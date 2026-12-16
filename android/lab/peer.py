@@ -1,6 +1,7 @@
 """Ephemeral Android QA. A viewer can send bounded touches and mic frames only."""
 import asyncio, json, os, time, struct, io, contextlib, math
 from PIL import Image, ImageChops
+from stream import ScreenStream
 from wire import Channel, bind, frame, packet, identity, until_one
 
 def gesture(data):
@@ -23,9 +24,15 @@ def display(raw):
         im=Image.frombytes('RGBA',(w,h),raw[-w*h*4:]).convert('RGB')
     return im.resize((432,936),Image.Resampling.BILINEAR)
 
-def delta(current,previous):
+def delta(current,previous,lossy=False):
     # Lossless change detection, independent JPEG rectangles, full frame on join.
-    box=ImageChops.difference(current,previous).getbbox() if previous else (0,0,*current.size)
+    if previous:
+        change=ImageChops.difference(current,previous)
+        if lossy:
+            # Ignore compression noise outside the moving region.
+            change=change.convert('L').point([0]*14+[255]*242)
+        box=change.getbbox()
+    else:box=(0,0,*current.size)
     if not box:return None
     x,y,right,bottom=box
     x=x//8*8;y=y//8*8
@@ -123,25 +130,37 @@ class Lab:
         previous=None
         ch.video=asyncio.Semaphore(2)
         ch.pending_frames=0
-        while True:
-            t=time.monotonic()
-            try:
-                raw=await adb('exec-out','screencap',*(['-p'] if png else []))
-                current=await asyncio.to_thread(display,raw)
-                data=await asyncio.to_thread(delta,current,previous)
-            except (ValueError,OSError) as err:
-                self.last_fault='capture-'+type(err).__name__
-                if png:self.errors+=1
-                png=True
-                await asyncio.sleep(.2)
-                continue
-            if data:
-                await asyncio.wait_for(ch.video.acquire(),10)
-                ch.pending_frames+=1
-                await ch.send(data)
-                previous=current
-            self.frames+=1
-            await asyncio.sleep(max(0,.085-(time.monotonic()-t)))
+        video=ScreenStream()
+        try:
+            while True:
+                t=time.monotonic()
+                if video:
+                    try:current=await video.read()
+                    except (OSError,asyncio.IncompleteReadError):
+                        await video.close()
+                        video=ScreenStream() if time.monotonic()-video.started>165 else None
+                        previous=None
+                        continue
+                else:
+                    try:
+                        raw=await adb('exec-out','screencap',*(['-p'] if png else []))
+                        current=await asyncio.to_thread(display,raw)
+                    except (ValueError,OSError) as err:
+                        self.last_fault='capture-'+type(err).__name__
+                        if png:self.errors+=1
+                        png=True
+                        await asyncio.sleep(.2)
+                        continue
+                data=await asyncio.to_thread(delta,current,previous,bool(video))
+                if data:
+                    await asyncio.wait_for(ch.video.acquire(),10)
+                    ch.pending_frames+=1
+                    await ch.send(data)
+                    previous=current
+                self.frames+=1
+                await asyncio.sleep(max(0,.068-(time.monotonic()-t)))
+        finally:
+            if video:await video.close()
 
     async def inputs(self):
         while True:

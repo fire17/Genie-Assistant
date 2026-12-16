@@ -30,3 +30,14 @@ python3 android/lab/link.py --seed "$PRIVATE_SEED_FILE" --invite "$PRIVATE_INVIT
 The browser uses the Irohman WebAssembly bindings in `docs/device` from [fire17/irohman](https://github.com/fire17/irohman) under its included MIT license. The browser's encrypted Iroh traffic uses a relay. The runner terminates that connection, handles touch and display, and connects to a shell-only abstract socket on the emulator. A second pinned Iroh connection carries voice between the runner and the local Realtime service. The browser does not get service credentials. Both public keys and a random session ID are public workflow parameters. The invitation holds the viewer's private key in a URL fragment which the page removes from history. One viewer at a time can connect.
 
 Microphone input is 24 kHz mono PCM. The app receives it via its QA adapter, animates the user waves and forwards it to the local service. The reply passes through the guest Web Audio player. The guest returns the same PCM to the viewer. This tests Genie audio routing. It cannot attest to Android's physical microphone, the speaker, echo cancellation, other apps' audio or the quality of every network. Calls use the local service's normal archive policy. The workflow uploads no interactive screenshots, user audio, transcripts or invites. Connection health is visible only during a session. To end a session immediately, cancel its workflow in Actions.
+
+## Repeat the checks
+
+Run `python3 -m unittest discover -s android/lab` with Pillow and the bridge dependencies installed. To measure the live browser connection, use a fresh guest with no other viewer. Install Playwright Core and Chromium for the test host, then run the following commands. The test uses a synthetic audio device, confirms an actual frame and returned audio samples, and disconnects.
+
+```sh
+GENIE_LAB_INVITE="$PRIVATE_INVITE_FILE" node scripts/device-browser.cjs
+GENIE_LAB_INVITE="$PRIVATE_INVITE_FILE" node scripts/device-browser.cjs --pages
+```
+
+The UI displays the latest heartbeat round trip, the screen capture rate and cumulative seconds of guest mic and reply PCM. Only changed regions cross the display channel after the first image. Up to two images can be outstanding before capture waits for the viewer. A low capture rate or missing voice link triggers an in-session diagnostic. Check the GitHub job summary for step-specific recovery suggestions after a failed preflight.
