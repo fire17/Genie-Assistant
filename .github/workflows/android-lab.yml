@@ -48,10 +48,15 @@ jobs:
           path: build
           run-id: ${{ inputs.build }}
           github-token: ${{ github.token }}
+      - name: Cache the pristine SDK image
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+          key: genie-sdk-34-google-x64-v1
       - name: Device dependencies
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq pulseaudio pulseaudio-utils
+          sudo apt-get update -qq > /dev/null
+          sudo apt-get install -y -qq pulseaudio pulseaudio-utils > /dev/null
           python3 -m pip install --quiet Pillow iroh==1.1.0
       - name: Boot, install, select and measure
         run: bash android/lab/boot.sh
@@ -67,6 +72,8 @@ jobs:
       - name: Interactive QA
         if: inputs.ticket != ''
         timeout-minutes: 21
+        env:
+          LAB_SEED: ${{ secrets.GENIE_LAB_SEED }}
         run: python3 -u android/lab/peer.py
       - name: Shut down and report
         if: always()

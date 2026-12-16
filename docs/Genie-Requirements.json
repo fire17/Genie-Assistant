@@ -1234,6 +1234,97 @@
       ]
     },
     {
+      "id": "G12",
+      "name": "Android and remote device testing",
+      "rank": 12,
+      "short": "Android lab",
+      "scope": "current",
+      "branches": [
+        {
+          "id": "G12-1",
+          "name": "Independent build and delivery",
+          "items": [
+            {
+              "id": "R122",
+              "request": "Build a signed Android APK in seconds independently of tests and checks.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "GitHub run 49932566081 packaged and signed in 10 seconds."
+            },
+            {
+              "id": "R123",
+              "request": "Run checks in parallel and use their findings to improve subsequent builds.",
+              "progress": 80,
+              "quality": "test",
+              "priority": 1,
+              "note": "The first parallel checks passed. Runtime coverage is in progress."
+            },
+            {
+              "id": "R124",
+              "request": "Send the exact CI APK via apk2phone and install it on the requested device.",
+              "progress": 50,
+              "quality": "test",
+              "priority": 1,
+              "note": "Use the owner’s paired local delivery tool. Android retains installation consent."
+            }
+          ]
+        },
+        {
+          "id": "G12-2",
+          "name": "Android home and assistant",
+          "items": [
+            {
+              "id": "R125",
+              "request": "Boot real Android on GitHub Actions with no local emulator. Install the selected APK and prove the assistant and home defaults and the visible magic line.",
+              "progress": 70,
+              "quality": "test",
+              "priority": 1,
+              "note": "The test captures a pre-session screenshot, reads role state and samples visible pixels."
+            },
+            {
+              "id": "R126",
+              "request": "Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.",
+              "progress": 45,
+              "quality": "test",
+              "priority": 1,
+              "note": "The Android WebView packages the shared phone UI and adds an installed-app launcher. Device parity remains under test."
+            }
+          ]
+        },
+        {
+          "id": "G12-3",
+          "name": "Genie Link",
+          "items": [
+            {
+              "id": "R127",
+              "request": "Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.",
+              "progress": 20,
+              "quality": "test",
+              "priority": 1,
+              "note": "Owner-started, time-limited GitHub test runs only."
+            },
+            {
+              "id": "R128",
+              "request": "Stream both audio directions to the guest with measured quality and latency.",
+              "progress": 25,
+              "quality": "test",
+              "priority": 0,
+              "note": "The emulator transport uses 24 kHz mono PCM. Measure both directions independently."
+            },
+            {
+              "id": "R129",
+              "request": "Detect faults automatically, report useful diagnostics through Genie Link and propose corrective steps.",
+              "progress": 15,
+              "quality": "test",
+              "priority": 1,
+              "note": "Keep telemetry free of audio, screen contents, credentials and message text."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "G10",
       "name": "Future ideas and connections",
       "rank": 11,

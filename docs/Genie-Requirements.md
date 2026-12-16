@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 81/121 done · 91% complete · 79/119 good or verified
+**Current work** · 82/129 done · 88% complete · 80/127 good or verified
 
 **Future scope** · 19 requests
 
@@ -434,6 +434,41 @@ Rank 3 · P1 · 1/1 done · 100% complete · 1/1 good or verified
 
 - [x] **R121 · P1 · #1 · 100% · Looks good** — Push completed Genie changes after every task without requiring another reminder.
   - Recorded in workspace and repository instructions. Verify public assets, exclude private data and confirm the remote revision each time.
+
+## Android and remote device testing
+
+Rank 12 · P0 · 1/8 done · 51% complete · 1/8 good or verified
+
+### Independent build and delivery
+
+Rank 2 · P1 · 1/3 done · 77% complete · 1/3 good or verified
+
+- [x] **R122 · P1 · #3 · 100% · Verified** — Build a signed Android APK in seconds independently of tests and checks.
+  - GitHub run 49932566081 packaged and signed in 10 seconds.
+- [ ] **R123 · P1 · #1 · 80% · Needs testing** — Run checks in parallel and use their findings to improve subsequent builds.
+  - The first parallel checks passed. Runtime coverage is in progress.
+- [ ] **R124 · P1 · #2 · 50% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
+  - Use the owner’s paired local delivery tool. Android retains installation consent.
+
+### Android home and assistant
+
+Rank 3 · P1 · 0/2 done · 58% complete · 0/2 good or verified
+
+- [ ] **R125 · P1 · #1 · 70% · Needs testing** — Boot real Android on GitHub Actions with no local emulator. Install the selected APK and prove the assistant and home defaults and the visible magic line.
+  - The test captures a pre-session screenshot, reads role state and samples visible pixels.
+- [ ] **R126 · P1 · #2 · 45% · Needs testing** — Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.
+  - The Android WebView packages the shared phone UI and adds an installed-app launcher. Device parity remains under test.
+
+### Genie Link
+
+Rank 1 · P0 · 0/3 done · 20% complete · 0/3 good or verified
+
+- [ ] **R127 · P1 · #2 · 20% · Needs testing** — Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.
+  - Owner-started, time-limited GitHub test runs only.
+- [ ] **R128 · P0 · #1 · 25% · Needs testing** — Stream both audio directions to the guest with measured quality and latency.
+  - The emulator transport uses 24 kHz mono PCM. Measure both directions independently.
+- [ ] **R129 · P1 · #3 · 15% · Needs testing** — Detect faults automatically, report useful diagnostics through Genie Link and propose corrective steps.
+  - Keep telemetry free of audio, screen contents, credentials and message text.
 
 ## Future ideas and connections
 
