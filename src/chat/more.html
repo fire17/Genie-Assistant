@@ -1,0 +1,19 @@
+<dialog id="library" dir="rtl" aria-labelledby="libraryTitle">
+ <div class="libHead">
+  <button type="button" id="libBack" hidden><svg viewBox="0 0 24 24"><path d="m13 5 7 7-7 7M20 12H3"/></svg>More</button>
+  <svg id="libLogo" viewBox="0 0 44 30" aria-hidden="true"><defs><linearGradient id="libGlow"><stop stop-color="#76ffeb"/><stop offset=".55" stop-color="#b3bdff"/><stop offset="1" stop-color="#ffc1b8"/></linearGradient></defs><g stroke="url(#libGlow)" stroke-width="2.6"><path d="M2 15C11 15 11 3 17 3S27 27 34 27S38 15 42 15M2 15C11 15 11 22 17 22S25 9 32 9 37 15 42 15"/></g></svg>
+  <h2 id="libraryTitle" dir="auto">ספריית ג׳יני</h2>
+  <div id="libFiles"></div>
+  <a id="libOpen" hidden target="_blank" rel="noopener" title="פתיחה בלשונית חדשה" aria-label="פתיחה בלשונית חדשה"><svg viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14M9 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg></a>
+  <button id="libClose" type="button" aria-label="חזרה לג׳יני" title="חזרה לג׳יני"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ </div>
+ <div id="libHome">
+  <label id="libFind"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 5 5"/></svg><input dir="auto" type="search" id="libQuery" placeholder="חיפוש בספרייה" aria-label="חיפוש בספרייה" autocomplete="off"></label>
+  <div id="libTabs" role="group" aria-label="סוג תוכן">
+   <button data-page="main">ראשי</button><button data-page="design">עיצובים</button><button data-page="tests">בדיקות</button><button data-page="media">מדיה</button>
+  </div>
+  <div id="libList"></div>
+  <div id="libFoot"><a dir="ltr" href="https://github.com/fire17/Genie-Assistant" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="./Heebo-LICENSE.txt" download>רישיון הגופן</a></div>
+ </div>
+ <div id="libViewer" hidden></div>
+</dialog>

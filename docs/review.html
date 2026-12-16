@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Genie · Review inbox</title>
+<style>
+:root{color-scheme:dark;--muted:#a9b9d4;--ice:#95f3e4;--line:#abbaed23;--ink:#eff4ff;--night:#0c1020;--rose:#ffc49d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse 800px 600px at 5% 0,#15374888,transparent),radial-gradient(ellipse 700px 600px at 100% 30%,#39295266,transparent),var(--night);min-height:100vh;color:var(--ink);font:15px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header,main{max-width:1130px;padding:0 26px;margin:auto}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-block:26px;border-bottom:1px solid var(--line)}main{padding-block:36px 96px}a{color:var(--ice);text-decoration:none}header a{display:flex;align-items:center;gap:11px;color:inherit;font-weight:620;letter-spacing:-.3px;font-size:20px}svg{width:44px}
+button,input,textarea,select{font:inherit;padding:10px 14px;background:#ffffff08;border:1px solid var(--line);border-radius:13px;color:inherit;max-width:100%;min-width:0}button{cursor:pointer;transition:background-color .16s}button:hover{background-color:#ffffff12}button:disabled{opacity:.45;cursor:wait}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--ice)}button[data-active=true]{background:#9ff9e21a;color:var(--ice);border-color:#8ff6df44}
+.primary{background:linear-gradient(114deg,#8df6e7,#bbd4ff 57%,#e0c8ff);color:#131a31;font-weight:650;border:none}.primary:hover{filter:brightness(1.06)}.link{border:0;color:var(--ice)}.warn{color:#ffc0b7}.muted,p,small{color:var(--muted)}p{margin:6px 0 20px}small{font-size:13px}b{font-weight:620}h1,h2,h3{margin:0;font-weight:630;letter-spacing:-.5px}h1{font-size:clamp(30px,4.3vw,46px);letter-spacing:-1.6px;line-height:1.16;margin:10px 0}h2{font-size:22px}h3{font-size:18px}
+.eyebrow{color:var(--ice);font-size:12px;letter-spacing:1.6px;text-transform:uppercase;font-weight:620}.hero,.panel,.item,dialog{background:#141d32de;border:1px solid var(--line);border-radius:23px;padding:23px;min-width:0}.hero,dialog{background:radial-gradient(ellipse 500px 250px at 0% -10%,#21605e66,transparent),radial-gradient(ellipse 360px 200px at 100% 0%,#48336999,transparent),#151c31}.hero{position:relative;overflow:hidden;padding:clamp(22px,4.2vw,42px)}.hero:before{content:'';height:2px;position:absolute;inset:0 0 auto;background:linear-gradient(90deg,#72ffed,#89bfff,#dbbaff,#ffd4c1)}
+.entry{max-width:550px;margin:6vh auto 0}.entry button,.entry input,textarea,label select,label input{width:100%}label{display:block;margin:15px 0 5px;font-size:14px;color:#c6d4ed}label input,label select,textarea{display:block;margin-top:7px;color:white;font-size:16px}textarea{resize:vertical}label input[type=checkbox]{accent-color:var(--ice);display:inline;width:auto;margin-inline-end:9px}
+.grid{display:grid;grid-template-columns:265px minmax(0,1fr);gap:22px;margin-top:23px;align-items:start}.panel{padding:18px}.panel button{text-align:start;width:100%;margin-top:6px;border-color:transparent;background-color:transparent}.panel button[data-active=true]{background-color:#92e7dc15}.panel hr{border:0;border-top:1px solid var(--line);margin:18px 0}.item{margin-top:12px;padding:19px 21px;overflow-wrap:anywhere}.quote{font-size:17px;white-space:pre-wrap;unicode-bidi:plaintext;line-height:1.52;margin:13px 0 18px}.tag{font-size:12px;color:var(--ice);border-radius:8px;padding:4px 8px;background:#93fce610}.tag.request{color:#cdbaff;background:#c8b5ff15}.tag.failure{color:#ffbaae;background:#f7908915}.tag.correction{color:var(--rose);background:#ffbe9212}
+nav{justify-content:start;margin-bottom:16px}.meter{font-size:32px;font-weight:620;color:#defaf7;display:block;letter-spacing:-1px}.stats{display:flex;gap:36px;margin:22px 0;flex-wrap:wrap}.stats span{color:var(--muted);font-size:14px}.items{min-width:0}.list{display:grid;gap:12px}dialog{width:min(94vw,570px);color:white;max-height:85vh}dialog::backdrop{background:#05091dba;backdrop-filter:blur(8px)}dialog .row:last-child{margin-top:20px}.note{line-height:1.6;padding:16px 0;border-top:1px solid var(--line)}#status{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#244254;max-width:min(480px,94vw);padding:10px 18px;border-radius:14px;z-index:8}#status:empty{display:none}.alerts{color:#ffc5b7}select option{background:#141d32}
+@media(max-width:740px){header,main{padding-inline:14px}.grid{grid-template-columns:1fr;gap:16px}header{padding-block:18px}main{padding-top:18px}.entry{margin-top:1vh}.item{padding:16px}.stats{gap:20px}.row{gap:8px}button,select{padding:10px;font-size:14px}.panel button{width:auto}.panel hr{margin:10px 0}.meter{font-size:26px}h2{font-size:20px}}
+.summary{display:grid;grid-template-columns:1.5fr 1fr;gap:35px}.demand{padding:14px 20px;background:#050a192e;border-radius:20px}.demand button{width:100%;border:0;background:none;text-align:left;font-size:14px;padding:8px 0}.demand button:hover{color:var(--ice)}.track{margin-top:5px;height:6px;background:#ffffff0c;border-radius:8px}.fill{height:100%;border-radius:8px;background:linear-gradient(90deg,#70e6d9,#b4bdff,#f6c9d4)}.hero>.row,.hero>a{margin-top:16px}.hero>a{display:inline-block}.panel button{overflow-wrap:anywhere}
+@media(max-width:740px){.summary{display:block}.demand{padding:13px}.stats{margin-bottom:16px}}
+</style>
+<header><a href="./compose.html"><svg viewBox="0 0 54 32"><defs><linearGradient id="a"><stop stop-color="#7bffef"/><stop offset=".57" stop-color="#b3a9ff"/><stop offset="1" stop-color="#ffbc9a"/></linearGradient></defs><path d="M2 16C12 16 12 3 19 3S29 29 37 29 43 16 52 16M2 16C12 16 12 23 19 23S29 9 37 9 43 16 52 16" fill="none" stroke="url(#a)" stroke-width="2.5" stroke-linecap="round"/></svg>Genie <span class="muted"> / Replay</span></a><div id="tools" class="row"></div></header>
+<main id="root"></main><div role="status" id="status"></div><dialog id="dialog"></dialog><script>'use strict';
+const $=s=>document.getElementById(s),root=$('root'),dialog=$('dialog');
+const el=(tag,cls,...parts)=>{const n=document.createElement(tag);n.className=cls;n.append(...parts);return n};
+const div=(cls,...args)=>el('div',cls,...args),txt=(s,tag='p',cls='')=>el(tag,cls,s);
+const button=(s,fn,cls='')=>{const n=el('button',cls,s);n.type='button';n.onclick=async()=>{if(busy)return;try{await fn()}catch(e){fail(e)}};return n};
+const kinds={request:'Missing feature',failure:'Unexpected result',correction:'Correction',idea:'Idea'};
+const topics={
+ timing:'Alarms & timers',calendar:'Calendar & reminders',weather:'Weather',wake:'Wake phrases',voice:'Voice notes',read:'Readback',format:'Formatting & emoji',edit:'Draft accuracy',language:'Languages & direction',stream:'Streaming preview',apps:'App integration',access:'Settings & permissions',other:'Unsorted'
+};
+const rules=[
+ ['read',/read.{0,40}(aloud|back|me|last|recent|first|passage)|readback|הקראה|הקריא|תקריא|תקראי/iu],
+ ['wake',/wake.?word|wake phrase|hotword|false activ|מילת הפעלה|היי ג/iu],
+ ['format',/emoji|line break|punctuation|format|bold|אימוג|פיסוק|הדגשה/iu],
+ ['stream',/stream|live preview|colou?r|partial|הכתבה חיה|תמלול חי|צבע/iu],
+ ['timing',/alarm|timer|snooze|שעון|טיימר/iu],['calendar',/calendar|meeting|remind|יומן|פגישה|תזכ/iu],
+ ['weather',/weather|forecast|מזג|תחזית/iu],['voice',/voice note|voice message|הקלט|קולית/iu],
+ ['language',/hebrew|english|rtl|ltr|language|עברית|אנגלית|כיוון/iu],
+ ['access',/permission|security|setting|הגדר|הרשא/iu],['apps',/app\b|whatsapp|integration|אפליקצ|וואטסאפ/iu],
+ ['edit',/draft|writing|dictat|edit|correct|replace|עריכ|תיקון|טיוט|הכתבה/iu]
+];
+const group=s=>rules.find(([,r])=>r.test(s))?.[0]||'other';
+const demo=true,busy=false,fail=console.error;
+let data,mode='pending',source='',topic='';
+const alias=x=>x.sender==='owner'?'Owner':x.sender==='genie'?'Genie':data.people.find(p=>p.id===x.sender)?.name||'Unknown';
+const isBeta=x=>!['owner','genie'].includes(x.sender);
+const count=items=>new Set(items.filter(isBeta).map(x=>x.sender)).size;
+const filter=(name,active,fn)=>{const b=button(name,fn);b.dataset.active=active;b.setAttribute('aria-pressed',active);return b};
+function demand(all){
+ const groups=Object.keys(topics).filter(k=>k!=='other').map(k=>[k,all.filter(x=>x.topic===k&&x.status!=='dismissed'&&isBeta(x))]).filter(x=>x[1].length).sort((a,b)=>count(b[1])-count(a[1])||b[1].length-a[1].length);
+ if(!groups.length)return div('');
+ const n=div('demand',txt('Beta demand','div','eyebrow'),txt('Unique tester forms per topic','small'));
+ for(const [k,items] of groups.slice(0,4)){
+  const fill=div('fill');fill.style.width=(count(items)/Math.max(1,count(all))*100)+'%';
+  const seg=button('',()=>{mode='pending';topic=k;source='';render()});
+  seg.append(div('row',txt(topics[k],'b'),txt(count(items)+' / '+count(all),'small')),div('track',fill));
+  n.append(seg)
+ }
+ return n
+}
+function render(){
+ Object.assign(topics,data.groups||{});
+ const all=data.items,pending=all.filter(x=>x.status==='pending'),published=all.filter(x=>x.status==='approved');
+ const selected=all.filter(x=>x.status===mode&&(!source||x.sender===source)&&(!topic||x.topic===topic)).reverse();
+ const statistic=(n,s)=>el('span','',txt(String(n),'b','meter'),s);
+ const hero=div('hero',txt(demo?'Synthetic preview · read only':'Genie · Owner review','div','eyebrow'),txt('Review inbox','h1'),
+  txt('Group requests, check the original wording and decide what the team should work on.'),
+  div('stats',statistic(pending.length,'Awaiting review'),statistic(count(all),'Beta testers'),statistic(published.length,'Approved briefs')));
+ if(count(all)){
+  const top=div('');top.append(...Array.from(hero.children));hero.append(div('summary',top,demand(all)))
+ }
+ const nav=el('nav','');
+ for(const [v,s] of Object.entries({pending:'Pending',approved:'Approved',dismissed:'Dismissed'}))nav.append(filter(s+'  '+all.filter(x=>x.status===v).length,mode===v,()=>{mode=v;source=topic='';render()}));
+ const people=div('panel',txt('Source','div','eyebrow'),filter('Everyone',!source,()=>{source='';render()}));
+ for(const person of [...data.people,{id:'owner',name:'Owner'},{id:'genie',name:'Genie'}]){
+  const n=all.filter(x=>x.sender===person.id&&x.status===mode).length;
+  if(!n&&['owner','genie'].includes(person.id))continue;
+  people.append(filter(person.name+' · '+n,source===person.id,()=>{source=person.id;topic='';render()}))
+ }
+ const person=data.people.find(p=>p.id===source);
+ people.append(el('hr',''),txt('Similar requests','div','eyebrow'),txt('Suggested by topic. Counts use distinct tester forms.','small'),filter('All topics',!topic,()=>{topic='';render()}));
+ const groups=Object.keys(topics).map(k=>[k,all.filter(x=>x.topic===k&&x.status!=='dismissed')]).filter(x=>x[1].length).sort((a,b)=>count(b[1])-count(a[1]));
+ for(const [k,items] of groups)people.append(filter(topics[k]+' · '+count(items)+' testers / '+items.length,topic===k,()=>{topic=k;source='';render()}));
+ const list=div('items',nav);
+ if(!selected.length)list.append(div('item',txt('No matching requests','h2'),txt(mode==='pending'?'Add a note, import feedback or choose another filter.':'No items in this view.')));
+ for(const x of selected){
+  const meta=div('row',div('row',txt(kinds[x.kind],'span','tag '+x.kind),txt(alias(x),'b')),txt(new Date(x.at).toLocaleDateString(),'small'));
+  const item=div('item',meta,txt(x.text,'div','quote'));
+  if(x.count)item.append(txt(x.count+' occurrences on this device','small'));
+  if(x.check)item.append(txt(x.check,'p'));
+  if(x.status==='approved')item.append(div('note',txt('Visible to workers','div','eyebrow'),txt(x.brief,'b'),txt(x.test)));
+  item.append(txt(topics[x.topic],'small'));list.append(item)
+ }
+ root.replaceChildren(hero,div('grid',people,list))
+}
+ data={people:[{id:'a',name:'River'},{id:'b',name:'Sky'}],items:[
+  ['a','request','Read just the last two changes, skipping the rest of the message.'],
+  ['a','correction','Keep my question a question when I dictate a shopping list.'],
+  ['b','request','אפשר להקריא לי רק את שני התיקונים האחרונים?'],
+  ['genie','idea','Show the exact words that changed between the first request and the final edit.']
+ ].map(([sender,kind,text],i)=>({id:String(i),kind,sender,text,status:'pending',at:Date.now(),topic:group(text)}))};render()
+</script><script>if(self===top){const bar=document.createElement('div');bar.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:10px 4%;font:500 14px/1.5 system-ui;background:#101728;color:#adf6eb;direction:ltr;border-bottom:1px solid #cde4ff25';bar.innerHTML='<a style="color:inherit;text-decoration:none" href="./#more/main">← More</a><a style="color:#e8edff;text-decoration:none" href="./">Genie ↗</a>';document.body.prepend(bar)}</script></html>

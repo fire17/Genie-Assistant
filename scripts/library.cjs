@@ -1,0 +1,43 @@
+// Verify public-only paths, audio references and unique IDs without any network or local service.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const docs=path.resolve(__dirname,'../docs'),catalog=require('../src/chat/library.json');
+const ids=new Set(),files=new Set(),audio=new Set();
+function check(file){
+ assert.match(file,/^(?:library\/(?:audio\/)?)?[a-zA-Z0-9-]+\.(?:md|html|mp3|mp4|png|jpg|json|txt)$/);
+ const stat=fs.lstatSync(path.join(docs,file));assert(stat.isFile()&&stat.size>0,file);
+ files.add(file)
+}
+check('Heebo-LICENSE.txt');check('index.html');
+for(const item of catalog){
+ assert.match(item.id,/^[a-z0-9-]+$/);assert(!ids.has(item.id),item.id);ids.add(item.id);
+ assert(['main','design','media','tests'].includes(item.category));
+ check(item.path);
+ (item.downloads||[]).forEach(check)
+}
+for(const name of files){
+ if(!name.endsWith('.html'))continue;
+ const html=fs.readFileSync(path.join(docs,name),'utf8');
+ assert(!/localhost|127\.0\.0\.1|\/Users\/|\/live-calls|new WebSocket|local-replay|local-ideas|[A-Za-z0-9_]+_API_KEY|BEGIN PRIVATE KEY/i.test(html),name);
+ if(name==='index.html'){
+  assert(html.includes('id="more"')&&html.includes('id="library"'));
+  for(const item of catalog)assert(html.includes('"id": "'+item.id+'"'),item.id)
+ }
+ const raw=html.match(/^const clips=(\{.*?\});$/m);
+ if(!raw)continue;
+ const clips=JSON.parse(raw[1]);
+ const data=JSON.parse(html.match(/^const D=(\{.*\});$/m)[1]);
+ const sound=k=>{const url=clips[k];assert(url,'Missing audio '+k+' in '+name);check('library/audio/'+url);audio.add(url)};
+ for(const row of data.rows){
+  for(const c of row.checks){sound('fixtures/'+c.fixture);if(c.d?.file)sound('runs/'+data.label+'/'+c.d.file)}
+  for(const c of row.baseline||[])if(c.d?.file)sound('runs/'+data.ref.label+'/'+c.d.file)
+ }
+}
+function walk(dir){
+ for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+  const f=path.join(dir,entry.name),name=path.relative(docs,f);
+  if(entry.isDirectory()){walk(f);continue}
+  if(!['CNAME','.nojekyll'].includes(name))assert(files.has(name),'Unlisted file '+name)
+ }
+}
+walk(docs);
+console.log(ids.size+' library entries, '+audio.size+' synthetic clips, '+files.size+' files verified');

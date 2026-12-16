@@ -8,16 +8,11 @@ module.exports=function pages(html) {
  }
  patch('<head>',`<head>
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'">`);
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; frame-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'">`);
  patch('</style>',`#wake,#reportBar,#reportPanel,#live{display:none!important}
  #demo{background:linear-gradient(115deg,#92f4ef,#cacdfd 55%,#ffdfce);color:#161935;flex:1.35}
  #demo[aria-pressed=true]{background:#ffd4d8;color:#5b1f31}
- .publicLinks{display:flex;justify-content:center;flex-wrap:wrap;gap:9px 19px;margin:16px 0 3px;font-size:14px}
- .publicLinks a{color:#bce9ed;text-decoration:underline;text-decoration-color:#bce9ed55;text-underline-offset:4px}
- .publicLinks a:focus-visible,.publicLinks a:hover{color:white}
 </style>`);
- patch('<p id="hint" aria-live="polite"></p>',`<p id="hint" aria-live="polite"></p>
- <div class="publicLinks" dir="ltr"><a href="./compose.html">Compose Replay</a><a href="./Genie-Requirements.html">Requirements</a><a href="https://github.com/fire17/Genie-Assistant">GitHub</a></div>`);
  patch(/const idle='[^']*';/,"const idle='גרסת הדגמה · שיחות חיות, הפעלה קולית והכתבה דורשות חיבור למחשב.';");
  patch(/<p id="explain">.*?<\/p>/,'<p id="explain">לחיצה על פס האור מנגנת שיחה לדוגמה. לחצו עליו שוב לעצירה. אפשר לנסות את ההודעות ואת הפעולות המהירות.</p>');
  html=html.replace(/by\('explain'\)\.textContent=.*$/gm,'');

@@ -6,17 +6,17 @@ const newStage=stage.replace('  <canvas','  <div id="home"><img id="upper" alt="
  file('phone.html').replace('COMPOSE_VIEWS',()=>file('composer.html')).replace('UTILITY_VIEWS',()=>file('daily.html')).replace('DOCK_VIEWS',()=>file('dock.html'))+'\n  <canvas id="voiceStrip"');
 template=template.replace(stage,'').replace(' <header>',()=>newStage+'\n <section id="studio">\n <header>')
 .replace('</header>',()=>file('open.html')+'</header>\n'+file('actions.html'))
-.replace('</main>',()=>'</section>\n'+file('editor.html')+'</main>')
+.replace('</main>',()=>'</section>\n'+file('editor.html')+'</main>'+file('more.html'))
 .replace('נימה · Realtime 2.1','ג׳יני · פעולות ושיחות')
-.replace('</style>',()=>file('editor.css')+'\n'+file('phone.css')+'\n'+file('messages.css')+'\n'+file('reports.css')+'\n'+file('dock.css')+file('calls.css')+file('wishes.css')+file('daily.css')+file('schedule.css')+file('weather.css')+file('compact-clocks.css')+file('float.css')+file('widget.css')+file('expand.css')+file('alarm.css')+file('planner.css')+file('preferences.css')+file('thread.css')+file('composer.css')+'\n</style>');
+.replace('</style>',()=>file('editor.css')+'\n'+file('phone.css')+'\n'+file('messages.css')+'\n'+file('reports.css')+'\n'+file('dock.css')+file('calls.css')+file('wishes.css')+file('daily.css')+file('schedule.css')+file('weather.css')+file('compact-clocks.css')+file('float.css')+file('widget.css')+file('expand.css')+file('alarm.css')+file('planner.css')+file('preferences.css')+file('thread.css')+file('composer.css')+file('more.css')+'\n</style>');
 let js=file('control.js').replace('EDITOR_CONTROLS',()=>file('editor.js')).replace('WAKE_CONTROLS',()=>file('handsfree.js').replace('REPORT_JS',()=>file('reports.js')));
 const photos=Object.fromEntries('maya yonatan daniel noa tamar dad ella trip family sun'.split(' ').map(name=>[name,'data:image/jpeg;base64,'+b('photos/'+name+'.jpg')]));
 const media=Object.fromEntries(['opal1.jpg','opal2.jpg','opal3.jpg','poster.jpg','opal.mp4'].map(name=>[name,'data:'+(name.endsWith('.mp4')?'video/mp4':'image/jpeg')+';base64,'+b('media/'+name)]));
 const dockCode=file('dock.js').replace('WISH_UI',()=>file('wishes.js').replace('WISH_MEDIA',()=>JSON.stringify(media)).replace('DINNER_ART',()=>file('dinner.svg').trim())).replace('CALL_UI',()=>file('calls.js')+'\n'+file('thread.js')+'\n'+file('notes.js'));
-let html=template.replace('DRAW_JS',()=>file('draw.js')).replace('INTERACTION_JS',()=>js+'\n'+file('messages.js').replace('DOCK_LOGIC',()=>dockCode).replace('PHOTO_SOURCES',()=>JSON.stringify(photos))+'\n'+file('routes.js')+'\n'+file('writer.js')+'\n'+file('voice-extras.js')+'\n'+file('compose-trace.js')+'\n'+file('daily.js')+'\n'+file('schedule.js').replace('ALARM_DESIGNER',()=>file('alarm.js')+'\n'+file('planner.js'))+'\n'+file('weather.js')+'\n'+file('preferences.js')+'\n'+file('actions.js')+'\n'+file('float.js')+'\n'+file('widget.js')+'\n'+file('expand.js')+'\n'+file('snapshot.js')+'\n'+file('composer.js'))
+let html=template.replace('DRAW_JS',()=>file('draw.js')).replace('INTERACTION_JS',()=>js+'\n'+file('messages.js').replace('DOCK_LOGIC',()=>dockCode).replace('PHOTO_SOURCES',()=>JSON.stringify(photos))+'\n'+file('routes.js')+'\n'+file('writer.js')+'\n'+file('voice-extras.js')+'\n'+file('compose-trace.js')+'\n'+file('daily.js')+'\n'+file('schedule.js').replace('ALARM_DESIGNER',()=>file('alarm.js')+'\n'+file('planner.js'))+'\n'+file('weather.js')+'\n'+file('preferences.js')+'\n'+file('actions.js')+'\n'+file('float.js')+'\n'+file('widget.js')+'\n'+file('expand.js')+'\n'+file('snapshot.js')+'\n'+file('composer.js')+'\n'+file('more.js').replace('LIBRARY_LOCAL',()=>'[]'))
 .replace('FULL_SCREEN',b('../home.webp')).replace('WALLPAPER',b('../duplex/backdrop.webp'));
 for(const locale of ['hebrew','latin'])html=html.replace('HEEBO_'+locale,b('../heebo/files/heebo-'+locale+'-wght-normal.woff2'));
 for(const name of ['question','answer','backchannel'])html=html.replace(name.toUpperCase()+'_AUDIO',b('../duplex/'+name+'.mp3'));
-html=html.replaceAll('נימה','ג׳יני');
+html=html.replaceAll('נימה','ג׳יני').replace('LIBRARY_DATA',()=>file('library.json'));
 new Function(html.split('<script>')[1].split('</script>')[0]);
 require('../../scripts/pages.cjs')(html);

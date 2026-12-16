@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 71/106 done · 91% complete · 68/105 good or verified
+**Current work** · 74/109 done · 92% complete · 71/108 good or verified
 
 **Future scope** · 19 requests
 
@@ -357,7 +357,7 @@ Rank 1 · P0 · 1/2 done · 50% complete · 1/1 good or verified
 
 ## Requirements and public release
 
-Rank 9 · P1 · 6/6 done · 100% complete · 6/6 good or verified
+Rank 9 · P1 · 9/9 done · 100% complete · 9/9 good or verified
 
 ### Living checklist
 
@@ -374,12 +374,18 @@ Rank 1 · P1 · 4/4 done · 100% complete · 4/4 good or verified
 
 ### Public preview
 
-Rank 2 · P1 · 2/2 done · 100% complete · 2/2 good or verified
+Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 
-- [x] **R105 · P1 · #1 · 100% · Verified** — Publish the current browser interface to the public Genie-Assistant repository. Keep personal data, credentials and local services out of it.
+- [x] **R105 · P1 · #2 · 100% · Verified** — Publish the current browser interface to the public Genie-Assistant repository. Keep personal data, credentials and local services out of it.
   - The release uses an explicit file list. The browser smoke test plays demo audio, visits phone views and checks for unexpected connections.
-- [x] **R106 · P1 · #2 · 100% · Verified** — Serve the preview at assistant.akeyo.io using GitHub Pages.
+- [x] **R106 · P1 · #3 · 100% · Verified** — Serve the preview at assistant.akeyo.io using GitHub Pages.
   - GitHub Pages serves the docs folder. HTTPS, the HTTP redirect and the live application were checked.
+- [x] **R107 · P1 · #4 · 100% · Verified** — Place More next to Appearance on the local and GitHub Pages sites. Give both access to the requirements tree and every public web resource.
+  - The library checks cover 81 distinct public destinations, including 16 benchmark reports and 778 synthetic test clips. The public build has a read-only example and no links to the local owner inbox or personal traces.
+- [x] **R108 · P1 · #5 · 100% · Verified** — Return from any library asset to the previous list or directly to the same phone screen, including a draft in progress.
+  - Chromium checks covered an unsent bilingual draft, list position, Back, Close, Escape, direct links, a design selector and benchmark playback. The controls fit widths from 320 to 1180 pixels.
+- [x] **R109 · P1 · #1 · 100% · Looks good** — Keep the repository and GitHub Pages build in sync with the local library.
+  - The release checks rebuild the phone, regenerate the tracker and check every published destination and audio reference. GitHub Pages serves the docs directory from main.
 
 ## Future ideas and connections
 

@@ -1,5 +1,5 @@
 """Generate the offline tree and GitHub checklist from one reviewed source."""
-import json, sys, datetime
+import html, json, sys, datetime
 from pathlib import Path
 from statistics import mean
 root=Path(__file__).resolve().parents[1]
@@ -71,4 +71,8 @@ if template.count('@@DATA@@')!=1:raise ValueError('Missing data placeholder')
 emit('Genie-Requirements.md','\n'.join(md))
 emit('Genie-Requirements.html',template.replace('@@DATA@@',raw))
 emit('VISION.md',vision)
+emit('Genie-Requirements.json',(root/'requirements.json').read_text())
+page=(root/'scripts/vision.html').read_text()
+note=vision.split('- '+ideas[-1],1)[1].strip()
+emit('vision.html',page.replace('@@IDEAS@@',''.join('<li>'+html.escape(i)+'</li>' for i in ideas)).replace('@@NOTE@@',html.escape(note)))
 print(f'{len(areas)} areas, {sum(len(a["branches"]) for a in areas)} branches, {len(rows)} requests. Current {summary(current)}. Future {len(rows)-len(current)}.')

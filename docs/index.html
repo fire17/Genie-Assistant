@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; frame-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d0d17">
 <title>ג׳יני · פעולות ושיחות</title>
@@ -2063,13 +2063,101 @@ main #stage[dir=ltr]{direction:ltr}
 #gcSheet #gcOptions button:not(:first-child){background:#ffffff13}
 #gcSheet #gcLive{min-height:0}
 #stage[data-ringing] #gcLayer{visibility:hidden}
+#studioActions{display:flex;align-items:center;gap:6px;flex:none}
+#studio header{gap:10px}
+#studio #status{min-width:0;line-height:1.18;flex-shrink:1}
+#studio h1{flex:none}
+#more{min-height:38px;gap:5px;box-shadow:inset 0 0 0 1px #c7dfed27;border-radius:22px;background:#ffffff09;font-size:14px;font-weight:500;padding:6px 12px;color:#e6ebff}
+#more:hover,#more[aria-expanded=true]{background:#ffffff19}
+#more svg{width:18px;height:18px;fill:currentColor}
+#studio{container-type:inline-size}
+@container (max-width:392px){
+ #studio header{gap:8px}
+ #studio h1{font-size:25px;gap:6px}
+ #studio h1 svg{width:35px}
+ #studioActions #more,#studioActions #settings{padding-inline:10px;min-height:40px}
+}
+@container (max-width:335px){
+ #studio h1{font-size:22px}
+ #studio h1 svg{width:29px}
+ #studio #status{font-size:12px;gap:4px}
+ #studioActions #more,#studioActions #settings{padding-inline:9px;font-size:13px;gap:4px}
+ #more svg{display:none}
+}
+@container (max-width:284px){#studio #status{font-size:0;gap:0}#studio h1 svg{display:none}}
+html:has(#library[open]){overflow:hidden}
+#library{padding:0;border:1px solid #bdd4ff33;margin:auto;color:#edf3ff;width:min(478px,calc(100vw - 22px));max-width:100%;height:min(742px,calc(100dvh - 30px));max-height:100dvh;overflow:hidden;border-radius:28px;box-shadow:0 32px 115px #030512b5;background:radial-gradient(98% 65% at 0 0,#263656aa,transparent),linear-gradient(155deg,#171e32,#111421 66%,#16192d);font:400 15px/1.4 Heebo,system-ui,sans-serif}
+#library[open]{display:flex;flex-direction:column}
+#library::backdrop{background:#040711a8;backdrop-filter:blur(8px)}
+#library svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#library a{color:inherit;text-decoration:none}
+#library :is(a,button):focus-visible{outline:2px solid #8deedd;outline-offset:-2px}
+.libHead,#libFiles,.libHead a,#libFind,#libTabs,.libItem,#libFoot{display:flex;align-items:center}
+.libHead{padding:18px 21px 12px;gap:11px;flex:none}
+#library #libLogo{width:38px;height:28px}
+#libraryTitle{font-size:22px;font-weight:620;letter-spacing:-.03em;margin:0;flex:1;white-space:nowrap;min-width:0;text-overflow:ellipsis;overflow:hidden;text-align:start}
+#library .libHead :is(button,a){background:#d8deff0d;border:1px solid #dbeeff1a;height:38px;min-width:38px;justify-content:center;border-radius:22px;color:#d8e2fa;font-size:14px}
+#library #libBack{padding-inline:13px;gap:6px}
+#libFiles{gap:6px}
+#library #libFiles a{font-size:12px;padding-inline:10px}
+#libHome{display:flex;flex-direction:column;flex:1;min-height:0}
+#libFind{gap:9px;margin:4px 20px 15px;box-shadow:inset 0 0 0 1px #bddbff29;padding:0 14px;color:#a2aecb;border-radius:15px;background:#090e1e75}
+#libFind:focus-within{box-shadow:inset 0 0 0 1.5px #88efe2}
+#libQuery{font:inherit;flex:1;padding:0;height:42px;outline:0;border:0;background:none;color:white;min-width:0}
+#libQuery:placeholder-shown{direction:rtl}
+#libQuery::placeholder{color:#a5b2ce}
+#libTabs{gap:4px;padding:0 20px 13px}
+#libTabs button{flex:1;border-radius:13px;height:36px;font-size:14px;color:#bdcce4;padding:0 3px;white-space:nowrap}
+#libTabs [aria-pressed=true]{background:#c5eafc19;color:#aaf9eb;box-shadow:inset 0 0 0 1px #9ee5ff1c;font-weight:600}
+#libList{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:3px 16px 15px;scrollbar-width:thin;scrollbar-color:#c6d7fb4f transparent}
+.libItem{gap:13px;padding:13px 11px;min-height:69px;border-radius:16px;position:relative}
+#library .libItem:hover,#library .libHead :is(a,button):hover,#libTabs button:hover{background-color:#c2d8ff13}
+.libItem+.libItem:before{content:'';height:1px;position:absolute;inset:0 65px auto 10px;background:#e4e9ff10}
+.libItem .libIcon{box-shadow:inset 0 0 0 1px #ffffff0a;border-radius:14px;flex:none;width:42px;height:42px;display:grid;place-items:center;background:#8ccefc17;color:#a7deff}
+.libItem:is([data-symbol=star],[data-symbol=play]) .libIcon{background:#f7a5c216;color:#ffc1cd}
+.libItem:is([data-symbol=replay],[data-symbol=image],[data-symbol=spark]) .libIcon{background:#c2a5ff19;color:#d7c3ff}
+.libItem:is([data-symbol=chart],[data-symbol=wave]) .libIcon{background:#66e4db14;color:#96efe5}
+.libItem span:nth-child(2){min-width:0;flex:1;text-align:right}
+.libItem strong,.libItem small{display:block;overflow-wrap:anywhere}
+.libItem strong{font-size:16px;font-weight:565}
+.libItem small{font-size:13px;color:#adbcd8;margin-top:3px}
+#library .libItem>svg{width:16px;color:#a9b9d7}
+#library .libItem[data-symbol=tree]{margin:0 2px 5px;padding:19px 12px;box-shadow:inset 0 0 0 1px #fff7,0 7px 23px #1118293d;color:#132340;background:radial-gradient(ellipse at 98% 85%,#6cf8df,transparent 58%),radial-gradient(ellipse at 0 19%,#ffdfbf,transparent 46%),linear-gradient(118deg,#ebbffa,#c1d5ff 50%,#91eeff)}
+#library .libItem[data-symbol=tree] .libIcon{background:#ffffff66;color:#1d3a53}
+#library .libItem[data-symbol=tree] strong{font-size:18px;font-weight:670}
+#library .libItem[data-symbol=tree] :is(small,svg){color:#243853}
+#libList h3,#libList p{font-size:13px;font-weight:500;margin:10px 14px;color:#afe3dd}
+#libList p{margin:45px 0;text-align:center}
+#libFoot{padding:13px 24px 16px;justify-content:space-between;gap:12px;box-shadow:inset 0 1px #ffffff10;font-size:13px;color:#b7c6e2}
+#libFoot a:hover{text-decoration:underline}
+#library[data-view]{width:100%;height:100dvh;border:none;border-radius:0;background:#0c101c}
+#library[data-view] .libHead{padding:9px max(13px,env(safe-area-inset-right)) 9px max(13px,env(safe-area-inset-left));background:#141a2c;border-bottom:1px solid #b1d0ff22;gap:9px}
+#library[data-view] h2{font-size:17px;letter-spacing:0;text-align:right}
+#libViewer{flex:1;min-height:0;display:grid;place-items:center;grid-template:100% / 100%}
+#libViewer>*{width:100%;height:100%;border:0;object-fit:contain;display:block}
+@media(max-width:520px){
+ #library{width:100%;height:100dvh;border:none;border-radius:0}
+ .libHead{padding-top:max(14px,env(safe-area-inset-top))}
+ #libFoot{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+ #libFiles{display:none}
+ #library[data-view] .libHead{padding-top:max(8px,env(safe-area-inset-top))}
+ #library[data-view] h2{font-size:15px}
+ #library #libBack{padding-inline:9px}
+ #library .libHead :is(button,a){min-height:41px;min-width:41px}
+}
+@media(prefers-reduced-motion:no-preference){#library[open]:not([data-view]){animation:libraryIn .22s cubic-bezier(.23,.89,.4,1)}@keyframes libraryIn{from{opacity:0;transform:translateY(10px) scale(.98)}}}
+
+#library [hidden]{display:none!important}
+@media(max-width:520px){
+ #library[data-view]:has(#libFiles a) .libHead{gap:5px}
+ #library[data-view] #libFiles:not(:empty){display:flex;gap:3px}
+ #library[data-view] #libFiles a{min-width:34px;padding:0 7px;font-size:11px}
+ #library[data-view] #libBack{padding-inline:8px}
+}
 
 #wake,#reportBar,#reportPanel,#live{display:none!important}
  #demo{background:linear-gradient(115deg,#92f4ef,#cacdfd 55%,#ffdfce);color:#161935;flex:1.35}
  #demo[aria-pressed=true]{background:#ffd4d8;color:#5b1f31}
- .publicLinks{display:flex;justify-content:center;flex-wrap:wrap;gap:9px 19px;margin:16px 0 3px;font-size:14px}
- .publicLinks a{color:#bce9ed;text-decoration:underline;text-decoration-color:#bce9ed55;text-underline-offset:4px}
- .publicLinks a:focus-visible,.publicLinks a:hover{color:white}
 </style></head>
 <body>
 <main>
@@ -2312,9 +2400,14 @@ main #stage[dir=ltr]{direction:ltr}
  </div>
 
  <section id="studio">
- <header><h1><svg viewBox="0 0 42 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><defs><linearGradient id="opal"><stop stop-color="#67fbf2"/><stop stop-color="#afc2ff" offset=".46"/><stop stop-color="#e4aaff" offset=".72"/><stop stop-color="#ffc0a8" offset="1"/></linearGradient></defs><g stroke="url(#opal)"><path d="M1 12C9 12 9 2 15 2S24 22 30 22 34 12 41 12"/><path d="M1 12C9 12 12 18 16 18S24 6 29 6 34 12 41 12" opacity=".8"/></g></svg>ג׳יני</h1><span id="status" role="status">במנוחה</span><button type="button" id="settings" aria-controls="editor" aria-expanded="false">
-<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>מראה
-</button>
+ <header><h1><svg viewBox="0 0 42 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><defs><linearGradient id="opal"><stop stop-color="#67fbf2"/><stop stop-color="#afc2ff" offset=".46"/><stop stop-color="#e4aaff" offset=".72"/><stop stop-color="#ffc0a8" offset="1"/></linearGradient></defs><g stroke="url(#opal)"><path d="M1 12C9 12 9 2 15 2S24 22 30 22 34 12 41 12"/><path d="M1 12C9 12 12 18 16 18S24 6 29 6 34 12 41 12" opacity=".8"/></g></svg>ג׳יני</h1><span id="status" role="status">במנוחה</span><div id="studioActions">
+ <button type="button" id="settings" aria-controls="editor" aria-expanded="false">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>מראה
+ </button>
+ <button id="more" type="button" aria-haspopup="dialog" aria-controls="library" aria-expanded="false" dir="ltr">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.85"/><circle cx="12" cy="12" r="1.85"/><circle cx="19" cy="12" r="1.85"/></svg>More
+ </button>
+</div>
 </header>
  <div id="scaleSwitch" role="group" aria-label="תצוגת מסך הבית">
   <button id="full" aria-pressed="true"><span data-i="phone"></span>מסך מלא</button>
@@ -2391,7 +2484,6 @@ main #stage[dir=ltr]{direction:ltr}
   </div>
  </details>
  <p id="hint" aria-live="polite"></p>
- <div class="publicLinks" dir="ltr"><a href="./compose.html">Compose Replay</a><a href="./Genie-Requirements.html">Requirements</a><a href="https://github.com/fire17/Genie-Assistant">GitHub</a></div>
 </section>
 <aside id="editor" aria-label="הגדרות מראה" hidden>
  <div class="rowHead">
@@ -2411,7 +2503,26 @@ main #stage[dir=ltr]{direction:ltr}
  <div id="feedback" role="status" aria-live="polite"></div>
  <textarea id="manualCopy" aria-label="הגדרות להעתקה ידנית" dir="ltr" readonly hidden></textarea>
 </aside>
-</main>
+</main><dialog id="library" dir="rtl" aria-labelledby="libraryTitle">
+ <div class="libHead">
+  <button type="button" id="libBack" hidden><svg viewBox="0 0 24 24"><path d="m13 5 7 7-7 7M20 12H3"/></svg>More</button>
+  <svg id="libLogo" viewBox="0 0 44 30" aria-hidden="true"><defs><linearGradient id="libGlow"><stop stop-color="#76ffeb"/><stop offset=".55" stop-color="#b3bdff"/><stop offset="1" stop-color="#ffc1b8"/></linearGradient></defs><g stroke="url(#libGlow)" stroke-width="2.6"><path d="M2 15C11 15 11 3 17 3S27 27 34 27S38 15 42 15M2 15C11 15 11 22 17 22S25 9 32 9 37 15 42 15"/></g></svg>
+  <h2 id="libraryTitle" dir="auto">ספריית ג׳יני</h2>
+  <div id="libFiles"></div>
+  <a id="libOpen" hidden target="_blank" rel="noopener" title="פתיחה בלשונית חדשה" aria-label="פתיחה בלשונית חדשה"><svg viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14M9 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg></a>
+  <button id="libClose" type="button" aria-label="חזרה לג׳יני" title="חזרה לג׳יני"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ </div>
+ <div id="libHome">
+  <label id="libFind"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 5 5"/></svg><input dir="auto" type="search" id="libQuery" placeholder="חיפוש בספרייה" aria-label="חיפוש בספרייה" autocomplete="off"></label>
+  <div id="libTabs" role="group" aria-label="סוג תוכן">
+   <button data-page="main">ראשי</button><button data-page="design">עיצובים</button><button data-page="tests">בדיקות</button><button data-page="media">מדיה</button>
+  </div>
+  <div id="libList"></div>
+  <div id="libFoot"><a dir="ltr" href="https://github.com/fire17/Genie-Assistant" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="./Heebo-LICENSE.txt" download>רישיון הגופן</a></div>
+ </div>
+ <div id="libViewer" hidden></div>
+</dialog>
+
 <script>
 (()=>{
 const W=390,H=390*2242/968,Y=390*1862/968;
@@ -8645,6 +8756,839 @@ const composePanel=(()=>{
  return {paint,move,reset,decision,manual,waveFrame,example(fn){example=fn},add,afterStop(d){
   if(owner===d&&d.review&&!example)move(false)
  }}
+})();
+
+// Load one public asset on demand. The phone and pending draft stay mounted.
+(()=>{
+ const catalog=[
+ {
+  "id": "requirements",
+  "title": "עץ הדרישות",
+  "sub": "Requirements · התקדמות, איכות וסדרי עדיפויות",
+  "path": "Genie-Requirements.html",
+  "icon": "tree",
+  "category": "main",
+  "downloads": [
+   "Genie-Requirements.md",
+   "Genie-Requirements.json"
+  ]
+ },
+ {
+  "id": "vision",
+  "title": "חזון המוצר",
+  "sub": "Vision · הרעיונות הבאים של ג׳יני",
+  "path": "vision.html",
+  "icon": "star",
+  "category": "main",
+  "downloads": [
+   "VISION.md"
+  ]
+ },
+ {
+  "id": "capabilities",
+  "title": "מפת היכולות",
+  "sub": "חיפוש פעולות, דוגמאות והשוואה לעוזרים אחרים",
+  "path": "capabilities.html",
+  "icon": "map",
+  "category": "main"
+ },
+ {
+  "id": "replay",
+  "title": "Compose Replay",
+  "sub": "מעקב אחר הכתבה, תיקונים והגרסה הסופית",
+  "path": "compose.html",
+  "icon": "replay",
+  "category": "main"
+ },
+ {
+  "id": "window",
+  "title": "Genie Compose",
+  "sub": "סרטון · חלון הכתיבה המורחב",
+  "path": "library/Genie-Compose.mp4",
+  "icon": "play",
+  "category": "main"
+ },
+ {
+  "id": "benchmark",
+  "title": "מדדי השיחות",
+  "sub": "Realtime 2.1 · בדיקות קול, דיוק וזמני תגובה",
+  "path": "Genie-Realtime-Benchmark.html",
+  "icon": "chart",
+  "category": "main"
+ },
+ {
+  "id": "review",
+  "title": "תיבת המשוב לדוגמה",
+  "sub": "קיבוץ בקשות לפי נושא ומספר בודקים",
+  "path": "review.html",
+  "icon": "map",
+  "category": "main"
+ },
+ {
+  "id": "live-drift",
+  "title": "נימה · גחליליות",
+  "sub": "תנועה רכה עם ניצוצות",
+  "path": "Nima-Drift.html",
+  "icon": "wave",
+  "category": "design"
+ },
+ {
+  "id": "live-stream",
+  "title": "נימה · זרימה",
+  "sub": "גלי קול רציפים",
+  "path": "Nima-Stream.html",
+  "icon": "wave",
+  "category": "design"
+ },
+ {
+  "id": "live-flow",
+  "title": "נימה · אדוות חופשיות",
+  "sub": "תנועה מחוץ לגבולות הפס",
+  "path": "Nima-Flow.html",
+  "icon": "wave",
+  "category": "design"
+ },
+ {
+  "id": "live-live",
+  "title": "נימה · אדוות פנימיות",
+  "sub": "הדמיית דיבור ומענה בתוך הפס",
+  "path": "Nima-Live.html",
+  "icon": "wave",
+  "category": "design"
+ },
+ {
+  "id": "adva-opal",
+  "title": "אדווה · אופל",
+  "sub": "זכוכית חלבית · שקופה ועדינה · סאטן · הגל הקודם",
+  "path": "library/adva-opal.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "adva-flow",
+  "title": "אדווה · מקצה לקצה",
+  "sub": "מקצה לקצה · שקטה · זכוכית · אופק · מקורית",
+  "path": "library/adva-flow.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "home-voice",
+  "title": "קונספטים למסך הבית",
+  "sub": "אדווה · פרפר · פיפ · שבתאי",
+  "path": "library/home-voice.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "nima",
+  "title": "נימה · קו אור",
+  "sub": "הדגמה אינטראקטיבית",
+  "path": "library/nima.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "nima-free",
+  "title": "נימה · תנועה חופשית",
+  "sub": "הדגמה אינטראקטיבית",
+  "path": "library/nima-free.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "nima-stream",
+  "title": "נימה · זרימה רציפה",
+  "sub": "הדגמה אינטראקטיבית",
+  "path": "library/nima-stream.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "nima-drift",
+  "title": "נימה · ריחוף",
+  "sub": "הדגמה אינטראקטיבית",
+  "path": "library/nima-drift.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "report-compose-window-final",
+  "title": "Compose Window Final",
+  "sub": "6 תרחישים · 8 תורות דיבור",
+  "path": "library/compose-window-final.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-streaming-default",
+  "title": "Streaming Default",
+  "sub": "15 תרחישים · 17 תורות דיבור",
+  "path": "library/streaming-default.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-genie-dictation",
+  "title": "Genie Dictation",
+  "sub": "22 תרחישים · 28 תורות דיבור",
+  "path": "library/genie-dictation.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-realtime-21-baseline",
+  "title": "Realtime 2.1 Baseline",
+  "sub": "68 תרחישים · 87 תורות דיבור",
+  "path": "Genie-Realtime-Benchmark.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-writing-release",
+  "title": "Writing Release",
+  "sub": "16 תרחישים · 20 תורות דיבור",
+  "path": "library/writing-release.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-window",
+  "title": "Compose Window",
+  "sub": "6 תרחישים · 8 תורות דיבור",
+  "path": "library/compose-window.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-bilingual",
+  "title": "Compose Bilingual",
+  "sub": "93 תרחישים · 116 תורות דיבור",
+  "path": "library/compose-bilingual.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-integrated",
+  "title": "Compose Integrated",
+  "sub": "93 תרחישים · 116 תורות דיבור",
+  "path": "library/compose-integrated.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-locale",
+  "title": "Compose Locale",
+  "sub": "93 תרחישים · 116 תורות דיבור",
+  "path": "library/compose-locale.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-recheck",
+  "title": "Compose Recheck",
+  "sub": "91 תרחישים · 114 תורות דיבור",
+  "path": "library/compose-recheck.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-polish",
+  "title": "Compose Polish",
+  "sub": "91 תרחישים · 114 תורות דיבור",
+  "path": "library/compose-polish.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-guarded",
+  "title": "Compose Guarded",
+  "sub": "26 תרחישים · 38 תורות דיבור",
+  "path": "library/compose-guarded.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-fidelity",
+  "title": "Compose Fidelity",
+  "sub": "91 תרחישים · 114 תורות דיבור",
+  "path": "library/compose-fidelity.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-reference",
+  "title": "Compose Reference",
+  "sub": "91 תרחישים · 114 תורות דיבור",
+  "path": "library/compose-reference.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-colors-stress",
+  "title": "Colors Stress",
+  "sub": "10 תרחישים · 12 תורות דיבור",
+  "path": "library/colors-stress.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-colors-check",
+  "title": "Colors Check",
+  "sub": "8 תרחישים · 9 תורות דיבור",
+  "path": "library/colors-check.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "play-genie-compose",
+  "title": "חלון הכתיבה",
+  "sub": "Genie Compose · 0:18",
+  "path": "library/Genie-Compose.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-live-dictation",
+  "title": "הכתבה ותיקון בקול",
+  "sub": "Genie Live Dictation · 0:16",
+  "path": "library/Genie-Live-Dictation.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-live",
+  "title": "שיחה חיה עם ג׳יני",
+  "sub": "Genie Live · 0:15",
+  "path": "library/Genie-Live.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-expand",
+  "title": "פתיחת כרטיסים",
+  "sub": "Genie Expand · 0:10",
+  "path": "library/Genie-Expand.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-widgets",
+  "title": "הווידג׳טים של ג׳יני",
+  "sub": "Genie Widgets · 0:16",
+  "path": "library/Genie-Widgets.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-alarm-dials",
+  "title": "גלגלי השעון המעורר",
+  "sub": "Genie Alarm Dials · 0:09",
+  "path": "library/Genie-Alarm-Dials.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-edge",
+  "title": "כרטיס מקצה לקצה",
+  "sub": "Genie Edge · 0:04",
+  "path": "library/Genie-Edge.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-opal",
+  "title": "כרטיס אופל",
+  "sub": "Genie Opal · 0:04",
+  "path": "library/Genie-Opal.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-ginie-floating",
+  "title": "פעולות צפות",
+  "sub": "Ginie Floating · 0:17",
+  "path": "library/Ginie-Floating.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-ginie-waves",
+  "title": "גלי הקול",
+  "sub": "Ginie Waves · 0:12",
+  "path": "library/Ginie-Waves.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-messages",
+  "title": "הודעות",
+  "sub": "Nima Messages · 0:09",
+  "path": "library/Nima-Messages.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-wishes",
+  "title": "משאלות",
+  "sub": "Nima Wishes · 0:17",
+  "path": "library/Nima-Wishes.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-dock",
+  "title": "סרגל הניווט",
+  "sub": "Nima Dock · 0:12",
+  "path": "library/Nima-Dock.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-duplex",
+  "title": "שני קולות במקביל",
+  "sub": "Nima Duplex · 0:13",
+  "path": "library/Nima-Duplex.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-smooth",
+  "title": "תנועה חלקה",
+  "sub": "Nima Smooth · 0:13",
+  "path": "library/Nima-Smooth.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-smooth-compare",
+  "title": "השוואת תנועה",
+  "sub": "Nima Smooth Compare · 0:13",
+  "path": "library/Nima-Smooth-Compare.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-flow",
+  "title": "אדוות חופשיות",
+  "sub": "Nima Flow · 0:13",
+  "path": "library/Nima-Flow.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-ripples",
+  "title": "אדוות פנימיות",
+  "sub": "Nima Ripples · 0:13",
+  "path": "library/Nima-Ripples.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-drift",
+  "title": "ריחוף",
+  "sub": "Nima Drift · 0:12",
+  "path": "library/Nima-Drift.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-drift-compare",
+  "title": "השוואת ריחוף",
+  "sub": "Nima Drift Compare · 0:12",
+  "path": "library/Nima-Drift-Compare.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-drift-silent",
+  "title": "ריחוף שקט",
+  "sub": "Nima Drift Silent · 0:12",
+  "path": "library/Nima-Drift-Silent.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-stream",
+  "title": "זרימה",
+  "sub": "Nima Stream · 0:12",
+  "path": "library/Nima-Stream.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-silent",
+  "title": "קו אור שקט",
+  "sub": "Nima Silent · 0:13",
+  "path": "library/Nima-Silent.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima",
+  "title": "נימה",
+  "sub": "Nima · 0:11",
+  "path": "library/Nima.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-adva-flow",
+  "title": "אדווה רחבה",
+  "sub": "Adva Flow · 0:14",
+  "path": "library/Adva-Flow.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-adva-opal",
+  "title": "אדווה מזכוכית",
+  "sub": "Adva Opal · 0:14",
+  "path": "library/Adva-Opal.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-adva-variations",
+  "title": "גרסאות אדווה",
+  "sub": "Adva Variations · 0:09",
+  "path": "library/Adva-Variations.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-adva",
+  "title": "אדווה",
+  "sub": "Adva · 0:11",
+  "path": "library/Adva.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-compare",
+  "title": "השוואת הקונספטים",
+  "sub": "Compare · 0:11",
+  "path": "library/Compare.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-replay-checkpoint",
+  "title": "נקודת בדיקה",
+  "sub": "Genie Replay Checkpoint · תמונה",
+  "path": "library/Genie-Replay-Checkpoint.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-smart-writing",
+  "title": "כתיבה חכמה",
+  "sub": "Genie Smart Writing · תמונה",
+  "path": "library/Genie-Smart-Writing.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-streaming-preview",
+  "title": "תמלול בזמן אמת",
+  "sub": "Genie Streaming Preview · תמונה",
+  "path": "library/Genie-Streaming-Preview.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-three-colors",
+  "title": "צבעי ההכתבה",
+  "sub": "Genie Three Colors · תמונה",
+  "path": "library/Genie-Three-Colors.jpg",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-three-widgets",
+  "title": "שלושה ווידג׳טים",
+  "sub": "Genie Three Widgets · תמונה",
+  "path": "library/Genie-Three-Widgets.jpg",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-expand",
+  "title": "כרטיסים מורחבים",
+  "sub": "Genie Expand · תמונה",
+  "path": "library/Genie-Expand.jpg",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-alarm",
+  "title": "שעון מעורר",
+  "sub": "Genie Alarm · תמונה",
+  "path": "library/Genie-Alarm.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-edge",
+  "title": "כרטיס מלא",
+  "sub": "Genie Edge · תמונה",
+  "path": "library/Genie-Edge.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-opal",
+  "title": "מראה אופל",
+  "sub": "Genie Opal · תמונה",
+  "path": "library/Genie-Opal.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-ginie-actions",
+  "title": "פעולות מהירות",
+  "sub": "Ginie Actions · תמונה",
+  "path": "library/Ginie-Actions.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-nima-fill-lines",
+  "title": "מילוי וקווי מתאר",
+  "sub": "Nima Fill Lines · תמונה",
+  "path": "library/Nima-Fill-Lines.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-nima-stream",
+  "title": "זרימה",
+  "sub": "Nima Stream · תמונה",
+  "path": "library/Nima-Stream.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-nima",
+  "title": "נימה",
+  "sub": "Nima · תמונה",
+  "path": "library/Nima.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-adva-flow-home",
+  "title": "אדווה רחבה במסך הבית",
+  "sub": "Adva Flow Home · תמונה",
+  "path": "library/Adva-Flow-Home.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-adva-home",
+  "title": "אדווה במסך הבית",
+  "sub": "Adva Home · תמונה",
+  "path": "library/Adva-Home.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-adva-opal",
+  "title": "אדווה מזכוכית",
+  "sub": "Adva Opal · תמונה",
+  "path": "library/Adva-Opal.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-adva-variations",
+  "title": "גרסאות אדווה",
+  "sub": "Adva Variations · תמונה",
+  "path": "library/Adva-Variations.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-adva",
+  "title": "אדווה",
+  "sub": "Adva · תמונה",
+  "path": "library/Adva.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-concepts",
+  "title": "קונספטים למסך הבית",
+  "sub": "Concepts · תמונה",
+  "path": "library/Concepts.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-opal",
+  "title": "השראת האופל",
+  "sub": "Opal · תמונה",
+  "path": "library/Opal.png",
+  "icon": "image",
+  "category": "media"
+ }
+]
+;
+ const privatePages=[];
+ const list=by('libList'),library=by('library'),trigger=by('more'),tabs=by('libTabs');
+ const query=by('libQuery'),back=by('libBack'),view=by('libViewer'),home=by('libHome');
+ const title=by('libraryTitle'),files=by('libFiles'),pop=by('libOpen');
+ const shapes={
+  tree:'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4m-6 4v-4h12v4',
+  star:'m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z',
+  map:'m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16',
+  replay:'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2',
+  chart:'M4 20V9m5 11V4m6 16v-7m5 7V7',
+  play:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM10 8l6 4-6 4z',
+  wave:'M2 12h2M7 7v10M12 3v18M17 7v10M20 12h2',
+  image:'M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM3 16l6-6 5 5 3-3 4 4M15 8h.01',
+  spark:'M2 14c5 0 5-10 10-10s5 10 10 10M2 10c5 0 5 10 10 10s5-10 10-10',
+  lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
+  next:'m14 6-6 6 6 6',external:'M6 18 18 6M8 6h10v10'
+ };
+ function svg(name){return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+shapes[name]+'"/></svg>'}
+ const base=location.protocol==='file:'&&privatePages.length?'./web/':'./';
+ const pages=[...catalog,...privatePages];
+ let section='main',current,scroll=0,returnTo;
+ const button=key=>[...tabs.children].find(b=>b.dataset.page===key);
+ function render(){
+  const key=query.value.trim().toLowerCase(),seen=new Set();
+  for(const t of tabs.children)t.setAttribute('aria-pressed',String(!key&&t.dataset.page===section));
+  list.replaceChildren();
+  for(const item of pages){
+   const local=item.category==='local';
+   if(key?![item.title,item.sub,item.id,item.path].join(' ').toLowerCase().includes(key):local?section!=='main':item.category!==section)continue;
+   if(seen.has(item.path))continue;
+   seen.add(item.path);
+   if(local&&item===privatePages[0]&&!key)list.append(node('h3','','במחשב הזה בלבד'));
+   if(item.id==='image-genie-replay-checkpoint'&&!key)list.append(node('h3','','תמונות'));
+   const link=node('a','libItem');link.dataset.slug=item.id;link.dataset.symbol=item.icon;
+   if(local){link.href=item.path;link.target='_blank';link.rel='noopener noreferrer'}
+   else link.href=base+item.path;
+   const art=node('span','libIcon');art.innerHTML=svg(item.icon);
+   const copy=node('span'),name=node('strong','',item.title),desc=node('small','',item.sub);
+   name.dir=desc.dir='auto';copy.append(name,desc);
+   link.append(art,copy);link.insertAdjacentHTML('beforeend',svg(local?'external':'next'));
+   list.append(link)
+  }
+  if(!seen.size)list.append(node('p','','לא נמצאו תוצאות. אפשר לנסות מילה אחרת.'));
+  list.scrollTop=0
+ }
+ function release(){
+  const video=view.querySelector('video');
+  if(video){video.pause();video.removeAttribute('src');video.load()}
+  view.replaceChildren();files.replaceChildren();current=null
+ }
+ function show(item){
+  if(item===current)return;
+  release();current=item;
+  home.hidden=by('libLogo').hidden=true;view.hidden=back.hidden=pop.hidden=false;
+  title.textContent=item.title;library.dataset.view=item.id;
+  pop.href=base+item.path;
+  for(const file of item.downloads||[]){
+   const a=node('a','',file.split('.').pop().toUpperCase());a.href=base+file;a.download=file;files.append(a)
+  }
+  const tag=item.icon==='play'?'video':item.icon==='image'?'img':'iframe';
+  const media=node(tag);
+  if(tag==='video'){media.controls=true;media.playsInline=true;media.preload='metadata'}
+  if(tag==='img')media.alt=item.title;
+  if(tag==='iframe'){
+   media.title=item.title;
+   media.addEventListener('load',()=>{
+    const doc=media.contentDocument;if(!doc)return;
+    // Keep navigation within each report out of the phone's back stack.
+    doc.addEventListener('click',e=>{
+     const a=e.target.closest('a');if(!a||e.ctrlKey||e.metaKey||e.button!==0)return;
+     const href=a.getAttribute('href')||'';
+     if(href.startsWith('#')&&doc.getElementById(href.slice(1))){
+      e.preventDefault();doc.getElementById(href.slice(1)).scrollIntoView({block:'start'});return
+     }
+     if(a.target==='_blank'||a.hasAttribute('download'))return;
+     const next=catalog.find(c=>new URL(base+c.path,location.href).href===a.href);
+     if(next){e.preventDefault();navigate(next.id,true);return}
+     if(a.origin!==location.origin){a.target='_blank';a.rel='noopener noreferrer'}
+     else if(a.pathname.endsWith('/')||a.pathname.endsWith('/index.html')){e.preventDefault();leave(true)}
+    });
+    doc.addEventListener('keydown',escape)
+   })
+  }
+  media.src=pop.href;view.append(media);back.focus({preventScroll:true})
+ }
+ function showList(){
+  const last=current?.id;
+  release();delete library.dataset.view;
+  view.hidden=back.hidden=pop.hidden=true;home.hidden=by('libLogo').hidden=false;
+  title.textContent='ספריית ג׳יני';render();list.scrollTop=scroll;
+  const target=list.querySelector('[data-slug="'+last+'"]')||by('libClose');
+  target.focus({preventScroll:true})
+ }
+ function sync(){
+  const [root,slug]=location.hash.slice(1).split('/');
+  if(root!=='more'){
+   if(library.open){
+    release();library.close();trigger.setAttribute('aria-expanded','false');
+    if(returnTo?.isConnected)returnTo.focus({preventScroll:true});
+    query.value='';scroll=0
+   }
+   return
+  }
+  const item=catalog.find(it=>it.id===slug);
+  if(!library.open){
+   returnTo=document.activeElement;library.showModal();trigger.setAttribute('aria-expanded','true');
+   section=item?.category||'main'
+  }
+  if(item)show(item);
+  else{section=button(slug)?slug:'main';showList()}
+ }
+ function navigate(slug,replace=false){
+  const prev=history.state?.libraryDepth||0;
+  const next=slug?'#more/'+slug:'#more';
+  history[replace?'replaceState':'pushState']({libraryDepth:prev+(replace?0:1)},'',next);
+  sync()
+ }
+ function leave(close){
+  const depth=history.state?.libraryDepth||0;
+  if(depth&&(close||!current||depth===2))return history.go(close?-depth:-1);
+  if(current&&!close)return navigate(section,true);
+  history.replaceState(null,'',location.pathname+location.search);sync()
+ }
+ function escape(e){
+  if(!library.open||e.key!=='Escape'||e.defaultPrevented)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!current&&query.value){query.value='';render();return}
+  leave(false)
+ }
+ trigger.onclick=()=>navigate('');
+ by('libClose').onclick=()=>leave(true);back.onclick=()=>leave(false);
+ library.oncancel=e=>{e.preventDefault();leave(false)};
+ library.addEventListener('click',e=>{
+  if(e.target!==library)return;
+  const r=library.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)leave(true)
+ });
+ window.addEventListener('keydown',escape,true);
+ tabs.onclick=e=>{
+  const tab=e.target.closest('button');if(!tab)return;
+  query.value='';scroll=0;navigate(tab.dataset.page,true);tab.focus({preventScroll:true})
+ };
+ query.oninput=render;
+ list.onclick=e=>{
+  const link=e.target.closest('a');if(!link||link.target||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
+  e.preventDefault();scroll=list.scrollTop;
+  // A shared link may start at More with no previous phone entry.
+  if(!history.state?.libraryDepth){
+   history.replaceState(null,'',location.pathname+location.search);
+   history.pushState({libraryDepth:1},'','#more/'+section)
+  }
+  navigate(link.dataset.slug)
+ };
+ window.addEventListener('popstate',sync);
+ sync()
 })();
 
 })();

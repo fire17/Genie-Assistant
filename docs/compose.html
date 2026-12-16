@@ -74,7 +74,7 @@ audio{max-width:100%;height:38px;margin-top:10px;display:block}
 @media(max-width:470px){.brand span{display:none}.legend{gap:9px}.legend small{font-size:12px}.brand svg{width:27px}header{gap:6px}.turns{padding:8px}}
 </style>
 </head><body>
-<header><a href="./?view=dictate">לפתיחת ג׳יני</a><div class="brand" dir="ltr"><svg viewBox="0 0 52 32" fill="none" aria-hidden="true"><defs><linearGradient id="opal"><stop stop-color="#72fff1"/><stop offset=".6" stop-color="#d4b6ff"/><stop offset="1" stop-color="#ffc39d"/></linearGradient></defs><g stroke="url(#opal)" stroke-width="2.6" stroke-linecap="round"><path d="M2 16C14 16 13 2 20 3S31 30 37 29 42 16 50 16"/><path opacity=".75" d="M2 16C12 16 15 24 20 23S29 7 35 8 43 16 50 16"/></g></svg><b>Genie</b><span>Compose Replay</span></div></header>
+<header><a href="./?view=dictate" target="_top">לפתיחת ג׳יני</a><div class="brand" dir="ltr"><svg viewBox="0 0 52 32" fill="none" aria-hidden="true"><defs><linearGradient id="opal"><stop stop-color="#72fff1"/><stop offset=".6" stop-color="#d4b6ff"/><stop offset="1" stop-color="#ffc39d"/></linearGradient></defs><g stroke="url(#opal)" stroke-width="2.6" stroke-linecap="round"><path d="M2 16C14 16 13 2 20 3S31 30 37 29 42 16 50 16"/><path opacity=".75" d="M2 16C12 16 15 24 20 23S29 7 35 8 43 16 50 16"/></g></svg><b>Genie</b><span>Compose Replay</span></div></header>
 <main><aside><div class="row"><h2>Compose Replay</h2><button id="sync" hidden>רענון</button></div><div id="list"></div><p>כל הטקסטים וקטעי הקול בדוגמה סינתטיים. ההשוואה בוצעה באמצעות APIPlan מול Realtime 2.1.</p></aside><section id="view"></section></main>
 <div id="notice" role="status" hidden></div>
 <script>
@@ -345,4 +345,4 @@ async function load(id){
 }
 $('sync').onclick=()=>{if(!busy)load(selected)};
 load(location.search.includes('example')?'example':'');
-</script></body></html>
+</script><script>if(self===top){const bar=document.createElement('div');bar.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:10px 4%;font:500 14px/1.5 system-ui;background:#101728;color:#adf6eb;direction:ltr;border-bottom:1px solid #cde4ff25';bar.innerHTML='<a style="color:inherit;text-decoration:none" href="./#more/main">← More</a><a style="color:#e8edff;text-decoration:none" href="./">Genie ↗</a>';document.body.prepend(bar)}</script></body></html>

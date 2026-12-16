@@ -1,10 +1,16 @@
 # Genie Assistant
 
-[Open the phone](https://assistant.akeyo.io/) · [Compose Replay](https://assistant.akeyo.io/compose.html) · [Requirements](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
+[Open the phone](https://assistant.akeyo.io/) · [More](https://assistant.akeyo.io/#more) · [Compose Replay](https://assistant.akeyo.io/compose.html) · [Requirements](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
 Tap the glowing line to play or stop a sample conversation. Explore messages, projects, wishes and calls. Try an [alarm](https://assistant.akeyo.io/?view=alarm), [calendar](https://assistant.akeyo.io/?view=agenda), [timer](https://assistant.akeyo.io/?view=timer) or [settings](https://assistant.akeyo.io/?view=settings). Pull up from a compact card for more controls.
 
 The public Pages build is a static preview of the Hebrew-first phone interface. Its chat data and Compose Replay example are for demonstration. Demo messages stay in the browser. Voice notes use the browser microphone only on request. Weather searches contact Open-Meteo. The local Realtime service, hotword listener, personal recordings, private traces, credentials and owner inbox are outside this release. No remote computer connection is enabled.
+
+## Browse the library
+
+Open **More** next to **מראה** to browse the [requirements tree](https://assistant.akeyo.io/#more/requirements), [vision](https://assistant.akeyo.io/#more/vision), [capabilities](https://assistant.akeyo.io/#more/capabilities), [Compose Replay](https://assistant.akeyo.io/#more/replay) and [review inbox example](https://assistant.akeyo.io/#more/review). Search across interactive designs, benchmark reports and media. **More** in the viewer returns to the list. **×** takes you back to the phone with your current draft.
+
+The [benchmark archive](https://assistant.akeyo.io/#more/tests) contains dated runs on synthetic inputs. Each report describes its own build and scenario set. Browser playback uses MP3 copies of the synthetic prompts and model responses. The original evaluation used WAV files. The gallery shows the design history, including earlier versions of the interface.
 
 ## Run the preview
 
@@ -27,5 +33,16 @@ For each request, update the [source](requirements.json) using the [maintenance 
 python3 scripts/requirements.py
 python3 scripts/requirements.py --check
 ```
+
+## Maintain the library
+
+List each public destination in [the catalog](src/chat/library.json). Keep static content under `docs/` and include only reviewed examples and media. A public build must never contain the owner service, recordings, actual submissions or credentials. Run the following checks after rebuilding the phone.
+
+```sh
+node scripts/library.cjs
+node scripts/navigation.cjs http://127.0.0.1:8080/
+```
+
+The browser check uses Playwright Core with Chromium and a running preview. It opens a fresh profile without requesting microphone access.
 
 The repository check detects stale generated views, duplicate IDs, invalid progress values and mismatches between the vision bullets and the backlog.

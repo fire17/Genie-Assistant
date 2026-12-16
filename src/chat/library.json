@@ -1,0 +1,673 @@
+[
+ {
+  "id": "requirements",
+  "title": "עץ הדרישות",
+  "sub": "Requirements · התקדמות, איכות וסדרי עדיפויות",
+  "path": "Genie-Requirements.html",
+  "icon": "tree",
+  "category": "main",
+  "downloads": [
+   "Genie-Requirements.md",
+   "Genie-Requirements.json"
+  ]
+ },
+ {
+  "id": "vision",
+  "title": "חזון המוצר",
+  "sub": "Vision · הרעיונות הבאים של ג׳יני",
+  "path": "vision.html",
+  "icon": "star",
+  "category": "main",
+  "downloads": [
+   "VISION.md"
+  ]
+ },
+ {
+  "id": "capabilities",
+  "title": "מפת היכולות",
+  "sub": "חיפוש פעולות, דוגמאות והשוואה לעוזרים אחרים",
+  "path": "capabilities.html",
+  "icon": "map",
+  "category": "main"
+ },
+ {
+  "id": "replay",
+  "title": "Compose Replay",
+  "sub": "מעקב אחר הכתבה, תיקונים והגרסה הסופית",
+  "path": "compose.html",
+  "icon": "replay",
+  "category": "main"
+ },
+ {
+  "id": "window",
+  "title": "Genie Compose",
+  "sub": "סרטון · חלון הכתיבה המורחב",
+  "path": "library/Genie-Compose.mp4",
+  "icon": "play",
+  "category": "main"
+ },
+ {
+  "id": "benchmark",
+  "title": "מדדי השיחות",
+  "sub": "Realtime 2.1 · בדיקות קול, דיוק וזמני תגובה",
+  "path": "Genie-Realtime-Benchmark.html",
+  "icon": "chart",
+  "category": "main"
+ },
+ {
+  "id": "review",
+  "title": "תיבת המשוב לדוגמה",
+  "sub": "קיבוץ בקשות לפי נושא ומספר בודקים",
+  "path": "review.html",
+  "icon": "map",
+  "category": "main"
+ },
+ {
+  "id": "live-drift",
+  "title": "נימה · גחליליות",
+  "sub": "תנועה רכה עם ניצוצות",
+  "path": "Nima-Drift.html",
+  "icon": "wave",
+  "category": "design"
+ },
+ {
+  "id": "live-stream",
+  "title": "נימה · זרימה",
+  "sub": "גלי קול רציפים",
+  "path": "Nima-Stream.html",
+  "icon": "wave",
+  "category": "design"
+ },
+ {
+  "id": "live-flow",
+  "title": "נימה · אדוות חופשיות",
+  "sub": "תנועה מחוץ לגבולות הפס",
+  "path": "Nima-Flow.html",
+  "icon": "wave",
+  "category": "design"
+ },
+ {
+  "id": "live-live",
+  "title": "נימה · אדוות פנימיות",
+  "sub": "הדמיית דיבור ומענה בתוך הפס",
+  "path": "Nima-Live.html",
+  "icon": "wave",
+  "category": "design"
+ },
+ {
+  "id": "adva-opal",
+  "title": "אדווה · אופל",
+  "sub": "זכוכית חלבית · שקופה ועדינה · סאטן · הגל הקודם",
+  "path": "library/adva-opal.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "adva-flow",
+  "title": "אדווה · מקצה לקצה",
+  "sub": "מקצה לקצה · שקטה · זכוכית · אופק · מקורית",
+  "path": "library/adva-flow.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "home-voice",
+  "title": "קונספטים למסך הבית",
+  "sub": "אדווה · פרפר · פיפ · שבתאי",
+  "path": "library/home-voice.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "nima",
+  "title": "נימה · קו אור",
+  "sub": "הדגמה אינטראקטיבית",
+  "path": "library/nima.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "nima-free",
+  "title": "נימה · תנועה חופשית",
+  "sub": "הדגמה אינטראקטיבית",
+  "path": "library/nima-free.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "nima-stream",
+  "title": "נימה · זרימה רציפה",
+  "sub": "הדגמה אינטראקטיבית",
+  "path": "library/nima-stream.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "nima-drift",
+  "title": "נימה · ריחוף",
+  "sub": "הדגמה אינטראקטיבית",
+  "path": "library/nima-drift.html",
+  "icon": "spark",
+  "category": "design"
+ },
+ {
+  "id": "report-compose-window-final",
+  "title": "Compose Window Final",
+  "sub": "6 תרחישים · 8 תורות דיבור",
+  "path": "library/compose-window-final.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-streaming-default",
+  "title": "Streaming Default",
+  "sub": "15 תרחישים · 17 תורות דיבור",
+  "path": "library/streaming-default.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-genie-dictation",
+  "title": "Genie Dictation",
+  "sub": "22 תרחישים · 28 תורות דיבור",
+  "path": "library/genie-dictation.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-realtime-21-baseline",
+  "title": "Realtime 2.1 Baseline",
+  "sub": "68 תרחישים · 87 תורות דיבור",
+  "path": "Genie-Realtime-Benchmark.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-writing-release",
+  "title": "Writing Release",
+  "sub": "16 תרחישים · 20 תורות דיבור",
+  "path": "library/writing-release.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-window",
+  "title": "Compose Window",
+  "sub": "6 תרחישים · 8 תורות דיבור",
+  "path": "library/compose-window.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-bilingual",
+  "title": "Compose Bilingual",
+  "sub": "93 תרחישים · 116 תורות דיבור",
+  "path": "library/compose-bilingual.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-integrated",
+  "title": "Compose Integrated",
+  "sub": "93 תרחישים · 116 תורות דיבור",
+  "path": "library/compose-integrated.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-locale",
+  "title": "Compose Locale",
+  "sub": "93 תרחישים · 116 תורות דיבור",
+  "path": "library/compose-locale.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-recheck",
+  "title": "Compose Recheck",
+  "sub": "91 תרחישים · 114 תורות דיבור",
+  "path": "library/compose-recheck.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-polish",
+  "title": "Compose Polish",
+  "sub": "91 תרחישים · 114 תורות דיבור",
+  "path": "library/compose-polish.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-guarded",
+  "title": "Compose Guarded",
+  "sub": "26 תרחישים · 38 תורות דיבור",
+  "path": "library/compose-guarded.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-fidelity",
+  "title": "Compose Fidelity",
+  "sub": "91 תרחישים · 114 תורות דיבור",
+  "path": "library/compose-fidelity.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-compose-reference",
+  "title": "Compose Reference",
+  "sub": "91 תרחישים · 114 תורות דיבור",
+  "path": "library/compose-reference.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-colors-stress",
+  "title": "Colors Stress",
+  "sub": "10 תרחישים · 12 תורות דיבור",
+  "path": "library/colors-stress.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "report-colors-check",
+  "title": "Colors Check",
+  "sub": "8 תרחישים · 9 תורות דיבור",
+  "path": "library/colors-check.html",
+  "icon": "chart",
+  "category": "tests"
+ },
+ {
+  "id": "play-genie-compose",
+  "title": "חלון הכתיבה",
+  "sub": "Genie Compose · 0:18",
+  "path": "library/Genie-Compose.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-live-dictation",
+  "title": "הכתבה ותיקון בקול",
+  "sub": "Genie Live Dictation · 0:16",
+  "path": "library/Genie-Live-Dictation.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-live",
+  "title": "שיחה חיה עם ג׳יני",
+  "sub": "Genie Live · 0:15",
+  "path": "library/Genie-Live.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-expand",
+  "title": "פתיחת כרטיסים",
+  "sub": "Genie Expand · 0:10",
+  "path": "library/Genie-Expand.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-widgets",
+  "title": "הווידג׳טים של ג׳יני",
+  "sub": "Genie Widgets · 0:16",
+  "path": "library/Genie-Widgets.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-alarm-dials",
+  "title": "גלגלי השעון המעורר",
+  "sub": "Genie Alarm Dials · 0:09",
+  "path": "library/Genie-Alarm-Dials.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-edge",
+  "title": "כרטיס מקצה לקצה",
+  "sub": "Genie Edge · 0:04",
+  "path": "library/Genie-Edge.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-genie-opal",
+  "title": "כרטיס אופל",
+  "sub": "Genie Opal · 0:04",
+  "path": "library/Genie-Opal.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-ginie-floating",
+  "title": "פעולות צפות",
+  "sub": "Ginie Floating · 0:17",
+  "path": "library/Ginie-Floating.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-ginie-waves",
+  "title": "גלי הקול",
+  "sub": "Ginie Waves · 0:12",
+  "path": "library/Ginie-Waves.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-messages",
+  "title": "הודעות",
+  "sub": "Nima Messages · 0:09",
+  "path": "library/Nima-Messages.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-wishes",
+  "title": "משאלות",
+  "sub": "Nima Wishes · 0:17",
+  "path": "library/Nima-Wishes.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-dock",
+  "title": "סרגל הניווט",
+  "sub": "Nima Dock · 0:12",
+  "path": "library/Nima-Dock.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-duplex",
+  "title": "שני קולות במקביל",
+  "sub": "Nima Duplex · 0:13",
+  "path": "library/Nima-Duplex.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-smooth",
+  "title": "תנועה חלקה",
+  "sub": "Nima Smooth · 0:13",
+  "path": "library/Nima-Smooth.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-smooth-compare",
+  "title": "השוואת תנועה",
+  "sub": "Nima Smooth Compare · 0:13",
+  "path": "library/Nima-Smooth-Compare.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-flow",
+  "title": "אדוות חופשיות",
+  "sub": "Nima Flow · 0:13",
+  "path": "library/Nima-Flow.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-ripples",
+  "title": "אדוות פנימיות",
+  "sub": "Nima Ripples · 0:13",
+  "path": "library/Nima-Ripples.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-drift",
+  "title": "ריחוף",
+  "sub": "Nima Drift · 0:12",
+  "path": "library/Nima-Drift.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-drift-compare",
+  "title": "השוואת ריחוף",
+  "sub": "Nima Drift Compare · 0:12",
+  "path": "library/Nima-Drift-Compare.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-drift-silent",
+  "title": "ריחוף שקט",
+  "sub": "Nima Drift Silent · 0:12",
+  "path": "library/Nima-Drift-Silent.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-stream",
+  "title": "זרימה",
+  "sub": "Nima Stream · 0:12",
+  "path": "library/Nima-Stream.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima-silent",
+  "title": "קו אור שקט",
+  "sub": "Nima Silent · 0:13",
+  "path": "library/Nima-Silent.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-nima",
+  "title": "נימה",
+  "sub": "Nima · 0:11",
+  "path": "library/Nima.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-adva-flow",
+  "title": "אדווה רחבה",
+  "sub": "Adva Flow · 0:14",
+  "path": "library/Adva-Flow.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-adva-opal",
+  "title": "אדווה מזכוכית",
+  "sub": "Adva Opal · 0:14",
+  "path": "library/Adva-Opal.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-adva-variations",
+  "title": "גרסאות אדווה",
+  "sub": "Adva Variations · 0:09",
+  "path": "library/Adva-Variations.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-adva",
+  "title": "אדווה",
+  "sub": "Adva · 0:11",
+  "path": "library/Adva.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "play-compare",
+  "title": "השוואת הקונספטים",
+  "sub": "Compare · 0:11",
+  "path": "library/Compare.mp4",
+  "icon": "play",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-replay-checkpoint",
+  "title": "נקודת בדיקה",
+  "sub": "Genie Replay Checkpoint · תמונה",
+  "path": "library/Genie-Replay-Checkpoint.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-smart-writing",
+  "title": "כתיבה חכמה",
+  "sub": "Genie Smart Writing · תמונה",
+  "path": "library/Genie-Smart-Writing.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-streaming-preview",
+  "title": "תמלול בזמן אמת",
+  "sub": "Genie Streaming Preview · תמונה",
+  "path": "library/Genie-Streaming-Preview.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-three-colors",
+  "title": "צבעי ההכתבה",
+  "sub": "Genie Three Colors · תמונה",
+  "path": "library/Genie-Three-Colors.jpg",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-three-widgets",
+  "title": "שלושה ווידג׳טים",
+  "sub": "Genie Three Widgets · תמונה",
+  "path": "library/Genie-Three-Widgets.jpg",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-expand",
+  "title": "כרטיסים מורחבים",
+  "sub": "Genie Expand · תמונה",
+  "path": "library/Genie-Expand.jpg",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-alarm",
+  "title": "שעון מעורר",
+  "sub": "Genie Alarm · תמונה",
+  "path": "library/Genie-Alarm.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-edge",
+  "title": "כרטיס מלא",
+  "sub": "Genie Edge · תמונה",
+  "path": "library/Genie-Edge.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-genie-opal",
+  "title": "מראה אופל",
+  "sub": "Genie Opal · תמונה",
+  "path": "library/Genie-Opal.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-ginie-actions",
+  "title": "פעולות מהירות",
+  "sub": "Ginie Actions · תמונה",
+  "path": "library/Ginie-Actions.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-nima-fill-lines",
+  "title": "מילוי וקווי מתאר",
+  "sub": "Nima Fill Lines · תמונה",
+  "path": "library/Nima-Fill-Lines.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-nima-stream",
+  "title": "זרימה",
+  "sub": "Nima Stream · תמונה",
+  "path": "library/Nima-Stream.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-nima",
+  "title": "נימה",
+  "sub": "Nima · תמונה",
+  "path": "library/Nima.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-adva-flow-home",
+  "title": "אדווה רחבה במסך הבית",
+  "sub": "Adva Flow Home · תמונה",
+  "path": "library/Adva-Flow-Home.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-adva-home",
+  "title": "אדווה במסך הבית",
+  "sub": "Adva Home · תמונה",
+  "path": "library/Adva-Home.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-adva-opal",
+  "title": "אדווה מזכוכית",
+  "sub": "Adva Opal · תמונה",
+  "path": "library/Adva-Opal.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-adva-variations",
+  "title": "גרסאות אדווה",
+  "sub": "Adva Variations · תמונה",
+  "path": "library/Adva-Variations.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-adva",
+  "title": "אדווה",
+  "sub": "Adva · תמונה",
+  "path": "library/Adva.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-concepts",
+  "title": "קונספטים למסך הבית",
+  "sub": "Concepts · תמונה",
+  "path": "library/Concepts.png",
+  "icon": "image",
+  "category": "media"
+ },
+ {
+  "id": "image-opal",
+  "title": "השראת האופל",
+  "sub": "Opal · תמונה",
+  "path": "library/Opal.png",
+  "icon": "image",
+  "category": "media"
+ }
+]

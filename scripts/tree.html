@@ -82,7 +82,7 @@ select{padding-right:7px}.subhead{margin:14px 0 24px}.subhead button{padding:5px
 <a class="brand" href="#top"><svg width="44" height="28" viewBox="0 0 50 30" fill="none" aria-hidden="true"><defs><linearGradient id="opal"><stop stop-color="#66ffef"/><stop offset=".5" stop-color="#a1bcff"/><stop offset="1" stop-color="#fface1"/></linearGradient></defs><g stroke="url(#opal)" stroke-linecap="round" stroke-width="2.4"><path d="M2 15C10 15 10 3 17 3S27 27 36 27S42 15 48 15"/><path opacity=".8" d="M2 15C10 15 12 22 18 22S28 8 35 8S42 15 48 15"/></g></svg>Genie</a>
 <span class="eyebrow">Product areas</span><nav aria-label="Areas"></nav>
 <div class="resources"></div></div></aside>
-<main id="top"><header>
+<main id="top"><a id="moreReturn" href="./#more" style="display:inline-block;margin-bottom:12px;color:#a5efdf">← Back to Genie</a><header>
 <div class="between"><div class="eyebrow">Product tracker</div><small id="date"></small></div>
 <div class="heading"><h1>Requirements</h1><div class="scope" role="group" aria-label="Scope">
 <button data-scope="current">Current</button><button data-scope="future">Future</button><button data-scope="all">All</button>
@@ -120,7 +120,8 @@ const rank=x=>'<span class="rank p'+x.priority+'" title="Priority and rank withi
 const rating=m=>m.started?m.yes+'/'+m.started+' good+':'Unrated';
 const check='<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 3.1 3.2L13 4.7"/></svg>';
 let scope='current',filter='all';
-const resources='<a href="https://assistant.akeyo.io/">Phone preview</a><a href="https://github.com/fire17/Genie-Assistant/blob/main/VISION.md">Vision</a><a href="./Genie-Requirements.md">Markdown checklist</a><a href="https://github.com/fire17/Genie-Assistant">GitHub</a>';
+if(self!==top)document.getElementById('moreReturn').remove();
+const resources='<a href="./#more">Genie</a><a href="./vision.html">Vision</a><a href="./Genie-Requirements.md" download>Markdown checklist</a><a href="./Genie-Requirements.json" download>JSON</a><a href="https://github.com/fire17/Genie-Assistant">GitHub</a>';
 $('.resources').innerHTML=$('.footer').innerHTML=resources;
 $('#date').textContent='Reviewed '+new Date(reviewed+'T12:00Z').toLocaleDateString('en-GB',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'});
 const scopes={current:areas.filter(a=>a.scope==='current'),future:areas.filter(a=>a.scope==='future'),all:areas};
