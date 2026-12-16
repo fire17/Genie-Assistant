@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 74/109 done · 92% complete · 71/108 good or verified
+**Current work** · 77/113 done · 92% complete · 74/112 good or verified
 
 **Future scope** · 19 requests
 
@@ -274,7 +274,7 @@ Rank 1 · P0 · 2/3 done · 85% complete · 2/3 good or verified
 Rank 2 · P0 · 3/4 done · 99% complete · 3/4 good or verified
 
 - [ ] **R077 · P1 · #3 · 95% · Needs testing** — Maintain a benchmark for every use of Realtime 2.1, with reusable scenarios for future models. Extend the suite with every relevant new ability or confirmed defect.
-  - The local suite has 95 scenarios and 119 turns. Two expanded-panel scenarios cover Hebrew streaming and English clarification. Validate another provider before claiming full portability.
+  - The local suite has 95 scenarios, 119 turns and 75 offline checks. A separate transcription benchmark uses pinned English and Hebrew audio. Validate another provider before claiming full portability.
 - [x] **R078 · P1 · #4 · 100% · Verified** — Check both the phone result and the spoken response. Include action parameters, language, permission boundaries, latency, overlap, initial preview, readback and editor correctness.
   - The suite checks phone effects, speech, timing and permission boundaries. Individual app failures remain visible separately.
 - [x] **R079 · P0 · #1 · 100% · Verified** — Use fixed synthetic audio for shareable runs. Keep personal cases private. Use APIPlan with the real provider, the same inputs and a controlled environment.
@@ -284,7 +284,7 @@ Rank 2 · P0 · 3/4 done · 99% complete · 3/4 good or verified
 
 ## Compose Replay and recursive improvement
 
-Rank 2 · P0 · 9/12 done · 96% complete · 9/12 good or verified
+Rank 2 · P0 · 12/16 done · 95% complete · 12/16 good or verified
 
 ### Capture
 
@@ -299,7 +299,7 @@ Rank 2 · P0 · 3/3 done · 100% complete · 3/3 good or verified
 
 ### Review on demand
 
-Rank 3 · P1 · 2/3 done · 95% complete · 2/3 good or verified
+Rank 4 · P1 · 2/3 done · 95% complete · 2/3 good or verified
 
 - [x] **R084 · P1 · #2 · 100% · Looks good** — Review when the owner chooses or asks. Use a capable reviewer such as Astra 6.3 medium, disclose the resolved model, and evaluate each step against what was knowable then.
   - On-demand review records the resolved reviewer. The available local route used Astra 6.2 medium.
@@ -324,6 +324,19 @@ Rank 1 · P0 · 4/6 done · 95% complete · 4/6 good or verified
   - The candidate is isolated and release remains advisory. No review changes the running editor automatically.
 - [ ] **R092 · P1 · #6 · 85% · Needs testing** — Retain human-readable observations, useful visual evidence and thoughtful proposals for future iterations. Include the user’s own ideas and agent suggestions. Avoid repetitive proposals and identify a test for each.
   - Replay, owner ideas, reviewer proposals and suggested tests exist. Improve duplicate detection across sources.
+
+### Original audio and transcription accuracy
+
+Rank 3 · P0 · 3/4 done · 91% complete · 3/4 good or verified
+
+- [x] **R110 · P0 · #1 · 100% · Verified** — Save a private WAV for every timed Compose voice turn. Match the recording, live caption, final transcript and edit to the same utterance.
+  - Three synthetic turns replayed as the correct sentences. Byte checks cover timing, late transcripts, interrupted archives and deletion. Old recordings need intact audio and trustworthy start and end times.
+- [x] **R111 · P1 · #4 · 100% · Verified** — Play, seek, slow down and download a clip beside the transcript. Let the owner mark exactly what was said independently of the edited or sent draft.
+  - Browser checks at 320–1240 px covered playback, saved comparisons and reference corrections. A download matched the stored audio digest.
+- [x] **R112 · P0 · #2 · 100% · Verified** — Replay the same audio against different transcribers. Score each verified utterance separately and catch regressions even when overall accuracy or the editing result improves.
+  - Three transcribers ran on synthetic English and Hebrew speech. A clarification succeeded despite a transcription error. The benchmark flags changed errors for inspection and withholds credit on ties.
+- [ ] **R113 · P1 · #3 · 65% · Needs a fix** — Track the observed recognition error on an unfinished English instruction, including homophones and numeric spelling.
+  - The synthetic replay reproduced a homophone error with the streaming transcriber. One alternative matched the expected words and another used a digit. Evaluate on more accents, languages and noise levels before changing the default.
 
 ## Beta feedback and supervision
 

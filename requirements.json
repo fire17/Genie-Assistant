@@ -773,7 +773,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The local suite has 95 scenarios and 119 turns. Two expanded-panel scenarios cover Hebrew streaming and English clarification. Validate another provider before claiming full portability."
+              "note": "The local suite has 95 scenarios, 119 turns and 75 offline checks. A separate transcription benchmark uses pinned English and Hebrew audio. Validate another provider before claiming full portability."
             },
             {
               "id": "R078",
@@ -921,6 +921,44 @@
               "quality": "test",
               "priority": 1,
               "note": "Replay, owner ideas, reviewer proposals and suggested tests exist. Improve duplicate detection across sources."
+            }
+          ]
+        },
+        {
+          "id": "G07-4",
+          "name": "Original audio and transcription accuracy",
+          "items": [
+            {
+              "id": "R110",
+              "request": "Save a private WAV for every timed Compose voice turn. Match the recording, live caption, final transcript and edit to the same utterance.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Three synthetic turns replayed as the correct sentences. Byte checks cover timing, late transcripts, interrupted archives and deletion. Old recordings need intact audio and trustworthy start and end times."
+            },
+            {
+              "id": "R111",
+              "request": "Play, seek, slow down and download a clip beside the transcript. Let the owner mark exactly what was said independently of the edited or sent draft.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Browser checks at 320–1240 px covered playback, saved comparisons and reference corrections. A download matched the stored audio digest."
+            },
+            {
+              "id": "R112",
+              "request": "Replay the same audio against different transcribers. Score each verified utterance separately and catch regressions even when overall accuracy or the editing result improves.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Three transcribers ran on synthetic English and Hebrew speech. A clarification succeeded despite a transcription error. The benchmark flags changed errors for inspection and withholds credit on ties."
+            },
+            {
+              "id": "R113",
+              "request": "Track the observed recognition error on an unfinished English instruction, including homophones and numeric spelling.",
+              "progress": 65,
+              "quality": "issue",
+              "priority": 1,
+              "note": "The synthetic replay reproduced a homophone error with the streaming transcriber. One alternative matched the expected words and another used a digit. Evaluate on more accents, languages and noise levels before changing the default."
             }
           ]
         }
