@@ -1,6 +1,6 @@
 """Ephemeral Android QA. A viewer can send bounded touches and mic frames only."""
 import asyncio, json, os, time, struct, io, contextlib, math
-from PIL import Image
+from PIL import Image, ImageChops
 from wire import Channel, bind, frame, packet, identity, until_one
 
 def gesture(data):
@@ -13,7 +13,7 @@ def gesture(data):
     if not ms:return ['tap',str(x),str(y)]
     return ['swipe',str(x),str(y),str(a),str(b),str(ms)]
 
-def jpg(raw):
+def display(raw):
     if raw[:4]==b'\x89PNG':
         im=Image.open(io.BytesIO(raw)).convert('RGB')
     else:
@@ -21,9 +21,18 @@ def jpg(raw):
         w,h,fmt=struct.unpack_from('<III',raw)
         if (w,h)!=(540,1170) or fmt not in (1,2):raise ValueError('orientation')
         im=Image.frombytes('RGBA',(w,h),raw[-w*h*4:]).convert('RGB')
+    return im.resize((432,936),Image.Resampling.BILINEAR)
+
+def delta(current,previous):
+    # Lossless change detection, independent JPEG rectangles, full frame on join.
+    box=ImageChops.difference(current,previous).getbbox() if previous else (0,0,*current.size)
+    if not box:return None
+    x,y,right,bottom=box
+    x=x//8*8;y=y//8*8
+    region=current.crop((x,y,min(432,(right+7)//8*8),min(936,(bottom+7)//8*8)))
     stream=io.BytesIO()
-    im.resize((432,936),Image.Resampling.BILINEAR).save(stream,'JPEG',quality=74)
-    return stream.getvalue()
+    region.save(stream,'JPEG',quality=71 if region.height<380 else 60)
+    return b'D'+struct.pack('>HH',x,y)+stream.getvalue()
 
 async def adb(*args):
     binary=os.path.join(os.environ['ANDROID_HOME'],'platform-tools','adb')
@@ -111,18 +120,26 @@ class Lab:
 
     async def screen(self,ch):
         png=False
+        previous=None
+        ch.video=asyncio.Semaphore(2)
+        ch.pending_frames=0
         while True:
             t=time.monotonic()
             try:
                 raw=await adb('exec-out','screencap',*(['-p'] if png else []))
-                data=await asyncio.to_thread(jpg,raw)
+                current=await asyncio.to_thread(display,raw)
+                data=await asyncio.to_thread(delta,current,previous)
             except (ValueError,OSError) as err:
                 self.last_fault='capture-'+type(err).__name__
                 if png:self.errors+=1
                 png=True
                 await asyncio.sleep(.2)
                 continue
-            await ch.send(b'V'+data)
+            if data:
+                await asyncio.wait_for(ch.video.acquire(),10)
+                ch.pending_frames+=1
+                await ch.send(data)
+                previous=current
             self.frames+=1
             await asyncio.sleep(max(0,.085-(time.monotonic()-t)))
 
@@ -141,7 +158,10 @@ class Lab:
             elif k==b'E':
                 await self.stop()
             elif name=='viewer':
-                if k in (b'H',b'K',b'X'):
+                if data==b'F' and getattr(ch,'pending_frames',0)>0:
+                    ch.pending_frames-=1
+                    ch.video.release()
+                elif k in (b'H',b'K',b'X'):
                     self.events.put_nowait(gesture(data))
                 elif k==b'M' and self.active and 1<len(data)<=8193 and len(data)%2:
                     self.last_audio=time.monotonic()
@@ -167,7 +187,7 @@ class Lab:
             if name=='viewer':jobs.append(self.screen(ch))
             await until_one(*jobs)
         except Exception as exc:
-            if name:
+            if name and type(exc).__name__!='IrohError':
                 self.errors+=1
                 self.last_fault=name+'-'+type(exc).__name__
                 print('Link interrupted',self.last_fault)

@@ -88,7 +88,10 @@ function report(s){
  $('fps').textContent=s.fps.toFixed(1)+' fps';
  $('time').textContent=Math.floor(s.seconds/60)+':'+String(s.seconds%60).padStart(2,'0');
  $('up').value=s.levels.user||0;$('down').value=s.levels.ai||0;
- lastStatus=Date.now();stalls=s.fps<3?stalls+1:0;
+ lastStatus=Date.now();
+ $('traffic').textContent=(s.mic/48000).toFixed(1)+' s in  ·  '+(s.output/48000).toFixed(1)+' s out';
+ if(s.fps>0)lastFrame=lastStatus;
+ stalls=s.fps<3?stalls+1:0;
  if(!s.guest)return status('Guest disconnected','Reopen Genie on Android. If the line is missing, restart the device test.');
  if(!s.voice)return status('Voice bridge offline','Check Genie Link on the Mac. The touchscreen remains connected.');
  if(s.active&&!mic)return status('Microphone off','Enable your mic to talk. The connection closes after 12 seconds without audio.');
@@ -102,10 +105,13 @@ async function read(conn){
   const d=await conn.readExact(len);
   if(conn!==connection)return;
   switch(String.fromCharCode(d[0])){
-   case 'V':{
-    const img=await createImageBitmap(new Blob([d.subarray(1)],{type:'image/jpeg'}));
+   case 'V':case 'D':{
+    const partial=d[0]===68,coords=new DataView(d.buffer,d.byteOffset,d.byteLength);
+    const img=await createImageBitmap(new Blob([d.subarray(partial?5:1)],{type:'image/jpeg'}));
     if(conn===connection){
-     ctx.drawImage(img,0,0,picture.width,picture.height);lastFrame=Date.now();
+     ctx.drawImage(img,partial?coords.getUint16(1):0,partial?coords.getUint16(3):0);
+     if(partial)send('F');
+     lastFrame=Date.now();
      picture.hidden=false;document.querySelector('.empty').hidden=true;document.querySelector('nav').hidden=false
     }
     img.close();break

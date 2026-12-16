@@ -75,3 +75,17 @@ class Packets(IsolatedAsyncioTestCase):
             finally:
                 task.cancel()
                 await asyncio.gather(task,return_exceptions=True)
+
+class Screen(TestCase):
+    def test_delta_first_idle_and_strip(self):
+        from peer import delta
+        from PIL import Image
+        import io
+        screen=Image.new('RGB',(432,936))
+        self.assertEqual(delta(screen,None)[:5],b'D\0\0\0\0')
+        self.assertIsNone(delta(screen,screen))
+        active=screen.copy()
+        active.paste((0,244,155),(0,760,432,785))
+        result=delta(active,screen)
+        self.assertEqual(struct.unpack('>HH',result[1:5]),(0,760))
+        self.assertEqual(Image.open(io.BytesIO(result[5:])).size,(432,32))
