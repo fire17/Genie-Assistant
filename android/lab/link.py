@@ -143,6 +143,9 @@ async def main(args):
                 return
             except Exception as exc:
                 print('Retrying Android link.',type(exc).__name__,flush=True)
+                if connected:
+                    row=run_for(build,ticket)
+                    if not row or row['status']=='completed':return
                 await asyncio.sleep(3)
             finally:
                 if conn:conn.close(0,b'finished')

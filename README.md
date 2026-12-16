@@ -6,6 +6,10 @@ Tap the glowing line to play or stop a sample conversation. Explore messages, pr
 
 The public Pages build is a static preview of the Hebrew-first phone interface. Its chat data and Compose Replay example are for demonstration. Demo messages stay in the browser. Voice notes use the browser microphone only on request. Weather searches contact Open-Meteo. The local Realtime service, hotword listener, personal recordings, private traces, credentials and owner inbox are outside this release. No remote computer connection is enabled.
 
+## Android device lab
+
+[Open Genie Link](https://assistant.akeyo.io/device.html) with a private invitation from the paired Mac. The Android switch is also available from the phone preview and More. See [Android setup and verification](android/README.md) for the separate build, checks, paired phone delivery and on-demand guest.
+
 ## Standalone writing
 
 Open [Genie Composer](https://assistant.akeyo.io/composer/) in its own window or install it from a supported browser. The public editor uses device dictation and simple local commands. The connected editor adds private Realtime sessions. See the [Mac panel, shared editor and build instructions](COMPOSER.md).

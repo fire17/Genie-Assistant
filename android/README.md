@@ -1,0 +1,32 @@
+# Genie on Android
+
+The Android QA package is `io.akeyo.genie.qa`. It registers for Android's Home and Assistant roles. It launches installed apps and packages the same magic line, widgets and chat UI as the phone site. The WebView reads a bundled page from an isolated origin. It does not navigate to the hosted preview. Chat contacts and messages are still demo data. Utility widgets retain the phone app's storage and behavior.
+
+On your own phone, approve installation and open Genie. Use the top corner menu to choose Assistant or Home through Android. Home places the line above the Genie dock. Setting Assistant alone leaves the existing launcher in place. Android speech recognition handles unpaired, on-device commands where available. The private Realtime bridge in this build is for the disposable guest.
+
+## Three separate workflows
+
+- **Android · Build APK** packages and signs the app on main. It uploads `Genie-APK/Genie.apk`. It has no dependency on checks and no test step. The signing secrets are a dedicated base64 QA keystore and its password. Local builds without secrets use a temporary key.
+- **Android · Checks** runs in parallel. It validates Java, shell and UI integration and exercises the peer protocol. Pages and Composer checks keep their own workflow.
+- **Android · Device lab** runs on owner dispatch only. Give it a successful main APK workflow run ID for a proof-only test. It installs that exact artifact on a disposable Android 14 x86_64 emulator with KVM. The runner captures a pre-session home screenshot and measurements in `Genie-proof`. An interactive QA run requires an authenticated owner bridge and viewer. Sessions end after 20 minutes at most. The job has a 30 minute limit including setup. No external ADB port is exposed.
+
+Use JDK 17 and an Android SDK containing platform 35 and build-tools 35.0.0. Run `android/build.sh` from the repository. For a CI artifact use an authenticated GitHub CLI and Python 3.11 or newer. The delivery helper checks the workflow, QA certificate and package name before handing the APK to the paired local transfer utility. The installer still needs phone-side consent.
+
+```sh
+python3 android/ship.py --phone --proof
+python3 android/ship.py --run BUILD_RUN_ID --phone
+```
+
+## Using Genie Link
+
+Open Android beside the phone preview or in More. On the paired Mac, choose **Start Android lab**. After startup, use **Test sound**, enable the microphone and tap the magic line. Taps and drags on the screen drive the emulator. Use Home to return to Genie. To switch to another browser, copy the private Pages link, disconnect the current viewer and open the link on the other device. Anyone with the link can control this test device while it is valid. Keep the link private. Do not use personal accounts or sensitive content in a shared CI environment.
+
+The bridge can also be launched from a trusted local checkout with `iroh==1.1.0`, `websockets==13.1`, Python 3.11+ and the authenticated GitHub CLI. Configure a dedicated random 32-byte hex seed as the repository secret `GENIE_LAB_SEED` and a matching private file outside the checkout. Keep the invitation outside the checkout too. The local Genie service must be listening on port 43721 for voice.
+
+```sh
+python3 android/lab/link.py --seed "$PRIVATE_SEED_FILE" --invite "$PRIVATE_INVITE_FILE"
+```
+
+The browser uses the Irohman WebAssembly bindings in `docs/device` from [fire17/irohman](https://github.com/fire17/irohman) under its included MIT license. The browser's encrypted Iroh traffic uses a relay. The runner terminates that connection, handles touch and display, and connects to a shell-only abstract socket on the emulator. A second pinned Iroh connection carries voice between the runner and the local Realtime service. The browser does not get service credentials. Both public keys and a random session ID are public workflow parameters. The invitation holds the viewer's private key in a URL fragment which the page removes from history. One viewer at a time can connect.
+
+Microphone input is 24 kHz mono PCM. The app receives it via its QA adapter, animates the user waves and forwards it to the local service. The reply passes through the guest Web Audio player. The guest returns the same PCM to the viewer. This tests Genie audio routing. It cannot attest to Android's physical microphone, the speaker, echo cancellation, other apps' audio or the quality of every network. Calls use the local service's normal archive policy. The workflow uploads no interactive screenshots, user audio, transcripts or invites. Connection health is visible only during a session. To end a session immediately, cancel its workflow in Actions.

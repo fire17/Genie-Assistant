@@ -1255,18 +1255,18 @@
             {
               "id": "R123",
               "request": "Run checks in parallel and use their findings to improve subsequent builds.",
-              "progress": 80,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "The first parallel checks passed. Runtime coverage is in progress."
+              "note": "Independent Android checks and Pages checks passed in parallel with build 49934541901. The next CI build can ship without waiting for test results."
             },
             {
               "id": "R124",
               "request": "Send the exact CI APK via apk2phone and install it on the requested device.",
-              "progress": 50,
+              "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "Use the owner’s paired local delivery tool. Android retains installation consent."
+              "note": "The paired phone verified the APK from build 49934541901. Installer approval remains on the personal phone. The runner installed the same digest."
             }
           ]
         },
@@ -1277,18 +1277,18 @@
             {
               "id": "R125",
               "request": "Boot real Android on GitHub Actions with no local emulator. Install the selected APK and prove the assistant and home defaults and the visible magic line.",
-              "progress": 70,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "The test captures a pre-session screenshot, reads role state and samples visible pixels."
+              "note": "Android 14 proof 49934739359 confirms both roles, KEYCODE_ASSIST activation and the rendered magic line at row 978 on a 540 × 1170 display."
             },
             {
               "id": "R126",
               "request": "Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.",
-              "progress": 45,
+              "progress": 65,
               "quality": "test",
               "priority": 1,
-              "note": "The Android WebView packages the shared phone UI and adds an installed-app launcher. Device parity remains under test."
+              "note": "The Android launcher shows real installed apps, the shared magic line and dock. Device speech and utility parity need more testing. The private Realtime route is for the test guest."
             }
           ]
         },
@@ -1299,26 +1299,26 @@
             {
               "id": "R127",
               "request": "Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.",
-              "progress": 20,
+              "progress": 80,
               "quality": "test",
               "priority": 1,
-              "note": "Owner-started, time-limited GitHub test runs only."
+              "note": "Both sites expose Genie Link. A pinned browser peer and an owner voice peer use separate Iroh connections. Live guest control needs end-to-end verification."
             },
             {
               "id": "R128",
               "request": "Stream both audio directions to the guest with measured quality and latency.",
-              "progress": 25,
+              "progress": 75,
               "quality": "test",
               "priority": 0,
-              "note": "The emulator transport uses 24 kHz mono PCM. Measure both directions independently."
+              "note": "Run 49934739359 passed a PCM loop and 15 duplex frames through the Android app. This measures the digital path. Physical mic, speaker and sustained network quality need separate checks."
             },
             {
               "id": "R129",
               "request": "Detect faults automatically, report useful diagnostics through Genie Link and propose corrective steps.",
-              "progress": 15,
+              "progress": 75,
               "quality": "test",
               "priority": 1,
-              "note": "Keep telemetry free of audio, screen contents, credentials and message text."
+              "note": "Pre-session failures receive suggested repairs. Active sessions monitor the guest, frames, mic and link health without recording screen contents in CI. No persistent background agent."
             }
           ]
         }

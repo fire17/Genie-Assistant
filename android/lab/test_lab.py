@@ -4,7 +4,9 @@ import struct
 from unittest import TestCase, IsolatedAsyncioTestCase
 from wire import identity, public, frame, packet, MAX
 from peer import gesture, Lab
-from link import recommendation
+from link import recommendation, voice
+from report import suggestions
+from unittest.mock import patch
 
 class Protocol(TestCase):
     def test_each_run_has_a_different_server(self):
@@ -15,6 +17,10 @@ class Protocol(TestCase):
         self.assertEqual(gesture(b'X'+struct.pack('>5H',2,3,4,5,6)),['swipe','2','3','4','5','6'])
         for body in [b'shell',b'X',b'H\n',b'X'+struct.pack('>5H',540,0,0,0,1),b'X'+struct.pack('>5H',1,0,0,0,2000)]:
             with self.assertRaises(ValueError):gesture(body)
+    def test_automatic_proposals(self):
+        self.assertIn('KVM',suggestions({})[0])
+        self.assertIn('WebView',str(suggestions(dict(installed=True))))
+        self.assertIn('PCM',str(suggestions(dict(installed=True))))
     def test_report(self):
         self.assertIn('Reopen',recommendation(dict(guest=False)))
         self.assertIn('Slow',recommendation(dict(guest=True,screen=True,fps=1)))
@@ -39,3 +45,33 @@ class Packets(IsolatedAsyncioTestCase):
         async def reject(_):raise AssertionError('idle mic')
         lab.device=reject
         with self.assertRaises(ValueError):await lab.route('viewer',Viewer())
+
+    async def test_early_speech_waits_for_ready_and_reply_audio_survives(self):
+        incoming=asyncio.Queue()
+        service=asyncio.Queue()
+        written=[]
+        delivered=[]
+        class Server:
+            def __aiter__(self):return self
+            async def __anext__(self):return await service.get()
+            async def send(self,data):written.append(data)
+            async def close(self):pass
+        class Owner:
+            async def read(self):return await incoming.get()
+            async def send(self,data):delivered.append(data)
+        async def connect(*args,**kwargs):return Server()
+        with patch('link.websockets.connect',connect):
+            task=asyncio.create_task(voice(Owner()))
+            try:
+                await incoming.put(b'B')
+                await incoming.put(b'U\x01\x00')
+                await asyncio.sleep(.04)
+                self.assertFalse(written)
+                await service.put('{"type":"ready"}')
+                await service.put(b'\x20\x10')
+                await asyncio.sleep(.04)
+                self.assertEqual(written,[b'\x01\x00'])
+                self.assertEqual(delivered,[b'J{"type":"ready"}',b'A\x20\x10'])
+            finally:
+                task.cancel()
+                await asyncio.gather(task,return_exceptions=True)

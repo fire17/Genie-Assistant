@@ -79,12 +79,8 @@ jobs:
           python3 -u android/lab/peer.py
       - name: Shut down and report
         if: always()
+        env:
+          LAB_STATUS: ${{ job.status }}
         run: |
           "$ANDROID_HOME/platform-tools/adb" emu kill || true
-          if [[ -f proof/checks.json ]]; then
-            echo '### Android QA' >> "$GITHUB_STEP_SUMMARY"
-            jq -r 'to_entries[] | "- **"+.key+"**  "+(.value|tostring)' proof/checks.json >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [[ "${{ job.status }}" != success ]]; then
-            echo '::error::Check AVD boot, role resolution and guest proof. Inspect the pre-session screenshot and checks.json before re-running.'
-          fi
+          python3 android/lab/report.py

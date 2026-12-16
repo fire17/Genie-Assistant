@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 82/129 done · 88% complete · 80/127 good or verified
+**Current work** · 84/129 done · 91% complete · 82/127 good or verified
 
 **Future scope** · 19 requests
 
@@ -437,38 +437,38 @@ Rank 3 · P1 · 1/1 done · 100% complete · 1/1 good or verified
 
 ## Android and remote device testing
 
-Rank 12 · P0 · 1/8 done · 51% complete · 1/8 good or verified
+Rank 12 · P0 · 3/8 done · 86% complete · 3/8 good or verified
 
 ### Independent build and delivery
 
-Rank 2 · P1 · 1/3 done · 77% complete · 1/3 good or verified
+Rank 2 · P1 · 2/3 done · 97% complete · 2/3 good or verified
 
-- [x] **R122 · P1 · #3 · 100% · Verified** — Build a signed Android APK in seconds independently of tests and checks.
+- [x] **R122 · P1 · #2 · 100% · Verified** — Build a signed Android APK in seconds independently of tests and checks.
   - GitHub run 49932566081 packaged and signed in 10 seconds.
-- [ ] **R123 · P1 · #1 · 80% · Needs testing** — Run checks in parallel and use their findings to improve subsequent builds.
-  - The first parallel checks passed. Runtime coverage is in progress.
-- [ ] **R124 · P1 · #2 · 50% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
-  - Use the owner’s paired local delivery tool. Android retains installation consent.
+- [x] **R123 · P1 · #3 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
+  - Independent Android checks and Pages checks passed in parallel with build 49934541901. The next CI build can ship without waiting for test results.
+- [ ] **R124 · P1 · #1 · 90% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
+  - The paired phone verified the APK from build 49934541901. Installer approval remains on the personal phone. The runner installed the same digest.
 
 ### Android home and assistant
 
-Rank 3 · P1 · 0/2 done · 58% complete · 0/2 good or verified
+Rank 3 · P1 · 1/2 done · 82% complete · 1/2 good or verified
 
-- [ ] **R125 · P1 · #1 · 70% · Needs testing** — Boot real Android on GitHub Actions with no local emulator. Install the selected APK and prove the assistant and home defaults and the visible magic line.
-  - The test captures a pre-session screenshot, reads role state and samples visible pixels.
-- [ ] **R126 · P1 · #2 · 45% · Needs testing** — Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.
-  - The Android WebView packages the shared phone UI and adds an installed-app launcher. Device parity remains under test.
+- [x] **R125 · P1 · #2 · 100% · Verified** — Boot real Android on GitHub Actions with no local emulator. Install the selected APK and prove the assistant and home defaults and the visible magic line.
+  - Android 14 proof 49934739359 confirms both roles, KEYCODE_ASSIST activation and the rendered magic line at row 978 on a 540 × 1170 display.
+- [ ] **R126 · P1 · #1 · 65% · Needs testing** — Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.
+  - The Android launcher shows real installed apps, the shared magic line and dock. Device speech and utility parity need more testing. The private Realtime route is for the test guest.
 
 ### Genie Link
 
-Rank 1 · P0 · 0/3 done · 20% complete · 0/3 good or verified
+Rank 1 · P0 · 0/3 done · 77% complete · 0/3 good or verified
 
-- [ ] **R127 · P1 · #2 · 20% · Needs testing** — Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.
-  - Owner-started, time-limited GitHub test runs only.
-- [ ] **R128 · P0 · #1 · 25% · Needs testing** — Stream both audio directions to the guest with measured quality and latency.
-  - The emulator transport uses 24 kHz mono PCM. Measure both directions independently.
-- [ ] **R129 · P1 · #3 · 15% · Needs testing** — Detect faults automatically, report useful diagnostics through Genie Link and propose corrective steps.
-  - Keep telemetry free of audio, screen contents, credentials and message text.
+- [ ] **R127 · P1 · #2 · 80% · Needs testing** — Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.
+  - Both sites expose Genie Link. A pinned browser peer and an owner voice peer use separate Iroh connections. Live guest control needs end-to-end verification.
+- [ ] **R128 · P0 · #1 · 75% · Needs testing** — Stream both audio directions to the guest with measured quality and latency.
+  - Run 49934739359 passed a PCM loop and 15 duplex frames through the Android app. This measures the digital path. Physical mic, speaker and sustained network quality need separate checks.
+- [ ] **R129 · P1 · #3 · 75% · Needs testing** — Detect faults automatically, report useful diagnostics through Genie Link and propose corrective steps.
+  - Pre-session failures receive suggested repairs. Active sessions monitor the guest, frames, mic and link health without recording screen contents in CI. No persistent background agent.
 
 ## Future ideas and connections
 
