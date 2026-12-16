@@ -74,11 +74,13 @@ jobs:
         timeout-minutes: 21
         env:
           LAB_SEED: ${{ secrets.GENIE_LAB_SEED }}
-        run: python3 -u android/lab/peer.py
+        run: |
+          "$ANDROID_HOME/platform-tools/adb" get-state | grep -x device
+          python3 -u android/lab/peer.py
       - name: Shut down and report
         if: always()
         run: |
-          adb emu kill || true
+          "$ANDROID_HOME/platform-tools/adb" emu kill || true
           if [[ -f proof/checks.json ]]; then
             echo '### Android QA' >> "$GITHUB_STEP_SUMMARY"
             jq -r 'to_entries[] | "- **"+.key+"**  "+(.value|tostring)' proof/checks.json >> "$GITHUB_STEP_SUMMARY"

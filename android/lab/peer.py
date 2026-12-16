@@ -26,7 +26,8 @@ def jpg(raw):
     return stream.getvalue()
 
 async def adb(*args):
-    p=await asyncio.create_subprocess_exec('adb',*args,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
+    binary=os.path.join(os.environ['ANDROID_HOME'],'platform-tools','adb')
+    p=await asyncio.create_subprocess_exec(binary,*args,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
     try:
         raw,_=await asyncio.wait_for(p.communicate(),5)
         if p.returncode:raise IOError('adb')
