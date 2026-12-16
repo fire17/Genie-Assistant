@@ -45,11 +45,6 @@ mkdir -p proof
 adb exec-out screencap -p > proof/home.png
 adb shell dumpsys role > "$RUNNER_TEMP/roles"
 adb shell settings get secure assistant
-adb shell input keyevent KEYCODE_ASSIST
-sleep 2
-adb shell dumpsys activity activities | grep -m1 'mResumedActivity\|topResumedActivity' || true
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
-sleep 2
-adb logcat -d -s Genie:I AndroidRuntime:E | tail -24
-adb shell cat /proc/net/unix |grep genie.qa.v1 || true
+adb logcat -d -s Genie:I |tail -12
+trap 'adb logcat -d -s Genie:I AndroidRuntime:E | tail -24' EXIT
 python3 android/lab/proof.py

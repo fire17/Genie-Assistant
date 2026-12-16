@@ -21,22 +21,57 @@ report=dict(api=adb('getprop','ro.build.version.sdk'),package=pkg,
     apkSha256=hashlib.sha256(Path('build/Genie.apk').read_bytes()).hexdigest(),
     installed=adb('pm','path',pkg).startswith('package:'),assistant=role,
     assistantSelected=role.startswith(pkg+'/'),homeSelected=pkg+'/' in home,magicLineY=line)
+def receive(sock):
+    def take(length):
+        body=bytearray()
+        while len(body)<length:
+            part=sock.recv(length-len(body))
+            if not part:raise EOFError(f'port closed after {len(body)}/{length} bytes')
+            body.extend(part)
+        return bytes(body)
+    n=struct.unpack('>I',take(4))[0]
+    assert 0<n<=196608
+    return take(n)
+
+def send(sock,body):
+    sock.sendall(struct.pack('>I',len(body))+body)
+
+def wait_for(sock,tag):
+    for _ in range(12):
+        reply=receive(sock)
+        if reply[:1]==tag:return reply[1:]
+    raise ValueError('Missing response')
+
 try:
-    # An actual PCM packet crosses the guest port, reaches Web Audio and comes back.
-    pcm=b''.join(struct.pack('<h',round(7000*math.sin(2*math.pi*659*i/24000))) for i in range(12000))
-    with socket.create_connection(('127.0.0.1',37111),timeout=6) as s:
-        def exchange(body):
-            s.sendall(struct.pack('>I',len(body))+body)
-            n=struct.unpack('>I',s.recv(4,socket.MSG_WAITALL))[0]
-            assert n<=196608
-            return s.recv(n,socket.MSG_WAITALL)
-        state=json.loads(exchange(b'Q')[1:])
-        report['idle']=state['open'] is False
+    with socket.create_connection(('127.0.0.1',37111),timeout=8) as s:
+        send(s,b'L')
+        send(s,b'Q')
+        report['idle']=json.loads(wait_for(s,b'T'))['open'] is False
+        pcm=b''.join(struct.pack('<h',round(7000*math.sin(2*math.pi*650*i/24000))) for i in range(480))
         t=time.monotonic()
-        report['guestAudioLoop']=exchange(b'P'+pcm)==b'S'+pcm
+        send(s,b'P'+pcm)
+        report['guestAudioLoop']=wait_for(s,b'S')==pcm
         report['guestLoopMs']=round(1000*(time.monotonic()-t))
+        adb('input','keyevent','KEYCODE_ASSIST')
+        wait_for(s,b'B')
+        report['assistActivated']=True
+        send(s,b'J{"type":"ready"}')
+        for _ in range(15):
+            send(s,b'M'+pcm)
+            assert wait_for(s,b'U')==pcm
+            send(s,b'A'+pcm)
+            assert wait_for(s,b'S')==pcm
+            time.sleep(.015)
+        report['duplexFrames']=15
+        send(s,b'Q')
+        health=json.loads(wait_for(s,b'T'))
+        report['activeLine']=health['open']
+        report['levels']=[health['user'],health['ai']]
+        send(s,b'D')
 except Exception as err:
+    import traceback
+    traceback.print_exc()
     report['audioError']=type(err).__name__
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
-assert all(report.get(k) for k in ('installed','assistantSelected','homeSelected','magicLineY','idle','guestAudioLoop')), 'Genie guest proof failed'
+assert all(report.get(k) for k in ('installed','assistantSelected','homeSelected','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine')), 'Genie guest proof failed'
