@@ -17,3 +17,8 @@
 - Beta server game plan.
 - Scale-up game plan. Aim for world-class performance, low cost, low overhead and a self-sustaining system.
 - Reproducibility. Run from anywhere and connect from anywhere.
+
+Thoughts for the near-future:
+
+for me, for the lab, and for people
+do a SELF-DOCUMENTAY - make a timeline of eras - based on my computer, all my chats (from all the harnesses) - make an web-interactive movie/app (futuristic medium) that can show you your devices' lives  - and you by extension over this period - breakthroughs, stepchanges, changing metas, areas of work and focus, knowledge and catalog of everything you created, differetiate between test, experiments, forgotten-gems, flagships, projects, etc , etc , etc, - i hope to instead of listing off everything i want , that you will get the vision and power for human-indevidual-self-improving by reflection , so take it upon yourself do deeply resonate with the concept itself, and as if excited and motivated like it is a spark in your mind that you have not even begun to see the edges of it, and bring it to reality in a way where the levels of both insight and presentation is astonishing to the point of disbelief

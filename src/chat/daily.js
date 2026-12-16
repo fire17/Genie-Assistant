@@ -84,7 +84,8 @@ function paintVoice(){
  by('dictRedo').disabled=!w.future.length||!!finishing;
  bar.dataset.on=String(on);bar.dataset.busy=String(!!w.current);
  bar.dataset.heard=String(!!w.caption||!!w.clarification);
- by('record').disabled=on;by('send').disabled=on||(!draft.value.trim()&&!previewURL)
+ by('record').disabled=on;by('send').disabled=on||(!draft.value.trim()&&!previewURL);
+ composePanel.paint()
 }
 function voiceReady(){syncVoiceScreen();paintVoice()}
 function clearWriter(d){
@@ -95,12 +96,13 @@ function clearWriter(d){
  d.editor.reset();if(failed)d.editor.status='failed'
 }
 function onVoiceClosed(error){
- if(dictate){clearWriter(dictate);dictate.review=!!draft.value.trim();saveChat()}
+ if(dictate){clearWriter(dictate);dictate.review=!!draft.value.trim();saveChat();if(!error)composePanel.afterStop(dictate)}
  paintVoice();
  if(error)phoneToast(errors[error]||errors.connection)
 }
 function endDictation(){
  if(!dictate)return;
+ composePanel.reset();
  const liveNow=dictate.on&&call?.kind==='live';
  clearWriter(dictate);
  dictate=null;by('dictationBar').hidden=true;draft.placeholder='הודעה';updateDraft();saveChat();
@@ -142,9 +144,15 @@ function startDictation(t,body='',listen=false){
   else phoneToast('הטקסט ארוך מדי. הטיוטה המקורית נשמרה.')
  }
  updateDraft();saveChat();hideEmojis();
- const d=dictate={id:t.id,on:false,key:''};
+ const d=dictate={id:t.id,on:false,key:'',gcValue:draft.value};
  d.editor=new VoiceWriter({
-  preview:composeTrace.preview,trace:(...args)=>composeTrace.voice(t,...args),travel:(...args)=>composeTrace.travel(t,...args),
+  preview:composeTrace.preview,trace:(...args)=>{
+   composeTrace.voice(t,...args);
+   composePanel.decision(d,...args)
+  },travel:(before,after,action)=>{
+   composeTrace.travel(t,before,after,action);
+   composePanel.add(d,{before,after,action})
+  },
   reading:()=>!!d.reading,stopReading:()=>haltReading(d),
   readBack:text=>speakPassage(d,text),streamOption:on=>proposeStream(d,on),
   limit:draft.maxLength,read:()=>draft.value,
@@ -188,7 +196,7 @@ by('sendForm').addEventListener('submit',e=>{if(dictate?.on){e.preventDefault();
 draft.addEventListener('input',()=>{
  composeTrace.manual(active);
  if(!draft.value&&active)active.voiceDraft=false;
- if(dictate){dismissStreamProposal(dictate);dictate.editor.manual();saveChat()}
+ if(dictate){dismissStreamProposal(dictate);composePanel.manual(dictate);dictate.editor.manual();saveChat()}
 });
 function hideUtilities(){
  if(!visibleTool)return;

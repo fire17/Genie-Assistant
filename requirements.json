@@ -684,43 +684,43 @@
           "items": [
             {
               "id": "R069",
-              "request": "Gate · Defer the expanded live window until the underlying experience passes its readiness checks. Post-session diagnostics can be used to get there.",
+              "request": "Release the expanded Genie Compose window when the owner gives the go-ahead. Keep independent regression checks for changes to the editor.",
               "progress": 100,
               "quality": "verified",
               "priority": 0,
-              "note": "The expanded live panel is held. Synthetic checkpoints and replay are available to evaluate readiness."
+              "note": "The owner lifted the earlier hold on the panel. This does not authorize automatic promotion of candidate editing rules."
             },
             {
               "id": "R070",
               "request": "Model the listening surface on compact and expanded native-style widgets. Pull up to a floating Genie Compose panel and move back smoothly. Preserve the live draft.",
-              "progress": 0,
-              "quality": "unrated",
-              "priority": 2,
-              "note": "Waiting for the voice and editing checks. The existing playback page is a separate diagnostic surface."
+              "progress": 100,
+              "quality": "good",
+              "priority": 1,
+              "note": "Tap or pull the listening card up, drag it down, tap outside or press Escape. Desktop tests and touch emulation at 320, 390 and 430 pixels preserved the draft. Physical phone ergonomics still need a pass."
             },
             {
               "id": "R071",
               "request": "Display the streaming transcript and its four color roles, current draft, before and after, actions, decisions, and brief available explanations in real time.",
-              "progress": 0,
-              "quality": "unrated",
-              "priority": 2,
-              "note": "The live floating view remains gated. Saved captions and decisions are available in Compose Replay."
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The empty panel labels a color example. Tests cover all four provisional colors, typing winning a late result, reversible answers, selected readback, opt-out and folding. Expand a change for a short outcome summary and both versions."
             },
             {
               "id": "R072",
               "request": "When clarification is needed show at least one actionable option, ordered by likely intent using only context available at that moment. Allow another answer.",
-              "progress": 0,
-              "quality": "unrated",
-              "priority": 2,
-              "note": "A basic clarification path exists. Ranked, selectable answers in the expanded panel have not been built."
+              "progress": 90,
+              "quality": "test",
+              "priority": 1,
+              "note": "A live cut-off edit and its spoken answer passed. The panel supports up to three ranked, grounded alternatives plus manual editing or keeping the draft. Selection protection and undo passed with simulated answers. Ranking quality across ambiguous real conversations still needs evaluation."
             },
             {
               "id": "R073",
               "request": "Keep trace visuals legible, stable, accessible and fast. Allow a visual snapshot to be tied to a trace checkpoint as evaluation evidence. Keep future text out of the candidate input.",
-              "progress": 60,
-              "quality": "good",
+              "progress": 90,
+              "quality": "test",
               "priority": 2,
-              "note": "Replay passed snapshot export and playback with a reconstructed checkpoint. Live accessibility, rendering and attachment of live visual evidence remain open."
+              "note": "A synthetic live request captured mid-sentence reopened with its PNG on step one. Saving is explicit and omits chat chrome and the contact header. The private replay serves images locally and deletes them with the trace. Test screen readers and keyboard motion on real devices."
             }
           ]
         }
@@ -773,7 +773,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The local suite has 93 scenarios and a coverage check. Validate a second provider before claiming full portability."
+              "note": "The local suite has 95 scenarios and 119 turns. Two expanded-panel scenarios cover Hebrew streaming and English clarification. Validate another provider before claiming full portability."
             },
             {
               "id": "R078",
@@ -1052,7 +1052,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "The generator checks the vision list against the linked backlog and keeps the original order in the file."
+              "note": "The generator checks the original ordered bullets against the backlog. The additional near-future reflection passage follows those bullets verbatim."
             }
           ]
         },
@@ -1275,6 +1275,20 @@
               "quality": "unrated",
               "priority": 1,
               "note": "Explicitly deferred. The hosted build uses a recorded sample and never initiates a remote assistant session."
+            }
+          ]
+        },
+        {
+          "id": "G10-6",
+          "name": "Reflection",
+          "items": [
+            {
+              "id": "V019",
+              "request": "Explore a personal, interactive documentary of device and chat history across tools. Trace eras, changing interests, breakthroughs, experiments, forgotten gems and flagship projects for individual reflection, the lab and others.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 2,
+              "note": "Recorded as a near-future vision. No data collection or documentary build is part of this release."
             }
           ]
         }

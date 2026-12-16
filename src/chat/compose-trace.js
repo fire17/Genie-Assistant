@@ -62,9 +62,11 @@ const composeTrace=(()=>{
   const reading=dictate?.reading;
   append(t,'voice',after,{session:dictate.key,archive:s.archive,item:job.item,
    model:s.model,sourceHash:s.composeBuild,spoken:caption,selection:job.selection,action:m.action,status,question,
+   ...(question&&m.options?.length?{options:m.options}:{}),
    read:reading?.text||'',wasReading:job.wasReading,scope:m.scope||'',streaming:live,
    frames:live?(job.frames||[]):[],preview:live?previewParts(caption).slice(0,100):[],
    language:dictate.language,latency:Math.round(performance.now()-job.started)});
+  job.setCaptureStep?.({id:t.compose.id,n:t.compose.n});
   saveChat()
  }
  function travel(t,before,after,kind){
@@ -80,5 +82,5 @@ const composeTrace=(()=>{
  window.addEventListener('pagehide',()=>{if(active?.compose){flush(active,draft.value);saveChat()}});
  window.addEventListener('online',drain);
  if(queue.length)queueMicrotask(drain);
- return {preview,voice,manual,sent,travel}
+ return {preview,voice,manual,sent,travel,flush}
 })();

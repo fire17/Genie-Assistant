@@ -119,7 +119,7 @@ class VoiceWriter {
     break
    }
    case 'undo':case 'redo':this.travel(action==='redo',false);break;
-   case 'ask':this.clarification=text;break;
+   case 'ask':this.clarification=text||'מה לשנות?';break;
    case 'finish':if(!this.busy)this.host.finish();break;
    case 'keep':this.status='keep';break;
    default:this.status='failed'

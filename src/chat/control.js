@@ -98,6 +98,7 @@ function draw(){
  if(stage.style.getPropertyValue('--wallpaper')!==String(style.wallpaper/100))stage.style.setProperty('--wallpaper',style.wallpaper/100);
  c.clearRect(-1,H-311,W+2,312);
  hairline(c,reduced.matches?0:t,fade,t-opened,touched,inputs,{glitter,moving:!reduced.matches,style,elapsedMotion});
+ if(stage.hasAttribute("data-gc"))composePanel.waveFrame();
 }
 // The light strip is always the call control, even when a task is minimized.
 line.onclick=e=>{

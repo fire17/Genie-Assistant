@@ -37,6 +37,7 @@ module.exports=function pages(html) {
   }catch{stop('audio')}
  }`);
  patch(/^async function setArmed\([\s\S]*?^\}/m,"function setArmed(){stop('local')}");
+ patch(/^async function attachComposeImage\([\s\S]*?^\}/m,"async function attachComposeImage(){return false}");
  patch(/^function link\(s\)\{[\s\S]*?^\}/m,"function link(){stop('local')}");
  patch(/^function pushReports\(\)\{[\s\S]*?^\}/m,"function pushReports(){}");
  patch(/^const composeTrace=\(\(\)=>\{[\s\S]*?^\}\)\(\);/m,"const composeTrace={preview(){},voice(){},travel(){},sent(){},manual(){}};");

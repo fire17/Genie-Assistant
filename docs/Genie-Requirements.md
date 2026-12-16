@@ -2,9 +2,9 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 69/106 done · 88% complete · 67/102 good or verified
+**Current work** · 71/106 done · 91% complete · 68/105 good or verified
 
-**Future scope** · 18 requests
+**Future scope** · 19 requests
 
 Checks reflect implementation in the prototype. Progress and priority are estimates. The percentage averages individual requests equally. Quality counts verified and reviewed items among those started. A verified check applies only to the scope in its note. Rank is relative to siblings. P0 is critical, P1 core, P2 usability and P3 exploratory.
 
@@ -205,7 +205,7 @@ Rank 1 · P0 · 0/2 done · 80% complete · 0/2 good or verified
 
 ## Genie Compose
 
-Rank 1 · P0 · 4/16 done · 69% complete · 5/13 good or verified
+Rank 1 · P0 · 6/16 done · 89% complete · 6/16 good or verified
 
 ### Writing by voice
 
@@ -241,18 +241,18 @@ Rank 3 · P1 · 3/6 done · 92% complete · 3/6 good or verified
 
 ### Expanded listening visualization
 
-Rank 2 · P0 · 1/5 done · 32% complete · 2/2 good or verified
+Rank 2 · P0 · 3/5 done · 96% complete · 3/5 good or verified
 
-- [x] **R069 · P0 · #1 · 100% · Verified** — Gate · Defer the expanded live window until the underlying experience passes its readiness checks. Post-session diagnostics can be used to get there.
-  - The expanded live panel is held. Synthetic checkpoints and replay are available to evaluate readiness.
-- [ ] **R070 · P2 · #2 · 0% · Unrated** — Model the listening surface on compact and expanded native-style widgets. Pull up to a floating Genie Compose panel and move back smoothly. Preserve the live draft.
-  - Waiting for the voice and editing checks. The existing playback page is a separate diagnostic surface.
-- [ ] **R071 · P2 · #3 · 0% · Unrated** — Display the streaming transcript and its four color roles, current draft, before and after, actions, decisions, and brief available explanations in real time.
-  - The live floating view remains gated. Saved captions and decisions are available in Compose Replay.
-- [ ] **R072 · P2 · #4 · 0% · Unrated** — When clarification is needed show at least one actionable option, ordered by likely intent using only context available at that moment. Allow another answer.
-  - A basic clarification path exists. Ranked, selectable answers in the expanded panel have not been built.
-- [ ] **R073 · P2 · #5 · 60% · Looks good** — Keep trace visuals legible, stable, accessible and fast. Allow a visual snapshot to be tied to a trace checkpoint as evaluation evidence. Keep future text out of the candidate input.
-  - Replay passed snapshot export and playback with a reconstructed checkpoint. Live accessibility, rendering and attachment of live visual evidence remain open.
+- [x] **R069 · P0 · #1 · 100% · Verified** — Release the expanded Genie Compose window when the owner gives the go-ahead. Keep independent regression checks for changes to the editor.
+  - The owner lifted the earlier hold on the panel. This does not authorize automatic promotion of candidate editing rules.
+- [x] **R070 · P1 · #3 · 100% · Looks good** — Model the listening surface on compact and expanded native-style widgets. Pull up to a floating Genie Compose panel and move back smoothly. Preserve the live draft.
+  - Tap or pull the listening card up, drag it down, tap outside or press Escape. Desktop tests and touch emulation at 320, 390 and 430 pixels preserved the draft. Physical phone ergonomics still need a pass.
+- [x] **R071 · P1 · #4 · 100% · Verified** — Display the streaming transcript and its four color roles, current draft, before and after, actions, decisions, and brief available explanations in real time.
+  - The empty panel labels a color example. Tests cover all four provisional colors, typing winning a late result, reversible answers, selected readback, opt-out and folding. Expand a change for a short outcome summary and both versions.
+- [ ] **R072 · P1 · #2 · 90% · Needs testing** — When clarification is needed show at least one actionable option, ordered by likely intent using only context available at that moment. Allow another answer.
+  - A live cut-off edit and its spoken answer passed. The panel supports up to three ranked, grounded alternatives plus manual editing or keeping the draft. Selection protection and undo passed with simulated answers. Ranking quality across ambiguous real conversations still needs evaluation.
+- [ ] **R073 · P2 · #5 · 90% · Needs testing** — Keep trace visuals legible, stable, accessible and fast. Allow a visual snapshot to be tied to a trace checkpoint as evaluation evidence. Keep future text out of the candidate input.
+  - A synthetic live request captured mid-sentence reopened with its PNG on step one. Saving is explicit and omits chat chrome and the contact header. The private replay serves images locally and deletes them with the trace. Test screen readers and keyboard motion on real devices.
 
 ## Call quality and benchmarking
 
@@ -274,7 +274,7 @@ Rank 1 · P0 · 2/3 done · 85% complete · 2/3 good or verified
 Rank 2 · P0 · 3/4 done · 99% complete · 3/4 good or verified
 
 - [ ] **R077 · P1 · #3 · 95% · Needs testing** — Maintain a benchmark for every use of Realtime 2.1, with reusable scenarios for future models. Extend the suite with every relevant new ability or confirmed defect.
-  - The local suite has 93 scenarios and a coverage check. Validate a second provider before claiming full portability.
+  - The local suite has 95 scenarios and 119 turns. Two expanded-panel scenarios cover Hebrew streaming and English clarification. Validate another provider before claiming full portability.
 - [x] **R078 · P1 · #4 · 100% · Verified** — Check both the phone result and the spoken response. Include action parameters, language, permission boundaries, latency, overlap, initial preview, readback and editor correctness.
   - The suite checks phone effects, speech, timing and permission boundaries. Individual app failures remain visible separately.
 - [x] **R079 · P0 · #1 · 100% · Verified** — Use fixed synthetic audio for shareable runs. Keep personal cases private. Use APIPlan with the real provider, the same inputs and a controlled environment.
@@ -370,7 +370,7 @@ Rank 1 · P1 · 4/4 done · 100% complete · 4/4 good or verified
 - [x] **R103 · P2 · #3 · 100% · Verified** — Estimate priority for each area, branch and individual request. Allow a ranked view without losing the original structure.
   - Switch to priority order to see the estimated ranks. The scoring guide explains how ties are broken.
 - [x] **R104 · P2 · #4 · 100% · Verified** — Create VISION.md with the future ideas as bullets. Wait for more detail before giving each idea its own heading.
-  - The generator checks the vision list against the linked backlog and keeps the original order in the file.
+  - The generator checks the original ordered bullets against the backlog. The additional near-future reflection passage follows those bullets verbatim.
 
 ### Public preview
 
@@ -383,7 +383,7 @@ Rank 2 · P1 · 2/2 done · 100% complete · 2/2 good or verified
 
 ## Future ideas and connections
 
-Rank 10 · P1 · 0/18 done · 0% complete · Unrated
+Rank 10 · P1 · 0/19 done · 0% complete · Unrated
 
 ### Messaging and discovery
 
@@ -411,7 +411,7 @@ Rank 4 · P2 · 0/3 done · 0% complete · Unrated
 
 ### Friends and circles
 
-Rank 5 · P3 · 0/5 done · 0% complete · Unrated
+Rank 6 · P3 · 0/5 done · 0% complete · Unrated
 
 - [ ] **V008 · P3 · #1 · 0% · Unrated** — Contacts start as acquaintances. Automatically elevate them to friends after a long enough chat.
   - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
@@ -445,3 +445,10 @@ Rank 2 · P1 · 0/1 done · 0% complete · Unrated
 
 - [ ] **V018 · P1 · #1 · 0% · Unrated** — Later, connect the GitHub Pages interface to the owner’s computer or another chosen host using the P2P module, iroh or a similar transport.
   - Explicitly deferred. The hosted build uses a recorded sample and never initiates a remote assistant session.
+
+### Reflection
+
+Rank 5 · P2 · 0/1 done · 0% complete · Unrated
+
+- [ ] **V019 · P2 · #1 · 0% · Unrated** — Explore a personal, interactive documentary of device and chat history across tools. Trace eras, changing interests, breakthroughs, experiments, forgotten gems and flagship projects for individual reflection, the lab and others.
+  - Recorded as a near-future vision. No data collection or documentary build is part of this release.

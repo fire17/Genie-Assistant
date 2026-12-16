@@ -1,0 +1,49 @@
+  <div id="gcLayer" hidden>
+   <div id="gcShade"></div>
+   <section id="gcSheet" tabindex="-1" role="dialog" aria-modal="true" aria-label="Genie Compose">
+    <div id="gcHead">
+     <button type="button" id="gcHandle" aria-label="מזעור חלון הכתיבה"></button>
+     <div class="gcHeader">
+      <div id="gcIdentity">
+       <svg class="gcLogo" aria-hidden="true" viewBox="0 0 44 32" fill="none" stroke="url(#gcOpal)" stroke-linecap="round" stroke-width="2.3">
+        <defs><linearGradient id="gcOpal"><stop stop-color="#6affec"/><stop offset=".42" stop-color="#a1dbff"/><stop offset=".68" stop-color="#c5afff"/><stop offset="1" stop-color="#ffc5d3"/></linearGradient></defs>
+        <path d="M2 16C11 16 10 4 17 4S27 28 34 28S38 16 42 16"/><path d="M2 16C10 16 11 22 17 22S25 9 32 9 37 16 42 16" opacity=".82"/>
+       </svg>
+       <div><b dir="ltr">Genie Compose</b><div id="gcState" role="status"><i></i><span></span><small hidden>הדגמה</small></div></div>
+      </div>
+      <button class="gcCircle" id="gcCapture" type="button" aria-label="שמירת תמונת מצב" title="הורדת תמונה וצירוף למסלול המקומי, אם קיים" data-i="snap"></button>
+      <button class="gcCircle" id="gcFold" type="button" aria-label="מזעור וחזרה להודעה"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+     </div>
+     <canvas id="gcWave" width="936" height="144" aria-hidden="true"></canvas>
+    </div>
+    <div id="gcContent">
+     <div id="gcLive">
+      <div id="gcLegend"><span>הודעה</span><span>עריכה</span><span>תיקון</span><span>בקשה</span></div>
+      <div id="gcText" dir="auto" aria-label="תמלול בזמן אמת"></div>
+     </div>
+     <div id="gcQuestion" aria-live="polite" hidden>
+      <strong dir="auto"></strong><div id="gcOptions"></div>
+     </div>
+     <div id="gcSetting"></div>
+     <div id="gcPaper">
+      <div class="gcTop"><span id="gcRecipient"></span><b>טיוטה</b><i></i><bdi id="gcName"></bdi>
+       <button id="gcPencil" type="button" aria-label="עריכת הטיוטה" data-i="write"></button>
+      </div>
+      <textarea id="gcDraft" maxlength="6000" rows="2" dir="auto" aria-label="טיוטת ההודעה" placeholder="כאן תופיע ההודעה שלך" spellcheck="true"></textarea>
+      <div id="gcReadScope" hidden></div>
+     </div>
+     <div id="gcTimeline">
+      <div class="gcTop"><strong>מה השתנה</strong><span id="gcCount"></span><a id="gcReplay" target="_blank" rel="noopener" hidden>המסלול המלא <span data-i="northeast"></span></a></div>
+      <div id="gcHistory" aria-label="פעולות והחלטות"></div>
+     </div>
+    </div>
+    <div id="gcDock">
+     <button type="button" id="gcToggle"></button>
+     <button type="button" id="gcRead" aria-label="הקראה בקול" data-i="gpSound"></button>
+     <div class="gcPair">
+      <button type="button" id="gcUndo" data-i="draftBack" aria-label="ביטול שינוי"></button>
+      <button type="button" id="gcRedo" data-i="draftBack" aria-label="ביצוע חוזר"></button>
+     </div>
+    </div>
+   </section>
+  </div>

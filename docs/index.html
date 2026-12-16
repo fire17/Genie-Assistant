@@ -1922,6 +1922,147 @@ main #stage[dir=ltr]{direction:ltr}
  background:radial-gradient(ellipse 12% 5px at var(--glint-x) 50%,#fff,#dffaff77 36%,transparent),
             radial-gradient(ellipse 36% 20px at var(--glint-x) 50%,#c9faff70,#afc0ff23 50%,transparent)
 }
+/* The listening card shares the same 390-unit space and light field as the phone. */
+#stage #gcLayer[hidden],#gcLayer [hidden]{display:none!important}
+#stage #gcLayer{position:absolute;z-index:6;left:0;top:0;transform-origin:0 0;transform:scale(var(--ratio,1));width:390px;height:903.285px;isolation:isolate;--gcMint:#93f8e1;--gcEdit:#ffc59f;--gcRepair:#ffacce;--gcAsk:#d6b7ff;--gcInk:#f6fbff;--gcQuiet:#bbcae3;color:var(--gcInk);line-height:1.38}
+#stage #gcShade{position:absolute;inset:0;background:linear-gradient(#0b122448,#080d22a6 24%,#070f24a6 74%,#080e2266);backdrop-filter:blur(7px) saturate(.8);-webkit-backdrop-filter:blur(7px) saturate(.8)}
+#stage #gcSheet{position:absolute;left:14px;top:110px;width:362px;height:683px;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;isolation:isolate;
+ background:radial-gradient(ellipse 76% 46% at 94% 0%,#57437d9e,transparent 77%),radial-gradient(ellipse 81% 52% at -8% -8%,#2d889eac,transparent 85%),radial-gradient(ellipse 85% 35% at 12% 109%,#2d536c84,transparent 85%),linear-gradient(158deg,#202e49f7,#151e36fa 48%,#1c233dfc);
+ box-shadow:0 24px 70px #02091dc2,0 6px 14px #04082160,inset 0 1px 2px #ebf9ff32}
+#gcSheet:after{content:'';position:absolute;pointer-events:none;inset:0;padding:1px;border-radius:inherit;background:linear-gradient(136deg,#a8faffaf,#919acf38 34%,#b5c2ea30 63%,#e2b5ff78);mask:linear-gradient(black,black) content-box,linear-gradient(black,black);mask-composite:exclude;z-index:3}
+#gcSheet button{padding:0;flex:none;transition:background-color .15s,opacity .15s}
+#gcSheet button:disabled{opacity:.32}
+#gcSheet button:focus-visible,#gcReplay:focus-visible{outline:2px solid #8afbea;outline-offset:-3px}
+#gcSheet button svg,#gcReplay svg{display:block;height:20px;width:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+#gcSheet button:not(:disabled):hover{background-color:#defaff13}
+#gcHead{flex:none;touch-action:none;user-select:none;position:relative}
+#gcHandle,#glass #gcGrip{width:100%;height:22px;cursor:grab;touch-action:none}
+#gcHandle:before,#glass #gcGrip:before{content:'';height:4px;border-radius:4px;width:42px;background:#e2efff63}
+#gcHandle:hover:before,#glass #gcGrip:hover:before{background:#affff3}
+#glass #gcGrip{height:17px;margin:-4px 0 -1px;position:relative}
+#glass #gcGrip:after{content:'';position:absolute;inset:-3px 0}
+#glass #dictationBar{border-radius:25px;margin-inline:10px;touch-action:pan-x;background:radial-gradient(ellipse at 80% 0,#8fffea1a,transparent 70%),linear-gradient(110deg,#6789bd25,#ccb5f517);box-shadow:inset 0 0 0 1px #ebf3ff38,0 8px 22px #0d183633}
+#glass #dictationBar .dictRow{touch-action:none}
+#glass #dictTitle{cursor:pointer}
+#glass #dictTitle:after{content:"";display:inline-block;width:6px;height:6px;border-top:1.4px solid currentColor;border-inline-start:1.4px solid currentColor;transform:rotate(-45deg);opacity:.65;margin-inline-start:7px;vertical-align:middle}
+#stage[dir=rtl] #dictTitle:after{transform:rotate(-45deg)}
+#stage[dir=ltr] #dictTitle:after{transform:rotate(45deg)}
+#gcSheet{outline:none}
+#gcSheet[data-settled]{transition:top .28s ease,height .28s ease}
+#gcSheet[data-short],#gcSheet:focus-within:has(textarea:focus){transition:none}
+@media(prefers-reduced-motion:reduce){#gcSheet[data-settled]{transition:none}}
+#gcDraft:placeholder-shown{direction:rtl}
+#gcSheet .gcHeader,#gcIdentity,#gcState,.gcTop,#gcLegend,#gcDock,.gcPair,#gcOptions,#gcReplay{display:flex;align-items:center}
+#gcSheet .gcHeader{gap:8px;padding:0 17px 0 16px}
+#gcIdentity{flex:1;gap:10px;min-width:0}
+#gcIdentity b{font-size:20px;font-weight:645;letter-spacing:-.046em;line-height:1.32;display:block}
+.gcLogo{width:41px;height:36px;filter:drop-shadow(0 1px 6px #8dd6ff70)}
+#gcState{font-weight:480;font-size:13px;gap:7px;margin-top:2px;color:var(--gcQuiet)}
+#gcState i,#gcLegend span:before{width:6px;height:6px;background:currentColor;border-radius:50%;display:inline-block;flex:none}
+#gcState small{font-size:11px;color:#d4d9f2;border-inline-start:1px solid #ffffff30;padding-inline-start:7px}
+#gcSheet[data-on=true] #gcState{color:var(--gcMint)}
+#gcSheet[data-on=true] #gcState i{box-shadow:0 0 9px #81ffde}
+#gcSheet[data-reading=true] #gcState{color:#efd3ff}
+#gcSheet .gcCircle{width:37px;height:37px;border-radius:50%;color:#e3eafe;box-shadow:inset 0 0 0 1px #e6edff28;background:#edf4ff0b}
+#gcWave{height:56px;width:100%;margin:0 0 -3px;pointer-events:none}
+#gcContent{min-height:0;flex:1;display:flex;flex-direction:column;padding:0 16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;gap:16px}
+#gcLive{padding:0 3px;flex:none}
+#gcLegend{gap:15px;justify-content:flex-start;color:var(--gcMint);font-size:12.5px;font-weight:530}
+#gcLegend span{display:flex;align-items:center;gap:5px}
+#gcLegend span:before{content:''}
+#gcLegend span:nth-child(2){color:var(--gcEdit)}
+#gcLegend span:nth-child(3){color:var(--gcRepair)}
+#gcLegend span:nth-child(4){color:var(--gcAsk)}
+#gcText{font-size:19px;line-height:1.56;font-weight:455;letter-spacing:-.01em;min-height:60px;max-height:118px;overflow:auto;scrollbar-width:thin;margin-top:7px;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;color:#b5c4df}
+#gcText[data-caption]::after{content:'';display:inline-block;vertical-align:middle;width:2px;height:19px;margin-inline-start:3px;border-radius:3px;background:var(--gcMint);animation:liveCaret .68s infinite alternate}
+#gcText[data-playing]{color:#efdcff}
+#gcLayer [data-kind=message]{color:#a6f5e6}
+#gcLayer [data-kind=edit]{color:var(--gcEdit)}
+#gcLayer [data-kind=correction]{color:var(--gcRepair);text-decoration:underline dotted #ffacd093;text-underline-offset:4px}
+#gcLayer [data-kind=request]{color:var(--gcAsk)}
+#gcLayer #gcText [data-kind]:not([data-kind=message]){background:color-mix(in srgb,currentColor 7%,transparent);border-radius:5px}
+#gcPaper{position:relative;flex:none;border-radius:23px;padding:10px 16px 12px;color:#141f41;
+ background:radial-gradient(ellipse 65% 83% at 0% 0%,#8ffbf2,transparent 93%),radial-gradient(ellipse 65% 92% at 100% 105%,#fff8dc,transparent 76%),radial-gradient(ellipse 50% 120% at 89% 100%,#ffbdb9e6,transparent 80%),radial-gradient(ellipse 73% 125% at 67% -42%,#baaeffde,transparent),linear-gradient(114deg,#a6e1f8,#d0dbff 55%,#f1dafd);
+ box-shadow:0 7px 27px #050e2338,inset 0 1px 1px white,inset 0 -2px 2px #efdffdca,inset 0 0 0 1px #feffff9c}
+#gcPaper:focus-within{outline:2px solid var(--gcMint);outline-offset:3px}
+#gcPaper .gcTop{gap:7px;min-height:31px;font-size:13.5px;font-weight:480;color:#2c4268}
+#gcPaper .gcTop b{font-weight:660}
+#gcPaper .gcTop i{width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.6}
+#gcPaper .gcTop bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gcRecipient img{width:24px;height:24px;border-radius:50%;object-fit:cover;display:block;box-shadow:0 0 0 1.5px #ffffff93}
+#gcPencil{width:34px;height:33px;margin-inline-start:auto;border-radius:14px;margin-inline-end:-5px}
+#gcSheet #gcPencil svg{width:18px;height:18px}
+#gcDraft{display:block;resize:none;margin:4px 0 0;padding:0 0 3px;width:100%;min-height:59px;max-height:144px;overflow:auto;scrollbar-width:thin;color:inherit;background:transparent;border:0;outline:0;font:520 20px/1.44 Heebo,sans-serif;letter-spacing:-.015em;unicode-bidi:plaintext;caret-color:#283592;color-scheme:light}
+#gcDraft::placeholder{color:#40527a;font-weight:430;font-size:17px}
+#gcDraft::selection{background:#4459ac;color:white}
+#gcReadScope{font-size:12.5px;color:#344878}
+#gcTimeline{display:flex;flex-direction:column;min-height:104px;flex:1}
+#gcTimeline>.gcTop{padding:0 3px 9px;gap:7px;font-size:15px}
+#gcTimeline strong{font-weight:585}
+#gcCount{color:#c2d4e9;font-size:12px;padding:1px 7px;border-radius:15px;background:#e3edff12}
+#gcReplay{margin-inline-start:auto;color:var(--gcMint);gap:4px;text-decoration:none;font-size:12.5px}
+#gcReplay svg{height:14px;width:14px}
+#gcHistory{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ffffff33 transparent;min-height:0;flex:1;overscroll-behavior:contain;overflow-anchor:none}
+#gcHistory details{border-top:1px solid #cadbff15}
+#gcHistory summary{display:flex;align-items:center;position:relative;gap:10px;list-style:none;min-height:56px;cursor:pointer;padding:7px 3px}
+#gcHistory summary::-webkit-details-marker{display:none}
+#gcHistory summary:after{content:'';width:6px;height:6px;border-right:1.5px solid #c0cde4;border-bottom:1.5px solid #c0cde4;transform:rotate(45deg);margin:0 5px 2px 2px;transition:transform .2s}
+#gcHistory [open] summary:after{transform:rotate(225deg)}
+.gcMark{width:32px;height:32px;border-radius:12px;background:color-mix(in srgb,currentColor 10%,transparent);display:grid;place-items:center;flex:none}
+.gcMark svg{width:17px;height:17px}
+.gcSummary{flex:1;min-width:0}
+.gcSummary b,.gcSummary small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.gcSummary b{font-size:14.6px;font-weight:550}
+.gcSummary small{font-size:13px;color:var(--gcQuiet);margin-top:1px}
+.gcSummary del{opacity:.78}.gcSummary ins{text-decoration:none;color:var(--gcMint)}
+#gcHistory time{color:#b6c4de;font:430 12px Heebo;font-variant-numeric:tabular-nums}
+.gcDetail{font-size:14px;line-height:1.45;overflow-wrap:anywhere;margin:0 4px 10px;background:#0a102459;padding:12px 15px;border-radius:15px;white-space:pre-wrap}
+.gcDetail small{color:#a8b9d9;display:block;margin:8px 0 2px;font-size:12px}
+.gcDetail small:first-child{margin-top:0}
+.gcDetail p{margin:0}
+.gcEmpty{margin:1px 4px;color:var(--gcQuiet);font-size:14px;line-height:1.55}
+#gcDock{flex:none;padding:13px 16px 16px;gap:9px;background:linear-gradient(0deg,#ffffff04,transparent);border-top:1px solid #d7ebff17}
+#gcDock button{height:47px;min-width:45px;color:white;border-radius:50px}
+#gcDock #gcToggle{flex:1;gap:8px;color:#122641;background:var(--silica);font-size:16px;font-weight:650;box-shadow:inset 0 1px 1px #fff9}
+#gcDock #gcToggle .stopVoice{fill:currentColor}
+#gcRead,.gcPair{border-radius:40px;background:#dce6ff10;box-shadow:inset 0 0 0 1px #e0ebff1f}
+#gcDock #gcRead{width:48px;color:var(--gcMint)}
+#gcRead[data-playing=true]{background:#efd5ff22}
+#gcSheet .gcPair button{flex:1}
+#gcRedo svg,#stage[dir=ltr] #gcUndo svg{transform:scaleX(-1)}
+#stage[dir=ltr] #gcRedo svg{transform:none}
+#gcSetting:empty{display:none}
+#gcQuestion,#gcSetting:not(:empty){background:#ccc0fc18;box-shadow:inset 0 0 0 1px #d4aaff42;border-radius:18px;padding:12px 13px;flex:none}
+#gcQuestion strong{font-size:16px;font-weight:570;display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+#gcOptions{gap:6px;margin-top:10px;flex-wrap:wrap}
+#gcOptions button,#gcSetting button{background:#ffffff10;border-radius:17px;font-size:14px;padding:7px 12px;min-height:36px;max-width:100%;overflow-wrap:anywhere;text-align:start;display:block}
+#gcOptions button:first-child,#gcSetting #streamConfirm{background:#d8c9ff;color:#1b1947;font-weight:575}
+#gcSetting #streamReview{margin:0;font-size:14px}
+#gcSetting #streamReview strong{flex:1}
+#stage[data-gc] #stripe,#stage[data-gc] #gesture{pointer-events:none}
+#stage[data-gc] #voiceStrip{opacity:calc(1 - var(--gcOpen,1))}
+#stage[data-gc] #dictationBar{opacity:calc(1 - var(--gcOpen,1))}
+#gcSheet[data-short] #gcHead{margin-bottom:-6px}
+#gcSheet[data-short] #gcWave{height:36px}
+#gcSheet[data-short] #gcLive:not(:has([data-caption],[data-playing])){display:none}
+#gcSheet[data-short] #gcText{min-height:23px;max-height:52px;font-size:16px}
+#gcSheet[data-short] #gcContent{gap:10px}
+#gcSheet[data-short] #gcLegend{font-size:11px}
+#gcSheet[data-short] #gcTimeline{min-height:150px}
+#gcSheet[data-short] #gcDock{padding-block:8px}
+#gcSheet[data-short] #gcDraft{max-height:95px}
+@media(prefers-reduced-motion:reduce){#gcSheet *,#glass #dictationBar{animation:none!important;transition:none!important}}
+#gcSheet[data-on=false]:not([data-short]) #gcText:not([data-caption]):not([data-playing]){min-height:30px}
+#gcSheet #gcPaper:focus-within{box-shadow:inset 0 1px 1px #fff9,0 0 20px #9df5e941}
+#gcSheet[data-mode=empty] #gcTimeline{min-height:85px}
+#gcSheet[data-mode=empty] #gcCount{display:none}
+#gcText[data-sample-text]{font-size:17.5px;line-height:1.47}
+#gcText[data-sample-text]:before{display:block;content:"אפשר לומר למשל";font-size:12px;color:#b7c8e0;margin-bottom:3px}
+#gcSheet[data-short] #gcContent{padding-block-start:5px}
+#gcSheet:not([data-short]) #gcContent:has(#gcQuestion:not([hidden])) #gcTimeline{min-height:136px}
+#gcSheet #gcOptions button:not(:first-child){background:#ffffff13}
+#gcSheet #gcLive{min-height:0}
+#stage[data-ringing] #gcLayer{visibility:hidden}
 
 #wake,#reportBar,#reportPanel,#live{display:none!important}
  #demo{background:linear-gradient(115deg,#92f4ef,#cacdfd 55%,#ffdfce);color:#161935;flex:1.35}
@@ -1980,6 +2121,7 @@ main #stage[dir=ltr]{direction:ltr}
      <div id="history" role="log" class="scroll"></div>
      <div id="composeArea">
       <div id="dictationBar" role="group" aria-label="כתיבה קולית חכמה" hidden>
+       <button id="gcGrip" type="button" aria-expanded="false" aria-controls="gcSheet" aria-label="הרחבת Genie Compose"></button>
        <div class="dictRow">
         <span class="dictSymbol" data-i="agents"></span>
         <strong id="dictTitle" role="status"></strong>
@@ -2067,6 +2209,56 @@ main #stage[dir=ltr]{direction:ltr}
 </div>
 
   </div>
+    <div id="gcLayer" hidden>
+   <div id="gcShade"></div>
+   <section id="gcSheet" tabindex="-1" role="dialog" aria-modal="true" aria-label="Genie Compose">
+    <div id="gcHead">
+     <button type="button" id="gcHandle" aria-label="מזעור חלון הכתיבה"></button>
+     <div class="gcHeader">
+      <div id="gcIdentity">
+       <svg class="gcLogo" aria-hidden="true" viewBox="0 0 44 32" fill="none" stroke="url(#gcOpal)" stroke-linecap="round" stroke-width="2.3">
+        <defs><linearGradient id="gcOpal"><stop stop-color="#6affec"/><stop offset=".42" stop-color="#a1dbff"/><stop offset=".68" stop-color="#c5afff"/><stop offset="1" stop-color="#ffc5d3"/></linearGradient></defs>
+        <path d="M2 16C11 16 10 4 17 4S27 28 34 28S38 16 42 16"/><path d="M2 16C10 16 11 22 17 22S25 9 32 9 37 16 42 16" opacity=".82"/>
+       </svg>
+       <div><b dir="ltr">Genie Compose</b><div id="gcState" role="status"><i></i><span></span><small hidden>הדגמה</small></div></div>
+      </div>
+      <button class="gcCircle" id="gcCapture" type="button" aria-label="שמירת תמונת מצב" title="הורדת תמונה וצירוף למסלול המקומי, אם קיים" data-i="snap"></button>
+      <button class="gcCircle" id="gcFold" type="button" aria-label="מזעור וחזרה להודעה"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+     </div>
+     <canvas id="gcWave" width="936" height="144" aria-hidden="true"></canvas>
+    </div>
+    <div id="gcContent">
+     <div id="gcLive">
+      <div id="gcLegend"><span>הודעה</span><span>עריכה</span><span>תיקון</span><span>בקשה</span></div>
+      <div id="gcText" dir="auto" aria-label="תמלול בזמן אמת"></div>
+     </div>
+     <div id="gcQuestion" aria-live="polite" hidden>
+      <strong dir="auto"></strong><div id="gcOptions"></div>
+     </div>
+     <div id="gcSetting"></div>
+     <div id="gcPaper">
+      <div class="gcTop"><span id="gcRecipient"></span><b>טיוטה</b><i></i><bdi id="gcName"></bdi>
+       <button id="gcPencil" type="button" aria-label="עריכת הטיוטה" data-i="write"></button>
+      </div>
+      <textarea id="gcDraft" maxlength="6000" rows="2" dir="auto" aria-label="טיוטת ההודעה" placeholder="כאן תופיע ההודעה שלך" spellcheck="true"></textarea>
+      <div id="gcReadScope" hidden></div>
+     </div>
+     <div id="gcTimeline">
+      <div class="gcTop"><strong>מה השתנה</strong><span id="gcCount"></span><a id="gcReplay" target="_blank" rel="noopener" hidden>המסלול המלא <span data-i="northeast"></span></a></div>
+      <div id="gcHistory" aria-label="פעולות והחלטות"></div>
+     </div>
+    </div>
+    <div id="gcDock">
+     <button type="button" id="gcToggle"></button>
+     <button type="button" id="gcRead" aria-label="הקראה בקול" data-i="gpSound"></button>
+     <div class="gcPair">
+      <button type="button" id="gcUndo" data-i="draftBack" aria-label="ביטול שינוי"></button>
+      <button type="button" id="gcRedo" data-i="draftBack" aria-label="ביצוע חוזר"></button>
+     </div>
+    </div>
+   </section>
+  </div>
+
   <div id="floatLayer" hidden>
  <div id="panelShade" aria-hidden="true"></div>
  <div id="widgetWindow" hidden><section id="opalFace" class="opalFace"></section></div>
@@ -3123,6 +3315,7 @@ function draw(){
  if(stage.style.getPropertyValue('--wallpaper')!==String(style.wallpaper/100))stage.style.setProperty('--wallpaper',style.wallpaper/100);
  c.clearRect(-1,H-311,W+2,312);
  hairline(c,reduced.matches?0:t,fade,t-opened,touched,inputs,{glitter,moving:!reduced.matches,style,elapsedMotion});
+ if(stage.hasAttribute("data-gc"))composePanel.waveFrame();
 }
 // The light strip is always the call control, even when a task is minimized.
 line.onclick=e=>{
@@ -4744,7 +4937,7 @@ class VoiceWriter {
     break
    }
    case 'undo':case 'redo':this.travel(action==='redo',false);break;
-   case 'ask':this.clarification=text;break;
+   case 'ask':this.clarification=text||'מה לשנות?';break;
    case 'finish':if(!this.busy)this.host.finish();break;
    case 'keep':this.status='keep';break;
    default:this.status='failed'
@@ -5023,7 +5216,8 @@ function paintVoice(){
  by('dictRedo').disabled=!w.future.length||!!finishing;
  bar.dataset.on=String(on);bar.dataset.busy=String(!!w.current);
  bar.dataset.heard=String(!!w.caption||!!w.clarification);
- by('record').disabled=on;by('send').disabled=on||(!draft.value.trim()&&!previewURL)
+ by('record').disabled=on;by('send').disabled=on||(!draft.value.trim()&&!previewURL);
+ composePanel.paint()
 }
 function voiceReady(){syncVoiceScreen();paintVoice()}
 function clearWriter(d){
@@ -5034,12 +5228,13 @@ function clearWriter(d){
  d.editor.reset();if(failed)d.editor.status='failed'
 }
 function onVoiceClosed(error){
- if(dictate){clearWriter(dictate);dictate.review=!!draft.value.trim();saveChat()}
+ if(dictate){clearWriter(dictate);dictate.review=!!draft.value.trim();saveChat();if(!error)composePanel.afterStop(dictate)}
  paintVoice();
  if(error)phoneToast(errors[error]||errors.connection)
 }
 function endDictation(){
  if(!dictate)return;
+ composePanel.reset();
  const liveNow=dictate.on&&call?.kind==='live';
  clearWriter(dictate);
  dictate=null;by('dictationBar').hidden=true;draft.placeholder='הודעה';updateDraft();saveChat();
@@ -5072,9 +5267,15 @@ function startDictation(t,body='',listen=false){
   else phoneToast('הטקסט ארוך מדי. הטיוטה המקורית נשמרה.')
  }
  updateDraft();saveChat();hideEmojis();
- const d=dictate={id:t.id,on:false,key:''};
+ const d=dictate={id:t.id,on:false,key:'',gcValue:draft.value};
  d.editor=new VoiceWriter({
-  preview:composeTrace.preview,trace:(...args)=>composeTrace.voice(t,...args),travel:(...args)=>composeTrace.travel(t,...args),
+  preview:composeTrace.preview,trace:(...args)=>{
+   composeTrace.voice(t,...args);
+   composePanel.decision(d,...args)
+  },travel:(before,after,action)=>{
+   composeTrace.travel(t,before,after,action);
+   composePanel.add(d,{before,after,action})
+  },
   reading:()=>!!d.reading,stopReading:()=>haltReading(d),
   readBack:text=>speakPassage(d,text),streamOption:on=>proposeStream(d,on),
   limit:draft.maxLength,read:()=>draft.value,
@@ -5118,7 +5319,7 @@ by('sendForm').addEventListener('submit',e=>{if(dictate?.on){e.preventDefault();
 draft.addEventListener('input',()=>{
  composeTrace.manual(active);
  if(!draft.value&&active)active.voiceDraft=false;
- if(dictate){dismissStreamProposal(dictate);dictate.editor.manual();saveChat()}
+ if(dictate){dismissStreamProposal(dictate);composePanel.manual(dictate);dictate.editor.manual();saveChat()}
 });
 function hideUtilities(){
  if(!visibleTool)return;
@@ -7964,6 +8165,487 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])stage.addEv
 stage.addEventListener('click',e=>{
  if(clock()<blockClickUntil&&e.detail&&e.target===stage){e.preventDefault();e.stopImmediatePropagation()}
 },true);
+
+// Capture just the panel at the instant of the tap. No desktop permission,
+// recipient identity, contact photo, chat background or camera is involved.
+async function attachComposeImage(){return false}
+async function saveComposeImage(card,link,example){
+ const button=by('gcCapture');
+ if(button.disabled)return;
+ const id=link?.id,n=link?.n;
+ const keep=!example&&((id&&n)||link instanceof Promise)&&location.protocol!=='file:';
+ const title='Genie-Compose-'+(n?'step-'+n+'-':'')+Date.now()+'.png';
+ try{
+  const w=card.offsetWidth,h=card.offsetHeight;
+  const copy=card.cloneNode(true);
+  button.disabled=true;
+  copy.style.cssText='inset:0;height:'+h+'px;width:'+w+'px;transform:none;clip-path:none;box-shadow:none';
+  const lookup=k=>copy.querySelector('#'+k);
+  lookup('gcName').remove();lookup('gcRecipient').remove();
+  lookup('gcPaper').querySelector('i').remove();
+  lookup('gcReplay').removeAttribute('href');
+  const img=node('img');img.id='gcWave';img.src=by('gcWave').toDataURL();
+  img.style.display='block';lookup('gcWave').replaceWith(img);
+  const field=lookup('gcDraft'),raw=by('gcDraft');
+  const paper=node('div','',raw.value||raw.placeholder);
+  paper.id='gcDraft';paper.dir=raw.value?'auto':'rtl';paper.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;height:'+raw.offsetHeight+'px;';
+  field.replaceWith(paper);
+  // A foreignObject snapshot has no scroll offsets. Freeze the visible
+  // portion of long captions, draft text and history at their current offset.
+  for(const key of ['gcDraft','gcHistory','gcText','gcContent']){
+   const src=by(key),dest=lookup(key);
+   if(!src.scrollTop)continue;
+   const body=node('div');body.style.cssText='transform:translateY(-'+src.scrollTop+'px)';
+   if(key==='gcContent')body.style.cssText+=';display:flex;flex-direction:column;gap:16px;flex:none';
+   body.append(...dest.childNodes);dest.append(body)
+  }
+  const wrap=node('div');wrap.id='stage';wrap.dir=stage.dir;
+  wrap.style.cssText='width:'+w+'px;height:'+h+'px;border-radius:0;box-shadow:none;overflow:hidden;background:transparent;font-family:Heebo,sans-serif;position:relative';
+  const holder=by('gcLayer').cloneNode(false);holder.style.cssText='position:static;transform:none;width:100%;height:100%';
+  holder.append(copy);
+  const sheet=node('style');sheet.textContent=document.querySelector('style').textContent+'\n#stage:after{display:none}*{transition:none!important;animation:none!important}';
+  wrap.append(sheet,holder);
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+(w*2)+'" height="'+(h*2)+'" viewBox="0 0 '+w+' '+h+'"><foreignObject width="100%" height="100%">'+new XMLSerializer().serializeToString(wrap)+'</foreignObject></svg>';
+  const picture=new Image();picture.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  await picture.decode();
+  const canvas=document.createElement('canvas');canvas.width=w*2;canvas.height=h*2;
+  const c=canvas.getContext('2d');c.fillStyle='#101829';c.fillRect(0,0,w*2,h*2);c.drawImage(picture,0,0);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)throw Error('Image unavailable');
+  const a=node('a');a.download=title;a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  if(keep){
+   if(link instanceof Promise)phoneToast('התמונה הורדה ותצורף עם סיום העיבוד');
+   const step=n?{id,n}:await link;
+   const ok=step&&await attachComposeImage(step.id,step.n,blob).catch(()=>false);
+   phoneToast(ok?'התמונה נשמרה גם במסלול הכתיבה · שלב '+step.n:'התמונה הורדה בלבד. הצירוף למסלול נכשל.')
+  }else phoneToast('תמונת המצב הורדה למכשיר')
+ }catch{phoneToast('הדפדפן לא הצליח ליצור תמונה. אפשר לנסות שוב.')}
+ finally{button.disabled=false}
+}
+
+// This view observes the editor through its existing host. The thread field
+// stays authoritative, including during a swipe or an in-flight revision.
+const composePanel=(()=>{
+ const layer=by('gcLayer'),card=by('gcSheet'),bar=by('dictationBar'),grip=by('gcGrip');
+ const doc=by('gcDraft'),text=by('gcText'),log=by('gcHistory'),state=by('gcState');
+ const read=by('gcRead'),talk=by('gcToggle'),change=by('streamReview');
+ const ask=by('gcQuestion'),options=by('gcOptions'),viewport=window.visualViewport;
+ const wave=by('gcWave'),ctx=wave.getContext('2d');
+ const role={message:'הודעה',edit:'עריכה',correction:'תיקון',request:'בקשה'};
+ const icons={message:'write',edit:'agents',correction:'restore',request:'gpSound'};
+ let owner,progress=0,anim=0,drag=null,openingRect,questionId,prevFocus;
+ let height=680,top=110,consumed=0,example=null;
+ function put(n,value){if(n.textContent!==value)n.textContent=value}
+ function icon(key,name){if(key.dataset.glyph!==name){key.innerHTML=graphic(name);key.dataset.glyph=name}}
+ function gloss(el,content){
+  if(content===el.dataset.raw)return;
+  if(!el.hasAttribute('data-raw'))el.replaceChildren();
+  el.dataset.raw=content;
+  const parts=previewParts(content);
+  for(let i=0;i<parts.length;i++){
+   const s=parts[i],part=el.children[i]||el.appendChild(node('span'));
+   if(part.dataset.kind!==s.kind)part.dataset.kind=s.kind;
+   if(s.content.trim()){
+    part.setAttribute('role','group');part.setAttribute('aria-label',role[s.kind]+' · '+s.content)
+   }else{part.removeAttribute('role');part.removeAttribute('aria-label')}
+   put(part,s.content)
+  }
+  while(el.children.length>parts.length)el.lastElementChild.remove()
+ }
+ // Keep common words outside the compact change, including emoji sequences.
+ function diff(before,after){
+  const pieces=s=>s.match(/[\p{L}\p{N}\p{M}]+|\s+|[^\p{L}\p{N}\p{M}\s]+/gu)||[];
+  const a=pieces(before),b=pieces(after);let i=0,j=0;
+  while(i<Math.min(a.length,b.length)&&a[i]===b[i])i++;
+  while(i+j<Math.min(a.length,b.length)&&a.at(-1-j)===b.at(-1-j))j++;
+  return [a.slice(i,a.length-j).join('').trim(),b.slice(i,b.length-j).join('').trim()]
+ }
+ function summary(e){
+  const {action:a,before,after,status}=e;
+  const roles=previewParts(e.caption).map(p=>p.kind);
+  if(a==='typed')return ['עריכה ידנית','הטיוטה עודכנה מהמקלדת.','message','write'];
+  if(a==='choice')return ['נבחר נוסח','הוחלה האפשרות שבחרת.','request','local'];
+  if(a==='dismiss')return ['הנוסח נשמר','בחרת להשאיר את הטיוטה כפי שהיא.','request','local'];
+  if(status==='manual')return ['הקלדה קיבלה עדיפות','הטיוטה השתנתה בזמן העיבוד. התוצאה המאוחרת לא הוחלה.','correction','write'];
+  if(status==='failed'||a==='failed')return ['השינוי לא הוחל','לא התקבל שינוי תקין. אפשר לנסות שוב.','correction','restore'];
+  if(status==='blocked')return ['הפעולה חסומה','ההרשאות לא מאפשרות את הפעולה.','request','gpLock'];
+  if(a==='ask')return ['שאלת הבהרה',e.question||'דרוש עוד פרט.','request','bubble'];
+  if(a==='read')return e.read?['הקראה בקול','נבחר קטע מתוך הטיוטה להקראה.','request']:['הקראה לא התחילה','לא נמצא קטע זמין להקראה.','request'];
+  if(a==='stop_reading')return ['ההקראה נעצרה','הטקסט נשאר כפי שהיה.','request'];
+  if(a==='finish')return ['סיום הכתיבה','הטיוטה נשארת לבדיקה. השליחה ידנית.','request','local'];
+  if(a==='undo'||a==='redo')return [a==='undo'?'ביטול שינוי':'ביצוע חוזר',status==='empty'?'אין שינוי קודם זמין.':'הוחזרה גרסה קודמת מהיסטוריית העריכה.','edit','draftBack'];
+  if(a==='stream_on'||a==='stream_off')return ['בקשת שינוי הגדרה','שינוי בהכתבה החיה דורש אישור נפרד.','request','gpWave'];
+  if(before===after)return ['ללא שינוי','הנוסח הנוכחי נשמר.','message','local'];
+  const [old,added]=diff(before,after);
+  const repair=roles.includes('correction'),literal=literalDictation(e.caption);
+  const why=e.selection?'רק הקטע שסימנת הוחלף.':literal?'הבקשה הוכתבה כטקסט להודעה.':repair?'התיקון הוחל על הטיוטה הקיימת.':old&&!added?'הקטע הוסר מהטיוטה.':old?'הנוסח הקודם הוחלף בטקסט החדש.':'הטקסט נוסף לטיוטה.';
+  const emoji=/^\p{Extended_Pictographic}/u.test(added)&&(!old||/^[.,!?…]+$/.test(old));
+  const title=emoji?'הוספת אימוג׳י':repair?'תיקון בנוסח':old&&!added?'מחיקת טקסט':old?'שינוי בנוסח':!before?'הכתבה חדשה':/^\p{Extended_Pictographic}/u.test(added)?'הוספת אימוג׳י':'תוספת לטיוטה';
+  return [title+(a==='write_read'?' והקראה':''),why,repair?'correction':old||roles.includes('edit')?'edit':'message']
+ }
+ function entry(e){
+  const details=node('details'),head=node('summary'),copy=node('div','gcSummary');
+  const [title,why,kind,symbol]=summary(e);
+  const mark=iconEl(symbol||icons[kind],'gcMark');mark.dataset.kind=kind;
+  const sub=node('small'),[old,next]=diff(e.before,e.after);
+  if(old||next){
+   const omit=/^[.,!?…]+$/.test(old)&&/^\p{Extended_Pictographic}/u.test(next);
+   const rtl=/[א-ת\u0600-\u06ff]/.test((old+next).match(/\p{L}/u)?.[0]||'');
+   if(old&&!omit)sub.append(node('del','',old));
+   if(old&&next&&!omit)sub.append(rtl?' ← ':' → ');
+   if(next)sub.append(node('ins','',next));
+   sub.dir=rtl?'rtl':'ltr'
+  }else{sub.textContent=e.read||why;sub.dir='auto'}
+  copy.append(node('b','',title),sub);
+  const stamp=node('time','',e.time);stamp.dir='ltr';
+  head.append(mark,copy,stamp);details.append(head);
+  details.ontoggle=()=>{
+   if(!details.open||details.children.length>1)return;
+   const body=node('div','gcDetail');
+   const add=(label,value,colored=false)=>{
+    const part=node('p');part.dir='auto';
+    if(colored)gloss(part,value);else part.textContent=value||'—';
+    body.append(node('small','',label),part)
+   };
+   if(e.caption)add('מה נשמע',e.caption,true);
+   add('מה קרה',why);
+   if(e.before!==e.after){add('לפני',e.before);add('אחרי',e.after)}
+   if(e.read)add('להקראה',e.read);
+   if(e.suggestions?.length)add('אפשרויות שהוצעו',e.suggestions.join(' · '));
+   if(e.ms!=null)add('זמן עריכה',e.ms+' ms');
+   details.append(body);
+   if(details.offsetTop<log.scrollTop||details.getBoundingClientRect().bottom>log.getBoundingClientRect().bottom)log.scrollTop+=Math.min(head.getBoundingClientRect().top-log.getBoundingClientRect().top,details.getBoundingClientRect().bottom-log.getBoundingClientRect().bottom)/(stage.offsetWidth/W)
+  };
+  return details
+ }
+ function add(d,event){
+  if(!d||d!==dictate)return;
+  const trail=d.trail??=[];
+  const e={time:screenClock(),caption:'',...event};
+  d.gcValue=e.after;
+  const collapse=e.action==='typed'&&trail[0]?.action==='typed'&&performance.now()-d.lastInput<1200;
+  if(collapse){e.before=trail.shift().before}
+  if(e.action==='typed')d.lastInput=performance.now();
+  trail.unshift(e);if(trail.length>100)trail.pop();
+  if(owner===d){
+   if(log.firstElementChild?.classList.contains('gcEmpty')||collapse)log.firstElementChild?.remove();
+   const stay=log.scrollTop>8||!!log.querySelector('details[open]');
+   const el=entry(e);log.prepend(el);
+   if(log.children.length>100)log.lastElementChild.remove();
+   if(stay&&!collapse)log.scrollTop+=el.offsetHeight;
+   if(!stay&&!reduced.matches&&!collapse)el.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:200});
+   by('gcCount').textContent=String(trail.length)
+  }
+ }
+ function decision(d,job,m,status,after,question){
+  const caption=geniePrefs.streaming()&&!d.streamUnavailable?job.caption:'';
+  const e={action:m.action,before:job.draft,after,caption,status,question,selection:job.selection,read:d.reading?.text||'',ms:Math.round(performance.now()-job.started)};
+  if(m.action==='ask'&&question&&status!=='manual'){
+   e.suggestions=(m.options||[]).filter(s=>typeof s==='string'&&s.trim()&&s.length<=500&&s!==after);
+   d.choice={...e,revision:d.editor.revision}
+  }else d.choice=null;
+  add(d,e)
+ }
+ function displayHistory(d){
+  const list=d.trail||[];
+  log.replaceChildren(...list.map(entry));log.scrollTop=0;
+  if(!list.length)log.append(node('p','gcEmpty','כל שינוי יופיע כאן. לחיצה עליו תציג את שתי הגרסאות להשוואה.'));
+  by('gcCount').textContent=String(list.length)
+ }
+ function refreshSelection(){
+  const chosen=doc.selectionStart!==doc.selectionEnd;
+  const show=by('gcReadScope');show.hidden=!chosen;
+  if(chosen)put(show,'העריכה וההקראה יחולו על הקטע המסומן');
+  read.setAttribute('aria-label',owner?.reading?'עצירת הקראה':chosen?'הקראת הקטע המסומן':'הקראת הטיוטה')
+ }
+ function selectDraft(){
+  if(!owner)return;
+  if(doc.value===draft.value)draft.setSelectionRange(doc.selectionStart,doc.selectionEnd,doc.selectionDirection);
+  refreshSelection()
+ }
+ doc.onselect=doc.onkeyup=doc.onpointerup=doc.onblur=selectDraft;
+ doc.addEventListener('selectionchange',selectDraft);
+ function resizeDraft(){
+  doc.style.height='auto';doc.style.height=(doc.scrollHeight+2)+'px'
+ }
+ doc.oninput=()=>{
+  if(!owner||owner!==dictate)return;
+  draft.value=doc.value;selectDraft();
+  draft.dispatchEvent(new Event('input',{bubbles:true}));resizeDraft()
+ };
+ function manual(d){
+  if(!d)return;
+  const before=d.gcValue??'';
+  if(before!==draft.value)add(d,{action:'typed',before,after:draft.value});
+  d.choice=null
+ }
+ function choose(d,c,chosen){
+  const w=d.editor;
+  if(owner!==d||d!==dictate||d.choice!==c||w.busy||!w.clarification||w.revision!==c.revision||draft.value!==c.after||d.finishing)return;
+  if(chosen!=null){
+   // The exact replacement is visible on the button. This is a manual
+   // draft change, never an instruction to a tool, contact or readback.
+   const old=draft.value;
+   const past=w.past;
+   w.manual();w.past=[...past.slice(-19),old];w.host.replace(chosen);
+   composeTrace.manual(active);
+   add(d,{action:'choice',before:old,after:chosen})
+  }else{
+   w.clarification='';w.status='keep';
+   add(d,{action:'dismiss',before:draft.value,after:draft.value})
+  }
+  d.choice=null;paintVoice()
+ }
+ function choiceLabel(c,result){
+  const [removed,inserted]=diff(c.after,result);
+  if(!inserted||inserted.length>30||removed.length>28||/\n/.test(removed))return result;
+  return removed?removed+' → '+inserted:result
+ }
+ function question(d){
+  const w=d.editor,c=d.choice;
+  ask.hidden=!w.clarification||!!d.proposal||w.busy||!!d.finishing;
+  if(ask.hidden){questionId=null;return}
+  if(questionId===c&&c)return;
+  questionId=c;ask.querySelector('strong').textContent=w.clarification;options.replaceChildren();
+  const addOption=(s,fn)=>{const b=btn(s,'',fn);b.dir='auto';options.append(b)};
+  if(c){
+   // Only offer complete, inspectable alternatives within the original selection.
+   const safe=c.suggestions.filter(s=>{
+    if(s.length>120||s.includes('\n'))return false;
+    if(!c.selection)return true;
+    const [start,end]=c.selection,tail=c.after.slice(end);
+    return s.startsWith(c.after.slice(0,start))&&s.endsWith(tail)&&s.length>=start+tail.length
+   });
+   for(const result of [...new Set(safe)].slice(0,3)){
+    let label=choiceLabel(c,result);
+    if(/[א-ת]/.test(label))label=label.replace(' → ',' ← ');
+    addOption(label,()=>choose(d,c,result));
+    options.lastChild.title=result;options.lastChild.setAttribute('aria-label',result)
+   }
+   if(!options.children.length&&c.after&&w.past.at(-1)&&w.past.at(-1).length<88&&!c.selection&&/previous|undo|קודם|לבטל/i.test(c.question)){
+    const old=w.past.at(-1);addOption(old,()=>choose(d,c,old))
+   }
+  }
+  const subject=c?.caption?.match(/(?:change|replace|תחליפי|תשני)(?: את)?\s+(.+?)\s+(?:to|with|ב|ל)(?:\s*[.…?!]*)$/iu)?.[1];
+  const expected=subject&&subject.length<35&&draft.value.toLowerCase().includes(subject.toLowerCase())?subject:'';
+  addOption(expected?'החלפת ״'+expected+'״':'עריכה ידנית',()=>{
+   const range=c?.selection;
+   const index=expected?draft.value.toLowerCase().indexOf(expected.toLowerCase()):-1;
+   doc.focus({preventScroll:true});
+   if(range)doc.setSelectionRange(...range);
+   else if(index>=0)doc.setSelectionRange(index,index+expected.length);
+   selectDraft()
+  });
+  if(c)addOption('להשאיר כמו שזה',()=>choose(d,c,null));
+  by('gcContent').scrollTop=0
+ }
+ function paint(){
+  const d=dictate;
+  if(!d||owner!==d||layer.hidden)return;
+  const w=d.editor;
+  const mode=d.on||d.trail?.length||draft.value?'writing':'empty';
+  if(card.dataset.mode!==mode){card.dataset.mode=mode;layout()}
+  const available=d.on&&geniePrefs.streaming()&&!d.streamUnavailable;
+  const recent=d.trail?.find(e=>e.caption);
+  const current=available?w.caption:'';
+  const caption=current||(!w.busy&&geniePrefs.streaming()&&!d.streamUnavailable?recent?.caption:'')||'';
+  const reading=d.reading;
+  card.dataset.on=String(d.on);card.dataset.reading=String(!!reading);
+  put(state.querySelector('span'),by('dictTitle').textContent);
+  text.toggleAttribute('data-caption',!!current&&!reading);
+  text.toggleAttribute('data-playing',!!reading);
+  const sample=mode==='empty'&&geniePrefs.streaming()&&!d.streamUnavailable;
+  text.toggleAttribute('data-sample-text',sample);
+  if(sample)gloss(text,'ניפגש בשש. לא, התכוונתי בשבע. תוסיפי לב ואז תקריאי לי.');
+  else if(caption&&!reading){
+   if(text.dataset.raw!==caption){gloss(text,caption);text.scrollTop=current?text.scrollHeight:0}
+  }else{
+   if(text.hasAttribute('data-raw'))text.replaceChildren();
+   delete text.dataset.raw;
+   put(text,reading?.text||(!d.on?d.review?'הטיוטה מוכנה לבדיקה. אפשר להמשיך או לחזור לצ׳אט.':'לחצו על המיקרופון כדי לכתוב ולערוך בקול.':
+    !w.ready?'מתחברת לשיחה…':!available?'הכתבה חיה כבויה. הטיוטה תתעדכן בסוף המשפט.':w.busy?'מקשיבה…':'מה נכתוב?'))
+  }
+  by('gcLegend').hidden=!!reading||!geniePrefs.streaming()||d.streamUnavailable;
+  if(doc.value!==draft.value){
+   doc.value=draft.value;resizeDraft();doc.scrollTop=doc.scrollHeight;
+   doc.setSelectionRange(draft.selectionStart,draft.selectionEnd);
+   if(!reduced.matches&&document.activeElement!==doc)by('gcPaper').animate([{filter:'brightness(1.13)'},{filter:'brightness(1)'}],{duration:410})
+  }
+  refreshSelection();
+  if(d.proposal&&!change.hidden){if(!by('gcSetting').contains(change)){by('gcSetting').append(change);by('gcContent').scrollTop=0}}
+  else if(!bar.contains(change))by('dictHint').before(change);
+  question(d);
+  const action=d.finishing?'מסיימת…':d.on?'סיום הכתבה':d.review?'המשך הכתבה':'התחלת הכתבה';
+  if(talk.dataset.label!==action){talk.dataset.label=action;talk.replaceChildren(iconEl(d.on?'stopVoice':'mic'),node('span','',action))}
+  talk.disabled=!!d.finishing;
+  read.disabled=by('dictRead').disabled||!d.on;
+  icon(read,reading?'stopVoice':'gpSound');read.dataset.playing=String(!!reading);
+  for(const key of ['Undo','Redo'])by('gc'+key).disabled=by('dict'+key).disabled;
+  const replay=by('gcReplay');replay.hidden=!active?.compose?.id||!!example;
+  if(!replay.hidden)replay.href='/compose#'+encodeURIComponent(active.compose.id)
+ }
+ function waveFrame(){
+  if(layer.hidden)return;
+  const h=wave.height,sy=screenCanvas.height-2.4*(H-Y)-h/2;
+  ctx.clearRect(0,0,wave.width,h);
+  ctx.drawImage(screenCanvas,0,sy,screenCanvas.width,h,0,0,wave.width,h)
+ }
+ function layout(){
+  if(layer.hidden)return;
+  const r=stage.getBoundingClientRect(),scale=r.width/W;
+  const y=viewport?.offsetTop||0;
+  const high=Math.max(48,(y-r.top)/scale+7),low=Math.min(H-34,(y+(viewport?.height||innerHeight)-r.top)/scale-10);
+  const avail=Math.max(245,low-high);
+  height=Math.min(owner&&!owner.on&&!owner.trail?.length&&!draft.value?558:680,avail);top=high+(avail-height)/2;
+  card.style.height=height+'px';card.style.top=top+'px';card.toggleAttribute('data-short',height<498);
+  if(height<498&&document.activeElement===doc){
+   const view=by('gcContent'),r=doc.getBoundingClientRect(),v=view.getBoundingClientRect();
+   if(r.bottom>v.bottom-5)view.scrollTop+=(r.bottom-v.bottom+5)/scale
+  }
+  if(progress===1)resizeDraft()
+ }
+ function frame(p){
+  progress=clamp(p);
+  card.toggleAttribute('data-settled',progress===1);
+  const f=progress,u=1-f,y=openingRect.y-top;
+  const fromBottom=Math.max(0,height-openingRect.h);
+  card.style.transform=f===1?'none':'translateY('+(y*u)+'px) scaleX('+(1+(openingRect.w/362-1)*u)+')';
+  card.style.clipPath=f===1?'none':'inset(0 0 '+(fromBottom*u)+'px round '+(23+11*f)+'px)';
+  card.style.transformOrigin='center top';
+  card.style.opacity=String(clamp(f*4.6));
+  by('gcShade').style.opacity=String(f);
+  by('gcContent').style.opacity=String(clamp((f-.12)*1.6));
+  by('gcDock').style.opacity=String(clamp((f-.58)*3));
+  stage.style.setProperty('--gcOpen',String(clamp(f*3)))
+ }
+ function prepare(){
+  if(!dictate||!active||bar.hidden)return false;
+  if(!layer.hidden)return true;
+  const d=owner=dictate;
+  card.removeAttribute('data-settled');
+  const r=stage.getBoundingClientRect(),b=bar.getBoundingClientRect(),scale=r.width/W;
+  openingRect={y:(b.top-r.top)/scale,h:b.height/scale,w:b.width/scale};
+  prevFocus=document.activeElement;
+  if(prevFocus===draft)draft.blur();
+  layer.hidden=false;stage.dataset.gc='';
+  const face=by('gcRecipient');face.replaceChildren();
+  if(photos[active.id]){const image=node('img');image.src=photos[active.id];image.alt='';face.append(image)}
+  put(by('gcName'),active.name);state.querySelector('small').hidden=!example;
+  by('gcContent').scrollTop=0;
+  displayHistory(d);layout();frame(0);paint();waveFrame();
+  doc.setSelectionRange(draft.selectionStart,draft.selectionEnd);
+  return true
+ }
+ function reset(){
+  if(layer.hidden)return;
+  cancelAnimationFrame(anim);drag=null;progress=0;owner=null;grip.setAttribute("aria-expanded","false");
+  if(!bar.contains(change))by('dictHint').before(change);
+  layer.hidden=true;stage.removeAttribute('data-gc');stage.style.removeProperty('--gcOpen');
+  if(stage.classList.contains('in-chat'))glass.inert=false;
+  line.inert=false;by('gesture').inert=false;
+  doc.value='';text.replaceChildren();delete text.dataset.raw;log.replaceChildren();options.replaceChildren();questionId=null;
+  by('gcReplay').removeAttribute('href');by('gcRecipient').replaceChildren();by('gcName').textContent='';
+  if(prevFocus&&prevFocus!==draft&&prevFocus.isConnected&&prevFocus.closest('#dictationBar'))prevFocus.focus({preventScroll:true});
+  else if(!bar.hidden)grip.focus({preventScroll:true});
+  prevFocus=null
+ }
+ function move(open){
+  if(layer.hidden&&(!open||!prepare()))return;
+  cancelAnimationFrame(anim);
+  if(!open)doc.blur();
+  if(!open){
+   const b=bar.getBoundingClientRect(),r=stage.getBoundingClientRect(),scale=r.width/W;
+   if(b.height&&scale)openingRect={y:(b.top-r.top)/scale,h:b.height/scale,w:b.width/scale}
+  }
+  grip.setAttribute('aria-expanded',String(open));
+  const from=progress,to=+open,start=performance.now();
+  const duration=reduced.matches?0:(open?390:320)*Math.sqrt(Math.abs(to-from));
+  function update(now){
+   const n=duration?clamp((now-start)/duration):1;
+   frame(from+(to-from)*(1-(1-n)**3));
+   if(n<1){anim=requestAnimationFrame(update);return}
+   if(!open){reset();return}
+   glass.inert=true;line.inert=true;by('gesture').inert=true;
+   if(!layer.contains(document.activeElement))card.focus({preventScroll:true});
+   layout()
+  }
+  update(start)
+ }
+ function onDrag(el,up){
+  el.addEventListener('pointerdown',e=>{
+   if(!e.isPrimary||e.button>0||e.target.closest('button:not(#gcHandle,#gcGrip),textarea,a'))return;
+   if(up&&!layer.hidden)return;
+   e.target.setPointerCapture(e.pointerId);
+   drag={id:e.pointerId,start:e.clientY,x:e.clientX,t:performance.now(),up,el,held:false};
+  });
+  el.addEventListener('pointermove',e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   const dy=(e.clientY-drag.start)*(up?-1:1),dx=Math.abs(e.clientX-drag.x);
+   if(!drag.held){
+    if(dy<6||dx>dy)return;
+    if(!prepare())return;
+    drag.held=true;cancelAnimationFrame(anim)
+   }
+   const delta=clamp(dy/(stage.getBoundingClientRect().height*.47));
+   frame(up?delta:1-delta)
+  });
+  function end(e){
+   if(!drag||e.pointerId!==drag.id)return;
+   const d=drag;drag=null;if(!d.held)return;
+   consumed=performance.now()+350;
+   const dy=(e.clientY-d.start)*(up?-1:1);
+   const go=e.type!=='pointercancel'&&(dy>55||dy>19&&dy/Math.max(1,performance.now()-d.t)>.27);
+   move(go?up:!up)
+  }
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(name,end)
+ }
+ onDrag(bar,true);onDrag(by('gcHead'),false);
+ grip.onclick=()=>{if(performance.now()>consumed)move(true)};
+ by('dictTitle').onclick=grip.onclick;
+ by('gcHandle').onclick=()=>{if(performance.now()>consumed)move(false)};
+ by('gcFold').onclick=by('gcShade').onclick=()=>move(false);
+ for(const v of [viewport,window])v?.addEventListener('resize',layout);
+ viewport?.addEventListener('scroll',layout);
+ document.addEventListener('keydown',e=>{
+  if(layer.hidden||stage.hasAttribute('data-ringing'))return;
+  if(e.key==='Escape'){e.preventDefault();move(false)}
+  if(e.key==='Tab'){
+   const nodes=[...card.querySelectorAll('button:enabled,textarea,a[href],summary')].filter(n=>n.getClientRects().length);
+   if(e.shiftKey&&document.activeElement===nodes[0]||!e.shiftKey&&document.activeElement===nodes.at(-1)){
+    e.preventDefault();nodes[e.shiftKey?nodes.length-1:0].focus()
+   }
+  }
+ },true);
+ by('gcPencil').onclick=()=>doc.focus({preventScroll:true});
+ talk.onclick=()=>{if(example)return example();enableDictation()};
+ by('gcUndo').onclick=()=>by('dictUndo').click();
+ by('gcRedo').onclick=()=>by('dictRedo').click();
+ read.onclick=()=>{selectDraft();by('dictRead').click()};
+ by('gcCapture').onclick=()=>{
+  composeTrace.flush?.(active,draft.value);
+  // A tap during a partial utterance belongs to that utterance, never
+  // to whichever revision happened to be saved immediately before it.
+  const job=Array.from(owner.editor.heard.values()).at(-1);
+  let link=active?.compose;
+  if(job){
+   link=null;
+   if(!example&&call?.archive&&!call.archiveError){
+    link=job.capture??=new Promise(resolve=>{
+     const timer=setTimeout(()=>resolve(null),32000);
+     job.setCaptureStep=step=>{clearTimeout(timer);resolve(step)}
+    })
+   }
+  }
+  saveComposeImage(card,link,!!example)
+ };
+ if(request.get('compose')==='1')requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(!active){openMessages();jumpChat('maya')}
+  if(active){if(!dictate)startDictation(active);move(true)}
+ }));
+ return {paint,move,reset,decision,manual,waveFrame,example(fn){example=fn},add,afterStop(d){
+  if(owner===d&&d.review&&!example)move(false)
+ }}
+})();
 
 })();
 </script>
