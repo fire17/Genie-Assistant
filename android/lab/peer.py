@@ -14,10 +14,13 @@ def gesture(data):
     return ['swipe',str(x),str(y),str(a),str(b),str(ms)]
 
 def jpg(raw):
-    if len(raw)<540*1170*4+12:raise ValueError('frame')
-    w,h,fmt=struct.unpack_from('<III',raw)
-    if (w,h)!=(540,1170) or fmt not in (1,2):raise ValueError('orientation')
-    im=Image.frombytes('RGBA',(w,h),raw[-w*h*4:]).convert('RGB')
+    if raw[:4]==b'\x89PNG':
+        im=Image.open(io.BytesIO(raw)).convert('RGB')
+    else:
+        if len(raw)<540*1170*4+12:raise ValueError('frame')
+        w,h,fmt=struct.unpack_from('<III',raw)
+        if (w,h)!=(540,1170) or fmt not in (1,2):raise ValueError('orientation')
+        im=Image.frombytes('RGBA',(w,h),raw[-w*h*4:]).convert('RGB')
     stream=io.BytesIO()
     im.resize((432,936),Image.Resampling.BILINEAR).save(stream,'JPEG',quality=74)
     return stream.getvalue()
@@ -42,6 +45,7 @@ class Lab:
         self.guest=None
         self.calls=0
         self.frames=0
+        self.last_fault=''
         self.errors=0
         self.levels={}
         self.mic=self.speaker=0
@@ -105,10 +109,18 @@ class Lab:
                 await asyncio.sleep(1)
 
     async def screen(self,ch):
+        png=False
         while True:
             t=time.monotonic()
-            raw=await adb('exec-out','screencap')
-            data=await asyncio.to_thread(jpg,raw)
+            try:
+                raw=await adb('exec-out','screencap',*(['-p'] if png else []))
+                data=await asyncio.to_thread(jpg,raw)
+            except (ValueError,OSError) as err:
+                self.last_fault='capture-'+type(err).__name__
+                if png:self.errors+=1
+                png=True
+                await asyncio.sleep(.2)
+                continue
             await ch.send(b'V'+data)
             self.frames+=1
             await asyncio.sleep(max(0,.085-(time.monotonic()-t)))
@@ -156,7 +168,8 @@ class Lab:
         except Exception as exc:
             if name:
                 self.errors+=1
-                print('Link interrupted',name,type(exc).__name__)
+                self.last_fault=name+'-'+type(exc).__name__
+                print('Link interrupted',self.last_fault)
         finally:
             if conn:conn.close(0,b'finished')
             if name and ch and self.peers.get(name) is ch:
@@ -172,7 +185,7 @@ class Lab:
             fps=(self.frames-prev)/2;prev=self.frames
             state=dict(guest=bool(self.guest),voice='owner' in self.peers,screen='viewer' in self.peers,
                 seconds=max(0,int(self.end-time.monotonic())),fps=fps,mic=self.mic,output=self.speaker,
-                errors=self.errors,active=self.active,levels=self.levels)
+                errors=self.errors,fault=self.last_fault,active=self.active,levels=self.levels)
             for name in tuple(self.peers):
                 await self.send(name,b'Z'+json.dumps(state,separators=(',',':')).encode())
 

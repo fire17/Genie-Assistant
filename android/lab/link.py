@@ -21,12 +21,17 @@ def recommendation(state):
 async def voice(ch):
     sock=None
     pump=None
+    ready=asyncio.Event()
     backlog=[]
     async def downstream(ws):
         try:
             async for msg in ws:
                 if isinstance(msg,str):
                     event=json.loads(msg)
+                    if event.get('type')=='ready':
+                        # Preserve the start of speech. The local server treats pre-ready PCM as a protocol error.
+                        while backlog:await ws.send(backlog.pop(0))
+                        ready.set()
                     if event.get('type')=='error':print('Voice interrupted. Check the local Realtime service and quota.')
                     await ch.send(b'J'+msg.encode())
                 else:
@@ -37,12 +42,17 @@ async def voice(ch):
     async def close():
         nonlocal sock,pump
         ws,sock=sock,None
+        ready.clear()
+        backlog.clear()
         if pump:
             pump.cancel()
             await asyncio.gather(pump,return_exceptions=True)
             pump=None
         if ws:await ws.close()
     last=''
+    errors=0
+    previous=None
+    quiet=0
     try:
         while True:
             msg=await asyncio.wait_for(ch.read(),14)
@@ -58,12 +68,24 @@ async def voice(ch):
             elif msg[:1]==b'Z':
                 state=json.loads(msg[1:])
                 issue=recommendation(state)
+                if state['errors']!=errors:
+                    errors=state['errors']
+                    print('Transport event',state.get('fault','guest'),errors,'Check the guest port, screen capture and relay.',flush=True)
+                if state['active'] and previous and state['mic']==previous['mic']:
+                    quiet+=1
+                    if quiet>=2:issue='No mic samples. Check viewer permission and capture, then tap the line again.'
+                else:quiet=0
+                previous=state
                 if issue!=last:print(issue,flush=True);last=issue
                 await ch.send(b'I')
                 if state['seconds']<=1:return
             elif sock and msg[:1]==b'U' and 1<len(msg)<=8193 and len(msg)%2:
-                await sock.send(msg[1:])
-            elif sock and msg[:1]==b'T' and len(msg)<65536:
+                if ready.is_set():await sock.send(msg[1:])
+                elif len(backlog)<400:backlog.append(msg[1:])
+                else:
+                    await close()
+                    await ch.send(b'J{"type":"error","code":"timeout"}')
+            elif sock and ready.is_set() and msg[:1]==b'T' and len(msg)<65536:
                 body=json.loads(msg[1:])
                 if body.get('type') in {'screen','phone_result','edit','finish_writing','read_draft','cancel_read'}:
                     await sock.send(msg[1:].decode())
