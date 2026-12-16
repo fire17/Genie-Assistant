@@ -89,3 +89,7 @@ html:has(#library[open]){overflow:hidden}
  #library[data-view] #libFiles a{min-width:34px;padding:0 7px;font-size:11px}
  #library[data-view] #libBack{padding-inline:8px}
 }
+
+#scaleSwitch #deviceSwitch{color:#a2f4ea;border-inline-start:1px solid #cffaff14}
+#scaleSwitch #deviceSwitch:hover{background:#b2e8ff15}
+@container (max-width:356px){#scaleSwitch button{font-size:12px;gap:4px;padding-inline:3px}}

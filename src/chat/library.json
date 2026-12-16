@@ -12,6 +12,14 @@
   ]
  },
  {
+  "id": "device",
+  "title": "Genie Link · Android",
+  "sub": "חיבור מאובטח למכשיר בדיקה בזמן אמת",
+  "path": "device.html",
+  "icon": "wave",
+  "category": "main"
+ },
+ {
   "id": "composer",
   "title": "Genie Composer",
   "sub": "כתיבה בחלון נפרד · הכתבה ועריכה",

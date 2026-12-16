@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https: wss:; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Genie Link · Android</title>
+<link rel="stylesheet" href="./device/app.css"><script type="module" src="./device/app.js"></script>
+</head>
+<body><main>
+<section class="info">
+<a href="./" class="back">‹ &nbsp; Back to Genie</a>
+<h1><svg viewBox="0 0 52 32" aria-hidden="true"><defs><linearGradient id="g"><stop stop-color="#65fff4"/><stop offset=".6" stop-color="#cab0ff"/><stop offset="1" stop-color="#ffc7ad"/></linearGradient></defs><path d="M2 16 C14 16 14 3 21 3 S33 29 39 29 S44 16 50 16 M2 16 C13 16 14 24 21 24 S33 8 39 8 S44 16 50 16"/></svg>Genie Link</h1>
+<div class="status"><i></i><span id="status" role="status">No device connected</span></div>
+<p id="hint">Start a private Android test on your Mac, or open an invitation from an active session.</p>
+<div id="pair">
+<button id="launch" hidden>Start Android lab</button>
+<details id="join"><summary>Use a private invite</summary>
+<input id="invite" type="password" autocomplete="off" spellcheck="false" aria-label="Private link" placeholder="Paste the full private link">
+<button id="connect">Connect</button></details>
+</div>
+<div id="session" hidden>
+<div class="stats"><div><small>Link</small><b id="latency">—</b></div><div><small>Display</small><b id="fps">—</b></div><div><small>Time left</small><b id="time">—</b></div></div>
+<div class="tools">
+<button id="audio" aria-pressed="false">Enable mic</button><button id="tone">Test sound</button>
+</div>
+<div class="meters"><label>Mic <meter id="up" max="1"></meter></label><label>Android <meter id="down" max="1"></meter></label></div>
+<p class="sub">Tap the magic line to talk. Voice goes through the test runner and your Mac’s Realtime service. Calls follow your local recording settings.</p>
+</div>
+<div class="tools foot"><button id="copy" hidden>Copy private Pages link</button><button id="disconnect" hidden>Disconnect</button></div>
+<a id="run" hidden target="_blank" rel="noreferrer">View test run ↗</a>
+</section>
+<section class="phone">
+<div class="display"><canvas width="432" height="936" aria-label="Live Android touchscreen" hidden></canvas>
+<div class="empty"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="25" y="9" width="50" height="82" rx="11"/><path d="M43 82h14M11 52q10 0 15-8t13 0t13 0t13 0t13 0t11 8"/></svg><span>Android 14</span><small id="waiting">Waiting for a session</small></div>
+</div>
+<nav aria-label="Android controls" hidden><button id="back">‹ &nbsp; Back</button><button id="home">○ &nbsp; Home</button></nav>
+</section>
+</main></body></html>

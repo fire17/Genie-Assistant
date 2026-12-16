@@ -2,11 +2,14 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const docs=path.resolve(__dirname,'../docs'),catalog=require('../src/chat/library.json');
 const ids=new Set(),files=new Set(),audio=new Set();
+const deviceFiles=['app.js','app.css','mic.js','irohman_web.js','irohman_web_bg.wasm','LICENSE.txt'].map(x=>'device/'+x);
 function check(file){
+ if(!deviceFiles.includes(file))
  if(!/^composer\/(?:192\.png|512\.png|index\.html|app\.webmanifest|sw\.js)$/.test(file))assert.match(file,/^(?:library\/(?:audio\/)?)?[a-zA-Z0-9-]+\.(?:md|html|mp3|mp4|png|jpg|json|txt)$/);
  const stat=fs.lstatSync(path.join(docs,file));assert(stat.isFile()&&stat.size>0,file);
  files.add(file)
 }
+deviceFiles.forEach(check);
 for(const file of ['192.png','512.png','sw.js','app.webmanifest'])check('composer/'+file);
 check('Heebo-LICENSE.txt');check('index.html');
 for(const item of catalog){
