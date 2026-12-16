@@ -1,0 +1,31 @@
+name: Android · Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/app/**', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/pack.cjs', 'docs/index.html', '.github/workflows/android-build.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package and sign
+        env:
+          GENIE_QA_KEY: ${{ secrets.GENIE_QA_KEY }}
+          GENIE_QA_PASS: ${{ secrets.GENIE_QA_PASS }}
+        run: |
+          : "${GENIE_QA_KEY:?Set the QA signing secrets}"
+          time android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genie-APK
+          path: build/Genie.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

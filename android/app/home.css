@@ -1,0 +1,19 @@
+body,html,body main {display:block!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden}
+#studio,#editor,#home>.appTarget,#stage .system,#gesture,#stage:after{display:none!important}
+body main #stage{display:block!important;border-radius:0!important;box-shadow:none!important;max-width:none!important;width:100vw!important;height:231.61157vw!important;transform-origin:0 0;transform:scaleY(var(--device-height,1));background:radial-gradient(ellipse 100% 60% at 2% 12%,#225670,transparent),radial-gradient(ellipse 90% 50% at 100% 52%,#483969,transparent),linear-gradient(165deg,#1a274d,#13152f 70%,#121b32)}
+#launcher{position:absolute;inset:0;color:#fafbff}
+#deviceHead {display:flex;align-items:center;justify-content:space-between;padding:6vw 6vw 4vw}
+#deviceHead strong{display:block;font:600 8vw/1.16 Heebo,sans-serif;letter-spacing:-.04em}
+#deviceHead span{font-size:3.6vw;color:#bcebf2}
+#roles,#deviceRoles button{border-radius:9vw;background:#eefaff18;color:white;min-height:11vw;min-width:11vw}
+#deviceRoles{position:absolute;right:5vw;top:23vw;z-index:2;background:#1f2640;box-shadow:0 4vw 9vw #090c2299;padding:2vw;border:1px solid #ffffff24;border-radius:6vw}
+#deviceRoles button{padding:0 4vw;width:100%;margin:.8vw 0}
+#deviceApps,#deviceDock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6vw 1vw;align-content:start;position:absolute;inset:15% 3vw 22%;overflow-y:auto;scrollbar-width:none}
+#deviceDock{inset:87% 2vw auto;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}
+#launcher .tile{display:flex;flex-direction:column;gap:1.6vw;min-width:0;padding:0;font-weight:480;color:white;font-size:3.15vw}
+.tile span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
+.tile img,.tile i{width:14.5vw;height:14.5vw;display:grid;place-items:center;filter:drop-shadow(0 1vw 2vw #07091f33)}
+.tile i{border-radius:32%;background:var(--silica);color:#222244}
+.tile i svg{width:7.2vw;height:7.2vw}
+#deviceDock .tile span{display:none}
+#deviceDock .tile:nth-child(even) i{background:#f8faff1f;box-shadow:inset 0 0 0 1px #ffffff38;color:#fcfbff}

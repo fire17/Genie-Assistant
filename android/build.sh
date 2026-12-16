@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+sdk=${ANDROID_HOME:?Android SDK required}
+export PATH="$sdk/build-tools/35.0.0:$PATH"
+platform="$sdk/platforms/android-35/android.jar"
+mkdir -p build
+out="$PWD/build"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/assets" "$tmp/classes"
+node android/pack.cjs "$tmp/assets/index.html"
+aapt2 compile --dir android/res -o "$tmp/res.zip"
+aapt2 link -I "$platform" --manifest android/AndroidManifest.xml --version-code "${GITHUB_RUN_NUMBER:-1}" --replace-version -A "$tmp/assets" -o "$tmp/base.apk" "$tmp/res.zip"
+javac --release 8 -encoding UTF-8 -classpath "$platform" -d "$tmp/classes" android/app/*.java
+jar cf "$tmp/app.jar" -C "$tmp/classes" .
+d8 --lib "$platform" --min-api 29 --output "$tmp" "$tmp/app.jar"
+(cd "$tmp" && zip -q -0 base.apk classes.dex)
+zipalign -f 4 "$tmp/base.apk" "$tmp/unsigned.apk"
+if [[ -n "${GENIE_QA_KEY:-}" ]]; then
+  printf '%s' "$GENIE_QA_KEY" | base64 -d > "$tmp/qa.jks"
+else
+  export GENIE_QA_PASS="$(openssl rand -hex 24)"
+  keytool -genkeypair -keystore "$tmp/qa.jks" -alias qa -keyalg RSA -keysize 2048 -validity 30 -storepass:env GENIE_QA_PASS -dname "CN=Local Genie Test"
+fi
+apksigner sign --ks "$tmp/qa.jks" --ks-pass env:GENIE_QA_PASS --out "$out/Genie.apk" "$tmp/unsigned.apk"

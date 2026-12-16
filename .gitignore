@@ -13,3 +13,8 @@ __pycache__/
 
 /build/
 *.app/
+
+*.jks
+*.keystore
+*.apk
+.lab/

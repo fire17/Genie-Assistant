@@ -1,0 +1,24 @@
+name: Android · Checks
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate app integration and QA scripts
+        run: |
+          bash -n android/build.sh
+          bash -n android/lab/boot.sh
+          python3 -m compileall -q android/lab
+          node android/pack.cjs "$RUNNER_TEMP/genie.html"
+          node --check android/app/voice.js
+          javac --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/checks" android/app/*.java
