@@ -1,0 +1,259 @@
+#opalFace{touch-action:none}
+#opalFace :is(input,textarea){touch-action:manipulation}
+#stage:has(#floatLayer[data-compact]) #stripe{touch-action:none}
+#opalFace .upGrip,#utilities #downGrip{
+ display:grid;place-items:center;position:absolute;z-index:4;top:0;left:50%;
+ margin-left:-48px;width:96px;height:22px;min-height:0;padding:0;border-radius:14px;
+ cursor:grab;touch-action:none;background:none;box-shadow:none
+}
+#opalFace .upGrip:before,#downGrip:before{
+ content:'';display:block;width:35px;height:3px;background:#2331525c;border-radius:4px;transition:width .18s ease
+}
+#opalFace .upGrip:hover:before,#downGrip:hover:before{width:47px}
+#opalFace[data-kind=actions] .upGrip,#opalFace:has(.opShortcuts):not([data-kind=message]) .upGrip{height:12px;width:54px;margin-left:-27px}
+#stage[data-finish=edge] #opalFace .upGrip{height:24px;top:6px}
+#stage[data-finish=edge]:has(#floatLayer[data-compact]) #stripe{height:4%;transform:translateY(-77%)}
+#floatLayer:not([data-expanded]) #downGrip{display:none}
+#utilityHost .alarmTarget[aria-expanded=false]{touch-action:none}
+#floatHandle:before{display:none}
+#panelShade{position:absolute;inset:-752px -1px auto;height:150px;display:none;pointer-events:none}
+#floatLayer[data-expanded] #panelShade{display:block;height:908px;background:radial-gradient(ellipse at center,#10173255,#080d24a8);backdrop-filter:blur(6px) saturate(.8);mask-image:linear-gradient(black 75%,transparent 83%)}
+#floatLayer[data-expanded] #utilities{
+ width:354px;left:18px;bottom:auto;top:-298.5px;translate:0 -50%;transition:none;
+ max-height:572px;
+}
+#floatLayer[data-expanded] #utilityHost{overscroll-behavior:contain;touch-action:pan-x pan-y}
+#floatLayer[data-expanded] #quickRequest{margin-top:12px;flex:none}
+#floatLayer[data-motion] #widgetWindow{overflow:visible}
+#floatLayer[data-motion] :is(#widgetWindow,#utilities,#opalFace){pointer-events:none!important;will-change:transform,opacity}
+#floatLayer[data-motion] #utilities{backdrop-filter:none}
+.travelPart{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;position:absolute;z-index:20;transform-origin:center;pointer-events:none;will-change:transform,opacity}
+.travelPart svg,.travelPart img{width:100%;height:100%;object-fit:cover}
+#floatLayer[data-expanded] #utilityHost .scRoot{gap:10px}
+#floatLayer[data-expanded] #utilityHost .scRoot .scControls button{min-height:42px}
+#floatLayer[data-expanded] #utilityHost .scRoot .scEntry{justify-content:flex-start;gap:12px;padding:9px 13px;min-height:55px;flex:1;text-align:start;border-radius:17px;background:#c3eaff0a;box-shadow:inset 0 0 0 1px #def4ff19}
+#floatLayer[data-expanded] #utilityHost .scRoot .scEntry:hover{background:#e1f4ff16}
+.scEntry .scClockValue{font-size:19px;font-weight:570;letter-spacing:-.03em;color:#cbf9ff;flex:none}
+.scEntry .scRowTitle{flex:1;overflow:hidden;text-align:start;text-overflow:ellipsis}
+.scEntry .scRowTitle small,.scExtra{display:block;font-size:12px;font-weight:430;color:#c4cce1;margin-top:2px}
+#utilityHost .scRowsLabel{font-size:14px;font-weight:520;color:#c4e1f5;margin:4px 3px -2px;display:flex;align-items:center;justify-content:space-between}
+#utilityHost .scRowsLabel small{font-size:12px;color:#a4eaff}
+#utilityHost .scRoot .scAnother{background:#affcf90b;box-shadow:inset 0 0 0 1px #b1fff323;min-height:37px}
+#utilityHost .scRoot .scClockCard:not(.scSun){background:radial-gradient(ellipse 110% 155% at 12% 100%,#4bafdc35,transparent),#e6f9ff08;padding:16px;grid-template-columns:minmax(0,1fr) 110px}
+#utilityHost .scRoot .scClockCard:not(.scSun) .scCounter{font-size:clamp(24px,13cqw,44px);line-height:1.12}
+#utilityHost .scRoot .scClockCard.scSun:not([aria-expanded=false]){border-radius:21px;min-height:124px;align-content:center;padding-right:18px}
+#utilityHost .scRoot .scClockCard.scSun:not([aria-expanded=false]) .scAlarmTime{font-size:43px}
+#utilityHost .scNote{color:#b6c2da;font-size:12px}
+#utilityHost .wxView{gap:8px;padding:0 0 8px}
+#utilityHost .wxView .wxHero{height:121px;padding:7px 14px}
+#utilityHost .wxView .wxReading{bottom:10px;gap:0}
+#utilityHost .wxView .wxTemp{font-weight:530;font-size:38px}
+#utilities .wxView .wxPlace{font-size:20px;height:26px}
+#utilityHost .wxWhen{font-size:12px;margin-top:0}
+#utilityHost .wxReading strong,#utilityHost .wxReading small{font-size:13px}
+#utilityHost .wxView .wxHours{padding-block:4px;border-radius:16px;gap:3px}
+#utilities .wxView .wxHours button{height:66px;gap:0;width:52px;border-radius:13px}
+#utilities .wxView .wxHours button strong{font-size:14px}
+#utilityHost .wxHours .wxGlyph{width:24px;height:24px}
+.wxWeek{display:grid;gap:4px}
+.wxWeekHead{display:flex;justify-content:space-between;align-items:center;padding-inline:5px}
+.wxWeekHead strong{font-size:15px;font-weight:580}
+#utilities .wxMore{padding:4px 7px;font-size:13px;color:#a0f4ed;min-height:27px}
+#utilities .wxWeekDay{display:grid;grid-template-columns:44px 35px 28px 35px 29px auto 29px;width:100%;gap:2px;align-items:center;min-height:32px;padding:2px 6px;border-radius:11px;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+#utilities .wxWeekDay[aria-pressed=true]{background:#9eeef21a;box-shadow:inset 0 0 0 1px #9ef6ff33}
+#utilities .wxWeekDay:hover{background:#ddfaff20}
+.wxWeekDay bdi{direction:ltr}
+.wxWeekDay strong{font-size:13.5px;font-weight:520;text-align:start}
+.wxWeekDay small,.wxLow{font-size:12px;color:#c7cce1}
+.wxRain{font-size:12px;color:#a1e6ff}
+.wxWeekDay svg{width:24px;height:24px;display:block}
+.wxScale{position:relative;height:5px;background:#b6caff20;border-radius:6px}
+.wxScale:before{content:'';position:absolute;top:0;bottom:0;border-radius:6px;left:var(--start);width:max(4px,var(--size));background:linear-gradient(90deg,#80fff1,#a9c2ff,#ffc6a2)}
+#utilityHost .wxFacts{padding-block:10px;background:#a5d4fc09;border-radius:15px}
+#utilityHost .wxFacts small{font-size:11.5px}
+.scEntry svg{width:15px;height:15px;display:block;transform:scaleX(-1);color:#c0c8e3}
+.scWeek{background:linear-gradient(125deg,#94eeee19,#cad0ff09);border-radius:20px;padding:7px 9px 11px;box-shadow:inset 0 0 0 1px #d7eeff1c}
+.scWeekHead,.scWeekStrip{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.scWeekName{font-size:17px;font-weight:550}
+#utilityHost .scRoot .scWeek button{padding:0;box-shadow:none;background:none;min-height:36px}
+#utilityHost .scRoot .scWeekStep{max-width:36px}
+.scWeekStep svg{display:block;width:19px;height:19px}
+.scWeekStep:last-child svg{transform:scaleX(-1)}
+#utilityHost .scRoot .scWeekStrip button{display:grid;position:relative;place-content:center;gap:2px;min-height:63px;padding-bottom:6px;border-radius:15px}
+.scWeekLetter{font-size:12.5px;opacity:.78}
+.scWeekNum{font-size:17px;font-weight:560;font-variant-numeric:tabular-nums}
+#utilityHost .scRoot .scWeekStrip button[aria-pressed=true]{background:var(--silica);color:#162139}
+.scWeekStrip .hasEvents:after{content:'';width:4px;height:4px;border-radius:100%;background:currentColor;position:absolute;bottom:6px;left:calc(50% - 2px)}
+#utilityHost .scRoot .scWeek button:hover{background:#c5ceff1a}
+#utilities .quickPerson{padding:7px 9px;gap:10px;border-radius:15px;border:0}
+#utilities .quickPerson:hover{background:#f0eeff12}
+#utilities .quickPerson strong{font-size:15.5px;font-weight:510}
+#utilityHost .pickerSearch{display:flex;align-items:center;gap:9px;padding:0 13px;height:42px;background:#0b173864;border-radius:17px;box-shadow:0 0 0 1px #97dbff27 inset;margin:6px 0 10px}
+.pickerSearch svg{width:19px;height:19px;display:block;color:#a4e8ff}
+.pickerSearch input{width:100%;background:none;border:0;outline:none;color:white;font:inherit}
+.pickerSearch input::placeholder{color:#cfdaeb}
+#utilityHost .pickerSearch:focus-within{box-shadow:0 0 0 1px #a9fafa inset}
+#utilityHost .externalApp{background:#ddedff0b;min-height:49px;padding:8px 13px;display:flex;gap:10px}
+#utilityHost .externalApp>span:last-child{margin-right:auto}
+.appLetter{display:grid;place-items:center;border-radius:9px;background:var(--silica);color:#18213a;width:30px;height:30px;font-size:16px;font-weight:640}
+#utilityHost .qMath output{font-size:38px;font-weight:540;letter-spacing:-.04em;line-height:1.2}
+#utilityHost .qMath>div{gap:7px}
+#utilities .qMath .calcTrail{display:flex;gap:6px;overflow:auto;scrollbar-width:none;align-items:center;font-size:13px;color:#c2d2e9}
+#utilities .qMath .calcTrail button{padding:4px 10px;font-size:13.5px;color:#ccfff9;min-height:32px;flex:none;white-space:nowrap;background:#8dfcee14}
+#utilities .qMath .calcTrail button:last-child{margin-right:auto;min-width:55px}
+#utilities .qGrid .qTile{height:65px}
+#utilities .qRail{padding-block:2px}
+#utilities [hidden]{display:none!important}
+#utilityHost .externalApp>svg{margin-right:auto}
+#utilities .qMath .calcTrail{padding:2px 0 10px}
+#utilities .qMath .calcTrail button:last-child{margin-right:0}
+#utilities .qMath .calcTrail button:first-child{color:#ffcddc;background:#ff99ac18}
+#utilities .wxWeekDay{min-height:29px}
+#floatLayer[data-expanded] #utilityHost:has(.pickerSearch){height:362px}
+#floatLayer[data-expanded] #utilityHost:has(.externalApp){height:398px}
+
+/* One opal surface, from the dock through the full detail view. */
+#opalHeading,.pearlDial{display:none}
+#floatLayer[data-expanded]{
+ --ink:#192449;--deep:#21365f;--muted:#45577a;--ice:#154577;
+ --pearl:inset 0 1px 1px #fffffff2,inset 0 0 0 1px #ffffff65,0 3px 9px #39489a0a;
+ --glass:linear-gradient(128deg,#ffffff8a,#ffffff49);
+ --cta:linear-gradient(115deg,#1d3054,#303966);
+ color:var(--ink);color-scheme:light;
+}
+#floatLayer[data-expanded] #utilities{
+ --edge:#48528918;border-radius:32px;isolation:isolate;overflow:hidden;
+ padding:26px 17px 17px;color:var(--ink);
+ background:
+ radial-gradient(ellipse 21% 15% at 16% 27%,#ffedd48f,transparent 74%),
+ radial-gradient(ellipse 43% 30% at 5% 12%,#47f8ecde,transparent 92%),
+ radial-gradient(ellipse 43% 27% at 89% 25%,#fff8d9ed,transparent 76%),
+ radial-gradient(ellipse 39% 33% at 72% 23%,#ffbeb8f2,transparent 90%),
+ radial-gradient(ellipse 32% 21% at 94% 3%,#b7a2ff,transparent 90%),
+ radial-gradient(ellipse 40% 29% at 57% 3%,#dbc2ffed,transparent 90%),
+ radial-gradient(ellipse 33% 37% at 32% 19%,#78cbff,transparent 80%),
+ radial-gradient(ellipse 65% 37% at 102% 88%,#fae9fcab,transparent 88%),
+ radial-gradient(ellipse 75% 41% at 1% 100%,#ccfcf7aa,transparent 95%),
+ linear-gradient(155deg,#80e5fa,#e7e6ff 47%,#e4f2ff 95%);
+ box-shadow:inset 0 0 0 1.3px #ffffffe0,inset 0 0 9px #ffffffda,inset 0 -2px 1px #fffc,0 2px 0 #b3e2fa,0 3px 0 #98afd9,0 21px 58px #05173356,0 0 26px #85eeff24;
+}
+#floatLayer[data-expanded] #utilities:after,#floatLayer[data-expanded] #floatHandle,
+#floatLayer[data-expanded]:not([data-tool=actions]) #utilities:not([data-write]) #quickRequest{display:none}
+#floatLayer[data-expanded] #downGrip{width:160px;height:29px;margin-left:-80px}
+#downGrip:before{height:4px;width:39px;background:#24385c55}
+#floatLayer[data-expanded] #opalHeading{display:flex;align-items:center;gap:8px;cursor:grab;touch-action:none;height:34px;margin:0 2px 9px;flex:none;user-select:none}
+#opalHeading #opalLabel{flex:1;font-size:16px;letter-spacing:-.02em;font-weight:610}
+#opalHeading svg{display:block;width:21px;height:21px;stroke-width:1.75}
+#utilities #opalHeading button{display:grid;place-content:center;width:33px;height:33px;border-radius:50%;background:#fffeff50;box-shadow:var(--pearl);color:var(--deep)}
+#utilities #opalHeading button:is(:hover,[aria-expanded=true]){background:#ffffffaf}
+#utilities #opalHeading button svg{width:17px;height:17px}
+#floatLayer[data-expanded] #utilityHost{max-height:469px}
+#floatLayer[data-expanded] #utilityHost:has(.wxView){max-height:480px}
+#floatLayer[data-expanded] #utilities :is(button,input,a):focus-visible{outline:2px solid #2952a7;outline-offset:-2px}
+#floatLayer[data-expanded] #quickRequest{background:#ffffff85;box-shadow:var(--pearl);margin:12px 0 0}
+#floatLayer[data-expanded] #utilities :is(input,button,a){color:inherit}
+#floatLayer[data-expanded] #utilities input::placeholder{color:var(--muted)}
+#floatLayer[data-expanded] #utilities :is(#quickVoice,#quickSend:enabled){color:white;background:var(--cta)}
+#floatLayer[data-expanded] #utilities #quickVoice[aria-pressed=true]{background:#ffd1cd;color:#7e1a38}
+#floatLayer[data-expanded] #utilityHost .scRoot{
+ --cool:#24407d;--soft:var(--muted);--silk:var(--cta);--panel:var(--pearl);
+ color:var(--ink);margin:0 1px 3px;gap:9px
+}
+#floatLayer[data-expanded] #utilityHost .scRoot :is(button,a,.scInput,.scNum){background:var(--glass);box-shadow:var(--pearl);color:var(--deep);font-weight:520}
+#floatLayer[data-expanded] #utilityHost .scRoot :is(.scMain,.scDownload){background:var(--cta);color:white;box-shadow:0 5px 11px #25255c23,inset 0 1px #ffffff47}
+#floatLayer[data-expanded] #utilityHost .scRoot .scMain:disabled{background:#c6d3e8;color:#485372;box-shadow:none}
+#floatLayer[data-expanded] #utilityHost :is(.scNote,.scField,.scClockTag,.scUntil,.taskNote,.scRowTitle small,.scRowsLabel small,.wxWhen,.wxReading small,.wxCredit,.wxPicker p,.wxChoice small,.wxWeekDay small,.wxLow,.wxFacts small){color:var(--muted)}
+#floatLayer[data-expanded] #utilityHost .scRoot :is(.scClockCard,.scEvent){color:var(--ink);box-shadow:none;background:none;overflow:visible}
+#floatLayer[data-expanded] #utilityHost .scClockCard.scSun{
+ grid-template-columns:max-content auto minmax(0,1fr);grid-template-rows:auto auto auto;
+ column-gap:9px;row-gap:2px;padding:4px 4px 14px;min-height:123px;align-content:center;
+}
+#floatLayer[data-expanded] #utilityHost .scSun:before,#floatLayer[data-expanded] #utilityHost .scClockCard:after{display:none}
+#floatLayer[data-expanded] #utilityHost .scSun .scClockTitle{grid-area:1/1/2/3;font-size:17px;max-width:194px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#floatLayer[data-expanded] #utilityHost .scSun .scAlarmTime{grid-area:2/1/3/3;line-height:1.06;font-size:63px;font-weight:515;letter-spacing:-.06em}
+#floatLayer[data-expanded][data-tool=reminder] #utilityHost .scSun .scAlarmTime{font-size:44px}
+#floatLayer[data-expanded] #utilityHost .scSun .scClockTag{grid-area:3/1;font-size:14px;color:var(--deep)}
+#floatLayer[data-expanded] #utilityHost .scSun .scUntil{grid-area:3/2;justify-self:start;font-size:14px;color:var(--deep)}
+#floatLayer[data-expanded] #utilityHost .scSun .scUntil:before{content:'';margin-left:4px;width:3px;height:3px;border-radius:50%;background:currentColor}
+#floatLayer[data-expanded] .pearlDial{
+ display:block;position:relative;grid-area:1/3/4/4;width:98px;aspect-ratio:1;justify-self:end;margin-left:4px;
+ border-radius:50%;background:radial-gradient(ellipse at 78% 33%,#ffe8dd,#e2d8ffaf 38%,#bcf6ff 82%),#fff8;
+ box-shadow:inset 0 1px 3px white,inset 0 0 0 1.4px #fff9,0 1.8px 0 #89b8d9,0 10px 24px -5px #23427f47,0 0 0 7px #fff2
+}
+.pearlDial:before{content:'';position:absolute;inset:7px;border-radius:50%;background:repeating-conic-gradient(from -1.45deg,#344873 0 2.9deg,transparent 2.9deg 30deg);mask:radial-gradient(closest-side,transparent 84%,black 86%)}
+.pearlDial i{position:absolute;bottom:50%;left:calc(50% - 2px);height:23%;width:4px;border-radius:4px;background:var(--ink);transform-origin:bottom}
+.pearlDial i+i{height:32%;width:3px}
+.pearlDial:after{content:'';position:absolute;inset:45%;background:#fff;border:3px solid var(--ink);border-radius:50%}
+#floatLayer[data-expanded] #utilityHost .scRoot .scClockCard:not(.scSun){padding:5px 5px 15px;display:flex;flex-direction:column;align-items:center;gap:8px}
+#floatLayer[data-expanded] #utilityHost .scRoot .scClockCard:not(.scSun) .scClockTitle{align-self:center}
+#floatLayer[data-expanded] #utilityHost .scClockCard .scRing{width:185px;height:185px;display:flex;border-radius:50%;background:#ffffff40;box-shadow:var(--pearl)}
+#floatLayer[data-expanded] #utilityHost .scRing svg{position:absolute;width:100%;height:100%;stroke-width:5}
+#floatLayer[data-expanded] #utilityHost .scRing .scMeter{stroke:#2d4576;filter:none}
+#floatLayer[data-expanded] #utilityHost .scRing circle:nth-child(2){stroke:#45599150}
+#floatLayer[data-expanded] #utilityHost .scRing .scClockTag{align-self:center;color:var(--deep);margin-top:3px}
+#floatLayer[data-expanded] #utilityHost .scRing .scCounter{font-size:37px;font-weight:510}
+#floatLayer[data-expanded] #utilityHost .scRoot .scRowsLabel{font-size:16px;color:var(--deep);font-weight:565;margin:5px 6px 0}
+#floatLayer[data-expanded] #utilityHost .scRoot .scEntry{padding:10px 15px;gap:16px;border-radius:18px;box-shadow:var(--pearl);background:var(--glass)}
+#floatLayer[data-expanded] #utilityHost .scRoot .scEntry:hover{background:#fff9}
+#floatLayer[data-expanded] .scEntry .scClockValue{color:var(--ink);font-size:23px;font-weight:520;letter-spacing:-.04em}
+#floatLayer[data-expanded] .scEntry svg{color:var(--deep)}
+#floatLayer[data-expanded] .scEntry .scRowTitle{font-weight:535;font-size:15px}
+#floatLayer[data-expanded] #utilityHost .scWeek{background:none;box-shadow:none;padding:0 0 6px}
+#floatLayer[data-expanded] #utilityHost .scWeek .scWeekStep{background:transparent;box-shadow:none}
+#floatLayer[data-expanded] #utilityHost .scWeek .scWeekStrip button{padding:0 0 5px;min-width:0}
+#floatLayer[data-expanded] #utilityHost .scWeek .scWeekStrip button[aria-pressed=true]{background:var(--cta);color:white}
+#floatLayer[data-expanded] #utilityHost .scHero .scPaper{transform:translateY(-50%);box-shadow:var(--pearl);background:#fff9}
+#floatLayer[data-expanded] #utilityHost .scPaper .scTop{color:white}
+#floatLayer[data-expanded] #utilityHost .scHint.warn{color:#8e263b;background:#ffe5eb}
+#floatLayer[data-expanded] #utilityHost :is(.wxPicker,.wxView){--mint:var(--ink);--edge:#39497026;color:var(--ink)}
+#floatLayer[data-expanded] #utilityHost .wxHero{padding:2px 6px;background:transparent;box-shadow:none;text-shadow:none;overflow:visible}
+#floatLayer[data-expanded] #utilityHost .wxHero:after{display:none}
+#floatLayer[data-expanded] #utilityHost .wxReading{bottom:4px;right:6px}
+#floatLayer[data-expanded] #utilityHost .wxTemp{font-size:49px;letter-spacing:-.06em;line-height:1.02}
+#floatLayer[data-expanded] #utilityHost .wxPlace{max-width:66%;font-size:23px}
+#floatLayer[data-expanded] #utilityHost .wxWhen{font-size:13px;color:var(--deep);max-width:70%}
+#floatLayer[data-expanded] #utilityHost .opalSky{position:absolute;top:0;left:4px;width:103px;filter:drop-shadow(0 9px 11px #34498336)}
+#floatLayer[data-expanded] #utilityHost .opalSky svg{width:100%;height:auto}
+#floatLayer[data-expanded] #utilityHost .wxHours{background:#ffffff45;border-radius:20px;padding-block:5px;box-shadow:none}
+#floatLayer[data-expanded] #utilityHost .wxHours button[aria-pressed=true]{color:white;background:var(--cta);box-shadow:0 4px 9px #18316b25}
+#floatLayer[data-expanded] #utilityHost .wxHours button small{color:inherit;font-size:12px}
+#floatLayer[data-expanded] #utilityHost .wxGlyph{filter:drop-shadow(0 1px 2px #1c488940)}
+#floatLayer[data-expanded] #utilityHost .wxWeekHead{padding:0 7px}
+#floatLayer[data-expanded] #utilityHost .wxMore{color:#26528b;font-weight:570}
+#floatLayer[data-expanded] #utilityHost .wxWeekDay{min-height:32px;grid-template-columns:43px 32px 31px 36px 29px 1fr 29px;padding:2px 8px;gap:2px}
+#floatLayer[data-expanded] #utilityHost .wxWeekDay:is(:hover,[aria-pressed=true]){background:#ffffff80;box-shadow:var(--pearl)}
+#floatLayer[data-expanded] #utilityHost .wxScale{background:#45529121}
+#floatLayer[data-expanded] #utilityHost .wxScale:before{background:linear-gradient(90deg,#308ec3,#8875d6,#f38971)}
+#floatLayer[data-expanded] #utilityHost .wxRain{color:#17649e}
+#floatLayer[data-expanded] #utilityHost .wxFacts{margin-top:12px;background:var(--glass);box-shadow:var(--pearl)}
+#floatLayer[data-expanded] #utilityHost .wxPicker>.wxArt{display:none}
+#floatLayer[data-expanded] #utilityHost .wxPicker h3{font-size:23px;margin:15px 6px 7px}
+#floatLayer[data-expanded] #utilityHost :is(.wxOptions button,.wxLookup,.pickerSearch,.externalApp,.qTile,.qCatalog,.qExample,.qMath button){background:var(--glass);box-shadow:var(--pearl);color:var(--deep)}
+#floatLayer[data-expanded] #utilityHost .wxLookup button{background:var(--cta);color:white}
+#floatLayer[data-expanded] #utilityHost :is(.wxPicker,.wxView) :is(.wxLoading,input,.wxChoice){color:var(--ink)}
+#floatLayer[data-expanded] #utilityHost .qTile{height:82px;gap:10px;border-radius:22px;font-size:14px;font-weight:535}
+#floatLayer[data-expanded] #utilityHost :is(.qTile,.qExample,.qCatalog,.externalApp,.pickerSearch) svg{color:var(--ink);filter:none}
+#floatLayer[data-expanded] #utilityHost .qTile svg{width:26px;height:26px}
+#floatLayer[data-expanded] #utilityHost .qGrid{gap:9px}
+#floatLayer[data-expanded] #utilityHost .quickPerson{border-bottom:1px solid #22377815;border-radius:0}
+#floatLayer[data-expanded] #utilityHost :is(.quickPerson,.qTile,.externalApp,.qExample):hover{background-color:#fff9}
+#floatLayer[data-expanded] #utilityHost .askPerson{margin:8px 3px 12px;font-size:21px;font-weight:560}
+#floatLayer[data-expanded] #utilityHost .pickerSearch{height:46px;margin:6px 0 10px}
+#floatLayer[data-expanded] #utilityHost .externalApp{justify-content:start;min-height:51px;border-radius:17px;gap:12px;margin:6px 0}
+#floatLayer[data-expanded] #utilityHost .appLetter{color:white;background:var(--cta);font-size:15px}
+#floatLayer[data-expanded] #utilityHost:has(.externalApp){height:auto;max-height:458px}
+#floatLayer[data-expanded] #utilityHost .qMath>div button{border-radius:20px;min-height:54px;font-weight:470}
+#floatLayer[data-expanded] #utilityHost .qMath>div button:nth-child(4n){background:#aeb9ef78}
+#floatLayer[data-expanded] #utilityHost .qMath>div button:last-child{background:var(--cta);color:white}
+#floatLayer[data-expanded] #utilityHost .qMath>div button:hover{filter:brightness(.92)}
+#floatLayer[data-expanded] #utilityHost .qMath output{padding:13px 9px 18px;font-weight:510;font-size:42px}
+#floatLayer[data-expanded] #utilityHost .calcTrail button:first-child{color:#862d52}
+#floatLayer[data-expanded] #utilityHost .scClockTitle.isGeneric{display:none}
+#floatLayer[data-expanded] #utilityHost .scRoot:has(.scClockTitle.isGeneric) .scSun{min-height:116px}
+
+#floatLayer[data-expanded] #utilityHost .pickerSearch input:placeholder-shown{direction:inherit}
+#floatLayer[data-expanded] #utilityHost .scClockTitle:not(.isGeneric){white-space:normal;overflow-wrap:anywhere}
+.travelPart>.opDate,.travelPart>.opChip{background:none;box-shadow:none;pointer-events:none}
+.travelPart>.opChip{font:inherit;display:flex;gap:4px;align-items:center;color:inherit}
+.travelPart>.opChip svg{width:14px;height:14px}
+#floatLayer[data-expanded] #utilityHost .wxWeekDay svg{filter:drop-shadow(0 1px 2px #1c488944)}

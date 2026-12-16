@@ -1,0 +1,18 @@
+<aside id="editor" aria-label="הגדרות מראה" hidden>
+ <div class="rowHead">
+  <h2>מראה ותנועה</h2>
+  <button type="button" id="preview" aria-pressed="false" aria-label="תצוגה שקטה של הגלים"><span>תצוגה שקטה</span><i aria-hidden="true"></i></button>
+ </div>
+ <div id="tabs" role="group" aria-label="בחירת שכבה">
+  <button type="button" data-key="voices" aria-pressed="true">גלי הקול</button>
+  <button type="button" data-key="light" aria-pressed="false">אור וזכוכית</button>
+  <button type="button" data-key="motion" aria-pressed="false">תנועה</button>
+ </div>
+ <div id="sliders"></div>
+ <div class="commands">
+  <button type="button" id="copy"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5v-.5A2.5 2.5 0 0 0 12.5 2h-8A2.5 2.5 0 0 0 2 4.5v8A2.5 2.5 0 0 0 4.5 15H5"/></svg><span>העתקת הגדרות</span></button>
+  <button type="button" id="reset"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></svg>איפוס</button>
+ </div>
+ <div id="feedback" role="status" aria-live="polite"></div>
+ <textarea id="manualCopy" aria-label="הגדרות להעתקה ידנית" dir="ltr" readonly hidden></textarea>
+</aside>

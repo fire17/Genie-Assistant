@@ -1,0 +1,63 @@
+#reportBar,#reportAck,#reportPanel summary,.reportActions,#reportPanel button[role=switch]{display:flex;align-items:center;gap:9px}
+#reportBar{margin-top:8px}
+#reportBar button{font-size:13.5px;flex:1;min-height:43px;gap:8px;white-space:nowrap;box-shadow:inset 0 0 0 1px #ffffff1d;padding:6px 14px;border-radius:14px;color:var(--h);background:color-mix(in srgb,var(--h) 7%,transparent);transition:.16s}
+#falseWake{--h:#ffb8ac}#missedWake{--h:#a6e8ff}
+#reportBar button:disabled{color:#a1a4b9;box-shadow:inset 0 0 0 1px #ffffff0f;background:#ffffff03;cursor:default}
+#reportBar button:hover:enabled{box-shadow:inset 0 0 0 1px var(--h)}
+#reportBar svg,#reportPanel svg{width:17px;height:17px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;fill:none}
+#reportBar button span{margin-inline-start:auto;font-variant-numeric:tabular-nums;background:#ffffff10;padding:1px 7px;border-radius:9px;font-size:12px}
+#reportAck{font-size:13px;color:#cfeef1;gap:7px;border-bottom:1px solid #ffffff12;min-height:45px;padding:3px 5px;flex-wrap:wrap}
+#intended{background:#282c40;border:1px solid #ffffff20;border-radius:9px;padding:5px 8px;font:inherit;color:white;max-width:45%}
+#undoFeedback{margin-inline-start:auto;color:#c4bfff;min-height:34px}
+#reportPanel{font-size:13.5px;line-height:1.42;margin-top:4px;color:#c1c7e1}
+#reportPanel summary{list-style:none;cursor:pointer;padding:8px 5px;min-height:38px}
+#reportPanel summary::-webkit-details-marker{display:none}
+#reportPanel summary svg:last-child{width:15px;height:15px}
+#reportPanel[open] summary svg:last-child{transform:rotate(180deg)}
+#lastMatch{color:#abefed;margin-inline-start:auto;font-size:12px}
+.reportOptions{border-radius:18px;background:#ffffff05;border:1px solid #ffffff17;padding:8px 16px 13px}
+#reportPanel button[role=switch]{width:100%;padding:8px 0;justify-content:space-between;text-align:start}
+#reportPanel b{color:#eceffd;font-weight:550;font-size:14px}
+#reportPanel small{display:block;color:#afb5cf;font-size:12px;margin-top:2px}
+#reportPanel .track{flex:none;width:32px;height:19px;border-radius:14px;background:#454961;position:relative}
+#reportPanel .track:before{content:'';position:absolute;left:3px;top:3px;width:13px;height:13px;background:#f3f5ff;border-radius:50%;transition:transform .15s}
+#reportPanel [aria-checked=true] .track{background:#92e9e9}
+#reportPanel [aria-checked=true] .track:before{transform:translateX(13px);background:#182336}
+#reportPanel :disabled{opacity:.44;cursor:default}
+.exampleList{display:flex;flex-wrap:wrap;gap:5px;padding:10px 0}
+.exampleList bdi{font-size:12px;border-radius:7px;padding:4px 8px;color:#e1ddfa;background:#c4bfff12}
+#reportNotes{margin:2px 0 11px;color:#b4bad2;font-size:12.5px}
+.reportActions{gap:7px;flex-wrap:wrap}
+.reportActions button{min-height:36px;padding:6px 10px;background:#ffffff0b;box-shadow:inset 0 0 0 1px #ffffff15;border-radius:10px;font-size:13px}
+#copyFeedback{color:#b0eeff}#eraseFeedback{margin-inline-start:auto;color:#ffc6c1}
+#logStatus:not(:empty){margin-top:8px;color:#a8efea}
+#reportJSON{border:none;width:100%;color:#e9e6ff;background:#131629;min-height:72px}
+#hint{margin:3px 4px 0;font-size:12.5px}
+#reportPanel[open]~#hint{text-align:start;margin-top:8px}
+@media(max-width:415px){
+ #reportBar button{font-size:13px;gap:6px;padding:5px 10px}
+ #reportBar,#reportPanel summary{gap:6px}
+ #reportBar svg{width:15px}
+ #reportPanel{font-size:13px}
+ #lastMatch{font-size:11.5px}
+ #wake .phrases{font-size:12px}
+ .reportOptions{padding:6px 10px 10px}
+ .reportActions button{font-size:12px;padding:5px 8px}
+}
+@media(max-width:355px){#reportBar svg{display:none}#reportAck{font-size:12px;gap:4px}#reportPanel summary svg:first-child{display:none}#wake .phrases{gap:5px}#intended{max-width:42%}}
+@media(max-width:365px){
+ #reportAck{gap:3px;padding:5px}
+ #intended{order:3;width:100%;max-width:100%}
+ #reportAck button{min-height:30px}
+}
+main.editing #studio :is(#reportBar,#reportAck,#reportPanel){display:none}
+#studio #reportBar button{padding-inline:10px;gap:6px;font-size:13px}
+#studio #wake .phrases{font-size:12px;gap:5px}
+#studio #wake{padding-inline:10px;gap:7px}
+#studio #reportPanel .reportOptions{padding-inline:12px}
+#studio #hint{margin-top:4px;line-height:1.55;min-height:39px}
+#studio #reportAck{padding:4px;gap:5px;font-size:12.5px}
+#studio .reportActions button{padding-inline:8px}
+#studio #reportBar button svg{width:16px}
+@media(max-height:780px) and (min-width:800px){#studio #explain{margin:9px 2px 15px}#studio footer{padding-top:16px}#studio header{margin-bottom:16px}}
+@media(max-width:354px){#studio #reportBar button{font-size:12px}}

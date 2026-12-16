@@ -1,0 +1,139 @@
+
+/* The selected time in the dock separates into two independently rolling columns. */
+#opalFace .awQuick{background:#1e2d55;color:#fff;box-shadow:0 3px 8px #24375430}
+#opalFace .awQuick svg{width:20px;height:20px;stroke-width:2.3}
+#opalFace:has(.awQuick) .opMark{display:none}
+#opalFace:has(.awQuick) .opLines{text-align:start}
+#opalFace .opValue:has(.awH){display:flex;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+#floatLayer[data-expanded] #utilities:has(.awRoot){
+ width:360px;left:15px;padding:26px 19px 16px;border-radius:33px;
+ max-height:580px;
+ background:
+ radial-gradient(ellipse 28% 12% at 21% 31%,#ffe4cc88,transparent 88%),
+ radial-gradient(ellipse 38% 32% at 3% 15%,#59f9ea,transparent 95%),
+ radial-gradient(ellipse 40% 35% at 32% 3%,#78cdff,transparent 81%),
+ radial-gradient(ellipse 37% 25% at 96% 34%,#fff9dd,transparent 79%),
+ radial-gradient(ellipse 42% 29% at 77% 29%,#ffbeb7eb,transparent 88%),
+ radial-gradient(ellipse 35% 31% at 94% 0,#bea3ffef,transparent 91%),
+ radial-gradient(ellipse 41% 29% at 55% 0,#deb9fff5,transparent 80%),
+ radial-gradient(ellipse 80% 43% at 0 100%,#d3ffffbe,transparent 92%),
+ radial-gradient(ellipse 59% 38% at 100% 100%,#fce4f9c2,transparent 94%),
+ linear-gradient(159deg,#93edff,#e7e5ff 46%,#edf3ff 94%)
+}
+#floatLayer[data-expanded] #utilities:has(.awRoot) :is(#opalHeading,#quickRequest,.alarmTarget){display:none}
+#floatLayer[data-expanded] #utilityHost:has(.awRoot){max-height:538px;overflow:hidden;flex:0 0 auto}
+#floatLayer:not([data-expanded]) .awStudio{display:none}
+.awRoot{font-variant-numeric:tabular-nums;line-height:1.28;direction:inherit;user-select:none;-webkit-user-select:none;color:var(--ink,#192449)}
+.awRoot .alarmTarget{color:white}
+.awStudio{display:flex;flex-direction:column}
+.awStudio svg{display:block;width:20px;height:20px}
+#utilities .awStudio button{display:flex;align-items:center;justify-content:center;font-size:15px;gap:6px;font-weight:540;transition:background .16s,color .16s,transform .15s;touch-action:manipulation}
+#utilities .awStudio button:active{transform:scale(.95)}
+.awHead{display:flex;gap:9px;align-items:center;min-height:35px;touch-action:none;cursor:grab}
+.awIcon svg{width:25px;height:25px;stroke-width:1.8}
+.awHead .awName{display:grid;align-items:center;grid-template-columns:minmax(0,auto) 17px;column-gap:7px;max-width:212px;cursor:text}
+.awText,.awSizer{grid-area:1/1;font:585 19px/1.36 Heebo,sans-serif;letter-spacing:-.026em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:2px 0}
+.awSizer{visibility:hidden;padding-left:3px}
+.awText{width:100%;background:none;border:0;outline:none;user-select:text;-webkit-user-select:text}
+#floatLayer[data-expanded] #utilities .awText::placeholder{color:var(--ink);opacity:1}
+#floatLayer[data-expanded] #utilities input.awText:focus{outline:none;box-shadow:0 1.4px #21325b}
+.awText:focus::placeholder{opacity:.44!important}
+.awName:focus-within{flex:1;grid-template-columns:1fr 17px}
+.awPen svg{width:15px;height:15px;opacity:.6}
+.awHead>button{margin-inline-start:auto}
+#utilities .awStudio button.awDismiss{font-size:14px;height:36px;min-width:48px}
+#utilities .awStudio button.awSwitch{direction:ltr;width:46px;height:27px;background:#66729c4d;border-radius:27px;justify-content:start;padding:3px;box-shadow:inset 0 1px 3px #27336221}
+#utilities .awStudio button.awSwitch:before{content:'';width:21px;height:21px;background:#fff;box-shadow:0 1px 4px #10275638;border-radius:50%;transition:transform .24s cubic-bezier(.18,.83,.25,1)}
+#utilities .awStudio button.awSwitch[aria-checked=true]{background:#233459}
+#utilities .awStudio button.awSwitch[aria-checked=true]:before{transform:translateX(19px);background:linear-gradient(145deg,#fff,#a7fcf6)}
+.awRoll{height:152px;display:flex;align-items:center;justify-content:center;position:relative;margin-top:1px;isolation:isolate}
+.awBand{position:absolute;pointer-events:none;z-index:-1;inset:50% 16px auto;height:65px;transform:translateY(-50%);border-radius:23px;background:linear-gradient(125deg,#ffffff48,#fff6);box-shadow:inset 0 1px 1px #ffffffc7,inset 0 -1px #ffffff8a}
+.awWheel{position:relative;cursor:ns-resize;width:116px;height:100%;touch-action:none;outline:none;border-radius:24px;isolation:isolate;mask-image:linear-gradient(transparent,black 25%,black 75%,transparent)}
+.awWheel:active{cursor:grabbing}
+.awDigit,.awColon{font-size:61px;line-height:1;font-weight:515;letter-spacing:-.057em;text-align:center}
+.awDigit{position:absolute;top:calc(50% - 32px);width:100%;height:64px;display:grid;place-content:center;pointer-events:none;will-change:transform,opacity}
+.awColon{font-weight:430;font-size:50px;transform:translateY(-3px);padding-right:3px}
+.awMeta{display:flex;align-items:center;justify-content:center;font-size:14px;color:#2b395f;gap:10px;height:29px}
+.awDate{display:flex;position:relative;align-items:center;gap:5px;font-weight:570;cursor:pointer}
+.awDate svg{width:15px;height:15px}
+.awDate input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.awDate.awFixed{cursor:default}
+.awDate.awFixed :is(input,span:nth-child(2)){display:none}
+.awRelative:before{display:inline-block;content:'';width:3px;height:3px;border-radius:50%;background:currentColor;vertical-align:middle;margin-left:10px}
+.awLegend,.awRepeat,.awActions,.awRow{display:flex;align-items:center;justify-content:space-between}
+.awLegend{margin:4px 3px 2px;min-height:32px}
+.awLegend strong,.awCaption{font-size:14px;font-weight:580}
+#utilities .awStudio button.awAll{font-size:13px;min-height:32px;color:#345384;min-width:42px}
+#utilities .awStudio button.awDay{width:40px;height:40px;border-radius:50%;background:#fffa;box-shadow:inset 0 1px #fff;font-size:16px}
+#floatLayer[data-expanded] #utilities .awStudio button.awDay[aria-pressed=true]{background:#233458;color:white;box-shadow:0 3px 7px #13234c20}
+.awActions{margin-top:14px;gap:10px}
+#utilities .awStudio .awActions button{height:44px;border-radius:23px}
+#floatLayer[data-expanded] #utilities .awStudio :is(.awAdd,.awSave){flex:1;background:var(--cta);color:white;box-shadow:0 5px 12px #1925501c;font-size:16px;font-weight:555}
+#utilities .awStudio .awAdd svg{width:17px;height:17px;stroke-width:2}
+#utilities .awStudio .awSave:disabled{opacity:.45}
+#utilities .awStudio .awDelete{width:44px;background:#ffffff78}
+#utilities .awStudio .awDelete svg{width:18px;height:18px}
+.awOthers{margin-top:11px;max-height:152px;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;mask-image:linear-gradient(black calc(100% - 8px),transparent);padding-bottom:8px}
+.awOthers:empty{display:none}
+.awCaption{display:block;padding:2px 2px 6px}
+.awRow{gap:8px;border-top:1px solid #294a711a;height:48px}
+#utilities .awStudio .awPick{flex:1;min-width:0;justify-content:start;gap:17px;text-align:start;height:100%;touch-action:pan-y}
+.awSmallTime{font-size:24px;font-weight:530;letter-spacing:-.045em}
+.awDetails{flex:1;overflow:hidden}
+.awDetails>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.awDetails strong{font-size:14px;font-weight:540}
+.awDetails small{font-size:12px;font-weight:440;color:#46597b}
+.awRow:has([aria-checked=false]) .awPick{opacity:.62}
+.awHint{display:flex;align-items:center;justify-content:center;gap:10px;color:#46597b;font-size:12px;margin-top:5px;height:17px}
+#utilities .awStudio .awUndo{text-decoration:underline;font-size:13px}
+@media(prefers-reduced-motion:reduce){.awStudio *{transition:none!important}}
+
+#utilities .awRoot .awName{grid-template-columns:fit-content(190px) 17px}
+#utilities .awRoot .awName:focus-within{grid-template-columns:1fr 17px}
+#utilities .awRoot .awName .awText{width:0;min-width:100%}
+.awRoot[data-saving] .awHint,.awRoot[data-new] .awHint,.awOthers:empty+.awHint{margin-top:14px}
+.awRoot .awRow:first-child{border-color:transparent}
+.awRoot .awHead .awSwitch:after,.awRoot .awRow .awSwitch:after{content:"";position:absolute;inset:-8px -2px}
+.awRoot .awSwitch{position:relative}
+#floatLayer[data-expanded] #utilities .awText:focus::placeholder{color:var(--muted)}
+
+.awRoot[data-saving] .awOthers{display:none}
+.awRoot .awBand{left:16px;right:16px}
+#utilities .awStudio .awWheel:focus-visible{outline:0}
+#utilities .awStudio .awWheel:focus-visible:after{position:absolute;content:'';inset:calc(50% - 32px) 2px;border-radius:18px;box-shadow:inset 0 0 0 1.5px #365786}
+.awRoot .awStudio[hidden]{display:none!important}
+.awListHead{display:flex;gap:10px;align-items:center;min-height:46px;touch-action:none;cursor:grab;margin:0 1px 13px}
+.awListHead strong{font-size:22px;font-weight:610;letter-spacing:-.035em}
+.awListHead>span svg{width:25px;height:25px}
+#floatLayer[data-expanded] #utilities .awPlus{margin-inline-start:auto;width:39px;height:39px;border-radius:50%;color:white;background:#202e55;box-shadow:0 4px 11px #24356828}
+.awList .awOthers{position:relative;margin:0;max-height:428px;mask-image:none;padding:0 2px;scrollbar-width:thin}
+.awList .awRow{height:76px;gap:15px;border-top:1px solid #38446e20}
+.awList .awSmallTime{font-size:34px;letter-spacing:-.055em;min-width:83px;font-weight:515}
+.awList .awDetails strong{font-size:16px}
+.awList .awDetails small{margin-top:3px;font-size:13px}
+.awList .awHint{margin:13px 0 1px}
+#utilities .awList button.awLast{background:#ffffff55;border-radius:19px;height:55px;gap:10px;width:100%;margin:5px 0;font-weight:590;font-size:16px}
+.awList .awPick:hover,.awList .awLast:hover{filter:brightness(1.1)}
+#utilities .awList button.awPick{gap:14px}
+.awEditScroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#2e417338 transparent;padding:0 2px 10px;max-height:398px;touch-action:pan-y}
+.awEdit .awActions{margin-top:9px}
+.awEdit .awHint{margin-top:11px}
+.awEdit .awDismiss{background:#ffffff85;min-width:78px!important}
+.awSettings{margin-top:13px}
+.awOption,.awAdvanced summary{min-height:45px;display:flex;gap:10px;align-items:center;font-weight:535;font-size:14px;border-top:1px solid #24355a1a;cursor:pointer}
+.awOption select{font:inherit;font-weight:470;color:#354979;border:0;background:transparent;max-width:52%;margin-inline-start:auto;cursor:pointer}
+.awVolume input{flex:1;min-width:0;accent-color:#23355c;cursor:pointer}
+.awVolume bdi{width:39px;text-align:left}
+.awAdvanced summary{list-style:none}
+.awAdvanced summary:after{content:'⌄';margin-inline-start:auto;font-size:20px}
+.awAdvanced[open] summary:after{transform:rotate(180deg)}
+.awAdvanced[open]{background:#ffffff45;border-radius:15px;padding:0 10px}
+#utilities .awFile{max-width:100%;height:37px;padding:0 13px;background:#ffffff80;border-radius:14px;overflow:hidden;overflow-wrap:anywhere}
+.awProblem{font-size:13px;color:#883854}
+.awEdit .awWheel{touch-action:none}
+.awList .awRow:has([aria-checked=false]) .awPick{opacity:.57}
+
+.awEditScroll.awScrolled{mask-image:linear-gradient(transparent,black 19px)}
+.awEditScroll:has(.awAdvanced[open]){padding-bottom:22px}
+.awList .awHint{font-size:11.8px}
+.awListHead{padding-inline:2px}

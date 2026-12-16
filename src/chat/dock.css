@@ -1,0 +1,74 @@
+/* Keep exactly one transparent voice layer. Its backing pixels do not move when the glass opens. */
+#voiceStrip{z-index:3;mix-blend-mode:normal}
+#stripe{z-index:4;min-height:0;top:var(--pos)}
+#stage .system{z-index:5}
+#lower{object-fit:fill}
+#glass{--pane:#9ffff2;--wash:#9ffff21c;--ink:#0c2036}
+#glass .glass-content{height:723px}
+#glass .sheet{padding-bottom:6px}
+#glass #picture img{max-height:615px}
+#stage.in-chat #stripe{height:6.3%}
+#stage.in-chat #gesture:after{background:#f0f2faeb;box-shadow:none}
+#stage.in-chat #gesture{height:3%}
+#glass .refracted{overflow:hidden}
+#glass .refracted:after{content:'';position:absolute;top:var(--pos);bottom:0;left:0;right:0;background:radial-gradient(ellipse at 12% 0%,#3563746e,transparent 57%),radial-gradient(ellipse at 90% -20%,#84538059,transparent 54%),linear-gradient(178deg,#222942,#191d32 65%,#15182b)}
+#appDock{position:absolute;inset:auto 0 0;z-index:2;height:12.85%;pointer-events:none}
+.dockTabs{position:absolute;left:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;isolation:isolate;direction:inherit;width:390px;height:116px;padding:8px 7px 0;transform-origin:bottom left;transform:scale(var(--ratio,1))}
+#appDock button{position:relative;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;gap:5px;height:78px;color:#dee1f4d9;font:500 13.5px/1.25 Heebo,sans-serif;letter-spacing:-.005em;transition:color .15s;border-radius:22px}
+#appDock button:focus-visible{outline-offset:-6px}
+#appDock button:hover{color:#fff}
+#appDock svg,.dockSymbol{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9;width:27px;height:27px;overflow:visible}
+#appDock button[aria-current=page]{font-weight:650;color:var(--pane)}
+#appDock button[aria-current=page] svg{stroke-width:2.1;filter:drop-shadow(0 0 9px color-mix(in srgb,var(--pane) 40%,transparent))}
+#appDock button[aria-current=page] svg path:first-child{fill:var(--wash)}
+#appDock .dockLens{position:absolute;top:10px;right:13px;height:74px;width:82px;border-radius:26px;z-index:-1;pointer-events:none;background:linear-gradient(156deg,#ffffff0d,#ffffff02),var(--wash);box-shadow:inset 0 1px 0 #fcfdff26,inset 0 0 0 1px #fafbff0c,0 4px 10px #0a102324;transform:translateX(calc(-94px * var(--dock-slot,0)));transition:transform .32s cubic-bezier(.22,.92,.28,1),background .22s}
+#glass[data-page=projects]{--pane:#a9e3ff;--wash:#82cfff22}
+#glass[data-page=wishes]{--pane:#ffd2c0;--wash:#ffba9721}
+#glass[data-page=calls]{--pane:#d8caff;--wash:#cfb3ff24}
+#dockPage{--ice:var(--pane)}
+#dockPage .titlebar .next{margin-inline:-12px -7px}
+#dockPage .titlebar h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dockPage .titlebar svg{width:23px;height:23px}
+#dockPage .icon.pearl svg{stroke-width:2}
+#dockPage .pageList{padding:0 18px 16px;mask-image:linear-gradient(transparent,#000 7px,#000 calc(100% - 16px),transparent)}
+#dockPage .pageSection{font-weight:540;color:var(--pane);font-size:14px;letter-spacing:.01em;margin:17px 1px 5px}
+#dockPage .pageSection:first-child{margin-top:9px}
+#dockPage .projectBox{display:block;text-align:start;width:100%;padding:17px;border-radius:23px;background:radial-gradient(110% 170% at 100% 12%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%),linear-gradient(145deg,#ffffff10,#ffffff06);box-shadow:inset 0 0 0 1px #ffffff21,inset 0 1px 0 #ffffff14,0 10px 30px #090e2517;margin:12px 0}
+#dockPage .projectBox:hover{background-color:#ffffff0b}
+#dockPage .projectLabel{display:flex;align-items:center;gap:13px}
+#dockPage .projectLabel strong{font-size:18px;font-weight:590;flex:1;min-width:0;line-height:1.35;overflow-wrap:anywhere}
+#dockPage .projectForm{padding:0 18px}
+#dockPage .projectSymbol{width:40px;height:40px;display:grid;place-items:center;color:var(--accent);border-radius:14px;background:color-mix(in srgb,var(--accent) 14%,transparent)}
+#dockPage .projectSymbol svg{width:24px;height:24px}
+#dockPage .projectState{display:flex;gap:12px;align-items:center;margin-top:17px;font-size:13px;color:#e5e8f5}
+.projectBar{height:5px;flex:1;position:relative;background:#0b143659;border-radius:4px;overflow:hidden}
+.projectBar i{display:block;border-radius:4px;height:100%;background:var(--accent,var(--ice));transition:width .23s}
+#dockPage .newEntry{display:flex;align-items:center;min-height:52px;border-radius:17px;margin:7px 18px 8px;gap:7px;padding:6px 9px 6px 16px;background:#12183355;box-shadow:inset 0 0 0 1px #ffffff23}
+#dockPage .newEntry:focus-within{box-shadow:inset 0 0 0 1.4px var(--pane)}
+#dockPage .newEntry input{flex:1;min-width:0;color:white;font:400 16px Heebo,sans-serif;outline:none;background:none;border:0}
+#dockPage .newEntry input::placeholder{color:#d2d6e6}
+#dockPage .newEntry button{height:34px;width:34px;line-height:1}
+#dockPage .entryRow{display:flex;width:100%;gap:14px;align-items:center;padding-block:17px;border-bottom:1px solid #f8f9ff17;text-align:start;justify-content:start}
+#dockPage .entryText{font-size:17px;overflow-wrap:anywhere;min-width:0;flex:1;line-height:1.5}
+#dockPage .done .entryText{color:#cacde0b8;text-decoration:line-through}
+#dockPage .checkMark{width:25px;height:25px;flex-shrink:0;display:grid;place-items:center;border-radius:50%;border:1.6px solid #e8f5ff83;color:#19273b}
+#dockPage .done .checkMark{background:var(--pane);border-color:var(--pane)}
+#dockPage .checkMark svg{width:15px;height:15px;stroke-width:2.7}
+#dockPage .filters{padding-top:4px}
+#dockPage .filters button[aria-pressed=true]{background:var(--pane);color:#151a35}
+#dockPage .recent{width:100%;padding:13px 0;display:flex;align-items:center;gap:12px;border-bottom:1px solid #ffffff19;text-align:start}
+.recent .face{height:50px;width:50px}
+.recent .about{gap:3px}
+.recent .about small{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:420}
+.recent .about small svg{height:16px;width:16px;color:var(--pane)}
+.recent.missed .about strong,.recent.missed .about small svg{color:#ffb1a8}
+.recent time{font-size:14px;color:#d8dbea}
+.recent .info{height:23px;width:23px;color:var(--pane)}
+#dockPage .callDetail{text-align:center;padding:30px 20px 18px}
+#dockPage .callDetail .face{width:94px;height:94px;margin:0 auto 15px;font-size:36px}
+#dockPage .callDetail h3{font-size:26px;font-weight:610;margin:0 0 6px}
+#dockPage .callDetail p{color:var(--quiet);font-size:16px;margin:0 auto;line-height:1.9;white-space:pre-line}
+#dockPage .contactAction{margin:16px auto;padding:12px 22px;gap:8px;color:var(--pane);font-size:16px;background:var(--wash);border-radius:24px}
+#dockPage .contactAction svg{width:20px;height:20px}
+@media(prefers-reduced-motion:reduce){#appDock *,#dockPage *{transition:none!important}}
+#dockPage .projectArrow{color:#ddedf7bd}#dockPage .projectArrow svg{display:block;width:20px;height:20px}

@@ -1,0 +1,91 @@
+#appCalendar{left:5.9%;top:18%}#appWeather{left:30%;top:20%;width:40%;height:19.6%}#appClock{left:5.9%;top:67.7%}#appCalc{left:52.4%;top:54.9%}#appPhotos{left:29%;top:67.7%}
+main.closeup #home .appTarget:not(#appChat){display:none}
+#dailyStudio{width:100%;padding:0 18px;gap:10px;border-radius:17px;min-height:47px;box-shadow:inset 0 0 0 1px #d8f3ff34;background:#dcf2ff0d;color:#e1f6ff;margin-top:10px;font-weight:550}
+#dailyStudio [data-i=agents]{color:#a3fff6}
+#dailyStudio [data-i=arrow]{margin-inline-start:auto}
+#dailyStudio:hover{background:#dcf2ff1c}
+main.editing #dailyStudio{display:none}
+#glass #dailyKey{color:#acfff6;background:radial-gradient(ellipse at top right,#d2aaff36,#80ffef18);box-shadow:inset 0 0 0 1px #adfff632}
+.externalApp{padding:12px;color:#c9fff6}
+.askPerson{font-size:19px;font-weight:530;margin:11px 0 10px}
+#utilities .quickPerson{display:flex;gap:12px;justify-content:start;text-align:start;width:100%;padding-block:11px;border-bottom:1px solid #ffffff19}
+.quickPerson .face{width:43px;height:43px}
+.quickPerson strong{font-size:17px;font-weight:560}
+.quickPerson span{margin-inline-start:auto;color:var(--ice)}
+.quickPerson svg{height:20px;display:block}
+#dictationBar{
+ margin:0 var(--composer-inset) 8px;padding:6px 6px 9px;padding-inline-start:13px;
+ border-radius:22px;background:radial-gradient(75% 125% at 90% 0%,#79f6ff1f,transparent),linear-gradient(125deg,#dad2ff16,#b2efff0e);
+ box-shadow:inset 0 0 0 1px #e4f3ff26;
+}
+.dictRow{display:flex;gap:3px;align-items:center}
+#dictationBar .dictSymbol{display:grid;place-content:center;color:var(--ice);width:25px;height:32px}
+#dictationBar .dictSymbol svg{width:21px;height:21px}
+#dictationBar[data-on=true] .dictSymbol{filter:drop-shadow(0 0 6px #53ffe7a1)}
+#dictationBar strong{font-size:15.4px;font-weight:600;flex:1;white-space:nowrap;padding-inline-start:3px}
+#dictHint{font-size:13.6px;color:#dae0f4;margin:3px 4px 0;line-height:20px;overflow-wrap:anywhere;max-height:40px;overflow:auto;scrollbar-width:none}
+.draftDiff{display:flex;justify-content:center;align-items:center;gap:9px;font-weight:575;min-width:0;color:#abffef}
+.draftDiff bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.draftDiff bdi:first-child{text-decoration:line-through;color:#e3dceaab;font-weight:400}
+.draftDiff span{color:#d5d5ef}
+#dictationBar[data-heard=true] #dictHint{color:#faffff;font-size:14.6px}
+#glass #dictationBar .icon{width:33px;height:35px;flex:none;color:#f0f5ff}
+#glass #dictationBar .icon svg{width:19px;height:19px}
+#glass #dictationBar .icon:disabled{opacity:.32}
+#dictRedo svg{transform:scaleX(-1)}
+#glass #dictButton{font-size:14px;color:#13243b;background:linear-gradient(115deg,#9ef6e9,#c8ddff 55%,#f7d7fe);border-radius:18px;width:70px;height:32px;margin-inline-start:5px;font-weight:650}
+#glass #dictationBar[data-on=true] #dictButton{background:#dffff4;color:#153339}
+@media(prefers-reduced-motion:no-preference){
+ #dictationBar{animation:writerIn .24s ease-out}
+ @keyframes writerIn{from{opacity:.05;transform:translateY(-7px)}}
+ #dictationBar[data-busy=true] .dictSymbol svg{animation:writingPulse .8s ease-in-out infinite alternate}
+ @keyframes writingPulse{to{transform:rotate(18deg) scale(.83);color:#f1caff}}
+}
+
+#clockAlert,#phoneToast{position:absolute;left:0;top:0;z-index:10;width:390px;height:903.28px;transform-origin:top left;transform:scale(var(--ratio,1));display:flex;justify-content:center;padding:55px 16px;align-items:start;background:#0d102f4d}
+#phoneToast{pointer-events:none;background:none;display:block;top:6%;left:6%;width:343px;padding:12px 17px;line-height:1.46;text-align:center;border-radius:23px;background:#0e1a2cf5;height:auto;font-size:15px;box-shadow:0 9px 40px #03031860,inset 0 0 0 1px #ddfbff47}
+.popClock{width:100%;padding:25px 20px;text-align:center;border-radius:28px;background:linear-gradient(120deg,#233c50,#302943);box-shadow:0 12px 40px #0006,inset 0 1px #ffffff45,inset 0 0 0 1px #ffffff29;display:grid;gap:10px;place-items:center}
+.popClock svg{color:#a3ffed;display:block;width:34px;height:34px}
+.popClock strong{font-size:23px;font-weight:570;overflow-wrap:anywhere;max-width:100%}
+.popClock small{font-size:16px}
+.popClock>div{display:flex;gap:10px;align-items:center;margin-top:6px}
+.popClock button{min-height:44px;padding:7px 23px;border-radius:22px;background:#ffffff20}
+.popClock button:last-child{background:var(--silica);color:#17263a;font-weight:600}
+.qMath{padding:9px}
+.qMath output{display:block;font-size:34px;overflow-wrap:anywhere;text-align:right;padding:20px 10px;font-variant-numeric:tabular-nums}
+.qMath>div{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#utilities .qMath button{background:#e6f8ff18;min-height:65px;border-radius:26px;font-size:25px}
+#utilities .qMath button:nth-child(4n){background:#addcff38;color:#b3fff1}
+#utilities .qMath button:last-child{grid-column:span 2;color:#123;background:var(--silica)}
+.openCalendar{display:flex;justify-content:center;align-items:center;text-decoration:none;color:#bdf4ff;border-radius:17px;gap:8px;min-height:44px;font-weight:550;background:#d6eeff0f;box-shadow:inset 0 0 0 1px #b2e7ff32}
+.openCalendar svg{display:block;width:18px;height:18px}
+.openCalendar:focus-visible{outline:2px solid var(--ice);outline-offset:-2px}
+
+#glass #dictRead{color:#a9f7f1}
+#glass #dictRead[data-playing=true]{background:#a0ffed22;border-radius:50%;color:#91ffeb}
+#dictRead[data-playing=true] svg{fill:currentColor}
+#draftStream{margin:6px 3px 5px;max-height:100px;overflow:auto;scrollbar-width:none;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;font-size:17px;line-height:25px;font-weight:480;letter-spacing:.005em;color:#ddfff9}
+#draftStream mark{background:#ffa68429;color:#ffd1b8;text-decoration:underline;text-decoration-color:#ffbd9575;text-underline-offset:3px;border-radius:5px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+#draftStream mark[data-kind=request]{background:#bc9dff30;color:#eddbff;text-decoration:underline dotted #ddbeffb5}
+#draftStream:has([data-kind=request]:last-child):after{background:#e4caff}
+#draftStream:has([data-kind=edit]:last-child):after{background:#ffbb95}
+#draftStream:after{content:'';display:inline-block;background:#9ffce6;width:2px;height:1em;vertical-align:-.14em;margin-inline-start:3px;border-radius:2px}
+#streamKey,#streamReview{display:flex;gap:13px;align-items:center;margin:5px 3px 0;color:#ddfff9;font-size:12px}
+#streamKey span:before{content:'';display:inline-block;border-radius:50%;background:#81f1e1;width:6px;height:6px;vertical-align:middle;margin-inline-end:5px}
+#streamKey span+span{color:#ffd1b8}
+#streamKey span+span:before{background:#ffba96}
+#streamKey span+span+span{color:#ead6ff}
+#streamKey span+span+span:before{background:#d6acff}
+#streamKey{gap:clamp(7px,2vw,13px);flex-wrap:wrap;row-gap:2px}
+#streamKey small{font-size:12px;color:#b8c7d9;margin-inline-start:auto}
+#streamReview{gap:6px}
+#glass #streamReview button{border-radius:18px;min-height:34px;padding:0 14px;font-weight:600;background:#ffffff14;color:#eee}
+#glass #streamReview #streamConfirm{color:#183247;background:#9bf3e5}
+@media(prefers-reduced-motion:no-preference){
+ #draftStream:after{animation:liveCaret .66s infinite alternate ease-in-out}
+ @keyframes liveCaret{to{opacity:.24}}
+}
+
+#draftStream mark[data-kind=correction]{background:#fc8abb25;color:#ffc2dc;text-decoration:underline double #ff9fc580}
+#streamKey span:nth-child(4){color:#ffc2dc}
+#streamKey span:nth-child(4):before,#draftStream:has([data-kind=correction]:last-child):after{background:#ffa6ce}

@@ -1,0 +1,34 @@
+<div id="floatLayer" hidden>
+ <div id="panelShade" aria-hidden="true"></div>
+ <div id="widgetWindow" hidden><section id="opalFace" class="opalFace"></section></div>
+ <section id="utilities" hidden aria-label="פעולות עם ג׳יני" role="region">
+  <button id="downGrip" type="button" aria-label="החלקה למטה או לחיצה למזעור"></button>
+  <div id="opalHeading">
+   <span id="opalGlyph"></span><strong id="opalLabel"></strong>
+   <button id="opalWrite" type="button" aria-label="הקלדה ושיחה" aria-expanded="false" data-i="bubble"></button>
+   <button id="opalGrid" type="button" aria-label="כל הפעולות"></button>
+  </div>
+  <div class="titlebar" id="floatHandle">
+   <button class="icon" id="quickBack" data-i="next" aria-label="חזרה לפעולות"></button>
+   <span class="qGem" aria-hidden="true">
+    <svg viewBox="0 0 42 42" fill="none">
+     <defs><linearGradient id="threadTint" x1=".15" y1="0" x2=".88" y2=".9"><stop stop-color="#73ffeb"/><stop offset=".35" stop-color="#a9eaff"/><stop offset=".63" stop-color="#d6b5ff"/><stop offset=".89" stop-color="#ffd5ba"/></linearGradient></defs>
+     <g stroke="url(#threadTint)" stroke-width="1.25"><ellipse rx="17" ry="8" cx="21" cy="21" transform="rotate(25 21 21)"/><ellipse rx="17" ry="8" cx="21" cy="21" transform="rotate(-25 21 21)"/><ellipse rx="17" ry="8" cx="21" cy="21" transform="rotate(90 21 21)"/></g>
+     <path d="M21 12Q22 20 30 21Q22 22 21 30Q20 22 12 21Q20 20 21 12Z" fill="white"/>
+    </svg>
+   </span>
+   <h2 id="quickTitle">ג׳יני</h2>
+   <button class="icon" id="quickChat" aria-label="פתיחת הודעות" data-i="bubble"></button>
+   <button class="icon" id="quickSchedule" aria-label="סדר היום"></button>
+   <button class="icon" id="quickMin" aria-label="מזעור"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 5l7 7-7 7"/></svg></button>
+   <button class="icon" id="quickClose" data-i="x" aria-label="סגירת הפעולות"></button>
+  </div>
+  <div id="utilityHost" class="scroll"></div>
+  <form id="quickRequest" autocomplete="off">
+   <button class="icon" type="button" id="quickVoice" aria-label="שיחה קולית" data-i="mic"></button>
+   <input id="quickText" dir="auto" placeholder="מה לעשות בשבילך?" maxlength="500" aria-label="בקשה לג׳יני">
+   <button class="icon" type="submit" aria-label="ביצוע בקשה" id="quickSend" data-i="send" disabled></button>
+  </form>
+ </section>
+ <button id="floatPill" aria-label="הרחבת הפעולה" hidden><span></span><bdi></bdi><span data-i="next"></span></button>
+</div>

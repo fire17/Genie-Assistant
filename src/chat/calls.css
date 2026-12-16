@@ -1,0 +1,47 @@
+#dockPage .callFilters button{flex:1;padding:0 10px}
+#dockPage .callRow{display:flex;align-items:center;gap:11px;position:relative}
+#dockPage .callRow+.callRow:before{content:'';position:absolute;inset-inline:60px 0;top:0;height:1px;background:linear-gradient(100deg,#f3f4ff0a,#e7edff22)}
+#dockPage .callRow .recent{padding:12px 0;flex:1;min-width:0;border:0;border-radius:16px}
+#dockPage .callRow .recent:hover{background:#e4ffff0a}
+#dockPage .recent time{display:grid;gap:2px;font-size:13px;color:var(--quiet);font-variant-numeric:tabular-nums;text-align:end}
+.recent time small{font-size:12px;color:var(--dim)}
+.recent .about small span{display:block;overflow:hidden;text-overflow:ellipsis}
+.recent .about small span:first-child{flex-shrink:0}
+.recent .about small svg,.callStatus svg{display:block}
+.recent.incoming .about small svg,.callStatus.incoming svg{color:#9cf5dc}
+#dockPage .recent bdi{white-space:nowrap;font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--dim)}
+#dockPage .callToChat{width:42px;height:42px;color:var(--pane);border-radius:16px;background:linear-gradient(140deg,#e8daff19,#dbbaff0c);box-shadow:inset 0 0 0 1px #efe0ff19,inset 0 1px #e4dfff0a}
+#dockPage .callToChat:hover{background-color:var(--wash)}
+#dockPage .callToChat svg{width:22px;height:22px}
+#dockPage .callDetail{padding-top:35px}
+#dockPage .callDetail .contactAction{margin-top:22px;min-width:164px}
+#dockPage .callDetail .callTopic{display:block;font-weight:500;font-size:17px;margin:0 0 9px;color:var(--pane)}
+.callStatus{display:flex;gap:7px;align-items:center;justify-content:center}
+.callStatus svg{width:16px;height:16px;color:var(--pane)}
+.callStatus.missed svg,.callEvent.missed svg{color:#ffb1a8}
+#history .callEvent{display:flex;align-items:center;gap:7px;margin:16px auto 14px;padding:8px 14px;width:max-content;max-width:100%;border-radius:19px;font-weight:470;font-size:14px;color:#f3f7ff;background:#19213e61;box-shadow:inset 0 0 0 1px #f2f5ff1a}
+#history .callEvent svg{display:block;width:16px;height:16px}
+.callEvent.outgoing svg{color:#decfff}
+.callEvent.incoming svg{color:#9cf5dc}
+#history .callEvent time{font-size:12px;color:var(--dim);padding-inline-start:10px;margin-inline-start:3px;border-inline-start:1px solid #e8efff44}
+#history .callEvent.selected{background:linear-gradient(109deg,#badfff27,#c3aff736),#1b2340a1;box-shadow:inset 0 0 0 1px #c0e8ffb3,0 0 17px #a2daff28}
+#dockPage .realCalls{padding:4px 0 6px}
+#dockPage .realCalls:empty{display:none}
+.realCall{background:linear-gradient(135deg,#a1f4ff18,#cfa4ff15);border-radius:21px;margin:8px 0;box-shadow:inset 0 0 0 1px #ffffff1e}
+.realCall summary{display:flex;gap:12px;align-items:center;padding:13px;cursor:pointer;list-style:none;font-size:14px}
+.realCall summary::-webkit-details-marker{display:none}
+.realCall summary .face{height:40px;width:40px}
+.realCall summary .about{gap:2px}
+.realCall summary strong{font-size:16px}
+.realCall summary small{font-size:13px}
+.realCall summary svg{width:17px;height:17px;transform:scaleX(-1)}
+.realCall[open] summary svg{transform:rotate(90deg)}
+.realBody{padding:0 13px 14px}
+.realTracks{display:flex;gap:9px;margin:3px 0 13px}
+#dockPage .realTracks button{flex:1;gap:6px;border-radius:15px;min-height:38px;background:#edffff15;color:var(--ice);font-size:14px}
+.realTracks svg{width:14px;height:14px;display:block}
+.realCall audio{width:100%;height:40px;margin-bottom:12px}
+.realTurn{border-top:1px solid #efffee1c;padding:10px 2px}
+.realTurn small{color:var(--pane);font-size:12px}
+.realTurn p{margin:5px 0 0;line-height:1.5;font-size:15px;overflow-wrap:anywhere;unicode-bidi:plaintext}
+#stage[data-saving-call] #mobileTime:after{content:'';display:inline-block;border-radius:50%;width:8px;height:8px;background:#ff848d;margin-left:8px;box-shadow:0 0 9px #ff81936b}

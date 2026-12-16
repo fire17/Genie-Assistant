@@ -1,0 +1,113 @@
+/* The handset has a 390px logical viewport. The only moving layer is the
+   full-size opal surface. Clip it at the luminous line throughout travel. */
+#floatLayer[data-compact]{z-index:3}
+#floatLayer[data-compact] #utilities{visibility:hidden;pointer-events:none;transition:none}
+#stage[data-ringing] #widgetWindow{visibility:hidden}
+#widgetWindow,#stage #clockAlert{
+ position:absolute;left:-1px;top:0;width:392px;height:155px;padding:0;background:none;
+ overflow:hidden;display:block;pointer-events:none;direction:inherit;text-align:start
+}
+#stage #clockAlert{left:0;top:var(--pos);z-index:3;transform-origin:top left;transform:scale(var(--ratio,1));width:390px}
+#stage:is([data-ringing],:has(#floatLayer[data-compact])) #gesture:after{background:#18275077}
+#stage[data-finish=dock]:has(#floatLayer[data-compact]) #gesture:after{background:#ffffffbd}
+.opalFace{
+ position:absolute;top:32px;left:50%;margin-left:-183px;isolation:isolate;overflow:hidden;
+ width:366px;height:96px;box-sizing:border-box;border-radius:24px;
+ display:flex;align-items:center;gap:12px;padding:10px 19px;
+ color:#192349;line-height:1.29;user-select:none;-webkit-user-select:none;
+ pointer-events:auto;font-variant-numeric:tabular-nums;
+ background:
+ radial-gradient(ellipse 23% 72% at 81% 98%,#fffadc,transparent 82%),
+ radial-gradient(ellipse 23% 95% at 68% 71%,#ffc6b8e6,transparent 85%),
+ radial-gradient(ellipse 17% 82% at 85% 20%,#a9a4ffcb,transparent 78%),
+ radial-gradient(ellipse 30% 86% at 62% 0%,#dfbafb,transparent 78%),
+ radial-gradient(ellipse 30% 95% at 32% 102%,#80bfff,transparent 85%),
+ radial-gradient(ellipse 24% 94% at 25% 34%,#8cfff1df,transparent 78%),
+ linear-gradient(116deg,#2af2e6,#7ad7fa 31%,#b4c8ff 48%,#f6ceed 77%,#e1f9ff);
+ box-shadow:inset 0 0 0 1px #ffffffe6,inset 0 0 8px 1px #fff9,inset 0 -2px 2px #fffd,0 2px 0 #b4e3fa,0 3px 0 #8faede,0 12px 26px #080b2666,0 0 26px #86eaff42;
+}
+.opalFace:before{
+ content:'';position:absolute;pointer-events:none;z-index:-1;inset:0;clip-path:none;border-radius:inherit;opacity:.84;
+ background:radial-gradient(ellipse 14% 44% at 18% 60%,#ffded79c,transparent 68%),radial-gradient(ellipse 10% 32% at 42% 12%,#e4fff88a,transparent),radial-gradient(ellipse 18% 57% at 98% 64%,#ffffffe6,transparent),radial-gradient(ellipse 18% 44% at 54% 84%,#edc4ff,transparent);
+}
+.opalFace:after{
+ content:'';position:absolute;pointer-events:none;z-index:-1;inset:0;width:auto;height:auto;border-radius:inherit;box-shadow:none;
+ background:linear-gradient(115deg,transparent 25%,#ffffff50 44%,transparent 59%);background-size:240% 100%;
+}
+@media(prefers-reduced-motion:no-preference){
+ .opalFace:after{animation:opalShine 8s ease-in-out infinite alternate}
+ @keyframes opalShine{from{background-position:96% 0}to{background-position:0 0}}
+}
+#stage[data-finish=edge] .opalFace{width:100%;left:0;top:0;margin:0;height:155px;box-shadow:none;border-radius:0;padding:31px 26px 32px}
+.opalFace :is(button,a,input){color:inherit;font:inherit;line-height:1.25;padding:0;min-width:0;text-decoration:none}
+.opalFace button:focus-visible,.opalFace a:focus-visible{outline:2px solid #232554;outline-offset:1px;border-radius:14px}
+.opalFace svg{width:21px;height:21px;display:block;flex:none}
+.opalFace .opPrimary{display:flex;text-align:start;justify-content:space-between;align-items:center;gap:12px;flex:1;align-self:stretch;min-width:0;overflow:hidden}
+.opLines{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:start}
+.opTitle,.opSub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.opTitle{font-size:17px;font-weight:620;letter-spacing:-.015em}
+.opSub{font-size:13.5px;color:#30385c;font-weight:475}
+.opSub:empty{display:none}
+.opValue{font-size:38px;font-weight:570;white-space:nowrap;letter-spacing:-.048em;line-height:1.06;flex:none}
+.opValue:has(.opCount){font-size:36px}
+.opMark svg{width:34px;height:34px}
+.opMark,.opDate,.opButton,.opChip,.opDial,.opClimate{flex:none}
+.opalFace .opButton,.opalFace .opChip,.opDate{display:flex;align-items:center;justify-content:center;background:#ffffff61;box-shadow:inset 0 0 0 1px #ffffff60,0 2px 6px #4740770d;border-radius:30px}
+.opalFace .opButton{width:41px;height:41px;flex:none}
+.opalFace .opChip{font-size:14px;font-weight:560;min-height:34px;gap:4px;padding:5px 12px;white-space:nowrap}
+.opalFace :is(.opChip,.opButton,.opContact,.opTile):hover{background:#fffd}
+.opalFace .opChip svg{width:14px;height:14px}
+.opalFace .opPauseKey,.opNotice .opButton{background:#1a2549;color:white;box-shadow:0 4px 10px #30244836}
+.opalFace :is(.opPauseKey,.opNotice .opButton):hover{background:#333d6d}
+.opPauseKey svg{stroke-width:3}
+.opDial{width:50px;height:50px;display:grid;place-items:center;position:relative}
+.opDial:before{content:'';position:absolute;inset:0;border-radius:100%;background:conic-gradient(#233057 var(--left,100%),#24325b23 0);mask:radial-gradient(closest-side,transparent 84%,black 87%)}
+.opDial svg{width:24px;height:24px}
+.opalFace[data-kind=timer] .opLines,.opalFace[data-kind=alarm] .opLines,.opalFace[data-kind=reminder] .opLines{text-align:left}
+.opalFace[data-kind=alarm] .opLines{padding-left:5px}
+.opalFace[data-kind=reminder] .opValue{font-size:29px}
+.opStamp{display:grid;justify-items:start;gap:3px}
+.opDate{width:55px;height:59px;border-radius:15px;flex-direction:column;overflow:hidden}
+.opDate span:first-child{font-size:12px;font-weight:550;width:100%;background:#233056;color:white;text-align:center;line-height:21px}
+.opDate span:last-child{font-size:26px;line-height:38px;font-weight:620}
+.opalFace[data-kind=weather] .opLines:first-of-type{flex:1.2}
+.opalFace[data-kind=weather] .opTitle{font-size:16px}
+.opalFace[data-kind=weather] .opSub{font-size:12.5px}
+.opalFace[data-kind=weather] .opPrimary{gap:8px}
+.opClimate svg{width:52px;height:52px;filter:drop-shadow(0 3px 5px #30316d44)}
+.opShortcuts{display:flex;gap:6px;align-items:center;min-width:0;max-width:100%;overflow:auto;scrollbar-width:none}
+.opalFace:has(.opShortcuts):not([data-kind=message]){flex-direction:column;gap:4px;justify-content:center;align-items:stretch;padding-block:8px}
+.opalFace:has(.opShortcuts) .opMark svg{width:23px;height:23px}
+.opalFace:has(.opShortcuts) .opPrimary{flex:0 0 34px}
+.opalFace:has(.opShortcuts) .opTitle{font-size:15px}
+.opShortcuts .opChip{flex:1 0 auto;padding-inline:8px;max-width:100%;font-size:13.5px}
+.opalFace[data-kind=actions]{gap:4px;padding-inline:12px}
+.opalFace[data-kind=actions] .opShortcuts{justify-content:space-between;gap:1px}
+.opalFace[data-kind=actions] .opTile{flex:1;display:grid;gap:2px;justify-items:center;border-radius:11px;height:42px;align-content:center;font-size:11px;white-space:nowrap;font-weight:550}
+.opTile svg{width:20px;height:20px}
+.opTile:last-child{max-width:30px}
+.opForm{display:flex;align-items:center;gap:6px;background:#ffffff6e;border-radius:24px;min-height:34px;padding:0 2px 0 0}
+.opForm input{flex:1;min-width:0;background:none;border:none;outline:none;padding-inline:12px;font-size:14px;height:34px}
+.opForm input::placeholder{color:#31385c}
+.opForm:focus-within{box-shadow:inset 0 0 0 1px #30375d}
+.opForm .opButton{width:32px;height:32px;border:none;box-shadow:none;background:transparent}
+.opForm svg{width:18px;height:18px}
+.opalFace[data-kind=message] .opPrimary{flex:1 1 108px;gap:0}
+.opalFace[data-kind=message] .opPrimary svg{width:14px}
+.opalFace .opContact{display:grid;justify-items:center;gap:3px;font-size:12px;font-weight:560;width:48px;flex:none;border-radius:15px;overflow:hidden}
+.opContact .face,.opContact img{width:40px;height:40px;border-radius:100%;overflow:hidden;object-fit:cover}
+.opContact .face{display:grid;place-items:center;background:#dce6ff}
+.opalFace[data-kind=calculator] .opValue{font-size:28px;max-width:58%;overflow:hidden;text-overflow:ellipsis}
+.opNotice{gap:9px}
+.opNotice .opTitle{font-size:16px}
+.opNotice .opMark svg{width:27px;height:27px}
+#stage[data-finish=edge] .opalFace:has(.opShortcuts):not([data-kind=message]){gap:9px;padding-inline:20px}
+#stage[data-finish=edge] .opalFace[data-kind=actions] .opTile{height:48px}
+.opalFace .opPauseKey{position:relative;margin-inline:9px;overflow:visible}
+.opalFace .opPauseKey:before{inset:-7px;pointer-events:none;mask:radial-gradient(closest-side,transparent 86%,black 89%)}
+.opalFace[data-kind=timer] .opLines{text-align:start;padding-inline-start:9px;border-inline-start:1px solid #19234932}
+.opalFace[data-kind=timer] .opValue{min-width:105px;text-align:start}
+.opalFace[data-kind=timer] .opPrimary{gap:15px}
+.opalFace[data-kind=weather] .opPrimary>.opLines:nth-child(2){flex:1.16}
+.opalFace[data-kind=weather] .opPrimary>.opLines:nth-child(3){border-inline-start:1px solid #19234932;padding-inline-start:11px}
+.opalFace[data-kind=weather] .opClimate svg{width:43px;height:43px}

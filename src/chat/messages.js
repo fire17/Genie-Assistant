@@ -1,0 +1,470 @@
+// Message data and attachments never go through the voice connection.
+const photos=PHOTO_SOURCES;
+const lineArt={
+ clip:'M21 11 12 20a6 6 0 0 1-8.5-8.5L13 2a4 4 0 0 1 5.7 5.7l-9.6 9.6a2 2 0 0 1-2.8-2.8l8.3-8.3',
+ snap:'M5 6h2l2-3h6l2 3h2q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V9q0-3 3-3ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+ dispatch:'M3 3.5Q2 3 2.4 4.2L5 10.8 15 12 5 13.2l-2.6 6.6q-.4 1.2.6.7L22 12Z',
+ trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7',
+ notePause:'M8 5v14M16 5v14',notePlay:'M6 4l13 8-13 8Z',
+ people:'M13.8 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm-11.4 13c.2-4.3 3.3-6.6 7.4-6.6s7.2 2.3 7.4 6.6m-.8-16a3.8 3.8 0 0 1 0 7.1m1.5 3.1c2.5.9 3.9 3.2 4 5.8',
+ agents:'M10 3.8C11 9.6 12.2 11 18 12.6 12.2 14 11 15.5 10 21.4 8.8 15.5 7.8 14 2 12.6 7.8 11 8.8 9.6 10 3.8ZM19 2v6m-3-3h6',
+ next:'M9 5l7 7-7 7', arrow:'M20 12H4m7-7-7 7 7 7',
+ phone:'M8 2h8q3 0 3 3v14q0 3-3 3H8q-3 0-3-3V5q0-3 3-3Zm2 17h4',
+ zoom:'M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5M7 10h6m-3-3v6',
+ search:'M18.5 10.5a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM16.5 16.5l5 5',
+ bubble:'M4 16.7C2.6 15.5 2 13.7 2 11.5 2 5.1 6.6 3 12 3s10 2.3 10 8.5S17 20 12 20c-1.5 0-2.9-.2-4-.6l-5 1.7Zm4.3-5.4h.1m3.6 0h.1m3.6 0h.1',
+ write:'M13 4H6.5C4 4 3 5.3 3 7.5v10C3 20 4 21 6.5 21h10c2.2 0 3.5-1 3.5-3.5V11M19 2.8a1.8 1.8 0 0 1 2.4 2.5L12 14.8l-3.8 1L9.3 12z',
+ more:'M5 12h.01M12 12h.01M19 12h.01',
+ star:'M11 3.3q1-1.8 2 0l2.4 5 5.2.7q2.1.3.5 2l-3.8 3.7.9 5.2q.35 2-1.5 1l-4.7-2.5-4.7 2.5q-1.85 1-1.5-1l.9-5.2L3 11q-1.6-1.7.5-2l5.1-.7Z',
+ seen:'m1.5 12 4.8 5.2 10.3-11M10.5 15.2l2.1 2L23 6.3',local:'m4 12 5 5 11-11',
+ archive:'M3.2 8h17.6v10q0 2-2 2H5.2q-2 0-2-2zM2 4h20v4H2Zm8 8h4',
+ photo:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3Zm-3 13 5-5 6 6 2-2 5 5M16 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3Z',
+ send:'M4 11.2 20 3q1.9-1 1.3.9l-2.9 16.3q-.3 1.4-1.5.5L3.8 13q-1.2-.85.2-1.8ZM4 12h9',
+ smile:'M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0ZM8.7 9h.1m6.4 0h.1M8 14c2 4 6 4 8 0',
+ x:'m6 6 12 12M6 18 18 6',
+ pin:'m14.2 3 7 7-2.8 1-4.1 4-.2 4.2L5 10l4.1-.2 4-4.1ZM9.5 14.5 3 21',
+ mic:'M8 6a4 4 0 1 1 8 0v6a4 4 0 1 1-8 0ZM5 11v1a7 7 0 1 0 14 0v-1M12 19v3',
+ plus:'M12 4v16M4 12h16',draftBack:'M4 10h10a6 6 0 0 1 6 6v2M10 4l-6 6 6 6',restore:'M5 6.5A9 9 0 1 1 3.5 15M5 2v5H1'
+};
+function graphic(name){
+ const weight=name==='more'?3.45:name==='seen'?2.25:1.8;
+ return '<svg class="'+(name==='bubble'?'msg-icon':name)+'" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="'+weight+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+lineArt[name]+'"/></svg>'
+}
+for(const target of document.querySelectorAll('[data-i]'))if(lineArt[target.dataset.i])target.innerHTML=graphic(target.dataset.i);
+const glass=by('glass'),box=by('contacts'),who=by('who'),draft=by('draft'),search=by('searchBox'),stream=by('history');
+const screenClock=()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+function tick(){by('mobileTime').textContent=screenClock()}
+tick();setInterval(tick,20000);
+function fitScreen(){
+ const w=parseFloat(getComputedStyle(stage).width);
+ if(w)stage.style.setProperty('--ratio',w/W);
+}
+fitScreen();new ResizeObserver(fitScreen).observe(stage);
+function updateLine(){
+ const name=call?(call.kind==='demo'?'עצירת ההדגמה':call.kind==='test'?'סיום בדיקה':'סיום שיחה'):testing?'הדגמת זיהוי מקומית':'פתיחת שיחה חיה עם ג׳יני';
+ line.setAttribute('aria-label',name)
+}
+function setScale(near){
+ if(near&&!by('utilities').hidden)hideUtilities();
+ if(near&&stage.classList.contains('in-chat'))closeMessages();
+ main.classList.toggle('closeup',near);
+ by('near').setAttribute('aria-pressed',near);by('full').setAttribute('aria-pressed',!near);
+ by('explain').textContent=near?'בתקריב, לחיצה על הפס פותחת שיחה חיה. פתיחת הודעות מחזירה למסך המלא.':'לחיצה על פס האור מתחילה שיחה. להפעלה בלי מגע, הפעילו ״הפעלה קולית״ ואמרו ״היי ג׳יני״. אם תבקשו טיימר, הוא יופיע מעל הפס.';
+ layoutForViewport();fitScreen();updateLine()
+}
+by('near').onclick=()=>setScale(true);
+by('full').onclick=()=>{setScale(false);focusPhone()};
+document.querySelector('.micIndicator').onclick=()=>stop(null,true);
+function focusPhone(){
+ const rect=stage.getBoundingClientRect();
+ if(innerWidth<=820&&(rect.top<0||rect.bottom>innerHeight))stage.scrollIntoView({block:'start',behavior:'instant'})
+}
+
+const seed=[
+ ['maya','מאיה לוי',2,1,1,[
+  [0,'בא לך לקפוץ לים אחרי העבודה?',-55],[1,'כן! מתי את מסיימת?',-51],[0,'בחמש וחצי, בדיוק בזמן לשקיעה',-48],
+  [1,'מעולה. נפגשים באותו מקום?',-29],[0,'כן, ליד המדרגות של החוף',-26],[0,'תראה איך היה שם אתמול',-24],
+  [0,'',-5,'sun'],[0,'את הקפה אני מביאה ☕',-2],[0,'ניפגש בשש ליד הים?',-1]]],
+ ['family','המשפחה שלנו',4,1,0,[[0,'אמא: מתגעגעת לכולם ❤️',-64],[0,'אבא: מי מגיע בשישי?',-33],[0,'נועה: אנחנו נגיע קצת לפני כולם',-18],[0,'אמא: בשישי אצלנו, מי מביא קינוח?',-8]],'אמא, אבא, נועה ואתה'],
+ ['daniel','דניאל כהן',0,1,1,[[0,'יש לך זמן מחר לעבור על המצגת?',-80],[1,'בטח, אשלח זימון לבוקר',-41],[0,'עשר נוח לך?',-29],[1,'סגור, נתראה מחר בעשר',-16]]],
+ ['trip','צפון בסופ״ש',1,0,0,[[0,'תמר: המסלול עובר ליד הנחל',-91],[1,'נשמע מעולה, יש איפה לישון?',-72],[0,'יונתן: מצאתי לנו מקום מול האגם 🏔️',-37]],'תמר, יונתן, יעל, עידו ואתה'],
+ ['tamar','תמר רז',0,0,0,[[1,'איך היה בהופעה?',-201],[0,'איזה ערב! שולחת לך כמה תמונות',-128],[0,'',-57,'sun']]],
+ ['yonatan','יונתן ברק',0,0,0,[[0,'איפה הזמנת לנו שולחן?',-91],[1,'במסעדה הקטנה מול הפארק',-73],[0,'מעולה, שמרתי לי ביומן',-69]]],
+ ['ella','יעל גולן',0,1,1,[[1,'הספקת לעבור על הצבעים?',-167],[0,'כן! אהבתי את הגרסה הכחולה',-103],[1,'שלחתי לך את הגרסה החדשה ✨',-93]]],
+ ['dad','עידו שפירא',0,0,0,[[1,'רכיבה בשבת בבוקר?',-380],[0,'זורם, בוא נצא מוקדם',-179]]],
+ ['noa','נועה הדר',0,0,0,[[0,'איזה יופי של תמונות!',-1520],[1,'תודה, היה ממש כיף ❤️',-1470]]],
+ ['group','חמישי בפארק',0,0,0,[[0,'תמר: שמונה, ליד העץ הגדול',-1700],[1,'אחלה, אגיע עם הסל',-1600]],'תמר, מאיה, דניאל ואתה'],
+ ['guy','גיא אלון',0,0,0,[[0,'מצאתי את התקליט שחיפשת',-4400],[1,'איזה כיף, תודה!',-4210]]]
+];
+const agentProfiles={
+ genie:{name:'ג׳יני',role:'עוזרת אישית',unread:0,fav:true,posts:[
+  [1,'קיבלנו חשבון של 320 שקל. כמה כל אחד משלם אם אנחנו ארבעה ומשאירים 12% טיפ?',-138],
+  [0,'89.60 ש״ח לכל אחד, כולל טיפ. הכנתי גם מחשבון קטן לפעם הבאה.',-137,'bill'],
+  [1,'ג׳יני, מתי מתחילה הפגישה הבאה שלי?',-32],
+  [0,'בעוד חצי שעה, עם צוות העיצוב.',-32,'next'],
+  [1,'תעבירי את הטלפון למצב שקט לשעה, בבקשה',-2],
+  [0,'מצב שקט הופעל לשעה. הצלצול יחזור אוטומטית בסיום.',-2,'silent']]},
+ concierge:{name:'הזמנות',role:'מסעדות ובילויים',unread:1,posts:[
+  [1,'אפשר להזיז את ההזמנה במסעדה להערב?',-43],
+  [0,'בהחלט. עדיין שולחן לארבעה? לאיזו שעה?',-42],
+  [1,'כן, לשמונה וחצי. תעדכן אותי כשזה סגור.',-12],
+  [0,'ביקשתי שולחן לארבעה ב־20:30 הערב. מחכה לאישור מהמסעדה.',-11,'table']]},
+ studio:{name:'סטודיו',role:'תמונות וסרטונים',unread:1,fav:true,posts:[
+  [1,'בא לי רקע חדש לטלפון בגוונים של אבן אופל',-47],
+  [0,'איזו תחושה היית רוצה ליצור?',-46],
+  [1,'אור רך, תכלת ולילך. אפשר גם גרסה עם תנועה?',-45],
+  [0,'הכנתי לך רקעים והנפשה עדינה למסך הבית.',-27,'opal']]},
+ planner:{name:'טיולים',role:'תכנון חופשות ומסלולים',unread:0,posts:[
+  [1,'אנחנו נוסעים לצפון בסוף השבוע. תכין לי רשימת ציוד?',-102],
+  [0,'יש משהו מיוחד בתכנון?',-101],
+  [1,'מסלול ליד הנחל ולילה מול האגם. חשוב לי לסמן מה כבר ארזתי.',-96],
+  [0,'אפליקציית האריזה לטיול בצפון מוכנה. אפשר לסמן בה כל פריט שנכנס לתיק.',-84,'trip-kit']]}
+};
+const nowDate=Date.now(),sessionKey='nima.messages.demo.v1';
+let chats=seed.map(([id,name,unread,fav,online,posts,group])=>({id,name,unread,fav:!!fav,online,group,posts:posts.map(([mine,text,ago,photo])=>({mine,text,at:nowDate+ago*60000,photo}))}));
+try{
+ const state=JSON.parse(sessionStorage.getItem(sessionKey));
+ if(Array.isArray(state)&&state.length&&state.every(x=>typeof x.name==='string'&&Array.isArray(x.posts)))chats=state
+}catch{}
+// Older sessions contain only people. Add missing agents without replacing drafts or archives.
+for(const [id,{name,unread,fav,posts}] of Object.entries(agentProfiles)){
+ if(!chats.some(t=>t.id===id))chats.push({id,name,unread,fav:!!fav,agent:true,
+  posts:posts.map(([mine,text,ago,wishId])=>({mine,text,at:nowDate+ago*60000,wishId}))})
+}
+const localPhotos=new Map();
+function saveChat(){
+ try{
+  const data=chats.map(t=>({...t,posts:t.posts.map(post=>post.upload?{...post,upload:undefined,placeholder:true}:post)}));
+  sessionStorage.setItem(sessionKey,JSON.stringify(data))
+ }catch{}
+}
+const node=(tag,cls,text)=>{
+ const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n
+};
+function btn(text,cls,click){
+ const n=node('button',cls,text);n.type='button';n.onclick=click;return n
+}
+function iconEl(name,cls=''){
+ const n=node('span',cls);n.innerHTML=graphic(name);return n
+}
+// Each miniature illustration carries its own gradients, even when reused in the call log.
+function agentImage(ink,light,edge,art){
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+
+  '<defs><radialGradient id="orb" cx=".29" cy=".18" r=".94"><stop stop-color="'+light+'"/><stop offset=".55" stop-color="'+ink+'"/><stop offset="1" stop-color="#15142e"/></radialGradient>'+
+  '<linearGradient id="opal" x1=".15" y1=".1" x2=".77" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="'+light+'"/><stop offset=".85" stop-color="'+edge+'"/><stop offset="1" stop-color="#fff4fc"/></linearGradient></defs>'+
+  '<circle cx="32" cy="32" r="32" fill="url(#orb)"/><g stroke-linecap="round" stroke-linejoin="round" fill="url(#opal)">'+art+'</g></svg>';
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
+}
+const agentImages={
+ genie:agentImage('#3e5aa5','#86fff4','#fbc4ee',
+  '<circle cx="32" cy="32" r="24" stroke="#d8ffff" stroke-width=".8" fill="none" opacity=".43"/>'+
+  '<path d="M31 11C32 26 35 29 51 32Q33 34 31 53Q29 35 12 32Q29 30 31 11Z" stroke="#fff"/><path d="M46 13q0 6 7 7-6 0-7 6-1-6-6-6 5-1 6-7ZM16 39q0 4 5 5-5 0-5 5-1-5-5-5 4-1 5-5Z" fill="#fff"/>'),
+ concierge:agentImage('#a15253','#ffc9a2','#ffe6b4',
+  '<circle cx="32" cy="21" r="3"/><path d="M14 39a18 16 0 0 1 36 0Z" stroke="#fffbeb"/><path d="M22 34q2-5 7-6" stroke="#fff" stroke-width="2" fill="none"/><path d="M12 43h40l-5 4H17Z" fill="#fff2d7"/>'),
+ studio:agentImage('#69409c','#e7bdff','#ffab97',
+  Array.from({length:7},(_,i)=>'<ellipse cx="32" cy="21" rx="8" ry="12.5" transform="rotate('+i*360/7+' 32 32)" stroke="#fff" stroke-width=".6" fill-opacity=".75"/>').join('')+'<circle cx="32" cy="32" r="5" fill="#fff5df"/>'),
+ planner:agentImage('#137b83','#88ffcf','#94d1ff',
+  '<circle cx="39" cy="23" r="7" fill="#fff6cc"/><path d="M7 45 24 19 36 36 43 28 57 45Z" stroke="#f4fffd"/><path d="M7 45 24 19 20 35 33 45Z" fill="#12679c" opacity=".45"/><path d="M17 46h30" stroke="#bbffef" stroke-width="1.4"/>')
+};
+function avatar(t){
+ const a=node('div','face'+(t.online?' online':''));
+ a.setAttribute('aria-hidden','true');
+ const src=t.agent?agentImages[t.id]:photos[t.id];
+ if(src){const image=new Image();image.src=src;image.alt='';a.append(image)}
+ else a.textContent=t.name.slice(0,1);
+ return a
+}
+function displayTime(at){return new Date(at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+function dayLabel(at,today='היום'){
+ const date=new Date(at),diff=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/86400000);
+ return diff===0?today:diff===1?'אתמול':date.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})
+}
+let active=null,filter='all',mode='inbox',quote=null,previewURL=null,noticeTimer=null,coverTimer=null;
+const menu=by('menu'),veil=by('veil');
+const chatKinds=by('chatKinds'),kindButtons=[...chatKinds.querySelectorAll('button')];
+const kindFor=t=>t.agent?'agents':'people';
+let chatKind='both',kindViews={};
+try{const previous=sessionStorage.getItem('genie.inbox');if(kindButtons.some(b=>b.dataset.kind===previous))chatKind=previous}catch{}
+const inAudience=t=>chatKind==='both'||kindFor(t)===chatKind;
+const chatRows=by('chatRows');
+function selectChatKind(kind){
+ if(!kindButtons.some(b=>b.dataset.kind===kind)||chatKind===kind)return;
+ kindViews[chatKind]={filter,query:search.value,top:box.scrollTop};
+ chatKind=kind;
+ try{sessionStorage.setItem('genie.inbox',kind)}catch{}
+ const view=kindViews[kind];
+ setMode(mode,view)
+}
+for(const button of kindButtons)button.onclick=()=>selectChatKind(button.dataset.kind);
+function notice(text){
+ const el=by('notice');clearTimeout(noticeTimer);el.textContent=text;el.hidden=false;noticeTimer=setTimeout(()=>el.hidden=true,1850)
+}
+function makeList(){
+ for(const button of kindButtons){
+  const unread=chats.reduce((n,t)=>n+((button.dataset.kind==='both'||kindFor(t)===button.dataset.kind)&&!t.archived?t.unread:0),0);
+  button.title=(button.dataset.kind==='both'?'אנשים וסוכנים':button.textContent)+(unread?' · '+unread+' לא נקראו':'');
+  button.setAttribute('aria-pressed',button.dataset.kind===chatKind)
+ }
+ const normalized=t=>t.trim().toLocaleLowerCase().replace(/[׳’']/g,'');
+ const query=normalized(search.value);
+ const visible=chats.filter(t=>inAudience(t)&&(mode==='new'||((mode==='archive')===!!t.archived)))
+ .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group))
+ .filter(t=>!query||normalized(t.name).includes(query)||agentProfiles[t.id]?.role.includes(query)||(mode!=='new'&&t.posts.some(p=>normalized(p.text).includes(query))));
+ if(mode==='new')visible.sort((a,b)=>a.name.localeCompare(b.name,'he'));
+ else visible.sort((a,b)=>(b.posts.at(-1)?.at||0)-(a.posts.at(-1)?.at||0));
+ chatRows.replaceChildren();
+ for(const t of visible){
+  const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
+  const last=match||t.posts.at(-1),row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t,match));
+  row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
+  const label=node('div','about'),meta=node('div','meta'),summary=node('div','summary');
+  meta.append(node('strong','',t.name));
+  if(mode==='new'){summary.append(node('small','',agentProfiles[t.id]?.role||t.group||'הודעה פרטית'))}
+  else{
+   if(last)meta.append(node('time','',dayLabel(last.at,displayTime(last.at))));
+   if(t.draft)summary.append(node('small','','טיוטה · '+t.draft));
+   else if(last){
+    if(last.mine)summary.append(iconEl(last.local?'local':'seen'));
+    if(last.note)summary.append(iconEl('mic'));
+    else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
+    const item=node('small','',last.text||(last.note?'הודעה קולית':'תמונה'));item.dir='auto';summary.append(item)
+   }else summary.append(node('small','','שיחה חדשה'));
+   if(t.unread)summary.append(node('span','count',t.unread));
+   else if(t.fav)summary.append(iconEl('star','marker'))
+  }
+  label.append(meta,summary);row.append(avatar(t),label);chatRows.append(row)
+ }
+ if(mode==='new'&&chatKind!=='agents'&&query&&!chats.some(t=>!t.agent&&normalized(t.name)===query)){
+  const name=search.value.trim().slice(0,48);
+  const add=btn(null,'contact',()=>{
+   const t={name,id:'local'+Date.now(),unread:0,posts:[]};chats.unshift(t);openRoom(t)
+  });
+  add.prepend(iconEl('plus','face'),node('strong','','שיחה עם '+name));chatRows.prepend(add)
+ }
+ if(!chatRows.children.length){
+  const none=node('div','empty',null);
+  none.append(iconEl(query?'search':'bubble'),node('div','',query?'לא נמצאו שיחות':mode==='archive'?'הארכיון ריק':filter==='unread'?'כל ההודעות נקראו':'אין כאן שיחות עדיין'));
+  if(filter==='fav'&&!query)none.append(node('span','','כדי להוסיף שיחה למועדפים, לחצו על הכוכב בתוך השיחה.'));
+  none.append(btn('לכל השיחות','',()=>setMode('inbox')));chatRows.append(none)
+ }
+}
+function setMode(next,view){
+ if(mode!==next)kindViews={};
+ hideMenu();mode=next;filter=view?.filter||'all';search.value=view?.query||'';
+ const agents=chatKind==='agents';
+ chatKinds.dataset.kind=chatKind;
+ by('inbox').querySelector('[data-filter=groups]').hidden=agents;
+ by('boxTitle').textContent=mode==='new'?'שיחה חדשה':mode==='archive'?'ארכיון':'הודעות';
+ by('exitChat').setAttribute('aria-label',mode==='inbox'?'חזרה למסך הבית':'חזרה לשיחות');
+ by('compose').hidden=by('inboxMore').hidden=by('inbox').querySelector('.filters').hidden=mode!=='inbox';
+ search.placeholder=mode==='new'?(agents?'חיפוש לפי שם הסוכן או תחום':'שם איש קשר או שם חדש'):(agents?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים');search.maxLength=mode==='new'?48:140;
+ search.setAttribute('aria-label',search.placeholder);
+ for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b.dataset.filter===filter);
+ makeList();box.scrollTop=view?.top||0;
+ if(mode==='new')search.focus({preventScroll:true})
+}
+search.oninput=()=>{makeList();box.scrollTop=0};
+search.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();box.querySelector('.contact')?.click()}};
+for(const f of document.querySelectorAll('[data-filter]'))f.onclick=()=>{
+ filter=f.dataset.filter;
+ for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b===f);
+ makeList();box.scrollTop=0
+};
+function hideMenu(){
+ menu.hidden=veil.hidden=true;by('inboxMore').setAttribute('aria-expanded',false);by('roomMore').setAttribute('aria-expanded',false);
+}
+function popMenu(trigger,actions){
+ if(!menu.hidden)return hideMenu();
+ menu.replaceChildren();trigger.setAttribute('aria-expanded',true);
+ for(const [symbol,text,action] of actions){
+  const n=btn(text,'',()=>{hideMenu();action()});n.prepend(iconEl(symbol));menu.append(n)
+ }
+ menu.hidden=veil.hidden=false
+}
+veil.onclick=hideMenu;
+by('compose').onclick=()=>setMode('new');
+by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
+ ['seen','סימון הכול כנקרא',()=>{for(const t of chats)if(!t.archived&&inAudience(t))t.unread=0;makeList();saveChat();notice('כל ההודעות כאן סומנו כנקראו')}],
+ ['archive','ארכיון',()=>setMode('archive')],
+ ['settings','הגדרות ג׳יני',()=>runQuick({kind:'settings'})],
+ ['phone','חזרה למסך הבית',closeMessages]]);
+by('roomMore').onclick=()=>popMenu(by('roomMore'),[
+ ['agents','כתיבה קולית חכמה',()=>startDictation(active,'',true)],
+ ['bubble','סימון כלא נקרא',()=>{active.unread=1;leaveRoom()}],
+ ['archive',active.archived?'הוצאה מהארכיון':'העברה לארכיון',()=>{active.archived=!active.archived;leaveRoom()}]
+]);
+function updateFav(){
+ by('star').innerHTML=graphic('star');by('star').setAttribute('aria-pressed',!!active.fav);
+ by('star').setAttribute('aria-label',active.fav?'הסרה מהמועדפים':'הוספה למועדפים')
+}
+by('star').onclick=()=>{active.fav=!active.fav;updateFav();saveChat();notice(active.fav?'השיחה נוספה למועדפים':'השיחה הוסרה מהמועדפים')};
+function setReply(text=''){
+ quote=text;by('quoteBox').hidden=!text&&!previewURL;
+ by('quoteBox').querySelector('span').textContent=[previewURL?'צורפה תמונה':'',quote].filter(Boolean).join(' · ');
+ updateDraft()
+}
+function clearAttachment(){
+ if(previewURL)URL.revokeObjectURL(previewURL);
+ previewURL=null;by('attach').value='';setReply()
+}
+by('cancelReply').onclick=clearAttachment;
+const wishLinks=new WeakMap();
+function refreshWishLink(post){
+ const link=wishLinks.get(post);if(!link)return;
+ const labels={bill:'למחשבון',table:workFor('table')?.done?'אישרת את השינוי':'מעקב אחר ההזמנה',opal:'לרקעים ולהנפשה','trip-kit':'לרשימת הציוד'};
+ const fallback=post.wishId&&workFor(post.wishId)?.task?'פרטי המשימה':'למשאלה';
+ link.dataset.action=post.wishId?'open':'save';
+ link.dataset.wishLink=post.wishId||'';
+ link.replaceChildren(iconEl(post.wishId?'agents':'plus'),
+  node('span','',post.wishId?labels[post.wishId]||fallback:'שמירה למעקב'));
+ if(post.wishId)link.append(iconEl('next'))
+}
+function addPost(post){
+ const previous=stream.lastElementChild?.dataset.date,date=dayLabel(post.at);
+ if(date!==previous)stream.append(node('div','day',date));
+ const row=node('div','post '+(post.mine?'mine':'received'));row.dataset.date=date;
+ const bubble=node('div','bubble');
+ if(post.reply)bubble.append(node('div','snippet',post.reply));
+ const url=photos[post.photo]||localPhotos.get(post.upload);
+ if(url){
+  const imgBtn=btn(null,'picture',e=>{
+   e.stopPropagation();by('picture').querySelector('img').src=url;by('picture').hidden=false;
+   by('closePicture').focus({preventScroll:true})
+  });
+  const img=new Image();img.src=url;img.alt='פתיחת תמונה';img.width=256;img.height=164;
+  if(post.upload)img.onload=()=>{
+   if(!stream.contains(img))return;
+   const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<2;
+   img.style.height='auto';
+   if(pinned&&!stream.querySelector('[data-jump]'))stream.scrollTop=stream.scrollHeight
+  };
+  imgBtn.append(img);bubble.append(imgBtn)
+ }else if(post.placeholder)bubble.append(node('div','caption','התמונה לא נשמרה לאחר הרענון'));
+ if(post.note)renderNote(post,bubble);
+ if(post.text){const caption=node('div','caption',post.text);caption.dir='auto';bubble.append(caption)}
+ if(post.wishId||(active?.agent&&post.mine&&post.local&&post.text)){
+  const link=btn(null,'wishLink',e=>{
+   e.stopPropagation();
+   if(post.wishId)openWishFromChat(post.wishId);
+   else saveChatAsWish(active,post)
+  });
+  wishLinks.set(post,link);refreshWishLink(post);bubble.append(link)
+ }
+ const stamp=node('span','stamp',displayTime(post.at));if(post.mine)stamp.append(iconEl(post.local?'local':'seen'));bubble.append(stamp);
+ bubble.title='לחיצה לתגובה';bubble.tabIndex=0;
+ bubble.onclick=()=>{setReply(post.text||(post.note?'הודעה קולית':'תמונה'));draft.focus({preventScroll:true})};
+ bubble.onkeydown=e=>{if(e.target===bubble&&(e.key==='Enter'||e.key===' ')){e.preventDefault();bubble.click()}};
+ row.append(bubble);stream.append(row);return row
+}
+function openRoom(t,match=null){
+ if(active&&active!==t)leaveRoom();
+ if(!inAudience(t))selectChatKind(kindFor(t));
+ hideMenu();active=t;t.unread=0;
+ who.replaceChildren(avatar(t));const name=node('div');
+ const subtitle=t.agent?agentProfiles[t.id].role+' · הדגמה':t.group||(t.online?t.id==='daniel'?'מחובר כעת':'מחוברת כעת':'הודעה פרטית');
+ name.append(node('strong','',t.name),node('small','',subtitle));who.append(name);updateFav();
+ stream.replaceChildren();let scrollTo;
+ for(const msg of roomTimeline(t)){const item=msg.callEvent?addCallEvent(msg,msg===match):addPost(msg);if(msg===match)scrollTo=item}
+ if(!t.posts.length)stream.append(node('div','day','תחילת שיחה'));
+ if(mode==='new')setMode('inbox');
+ by('inbox').inert=true;by('room').inert=false;glass.classList.add('thread');
+ syncThread();
+ draft.value=t.draft||'';clearAttachment();
+ if(scrollTo){
+  scrollTo.dataset.jump='';
+  stream.scrollTop=scrollTo.offsetTop-stream.clientHeight*.38
+ }
+ else stream.scrollTop=stream.scrollHeight;
+ by('leaveRoom').focus({preventScroll:true});saveChat()
+}
+function leaveRoom(){
+ dismissChatExtras();
+ if(!by("dictationBar").hidden)endDictation();
+ if(!active)return;
+ active.draft=draft.value;active=null;hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
+ by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
+ const y=box.scrollTop;makeList();box.scrollTop=y;saveChat();
+ if(!glass.inert)by('exitChat').focus({preventScroll:true})
+}
+function updateDraft(){
+ const pinned=active&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
+ const empty=!draft.value.trim()&&!previewURL;
+ by('send').hidden=empty;by('send').disabled=empty||!!dictate?.on;
+ by('camera').hidden=by('record').hidden=!empty;
+ by('record').disabled=!!dictate?.on;
+ draft.style.height='auto';draft.style.height=Math.min(115,draft.scrollHeight)+'px';
+ if(pinned)stream.scrollTop=stream.scrollHeight;
+ if(active)active.draft=draft.value
+}
+draft.oninput=updateDraft;
+draft.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!by('send').disabled)by('sendForm').requestSubmit()}};
+by('sendForm').onsubmit=e=>{
+ e.preventDefault();const text=draft.value.trim();if(!active||(!text&&!previewURL))return;
+ composeTrace.sent(active,text);
+ const wasDictated=active.voiceDraft||!by('dictationBar').hidden;active.voiceDraft=false;
+ const msg={text,at:Date.now(),mine:true,local:true,reply:quote};
+ if(!by('dictationBar').hidden)endDictation();
+ if(previewURL){msg.upload=crypto.randomUUID();localPhotos.set(msg.upload,previewURL);previewURL=null}
+ active.posts.push(msg);active.archived=false;active.draft='';chats.splice(chats.indexOf(active),1);chats.unshift(active);
+ stream.querySelector('[data-jump]')?.removeAttribute('data-jump');
+ draft.value='';clearAttachment();hideEmojis();const el=addPost(msg);saveChat();stream.scrollTop=stream.scrollHeight;
+ if(!reduced.matches)el.animate([{transform:'translateY(8px)',opacity:.3},{transform:'none',opacity:1}],{duration:155,easing:'ease-out'});
+ draft.focus({preventScroll:true});
+ // Genie can open the same tools from typed requests. Never interpret dictated drafts or replies to other people.
+ if(active.id==='genie'&&text&&!msg.upload&&!msg.reply&&!wasDictated){
+  const parsed=geniePrefs.matches(text)?{kind:'settings',text}:parseQuick(text);
+  if(parsed.kind)runQuick(parsed)
+ }
+};
+by('photo').onclick=()=>by('attach').click();
+by('camera').onclick=()=>by('capturePhoto').click();
+by('attach').onchange=by('capturePhoto').onchange=e=>{
+ const img=e.target.files[0];e.target.value='';if(!img)return;
+ if(!/^image\/(jpeg|png|gif|webp)$/.test(img.type)||img.size>12*1024*1024){notice('אפשר לצרף תמונה עד 12 מ״ב');return}
+ if(previewURL)URL.revokeObjectURL(previewURL);
+ previewURL=URL.createObjectURL(img);setReply(quote)
+};
+by('picture').onclick=()=>by('picture').hidden=true;
+function hideEmojis(){by('emojis').hidden=true;by('happy').setAttribute('aria-expanded',false)}
+by('happy').onclick=()=>{
+ if(!by('emojis').hidden)return hideEmojis();
+ by('emojis').hidden=false;by('happy').setAttribute('aria-expanded',true);stream.scrollTop=stream.scrollHeight
+};
+for(const emoji of ['❤️','😂','🥹','😍','👍','🙏','✨','☕'])by('emojis').append(btn(emoji,'',()=>{
+ if(draft.value.length+emoji.length<=draft.maxLength)draft.setRangeText(emoji,draft.selectionStart,draft.selectionEnd,'end');
+ hideEmojis();draft.dispatchEvent(new Event('input'));draft.focus({preventScroll:true})
+}));
+DOCK_LOGIC
+function goBack(){
+ if(!by('picture').hidden){by('picture').hidden=true;return}
+ if(!chatInfo.hidden)return chatInfo.back();
+ if(voiceNote)return finishNote(false);
+ if(!by("utilities").hidden&&by("floatPill").hidden)return quickBack();
+ if(!by("dictationBar").hidden)return endDictation();
+ if(!menu.hidden)return hideMenu();
+ if(!by('emojis').hidden)return hideEmojis();
+ if(dockBack())return;
+ if(active)return leaveRoom();
+ if(mode!=='inbox')return setMode('inbox');
+ closeMessages()
+}
+by('leaveRoom').onclick=leaveRoom;
+by('exitChat').onclick=goBack;
+by('gesture').onclick=closeMessages;
+function syncPhone(open){
+ glass.inert=!open;by('home').inert=open;
+ by('openApp').setAttribute('aria-expanded',open);
+ by('openApp').querySelector('b').textContent=open?'חזרה למסך הבית':'פתיחת הודעות';
+ by('gesture').disabled=!open;
+ by('explain').textContent=open?'הפס נשאר זמין בכל לשונית. לחיצה עליו פותחת שיחה קולית עם נימה.':'לחיצה על פס האור מתחילה שיחה. להפעלה בלי מגע, הפעילו ״הפעלה קולית״ ואמרו ״היי ג׳יני״. אם תבקשו טיימר, הוא יופיע מעל הפס.';
+ updateLine()
+}
+function openMessages(){
+ if(!by('utilities').hidden)leaveWidgetInPlace();
+ if(stage.classList.contains('in-chat'))return;
+ if(!panel.hidden)setPanel(false);
+ if(main.classList.contains('closeup'))setScale(false);
+ clearTimeout(coverTimer);
+ focusPhone();
+ stage.classList.add('in-chat');
+ syncPhone(true);switchDock('chat',true);
+ by('exitChat').focus({preventScroll:true})
+}
+function closeMessages(){
+ releaseCallAudio();dismissChatExtras();
+ if(!by("utilities").hidden)leaveWidgetInPlace();
+ if(!by("dictationBar").hidden)endDictation();
+ if(!stage.classList.contains('in-chat'))return;
+ clearTimeout(coverTimer);stage.classList.remove('in-chat');
+ syncPhone(false);hideMenu();by('picture').hidden=by('notice').hidden=true;
+ line.focus({preventScroll:true});
+ coverTimer=setTimeout(()=>{if(!stage.classList.contains('in-chat')){leaveRoom();setMode('inbox');switchDock('chat',true)}},reduced.matches?0:280)
+}
+by('openApp').onclick=()=>stage.classList.contains('in-chat')?closeMessages():openMessages();
+by('appChat').onclick=by('appMessages').onclick=openMessages;
+const request=new URLSearchParams(location.search);
+if(request.has('phone')){main.classList.add('focused');fitScreen()}else if(request.has('dock'))setScale(true);
+setMode('inbox');
+if(request.has('messages'))requestAnimationFrame(()=>requestAnimationFrame(()=>{
+ openMessages();const id=request.get('messages');if(id)jumpChat(id)
+}));

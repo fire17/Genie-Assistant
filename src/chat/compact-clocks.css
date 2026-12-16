@@ -1,0 +1,49 @@
+/* The utility floats above the assistant. Its content determines the glass height. */
+#utilityHost .scRoot{margin:2px 0 3px;gap:8px;line-height:1.3}
+#utilityHost .scRoot :is(button,a){padding:6px 9px;min-height:37px;border-radius:14px;font-size:14px}
+#utilityHost .scRoot :is(.scMain,.scDownload,.scAlt){min-height:39px;font-size:14.5px}
+#utilityHost .scRoot .scChip{min-height:32px;border-radius:17px;padding:5px;font-size:13.5px}
+#utilityHost .scRoot .scAnother{min-height:33px;border-radius:14px;background:transparent;box-shadow:none;font-weight:520}
+#utilityHost .scRoot .scEntry{min-height:44px;padding:9px 12px}
+#utilityHost :is(.scNote,.scHint){margin:0 3px;font-size:12.2px;line-height:1.35;text-wrap:balance}
+#utilityHost .scHint.warn{padding:5px 9px}
+#utilityHost :is(.scSubhead,.scBigDate){font-size:14.5px}
+#utilityHost .scBlank{padding:14px 4px;font-size:15px}
+#utilityHost .scHero{min-height:63px;padding:7px 2px 7px 63px;overflow:visible;background:none;box-shadow:none;gap:3px}
+#utilityHost .scHero:after{display:none}
+#utilityHost .scPaper{left:6px;height:45px;width:44px;border-radius:11px;grid-template-rows:17px 1fr;transform:translateY(-50%) rotate(-7deg);box-shadow:0 4px 14px #111f4450,0 2px 0 #baacff}
+#utilityHost .scPaper:before,#utilityHost .scPaper:after{height:7px;width:3px;top:-3px}
+#utilityHost .scTop{line-height:17px;font-size:10px;border-radius:11px 11px 0 0}
+#utilityHost .scDay{font-size:20px}
+#utilityHost .scKicker{font-size:13px}
+#utilityHost .scAsk{font-size:18px;font-weight:580;line-height:1.19}
+#utilityHost .scFields{gap:6px 8px}
+#utilityHost .scField{gap:2px;font-size:12.5px;line-height:1.26}
+#utilityHost .scInput{font-size:15px;height:36px;border-radius:12px;padding:0 10px}
+#utilityHost .scInput:is([type=date],[type=time]){padding-inline:8px;font-size:14px}
+#utilityHost .scInput::-webkit-date-and-time-value{line-height:36px}
+#utilityHost .scEvent{padding:13px 14px;border-radius:18px}
+#utilityHost .scEventTitle{font-size:21px;margin:9px 0 4px}
+#utilityHost .scHours{font-size:26px;margin:3px 0 0}
+#utilityHost .scTimePicker{gap:8px;padding:2px 0;background:none;box-shadow:none;border-radius:0;overflow:visible}
+#utilityHost .scNum{height:60px;border-radius:15px;font-size:33px;background:linear-gradient(180deg,#e6f0ff12,#b6d8ff06)}
+#utilityHost .scPickerUnit{gap:4px}
+#utilityHost .scUnit{font-size:13px}
+#utilityHost .scClockCard{min-height:0;box-shadow:none;border-radius:18px}
+#utilityHost .scClockCard:not(.scSun){display:grid;grid-template-columns:minmax(0,1fr) 106px;grid-template-rows:auto auto auto;gap:0 9px;place-items:center start;padding:4px 12px 6px 3px;background:radial-gradient(ellipse 110px 100% at 18% 50%,#6cdfff19,transparent);overflow:visible}
+#utilityHost .scClockCard:not(.scSun) .scRing{display:contents}
+#utilityHost .scRing svg{position:static;grid-area:1/2/4/3;place-self:center;width:106px;height:106px;stroke-width:8;overflow:visible}
+#utilityHost .scClockTitle{text-align:right;font-size:16px;line-height:1.2;font-weight:550}
+#utilityHost .scClockCard:not(.scSun) .scClockTitle{align-self:end;grid-area:1/1}
+#utilityHost .scClockCard:not(.scSun) .scClockTag{align-self:start;grid-area:3/1;color:#b2f6ec;font-size:13px}
+#utilityHost .scRing .scCounter{grid-area:2/1;font-size:clamp(27px,12cqw,42px);font-weight:525;letter-spacing:-.043em;line-height:1.07}
+#utilityHost .scClockCard:not(.scSun){container-type:inline-size}
+#utilityHost .scClockCard.scSun{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:4px;row-gap:3px;padding:14px 16px 15px 94px;align-items:center;box-shadow:inset 0 0 0 1px #fff2}
+#utilityHost .scSun:after{width:47px;height:47px;left:24px;top:21px;box-shadow:0 0 16px #ffddad6b,0 0 0 11px #ffdfc32a,0 0 0 22px #ffdfc317}
+#utilityHost .scSun .scAlarmTime{font-size:38px;font-weight:540;text-align:right;line-height:1.15;grid-column:1/-1}
+#utilityHost .scSun .scClockTitle{grid-column:1/-1}
+#utilityHost .scSun .scUntil{font-size:13px;gap:4px;margin:0;white-space:nowrap;justify-self:end}
+#utilityHost .scSun .scClockTag{font-size:13px}
+#utilityHost .scSun .scCounter{font-size:14px}
+/* A tiny opal hourglass is framed by the duration meter. */
+#utilityHost .scClockCard:not(.scSun)::after{content:'';grid-area:1/2/4/3;align-self:center;justify-self:center;width:42px;height:42px;pointer-events:none;filter:drop-shadow(0 2px 10px #8beff648);background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='t' x2='.66' y2='1'%3E%3Cstop stop-color='%238bfff2'/%3E%3Cstop offset='.56' stop-color='%23c8d5ff'/%3E%3Cstop offset='1' stop-color='%23ffd8c5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M11 6H37M11 42H37M13 6C13 17 18 19 22 24C18 29 13 31 13 42H35C35 31 30 29 26 24C30 19 35 17 35 6Z' fill='%23b5f1ff' fill-opacity='.09' stroke='url(%23t)' stroke-width='2.35' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath fill='url(%23t)' d='M17 13Q20 14 24 13T31 13Q30 16 24 21Q18 16 17 13ZM16 39Q17 36 24 33Q31 36 32 39Z'/%3E%3Ccircle cx='24' cy='27.2' r='1.1' fill='%23cdd9ff'/%3E%3Ccircle cx='24' cy='30.2' r='.8' fill='%23ffe0cc'/%3E%3C/svg%3E")}

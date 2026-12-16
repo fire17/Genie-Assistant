@@ -1,0 +1,12 @@
+.DS_Store
+.env*
+node_modules/
+Live Calls/
+Compose Private/
+*.sqlite*
+*.log
+*.genie
+*.pem
+*.key
+*.wav
+__pycache__/

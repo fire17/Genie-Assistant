@@ -1,0 +1,60 @@
+.scRoot{--cool:#99fcf0;--soft:#d6ddf1;--silk:linear-gradient(115deg,#a3fff2 5%,#b6e2ff 36%,#d3c5ff 68%,#ffdbc9);--panel:inset 0 0 0 1px #f2f8ff23,inset 0 1px #ffffff16;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:12px;margin:3px 0 12px;line-height:1.36;color:#f8faff;direction:inherit;font-variant-numeric:tabular-nums}
+.scHero,.scClockCard,.scEvent,.scTimePicker{position:relative;isolation:isolate;overflow:hidden;padding:17px;border-radius:24px;background:radial-gradient(ellipse 120% 190% at 0 0,#33c5c843,transparent 60%),linear-gradient(128deg,#172446c7,#4a4c726b);box-shadow:var(--panel)}
+.scHero{display:flex;flex-direction:column;justify-content:center;padding-left:97px;min-height:101px;gap:5px}
+.scHero:after{content:'';position:absolute;z-index:-1;width:210px;height:210px;left:-65px;top:-51px;border-radius:50%;border:1px solid #c8ffff22;box-shadow:0 0 0 16px #c8eeff08,0 0 0 34px #bbfaff06;background:radial-gradient(circle at 56% 49%,#9ad3ff2b,#a8c9ff03 53%)}
+.scPaper{position:absolute;left:21px;top:50%;transform:translateY(-50%) rotate(-9deg);height:64px;width:60px;display:grid;grid-template-rows:23px 1fr;place-items:center;background:linear-gradient(145deg,#fff,#d1e4ff);color:#19244a;border-radius:14px;box-shadow:0 7px 18px #10143255,0 3px 0 #d9beff}
+.scPaper:before,.scPaper:after{content:'';position:absolute;top:-4px;left:10px;width:4px;height:10px;border-radius:8px;background:#ebf9ff;box-shadow:0 2px 4px #18194040}
+.scPaper:after{left:auto;right:10px}
+.scTop{font-size:12.5px;text-align:center;line-height:23px;background:var(--silk);width:100%;border-radius:14px 14px 0 0;font-weight:620}
+.scDay{font-size:27px;font-weight:690;line-height:1}
+.scKicker{font-size:14px;color:var(--cool);font-weight:550}
+.scAsk{font-weight:625;letter-spacing:-.021em;font-size:20.5px;line-height:1.28;text-wrap:pretty}
+.scFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.scField{display:grid;gap:4px;font-size:14px;color:#e3ebfc;min-width:0;font-weight:510}
+.scWide{grid-column:1/-1}
+#utilityHost .scInput{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;appearance:none;background:#0c15344d;box-shadow:var(--panel);color:#fff;border:0;border-radius:15px;height:44px;padding:0 12px;font:440 16px/1.3 Heebo,sans-serif;outline:none}
+#utilityHost .scInput:is([type=date],[type=time]){padding-inline:10px;font-size:15.5px}
+.scInput::-webkit-date-and-time-value{line-height:44px;text-align:start}
+.scInput::placeholder,.scNum::placeholder{color:#d3daee;opacity:.86}
+#utilityHost .scInput:focus,#utilityHost .scNum:focus{box-shadow:inset 0 0 0 1.5px var(--cool)}
+.scChoices,.scControls{display:flex;align-items:center;gap:7px}
+.scChoices:empty{display:none}
+#utilityHost .scRoot :is(button,a){font-size:15px;line-height:1.25;min-height:42px;border-radius:17px;padding:9px 11px;flex:1;box-shadow:var(--panel);background:#eef6ff0e;transition:background-color .17s,filter .17s,opacity .17s;text-align:center}
+#utilityHost .scRoot :is(.scMain,.scDownload){background:var(--silk);color:#142139;box-shadow:inset 0 1px 1px #fffe,0 4px 14px #0a123137;display:grid;place-items:center;min-height:46px;flex:1.9;font-weight:640;font-size:16px;text-decoration:none}
+#utilityHost .scRoot .scAlt{min-height:46px;color:#ebf1ff;font-weight:540}
+#utilityHost .scRoot .scChip{min-height:36px;border-radius:25px;padding:7px 6px 6px;font-size:14.2px;color:#eaf1ff;white-space:nowrap}
+#utilityHost .scRoot .scMain:disabled{background:#dceaff1c;color:#ffffffad;box-shadow:var(--panel)}
+#utilityHost .scRoot :is(button:not(:disabled),a):hover{filter:brightness(1.09);background-color:#eff7ff1c}
+.scNote,.scHint{font-size:13.5px;color:var(--soft);line-height:1.48;text-align:center;margin:0 4px;text-wrap:pretty}
+.scHint.warn{color:#ffddbd;background:#ffb58515;padding:8px;border-radius:13px}
+.scSubhead,.scBigDate{font-size:16.5px;color:var(--cool);font-weight:560}
+.scTimePicker{display:flex;gap:8px;padding:21px 14px;direction:ltr}
+.scPickerUnit{display:grid;flex:1;min-width:0;gap:6px;justify-items:center}
+.scNum{min-width:0;width:100%;height:75px;border-radius:18px;color:white;background:#1b244455;box-shadow:var(--panel);outline:none;border:0;text-align:center;font:520 36px Heebo,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.042em;appearance:textfield}
+.scNum::-webkit-inner-spin-button{display:none}
+.scUnit{color:var(--soft);font-size:15px}
+.scClockCard{display:flex;flex-direction:column;align-items:center;gap:9px;min-height:200px;color:#fff;padding:17px;background:radial-gradient(ellipse 100% 120% at 0% 10%,#41677b70,transparent),radial-gradient(ellipse 60% 60% at 80% 95%,#754d9052,transparent),linear-gradient(120deg,#13183194,#1218338c)}
+.scClockTitle{font-size:19px;font-weight:550;text-align:center;overflow-wrap:anywhere}
+.scRing{width:200px;height:200px;position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0}
+.scRing svg{position:absolute;width:100%;height:100%;inset:0;stroke-width:6;fill:none}
+.scMeter{stroke-dasharray:100;transition:stroke-dashoffset .22s linear;filter:drop-shadow(0 0 5px #98f8ff70)}
+.scCounter,.scAlarmTime,.scHours{font-size:37px;font-weight:560;letter-spacing:-.042em;line-height:1.25}
+.scCounter{font-size:31px}
+.scClockTag{font-size:14px;color:#def5ff}
+.scAlarmTime{font-size:52px;letter-spacing:-.045em;direction:ltr}
+.scClockCard.scSun{align-items:flex-start;gap:4px;padding:23px;background:radial-gradient(circle at 14% 23%,#ffc7afc4 0,#da9db643 29%,transparent 59%),linear-gradient(155deg,#706495,#354073 58%,#252844)}
+.scSun:before,.scSun:after{content:'';position:absolute;z-index:-1}
+.scSun:before{inset:auto 0 0;height:100%;background:linear-gradient(0deg,#202646,#495680);clip-path:polygon(0 42%,23% 66%,34% 58%,53% 82%,72% 89%,100% 77%,100% 100%,0% 100%)}
+.scSun:after{left:39px;top:36px;width:72px;height:72px;border-radius:50%;background:linear-gradient(#fff7d7,#ffdab2);box-shadow:0 0 25px #ffb9af78,0 0 0 16px #ffe8cd21,0 0 0 33px #ffe8cd17}
+.scUntil{font-size:14px;color:#f0f4ff;display:flex;align-items:center;gap:6px;margin-top:13px}
+.scUntil .scCounter{font-size:16px;line-height:1}
+#utilityHost .scRoot .scAnother{min-height:41px;color:var(--cool)}
+.scEvent{padding:22px;background:radial-gradient(ellipse 85% 100% at 4% 2%,#bfaafa51,transparent),linear-gradient(135deg,#3a4767,#182f4abd)}
+.scEventTitle{font-size:24px;font-weight:605;overflow-wrap:anywhere;letter-spacing:-.022em;margin:24px 0 7px}
+.scBigDate{font-size:16px;color:var(--soft)}
+.scHours{font-size:29px;text-align:right;margin:3px 0 7px}
+.scBlank{color:var(--soft);font-size:16px;text-align:center;padding:36px 10px}
+#utilityHost .scRoot .scEntry{display:flex;gap:12px;text-align:start;justify-content:start;min-height:57px;padding:12px 15px;align-items:center}
+.scClockValue{color:var(--cool);direction:ltr;font-size:17px;font-weight:590}
+.scRowTitle{min-width:0;flex:1;overflow-wrap:anywhere;font-size:16px}
+@media(prefers-reduced-motion:reduce){.scRoot *{transition:none!important}}

@@ -1,0 +1,88 @@
+#floatLayer[data-expanded] #utilities:has(.planRoot) :is(#opalHeading,#quickRequest){display:none}
+#floatLayer[data-expanded] #utilityHost:has(.planRoot){max-height:530px;overflow:hidden}
+.planRoot{direction:inherit;font-variant-numeric:tabular-nums;max-height:529px}
+.planRoot .awListHead,.planRoot .awHead,.planRoot .awActions,.planRoot .awHint{flex:none}
+.planRoot .plBody{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;min-height:0;padding:2px}
+.planRoot :is(.plWeek,.plNav,.plScope,.plDates,.plChoices,.plLinks){display:flex;justify-content:space-between;align-items:center;gap:5px;flex:none}
+.plNav{margin:0 0 6px}
+.plDate{display:flex;align-items:center;gap:6px;position:relative;font-size:15px;font-weight:550;cursor:pointer}
+.plDate svg{width:17px;height:17px}
+.plDate input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#utilities .planRoot .plStep{width:34px;height:34px;border-radius:50%;background:#fff6}
+.plStep:last-child svg,.plEvent>span:last-child svg{transform:scaleX(-1)}
+#utilities .planRoot .plDay{position:relative;flex:1;flex-direction:column;padding:8px 0 12px;gap:3px;background:#ffffff66;border-radius:17px;font-size:17px}
+.plDay small{font-size:12px}
+.plMarked:after{content:'';position:absolute;width:4px;height:4px;border-radius:50%;background:currentColor;bottom:5px}
+#floatLayer[data-expanded] #utilities .planRoot button[aria-pressed=true]{background:#22345a;color:white}
+#utilities .planRoot .plScope button{height:38px;font-size:13px;padding:0 5px;color:#34558a}
+.plEmpty{padding:26px 0;text-align:center;font-size:16px;color:#445878}
+.plSection{display:block;font-size:14px;margin:12px 0 4px;color:#445878}
+#utilities .planRoot .plEvent{width:100%;padding:13px 0;gap:13px;border-bottom:1px solid #33447721;text-align:start}
+.plTimes{display:grid;gap:3px;text-align:center;font-size:19px}
+.plTimes small{font-size:13px;color:#516481}
+.plEvent .awDetails{border-inline-start:3px solid #4298bc;padding-inline-start:11px}
+.plEvent:nth-child(3n) .awDetails{border-color:#9376cf}
+.plEvent>span:last-child svg{width:15px}
+#utilities .planRoot .awLast,#utilities .planRoot .plResume{width:100%;height:48px;border-radius:18px;background:#ffffff85;margin-top:12px}
+.planRoot .awHint{margin-top:11px}
+.planRoot input{font:inherit;color:inherit;background:transparent;min-width:0;outline:none;border:none}
+.planRoot .plTitle{font-size:21px;font-weight:585;flex:1}
+.plPen svg{width:17px}
+.planRoot .plDates,.planRoot .plChoices{margin:10px 0}
+#utilities .planRoot :is(.plDates,.plChoices) button,.planRoot .plChoices input{background:#fff9;border-radius:16px;height:36px;font-size:14px;flex:1;text-align:center}
+.planRoot .plDates .plDate{font-size:13px;max-width:55%}
+.planRoot .plChoices input{width:54px;flex:none;border:1px solid #3544682b;appearance:textfield}
+.plInfo{font-size:14px;text-align:center;margin:4px 0 12px;color:#354977}
+.plWarn{color:#853249}
+.planRoot .plLocation{width:100%;height:42px;padding:0 12px;border-radius:14px;background:#fff8}
+.plLinks a{padding:12px 6px;font-size:13px}
+#utilities .planRoot .plDelete{padding:0 10px;background:#ffc2cc55;color:#86264c}
+.planRoot .awDismiss{min-width:65px!important;background:#fff9}
+.planRoot .awActions{margin-top:10px}
+.plRow{display:flex;gap:9px;align-items:center;min-height:67px;border-top:1px solid #20356819}
+#utilities .planRoot .plPick{display:flex;flex:1;gap:12px;text-align:start;justify-content:flex-start;min-width:0;height:64px}
+#utilities .planRoot .plLater{height:34px;padding:0 10px;font-size:13px;background:#fff8;border-radius:18px}
+#utilities .planRoot .plDone{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1.7px #2c466f9c}
+.plDone svg{opacity:0;width:16px}
+.plDone:hover svg{opacity:1}
+.plHistory{margin:9px 0}
+.planRoot .awAdvanced[open]{padding:0 0 9px}
+.planRoot .awAdvanced[open] summary{padding-inline:6px}
+.planRoot .awRepeat{gap:3px}
+#utilities .planRoot .awDay{width:39px;height:39px}
+.plEditor .awOption{margin-top:6px}
+.plEditor .awOption select{font-family:inherit}
+.planRoot .plTitle:placeholder-shown{direction:inherit}
+.planRoot .plQuick{margin:1px 0 12px}
+.plTimer .plTime,.plLive .plTime{font-size:25px;font-weight:535;letter-spacing:-.04em}
+#floatLayer[data-expanded] #utilities .planRoot .plPause{width:40px;height:40px;border-radius:50%;color:white;background:#23345b}
+.plPause svg{width:17px}
+.plTimer .plLater{direction:ltr}
+.plUnits,.plLive{display:flex;align-items:center;justify-content:space-around;margin-top:14px}
+.plLive{padding:7px 12px;border-radius:22px;background:#ffffff69;justify-content:space-between}
+.plUnits{color:#384e78;font-size:14px}
+.plDuration .awDigit{font-size:50px}
+.plDuration .awBand{inset-inline:0}
+.plDuration .awColon{font-size:39px}
+.planRoot .plTimer .awDetails{min-width:0}
+.planRoot .plPrefs{margin-top:7px}
+.planRoot .plPrefs[open]{padding-inline:10px}
+.planRoot .plPrefs summary{font-size:14px}
+.planRoot .plPrefs .awVolume input{appearance:auto}
+.planRoot .plEditor:has(.plPrefs[open]){mask-image:linear-gradient(transparent,black 12px)}
+.planRoot[data-mode=agenda] .awListHead,.planRoot[data-mode=event] .awListHead{margin-bottom:4px}
+.planRoot .plSection:first-child{margin-top:2px}
+#utilities .planRoot .plEvent{padding-block:10px}
+#utilities .planRoot .plScope button{height:33px}
+#utilities .planRoot .plScope{flex-direction:row-reverse}
+.planRoot .plEvent .awDetails small{direction:inherit;unicode-bidi:plaintext}
+
+/* Only the events scroll. The same seven date buttons stay mounted. */
+.planRoot:is([data-mode=agenda],[data-mode=event])[data-view=list]{height:514px}
+.planRoot:has(.plWeek) .plBody{flex:1 1 0;overflow-anchor:none}
+.planRoot:has(.plWeek) .plRows:has(.plEmpty){display:grid;height:100%;place-items:center}
+#utilities .planRoot:has(.plWeek)>.awLast{margin-top:6px}
+#utilities .planRoot .plDay{min-width:0;flex-basis:0;transition:background-color .14s,color .14s}
+#utilities .planRoot :is(.plDay,.plStep,.plScope button):active{transform:none}
+.planRoot .plNav .plDate{justify-content:center;white-space:nowrap;max-width:245px}
+.planRoot .plNav .plDate>span:nth-child(2){overflow:hidden;text-overflow:ellipsis}

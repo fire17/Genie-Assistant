@@ -1,0 +1,112 @@
+   <button id="appCalendar" class="appTarget" aria-label="יומן"></button>
+   <button id="appWeather" class="appTarget" aria-label="תחזית מזג האוויר"></button>
+   <button id="appClock" class="appTarget" aria-label="שעונים וטיימרים"></button>
+   <button id="appPreferences" class="appTarget" aria-label="הגדרות ג׳יני"></button>
+   <button id="appCalc" class="appTarget" aria-label="מחשבון"></button>
+   <button id="appPhotos" class="appTarget" aria-label="ספרייה"></button>
+   <button id="appMessages" class="appTarget" aria-label="הודעות"></button>
+   <button id="appChat" class="appTarget" aria-label="פתיחת הדגמת ההודעות"></button>
+  </div>
+  <div id="glass" aria-label="הודעות לדוגמה" role="region" inert>
+   <div class="refracted" aria-hidden="true"></div>
+   <div class="glass-content">
+    <section id="inbox" class="sheet" aria-label="תיבת ההודעות">
+     <div class="titlebar">
+      <button data-i="next" id="exitChat" class="icon" aria-label="חזרה למסך הבית"></button>
+      <h2 id="boxTitle">הודעות</h2>
+      <button id="dailyKey" hidden data-i="agents" class="icon mini" aria-label="פעולות מהירות עם ג׳יני"></button>
+      <div id="chatKinds" role="group" aria-label="שיחות עם">
+       <button data-kind="both" aria-controls="contacts" title="אנשים וסוכנים">יחד</button>
+       <button data-kind="people" aria-controls="contacts"><span data-i="people"></span>אנשים</button>
+       <button data-kind="agents" aria-controls="contacts"><span data-i="agents"></span>סוכנים</button>
+      </div>
+      <button data-i="more" class="icon" id="inboxMore" aria-label="אפשרויות" aria-expanded="false"></button>
+     </div>
+     <button data-i="write" class="icon pearl" id="compose" aria-label="שיחה חדשה"></button>
+     <label class="lookup"><span data-i="search"></span><input id="searchBox" dir="auto" type="search" placeholder="חיפוש בשיחות" aria-label="חיפוש בשיחות" autocomplete="off"></label>
+     <div id="contacts" class="scroll">
+     <div class="filters" aria-label="סינון שיחות" role="group">
+      <button data-filter="all" aria-pressed="true">הכול</button>
+      <button data-filter="unread">לא נקראו</button>
+      <button data-filter="fav">מועדפים</button>
+      <button data-filter="groups">קבוצות</button>
+     </div>
+     <div id="chatRows"></div>
+     </div>
+    </section>
+    <section id="room" class="sheet" aria-label="שיחה" inert>
+     <div class="roomHead">
+      <button class="icon next" id="leaveRoom" data-i="next" aria-label="חזרה לשיחות"></button>
+      <button id="who"></button>
+      <button class="icon mini" id="star" aria-label="מועדפים"></button>
+      <button class="icon mini" id="roomMore" data-i="more" aria-label="אפשרויות לשיחה" aria-expanded="false"></button>
+     </div>
+     <div id="history" role="log" class="scroll"></div>
+     <div id="composeArea">
+      <div id="dictationBar" role="group" aria-label="כתיבה קולית חכמה" hidden>
+       <div class="dictRow">
+        <span class="dictSymbol" data-i="agents"></span>
+        <strong id="dictTitle" role="status"></strong>
+        <button type="button" id="dictRead" class="icon" aria-label="הקראה בקול" hidden></button>
+        <button type="button" id="dictUndo" class="icon" data-i="draftBack" aria-label="ביטול שינוי" title="ביטול שינוי"></button>
+        <button type="button" id="dictRedo" class="icon" data-i="draftBack" aria-label="ביצוע חוזר" title="ביצוע חוזר"></button>
+        <button type="button" id="dictButton">התחלה</button>
+        <button type="button" id="dictClose" class="icon" data-i="x" aria-label="סגירה ושמירת הטיוטה"></button>
+       </div>
+       <div id="draftStream" dir="auto" aria-label="תמלול זמני" hidden></div>
+       <div id="streamKey" hidden><span>הודעה</span><span>עריכה</span><span>בקשה לג׳יני</span><span>תיקון</span><small>הכתבה חיה</small></div>
+       <div id="streamReview" hidden><strong id="streamQuestion"></strong><button type="button" id="streamConfirm"></button><button type="button" id="streamCancel">ביטול</button></div>
+       <div id="dictHint" dir="auto" aria-live="polite"></div>
+      </div>
+      <div id="quoteBox" hidden><span></span><button class="icon" data-i="x" id="cancelReply" aria-label="ביטול תגובה"></button></div>
+      <div id="emojis" hidden></div>
+      <form id="sendForm">
+       <input id="attach" type="file" aria-label="צירוף תמונה" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+       <input id="capturePhoto" type="file" accept="image/*" capture="environment" hidden>
+       <div id="messageField">
+        <button type="button" class="icon" id="happy" data-i="smile" aria-label="אימוג׳י" aria-expanded="false"></button>
+        <textarea rows="1" name="message" id="draft" dir="auto" placeholder="הודעה" aria-label="הודעה" maxlength="6000"></textarea>
+        <button type="button" class="icon" id="photo" data-i="clip" aria-label="צירוף תמונה"></button>
+        <button type="button" class="icon" id="camera" data-i="snap" aria-label="צילום תמונה"></button>
+       </div>
+       <button type="submit" class="icon pearl" id="send" data-i="dispatch" aria-label="שליחה בהדגמה" hidden disabled></button>
+       <button type="button" class="icon pearl" id="record" data-i="mic" aria-label="הקלטת הודעה קולית" title="לחיצה להקלטה או החזקה ושחרור לשליחה"></button>
+      </form>
+      <div id="voiceNote" hidden>
+       <div class="noteMeter"><time dir="ltr">0:00</time><canvas width="420" height="68"></canvas><button class="icon" id="hearOnce" aria-label="האזנה חד־פעמית" aria-pressed="false">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+         <path d="M13.8 29.4a13.6 13.6 0 0 1 0-26.8M13 10.4h3.4v11.4"/>
+         <path d="M18.6 2.65h.01M23.1 4.4h.01M26.8 7.7h.01M29 12a13.6 13.6 0 0 1 .55 5M28.4 21.6a13.6 13.6 0 0 1-3.1 4.3M21.5 28.45q-1.5.66-3.1.94"/>
+        </svg>
+       </button></div>
+       <div class="noteActions">
+        <button class="icon" id="trashNote" data-i="trash" aria-label="מחיקת הקלטה"></button>
+        <button id="pauseNote"></button>
+        <button class="icon pearl" id="sendNote" data-i="dispatch" aria-label="שליחת ההקלטה בהדגמה"></button>
+       </div>
+       <div id="noteHint" dir="auto"></div>
+      </div>
+     </div>
+    </section>
+    <section id="dockPage" class="sheet" hidden></section>
+    <section id="chatInfo" hidden></section>
+    <div class="scrim" id="veil" hidden></div>
+    <div id="menu" hidden></div>
+    <div id="picture" hidden><button id="closePicture" class="icon" aria-label="סגירת התמונה" data-i="x"></button><img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="תמונה מתוך השיחה"></div>
+    <div id="notice" role="status" hidden></div>
+   </div>
+   DOCK_VIEWS
+  </div>
+  UTILITY_VIEWS
+  <div id="clockAlert" hidden role="alertdialog" aria-label="התראה"></div>
+  <div id="phoneToast" role="status" hidden></div>
+  <div class="system" dir="ltr">
+   <span id="mobileTime">09:41</span>
+   <button class="micIndicator" aria-label="כיבוי המיקרופון" hidden data-i="mic"></button>
+   <svg width="69" height="15" viewBox="0 0 69 15" fill="currentColor" aria-hidden="true">
+    <path d="M0 12v-2a1 1 0 0 1 3 0v2a1 1 0 0 1-3 0m5 0V8a1.5 1.5 0 0 1 3 0v4a1.5 1.5 0 0 1-3 0m5 0V5a1.5 1.5 0 0 1 3 0v7a1.5 1.5 0 0 1-3 0m5 0V2a1.5 1.5 0 0 1 3 0v10a1.5 1.5 0 0 1-3 0"/>
+    <path d="M22.5 5q8-7.6 16 0l-2 2q-6-5.7-12 0zm3.2 3.2q4.8-4.7 9.6 0l-2 2q-2.8-2.9-5.6 0zm3 3.1q1.8-1.8 3.6 0l-1.8 2.1Z"/>
+    <rect x="43" y="2" width="22" height="11.5" rx="3.4" fill="none" stroke="currentColor" opacity=".7"/><rect x="44.8" y="3.8" width="17" height="7.9" rx="2"/><path d="M66.5 6q3 1.8 0 3.6Z"/>
+   </svg>
+  </div>
+  <button id="gesture" aria-label="חזרה הביתה" disabled></button>

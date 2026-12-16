@@ -1,0 +1,99 @@
+/* The first switch changes destination. Chips narrow down the current list. */
+#dockPage .wishSwitch,.workKind{display:grid;grid-template-columns:1fr 1fr 1.24fr 1fr;flex:none;margin:1px 18px 9px;padding:4px;background:#0b122f40;border-radius:18px;box-shadow:inset 0 0 0 1px #eef8ff20}
+#dockPage :is(.wishSwitch,.workKind) button{height:39px;line-height:1;border-radius:14px;font-weight:500;font-size:15.3px;color:#e0e5f2}
+#dockPage :is(.wishSwitch,.workKind) button[aria-pressed=true]{color:#fff2e8;font-weight:640;background:linear-gradient(130deg,#fcbcad42,#ffdcbb1c);box-shadow:inset 0 1px #ffdece54,inset 0 0 0 1px #ffdfa92e,0 2px 10px #1617332b}
+#dockPage :is(.wishSwitch,.workKind,.wishFilters) button:hover{background-color:#ffffff12}
+.wishFilters{display:flex;gap:5px;padding:3px 18px 10px;align-items:center}
+#dockPage .wishFilters button{border-radius:23px;min-height:33px;flex:1;font-size:14.2px;font-weight:470;background:#f7faff09;box-shadow:inset 0 0 0 1px #e2efff29;color:#ebeefb}
+#dockPage .wishFilters button[aria-pressed=true]{background:var(--pane);color:#2c2037;box-shadow:inset 0 1px #fff9;font-weight:640}
+#glass[data-page=wishes] .pageList{padding-bottom:22px}
+#glass[data-page=wishes] .pageSection{margin-block:15px 0;display:flex;align-items:center;gap:7px;font-size:14.4px}
+#glass[data-page=wishes] .pageSection:first-child{margin-top:7px}
+.totalWishes{font-size:13px;color:var(--quiet);font-weight:450}
+#dockPage .dinnerCard{position:relative;isolation:isolate;margin:5px 0 4px;overflow:hidden;border-radius:23px;background:radial-gradient(77% 190% at 8% 41%,#a55e7273,transparent 67%),linear-gradient(117deg,#30203c,#573955 62%,#70465a);box-shadow:inset 0 0 0 1px #ffceb33b,inset 0 1px #ffebe029,0 9px 28px #0b0b251f}
+#dockPage .dinnerOpen{display:flex;align-items:flex-start;justify-content:flex-start;flex-direction:column;text-align:start;padding:16px 17px;width:100%;height:154px;border-radius:23px}
+.dinnerCard:hover{filter:brightness(1.06)}
+.dinnerArt{position:absolute;bottom:0;left:-2px;height:149px;z-index:-1}
+.dinnerArt svg{display:block;height:100%;width:auto}
+.dinnerState,.workState{display:flex;align-items:center;gap:5px;color:#ffddb4;font-size:13.6px;font-weight:510}
+.dinnerState svg,.workState svg{display:block;width:16px;height:16px;stroke-width:2}
+.dinnerOpen strong{font-size:19.6px;letter-spacing:-.015em;font-weight:620;margin:10px 0 3px}
+.dinnerSub{font-size:14.8px;color:#fff0ee}
+#dockPage .dinnerMore{position:absolute;right:17px;bottom:13px;gap:3px;flex-direction:row-reverse;font-size:14px;min-height:35px;padding:0 13px 0 10px;background:#ffe3cd;color:#3c233a;font-weight:610;border-radius:24px}
+.dinnerMore svg{display:block;height:15px;width:15px;transform:scaleX(-1);stroke-width:2.3}
+.wishRow{display:flex;align-items:center;gap:8px;min-height:73px;border-bottom:1px solid #e6eaff19}
+#dockPage .wishRow:last-child{border-bottom:0}
+#dockPage .wishOpen{gap:13px;flex:1;text-align:start;justify-content:start;padding:12px 0;min-width:0;min-height:72px}
+.wishOpen:hover{filter:brightness(1.15)}
+.wishLines{display:flex;flex-direction:column;align-items:flex-start;text-align:start;flex:1;min-width:0;gap:4px}
+.wishLines strong,.wishLines small{font-weight:570;font-size:16.8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wishLines small{font-size:14px;font-weight:420;color:var(--quiet)}
+.wishThumb,.tileIcon{position:relative;display:grid;place-items:center;width:45px;height:45px;border-radius:15px;background:#9ed3ff21;color:#bdeaff;box-shadow:inset 0 1px #fff2,inset 0 0 0 1px #e5e9ff12;overflow:hidden}
+.wishThumb.art{color:#e5c9ff;background:#d0a9ff22}
+.wishThumb.personal,.wishThumb.booking{color:#ffcebe;background:#ffafa51f}
+.wishThumb .face,.wishThumb img{display:block;border-radius:inherit;width:100%;height:100%;object-fit:cover}
+.wishThumb svg,.tileIcon svg{width:23px;height:23px;display:block}
+#dockPage .wishCheck{height:44px;width:40px;margin-inline-end:-5px;position:relative}
+.wishCheck:before{content:'';position:absolute;border:1.5px solid #ecedff91;width:22px;height:22px;box-sizing:border-box;border-radius:50%}
+.wishCheck[aria-pressed=true]:before{border-color:#99f5df80;background:#83f3dc20}
+.wishCheck svg{width:14px;height:14px;display:block;color:#a3fde7;stroke-width:2.8}
+.wishCheck:hover:before{border-color:white}
+#dockPage .wishDetail{background:linear-gradient(127deg,#fddad406,#f7cdff17);padding:20px;margin:6px 0 13px;border-radius:23px;box-shadow:inset 0 0 0 1px #fbe6ff26}
+.workMeta{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--quiet);font-size:14px}
+.workState.ready{color:#a8ffed}
+.wishDetail h3{font-size:23px;margin:16px 0 0;letter-spacing:-.021em;font-weight:590;overflow-wrap:anywhere;text-align:start}
+.wishDetail p,.taskNote{font-size:15px;color:#e4e7f6;line-height:1.6;margin:4px 0 0;overflow-wrap:anywhere}
+.wishDetail .workNote{margin:15px 0 0;color:#e0e1f1;border-top:1px solid #ffffff20;padding-top:14px;white-space:pre-wrap}
+.taskNote{font-size:14px;color:#d4d7e7;margin:14px 5px 4px}
+.workActions{display:grid;gap:9px;margin:16px 0 0}
+#dockPage .wishAction{width:100%;min-height:48px;gap:8px;font-size:16px;padding:9px 14px;border-radius:17px;background:#f7ebff11;box-shadow:inset 0 0 0 1px #ffd7f227;color:#feebea;font-weight:540;overflow-wrap:anywhere}
+.wishAction svg,#dockPage .icon span svg{display:block;width:20px;height:20px}
+#dockPage .wishAction.positive{background:var(--pane);color:#321f37;font-weight:615}
+#dockPage .wishAction.plain{box-shadow:none;background:none;color:#d7dced;font-size:15px}
+#dockPage .wishAction.positive[aria-pressed=true]{background:#f7ebff11;color:var(--pane);font-weight:520}
+#dockPage .wishAction:disabled{opacity:.5}
+#dockPage .wishAction:hover{filter:brightness(1.06);box-shadow:inset 0 0 0 1px #e6e2ff55}
+.workForm{display:grid;gap:19px;padding:8px 0 0}
+.workForm .taskNote{margin:-10px 0 0}
+.workKind{grid-template-columns:repeat(2,1fr);margin:0}
+.workForm label{display:grid;gap:7px;font-size:15px;font-weight:540;color:#e9e9f8}
+.workForm :is(input,select){width:100%;height:49px;border-radius:15px;border:1px solid #fff3;outline:none;padding:0 12px;font:440 16.3px Heebo,sans-serif;background:#13193450;color:white}
+.workForm input::placeholder{color:var(--dim)}
+.workForm :is(input,select):focus{border-color:var(--pane)}
+.workForm option{background:#212c44}
+#dockPage .appTile{display:flex;position:relative;gap:14px;width:100%;isolation:isolate;overflow:hidden;border-radius:22px;padding:19px 15px;margin:12px 0;background:radial-gradient(90% 140% at 93% 8%,var(--flare),transparent),linear-gradient(126deg,#ffffff0b,#070f2961);box-shadow:inset 0 1px #ffffff26,inset 0 0 0 1px #f8fdff21;--flare:#56d6ca59;--tone:#b3ffed;--end:#70cbe1;--dark:#145158}
+#dockPage .appTile.share{--flare:#c08aff54;--tone:#ffcec5;--end:#c8a4fc;--dark:#563873}
+#dockPage .appTile:hover{filter:brightness(1.08)}
+.appTile .wishLines strong{font-size:19px;font-weight:600}
+.tileIcon{width:58px;height:58px;border-radius:18px;background:linear-gradient(142deg,#ffffff,var(--tone) 34%,var(--end));color:var(--dark);box-shadow:inset 0 1px 1px #fffd,0 4px 16px #15192c42}
+.tileIcon svg{width:32px;height:32px}
+.openMini{background:#ffffff1c;border-radius:17px;font-size:14px;padding:7px 13px;color:var(--tone);font-weight:620}
+#dockPage .packState{margin:6px 22px 18px}
+#dockPage .originWork{margin:15px 0 0;font-size:15px}
+.billForm{grid-template-columns:1fr 1fr;gap:15px}
+.billForm label:first-child{grid-column:span 2}
+.billForm input{font-variant-numeric:tabular-nums}
+.perPerson{display:grid;gap:4px;justify-items:center;text-align:center;border-radius:23px;background:radial-gradient(ellipse at 50% 135%,#ffb3965e,transparent 74%),linear-gradient(130deg,#c185ff40,#faadb323);margin:5px 0 14px;box-shadow:inset 0 0 0 1px #ffeded2e;padding:22px}
+.perPerson .billOut{font-size:38px;line-height:1.2;letter-spacing:-.035em;font-weight:620}
+.perPerson small{font-size:14px;color:#ffe2d8}
+.mediaGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:6px 0}
+#dockPage .artTile{display:block;position:relative;overflow:hidden;border-radius:19px;aspect-ratio:4/5;width:100%;isolation:isolate;background:#101629}
+.artTile img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .32s var(--ease)}
+.artTile:hover img{transform:scale(1.05)}
+.artTile:after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 1px #ffffff29;border-radius:inherit}
+.mediaCaption{position:absolute;inset:auto 0 0;padding:27px 13px 11px;text-align:start;background:linear-gradient(transparent,#080f28b3);font-weight:550;font-size:15px;text-shadow:0 1px 4px #171c37ab}
+.playTime{display:flex;align-items:center;direction:ltr;gap:4px;position:absolute;left:10px;top:10px;padding:4px 9px;border-radius:20px;background:#0f10248c;backdrop-filter:blur(12px);font-size:12px;font-weight:565}
+.playTime svg{display:block;width:12px;height:12px;fill:currentColor}
+.miniGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding-top:11px}
+#dockPage .miniGrid .artTile{border-radius:14px;aspect-ratio:3/4}
+.miniGrid .playTime{inset:auto auto 6px 6px;padding:3px 6px;font-size:11px}
+.wishPreview{display:block;width:auto;max-width:100%;height:504px;object-fit:contain;border-radius:18px;margin:4px auto 0;background:#090d1c}
+#dockPage a.icon{cursor:pointer}
+#dockPage a.icon:focus-visible{outline:2px solid #bdddfa}
+#dockPage .dinnerMore{display:flex;align-items:center}
+#glass[data-page=wishes] .pageSection{margin-top:12px}
+#dockPage .wishRow{min-height:70px}
+#dockPage .wishOpen{min-height:69px;padding-block:10px}
+.wishThumb:has(.face){background:none;box-shadow:none;border-radius:50%}
+#dockPage .wishDetail h3[dir=auto]{text-align:start}
+#glass[data-page=wishes] .pageList a:focus-visible{outline:2px solid #a8ffff}

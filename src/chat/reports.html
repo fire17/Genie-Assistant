@@ -1,0 +1,39 @@
+ <div id="reportBar">
+  <button type="button" id="falseWake" disabled title="סימון הפעלה לא מכוונת ועצירת השיחה">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 10.5a3 3 0 0 0 .5-1.5V6a3 3 0 0 0-5.4-1.8M9 9v1a3 3 0 0 0 3 3m-7-3a7 7 0 0 0 11.9 5M19 10a7 7 0 0 1-.4 2.5M12 17v4m-3 0h6M3 3l18 18"/></svg>
+    הפעלה שגויה<span id="numFalse">0</span>
+  </button>
+  <button type="button" id="missedWake" disabled title="סימון קריאה שלא זוהתה">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-7v10m4-14v18m4-13v8m4-6v4m4-3v2"/></svg>
+   פספסת אותי<span id="numMiss">0</span>
+  </button>
+ </div>
+ <div id="reportAck" hidden><span id="ackText" role="status"></span>
+ <select id="intended" aria-label="איזו קריאה פספסתי?" hidden>
+ <option value="unknown">מה אמרת?</option>
+ <option value="hi">Hi Ginie · היי ג׳יני</option><option value="hey">Hey Ginie</option>
+ <option value="name">ג׳יני בלבד</option><option value="please">ג׳יני בבקשה</option>
+ <option value="need">Genie I need</option><option value="wish">Genie I wish</option>
+ <option value="long-wish">Genie I have a wish</option><option value="he-wish">ג׳יני יש לי משאלה</option>
+ <option value="want">ג׳יני אני רוצה</option><option value="he-need">ג׳יני אני צריכה</option>
+ <option value="other">משהו אחר</option></select>
+ <button id="undoFeedback" type="button">ביטול</button></div>
+ <details id="reportPanel">
+  <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>מילות הפעלה ובדיקות<span id="lastMatch" aria-live="polite"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+  <div class="reportOptions">
+   <button id="nameOnly" type="button" role="switch" aria-checked="false"><span><b>גם ״ג׳יני״ לבד</b><small>בלי ברכה או בקשה. ייתכנו יותר הפעלות בטעות.</small></span><i class="track"></i></button>
+   <button id="localOnly" type="button" role="switch" aria-checked="false"><span><b>התחלת בדיקת זיהוי מקומית</b><small>המיקרופון יופעל לבדיקה בלבד. בסיום הבדיקה הוא יכבה.</small></span><i class="track"></i></button>
+   <div class="exampleList" aria-label="דוגמאות לקריאות">
+    <bdi>Hi Ginie</bdi><bdi>Hey Ginie</bdi><bdi>היי ג׳יני</bdi><bdi>ג׳יני בבקשה</bdi>
+    <bdi>Genie please</bdi><bdi>Genie I wish</bdi><bdi>Genie I have a wish</bdi><bdi>Genie I need</bdi><bdi>ג׳יני יש לי משאלה</bdi>
+   </div>
+   <p id="reportNotes">הסימונים נשמרים במכשיר עם פרטי הזיהוי, בלי הקלטה או תמליל. אפשר להעתיק אותם לניתוח.</p>
+   <div class="reportActions">
+     <button type="button" id="copyFeedback">העתקת הדיווחים</button>
+     <button type="button" id="undoOlder">ביטול אחרון</button>
+     <button type="button" id="eraseFeedback">מחיקה</button>
+   </div>
+   <div id="logStatus" role="status"></div>
+   <textarea id="reportJSON" hidden dir="ltr" readonly aria-label="דוח להעתקה"></textarea>
+  </div>
+ </details>

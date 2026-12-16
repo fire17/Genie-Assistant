@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0d17">
+<title>נימה · Realtime 2.1</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--aqua:#90fcfa;--rose:#ffcfb7}
+*{box-sizing:border-box}
+body{margin:0;color:#f6f6ff;background:radial-gradient(ellipse at 36% 22%,#1d2436,transparent 52%),radial-gradient(ellipse at 74% 71%,#1a1526,transparent 50%),#0c0d15;min-height:100svh;display:grid;align-items:center;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Arial Hebrew",Arial,sans-serif}
+main{width:min(100%,628px);padding:22px 16px;margin:auto}
+header,footer,.legend,.pulse,button,nav,h1,#status{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{margin:0 4px 17px;gap:10px}
+h1{margin:0;font-size:25px;letter-spacing:-.04em;font-weight:610;gap:10px}
+h1 svg{width:38px;height:24px}
+#status{font-size:14px;color:#e1e0ef;gap:8px}
+#status:before{content:"";display:block;width:7px;height:7px;border-radius:50%;background:var(--ink,#b6b8cd);box-shadow:0 0 11px var(--ink,#b6b8cd)}
+#stage{position:relative;border-radius:26px;isolation:isolate;overflow:hidden;background:#242537;aspect-ratio:390/310;box-shadow:0 20px 54px #0506134d,0 0 0 1px #ffffff0c}
+canvas{display:block;width:100%;height:100%}
+button{font:inherit;color:inherit;background:none;border:none;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent;justify-content:center}
+button:focus-visible{outline:2px solid var(--aqua);outline-offset:3px}
+#stripe{position:absolute;width:100%;height:20%;top:50.66%;left:0;transform:translateY(-50%);min-height:48px}
+#stripe:focus-visible{outline-offset:-3px}
+footer{margin:17px 4px 20px;gap:10px;font-size:13px;color:#cccfdd}
+.legend{gap:17px}
+.pulse{gap:6px;white-space:nowrap}
+.pulse svg{height:19px;width:28px;stroke:var(--hue);filter:drop-shadow(0 0 4px var(--hue));opacity:calc(.63 + var(--volume,0)*.37);transform:scaleY(calc(.65 + var(--volume,0)*.5))}
+#you{--hue:var(--aqua)}#nima{--hue:var(--rose)}
+#engine{color:#aaaec5;font-size:12px;letter-spacing:.015em}
+nav{gap:9px}
+nav button{gap:7px;padding:11px 8px;font-size:15px;line-height:1.2;min-height:49px;background:#ffffff09;color:#edeefa;box-shadow:inset 0 0 0 1px #ffffff1d;border-radius:17px;font-weight:520;flex:1;transition:background .23s,box-shadow .23s,transform .18s}
+nav button:hover{background:#ffffff14}
+nav button:active{transform:scale(.98)}
+nav button svg{height:20px;width:20px}
+nav button svg+svg{display:none}
+nav button[aria-pressed="true"] svg:first-child{display:none}
+nav button[aria-pressed="true"] svg+svg{display:block}
+#live{background:linear-gradient(112deg,#a5f7f2,#c4dcff 38%,#e2ccff 73%,#ffdfcb);color:#11152b;flex:1.36;font-weight:620}
+#live[aria-pressed=true]{background:#ffd4d8;color:#5b1f31}
+#spark svg{color:#eedafe}
+#spark.lit{background:#cfb5ff27;box-shadow:inset 0 0 0 1px #dbbbfb69,0 0 24px #c5a4fb27}
+#demo[aria-pressed=true]{background:#bac5ff26}
+#hint{margin:15px 3px 0;min-height:43px;text-align:center;color:#b6bad0;font-size:14px;line-height:1.6;text-wrap:balance}
+@media(max-width:450px){main{padding:18px 9px}#stage{border-radius:18px}footer{margin:14px 2px 18px}.legend{gap:13px}nav{gap:6px}nav button{padding:10px 4px;font-size:14px;gap:5px;min-height:46px;border-radius:15px}nav button svg{width:18px;height:18px}#hint{font-size:13px}#engine{font-size:11px}}
+@media(max-width:359px){.pulse svg{width:19px}.pulse{gap:3px}.legend{gap:9px}nav button{font-size:13px}nav button svg{width:15px}#engine{font-size:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<main>
+ <header><h1><svg viewBox="0 0 42 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><defs><linearGradient id="opal"><stop stop-color="#67fbf2"/><stop stop-color="#afc2ff" offset=".46"/><stop stop-color="#e4aaff" offset=".72"/><stop stop-color="#ffc0a8" offset="1"/></linearGradient></defs><g stroke="url(#opal)"><path d="M1 12C9 12 9 2 15 2S24 22 30 22 34 12 41 12"/><path d="M1 12C9 12 12 18 16 18S24 6 29 6 34 12 41 12" opacity=".8"/></g></svg>נימה</h1><span id="status" role="status">במנוחה</span></header>
+ <div id="stage" data-open="false" data-user="0" data-ai="0" data-glitter="0">
+  <canvas width="936" height="744" role="img" aria-label="פס האור של נימה מעל שורת האפליקציות במסך הבית"></canvas>
+  <button id="stripe" type="button" aria-label="פתיחת שיחה חיה" aria-pressed="false"></button>
+ </div>
+ <footer>
+  <div class="legend">
+   <span class="pulse" id="you"><svg viewBox="0 0 30 20" fill="none" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M1 10C7 10 7 2 11 2S16 18 21 18 24 10 29 10"/></svg>הקול שלך</span>
+   <span class="pulse" id="nima"><svg viewBox="0 0 30 20" fill="none" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M1 10C7 10 7 17 11 17S16 2 21 2 24 10 29 10"/></svg>נימה</span>
+  </div>
+  <span id="engine" dir="ltr">APIPlan · Realtime 2.1</span>
+ </footer>
+ <nav aria-label="בקרת שיחה">
+  <button type="button" id="live" aria-pressed="false"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.85" stroke-linecap="round" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="4"/></svg><span>שיחה חיה</span></button>
+  <button type="button" id="demo" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="4"/></svg><span>הדגמה</span></button>
+  <button type="button" id="spark" aria-label="הבזק גחליליות למשך שנייה עד ארבע שניות"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 4c1.5 7 2 7.5 8 9-6 1.5-6.5 2-8 9-1.5-7-2-7.5-8-9 6-1.5 6.5-2 8-9Z"/><path d="M19 1.5v6M16 4.5h6M4 3v3M2.5 4.5h3"/></svg>גחליליות</button>
+ </nav>
+ <button id="wake" type="button" role="switch" aria-checked="false" aria-label="הפעלה קולית · היי ג׳יני · Hi Ginie · Hey Ginie" aria-describedby="hint">
+   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"><path d="M3 10v4m4.5-8v12M12 3v18m4.5-13v8M21 10v4"/></svg>
+   <span id="wakeText">הפעלה קולית</span>
+   <span class="phrases"><bdi>היי ג׳יני</bdi><i></i><bdi dir="ltr" lang="en">Hi / Hey Ginie</bdi></span>
+   <span class="track" aria-hidden="true"></span>
+ </button>
+ <p id="hint" aria-live="polite"></p>
+</main>
+<script>
+(()=>{
+DRAW_JS
+INTERACTION_JS
+})();
+</script>
+</body></html>

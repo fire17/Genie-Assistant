@@ -1,0 +1,204 @@
+/* Compact inbox. The filters belong to the scroll surface. */
+#glass #inbox{height:737px;padding:44px 0 0}
+#glass:not(.thread)[data-page=chat] .glass-content{height:737px}
+#inbox .titlebar{padding:4px 13px 7px 9px;gap:5px}
+#inbox h2{font-size:25px;white-space:nowrap}
+#glass #exitChat{margin-right:-7px;margin-left:-5px;width:33px}
+#glass #inboxMore{width:34px}
+#inboxMore svg,#roomMore svg{transform:rotate(90deg)}
+#inbox .lookup{margin:2px 15px 5px;min-height:39px;border-radius:17px}
+#glass #inbox .filters{padding:6px 15px 7px}
+#glass #inbox .filters button{min-height:31px;font-size:13.5px}
+#contacts{overflow-anchor:none;padding-bottom:80px;mask-image:linear-gradient(transparent,#000 6px,#000 calc(100% - 11px),transparent)}
+#glass .contact{min-height:73px;padding:0 16px}
+.contact .face{height:50px;width:50px}
+.contact .about{gap:3px}
+.contact:not(:last-child):after{right:79px}
+#glass #compose{position:absolute;z-index:1;left:15px;bottom:12px;height:53px;width:53px;border-radius:19px;box-shadow:inset 0 1px 2px #fff9,0 4px 22px #080c23a6}
+#glass #compose svg{width:25px;height:25px}
+#stage.in-chat:has(#glass[data-page=chat]:not(.thread)) #stripe{height:4.8%;transform:translateY(-29%)}
+#glass #chatKinds{display:flex;flex:none;align-items:center;margin:0;padding:3px;border-radius:20px;gap:1px}
+#chatKinds:before{display:none}
+#glass #chatKinds button{height:31px;gap:4px;border-radius:18px;padding:0 9px;font-size:13px;transition:color .18s,background .18s}
+#glass #chatKinds button[aria-pressed=true]{background:linear-gradient(118deg,#9ffbf435,#d2baff26);box-shadow:inset 0 1px #ffffff36,inset 0 0 0 1px #ffffff1a;color:#fcffff}
+#glass #chatKinds svg{width:15px;height:15px}
+#glass #chatKinds button:first-child{min-width:45px}
+#glass #chatKinds button:hover{background-color:#ffffff0d}
+/* Threads use the entire glass. The line and its touch target share one offset. */
+#glass.thread[data-page=chat] .glass-content{height:903.285px}
+#glass.thread[data-page=chat] #appDock,#glass.thread[data-page=chat] .refracted:after{display:none}
+#glass #room{bottom:var(--keyboard,0px);padding:44px 0 var(--safeBase,31px)}
+#glass #who{text-align:start;justify-content:flex-start;flex-shrink:1;min-width:0;border-radius:19px}
+#glass .roomHead{padding-bottom:9px}
+#glass #history{padding-bottom:10px}
+#history .callEvent:hover{background:#9edcff38}
+#history .callEvent:after{content:'';display:block;width:6px;height:6px;border-left:1.5px solid #dee4f4;border-bottom:1.5px solid #dee4f4;transform:rotate(45deg);margin-inline-start:3px}
+#stage.in-chat:has(#glass.thread[data-page=chat]) #stripe{height:4.35%;top:calc(var(--pos) + var(--threadShift,0px))}
+#stage.in-chat:has(#glass.thread[data-page=chat]) #voiceStrip{transform:translateY(var(--threadShift,0px))}
+#stage.in-chat:has(#glass.thread[data-page=chat]) #stripe,
+#stage.in-chat:has(#glass.thread[data-page=chat]) #voiceStrip{transition:top .18s ease,transform .18s ease}
+/* A temporary compact widget occupies the bottom slot until it is dismissed. */
+#stage.in-chat:has(#glass.thread[data-page=chat]):is([data-ringing],:has(#floatLayer[data-compact])) #stripe{top:var(--pos)}
+#stage.in-chat:has(#glass.thread[data-page=chat]):is([data-ringing],:has(#floatLayer[data-compact])) #voiceStrip{transform:none}
+#stage.in-chat:is([data-ringing],:has(#floatLayer[data-compact])) #glass.thread[data-page=chat] #composeArea{visibility:hidden;height:145px}
+#stage.in-chat:has(#glass.thread[data-page=chat].typing) :is(#stripe,#voiceStrip){transition:none}
+#stage.in-chat:has(#chatInfo:not([hidden]),#picture:not([hidden])) :is(#stripe,#voiceStrip),
+#stage.in-chat:has(#voiceNote:not([hidden])) #stripe{visibility:hidden}
+#stage.in-chat:has(#glass.typing) #gesture{display:none}
+#glass #composeArea{position:relative;margin:0;padding:42px 0 0;flex:none}
+#composeArea{--composer-inset:7px}
+#sendForm,.noteActions{padding-inline:var(--composer-inset)}
+#sendForm{gap:5px}
+#messageField{gap:1px;padding:3px 4px;height:auto;align-items:flex-end;background:linear-gradient(115deg,#dce6ff24,#d2e3ff18)}
+#glass #messageField .icon{width:37px;height:40px;color:#dfe5f8}
+#glass #messageField .icon svg{height:22px;width:22px}
+#glass #draft{padding:0 5px;align-self:center;display:block}
+#glass #send,#glass #record,#glass #voiceNote .icon{width:46px;height:46px}
+#glass #send svg,#glass #sendNote svg{fill:currentColor;stroke-width:.6;transform:none}
+#glass #record{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#record svg{pointer-events:none;stroke-width:2}
+#glass #record:active{opacity:1}
+#room[data-recording] #composeArea{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage.in-chat:has(#room[data-recording]) :is(#voiceStrip,#stripe){transition:none}
+/* Both gestures occupy one tray. Only the controls inside its two rows change. */
+#voiceNote{position:relative;display:grid;grid-template-rows:46px 46px;gap:7px;padding:7px 0 0;isolation:isolate}
+#voiceNote:before{content:'';position:absolute;inset:0 0 -35px;z-index:-1;border-radius:24px 24px 0 0;background:linear-gradient(135deg,#30445c,#2f3050 68%,#443659);box-shadow:inset 0 1px #fff3,0 5px 30px #07071440}
+.noteActions,.noteMeter{display:flex;align-items:center;justify-content:space-between;gap:13px}
+.noteMeter{padding-inline:14px var(--composer-inset)}
+.noteMeter time{font-variant-numeric:tabular-nums;font-size:17px;min-width:62px}
+.noteMeter time:before{content:'';display:inline-block;width:8px;height:8px;background:#ff919c;border-radius:50%;margin-right:7px;vertical-align:middle;animation:recPulse 1.4s ease-in-out infinite}
+@keyframes recPulse{50%{opacity:.38}}
+#voiceNote.paused time:before,#voiceNote.pending time:before{animation:none;background:#b9b7d4}
+#voiceNote canvas{height:34px;flex:1;min-width:0;width:0}
+#glass #hearOnce svg{height:24px;width:24px;color:white}
+#glass #hearOnce[aria-pressed=true] svg{color:#142a39}
+#glass #hearOnce[aria-pressed=true]{background:var(--ice)}
+#glass #trashNote{color:#ffb6bf;background:#ff778422}
+#glass #pauseNote{height:46px;background:#ffffff15;border-radius:24px;flex:1;gap:10px;font-size:15px;font-weight:560}
+#pauseNote svg{width:18px;height:18px;stroke-width:3}
+#noteHint{position:absolute;inset-inline:0;bottom:0;height:46px;font-size:14px;color:#dae0ef;display:grid;place-items:center;pointer-events:none;opacity:0}
+#voiceNote.holding #noteHint{opacity:1;animation:noteHintIn .12s .18s backwards}
+@keyframes noteHintIn{from{opacity:0}to{opacity:1}}
+#glass #voiceNote.pending:not(.holding) #sendNote{opacity:.72;background:var(--silica);color:var(--ink)}
+#voiceNote.holding :is(#trashNote,#pauseNote,#hearOnce){visibility:hidden}
+#voiceNote:not(.holding) #noteHint{visibility:hidden}
+#glass #voiceNote.holding #sendNote{opacity:1;background:var(--silica);color:var(--ink);pointer-events:none}
+#glass #voiceNote.holding #sendNote svg{stroke-width:2;fill:none;transform:none}
+#voiceNote.cancelling #noteHint{color:#ffbec3}
+#glass #voiceNote.cancelling #sendNote{background:#ffbec3}
+#glass .noteAudio{display:flex;direction:ltr;align-items:center;gap:10px;width:235px;max-width:100%}
+#glass .noteAudio button{background:#192944;color:#a0fff3;width:36px;height:36px;border-radius:50%}
+#glass .noteAudio svg{width:17px;height:17px}
+#glass .noteAudio input{flex:1;min-width:0;accent-color:#26567b}
+.noteAudio time{font-size:13px;font-variant-numeric:tabular-nums}
+#glass .noteOnce{font-size:14px}
+#room[data-recording] :is(#roomMore,#who,#star,#history){pointer-events:none}
+#chatInfo{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;padding-top:44px;background:radial-gradient(ellipse 75% 43% at 10% 0%,#39808c87,transparent),radial-gradient(ellipse 73% 60% at 100% 28%,#67598f91,transparent),linear-gradient(165deg,#232f4c,#191f37 70%,#212b45)}
+.infoBar{display:flex;align-items:center;padding:2px 8px 6px;gap:6px}
+.infoBar h2{font-size:18px;font-weight:590}
+.infoBody{padding:0 19px 48px;scrollbar-width:none}
+.infoHero,.infoPerson{display:flex;align-items:center;flex-direction:column;gap:4px}
+.infoHero{padding:20px 0 19px;text-align:center}
+.infoHero strong{font-size:25px;font-weight:620;overflow-wrap:anywhere}
+.infoHero small{font-size:15px;color:var(--quiet)}
+.infoHero .face{width:114px;height:114px;font-size:44px;margin:4px 0 12px;box-shadow:0 0 0 3px #2c3654,0 0 0 4px #bbf6ffad,0 7px 28px #1015358c}
+.infoHero .face.online:before{height:17px;width:17px;left:4px;bottom:4px;border-width:3px}
+.infoActions{display:flex;justify-content:center;gap:20px;margin-bottom:25px}
+#glass .infoActions button{flex-direction:column;gap:7px;font-size:13px}
+.infoActions span{display:grid;place-items:center;width:73px;height:46px;border-radius:20px;background:#e6eeff18;box-shadow:inset 0 1px #fff3}
+.infoActions button:first-child span,#glass .infoJump{background:var(--silica);color:var(--ink)}
+#chatInfo svg{width:21px;height:21px;display:block}
+.infoBlock{background:linear-gradient(120deg,#eaf9ff13,#d7cfff0d);border-radius:22px;box-shadow:inset 0 0 0 1px #edfaff12;overflow:hidden}
+#glass .infoItem,.infoStatus,.infoLine{display:flex;align-items:center;width:100%;gap:13px;padding:15px 17px;text-align:start;justify-content:start}
+#glass .infoItem:hover,.infoActions button:hover span{background-color:#fff2}
+#glass .infoItem+.infoItem,.infoLine{border-top:1px solid #fff1}
+.infoItem>span:first-child,.infoStatus>span{color:var(--ice)}
+.infoItem[aria-pressed=true] svg.star{color:#ffe4ad;fill:currentColor}
+.infoItem.missed>span:first-child,.infoStatus.missed>span{color:#ffb7b0}
+.infoStatus time,.infoChevron{margin-inline-start:auto;color:var(--dim)}
+.infoStatus strong,.infoText b{font-size:16px;font-weight:520}
+.infoText{min-width:0}
+.infoText b,.infoText small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.infoText small{font-size:13px;margin-top:3px;color:var(--quiet)}
+#chatInfo .infoChevron svg{width:17px;transform:scaleX(-1)}
+#chatInfo .pageSection{margin:23px 5px 9px;color:#b1f4f4;font-size:14px;font-weight:540}
+#chatInfo .lookup{margin:5px 0 15px}
+.infoMedia{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none}
+#glass .infoMedia button{width:82px;height:82px;overflow:hidden;border-radius:15px;background:#bac8ff20;flex-direction:column;gap:4px;font-size:13px}
+.infoMedia img{width:100%;height:100%;object-fit:cover}
+#glass .infoJump{margin:15px auto 28px;font-weight:580;border-radius:24px;gap:8px;font-size:15px;height:45px;padding:0 25px}
+#chatInfo .infoBody{mask-image:linear-gradient(black calc(100% - 45px),transparent calc(100% - 12px))}
+#glass #exitChat:focus-visible{outline:0;color:var(--pane)}
+@media(prefers-reduced-motion:reduce){
+ #stage.in-chat:has(#glass.thread[data-page=chat]) :is(#stripe,#voiceStrip){transition:none}
+}
+
+/* Direction applies to the handset. Data, including message text and clock
+   values, keeps its own writing direction. */
+main #stage[dir=ltr]{direction:ltr}
+#glass .noteOnce{display:inline-flex;align-items:center;gap:6px}
+#glass .noteAudio{direction:inherit}
+.noteAudio :is(time,input){direction:ltr}
+#glass .caption,#glass #draft,#quoteBox span,.snippet{unicode-bidi:plaintext;text-align:start}
+#glass #draft:placeholder-shown,#glass .lookup input:placeholder-shown{direction:inherit}
+#glass :is(time,bdi,.count){unicode-bidi:isolate}
+#stage[dir=rtl] #glass :is(#send,#sendNote) .dispatch{transform:scaleX(-1)}
+#stage[dir=ltr] #glass .contact:after{left:79px;right:19px}
+#stage[dir=ltr] #glass #compose{left:auto;right:15px}
+#stage[dir=ltr] #menu{left:auto;right:17px}
+#stage[dir=ltr] #appDock .dockLens{left:13px;right:auto;transform:translateX(calc(94px * var(--dock-slot,0)))}
+#stage[dir=ltr] #glass #exitChat{margin-left:-7px;margin-right:-5px}
+#stage[dir=ltr] #glass #leaveRoom{margin-left:-7px;margin-right:-4px}
+#stage[dir=ltr] #glass .face.online:before{left:auto;right:0}
+#stage[dir=ltr] #glass .received .bubble{border-radius:21px 21px 21px 6px}
+#stage[dir=ltr] #glass .mine .bubble{border-radius:21px 21px 6px 21px}
+#stage[dir=ltr] #glass .bubble .stamp{margin-right:0;margin-left:auto}
+#stage[dir=ltr] #history .callEvent:after{transform:rotate(225deg)}
+#stage[dir=ltr] :is(svg.next,svg.shareContact,#quickSend svg,.opForm svg.send){scale:-1 1}
+#stage[dir=ltr] #glass:not(.thread) #room{transform:translateX(23%)}
+#stage[dir=ltr] #glass.thread #inbox{transform:translateX(-11%)}
+#stage[dir=ltr] #utilities #quickBack{margin-right:0;margin-left:-6px}
+#stage[dir=ltr] #utilityHost .externalApp>:is(svg,span:last-child){margin-right:0;margin-left:auto}
+#stage[dir=ltr] #utilityHost :is(.scClockTitle,.scSun .scAlarmTime,.scHours,.wxTemp){text-align:left}
+#stage[dir=ltr] #opalFace:is([data-kind=alarm],[data-kind=reminder]):not(:has(.awQuick)) .opLines{text-align:right}
+#utilities .gpSeg[data-preference=direction]{direction:inherit}
+#utilities .gpSeg[data-preference=direction] button{min-width:60px}
+#utilities .gpRow{padding-block:7px}
+
+/* The light leads the reveal. Both forms stay bottom-aligned until the
+   outgoing one is hidden, so the mic and send targets never travel. */
+#stage.in-chat:has(#glass #composeArea[data-morph]) :is(#voiceStrip,#stripe){transition:none}
+#composeArea[data-morph] :is(#sendForm,#voiceNote){position:absolute;inset:auto 0 0}
+#composeArea[data-morph=closing] #voiceNote{pointer-events:none}
+#composeArea[data-morph] #voiceNote:before{
+ opacity:var(--tray-alpha);
+ transform:translateY(calc(60px * (1 - var(--tray-alpha))));
+ background:radial-gradient(ellipse at 23% 0%,rgb(100 252 245 / calc(.25 * var(--trail))),transparent 65%),
+            radial-gradient(ellipse at 80% 0%,rgb(242 188 255 / calc(.26 * var(--trail))),transparent 65%),
+            linear-gradient(135deg,#30445c,#2f3050 68%,#443659)
+}
+#composeArea[data-morph] .noteMeter{
+ opacity:var(--meter-alpha);transform:translateY(calc(60px * (1 - var(--tray-alpha))))
+}
+#composeArea[data-morph] :is(#trashNote,#pauseNote){
+ opacity:var(--actions-alpha);transform:translateY(calc(7px * (1 - var(--actions-alpha))))
+}
+#composeArea[data-morph] #noteHint{opacity:var(--actions-alpha);animation:none}
+#composeArea[data-morph] :is(#messageField,#quoteBox){
+ opacity:var(--input-alpha);transform:scaleX(calc(.94 + .06 * var(--input-alpha)));
+ transform-origin:center
+}
+#composeArea[data-morph] #record{opacity:0}
+#glass #composeArea[data-morph] #voiceNote #sendNote{opacity:1}
+#glass #sendNote{position:relative;--swap:var(--actions-alpha,1)}
+#glass .holding #sendNote{--swap:0}
+#glass #sendNote svg{position:absolute}
+#glass #sendNote .mic{fill:none;stroke-width:2;opacity:clamp(0,1 - var(--swap) * 2,1);scale:calc(1 - .48 * var(--swap))}
+#glass #sendNote .dispatch{opacity:clamp(0,var(--swap) * 2 - 1,1);scale:calc(.52 + .48 * var(--swap))}
+#glass #composeArea:not([data-morph]) #sendNote svg{transition:opacity .12s,scale .17s}
+#composeArea[data-morph]::after{
+ content:"";position:absolute;pointer-events:none;inset:0 0 auto;height:42px;
+ opacity:var(--trail);
+ background:radial-gradient(ellipse 12% 5px at var(--glint-x) 50%,#fff,#dffaff77 36%,transparent),
+            radial-gradient(ellipse 36% 20px at var(--glint-x) 50%,#c9faff70,#afc0ff23 50%,transparent)
+}
