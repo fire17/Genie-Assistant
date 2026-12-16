@@ -35,12 +35,13 @@
    if(local&&item===privatePages[0]&&!key)list.append(node('h3','','במחשב הזה בלבד'));
    if(item.id==='image-genie-replay-checkpoint'&&!key)list.append(node('h3','','תמונות'));
    const link=node('a','libItem');link.dataset.slug=item.id;link.dataset.symbol=item.icon;
-   if(local){link.href=item.path;link.target='_blank';link.rel='noopener noreferrer'}
+   if(item.id==='composer'){link.href=base+'composer/';link.target='_blank';link.rel='noopener noreferrer'}
+   else if(local){link.href=item.path;link.target='_blank';link.rel='noopener noreferrer'}
    else link.href=base+item.path;
    const art=node('span','libIcon');art.innerHTML=svg(item.icon);
    const copy=node('span'),name=node('strong','',item.title),desc=node('small','',item.sub);
    name.dir=desc.dir='auto';copy.append(name,desc);
-   link.append(art,copy);link.insertAdjacentHTML('beforeend',svg(local?'external':'next'));
+   link.append(art,copy);link.insertAdjacentHTML('beforeend',svg(local||item.id==='composer'?'external':'next'));
    list.append(link)
   }
   if(!seen.size)list.append(node('p','','לא נמצאו תוצאות. אפשר לנסות מילה אחרת.'));

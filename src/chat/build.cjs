@@ -1,4 +1,4 @@
-const fs=require('fs'),file=name=>fs.readFileSync(__dirname+'/'+name,'utf8');
+const fs=require('fs'),file=name=>fs.readFileSync(__dirname+'/'+(['writer.js','language.js','compose-trace.js'].includes(name)?'../composer/engine/':'')+name,'utf8');
 const b=name=>fs.readFileSync(__dirname+'/'+name).toString('base64');
 let template=file('shell.html').replace(' <p id="hint"',()=>file('reports.html')+' <p id="hint"');
 const stage=template.slice(template.indexOf(' <div id="stage"'),template.indexOf(' <footer>'));
@@ -13,7 +13,7 @@ let js=file('control.js').replace('EDITOR_CONTROLS',()=>file('editor.js')).repla
 const photos=Object.fromEntries('maya yonatan daniel noa tamar dad ella trip family sun'.split(' ').map(name=>[name,'data:image/jpeg;base64,'+b('photos/'+name+'.jpg')]));
 const media=Object.fromEntries(['opal1.jpg','opal2.jpg','opal3.jpg','poster.jpg','opal.mp4'].map(name=>[name,'data:'+(name.endsWith('.mp4')?'video/mp4':'image/jpeg')+';base64,'+b('media/'+name)]));
 const dockCode=file('dock.js').replace('WISH_UI',()=>file('wishes.js').replace('WISH_MEDIA',()=>JSON.stringify(media)).replace('DINNER_ART',()=>file('dinner.svg').trim())).replace('CALL_UI',()=>file('calls.js')+'\n'+file('thread.js')+'\n'+file('notes.js'));
-let html=template.replace('DRAW_JS',()=>file('draw.js')).replace('INTERACTION_JS',()=>js+'\n'+file('messages.js').replace('DOCK_LOGIC',()=>dockCode).replace('PHOTO_SOURCES',()=>JSON.stringify(photos))+'\n'+file('routes.js')+'\n'+file('writer.js')+'\n'+file('voice-extras.js')+'\n'+file('compose-trace.js')+'\n'+file('daily.js')+'\n'+file('schedule.js').replace('ALARM_DESIGNER',()=>file('alarm.js')+'\n'+file('planner.js'))+'\n'+file('weather.js')+'\n'+file('preferences.js')+'\n'+file('actions.js')+'\n'+file('float.js')+'\n'+file('widget.js')+'\n'+file('expand.js')+'\n'+file('snapshot.js')+'\n'+file('composer.js')+'\n'+file('more.js').replace('LIBRARY_LOCAL',()=>'[]'))
+let html=template.replace('DRAW_JS',()=>file('draw.js')).replace('INTERACTION_JS',()=>js+'\n'+file('messages.js').replace('DOCK_LOGIC',()=>dockCode).replace('PHOTO_SOURCES',()=>JSON.stringify(photos))+'\n'+file('routes.js')+'\n'+file('writer.js')+'\n'+file('language.js')+file('voice-extras.js')+'\n'+file('compose-trace.js')+'\n'+file('daily.js')+'\n'+file('schedule.js').replace('ALARM_DESIGNER',()=>file('alarm.js')+'\n'+file('planner.js'))+'\n'+file('weather.js')+'\n'+file('preferences.js')+'\n'+file('actions.js')+'\n'+file('float.js')+'\n'+file('widget.js')+'\n'+file('expand.js')+'\n'+file('snapshot.js')+'\n'+file('composer.js')+'\n'+file('more.js').replace('LIBRARY_LOCAL',()=>'[]'))
 .replace('FULL_SCREEN',b('../home.webp')).replace('WALLPAPER',b('../duplex/backdrop.webp'));
 for(const locale of ['hebrew','latin'])html=html.replace('HEEBO_'+locale,b('../heebo/files/heebo-'+locale+'-wght-normal.woff2'));
 for(const name of ['question','answer','backchannel'])html=html.replace(name.toUpperCase()+'_AUDIO',b('../duplex/'+name+'.mp3'));

@@ -6,6 +6,10 @@ Tap the glowing line to play or stop a sample conversation. Explore messages, pr
 
 The public Pages build is a static preview of the Hebrew-first phone interface. Its chat data and Compose Replay example are for demonstration. Demo messages stay in the browser. Voice notes use the browser microphone only on request. Weather searches contact Open-Meteo. The local Realtime service, hotword listener, personal recordings, private traces, credentials and owner inbox are outside this release. No remote computer connection is enabled.
 
+## Standalone writing
+
+Open [Genie Composer](https://assistant.akeyo.io/composer/) in its own window or install it from a supported browser. The public editor uses device dictation and simple local commands. The connected editor adds private Realtime sessions. See the [Mac panel, shared editor and build instructions](COMPOSER.md).
+
 ## Browse the library
 
 Open **More** next to **מראה** to browse the [requirements tree](https://assistant.akeyo.io/#more/requirements), [vision](https://assistant.akeyo.io/#more/vision), [capabilities](https://assistant.akeyo.io/#more/capabilities), [Compose Replay](https://assistant.akeyo.io/#more/replay) and [review inbox example](https://assistant.akeyo.io/#more/review). Search across interactive designs, benchmark reports and media. **More** in the viewer returns to the list. **×** takes you back to the phone with your current draft.
@@ -18,6 +22,8 @@ Use Node.js and Python 3. From the repository root run the following commands.
 
 ```sh
 node src/chat/build.cjs
+node src/composer/build.cjs
+node scripts/composer.cjs
 python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```
 

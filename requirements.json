@@ -4,7 +4,7 @@
     {
       "id": "G01",
       "name": "The assistant on the home screen",
-      "rank": 7,
+      "rank": 8,
       "short": "Home & magic line",
       "scope": "current",
       "branches": [
@@ -151,7 +151,7 @@
     {
       "id": "G02",
       "name": "Wake phrases and reliability",
-      "rank": 4,
+      "rank": 5,
       "short": "Wake phrases",
       "scope": "current",
       "branches": [
@@ -220,7 +220,7 @@
     {
       "id": "G03",
       "name": "Chat, projects, wishes and calls",
-      "rank": 8,
+      "rank": 9,
       "short": "Messaging & calls",
       "scope": "current",
       "branches": [
@@ -405,7 +405,7 @@
     {
       "id": "G04",
       "name": "Floating actions and phone utilities",
-      "rank": 6,
+      "rank": 7,
       "short": "Phone utilities",
       "scope": "current",
       "branches": [
@@ -729,7 +729,7 @@
     {
       "id": "G06",
       "name": "Call quality and benchmarking",
-      "rank": 5,
+      "rank": 6,
       "short": "Voice benchmarks",
       "scope": "current",
       "branches": [
@@ -1052,7 +1052,7 @@
     {
       "id": "G09",
       "name": "Requirements and public release",
-      "rank": 9,
+      "rank": 10,
       "short": "Tracking & release",
       "scope": "current",
       "branches": [
@@ -1143,9 +1143,100 @@
       ]
     },
     {
+      "id": "G11",
+      "name": "Standalone Composer and shared editing",
+      "rank": 4,
+      "short": "Standalone apps",
+      "scope": "current",
+      "branches": [
+        {
+          "id": "G11-1",
+          "name": "One editor, multiple hosts",
+          "items": [
+            {
+              "id": "R114",
+              "request": "Maintain writing behavior in one place. Support improvements made from either the assistant or a standalone app without diverging copies.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 0,
+              "note": "A build check matches the shared editor in the phone, connected browser, installable web app and Mac bundle. Rebuild installed clients after a source update."
+            },
+            {
+              "id": "R115",
+              "request": "Preserve the current assistant and benchmark behavior while extracting the core.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 0,
+              "note": "The initial extraction retained identical phone output. After adding the launcher, 75 offline checks, six live scenarios and phone navigation checks passed."
+            },
+            {
+              "id": "R116",
+              "request": "Use the standalone editor on Mac, Windows, Linux, iPhone, Android and web.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "Installable web app, offline shell and browser speech adapter passed Chromium checks. Verify physical mobile devices, Windows and Linux. Full Realtime needs the private service."
+            },
+            {
+              "id": "R117",
+              "request": "Explore which other assistant features should become standalone apps with shared behavior.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 3,
+              "note": "Choose the next capability after trying Composer. No separate assistant apps were requested by name."
+            }
+          ]
+        },
+        {
+          "id": "G11-2",
+          "name": "Mac widget and input integration",
+          "items": [
+            {
+              "id": "R118",
+              "request": "Open a borderless floating Mac widget from any app, move it, dictate, edit, and fold it back into the line.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "AppKit panel and native hotkey built. A synthetic three-turn run through WebKit and the local Realtime service saved three timed clips. Physical microphone testing is still useful."
+            },
+            {
+              "id": "R119",
+              "request": "Use the selected text or insert at the caret in other applications while protecting the original target.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 0,
+              "note": "Verified selection replacement in a separate native test app and safe fallback without a target. Wider app compatibility needs checking. Secure fields and non-writable controls are excluded."
+            },
+            {
+              "id": "R120",
+              "request": "Keep startup, idle resource use and capture overhead low.",
+              "progress": 90,
+              "quality": "good",
+              "priority": 1,
+              "note": "The native shell loads WebKit on demand, releases empty panels and forwards PCM outside the UI. Longer CPU and battery measurements on several devices remain open."
+            }
+          ]
+        },
+        {
+          "id": "G11-3",
+          "name": "Ongoing delivery",
+          "items": [
+            {
+              "id": "R121",
+              "request": "Push completed Genie changes after every task without requiring another reminder.",
+              "progress": 100,
+              "quality": "good",
+              "priority": 1,
+              "note": "Recorded in workspace and repository instructions. Verify public assets, exclude private data and confirm the remote revision each time."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "G10",
       "name": "Future ideas and connections",
-      "rank": 10,
+      "rank": 11,
       "short": "Future ideas",
       "scope": "future",
       "branches": [

@@ -14,5 +14,7 @@ jobs:
       - name: Rebuild static phone from public sources
         run: |
           node src/chat/build.cjs
+          node src/composer/build.cjs
+          node scripts/composer.cjs
           node scripts/library.cjs
           git diff --exit-code --stat docs

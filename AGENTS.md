@@ -9,3 +9,7 @@ Update `reviewed`, completion, evidence and priority as the implementation or ve
 - P0 protects users or blocks readiness. P1 covers core experience. P2 improves usability. P3 is exploratory. Give each area a distinct estimated rank. The generator ranks branches and items within their parents by priority, outstanding issues and review status, preserving request order for ties.
 - Keep future ideas in `VISION.md` as bullets until the owner supplies detail. Mirror each bullet in the future scope with its 1-based `vision` position. When an idea moves to current work, preserve the ID and linked bullet.
 - Run `python3 scripts/requirements.py`, then `python3 scripts/requirements.py --check`. Commit both generated views and data together. Check mobile and desktop filtering. For phone changes, rebuild with `node src/chat/build.cjs` and confirm that the static preview does not contact a local assistant.
+
+## Delivery
+
+The owner wants completed Genie changes pushed after every task. Verify the public diff, rebuild all affected targets, commit the public-safe sources and generated views, push to origin/main and check the remote revision. Keep device configuration, private services, signing material, recordings and actual traces out of source control. The phone, standalone web app and macOS panel share the editor in `src/composer/engine`. Make writing behavior changes there and test the hosts together.

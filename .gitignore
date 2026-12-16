@@ -10,3 +10,6 @@ Compose Private/
 *.key
 *.wav
 __pycache__/
+
+/build/
+*.app/

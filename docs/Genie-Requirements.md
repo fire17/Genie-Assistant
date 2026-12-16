@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 77/113 done · 92% complete · 74/112 good or verified
+**Current work** · 81/121 done · 91% complete · 79/119 good or verified
 
 **Future scope** · 19 requests
 
@@ -10,7 +10,7 @@ Checks reflect implementation in the prototype. Progress and priority are estima
 
 ## The assistant on the home screen
 
-Rank 7 · P0 · 14/15 done · 99% complete · 14/15 good or verified
+Rank 8 · P0 · 14/15 done · 99% complete · 14/15 good or verified
 
 ### Placement and first touch
 
@@ -59,7 +59,7 @@ Rank 2 · P1 · 6/6 done · 100% complete · 6/6 good or verified
 
 ## Wake phrases and reliability
 
-Rank 4 · P0 · 3/6 done · 83% complete · 3/6 good or verified
+Rank 5 · P0 · 3/6 done · 83% complete · 3/6 good or verified
 
 ### Recognition
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 8 · P1 · 14/19 done · 90% complete · 11/19 good or verified
+Rank 9 · P1 · 14/19 done · 90% complete · 11/19 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 3 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ## Floating actions and phone utilities
 
-Rank 6 · P0 · 8/17 done · 87% complete · 8/17 good or verified
+Rank 7 · P0 · 8/17 done · 87% complete · 8/17 good or verified
 
 ### Shared behavior
 
@@ -256,7 +256,7 @@ Rank 2 · P0 · 3/5 done · 96% complete · 3/5 good or verified
 
 ## Call quality and benchmarking
 
-Rank 5 · P0 · 5/7 done · 93% complete · 5/7 good or verified
+Rank 6 · P0 · 5/7 done · 93% complete · 5/7 good or verified
 
 ### Review and follow-up
 
@@ -370,7 +370,7 @@ Rank 1 · P0 · 1/2 done · 50% complete · 1/1 good or verified
 
 ## Requirements and public release
 
-Rank 9 · P1 · 9/9 done · 100% complete · 9/9 good or verified
+Rank 10 · P1 · 9/9 done · 100% complete · 9/9 good or verified
 
 ### Living checklist
 
@@ -400,9 +400,44 @@ Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 - [x] **R109 · P1 · #1 · 100% · Looks good** — Keep the repository and GitHub Pages build in sync with the local library.
   - The release checks rebuild the phone, regenerate the tracker and check every published destination and audio reference. GitHub Pages serves the docs directory from main.
 
+## Standalone Composer and shared editing
+
+Rank 4 · P0 · 4/8 done · 82% complete · 5/7 good or verified
+
+### One editor, multiple hosts
+
+Rank 2 · P0 · 2/4 done · 71% complete · 2/3 good or verified
+
+- [x] **R114 · P0 · #1 · 100% · Verified** — Maintain writing behavior in one place. Support improvements made from either the assistant or a standalone app without diverging copies.
+  - A build check matches the shared editor in the phone, connected browser, installable web app and Mac bundle. Rebuild installed clients after a source update.
+- [x] **R115 · P0 · #2 · 100% · Verified** — Preserve the current assistant and benchmark behavior while extracting the core.
+  - The initial extraction retained identical phone output. After adding the launcher, 75 offline checks, six live scenarios and phone navigation checks passed.
+- [ ] **R116 · P1 · #3 · 85% · Needs testing** — Use the standalone editor on Mac, Windows, Linux, iPhone, Android and web.
+  - Installable web app, offline shell and browser speech adapter passed Chromium checks. Verify physical mobile devices, Windows and Linux. Full Realtime needs the private service.
+- [ ] **R117 · P3 · #4 · 0% · Unrated** — Explore which other assistant features should become standalone apps with shared behavior.
+  - Choose the next capability after trying Composer. No separate assistant apps were requested by name.
+
+### Mac widget and input integration
+
+Rank 1 · P0 · 1/3 done · 92% complete · 2/3 good or verified
+
+- [x] **R118 · P1 · #3 · 100% · Verified** — Open a borderless floating Mac widget from any app, move it, dictate, edit, and fold it back into the line.
+  - AppKit panel and native hotkey built. A synthetic three-turn run through WebKit and the local Realtime service saved three timed clips. Physical microphone testing is still useful.
+- [ ] **R119 · P0 · #1 · 85% · Needs testing** — Use the selected text or insert at the caret in other applications while protecting the original target.
+  - Verified selection replacement in a separate native test app and safe fallback without a target. Wider app compatibility needs checking. Secure fields and non-writable controls are excluded.
+- [ ] **R120 · P1 · #2 · 90% · Looks good** — Keep startup, idle resource use and capture overhead low.
+  - The native shell loads WebKit on demand, releases empty panels and forwards PCM outside the UI. Longer CPU and battery measurements on several devices remain open.
+
+### Ongoing delivery
+
+Rank 3 · P1 · 1/1 done · 100% complete · 1/1 good or verified
+
+- [x] **R121 · P1 · #1 · 100% · Looks good** — Push completed Genie changes after every task without requiring another reminder.
+  - Recorded in workspace and repository instructions. Verify public assets, exclude private data and confirm the remote revision each time.
+
 ## Future ideas and connections
 
-Rank 10 · P1 · 0/19 done · 0% complete · Unrated
+Rank 11 · P1 · 0/19 done · 0% complete · Unrated
 
 ### Messaging and discovery
 

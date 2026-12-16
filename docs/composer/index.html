@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101828">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="genie-editor" content="31f079f00c68b7eb1a6d"><title>Genie Composer</title>
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./192.png"><link rel="icon" href="./192.png">
+<style>:root{color-scheme:dark;--muted:#a5b2c9;--aqua:#93f6e3;--rule:#c7dfff19;--opal:linear-gradient(110deg,#8df7ea,#b1d9ff 47%,#dfc5ff 77%,#ffdbbf);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f3f7ff}
+*{box-sizing:border-box}
+[hidden],body:not(.mac) .macOnly,.public .liveOnly,.mac #copy span{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 26% 23%,#143746,transparent 53%),radial-gradient(ellipse at 80% 82%,#261d3d,transparent 49%),#070e19}
+main{position:relative;isolation:isolate;width:min(100%,630px);height:clamp(325px,68vh,570px);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;overflow:hidden;background:radial-gradient(ellipse at 3% 0%,#16425699,transparent 56%),radial-gradient(ellipse at 94% 120%,#49305580,transparent 58%),#111b2d;border:1px solid #c3e9ff30;border-radius:26px;box-shadow:0 34px 92px #0006,inset 0 1px #ddfcff12;padding:16px 21px}
+.mac{background:transparent;padding:0;min-height:0;overflow:hidden}
+.mac main{width:100vw;height:100vh;max-height:none;box-shadow:none;padding:11px 15px 14px;border-radius:22px}
+header,.row,.bar,footer,.brand,button,label{display:flex;align-items:center}
+header,footer{gap:4px}header{margin-bottom:10px}.brand{flex:1;gap:5px;font-size:16px;letter-spacing:-.4px;color:#c9d4e9;user-select:none;min-height:33px}.brand strong{color:white;font-weight:650}.brand svg{width:33px;margin-inline-end:5px}.mac .brand{cursor:grab}
+button,select{font:inherit;font-size:14px;color:inherit;border:0;background:none;padding:0 9px;border-radius:12px;gap:5px;justify-content:center;min-height:36px;cursor:pointer}
+button{transition:background-color .16s,transform .15s;color:#d2dbee;flex-shrink:0}
+button svg{height:19px;width:19px;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;fill:none}
+button:disabled{opacity:.33;cursor:default}button:hover:enabled{background-color:#d0eaff15}
+button:active:enabled{transform:scale(.95)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--aqua)}
+.row,.bar,label{justify-content:space-between;gap:10px}.bar{min-height:27px;margin:2px 4px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+#state{font:inherit;display:flex;align-items:center;gap:7px;color:#b8ccdd}#state:before{content:"";width:6px;height:6px;border-radius:50%;background:#83b0c9}
+[data-live=true] #state{color:var(--aqua)}[data-live=true] #state:before{background:var(--aqua);box-shadow:0 0 10px var(--aqua)}
+#source{margin-left:auto;font-size:12px;max-width:46%;min-height:28px;color:#c3d6ee;padding-inline:7px}#source svg{width:15px;flex-shrink:0}#target{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+textarea{color:inherit;font:inherit;font-size:clamp(18px,2vw,22px);line-height:1.55;resize:none;outline:0;caret-color:var(--aqua);background:transparent;padding:9px 4px 12px;border:0;flex:1;width:100%;min-height:38px;unicode-bidi:plaintext}
+textarea::placeholder{color:#99abc1}.mac textarea{font-size:18px}
+#feedback{max-height:36%;overflow:auto;background:#070e1b65;padding:9px 12px;border-radius:13px;font-size:14px;overflow-wrap:anywhere}
+#caption{white-space:pre-wrap;unicode-bidi:plaintext;line-height:1.6}#choices{display:flex;flex-wrap:wrap;gap:6px}
+#choices button{margin-top:5px;color:var(--aqua);background:#97f3eb0f;border:1px solid #b0e4fc2b;min-height:30px}
+[data-kind=message]{color:#9ff6ea}[data-kind=edit]{color:#ffca98}[data-kind=request]{color:#dab7ff}[data-kind=correction]{color:#ffa6cd}
+#line{position:relative;height:32px;flex-shrink:0;margin:1px -21px 3px}canvas{width:100%;height:100%;display:block}
+footer{min-height:40px}.spacer{flex:1}.primary,#insert{background:var(--opal);color:#101f34;font-weight:600;padding:0 14px;min-height:39px;box-shadow:inset 0 1px #fff5}button b{font-weight:600}.mac #listen{padding-inline:11px}
+#insert{background:#c5e9ff18;border:1px solid #aed5ff2e;color:#c9faff}#insert:hover{background:#c5e9ff30}
+[data-live=true] #listen{background:#ffd2df;color:#63263e}#copy:not(:disabled),#share{color:#adf4ec}#read[aria-pressed=true]{color:var(--aqua);background:#bdfcff1c}
+aside{position:absolute;inset:0;background:linear-gradient(144deg,#1a3143,#171c32);overflow:auto;padding:16px 22px;z-index:2}
+label{padding:7px 0;border-bottom:1px solid var(--rule);font-size:14px}select{background:#becfff12;min-height:33px}option{background:#111b2d}input{accent-color:var(--aqua);width:18px;height:18px}
+p{color:var(--muted);font-size:13px;margin:10px 0}
+#done,#install,#access{color:var(--aqua)}#clear{color:#ffbcc7}
+#notice{position:absolute;bottom:69px;inset-inline:16px;margin:auto;background:#26374c;border:1px solid #c4dff52b;border-radius:14px;padding:10px 14px;z-index:5;color:#eff8ff;box-shadow:0 12px 26px #0004;font-size:14px}
+@media(max-width:640px){body:not(.mac){display:block;padding:0;background:#101828}body:not(.mac) main{padding:calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));border-radius:0;height:100dvh;max-height:none;border:none;width:100%}textarea{font-size:18px}footer{gap:2px}footer button{padding-inline:8px}}
+@media(max-width:395px){#copy span{display:none}footer button{padding-inline:7px}.primary{padding-inline:11px}.brand{font-size:15px}.brand svg{width:26px}header button{padding-inline:6px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head><body class="public">
+<main id="panel">
+<header>
+ <div class="brand" id="grip"><svg viewBox="0 0 56 36" aria-hidden="true"><defs><linearGradient id="opal"><stop stop-color="#79ffef"/><stop offset=".5" stop-color="#b6c8ff"/><stop offset=".73" stop-color="#e2baff"/><stop offset="1" stop-color="#ffcea6"/></linearGradient></defs><path d="M2 18C12 18 12 3 20 3S30 33 40 33 44 18 54 18M2 18C12 18 14 26 22 26S30 10 40 10 46 18 54 18" fill="none" stroke="url(#opal)" stroke-width="2.8" stroke-linecap="round"/></svg><strong>Genie</strong> Composer</div>
+ <button id="history" class="liveOnly" title="Open Compose Replay" data-icon="history"></button>
+ <button id="settings" title="Preferences" aria-expanded="false" data-icon="sliders"></button>
+ <button id="fold" class="macOnly" title="Fold to magic line · Esc" data-icon="down"></button>
+</header>
+<div class="bar"><small id="state" role="status">Ready</small><button id="source" class="macOnly" title="Use the selected text from this app" data-icon="selection"><span id="target">Selection</span></button><span id="count"></span></div>
+<textarea maxlength="6000" spellcheck="true" id="draft" dir="auto" placeholder="What would you like to write?" aria-label="Draft"></textarea>
+<section id="feedback" hidden><div id="caption" dir="auto"></div><div id="choices"></div></section>
+<div id="line"><canvas id="waves"></canvas></div>
+<footer>
+ <button id="listen" class="primary" title="Start or finish dictation" data-icon="mic"><b>Listen</b></button>
+ <button id="undo" title="Undo edit" data-icon="undo"></button>
+ <button id="redo" title="Redo edit" data-icon="redo"></button>
+ <button id="read" title="Read selection or draft" data-icon="read"></button>
+ <div class="spacer"></div>
+ <button id="copy" title="Copy draft" data-icon="copy"><span>Copy</span></button>
+ <button id="insert" class="macOnly" title="Insert in the selected field · ⌘↩" data-icon="insert"><b>Insert</b></button>
+ <button id="share" title="Share draft" data-icon="share" hidden></button>
+</footer>
+<aside id="prefs" hidden>
+ <div class="row"><strong>Preferences</strong><button id="done">Done</button></div>
+ <label>Spoken language<select id="language"><option value="">Automatic</option><option value="he">עברית</option><option value="en">English</option></select></label>
+ <label>Text direction<select id="direction"><option value="auto">Automatic</option><option value="rtl">Right to left</option><option value="ltr">Left to right</option></select></label>
+ <label>Live captions<input id="streaming" type="checkbox"></label>
+ <p id="privacy"></p>
+ <div class="row"><button id="clear">Clear draft</button><button id="access" class="macOnly">Allow insertion…</button><button id="install" hidden>Install</button></div>
+</aside>
+<div id="notice" hidden role="status"></div>
+</main>
+<script>'use strict';
+// Plain-text host adapter. Only the host can read/replace the current draft,
+// render feedback, finish listening or post an isolated editor request.
+class VoiceWriter {
+ constructor(host){
+  this.host=host;
+  this.past=[];this.future=[];this.revision=0;
+  this.reset()
+ }
+ reset(){
+  clearTimeout(this.expire);
+  this.lastRead='';this.ready=false;this.clarification='';this.status='';
+  this.current=null;this.queue=[];this.heard=new Map();
+ }
+ get busy(){return !!(this.current||this.queue.length||this.heard.size)}
+ get caption(){return Array.from(this.heard.values()).at(-1)?.caption||''}
+ manual(){
+  this.host.stopReading();
+  this.revision++;this.past=[];this.future=[];
+  this.status='';this.clarification='';
+  this.host.render()
+ }
+ travel(redo=false,manual=true){
+  const from=redo?this.future:this.past,to=redo?this.past:this.future;
+  const current=this.host.read();
+  if(!from.length){this.status='empty';return this.host.render()}
+  this.host.stopReading();if(manual)this.revision++;
+  this.clarification='';to.push(current);
+  this.host.replace(from.pop());
+  this.status=redo?'redo':'undo';
+  if(manual)this.host.travel?.(current,this.host.read(),this.status);
+  this.host.render()
+ }
+ receive(m){
+  if(m.type==='writer_ready'){this.ready=true;return this.host.render()}
+  if(!this.ready||!m.item)return;
+  if(m.type==='written'){
+   if(this.current?.item!==m.item)return;
+   clearTimeout(this.expire);
+   const job=this.current;
+   this.heard.delete(m.item);this.current=null;
+   if(job.revision!==this.revision||job.draft!==this.host.read())this.status='manual';
+   else this.apply(m,job);
+   this.host.trace?.(job,m,this.status,this.host.read(),this.clarification);
+   this.next();return
+  }
+  if(m.type==='writing_start'||m.type==='writing_turn'){
+   if(!this.heard.has(m.item)){
+    const wasReading=this.host.reading();
+    this.host.stopReading();
+    this.heard.set(m.item,{item:m.item,revision:this.revision,caption:'',wasReading,began:performance.now()});
+    this.status=''
+   }
+   const t=this.heard.get(m.item);
+   if(m.type==='writing_turn'&&!t.committed){
+    t.committed=true;this.queue.push(t);
+    return this.next()
+   }
+  }else if(m.type==='dictation'){
+   const t=this.heard.get(m.item);
+   // Captions are transient. A late or failed transcript cannot alter a draft.
+   if(!t||m.failed)return;
+   t.caption=(m.done?m.text||t.caption:t.caption+(m.text||'')).slice(-6000);
+   this.host.preview?.(t,m.done)
+  }
+  this.host.render()
+ }
+ next(){
+  // A second utterance may already be complete by the time the first
+  // revision arrives. Build its context only when that revision is applied.
+  while(!this.current&&this.queue.length){
+   const job=this.queue.shift();
+   if(job.revision!==this.revision){this.heard.delete(job.item);this.status='manual';continue}
+   job.started=performance.now();job.draft=this.host.read();job.selection=this.host.selection();this.current=job;
+   this.expire=setTimeout(()=>this.receive({type:'written',item:job.item,action:'failed'}),16000);
+   this.host.post({type:'edit',item:job.item,draft:job.draft,canRedo:!!this.future.length,wasReading:!!job.wasReading,selection:job.selection,clarification:this.clarification})
+  }
+  this.host.render()
+ }
+ readScope(spec,selection){
+  // If another utterance has already started, it takes priority over playback.
+  if(this.busy)return;
+  const draft=this.host.read();
+  const passage=readPassage(draft,spec,selection,this.past.at(-1),this.lastRead);
+  if(passage)this.host.readBack(passage);
+  else this.status=draft.trim()?'noPassage':'emptyDraft'
+ }
+ apply({action,text,scope},job){
+  this.clarification='';
+  // A conflicting literal cue can veto an action, never authorize one or
+  // supply text. Only an editor revision may reach the actual draft.
+  if(literalDictation(job.caption)&&!['write','ask','keep','failed'].includes(action)){
+   this.status='failed';return
+  }
+  switch(action){
+   case 'read':this.readScope(text,job.selection);break;
+   case 'stop_reading':this.host.stopReading();this.status='stopped';break;
+   case 'stream_on':case 'stream_off':this.host.streamOption(action==='stream_on');break;
+   case 'blocked':this.status='blocked';break;
+   case 'write_read':
+   case 'write':{
+    if(typeof text!=='string'||text.length>this.host.limit){this.status='failed';break}
+    let selection=job.selection;
+    if(job.selection){
+     const [start,end]=job.selection;
+     const prefix=job.draft.slice(0,start),suffix=job.draft.slice(end);
+     if(text.length<prefix.length+suffix.length||!text.startsWith(prefix)||!text.endsWith(suffix)){
+      this.status='failed';break
+     }
+     selection=[start,text.length-suffix.length]
+    }
+    if(text===job.draft)this.status='keep';
+    else{
+     this.past.push(job.draft);if(this.past.length>40)this.past.shift();
+     this.future=[];
+     this.host.replace(text);
+     this.status='updated'
+    }
+    if(action==='write_read')this.readScope(scope,selection);
+    break
+   }
+   case 'undo':case 'redo':this.travel(action==='redo',false);break;
+   case 'ask':this.clarification=text||'מה לשנות?';break;
+   case 'finish':if(!this.busy)this.host.finish();break;
+   case 'keep':this.status='keep';break;
+   default:this.status='failed'
+  }
+ }
+}
+
+// The model chooses a scope. Only a substring of the current draft can be read.
+function readPassage(draft,spec,selection,previous,lastRead){
+ const s=String(spec||'').trim();
+ if(!draft.trim()||!s)return '';
+ if(s==='@all')return draft.trim();
+ if(s==='@selection')return selection?draft.slice(...selection).trim():'';
+ if(s==='@again')return lastRead&&draft.includes(lastRead)?lastRead:'';
+ if(s==='@recent'){
+  if(previous!=null){
+   const a=previous.match(/\S+/gu)||[],b=[...draft.matchAll(/\S+/gu)];
+   let i=0,j=0;
+   while(i<a.length&&i<b.length&&a[i]===b[i][0])i++;
+   while(i+j<a.length&&i+j<b.length&&a.at(-1-j)===b.at(-1-j)[0])j++;
+   if(i+j<b.length)return draft.slice(b[i].index,j?b[b.length-j].index:draft.length).trim()
+  }
+  return readPassage(draft,'@last:1:sentences')
+ }
+ const scope=s.match(/^@(first|last):(\d{1,4}):(words?|sentences?|lines?|paragraphs?)$/);
+ const range=s.match(/^@range:(\d{1,4}):(\d{1,4}):(words?|sentences?|lines?|paragraphs?)$/);
+ if(scope||range){
+  const unit=(range?range[3]:scope[3]).replace(/s$/,'');
+  let pieces;
+  if(unit==='sentence'&&Intl.Segmenter)pieces=[...new Intl.Segmenter(undefined,{granularity:'sentence'}).segment(draft)].map(x=>({index:x.index,0:x.segment})).filter(x=>x[0].trim());
+  else pieces=[...draft.matchAll(unit==='word'?/\S+/gu:unit==='paragraph'?/[^\n]+(?:\n(?!\s*\n)[^\n]+)*/gu:unit==='line'?/[^\n]+/gu:/[^.!?\n]+[.!?]*/gu)].filter(x=>x[0].trim());
+  if(range&&(+range[1]<1||+range[2]<+range[1]||+range[2]>pieces.length))return '';
+  if(scope&&!+scope[2])return '';
+  const slice=range?pieces.slice(+range[1]-1,+range[2]):scope[1]==='first'?pieces.slice(0,+scope[2]):pieces.slice(-scope[2]);
+  if(!slice.length)return '';
+  const end=slice.at(-1);
+  return draft.slice(slice[0].index,end.index+end[0].length).trim()
+ }
+ if(s.startsWith('@'))return '';
+ if(draft.includes(s))return s;
+ // Tolerate spacing and incidental quote differences, never speak generated prose.
+ const clean=s.replace(/^["“״]|["”״]$/gu,'');
+ const escaped=clean.split(/\s+/).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s+');
+ return escaped&&draft.match(new RegExp(escaped,'iu'))?.[0]||''
+}
+
+// Whisper sometimes hears the spoken cue "write literally" as "right literally".
+function literalDictation(text){
+ return /^\s*(?:(?:please|genie|בבקשה|ג[׳'’]?יני)[, ]+)?(?:(?:write|right|say|type) (?:literally|exactly)\b|תכתבי? (?:בדיוק|מילה במילה)(?=[\s,.:!?]|$))/iu.test(text)
+}
+// Local, provisional only. Re-evaluate the current caption as Whisper supplies
+// context. No part of this classifier has access to the editor or phone actions.
+const previewCues=(()=>{
+ const address=/(?:(?:(?:hey\s+)?(?:genie|ginie)|(?:היי? )?ג[׳'’]?יני)[, ]+)?/;
+ const lead=/(?:(?:h+m+|actually|wait|no|maybe|please|instead|can you|could you|would you|and|then|now please|אה+|אמ+|רגע|אולי|בעצם|לא|בבקשה|אפשר|את יכולה|אתה יכול|ואז|ואחר כך)[, ]+){0,5}/;
+ const request=/\b(?:read (?:back|it|the|my|me|this|that|aloud|everything|what|just|only|from|out|all|our|sentence|paragraph)|repeat (?:it|that|the reading)|play (?:it|that|back)|(?:turn|switch) (?:on |off )?(?:the )?(?:experimental|streaming|live)|(?:activate|deactivate|enable|disable) (?:experimental|streaming|live)|(?:stop|finish|end) (?:reading|writing|dictation)|send (?:it|this|the message))\b|ו?(?:תקריאי?|תקראי?|תקריי?|הקריאי?|תשמיעי?|תעצרי?|תפעילי?|תכבי|תכבה|תפסיקי?|תסיימי?|תשלחי? את ההודעה|תקרא לי|קרא לי|להקריא|להשמיע|להפעיל|לכבות)(?=[\s,.:!?]|$)/;
+ const correction=/\b(?:no[, ]+i (?:said|meant)|i (?:actually )?meant|sorry[, ]+i meant|that(?:.s| is) (?:wrong|not what i said)|you (?:misheard|wrote)|correction)\b|(?:לא[ ,]+(?:אני )?(?:אמרתי|התכוונתי)|התכוונתי|לא לזה התכוונתי|תיקון|טעית)(?=[\s,.:!?]|$)/;
+ const edit=/\b(?:change|replace|make (?:this|that|it|the)|add|edit|rewrite|rephrase|shorten|translate|remove|delete|insert|undo|redo|bold|highlight|emphasize|italicize|put (?:a|an|the)|new line|new paragraph|(?:a |an )?(?:red heart|smiley|[a-z]+ emoji))\b|ו?(?:לשנות|להוסיף|למחוק|להחליף|להדגיש|לנסח|תשנ[יה]|שני|תוסי(?:פי|ף)|הוסיפי|תחליפי?|תחליףי?|החליפי|תמחקי?|מחקי|תורידי?|תקצרי?|תאריכי|תנסחי?|תתרגמי?|תבטלי?|תדגישי?|תסמני?|בטלי|שורה חדשה|פסקה חדשה|אימוג[׳']?י|במקום|בעצם|התכוונתי)(?=[\s,.:!?]|$)/;
+ const resume=/\b(?:back to (?:the )?(?:message|dictation)|continue (?:the )?(?:message|dictating)|(?:write|type|say) (?:literally|exactly))\b|ו?(?:בחזרה להודעה|חזרה להכתבה|תמשיכי? לכתוב|תכתבי? (?:בדיוק|מילה במילה))(?=[\s,.:!?]|$)/;
+ return new RegExp('(?<![\\p{L}\\p{N}])'+address.source+lead.source+'(?:(?<correction>'+correction.source+')|(?<request>'+request.source+')|(?<edit>'+edit.source+')|(?<resume>'+resume.source+'))','giu')
+})();
+function previewParts(text){
+ if(literalDictation(text))return [{content:text,kind:'message'}];
+ const out=[];
+ const add=(content,kind)=>{
+  if(!content)return;
+  if(out.at(-1)?.kind===kind)out.at(-1).content+=content;
+  else out.push({content,kind})
+ };
+ // Protect quoted and literal speech, including an unfinished opening quote.
+ // A recognizer may split one repair into two sentences. Mask only
+ // the break for cue recognition and return the original caption verbatim.
+ const masked=text.replace(/(?<![\p{L}\p{N}])(no|sorry|לא)[.!?](?=\s+(?:i (?:said|meant)|אמרתי|התכוונתי))/giu,(_,word)=>word+',').replace(/"[^"]*(?:"|$)|“[^”]*(?:”|$)|״[^״]*(?:״|$)/gu,s=>'_'.repeat(s.length));
+ let start=0;
+ for(const chunk of masked.split(/(?<=[.!?…;\n])(?=\s)/u)){
+  let kind='message',offset=0;
+  for(const m of chunk.matchAll(previewCues)){
+   const prefix=chunk.slice(0,m.index);
+   const literal=/^(?:(?:can|could|would) you |please )?(?:add .+ to (?:the |our |my )?(?:shopping |grocery )?list|read (?:a|the|my|this) (?:book|article|story)|תוסיפי .+ לרשימ|תקראי? (?:את )?הספר)/iu;
+   if(literal.test(chunk.slice(m.index))||/(?:\b(?:I|we|they|to|will|you should|let.s|don.t|didn.t|can.t|a|the)|אני|הוא|היא|אל)\s+$/iu.test(prefix))continue;
+   // שני means Monday after יום and can also be the verb “change”.
+   if(m.groups.edit==='שני'&&/(?:יום|ביום|ליום|מיום|ויום)\s+$/u.test(prefix))continue;
+   const next=m.groups.correction?'correction':m.groups.request?'request':'edit';
+   const pos=m.index;
+   if(m.groups.resume){
+    if(/literally|exactly|בדיוק|מילה במילה/iu.test(m[0]))break;
+    add(text.slice(start+offset,start+pos),kind);
+    add(text.slice(start+pos,start+pos+m[0].length),'edit');
+    offset=pos+m[0].length;kind='message';continue
+   }
+   if(next===kind)continue;
+   const before=text.slice(start+offset,start+pos);
+   add(before.trimEnd(),kind);
+   add(before.slice(before.trimEnd().length),'message');
+   offset=pos;kind=next
+  }
+  add(text.slice(start+offset,start+chunk.length),kind);
+  start+=chunk.length
+ }
+ return out
+}
+
+// Small, deterministic fallback for an unpaired device. Interpret only
+// explicit standalone instructions. Other phrases are literal dictation.
+function deviceEdit(heard,draft,selection,caret){
+ const raw=heard.trim(),cmd=raw.replace(/[.?!。]+$/u,'').trim();
+ if(/^(undo|בטל|בטלי)$/iu.test(cmd))return {action:'undo'};
+ if(/^(redo|בצע שוב|בצעי שוב)$/iu.test(cmd))return {action:'redo'};
+ if(/^(read (it |that )?back|read (the )?(whole )?(draft|message)|תקריאי? (לי )?(את )?(ההודעה|הטיוטה))$/iu.test(cmd))return {action:'read',text:'@all'};
+ if(/^(read (the )?last sentence|תקריאי? (את )?המשפט האחרון)$/iu.test(cmd))return {action:'read',text:'@last:1:sentences'};
+ const scope=selection?draft.slice(...selection):draft;
+ const swap=cmd.match(/^(?:change|replace) (.+?) (?:to|with) (.+)$/iu)||cmd.match(/^(?:תשני|תשנה|תחליפי|תחליף) (?:את )?(.+?) (?:ב|ל)[־-]?(.+)$/u);
+ if(swap){
+  const matches=[...scope.matchAll(new RegExp('(?<![\\p{L}\\p{N}])'+swap[1].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','giu'))];
+  if(matches.length!==1)return {action:'ask',text:matches.length?'Select the occurrence to replace.':'Select the words to change and try again.'};
+  const index=(selection?.[0]||0)+matches[0].index;
+  return {action:'write',text:draft.slice(0,index)+swap[2]+draft.slice(index+matches[0][0].length)}
+ }
+ const [a,b]=selection||[caret,caret];
+ const phrase=/^(?:add (?:a )?red heart(?: emoji)?|תוסי(?:ף|פי) לב אדום)$/iu.test(cmd)?'❤️':
+   /^(?:new line|שורה חדשה)$/iu.test(cmd)?'\n':raw.replace(/^(?:write literally|תכתבי? בדיוק)[, ]+/iu,'');
+ if(!phrase)return {action:'keep'};
+ const start=draft.slice(0,a),end=draft.slice(b);
+ const space=start&&!/\s$/u.test(start)&&!/^[\s,!.?]/u.test(phrase)?' ':'';
+ const post=end&&!/^[\s,!.?]/u.test(end)&&!/\s$/u.test(phrase)?' ':'';
+ // Insert at the caret, without changing the characters on either side.
+ return {action:'write',text:start+space+phrase+post+end,caret:a+space.length+phrase.length}
+}
+
+const by=id=>document.getElementById(id),draft=by('draft'),panel=by('panel');
+const mac=document.body.classList.contains('mac'),portable=document.body.classList.contains('public');
+const iconPaths={
+ mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6',
+ stop:'M6 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
+ read:'M3 9h4l5-5v16l-5-5H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12',
+ redo:'M21 9H9a6 6 0 0 0 0 12h4M16 4l5 5-5 5',undo:'M3 9h12a6 6 0 0 1 0 12h-4M8 4 3 9l5 5',
+ history:'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2',
+ copy:'M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM4 16q-1 0-1-2V5q0-2 2-2h9q2 0 2 1',
+ sliders:'M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+ down:'M5 9l7 7 7-7',selection:'M9 4H5v4m0 8v4h4m6 0h4v-4m0-8V4h-4M12 7v10M10 7h4m-4 10h4',
+ insert:'M20 5v8H4m6-6-6 6 6 6',share:'M8 12H5q-2 0-2 2v5q0 2 2 2h14q2 0 2-2v-5q0-2-2-2h-3M12 15V3m-4 4 4-4 4 4'
+};
+function icon(b,k){
+ if(!b.querySelector('svg'))b.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path/></svg>');
+ b.querySelector('path').setAttribute('d',iconPaths[k]);b.setAttribute('aria-label',b.title)
+}
+for(const b of document.querySelectorAll('button[data-icon]'))icon(b,b.dataset.icon);
+let toastTimer;
+function phoneToast(text){
+ clearTimeout(toastTimer);by('notice').textContent=text;by('notice').hidden=false;
+ toastTimer=setTimeout(()=>by('notice').hidden=true,4400)
+}
+const prefs={};
+for(const name of ['direction','language','streaming']){
+ const input=by(name);let saved;
+ try{saved=localStorage.getItem('composer.'+name)}catch{}
+ if(name==='streaming')input.checked=saved!=='false';
+ else if(saved)input.value=saved;
+ input.onchange=()=>{
+  prefs[name]=name==='streaming'?input.checked:input.value;
+  try{localStorage.setItem('composer.'+name,prefs[name])}catch{}
+  draft.dir=prefs.direction||'auto'
+ };
+ input.onchange()
+}
+const geniePrefs={streaming:()=>prefs.streaming};
+const active={draft:''};
+let call=null,dictate=null,choices=[],readJob,installPrompt,confirmStream;
+function saveChat(){active.draft=draft.value}
+const wave=(()=>{
+ const canvas=by('waves'),ctx=canvas.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion:reduce)');
+ let frame=0,amplitude=0,last=0,user=0,reply=0;
+ function paint(ms){
+  frame=0;
+  const motion=!!(call||readJob)&&!reduce.matches&&!document.hidden;
+  if(motion)frame=requestAnimationFrame(paint);
+  if(motion&&ms-last<31)return;
+  last=ms;
+  const scale=Math.min(devicePixelRatio||1,2),w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  if(canvas.width!==w*scale||canvas.height!==h*scale){canvas.width=w*scale;canvas.height=h*scale}
+  ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);
+  const gradient=ctx.createLinearGradient(0,0,w,0);
+  ['#69ffef','#8befff','#a7bdff','#e1a5ff','#ffd3ad'].forEach((color,i)=>gradient.addColorStop(i/4,color));
+  ctx.lineCap='round';ctx.strokeStyle=ctx.shadowColor='#b6dfff';ctx.strokeStyle=gradient;
+  ctx.globalAlpha=.72;ctx.shadowBlur=8;ctx.lineWidth=1.25;ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();
+  if(!call&&!readJob){amplitude=0;return}
+  const t=ms*.002;
+  amplitude+=(user-amplitude)*.22;user*=.93;reply+=(Number(!!readJob)-reply)*.14;
+  for(let k=0;k<6;k++){
+   const ai=k>=3,i=k%3,level=ai?reply:amplitude;
+   ctx.beginPath();
+   for(let x=0;x<=w+2;x+=2){
+    const u=x/w-.5,freq=20+i*3+Math.sin(t*.73+i)*3;
+    const y=(2.1+level*10)*Math.pow(Math.max(0,Math.cos(u*Math.PI)),2)*Math.sin(u*freq+(ai?-t:t)+i*2.1);
+    ctx.lineTo(x,h/2+y)
+   }
+   ctx.shadowBlur=3;ctx.globalAlpha=(ai ? .15 : .36)+level*.46;ctx.lineWidth=1;
+   ctx.strokeStyle=ai?'#f5c0ff':'#92fff2';ctx.stroke()
+  }
+ }
+ const refresh=()=>{if(!frame)frame=requestAnimationFrame(paint)};
+ new ResizeObserver(refresh).observe(canvas);document.addEventListener('visibilitychange',refresh);
+ return {refresh,level:n=>{user=Math.min(1,n)}}
+})();
+function render(){
+ const w=editor,empty=!draft.value.trim(),on=!!call;
+ panel.dataset.live=String(on);
+ by('listen').querySelector('b').textContent=on?'Stop':portable?'Dictate':'Listen';
+ icon(by('listen'),on?'stop':'mic');
+ by('listen').disabled=!!call?.closing;
+ by('state').textContent=call?.closing?'Finishing…':readJob?'Reading aloud':on?(!w.ready?'Connecting…':w.current?'Editing…':w.clarification?'Quick question':'Listening'):(portable?'Device dictation':empty?'Ready':'Draft ready');
+ by('count').textContent=empty?'':draft.value.trim().split(/\s+/).length+' w';
+ by('language').disabled=by('streaming').disabled=on;
+ by('read').disabled=empty||!!call?.closing||(!readJob&&w.busy);
+ by('read').setAttribute('aria-pressed',String(!!readJob));
+ icon(by('read'),readJob?'stop':'read');
+ by('undo').disabled=!w.past.length;by('redo').disabled=!w.future.length;
+ by('insert').disabled=by('share').disabled=empty||on;by('copy').disabled=empty;
+ by('source').disabled=on;by('clear').disabled=empty||on;
+ const box=by('caption'),buttons=by('choices');
+ box.replaceChildren();buttons.replaceChildren();
+ const choice=(title,fn)=>{
+  const b=document.createElement('button');b.textContent=title;b.dir='auto';b.onclick=fn;buttons.append(b)
+ };
+ if(confirmStream){
+  box.textContent='Turn live captions '+(confirmStream.enabled?'on':'off')+' next time?';
+  choice('Confirm',e=>{if(!e.isTrusted||!document.hasFocus()||performance.now()>confirmStream.expires)return;
+   by('streaming').checked=confirmStream.enabled;by('streaming').onchange();confirmStream=null;render()});
+  choice('Cancel',()=>{confirmStream=null;render()})
+ }else if(prefs.streaming&&w.caption){
+  for(const p of previewParts(w.caption)){
+   const n=document.createElement('span');n.dataset.kind=p.kind;n.textContent=p.content;box.append(n)
+  }
+ }else if(w.clarification){
+  box.textContent=w.clarification;
+  for(const option of choices)choice(option,()=>{change(option);w.clarification='';render()});
+  if(!choices.length)choice('Edit directly',()=>{w.clarification='';render();draft.focus()})
+ }
+ by('feedback').hidden=!box.textContent;by('feedback').scrollTop=by('feedback').scrollHeight;
+ wave.refresh();
+ if(call?.drained&&!w.busy)end()
+}
+function selection(){return draft.selectionStart===draft.selectionEnd?null:[draft.selectionStart,draft.selectionEnd]}
+function change(value){
+ if(value.length>draft.maxLength)return phoneToast('Draft limit reached.');
+ const old=draft.value;editor.manual();editor.past.push(old);draft.value=value;
+ saveChat();composeTrace.manual(active);render()
+}
+function togglePrefs(show){
+ by('prefs').hidden=!show;by('settings').setAttribute('aria-expanded',String(show));
+ for(const n of panel.children)if(n.id!=='prefs'&&n.id!=='notice')n.inert=show;
+ if(show)by('done').focus();else by('settings').focus()
+}
+by('settings').onclick=()=>togglePrefs(true);by('done').onclick=()=>togglePrefs(false);
+by('privacy').textContent=portable?'Device mode uses browser speech recognition. Try “change Monday to Friday”, “add a red heart”, “undo” or “read it back”. Full Genie editing requires the connected version.':('Voice uses your Genie service and APIPlan. Audio and editing history stay in local Replay.'+(mac?'  ⇧⌥Space toggles listening. ⌘↩ inserts.':''));
+by('clear').onclick=()=>{change('');togglePrefs(false);draft.focus()};
+by('notice').onclick=()=>by('notice').hidden=true;
+by('undo').onclick=()=>editor.travel();by('redo').onclick=()=>editor.travel(true);
+by('listen').onclick=()=>call?finish():start();
+by('read').onclick=()=>readJob?stopReading():readBack(draft.value.slice(draft.selectionStart,draft.selectionEnd)||draft.value);
+by('copy').onclick=async()=>{
+ try{
+  if(mac)await bridge('copy',draft.value);else await navigator.clipboard.writeText(draft.value);
+  phoneToast('Copied')
+ }catch{draft.select();phoneToast('Use your device’s Copy command.')}
+};
+if(!mac&&navigator.share){
+ by('share').hidden=false;
+ by('share').onclick=async()=>{try{await navigator.share({text:draft.value})}catch(e){if(e.name!=='AbortError')phoneToast('Sharing unavailable')}}
+}
+draft.oninput=()=>{editor.manual();saveChat();composeTrace.manual(active)};
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){
+  if(!by('prefs').hidden)togglePrefs(false);
+  else if(call)finish();else if(mac)by('fold').click()
+ }
+ if(mac&&e.metaKey&&e.key==='Enter'&&!e.repeat&&by('prefs').hidden&&!by('insert').disabled)by('insert').click()
+});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;by('install').hidden=false});
+by('install').onclick=async()=>{await installPrompt?.prompt();by('install').hidden=true};
+
+// No private endpoint or bundled credentials. Speech recognition is optional.
+const composeTrace={preview(){},voice(){},travel(){},manual(){}};
+const transport={
+ async open(s){
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Recognition){draft.focus();throw Error('Use the microphone on your keyboard for device dictation.')}
+  if(!sessionStorage.getItem('composer.speech')){
+   if(!confirm('Use device dictation? Your browser may send speech to its recognition provider. Genie will not receive a copy.'))return end();
+   sessionStorage.setItem('composer.speech','yes')
+  }
+  const input=s.input=new Recognition();
+  input.lang=({he:'he-IL',en:'en-US'})[dictate.language]||navigator.language;
+  input.continuous=true;input.interimResults=true;
+  input.onstart=()=>{if(call===s){clearTimeout(s.timeout);editor.receive({type:'writer_ready'})}};
+  input.onresult=e=>{
+   if(s!==call||!editor.ready)return;
+   for(let i=e.resultIndex;i<e.results.length;++i){
+    const text=e.results[i][0].transcript,item='device'+i;
+    if(!editor.heard.has(item))editor.receive({type:'writing_start',item});
+    editor.receive({type:'dictation',done:true,item,text});wave.level(.6);
+    if(e.results[i].isFinal)editor.receive({type:'writing_turn',item})
+   }
+  };
+  input.onend=()=>{if(s===call)end()};
+  input.onerror=e=>{if(s===call)end(e.error==='not-allowed'?'Microphone access is off.':'Device speech unavailable. Try keyboard dictation.')};
+  input.start()
+ },
+ close(s){s.input?.abort()},
+ pause(s){s.input?.stop()},
+ send(s,m){
+  if(m.type!=='edit')return;
+  const result=deviceEdit(editor.caption,m.draft,m.selection,draft.selectionStart);
+  editor.receive({type:'written',item:m.item,...result});
+  if(result.caret!=null&&draft.value===result.text)draft.setSelectionRange(result.caret,result.caret)
+ }
+};
+if('serviceWorker' in navigator&&window.top===window)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+
+// A host supplies capture and the session transport. Draft policy and replay
+// events use the same editor as the assistant, including late-turn protection.
+let playback;
+function stopReading(){
+ const r=readJob;if(!r)return;
+ readJob=null;clearTimeout(r.timer);
+ if(r.device)speechSynthesis.cancel();
+ else{
+  send({type:'cancel_read',id:r.id});
+  for(const source of r.sources)try{source.stop()}catch{}
+ }
+ render()
+}
+function readBack(text){
+ if(!text.trim())return;
+ stopReading();
+ if(!call||portable){
+  if(!window.speechSynthesis)return phoneToast('Read aloud is unavailable on this device.');
+  const speech=new SpeechSynthesisUtterance(text);
+  speech.lang=/[א-ת]/.test(text)?'he-IL':'en-US';
+  const job=readJob={device:true,text};
+  speech.onend=speech.onerror=()=>{if(readJob===job){readJob=null;render()}};
+  speechSynthesis.speak(speech);render();return
+ }
+ const job=readJob={id:crypto.randomUUID(),text,sources:new Set(),until:0};
+ job.timer=setTimeout(stopReading,22000);editor.lastRead=text;
+ send({type:'read_draft',id:job.id,text});render()
+}
+function play(m){
+ const r=readJob;if(!r||r.id!==m.id||!playback)return;
+ clearTimeout(r.timer);
+ if(m.type==='read_audio'){
+  const data=new Int16Array(Uint8Array.from(atob(m.audio),c=>c.charCodeAt(0)).buffer);
+  const buffer=playback.createBuffer(1,data.length,24000),samples=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++)samples[i]=data[i]/32768;
+  const src=playback.createBufferSource();src.buffer=buffer;src.connect(playback.destination);
+  r.until=Math.max(playback.currentTime+.02,r.until);src.start(r.until);r.until+=buffer.duration;
+  r.sources.add(src);src.onended=()=>r.sources.delete(src);
+  r.timer=setTimeout(stopReading,Math.max(22000,(r.until-playback.currentTime)*1000+2000))
+ }else{
+  if(m.failed)phoneToast('Readback was interrupted.');
+  r.timer=setTimeout(()=>{if(readJob===r){readJob=null;render()}},Math.max(0,(r.until-playback.currentTime)*1000+100))
+ }
+}
+const editor=new VoiceWriter({
+ limit:draft.maxLength,read:()=>draft.value,selection,
+ replace(text){draft.value=text;saveChat();draft.scrollTop=draft.scrollHeight},
+ preview:composeTrace.preview,trace:(job,m,status,after,question)=>{
+  composeTrace.voice(active,job,m,status,after,question);
+  choices=[];
+  if(question&&status!=='manual')choices=(m.options||[]).filter(t=>{
+   if(!job.selection)return t!==after;
+   const [a,b]=job.selection;
+   return t.startsWith(job.draft.slice(0,a))&&t.endsWith(job.draft.slice(b))&&t.length>=a+job.draft.length-b
+  });
+  if(status==='manual')phoneToast('Your typed change was kept.');
+  if(status==='failed')phoneToast('That edit could not be applied. Try again.')
+ },
+ travel:(before,after,action)=>composeTrace.travel(active,before,after,action),
+ reading:()=>!!readJob,stopReading,readBack,streamOption:enabled=>{confirmStream={enabled,expires:performance.now()+45000}},
+ post:send,finish,render
+});
+function send(msg){if(call&&(call.ready||portable))transport.send(call,{...msg,key:dictate.key})}
+function receive(s,m){
+ if(call!==s)return;
+ if(m.type==='error')return end('Could not continue this voice session.');
+ if(m.type==='archive_error'){s.archiveError=true;return phoneToast('Local trace storage unavailable.')}
+ if(m.type==='ready'){
+  Object.assign(s,{ready:true,archive:m.archive,model:m.model,composeBuild:m.build});
+  return send({type:'screen',view:'thread',writer:true,dictate:dictate.key,streaming:prefs.streaming,language:dictate.language})
+ }
+ if(m.key!==dictate.key)return;
+ if(m.type==='writer_ready'){
+  clearTimeout(s.timeout);editor.receive(m);transport.begin(s);return
+ }
+ if(m.type==='stream_unavailable'){dictate.streamUnavailable=true;return phoneToast('Continuing without live captions.')}
+ if(m.type==='read_audio'||m.type==='read_end')return play(m);
+ if(['writing_start','writing_turn','written','dictation'].includes(m.type))editor.receive(m)
+}
+async function start(){
+ if(call)return;
+ stopReading();editor.reset();choices=[];
+ const s=call={id:crypto.randomUUID()};
+ dictate={key:s.id,language:prefs.language||(/[א-ת]/.test(draft.value)?'he':''),get reading(){return readJob}};
+ render();
+ try{
+  if(!portable){playback=new AudioContext();playback.resume().catch(()=>{})}
+  await transport.open(s);
+  if(call===s&&!editor.ready)s.timeout=setTimeout(()=>end('Voice service did not respond.'),18000)
+ }catch(e){if(call===s)end(e.message||'Could not start listening.')}
+}
+function finish(){
+ const s=call;if(!s||s.closing)return;
+ if(!editor.ready)return end();
+ if(portable){s.closing=true;transport.pause(s);s.timeout=setTimeout(()=>{if(call===s)end()},2500);render();return}
+ s.closing=true;stopReading();transport.pause(s);
+ send({type:'finish_writing'});
+ s.tail=setTimeout(()=>{if(call===s){s.drained=true;render()}},1150);
+ s.timeout=setTimeout(()=>{if(call===s)end('The last edit timed out.')},23500);render()
+}
+function end(message){
+ const s=call;if(!s)return;
+ call=null;clearTimeout(s.timeout);clearTimeout(s.tail);
+ stopReading();transport.close(s);playback?.close().catch(()=>{});playback=null;
+ editor.reset();confirmStream=null;dictate=null;render();
+ if(message)phoneToast(message)
+}
+window.addEventListener('pagehide',()=>{end();stopReading()});
+render();
+</script>
+</body></html>

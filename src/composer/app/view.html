@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101828">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src NETWORK; base-uri 'none'; form-action 'none'">
+<title>Genie Composer</title>
+INSTALL_LINKS
+<style>COMPOSER_STYLE</style>
+</head><body class="APP_MODE">
+<main id="panel">
+<header>
+ <div class="brand" id="grip"><svg viewBox="0 0 56 36" aria-hidden="true"><defs><linearGradient id="opal"><stop stop-color="#79ffef"/><stop offset=".5" stop-color="#b6c8ff"/><stop offset=".73" stop-color="#e2baff"/><stop offset="1" stop-color="#ffcea6"/></linearGradient></defs><path d="M2 18C12 18 12 3 20 3S30 33 40 33 44 18 54 18M2 18C12 18 14 26 22 26S30 10 40 10 46 18 54 18" fill="none" stroke="url(#opal)" stroke-width="2.8" stroke-linecap="round"/></svg><strong>Genie</strong> Composer</div>
+ <button id="history" class="liveOnly" title="Open Compose Replay" data-icon="history"></button>
+ <button id="settings" title="Preferences" aria-expanded="false" data-icon="sliders"></button>
+ <button id="fold" class="macOnly" title="Fold to magic line · Esc" data-icon="down"></button>
+</header>
+<div class="bar"><small id="state" role="status">Ready</small><button id="source" class="macOnly" title="Use the selected text from this app" data-icon="selection"><span id="target">Selection</span></button><span id="count"></span></div>
+<textarea maxlength="6000" spellcheck="true" id="draft" dir="auto" placeholder="What would you like to write?" aria-label="Draft"></textarea>
+<section id="feedback" hidden><div id="caption" dir="auto"></div><div id="choices"></div></section>
+<div id="line"><canvas id="waves"></canvas></div>
+<footer>
+ <button id="listen" class="primary" title="Start or finish dictation" data-icon="mic"><b>Listen</b></button>
+ <button id="undo" title="Undo edit" data-icon="undo"></button>
+ <button id="redo" title="Redo edit" data-icon="redo"></button>
+ <button id="read" title="Read selection or draft" data-icon="read"></button>
+ <div class="spacer"></div>
+ <button id="copy" title="Copy draft" data-icon="copy"><span>Copy</span></button>
+ <button id="insert" class="macOnly" title="Insert in the selected field · ⌘↩" data-icon="insert"><b>Insert</b></button>
+ <button id="share" title="Share draft" data-icon="share" hidden></button>
+</footer>
+<aside id="prefs" hidden>
+ <div class="row"><strong>Preferences</strong><button id="done">Done</button></div>
+ <label>Spoken language<select id="language"><option value="">Automatic</option><option value="he">עברית</option><option value="en">English</option></select></label>
+ <label>Text direction<select id="direction"><option value="auto">Automatic</option><option value="rtl">Right to left</option><option value="ltr">Left to right</option></select></label>
+ <label>Live captions<input id="streaming" type="checkbox"></label>
+ <p id="privacy"></p>
+ <div class="row"><button id="clear">Clear draft</button><button id="access" class="macOnly">Allow insertion…</button><button id="install" hidden>Install</button></div>
+</aside>
+<div id="notice" hidden role="status"></div>
+</main>
+<script>COMPOSER_CODE</script>
+</body></html>

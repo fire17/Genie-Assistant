@@ -12,6 +12,14 @@
   ]
  },
  {
+  "id": "composer",
+  "title": "Genie Composer",
+  "sub": "כתיבה בחלון נפרד · הכתבה ועריכה",
+  "path": "composer/index.html",
+  "icon": "spark",
+  "category": "main"
+ },
+ {
   "id": "vision",
   "title": "חזון המוצר",
   "sub": "Vision · הרעיונות הבאים של ג׳יני",
