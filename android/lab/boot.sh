@@ -34,16 +34,22 @@ adb shell cmd role add-role-holder --user 0 android.app.role.ASSISTANT "$pkg"
 adb shell cmd package set-home-activity --user 0 "$pkg/.Genie"
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
 adb forward tcp:37111 localabstract:genie.qa.v1
-sleep 6
+adb shell getprop ro.hardware
+adb shell dumpsys webviewupdate |grep 'Current WebView' || true
+for i in {1..30}; do
+  if adb shell cat /proc/net/unix | grep -q genie.qa.v1; then break; fi
+  sleep 1
+done
+sleep 5
 mkdir -p proof
 adb exec-out screencap -p > proof/home.png
 adb shell dumpsys role > "$RUNNER_TEMP/roles"
 adb shell settings get secure assistant
-adb shell cmd package resolve-activity --brief -a android.intent.action.ASSIST
-adb shell am start -W -a android.intent.action.ASSIST
+adb shell input keyevent KEYCODE_ASSIST
 sleep 2
 adb shell dumpsys activity activities | grep -m1 'mResumedActivity\|topResumedActivity' || true
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
 sleep 2
-adb logcat -d -s Genie:W |tail -12
+adb logcat -d -s Genie:I AndroidRuntime:E | tail -24
+adb shell cat /proc/net/unix |grep genie.qa.v1 || true
 python3 android/lab/proof.py

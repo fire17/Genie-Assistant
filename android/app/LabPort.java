@@ -28,10 +28,11 @@ final class LabPort extends Thread {
     @Override public void run(){
         try{
             listener=new LocalServerSocket("genie.qa.v1");
+            android.util.Log.i("Genie","Emulator port ready");
             while(!done){
                 try(LocalSocket socket=listener.accept()){
                     int uid=socket.getPeerCredentials().getUid();
-                    if(uid!=2000 && uid!=0)continue;
+                    if(uid!=2000 && uid!=0){android.util.Log.w("Genie","Refused local client");continue;}
                     DataInputStream in=new DataInputStream(socket.getInputStream());
                     DataOutputStream out=new DataOutputStream(socket.getOutputStream());
                     pending.clear();client=socket;

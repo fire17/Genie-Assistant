@@ -22,7 +22,7 @@ public final class Genie extends Activity {
     private SpeechRecognizer recognizer;
     private LabPort lab;
     private boolean loaded, assist, foreground;
-    private final String asset = "file:///android_asset/index.html";
+    private final String asset = "https://appassets.androidplatform.net/index.html";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -45,14 +45,20 @@ public final class Genie extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 String url = req.getUrl().toString();
-                if (url.equals(asset) || url.startsWith("https://api.open-meteo.com/") ||
+                if (url.equals(asset) && req.isForMainFrame()) {
+                    try{return new WebResourceResponse("text/html","utf-8",getAssets().open("index.html"));}
+                    catch(IOException err){android.util.Log.e("Genie","Missing device UI");}
+                }
+                if (url.startsWith("https://api.open-meteo.com/") ||
                     url.startsWith("https://geocoding-api.open-meteo.com/")) return null;
                 return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
             }
             @Override public void onPageFinished(WebView view,String url) {
-                if (!asset.equals(url)) return;
+                if (!asset.equals(url) || loaded) return;
+                android.util.Log.i("Genie","Loaded, hardware="+Build.HARDWARE);
+                view.evaluateJavascript("typeof window.deviceEvent", r -> android.util.Log.i("Genie","Device adapter "+r));
                 loaded = true;
-                if (Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish")) {
+                if (Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") || Build.PRODUCT.startsWith("sdk_gphone")) {
                     lab = new LabPort(Genie.this::dispatch);
                     lab.start();
                 }
@@ -62,7 +68,8 @@ public final class Genie extends Activity {
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onConsoleMessage(ConsoleMessage msg) {
                 if (msg.messageLevel()==ConsoleMessage.MessageLevel.ERROR)
-                    android.util.Log.w("Genie","script error at line "+msg.lineNumber());
+                    android.util.Log.w("Genie","script error at line "+msg.lineNumber()+" "+
+                            (msg.message().matches(".*(SyntaxError|TypeError|ReferenceError|SecurityError).*")?msg.message().split(":",2)[0]:"runtime"));
                 return true;
             }
         });
