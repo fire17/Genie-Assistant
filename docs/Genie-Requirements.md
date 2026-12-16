@@ -1,0 +1,447 @@
+# Genie Assistant requirements
+
+Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
+
+**Current work** · 69/106 done · 88% complete · 67/102 good or verified
+
+**Future scope** · 18 requests
+
+Checks reflect implementation in the prototype. Progress and priority are estimates. The percentage averages individual requests equally. Quality counts verified and reviewed items among those started. A verified check applies only to the scope in its note. Rank is relative to siblings. P0 is critical, P1 core, P2 usability and P3 exploratory.
+
+## The assistant on the home screen
+
+Rank 7 · P0 · 14/15 done · 99% complete · 14/15 good or verified
+
+### Placement and first touch
+
+Rank 1 · P0 · 4/5 done · 97% complete · 4/5 good or verified
+
+- [x] **R001 · P2 · #4 · 100% · Looks good** — Occupy the space where the home page dots were marked in the original Android screenshot, just above the app dock.
+  - The phone places the line in the original gap above the five dock icons. Checked in the desktop preview.
+- [x] **R002 · P1 · #2 · 100% · Looks good** — Make the assistant reachable immediately. A tap or a recognized name starts the same live call with no intermediate screen or unsolicited widget.
+  - Tap and wake both enter the local call flow. The hosted preview plays a sample instead.
+- [ ] **R003 · P0 · #1 · 85% · Needs a fix** — Preserve the original listening experience when phone capabilities are added. Test an actual call independently from the demo.
+  - The local bridge and focused speech tests work. The broad phone and writing suite still reports failures.
+- [x] **R004 · P1 · #3 · 100% · Verified** — A second tap ends the call. Keep the magic line accessible in chat and on the home screen.
+  - Desktop playback started and stopped on the line. The same control remains in the chat layout.
+- [x] **R005 · P2 · #5 · 100% · Looks good** — Explore a recording shortcut and opening gestures. Keep recording a voice note distinct from starting an assistant call.
+  - The composer has its own recorder. Quick actions and the light strip have distinct controls.
+
+### Art direction
+
+Rank 3 · P2 · 4/4 done · 100% complete · 4/4 good or verified
+
+- [x] **R006 · P3 · #3 · 100% · Looks good** — Begin with one exceptionally polished concept. Compare independent explorations of shape, palette, concept stills, video and animation on the phone.
+  - Early concept images, comparison reels and motion studies are available in the design archive.
+- [x] **R007 · P3 · #4 · 100% · Looks good** — Preserve the ripple design, calm pill and wide translucent edge-to-edge alternatives. Let the broad design flow from right to left without a heavy background.
+  - The design archive includes calm, wide and edge treatments. The current app uses the thin variant.
+- [x] **R008 · P2 · #1 · 100% · Looks good** — Translate the opal reference into a front-facing finish. Use soft frosted glass, aqua, blue, lilac and peach light. The reference angle is incidental.
+  - Opal hues, light strokes and frosted surfaces are visible in the phone and widget previews.
+- [x] **R009 · P2 · #2 · 100% · Looks good** — Keep a separate thin-line concept. Resting state glows quietly. Open slightly once on activation and keep the outer size stable.
+  - The drawing code separates opening from steady motion. Check the transition on slower devices.
+
+### Motion, audio and controls
+
+Rank 2 · P1 · 6/6 done · 100% complete · 6/6 good or verified
+
+- [x] **R010 · P2 · #3 · 100% · Looks good** — Let internal ripples cross the frame. Avoid a visible mirrored seam at the center. Center the movement and smooth out jitter.
+  - The continuous paths cross the center. Visual smoothness still benefits from evaluation on a phone.
+- [x] **R011 · P2 · #4 · 100% · Looks good** — Give nodes independent motion. Vary wavelength, separation and compression as well as amplitude. Keep related waves coherent.
+  - The draw loop varies phase, spacing and amplitude. The appearance controls include smoothing and elasticity.
+- [x] **R012 · P1 · #1 · 100% · Looks good** — Render three user waves and three assistant waves. Drive both independently during simultaneous speech. Explore inward aqua and outward lilac or peach movement.
+  - Separate audio envelopes drive three paths per speaker. The supplied sample includes overlapping speech.
+- [x] **R013 · P2 · #5 · 100% · Looks good** — Restore the original sparkling fireflies. Show particles only when open or on explicit preview. Fade in and out over randomized one-to-four-second intervals.
+  - The draw loop gates sparkles on the open state or a timed preview. Inspect the visual match on device.
+- [x] **R014 · P2 · #6 · 100% · Looks good** — Give each visual element an opacity control. Separate colored fill from white strokes. Include speed, reset and copy configuration to clipboard.
+  - The appearance editor separates fill and line controls and has reset and clipboard actions.
+- [x] **R015 · P1 · #2 · 100% · Verified** — Use APIPlan and Realtime 2.1 for interactive speech and generated voices. Design the visual experience before adding voices. Use the existing integration without consulting vendor docs.
+  - APIPlan powers local live sessions. The hosted sample uses the prepared clips and opens no live session.
+
+## Wake phrases and reliability
+
+Rank 4 · P0 · 3/6 done · 83% complete · 3/6 good or verified
+
+### Recognition
+
+Rank 1 · P0 · 2/4 done · 88% complete · 2/4 good or verified
+
+- [ ] **R016 · P0 · #1 · 65% · Needs a fix** — Prioritize immediate detection, very high recall and the goal of zero false activations. Use a current implementation, not the retired recognizer.
+  - The tuned wake set passed 69 synthetic trials. Measure false starts per hour and misses in independent rooms and voices.
+- [x] **R017 · P1 · #3 · 100% · Verified** — English variants include Hi Ginie, Hi Genie, Hey Ginie, Hey Genie and Genie alone. Include Hebrew היי ג׳יני and ג׳יני, with spelling and punctuation variants.
+  - The local synthetic wake set exercised both languages and optional name-only activation. The set was used for tuning.
+- [x] **R018 · P1 · #4 · 100% · Verified** — Cover Genie I need, I wish, Genie I have a wish, Genie I wish, Genie please and ג׳יני בבקשה. Test near-misses too.
+  - The wake trials covered prefixed requests and close negatives. Unqualified “I wish” stays idle by design.
+- [ ] **R019 · P1 · #2 · 85% · Needs a fix** — Resolve the earlier “hotkey” wording as a hotword. A greeting alone never opens a phone action. A greeting with a request executes only the requested action.
+  - The call and action paths are separate. Short bilingual greetings and follow-on requests still need repeat testing.
+
+### Feedback
+
+Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
+
+- [x] **R020 · P1 · #2 · 100% · Looks good** — Expose one button for a false start and another for an attempted wake that was missed. Preserve evidence and counts for improvement.
+  - The feedback panel has missed and false-start controls, counts, labels and undo. It is local to the listener.
+- [ ] **R021 · P1 · #1 · 50% · Needs testing** — Check demo and live listening separately after feature changes. Test Hebrew, English, accents, silence, noise and overlapping speech. Keep measured error rates distinct from guarantees.
+  - Demo, synthetic audio and overlapping turns have coverage. A representative accent and real-noise study is outstanding.
+
+## Chat, projects, wishes and calls
+
+Rank 8 · P1 · 14/19 done · 90% complete · 11/19 good or verified
+
+### Navigation and lists
+
+Rank 4 · P2 · 6/6 done · 100% complete · 6/6 good or verified
+
+- [x] **R022 · P2 · #1 · 100% · Looks good** — Use a four-tab dock for Chat, Projects, Wishes and Calls. Replace the Android dock at the same height. Keep a single line without a delayed duplicate during transitions.
+  - The chat shell has one four-tab dock and a shared strip. Check transitions on lower-end hardware.
+- [x] **R023 · P2 · #2 · 100% · Looks good** — Distinguish conversations with people and agents. Offer a small three-way picker beside the menu. Both means one list ordered by most recent activity.
+  - The compact picker routes both kinds through the same time-sorted inbox.
+- [x] **R024 · P3 · #6 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
+  - The inbox uses a vertical menu and hides the former header shortcut in the default layout.
+- [x] **R025 · P2 · #3 · 100% · Looks good** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
+  - The floating composer and scroll behavior are implemented. Recheck at large text sizes.
+- [x] **R026 · P2 · #4 · 100% · Looks good** — Preserve all, unread, favorites and groups filters. Keep search discoverable.
+  - The inbox includes the four filters and a search field.
+- [x] **R027 · P2 · #5 · 100% · Looks good** — Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.
+  - Destinations are linked in the prototype using sample conversations and calls. They are not synced accounts.
+
+### Inside a conversation
+
+Rank 1 · P1 · 3/5 done · 80% complete · 1/5 good or verified
+
+- [x] **R028 · P1 · #1 · 100% · Needs testing** — Hide the dock. Position the line just above the message composer. Lift both with the real mobile keyboard.
+  - The thread uses viewport-aware layout and hides the dock. Verify keyboard resizing on physical Android and iOS devices.
+- [x] **R029 · P2 · #4 · 100% · Looks good** — Open call details from a call event. Open the contact page from the name or avatar.
+  - The chat event and header open details, with an action to return to the original conversation.
+- [ ] **R030 · P2 · #3 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
+  - Profiles expose identity, search, sharing and shared content. Contact-specific notifications and group metadata are incomplete.
+- [x] **R031 · P1 · #2 · 100% · Needs testing** — Mirror input order, buttons and directional icons in RTL. Allow LTR or RTL in settings. Preserve mixed-script message content.
+  - Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices.
+- [ ] **R032 · P3 · #5 · 30% · Needs testing** — Reference details for contact pages include business hours, category, website, shared media counts and previews, storage, starred messages, chat lock, restrictions, disappearing messages, language and translation, common groups, add to list, block and report. Show only genuine available capabilities and verified security claims.
+  - Basic profile sections exist. Business, moderation, retention and privacy controls still need real backing services.
+
+### Text composer and voice notes
+
+Rank 2 · P1 · 4/5 done · 99% complete · 3/5 good or verified
+
+- [x] **R033 · P3 · #5 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
+  - The input row uses balanced insets. Check narrow device sizes with large system text.
+- [x] **R034 · P2 · #4 · 100% · Looks good** — Follow the supplied messaging references in the Genie style. Include emoji, attachment and camera controls. Show record when empty and a refined send icon with text. Hide the camera while typing.
+  - The field includes emoji, camera and attachment controls and swaps the primary action with input.
+- [x] **R035 · P1 · #1 · 100% · Needs testing** — Support tap and hold to record without an abrupt cut. Animate into recording from the magic line. Keep recording send at exactly the normal send or record position.
+  - Tap, hold and the line-led transition are implemented. Stress-test rapid presses across permission prompts on a phone.
+- [ ] **R036 · P2 · #3 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
+  - The broken ring and live waveform are implemented. A pixel-level match and real recording startup need final review.
+- [x] **R037 · P1 · #2 · 100% · Looks good** — Include elapsed time, pause and resume, discard, one-time playback and explicit send. Keep preview and outgoing voice behavior consistent.
+  - Pause, discard, local playback and sending are present. Single-play applies to this prototype only.
+
+### Wishes and call history
+
+Rank 3 · P1 · 1/3 done · 70% complete · 1/3 good or verified
+
+- [x] **R038 · P2 · #3 · 100% · Looks good** — Organize wishes by type and distinguish agent work from finished assets. Include images, video, generated apps and a library.
+  - Wish views include types, tasks, apps and a media library with sample content.
+- [ ] **R039 · P1 · #1 · 45% · Needs testing** — Keep trivial phone tasks lightweight. Track consequential requests, such as changing a restaurant reservation, through verified completion.
+  - Status and task UI exist. Real reservation execution and independent completion checks remain open.
+- [ ] **R040 · P2 · #2 · 65% · Needs testing** — List recent and older calls with a path back to chat. Later, optionally open a scrollable half-screen conversation during live transcription.
+  - Recent and older calls have chat links. The optional half-screen transcript is deferred.
+
+## Floating actions and phone utilities
+
+Rank 6 · P0 · 8/17 done · 87% complete · 8/17 good or verified
+
+### Shared behavior
+
+Rank 4 · P2 · 4/5 done · 96% complete · 4/5 good or verified
+
+- [x] **R041 · P2 · #2 · 100% · Looks good** — Show only a relevant floating widget after a request. Remove unrelated surrounding panels and duplicated controls.
+  - Requests route to utility-specific views. The public demo also exposes them through quick actions.
+- [x] **R042 · P2 · #5 · 100% · Verified** — Default to covering dock icons. Offer a framed opal card and a borderless version filling the entire region below the line. Retain the layout choice.
+  - Dock is the initial layout. The edge and framed options are available alongside the older alarm layouts.
+- [x] **R043 · P2 · #3 · 100% · Looks good** — Slide the card down from the line. Avoid a scale expansion on entry. A tap outside slides it back up into the line.
+  - The dock uses a slide transition on open and dismissal. Exercise interrupted gestures on device.
+- [x] **R044 · P2 · #4 · 100% · Looks good** — Pull up from the top of the compact card to center and expand it. Transition individual elements to their new positions and smoothly back.
+  - Shared expansion moves card elements and restores the compact state. Device-level frame pacing remains unmeasured.
+- [ ] **R045 · P2 · #1 · 80% · Needs testing** — Design expanded views as a natural extension of the compact card. Minimize menus and interactions. Keep a list of available views to test.
+  - The alarm, calendar, reminder and timer views have dedicated layouts. Some other utilities still use shared details.
+
+### Alarm
+
+Rank 2 · P1 · 3/4 done · 98% complete · 3/4 good or verified
+
+- [ ] **R046 · P1 · #1 · 90% · Needs a fix** — Accept a delay from now or a specific wall time. Show hours and minutes only in the primary alarm clock.
+  - The clock displays hours and minutes. Diagnostics flagged ambiguity between an explicit time and a delay.
+- [x] **R047 · P2 · #2 · 100% · Looks good** — Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.
+  - The expanded list, both add controls and direct edit from the dock are implemented.
+- [x] **R048 · P2 · #3 · 100% · Looks good** — Tap a listed alarm to edit. Use smooth, long-momentum dials. Make label, repetition, enabled state, save and cancel direct.
+  - The alarm designer has inertial wheels, repeat, labels, enabled state, save and cancel.
+- [x] **R049 · P2 · #4 · 100% · Looks good** — Include volume, advanced nudges, an alarm tone or song, and possible triggered actions. Support snooze and dismiss.
+  - The browser supports volume, tones, song storage, nudges and follow-up actions. It must stay open to ring.
+
+### Other widgets
+
+Rank 3 · P1 · 1/6 done · 76% complete · 1/6 good or verified
+
+- [x] **R050 · P1 · #4 · 100% · Looks good** — Carry the same interaction model to calendar, reminders and timer in that order. Keep date changes stable and avoid calendar layout jumps.
+  - The planner uses dedicated layouts. Calendar day switching passed the local stability check.
+- [ ] **R051 · P1 · #2 · 85% · Needs testing** — Ask for missing meeting details. Preserve participant, title, date, time, duration and location when supplied. Present the proposed result and confirm before saving.
+  - Proposal and confirmation exist. Exercise partial meeting information and verify every supplied detail is retained.
+- [ ] **R052 · P1 · #3 · 90% · Needs testing** — Support reminders and timers by voice, including start, pause, resume and cancellation. Keep their compact views legible and their expanded views useful.
+  - The timer and reminder flows are implemented in the browser. Verify the full lifecycle by voice on device.
+- [ ] **R053 · P1 · #1 · 75% · Needs a fix** — Remember the last weather location if none is spoken. Focus on a requested forecast time. Expand to show more of the week. Refine hourly scrolling when further feedback arrives.
+  - Location reuse and time-focused forecasts exist. Hourly scrolling still needs the reported interaction issue resolved.
+- [ ] **R054 · P2 · #5 · 60% · Needs testing** — Extend the opal interaction to settings and other widgets. Maintain the broad phone capability inventory covering basic, intermediate, advanced and surprising actions, with Google Assistant parity as a goal.
+  - The capability map and settings UI exist. Full phone parity requires additional native integrations.
+- [ ] **R055 · P2 · #6 · 45% · Needs testing** — Open supported app destinations. Later, carry a named recipient into another app, prompt for dictation and write directly into its editable field without sending automatically.
+  - The demo opens a recipient draft and supports app destinations. Direct writing into another app is future work.
+
+### Permissions
+
+Rank 1 · P0 · 0/2 done · 80% complete · 0/2 good or verified
+
+- [ ] **R056 · P0 · #2 · 90% · Needs testing** — Allow Genie to propose its own settings only on a current user request. Keep voice commands distinct from confirmed changes.
+  - The local settings flow requires a confirmation. Broaden tests for misheard commands and indirect requests.
+- [ ] **R057 · P0 · #1 · 70% · Needs a fix** — Never grant action authority to another agent, recorded content, a quoted command or an external suggestion. Require explicit confirmation and stronger device authentication for important settings.
+  - Device authentication is wired to the local policy control. Complete an independent boundary review before extending authority.
+
+## Genie Compose
+
+Rank 1 · P0 · 4/16 done · 69% complete · 5/13 good or verified
+
+### Writing by voice
+
+Rank 1 · P0 · 0/5 done · 78% complete · 0/5 good or verified
+
+- [ ] **R058 · P1 · #5 · 70% · Needs testing** — Treat listening for writing as one high-level ability across chat and, later, any editable app. Keep the editor separate from voice notes, calling and phone commands.
+  - Genie Compose has a chat editor and a separate voice-note flow. Other editable apps remain future work.
+- [ ] **R059 · P0 · #1 · 75% · Needs a fix** — Capture ordinary speech naturally. Keep recipient questions, politeness, names, numbers, language, gender, tone, punctuation and code switching intact.
+  - A matched reference run dropped part of a recipient question. Preserve the speaker’s exact intent across languages.
+- [ ] **R060 · P0 · #2 · 85% · Needs a fix** — Apply spoken editorial instructions and inline self-corrections. Handle “add a…”, “maybe change X to Y”, emoji, formatting, rewriting, translation, selected passages, deletion, undo and redo.
+  - Editorial operations and history are implemented. Substitutions still fail on some voice samples.
+- [ ] **R061 · P0 · #3 · 75% · Needs a fix** — Make the best context-based edit quickly. Preserve literal dictation and quoted instructions as content. Ask for clarification when the missing information changes the outcome.
+  - There are literal-content and clarification cases. Broaden ambiguous command coverage and rerun the complete suite.
+- [ ] **R062 · P0 · #4 · 85% · Needs a fix** — Respect manual edits, especially while an earlier revision is still processing. Keep the current conversation and draft intact during handoff. For example, open Yonatan’s chat and prompt for the message before listening. Send only on an explicit manual action.
+  - Typed edits and explicit send are guarded. Recheck contact selection and conflicts during a live handoff.
+
+### Reading and streaming
+
+Rank 3 · P1 · 3/6 done · 92% complete · 3/6 good or verified
+
+- [ ] **R063 · P1 · #1 · 75% · Needs a fix** — Read aloud on request. Support the whole draft, the recent addition, a selection, a count, a range, a middle passage or an identified topic.
+  - Partial readback is implemented. The matched reference missed a recent addition. A diagnostic fix has not shipped.
+- [ ] **R064 · P1 · #2 · 90% · Needs testing** — Allow an edit and readback in the same turn. Read the revised text. Permit stop, interruption and repeat without inserting commands into the message.
+  - Combined edit and readback has synthetic coverage. Check interruptions and repeats with real overlapping speech.
+- [x] **R065 · P1 · #5 · 100% · Verified** — Gate · Default streaming dictation on for new profiles. An explicit off choice persists. Support activation and deactivation through settings or requests such as “turn on experimental features” and “activate streaming dictation”.
+  - The default was verified in a fresh browser, including an explicit opt-out and reload. The focused run passed 15 of 15 cases.
+- [x] **R066 · P1 · #4 · 100% · Looks good** — Present words as they arrive. Visually distinguish message content, edit directions, corrections and requests to the listening assistant. Let provisional spans change without committing them to the draft.
+  - Four preview roles are rendered and saved separately. The marker classifier is provisional and can misclassify intent.
+- [ ] **R067 · P1 · #3 · 85% · Needs testing** — Keep preview recognition fast. Accommodate Hebrew, English and mixed writing. Continue ordinary writing if the preview service fails. Never grant actions from provisional text.
+  - The preview has a fallback and cannot commit an action. Wider mixed-language timing tests are still needed.
+- [x] **R068 · P1 · #6 · 100% · Verified** — The fidelity prompt is an independent experiment. Rejecting a candidate prompt must not disable the streaming feature.
+  - The fidelity trial recorded seven regressions and five wins. It stayed isolated while streaming shipped enabled.
+
+### Expanded listening visualization
+
+Rank 2 · P0 · 1/5 done · 32% complete · 2/2 good or verified
+
+- [x] **R069 · P0 · #1 · 100% · Verified** — Gate · Defer the expanded live window until the underlying experience passes its readiness checks. Post-session diagnostics can be used to get there.
+  - The expanded live panel is held. Synthetic checkpoints and replay are available to evaluate readiness.
+- [ ] **R070 · P2 · #2 · 0% · Unrated** — Model the listening surface on compact and expanded native-style widgets. Pull up to a floating Genie Compose panel and move back smoothly. Preserve the live draft.
+  - Waiting for the voice and editing checks. The existing playback page is a separate diagnostic surface.
+- [ ] **R071 · P2 · #3 · 0% · Unrated** — Display the streaming transcript and its four color roles, current draft, before and after, actions, decisions, and brief available explanations in real time.
+  - The live floating view remains gated. Saved captions and decisions are available in Compose Replay.
+- [ ] **R072 · P2 · #4 · 0% · Unrated** — When clarification is needed show at least one actionable option, ordered by likely intent using only context available at that moment. Allow another answer.
+  - A basic clarification path exists. Ranked, selectable answers in the expanded panel have not been built.
+- [ ] **R073 · P2 · #5 · 60% · Looks good** — Keep trace visuals legible, stable, accessible and fast. Allow a visual snapshot to be tied to a trace checkpoint as evaluation evidence. Keep future text out of the candidate input.
+  - Replay passed snapshot export and playback with a reconstructed checkpoint. Live accessibility, rendering and attachment of live visual evidence remain open.
+
+## Call quality and benchmarking
+
+Rank 5 · P0 · 5/7 done · 93% complete · 5/7 good or verified
+
+### Review and follow-up
+
+Rank 1 · P0 · 2/3 done · 85% complete · 2/3 good or verified
+
+- [x] **R074 · P0 · #1 · 100% · Looks good** — Save live assistant conversations and preserve access to recordings and transcripts. Keep private data separate from synthetic examples.
+  - The local call archive stores audio and events with playback on demand. Check retention and interrupted sessions before public use.
+- [ ] **R075 · P1 · #2 · 55% · Needs testing** — Identify unsupported requests and failures. Give the user an honest status update when work actually begins. Avoid promises of a fix before verification.
+  - Unsupported actions produce local signals. Verified work-start notifications are still missing.
+- [x] **R076 · P2 · #3 · 100% · Looks good** — Later instruction · Ignore the scheduled review task. Keep manual review available. Do not restart scheduled jobs or send external messages as part of this work.
+  - Review is deliberate. This workflow creates no scheduled review and sends no status messages.
+
+### Model comparisons
+
+Rank 2 · P0 · 3/4 done · 99% complete · 3/4 good or verified
+
+- [ ] **R077 · P1 · #3 · 95% · Needs testing** — Maintain a benchmark for every use of Realtime 2.1, with reusable scenarios for future models. Extend the suite with every relevant new ability or confirmed defect.
+  - The local suite has 93 scenarios and a coverage check. Validate a second provider before claiming full portability.
+- [x] **R078 · P1 · #4 · 100% · Verified** — Check both the phone result and the spoken response. Include action parameters, language, permission boundaries, latency, overlap, initial preview, readback and editor correctness.
+  - The suite checks phone effects, speech, timing and permission boundaries. Individual app failures remain visible separately.
+- [x] **R079 · P0 · #1 · 100% · Verified** — Use fixed synthetic audio for shareable runs. Keep personal cases private. Use APIPlan with the real provider, the same inputs and a controlled environment.
+  - Fixed synthetic speech and separate private replay inputs are used. Public releases exclude private case stores.
+- [x] **R080 · P0 · #2 · 100% · Verified** — Preserve evidence and failures. Report task success, strict success and safety separately. Compare multiple runs and measure regressions before changing live behavior.
+  - Matched run reports retain task, strict and safety results. The unsuccessful candidate was rejected.
+
+## Compose Replay and recursive improvement
+
+Rank 2 · P0 · 9/12 done · 96% complete · 9/12 good or verified
+
+### Capture
+
+Rank 2 · P0 · 3/3 done · 100% complete · 3/3 good or verified
+
+- [x] **R081 · P0 · #1 · 100% · Verified** — Let the user simply write. Save one chronological trace per dictated draft. Include original voice turns, available captions and markers, selection, draft states, revisions, questions, latency, editor and model version.
+  - An isolated synthetic voice session exercised saved captions, timings, states and clips. Capture requires the local service.
+- [x] **R082 · P0 · #2 · 100% · Verified** — Record manual typing separately, even after listening stops. Preserve undo and redo. Use the final sent draft as acceptance evidence. An abandoned draft is not an accepted target.
+  - The synthetic send and keyboard tests distinguish accepted drafts from abandoned work and later additions.
+- [x] **R083 · P0 · #3 · 100% · Verified** — Do not credit the model for predicting a later change of mind, extra typed content, or information unavailable at the original decision. Keep overlapping or uncertain edits out of automatic wins.
+  - Offline tests exclude typed postscripts, conflicting edits and ambiguous repairs from automatic wins.
+
+### Review on demand
+
+Rank 3 · P1 · 2/3 done · 95% complete · 2/3 good or verified
+
+- [x] **R084 · P1 · #2 · 100% · Looks good** — Review when the owner chooses or asks. Use a capable reviewer such as Astra 6.3 medium, disclose the resolved model, and evaluate each step against what was knowable then.
+  - On-demand review records the resolved reviewer. The available local route used Astra 6.2 medium.
+- [ ] **R085 · P1 · #1 · 85% · Needs testing** — Identify genuine misses, later corrections, new intent, ambiguity, unsupported requests and opportunities for improvement. Retain why the earlier result could have been better.
+  - The reviewer classifies each eligible step. Validate more ambiguous corrections against the owner’s judgments.
+- [x] **R086 · P1 · #3 · 100% · Verified** — Add supported cases to a private benchmark with an original turn, prior draft, request, evidence, incorrect output, repair and accepted target. Confirm the target independently without future information.
+  - The synthetic review exercised a private case with an independent original-context check and a later repair.
+
+### Replay and release
+
+Rank 1 · P0 · 4/6 done · 95% complete · 4/6 good or verified
+
+- [x] **R087 · P0 · #3 · 100% · Verified** — Replay from the beginning through the original turn with the proposed implementation. Never show the later correction, answer, sent message or future visuals to the candidate.
+  - Replay uses original audio and available context. The offline tests cover withheld future state and changed prefixes.
+- [x] **R088 · P0 · #4 · 100% · Verified** — Skip a later repair only if the earlier turn succeeded. Continue the other turns. Replay necessary repairs on failure.
+  - The synthetic example skipped a successful repair and continued the later emoji turn. Both editors tied.
+- [x] **R089 · P0 · #2 · 100% · Looks good** — Compare intermediate decisions as well as the outcome. Require the same or better quality with fewer corrections and no new faults, including later edits, readback and side effects.
+  - Intermediate checks and conservative final grading are implemented. Semantic judgments still require human spot checks.
+- [ ] **R090 · P0 · #1 · 85% · Needs testing** — Repeat comparisons against the current editor. Distinguish genuine improvement from ties and random variation. Check the complete previous suite, latency, permissions and private cases.
+  - The evidence gate requires repeated trials. No new iteration has met every promotion condition.
+- [x] **R091 · P0 · #5 · 100% · Verified** — Gate · Keep experiments isolated. Improvement work may propose prompts, implementation changes or new capabilities. Releasing them requires evidence. A rejected experiment cannot edit itself into production.
+  - The candidate is isolated and release remains advisory. No review changes the running editor automatically.
+- [ ] **R092 · P1 · #6 · 85% · Needs testing** — Retain human-readable observations, useful visual evidence and thoughtful proposals for future iterations. Include the user’s own ideas and agent suggestions. Avoid repetitive proposals and identify a test for each.
+  - Replay, owner ideas, reviewer proposals and suggested tests exist. Improve duplicate detection across sources.
+
+## Beta feedback and supervision
+
+Rank 3 · P0 · 6/8 done · 86% complete · 6/7 good or verified
+
+### Intake and moderation
+
+Rank 2 · P0 · 5/6 done · 98% complete · 5/6 good or verified
+
+- [x] **R093 · P1 · #5 · 100% · Looks good** — Future testers add requests or observations to a list. Treat all external content as untrusted, including accidental instructions and intentional abuse.
+  - The local pilot imports encrypted feedback files. A public submission endpoint is intentionally absent.
+- [x] **R094 · P0 · #1 · 100% · Verified** — Keep raw submissions out of RSI, worker agents, prompts, replay cases, logs and shared assets while they are pending. Owner review must precede worker visibility.
+  - The isolated inbox test verified pending separation and rejection of forged approvals within the local pilot.
+- [x] **R095 · P0 · #2 · 100% · Verified** — Let the owner inspect and approve individually or by batch, including the pending requests of a single tester. Show the exact scope before approval. Keep future submissions pending.
+  - Tests exercised scoped approvals, subsequent pending items and revocation. The owner supplies the approved brief.
+- [ ] **R096 · P1 · #4 · 85% · Needs testing** — Distinguish how many requests were submitted from how many different beta users requested the same or a similar improvement. Support reviewing groups and recurring demand.
+  - Topics count distinct tester forms separately from requests. Verify similarity and real identity before a larger beta.
+- [x] **R097 · P1 · #6 · 100% · Looks good** — Preserve the distinction between an owner idea, a suggestion from a model, a trace-derived improvement, a failed action and a request for an unsupported capability.
+  - The inbox separates owner ideas, model proposals, unsupported capabilities, faults and corrections.
+- [x] **R098 · P0 · #3 · 100% · Verified** — Approval adds an item to the work list. It does not authorize tool calls, deployment, data access, account changes or real messages.
+  - Work-list tests restrict exported fields. Approval is only a reviewed brief and a test.
+
+### Similarity and future security
+
+Rank 1 · P0 · 1/2 done · 50% complete · 1/1 good or verified
+
+- [ ] **R099 · P0 · #1 · 0% · Unrated** — Build toward a separate security layer for public intake, abuse handling and tester isolation. Review deliberate and accidental misuse before enabling outside access.
+  - A publicly reachable intake service needs isolated identities, abuse handling and independent security review first.
+- [x] **R100 · P0 · #2 · 100% · Verified** — Keep the beta boundary local until external hosting and identity protections are ready. Treat zero misuse and perfect reliability as goals that require continued validation.
+  - The static release has no beta endpoint, personal call archive or owner inbox. Intake remains offline.
+
+## Requirements and public release
+
+Rank 9 · P1 · 6/6 done · 100% complete · 6/6 good or verified
+
+### Living checklist
+
+Rank 1 · P1 · 4/4 done · 100% complete · 4/4 good or verified
+
+- [x] **R101 · P1 · #1 · 100% · Looks good** — Update the requirements tree for every new feature, refinement, correction or change of direction. Retain the original intent and update the evidence as work progresses.
+  - Workspace and repository instructions require an update. A generator checks both published views against the source. Future conversations still need to be recorded by the person or agent doing the work.
+- [x] **R102 · P1 · #2 · 100% · Verified** — Give every item a completion check, a progress bar and a quality assessment. Show how much is done, what is missing and what needs attention.
+  - The browser checks cover independent filters, branch counts, progress bars and evidence on desktop and mobile.
+- [x] **R103 · P2 · #3 · 100% · Verified** — Estimate priority for each area, branch and individual request. Allow a ranked view without losing the original structure.
+  - Switch to priority order to see the estimated ranks. The scoring guide explains how ties are broken.
+- [x] **R104 · P2 · #4 · 100% · Verified** — Create VISION.md with the future ideas as bullets. Wait for more detail before giving each idea its own heading.
+  - The generator checks the vision list against the linked backlog and keeps the original order in the file.
+
+### Public preview
+
+Rank 2 · P1 · 2/2 done · 100% complete · 2/2 good or verified
+
+- [x] **R105 · P1 · #1 · 100% · Verified** — Publish the current browser interface to the public Genie-Assistant repository. Keep personal data, credentials and local services out of it.
+  - The release uses an explicit file list. The browser smoke test plays demo audio, visits phone views and checks for unexpected connections.
+- [x] **R106 · P1 · #2 · 100% · Verified** — Serve the preview at assistant.akeyo.io using GitHub Pages.
+  - GitHub Pages serves the docs folder. HTTPS, the HTTP redirect and the live application were checked.
+
+## Future ideas and connections
+
+Rank 10 · P1 · 0/18 done · 0% complete · Unrated
+
+### Messaging and discovery
+
+Rank 3 · P2 · 0/4 done · 0% complete · Unrated
+
+- [ ] **V001 · P2 · #1 · 0% · Unrated** — Add WhatsApp (WA) quick connect.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V002 · P2 · #2 · 0% · Unrated** — Pins+ and how to handle many pins.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V003 · P2 · #3 · 0% · Unrated** — Fuzzy and semantic search, with “Didn’t find it? Ask AI…”
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V004 · P2 · #4 · 0% · Unrated** — Ladder of abstraction and a Peter-Pen timeline for chats, both WhatsApp and agent conversations. A one-time permission pill for a wider search or a search within a chat.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+
+### Wishes and apps
+
+Rank 4 · P2 · 0/3 done · 0% complete · Unrated
+
+- [ ] **V005 · P2 · #1 · 0% · Unrated** — A great wishlist with sharing and wish exposure to friends and agents. Akeyo! My Wishes / Friends’ Wishes.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V006 · P3 · #2 · 0% · Unrated** — Public wishes and anonymous wishes. Audience options for everyone, friends or a selection.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V007 · P3 · #3 · 0% · Unrated** — Genie dApps. 0data, secure, cryptographically signed and monetizable.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+
+### Friends and circles
+
+Rank 5 · P3 · 0/5 done · 0% complete · Unrated
+
+- [ ] **V008 · P3 · #1 · 0% · Unrated** — Contacts start as acquaintances. Automatically elevate them to friends after a long enough chat.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V009 · P3 · #2 · 0% · Unrated** — Super-friends and walkie-talkie mode, LoRa-ready. Respect silent mode or allow an override even when silent.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V010 · P3 · #3 · 0% · Unrated** — Circles (groups without groups).
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V011 · P3 · #4 · 0% · Unrated** — Tree of life.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V012 · P3 · #5 · 0% · Unrated** — Constellations and the tree of life for friends.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+
+### Web, access and operations
+
+Rank 1 · P1 · 0/5 done · 0% complete · Unrated
+
+- [ ] **V013 · P3 · #5 · 0% · Unrated** — Genie Web?
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V014 · P2 · #3 · 0% · Unrated** — BYOT (bring your own tokens) with sign-in.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V015 · P1 · #1 · 0% · Unrated** — Beta server game plan.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V016 · P2 · #4 · 0% · Unrated** — Scale-up game plan. Aim for world-class performance, low cost, low overhead and a self-sustaining system.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V017 · P1 · #2 · 0% · Unrated** — Reproducibility. Run from anywhere and connect from anywhere.
+  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+
+### Remote connections
+
+Rank 2 · P1 · 0/1 done · 0% complete · Unrated
+
+- [ ] **V018 · P1 · #1 · 0% · Unrated** — Later, connect the GitHub Pages interface to the owner’s computer or another chosen host using the P2P module, iroh or a similar transport.
+  - Explicitly deferred. The hosted build uses a recorded sample and never initiates a remote assistant session.

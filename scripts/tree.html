@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10141e"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,"><title>Genie · Requirements</title>
+<style>
+:root{color-scheme:dark;--ink:#f2f5fc;--muted:#a4afc6;--sub:#c5cee1;--edge:#ffffff19;--mint:#8debdc;--violet:#c0b2ff;--amber:#ffcf94;--rose:#ff9eaf;--bg:#0d111b;--card:#161d2c;--bar:#303b50;--line:linear-gradient(105deg,#73e9de,#9dcdfa 58%,#c8b3ff);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 420px at 49% 0,#26335175,transparent),var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}a{color:inherit;text-decoration:none}button,select,input{font:inherit;color:inherit}button,summary,select{cursor:pointer}button{background:transparent;border:0}button:hover,a:hover,summary:hover{color:var(--mint)}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}button:disabled{opacity:.45}summary{display:flex;align-items:center;gap:10px;list-style:none}summary::-webkit-details-marker{display:none}svg{display:block;flex:none}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,3.4vw,48px);letter-spacing:-.047em;line-height:1.15}h2{letter-spacing:-.03em;font-size:23px;line-height:1.25}h3{font-size:16px;letter-spacing:-.01em}small{font-size:12px;color:var(--muted)}[hidden]{display:none!important}
+.shell{max-width:1540px;margin:auto;display:grid;grid-template-columns:246px minmax(0,1fr)}
+aside{border-right:1px solid var(--edge);background:#0c111ba8;min-width:0}
+.rail{position:sticky;top:0;max-height:100dvh;overflow:auto;padding:32px 17px 22px;scrollbar-width:thin}
+.brand{font-size:23px;font-weight:700;letter-spacing:-.04em;display:flex;align-items:center;gap:10px;padding:0 11px}
+.eyebrow{font-size:11px;color:var(--muted);font-weight:650;letter-spacing:.14em;text-transform:uppercase}
+.rail .eyebrow{display:block;margin:37px 11px 15px}
+nav a{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:10px 11px 12px;margin:4px 0;color:var(--sub);border-radius:10px;font-size:14px;font-weight:500}
+nav a:hover,nav a.active{background:#94d6eb10;color:var(--ink)}nav a.active{color:var(--mint)}
+nav small{font-size:11.5px}nav progress{grid-column:1/-1;height:3px}
+.resources{display:grid;gap:13px;border-top:1px solid var(--edge);padding:20px 10px 0;margin-top:25px;font-size:13px;color:var(--sub)}
+.resources a{display:flex;justify-content:space-between}.resources a:after{content:'↗';color:var(--muted)}
+main{padding:36px clamp(24px,3vw,54px) 120px;min-width:0}.heading,.between,.subhead,.actions,.legend,.search{display:flex;align-items:center}
+.between,.subhead,.heading{justify-content:space-between;gap:12px}.heading{align-items:flex-end;margin:9px 0 10px}.subhead{font-size:13px;color:var(--muted);flex-wrap:wrap}
+header p{font-size:14px;color:var(--muted)}.scope{display:flex;background:#0c101c;border:1px solid var(--edge);padding:4px;border-radius:13px;flex:none}
+.scope button{border-radius:9px;padding:7px 13px;color:var(--muted);font-size:13px;font-weight:600;white-space:nowrap}
+.scope [aria-pressed=true]{color:var(--ink);background:#283246;box-shadow:0 1px 7px #0004}
+.guide{margin:12px 0;color:var(--sub);font-size:14px}
+.guide summary{font-size:13px;color:var(--mint);width:fit-content}.guide p{margin:9px 0}.guide[open]{border-inline-start:2px solid #8debdc70;padding-inline-start:16px}
+.metrics{display:grid;grid-template-columns:1.08fr repeat(4,1fr);gap:10px;margin:25px 0 14px}
+.metric{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid var(--edge);border-radius:17px;background:#171e2dc4;padding:17px 16px;gap:5px;min-width:0}
+.metric:first-child{background:linear-gradient(135deg,#183444,#202942 80%)}.metric[aria-pressed=true]{border-color:#8debdca8;box-shadow:inset 0 0 0 1px #8debdc20}
+.metric:hover{background-color:#222b3e}.metric span{color:var(--sub);font-weight:500;font-size:13px;display:flex;align-items:center;gap:7px}.metric span:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.metric:first-child span:before{display:none}.metric strong{font-size:clamp(26px,2.7vw,38px);letter-spacing:-.04em;line-height:1.28;color:var(--ink)}
+.metric strong i{font-weight:400;font-size:.49em;color:var(--muted);letter-spacing:-.01em;font-style:normal}.metric progress{margin:8px 0 4px;height:6px}
+progress{height:5px;border:0;border-radius:9px;display:block;width:100%;background:var(--bar);appearance:none;overflow:hidden;accent-color:var(--mint)}
+progress::-webkit-progress-bar{background:var(--bar)}progress::-webkit-progress-value{background:var(--line);border-radius:8px}progress::-moz-progress-bar{background:var(--line);border-radius:8px}
+.qualityLine{display:flex;align-items:center;gap:15px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:24px}
+.mix{display:flex;gap:3px;overflow:hidden;border-radius:10px;flex:1;min-width:80px;max-width:240px;height:6px}.mix i{background:var(--c);border-radius:2px}.qualityLine b{color:var(--ink)}
+.qualityLine button{margin-left:auto;color:var(--mint);font-size:13px;padding:4px 0}
+.actions{display:grid;grid-template-columns:minmax(180px,1fr) auto auto auto;gap:9px}
+.search,select,.outline{background:#151c2a;border:1px solid #ffffff21;border-radius:11px;min-width:0;padding:10px 13px;line-height:21px;font-size:14px;color:var(--sub);height:44px}
+.search{gap:9px;background:#0e1421}.search input{background:none;border:0;outline:none;width:100%;min-width:0;color:var(--ink);padding:0}.search input::placeholder{color:#929fb8}.search:focus-within{border-color:var(--mint)}.search svg{color:var(--muted)}
+select{padding-right:7px}.subhead{margin:14px 0 24px}.subhead button{padding:5px 1px;margin-left:14px;color:var(--sub)}.subhead button:hover{color:var(--mint)}
+.group{margin:0 0 40px;scroll-margin-top:16px}.group>.between{margin-bottom:14px}.groupName{display:flex;align-items:center;gap:12px}
+.number{display:grid;place-items:center;flex:none;border-radius:11px;background:#80dbef10;color:#91e1ed;font-size:14px;font-weight:650;height:38px;width:38px}
+.group small{display:block;margin-top:4px}.groupMeter{width:165px;text-align:right;flex:none}.groupMeter progress{height:6px;margin-top:7px}.groupMeter strong{font-size:14px}.groupMeter span{font-size:12px;color:var(--muted)}
+.branch{background:var(--card);border:1px solid #a1b5de20;overflow:hidden;border-radius:17px;margin:11px 0;scroll-margin-top:12px}
+.branch>summary{padding:16px 19px;background:#b3ccff06;gap:11px}.branch h3{flex:1}
+.chevron{width:7px;height:7px;border-top:1.7px solid currentColor;border-right:1.7px solid currentColor;transform:rotate(45deg);color:var(--muted);flex:none;margin:0 4px 0 0;transition:transform .15s}.branch[open]>summary>.chevron,.row[open]>summary>.chevron,.guide[open]>summary>.chevron{transform:rotate(135deg)}
+.rank{font-size:12px;font-weight:500;white-space:nowrap;color:#acbad3}.rank b{color:var(--sub);font-weight:600}.rank.p0 b{color:var(--amber)}
+.meter{display:flex;align-items:center;gap:9px;min-width:0;font-size:12.5px;color:var(--sub)}.meter progress{min-width:0;flex:1}.meter span{flex:none;min-width:35px;text-align:right;white-space:nowrap}
+.branch>summary .meter{width:120px}.branch>summary small{margin:0;font-size:12px}
+.row{border-top:1px solid var(--edge);scroll-margin-top:12px}.row>summary{display:grid;grid-template-columns:19px minmax(0,1fr) 72px minmax(80px,110px) 111px 10px;padding:17px 18px;column-gap:14px;color:#dce3f2;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}
+.row>summary:hover,.row[open]{background:#8fa6ff08}.row[open]>summary,.row>summary:hover{color:white}
+.check{width:18px;height:18px;border-radius:6px;display:grid;place-items:center;border:1.4px solid #8190ab;align-self:start;margin-top:2px}
+.check.done{background:#78daca1a;border-color:#76d9cba6;color:var(--mint)}
+.check.partial{border-color:#c2b5ff8c;background:#aca6ff0a}.check.partial:before{content:'';height:2px;width:8px;background:var(--violet);border-radius:3px}
+.q{display:inline-flex;gap:6px;align-items:center;justify-content:flex-start;color:var(--c);font-size:12px;font-weight:550;border-radius:8px;padding:5px 8px;background:color-mix(in srgb,var(--c) 8%,transparent);white-space:nowrap;width:fit-content}
+.q:before{content:'';display:inline-block;height:6px;width:6px;background:var(--c);border-radius:50%}
+.verified{--c:var(--mint)}.good{--c:#a4cdff}.test{--c:var(--amber)}.issue{--c:var(--rose)}.unrated{--c:#a5b3cb}
+.note{margin:0 28px 19px 52px;border-left:2px solid var(--c);padding:1px 14px;color:#becbe3;font-size:14px;max-width:840px}.note b{font-size:12px;color:var(--c);display:block;margin-bottom:4px}
+.note a{display:inline-block;margin-top:8px;color:var(--mint);font-size:12px}.row:target,.branch:target{box-shadow:inset 0 0 0 1px var(--mint)}
+#empty{text-align:center;padding:52px 0;color:var(--sub)}#empty button{display:block;margin:14px auto}.footer{color:var(--muted);font-size:13px;border-top:1px solid var(--edge);padding-top:20px}.footer a{color:var(--mint)}.footer a+a{margin-left:16px}
+@media(max-width:1210px){.shell{grid-template-columns:207px minmax(0,1fr)}.rail{padding-inline:9px}nav a{font-size:13px}.row>summary{grid-template-columns:18px minmax(0,1fr) 66px 87px 104px 9px;column-gap:10px}.metric{padding:14px 12px}.branch>summary .meter{width:98px}.heading{align-items:flex-start;flex-wrap:wrap}}
+@media(max-width:1030px){.shell{display:block}.rail{padding:18px 22px 0}.brand{padding:0}.rail .eyebrow,.resources{display:none}nav{display:flex;gap:12px;overflow:auto;scrollbar-width:thin;margin-top:12px}nav a{min-width:max-content;grid-template-columns:auto auto;column-gap:10px;padding:5px 6px;margin:0 0 8px}aside{border-right:0;border-bottom:1px solid var(--edge)}main{padding-top:18px}.actions{grid-template-columns:minmax(150px,1fr) auto auto auto}.group{scroll-margin-top:15px}}
+@media(max-width:800px){.metrics{gap:6px}.metric{padding:13px 10px}.metric span{font-size:12px}.row>summary{grid-template-columns:19px auto minmax(65px,1fr) auto 12px;row-gap:10px}.row .words{grid-column:2/-2}.row .chevron{grid-row:1;grid-column:-2}.row .rank{grid-column:2}.branch>summary{flex-wrap:wrap;padding:13px 15px;gap:7px 12px}.branch h3{min-width:55%}.branch>summary small{order:3;flex:1;margin-left:23px}.branch>summary .meter{order:4;width:124px}.branch>summary>.rank{order:2}.actions{grid-template-columns:repeat(3,minmax(0,1fr))}.search{grid-column:1/-1}.qualityLine{gap:10px}.qualityLine button{margin:0}.groupName{gap:9px}.heading{gap:16px}.groupMeter{width:100px}.row .meter{max-width:160px}}
+@media(max-width:660px){main{padding:17px 14px 80px}.rail{padding:14px 14px 0}.brand{font-size:20px}.metrics{grid-template-columns:repeat(2,1fr);gap:8px;margin:18px 0 14px}.metric{border-radius:13px;padding:12px 13px;gap:1px}.metric:first-child{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:13px}.metric:first-child strong{grid-column:3;grid-row:1;font-size:24px}.metric:first-child progress{grid-column:2;grid-row:1}.metric span{font-size:13px}.metric small{font-size:11.5px}.scope{width:100%}.scope button{flex:1;padding:7px 5px}.qualityLine .mix{order:-1;min-width:100%}.qualityLine{font-size:12px;margin-bottom:16px}.qualityLine button{display:none}.guide summary{padding:4px 0}.group>.between{display:block}.groupMeter{display:flex;width:100%;align-items:center;gap:8px;margin-top:10px}.groupMeter progress{margin:0;height:4px}.groupMeter strong,.groupMeter span{white-space:nowrap}h2{font-size:19px}.group small{font-size:11.5px}.group .number{display:none}.between>.eyebrow{font-size:10px}.actions{gap:5px;grid-template-columns:1.16fr .99fr 1fr}.actions select{font-size:12px;padding:8px 3px}.search input{font-size:16px}.row>summary{grid-template-columns:17px 60px minmax(55px,1fr) auto 8px;padding:14px 12px;gap:10px 7px;font-size:14px}.row .rank{font-size:11.5px}.row .q{font-size:11.5px;padding:4px 6px}.row .meter{gap:4px}.row .meter span{min-width:31px;font-size:11px}.note{margin:0 13px 14px 36px}.subhead{margin:8px 0 16px;gap:2px;font-size:12px}.subhead button{margin-left:8px}.branch>summary{gap:8px;padding:13px 11px}.branch h3{font-size:15px}.branch>summary small{margin-left:18px;font-size:11px}.branch>summary .meter{width:90px}.footer a{display:inline-block;margin-bottom:10px}}
+@media(max-width:385px){.row>summary{grid-template-columns:17px 57px minmax(58px,1fr) auto 2px}.row .chevron{margin-right:3px}.row .q{grid-column:4/-1}.subhead{font-size:11px}.row .q:before{display:none}.branch>summary .meter{width:75px}.scope button{font-size:12px}.group small{font-size:11px}}
+@media(max-width:800px){
+.branch>summary{display:grid;grid-template-columns:11px minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center}
+.branch>summary .chevron{grid-area:1/1}.branch>summary h3{grid-area:1/2;min-width:0}
+.branch>summary>.rank{grid-area:1/3;justify-self:end}.branch>summary small{grid-area:2/2;white-space:nowrap;margin:0}
+.branch>summary .meter{grid-area:2/3;justify-self:end}
+.row .chevron{align-self:start;margin-top:6px}.row .rank{white-space:nowrap}
+}
+@media(max-width:450px){
+.branch>summary .meter{width:98px}.qualityLine{gap:6px 12px}.qualityLine button{display:block;margin-left:auto;font-size:12px}.metric small{font-size:11px}
+}
+@media(max-width:365px){.branch>summary .meter{width:75px;gap:2px}.branch>summary small{font-size:10.5px}.metric small{font-size:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.shell{display:block}aside,.actions,.scope,.subhead,.guide,.qualityLine button{display:none}body{background:white}*{color:black!important;background:transparent!important}main{padding:0}.row{break-inside:avoid;border-top:1px solid #aaa}.metric{padding:0}.branch{overflow:visible}.check.done{border:1px solid black}}
+</style></head><body>
+<div class="shell"><aside><div class="rail">
+<a class="brand" href="#top"><svg width="44" height="28" viewBox="0 0 50 30" fill="none" aria-hidden="true"><defs><linearGradient id="opal"><stop stop-color="#66ffef"/><stop offset=".5" stop-color="#a1bcff"/><stop offset="1" stop-color="#fface1"/></linearGradient></defs><g stroke="url(#opal)" stroke-linecap="round" stroke-width="2.4"><path d="M2 15C10 15 10 3 17 3S27 27 36 27S42 15 48 15"/><path opacity=".8" d="M2 15C10 15 12 22 18 22S28 8 35 8S42 15 48 15"/></g></svg>Genie</a>
+<span class="eyebrow">Product areas</span><nav aria-label="Areas"></nav>
+<div class="resources"></div></div></aside>
+<main id="top"><header>
+<div class="between"><div class="eyebrow">Product tracker</div><small id="date"></small></div>
+<div class="heading"><h1>Requirements</h1><div class="scope" role="group" aria-label="Scope">
+<button data-scope="current">Current</button><button data-scope="future">Future</button><button data-scope="all">All</button>
+</div></div>
+<p>Tracks the full prototype, including features that need the local app. Select any request to see the evidence and remaining work.</p>
+<div class="metrics" role="group" aria-label="Filter requests by status"></div>
+<div class="qualityLine"></div>
+<details class="guide"><summary><i class="chevron"></i>How to read these estimates</summary>
+<p><b>Delivery.</b> A check means all requested behavior is implemented within the scope in its note. A dash means partial progress. An empty box means work hasn’t started. Each item has equal weight. Group percentages average their items and round to the nearest whole number. Completed counts use exact checks. Estimates reflect the last review.</p>
+<p><b>Quality.</b> Verified means a relevant check passed. Looks good means an implementation review was encouraging. Needs testing means evidence is missing. Needs a fix means a specific gap is known. Unstarted items are unrated. Good+ counts Verified and Looks good among started items. Attention combines issues and test gaps, including completed work.</p>
+<p><b>Priority.</b> P0 protects users or blocks readiness, P1 covers core functionality, P2 improves usability and P3 is exploratory. # is the estimated rank among siblings. Areas are ranked by product impact. Branches and items sort by highest priority, unresolved work, then quality risk, with original order breaking ties.</p>
+<p><b>Scope.</b> Current includes delivered, partial and gated product work. Future covers ideas saved for later. Select All to combine them. The overview reflects the selected scope. Filters change matching rows, while group totals stay fixed.</p></details>
+</header>
+<div class="actions"><label class="search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="find" type="search" placeholder="Search requests, notes or IDs" aria-label="Search requests in English or Hebrew"></label>
+<select id="quality" aria-label="Quality"><option value="">All quality</option><option value="goodPlus">Good+</option><option value="verified">Verified</option><option value="good">Looks good</option><option value="test">Needs testing</option><option value="issue">Needs a fix</option><option value="unrated">Unrated</option></select>
+<select id="priority" aria-label="Priority"><option value="">All priorities</option><option value="0">P0 · Critical</option><option value="1">P1 · Core</option><option value="2">P2 · Usability</option><option value="3">P3 · Explore</option></select>
+<select id="sort" aria-label="Order"><option value="original">Tree order</option><option value="priority">Priority first</option></select></div>
+<div class="subhead"><output aria-live="polite"></output><div><button id="reset">Reset</button><button id="expand">Expand all</button><button id="collapse">Collapse all</button></div></div>
+<article></article><div id="empty" hidden>No matching requests in this scope.<button class="outline">Clear all filters</button></div>
+<div class="footer"></div>
+</main></div>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+const $=q=>document.querySelector(q),all=q=>Array.from(document.querySelectorAll(q));
+const {areas,reviewed,labels}=JSON.parse($('#data').textContent),rows=a=>a.branches.flatMap(b=>b.items);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const state=i=>i.progress===100?'done':i.progress?'partial':'todo';
+const positive=i=>['good','verified'].includes(i.quality),attention=i=>['issue','test'].includes(i.quality);
+const sum=x=>({n:x.length,done:x.filter(i=>i.progress===100).length,started:x.filter(i=>i.progress>0).length,
+  yes:x.filter(positive).length,bugs:x.filter(i=>i.quality==='issue').length,tests:x.filter(i=>i.quality==='test').length,
+  verified:x.filter(i=>i.quality==='verified').length,pct:Math.round(x.reduce((s,i)=>s+i.progress,0)/x.length)});
+const bar=(p,id)=>'<progress aria-label="'+id+' completion" value="'+p+'" max="100">'+p+'%</progress>';
+const meter=(p,id)=>'<div class="meter">'+bar(p,id)+'<span>'+p+'%</span></div>';
+const rank=x=>'<span class="rank p'+x.priority+'" title="Priority and rank within parent"><b>P'+x.priority+'</b> · #'+x.rank+'</span>';
+const rating=m=>m.started?m.yes+'/'+m.started+' good+':'Unrated';
+const check='<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 3.1 3.2L13 4.7"/></svg>';
+let scope='current',filter='all';
+const resources='<a href="https://assistant.akeyo.io/">Phone preview</a><a href="https://github.com/fire17/Genie-Assistant/blob/main/VISION.md">Vision</a><a href="./Genie-Requirements.md">Markdown checklist</a><a href="https://github.com/fire17/Genie-Assistant">GitHub</a>';
+$('.resources').innerHTML=$('.footer').innerHTML=resources;
+$('#date').textContent='Reviewed '+new Date(reviewed+'T12:00Z').toLocaleDateString('en-GB',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'});
+const scopes={current:areas.filter(a=>a.scope==='current'),future:areas.filter(a=>a.scope==='future'),all:areas};
+const order=x=>$('#sort').value==='priority'?[...x].sort((a,b)=>a.rank-b.rank):x;
+const label={done:'Done',partial:'In progress',todo:'Not started'};
+for(const b of all('[data-scope]')){
+ const k=b.dataset.scope;b.textContent+=' '+scopes[k].flatMap(rows).length;
+ b.onclick=()=>{scope=k;reset(false)}
+}
+function overview(){
+ const list=scopes[scope].flatMap(rows),m=sum(list);
+ for(const b of all('[data-scope]'))b.setAttribute('aria-pressed',b.dataset.scope===scope);
+ const cards=[['all','Completion',m.pct+'%',bar(m.pct,'Overall'),'mint'],['done','Done',m.done+'<i> / '+m.n+'</i>','Implemented','mint'],['partial','In progress',m.started-m.done,'Partly built','violet'],['todo','Not started',m.n-m.started,'Open requests','muted'],['attention','Attention',m.bugs+m.tests,m.bugs+' issues · '+m.tests+' to test','rose']];
+ $('.metrics').innerHTML=cards.map(([key,name,value,sub,c])=>'<button class="metric" data-filter="'+key+'" style="--accent:var(--'+c+')" aria-pressed="'+(filter===key)+'"><span>'+name+'</span><strong>'+value+'</strong>'+(key==='all'?sub:'<small>'+sub+'</small>')+'</button>').join('');
+ const mix=Object.keys(labels).map(k=>{const n=list.filter(i=>i.quality===k).length;return n?'<i class="'+k+'" style="flex:'+n+'" title="'+labels[k]+' · '+n+'"></i>':''}).join('');
+ $('.qualityLine').innerHTML='<div class="mix" aria-hidden="true">'+mix+'</div>'+(m.started?'<span><b>'+m.yes+' of '+m.started+'</b> started items look good or passed checks</span><span>'+m.verified+' verified</span>':'<span>Quality will be assessed when implementation starts.</span>')+'<button id="notes">Show all notes</button>';
+ $('#notes').onclick=()=>{const show=$('#notes').textContent.startsWith('Show');all('.row').forEach(d=>d.open=show);if(show)all('.branch').forEach(d=>d.open=true);$('#notes').textContent=show?'Hide all notes':'Show all notes'};
+ all('[data-filter]').forEach(b=>b.onclick=()=>{
+  filter=filter===b.dataset.filter?'all':b.dataset.filter;$('#quality').value='';
+  all('[data-filter]').forEach(v=>v.setAttribute('aria-pressed',v.dataset.filter===filter));render()
+ })
+}
+function item(i){
+ const s=state(i);
+ return '<details class="row" id="'+i.id+'"><summary><span role="img" aria-label="'+label[s]+'" title="'+label[s]+'" class="check '+s+'">'+(s==='done'?check:'')+'</span><span class="words" dir="auto">'+esc(i.request)+'</span>'+rank(i)+meter(i.progress,i.id)+'<span class="q '+i.quality+'">'+labels[i.quality]+'</span><i class="chevron"></i></summary><div class="note '+i.quality+'"><b>'+i.id+' · '+label[s]+'</b><span dir="auto">'+esc(i.note)+'</span><br><a href="#'+i.id+'">Link to this request ↗</a></div></details>'
+}
+function render(){
+ const q=$('#find').value.trim().toLowerCase().split(/\s+/),p=$('#priority').value,k=$('#quality').value;
+ let count=0,tree='',nav='';
+ for(const a of order(scopes[scope])){
+  const m=sum(rows(a));let inside='';
+  for(const b of order(a.branches)){
+   const items=order(b.items).filter(i=>{
+    const haystack=[a.name,a.short,b.name,i.id,i.request,i.note,'P'+i.priority,labels[i.quality]].join(' ').toLowerCase();
+    return (filter==='all'||(filter==='attention'?attention(i):filter===state(i)))&&(!k||(k==='goodPlus'?positive(i):k===i.quality))&&(!p||String(i.priority)===p)&&q.every(term=>haystack.includes(term))
+   });
+   if(!items.length)continue;
+   count+=items.length;
+   const s=sum(b.items);
+   inside+='<details class="branch" id="'+b.id+'" open><summary><i class="chevron"></i><h3>'+esc(b.name)+'</h3><small>'+s.done+'/'+s.n+' done · '+rating(s)+'</small>'+rank(b)+meter(s.pct,b.id)+'</summary>'+items.map(item).join('')+'</details>'
+  }
+  if(!inside)continue;
+  nav+='<a href="#'+a.id+'"><span>'+esc(a.short)+'</span><small>'+m.pct+'%</small>'+bar(m.pct,a.id+' navigator')+'</a>';
+  tree+='<section id="'+a.id+'" class="group"><div class="between"><div class="groupName"><div class="number">'+a.id.slice(1)+'</div><div><h2>'+esc(a.name)+'</h2><small>'+rank(a)+' &nbsp;·&nbsp; '+rating(m)+' &nbsp;·&nbsp; '+(m.bugs+m.tests)+(m.bugs+m.tests===1?' needs':' need')+' attention</small></div></div><div class="groupMeter"><strong>'+m.pct+'% </strong><span> · '+m.done+'/'+m.n+' done</span>'+bar(m.pct,a.id)+'</div></div>'+inside+'</section>'
+ }
+ $('article').innerHTML=tree;$('nav').innerHTML=nav;
+ $('output').textContent=count+' / '+scopes[scope].flatMap(rows).length+' requests';
+ $('#empty').hidden=count!==0;$('#notes').textContent='Show all notes';
+ for(const btn of [$('#expand'),$('#collapse'),$('#notes')])btn.disabled=!count;
+ active()
+}
+function active(){
+ const seen=all('.group').filter(x=>x.getBoundingClientRect().top<=innerHeight*.34);
+ const id=(seen.at(-1)||$('.group'))?.id;
+ all('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+id))
+}
+function reset(allScopes=true){
+ if(allScopes)scope='all';
+ filter='all';for(const el of all('.actions select'))el.selectedIndex=0;
+ $('#find').value='';overview();render()
+}
+$('#reset').onclick=()=>reset(false);$('#empty button').onclick=()=>reset(true);
+$('#expand').onclick=()=>all('.branch').forEach(d=>d.open=true);
+$('#collapse').onclick=()=>all('.branch').forEach(d=>d.open=false);
+$('#find').oninput=render;all('.actions select').forEach(el=>el.onchange=render);
+let waiting=false;
+addEventListener('scroll',()=>{if(!waiting)requestAnimationFrame(()=>{waiting=false;active()});waiting=true},{passive:true});
+function deepLink(){
+ const id=location.hash.slice(1);if(!id)return;
+ const group=areas.find(a=>a.id===id||a.branches.some(b=>b.id===id||b.items.some(i=>i.id===id)));
+ if(!group)return;
+ if(!document.getElementById(id)){scope=group.scope;reset(false)}
+ const target=document.getElementById(id);if(!target)return;
+ const container=target.closest('.branch');if(container)container.open=true;
+ if(target.matches('.row'))target.open=true;
+ target.scrollIntoView({block:'start'})
+}
+overview();render();deepLink();addEventListener('hashchange',deepLink);
+</script></body></html>

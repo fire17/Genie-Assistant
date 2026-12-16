@@ -1,0 +1,17 @@
+name: Check requirements and Pages preview
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify vision, ranks, checklist and dashboard
+        run: python3 scripts/requirements.py --check
+      - name: Rebuild static phone from public sources
+        run: |
+          node src/chat/build.cjs
+          git diff --exit-code --stat docs

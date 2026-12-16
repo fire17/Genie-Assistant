@@ -16,3 +16,16 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```
 
 Open [localhost](http://127.0.0.1:8080). GitHub Pages serves the same `docs/` directory from `main`. The [Heebo font license](src/heebo/LICENSE) covers the embedded font files.
+
+## Maintain the tracker
+
+[The product tree](docs/Genie-Requirements.md) covers the full prototype, including local features. Use the Current, Future and All filters to separate committed work from the wishlist. Click a request to see the assessment. “Done” is an implementation judgment, and the quality label records the available evidence.
+
+For each request, update the [source](requirements.json) using the [maintenance rules](AGENTS.md). Regenerate and verify both views before publishing.
+
+```sh
+python3 scripts/requirements.py
+python3 scripts/requirements.py --check
+```
+
+The repository check detects stale generated views, duplicate IDs, invalid progress values and mismatches between the vision bullets and the backlog.

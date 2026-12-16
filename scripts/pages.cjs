@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path');
 module.exports=function pages(html) {
  function patch(from,to){
-   if(!html.match(typeof from==='string'?/.*/:from)||typeof from==='string'&&!html.includes(from))throw Error('Missing Pages hook '+from);
+   if(typeof from==='string' ? !html.includes(from) : !from.test(html))throw Error('Missing Pages hook '+from);
    html=html.replace(from,()=>to)
  }
  patch('<head>',`<head>
@@ -24,17 +24,29 @@ module.exports=function pages(html) {
  patch('פתיחת שיחה חיה עם ג׳יני','ניגון שיחה לדוגמה');
  patch(":'APIPlan · Realtime 2.1';wakeUI()",":'Genie · Demo';wakeUI()");
  patch("toggle('live',e.detail?","toggle('demo',e.detail?");
- patch('function enableDictation(){',"function enableDictation(){return phoneToast('הכתבה חיה זמינה בגרסה המחוברת למחשב');");
- patch("if(kind==='live'&&location.protocol==='file:')return stop('local');","if(kind==='live')return phoneToast('שיחה חיה זמינה בגרסה המחוברת למחשב');");
- patch("if(location.protocol==='file:')return stop('local');","return stop('local');");
- patch("if(pushing||!syncPending||location.protocol==='file:')return;","return;");
- patch("if(posting||!queue.length)return;","return;");
- patch("if(location.protocol==='file:'||!['all','agents'].includes(callAudience))return;","return;");
- patch("fetch('/genie-policy',{cache:'no-store'})","Promise.reject(new Error('Offline preview'))");
+ // Leave no loopback sockets, archive access or remote control paths in Pages.
+ patch(/^function enableDictation\(\)\{[\s\S]*?^\}/m,"function enableDictation(){phoneToast('הכתבה חיה זמינה בגרסה המחוברת למחשב')}");
+ patch(/^async function toggle\(kind,[\s\S]*?^\}/m,`async function toggle(kind,origin=195){
+  if(voiceNote)return notice("קודם צריך לסיים את ההקלטה");
+  if(kind!=='demo')return phoneToast('שיחה חיה זמינה בגרסה המחוברת למחשב');
+  if(call)return stop();
+  try {
+   const ctx=context(),s=start('demo',ctx,origin);
+   await ctx.resume();
+   if(s===call)await sample(s)
+  }catch{stop('audio')}
+ }`);
+ patch(/^async function setArmed\([\s\S]*?^\}/m,"function setArmed(){stop('local')}");
+ patch(/^function link\(s\)\{[\s\S]*?^\}/m,"function link(){stop('local')}");
+ patch(/^function pushReports\(\)\{[\s\S]*?^\}/m,"function pushReports(){}");
+ patch(/^const composeTrace=\(\(\)=>\{[\s\S]*?^\}\)\(\);/m,"const composeTrace={preview(){},voice(){},travel(){},sent(){},manual(){}};");
+ patch(/^async function fromArchive\([\s\S]*?^async function showRecordings\(list\)\{[\s\S]*?^\}/m,"function showRecordings(){}");
+ patch(/  fetch\('\/genie-policy',[\s\S]*?\}\)\.catch\(\(\)=>\{\}\);/,"");
+ patch(/     if\(k==='tools'\)\{\n      controller=new AbortController\(\);[\s\S]*?policy=await r.json\(\);/,"     if(k==='tools'){return home('לא זמין בהדגמה')");
  patch("catalog.href=location.protocol==='file:'?'../Ginie-Capabilities.html':'/capabilities'","catalog.href='./capabilities.html'");
  patch("window.open('/compose',","window.open('./compose.html',");
  patch('היסטוריית כתיבה · Compose Replay','הדגמת כתיבה · Compose Replay');
- html=html.replaceAll('ws://127.0.0.1:43723/','wss://unavailable.invalid/');
+ if(/new WebSocket|127\.0\.0\.1|localhost|fetch\(['"]\//.test(html))throw Error('Unexpected service endpoint in public preview');
  new Function(html.split('<script>')[1].split('</script>')[0]);
  fs.writeFileSync(path.join(__dirname,'../docs/index.html'),html)
 }

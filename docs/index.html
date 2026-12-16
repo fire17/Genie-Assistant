@@ -2827,26 +2827,7 @@ function saveFeedback(){
  syncPending=JSON.stringify({type:'sync',reports});
  pushReports()
 }
-function pushReports(){
- return;
- pushing=true;
- let channel,finished=false,watch;
- const data=syncPending;syncPending=null;
- const finish=(ok)=>{
-   if(finished)return;
-   finished=true;clearTimeout(watch);pushing=false;
-   if(channel){channel.onclose=channel.onerror=channel.onmessage=null;channel.close()}
-   if(!ok)savedMessage('הסימונים נשמרו בדפדפן בלבד. אפשר להעתיק את הדוח.');
-   if(syncPending)pushReports()
- };
- try{
-   channel=new WebSocket('wss://unavailable.invalid/feedback');
-   watch=setTimeout(()=>finish(false),6000);
-   channel.onopen=()=>channel.send(data);
-   channel.onmessage=e=>finish(JSON.parse(e.data).type==='saved');
-   channel.onerror=channel.onclose=()=>finish(false);
- }catch{finish(false)}
-}
+function pushReports(){}
 function flag(kind){
  const mistake=kind==='false';
  if(mistake&&(!lastHit||call&&!call.auto))return;
@@ -3003,51 +2984,7 @@ function chime(s){
    o.start(at);o.stop(at+.24)
  }
 }
-async function setArmed(localTest=false){
- if(voiceNote)return notice("קודם צריך לסיים את ההקלטה");
- if(arm)return stop(null,true);
- if(call||document.hidden)return;
- return stop('local');
- if(silent)preview(false);
- let ctx;try{ctx=context()}catch{return stop('audio')}
- testing=localTest;
- const d=arm={ctx,user:monitor(ctx),ring:[],count:0,waiting:true};
- ui();label('הפעלת זיהוי','#cfccff');
- hint.textContent='הזיהוי מתבצע במכשיר. יש לאפשר גישה למיקרופון ולהמתין לסימן ההאזנה.';
- try{
-  const resume=ctx.resume();
-  const socket=d.detector=new WebSocket('wss://unavailable.invalid/wake');
-  d.watch=setTimeout(()=>{if(arm===d)stop('detector')},24000);
-  socket.onerror=socket.onclose=()=>{if(arm===d)stop('detector')};
-  socket.onmessage=ev=>{
-   if(arm!==d)return;
-   const msg=JSON.parse(ev.data);
-   if(msg.type==='occupied')return stop('occupied');
-   if(msg.type==='ready'&&d.waiting){clearTimeout(d.watch);d.localReady=true;socket.send(nameOnly?'mode:on':'mode:off');listen(d);return}
-   if(!d.listening||call||document.hidden||voiceNote)return;
-   d.lastTick=clock();
-   if(msg.type==='trace'){d.trace={...msg,at:Date.now(),nameOnly,testing};return}
-   if(msg.type!=='wake')return;
-   if(msg.family==='name'&&!nameOnly){resetListener(d,0);return}
-   const i=d.ring.length-(d.count-msg.start+1);
-   if(!Number.isInteger(i)||i<0||i>=d.ring.length||msg.end>d.count||d.count-msg.end>45)return stop('detector');
-   rememberWake(msg);
-   // A request is part of the user's message. Only trim the name at a
-   // confirmed pause, never trim the request itself.
-   const phrase=['hi','hey','name'].includes(msg.family)?msg.end-msg.start+1:msg.cut||0;
-   toggle('live',195,{listener:d,frames:d.ring.slice(i),phrase});
-  };
-  await resume;
-  if(d!==arm)return;
-  if(!await acquire(d))return;
-  d.check=setInterval(()=>{
-    if(d!==arm)return;
-    if(ctx.state!=='running'||document.hidden)return stop('suspended');
-    if(!voiceNote&&d.listening&&clock()-d.lastTick>4.2)stop('detector')
-  },900);
-  listen(d)
- }catch(e){if(arm===d)stop(!d.stream?'mic':'audio')}
-}
+function setArmed(){stop('local')}
 wakeKey.onclick=()=>setArmed();
 function activate(d,byVoice,frames=[],origin=195,phraseFrames=0){
  if(call||arm!==d||!d.listening||document.hidden)return;
@@ -3106,62 +3043,17 @@ function flush(s){
   s.ws.send(s.queue.shift())
  }
 }
-function link(s){
- label(s.auto?'שמעתי אותך':'מתחברת…','#a2f7f2');
- hint.textContent='אפשר לדבר עכשיו. הקול שלך יישלח ברגע שהחיבור יהיה מוכן.';
- const ws=s.ws=new WebSocket('ws://'+location.host+'/session');
- ws.binaryType='arraybuffer';
- s.watch=setTimeout(()=>{if(s===call)stop('timeout')},21000);
- ws.onerror=ws.onclose=()=>{if(s===call)stop('connection')};
- ws.onmessage=event=>{
-   if(s!==call)return;
-   if(event.data instanceof ArrayBuffer){if(s.ready)playPCM(s,event.data);return}
-   const msg=JSON.parse(event.data);
-   if(msg.type==='archive_error'){s.archiveError=true;stage.removeAttribute('data-saving-call');phoneToast('שמירת השיחה במחשב נכשלה');return}
-   if(msg.type==='error'){stop(msg.code);return}
-   s.lastActivity=clock();
-   if(msg.type==='open_messages'){openMessages();return}
-   if(msg.type==='phone_action'){runSpokenAction(s,msg);return}
-   if(['read_audio','read_end','stream_unavailable','writer_ready','writing_start','writing_turn','dictation','written'].includes(msg.type)){receiveWords(s,msg);return}
-   if(msg.type==='ready'&&!s.ready){
-     if(msg.archive&&!s.archiveError){
-      s.model=msg.model;s.composeBuild=msg.build;s.archive=msg.archive;stage.setAttribute('data-saving-call','');
-      phoneToast('השיחה מוקלטת ונשמרת במחשב לבדיקה')
-     }
-     clearTimeout(s.watch);keepRequest(s);s.ready=true;voiceReady();flush(s);
-     hint.textContent='אפשר לדבר כרגיל. בקשו למשל ״שימי טיימר לחמש דקות״. לחיצה נוספת על הפס מסיימת את השיחה.';
-     label('מקשיבה','#90fcfa');
-     // Release an unanswered wake. Once the user speaks the session has
-     // the same lifetime as a tap, including time to read a task card.
-     if(s.auto)s.unanswered=setTimeout(()=>{if(call===s)stop()},12000)
-   }
-   if(msg.type==='speech_start'){clearTimeout(s.unanswered);s.talking=true}
-   if(msg.type==='speech_end')s.talking=false;
-   if(msg.type==='responding')s.generating=true;
-   if(msg.type==='done')s.generating=false;
- };
-}
-async function toggle(kind,origin=195,wake=null){
- if(voiceNote)return notice("קודם צריך לסיים את ההקלטה");
- // Ignore a late detection if a tap already started this call, or the
- // listener was replaced. A wake can start a call, never toggle it off.
- if(wake&&(call||arm!==wake.listener||!arm?.listening))return;
- if(call?.kind==='test'&&kind==='live')return stop();
- if(call){const same=call.kind===kind;stop(null,true);if(same)return}
- if(kind==='live')return phoneToast('שיחה חיה זמינה בגרסה המחוברת למחשב');
- if(kind==='live'&&arm?.listening)return activate(arm,!!wake,wake?.frames,origin,wake?.phrase);
- if(kind==='live'&&testing)return;
- if(arm)stop(null,true);
- let ctx;try{ctx=context()}catch{return stop('audio')}
- const s=start(kind,ctx,origin);
- try{
-   await ctx.resume();if(call!==s)return;
-   if(kind==='demo')return await sample(s);
-   label('אישור מיקרופון','#f4cfbf');
-   hint.textContent='לאחר החיבור אפשר לדבר עם ג׳יני. לחיצה נוספת תסיים את השיחה.';
-   if(await acquire(s)&&s===call)link(s);
- }catch(e){if(s===call)stop(kind==='live'&&!s.stream?'mic':'audio')}
-}
+function link(){stop('local')}
+async function toggle(kind,origin=195){
+  if(voiceNote)return notice("קודם צריך לסיים את ההקלטה");
+  if(kind!=='demo')return phoneToast('שיחה חיה זמינה בגרסה המחוברת למחשב');
+  if(call)return stop();
+  try {
+   const ctx=context(),s=start('demo',ctx,origin);
+   await ctx.resume();
+   if(s===call)await sample(s)
+  }catch{stop('audio')}
+ }
 
 function monitor(ctx){
  const node=ctx.createAnalyser();node.fftSize=1024;
@@ -4215,63 +4107,7 @@ function releaseCallAudio(){
  for(const url of recordingUrls)URL.revokeObjectURL(url);
  recordingUrls.clear()
 }
-async function fromArchive(path='',audio=false){
- const r=await fetch('/live-calls'+path,{cache:'no-store',headers:{'X-Genie-Archive':'1'}});
- if(!r.ok)throw Error('archive unavailable');
- return audio?r.blob():r.json()
-}
-async function showRecordings(list){
- return;
- const slot=node('div','realCalls');
- list.prepend(slot);
- try{
-  const saved=await fromArchive();
-  if(!slot.isConnected||!saved.length)return;
-  slot.append(sectionTitle('שיחות חיות עם ג׳יני · '+saved.length));
-  for(const s of saved){
-   const card=node('details','realCall'),top=node('summary');
-   const stamp=new Date(s.started).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
-   const label=node('div','about');
-   label.append(node('strong','',stamp),node('small','',s.incomplete?'שמירה חלקית':s.issues?'נדרשת בדיקה':'הקלטה ותמלול'));
-   top.append(avatar(chats.find(t=>t.id==='genie')),label,node('bdi','',callTime(Math.round(s.duration/1000))),iconEl('next'));
-   const body=node('div','realBody');
-   card.append(top,body);slot.append(card);
-   card.ontoggle=async()=>{
-    if(!card.open){body.querySelectorAll('audio').forEach(a=>a.pause());return}
-    if(body.childElementCount)return;
-    const controls=node('div','realTracks');body.append(controls);
-    for(const track of s.tracks){
-     const play=btn(track==='user'?'הקול שלך':'ג׳יני','',async()=>{
-      play.disabled=true;
-      try{
-       const blob=await fromArchive('/'+s.id+'/'+track+'.wav',true);
-       if(!play.isConnected)return;
-       const url=URL.createObjectURL(blob);recordingUrls.add(url);
-       const player=new Audio(url);player.controls=true;player.setAttribute('aria-label',play.textContent);player.dir='ltr';
-       player.onplay=()=>slot.querySelectorAll('audio').forEach(a=>{if(a!==player)a.pause()});
-       body.querySelector('audio')?.remove();controls.after(player);
-       player.onended=()=>play.disabled=false;
-       if(card.open)await player.play()
-      }catch{notice('לא ניתן להשמיע כרגע')}finally{play.disabled=false}
-     });
-     play.prepend(iconEl('notePlay'));controls.append(play)
-    }
-    try{
-     const log=await fromArchive('/'+s.id+'/events');
-     for(const event of log){
-      const text=event.text||event.summary;
-      if(!text)continue;
-      const block=node('div','realTurn'),content=node('p','',text);content.dir='auto';
-      const speaker=event.type==='user'?'אתם':event.type==='genie'?'ג׳יני':'פעולה';
-      block.append(node('small','',speaker+' · '+callTime(Math.floor(event.ms/1000))),content);
-      body.append(block)
-     }
-     if(!body.querySelector('.realTurn')||log.some(e=>e.type==='transcription_failed'))body.append(node('small','','התמלול חסר או חלקי. אפשר להאזין להקלטה.'))
-    }catch{body.append(node('small','','לא ניתן להציג את התמלול.'))}
-   }
-  }
- }catch{slot.append(node('small','','ארכיון השיחות לא זמין כרגע.'))}
-}
+function showRecordings(){}
 
 // Measure in the phone's own coordinate space. The visual viewport may pan as well as shrink.
 const composer=by('composeArea'),chatInfo=by('chatInfo');
@@ -5099,88 +4935,7 @@ by('dictRead').onclick=()=>{
 
 // Keep one local timeline per dictated draft, even when the mic is closed
 // between revisions. An ordinary typed chat without a voice turn has no trace.
-const composeTrace=(()=>{
- const queueKey='genie.compose.pending.v1';
- let queue=[],posting=false,warned=false;
- try{queue=JSON.parse(sessionStorage.getItem(queueKey)||'[]');if(!Array.isArray(queue))queue=[]}catch{}
- const persist=()=>{try{sessionStorage.setItem(queueKey,JSON.stringify(queue))}catch{warn()}};
- function warn(){if(!warned){warned=true;phoneToast('חלק משלבי הכתיבה עדיין לא נשמרו במחשב')}}
- async function drain(){
-  return;
-  posting=true;
-  try{
-   while(queue.length){
-    const body=JSON.stringify(queue[0]);
-    const r=await fetch('/compose/event',{method:'POST',headers:{'Content-Type':'application/json','X-Compose':'1'},body,keepalive:new Blob([body]).size<60000});
-    if(!r.ok&&r.status!==410&&r.status!==409)throw Error();
-    if(r.status===409)warn();
-    queue.shift();persist()
-   }
-  }catch{warn();setTimeout(drain,5000)}
-  finally{posting=false}
- }
- const timers=new WeakMap();
- function append(t,kind,after,extra={}){
-  const link=t.compose;
-  if(!link)return;
-  const before=link.last;
-  queue.push({id:link.id,n:++link.n,at:Date.now(),kind,before,after,...extra});
-  link.last=after;
-  persist();drain()
- }
- function flush(t,now){
-  if(!t?.compose)return;
-  clearTimeout(timers.get(t));timers.delete(t);
-  if(t.compose.last!==now)append(t,'manual',now)
- }
- function manual(t){
-  if(!t?.compose)return;
-  clearTimeout(timers.get(t));
-  timers.set(t,setTimeout(()=>{flush(t,t.draft||'');saveChat()},650));
- }
- // Store a bounded sequence of actual UI preview states. Omit the body
- // of the chat, recipient, surrounding screen, and future revisions.
- function preview(job,done){
-  if(!geniePrefs.streaming()||dictate?.streamUnavailable||!job.caption)return;
-  const frames=job.frames??=[],ms=Math.max(0,Math.round(performance.now()-job.began));
-  const parts=previewParts(job.caption),raw=JSON.stringify(parts);
-  if(raw.length>1700||parts.length>32)return;
-  if(frames.length&&ms-frames.at(-1).ms<80&&!done&&frames.at(-1).parts.at(-1)?.kind===parts.at(-1)?.kind)return;
-  if(frames.length===12)frames.splice(1,1);
-  frames.push({ms,parts})
- }
- function voice(t,job,m,status,after,question){
-  const s=call;
-  if(!s?.archive||s.archiveError)return;
-  if(!t.compose)t.compose={id:crypto.randomUUID(),n:0,last:job.draft};
-  // If the very first turn races a keystroke, the voice event itself
-  // records the conflict. Never queue a manual event before the first turn.
-  if(t.compose.n)flush(t,status==='manual'?after:job.draft);
-  const live=geniePrefs.streaming()&&!dictate.streamUnavailable;
-  const caption=job.caption||'';
-  const reading=dictate?.reading;
-  append(t,'voice',after,{session:dictate.key,archive:s.archive,item:job.item,
-   model:s.model,sourceHash:s.composeBuild,spoken:caption,selection:job.selection,action:m.action,status,question,
-   read:reading?.text||'',wasReading:job.wasReading,scope:m.scope||'',streaming:live,
-   frames:live?(job.frames||[]):[],preview:live?previewParts(caption).slice(0,100):[],
-   language:dictate.language,latency:Math.round(performance.now()-job.started)});
-  saveChat()
- }
- function travel(t,before,after,kind){
-  if(!t?.compose)return;
-  flush(t,before);append(t,kind,after);saveChat()
- }
- function sent(t,text){
-  if(!t?.compose)return;
-  flush(t,draft.value);
-  append(t,'sent',text);
-  delete t.compose
- }
- window.addEventListener('pagehide',()=>{if(active?.compose){flush(active,draft.value);saveChat()}});
- window.addEventListener('online',drain);
- if(queue.length)queueMicrotask(drain);
- return {preview,voice,manual,sent,travel}
-})();
+const composeTrace={preview(){},voice(){},travel(){},sent(){},manual(){}};
 
 // Shared command surface. Text, voice tools and the home-screen shortcuts all use this router.
 const quickSheet=by('utilities'),askField=by('quickText');
@@ -5305,16 +5060,7 @@ function finishWriting(){
  d.timeout=setTimeout(()=>{if(d===dictate&&s===call)stop()},24000);
  drain();paintVoice()
 }
-function enableDictation(){return phoneToast('הכתבה חיה זמינה בגרסה המחוברת למחשב');
- if(!dictate)return;
- if(dictate.on)return finishWriting();
- if(testing||voiceNote){phoneToast('יש לסיים את הבדיקה או ההקלטה קודם.');return}
- if(call&&call.kind!=='live')stop(null,true);
- dictate.editor.reset();dictate.language=geniePrefs.previewLanguage(draft.value);dictate.on=true;dictate.key=crypto.randomUUID();
- if(call?.kind==='live')syncVoiceScreen();else toggle('live');
- if(!call)clearWriter(dictate);
- paintVoice()
-}
+function enableDictation(){phoneToast('הכתבה חיה זמינה בגרסה המחוברת למחשב')}
 function startDictation(t,body='',listen=false){
  if(!t||active!==t)return;
  if(dictate&&dictate.on&&dictate.id===t.id)return;
@@ -7214,12 +6960,7 @@ const geniePrefs=(()=>{
     if(Date.now()>=expires||old!==read(k))return home('הבקשה פגה. אפשר לנסות שוב.');
     clearTimeout(timeout);accept.disabled=cancel.disabled=true;
     try{
-     if(k==='tools'){
-      controller=new AbortController();
-      note.textContent='ממתינה לזיהוי במחשב…';
-      const r=await fetch('/genie-policy',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:v==='on',version})});
-      if(!r.ok)throw Error();
-      policy=await r.json();
+     if(k==='tools'){return home('לא זמין בהדגמה')
      }else if(k==='previewLanguage'){
       localStorage.setItem(languageKey,JSON.stringify(v))
      }else if(k==='streaming'){
@@ -7252,15 +6993,7 @@ const geniePrefs=(()=>{
   home();
   const source=a.spoken?'הצעה משיחה עם ג׳יני':'בקשה בהקלדה';
   if(proposed&&proposed.k!=='tools')review(proposed.k,proposed.v,source);
-  Promise.reject(new Error('Offline preview')).then(r=>r.json()).then(p=>{
-   if(dead||typeof p.enabled!=='boolean')return;
-   policy=p;
-   if(pending&&proposed?.k==='tools'&&root.querySelector('.gpSecurity:not(.streamSetting)'))review('tools',proposed.v,source);
-   else if(root.querySelector('.gpSecurity:not(.streamSetting)')){
-    const b=root.querySelector('.gpSecurity:not(.streamSetting)');b.disabled=p.version<0;
-    if(!b.disabled)b.querySelector('b+span').textContent=format('tools',read('tools'))
-   }
-  }).catch(()=>{});
+
   requestAnimationFrame(()=>{if(widgetHost===host&&widgetOpen()&&!expansion)showDetails()});
   return proposed?{status:'confirm',summary:'נדרש אישור במסך ההגדרות. לא בוצע שינוי.'}:{status:'shown',summary:'מסך ההגדרות נפתח. לא בוצע שינוי.'}
  }
