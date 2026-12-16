@@ -139,7 +139,7 @@ async function connect(next){
   if(token!==generation){conn.close();return}
   if(conn.remoteId()!==invite.peer)throw Error('Peer mismatch');
   connection=conn;joining=false;lastStatus=lastFrame=Date.now();stalls=0;
-  send('G1');$('session').hidden=$('disconnect').hidden=false;$('pair').hidden=true;
+  send('G',encoder.encode('1'));$('session').hidden=$('disconnect').hidden=false;$('pair').hidden=true;
   document.body.dataset.on='';$('tone').disabled=false;
   status('Connected via Iroh','Waiting for the first Android frame.');
   heartbeat=setInterval(()=>{
