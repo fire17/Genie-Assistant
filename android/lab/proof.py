@@ -1,7 +1,7 @@
 """Run before accepting a peer. Only synthetic evidence can be published."""
 import hashlib, json, math, socket, struct, subprocess, time
 from pathlib import Path
-from PIL import Image
+from PIL import Image,ImageChops,ImageStat
 
 def adb(*args):
     return subprocess.check_output(['adb','shell',*args], text=True).strip()
@@ -9,7 +9,7 @@ def adb(*args):
 pkg='io.akeyo.genie.qa'
 img=Image.open('proof/home.png').convert('RGB')
 w,h=img.size
-def luminous(y):
+def luminous(y,img=img):
     left,right=img.getpixel((w//6,y)),img.getpixel((w*5//6,y))
     return left[1]>160 and left[2]>155 and right[0]>170 and right[2]>145 and sum(
         max(img.getpixel((x,y)))>175 for x in range(4,w-4,4))>w*.21
@@ -43,6 +43,19 @@ def wait_for(sock,tag):
         if reply[:1]==tag:return reply[1:]
     raise ValueError('Missing response')
 
+def capture(name):
+    path=Path('proof/'+name+'.png')
+    path.write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
+    return Image.open(path).convert('RGB')
+
+def same_home(before,after):
+    # Unchanged launcher icons above the line. Ignore status and navigation bars.
+    delta=ImageChops.difference(before,after).crop((10,int(h*.14),w-10,int(h*.60)))
+    return max(ImageStat.Stat(delta).mean)<9
+
+def tap(x,y):
+    adb('input','tap',str(x),str(y))
+
 try:
     with socket.create_connection(('127.0.0.1',37111),timeout=8) as s:
         send(s,b'L')
@@ -55,8 +68,13 @@ try:
         report['guestLoopMs']=round(1000*(time.monotonic()-t))
         # Invoke from the ordinary launcher, with the Genie activity in the background.
         adb('input','keyevent','KEYCODE_HOME')
-        time.sleep(1.4)
-        adb('input','keyevent','KEYCODE_ASSIST')
+        time.sleep(2)
+        before=capture('launcher')
+        y=next((i for i in range(int(h*.72),int(h*.9)) if luminous(i,before)),None)
+        report['launcherLineY']=y
+        if y:tap(w//2,y)
+        else:adb('input','keyevent','KEYCODE_ASSIST')
+        s.settimeout(15)
         wait_for(s,b'B')
         report['assistActivated']=True
         send(s,b'J{"type":"ready"}')
@@ -71,6 +89,17 @@ try:
         health=json.loads(wait_for(s,b'T'))
         report['activeLine']=health['open']
         report['levels']=[health['user'],health['ai']]
+        listening=capture('listening')
+        report['launcherVisible']=same_home(before,listening)
+        send(s,b'J{"type":"phone_action","id":"fixture","args":{"kind":"timer","seconds":180,"text":"Start a three minute timer"}}')
+        time.sleep(1.4)
+        widget=capture('timer')
+        report['widgetOverHome']=same_home(before,widget) and max(ImageStat.Stat(
+            ImageChops.difference(listening,widget).crop((40,int(h*.87),w-40,int(h*.95)))).mean)>15
+        tap(w//2,h//3)
+        time.sleep(.7)
+        adb('input','keyevent','KEYCODE_BACK')
+        time.sleep(1)
         send(s,b'D')
 except Exception as err:
     import traceback
@@ -78,4 +107,4 @@ except Exception as err:
     report['audioError']=type(err).__name__
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
-assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine')), 'Genie guest proof failed'
+assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome')), 'Genie guest proof failed'

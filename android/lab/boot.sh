@@ -31,6 +31,10 @@ adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 adb install -r build/Genie.apk
 pkg=io.akeyo.genie.qa
+# Model the three user permissions on this disposable CI guest only.
+adb shell pm grant "$pkg" android.permission.RECORD_AUDIO
+adb shell appops set "$pkg" SYSTEM_ALERT_WINDOW allow
+adb shell appops set "$pkg" GET_USAGE_STATS allow
 adb shell am start -W -n "$pkg/.Genie" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
 adb forward tcp:37111 localabstract:genie.qa.v1
 adb shell getprop ro.hardware
@@ -53,8 +57,10 @@ python3 android/lab/proof.py || result=1
 if [[ $result != 0 ]]; then
   adb shell dumpsys activity activities |grep -E 'mResumedActivity|topResumedActivity|io.akeyo.genie' |head -20 || true
   adb logcat -d -s ActivityTaskManager:I VoiceInteractionManagerService:I |grep -E 'genie|assistant'|tail -14 || true
-  adb shell am start -W -n "$pkg/.Genie" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
-  sleep 2
 fi
+# Only explicit settings navigation should reopen the activity.
+adb shell input keyevent KEYCODE_HOME
+adb shell am start -W -n "$pkg/.Genie" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
+sleep 2
 python3 android/lab/linkcheck.py
 exit "$result"
