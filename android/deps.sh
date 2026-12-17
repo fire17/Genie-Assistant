@@ -5,7 +5,14 @@ mkdir -p build/lib
 fetch_jar(){
  local path=$1 file=build/lib/$2 sha=$3
  if ! test -f "$file"; then
-   curl --fail --silent --show-error --retry 3 -o "$file" "https://repo.maven.apache.org/maven2/com/squareup/$path.jar"
+   # Shared runner egress can hit a Maven Central IP quota. Verify either
+   # mirror against the identical pinned digest before javac or D8 sees it.
+   for root in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2 https://repo1.maven.org/maven2; do
+     if curl -fsS --connect-timeout 5 --max-time 15 -o "$file.part" "$root/com/squareup/$path.jar"; then
+       mv "$file.part" "$file"
+       break
+     fi
+   done
  fi
  printf '%s  %s\n' "$sha" "$file" | shasum -a 256 -c -
 }
