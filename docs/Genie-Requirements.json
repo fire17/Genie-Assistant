@@ -448,9 +448,9 @@
             {
               "id": "R178",
               "request": "Use the same WhatsApp engine, conversations and interaction design across platforms.",
-              "progress": 78,
+              "progress": 80,
               "quality": "test",
-              "note": "The Android JNI and private desktop hosts use the same engine and page. The Apple Silicon app opened against an isolated test profile. Windows and Linux builds added to CI. Static web preview has no account access. iOS host pending.",
+              "note": "One Go engine and one page are shared by Android and desktop hosts. Local Apple Silicon launch, Windows and Linux builds, synthetic chat and call controls passed. Desktop-only changes are excluded from Android builds. Web setup preview is isolated. iOS host pending.",
               "priority": 1
             },
             {
@@ -472,9 +472,9 @@
             {
               "id": "R181",
               "request": "Run the shared chat experience on a computer without sharing the account with the public website.",
-              "progress": 80,
+              "progress": 86,
               "quality": "test",
-              "note": "Loopback host checks the origin, host and per-launch capability. Tests rejected missing and cross-origin credentials. Verify the desktop microphone path on an approved test call.",
+              "note": "Loopback access checks and isolated macOS launch passed. A synthetic ten-second ring now keeps the local audio connection alive with silence. Capture reaches the local socket only after connection and is silent while muted. A real desktop test call is still needed.",
               "priority": 1
             }
           ]

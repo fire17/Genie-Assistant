@@ -25,6 +25,7 @@ jobs:
       - shell: bash
         run: |
           node --check src/whatsapp/cmd/desktop/desktop.js
+          node --test src/whatsapp/cmd/desktop/audio.test.cjs
           bash src/whatsapp/desktop.sh
           cd src/whatsapp
           CGO_ENABLED=1 go test ./...

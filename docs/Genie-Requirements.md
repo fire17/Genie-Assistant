@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 0/9 done · 77% complete · 0/9 good or verified
+Rank 1 · P0 · 0/9 done · 78% complete · 0/9 good or verified
 
 - [ ] **V001 · P0 · #1 · 80% · Needs testing** — Add WhatsApp (WA) quick connect.
   - First-run setup in Genie Chat and reconnect via the inbox menu. Simulated linking and return to demo passed. Approval on a real WhatsApp account is outstanding.
@@ -159,14 +159,14 @@ Rank 1 · P0 · 0/9 done · 77% complete · 0/9 good or verified
   - Send text with explicit confirmation. Load supported photos, video and audio on demand up to 8 MiB. Verify delivery and downloads with a linked account. Outgoing attachments and voice notes are pending.
 - [ ] **R177 · P0 · #4 · 65% · Needs testing** — Make WhatsApp voice calls directly in Genie Chat.
   - Foreground one-to-one audio with a native microphone and speaker bridge, mute and end. Offline audio frame and UI tests pass. Call negotiation and remote audio require a real contact test.
-- [ ] **R178 · P1 · #7 · 78% · Needs testing** — Use the same WhatsApp engine, conversations and interaction design across platforms.
-  - The Android JNI and private desktop hosts use the same engine and page. The Apple Silicon app opened against an isolated test profile. Windows and Linux builds added to CI. Static web preview has no account access. iOS host pending.
+- [ ] **R178 · P1 · #7 · 80% · Needs testing** — Use the same WhatsApp engine, conversations and interaction design across platforms.
+  - One Go engine and one page are shared by Android and desktop hosts. Local Apple Silicon launch, Windows and Linux builds, synthetic chat and call controls passed. Desktop-only changes are excluded from Android builds. Web setup preview is isolated. iOS host pending.
 - [ ] **R179 · P0 · #5 · 80% · Needs testing** — Keep WhatsApp account material on the linked device and separate from the public preview, demo data and automatic assistant actions.
   - Private database outside Android backups, view-once content omitted, unlink removes files. Test account revocation and reconnect on a phone. Chat history is separate from demo sessions.
 - [ ] **R180 · P1 · #8 · 88% · Needs testing** — Use the Genie Calls tab for WhatsApp contacts and calls placed through Genie, keeping demo calls separate.
   - The linked Calls tab now uses the account’s contacts and private local outgoing history. Synthetic recent calls and group exclusion passed. Check actual call durations after linking.
-- [ ] **R181 · P1 · #9 · 80% · Needs testing** — Run the shared chat experience on a computer without sharing the account with the public website.
-  - Loopback host checks the origin, host and per-launch capability. Tests rejected missing and cross-origin credentials. Verify the desktop microphone path on an approved test call.
+- [ ] **R181 · P1 · #9 · 86% · Needs testing** — Run the shared chat experience on a computer without sharing the account with the public website.
+  - Loopback access checks and isolated macOS launch passed. A synthetic ten-second ring now keeps the local audio connection alive with silence. Capture reaches the local socket only after connection and is silent while muted. A real desktop test call is still needed.
 
 ## Floating actions and phone utilities
 

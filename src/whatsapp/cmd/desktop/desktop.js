@@ -41,12 +41,14 @@
    };
    c.source=c.audio.createMediaStreamSource(c.stream);
    c.capture=c.audio.createScriptProcessor(1024,1,1);
-   const frame=new Int16Array(960);let n=0;
+   const frame=new Int16Array(960),silence=new Int16Array(960);let n=0;
    c.capture.onaudioprocess=ev=>{
     for(const sample of ev.inputBuffer.getChannelData(0)){
-     frame[n++]=Math.max(-1,Math.min(1,sample))*32767;
+     frame[n++]=c.active?Math.max(-1,Math.min(1,sample))*32767:0;
      if(n===960){
-      if(c.active&&socket.readyState===1&&socket.bufferedAmount<8000)socket.send(frame);
+      // Keep the local socket alive throughout ringing. Only send
+      // microphone samples once WhatsApp has established the call.
+      if(socket.readyState===1&&socket.bufferedAmount<8000)socket.send(c.active?frame:silence);
       n=0
      }
     }
@@ -66,7 +68,7 @@
    const result=await post(r);
    if(r.op==='dial'&&call)call.dialed=true;
    if(r.op==='hangup'||r.op==='logout'||call?.dialed&&!result.call&&['state','dial'].includes(r.op))stop();
-   if(call&&result.call)call.active=result.call.phase==='active';
+   if(call&&result.call)call.active=result.call.phase==='active'&&!result.call.muted;
    reply(result)
   }catch(e){if(call)stop();reply({error:'connection'})}
  }};
