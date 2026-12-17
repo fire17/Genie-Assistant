@@ -21,5 +21,8 @@
    <meta-data android:name="android.voice_interaction" android:resource="@xml/interaction"/>
   </service>
   <service android:name=".Sessions" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION"/>
+  <service android:name=".Recognition" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">
+   <intent-filter><action android:name="android.speech.RecognitionService"/></intent-filter>
+  </service>
  </application>
 </manifest>

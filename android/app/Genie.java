@@ -150,9 +150,10 @@ public final class Genie extends Activity {
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},7);
             return;
         }
-        if(!SpeechRecognizer.isRecognitionAvailable(this)){dispatch("unavailable","");return;}
+        ComponentName speechProvider=Recognition.provider(this);
+        if(speechProvider==null){dispatch("unavailable","");return;}
         if(recognizer!=null)recognizer.destroy();
-        recognizer=SpeechRecognizer.createSpeechRecognizer(this);
+        recognizer=SpeechRecognizer.createSpeechRecognizer(this,speechProvider);
         recognizer.setRecognitionListener(new RecognitionListener(){
             public void onReadyForSpeech(Bundle b){}
             public void onBeginningOfSpeech(){}

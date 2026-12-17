@@ -1,4 +1,5 @@
 <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
  android:sessionService="io.akeyo.genie.qa.Sessions"
+ android:recognitionService="io.akeyo.genie.qa.Recognition"
  android:supportsAssist="true"
  android:supportsLaunchVoiceAssistFromKeyguard="false"/>

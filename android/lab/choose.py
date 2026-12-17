@@ -48,7 +48,10 @@ for step in range(7):
            or choose(nodes,'genie')
            or choose(nodes,'default digital assistant app','digital assistant app','default assistant app','assist app','assistant app','assist & voice input','device assistance app')):
         raise RuntimeError('Assistant option missing from the system UI')
-    if shell('settings','get','secure','assistant').startswith(pkg+'/'):break
+    role=shell('settings','get','secure','assistant')
+    service=shell('settings','get','secure','voice_interaction_service')
+    print('Assistant',role,'voice',service,flush=True)
+    if role.startswith(pkg+'/') and service.startswith(pkg+'/'):break
 else:raise RuntimeError('Android did not confirm the assistant')
 for _ in range(5):
     if visible()[0].get('package')==pkg:break

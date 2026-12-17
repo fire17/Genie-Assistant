@@ -21,6 +21,7 @@ jobs:
           python3 -m compileall -q android/lab
           node android/pack.cjs "$RUNNER_TEMP/genie.html"
           node --check android/app/voice.js
+          node --test android/test-turns.cjs
           bash android/deps.sh
           javac --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar:build/lib/*" -d "$RUNNER_TEMP/checks" android/app/*.java
       - name: Check pinned identities, bounds, audio gating and diagnostics
