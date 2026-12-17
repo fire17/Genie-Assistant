@@ -26,6 +26,7 @@ final class PhoneLink {
     synchronized String request(){
         try{
             cancel();
+            remove(store.getString(PENDING,null));
             pending=ACTIVE+Long.toHexString(random.nextLong());
             store.edit().putString(PENDING,pending).commit();
             KeyPairGenerator rsa=KeyPairGenerator.getInstance("RSA","AndroidKeyStore");
@@ -39,14 +40,15 @@ final class PhoneLink {
         try{if(name!=null&&name.startsWith(ACTIVE))keys().deleteEntry(name);}catch(Exception ignored){}
     }
     synchronized void cancel(){
-        remove(store.getString(PENDING,null));
+        if(pending==null||!pending.equals(store.getString(PENDING,null)))return;
+        remove(pending);
         store.edit().remove(PENDING).commit();pending=null;
     }
     synchronized void forget(){
         cancel();remove(store.getString("alias",null));store.edit().clear().commit();
     }
     synchronized boolean install(String box){
-        if(pending==null||box.length()>65536)return false;
+        if(pending==null||!pending.equals(store.getString(PENDING,null))||box.length()>65536)return false;
         try{
             JSONObject link=open(pending,box).getJSONObject("link");
             if(!link.getString("secret").matches("[a-f0-9]{64}")||
@@ -60,7 +62,7 @@ final class PhoneLink {
         return open(store.getString("alias",""),store.getString("box",""));
     }
     synchronized String challenge(String box){
-        if(pending==null||box.length()>4096)return "";
+        if(pending==null||!pending.equals(store.getString(PENDING,null))||box.length()>4096)return "";
         try{
             String value=decrypt(pending,box).getString("challenge");
             return value.matches("[a-f0-9]{64}")?value:"";

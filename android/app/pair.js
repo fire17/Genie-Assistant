@@ -28,7 +28,11 @@ document.addEventListener('visibilitychange',renderPresence);
 const hexBytes=buffer=>Array.from(new Uint8Array(buffer),n=>n.toString(16).padStart(2,'0')).join('');
 async function phoneDigest(bytes){return hexBytes(await crypto.subtle.digest('SHA-256',bytes))}
 function failDevice(code){
- deviceFault=code;stop(code);deviceStatus()
+ deviceFault=code;stop(code);deviceStatus();
+ if(inAssistant){
+  const message={unavailable:'Speech recognition unavailable. Pair in Genie Link for Realtime voice.',auth:'Voice access expired. Reconnect in Genie Link.',pair:'Voice access needs a new Genie Link.',mic:'Allow microphone access in Android settings.'};
+  phoneToast(message[code]||'Connection interrupted. Tap the line to try again.')
+ }
 }
 function clearInviteUI(){
  by('phoneCode').textContent='';

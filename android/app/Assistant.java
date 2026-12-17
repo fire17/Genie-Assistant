@@ -14,7 +14,39 @@ import android.view.accessibility.AccessibilityNodeInfo;
 public final class Assistant extends VoiceInteractionService {
     private static final String PREFS="magic.line";
     private static Assistant active;
-    private static boolean appVisible;
+    private static boolean appVisible,sessionVisible;
+    static void session(boolean visible){
+        sessionVisible=visible;
+        if(active!=null)active.wake();
+    }
+    private DirectWindow direct;
+    static void closeDirect(){
+        if(active!=null&&active.direct!=null)active.direct.dismiss();
+    }
+    static boolean directTap(Context context){
+        return context.getSharedPreferences(PREFS,0).getBoolean("directTap",false);
+    }
+    static void invoke(boolean useDirect){
+        Assistant a=active;
+        if(a==null||!a.unlocked()||a.direct!=null||sessionVisible)return;
+        if(!useDirect){
+            a.showSession(new Bundle(),0);
+            return;
+        }
+        if(!Settings.canDrawOverlays(a))return;
+        if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+            Microphone.ask(a,true);
+            return;
+        }
+        try{
+            a.direct=new DirectWindow(a.window,a.wm,()->{a.direct=null;session(false);});
+            a.direct.open();
+        }catch(RuntimeException failure){
+            if(a.direct!=null)a.direct.dismiss();
+            android.util.Log.w("Genie","Direct window unavailable, using system assistant");
+            a.showSession(new Bundle(),0);
+        }
+    }
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Runnable poll=this::refresh;
     private WindowManager wm;
@@ -28,7 +60,7 @@ public final class Assistant extends VoiceInteractionService {
     private long cursor,lookup;
     private boolean atHome;
     private final BroadcastReceiver screen=new BroadcastReceiver(){
-        @Override public void onReceive(Context c,Intent i){wake();}
+        @Override public void onReceive(Context c,Intent i){if(!unlocked())closeDirect();wake();}
     };
     static String mode(Context c){return c.getSharedPreferences(PREFS,0).getString("mode","home");}
     static void choose(Context c,String value){
@@ -38,6 +70,7 @@ public final class Assistant extends VoiceInteractionService {
     }
     static void foreground(boolean visible){
         appVisible=visible;
+        if(visible)closeDirect();
         if(active!=null)active.wake();
     }
     static boolean usage(Context c){
@@ -75,7 +108,7 @@ public final class Assistant extends VoiceInteractionService {
              &&!getSystemService(KeyguardManager.class).isKeyguardLocked();
     }
     private void refresh(){
-        if(active!=this||!listening||appVisible||!unlocked()||"off".equals(mode(this))){
+        if(active!=this||!listening||appVisible||sessionVisible||!unlocked()||"off".equals(mode(this))){
             visible(false);return;
         }
         if(!Settings.canDrawOverlays(this)){
@@ -147,7 +180,7 @@ public final class Assistant extends VoiceInteractionService {
         }catch(RuntimeException e){android.util.Log.w("Genie","Overlay unavailable");}
     }
     private void release(){
-        listening=false;generation++;main.removeCallbacks(poll);visible(false);
+        listening=false;if(direct!=null)direct.dismiss();generation++;main.removeCallbacks(poll);visible(false);
         if(active==this)active=null;
         if(worker!=null){worker.quitSafely();worker=null;unregisterReceiver(screen);}
         background=null;
@@ -220,7 +253,7 @@ public final class Assistant extends VoiceInteractionService {
         }
         @Override public boolean performClick(){
             super.performClick();
-            if(active==Assistant.this&&unlocked())showSession(new Bundle(),0);
+            if(active==Assistant.this)invoke(directTap(getContext()));
             return true;
         }
         @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info){

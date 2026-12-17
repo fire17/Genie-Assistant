@@ -19,9 +19,9 @@ function opalRibbon(){
 }
 opalRibbon();
 const deviceUI=by('deviceUI'),deviceDone='genie.assistant.onboarded';
-let devicePage=localStorage.getItem(deviceDone)?'ready':'welcome',askedRole=false;
+let devicePage=inAssistant||localStorage.getItem(deviceDone)?'ready':'welcome',askedRole=false;
 function deviceReady(){
- localStorage.setItem(deviceDone,'1');showDevice('ready')
+ if(!inAssistant)localStorage.setItem(deviceDone,'1');showDevice('ready')
 }
 function showDevice(page){
  if(contact&&page!=='pair')closePhoneLink();
@@ -76,6 +76,7 @@ function roleState(){
 function deviceStatus(){
  reportLinkHealth();
  if(devicePage!=='ready')return;
+ if(inAssistant){syncOverlay();return}
  deviceUI.toggleAttribute('data-live',!!call);
  by('lineSetup').hidden=!!call||!linePermissionNeeded();
  by('quickTalk').textContent=call?'Tap the light to end':'Tap the light to talk';
@@ -90,8 +91,17 @@ function linePermissionNeeded(){
  if(!GenieHost.overlayAllowed())return 'overlay';
  return mode==='home'&&!GenieHost.homeAccess()?'usage':''
 }
+function tapChoice(){
+ const direct=GenieHost.directTap();
+ for(const b of by('tapRoutes').children){
+  b.setAttribute('aria-pressed',String((b.dataset.tap==='direct')===direct));
+  b.onclick=()=>{GenieHost.setDirectTap(b.dataset.tap==='direct');tapChoice()}
+ }
+ by('tapHint').textContent=direct?'Talk directly from the line. Your Android assistant gesture still works.':'Use the same floating session as your Android assistant gesture.'
+}
 function lineOptions(){
  const mode=GenieHost.lineMode(),need=linePermissionNeeded();
+ by('tapChoice').hidden=mode==='off';tapChoice();
  by('lineValue').textContent=({off:'Off',home:'Home only',all:'All apps'})[mode]+(need?' · Finish setup':'');
  for(const b of by('lineModes').children){
   b.setAttribute('aria-pressed',b.dataset.line===mode);
@@ -120,6 +130,7 @@ by('quickTalk').onclick=()=>toggle('live');
 by('deviceChat').onclick=()=>by('appChat').click();
 by('deviceActions').onclick=()=>by('dailyStudio').click();
 window.deviceBack=()=>{
+ if(inAssistant)return overlayBack();
  if(call)stop();
  else if(devicePage==='line')showDevice('settings');
  else if(devicePage==='pair')showDevice(localStorage.getItem(deviceDone)?'settings':'link');

@@ -5,4 +5,10 @@
   <item name="android:navigationBarColor">#090e1d</item>
   <item name="android:colorAccent">#9deffd</item>
  </style>
+ <style name="PermissionTheme" parent="@android:style/Theme.Translucent.NoTitleBar">
+  <item name="android:windowAnimationStyle">@null</item>
+  <item name="android:windowDisablePreview">true</item>
+  <item name="android:backgroundDimEnabled">false</item>
+  <item name="android:windowBackground">@android:color/transparent</item>
+ </style>
 </resources>

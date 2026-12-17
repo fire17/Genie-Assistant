@@ -1,0 +1,313 @@
+package io.akeyo.genie.qa;
+
+import android.app.*;
+import android.app.role.RoleManager;
+import android.content.*;
+import android.content.pm.*;
+import android.provider.Settings;
+import android.service.voice.VoiceInteractionService;
+import android.os.*;
+import android.speech.*;
+import android.view.*;
+import android.webkit.*;
+import org.json.*;
+import java.io.*;
+import java.util.*;
+
+/** Shared renderer and voice transport. Only the setup activity owns onboarding. */
+final class GenieSurface extends ContextWrapper {
+    interface Overlay {
+        void dismiss();
+        void region(float top,float bottom,boolean panel);
+        void rendered();
+    }
+    final WebView web;
+    private final Overlay overlay;
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private void runOnUiThread(Runnable action){
+        if(Looper.myLooper()==Looper.getMainLooper())action.run();else main.post(action);
+    }
+    private void launch(Intent intent){
+        if(overlay!=null)intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(intent);
+    }
+    private boolean selected(){
+        RoleManager r=getSystemService(RoleManager.class);
+        return (r.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && r.isRoleHeld(RoleManager.ROLE_ASSISTANT))
+            || VoiceInteractionService.isActiveService(this,new ComponentName(this,Assistant.class));
+    }
+    private void defaults(boolean picker) {
+        if(!foreground)return;
+        // Some system images immediately dismiss a role request without a chooser.
+        // Use the assistant settings screen and leave final selection to the owner.
+        String direct=Settings.ACTION_VOICE_INPUT_SETTINGS,apps=Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS;
+        for(String action:new String[]{picker?direct:apps,picker?apps:direct,Settings.ACTION_SETTINGS}) {
+            try{launch(new Intent(action));return;}catch(ActivityNotFoundException|SecurityException ignored){}
+        }
+        dispatch("defaultsUnavailable","");
+    }
+    private SpeechRecognizer recognizer;
+    // One emulator-only port follows the surface actually in front of the user.
+    private static LabPort lab;
+    private static GenieSurface front;
+    private static boolean linked;
+    private static void labEvent(String type,String data){
+        if("L".equals(type))linked=true;
+        if("D".equals(type))linked=false;
+        if(front!=null)front.dispatch(type,data);
+    }
+    private PhoneLink phone;
+    private Realtime live;
+    private int epoch;
+    private boolean retryMic;
+    private boolean loaded, foreground, requesting, destroyed;
+    private final String asset = "https://appassets.androidplatform.net/index.html";
+
+    GenieSurface(Context context,Overlay overlay){
+        super(context);
+        this.overlay=overlay;
+        phone=new PhoneLink(context);
+        web=new WebView(context);
+        web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
+        if(overlay==null)web.setOnApplyWindowInsetsListener((v, in) -> {
+            v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),
+                         in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());
+            return in;
+        });
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new Host(), "GenieHost");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {return true;}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
+                String url = req.getUrl().toString();
+                if (url.equals(asset) && req.isForMainFrame()) {
+                    try{return new WebResourceResponse("text/html","utf-8",getAssets().open("index.html"));}
+                    catch(IOException err){android.util.Log.e("Genie","Missing device UI");}
+                }
+                if(!req.isForMainFrame() && (url.equals("https://appassets.androidplatform.net/irohman_web.js")
+                    ||url.equals("https://appassets.androidplatform.net/irohman_web_bg.wasm"))){
+                    try{return new WebResourceResponse(url.endsWith(".js")?"application/javascript":"application/wasm",null,
+                            getAssets().open(req.getUrl().getLastPathSegment()));}
+                    catch(IOException ignored){}
+                }
+                String host=req.getUrl().getHost();
+                if(!req.isForMainFrame()&&"https".equals(req.getUrl().getScheme())&&host!=null&&
+                   (host.endsWith(".iroh.link")||host.endsWith(".iroh.link.")||host.endsWith(".iroh.computer")||host.endsWith(".n0.computer")))return null;
+                if (url.startsWith("https://api.open-meteo.com/") ||
+                    url.startsWith("https://geocoding-api.open-meteo.com/")) return null;
+                return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public void onPageFinished(WebView view,String url) {
+                if (destroyed || !asset.equals(url) || loaded) return;
+                android.util.Log.i("Genie","Loaded, hardware="+Build.HARDWARE);
+                view.evaluateJavascript("typeof window.deviceEvent", r -> android.util.Log.i("Genie","Device adapter "+r));
+                if(overlay==null)view.setBackgroundColor(0xff0b1122);
+                loaded = true;
+                if (Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") || Build.PRODUCT.startsWith("sdk_gphone")) {
+                    if(lab==null){
+                        lab=new LabPort((type,value)->main.post(()->labEvent(type,value)));
+                        lab.start();
+                    }
+                }
+                if(foreground)ready();
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onConsoleMessage(ConsoleMessage msg) {
+                if (msg.messageLevel()==ConsoleMessage.MessageLevel.ERROR)
+                    android.util.Log.w("Genie","script error at line "+msg.lineNumber()+" "+
+                            (msg.message().matches(".*(SyntaxError|TypeError|ReferenceError|SecurityError).*")?msg.message().split(":",2)[0]:"runtime"));
+                return true;
+            }
+        });
+        web.loadUrl(asset);
+    }
+
+    private void dispatch(String type, String data) {
+        runOnUiThread(() -> {
+            if (loaded && (foreground||type.equals("pause"))) web.evaluateJavascript("window.deviceEvent("+JSONObject.quote(type)+","+JSONObject.quote(data)+")",null);
+        });
+    }
+    private void ready(){
+        if(lab!=null)dispatch(linked?"L":"D","");
+        if(overlay==null){
+            dispatch("resume","");
+            if(retryMic){retryMic=false;dispatch("permission","yes");}
+        }else{
+            float anchor=getSharedPreferences("magic.line",0).getFloat("height",.83f);
+            dispatch("assist",Float.toString(anchor));
+            web.postVisualStateCallback(0,new WebView.VisualStateCallback(){
+                public void onComplete(long requestId){if(foreground)overlay.rendered();}
+            });
+        }
+    }
+    void home(){dispatch("home","");}
+    void back(Runnable close){
+        if(!loaded){close.run();return;}
+        web.evaluateJavascript("window.deviceBack()",r->{if(foreground&&!"true".equals(r))close.run();});
+    }
+    void resume(){
+        if(foreground||destroyed)return;
+        front=this;
+        foreground=true;web.onResume();
+        if(loaded)ready();
+    }
+    void pause(){
+        if(!foreground)return;
+        foreground=false;endLive();
+        if(front==this)front=null;
+        if(loaded&&!requesting)dispatch("pause","");
+        if(recognizer!=null){recognizer.destroy();recognizer=null;}
+        web.onPause();
+    }
+    void destroy(){
+        pause();destroyed=true;loaded=false;
+        phone.cancel();
+        if(recognizer!=null)recognizer.destroy();
+        web.destroy();
+    }
+    private boolean canListen(){
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)return true;
+        if(overlay!=null){dispatch("permission","no");return false;}
+        requesting=true;
+        ((Activity)getBaseContext()).requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},7);
+        return false;
+    }
+    private void speech() {
+        if(!foreground)return;
+        if(!canListen())return;
+        ComponentName speechProvider=Recognition.provider(this);
+        if(speechProvider==null){dispatch("unavailable","");return;}
+        if(recognizer!=null)recognizer.destroy();
+        recognizer=SpeechRecognizer.createSpeechRecognizer(this,speechProvider);
+        recognizer.setRecognitionListener(new RecognitionListener(){
+            public void onReadyForSpeech(Bundle b){}
+            public void onBeginningOfSpeech(){}
+            public void onRmsChanged(float rms){dispatch("level",Float.toString(rms));}
+            public void onBufferReceived(byte[] b){}
+            public void onEndOfSpeech(){}
+            public void onError(int e){dispatch("unavailable","");}
+            public void onResults(Bundle b){
+                ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if(a!=null && !a.isEmpty())dispatch("words",a.get(0));else onError(0);
+            }
+            public void onPartialResults(Bundle b){}
+            public void onEvent(int e,Bundle b){}
+        });
+        Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        recognizer.startListening(i);
+    }
+    void permission(int code,int[] grants){
+        requesting=false;
+        if(code==7){
+            boolean granted=grants.length>0&&grants[0]==0;
+            if(granted&&!foreground)retryMic=true;else dispatch("permission",granted?"yes":"no");
+        }
+    }
+    private void endLive(){
+        epoch++;
+        if(live!=null){live.stop();live=null;}
+    }
+    private void beginLive(){
+        endLive();
+        if(!foreground||!phone.paired())return;
+        if(!canListen())return;
+        int id=epoch;
+        live=new Realtime((kind,value)->runOnUiThread(()->{
+            if(foreground&&id==epoch)dispatch(kind,value);
+        }));
+        live.start(phone);
+    }
+
+    public final class Host {
+        @JavascriptInterface public boolean overlay(){return overlay!=null;}
+        @JavascriptInterface public void dismissOverlay(){
+            if(overlay!=null)runOnUiThread(()->{if(foreground)overlay.dismiss();});
+        }
+        @JavascriptInterface public void overlayBounds(float top,float bottom,boolean panel){
+            if(overlay!=null)runOnUiThread(()->{if(foreground)overlay.region(top,bottom,panel);});
+        }
+        @JavascriptInterface public boolean exportInvite(String line,boolean share){
+            if(line==null||!line.matches("GENIE-ASSISTANT [a-f0-9]{64}:[2-9A-HJ-NP-Z]{20}"))return false;
+            try{
+                ClipData clip=ClipData.newPlainText("Genie Link",line);
+                PersistableBundle extras=new PersistableBundle();
+                extras.putBoolean("android.content.extra.IS_SENSITIVE",true);
+                clip.getDescription().setExtras(extras);
+                if(!share){
+                    getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+                    return true;
+                }
+                Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT,line).putExtra(Intent.EXTRA_TITLE,"Genie Link");
+                send.setClipData(clip);
+                runOnUiThread(()->{
+                    if(!foreground)return;
+                    try{launch(Intent.createChooser(send,"Share Genie Link"));}
+                    catch(ActivityNotFoundException|SecurityException e){dispatch("shareUnavailable","");}
+                });
+                return true;
+            }catch(RuntimeException e){return false;}
+        }
+        @JavascriptInterface public boolean paired(){return phone.paired();}
+        @JavascriptInterface public String requestKey(){return phone.request();}
+        @JavascriptInterface public void cancelKey(){phone.cancel();}
+        @JavascriptInterface public String challenge(String box){return phone.challenge(box);}
+        @JavascriptInterface public boolean install(String sealed){
+            if(!phone.install(sealed))return false;
+            CompanionLink.share(false);
+            CompanionLink.reconnect();
+            return true;
+        }
+        @JavascriptInterface public String linkState(){return CompanionLink.status();}
+        @JavascriptInterface public void pauseLink(boolean pause){CompanionLink.pause(pause);}
+        @JavascriptInterface public void shareHealth(boolean share){CompanionLink.share(share);}
+        @JavascriptInterface public boolean sharingHealth(){return CompanionLink.sharing();}
+        @JavascriptInterface public void linkHealth(String state,String fault){CompanionLink.update(state,fault);}
+        @JavascriptInterface public void forget(){runOnUiThread(GenieSurface.this::endLive);phone.forget();CompanionLink.reconnect();}
+        @JavascriptInterface public void realtime(boolean start){
+            runOnUiThread(()->{if(start)beginLive();else endLive();});
+        }
+        @JavascriptInterface public void control(String data){
+            runOnUiThread(()->{if(live!=null)live.control(data);});
+        }
+        @JavascriptInterface public boolean directTap(){return Assistant.directTap(GenieSurface.this);}
+        @JavascriptInterface public void setDirectTap(boolean direct){
+            getSharedPreferences("magic.line",0).edit().putBoolean("directTap",direct).apply();
+        }
+        @JavascriptInterface public String lineMode(){return Assistant.mode(GenieSurface.this);}
+        @JavascriptInterface public boolean overlayAllowed(){return Settings.canDrawOverlays(GenieSurface.this);}
+        @JavascriptInterface public boolean homeAccess(){return Assistant.usage(GenieSurface.this);}
+        @JavascriptInterface public void setLineMode(String mode){
+            runOnUiThread(()->{Assistant.choose(GenieSurface.this,mode);dispatch("lineChanged","");});
+        }
+        @JavascriptInterface public void linePermission(boolean overlay){
+            runOnUiThread(()->{
+                if(!foreground)return;
+                String action=overlay?Settings.ACTION_MANAGE_OVERLAY_PERMISSION:Settings.ACTION_USAGE_ACCESS_SETTINGS;
+                for(boolean specific:new boolean[]{true,false}){
+                    Intent intent=new Intent(action);
+                    if(specific)intent.setData(android.net.Uri.parse("package:"+getPackageName()));
+                    try{launch(intent);return;}
+                    catch(ActivityNotFoundException|SecurityException ignored){}
+                }
+                dispatch("defaultsUnavailable","");
+            });
+        }
+        @JavascriptInterface public boolean selected(){return GenieSurface.this.selected();}
+        @JavascriptInterface public void select(boolean picker){runOnUiThread(()->defaults(picker));}
+        @JavascriptInterface public void listen(boolean enabled){
+            runOnUiThread(()->{if(enabled)speech();else if(recognizer!=null)recognizer.cancel();});
+        }
+        @JavascriptInterface public void send(String type,String data){
+            if(lab!=null)lab.offer(type,data);
+        }
+    }
+}

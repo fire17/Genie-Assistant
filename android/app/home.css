@@ -62,9 +62,9 @@ body main #stage[data-setup]{height:100%!important;transform:none}
 #deviceUI #lineSetup{position:absolute;left:13%;width:74%;bottom:29%;font-weight:540;background:#96eafb12;color:#adf6ff;box-shadow:inset 0 0 0 1px #96eafb36;border-radius:9vw;padding:2vw 0}
 #deviceUI[data-page=ready] #deviceBody{top:49%}
 .lightSample{margin:8vw -7.3vw;height:2px;background:linear-gradient(90deg,#57f7ed,#91f8ff,#bac5ff,#efb9ff,#ffdbc9);box-shadow:0 0 14px 2px #b9dfff6b}
-#lineModes{display:flex;padding:1vw;border-radius:9vw;background:#d4edff10}
-#deviceUI [data-line]{flex:1;font-weight:540;font-size:3.85vw;border-radius:9vw}
-#deviceUI [data-line][aria-pressed=true]{background:linear-gradient(110deg,#94eee9,#d8cfff);color:#101530}
+#lineModes,#tapRoutes{display:flex;padding:1vw;border-radius:9vw;background:#d4edff10}
+#deviceUI :is([data-line],[data-tap]){flex:1;font-weight:540;font-size:3.85vw;border-radius:9vw}
+#deviceUI :is([data-line],[data-tap])[aria-pressed=true]{background:linear-gradient(110deg,#94eee9,#d8cfff);color:#101530}
 #lineInfo{color:#c1cbe2}
 #lineNext{color:#9ff1ed}
 
@@ -76,3 +76,8 @@ body main #stage[data-setup]{height:100%!important;transform:none}
 #deviceUI #savedLink button{width:100%;justify-content:flex-start;color:#a8ecff;border-top:1px solid #ffffff18;font-weight:500;min-height:12vw}
 #savedLink small{display:block;color:#afbed8;font-size:3.65vw}
 #deviceUI #forgetPhone{margin:2vw auto 0}
+
+#tapChoice h3{font-size:4vw;margin:5vw 0 2vw;color:#f7faff}
+#tapHint{color:#c1cbe2;font-size:3.75vw;margin-top:2.5vw}
+#deviceUI[data-page=line] #topDevice{padding-bottom:5vw}
+#deviceUI[data-page=line] #deviceBody{margin-bottom:4vw}

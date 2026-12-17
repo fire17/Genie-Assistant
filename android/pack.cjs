@@ -8,7 +8,8 @@ function patch(a,b){
 }
 patch('toggle(\'demo\',e.detail?', "toggle('live',e.detail?");
 patch(/<img id="upper".*?<img id="lower"[^>]+>/,read('android/app/home.html'));
-patch('</style>',read('android/app/home.css')+'\n</style>');
+patch('</head>',`<script type="text/javascript">if(window.GenieHost?.overlay?.())document.documentElement.setAttribute('data-assistant','')</script></head>`);
+patch('</style>',read('android/app/home.css')+read('android/app/overlay.css')+'\n</style>');
 patch("script-src 'unsafe-inline'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'");
 patch("connect-src https://api.open-meteo.com", "connect-src 'self' wss: https: https://api.open-meteo.com");
 // Use the phone's own settings and pairing route in the expanded settings widget.
@@ -25,6 +26,6 @@ patch("function link(){stop('local')}",link);
 patch(/async function toggle\(kind,[\s\S]*?^ \}/m,read('android/app/turns.js')+'\n'+read('android/app/voice.js'));
 patch("function enableDictation(){phoneToast('הכתבה חיה זמינה בגרסה המחוברת למחשב')}",
  read('src/chat/daily.js').match(/^function enableDictation\(\)\{[\s\S]*?^\}/m)[0]);
-patch('})();\n</script>','\n'+read('android/app/pair.js')+'\n'+read('android/app/home.js')+'\n})();\n</script>');
+patch('})();\n</script>','\n'+read('android/app/pair.js')+'\n'+read('android/app/overlay.js')+'\n'+read('android/app/home.js')+'\n})();\n</script>');
 new Function(html.split('<script>')[1].split('</script>')[0]);
 fs.writeFileSync(process.argv[2],html);
