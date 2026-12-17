@@ -1412,7 +1412,39 @@
               "progress": 100,
               "quality": "verified",
               "priority": 0,
-              "note": "Build 14, Android 14 run 49951991445. Assistant and Direct both occupied x 0–540 and y 880–1075 on a 540 × 1170 display. Neither changed the bottom 35 pixels during listening. Confirm on the owner’s launcher."
+              "note": "The owner confirmed the listening line fix in build 14. Both entry routes left the bottom 35 pixels unchanged on Android 14. Full overlays and keyboard behavior are tracked separately."
+            },
+            {
+              "id": "R141",
+              "request": "Draw every Android assistant surface to both screen edges. Leave system gestures available and keep interactive controls clear of the status area and camera cutout.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Android 14 run 49954762047 measured the entire 540 × 1170 display for the timer and chat. Direct and assistant listening kept the original navigation area unchanged. The activity and permission fallback share the same edge handling."
+            },
+            {
+              "id": "R142",
+              "request": "Match the website’s frosted chat backdrop across the inbox, conversations, contact views and all dock tabs. No sharp launcher icons or labels should show through.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Compared the site and packaged chat at the same dimensions. Both use the web artwork, 31 px blur, saturation and glass gradients. The Android 14 inbox showed no launcher labels. Outside chat the launcher stays visible around floating widgets."
+            },
+            {
+              "id": "R143",
+              "request": "Move the composer and magic line together with the keyboard. Keep avatars, text, images and controls at their original proportions, let message history scroll, then restore the layout.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Android 14 run 49954762047 opened and closed the system keyboard. The 44 × 44 avatar and 46 × 46 record button stayed square. The line and input moved together and returned to their starting position. The message list shrank from 632 to 400 CSS pixels."
+            },
+            {
+              "id": "R144",
+              "request": "Apply the same keyboard and safe-area rules to widgets, search, dock pages, alerts, settings and the Compose sheet. Keep inputs reachable and let long content scroll.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The packaged UI checks covered search, Compose and ten expanded widget types on three portrait sizes. A tall keyboard clipped Save on a 360 × 760 timer. Build 16 constrains the inner editor scroll area, and the repeated test passes. Device-specific keyboard layouts still need hands-on review."
             }
           ]
         }

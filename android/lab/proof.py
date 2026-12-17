@@ -59,6 +59,17 @@ def capture(name):
     path.write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
     return Image.open(path).convert('RGB')
 
+def capture_thread(name,view):
+    # The software emulator may present the previous WebView frame even after
+    # layout has settled. Require visible wave pixels just above the composer.
+    y=round((view['line'][1]+view['line'][3]/2)*h/view['height'])
+    for _ in range(12):
+        time.sleep(.4)
+        image=capture(name)
+        if any(luminous(i,image) for i in range(y-6,y+7)):
+            return True
+    return False
+
 def same_home(before,after):
     # Unchanged launcher icons above the line. Ignore status and navigation bars.
     delta=ImageChops.difference(before,after).crop((10,int(h*.14),w-10,int(h*.60)))
@@ -137,12 +148,12 @@ try:
         report['edgeToEdge']=report['chatFrame']==report['widgetFrame']==[0,0,w,h]
         tap_box(viewport(s),'row')
         time.sleep(.85)
-        capture('chat')
         normal=report['chat']=viewport(s)
+        report['chatPainted']=capture_thread('chat',normal)
         tap_box(normal,'input')
         time.sleep(1.6)
-        capture('typing')
         typing=report['typing']=viewport(s)
+        report['typingPainted']=capture_thread('typing',typing)
         report['imeShown']='mInputShown=true' in adb('dumpsys','input_method')
         report['stableControls']=(typing['typing'] and typing['avatar']==normal['avatar']
             and typing['record'][2:]==normal['record'][2:] and typing['record'][2]==typing['record'][3]
@@ -200,4 +211,4 @@ except Exception as err:
     report['audioError']=type(err).__name__
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
-assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored')), 'Genie guest proof failed'
+assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted')), 'Genie guest proof failed'

@@ -28,7 +28,7 @@ body main #stage #voiceStrip{bottom:auto;top:var(--pos);translate:0 -50.612%}
 /* Same artwork, blur, saturation and foreground gradients as the site.
    The opaque base also protects contrast on software-rendered WebViews. */
 #stage #glass{background:#535b74;backdrop-filter:none;-webkit-backdrop-filter:none}
-.glassSource{position:absolute;inset:0;overflow:hidden;pointer-events:none;filter:blur(31px) saturate(164%)}
+.glassSource{position:absolute;inset:0;overflow:hidden;pointer-events:none;will-change:transform;filter:blur(31px) saturate(164%)}
 .glassSource img{position:absolute;inset:auto 0 0;width:100%;height:100%;display:block}
 .glassSource img+img{height:34.32%}
 @supports not (filter:blur(1px)){.glassSource{display:none}}
@@ -56,3 +56,7 @@ html[data-assistant] #phoneToast{background:#111a32eb;color:#f5fbff;box-shadow:i
  height:max(155px,calc(var(--view-height) - var(--widget-y)/var(--ratio)))
 }
 #stage[data-finish=edge] .opalFace{height:100%;padding-bottom:calc(32px + max(0px,var(--view-height) - var(--widget-y)/var(--ratio) - 155px))}
+/* The alarm and planner editors own an inner scroll area. Constrain that
+   flex column as well as its outer shell so Save and Cancel stay in view. */
+#stage #floatLayer[data-expanded] .awStudio{max-height:min(529px,calc(var(--usable) - 68px))}
+#stage #floatLayer[data-expanded] .awStudio :is(.awListHead,.awHead,.awActions,.awHint){flex:none}
