@@ -7,7 +7,7 @@ const mode=process.argv[2]||'public';
 if(!['public','mac','local'].includes(mode))throw Error('Choose public, mac or local');
 const dir=mode==='public'?path.resolve(__dirname,'../../docs/composer'):path.resolve(process.argv[3]);
 const transport={local:'browser',mac:'mac',public:'device'}[mode];
-let script=[core,mode==='public'?read('engine/device-edit.js'):'',read('app/ui.js'),read('app/'+transport+'.js'),mode==='public'?'':read('engine/compose-trace.js'),read('app/session.js')].join('\n');
+let script=[require('../core/embed.cjs'),core,mode==='public'?read('engine/device-edit.js'):'',read('app/ui.js'),read('app/'+transport+'.js'),mode==='public'?'':read('engine/compose-trace.js'),read('app/session.js')].join('\n');
 if(mode==='public'&&/WebSocket|localhost|127\.0\.0\.1|\/compose\/event|fetch\(/.test(script))throw Error('Unexpected service access in static Composer');
 new Function(script);
 const links='<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./192.png"><link rel="icon" href="./192.png">';

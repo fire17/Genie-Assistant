@@ -58,10 +58,13 @@ const wave=(()=>{
   if(!call&&!readJob){amplitude=0;return}
   const t=ms*.002;
   amplitude+=(user-amplitude)*.22;user*=.93;reply+=(Number(!!readJob)-reply)*.14;
+  const nativeCount=genieCore?.e.compact(w,t,amplitude,reply);
+  let point=0;
   for(let k=0;k<6;k++){
    const ai=k>=3,i=k%3,level=ai?reply:amplitude;
    ctx.beginPath();
    for(let x=0;x<=w+2;x+=2){
+    if(nativeCount){ctx.lineTo(x,h/2+genieCore.q[point++]);continue}
     const u=x/w-.5,freq=20+i*3+Math.sin(t*.73+i)*3;
     const y=(2.1+level*10)*Math.pow(Math.max(0,Math.cos(u*Math.PI)),2)*Math.sin(u*freq+(ai?-t:t)+i*2.1);
     ctx.lineTo(x,h/2+y)

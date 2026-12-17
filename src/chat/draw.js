@@ -254,6 +254,7 @@ function halo(c,h,diffusion,strength) {
  c.restore()
 }
 function hairline(c,t,fade,age,touch,inputs,options={}){
+ if(typeof genieCore!=='undefined'&&genieCore&&renderGenie(c,t,fade,age,touch,inputs,options))return;
  const cfg={...threadConfig,...options}; const st=cfg.style||defaults;
  const {sin,cos,exp,PI,abs,max,min}=Math,tau=6.2831853;
  const anim=cfg.moving===false?0:1;

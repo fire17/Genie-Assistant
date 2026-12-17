@@ -68,6 +68,12 @@ async function sample(s){
  s.ready=true;label('הדגמה','#c7c6ff');
  hint.textContent='שיחה מוקלטת לדוגמה. לקראת הסוף שני הקולות נשמעים יחד. המיקרופון כבוי.'
 }
+function meterLevel(key,indicator,value){
+ const level=value.toFixed(3);
+ if(stage.dataset[key]===level)return;
+ stage.dataset[key]=level;
+ by(indicator).style.setProperty('--volume',value.toFixed(2))
+}
 function draw(){
  requestAnimationFrame(draw);
  const t=clock(),dt=last<0?.05:t-last;
@@ -92,12 +98,12 @@ function draw(){
  const fade=curve(amount),pulse=burst?sparkleLife(t-burst.start,burst.duration):0;
  if(burst&&t>=burst.start+burst.duration){burst=null;spark.classList.remove('lit')}
  const glitter=Math.max(fade,pulse)+.54*fade*pulse;
- stage.dataset.user=u.toFixed(3);stage.dataset.ai=a.toFixed(3);
- stage.dataset.glitter=glitter.toFixed(3);
- by('you').style.setProperty('--volume',u.toFixed(2));by('nima').style.setProperty('--volume',a.toFixed(2));
+ meterLevel('user','you',u);meterLevel('ai','nima',a);
+ const gleams=glitter.toFixed(3);
+ if(stage.dataset.glitter!==gleams)stage.dataset.glitter=gleams;
  if(stage.style.getPropertyValue('--wallpaper')!==String(style.wallpaper/100))stage.style.setProperty('--wallpaper',style.wallpaper/100);
  c.clearRect(-1,H-311,W+2,312);
- hairline(c,reduced.matches?0:t,fade,t-opened,touched,inputs,{glitter,moving:!reduced.matches,style,elapsedMotion});
+ hairline(c,reduced.matches?0:t+(inputs.timeOffset||0),fade,t-opened,touched,inputs,{glitter,moving:!reduced.matches,style,elapsedMotion});
  if(stage.hasAttribute("data-gc"))composePanel.waveFrame();
 }
 // The light strip is always the call control, even when a task is minimized.

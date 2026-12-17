@@ -23,6 +23,26 @@ async function check(browser,html,width,height,keyboard,native=false){
  });
  await p.goto(url);
  const event=(type,data='')=>p.evaluate(a=>window.deviceEvent(...a),[type,data]);
+ if(native==='handoff'){
+  await p.evaluate(()=>{
+   window.outbound=[];window.sessions=[];
+   Object.assign(GenieHost,{warm:()=>true,paired:()=>true,control:m=>outbound.push(JSON.parse(m)),realtime:enabled=>sessions.push(enabled)});
+   window.deviceInsets(390,903,32,24,0,0,0,735)
+  });
+  await event('assist','0.83');await event('J','{"type":"ready"}');
+  await event('phase',JSON.stringify([3,3,195,3,1,1,1,.71,.65,.5,.8,.41,.4,.32,.55]));
+  await event('adopt',JSON.stringify({active:true,turn:'native-1',pending:false,discard:false,speaking:false}));
+  await event('realtime',JSON.stringify({type:'response.done',response:{status:'completed',output:[{
+   type:'function_call',name:'phone_action',call_id:'once',status:'completed',arguments:JSON.stringify({kind:'messages',text:'Open messages'})
+  }]}}));
+  await p.locator('#contacts .contact').first().waitFor();
+  await p.waitForFunction(()=>outbound.some(e=>e.type==='response.create'));
+  assert.deepEqual(await p.evaluate(()=>sessions),[true]);
+  assert.deepEqual(await p.evaluate(()=>outbound.filter(e=>e.type==='response.create').map(e=>e.response.tool_choice)),['none']);
+  assert.deepEqual(errors,[]);
+  console.log('Passed native session handoff to messages with one tool result and no duplicate turn');
+  await p.close();return
+ }
  if(native==='writer')return checkWriting(p,event,errors);
  if(native){
   await checkNative(p,event,errors);
@@ -236,6 +256,7 @@ async function checkWriting(p,event,errors){
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
   const html=fs.readFileSync(file,'utf8');
   browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--mute-audio']});
+  await check(browser,html,390,903,0,'handoff');
   await Promise.all([check(browser,html,390,903,0,'writer'),check(browser,html,411,914,0,true)]);
   await Promise.all([[390,903,292],[360,760,325],[412,915,372]].map(args=>check(browser,html,...args)))
  }finally{

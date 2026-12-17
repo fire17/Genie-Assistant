@@ -8,7 +8,7 @@ module.exports=function pages(html) {
  }
  patch('<head>',`<head>
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; frame-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'">`);
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; font-src data:; frame-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'">`);
  patch('</style>',`#wake,#reportBar,#reportPanel,#live{display:none!important}
  #demo{background:linear-gradient(115deg,#92f4ef,#cacdfd 55%,#ffdfce);color:#161935;flex:1.35}
  #demo[aria-pressed=true]{background:#ffd4d8;color:#5b1f31}

@@ -75,6 +75,16 @@ window.deviceEvent=(type,data)=>{
      const [input,output]=data.split(',').map(Number);
      deviceInput=clamp(input);deviceOutput=clamp(output);return
    }
+   if(type==='phase'){
+     const p=JSON.parse(data),now=clock();
+     if(p.length!==15||!p.every(Number.isFinite))return;
+     inputs.timeOffset=p[0]-now;elapsedMotion=p[3];opened=now-p[1];
+     for(const [track,i] of [[inputs.user,7],[inputs.ai,11]]){
+       track.now=p[i];track.lit=p[i+1];track.slow=p[i+2];track.phase=p[i+3];track.last=now
+     }
+     return
+   }
+   if(type==='adopt'){s.turns.adopt(JSON.parse(data));return}
    if(type==='realtime'){s.turns.event(JSON.parse(data));deviceStatus();return}
  }
  if(!s.linked){

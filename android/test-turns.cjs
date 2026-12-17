@@ -134,3 +134,31 @@ test('streaming failure falls back to editing with the original audio, and inter
  assert.equal(wire.at(-1).response.input[1].id,'interrupt');
  session.close()
 });
+
+test('native voice continues into one widget without repeating the microphone turn',()=>{
+ const {session,commit,wire,actions}=setup();
+ const state={turn:'native1',active:true,discard:false,speaking:false,pending:false};
+ session.adopt(state);commit('native1');
+ assert.equal(wire.length,0);
+ session.event(response(call));
+ session.adopt(state);session.event(response(call));
+ assert.equal(actions().length,1);
+ session.reply({type:'phone_result',id:call.call_id,result:{status:'done'}});
+ assert.equal(wire.at(-1).response.tool_choice,'none');
+ session.close()
+});
+test('native cancellation or empty turn never authorizes a late tool result',()=>{
+ for(const extra of [{turn:''},{active:false},{discard:true},{speaking:true}]){
+  const {session,actions}=setup();
+  session.adopt({turn:'abc',active:true,...extra});
+  session.event(response(call));assert.equal(actions().length,0);session.close()
+ }
+});
+test('interrupted native tool cannot suppress the next committed request',()=>{
+ const {session,actions,wire}=setup();
+ session.adopt({turn:'later',active:true,discard:true,speaking:false,pending:true});
+ session.event(response(call));assert.equal(actions().length,0);
+ assert.equal(wire.at(-1).response.tool_choice,'auto');
+ session.event(response({...call,call_id:'second'}));assert.equal(actions().length,1);
+ session.close()
+});

@@ -121,6 +121,7 @@ try:
         s.settimeout(16)
         send(s,b'V')
         native=report['nativeAudio']=json.loads(wait_for(s,b'T'))
+        report['nativeRender']=native.get('render') is True
         report['nativeDuplex']=native.get('type')=='native_audio' and all(
             native.get(key) for key in ('capture','playback','cut'))
         # Invoke from the ordinary launcher, with the Genie activity in the background.
@@ -239,4 +240,4 @@ except Exception as err:
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
 assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
-    'nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
+    'nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'

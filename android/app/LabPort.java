@@ -29,6 +29,7 @@ final class LabPort extends Thread {
     void probeAudio(android.content.Context context){
         if(probed)return;
         probed=true;
+        final boolean drawn=NativeLine.probe(context);
         new Thread(()->{
             boolean capture=true,played=false,interrupted=false;
             try(DuplexAudio path=new DuplexAudio(context,.25f)){
@@ -47,7 +48,7 @@ final class LabPort extends Thread {
                     if(i>=45)interrupted=path.speakerLevel==0;
                 }
             }catch(Exception failure){capture=false;}
-            offer("T","{\"type\":\"native_audio\",\"capture\":"+capture+
+            offer("T","{\"type\":\"native_audio\",\"render\":"+drawn+",\"capture\":"+capture+
                 ",\"playback\":"+played+",\"cut\":"+interrupted+"}");
         },"GenieAudioCheck").start();
     }

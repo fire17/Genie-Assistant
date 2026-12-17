@@ -2,12 +2,15 @@
 const fs=require('node:fs');
 const read=f=>fs.readFileSync(f,'utf8');
 let html=read('docs/index.html');
+if(!html.includes(require('../src/core/embed.cjs')))throw Error('Rebuild the shared phone page before packaging Android');
 function patch(a,b){
  if(!(typeof a==='string'?html.includes(a):a.test(html)))throw Error('Android integration hook missing '+a);
  html=html.replace(a,()=>b);
 }
 patch('if(call?.speaker)call.speaker.gain.setTargetAtTime(v/100,call.ctx.currentTime,.025)',
  "if(call?.direct)GenieHost.volume(v/100);else if(call?.speaker)call.speaker.gain.setTargetAtTime(v/100,call.ctx.currentTime,.025)");
+patch('function save(){','function save(){nativePreset();');
+patch('if(call?.direct)GenieHost.volume(v/100);','nativePreset();if(call?.direct)GenieHost.volume(v/100);');
 patch('toggle(\'demo\',e.detail?', "toggle('live',e.detail?");
 // CSS backdrop-filter cannot sample another application's window. Keep the
 // site's own backdrop inside the clipped glass, never on the live launcher.
@@ -17,7 +20,7 @@ patch('<div class="refracted"', '<div class="glassSource" aria-hidden="true">'+
  backdrop.replace(/ id="(upper|lower)"/g,'')+'</div><div class="refracted"');
 patch('</head>',`<script type="text/javascript">if(window.GenieHost?.overlay?.())document.documentElement.setAttribute('data-assistant','')</script></head>`);
 patch('</style>',read('android/app/home.css')+read('android/app/overlay.css')+'\n</style>');
-patch("script-src 'unsafe-inline'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'");
+patch("script-src 'unsafe-inline' 'wasm-unsafe-eval'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'");
 patch("connect-src https://api.open-meteo.com", "connect-src 'self' wss: https: https://api.open-meteo.com");
 // Use the phone's own settings and pairing route in the expanded settings widget.
 patch("function home(message=''){\n   clear();",`function home(message=''){

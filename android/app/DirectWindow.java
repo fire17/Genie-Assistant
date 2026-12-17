@@ -13,7 +13,11 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     private final WindowManager manager;
     private final WindowManager.LayoutParams params;
     private final Runnable closed;
-    private final GenieSurface surface;
+    private GenieSurface surface;
+    private NativeLine nativeLine;
+    private VoiceBridge bridge;
+    private boolean cancelling,painted;
+    private final PhoneLink link;
     private boolean done,panel,closing;
     private int available;
     private final float center;
@@ -23,8 +27,12 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         this.manager=manager;
         this.closed=closed;
         center=context.getSharedPreferences("magic.line",0).getFloat("height",.83f);
-        surface=new GenieSurface(context,this);
-        addView(surface.web);
+        link=new PhoneLink(context);
+        if(link.paired()&&NativeLine.supported){
+            nativeLine=new NativeLine(context,()->{if(!done&&!closing)Assistant.session(true);});
+            nativeLine.setOnClickListener(v->cancelCall());
+            addView(nativeLine);
+        }else createSurface(context);
         params=new WindowManager.LayoutParams(-1,-1,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
         params.gravity=Gravity.TOP|Gravity.START;
@@ -35,7 +43,33 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     void open(){
         size();
         manager.addView(this,params);
-        surface.resume();
+        if(nativeLine!=null)bridge=new VoiceBridge(getContext(),this,nativeLine,link);
+        else surface.resume();
+    }
+    private void createSurface(Context context){
+        surface=new GenieSurface(context,this);
+        addView(surface.web,0);
+    }
+    void mountPanel(){
+        if(done||closing||cancelling||surface!=null)return;
+        try {
+            createSurface(getContext());
+            surface.web.setAlpha(.01f);
+            size();surface.resume();
+        } catch(RuntimeException unavailable){cancelCall();}
+    }
+    @Override public Realtime attach(GenieSurface host,float gain){
+        return !cancelling&&bridge!=null&&host==surface?bridge.attach(host,gain):null;
+    }
+    @Override public boolean warm(){return bridge!=null&&!painted;}
+    void cancelCall(){
+        if(done||closing||cancelling)return;
+        cancelling=true;
+        if(bridge!=null)bridge.stop();
+        if(surface!=null)surface.pause();
+        if(nativeLine==null||panel){dismiss();return;}
+        nativeLine.close(this::dismiss);
+        postDelayed(this::dismiss,550);
     }
     private void size(){
         DisplayMetrics metrics=getResources().getDisplayMetrics();
@@ -43,7 +77,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         available=frame.height;
         int anchor=frame.anchor(center);
         if(Build.VERSION.SDK_INT<30)params.flags|=WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
-        surface.viewport.display(frame,anchor,!panel);
+        if(surface!=null)surface.viewport.display(frame,anchor,!panel);
         params.height=panel?-1:Math.min(available,Math.round(142*metrics.density));
         params.y=panel?0:Math.max(0,Math.min(available-params.height,anchor-params.height/2));
         if(panel)params.flags&=~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
@@ -52,11 +86,13 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     }
     @Override protected void onMeasure(int w,int h){
         setMeasuredDimension(MeasureSpec.getSize(w),MeasureSpec.getSize(h));
-        surface.web.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(),MeasureSpec.EXACTLY),
+        if(nativeLine!=null)nativeLine.measure(w,h);
+        if(surface!=null)surface.web.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(),MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(available,MeasureSpec.EXACTLY));
     }
     @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
-        surface.web.layout(0,-params.y,r-l,surface.web.getMeasuredHeight()-params.y);
+        if(nativeLine!=null)nativeLine.layout(0,0,r-l,b-t);
+        if(surface!=null)surface.web.layout(0,-params.y,r-l,surface.web.getMeasuredHeight()-params.y);
     }
     @Override protected void onConfigurationChanged(Configuration config){
         super.onConfigurationChanged(config);
@@ -64,16 +100,26 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         if(event.getKeyCode()!=KeyEvent.KEYCODE_BACK)return super.dispatchKeyEvent(event);
-        if(event.getAction()==KeyEvent.ACTION_UP)surface.back(this::dismiss);
+        if(event.getAction()==KeyEvent.ACTION_UP){
+            if(surface==null)cancelCall();else surface.back(this::dismiss);
+        }
         return true;
     }
     @Override public void region(float top,float bottom,boolean full){
         if(done||closing||!Float.isFinite(top)||!Float.isFinite(bottom))return;
         if(panel==full)return;
+        if(cancelling)return;
+        if(full)rendered();
         panel=full;size();
         if(panel){surface.web.requestFocus();surface.web.requestApplyInsets();}
     }
-    @Override public void rendered(){if(!done&&!closing)Assistant.session(true);}
+    @Override public void rendered(){
+        if(done||closing||cancelling||painted)return;
+        painted=true;
+        if(nativeLine==null){Assistant.session(true);return;}
+        surface.web.setAlpha(1);
+        removeView(nativeLine);nativeLine=null;
+    }
     @Override public void dismiss(){
         if(done||closing)return;
         closing=true;
@@ -89,9 +135,10 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     void removeNow(){
         if(done)return;
         done=true;
-        surface.pause();
+        if(bridge!=null)bridge.stop();
+        if(surface!=null)surface.pause();
         if(isAttachedToWindow())manager.removeViewImmediate(this);
-        removeAllViews();surface.destroy();
+        removeAllViews();if(surface!=null)surface.destroy();
         closed.run();
     }
 }

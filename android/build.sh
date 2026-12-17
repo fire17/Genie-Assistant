@@ -20,6 +20,7 @@ d8 --lib "$platform" --min-api 29 --output "$tmp" "$tmp/app.jar" build/lib/{okht
 for aar in build/native/*.aar; do
  unzip -qo "$aar" 'jni/arm64-v8a/*' 'jni/armeabi-v7a/*' 'jni/x86_64/*' 'jni/x86/*' -d "$tmp"
 done
+bash android/core.sh "$tmp/jni"
 (cd "$tmp" && mv jni lib && zip -q -1 -r base.apk classes*.dex lib)
 zipalign -f 4 "$tmp/base.apk" "$tmp/unsigned.apk"
 if [[ -n "${GENIE_QA_KEY:-}" ]]; then

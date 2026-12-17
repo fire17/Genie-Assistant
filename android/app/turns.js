@@ -58,5 +58,14 @@ function deviceTurns(control,notify,interrupt){
    request()
   }
  }
- return {event,reply,audible:()=>!discard,close(){writer.close();clearTimeout(waiting?.timer);waiting=null}}
+ // Only the Android host supplies this snapshot, before the first event.
+ let adopted=false;
+ function adopt(state){
+  if(adopted||turn||active||waiting||writer.active)return;
+  adopted=true;
+  turn=state.turn;active=state.active===true;speaking=state.speaking===true;
+  pending=state.pending?1:0;discard=state.discard===true;
+  authorized=!!turn&&active&&!discard&&!speaking
+ }
+ return {event,reply,adopt,audible:()=>!discard,close(){writer.close();clearTimeout(waiting?.timer);waiting=null}}
 }

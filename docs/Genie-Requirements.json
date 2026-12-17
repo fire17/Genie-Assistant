@@ -1477,6 +1477,46 @@
               "quality": "test",
               "progress": 100,
               "note": "Build 18 restores the missing editor connection. Packaged UI tests passed the former timeout, marked previews, readback, a typing race, Finish and restart. Four live synthetic APIPlan cases passed through the Android turn adapter in Hebrew and English. An end-to-end check with the physical phone is pending."
+            },
+            {
+              "id": "R149",
+              "request": "Run one portable Magic Line core on Android and the web, including the compact Composer on desktop.",
+              "priority": 1,
+              "quality": "verified",
+              "progress": 100,
+              "note": "One C source builds four Android ABIs and WebAssembly. Native and browser builds matched every command across 33 deterministic samples. A stale web module blocks packaging."
+            },
+            {
+              "id": "R150",
+              "request": "Start a paired Android conversation directly in a native overlay, without booting a browser or opening the app.",
+              "priority": 0,
+              "quality": "test",
+              "progress": 95,
+              "note": "Native Android Canvas, voice activation and duplex audio run until the first tool or error. Verify tap and system activation, first frame latency and audio routing on a paired handset."
+            },
+            {
+              "id": "R151",
+              "request": "Carry a live conversation and both wave phases into chat, widgets or Smart Dictation without restarting the request.",
+              "priority": 0,
+              "quality": "test",
+              "progress": 95,
+              "note": "The packaged browser simulation opens messages once, suppresses stale actions and handles interruption. Test a real account request across the native handoff."
+            },
+            {
+              "id": "R152",
+              "request": "Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.",
+              "priority": 0,
+              "quality": "test",
+              "progress": 45,
+              "note": "The paired voice path is native. Chat and widgets still use the shared browser UI. Six reference frames closely matched on the web. Whole-app frame timing, power and device screenshot parity remain open."
+            },
+            {
+              "id": "R153",
+              "request": "Use the same core in a future native iPhone host.",
+              "priority": 2,
+              "quality": "test",
+              "progress": 15,
+              "note": "The core exposes a portable C API. The iPhone host, audio integration and on-device checks remain future work."
             }
           ]
         }

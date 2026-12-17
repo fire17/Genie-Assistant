@@ -20,6 +20,8 @@ final class GenieSurface extends ContextWrapper {
         void dismiss();
         void region(float top,float bottom,boolean panel);
         void rendered();
+        default boolean warm(){return false;}
+        default Realtime attach(GenieSurface host,float gain){return null;}
     }
     final WebView web;
     final DeviceViewport viewport;
@@ -131,7 +133,10 @@ final class GenieSurface extends ContextWrapper {
         web.loadUrl(asset);
     }
 
-    private void dispatch(String type, String data) {
+    void forward(Realtime origin,String kind,String value){
+        if(foreground&&live==origin)dispatch(kind,value);
+    }
+    void dispatch(String type, String data) {
         runOnUiThread(() -> {
             if (loaded && (foreground||type.equals("pause"))) web.evaluateJavascript("window.deviceEvent("+JSONObject.quote(type)+","+JSONObject.quote(data)+")",null);
         });
@@ -220,6 +225,10 @@ final class GenieSurface extends ContextWrapper {
         endLive();
         if(!foreground||!phone.paired())return;
         if(!canListen())return;
+        if(overlay!=null){
+            live=overlay.attach(this,gain);
+            if(live!=null)return;
+        }
         int id=epoch;
         live=new Realtime(this,gain,(kind,value)->runOnUiThread(()->{
             if(foreground&&id==epoch)dispatch(kind,value);
@@ -228,6 +237,11 @@ final class GenieSurface extends ContextWrapper {
     }
 
     public final class Host {
+        @JavascriptInterface public boolean warm(){return overlay!=null&&overlay.warm();}
+        @JavascriptInterface public void preset(String values,float gain){
+            if(values==null||values.length()>512||!Float.isFinite(gain)||gain<0||gain>1)return;
+            getSharedPreferences("magic.line",0).edit().putString("preset",values).putFloat("gain",gain).apply();
+        }
         @JavascriptInterface public boolean overlay(){return overlay!=null;}
         @JavascriptInterface public void overlayPainted(){
             if(overlay!=null)runOnUiThread(()->{

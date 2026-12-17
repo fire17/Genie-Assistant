@@ -1,4 +1,4 @@
-const version='genie-composer-9c568b2873a627d808cc';
+const version='genie-composer-aa64b03deaf6e8951143';
 const files=['./','./index.html','./192.png','./512.png','./app.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(cache=>cache.addAll(files))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('genie-composer-')&&k!==version).map(k=>caches.delete(k))))));

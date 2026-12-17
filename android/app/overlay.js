@@ -1,4 +1,9 @@
 // Only a trusted Android voice-interaction window enters this path.
+function nativePreset(){
+ if(GenieHost.preset&&typeof genieCore!=='undefined'&&genieCore)
+  GenieHost.preset(JSON.stringify(genieCore.keys.map(k=>style[k])),geniePrefs.volume()/100)
+}
+nativePreset();
 const inAssistant=document.documentElement.hasAttribute('data-assistant');
 let overlayRunning=false,overlayTimeout,overlayFrame,overlayRect='';
 function overlayPanel(){
@@ -33,7 +38,9 @@ function beginOverlay(anchor){
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
   if(overlayRunning)GenieHost.overlayPainted?.()
  }));
+ const warm=GenieHost.warm?.();
  toggle('live').catch(()=>failDevice('connection'));
+ if(warm){amount=1;opened=clock()-1}
  syncOverlay()
 }
 function endOverlay(){

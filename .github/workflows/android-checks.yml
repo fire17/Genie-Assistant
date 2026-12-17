@@ -16,6 +16,8 @@ jobs:
           persist-credentials: false
       - name: Validate app integration and QA scripts
         run: |
+          bash -n android/core.sh
+          node src/core/test.cjs
           bash -n android/build.sh
           bash -n android/lab/boot.sh
           python3 -m compileall -q android/lab
@@ -25,6 +27,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/echo"
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/EchoFilter.java android/tests/EchoFilterTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.EchoFilterTest
+          javac --release 8 -d "$RUNNER_TEMP/echo" android/app/VoiceTurns.java android/tests/VoiceTurnsTest.java
+          java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.VoiceTurnsTest
           bash android/deps.sh
           bash android/native.sh "$RUNNER_TEMP/checks"
       - name: Check echo and overlapping speech with the public demo voices
