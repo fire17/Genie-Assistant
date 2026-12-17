@@ -7,7 +7,6 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const file=path.join(dir,'index.html');
  execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
  const html=fs.readFileSync(file,'utf8');
- assert(!html.includes('Check your number'));
  const browser=await chromium.launch({channel:'chrome'});
  try{
  const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
@@ -34,7 +33,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
      v.phone=window.sim||'';break;
     case 'openCode':
     case 'copyCode':
-     if(window.clipError)v.error='clipboard';else v.copied=true;break;
+     if(window.clipError)v.error='clipboard';else if(!window.unconfirmed)v.copied=true;break;
     case 'pair':
     case 'pairQR':
      if(window.holdPair){window.pendingPair=id;return}
@@ -64,6 +63,36 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
  await text('Continue with WhatsApp').waitFor();await shot('welcome');
  assert.deepEqual(await p.evaluate(()=>ops.map(o=>o.op)),['state']);
+ // A cancelled phone link keeps only the last number in memory. Changing
+ // the destination should neither pair nor discard a partially edited field.
+ const preference=name=>p.getByRole('radio',{name,exact:true});
+ const more=()=>p.getByRole('button',{name:'More linking options'}).click();
+ const field=p.locator('.waNumber');
+ await p.evaluate(()=>window.sim='+15550100123');
+ await text('Continue with WhatsApp').click();await p.waitForFunction(()=>window.listener);
+ await p.evaluate(()=>transition({phase:'code',code:'TEST-ONLY'}));
+ await text('Reopen WhatsApp').waitFor();await text('Cancel').click();
+ await text('Check your number').waitFor();await shot('cancel-number');
+ assert.equal(await field.inputValue(),'+15550100123');
+ assert(await preference('Phone number').isChecked());
+ await field.fill('+1 555 010 0124');await preference('Welcome').check();
+ assert.equal(await field.inputValue(),'+1 555 010 0124');
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').length),1);
+ assert(!await p.evaluate(()=>JSON.stringify(localStorage).includes('5550100123')));
+ await text('Back').click();await more();assert(await preference('Welcome').isChecked());
+ await preference('Phone number').check();
+ // The optional SIM prefill may not prompt for permission or overwrite edits.
+ await p.evaluate(()=>window.deferNumber=true);
+ await text('Use QR instead').click();await p.waitForFunction(()=>window.listener);
+ await text('Cancel').click();await p.waitForFunction(()=>window.numberRequest);
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='number').at(-1)),{op:'number',silent:true});
+ await field.fill('+1 555');await field.fill('');await field.blur();
+ await p.evaluate(()=>{window.deferNumber=false;waReply(numberRequest,JSON.stringify({phone:sim}))});
+ assert.equal(await field.inputValue(),'');
+ assert(await p.evaluate(()=>waChat.back()));await more();assert(await preference('Phone number').isChecked());
+ await preference('Welcome').check();await text('Back').click();
+ await p.reload();await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+ await text('Continue with WhatsApp').waitFor();
  const brand=p.locator('.waBrand');
  const pos=await brand.boundingBox();
  await p.evaluate(()=>window.label=document.querySelector('.waBrand'));
@@ -127,7 +156,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
   await p.getByRole('button',{name:'More linking options'}).click();
   await text('Link with phone number').waitFor();await stable()
  };
- await options();await shot('options');await cancel();
+ await options();assert(await preference('Welcome').isChecked());await shot('options');await text('Back').click();await welcome();
  await options();await back();
  assert(!await p.evaluate(()=>ops.some(o=>o.op==='number')));
  // Delayed permission must never reopen the number screen after a cancel.
@@ -159,8 +188,13 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await cancel();
  await p.evaluate(()=>{window.sim='+15550100123';window.clipError=true});
  await options();await text('Link with phone number').click();await waiting();await issued();
- await p.getByText('Couldn’t copy the code.',{exact:false}).waitFor();await back();
- await p.evaluate(()=>window.clipError=false);
+ await p.getByText('Couldn’t copy the code.',{exact:false}).waitFor();
+ // An unacknowledged write must never show a success message.
+ await p.evaluate(()=>{window.clipError=false;window.unconfirmed=true});
+ await text('Copy code').click();await text('Copy unconfirmed. Tap Copy code to retry.').waitFor();
+ await p.evaluate(()=>window.unconfirmed=false);
+ await text('Copy code').click();await p.getByText('Code copied. Long-press',{exact:false}).waitFor();
+ await back();
  await text('Continue with WhatsApp').click();await waiting();await issued();
  await p.getByText('Code copied. Long-press',{exact:false}).waitFor();
  assert.equal(await p.locator('.waCode').textContent(),'TESTONLY');
@@ -200,6 +234,6 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('Fixture <b>Test</b>').waitFor();
  await p.locator('#inboxMore').click();await text('ניתוק WhatsApp').click();
  await text('Explore demo').click();await text('מאיה לוי').waitFor();
- assert.deepEqual(errors,[]);console.log('WhatsApp QR handoff, rotation, retry, check on resume, welcome on Cancel and Back, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
+ assert.deepEqual(errors,[]);console.log('WhatsApp QR handoff, rotation, retry, check on resume, configurable Cancel, Back to welcome, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));

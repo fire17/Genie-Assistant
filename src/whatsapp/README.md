@@ -6,7 +6,9 @@ For QR pairing on Android, choose **More linking options → Use QR instead**. A
 
 On Android, Genie copies the new code as a sensitive clipboard item and opens WhatsApp. The phone-code protocol also requires a browser label, so WhatsApp may display Chrome (Linux). Only approve a link that you initiated. In WhatsApp, go to **Linked devices → Link a device → Link with phone number instead** and paste the code. Use **Copy code** or **Reopen WhatsApp** to retry. For desktop, enter the displayed code on your phone.
 
-Genie shows a check after WhatsApp confirms the link, then opens the inbox. While WhatsApp is on top, Android listens for that approval and requests a return to the current Genie Chat task. If the phone keeps WhatsApp in front, switch back to Genie Chat. An expired link can be retried. Cancel and Android Back stop the attempt and return to the welcome screen. Choose **Continue with WhatsApp** to start a fresh attempt.
+Genie shows a check after WhatsApp confirms the link, then opens the inbox. While WhatsApp is on top, Android listens for that approval and requests a return to the current Genie Chat task. If the phone keeps WhatsApp in front, switch back to Genie Chat. An expired link can be retried.
+
+On Android, **Cancel** stops the link and returns to **Check your number** by default. Edit the number and tap **Continue** to request a new code. To compare both behaviors, choose **Phone number** or **Welcome** under **After cancelling a link**, either here or in **More linking options**. Genie remembers the destination on this device. **Back** always returns to the welcome screen. Desktop cancellation also returns to welcome.
 
 Never share a linking QR or code. The Android QR URL stays in the native handoff. The desktop generates the image locally. Neither host reads your notification tray.
 

@@ -479,10 +479,10 @@
             },
             {
               "id": "R182",
-              "request": "Show animated progress. Cancel or Back from Genie linking should return directly to the welcome screen.",
+              "request": "Show progress during linking and let Cancel stop the attempt. Back always exits to welcome.",
               "progress": 100,
               "quality": "verified",
-              "note": "Supersedes returning to Check your number. Packaged tests covered waiting, QR approval, number entry, code, error, desktop scan, delayed permission and stale approval callbacks.",
+              "note": "Cancel once went to number entry, then to welcome. The selected Android destination now applies to every in-progress link. Tests exercised delayed callbacks, failure, scan, approval and Back.",
               "priority": 1
             },
             {
@@ -536,9 +536,9 @@
             {
               "id": "R192",
               "request": "Copy a fresh phone code before opening WhatsApp on Android so it is ready to paste. Offer a manual retry.",
-              "progress": 83,
+              "progress": 90,
               "quality": "test",
-              "note": "Reopened after build 38. Android now checks focus, confirms the sensitive clip belongs to this attempt and verifies all eight characters before launch. An unverified write leaves the code available for retry. Test paste on the physical phone.",
+              "note": "After the build 38 report the Android primary action requests a code. Native methods with simulated activities passed focus recovery, silent write failure, mismatched contents, sensitive clip checks and replacement. Verify paste in WhatsApp on the owner device.",
               "priority": 0
             },
             {
@@ -560,9 +560,9 @@
             {
               "id": "R195",
               "request": "Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.",
-              "progress": 0,
-              "quality": "unrated",
-              "note": "Keep both cancellation destinations available so the owner can compare them.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "Packaged tests exercised both choices on More and number entry. The default restores an editable number. Changing the preference keeps edits intact and persists across reload. Late SIM callbacks cannot overwrite edits. Desktop keeps welcome.",
               "priority": 1
             }
           ]
