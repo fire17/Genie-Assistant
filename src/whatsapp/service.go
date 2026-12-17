@@ -89,7 +89,7 @@ func (e *Engine) start() (*session, error) {
 	s.client.AddEventHandler(s.handle)
 	s.linked = device.ID != nil
 	if !s.linked {
-		if _, err = db.Exec("DELETE FROM messages; DELETE FROM conversations;"); err != nil {
+		if _, err = db.Exec("DELETE FROM outgoing_calls; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
 			return nil, err
 		}
 	} else {
@@ -160,7 +160,7 @@ func (s *session) handle(event any) {
 		s.mu.Unlock()
 		s.end()
 		s.cancel()
-		s.db.Exec("DELETE FROM messages; DELETE FROM conversations;")
+		s.db.Exec("DELETE FROM outgoing_calls; DELETE FROM messages; DELETE FROM conversations;")
 	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
 		s.mu.Lock()
 		if s.linked {
@@ -300,6 +300,8 @@ func (e *Engine) action(r request) (object, error) {
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
 	switch r.Op {
+	case "calls":
+		return s.recentCalls()
 	case "list":
 		return s.list(r)
 	case "thread":
@@ -336,7 +338,7 @@ func (e *Engine) action(r request) (object, error) {
 			return nil, invalid
 		}
 		if r.Op == "dial" {
-			return s.dial(s.address(j), name)
+			return s.dial(j, name)
 		}
 		if strings.TrimSpace(r.Text) == "" || len(r.Text) > 65536 {
 			return nil, invalid

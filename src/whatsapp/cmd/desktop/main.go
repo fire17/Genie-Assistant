@@ -1,0 +1,168 @@
+// The desktop process serves only its bundled UI, only on loopback. An
+// unpredictable launch capability is delivered in a URL fragment. No pairing
+// code, access credential or chat can be requested from a public web origin.
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	_ "embed"
+	"encoding/hex"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"sync/atomic"
+	"time"
+
+	wa "genie/whatsapp"
+	"github.com/coder/websocket"
+)
+
+//go:embed desktop.js
+var bridge []byte
+
+type host struct {
+	engine      *wa.Engine
+	page        []byte
+	addr, token string
+	seen        atomic.Int64
+}
+
+func (h *host) accepts(token string) bool {
+	return subtle.ConstantTimeCompare([]byte(h.token), []byte(token)) == 1
+}
+func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+	if r.Host != h.addr {
+		w.WriteHeader(403)
+		return
+	}
+	if r.Method == "GET" && r.URL.Path == "/" {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(h.page)
+		return
+	}
+	if r.Header.Get("Origin") != "http://"+h.addr {
+		w.WriteHeader(403)
+		return
+	}
+	if r.Method == "GET" && r.URL.Path == "/audio" {
+		h.audio(w, r)
+		return
+	}
+	if r.Method != "POST" || r.URL.Path != "/request" || !h.accepts(r.Header.Get("X-Genie-Session")) {
+		w.WriteHeader(403)
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 100000))
+	if err != nil {
+		w.WriteHeader(400)
+		return
+	}
+	h.seen.Store(time.Now().Unix())
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(h.engine.Request(data))
+}
+func (h *host) audio(w http.ResponseWriter, r *http.Request) {
+	c, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer c.CloseNow()
+	c.SetReadLimit(1920)
+	next := func() (websocket.MessageType, []byte, error) {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		return c.Read(ctx)
+	}
+	_, token, err := next()
+	if err != nil || !h.accepts(string(token)) {
+		return
+	}
+	defer h.engine.Request([]byte("{\"op\":\"hangup\"}"))
+	for {
+		typ, data, err := next()
+		if err != nil || typ != websocket.MessageBinary || len(data) != 1920 {
+			return
+		}
+		if out := h.engine.PCM(data); len(out) > 0 {
+			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+			err = c.Write(ctx, websocket.MessageBinary, out)
+			cancel()
+			if err != nil {
+				return
+			}
+		}
+	}
+}
+func main() {
+	exe, _ := os.Executable()
+	base, _ := os.UserConfigDir()
+	data := flag.String("data", filepath.Join(base, "Genie Chat", "WhatsApp"), "Private linked device directory")
+	assets := filepath.Dir(exe)
+	if runtime.GOOS == "darwin" && filepath.Base(assets) == "MacOS" {
+		assets = filepath.Join(filepath.Dir(assets), "Resources")
+	}
+	index := filepath.Join(assets, "index.html")
+	flag.Parse()
+	page, err := os.ReadFile(index)
+	if err != nil {
+		panic("Missing Genie Chat page")
+	}
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		panic("Cannot start local Genie Chat")
+	}
+	addr := ln.Addr().String()
+	page = bytes.Replace(page, []byte("connect-src https://api.open-meteo.com"), []byte("connect-src 'self' ws://"+addr+" https://api.open-meteo.com"), 1)
+	page = bytes.Replace(page, []byte("<script>"), append([]byte("<script>"), bridge...), 1)
+	key := make([]byte, 32)
+	if _, err = rand.Read(key); err != nil {
+		panic("Cannot start session")
+	}
+	h := &host{engine: wa.Open(*data), addr: addr, token: hex.EncodeToString(key), page: page}
+	defer h.engine.Close()
+	h.seen.Store(time.Now().Unix())
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 40 * time.Second, IdleTimeout: 35 * time.Second}
+	go srv.Serve(ln)
+	defer srv.Close()
+	url := "http://" + addr + "/#" + h.token
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", url)
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	if cmd.Run() != nil {
+		fmt.Fprintln(os.Stderr, "Could not open the default browser")
+		return
+	}
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt)
+	for {
+		select {
+		case <-stop:
+			return
+		case <-time.After(20 * time.Second):
+			if time.Now().Unix()-h.seen.Load() > 600 {
+				return
+			}
+		}
+	}
+}

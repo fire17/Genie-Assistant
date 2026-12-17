@@ -153,3 +153,24 @@ func TestAudio(t *testing.T) {
 		t.Fatal("audio after hangup")
 	}
 }
+
+func TestLocalCalls(t *testing.T) {
+	_, s := local(t)
+	j := types.NewJID("100", types.DefaultUserServer)
+	if err := s.upsert(j, "Test", 1, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 {
+		if _, err := s.db.Exec("INSERT INTO outgoing_calls(started,jid,seconds) VALUES(?,?,?)", i, j.String(), i*75); err != nil {
+			t.Fatal(err)
+		}
+	}
+	history, err := s.recentCalls()
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := history["calls"].([]object)
+	if len(calls) != 2 || calls[0]["seconds"] != int64(75) || calls[1]["seconds"] != int64(0) {
+		t.Fatal(history)
+	}
+}

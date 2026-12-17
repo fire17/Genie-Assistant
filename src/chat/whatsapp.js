@@ -111,7 +111,7 @@ window.waChat=(()=>{
  }
  function syncCall(info){
   if(!info){
-   if(lastCall){lastCall=null;dismiss();notice('WhatsApp · השיחה הסתיימה')}
+   if(lastCall){lastCall=null;dismiss();if(tab==='calls')renderDock();notice('WhatsApp · השיחה הסתיימה')}
    return
   }
   if(!lastCall||screen!=='calling'){
@@ -140,7 +140,7 @@ window.waChat=(()=>{
   if(!by('chatInfo').hidden)closeChatInfo();
   ++opening;++attempt;rows=[];query='';phone='';live=linked=more=false;lastCall=null;version=-1;
   glass.removeAttribute('data-wa');glass.setAttribute('aria-label','הודעות לדוגמה');
-  stream.replaceChildren();draft.value='';search.value='';sessionStorage.removeItem('genie.wa.preview');makeList();intro()
+  switchDock('chat',true);by('dockPage').replaceChildren();stream.replaceChildren();draft.value='';search.value='';sessionStorage.removeItem('genie.wa.preview');makeList();intro()
  }
  async function logout(){
   const result=await ask('logout');
@@ -292,9 +292,41 @@ window.waChat=(()=>{
  }
  const dialKey=button('',()=>dial(active),'icon mini');dialKey.id='waDial';dialKey.hidden=true;
  dialKey.setAttribute('aria-label','WhatsApp voice call');dialKey.append(iconEl('waPhone'));by('star').before(dialKey);
+ async function callsPanel(list){
+  const results=await Promise.all([ask('calls'),ask('list',{offset:0,text:''})]);
+  if(!list.isConnected||!live)return;
+  function item(entry,recent){
+   const person=rows.find(t=>t.jid===entry.jid)||{...entry,wa:true,id:'wa-'+entry.jid,posts:[]};
+   const row=node('div','callRow');
+   const open=button('',()=>{switchDock('chat',true);setMode('inbox');messages(person,'open')},'recent outgoing');
+   const meta=node('span','about'),line=node('small');
+   line.append(iconEl(recent?'outgoing':'bubble'),node('span','',recent?(entry.seconds?callTime(entry.seconds):'ניסיון שיחה'):'WhatsApp'));
+   meta.append(node('strong','',person.name),line);open.append(avatar(person),meta);
+   if(recent)open.append(node('time','',dayLabel(entry.at,displayTime(entry.at))));
+   const key=button('',()=>dial(person),'callToChat');
+   key.append(iconEl('waPhone'));key.setAttribute('aria-label','WhatsApp · '+person.name);
+   row.append(open,key);list.append(row)
+  }
+  if(results[0].calls?.length){
+   list.append(sectionTitle('שיחות אחרונות דרך ג׳יני'));
+   for(const c of results[0].calls)item(c,true)
+  }
+  list.append(sectionTitle('שיחה חדשה ב־WhatsApp'));
+  function contacts(data,offset){
+   for(const c of data.chats||[])if(!c.group)item(c,false);
+   offset+=data.chats?.length||0;
+   if(data.more)list.append(button('אנשי קשר נוספים',async e=>{
+    const key=e.currentTarget;key.disabled=true;
+    const more=await ask('list',{offset,text:''});
+    if(!key.isConnected)return;
+    key.remove();contacts(more,offset)
+   },'waLoad'))
+  }
+  contacts(results[1],0)
+ }
  function menuItems(){
-  if(!host&&!preview)return [];
-  if(!live)return [['waPhone','Continue with WhatsApp',intro]];
+  if(!host&&!preview&&window.GenieHost)return [];
+  if(!live)return [['waPhone','Continue with WhatsApp',()=>{enabled=true;intro()}]];
   return [...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
  }
  function back(){
@@ -307,6 +339,6 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,dial,open:t=>messages(t,'open'),
+ return {start,back,callsPanel,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,dial,open:t=>messages(t,'open'),
   change(t,op,flag){if(t?.wa)ask(op,{jid:t.jid,flag}).then(()=>{version=-1})}}
 })();

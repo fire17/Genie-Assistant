@@ -87,7 +87,14 @@ final class DeviceViewport {
                 return in;
             }
             @Override public void onEnd(WindowInsetsAnimation a){
-                if((a.getTypeMask()&WindowInsets.Type.ime())!=0&&moving>0&&--moving==0)web.requestApplyInsets();
+                if((a.getTypeMask()&WindowInsets.Type.ime())!=0&&moving>0&&--moving==0){
+                    web.requestApplyInsets();
+                    // The WebView can stop producing frames once the IME
+                    // covers its native editor. Flush the final geometry.
+                    web.postOnAnimation(()->{
+                        if(ready)web.evaluateJavascript("window.panelClient?.travel()",null);
+                    });
+                }
             }
         }
         Animation animation=new Animation();

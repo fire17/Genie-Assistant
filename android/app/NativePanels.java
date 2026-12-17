@@ -123,7 +123,23 @@ final class NativePanels extends FrameLayout {
     }
     private void commitFrame(){
         if(destroyed)return;
+        // For an already masked thread an IME resize does not change
+        // surface ownership. The WebView may skip that draw entirely.
+        // Apply its layout directly instead of waiting for an uncued draw.
+        synchronized(lock){
+            JSONArray next=queued==null?null:queued.optJSONArray("layers");
+            boolean same=next!=null&&next.length()==active.size()&&next.length()>0;
+            boolean thread=false;
+            for(int i=0;same&&i<next.length();i++){
+                JSONObject spec=next.optJSONObject(i);
+                Layer layer=spec==null?null:active.get(spec.optInt("id",-1));
+                same=layer!=null&&layer.bound!=null&&layer.bound.optString("kind").equals(spec.optString("kind"));
+                if(same&&"history".equals(spec.optString("kind")))thread=true;
+            }
+            if(same&&thread){postOnAnimation(this::drain);return;}
+        }
         // Hand off in the same visual transaction as the browser mask.
+        web.invalidate();
         web.postVisualStateCallback(0,new WebView.VisualStateCallback(){
             @Override public void onComplete(long id){drain();}
         });

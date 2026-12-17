@@ -54,6 +54,9 @@ function callRow(entry,person){
  open.title='פתיחה בצ׳אט';row.append(details,open);return row
 }
 function renderCalls(){
+ if(window.waChat?.live){
+  pageTitle('שיחות WhatsApp');window.waChat.callsPanel(pageList());return
+ }
  if(detail!==null){
   const entry=callHistory[detail],person=chats.find(c=>c.id===entry.id);
   pageTitle('פרטי שיחה');

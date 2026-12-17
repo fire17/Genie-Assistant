@@ -28,7 +28,7 @@ final class WhatsApp {
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "state","pair","cancel","logout","list","thread","media","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "state","pair","cancel","logout","list","thread","media","calls","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
@@ -66,7 +66,7 @@ final class WhatsApp {
                     String target=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
                     String title=dial?"Call on WhatsApp?":send?"Send on WhatsApp?":pair?"Request a linking code?":"Unlink WhatsApp?";
                     String body=pair?r.optString("phone"):dial||send?
-                        r.optString("name")+"\n"+target+(send?"\n\n"+r.optString("text"):""):
+                        target+"\n"+r.optString("name")+(send?"\n\n"+r.optString("text"):""):
                         "Remove this linked device and its synced chats from Genie Chat.";
                     new AlertDialog.Builder(host).setTitle(title).setMessage(body)
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})

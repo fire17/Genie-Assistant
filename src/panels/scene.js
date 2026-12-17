@@ -322,7 +322,7 @@ function geniePanels(host){
    if(m.attributeName==='data-platform-paint')continue;
    if(m.target===glass||m.target===by('room')||by('history')?.contains(m.target))historyCache=null;
    if(m.target===stage){
-    if(!['class','data-setup','data-ime','dir','data-compact'].includes(m.attributeName))continue;
+    if(!['class','data-setup','data-wa-screen','data-ime','dir','data-compact'].includes(m.attributeName))continue;
     historyCache=null;
     if(m.attributeName==='class'&&m.oldValue?.includes('in-chat')!==stage.classList.contains('in-chat')){settle(365);return}
    }
@@ -338,6 +338,16 @@ function geniePanels(host){
    attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow']})
  }
  function remeasure(){historyCache=null;schedule()}
+ // A keyboard inset can settle after the last animation frame. Commit
+ // final thread bounds and the pinned scroll offset together after layout.
+ const measuredHistory=by('history');
+ const layoutObserver=new ResizeObserver(()=>{
+  if(!disabled&&measuredHistory?.isConnected&&painted.has(measuredHistory)){
+   historyCache=null;
+   try{publish()}catch{fallback()}
+  }
+ });
+ if(measuredHistory)layoutObserver.observe(measuredHistory);
  stage.addEventListener('deviceviewport',remeasure);
  by('history')?.addEventListener('load',remeasure,true);
  document.fonts.addEventListener('loadingdone',remeasure);

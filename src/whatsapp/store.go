@@ -19,7 +19,8 @@ type object = map[string]any
 
 var invalid = errors.New("invalid request")
 
-const schema = "CREATE TABLE IF NOT EXISTS conversations(jid TEXT PRIMARY KEY,name TEXT NOT NULL DEFAULT '',ts INTEGER DEFAULT 0,unread INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,fav INTEGER DEFAULT 0);" +
+const schema = "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
+	"CREATE TABLE IF NOT EXISTS conversations(jid TEXT PRIMARY KEY,name TEXT NOT NULL DEFAULT '',ts INTEGER DEFAULT 0,unread INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,fav INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS messages(jid TEXT,id TEXT,ts INTEGER,mine INTEGER,sender TEXT,body TEXT,kind TEXT,media BLOB,PRIMARY KEY(jid,id));" +
 	"CREATE INDEX IF NOT EXISTS thread_time ON messages(jid,ts DESC,id DESC);"
 
@@ -268,4 +269,25 @@ func (s *session) media(ctx context.Context, r request) (object, error) {
 		return nil, invalid
 	}
 	return object{"bytes": b, "mime": mime}, nil
+}
+
+// Show only calls initiated from this linked account. Sample calls and
+// assistant recordings are never mixed into the person's call history.
+func (s *session) recentCalls() (object, error) {
+	rows, err := s.db.QueryContext(s.ctx, "SELECT c.jid,c.name,o.started,o.seconds FROM outgoing_calls o JOIN conversations c ON c.jid=o.jid ORDER BY o.started DESC LIMIT 100")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	recent := []object{}
+	for rows.Next() {
+		var jid, name string
+		var started, sec int64
+		if err = rows.Scan(&jid, &name, &started, &sec); err != nil {
+			return nil, err
+		}
+		j, _ := types.ParseJID(jid)
+		recent = append(recent, object{"jid": jid, "name": first(name, j.User), "at": started, "seconds": sec})
+	}
+	return object{"calls": recent}, rows.Err()
 }

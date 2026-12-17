@@ -27,6 +27,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
     case 'number':v.phone='+15550100123';break;
     case 'pair':Object.assign(s,{phase:'code',code:'TESTONLY'});break;
     case 'state':v=s;break;
+    case 'calls':v.calls=[{jid,name:'Fixture',seconds:68,at:Date.now()}];break;
     case 'list':v.chats=[{jid,name:'Fixture <b>Test</b>',text:'History item',at:Date.now()+30000,unread:1},{jid:'group@g.us',group:true,name:'Group',at:Date.now()}];break;
     case 'thread':v.messages=[{id:'a',text:'Diagnostic message',at:Date.now()}];break;
     case 'send':v={id:'b',at:Date.now(),cached:true};break;
@@ -64,6 +65,9 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('End call').click();await p.locator('#notice').waitFor({state:'hidden'});
  await p.locator('#leaveRoom').click();await text('Group').click();await text('Diagnostic message').waitFor();
  assert(await p.locator('#waDial').isHidden());await p.locator('#leaveRoom').click();
+ await p.locator('[data-dock="calls"]').click();await text('שיחות אחרונות דרך ג׳יני').waitFor();
+ assert.equal(await p.locator('#dockPage .callRow').count(),2);
+ await shot('recents');await p.locator('[data-dock="chat"]').click();
  await p.locator('#inboxMore').click();await text('ניתוק WhatsApp').click();
  await text('Continue with WhatsApp').waitFor();assert.equal(await p.locator('#chatRows').getByText('Fixture <b>Test</b>').count(),0);
  await text('Explore demo').click();await text('מאיה לוי').waitFor();

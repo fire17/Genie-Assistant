@@ -448,9 +448,9 @@
             {
               "id": "R178",
               "request": "Use the same WhatsApp engine, conversations and interaction design across platforms.",
-              "progress": 55,
+              "progress": 78,
               "quality": "test",
-              "note": "One shared Go client and one chat renderer. Android JNI built locally. Public Pages offers setup preview without account access. Desktop host and iOS device integration still need verification.",
+              "note": "The Android JNI and private desktop hosts use the same engine and page. The Apple Silicon app opened against an isolated test profile. Windows and Linux builds added to CI. Static web preview has no account access. iOS host pending.",
               "priority": 1
             },
             {
@@ -460,6 +460,22 @@
               "quality": "test",
               "note": "Private database outside Android backups, view-once content omitted, unlink removes files. Test account revocation and reconnect on a phone. Chat history is separate from demo sessions.",
               "priority": 0
+            },
+            {
+              "id": "R180",
+              "request": "Use the Genie Calls tab for WhatsApp contacts and calls placed through Genie, keeping demo calls separate.",
+              "progress": 88,
+              "quality": "test",
+              "note": "The linked Calls tab now uses the account’s contacts and private local outgoing history. Synthetic recent calls and group exclusion passed. Check actual call durations after linking.",
+              "priority": 1
+            },
+            {
+              "id": "R181",
+              "request": "Run the shared chat experience on a computer without sharing the account with the public website.",
+              "progress": 80,
+              "quality": "test",
+              "note": "Loopback host checks the origin, host and per-launch capability. Tests rejected missing and cross-origin credentials. Verify the desktop microphone path on an approved test call.",
+              "priority": 1
             }
           ]
         }
@@ -1560,10 +1576,10 @@
             {
               "id": "R143",
               "request": "Move the composer and magic line together with the keyboard. Keep avatars, text, images and controls at their original proportions, let message history scroll, then restore the layout.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 90,
+              "quality": "issue",
               "priority": 0,
-              "note": "Android 14 run 49955911446 opened and closed the system keyboard. The 44 × 44 avatar and 46 × 46 record button stayed square. The line and input moved together and returned to their starting position. The message list shrank from 632 to 400 CSS pixels."
+              "note": "Build 32 Android 14 showed correct shared bounds but stale native message history over the input when the keyboard opened. Flush final IME geometry and remeasure history. Empty-draft and populated-draft projection checks passed. Verify the physical frame comparison again."
             },
             {
               "id": "R144",

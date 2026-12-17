@@ -162,6 +162,12 @@ async function check(browser,html,width,height,dir){
   console.log('Draft scene',width,costs);
   assert(costs.retained&&costs.updated&&costs.reset&&costs.wire<costs.full*.15);
   assert.equal(costs.reads,0);
+  // A keyboard can open on focus with an empty draft and no text
+  // mutation to trigger a second scene. Exercise the final inset alone.
+  await p.evaluate(({width,height})=>deviceInsets(width,height,32,24,305,0,0,Math.round(height*.82)),{width,height});
+  await p.waitForTimeout(380);await match('history','#history');await match('draft','#draft');
+  await p.evaluate(({width,height})=>deviceInsets(width,height,32,24,0,0,0,Math.round(height*.82)),{width,height});
+  await p.waitForTimeout(380);await match('history','#history');await match('draft','#draft');
   const sample='ניפגש ב-7? Yes ☕';
   await p.evaluate(text=>{
    const key=ui('draft').edit[0].id;

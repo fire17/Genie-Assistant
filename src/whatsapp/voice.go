@@ -55,6 +55,7 @@ type voice struct {
 	lock             sync.Mutex
 	call             *mc.Call
 	cancelCall       context.CancelFunc
+	logEnd           func(int64)
 	peer, name, mode string
 	since            int64
 	muted            bool
@@ -71,6 +72,14 @@ func (v *voice) status() any {
 }
 func (v *voice) mute(flag bool) { v.lock.Lock(); v.muted = flag; v.lock.Unlock() }
 func (v *voice) reset() {
+	if v.logEnd != nil {
+		var seconds int64
+		if v.since > 0 {
+			seconds = max(1, (time.Now().UnixMilli()-v.since)/1000)
+		}
+		v.logEnd(seconds)
+		v.logEnd = nil
+	}
 	if v.cancelCall != nil {
 		v.cancelCall()
 	}
@@ -100,12 +109,16 @@ func (s *session) dial(j types.JID, name string) (object, error) {
 		v.lock.Unlock()
 		return nil, invalid
 	}
+	started := time.Now().UnixMilli()
+	v.logEnd = func(seconds int64) {
+		s.db.ExecContext(s.ctx, "INSERT OR IGNORE INTO outgoing_calls(started,jid,seconds) VALUES(?,?,?)", started, j.String(), seconds)
+	}
 	ctx, cancel := context.WithCancel(s.ctx)
 	a := newAudio()
 	v.peer, v.name, v.mode, v.sound, v.cancelCall = j.String(), first(name, j.User), "dialing", a, cancel
 	v.lock.Unlock()
 	go func() {
-		c, err := s.calls.Call(ctx, j.String())
+		c, err := s.calls.Call(ctx, s.address(j).String())
 		v.lock.Lock()
 		if v.sound != a {
 			v.lock.Unlock()

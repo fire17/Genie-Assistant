@@ -18,3 +18,9 @@ __pycache__/
 *.keystore
 *.apk
 .lab/
+
+# Linked-device stores and temporary account state
+*.db
+*.db-shm
+*.db-wal
+*.db-journal

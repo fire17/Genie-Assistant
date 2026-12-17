@@ -1,0 +1,40 @@
+name: Genie Chat · Desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/whatsapp/**', 'docs/index.html', '.github/workflows/chat-desktop.yml']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/whatsapp/go.mod
+          cache-dependency-path: src/whatsapp/go.sum
+      - shell: bash
+        run: |
+          node --check src/whatsapp/cmd/desktop/desktop.js
+          bash src/whatsapp/desktop.sh
+          cd src/whatsapp
+          CGO_ENABLED=1 go test ./...
+      - shell: bash
+        run: |
+          cd build
+          tar -czf Genie-Chat.tar.gz "Genie Chat"*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genie-Chat-${{ matrix.os }}
+          path: build/Genie-Chat.tar.gz
+          compression-level: 0
+          retention-days: 7
