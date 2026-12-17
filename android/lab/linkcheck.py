@@ -44,14 +44,18 @@ def settings():
     else:tap(479,98)
     return view()
 def current():
-    for _ in range(4):
+    for _ in range(6):
         nodes=view()
         for n in nodes:
             for label in labels(n):
-                found=re.search(r'(?<![A-Z0-9])(?:[2-9A-HJ-NP-Z]{4} ){4}[2-9A-HJ-NP-Z]{4}(?![A-Z0-9])',label)
+                label=re.sub(r'[\u200e\u200f\u202a-\u202e\u2066-\u2069]','',label)
+                found=re.search(r'(?<![A-Z0-9])(?:[2-9A-HJ-NP-Z]{4} ?){4}[2-9A-HJ-NP-Z]{4}(?![A-Z0-9])',label)
                 if found:return parse_invite(found.group())[0],nodes
         time.sleep(1)
-    raise RuntimeError('Phone did not issue code')
+    # Never log labels, XML, invitation screenshots or clipboard contents.
+    for tag in ('New code','Copy code','Preparing','Opening a private link','Connection closed','Share','Genie Link','Settings'):
+        print('Pairing UI',tag,any(tag in label for n in nodes for label in labels(n)))
+    raise RuntimeError('Phone did not expose its invitation to the setup test')
 async def run():
     choose(settings(),'Genie Link')
     original,nodes=current()
