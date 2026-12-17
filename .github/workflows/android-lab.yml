@@ -74,6 +74,7 @@ jobs:
             proof/home.png
             proof/launcher.png
             proof/listening.png
+            proof/direct.png
             proof/timer.png
             proof/checks.json
           retention-days: 7

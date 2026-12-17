@@ -59,8 +59,5 @@ if [[ $result != 0 ]]; then
   adb logcat -d -s ActivityTaskManager:I VoiceInteractionManagerService:I |grep -E 'genie|assistant'|tail -14 || true
 fi
 # Only explicit settings navigation should reopen the activity.
-adb shell input keyevent KEYCODE_HOME
-adb shell am start -W -n "$pkg/.Genie" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
-sleep 2
 python3 android/lab/linkcheck.py
 exit "$result"

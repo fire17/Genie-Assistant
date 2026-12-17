@@ -100,11 +100,42 @@ try:
         time.sleep(.7)
         adb('input','keyevent','KEYCODE_BACK')
         time.sleep(1)
+        # Choose the direct route through the same controls as the owner.
+        from linkcheck import settings,choose,view
+        choose(settings(),'Magic line')
+        choose(view(),'Direct overlay')
+        choose(view(),'Done')
+        adb('input','keyevent','KEYCODE_HOME')
+        time.sleep(2)
+        tap(w//2,y or line)
+        wait_for(s,b'B')
+        send(s,b'J{"type":"ready"}')
+        for _ in range(12):
+            send(s,b'M'+pcm)
+            assert wait_for(s,b'U')==pcm
+            time.sleep(.045)
+        time.sleep(.35)
+        direct=capture('direct')
+        report['directOverHome']=same_home(before,direct) and 'Genie direct voice' in adb('dumpsys','window','windows')
+        tap(w//2,y or line)
+        wait_for(s,b'E')
+        time.sleep(.9)
+        report['directClosed']='Genie direct voice' not in adb('dumpsys','window','windows')
+        adb('input','keyevent','KEYCODE_ASSIST')
+        wait_for(s,b'B')
+        report['gestureInDirectMode']='Genie direct voice' not in adb('dumpsys','window','windows')
+        send(s,b'J{"type":"ready"}')
+        time.sleep(.6)
+        adb('input','keyevent','KEYCODE_BACK')
+        time.sleep(1)
         send(s,b'D')
+        choose(settings(),'Magic line')
+        choose(view(),'Android assistant')
+        choose(view(),'Done')
 except Exception as err:
     import traceback
     traceback.print_exc()
     report['audioError']=type(err).__name__
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
-assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome')), 'Genie guest proof failed'
+assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode')), 'Genie guest proof failed'

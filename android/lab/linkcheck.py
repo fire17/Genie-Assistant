@@ -20,25 +20,40 @@ def view():
 def tap(x,y):
     shell('input','tap',x,y)
     time.sleep(1)
+def labels(node):
+    return [' '.join(node.get(key,'').split()) for key in ('text','content-desc')]
+def match(node,label):
+    return any(v==label or (label in ('Genie Link','Magic line') and v.startswith(label+' ')) for v in labels(node))
 def choose(nodes,label):
     for node in nodes:
-        if node.get('text')==label and node.get('enabled')=='true':
+        if match(node,label) and node.get('enabled')=='true':
             x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
             tap((x+r)//2,(y+b)//2)
             return
-    raise RuntimeError('Button unavailable: '+label)
+    raise RuntimeError('Button unavailable: '+label+' in '+nodes[0].get('package','unknown'))
+def settings():
+    # Reopen independently of the previous overlay, keyboard, or Home transition.
+    shell('input','keyevent','KEYCODE_HOME')
+    time.sleep(1)
+    shell('am','start','-W','-n','io.akeyo.genie.qa/.Genie','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER')
+    time.sleep(1.5)
+    nodes=view()
+    if any(match(n,'Magic line') for n in nodes):return nodes
+    if any(match(n,'Settings') and n.get('clickable')=='true' for n in nodes):
+        choose(nodes,'Settings')
+    else:tap(479,98)
+    return view()
 def current():
     for _ in range(4):
         nodes=view()
         for n in nodes:
-            try:code,_=parse_invite(n.get('text',''))
-            except ValueError:continue
-            if n.get('text','').count(' ')==4:return code,nodes
+            for label in labels(n):
+                found=re.search(r'(?<![A-Z0-9])(?:[2-9A-HJ-NP-Z]{4} ){4}[2-9A-HJ-NP-Z]{4}(?![A-Z0-9])',label)
+                if found:return parse_invite(found.group())[0],nodes
         time.sleep(1)
     raise RuntimeError('Phone did not issue code')
 async def run():
-    tap(479,98)
-    choose(view(),'Genie Link')
+    choose(settings(),'Genie Link')
     original,nodes=current()
     choose(nodes,'New code')
     code,nodes=current()
