@@ -1410,9 +1410,9 @@
               "id": "R140",
               "request": "Keep the magic line at its saved height and proportions when Android Assist starts. Leave the navigation and Home gesture area untouched, as in Direct mode.",
               "progress": 100,
-              "quality": "test",
+              "quality": "verified",
               "priority": 0,
-              "note": "Build 14 cleared the navigation strip. A later report identified motion during the transition. Build 17 shares the saved physical pixel between the idle line, the listening canvas and both tap routes. The browser test checks a dragged height at four points across startup on three screens."
+              "note": "Build 14 cleared the navigation strip. Build 17 also anchors activation to the same screen pixel. In Android 14 run 50002217518 both ends of the painted line were centered at y = 977 on Home, Android Assist, Direct and return. Three browser sizes passed the dragged-height check."
             },
             {
               "id": "R141",
@@ -1450,9 +1450,9 @@
               "id": "R145",
               "request": "Keep the line continuously visible through activation, cancellation and return to Home. Preserve deliberate drag positioning.",
               "progress": 100,
-              "quality": "test",
+              "quality": "verified",
               "priority": 0,
-              "note": "The Home line remains attached below the assistant. The overlay waits for its first painted frame and reveals the resting line before fading away. Check window positions and sample visible pixels during both dismissals."
+              "note": "In Android 14 run 50002217518 the resting line remained attached under the active surface. All five Home samples on each route showed the line and its original window bounds returned. These are sampled frames. The paired bridge test also checks the animated dismissal at fractional display density."
             },
             {
               "id": "R146",
@@ -1460,7 +1460,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Build 17 uses Android communication audio, hardware echo cancellation when available and a playback-reference filter. Delayed and reflected test signals pass. Confirm with the physical phone at normal speaker volume."
+              "note": "Build 17 uses communication audio, Android echo cancellation where available and a local playback-reference filter. Android 14 run 50002217518 passed native capture, playback and cutoff. Delayed copies and reflections of the demo voice fell by at least 45 dB in the echo-only simulation. Physical speaker verification remains open."
             },
             {
               "id": "R147",
@@ -1468,7 +1468,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "The microphone stays live during output. Overlapping demo speech and a synthetic second voice pass. A real interruption should stop playback, discard delayed output and allow a new reply. A physical speaker test is pending."
+              "note": "The microphone stays live during output. Run 50002218335 verified the paired bridge with simultaneous meters, cancellation, a new turn and overlapping demo voices. The Android 14 audio probe confirmed playback stopped while capture continued. Test a spoken interruption at normal volume on the physical phone."
             }
           ]
         }
