@@ -8,7 +8,7 @@ The public Pages build is a static preview of the Hebrew-first phone interface. 
 
 ## Android assistant
 
-[Set up Genie on your phone](android/README.md#set-up-your-phone). Choose Genie under **Default digital assistant app** and keep your existing launcher. Pair with **Settings → Genie Link** to enable direct Realtime voice. The local computer offers the pairing code under **More → Genie Link · Android**.
+[Set up Genie on your phone](android/README.md#set-up-your-phone). Choose Genie under **Default digital assistant app** and keep your existing launcher. Pair with **Settings → Genie Link** to enable direct Realtime voice. Copy or share the code from your phone. Approve the matching fingerprint on the local computer under **More → Genie Link · Android**. The trusted pair reconnects automatically. Adjust the floating line under **Settings → Magic line**.
 
 ## Android device lab
 

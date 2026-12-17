@@ -1266,7 +1266,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The paired phone received and verified signed build 10 (49943614909). Installation was requested. The matching digest passed Android 14 installation and system checks. The personal installer still requires user approval."
+              "note": "The paired phone verified the signed v0.3 build 11 (49947000596) and the combined v0.4 build 12 (49948111966). The installer was requested for each. Final handset installation requires the owner."
             }
           ]
         },
@@ -1280,7 +1280,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Android 14 run 49944536569 installed build 49943614909, chose Genie through the system settings, verified the active voice interaction service and preserved the exact Home activity. System Assist activated the magic line from outside Genie."
+              "note": "Run 49944536569 selected Genie through the Android picker and preserved the Home activity. It checked the line inside Genie after invocation. The separate launcher overlay is tracked under R134."
             },
             {
               "id": "R126",
@@ -1336,19 +1336,19 @@
             },
             {
               "id": "R131",
-              "request": "Make Genie Link available from Settings for pairing and optional live troubleshooting.",
-              "progress": 95,
+              "request": "Open Genie Link from Android Settings. Let the phone generate an invitation the owner can copy or share with a trusted agent for pairing and optional live troubleshooting.",
+              "progress": 100,
               "quality": "test",
               "priority": 1,
-              "note": "Phone Link is in the local More menu and both Android settings views. Run 49944536569 verified the Android Keystore challenge over pinned Iroh. A synthetic pairing independently verified the sealed envelope and opt-in health messages. Test live diagnostics on the personal phone."
+              "note": "Phone-issued Copy and Share replace Mac-generated codes. The packaged pairing UI and private owner worker exchanged a pinned invitation, checked the fingerprint and delivered a sealed synthetic credential. Confirm the native Sharesheet on the handset."
             },
             {
               "id": "R132",
               "request": "Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.",
-              "progress": 92,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "The new APIPlan credential opened Realtime 2.1. The packaged UI started a three-minute timer from synthetic speech and returned 6 seconds of audio in the final live check. Personal phone approval, microphone and playback still need verification."
+              "note": "The approved owner hands the phone a Keystore-sealed bundle. A synthetic key decrypted correctly through the updated exchange. The actual phone still needs its first approved invitation."
             },
             {
               "id": "R133",
@@ -1357,6 +1357,30 @@
               "quality": "unrated",
               "priority": 1,
               "note": "Deferred. Genie Link remains optional for support after sign-in is available."
+            },
+            {
+              "id": "R134",
+              "request": "Keep a tappable, draggable magic line above the existing Android launcher when Genie is the default assistant.",
+              "progress": 100,
+              "quality": "test",
+              "priority": 0,
+              "note": "Delivered in signed builds 11 and 12. Native overlay with saved height, Home only, All apps and Off. Setup checks overlay permission and optional usage access. Placement and behavior on the owner’s launcher await handset feedback."
+            },
+            {
+              "id": "R135",
+              "request": "Keep Genie Link paired across app backgrounding, process restarts, sleep and network changes without a new invitation.",
+              "progress": 95,
+              "quality": "test",
+              "priority": 0,
+              "note": "Build 12 uses independent pinned keys, a native Iroh listener, network callbacks and a retrying owner process. The JVM peer and Mac companion reconnected after a process restart. Android sleep and network handoff still need handset confirmation."
+            },
+            {
+              "id": "R136",
+              "request": "Show connection health, allow pausing or resuming the link, and keep diagnostic sharing optional and time limited.",
+              "progress": 100,
+              "quality": "good",
+              "priority": 1,
+              "note": "Genie Link shows connection status. Presence uses a fixed ping. The diagnostics allowlist excludes private content and each opt-in expires after 15 minutes. Unlink clears the stored credentials."
             }
           ]
         }

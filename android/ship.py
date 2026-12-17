@@ -10,7 +10,7 @@ from pathlib import Path
 QA_CERT='ac08b799b607c33781b48b8945c58d5c6ec29ae02f0bf6853196e4f3ba041739'
 
 def gh(*args):
-    return subprocess.check_output(['gh',*args],text=True,timeout=40).strip()
+    return subprocess.check_output(['gh',*args],text=True,timeout=240 if args[:2]==("run","download") else 40).strip()
 
 def main():
     p=argparse.ArgumentParser()
