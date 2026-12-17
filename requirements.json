@@ -1410,9 +1410,9 @@
               "id": "R140",
               "request": "Keep the magic line at its saved height and proportions when Android Assist starts. Leave the navigation and Home gesture area untouched, as in Direct mode.",
               "progress": 100,
-              "quality": "verified",
+              "quality": "test",
               "priority": 0,
-              "note": "The owner confirmed the listening line fix in build 14. Both entry routes left the bottom 35 pixels unchanged on Android 14. Full overlays and keyboard behavior are tracked separately."
+              "note": "Build 14 cleared the navigation strip. A later report identified motion during the transition. Build 17 shares the saved physical pixel between the idle line, the listening canvas and both tap routes. The browser test checks a dragged height at four points across startup on three screens."
             },
             {
               "id": "R141",
@@ -1445,6 +1445,30 @@
               "quality": "verified",
               "priority": 1,
               "note": "The packaged UI checks covered search, Compose and ten expanded widget types on three portrait sizes. A tall keyboard clipped Save on a 360 × 760 timer. Build 16 constrains the inner editor scroll area, and the repeated test passes. Device-specific keyboard layouts still need hands-on review."
+            },
+            {
+              "id": "R145",
+              "request": "Keep the line continuously visible through activation, cancellation and return to Home. Preserve deliberate drag positioning.",
+              "progress": 100,
+              "quality": "test",
+              "priority": 0,
+              "note": "The Home line remains attached below the assistant. The overlay waits for its first painted frame and reveals the resting line before fading away. Check window positions and sample visible pixels during both dismissals."
+            },
+            {
+              "id": "R146",
+              "request": "Prevent the assistant from hearing its own speaker at normal volume and starting or interrupting a turn on its own.",
+              "progress": 95,
+              "quality": "test",
+              "priority": 0,
+              "note": "Build 17 uses Android communication audio, hardware echo cancellation when available and a playback-reference filter. Delayed and reflected test signals pass. Confirm with the physical phone at normal speaker volume."
+            },
+            {
+              "id": "R147",
+              "request": "Keep genuine spoken interruptions working through the speaker and preserve simultaneous speech and wave activity.",
+              "progress": 95,
+              "quality": "test",
+              "priority": 0,
+              "note": "The microphone stays live during output. Overlapping demo speech and a synthetic second voice pass. A real interruption should stop playback, discard delayed output and allow a new reply. A physical speaker test is pending."
             }
           ]
         }

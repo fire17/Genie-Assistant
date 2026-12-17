@@ -19,6 +19,14 @@ The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant 
 
 Open the app icon explicitly for onboarding or settings. A voice session never forwards you to the setup activity. The non-exported permission host only asks Android for microphone consent. Dismissing the session stops microphone capture. Genie Link has a separate lifetime.
 
+### Speaker and interruption checks
+
+The phone renders the idle line and the active canvas at the same saved screen pixel. Both tap routes keep the eligible Home line attached throughout the call. To test, drag the line to another height, tap to speak and tap again to cancel. The glow should settle on the same horizontal axis without a blank interval.
+
+Paired calls use a native microphone and speaker in Android communication mode. Genie requests platform echo cancellation where available. A local filter compares the microphone to a short history of actual playout to suppress delayed copies. The microphone stays live through the reply. Starting a new spoken turn flushes queued output. Ending the call releases the audio resources and clears the route Genie selected.
+
+The device lab checks the native audio path with a test tone before pairing, samples the line during dismissal and compares the two tap routes. Synthetic delayed copies and simultaneous speech are covered separately. For an acoustic check, disconnect headphones, use ordinary speaker volume, ask for a long answer, listen silently and then interrupt partway through the next answer. Expect one reply in the quiet case and a prompt switch to the new request in the second case. Repeat after a quick close and reopen.
+
 ## Automatic reconnection
 
 The invitation establishes a temporary Iroh channel. The computer verifies a challenge encrypted to the phone's Android Keystore key. After approval it seals an APIPlan app credential, session configuration and independent long-lived link identity to the phone. The APK contains no APIPlan key. Direct Realtime 2.1 works independently of the computer. Direct calls use the native microphone, TLS WebSocket, shared phone actions and local playback. They do not use the desktop transcript archive or Compose editor.

@@ -2,7 +2,6 @@ package io.akeyo.genie.qa;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.Insets;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.util.DisplayMetrics;
@@ -15,7 +14,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     private final WindowManager.LayoutParams params;
     private final Runnable closed;
     private final GenieSurface surface;
-    private boolean done,panel;
+    private boolean done,panel,closing;
     private int available;
     private final float center;
 
@@ -40,22 +39,11 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     }
     private void size(){
         DisplayMetrics metrics=getResources().getDisplayMetrics();
-        Insets bars=Insets.NONE;
-        int width=metrics.widthPixels;
-        available=metrics.heightPixels;
-        if(Build.VERSION.SDK_INT>=30){
-            WindowMetrics m=manager.getCurrentWindowMetrics();
-            bars=m.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-            width=m.getBounds().width();
-            available=m.getBounds().height();
-        }else{
-            DisplayMetrics real=new DisplayMetrics();
-            manager.getDefaultDisplay().getRealMetrics(real);
-            width=real.widthPixels;available=real.heightPixels;
-            params.flags|=WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
-        }
-        surface.viewport.display(width,available,bars,!panel);
-        int anchor=bars.top+Math.round(center*(available-bars.top-bars.bottom));
+        DeviceViewport.DisplayFrame frame=new DeviceViewport.DisplayFrame(manager);
+        available=frame.height;
+        int anchor=frame.anchor(center);
+        if(Build.VERSION.SDK_INT<30)params.flags|=WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+        surface.viewport.display(frame,anchor,!panel);
         params.height=panel?-1:Math.min(available,Math.round(142*metrics.density));
         params.y=panel?0:Math.max(0,Math.min(available-params.height,anchor-params.height/2));
         if(panel)params.flags&=~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
@@ -80,13 +68,25 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         return true;
     }
     @Override public void region(float top,float bottom,boolean full){
-        if(done||!Float.isFinite(top)||!Float.isFinite(bottom))return;
+        if(done||closing||!Float.isFinite(top)||!Float.isFinite(bottom))return;
         if(panel==full)return;
         panel=full;size();
         if(panel){surface.web.requestFocus();surface.web.requestApplyInsets();}
     }
-    @Override public void rendered(){if(!done)Assistant.session(true);}
+    @Override public void rendered(){if(!done&&!closing)Assistant.session(true);}
     @Override public void dismiss(){
+        if(done||closing)return;
+        closing=true;
+        // Keep the last canvas frame on screen until the native line below it
+        // has been submitted. A lock, shutdown or task change bypasses the fade.
+        if(!panel&&Assistant.reveal(this)){
+            postOnAnimation(()->{
+                if(!done)animate().alpha(0f).setDuration(80).withEndAction(this::removeNow).start();
+            });
+            postDelayed(this::removeNow,200);
+        }else removeNow();
+    }
+    void removeNow(){
         if(done)return;
         done=true;
         surface.pause();

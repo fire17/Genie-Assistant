@@ -29,10 +29,15 @@ function beginOverlay(anchor){
  sizeDevice();
  overlayRunning=true;overlayRect='';
  showDevice('ready');
+ stage.setAttribute('data-anchored','');
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(overlayRunning)GenieHost.overlayPainted?.()
+ }));
  toggle('live').catch(()=>failDevice('connection'));
  syncOverlay()
 }
 function endOverlay(){
+ stage.removeAttribute('data-anchored');
  overlayRunning=false;clearTimeout(overlayTimeout);cancelAnimationFrame(overlayFrame);
  if(call)stop();
  if(visibleTool)hideUtilities();

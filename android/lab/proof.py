@@ -88,6 +88,23 @@ def frame(title):
         if match:return list(map(int,match.groups()))
     return None
 
+def anchor_y(view):
+    return round((view['line'][1]+view['line'][3]/2)*h/view['height'],2)
+
+def check_return(label,center):
+    # Inspect both ends, where the waves meet the horizontal baseline.
+    # Use actual composited pixels as well as Android window positions.
+    samples=[]
+    start=time.monotonic()
+    while len(samples)<5 or time.monotonic()-start<1.1:
+        screen=capture('returned')
+        lit=any(sum(screen.getpixel((4,y)))>400 and sum(screen.getpixel((w-5,y)))>400
+                for y in range(center-3,center+4))
+        samples.append([round(1000*(time.monotonic()-start)),lit])
+        time.sleep(.03)
+    report[label+'Samples']=samples
+    return all(v for _,v in samples) and frame('Genie magic line')==report['restFrame']
+
 def tap(x,y):
     adb('input','tap',str(x),str(y))
 
@@ -101,6 +118,11 @@ try:
         send(s,b'P'+pcm)
         report['guestAudioLoop']=wait_for(s,b'S')==pcm
         report['guestLoopMs']=round(1000*(time.monotonic()-t))
+        s.settimeout(16)
+        send(s,b'V')
+        native=report['nativeAudio']=json.loads(wait_for(s,b'T'))
+        report['nativeDuplex']=native.get('type')=='native_audio' and all(
+            native.get(key) for key in ('capture','playback','cut'))
         # Invoke from the ordinary launcher, with the Genie activity in the background.
         adb('input','keyevent','KEYCODE_HOME')
         time.sleep(2)
@@ -108,6 +130,7 @@ try:
         y=next((i for i in range(int(h*.72),int(h*.9)) if luminous(i,before)),None)
         report['launcherLineY']=y
         report['restFrame']=frame('Genie magic line')
+        center=report['restCenter']=round((report['restFrame'][1]+report['restFrame'][3])/2)
         if y:tap(w//2,y)
         else:adb('input','keyevent','KEYCODE_ASSIST')
         s.settimeout(15)
@@ -124,6 +147,8 @@ try:
         send(s,b'Q')
         health=json.loads(wait_for(s,b'T'))
         report['activeLine']=health['open']
+        report['assistantAnchor']=anchor_y(health['viewport'])
+        report['mountedDuringCall']=frame('Genie magic line')==report['restFrame']
         report['levels']=[health['user'],health['ai']]
         listening=capture('listening')
         report['launcherVisible']=same_home(before,listening)
@@ -167,7 +192,7 @@ try:
         time.sleep(.85)
         tap(w//2,y or line)
         wait_for(s,b'E')
-        time.sleep(1)
+        report['assistantReturn']=check_return('assistant',center)
         # Choose the direct route through the same controls as the owner.
         from linkcheck import settings,choose,view
         choose(settings(),'Magic line')
@@ -184,6 +209,8 @@ try:
             time.sleep(.045)
         time.sleep(.35)
         direct=capture('direct')
+        report['directAnchor']=anchor_y(viewport(s))
+        report['steadyAnchor']=max(abs(report[k]-center) for k in ('assistantAnchor','directAnchor'))<=2
         report['directFrame']=frame('Genie direct voice')
         report['directNavDelta']=navigation_delta(before,direct)
         report['bottomStable']=max(report['assistantNavDelta'],report['directNavDelta'])<1
@@ -191,7 +218,7 @@ try:
         report['directOverHome']=same_home(before,direct) and 'Genie direct voice' in adb('dumpsys','window','windows')
         tap(w//2,y or line)
         wait_for(s,b'E')
-        time.sleep(.9)
+        report['directReturn']=check_return('direct',center)
         report['directClosed']='Genie direct voice' not in adb('dumpsys','window','windows')
         adb('input','keyevent','KEYCODE_ASSIST')
         wait_for(s,b'B')
@@ -211,4 +238,5 @@ except Exception as err:
     report['audioError']=type(err).__name__
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
-assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted')), 'Genie guest proof failed'
+assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
+    'nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'

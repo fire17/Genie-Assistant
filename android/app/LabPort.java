@@ -23,6 +23,34 @@ final class LabPort extends Thread {
         System.arraycopy(raw,0,packet,1,raw.length);
         if(!pending.offer(packet))disconnect();
     }
+    // Once per disposable emulator, before pairing, with the QA activity in
+    // front. Only boolean results leave the guest. Never return microphone data.
+    private boolean probed;
+    void probeAudio(android.content.Context context){
+        if(probed)return;
+        probed=true;
+        new Thread(()->{
+            boolean capture=true,played=false,interrupted=false;
+            try(DuplexAudio path=new DuplexAudio(context,.25f)){
+                path.open();
+                byte[] tone=new byte[2*EchoFilter.RATE*2];
+                for(int i=0;i<tone.length/2;i++){
+                    short v=(short)(6000*Math.sin(i*2*Math.PI*440/EchoFilter.RATE));
+                    tone[2*i]=(byte)v;tone[2*i+1]=(byte)(v>>8);
+                }
+                path.enqueue(tone);
+                short[] buffer=new short[EchoFilter.FRAME];
+                for(int i=0;i<50;i++){
+                    if(i==33)path.cut();
+                    capture&=path.read(buffer)==buffer.length;
+                    if(i<33&&path.speakerLevel>100)played=true;
+                    if(i>=45)interrupted=path.speakerLevel==0;
+                }
+            }catch(Exception failure){capture=false;}
+            offer("T","{\"type\":\"native_audio\",\"capture\":"+capture+
+                ",\"playback\":"+played+",\"cut\":"+interrupted+"}");
+        },"GenieAudioCheck").start();
+    }
     private void disconnect(){try{if(client!=null)client.close();}catch(IOException ignored){}}
     void shutdown(){done=true;disconnect();try{if(listener!=null)listener.close();}catch(IOException ignored){}}
     @Override public void run(){
@@ -49,7 +77,7 @@ final class LabPort extends Thread {
                         while(!done){
                             int size=in.readInt();if(size<1||size>196608)break;
                             String type=Character.toString((char)in.readUnsignedByte());
-                            if(!"MAJPLDQ".contains(type))break;
+                            if(!"MAJPLDQV".contains(type))break;
                             byte[] raw=new byte[size-1];in.readFully(raw);
                             notify.accept(type,type.equals("J")?new String(raw,StandardCharsets.UTF_8):Base64.encodeToString(raw,Base64.NO_WRAP));
                         }

@@ -22,6 +22,9 @@ jobs:
           node android/pack.cjs "$RUNNER_TEMP/genie.html"
           node --check android/app/voice.js
           node --test android/test-turns.cjs
+          mkdir -p "$RUNNER_TEMP/echo"
+          javac --release 8 -d "$RUNNER_TEMP/echo" android/app/EchoFilter.java android/tests/EchoFilterTest.java
+          java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.EchoFilterTest
           bash android/deps.sh
           bash android/native.sh "$RUNNER_TEMP/checks"
       - name: Check pinned identities, bounds, audio gating and diagnostics

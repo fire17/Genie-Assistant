@@ -17,11 +17,24 @@ public final class Assistant extends VoiceInteractionService {
     private static boolean appVisible,sessionVisible;
     static void session(boolean visible){
         sessionVisible=visible;
-        if(active!=null)active.wake();
+        if(active==null)return;
+        if(active.line!=null){
+            active.line.animate().cancel();
+            if(visible)active.line.animate().alpha(0f).setDuration(90).start();
+            else active.line.setAlpha(1f);
+        }
+        active.wake();
+    }
+    static boolean reveal(DirectWindow owner){
+        Assistant a=active;
+        if(a==null||owner!=a.direct||a.line==null||appVisible||!a.unlocked())return false;
+        a.line.animate().cancel();
+        a.line.setAlpha(1f);
+        return a.line.isAttachedToWindow();
     }
     private DirectWindow direct;
     static void closeDirect(){
-        if(active!=null&&active.direct!=null)active.direct.dismiss();
+        if(active!=null&&active.direct!=null)active.direct.removeNow();
     }
     static boolean directTap(Context context){
         return context.getSharedPreferences(PREFS,0).getBoolean("directTap",false);
@@ -58,7 +71,7 @@ public final class Assistant extends VoiceInteractionService {
             a.direct.open();
             return true;
         }catch(RuntimeException failure){
-            if(a.direct!=null)a.direct.dismiss();
+            if(a.direct!=null)a.direct.removeNow();
             android.util.Log.w("Genie","Shared overlay unavailable, using system voice window");
             return false;
         }
@@ -124,7 +137,7 @@ public final class Assistant extends VoiceInteractionService {
              &&!getSystemService(KeyguardManager.class).isKeyguardLocked();
     }
     private void refresh(){
-        if(active!=this||!listening||appVisible||sessionVisible||!unlocked()||"off".equals(mode(this))){
+        if(active!=this||!listening||appVisible||!unlocked()||"off".equals(mode(this))){
             visible(false);return;
         }
         if(!Settings.canDrawOverlays(this)){
@@ -181,13 +194,17 @@ public final class Assistant extends VoiceInteractionService {
             }
             return;
         }
-        if(line!=null)return;
+        // Leave an eligible resting window mounted underneath the call. Never
+        // insert it above an active WebView where it could intercept a tap.
+        if(line!=null||direct!=null||sessionVisible)return;
         MagicLine view=new MagicLine(window);
         WindowManager.LayoutParams lp=new WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,view.dp(22),
+            WindowManager.LayoutParams.MATCH_PARENT,2*view.dp(11),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT);
+        DeviceViewport.edge(lp);
+        if(Build.VERSION.SDK_INT<30)lp.flags|=WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
         lp.gravity=Gravity.TOP|Gravity.START;
         lp.setTitle("Genie magic line");
         lp.alpha=.95f;
@@ -196,7 +213,7 @@ public final class Assistant extends VoiceInteractionService {
         }catch(RuntimeException e){android.util.Log.w("Genie","Overlay unavailable");}
     }
     private void release(){
-        listening=false;if(direct!=null)direct.dismiss();generation++;main.removeCallbacks(poll);visible(false);
+        listening=false;if(direct!=null)direct.removeNow();generation++;main.removeCallbacks(poll);visible(false);
         if(active==this)active=null;
         if(worker!=null){worker.quitSafely();worker=null;unregisterReceiver(screen);}
         background=null;
@@ -218,13 +235,9 @@ public final class Assistant extends VoiceInteractionService {
         }
         int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
         void place(WindowManager.LayoutParams params){
-            height=getResources().getDisplayMetrics().heightPixels;
-            if(Build.VERSION.SDK_INT>=30){
-                WindowMetrics metrics=wm.getCurrentWindowMetrics();
-                Insets in=metrics.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars());
-                height=metrics.getBounds().height()-in.top-in.bottom;
-            }
-            params.y=Math.round(height*ratio)-params.height/2;
+            DeviceViewport.DisplayFrame frame=new DeviceViewport.DisplayFrame(wm);
+            height=frame.usable();
+            params.y=frame.anchor(ratio)-params.height/2;
         }
         void update(){
             if(!isAttachedToWindow())return;
@@ -245,7 +258,7 @@ public final class Assistant extends VoiceInteractionService {
                 paint.setAlpha(4+(10-i)*2);paint.setStrokeWidth(i*1.94f*unit);
                 canvas.drawLine(0,center,getWidth(),center,paint);
             }
-            paint.setAlpha(255);paint.setStrokeWidth(unit*(isPressed()?3:1.9f));
+            paint.setAlpha(255);paint.setStrokeWidth(unit*1.9f);
             canvas.drawLine(0,center,getWidth(),center,paint);
         }
         @Override public boolean onTouchEvent(MotionEvent e){

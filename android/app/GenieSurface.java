@@ -53,6 +53,11 @@ final class GenieSurface extends ContextWrapper {
     private static GenieSurface front;
     private static boolean linked;
     private static void labEvent(String type,String data){
+        if("V".equals(type)){
+            if(front!=null&&linked&&front.overlay==null&&front.live==null&&!front.phone.paired())
+                lab.probeAudio(front.getApplicationContext());
+            return;
+        }
         if("L".equals(type))linked=true;
         if("D".equals(type))linked=false;
         if(front!=null)front.dispatch(type,data);
@@ -140,9 +145,6 @@ final class GenieSurface extends ContextWrapper {
         }else{
             float anchor=getSharedPreferences("magic.line",0).getFloat("height",.83f);
             dispatch("assist",Float.toString(anchor));
-            web.postVisualStateCallback(0,new WebView.VisualStateCallback(){
-                public void onComplete(long requestId){if(foreground)overlay.rendered();}
-            });
         }
     }
     void home(){dispatch("home","");}
@@ -214,12 +216,12 @@ final class GenieSurface extends ContextWrapper {
         epoch++;
         if(live!=null){live.stop();live=null;}
     }
-    private void beginLive(){
+    private void beginLive(float gain){
         endLive();
         if(!foreground||!phone.paired())return;
         if(!canListen())return;
         int id=epoch;
-        live=new Realtime((kind,value)->runOnUiThread(()->{
+        live=new Realtime(this,gain,(kind,value)->runOnUiThread(()->{
             if(foreground&&id==epoch)dispatch(kind,value);
         }));
         live.start(phone);
@@ -227,6 +229,13 @@ final class GenieSurface extends ContextWrapper {
 
     public final class Host {
         @JavascriptInterface public boolean overlay(){return overlay!=null;}
+        @JavascriptInterface public void overlayPainted(){
+            if(overlay!=null)runOnUiThread(()->{
+                if(foreground)web.postVisualStateCallback(0,new WebView.VisualStateCallback(){
+                    public void onComplete(long requestId){if(foreground)overlay.rendered();}
+                });
+            });
+        }
         @JavascriptInterface public void dismissOverlay(){
             if(overlay!=null)runOnUiThread(()->{if(foreground)overlay.dismiss();});
         }
@@ -271,8 +280,11 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public boolean sharingHealth(){return CompanionLink.sharing();}
         @JavascriptInterface public void linkHealth(String state,String fault){CompanionLink.update(state,fault);}
         @JavascriptInterface public void forget(){runOnUiThread(GenieSurface.this::endLive);phone.forget();CompanionLink.reconnect();}
-        @JavascriptInterface public void realtime(boolean start){
-            runOnUiThread(()->{if(start)beginLive();else endLive();});
+        @JavascriptInterface public void realtime(boolean start,float gain){
+            runOnUiThread(()->{if(start)beginLive(gain);else endLive();});
+        }
+        @JavascriptInterface public void volume(float gain){
+            runOnUiThread(()->{if(live!=null)live.volume(gain);});
         }
         @JavascriptInterface public void control(String data){
             runOnUiThread(()->{if(live!=null)live.control(data);});

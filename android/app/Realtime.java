@@ -1,7 +1,7 @@
 package io.akeyo.genie.qa;
 
-import android.media.*;
-import android.media.audiofx.AcousticEchoCanceler;
+import android.content.Context;
+import android.os.Process;
 import android.util.Base64;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
@@ -17,7 +17,14 @@ final class Realtime extends WebSocketListener {
     private volatile WebSocket socket;
     private JSONObject session;
     private boolean model;
-    Realtime(BiConsumer<String,String> ui){this.ui=ui;}
+    private final DuplexAudio audio;
+    // A rapid close/reopen must not release the new call's communication route.
+    private static final Object AUDIO_OWNER=new Object();
+    Realtime(Context ctx,float gain,BiConsumer<String,String> ui){
+        this.ui=ui;
+        audio=new DuplexAudio(ctx,gain);
+    }
+    void volume(float gain){audio.volume(gain);}
     void start(PhoneLink link) {
         new Thread(()->{
             try{
@@ -68,8 +75,10 @@ final class Realtime extends WebSocketListener {
                 String code=evt.getJSONObject("error").optString("code");
                 if(!"response_cancel_not_active".equals(code))fail("service");
             }else if(ready){
-                if(type.equals("response.output_audio.delta")||type.equals("response.audio.delta"))
-                    ui.accept("audio",evt.getString("delta"));
+                if(type.equals("input_audio_buffer.speech_started"))audio.cut();
+                if(type.equals("response.output_audio.delta")||type.equals("response.audio.delta")){
+                    if(!audio.enqueue(Base64.decode(evt.getString("delta"),Base64.DEFAULT)))fail("audio");
+                }
                 else if(type.equals("response.created")||type.equals("response.done")||type.startsWith("input_audio_buffer."))
                     ui.accept("realtime",raw);
             }
@@ -80,43 +89,39 @@ final class Realtime extends WebSocketListener {
         try{
             JSONObject msg=new JSONObject(text);
             String type=msg.getString("type");
+            if(type.equals("response.create"))audio.arm();
             if(type.equals("response.create")||type.equals("response.cancel")||
                 (type.equals("conversation.item.create")&&msg.getJSONObject("item").getString("type").equals("function_call_output")))
                 socket.send(text);
         }catch(Exception ignored){}
     }
     private void microphone(){
-        AudioRecord recorder=null;
-        AcousticEchoCanceler echo=null;
-        try{
-            int channel=AudioFormat.CHANNEL_IN_MONO, pcm=AudioFormat.ENCODING_PCM_16BIT;
-            int size=Math.max(9600,AudioRecord.getMinBufferSize(24000,channel,pcm)*2);
+        synchronized(AUDIO_OWNER){
             if(stopped)return;
-            recorder=new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,24000,channel,pcm,size);
-            if(AcousticEchoCanceler.isAvailable()){
-                echo=AcousticEchoCanceler.create(recorder.getAudioSessionId());
-                if(echo!=null)echo.setEnabled(true);
-            }
-            if(stopped)return;
-            recorder.startRecording();
-            if(recorder.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING){fail("mic");return;}
-            byte[] frame=new byte[960];int tick=0;
-            while(!stopped){
-                int n=recorder.read(frame,0,frame.length);
-                if(stopped)return;
-                if(n<2){fail("mic");return;}
-                if(++tick%3==0){
+            try(DuplexAudio path=audio){
+                Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
+                path.open();
+                short[] pcm=new short[EchoFilter.FRAME];
+                byte[] frame=new byte[2*pcm.length];
+                int tick=0;double speaker=0;
+                while(!stopped){
+                    int n=path.read(pcm);
+                    if(stopped)return;
+                    if(n<=0){fail("mic");return;}
                     double power=0;
-                    for(int i=0;i+1<n;i+=2){int v=(frame[i]&255)|(frame[i+1]<<8);power+=v*v;}
-                    ui.accept("level",Double.toString(Math.min(1,Math.sqrt(power*2/n)/3000)));
+                    for(int i=0;i<n;i++){
+                        int sample=pcm[i];power+=sample*sample;
+                        frame[2*i]=(byte)sample;frame[2*i+1]=(byte)(sample>>8);
+                    }
+                    speaker=Math.max(speaker,path.speakerLevel);
+                    if(++tick%2==0){
+                        ui.accept("duplex",Math.min(1,Math.sqrt(power/n)/3000)+","+Math.min(1,speaker/3000));
+                        speaker=0;
+                    }
+                    if(socket.queueSize()>192000||!socket.send("{\"type\":\"input_audio_buffer.append\",\"audio\":\""+
+                        Base64.encodeToString(frame,0,2*n,Base64.NO_WRAP)+"\"}")){fail("connection");return;}
                 }
-                if(socket.queueSize()>192000||!socket.send("{\"type\":\"input_audio_buffer.append\",\"audio\":\""+
-                    Base64.encodeToString(frame,0,n,Base64.NO_WRAP)+"\"}")){fail("connection");return;}
-            }
-        }catch(Exception e){fail("mic");}
-        finally{
-            if(echo!=null)echo.release();
-            if(recorder!=null)recorder.release();
+            }catch(Exception e){fail("mic");}
         }
     }
 }

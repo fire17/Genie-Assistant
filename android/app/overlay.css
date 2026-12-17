@@ -20,7 +20,8 @@ body main #stage{--pos:var(--dock-y,83.05085%)}
 html[data-assistant] #stage:not(.in-chat){--pos:var(--anchor,83.05%)}
 body main #stage:is([data-ringing],:has(#floatLayer:not([hidden]))){--pos:var(--widget-y)}
 body main #stage #voiceStrip{bottom:auto;top:var(--pos);translate:0 -50.612%}
-#stage:not(.in-chat) :is(#voiceStrip,#stripe){transition:top .24s ease}
+html[data-assistant] #stage:not([data-anchored]) :is(#voiceStrip,#stripe){visibility:hidden}
+#stage:not(.in-chat):has(#floatLayer:not([hidden])) :is(#voiceStrip,#stripe){transition:top .24s ease}
 #stage :is(.glass-content,#floatLayer,#clockAlert,#gcLayer,#appDock .dockTabs){left:var(--device-left)}
 #stage #stripe{min-height:32px}
 #stage[data-ime] :is(#voiceStrip,#stripe,#utilities){transition:none!important}

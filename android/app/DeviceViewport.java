@@ -12,9 +12,29 @@ import java.util.List;
 final class DeviceViewport {
     private final WebView web;
     private Insets safe=Insets.NONE;
-    private int keyboard, displayWidth, displayHeight;
+    private int keyboard, displayWidth, displayHeight, anchor=-1;
     private boolean ready, cropped;
     private String last="";
+
+    // The resting View, cropped assistant and canvas share this exact screen pixel.
+    static final class DisplayFrame {
+        final int width,height;
+        final Insets bars;
+        DisplayFrame(WindowManager manager){
+            if(Build.VERSION.SDK_INT>=30){
+                WindowMetrics m=manager.getCurrentWindowMetrics();
+                bars=m.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                width=m.getBounds().width();height=m.getBounds().height();
+            }else{
+                android.util.DisplayMetrics real=new android.util.DisplayMetrics();
+                manager.getDefaultDisplay().getRealMetrics(real);
+                width=real.widthPixels;height=real.heightPixels;
+                bars=Insets.NONE;
+            }
+        }
+        int usable(){return height-bars.top-bars.bottom;}
+        int anchor(float ratio){return bars.top+Math.round(ratio*usable());}
+    }
 
     static void edge(WindowManager.LayoutParams attrs){
         attrs.flags|=WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
@@ -83,10 +103,10 @@ final class DeviceViewport {
         keyboard=in.getInsets(WindowInsets.Type.ime()).bottom;
         publish();
     }
-    void display(int width,int height,Insets bars,boolean cropped){
-        displayWidth=width;displayHeight=height;
+    void display(DisplayFrame frame,int anchor,boolean cropped){
+        displayWidth=frame.width;displayHeight=frame.height;this.anchor=anchor;
         this.cropped=cropped;
-        safe=bars;
+        safe=frame.bars;
         if(cropped)keyboard=0;
         publish();
     }
@@ -96,7 +116,7 @@ final class DeviceViewport {
         if(!ready)return;
         int width=displayWidth>0?displayWidth:web.getWidth(),height=displayHeight>0?displayHeight:web.getHeight();
         if(width<=0||height<=0)return;
-        String data=width+","+height+","+safe.top+","+safe.bottom+","+keyboard+","+safe.left+","+safe.right;
+        String data=width+","+height+","+safe.top+","+safe.bottom+","+keyboard+","+safe.left+","+safe.right+","+anchor;
         if(data.equals(last))return;
         last=data;
         web.evaluateJavascript("window.deviceInsets("+data+")",null);

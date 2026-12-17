@@ -1,9 +1,9 @@
-let deviceLinked=false,deviceInput=0;
+let deviceLinked=false,deviceInput=0,deviceOutput=0;
 const pcmBytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0)).buffer;
 function deviceSocket(s){
  const ws={readyState:1,bufferedAmount:0,
    send(text){if(typeof text==='string'){if(s.direct)s.turns.reply(JSON.parse(text));else GenieHost.send('T',text)}},
-   close(){this.readyState=3;if(s.direct){s.turns.close();GenieHost.realtime(false)}else if(s.linked)GenieHost.send('E','');else GenieHost.listen(false)}
+   close(){this.readyState=3;if(s.direct){s.turns.close();GenieHost.realtime(false,0)}else if(s.linked)GenieHost.send('E','');else GenieHost.listen(false)}
  };
  return ws
 }
@@ -15,15 +15,21 @@ async function toggle(kind,origin=195){
  s.linked=deviceLinked||s.direct;
  deviceFault='';
  if(s.direct)s.turns=deviceTurns(msg=>GenieHost.control(JSON.stringify(msg)),msg=>s.ws?.onmessage?.({data:JSON.stringify(msg)}),()=>{
+    deviceOutput=0;
     for(const source of s.sources){try{source.stop()}catch{}}
     s.until=0
  });
- deviceInput=0;
+ deviceInput=deviceOutput=0;
+ if(s.direct){
+   // Only Android may play this call. Web Audio remains available for the lab.
+   s.ai.node.disconnect();s.speaker.disconnect();
+   s.ai.read=()=>deviceOutput*=.92
+ }
  s.user.read=()=>deviceInput*=.92;
  try{
-  await ctx.resume();
+  if(!s.direct)await ctx.resume();
   if(call!==s)return;
-  if(s.linked){link(s);if(s.direct)GenieHost.realtime(true);else GenieHost.send('B','')}
+  if(s.linked){link(s);if(s.direct)GenieHost.realtime(true,geniePrefs.volume()/100);else GenieHost.send('B','')}
   else {s.ws=deviceSocket(s);s.ready=true;deviceStatus();GenieHost.listen(true)}
  }catch{stop('audio')}
 }
@@ -59,15 +65,17 @@ window.deviceEvent=(type,data)=>{
  }
  if(!s)return;
  if(type==='permission'){
-   if(data==='yes'){if(s.direct)GenieHost.realtime(true);else GenieHost.listen(true)}
+   if(data==='yes'){if(s.direct)GenieHost.realtime(true,geniePrefs.volume()/100);else GenieHost.listen(true)}
    else failDevice('mic');
    return
  }
  if(s.direct){
    if(type==='failure')return failDevice(data);
-   if(type==='level'){deviceInput=clamp(+data);return}
+   if(type==='duplex'){
+     const [input,output]=data.split(',').map(Number);
+     deviceInput=clamp(input);deviceOutput=clamp(output);return
+   }
    if(type==='realtime'){s.turns.event(JSON.parse(data));deviceStatus();return}
-   if(type==='audio'){if(s.ready&&s.turns.audible())s.ws.onmessage({data:pcmBytes(data)});return}
  }
  if(!s.linked){
    if(type==='level')deviceInput=clamp(+data/10);

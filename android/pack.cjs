@@ -6,6 +6,8 @@ function patch(a,b){
  if(!(typeof a==='string'?html.includes(a):a.test(html)))throw Error('Android integration hook missing '+a);
  html=html.replace(a,()=>b);
 }
+patch('if(call?.speaker)call.speaker.gain.setTargetAtTime(v/100,call.ctx.currentTime,.025)',
+ "if(call?.direct)GenieHost.volume(v/100);else if(call?.speaker)call.speaker.gain.setTargetAtTime(v/100,call.ctx.currentTime,.025)");
 patch('toggle(\'demo\',e.detail?', "toggle('live',e.detail?");
 // CSS backdrop-filter cannot sample another application's window. Keep the
 // site's own backdrop inside the clipped glass, never on the live launcher.

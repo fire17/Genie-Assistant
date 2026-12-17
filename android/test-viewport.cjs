@@ -23,7 +23,17 @@ async function check(browser,html,width,height,keyboard){
  });
  await p.goto(url);
  const event=(type,data='')=>p.evaluate(a=>window.deviceEvent(...a),[type,data]);
- await event('L');await event('assist','0.83');await p.waitForFunction(()=>window.started);
+ // Exercise a dragged position far from the default. During startup neither
+ // the hit target nor the canvas origin may interpolate from the default.
+ const anchor=Math.round((height-56)*.67)+32;
+ await p.evaluate(args=>window.deviceInsets(...args),[width,height,32,24,0,0,0,anchor]);
+ await event('L');await event('assist','0.67');await p.waitForFunction(()=>window.started);
+ for(const delay of [0,30,85,180]){
+  if(delay)await p.waitForTimeout(delay);
+  const stripe=await p.locator('#stripe').boundingBox(),canvas=await p.locator('#voiceStrip').boundingBox();
+  assert(Math.abs(stripe.y+stripe.height*.5-anchor)<.55,'moving target');
+  assert(Math.abs(canvas.y+canvas.height*.50612-anchor)<.55,'moving light');
+ }
  await event('J','{"type":"ready"}');
  const setKeyboard=async ime=>{
   await p.evaluate(args=>window.deviceInsets(...args),[width,height,32,24,ime]);

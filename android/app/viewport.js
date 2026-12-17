@@ -2,8 +2,8 @@
 // Android reports physical pixels. Subtract the keyboard once, including
 // WebViews which already shortened their visual or layout viewport.
 let deviceFrame=null,deviceAnchor=Y/H;
-window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0)=>{
- deviceFrame={width,height,top,bottom,ime,left,right};
+window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1)=>{
+ deviceFrame={width,height,top,bottom,ime,left,right,anchor};
  sizeDevice()
 };
 function sizeDevice(){
@@ -20,7 +20,8 @@ function sizeDevice(){
  const edge=Math.max(top,Math.min(visible,full-bottom));
  const height=innerHeight/ratio,head=top/ratio,foot=(innerHeight-edge)/ratio;
  const free=(edge-top)/ratio;
- const idle=(top+deviceAnchor*(full-top-bottom))/ratio;
+ const physical=f&&Math.abs(f.width/devicePixelRatio-innerWidth)<1?1/devicePixelRatio:unit;
+ const idle=(f?.anchor>=0?f.anchor*physical:top+deviceAnchor*(full-top-bottom))/ratio;
  // Keep the web dock spacing, including the gesture area. On short displays
  // move the line up only far enough to clear the dock or compact card.
  const dock=height-foot-(typing?121:Math.max(118, H-Y-foot));
