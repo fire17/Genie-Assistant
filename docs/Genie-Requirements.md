@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 102/156 done · 90% complete · 99/153 good or verified
+**Current work** · 102/156 done · 91% complete · 101/153 good or verified
 
 **Future scope** · 19 requests
 
@@ -437,7 +437,7 @@ Rank 3 · P1 · 1/1 done · 100% complete · 1/1 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 21/35 done · 88% complete · 20/34 good or verified
+Rank 4 · P0 · 21/35 done · 90% complete · 22/34 good or verified
 
 ### Independent build and delivery
 
@@ -461,7 +461,7 @@ Rank 4 · P1 · 1/2 done · 93% complete · 1/2 good or verified
 
 ### Genie Link
 
-Rank 1 · P0 · 1/3 done · 91% complete · 1/3 good or verified
+Rank 2 · P0 · 1/3 done · 91% complete · 1/3 good or verified
 
 - [x] **R127 · P1 · #3 · 100% · Verified** — Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.
   - Connected from the local site and GitHub Pages to the same Android guest over Iroh. Verified remote touches, Home, a private reconnect, returned sound and removal of the invite fragment.
@@ -472,7 +472,7 @@ Rank 1 · P0 · 1/3 done · 91% complete · 1/3 good or verified
 
 ### Personal phone setup
 
-Rank 2 · P0 · 17/27 done · 87% complete · 16/26 good or verified
+Rank 1 · P0 · 17/27 done · 88% complete · 18/26 good or verified
 
 - [x] **R130 · P0 · #11 · 100% · Verified** — Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.
   - The signed APK has no Home filter or installed-app grid. Fresh Android evidence covers the welcome, system assistant selection, optional Genie Link step and the ready screen after skipping.
@@ -484,7 +484,7 @@ Rank 2 · P0 · 17/27 done · 87% complete · 16/26 good or verified
   - Deferred. Genie Link remains optional for support after sign-in is available.
 - [x] **R134 · P0 · #12 · 100% · Verified** — Keep a tappable, draggable magic line above the existing Android launcher when Genie is the default assistant.
   - Detected and tapped the real Home overlay on Android 14. The default position overlaps the lower edge of icons on the test launcher. Drag to reposition. Home only needs usage access. All apps skips that permission.
-- [ ] **R135 · P0 · #1 · 95% · Needs testing** — Keep Genie Link paired across app backgrounding, process restarts, sleep and network changes without a new invitation.
+- [ ] **R135 · P0 · #2 · 95% · Needs testing** — Keep Genie Link paired across app backgrounding, process restarts, sleep and network changes without a new invitation.
   - A physical phone completed pairing and returned repeated authenticated heartbeats. The local JVM peer recovered after a process restart. Android sleep and network handoff remain to be assessed.
 - [x] **R136 · P1 · #21 · 100% · Looks good** — Show connection health, allow pausing or resuming the link, and keep diagnostic sharing optional and time limited.
   - Genie Link shows connection status. Presence uses a fixed ping. The diagnostics allowlist excludes private content and each opt-in expires after 15 minutes. Unlink clears the stored credentials.
@@ -508,26 +508,26 @@ Rank 2 · P0 · 17/27 done · 87% complete · 16/26 good or verified
   - In Android 14 run 50002217518 the resting line remained attached under the active surface. All five Home samples on each route showed the line and its original window bounds returned. These are sampled frames. The paired bridge test also checks the animated dismissal at fractional display density.
 - [x] **R146 · P0 · #19 · 100% · Verified** — Prevent the assistant from hearing its own speaker at normal volume and starting or interrupting a turn on its own.
   - The owner confirmed working speaker echo cancellation on the physical phone with build 17. Native capture, playback and cutoff passed in Android 14 run 50002217518. Build 18 keeps the same audio path for draft readback.
-- [ ] **R147 · P0 · #2 · 95% · Needs testing** — Keep genuine spoken interruptions working through the speaker and preserve simultaneous speech and wave activity.
+- [ ] **R147 · P0 · #3 · 95% · Needs testing** — Keep genuine spoken interruptions working through the speaker and preserve simultaneous speech and wave activity.
   - The microphone stays live during output. Run 50002218335 verified the paired bridge with simultaneous meters, cancellation, a new turn and overlapping demo voices. The Android 14 audio probe confirmed playback stopped while capture continued. Test a spoken interruption at normal volume on the physical phone.
-- [x] **R148 · P0 · #3 · 100% · Needs testing** — Start Smart Dictation inside a paired Android conversation from the chat menu or a voice handoff. Stream, revise and read the draft, preserve manual changes and finish without sending.
+- [x] **R148 · P0 · #4 · 100% · Needs testing** — Start Smart Dictation inside a paired Android conversation from the chat menu or a voice handoff. Stream, revise and read the draft, preserve manual changes and finish without sending.
   - Build 18 restores the missing editor connection. Packaged UI tests passed the former timeout, marked previews, readback, a typing race, Finish and restart. Four live synthetic APIPlan cases passed through the Android turn adapter in Hebrew and English. An end-to-end check with the physical phone is pending.
 - [x] **R149 · P1 · #26 · 100% · Verified** — Run one portable Magic Line core on Android and the web, including the compact Composer on desktop.
   - Build 19 includes four Android ABIs. The Android 14 lab executed the packaged renderer. Native C and WebAssembly matched on all 33 test frames. Both sites and desktop Composer load the shared module.
-- [ ] **R150 · P0 · #4 · 95% · Needs testing** — Start a paired Android conversation directly in a native overlay, without booting a browser or opening the app.
+- [ ] **R150 · P0 · #5 · 95% · Needs testing** — Start a paired Android conversation directly in a native overlay, without booting a browser or opening the app.
   - Build 19 was delivered and its bytes verified. Android 14 lab run 50087658339 passed native Canvas, microphone, playback, interruption, two overlay routes and stable positioning. A paired phone latency and audio check remains.
-- [ ] **R151 · P0 · #5 · 95% · Needs testing** — Carry a live conversation and both wave phases into chat, widgets or Smart Dictation without restarting the request.
+- [ ] **R151 · P0 · #6 · 95% · Needs testing** — Carry a live conversation and both wave phases into chat, widgets or Smart Dictation without restarting the request.
   - Packaged UI tests passed one-time handoff, interruption, duplicate suppression and Smart Dictation. The lab verified chat and keyboard geometry. A live account session across the handoff remains to test.
-- [ ] **R152 · P0 · #6 · 60% · Needs testing** — Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.
-  - Native chat surfaces and widget controls are in testing. Shared layout, backdrop and motion still use the browser engine. Full parity and device frame budgets remain open.
+- [ ] **R152 · P0 · #7 · 68% · Needs testing** — Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.
+  - The phone verified delivery of Android build 22. Android 14 checked native controls and IME geometry. Browser layout, artwork and some interactions remain. Exact pixel parity, broader screen coverage and frame budgets on real devices remain open.
 - [ ] **R153 · P2 · #27 · 15% · Needs testing** — Use the same core in a future native iPhone host.
   - The core exposes a portable C API. The iPhone host, audio integration and on-device checks remain future work.
-- [ ] **R154 · P0 · #7 · 75% · Needs testing** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
-  - Native Android ScrollView, Canvas, buttons and IME fields consume shared layout records. Rich audio, previews and secondary overlays retain the existing presentation. Build 21 passed keyboard resize and restore checks on Android. Reference paint comparison remains open.
-- [ ] **R155 · P0 · #8 · 65% · Needs testing** — Give compact and expanded widgets native controls, including clock wheels and editable fields.
-  - Android renders labels, touch targets, editable controls and native momentum dials. Opal backgrounds, transitions, privileged settings and specialized controls use the shared page.
-- [ ] **R156 · P0 · #9 · 45% · Needs testing** — Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.
-  - Three viewport checks cover bindings and direction. The Android lab now compares compact and expanded widgets, inbox, chat and keyboard with a synchronized browser reference. iOS and physical device verification remain open.
+- [ ] **R154 · P0 · #8 · 83% · Looks good** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
+  - Build 22 mounted Android ScrollView, Canvas, text input and buttons. Lab 50119471957 confirmed inbox navigation, a populated chat, keyboard clearance and restoration. Browser tests covered search and mixed-direction drafts. Rich audio, previews and secondary overlays retain their shared presentation.
+- [ ] **R155 · P0 · #9 · 74% · Looks good** — Give compact and expanded widgets native controls, including clock wheels and editable fields.
+  - Build 22 passed the Android timer swipe, expansion and return with nine expanded native buttons. Browser binding tests covered changing an alarm dial. Further device checks are needed for other widgets. WebView still handles opal artwork, gestures, transitions and protected settings.
+- [ ] **R156 · P0 · #1 · 62% · Needs a fix** — Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.
+  - Android lab 50119471957 compared the timer, expanded timer, inbox, chat and keyboard. All five passed tolerance. None was identical. Mean channel errors were 1.64–6.31 out of 255. Automatic comparisons are configured for owner pushes. The offline viewer shows measured regions. Physical devices and iOS remain open.
 
 ## Future ideas and connections
 

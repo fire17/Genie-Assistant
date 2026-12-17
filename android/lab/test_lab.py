@@ -17,6 +17,13 @@ class Protocol(TestCase):
         self.assertEqual(gesture(b'X'+struct.pack('>5H',2,3,4,5,6)),['swipe','2','3','4','5','6'])
         for body in [b'shell',b'X',b'H\n',b'X'+struct.pack('>5H',540,0,0,0,1),b'X'+struct.pack('>5H',1,0,0,0,2000)]:
             with self.assertRaises(ValueError):gesture(body)
+    def test_panel_proposals(self):
+        warnings=str(suggestions(dict(installed=True,nativePanels=False,nativeDrag=False,visualParity=False,
+            visual=dict(chat=dict(mean=12,fractionOver32=.09),timer=dict(mean=1,fractionOver32=.01)))))
+        self.assertIn('chat-reference.png',warnings)
+        self.assertNotIn('timer-reference.png',warnings)
+        self.assertIn('swipe',warnings)
+        self.assertIn('binding',warnings)
     def test_automatic_proposals(self):
         self.assertIn('KVM',suggestions({})[0])
         self.assertIn('WebView',str(suggestions(dict(installed=True))))

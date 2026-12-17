@@ -19,6 +19,14 @@ def suggestions(check):
         steps.append('Replay a short simultaneous mic and reply stream and check the magic line meters.')
     if check.get('assistantOverlay') is False:
         steps.append('Check display-over-apps access and the windowless Android assistant callback.')
+    if check.get('nativePanels') is False:
+        steps.append('Inspect nativeCard, nativeInbox, chat and typing controls. Check for a missing panel binding or fallback.')
+    if check.get('nativeDrag') is False:
+        steps.append('Check the timer button swipe handoff and the return to the compact card.')
+    if check.get('visualParity') is False:
+        for name,v in check.get('visual',{}).items():
+            if v['mean']>8 or v['fractionOver32']>.08:
+                steps.append(f'Compare {name}.png and {name}-reference.png at the reported bounds. Check text, masks and scroll offset.')
     if check.get('bottomStable') is False:
         steps.append('Compare the launcher navigation area with both listening screenshots for a raised bar.')
     if check.get('sameViewport') is False:

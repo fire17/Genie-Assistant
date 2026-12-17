@@ -1507,8 +1507,8 @@
               "request": "Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.",
               "priority": 0,
               "quality": "test",
-              "progress": 60,
-              "note": "Native chat surfaces and widget controls are in testing. Shared layout, backdrop and motion still use the browser engine. Full parity and device frame budgets remain open."
+              "progress": 68,
+              "note": "The phone verified delivery of Android build 22. Android 14 checked native controls and IME geometry. Browser layout, artwork and some interactions remain. Exact pixel parity, broader screen coverage and frame budgets on real devices remain open."
             },
             {
               "id": "R153",
@@ -1522,25 +1522,25 @@
               "id": "R154",
               "request": "Use native controls and scrolling for the chat inbox, conversation history, message entry and search.",
               "priority": 0,
-              "quality": "test",
-              "progress": 75,
-              "note": "Native Android ScrollView, Canvas, buttons and IME fields consume shared layout records. Rich audio, previews and secondary overlays retain the existing presentation. Build 21 passed keyboard resize and restore checks on Android. Reference paint comparison remains open."
+              "quality": "good",
+              "progress": 83,
+              "note": "Build 22 mounted Android ScrollView, Canvas, text input and buttons. Lab 50119471957 confirmed inbox navigation, a populated chat, keyboard clearance and restoration. Browser tests covered search and mixed-direction drafts. Rich audio, previews and secondary overlays retain their shared presentation."
             },
             {
               "id": "R155",
               "request": "Give compact and expanded widgets native controls, including clock wheels and editable fields.",
               "priority": 0,
-              "quality": "test",
-              "progress": 65,
-              "note": "Android renders labels, touch targets, editable controls and native momentum dials. Opal backgrounds, transitions, privileged settings and specialized controls use the shared page."
+              "quality": "good",
+              "progress": 74,
+              "note": "Build 22 passed the Android timer swipe, expansion and return with nine expanded native buttons. Browser binding tests covered changing an alarm dial. Further device checks are needed for other widgets. WebView still handles opal artwork, gestures, transitions and protected settings."
             },
             {
               "id": "R156",
               "request": "Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.",
               "priority": 0,
-              "quality": "test",
-              "progress": 45,
-              "note": "Three viewport checks cover bindings and direction. The Android lab now compares compact and expanded widgets, inbox, chat and keyboard with a synchronized browser reference. iOS and physical device verification remain open."
+              "quality": "issue",
+              "progress": 62,
+              "note": "Android lab 50119471957 compared the timer, expanded timer, inbox, chat and keyboard. All five passed tolerance. None was identical. Mean channel errors were 1.64–6.31 out of 255. Automatic comparisons are configured for owner pushes. The offline viewer shows measured regions. Physical devices and iOS remain open."
             }
           ]
         }

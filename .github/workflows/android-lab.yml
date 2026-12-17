@@ -1,6 +1,11 @@
 name: Android · Device lab
-run-name: Android QA · ${{ inputs.build }} · ${{ inputs.ticket || 'proof' }}
+run-name: Android QA · ${{ inputs.build || github.event.workflow_run.id }} · ${{ inputs.ticket || 'proof' }}
 on:
+  # Owner pushes run the synthetic comparison without an invitation or peer keys.
+  workflow_run:
+    workflows: ['Android · Build APK']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       build:
@@ -21,17 +26,25 @@ permissions:
   actions: read
 jobs:
   device:
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    if: >-
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.path == '.github/workflows/android-build.yml'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      BUILD_ID: ${{ inputs.build }}
+      BUILD_ID: ${{ inputs.build || github.event.workflow_run.id }}
       TICKET: ${{ inputs.ticket }}
       VIEWER: ${{ inputs.viewer }}
       OWNER: ${{ inputs.owner }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - name: Require a successful main build from this repository
         env:
@@ -46,7 +59,7 @@ jobs:
         with:
           name: Genie-APK
           path: build
-          run-id: ${{ inputs.build }}
+          run-id: ${{ inputs.build || github.event.workflow_run.id }}
           github-token: ${{ github.token }}
       - name: Cache the pristine SDK image
         uses: actions/cache@v4
@@ -60,6 +73,9 @@ jobs:
           python3 -m pip install --quiet Pillow cryptography iroh==1.1.0 imageio-ffmpeg==0.6.0
       - name: Boot, install, select and measure
         run: bash android/lab/boot.sh
+      - name: Assemble the offline comparison
+        if: always()
+        run: python3 android/lab/compare.py
       - name: Publish only pre-session evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -83,9 +99,10 @@ jobs:
             proof/typing.png
             proof/*-reference.png
             proof/checks.json
+            proof/compare.html
           retention-days: 7
       - name: Interactive QA
-        if: inputs.ticket != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.ticket != ''
         timeout-minutes: 21
         env:
           LAB_SEED: ${{ secrets.GENIE_LAB_SEED }}

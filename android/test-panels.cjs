@@ -12,7 +12,7 @@ async function check(browser,html,width,height,dir){
    overlay:()=>true,selected:()=>true,dismissOverlay(){},overlayBounds(){},paired:()=>false,lineMode:()=>'home',
    overlayAllowed:()=>true,homeAccess:()=>true,linkState:()=>'online',shareHealth(){},linkHealth(){},sharingHealth:()=>false,
    listen(){},directTap:()=>false,send(){},panelArt(){},clearPanels(){window.failed=true},
-   panels(s){window.last=JSON.parse(s);return true}
+   panels(s){window.sceneCount=(window.sceneCount||0)+1;window.last=JSON.parse(s);return true}
   };
   window.ui=kind=>window.last?.layers.find(l=>l.kind===kind);
  });
@@ -62,6 +62,21 @@ async function check(browser,html,width,height,dir){
   });
   await p.waitForFunction(()=>ui('search')?.edit[0]?.v===1&&ui('contacts')?.taps.some(t=>t.label.includes('מאיה'))&&document.querySelectorAll('.contact').length===1);
   await tap('contacts','מאיה');await match('history','#history');await match('draft','#draft');
+  const seen=await p.evaluate(async()=>{
+   const seen={};
+   const h=document.querySelector('#history');
+   const wait=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+   for(const enabled of [true,false]){
+    const ok=panelClient.reference(enabled);await wait();
+    seen[String(enabled)]=[ok,getComputedStyle(h).opacity];
+   }
+   const n=window.sceneCount;
+   for(let i=0;i<8;i++){h.dispatchEvent(new Event('transitionend',{bubbles:true}));await wait()}
+   seen.duplicate=window.sceneCount-n;
+   return seen
+  });
+  assert.deepEqual(seen.true,[true,'1']);assert.deepEqual(seen.false,[true,'0']);
+  assert.equal(seen.duplicate,0,'unchanged redraws must not cross the bridge');
   const sample='ניפגש ב-7? Yes ☕';
   await p.evaluate(text=>{
    const key=ui('draft').edit[0].id;
