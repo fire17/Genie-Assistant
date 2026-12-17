@@ -476,8 +476,12 @@ function returnToLine(){
   if(!r.height||getComputedStyle(el).visibility==='hidden')continue;
   const y=Math.max(0,Math.min(100,100*(center-r.top)/r.height));
   const shift=(center-(r.top+r.height*y/100))*el.offsetHeight/r.height;
-  effects.push(el.animate([{clipPath:'inset(0% 0 0% 0)',translate:'0 0',opacity:1},
-    {clipPath:'inset('+y+'% 0 '+(100-y)+'% 0)',translate:'0 '+shift+'px',opacity:0}],timing))
+  // The expanded sheet already uses translate to center itself.
+  // Compose the travel with that offset so the first frame stays put.
+  if(Math.abs(shift)>.01)effects.push(el.animate([{translate:'0 0'},{translate:'0 '+shift+'px'}],
+   {...timing,composite:'add'}));
+  effects.push(el.animate([{clipPath:'inset(0% 0 0% 0)',opacity:1},
+    {clipPath:'inset('+y+'% 0 '+(100-y)+'% 0)',opacity:0}],timing))
  }
  if(!effects.length)return finish();
  Promise.allSettled(effects.map(a=>a.finished)).then(finish)

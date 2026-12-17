@@ -12,7 +12,20 @@ async function check(browser,reducedMotion){
  if(!process.argv[2])await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
  const open=path=>p.goto(url+'?phone=1&'+path);
  const home=async()=>{
-  await p.locator('#gesture').tap();
+  const card=p.locator('#floatLayer[data-expanded] #utilities');
+  if(reducedMotion==='no-preference'&&await card.isVisible()){
+   // Expanded cards are already centered with CSS translate. The return
+   // must add motion to that transform instead of resetting its first frame.
+   await p.evaluate(()=>{
+    const before=document.querySelector('#utilities').getBoundingClientRect().top;
+    window.initialJump=new Promise(resolve=>document.querySelector('#gesture').addEventListener('click',()=>{
+     const el=document.querySelector('#utilities');
+     resolve(Math.abs(el.getBoundingClientRect().top-before))
+    },{once:true}))
+   });
+   await p.locator('#gesture').tap();
+   assert(await p.evaluate(()=>window.initialJump)<1,'expanded card moved on first frame');
+  }else await p.locator('#gesture').tap();
   if(reducedMotion==='no-preference'){
    const moving=await p.evaluate(()=>document.querySelector('#stage').hasAttribute('data-home-fold'));
    assert(moving,'Home should reveal the launcher with a transition')

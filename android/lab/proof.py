@@ -272,21 +272,28 @@ try:
         if report['imeShown'] or typing['typing']:adb('input','keyevent','KEYCODE_BACK')
         time.sleep(.9)
         report['restored']=settled(s,'history',False)['record']==normal['record']
-        adb('input','keyevent','KEYCODE_BACK')
-        time.sleep(.85)
-        tap(w//2,y or line)
-        wait_for(s,b'E')
-        report['assistantReturn']=check_return('assistant',center)
-        tap(w//2,y or line)
+        tap_box(normal,'input')
+        report['homeFromKeyboard']=settled(s,'history',True)['typing']
+        press_home(s,'homeChat',center,before)
+        # Confirm the normal Back path after Home by opening a fresh
+        # conversation. Do not tap until WindowManager has resized the
+        # immersive panel back to its original band on the guest.
+        tap(w//2,center)
         wait_for(s,b'B')
         send(s,b'J{"type":"ready"}')
         send(s,b'J{"type":"open_messages"}')
         inbox=settled(s,'contacts')
         tap_box(inbox,'row')
-        room=settled(s,'history',False)
-        tap_box(room,'input')
-        report['homeFromKeyboard']=settled(s,'history',True)['typing']
-        press_home(s,'homeChat',center,before)
+        settled(s,'history',False)
+        adb('input','keyevent','KEYCODE_BACK')
+        deadline=time.monotonic()+8
+        while frame('Genie assistant voice')!=report['assistantFrame']:
+            if time.monotonic()>=deadline:raise TimeoutError('Back did not restore the call band')
+            time.sleep(.15)
+        time.sleep(.45)
+        tap(w//2,center)
+        wait_for(s,b'E')
+        report['assistantReturn']=check_return('assistant',center)
         # Choose the direct route through the same controls as the owner.
         from linkcheck import settings,choose,view
         choose(settings(),'Magic line')
