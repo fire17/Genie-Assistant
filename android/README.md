@@ -58,6 +58,10 @@ Microphone input is 24 kHz mono PCM. The app receives it via its QA adapter, ani
 
 ## Repeat the checks
 
+Run `node android/test-viewport.cjs` with Chrome and playwright-core installed. The test loads the packaged Android interface offline. It opens inbox search, a conversation, ten widget types and Genie Compose. It checks control sizes, keyboard clearance, scroll space and the return to the original layout. The Android Checks workflow runs this separately from APK packaging.
+
+The device lab also measures the actual window bounds and opens the Android keyboard. Compare `inbox.png`, `chat.png` and `typing.png` in the pre-session proof. The chat glass uses the website’s bundled artwork so launcher labels cannot show through it. No screen capture permission is needed on the phone.
+
 Run `python3 -m unittest discover -s android/lab` with Pillow and the bridge dependencies installed. To measure the live browser connection, use a fresh guest with no other viewer. Install Playwright Core and Chromium for the test host, then run the following commands. The test uses a synthetic audio device, confirms an actual frame and returned audio samples, and disconnects.
 
 ```sh

@@ -1,4 +1,4 @@
-// Optional browser regression test. Run with playwright-core and Chrome installed.
+// Android Checks browser regression test. Run with playwright-core and Chrome installed.
 // All actions use an ephemeral, offline Android host and synthetic content.
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
