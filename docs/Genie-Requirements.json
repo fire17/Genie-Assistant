@@ -1263,10 +1263,10 @@
             {
               "id": "R124",
               "request": "Send the exact CI APK via apk2phone and install it on the requested device.",
-              "progress": 90,
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The paired phone verified the APK from build 49934541901. Installer approval remains on the personal phone. The runner installed the same digest."
+              "note": "The paired phone received and verified signed build 10 (49943614909). Installation was requested. The matching digest passed Android 14 installation and system checks. The personal installer still requires user approval."
             }
           ]
         },
@@ -1277,18 +1277,18 @@
             {
               "id": "R125",
               "request": "Install the signed build on a GitHub Android runner. Prove normal digital assistant selection, unchanged Home and visible magic line.",
-              "progress": 65,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Earlier proof assigned both roles via shell. A user could only choose Home. The revised check exercises the Android picker and verifies the voice service without setting Home."
+              "note": "Android 14 run 49944536569 installed build 49943614909, chose Genie through the system settings, verified the active voice interaction service and preserved the exact Home activity. System Assist activated the magic line from outside Genie."
             },
             {
               "id": "R126",
               "request": "Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.",
-              "progress": 78,
+              "progress": 86,
               "quality": "test",
               "priority": 1,
-              "note": "The Android surface now hides the launcher. Recheck voice actions, the magic line and app controls after onboarding."
+              "note": "The runner checked a system Assist gesture and 15 frames in both directions. A live synthetic voice request on the packaged UI opened a three-minute timer and generated a spoken reply. Full physical microphone and speaker validation remains."
             }
           ]
         },
@@ -1329,26 +1329,26 @@
             {
               "id": "R130",
               "request": "Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.",
-              "progress": 70,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 0,
-              "note": "Android build passes locally. Test the actual chooser and system invocation."
+              "note": "The signed APK has no Home filter or installed-app grid. Fresh Android evidence covers the welcome, system assistant selection, optional Genie Link step and the ready screen after skipping."
             },
             {
               "id": "R131",
               "request": "Make Genie Link available from Settings for pairing and optional live troubleshooting.",
-              "progress": 10,
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Physical device pairing is separate from the existing lab connection."
+              "note": "Phone Link is in the local More menu and both Android settings views. Run 49944536569 verified the Android Keystore challenge over pinned Iroh. A synthetic pairing independently verified the sealed envelope and opt-in health messages. Test live diagnostics on the personal phone."
             },
             {
               "id": "R132",
               "request": "Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.",
-              "progress": 25,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "A new application credential opened a Realtime 2.1 session. Android transfer and live device behavior need verification."
+              "note": "The new APIPlan credential opened Realtime 2.1. The packaged UI started a three-minute timer from synthetic speech and returned 6 seconds of audio in the final live check. Personal phone approval, microphone and playback still need verification."
             },
             {
               "id": "R133",

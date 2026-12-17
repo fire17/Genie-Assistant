@@ -6,6 +6,10 @@ Tap the glowing line to play or stop a sample conversation. Explore messages, pr
 
 The public Pages build is a static preview of the Hebrew-first phone interface. Its chat data and Compose Replay example are for demonstration. Demo messages stay in the browser. Voice notes use the browser microphone only on request. Weather searches contact Open-Meteo. The local Realtime service, hotword listener, personal recordings, private traces, credentials and owner inbox are outside this release. No remote computer connection is enabled.
 
+## Android assistant
+
+[Set up Genie on your phone](android/README.md#set-up-your-phone). Choose Genie under **Default digital assistant app** and keep your existing launcher. Pair with **Settings → Genie Link** to enable direct Realtime voice. The local computer offers the pairing code under **More → Genie Link · Android**.
+
 ## Android device lab
 
 [Open Genie Link](https://assistant.akeyo.io/device.html) with a private invitation from the paired Mac. The Android switch is also available from the phone preview and More. See [Android setup and verification](android/README.md) for the separate build, checks, paired phone delivery and on-demand guest.

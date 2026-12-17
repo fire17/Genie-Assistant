@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 84/133 done · 89% complete · 82/130 good or verified
+**Current work** · 86/133 done · 91% complete · 84/130 good or verified
 
 **Future scope** · 19 requests
 
@@ -437,27 +437,27 @@ Rank 3 · P1 · 1/1 done · 100% complete · 1/1 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 3/12 done · 68% complete · 3/11 good or verified
+Rank 4 · P0 · 5/12 done · 87% complete · 5/11 good or verified
 
 ### Independent build and delivery
 
-Rank 3 · P1 · 2/3 done · 97% complete · 2/3 good or verified
+Rank 3 · P1 · 2/3 done · 98% complete · 2/3 good or verified
 
 - [x] **R122 · P1 · #2 · 100% · Verified** — Build a signed Android APK in seconds independently of tests and checks.
   - GitHub run 49932566081 packaged and signed in 10 seconds.
 - [x] **R123 · P1 · #3 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
   - Independent Android checks and Pages checks passed in parallel with build 49934541901. The next CI build can ship without waiting for test results.
-- [ ] **R124 · P1 · #1 · 90% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
-  - The paired phone verified the APK from build 49934541901. Installer approval remains on the personal phone. The runner installed the same digest.
+- [ ] **R124 · P1 · #1 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
+  - The paired phone received and verified signed build 10 (49943614909). Installation was requested. The matching digest passed Android 14 installation and system checks. The personal installer still requires user approval.
 
 ### Android digital assistant
 
-Rank 4 · P1 · 0/2 done · 72% complete · 0/2 good or verified
+Rank 4 · P1 · 1/2 done · 93% complete · 1/2 good or verified
 
-- [ ] **R125 · P1 · #1 · 65% · Needs testing** — Install the signed build on a GitHub Android runner. Prove normal digital assistant selection, unchanged Home and visible magic line.
-  - Earlier proof assigned both roles via shell. A user could only choose Home. The revised check exercises the Android picker and verifies the voice service without setting Home.
-- [ ] **R126 · P1 · #2 · 78% · Needs testing** — Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.
-  - The Android surface now hides the launcher. Recheck voice actions, the magic line and app controls after onboarding.
+- [x] **R125 · P1 · #2 · 100% · Verified** — Install the signed build on a GitHub Android runner. Prove normal digital assistant selection, unchanged Home and visible magic line.
+  - Android 14 run 49944536569 installed build 49943614909, chose Genie through the system settings, verified the active voice interaction service and preserved the exact Home activity. System Assist activated the magic line from outside Genie.
+- [ ] **R126 · P1 · #1 · 86% · Needs testing** — Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.
+  - The runner checked a system Assist gesture and 15 frames in both directions. A live synthetic voice request on the packaged UI opened a three-minute timer and generated a spoken reply. Full physical microphone and speaker validation remains.
 
 ### Genie Link
 
@@ -472,14 +472,14 @@ Rank 1 · P0 · 1/3 done · 91% complete · 1/3 good or verified
 
 ### Personal phone setup
 
-Rank 2 · P0 · 0/4 done · 26% complete · 0/3 good or verified
+Rank 2 · P0 · 1/4 done · 72% complete · 1/3 good or verified
 
-- [ ] **R130 · P0 · #1 · 70% · Needs testing** — Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.
-  - Android build passes locally. Test the actual chooser and system invocation.
-- [ ] **R131 · P1 · #3 · 10% · Needs testing** — Make Genie Link available from Settings for pairing and optional live troubleshooting.
-  - Physical device pairing is separate from the existing lab connection.
-- [ ] **R132 · P0 · #2 · 25% · Needs testing** — Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.
-  - A new application credential opened a Realtime 2.1 session. Android transfer and live device behavior need verification.
+- [x] **R130 · P0 · #2 · 100% · Verified** — Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.
+  - The signed APK has no Home filter or installed-app grid. Fresh Android evidence covers the welcome, system assistant selection, optional Genie Link step and the ready screen after skipping.
+- [ ] **R131 · P1 · #3 · 95% · Needs testing** — Make Genie Link available from Settings for pairing and optional live troubleshooting.
+  - Phone Link is in the local More menu and both Android settings views. Run 49944536569 verified the Android Keystore challenge over pinned Iroh. A synthetic pairing independently verified the sealed envelope and opt-in health messages. Test live diagnostics on the personal phone.
+- [ ] **R132 · P0 · #1 · 92% · Needs testing** — Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.
+  - The new APIPlan credential opened Realtime 2.1. The packaged UI started a three-minute timer from synthetic speech and returned 6 seconds of audio in the final live check. Personal phone approval, microphone and playback still need verification.
 - [ ] **R133 · P1 · #4 · 0% · Unrated** — Replace Genie Link provisioning with real account sign-in for Android voice access.
   - Deferred. Genie Link remains optional for support after sign-in is available.
 
