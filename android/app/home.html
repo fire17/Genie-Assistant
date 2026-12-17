@@ -26,7 +26,14 @@
    <button id="chooseLink"><span>Genie Link<small id="pairValue"></small></span>›</button>
    <button id="chooseMore"><span>Genie preferences<small>Voice, appearance and controls</small></span>›</button>
   </div>
-  <div id="pairForm" hidden></div>
+  <div id="pairForm" hidden>
+   <div id="pairEntry">
+    <input id="phoneCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="XXXX XXXX XXXX XXXX XXXX" aria-label="Private pairing code">
+    <label><input id="sharePhone" type="checkbox"><span>Share diagnostics for 15 minutes<small>Assistant status and errors only. No audio, messages or screen access.</small></span></label>
+   </div>
+   <p id="pairStatus" role="status"></p>
+   <button id="forgetPhone" hidden>Remove voice access</button>
+  </div>
  </div>
  <div id="deviceBottom">
   <button id="devicePrimary">Set as assistant</button>

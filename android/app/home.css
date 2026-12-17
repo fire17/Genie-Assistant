@@ -41,3 +41,11 @@ body main #stage[data-setup]{height:100%!important;transform:none}
 @media(prefers-reduced-motion:reduce){#opalArt svg{animation:none}}
 @media(max-aspect-ratio:1/2){#deviceBody{top:50%}}
 @media(min-aspect-ratio:2/3){#deviceUI{font-size:3.1vh}#deviceHeadline{font-size:5.8vh}#deviceCopy{font-size:3vh}#deviceBottom{padding-inline:14%;gap:0}#deviceUI #devicePrimary,#deviceUI #deviceSecondary{font-size:3.3vh;min-height:9vh}#opalArt{width:60vh;left:50%;transform:translate(-50%,-50%)}}
+#pairEntry{margin-top:7vw}
+#phoneCode{font:500 4.4vw/1.4 monospace;letter-spacing:.015em;text-transform:uppercase;border-radius:4vw;width:100%;padding:4vw 3vw;text-align:center;background:#0c1027;color:white;border:1px solid #a8d9ff66;user-select:text}
+#phoneCode:focus{outline:2px solid #93e6ee}
+#pairEntry label{display:flex;gap:3vw;align-items:flex-start;text-align:left;margin:6vw 0;font-weight:530}
+#pairEntry small{display:block;color:#b6c3dd;font-size:3.75vw;font-weight:400;margin-top:1vw}
+#sharePhone{accent-color:#96f5ee;width:5.6vw;height:5.6vw;flex:none}
+#pairStatus{color:#a1eeeb;overflow-wrap:anywhere}
+#deviceUI #forgetPhone{color:#ffb9bc;font-size:4vw}

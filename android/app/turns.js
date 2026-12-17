@@ -1,0 +1,50 @@
+// Only a new, committed microphone turn can authorize a single phone action.
+// Responses after tool results are spoken acknowledgements with tools disabled.
+function deviceTurns(control,notify,interrupt){
+ let turn=0,active=false,waiting=null,speaking=false,pending=0,authorized=false,discard=false;
+ function request(){
+  if(active||speaking||waiting||!pending)return;
+  authorized=pending===1;pending=0;active=true;discard=false;
+  control({type:'response.create',response:{tool_choice:authorized?'auto':'none'}})
+ }
+ function output(id,result){
+  control({type:'conversation.item.create',item:{type:'function_call_output',call_id:id,output:JSON.stringify(result)}})
+ }
+ function reply(msg){
+  if(msg.type!=='phone_result'||!waiting||waiting.id!==msg.id)return;
+  clearTimeout(waiting.timer);waiting=null;
+  output(msg.id,msg.result);
+  if(!pending)pending=2;
+  request()
+ }
+ function event(e){
+  if(e.type==='input_audio_buffer.speech_started'){
+   speaking=true;authorized=false;pending=0;discard=true;interrupt();
+   if(active)control({type:'response.cancel'});
+   notify({type:'speech_start'})
+  }else if(e.type==='input_audio_buffer.speech_stopped'){
+   speaking=false;notify({type:'speech_end'})
+  }else if(e.type==='input_audio_buffer.committed'){
+   if(!e.item_id||turn===e.item_id)return;
+   turn=e.item_id;pending=1;request()
+  }else if(e.type==='response.created')notify({type:'responding'});
+  else if(e.type==='response.done'){
+   active=false;notify({type:'done'});
+   for(const item of e.response?.output||[]){
+    if(item.type!=='function_call'||!item.call_id)continue;
+    const id=item.call_id;
+    let args;
+    if(item.arguments?.length<=7000)try{args=JSON.parse(item.arguments)}catch{}
+    if(discard||!authorized||waiting||e.response.status!=='completed'||item.status!=='completed'||
+       item.name!=='phone_action'||typeof args?.kind!=='string'||!args.text?.trim?.()){
+     output(id,{status:'not_executed'});continue
+    }
+    authorized=false;
+    waiting={id,timer:setTimeout(()=>reply({type:'phone_result',id,result:{status:'timeout'}}),16500)};
+    notify({type:'phone_action',id,args})
+   }
+   request()
+  }
+ }
+ return {event,reply,audible:()=>!discard,close(){clearTimeout(waiting?.timer);waiting=null}}
+}

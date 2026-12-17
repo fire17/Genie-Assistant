@@ -21,8 +21,9 @@ jobs:
           python3 -m compileall -q android/lab
           node android/pack.cjs "$RUNNER_TEMP/genie.html"
           node --check android/app/voice.js
-          javac --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/checks" android/app/*.java
+          bash android/deps.sh
+          javac --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar:build/lib/*" -d "$RUNNER_TEMP/checks" android/app/*.java
       - name: Check pinned identities, bounds, audio gating and diagnostics
         run: |
-          python3 -m pip install --quiet iroh==1.1.0 Pillow websockets==13.1
+          python3 -m pip install --quiet iroh==1.1.0 cryptography Pillow websockets==13.1
           python3 -m unittest discover -s android/lab

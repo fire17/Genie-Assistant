@@ -40,14 +40,20 @@ public final class Genie extends Activity {
     }
     private SpeechRecognizer recognizer;
     private LabPort lab;
+    private PhoneLink phone;
+    private Realtime live;
+    private int epoch;
+    private boolean retryMic;
     private boolean loaded, assist, foreground, requesting;
     private final String asset = "https://appassets.androidplatform.net/index.html";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         assist = invocation(getIntent());
+        phone=new PhoneLink(this);
         web = new WebView(this);
         web.setBackgroundColor(0xff0b1122);
+        if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         web.setOnApplyWindowInsetsListener((v, in) -> {
             v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),
                          in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());
@@ -68,6 +74,15 @@ public final class Genie extends Activity {
                     try{return new WebResourceResponse("text/html","utf-8",getAssets().open("index.html"));}
                     catch(IOException err){android.util.Log.e("Genie","Missing device UI");}
                 }
+                if(!req.isForMainFrame() && (url.equals("https://appassets.androidplatform.net/irohman_web.js")
+                    ||url.equals("https://appassets.androidplatform.net/irohman_web_bg.wasm"))){
+                    try{return new WebResourceResponse(url.endsWith(".js")?"application/javascript":"application/wasm",null,
+                            getAssets().open(req.getUrl().getLastPathSegment()));}
+                    catch(IOException ignored){}
+                }
+                String host=req.getUrl().getHost();
+                if(!req.isForMainFrame()&&"https".equals(req.getUrl().getScheme())&&host!=null&&
+                   (host.endsWith(".iroh.link")||host.endsWith(".iroh.computer")||host.endsWith(".n0.computer")))return null;
                 if (url.startsWith("https://api.open-meteo.com/") ||
                     url.startsWith("https://geocoding-api.open-meteo.com/")) return null;
                 return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
@@ -116,16 +131,17 @@ public final class Genie extends Activity {
     @Override protected void onResume() {
         super.onResume();foreground=true;web.onResume();
         if(loaded)dispatch("resume","");
+        if(retryMic){retryMic=false;dispatch("permission","yes");}
         showAssist();
     }
     @Override protected void onPause(){
-        foreground=false;
+        foreground=false;endLive();
         if(loaded && !requesting) dispatch("pause","");
         if(recognizer!=null)recognizer.cancel();
         web.onPause();super.onPause();
     }
     @Override protected void onDestroy() {
-        loaded=false;
+        loaded=false;endLive();phone.cancel();
         if(lab!=null)lab.shutdown();
         if(recognizer!=null)recognizer.destroy();
         web.destroy();super.onDestroy();
@@ -161,10 +177,42 @@ public final class Genie extends Activity {
     @Override public void onRequestPermissionsResult(int code,String[] names,int[] grants){
         super.onRequestPermissionsResult(code,names,grants);
         requesting=false;
-        if(code==7)dispatch("permission",grants.length>0 && grants[0]==0?"yes":"no");
+        if(code==7){
+            boolean granted=grants.length>0&&grants[0]==0;
+            if(granted&&!foreground)retryMic=true;else dispatch("permission",granted?"yes":"no");
+        }
+    }
+    private void endLive(){
+        epoch++;
+        if(live!=null){live.stop();live=null;}
+    }
+    private void beginLive(){
+        endLive();
+        if(!foreground||!phone.paired())return;
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            requesting=true;
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},7);
+            return;
+        }
+        int id=epoch;
+        live=new Realtime((kind,value)->runOnUiThread(()->{
+            if(foreground&&id==epoch)dispatch(kind,value);
+        }));
+        live.start(phone);
     }
 
     public final class Host {
+        @JavascriptInterface public boolean paired(){return phone.paired();}
+        @JavascriptInterface public String requestKey(){return phone.request();}
+        @JavascriptInterface public void cancelKey(){phone.cancel();}
+        @JavascriptInterface public boolean install(String sealed){return phone.install(sealed);}
+        @JavascriptInterface public void forget(){runOnUiThread(Genie.this::endLive);phone.forget();}
+        @JavascriptInterface public void realtime(boolean start){
+            runOnUiThread(()->{if(start)beginLive();else endLive();});
+        }
+        @JavascriptInterface public void control(String data){
+            runOnUiThread(()->{if(live!=null)live.control(data);});
+        }
         @JavascriptInterface public boolean selected(){return Genie.this.selected();}
         @JavascriptInterface public void select(boolean picker){runOnUiThread(()->defaults(picker));}
         @JavascriptInterface public void listen(boolean enabled){

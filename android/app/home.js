@@ -7,7 +7,7 @@ function opalRibbon(){
    for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
    parent.append(n)
  };
- for(let i=1;i<89;i++)shape(sky,'circle',{cx:180+166*Math.sin(i*31.92),cy:150+126*Math.cos(i*53.8),r:i%4===0?.96:.55,opacity:.19+.6*(i%11)/11,fill:'#cdefff'});
+ for(let i=1;i<89;i++)shape(sky,'circle',{cx:180+166*Math.sin(i*31.92+i*i*.86),cy:150+126*Math.cos(i*53.8+i*i*2.23),r:i%4===0?.96:.55,opacity:.19+.6*(i%11)/11,fill:'#cdefff'});
  for(const side of [1,-1]){
   for(let i=0;i<=48;i++){
    const f=i/48,y=side*(1-.51*f),h=150;
@@ -24,6 +24,9 @@ function deviceReady(){
  localStorage.setItem(deviceDone,'1');showDevice('ready')
 }
 function showDevice(page){
+ if(contact&&!contact.live&&page!=='pair')closePhoneLink();
+ if(page!=='ready'&&call)stop();
+ by('deviceSecondary').hidden=false;by('devicePrimary').disabled=false;
  devicePage=page;
  deviceUI.dataset.page=page;
  deviceUI.scrollTop=0;
@@ -46,8 +49,7 @@ function showDevice(page){
  }[page];
  for(const [i,id] of ['deviceHeadline','deviceCopy','devicePrimary','deviceSecondary'].entries())by(id).textContent=content[i]||'';
  by('roleValue').textContent=selected?'Genie is the default':'Choose Genie as the default';
- by('chooseLink').hidden=typeof phonePair!=='function';
- by('pairValue').textContent='Pair with your computer';
+ by('pairValue').textContent=contact?.live?'Sharing live diagnostics':GenieHost.paired()?'Realtime 2.1 · paired':'Pair with your computer';
  by('chooseRole').onclick=()=>GenieHost.select(!selected);
  by('devicePrimary').onclick=()=>{
   if(page==='welcome'&&!selected){askedRole=true;GenieHost.select(true)}
@@ -59,7 +61,6 @@ function showDevice(page){
   else if(page==='welcome')showDevice('link');
   else deviceReady()
  };
- if(page==='link'&&typeof phonePair!=='function'){by('devicePrimary').textContent='Continue';by('deviceCopy').textContent='You can change your digital assistant in Settings.';by('devicePrimary').onclick=deviceReady}
  if(page==='pair')phonePair();
  if(ready)deviceStatus();
 }
@@ -71,7 +72,9 @@ function deviceStatus(){
  if(devicePage!=='ready')return;
  deviceUI.toggleAttribute('data-live',!!call);
  by('quickTalk').textContent=call?'Tap the light to end':'Tap the light to talk';
- by('deviceHeadline').textContent=call?(call.ready?'Listening…':'Connecting…'):'What’s on your mind?';
+ by('deviceHeadline').textContent=call?(call.ready?(call.generating?'Speaking…':'Listening…'):'Connecting…'):'What’s on your mind?';
+ const errors={mic:'Allow microphone access in Android settings.',pair:'Pair again in Settings → Genie Link.',auth:'Voice access expired. Pair again in Settings → Genie Link.',unavailable:'Speech recognition is unavailable. Pair in Settings → Genie Link.'};
+ by('deviceCopy').textContent=deviceFault?(errors[deviceFault]||'Voice connection failed. Tap the light to retry.'):contact?.live?'Sharing diagnostics · Settings to stop':GenieHost.paired()?'Realtime 2.1 · APIPlan':deviceLinked?'Connected to Android Lab':'Android voice · Settings for Realtime';
 }
 by('roles').onclick=()=>showDevice('settings');
 by('chooseLink').onclick=()=>showDevice('pair');

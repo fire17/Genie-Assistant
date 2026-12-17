@@ -17,7 +17,8 @@ pulseaudio --start --exit-idle-time=-1
 pactl load-module module-null-sink sink_name=genie_out rate=48000 >/dev/null
 pactl set-default-sink genie_out
 export QEMU_AUDIO_DRV=pa
-emulator @genie -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -cores 2 -memory 3072 -no-metrics >"$RUNNER_TEMP/avd.log" 2>&1 &
+ulimit -c 0
+emulator @genie -feature -Vulkan -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -cores 2 -memory 3072 -no-metrics >"$RUNNER_TEMP/avd.log" 2>&1 &
 echo $! > "$RUNNER_TEMP/avd.pid"
 sleep 4
 kill -0 "$(cat "$RUNNER_TEMP/avd.pid")" || { tail -20 "$RUNNER_TEMP/avd.log"; exit 1; }
@@ -35,6 +36,7 @@ adb forward tcp:37111 localabstract:genie.qa.v1
 adb shell getprop ro.hardware
 adb shell dumpsys webviewupdate |grep 'Current WebView' || true
 for i in {1..30}; do
+  kill -0 "$(cat "$RUNNER_TEMP/avd.pid")" || { tail -15 "$RUNNER_TEMP/avd.log"; exit 1; }
   if adb shell cat /proc/net/unix | grep -q genie.qa.v1; then break; fi
   sleep 1
 done

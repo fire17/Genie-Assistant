@@ -11,9 +11,9 @@ def identity(seed,ticket,run):
 def public(key):
     return str(iroh.SecretKey.from_bytes(key).public())
 
-async def bind(key):
+async def bind(key,alpn=ALPN):
     iroh.iroh_ffi.uniffi_set_event_loop(asyncio.get_running_loop())
-    ep=await iroh.Endpoint.bind(iroh.EndpointOptions(secret_key=key,alpns=[ALPN],preset=iroh.preset_n0()))
+    ep=await iroh.Endpoint.bind(iroh.EndpointOptions(secret_key=key,alpns=[alpn],preset=iroh.preset_n0()))
     await asyncio.wait_for(ep.online(),25)
     return ep
 

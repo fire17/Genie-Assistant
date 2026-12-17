@@ -9,12 +9,14 @@ out="$PWD/build"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/assets" "$tmp/classes"
+bash android/deps.sh
+cp docs/device/irohman_web{.js,_bg.wasm} docs/device/LICENSE.txt "$tmp/assets/"
 node android/pack.cjs "$tmp/assets/index.html"
 aapt2 compile --dir android/res -o "$tmp/res.zip"
 aapt2 link -I "$platform" --manifest android/AndroidManifest.xml --version-code "${GITHUB_RUN_NUMBER:-1}" --replace-version -A "$tmp/assets" -o "$tmp/base.apk" "$tmp/res.zip"
-javac --release 8 -encoding UTF-8 -classpath "$platform" -d "$tmp/classes" android/app/*.java
+javac --release 8 -encoding UTF-8 -classpath "$platform:build/lib/*" -d "$tmp/classes" android/app/*.java
 jar cf "$tmp/app.jar" -C "$tmp/classes" .
-d8 --lib "$platform" --min-api 29 --output "$tmp" "$tmp/app.jar"
+d8 --lib "$platform" --min-api 29 --output "$tmp" "$tmp/app.jar" build/lib/{okhttp,okio}.jar
 (cd "$tmp" && zip -q -0 base.apk classes.dex)
 zipalign -f 4 "$tmp/base.apk" "$tmp/unsigned.apk"
 if [[ -n "${GENIE_QA_KEY:-}" ]]; then
