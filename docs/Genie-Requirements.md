@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 110/190 done · 91% complete · 115/187 good or verified
+**Current work** · 112/192 done · 91% complete · 118/189 good or verified
 
 **Future scope** · 18 requests
 
@@ -455,7 +455,7 @@ Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 
 ## Standalone Composer and shared editing
 
-Rank 5 · P0 · 4/8 done · 82% complete · 5/7 good or verified
+Rank 5 · P0 · 6/10 done · 86% complete · 7/9 good or verified
 
 ### One editor, multiple hosts
 
@@ -483,27 +483,31 @@ Rank 1 · P0 · 1/3 done · 92% complete · 2/3 good or verified
 
 ### Ongoing delivery
 
-Rank 3 · P1 · 1/1 done · 100% complete · 1/1 good or verified
+Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 - [x] **R121 · P1 · #1 · 100% · Looks good** — Push completed Genie changes after every task without requiring another reminder.
   - Recorded in workspace and repository instructions. Verify public assets, exclude private data and confirm the remote revision each time.
+- [x] **R190 · P1 · #3 · 100% · Verified** — Deliver the first usable signed phone build immediately. Continue verification and improvements in parallel, then send any follow-up fixes.
+  - The phone received build 37 before the universal download finished. A simulated CI response and signed APK verified early handoff, version checks and proof dispatch ordering.
+- [x] **R191 · P1 · #2 · 100% · Looks good** — Use parallel agents for medium and large requests, including substantial parts of mixed requests.
+  - The workspace instructions record this workflow. Packaging and device identity were independently reviewed in parallel with delivery.
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 22/45 done · 92% complete · 26/44 good or verified
+Rank 4 · P0 · 22/45 done · 92% complete · 27/44 good or verified
 
 ### Independent build and delivery
 
-Rank 3 · P1 · 2/4 done · 96% complete · 2/4 good or verified
+Rank 3 · P1 · 2/4 done · 96% complete · 3/4 good or verified
 
-- [x] **R122 · P1 · #3 · 100% · Verified** — Build a signed Android APK in seconds independently of tests and checks.
-  - GitHub run 49932566081 packaged and signed in 10 seconds.
-- [x] **R123 · P1 · #4 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
+- [ ] **R122 · P1 · #2 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
+  - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
+- [x] **R123 · P1 · #3 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
   - Independent Android checks and Pages checks passed in parallel with build 49934541901. The next CI build can ship without waiting for test results.
 - [ ] **R124 · P1 · #1 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
-  - The owner’s phone verified signed build 14 via apk2phone. The local APK and CI build 49951888224 matched on all 18 payload files. Installation on the owner’s phone still requires approval.
-- [ ] **R189 · P1 · #2 · 90% · Needs testing** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
-  - The universal APK bundles four CPU architectures. A compressed ARM64 package reuses the same code, assets and signer. The universal package remains available for emulators and other processors. Verify the signed artifacts after CI.
+  - The paired phone verified the signed ARM64 APK for build 37. The installer was requested. Phone-side installation still needs confirmation.
+- [x] **R189 · P1 · #4 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
+  - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
 
 ### Android digital assistant
 
