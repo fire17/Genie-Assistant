@@ -11,6 +11,13 @@ patch(/<img id="upper".*?<img id="lower"[^>]+>/,read('android/app/home.html'));
 patch('</style>',read('android/app/home.css')+'\n</style>');
 patch("script-src 'unsafe-inline'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'");
 patch("connect-src https://api.open-meteo.com", "connect-src 'self' wss://*.iroh.link wss://*.iroh.link. https://*.iroh.link. https://*.iroh.link https://*.iroh.computer https://*.n0.computer https://api.open-meteo.com");
+// Use the phone's own settings and pairing route in the expanded settings widget.
+patch("function home(message=''){\n   clear();",`function home(message=''){
+   clear();
+   const connectPhone=btn(null,'gpSecurity',()=>{exitUtilities();closeMessages();showDevice('pair')});
+   connectPhone.append(iconEl('gpLock'),node('b','','Genie Link'),node('span','',GenieHost.paired()?'Realtime 2.1':'חיבור לטלפון'),iconEl('next'));
+   root.append(connectPhone);`);
+patch(/   const secure=btn\(null,'gpSecurity',[\s\S]*?root.append\(replay\);/, '');
 const hf=read('src/chat/handsfree.js');
 const link=hf.slice(hf.indexOf('function link(s)'),hf.indexOf('async function toggle('))
  .replace("new WebSocket('ws://'+location.host+'/session')","deviceSocket(s)");

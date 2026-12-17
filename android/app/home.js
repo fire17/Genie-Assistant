@@ -41,7 +41,7 @@ function showDevice(page){
  by('quickTalk').hidden=by('deviceShortcuts').hidden=!ready;
  by('deviceBottom').hidden=ready||page==='settings';
  const content={
-  welcome:['Welcome to Genie','Make Genie your digital assistant to talk from any app. Your home screen stays the same.',selected?'Continue':askedRole?'Open Android defaults':'Set as assistant','Maybe later'],
+  welcome:['Welcome to Genie','Choose Genie under Digital assistant app in Android settings. Your home screen stays the same.',selected?'Continue':'Set as assistant','Maybe later'],
   link:['Genie Link','Pair with your computer to enable Realtime voice. You can also do this later in Settings.','Connect Genie Link','Skip for now'],
   settings:['Settings',''],
   pair:['Genie Link',''],
@@ -50,10 +50,10 @@ function showDevice(page){
  for(const [i,id] of ['deviceHeadline','deviceCopy','devicePrimary','deviceSecondary'].entries())by(id).textContent=content[i]||'';
  by('roleValue').textContent=selected?'Genie is the default':'Choose Genie as the default';
  by('pairValue').textContent=contact?.live?'Sharing live diagnostics':GenieHost.paired()?'Realtime 2.1 · paired':'Pair with your computer';
- if(page==='welcome'&&askedRole&&!selected)by('deviceCopy').textContent='Choose Digital assistant app in Android settings, then select Genie.';
- by('chooseRole').onclick=()=>{GenieHost.select(!selected&&!askedRole);askedRole=true};
+ if(page==='welcome'&&askedRole&&!selected)by('deviceCopy').textContent='Select Genie as the default digital assistant, confirm and return here.';
+ by('chooseRole').onclick=()=>{GenieHost.select(true);askedRole=true};
  by('devicePrimary').onclick=()=>{
-  if(page==='welcome'&&!selected){GenieHost.select(!askedRole);askedRole=true}
+  if(page==='welcome'&&!selected){askedRole=true;GenieHost.select(true)}
   else if(page==='welcome')showDevice('link');
   else if(page==='link')showDevice('pair')
  };

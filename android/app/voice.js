@@ -24,13 +24,14 @@ async function toggle(kind,origin=195){
   await ctx.resume();
   if(call!==s)return;
   if(s.linked){link(s);if(s.direct)GenieHost.realtime(true);else GenieHost.send('B','')}
-  else {s.ws=deviceSocket(s);s.ready=true;GenieHost.listen(true)}
+  else {s.ws=deviceSocket(s);s.ready=true;deviceStatus();GenieHost.listen(true)}
  }catch{stop('audio')}
 }
 window.deviceEvent=(type,data)=>{
  const s=call;
  if(type==='resume')return roleState();
  if(type==='pause'){if(s)stop();closePhoneLink();return}
+ if(type==='defaultsUnavailable'){by('deviceCopy').textContent='Open Android Settings → Apps → Default apps → Digital assistant app.';return}
  if(type==='home'){if(s)stop();exitUtilities();closeMessages();return}
  if(type==='assist'){deviceReady();if(!s)toggle('live');return}
  if(type==='L'||type==='D'){

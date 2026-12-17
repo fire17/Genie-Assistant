@@ -1,14 +1,23 @@
 # Genie on Android
 
-The Android QA package is `io.akeyo.genie.qa`. It registers for Android's Home and Assistant roles. It launches installed apps and packages the same magic line, widgets and chat UI as the phone site. The WebView reads a bundled page from an isolated origin. It does not navigate to the hosted preview. Chat contacts and messages are still demo data. Utility widgets retain the phone app's storage and behavior.
+The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant and a system-bound voice interaction session. It leaves the Home role to your existing launcher. The magic line, widgets and chat renderer load from bundled assets on an isolated origin. The chat history is demonstration data and the widgets use the same local storage as the preview.
 
-On your own phone, approve installation and open Genie. Use the top corner menu to choose Assistant or Home through Android. Home places the line above the Genie dock. Setting Assistant alone leaves the existing launcher in place. Android speech recognition handles unpaired, on-device commands where available. The private Realtime bridge in this build is for the disposable guest.
+## Set up your phone
+
+1. Install the signed APK, open Genie and tap **Set as assistant**. In the Android dialog choose **Genie** and confirm. If Android skips the dialog, open **Settings → Android defaults** in Genie and select Genie under **Digital assistant app**.
+2. Choose **Connect Genie Link** or **Skip for now**. Pair later with **Settings → Genie Link**. The Android speech recognizer handles unpaired commands where available.
+3. On the owner computer open **More → Genie Link · Android** on the local Genie site. Generate a private five-minute code and enter it on the phone. Compare all eight fingerprint characters, then approve on your computer only if they match.
+4. Invoke the system assistant or tap the light. Allow microphone access when prompted. Tap the light again to end. The active call stops when the app backgrounds.
+
+The phone and computer derive separate Iroh identities from a random 100-bit code. The computer verifies a challenge encrypted to the phone's Android Keystore key. After explicit approval, it wraps a dedicated app credential and session configuration for that phone. The APK contains no APIPlan key. Direct Realtime 2.1 then works while the computer is offline. The phone uses a native microphone, TLS WebSocket with an authorization header, the shared phone action handler and local reply playback. Direct calls do not use the computer's transcript archive or Compose editor.
+
+**Share diagnostics** is optional. It sends assistant selection, call state and a limited set of errors for up to 15 minutes. Close it from either device or leave Genie. The connection cannot read messages, audio or screens or send remote commands. **Remove voice access** deletes the local key and encrypted credential. Revoke the dedicated key at the provider if you lose your phone. This is a private owner build. Account sign-in is planned.
 
 ## Three separate workflows
 
 - **Android · Build APK** packages and signs the app on main. It uploads `Genie-APK/Genie.apk`. It has no dependency on checks and no test step. The signing secrets are a dedicated base64 QA keystore and its password. Local builds without secrets use a temporary key.
 - **Android · Checks** runs in parallel. It validates Java, shell and UI integration and exercises the peer protocol. Pages and Composer checks keep their own workflow.
-- **Android · Device lab** runs on owner dispatch only. Give it a successful main APK workflow run ID for a proof-only test. It installs that exact artifact on a disposable Android 14 x86_64 emulator with KVM. The runner captures a pre-session home screenshot and measurements in `Genie-proof`. An interactive QA run requires an authenticated owner bridge and viewer. Sessions end after 20 minutes at most. The job has a 30 minute limit including setup. No external ADB port is exposed.
+- **Android · Device lab** runs on owner dispatch only. Give it a successful main APK workflow run ID for a proof-only test. It installs that exact artifact on a disposable Android 14 x86_64 emulator with KVM. The runner interacts with Android’s system chooser and records the welcome, selection, Genie Link and assistant screens in `Genie-proof`. It checks the system invocation, magic line, sound routing and a one-time cryptographic challenge without provisioning any account. An interactive QA run requires an authenticated owner bridge and viewer. Sessions end after 20 minutes at most. The job has a 30 minute limit including setup. No external ADB port is exposed.
 
 Use JDK 17 and an Android SDK containing platform 35 and build-tools 35.0.0. Run `android/build.sh` from the repository. For a CI artifact use an authenticated GitHub CLI and Python 3.11 or newer. The delivery helper checks the workflow, QA certificate and package name before handing the APK to the paired local transfer utility. The installer still needs phone-side consent.
 
@@ -17,7 +26,7 @@ python3 android/ship.py --phone --proof
 python3 android/ship.py --run BUILD_RUN_ID --phone
 ```
 
-## Using Genie Link
+## Using Genie Link with the disposable emulator
 
 Open Android beside the phone preview or in More. On the paired Mac, choose **Start Android lab**. After startup, use **Test sound**, enable the microphone and tap the magic line. Taps and drags on the screen drive the emulator. Use Home to return to Genie. To switch to another browser, copy the private Pages link, disconnect the current viewer and open the link on the other device. Anyone with the link can control this test device while it is valid. Keep the link private. Do not use personal accounts or sensitive content in a shared CI environment.
 

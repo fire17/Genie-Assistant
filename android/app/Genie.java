@@ -26,12 +26,10 @@ public final class Genie extends Activity {
     }
     private void defaults(boolean picker) {
         if(!foreground)return;
-        RoleManager r=getSystemService(RoleManager.class);
-        if(picker && !selected() && r.isRoleAvailable(RoleManager.ROLE_ASSISTANT)){
-            try{startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT),5);return;}
-            catch(ActivityNotFoundException|SecurityException ignored){}
-        }
-        for(String action:new String[]{Settings.ACTION_VOICE_INPUT_SETTINGS,Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,Settings.ACTION_SETTINGS}) {
+        // Some system images immediately dismiss a role request without a chooser.
+        // Use the assistant settings screen and leave final selection to the owner.
+        String direct=Settings.ACTION_VOICE_INPUT_SETTINGS,apps=Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS;
+        for(String action:new String[]{picker?direct:apps,picker?apps:direct,Settings.ACTION_SETTINGS}) {
             try{startActivity(new Intent(action));return;}catch(ActivityNotFoundException|SecurityException ignored){}
         }
         dispatch("defaultsUnavailable","");

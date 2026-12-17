@@ -45,11 +45,9 @@ for step in range(7):
     if shell('settings','get','secure','assistant').startswith(pkg+'/'):break
 else:raise RuntimeError('Android did not confirm the assistant')
 for _ in range(5):
-    if pkg in shell('dumpsys','window','windows').split('mCurrentFocus=')[-1][:150]:break
-    if pkg in shell('dumpsys','activity','activities').split('mResumedActivity:')[-1][:210]:break
+    if visible()[0].get('package')==pkg:break
     shell('input','keyevent','4')
     time.sleep(1)
-    if visible()[0].get('package')==pkg:break
 capture('optional')
 if not choose(visible(),'skip for now'):raise RuntimeError('Optional link screen did not appear')
 capture('home')
