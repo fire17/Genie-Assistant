@@ -173,24 +173,24 @@ Rank 1 · P0 · 5/22 done · 84% complete · 5/21 good or verified
   - Link notifications may never arrive. The native QR flow listens to linked-device events while WhatsApp is on top. Approval and cancellation passed with synthetic events. Verify the actual handoff on a phone.
 - [x] **R184 · P1 · #19 · 100% · Verified** — Keep the Genie Chat label fixed across onboarding screens.
   - The header is outside the animated content. Browser tests checked the same node, bounds and absence of header animation throughout setup, including keyboard changes.
-- [ ] **R185 · P0 · #5 · 96% · Needs testing** — Continue opens the WhatsApp QR approval sheet first. QR-only remains available in More and desktop keeps a scannable QR.
-  - Build 41 blocked QR on the code request. The packaged Android test now opens the QR before number lookup, keeps it available through code failures and avoids relaunches on rotation.
+- [ ] **R185 · P0 · #5 · 94% · Needs testing** — Open the Android QR approval link after preparing the phone code. Keep a separate QR-only option in More and a scannable QR on desktop.
+  - The combined flow holds the QR until the code is ready. The standalone QR and a user-selected fallback after code failure still work independently.
 - [ ] **R186 · P0 · #6 · 88% · Needs testing** — Return immediately to Genie Chat after the user approves in WhatsApp.
   - The Android watcher requests the existing chat task on confirmed approval. If foreground switching is blocked, returning manually resumes the same link. Simulated app pause and return passed. A real device handoff remains to test.
 - [x] **R187 · P1 · #20 · 100% · Verified** — Turn the spinner into a check in place on success, then show the inbox.
   - The packaged page showed a check only after confirmation. Tests compared ring bounds during setup, approval and the check, and verified inbox entry after resuming.
 - [ ] **R188 · P1 · #10 · 80% · Needs a fix** — Identify the new linked device as Genie Chat instead of an unnamed device in WhatsApp.
   - Android is confirmed on the QR approval sheet. Its QR field is a device type. Genie supplies Genie Chat during registration. WhatsApp offers renaming from Linked devices after approval. The separate code protocol also requires a browser display label.
-- [ ] **R192 · P0 · #7 · 86% · Needs testing** — Copy the active WhatsApp phone code in the background when available. Offer verified manual copy on return.
-  - Supersedes waiting for clipboard verification before QR launch. The active Android handoff can write a sensitive clip while Genie is paused. Only foreground copy can confirm its contents. Physical paste in WhatsApp remains unverified.
+- [ ] **R192 · P0 · #7 · 90% · Needs testing** — Copy and verify the phone code in the foreground immediately before opening WhatsApp. Keep manual copy available.
+  - Genie checks its own sensitive clip while focused. A blocked copy keeps Genie open for retry. Physical paste still needs testing on the phone.
 - [ ] **R193 · P1 · #16 · 92% · Needs testing** — Automatically hand off to WhatsApp. Allow explicit reopen and show success after approval.
-  - Continue launches the QR intent first. The alternative phone-only route checks the clipboard before opening WhatsApp. Confirm return to foreground on the phone.
+  - The combined Android handoff verifies the code before launching the QR intent. The same session can be reopened. The check waits for approval.
 - [ ] **R194 · P3 · #22 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
   - The current handoff opens WhatsApp and prepares the clipboard. WhatsApp controls the choice of linking method, pasting and approval. No supported direct input handoff was found in the integration.
 - [x] **R195 · P1 · #21 · 100% · Verified** — Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.
   - Packaged tests exercised both choices on More and number entry. The default restores an editable number. Changing the preference keeps edits intact and persists across reload. Late SIM callbacks cannot overwrite edits. Desktop keeps welcome.
-- [ ] **R196 · P0 · #8 · 92% · Needs testing** — Start QR first on Android, then request the phone code in the background for the same session. Let the user paste at the scanner without going back to Genie.
-  - Replaces the code-first sequence from build 41. An Android launch starts one code request on the active session. Go race tests covered late subscribers, QR rotation, approval and cancellation. Live approval and background paste need phone verification.
+- [ ] **R196 · P0 · #8 · 94% · Needs testing** — Keep the loading screen until the phone code arrives, then copy it as the WhatsApp QR flow opens. Allow pasting at the scanner without returning to Genie.
+  - Replaces build 42’s early QR launch. The shared engine requests one code, returns it with the current QR under one lock, and keeps QR refreshes internal. Race tests passed. Live approval still needs phone verification.
 - [ ] **R197 · P0 · #9 · 90% · Needs testing** — A failed WhatsApp code request must not discard the QR or misdiagnose a connection problem. Provide specific, private failure feedback.
   - The earlier browser identity pair is restored for phone-code requests. Separate errors cover timeouts, rate limits and rejections. Synthetic failures preserve an active QR. The cause of the prior live rejection is unknown.
 

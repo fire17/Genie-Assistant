@@ -98,33 +98,41 @@ func TestQRLinkScope(t *testing.T) {
 const testQR = linkPrefix + "test-ref,a,b,c,e"
 const testPhone = "+15550100123"
 
-// Recreate the combined attempt locally without dialing WhatsApp.
+// Inject the first local QR event without opening a network connection.
 func pendingQR(t *testing.T) (*Engine, *session) {
 	t.Helper()
 	e, s := local(t)
 	s.set("pairing", "")
 	s.phoneCode = "pending"
-	if !s.acceptQR(testQR) || e.PairURL() != testQR || e.CodeHandoff() != "" || s.codeRequested {
-		t.Fatal("QR must be available before the phone code is requested")
+	phone, err := (request{Op: "pairQR", Combined: true, Phone: testPhone}).pairingNumber()
+	if err != nil || phone != strings.TrimPrefix(testPhone, "+") {
+		t.Fatal("invalid phone normalization")
+	}
+	changed := s.pairChanged
+	start, err := s.pairingRef(testQR, phone, true)
+	if err != nil || !start || s.pairChanged != changed || e.PairURL() != "" || e.CodeHandoff() != "" {
+		t.Fatal("first QR must start the code request without exposing a link")
+	}
+	if c, q := e.CombinedHandoff(); c != "" || q != "" {
+		t.Fatal("premature handoff")
 	}
 	return e, s
 }
 
 func TestCombinedCodeHandoff(t *testing.T) {
 	e, s := pendingQR(t)
-	if s.claimPhoneCode(testQR+"stale", testPhone) || !s.claimPhoneCode(testQR, testPhone) {
-		t.Fatal("only the active QR can start a request")
-	}
+	changed := s.pairChanged
+	var latest string
 	for i := 0; i < 3; i++ {
-		url := fmt.Sprintf("%srotated%d,a,b,c,e", linkPrefix, i)
-		if !s.acceptQR(url) || e.PairURL() != url || s.claimPhoneCode(url, testPhone) {
-			t.Fatal("rotating the QR restarted the request")
+		latest = fmt.Sprintf("%srotated%d,a,b,c,e", linkPrefix, i)
+		if start, err := s.pairingRef(latest, testPhone, true); err != nil || start || s.pairChanged != changed || e.PairURL() != "" {
+			t.Fatal("pending rotation restarted code request or signaled launch")
 		}
 	}
 	wait := func() <-chan object {
 		result := make(chan object, 1)
 		go func() {
-			state, _ := e.action(request{Op: "watchPair", Phase: "qr", PhoneCode: "pending"})
+			state, _ := e.action(request{Op: "watchPair", Phase: "pairing", PhoneCode: "pending"})
 			result <- state
 		}()
 		return result
@@ -134,29 +142,60 @@ func TestCombinedCodeHandoff(t *testing.T) {
 	for _, result := range []<-chan object{first, wait()} {
 		select {
 		case state := <-result:
-			if state["phase"] != "qr" || state["phoneCode"] != "ready" || state["code"] != nil || e.CodeHandoff() != "TEST-ONLY" {
-				t.Fatal("phone code must remain native and leave QR available")
+			if state["phase"] != "qr" || state["phoneCode"] != "ready" || state["code"] != nil || e.CodeHandoff() != "TEST-ONLY" || e.PairURL() != "" {
+				t.Fatal("combined code must be native only")
 			}
 		case <-time.After(time.Second):
 			t.Fatal("missed code update before or during subscription")
 		}
 	}
-	if !s.acceptQR(testQR) || e.PairURL() != testQR || s.claimPhoneCode(testQR, testPhone) || e.CodeHandoff() != "TEST-ONLY" {
-		t.Fatal("QR rotation disturbed ready code")
+	if c, q := e.CombinedHandoff(); c != "TEST-ONLY" || q != latest {
+		t.Fatal("code must accompany latest QR")
 	}
-	for _, op := range []string{"state", "watchPair", "codeHandoff", "pairURL"} {
+	changed = s.pairChanged
+	if start, err := s.pairingRef(testQR, testPhone, true); err != nil || start || changed != s.pairChanged {
+		t.Fatal("ready rotation restarted code request or signaled launch")
+	}
+	if c, q := e.CombinedHandoff(); c != "TEST-ONLY" || q != testQR {
+		t.Fatal("reopen must use fresh QR")
+	}
+	for _, op := range []string{"state", "watchPair", "combinedHandoff", "codeHandoff", "pairURL"} {
 		out := string(e.Request([]byte(fmt.Sprintf("{\"op\":%q,\"phase\":\"pairing\"}", op))))
-		if strings.Contains(out, "TEST-ONLY") || strings.Contains(out, linkPrefix) || strings.Contains(out, "test-ref") {
+		if strings.Contains(out, "TEST-ONLY") || strings.Contains(out, linkPrefix) || strings.Contains(out, "test-ref") || strings.Contains(out, testPhone) {
 			t.Fatal("native credentials appeared in a page callback")
 		}
 	}
 }
 
-func TestCombinedMissingNumber(t *testing.T) {
-	e, s := pendingQR(t)
-	e.QRLaunched(testQR, "")
-	if s.state()["phoneCode"] != "unavailable" || e.PairURL() != testQR || e.CodeHandoff() != "" || s.claimPhoneCode(testQR, testPhone) {
-		t.Fatal("number unavailable must not disrupt QR or cause a retry")
+func TestExplicitLinkMethods(t *testing.T) {
+	e, s := local(t)
+	for _, phone := range []string{"", "0001234567", "bad"} {
+		if _, err := (request{Op: "pairQR", Combined: true, Phone: phone}).pairingNumber(); err == nil {
+			t.Fatal("invalid combined number accepted")
+		}
+	}
+	phone, err := (request{Op: "pairQR", Phone: testPhone}).pairingNumber()
+	if err != nil || phone != "" {
+		t.Fatal("QR-only request retained number")
+	}
+	s.set("pairing", "")
+	if start, err := s.pairingRef(testQR, phone, false); err != nil || start || e.PairURL() != testQR {
+		t.Fatal("standalone QR must not start a phone request")
+	}
+	if c, q := e.CombinedHandoff(); c != "" || q != "" {
+		t.Fatal("combined credentials on standalone QR")
+	}
+	e, s = local(t)
+	s.set("pairing", "")
+	if start, err := s.pairingRef(testQR, testPhone, false); err != nil || !start {
+		t.Fatal("missing standalone code request")
+	}
+	s.finishCode(false, "TEST-ONLY", nil)
+	if e.CodeHandoff() != "TEST-ONLY" || s.state()["code"] != "TEST-ONLY" || e.PairURL() != "" {
+		t.Fatal("standalone code missing")
+	}
+	if c, q := e.CombinedHandoff(); c != "" || q != "" {
+		t.Fatal("combined credentials on standalone code")
 	}
 }
 
@@ -173,13 +212,16 @@ func TestCodeFailure(t *testing.T) {
 		{nil, "unavailable"},
 	} {
 		e, s := pendingQR(t)
-		if !s.claimPhoneCode(testQR, testPhone) {
-			t.Fatal("code request missing")
-		}
 		s.finishCode(true, "", tc.err)
 		v := s.state()
-		if v["phase"] != "qr" || v["phoneCode"] != "failed" || v["phoneIssue"] != tc.issue || e.PairURL() != testQR || e.CodeHandoff() != "" || s.claimPhoneCode(testQR, testPhone) {
+		if v["phase"] != "qr" || v["phoneCode"] != "failed" || v["phoneIssue"] != tc.issue || e.PairURL() != testQR || e.CodeHandoff() != "" {
 			t.Fatal("failed code request disrupted the QR")
+		}
+		if c, q := e.CombinedHandoff(); c != "" || q != "" {
+			t.Fatal("failure exposed combined credentials")
+		}
+		if start, err := s.pairingRef(testQR, testPhone, true); err != nil || start {
+			t.Fatal("QR refresh retried failed code")
 		}
 		if strings.Contains(string(e.Request([]byte(`{"op":"state"}`))), "private response") {
 			t.Fatal("raw error exposed")
@@ -197,9 +239,6 @@ func TestCombinedEnd(t *testing.T) {
 	for _, end := range []string{"cancel", "expired", "error", "success"} {
 		t.Run(end, func(t *testing.T) {
 			e, s := pendingQR(t)
-			if !s.claimPhoneCode(testQR, testPhone) {
-				t.Fatal("code request missing")
-			}
 			done := make(chan struct{})
 			go func() { s.finishCode(true, "TEST-ONLY", nil); close(done) }()
 			switch end {
@@ -214,7 +253,10 @@ func TestCombinedEnd(t *testing.T) {
 			}
 			<-done
 			s.finishCode(true, "TOO-LATE", nil)
-			if e.CodeHandoff() != "" || e.PairURL() != "" || s.acceptQR(testQR) || s.claimPhoneCode(testQR, testPhone) {
+			if c, q := e.CombinedHandoff(); c != "" || q != "" {
+				t.Fatal("late credentials in combined handoff")
+			}
+			if e.CodeHandoff() != "" || e.PairURL() != "" || s.acceptQR(testQR) {
 				t.Fatal("ended session exposed credentials")
 			}
 		})

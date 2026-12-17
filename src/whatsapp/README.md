@@ -1,8 +1,10 @@
 # Genie Chat linked devices
 
-On Android, **Continue with WhatsApp** opens the QR link first. When WhatsApp shows **Android**, tap **Continue**. Genie starts the optional phone code request in the background after Android launches WhatsApp. It uses an explicitly entered number or a phone number available with existing permission. At the scanner, choose **Link with phone number instead**, long-press the code field and choose **Paste**. Approve only a link you initiated.
+On Android, **Continue with WhatsApp** keeps the loading screen visible while Genie requests a phone code. If Genie needs your number, enter it and tap **Continue**. When the code arrives, Genie copies it as a sensitive clipboard item, checks the copy and immediately opens the WhatsApp QR link for the same session.
 
-Genie attempts to copy the code as a sensitive clipboard item. Android may hide it in keyboard history or restrict background clipboard access. If Paste is unavailable, return to Genie to see the status. **Copy code** verifies the copy in the foreground. If the number is missing or incorrect, use **Cancel → Check your number** with the default settings, enter the correct number and continue. A declined, rate-limited or timed-out phone request leaves the QR link usable. There are no automatic code retries. QR rotation and **Reopen WhatsApp** use the same attempt.
+When WhatsApp shows **Android**, tap **Continue**. At the scanner, choose **Link with phone number instead**, long-press the code field and choose **Paste**. Approve only a link you initiated. Android may hide sensitive clips from the keyboard history. If you need a fresh copy, return to Genie and tap **Copy code** or **Reopen WhatsApp**.
+
+If the copy fails, Genie stays open for retry. If WhatsApp declines or times out on the code request, check your number or select **Use QR instead** to open the current QR without a code. Refreshing the QR and reopening WhatsApp do not request another code.
 
 For just one method on Android, go to **More linking options** and select **Link with phone number** or **Use QR instead**. QR alone does not generate a phone code. On desktop, scan Genie's QR using **WhatsApp → Linked devices → Link a device**, or choose phone linking and enter the displayed code on the phone.
 

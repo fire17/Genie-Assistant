@@ -5,8 +5,8 @@ package main
 */
 import "C"
 import (
+	"encoding/json"
 	wa "genie/whatsapp"
-	"strings"
 	"sync"
 	"unsafe"
 )
@@ -29,10 +29,9 @@ func GenieWA(path *C.char, channel C.int, data unsafe.Pointer, size C.int, out *
 	case 3:
 		result = []byte(engine.CodeHandoff())
 	case 4:
-		// Native-only, after the intent has launched. Never send the QR to JS.
-		if link, phone, ok := strings.Cut(string(input), "\n"); ok {
-			engine.QRLaunched(link, phone)
-		}
+		// Atomic native-only snapshot, never part of a page callback.
+		code, link := engine.CombinedHandoff()
+		result, _ = json.Marshal(map[string]string{"code": code, "link": link})
 	}
 	*out = C.int(len(result))
 	return C.CBytes(result)
