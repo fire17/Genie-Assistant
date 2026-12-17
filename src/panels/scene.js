@@ -212,7 +212,7 @@ function geniePanels(host){
     Math.abs(frame(sheet).left-frame(glass).left)>.45||Number(style(sheet).opacity)<.995;
    if(moving)setTimeout(schedule,48)
   }
-  const gated=moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
+  const gated=stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
    !hidden('menu')||!hidden('picture')||!hidden('chatInfo')||!hidden('notice')||!hidden('gcLayer');
   if(!gated&&performance.now()>=settling){
    if(!hidden('floatLayer')&&!floatLayer.hasAttribute('data-motion')){
@@ -240,7 +240,7 @@ function geniePanels(host){
     if(glass.classList.contains('thread')){
      layer(q('#room .roomHead'),'header');
      const history=by('history');
-     if(!history.querySelector('audio,canvas,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
+     if(!history.querySelector('audio,canvas,.waMedia,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
      if(hidden('voiceNote')){
       layer(by('draft'),'draft');
       layer(by('send'),'send');
@@ -258,7 +258,7 @@ function geniePanels(host){
   // Keep the previous renderer for the entire thread until all of the
   // local artwork is decoded. Do not expose half of a conversation.
   if(layers.some(l=>l.kind==='draft')&&!layers.some(l=>l.kind==='history')&&
-     !by('history').querySelector('audio,canvas,.notePlayer,.voiceBubble,[data-jump]')&&
+     !by('history').querySelector('audio,canvas,.waMedia,.notePlayer,.voiceBubble,[data-jump]')&&
      by('history').querySelector('img[src^="data:"]')&&[...images.values()].some(x=>x===null)){
     layers.length=0;nodes.clear();next.clear()
   }

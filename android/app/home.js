@@ -133,6 +133,7 @@ by('deviceChat').onclick=()=>GenieHost.openChat?GenieHost.openChat():by('appChat
 by('pinChat').onclick=()=>GenieHost.pinChat?.(true);
 by('deviceActions').onclick=()=>by('dailyStudio').click();
 window.deviceBack=()=>{
+ if(inChatTask&&window.waChat.back())return true;
  if(inAssistant)return overlayBack();
  if(call)stop();
  else if(devicePage==='line')showDevice('settings');
@@ -165,5 +166,5 @@ if(inChatTask){
   stage.addEventListener('deviceviewport',align);
   line.addEventListener('transitionrun',align)
  }
- openMessages()
+ if(window.GenieWhatsApp)window.waChat.start();else openMessages()
 }

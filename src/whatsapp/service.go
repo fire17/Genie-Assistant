@@ -1,0 +1,369 @@
+package whatsapp
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	wa "github.com/polymorfa/hypermeow"
+	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
+	"github.com/polymorfa/hypermeow/store"
+	"github.com/polymorfa/hypermeow/store/sqlstore"
+	"github.com/polymorfa/hypermeow/types"
+	"github.com/polymorfa/hypermeow/types/events"
+	mc "github.com/purpshell/meowcaller"
+	"google.golang.org/protobuf/proto"
+)
+
+func init() {
+	store.DeviceProps.RequireFullSync = proto.Bool(true)
+	store.DeviceProps.Os = proto.String("Genie Chat")
+}
+
+type request struct {
+	Op, Phone, JID, Text, Before, ID string
+	Offset                           int
+	Flag                             bool
+}
+type session struct {
+	ctx         context.Context
+	cancel      context.CancelFunc
+	db          *sql.DB
+	client      *wa.Client
+	calls       *mc.Client
+	mu          sync.Mutex
+	phase, code string
+	linked      bool
+	rev         atomic.Uint64
+	voice
+}
+type Engine struct {
+	dir     string
+	mu      sync.Mutex
+	current atomic.Pointer[session]
+}
+
+func Open(dir string) *Engine { return &Engine{dir: dir} }
+func (e *Engine) start() (*session, error) {
+	if err := os.MkdirAll(e.dir, 0700); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &session{ctx: ctx, cancel: cancel, phase: "idle"}
+	dsn := "?_foreign_keys=on&_busy_timeout=5000&_journal_mode=WAL&_synchronous=NORMAL"
+	db, err := sql.Open("sqlite3", filepath.Join(e.dir, "chat.db")+dsn)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	s.db = db
+	ok := false
+	defer func() {
+		if !ok {
+			cancel()
+			db.Close()
+		}
+	}()
+	if _, err = db.Exec(schema); err != nil {
+		return nil, err
+	}
+	store := sqlstore.NewWithDB(db, "sqlite3", nil)
+	if err = store.Upgrade(ctx); err != nil {
+		return nil, err
+	}
+	device, err := store.GetFirstDevice(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.client = wa.NewClient(device, nil)
+	s.client.InitialAutoReconnect = true
+	s.calls = mc.NewClient(s.client)
+	s.client.AddEventHandler(s.handle)
+	s.linked = device.ID != nil
+	if !s.linked {
+		if _, err = db.Exec("DELETE FROM messages; DELETE FROM conversations;"); err != nil {
+			return nil, err
+		}
+	} else {
+		s.phase = "connecting"
+	}
+	ok = true
+	e.current.Store(s)
+	if s.linked {
+		go s.connect()
+	}
+	return s, nil
+}
+
+// The linked-device handshake includes the WhatsApp client version. Resolve
+// it only after opt-in, retaining the pinned build on transient failures.
+var versionOnce sync.Once
+
+func (s *session) version() {
+	versionOnce.Do(func() {
+		ctx, cancel := context.WithTimeout(s.ctx, 4*time.Second)
+		defer cancel()
+		if v, err := wa.GetLatestVersion(ctx, nil); err == nil && v != nil {
+			store.SetWAVersion(*v)
+		}
+	})
+}
+func (s *session) connect() {
+	s.version()
+	if s.client.ConnectContext(s.ctx) != nil {
+		s.set("offline", "")
+	}
+}
+func (s *session) set(phase, code string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.linked && (phase == "expired" || phase == "code" || phase == "error") {
+		return
+	}
+	s.phase, s.code = phase, code
+}
+func (s *session) handle(event any) {
+	if s.ctx.Err() != nil {
+		return
+	}
+	switch v := event.(type) {
+	case *events.PairSuccess:
+		s.mu.Lock()
+		s.linked = true
+		s.code = ""
+		s.phase = "connecting"
+		s.mu.Unlock()
+	case *events.Connected:
+		s.mu.Lock()
+		s.phase = "online"
+		s.linked = true
+		s.code = ""
+		s.mu.Unlock()
+		go s.groups()
+	case *events.HistorySync:
+		s.history(v)
+	case *events.Message:
+		s.incoming(v)
+	case *events.LoggedOut:
+		s.mu.Lock()
+		s.linked = false
+		s.phase = "revoked"
+		s.code = ""
+		s.mu.Unlock()
+		s.end()
+		s.cancel()
+		s.db.Exec("DELETE FROM messages; DELETE FROM conversations;")
+	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
+		s.mu.Lock()
+		if s.linked {
+			s.phase = "offline"
+		}
+		s.mu.Unlock()
+	}
+}
+
+var number = regexp.MustCompile("^[1-9][0-9]{6,14}$")
+
+func (s *session) pair(phone string) {
+	s.version()
+	qr, err := s.client.GetQRChannel(s.ctx)
+	if err != nil || s.client.ConnectContext(s.ctx) != nil {
+		s.set("error", "")
+		return
+	}
+	sent := false
+	for item := range qr {
+		switch item.Event {
+		case wa.QRChannelEventCode:
+			if sent {
+				continue
+			}
+			sent = true
+			ctx, done := context.WithTimeout(s.ctx, 20*time.Second)
+			code, err := s.client.PairPhone(ctx, phone, true, wa.PairClientChrome, "Chrome (Linux)")
+			done()
+			if err != nil {
+				s.set("error", "")
+				return
+			}
+			s.set("code", code)
+		case "success":
+			return
+		case "timeout":
+			s.set("expired", "")
+			return
+		default:
+			s.set("error", "")
+			return
+		}
+	}
+	s.set("expired", "")
+}
+func (e *Engine) close(s *session, wipe bool) error {
+	s.end()
+	s.cancel()
+	s.client.Disconnect()
+	s.client.RemoveEventHandlers()
+	e.current.Store(nil)
+	if err := s.db.Close(); err != nil {
+		return err
+	}
+	if wipe {
+		for _, ext := range []string{"", "-shm", "-wal", "-journal"} {
+			if err := os.Remove(filepath.Join(e.dir, "chat.db") + ext); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+	}
+	return nil
+}
+func (e *Engine) Close() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if s := e.current.Load(); s != nil {
+		e.close(s, false)
+	}
+}
+func (s *session) state() object {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return object{"phase": s.phase, "linked": s.linked, "code": s.code, "rev": s.rev.Load(), "call": s.status()}
+}
+func (e *Engine) action(r request) (object, error) {
+	e.mu.Lock()
+	s := e.current.Load()
+	if s == nil || s.ctx.Err() != nil {
+		if s != nil {
+			e.close(s, true)
+		}
+		var err error
+		s, err = e.start()
+		if err != nil {
+			e.mu.Unlock()
+			return nil, err
+		}
+	}
+	state := s.state()
+	linked := state["linked"].(bool)
+	switch r.Op {
+	case "state":
+		e.mu.Unlock()
+		return state, nil
+	case "pair", "cancel", "logout":
+		defer e.mu.Unlock()
+		if r.Op == "logout" {
+			if linked {
+				ctx, done := context.WithTimeout(s.ctx, 12*time.Second)
+				defer done()
+				if err := s.client.Logout(ctx); err != nil {
+					return nil, err
+				}
+			}
+			return object{"phase": "idle"}, e.close(s, true)
+		}
+		if linked {
+			return nil, invalid
+		}
+		if r.Op == "cancel" {
+			return object{"phase": "idle"}, e.close(s, false)
+		}
+		phone := strings.TrimPrefix(r.Phone, "+")
+		if !number.MatchString(phone) {
+			return nil, invalid
+		}
+		if state["phase"] != "idle" {
+			if err := e.close(s, false); err != nil {
+				return nil, err
+			}
+			var err error
+			s, err = e.start()
+			if err != nil || s.linked {
+				return nil, invalid
+			}
+		}
+		s.set("pairing", "")
+		go s.pair(phone)
+		return s.state(), nil
+	}
+	e.mu.Unlock()
+	if !linked {
+		return nil, invalid
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
+	defer cancel()
+	switch r.Op {
+	case "list":
+		return s.list(r)
+	case "thread":
+		return s.thread(r)
+	case "media":
+		return s.media(ctx, r)
+	case "hangup":
+		s.end()
+		return s.state(), nil
+	case "mute":
+		s.mute(r.Flag)
+		return s.state(), nil
+	case "retry":
+		if state["phase"] == "offline" {
+			s.set("connecting", "")
+			go s.connect()
+		}
+		return s.state(), nil
+	case "fav", "archive", "seen":
+		col := map[string]string{"fav": "fav", "archive": "archived", "seen": "unread"}[r.Op]
+		_, err := s.db.ExecContext(ctx, "UPDATE conversations SET "+col+"=? WHERE jid=?", r.Flag, r.JID)
+		s.rev.Add(1)
+		return object{}, err
+	case "send", "dial":
+		if !s.client.IsLoggedIn() {
+			return nil, invalid
+		}
+		j, err := types.ParseJID(r.JID)
+		if err != nil || !supported(j) || j.String() != r.JID {
+			return nil, invalid
+		}
+		var name string
+		if s.db.QueryRowContext(ctx, "SELECT name FROM conversations WHERE jid=?", r.JID).Scan(&name) != nil {
+			return nil, invalid
+		}
+		if r.Op == "dial" {
+			return s.dial(s.address(j), name)
+		}
+		if strings.TrimSpace(r.Text) == "" || len(r.Text) > 65536 {
+			return nil, invalid
+		}
+		res, err := s.client.SendMessage(ctx, j, &e2e.Message{Conversation: proto.String(r.Text)})
+		if err != nil {
+			return nil, err
+		}
+		// An acknowledged send must never be retried because of a local write error.
+		err = s.save(r.JID, res.ID, res.Timestamp.Unix(), true, "", r.Text, "text", nil, false)
+		s.rev.Add(1)
+		return object{"id": res.ID, "at": res.Timestamp.UnixMilli(), "cached": err == nil}, nil
+	}
+	return nil, invalid
+}
+
+// Request accepts JSON only from the trusted host. Errors are intentionally
+// sanitized so library diagnostics can never publish IDs or message bodies.
+func (e *Engine) Request(data []byte) []byte {
+	var r request
+	if json.Unmarshal(data, &r) != nil {
+		return []byte("{\"error\":\"request\"}")
+	}
+	out, err := e.action(r)
+	if err != nil {
+		out = object{"error": r.Op}
+	}
+	b, _ := json.Marshal(out)
+	return b
+}

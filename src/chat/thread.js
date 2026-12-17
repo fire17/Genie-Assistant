@@ -134,9 +134,12 @@ function openChatInfo(entry=null){
   for(const [icon,title,action] of [['bubble','הודעה',()=>{closeChatInfo();draft.focus({preventScroll:true})}],['shareContact','שיתוף',share],['search','חיפוש',searchChat]]){
    const key=btn(title,'',action);key.prepend(iconEl(icon));shortcuts.append(key)
   }
+  if(person.wa&&!person.group){
+   const voice=btn('שיחה','',()=>{closeChatInfo();window.waChat.dial(person)});voice.prepend(iconEl('waPhone'));shortcuts.append(voice)
+  }
   const group=node('div','infoBlock');
   const fav=item('star',person.fav?'הסרה מהמועדפים':'הוספה למועדפים',null,()=>{
-   person.fav=!person.fav;updateFav();saveChat();refreshFav()
+   person.fav=!person.fav;window.waChat.change(person,'fav',person.fav);updateFav();saveChat();refreshFav()
   });
   function refreshFav(){
    fav.setAttribute('aria-pressed',person.fav);
@@ -163,7 +166,7 @@ function openChatInfo(entry=null){
    body.append(sectionTitle('היסטוריית שיחות · '+events.length),log);
    for(const c of events)log.append(callItem(c,profile))
   }
-  const related=chats.filter(t=>!person.agent&&!person.group&&t.group?.split(', ').includes(person.name.split(' ')[0]));
+  const related=chats.filter(t=>!person.wa&&!person.agent&&!person.group&&t.group?.split(', ').includes(person.name.split(' ')[0]));
   if(related.length){
    const groups=node('div','infoBlock');body.append(sectionTitle('קבוצות משותפות'),groups);
    for(const t of related)groups.append(item('people',t.name,t.group,()=>{closeChatInfo();jumpChat(t.id)}))

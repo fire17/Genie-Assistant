@@ -25,6 +25,13 @@ for aar in build/native/*.aar; do
  unzip -qo "$aar" 'jni/arm64-v8a/*' 'jni/armeabi-v7a/*' 'jni/x86_64/*' 'jni/x86/*' -d "$tmp"
 done
 bash android/core.sh "$tmp/jni"
+if [[ -n "${GENIE_WA_LIBS:-}" ]]; then
+  for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+    cp "$GENIE_WA_LIBS/$abi/libgeniewa.so" "$tmp/jni/$abi/"
+  done
+else
+  bash android/whatsapp.sh "$tmp/jni"
+fi
 (cd "$tmp" && mv jni lib && zip -q -1 -r base.apk classes*.dex lib)
 zipalign -f 4 "$tmp/base.apk" "$tmp/unsigned.apk"
 if [[ -n "${GENIE_QA_KEY:-}" ]]; then

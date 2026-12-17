@@ -1,10 +1,10 @@
 # Genie Assistant requirements
 
-Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
+Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 106/173 done · 91% complete · 111/170 good or verified
+**Current work** · 106/180 done · 91% complete · 111/177 good or verified
 
-**Future scope** · 19 requests
+**Future scope** · 18 requests
 
 Checks reflect implementation in the prototype. Progress and priority are estimates. The percentage averages individual requests equally. Quality counts verified and reviewed items among those started. A verified check applies only to the scope in its note. Rank is relative to siblings. P0 is critical, P1 core, P2 usability and P3 exploratory.
 
@@ -85,11 +85,11 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P1 · 14/19 done · 90% complete · 11/19 good or verified
+Rank 10 · P0 · 14/26 done · 85% complete · 11/26 good or verified
 
 ### Navigation and lists
 
-Rank 4 · P2 · 6/6 done · 100% complete · 6/6 good or verified
+Rank 5 · P2 · 6/6 done · 100% complete · 6/6 good or verified
 
 - [x] **R022 · P2 · #1 · 100% · Looks good** — Use a four-tab dock for Chat, Projects, Wishes and Calls. Replace the Android dock at the same height. Keep a single line without a delayed duplicate during transitions.
   - The chat shell has one four-tab dock and a shared strip. Check transitions on lower-end hardware.
@@ -106,7 +106,7 @@ Rank 4 · P2 · 6/6 done · 100% complete · 6/6 good or verified
 
 ### Inside a conversation
 
-Rank 1 · P1 · 3/5 done · 80% complete · 1/5 good or verified
+Rank 2 · P1 · 3/5 done · 80% complete · 1/5 good or verified
 
 - [x] **R028 · P1 · #1 · 100% · Needs testing** — Hide the dock. Position the line just above the message composer. Lift both with the real mobile keyboard.
   - The thread uses viewport-aware layout and hides the dock. Verify keyboard resizing on physical Android and iOS devices.
@@ -121,7 +121,7 @@ Rank 1 · P1 · 3/5 done · 80% complete · 1/5 good or verified
 
 ### Text composer and voice notes
 
-Rank 2 · P1 · 4/5 done · 99% complete · 3/5 good or verified
+Rank 3 · P1 · 4/5 done · 99% complete · 3/5 good or verified
 
 - [x] **R033 · P3 · #5 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
   - The input row uses balanced insets. Check narrow device sizes with large system text.
@@ -136,7 +136,7 @@ Rank 2 · P1 · 4/5 done · 99% complete · 3/5 good or verified
 
 ### Wishes and call history
 
-Rank 3 · P1 · 1/3 done · 70% complete · 1/3 good or verified
+Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 - [x] **R038 · P2 · #3 · 100% · Looks good** — Organize wishes by type and distinguish agent work from finished assets. Include images, video, generated apps and a library.
   - Wish views include types, tasks, apps and a media library with sample content.
@@ -144,6 +144,25 @@ Rank 3 · P1 · 1/3 done · 70% complete · 1/3 good or verified
   - Status and task UI exist. Real reservation execution and independent completion checks remain open.
 - [ ] **R040 · P2 · #2 · 65% · Needs testing** — List recent and older calls with a path back to chat. Later, optionally open a scrollable half-screen conversation during live transcription.
   - Recent and older calls have chat links. The optional half-screen transcript is deferred.
+
+### Linked WhatsApp account
+
+Rank 1 · P0 · 0/7 done · 71% complete · 0/7 good or verified
+
+- [ ] **V001 · P0 · #1 · 80% · Needs testing** — Add WhatsApp (WA) quick connect.
+  - First-run setup in Genie Chat and reconnect via the inbox menu. Simulated linking and return to demo passed. Approval on a real WhatsApp account is outstanding.
+- [ ] **R174 · P0 · #2 · 80% · Needs testing** — Offer Continue with WhatsApp on first entry, prefill the current number when available and link with a phone-number code.
+  - Optional Android phone-number permission, editable international number and manual fallback. Simulated invalid and corrected numbers passed. Test on a SIM and a dual-SIM device.
+- [ ] **R175 · P0 · #3 · 75% · Needs testing** — Read actual individual chats, groups, older messages and live updates in the Genie Chat inbox.
+  - Shared Go store requests full sync. Synthetic history, duplicate delivery, Unicode, paging and unlink passed. WhatsApp decides which history a linked device receives. Check real history completeness and group names.
+- [ ] **R176 · P1 · #6 · 65% · Needs testing** — Read media and send messages from Genie’s existing thread UI.
+  - Send text with explicit confirmation. Load supported photos, video and audio on demand up to 8 MiB. Verify delivery and downloads with a linked account. Outgoing attachments and voice notes are pending.
+- [ ] **R177 · P0 · #4 · 65% · Needs testing** — Make WhatsApp voice calls directly in Genie Chat.
+  - Foreground one-to-one audio with a native microphone and speaker bridge, mute and end. Offline audio frame and UI tests pass. Call negotiation and remote audio require a real contact test.
+- [ ] **R178 · P1 · #7 · 55% · Needs testing** — Use the same WhatsApp engine, conversations and interaction design across platforms.
+  - One shared Go client and one chat renderer. Android JNI built locally. Public Pages offers setup preview without account access. Desktop host and iOS device integration still need verification.
+- [ ] **R179 · P0 · #5 · 80% · Needs testing** — Keep WhatsApp account material on the linked device and separate from the public preview, demo data and automatic assistant actions.
+  - Private database outside Android backups, view-once content omitted, unlink removes files. Test account revocation and reconnect on a phone. Chat history is separate from demo sessions.
 
 ## Floating actions and phone utilities
 
@@ -565,19 +584,17 @@ Rank 1 · P0 · 18/36 done · 91% complete · 22/35 good or verified
 
 ## Future ideas and connections
 
-Rank 12 · P1 · 0/19 done · 0% complete · Unrated
+Rank 12 · P1 · 0/18 done · 0% complete · Unrated
 
 ### Messaging and discovery
 
-Rank 3 · P2 · 0/4 done · 0% complete · Unrated
+Rank 3 · P2 · 0/3 done · 0% complete · Unrated
 
-- [ ] **V001 · P2 · #1 · 0% · Unrated** — Add WhatsApp (WA) quick connect.
+- [ ] **V002 · P2 · #1 · 0% · Unrated** — Pins+ and how to handle many pins.
   - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
-- [ ] **V002 · P2 · #2 · 0% · Unrated** — Pins+ and how to handle many pins.
+- [ ] **V003 · P2 · #2 · 0% · Unrated** — Fuzzy and semantic search, with “Didn’t find it? Ask AI…”
   - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
-- [ ] **V003 · P2 · #3 · 0% · Unrated** — Fuzzy and semantic search, with “Didn’t find it? Ask AI…”
-  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
-- [ ] **V004 · P2 · #4 · 0% · Unrated** — Ladder of abstraction and a Peter-Pen timeline for chats, both WhatsApp and agent conversations. A one-time permission pill for a wider search or a search within a chat.
+- [ ] **V004 · P2 · #3 · 0% · Unrated** — Ladder of abstraction and a Peter-Pen timeline for chats, both WhatsApp and agent conversations. A one-time permission pill for a wider search or a search within a chat.
   - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
 
 ### Wishes and apps

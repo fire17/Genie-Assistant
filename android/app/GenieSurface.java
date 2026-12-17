@@ -27,6 +27,7 @@ final class GenieSurface extends ContextWrapper {
     }
     final WebView web;
     final NativePanels panels;
+    private final WhatsApp whatsapp;
     final DeviceViewport viewport;
     private final Overlay overlay;
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -107,6 +108,7 @@ final class GenieSurface extends ContextWrapper {
         phone=new PhoneLink(context);
         web=new WebView(context);
         panels=new NativePanels(context,web);
+        whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
         web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         viewport=new DeviceViewport(web);
@@ -214,11 +216,12 @@ final class GenieSurface extends ContextWrapper {
         if(foreground||destroyed)return;
         front=this;
         if(getBaseContext() instanceof GenieChat)chatVisible=this;
-        foreground=true;web.onResume();
+        foreground=true;if(whatsapp!=null)whatsapp.resume();web.onResume();
         if(loaded)ready();
     }
     void pause(){
         if(!foreground)return;
+        if(whatsapp!=null)whatsapp.pause();
         viewport.stop();
         foreground=false;endLive();
         if(chatVisible==this){chatVisible=null;Assistant.chatAnchor(-1);}
@@ -232,6 +235,7 @@ final class GenieSurface extends ContextWrapper {
         pause();destroyed=true;loaded=false;
         phone.cancel();
         if(recognizer!=null)recognizer.destroy();
+        if(whatsapp!=null)whatsapp.destroy();
         panels.destroy();web.destroy();
     }
     private boolean canListen(){
@@ -267,6 +271,7 @@ final class GenieSurface extends ContextWrapper {
         recognizer.startListening(i);
     }
     void permission(int code,int[] grants){
+        if(whatsapp!=null&&whatsapp.permission(code))return;
         requesting=false;
         if(code==7){
             boolean granted=grants.length>0&&grants[0]==0;

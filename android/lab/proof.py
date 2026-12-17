@@ -399,6 +399,7 @@ try:
             adb('am','start','-W','-n',pkg+'/.'+name,'-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER')
             time.sleep(1)
         launcher('GenieChat')
+        choose(view(),'Explore demo')
         send(s,b'L')
         chat=settled(s,'contacts',ready=lambda v:bool(v.get('row')))
         report['chatShortcut']=bool(chat['panels'].get('contacts') and not chat['active'])

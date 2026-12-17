@@ -1,5 +1,5 @@
 {
-  "reviewed": "2026-12-17",
+  "reviewed": "2026-12-18",
   "areas": [
     {
       "id": "G01",
@@ -397,6 +397,69 @@
               "quality": "test",
               "priority": 2,
               "note": "Recent and older calls have chat links. The optional half-screen transcript is deferred."
+            }
+          ]
+        },
+        {
+          "id": "G03-5",
+          "name": "Linked WhatsApp account",
+          "items": [
+            {
+              "id": "V001",
+              "request": "Add WhatsApp (WA) quick connect.",
+              "progress": 80,
+              "quality": "test",
+              "priority": 0,
+              "note": "First-run setup in Genie Chat and reconnect via the inbox menu. Simulated linking and return to demo passed. Approval on a real WhatsApp account is outstanding.",
+              "vision": 1
+            },
+            {
+              "id": "R174",
+              "request": "Offer Continue with WhatsApp on first entry, prefill the current number when available and link with a phone-number code.",
+              "progress": 80,
+              "quality": "test",
+              "note": "Optional Android phone-number permission, editable international number and manual fallback. Simulated invalid and corrected numbers passed. Test on a SIM and a dual-SIM device.",
+              "priority": 0
+            },
+            {
+              "id": "R175",
+              "request": "Read actual individual chats, groups, older messages and live updates in the Genie Chat inbox.",
+              "progress": 75,
+              "quality": "test",
+              "note": "Shared Go store requests full sync. Synthetic history, duplicate delivery, Unicode, paging and unlink passed. WhatsApp decides which history a linked device receives. Check real history completeness and group names.",
+              "priority": 0
+            },
+            {
+              "id": "R176",
+              "request": "Read media and send messages from Genie’s existing thread UI.",
+              "progress": 65,
+              "quality": "test",
+              "note": "Send text with explicit confirmation. Load supported photos, video and audio on demand up to 8 MiB. Verify delivery and downloads with a linked account. Outgoing attachments and voice notes are pending.",
+              "priority": 1
+            },
+            {
+              "id": "R177",
+              "request": "Make WhatsApp voice calls directly in Genie Chat.",
+              "progress": 65,
+              "quality": "test",
+              "note": "Foreground one-to-one audio with a native microphone and speaker bridge, mute and end. Offline audio frame and UI tests pass. Call negotiation and remote audio require a real contact test.",
+              "priority": 0
+            },
+            {
+              "id": "R178",
+              "request": "Use the same WhatsApp engine, conversations and interaction design across platforms.",
+              "progress": 55,
+              "quality": "test",
+              "note": "One shared Go client and one chat renderer. Android JNI built locally. Public Pages offers setup preview without account access. Desktop host and iOS device integration still need verification.",
+              "priority": 1
+            },
+            {
+              "id": "R179",
+              "request": "Keep WhatsApp account material on the linked device and separate from the public preview, demo data and automatic assistant actions.",
+              "progress": 80,
+              "quality": "test",
+              "note": "Private database outside Android backups, view-once content omitted, unlink removes files. Test account revocation and reconnect on a phone. Chat history is separate from demo sessions.",
+              "priority": 0
             }
           ]
         }
@@ -1693,15 +1756,6 @@
           "id": "G10-1",
           "name": "Messaging and discovery",
           "items": [
-            {
-              "id": "V001",
-              "request": "Add WhatsApp (WA) quick connect.",
-              "progress": 0,
-              "quality": "unrated",
-              "priority": 2,
-              "note": "Saved in VISION.md for a later design pass. The estimate covers the requested future capability.",
-              "vision": 1
-            },
             {
               "id": "V002",
               "request": "Pins+ and how to handle many pins.",

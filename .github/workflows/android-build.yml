@@ -3,11 +3,41 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/core/**', 'android/core/**', 'android/core.sh', 'android/app/**', 'src/panels/**', 'src/chat/photos/**', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/PhotoAsset.java', 'android/deps.sh', 'android/native.sh', 'android/native.lock', 'docs/device/irohman_web*', 'android/pack.cjs', 'android/protocol.cjs', 'src/composer/engine/realtime-writer.js', 'docs/index.html', '.github/workflows/android-build.yml']
+    paths: ['src/whatsapp/**', 'android/whatsapp.sh', 'src/core/**', 'android/core/**', 'android/core.sh', 'android/app/**', 'src/panels/**', 'src/chat/photos/**', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/PhotoAsset.java', 'android/deps.sh', 'android/native.sh', 'android/native.lock', 'docs/device/irohman_web*', 'android/pack.cjs', 'android/protocol.cjs', 'src/composer/engine/realtime-writer.js', 'docs/index.html', '.github/workflows/android-build.yml']
 permissions:
   contents: read
 jobs:
+  whatsapp:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64, x86]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/whatsapp/go.mod
+          cache-dependency-path: src/whatsapp/go.sum
+          cache: false
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: genie-wa-v1-${{ matrix.abi }}-${{ hashFiles('src/whatsapp/go.*') }}
+      - run: bash android/whatsapp.sh build/wa "${{ matrix.abi }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wa-${{ matrix.abi }}
+          path: build/wa/${{ matrix.abi }}/libgeniewa.so
+          if-no-files-found: error
+          retention-days: 1
   apk:
+    needs: whatsapp
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -15,8 +45,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wa-*
+          path: build/wa
+      - run: |
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            mv "build/wa/wa-$abi" "build/wa/$abi"
+          done
       - name: Package and sign
         env:
+          GENIE_WA_LIBS: build/wa
           GENIE_QA_KEY: ${{ secrets.GENIE_QA_KEY }}
           GENIE_QA_PASS: ${{ secrets.GENIE_QA_PASS }}
         run: |

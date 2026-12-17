@@ -45,6 +45,18 @@ jobs:
         run: |
           python3 -m pip install --quiet iroh==1.1.0 cryptography Pillow websockets==13.1
           python3 -m unittest discover -s android/lab
+  whatsapp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/whatsapp/go.mod
+          cache-dependency-path: src/whatsapp/go.sum
+      - run: cd src/whatsapp && go test -race -timeout 60s ./...
   viewport:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -57,6 +69,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node scripts/line-parity.cjs
+          node android/test-whatsapp.cjs
           node android/test-viewport.cjs
           node android/test-panels.cjs
           node scripts/home-return.cjs
