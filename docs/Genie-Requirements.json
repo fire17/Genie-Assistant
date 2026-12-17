@@ -1661,6 +1661,22 @@
               "quality": "test",
               "note": "The chat icon opens the shared inbox with its own task affinity. Packaged browser tests check cold entry without microphone activation and two levels of Back navigation. Android task proof pending.",
               "priority": 1
+            },
+            {
+              "id": "R172",
+              "request": "Keep Genie Chat dedicated to messaging. Show both compact and expanded tools in a separate transient assistant window and leave no widgets in chat when switching tasks.",
+              "progress": 90,
+              "quality": "test",
+              "note": "Messages opens the separate chat task. The chat sends utility requests to a temporary assistant window and receives the action result. Offline tests cover a two-minute alarm, agenda, draft retention, and cold launch. Device switches are being checked.",
+              "priority": 0
+            },
+            {
+              "id": "R173",
+              "request": "Request placement of Genie Chat on Home automatically, independently of the app drawer icon. Avoid duplicate requests after dismissal and support manual retry.",
+              "progress": 88,
+              "quality": "test",
+              "note": "A one-time shortcut request runs from a foreground activity after setup. The launcher controls the approval prompt and final placement. Retry from Settings or the inbox menu. Verify on the target launcher.",
+              "priority": 1
             }
           ]
         }

@@ -23,7 +23,28 @@ async function check(browser,html,width,height,keyboard,native=false){
  });
  await p.goto(url);
  const event=(type,data='')=>p.evaluate(a=>window.deviceEvent(...a),[type,data]);
- if(native==='handoff'){
+ if(native==='tool'){
+  await p.evaluate(()=>{
+   window.results=[];
+   GenieHost.toolResult=(id,r)=>results.push({id,...JSON.parse(r)});
+   deviceInsets(390,903,32,24,0)
+  });
+  await event('tool',JSON.stringify({id:1,args:{kind:'alarm',seconds:120,action:'new',text:'Set an alarm in two minutes'}}));
+  await p.locator('#opalFace[data-kind=alarm]').waitFor();
+  await p.waitForFunction(()=>results.length===1);
+  assert.equal(await p.evaluate(()=>results[0].id),1);
+  assert.equal(await p.locator('#stage.in-chat').count(),0);
+  assert(!await p.evaluate(()=>!!window.started));
+  await event('tool',JSON.stringify({id:2,args:{kind:'agenda',action:'list'}}));
+  await p.waitForFunction(()=>results.length===2);
+  assert.equal(await p.evaluate(()=>results[1].id),2);
+  assert(!await p.evaluate(()=>!!window.started));
+  assert.deepEqual(errors,[]);
+  console.log('Passed isolated assistant tools and result IDs without voice or chat startup');
+  await p.close();return
+ }
+ if(native==='handoff'||native==='separate'){
+  if(native==='separate')await p.evaluate(()=>{window.launched=0;GenieHost.openChat=()=>launched++});
   await p.evaluate(()=>{
    window.outbound=[];window.sessions=[];
    Object.assign(GenieHost,{warm:()=>true,paired:()=>true,control:m=>outbound.push(JSON.parse(m)),realtime:enabled=>sessions.push(enabled)});
@@ -35,7 +56,10 @@ async function check(browser,html,width,height,keyboard,native=false){
   await event('realtime',JSON.stringify({type:'response.done',response:{status:'completed',output:[{
    type:'function_call',name:'phone_action',call_id:'once',status:'completed',arguments:JSON.stringify({kind:'messages',text:'Open messages'})
   }]}}));
-  await p.locator('#contacts .contact').first().waitFor();
+  if(native==='separate'){
+   await p.waitForFunction(()=>window.launched===1);
+   assert.equal(await p.locator('#stage.in-chat').count(),0);
+  }else await p.locator('#contacts .contact').first().waitFor();
   await p.waitForFunction(()=>outbound.some(e=>e.type==='response.create'));
   assert.deepEqual(await p.evaluate(()=>sessions),[true]);
   assert.deepEqual(await p.evaluate(()=>outbound.filter(e=>e.type==='response.create').map(e=>e.response.tool_choice)),['none']);
@@ -396,7 +420,7 @@ async function cards(browser,html){
   browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--mute-audio']});
   await standaloneChat(browser,html);
   await cards(browser,html);
-  await check(browser,html,390,903,0,'handoff');
+  await Promise.all(['separate','handoff','tool'].map(mode=>check(browser,html,390,903,0,mode)));
   await Promise.all([check(browser,html,390,903,0,'writer'),check(browser,html,411,914,0,true)]);
   await Promise.all([[390,903,292],[360,760,325],[412,915,372]].map(args=>check(browser,html,...args)))
  }finally{
