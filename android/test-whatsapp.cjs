@@ -33,7 +33,12 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
      v.phone=window.sim||'';break;
     case 'openCode':
     case 'copyCode':
-     if(window.clipError)v.error='clipboard';else if(!window.unconfirmed)v.copied=true;break;
+     if(window.clipError)v.error='clipboard';
+     else if(!window.unconfirmed){
+      v.copied=true;
+      if(r.op==='openCode')v.combined=!!ops.filter(o=>o.op==='pair').at(-1)?.combined&&!window.qrExpired
+     }
+     break;
     case 'pair':
     case 'pairQR':
      if(window.holdPair){window.pendingPair=id;return}
@@ -71,7 +76,20 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.evaluate(()=>window.sim='+15550100123');
  await text('Continue with WhatsApp').click();await p.waitForFunction(()=>window.listener);
  await p.evaluate(()=>transition({phase:'code',code:'TEST-ONLY'}));
- await text('Reopen WhatsApp').waitFor();await text('Cancel').click();
+ await text('Reopen WhatsApp').waitFor();await shot('combined');
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>['pair','pairQR','openCode','openQR'].includes(o.op))),
+  [{op:'pair',phone:'+15550100123',combined:true},{op:'openCode'}]);
+ const guide=p.locator('#waGate .waCopy');
+ assert.match(await guide.innerText(),/Android.*scanner.*Link with phone number instead/);
+ await text('Copy code').click();await p.locator('.waCopied').waitFor();
+ assert.match(await guide.innerText(),/scanner/);
+ // The host may transparently fall back to the same phone code when the
+ // QR expires. The guide must follow it without restarting either session.
+ await p.evaluate(()=>window.qrExpired=true);
+ await text('Reopen WhatsApp').click();await p.locator('.waCopied').waitFor();
+ assert.match(await guide.innerText(),/Linked devices/);
+ assert.equal(await p.locator('.waCode').textContent(),'TESTONLY');
+ await text('Cancel').click();
  await text('Check your number').waitFor();await shot('cancel-number');
  assert.equal(await field.inputValue(),'+15550100123');
  assert(await preference('Phone number').isChecked());
@@ -79,7 +97,9 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  assert.equal(await field.inputValue(),'+1 555 010 0124');
  assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').length),1);
  assert(!await p.evaluate(()=>JSON.stringify(localStorage).includes('5550100123')));
- await text('Back').click();await more();assert(await preference('Welcome').isChecked());
+ await text('Continue').click();await p.waitForFunction(()=>window.listener);
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair').at(-1)),{op:'pair',phone:'+15550100124',combined:true});
+ await text('Cancel').click();await more();assert(await preference('Welcome').isChecked());
  await preference('Phone number').check();
  // The optional SIM prefill may not prompt for permission or overwrite edits.
  await p.evaluate(()=>window.deferNumber=true);
@@ -173,7 +193,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.locator('.waNumber').fill('+1 555 010 0124');
  await p.evaluate(()=>deviceInsets(390,900,32,24,320));await stable();await shot('manual');
  await text('Continue').click();await p.evaluate(()=>deviceInsets(390,900,32,24,0));await waiting();
- assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').at(-1).phone),'+15550100124');
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair').at(-1)),{op:'pair',phone:'+15550100124'});
  const issued=async()=>{
   await p.evaluate(()=>transition({phase:'code',code:'TEST-ONLY'}));
   await p.locator('.waCode').waitFor();await p.waitForFunction(()=>window.listener);
@@ -188,6 +208,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await cancel();
  await p.evaluate(()=>{window.sim='+15550100123';window.clipError=true});
  await options();await text('Link with phone number').click();await waiting();await issued();
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair').at(-1)),{op:'pair',phone:'+15550100123'});
  await p.getByText('Couldn’t copy the code.',{exact:false}).waitFor();
  // An unacknowledged write must never show a success message.
  await p.evaluate(()=>{window.clipError=false;window.unconfirmed=true});
@@ -198,7 +219,8 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('Continue with WhatsApp').click();await waiting();await issued();
  await p.getByText('Code copied. Long-press',{exact:false}).waitFor();
  assert.equal(await p.locator('.waCode').textContent(),'TESTONLY');
- assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').at(-1).phone),'+15550100123');
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair').at(-1)),{op:'pair',phone:'+15550100123',combined:true});
+ assert.match(await guide.innerText(),/Android.*scanner/);
  assert(!await p.evaluate(()=>JSON.stringify(ops).includes('TEST-ONLY')));
  await p.evaluate(()=>transition({linked:true,phase:'online',code:''}));
  await p.locator('.waDone .waTick').waitFor();
@@ -234,6 +256,6 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('Fixture <b>Test</b>').waitFor();
  await p.locator('#inboxMore').click();await text('ניתוק WhatsApp').click();
  await text('Explore demo').click();await text('מאיה לוי').waitFor();
- assert.deepEqual(errors,[]);console.log('WhatsApp QR handoff, rotation, retry, check on resume, configurable Cancel, Back to welcome, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
+ assert.deepEqual(errors,[]);console.log('WhatsApp combined handoff, QR expiry fallback, phone-only and QR-only routes, rotation, retry, check on resume, configurable Cancel, Back to welcome, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));

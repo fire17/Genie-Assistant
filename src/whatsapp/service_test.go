@@ -92,6 +92,57 @@ func TestQRLinkScope(t *testing.T) {
 		t.Fatal("active QR after approval")
 	}
 }
+func TestCombinedCodeHandoff(t *testing.T) {
+	for _, end := range []string{"cancel", "expired", "error", "success"} {
+		t.Run(end, func(t *testing.T) {
+			e, s := local(t)
+			s.set("pairing", "")
+			first, second := linkPrefix+"ref1,a,b,c,e", linkPrefix+"ref2,a,b,c,e"
+			if code, link := e.CodeHandoff(); code != "" || link != "" {
+				t.Fatal("premature code handoff")
+			}
+			s.codeReady("TEST-ONLY", first)
+			if code, link := e.CodeHandoff(); code != "TEST-ONLY" || link != first || e.PairURL() != "" {
+				t.Fatal("combined handoff missing or exposed via QR-only channel")
+			}
+			if state := s.watchPair("pairing"); state["phase"] != "code" {
+				t.Fatal("opened QR before code")
+			}
+			changed := s.pairChanged
+			s.rotateCodeLink(second)
+			if code, link := e.CodeHandoff(); code != "TEST-ONLY" || link != second || changed != s.pairChanged {
+				t.Fatal("rotation disturbed code or triggered another launch")
+			}
+			for _, op := range []string{"state", "watchPair", "codeHandoff", "pairURL"} {
+				out := string(e.Request([]byte(fmt.Sprintf("{\"op\":%q,\"phase\":\"pairing\"}", op))))
+				if strings.Contains(out, "ref2") || strings.Contains(out, linkPrefix) {
+					t.Fatal("private link in web response")
+				}
+			}
+			s.rotateCodeLink("https://example.invalid/#x")
+			if code, link := e.CodeHandoff(); code != "TEST-ONLY" || link != "" {
+				t.Fatal("invalid QR should fall back to code only")
+			}
+			s.rotateCodeLink(second)
+			switch end {
+			case "cancel":
+				if _, err := e.action(request{Op: "cancel"}); err != nil {
+					t.Fatal(err)
+				}
+			case "success":
+				s.handle(&events.PairSuccess{})
+			default:
+				s.set(end, "")
+			}
+			s.rotateCodeLink(first)
+			s.codeReady("TEST-ONLY", first)
+			if code, link := e.CodeHandoff(); code != "" || link != "" {
+				t.Fatal("inactive link still available")
+			}
+		})
+	}
+}
+
 func TestClearQR(t *testing.T) {
 	for _, op := range []string{"expired", "error", "cancel"} {
 		e, s := local(t)

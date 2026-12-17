@@ -5,6 +5,7 @@ package main
 */
 import "C"
 import (
+	"encoding/json"
 	wa "genie/whatsapp"
 	"sync"
 	"unsafe"
@@ -25,6 +26,9 @@ func GenieWA(path *C.char, channel C.int, data unsafe.Pointer, size C.int, out *
 		result = engine.PCM(input)
 	case 2:
 		result = []byte(engine.PairURL())
+	case 3:
+		code, link := engine.CodeHandoff()
+		result, _ = json.Marshal(map[string]string{"code": code, "qr": link})
 	}
 	*out = C.int(len(result))
 	return C.CBytes(result)

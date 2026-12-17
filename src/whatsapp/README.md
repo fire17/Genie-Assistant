@@ -1,10 +1,12 @@
 # Genie Chat linked devices
 
-On Android, **Continue with WhatsApp** requests a phone code. If your number is unavailable, enter it with the country code. Genie checks that Android has copied the code before opening WhatsApp. Long-press WhatsApp’s code field and choose **Paste**. The code is sensitive and may be hidden in keyboard history.
+On Android, **Continue with WhatsApp** prepares a QR link and a phone code in one session. If your number is unavailable, enter it with the country code. Genie verifies the code is on the clipboard before opening the current QR link in WhatsApp. The QR stays in the native handoff. When WhatsApp shows **Android**, tap **Continue**. At the scanner, choose **Link with phone number instead**, long-press the code field and choose **Paste**. Approve only a link you started.
 
-For QR pairing on Android, choose **More linking options → Use QR instead**. A QR link does not produce a phone code. If WhatsApp asks for another scan on this phone, switch back to Genie and select **Link with phone number**. On desktop, scan Genie's QR using **WhatsApp → Linked devices → Link a device**. Each installation has its own linked device. Genie registers the device name **Genie Chat** and its platform. WhatsApp chooses the label on its approval sheet and can show **Android**. After approval, tap the new entry under **Linked devices** to rename it **Genie Chat** if WhatsApp offers Rename.
+A refreshed QR keeps the same code. **Reopen WhatsApp** copies it again and uses the latest available link. If Genie can only open WhatsApp, use **Linked devices → Link a device → Link with phone number instead**. The code is marked sensitive and may be hidden from keyboard history. **Copy code** retries the copy without switching apps. An expired session needs a fresh code.
 
-On Android, Genie copies the new code as a sensitive clipboard item and opens WhatsApp. The phone-code protocol also requires a browser label, so WhatsApp may display Chrome (Linux). Only approve a link that you initiated. In WhatsApp, go to **Linked devices → Link a device → Link with phone number instead** and paste the code. Use **Copy code** or **Reopen WhatsApp** to retry. For desktop, enter the displayed code on your phone.
+For just one method on Android, go to **More linking options** and select **Link with phone number** or **Use QR instead**. QR alone does not generate a phone code. On desktop, scan Genie's QR using **WhatsApp → Linked devices → Link a device**, or choose phone linking and enter the displayed code on the phone.
+
+Each installation has its own linked device. Genie registers the name **Genie Chat**. WhatsApp selects the approval label. Its phone-code protocol also requires a browser label, so it may display Chrome (Linux). After approval, tap the new entry under **Linked devices** to rename it **Genie Chat** if WhatsApp offers Rename.
 
 Genie shows a check after WhatsApp confirms the link, then opens the inbox. While WhatsApp is on top, Android listens for that approval and requests a return to the current Genie Chat task. If the phone keeps WhatsApp in front, switch back to Genie Chat. An expired link can be retried.
 

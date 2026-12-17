@@ -157,10 +157,14 @@ final class WhatsApp {
                     String raw=new String(exchange(path,2,new byte[1]),StandardCharsets.UTF_8);
                     if(raw.startsWith("https://wa.me/settings/linked_devices#"))link=Uri.parse(raw);
                 }else{
-                    JSONObject state=new JSONObject(invoke("{\"op\":\"state\"}"));
-                    if("code".equals(state.optString("phase"))&&!state.optBoolean("linked")){
-                        code=state.optString("code").replace("-","");
-                        if(code.matches("[A-Z0-9]{8}"))link=Uri.parse("https://wa.me/settings/linked_devices");
+                    // Read the code and current QR from one active session. The
+                    // pairing URL stays native and is only delivered to WhatsApp.
+                    JSONObject pair=new JSONObject(new String(exchange(path,3,new byte[1]),StandardCharsets.UTF_8));
+                    code=pair.optString("code").replace("-","");
+                    if(code.matches("[A-Z0-9]{8}")){
+                        String url=pair.optString("qr");
+                        link=Uri.parse(url.startsWith("https://wa.me/settings/linked_devices#")?
+                            url:"https://wa.me/settings/linked_devices");
                     }
                 }
             }catch(LinkageError|Exception ignored){}
@@ -174,21 +178,26 @@ final class WhatsApp {
             });
         });
     }
-    private void launchWhatsApp(int id,int ticket,Uri target,boolean qr){
+    private void launchWhatsApp(int id,int ticket,Uri target,boolean qrOnly){
+        // Try the QR link on either supported package before falling back
+        // to opening the app for manual code entry. Never route via a browser.
         for(String pkg:PACKAGES){
             try{
                 host.startActivity(new Intent(Intent.ACTION_VIEW,target).setPackage(pkg));
-            }catch(RuntimeException ignored){
-                // Some versions do not route the plain settings URL.
-                if(qr)continue;
-                try{
-                    Intent launch=host.getPackageManager().getLaunchIntentForPackage(pkg);
-                    if(launch==null)continue;
-                    host.startActivity(launch);
-                }catch(RuntimeException unavailable){continue;}
-            }
-            reply(id,qr?"{}":"{\"copied\":true}");
-            watchApproval(ticket,qr?"qr":"code");
+            }catch(RuntimeException unavailable){continue;}
+            boolean combined=!qrOnly&&target.getFragment()!=null;
+            reply(id,qrOnly?"{}":"{\"copied\":true,\"combined\":"+combined+"}");
+            watchApproval(ticket,qrOnly?"qr":"code");
+            return;
+        }
+        if(!qrOnly)for(String pkg:PACKAGES){
+            try{
+                Intent launch=host.getPackageManager().getLaunchIntentForPackage(pkg);
+                if(launch==null)continue;
+                host.startActivity(launch);
+            }catch(RuntimeException unavailable){continue;}
+            reply(id,"{\"copied\":true,\"combined\":false}");
+            watchApproval(ticket,"code");
             return;
         }
         reply(id,"{\"error\":\"unavailable\"}");

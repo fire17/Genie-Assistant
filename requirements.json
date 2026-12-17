@@ -503,10 +503,10 @@
             },
             {
               "id": "R185",
-              "request": "Open QR links directly in WhatsApp on Android when selected. Let desktop users scan the current QR by default.",
-              "progress": 90,
+              "request": "Open the current QR link directly in WhatsApp on Android as part of Continue. Keep QR-only under More and a scannable QR on desktop.",
+              "progress": 94,
               "quality": "test",
-              "note": "The earlier QR-first Android flow showed a second scan prompt without issuing a code. QR is now an alternate method on phones. Desktop keeps the scannable QR. Real approval remains to test.",
+              "note": "QR alone previously reached the Android sheet but left the scanner without a phone code. Continue now opens the current QR after clipboard verification. Both standalone routes remain available. Confirm on WhatsApp.",
               "priority": 0
             },
             {
@@ -564,6 +564,14 @@
               "quality": "verified",
               "note": "Packaged tests exercised both choices on More and number entry. The default restores an editable number. Changing the preference keeps edits intact and persists across reload. Late SIM callbacks cannot overwrite edits. Desktop keeps welcome.",
               "priority": 1
+            },
+            {
+              "id": "R196",
+              "request": "Continue with WhatsApp should prepare the QR and phone code together. Copy the code first, open the Android approval sheet and let the user paste at the scanner without returning to Genie.",
+              "progress": 90,
+              "quality": "test",
+              "note": "Go tests exercised a single atomic handoff, rotation, cancellation, expiry, privacy and approval. The packaged UI test verified one request and the scanner instructions. Acceptance of a pasted code after WhatsApp opens the QR needs a real phone check.",
+              "priority": 0
             }
           ]
         }
