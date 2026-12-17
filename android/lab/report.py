@@ -17,6 +17,12 @@ def suggestions(check):
         steps.append('Inspect the Android KEYCODE_ASSIST route and foreground activity.')
     elif not check.get('duplexFrames') or not check.get('activeLine'):
         steps.append('Replay a short simultaneous mic and reply stream and check the magic line meters.')
+    if check.get('assistantOverlay') is False:
+        steps.append('Check display-over-apps access and the windowless Android assistant callback.')
+    if check.get('bottomStable') is False:
+        steps.append('Compare the launcher navigation area with both listening screenshots for a raised bar.')
+    if check.get('sameViewport') is False:
+        steps.append('Compare assistantFrame and directFrame in WindowManager. Check display insets and the saved line position.')
     if check.get('activeLine') and not check.get('phoneKeyProof'):
         steps.append('Verify Iroh discovery, the phone fingerprint and Android Keystore challenge.')
     return steps

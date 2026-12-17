@@ -21,6 +21,10 @@ class Protocol(TestCase):
         self.assertIn('KVM',suggestions({})[0])
         self.assertIn('WebView',str(suggestions(dict(installed=True))))
         self.assertIn('PCM',str(suggestions(dict(installed=True))))
+    def test_overlay_regression_hints(self):
+        note=' '.join(suggestions(dict(installed=True,assistantOverlay=False,bottomStable=False,sameViewport=False)))
+        for text in ('windowless','navigation area','display insets'):
+            self.assertIn(text,note)
     def test_report(self):
         self.assertIn('Reopen',recommendation(dict(guest=False)))
         self.assertIn('Slow',recommendation(dict(guest=True,screen=True,fps=1)))

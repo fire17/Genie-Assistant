@@ -1266,7 +1266,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The paired phone verified v0.5 build 13 from Android build 49950057194. The installer was requested. That exact APK was installed on a disposable Android 14 device. Personal handset installation requires the owner."
+              "note": "The owner’s phone verified signed build 14 via apk2phone. The local APK and CI build 49951888224 matched on all 18 payload files. Installation on the owner’s phone still requires approval."
             }
           ]
         },
@@ -1280,7 +1280,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Android 14 selected Genie using the system picker, kept the original Home app and detected the line over the launcher on build 13. The separate setup harness is tracked under R131."
+              "note": "Android 14 run 49951991445 installed build 14, selected Genie through the system picker, preserved Home and located the tappable launcher line."
             },
             {
               "id": "R126",
@@ -1340,7 +1340,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "A phone-issued invitation reached the private owner receiver. The pinned fingerprint and Keystore challenge matched, and the phone acknowledged storage. Android also offers Copy and Share."
+              "note": "Android 14 run 49951991445 rotated the phone code, exercised Copy and Share, returned to the same invitation and verified the Keystore challenge over Iroh. A separate owner pairing also succeeded."
             },
             {
               "id": "R132",
@@ -1388,15 +1388,15 @@
               "progress": 100,
               "quality": "verified",
               "priority": 0,
-              "note": "Android 14 recorded the same launcher pixels above the line before and during the voice session. The callback now opens a transparent voice window. First use may require Android microphone consent."
+              "note": "Run 49951991445 verified a windowless voice callback, the shared overlay, unchanged launcher and gesture invocation. System gestures without overlay access retain a transparent system window."
             },
             {
               "id": "R138",
               "request": "Choose Android assistant by default or a direct overlay when tapping the line. Preserve the system gesture in both modes.",
               "progress": 100,
-              "quality": "test",
+              "quality": "verified",
               "priority": 1,
-              "note": "Settings → Magic line persists the route. Direct taps use a dedicated overlay window. The system gesture always enters Android’s voice session. The idle line still uses the selected assistant service."
+              "note": "Run 49951991445 verified assistant activation, direct activation, direct dismissal and Android’s system gesture while Direct was selected."
             },
             {
               "id": "R139",
@@ -1405,6 +1405,14 @@
               "quality": "verified",
               "priority": 0,
               "note": "On Android 14 the launcher remained visible during duplex synthetic audio and under a three-minute timer. The packaged UI test folded the card and dismissed the session. Other widgets share this renderer."
+            },
+            {
+              "id": "R140",
+              "request": "Keep the magic line at its saved height and proportions when Android Assist starts. Leave the navigation and Home gesture area untouched, as in Direct mode.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Build 14, Android 14 run 49951991445. Assistant and Direct both occupied x 0–540 and y 880–1075 on a 540 × 1170 display. Neither changed the bottom 35 pixels during listening. Confirm on the owner’s launcher."
             }
           ]
         }

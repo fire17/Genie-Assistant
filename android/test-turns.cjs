@@ -57,3 +57,17 @@ test('system and direct activation both render in place and keep the app icon se
  assert.match(source('DirectWindow.java'),/new GenieSurface\(context,this\)/);
  assert.doesNotMatch(fs.readFileSync(__dirname+'/AndroidManifest.xml','utf8'),/android.intent.action.(VOICE_)?ASSIST"/);
 });
+test('Android callback leaves navigation to the launcher and shares the direct window',()=>{
+ const source=file=>fs.readFileSync(__dirname+'/app/'+file,'utf8');
+ const sessions=source('Sessions.java'),assistant=source('Assistant.java');
+ const callback=sessions.slice(sessions.indexOf('class Callback'),sessions.indexOf('class Floating'));
+ assert.match(callback,/setUiEnabled\(false\)/);
+ assert.match(callback,/Assistant\.assistantCallback\(\)/);
+ assert.doesNotMatch(callback,/getWindow\(|startActivity|new GenieSurface/);
+ assert.match(assistant,/openOverlay\(false\)/);
+ assert.match(assistant,/openOverlay\(true\)/);
+ assert.equal(assistant.match(/new DirectWindow\(/g).length,1);
+ const direct=source('DirectWindow.java');
+ assert.equal(direct.match(/fromTap\?/g).length,1);
+ assert.match(direct,/params.setTitle\(fromTap\?/);
+});
