@@ -1420,7 +1420,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 0,
-              "note": "Android 14 run 49954762047 measured the entire 540 × 1170 display for the timer and chat. Direct and assistant listening kept the original navigation area unchanged. The activity and permission fallback share the same edge handling."
+              "note": "Android 14 run 49955911446 measured the entire 540 × 1170 display for the timer and chat. Direct and assistant listening kept the original navigation area unchanged. The activity and permission fallback share the same edge handling."
             },
             {
               "id": "R142",
@@ -1436,7 +1436,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 0,
-              "note": "Android 14 run 49954762047 opened and closed the system keyboard. The 44 × 44 avatar and 46 × 46 record button stayed square. The line and input moved together and returned to their starting position. The message list shrank from 632 to 400 CSS pixels."
+              "note": "Android 14 run 49955911446 opened and closed the system keyboard. The 44 × 44 avatar and 46 × 46 record button stayed square. The line and input moved together and returned to their starting position. The message list shrank from 632 to 400 CSS pixels."
             },
             {
               "id": "R144",
