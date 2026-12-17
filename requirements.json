@@ -1545,10 +1545,10 @@
             {
               "id": "R157",
               "request": "Press Home once to fold all open Genie overlays back into the Magic Line at its saved height. Dismiss the keyboard, end live capture and keep unsent text. Back still steps through the UI.",
-              "progress": 70,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 0,
-              "note": "Assistant and direct overlays use a common clip animation. The web preview uses the same timing. Local and packaged tests passed for unsent drafts, standard and reduced motion, and compact and expanded widgets. Android Home with the keyboard, timer and voice is in device testing."
+              "note": "Android 14 lab 50124377402 pressed Home over a chat with the keyboard open, an expanded timer and a voice call in build 25. Each ended the session. The launcher and resting line matched the starting pixels in all three cases, excluding system bars. Local and Pages tests passed both motion settings, draft retention and expanded card alignment. Android drafts last for this process. Physical phone gestures remain unverified."
             }
           ]
         }
