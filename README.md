@@ -12,7 +12,7 @@ The public Pages build is a static preview of the Hebrew-first phone interface. 
 
 ## Shared rendering core
 
-The [portable C core](src/core/README.md) produces the Magic Line drawing commands for native Android Canvas and browser Canvas 2D. Standalone Composer uses the compact mode of the same core on desktop and web. A paired Android call starts directly in the native overlay. Chat and widgets retain their shared WebView layouts.
+The [portable C core](src/core/README.md) produces the Magic Line drawing commands for native Android Canvas and browser Canvas 2D. Standalone Composer uses the compact mode of the same core on desktop and web. A paired Android call starts directly in the native overlay. The [panel renderer](src/panels/README.md) combines Android scrolling, text input, controls and Canvas drawing with the shared layout used by the site. WebView still handles layout, state, artwork, transitions and specialized interactions.
 
 Run `node src/core/test.cjs` to compare native and WebAssembly output. With Chrome and Playwright Core installed, `node scripts/line-parity.cjs` checks eight visual states against the original browser renderer. The Android device lab separately exercises the packaged native library on Android Canvas.
 

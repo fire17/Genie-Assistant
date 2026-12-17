@@ -249,7 +249,7 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public boolean panels(String scene){return panels.offer(scene);}
         @JavascriptInterface public String panelStats(){return panels.stats();}
         @JavascriptInterface public void panelArt(String key,String data){panels.asset(key,data);}
-        @JavascriptInterface public void clearPanels(){runOnUiThread(panels::clear);}
+        @JavascriptInterface public void clearPanels(){runOnUiThread(panels::abandon);}
         @JavascriptInterface public boolean warm(){return overlay!=null&&overlay.warm();}
         @JavascriptInterface public void preset(String values,float gain){
             if(values==null||values.length()>512||!Float.isFinite(gain)||gain<0||gain>1)return;

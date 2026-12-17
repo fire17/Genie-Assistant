@@ -31,6 +31,46 @@ final class NativePanels extends FrameLayout {
         setFocusableInTouchMode(true);setDescendantFocusability(FOCUS_BEFORE_DESCENDANTS);
         addView(web,new LayoutParams(-1,-1));
     }
+    // A compact card button can also be the start of the shared upward
+    // drag. Retain only this pointer stream and let the page own the drag
+    // once it exceeds touch slop. The native button owns ordinary taps.
+    private MotionEvent cardDown;
+    private boolean dragging;
+    private void finishPointer(){
+        if(cardDown!=null){cardDown.recycle();cardDown=null;}
+        dragging=false;
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        int action=e.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            finishPointer();
+            Layer card=active.get(cardKey);
+            if(card!=null){
+                Rect hit=new Rect();
+                for(View button:card.buttons){
+                    button.getDrawingRect(hit);offsetDescendantRectToMyCoords(button,hit);
+                    if(hit.contains((int)e.getX(),(int)e.getY())){
+                        cardDown=MotionEvent.obtain(e);break;
+                    }
+                }
+            }
+        }
+        if(!dragging&&cardDown!=null){
+            if(!active.containsKey(cardKey)||e.getPointerCount()!=1)finishPointer();
+            else if(action==MotionEvent.ACTION_MOVE){
+                float dy=cardDown.getY()-e.getY(),dx=Math.abs(cardDown.getX()-e.getX());
+                if(dy>Math.max(dx,Math.max(6*scale,ViewConfiguration.get(getContext()).getScaledTouchSlop()))){
+                    MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    super.dispatchTouchEvent(cancel);cancel.recycle();
+                    web.dispatchTouchEvent(cardDown);dragging=true;
+                }
+            }
+        }
+        boolean consumed=dragging?web.dispatchTouchEvent(e):super.dispatchTouchEvent(e);
+        if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)finishPointer();
+        return consumed;
+    }
+    private int cardKey=-1;
     void event(int key,String action,float value){
         if(!destroyed)web.evaluateJavascript("window.panelClient?.action("+key+",'"+action+"',"+value+")",null);
     }
@@ -76,16 +116,34 @@ final class NativePanels extends FrameLayout {
             clear();web.evaluateJavascript("window.panelClient?.fallback()",null);
         }
     }
+    void abandon(){
+        synchronized(lock){queued=null;}
+        clear();
+    }
     void clear(){
         for(Layer layer:active.values())removeView(layer.outer);
         active.clear();status="{}";
     }
-    void destroy(){destroyed=true;clear();removeAllViews();}
+    void destroy(){finishPointer();destroyed=true;clear();removeAllViews();}
     private boolean reference;
+    private volatile int referenceFrame;
+    private int request;
     void reference(boolean enabled){
-        reference=enabled;
-        for(Layer l:active.values())l.outer.setAlpha(enabled?0:1);
-        web.evaluateJavascript("document.documentElement.toggleAttribute('data-lab-reference',"+enabled+")",null);
+        int seq=++request;referenceFrame=0;
+        web.evaluateJavascript("window.panelClient.reference("+enabled+")",result->{
+            if(destroyed||seq!=request||!"true".equals(result))return;
+            web.postVisualStateCallback(seq,new WebView.VisualStateCallback(){
+                @Override public void onComplete(long id){
+                    if(destroyed||seq!=request)return;
+                    reference=enabled;
+                    for(Layer l:active.values())l.outer.setAlpha(enabled?0:1);
+                    web.invalidate();
+                    postOnAnimation(()->postOnAnimation(()->{
+                        if(seq==request)referenceFrame=enabled?1:-1;
+                    }));
+                }
+            });
+        });
     }
     @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
         super.onLayout(changed,l,t,r,b);
@@ -95,7 +153,7 @@ final class NativePanels extends FrameLayout {
     }
     String stats(){
         String s=status;
-        return s.equals("{}")?s:s.substring(0,s.length()-1)+",\"geometry\":"+geometry+"}";
+        return s.equals("{}")?s:s.substring(0,s.length()-1)+",\"geometry\":"+geometry+",\"referenceFrame\":"+referenceFrame+"}";
     }
     private LayoutParams place(RectF b){
         int x=Math.round(b.left*scale),y=Math.round(b.top*scale);
@@ -111,9 +169,11 @@ final class NativePanels extends FrameLayout {
         JSONArray layers=scene.getJSONArray("layers");
         Set<Integer> obsolete=new HashSet<>(active.keySet());
         JSONObject counts=new JSONObject();
+        cardKey=-1;
         int editCount=0,scrollCount=0,tapCount=0,wheelCount=0;
         for(int i=0;i<layers.length();i++){
             JSONObject spec=layers.getJSONObject(i);int id=spec.getInt("id");
+            if("card".equals(spec.optString("kind")))cardKey=id;
             obsolete.remove(id);
             Layer l=active.get(id);
             if(l==null){

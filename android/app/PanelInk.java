@@ -86,6 +86,14 @@ final class PanelInk {
                     c.drawText(text,0,0,ink);c.restore();
                 };
             }
+            case "chevron":{
+                float tip=o.optBoolean("rtl")?r.left:r.right,start=r.left+r.right-tip;
+                Path arrow=new Path();arrow.moveTo(start,r.top);arrow.lineTo(tip,r.centerY());arrow.lineTo(start,r.bottom);
+                return c->{
+                    brush.setColor(color);brush.setStyle(Paint.Style.STROKE);brush.setStrokeWidth(1.5f);
+                    c.drawPath(arrow,brush);brush.setStyle(Paint.Style.FILL);
+                };
+            }
             case "image":{
                 Bitmap b=bitmap(o.getString("src"));
                 if(b==null)throw new JSONException("Missing local art");

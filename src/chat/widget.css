@@ -61,8 +61,8 @@
 .opalFace :is(.opPauseKey,.opNotice .opButton):hover{background:#333d6d}
 .opPauseKey svg{stroke-width:3}
 .opDial{width:50px;height:50px;display:grid;place-items:center;position:relative}
-.opDial:before{content:'';position:absolute;inset:0;border-radius:100%;background:conic-gradient(#233057 var(--left,100%),#24325b23 0);mask:radial-gradient(closest-side,transparent 84%,black 87%)}
-.opDial svg{width:24px;height:24px}
+.opDial:before{content:'';position:absolute;inset:0;border-radius:100%;background:conic-gradient(#233057 var(--left,100%),#24325b23 0);-webkit-mask:radial-gradient(closest-side,transparent 84%,black 87%);mask:radial-gradient(closest-side,transparent 84%,black 87%)}
+.opDial svg{position:relative;width:24px;height:24px}
 .opalFace[data-kind=timer] .opLines,.opalFace[data-kind=alarm] .opLines,.opalFace[data-kind=reminder] .opLines{text-align:left}
 .opalFace[data-kind=alarm] .opLines{padding-left:5px}
 .opalFace[data-kind=reminder] .opValue{font-size:29px}
@@ -104,7 +104,7 @@
 #stage[data-finish=edge] .opalFace:has(.opShortcuts):not([data-kind=message]){gap:9px;padding-inline:20px}
 #stage[data-finish=edge] .opalFace[data-kind=actions] .opTile{height:48px}
 .opalFace .opPauseKey{position:relative;margin-inline:9px;overflow:visible}
-.opalFace .opPauseKey:before{inset:-7px;pointer-events:none;mask:radial-gradient(closest-side,transparent 86%,black 89%)}
+.opalFace .opPauseKey:before{inset:-7px;pointer-events:none;-webkit-mask:radial-gradient(closest-side,transparent 86%,black 89%);mask:radial-gradient(closest-side,transparent 86%,black 89%)}
 .opalFace[data-kind=timer] .opLines{text-align:start;padding-inline-start:9px;border-inline-start:1px solid #19234932}
 .opalFace[data-kind=timer] .opValue{min-width:105px;text-align:start}
 .opalFace[data-kind=timer] .opPrimary{gap:15px}

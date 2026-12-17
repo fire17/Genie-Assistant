@@ -2,7 +2,7 @@
 // A client receives logical coordinates at 390 units, never screen captures.
 function geniePanels(host){
  const ids=new WeakMap(),images=new Map(),edits=new WeakMap(),painted=new Map();
- let targets=new Map(),seq=0,version=0,raf=0,disabled=false,settling=0;
+ let reference=false,previous='',targets=new Map(),seq=0,version=0,raf=0,disabled=false,settling=0;
  const id=el=>{if(!ids.has(el))ids.set(el,++seq);return ids.get(el)};
  const round=n=>Math.round(n*100)/100;
  const px=x=>parseFloat(x)||0;
@@ -16,7 +16,7 @@ function geniePanels(host){
  }
  function expose(next){
   for(const e of painted.keys())if(!next.has(e)){e.removeAttribute('data-platform-paint');painted.delete(e)}
-  for(const [e,v] of next)if(painted.get(e)!==v){e.setAttribute('data-platform-paint',v);painted.set(e,v)}
+  for(const [e,v] of next)if(painted.get(e)!==v){if(!reference)e.setAttribute('data-platform-paint',v);painted.set(e,v)}
  }
  function fallback(){
   disabled=true;expose(new Map());targets.clear();host.clear()
@@ -159,6 +159,12 @@ function geniePanels(host){
       if(value)add('text',b,{...face,value,ellipsis})
      })
     }
+    if(full&&e.matches('.callEvent')){
+     const rtl=c.direction==='rtl',cx=rtl?b[0]+16:b[0]+b[2]-16;
+     add('chevron',[cx-2,b[1]+b[3]/2-4,4,8],{color:rgb(getComputedStyle(e,'::after').borderLeftColor),rtl});
+     const t=box(frame(e.querySelector('time')));
+     add('box',[rtl?t[0]+t[2]-1:t[0],t[1],1,t[3]],{color:0x44e8efff})
+    }
     if(full&&e.matches('.face.online')){
      const d=getComputedStyle(e,'::before'),w=px(d.width)+4;
      add('dot',[b[0]+px(d.left),b[1]+b[3]-w-px(d.bottom),w,w],{color:rgb(d.backgroundColor),stroke:rgb(d.borderColor)})
@@ -226,7 +232,10 @@ function geniePanels(host){
     layers.length=0;nodes.clear();next.clear()
   }
   if(!layers.length&&!targets.size)return;
-  const raw=JSON.stringify({rev:++version,layers});
+  const body=JSON.stringify(layers);
+  if(body===previous)return;
+  previous=body;
+  const raw='{"rev":'+(++version)+',"layers":'+body+'}';
   expose(next);
   if(raw.length>768000||host.show(raw)===false){fallback();return}
   targets=nodes
@@ -287,5 +296,12 @@ function geniePanels(host){
  for(const type of ['input','change','focusin','focusout','transitionend','animationend'])stage.addEventListener(type,schedule,true);
  document.addEventListener('visibilitychange',schedule);
  document.fonts.ready.then(schedule);
- return {action,input,fallback,refresh:schedule}
+ return {action,input,fallback,reference(enabled){
+  reference=enabled;
+  for(const [e,kind] of painted){
+   if(enabled)e.removeAttribute('data-platform-paint');
+   else e.setAttribute('data-platform-paint',kind)
+  }
+  return [...painted.keys()].every(e=>!enabled||!e.hasAttribute('data-platform-paint')&&(!e.matches('#history,#contacts')||Number(style(e).opacity)>.9))
+ },refresh(){previous='';schedule()}}
 }

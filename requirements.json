@@ -1524,7 +1524,7 @@
               "priority": 0,
               "quality": "test",
               "progress": 75,
-              "note": "Native Android ScrollView, Canvas, buttons and IME fields consume shared layout records. Rich audio, previews and secondary overlays retain the existing presentation. Validate on Android."
+              "note": "Native Android ScrollView, Canvas, buttons and IME fields consume shared layout records. Rich audio, previews and secondary overlays retain the existing presentation. Build 21 passed keyboard resize and restore checks on Android. Reference paint comparison remains open."
             },
             {
               "id": "R155",
@@ -1540,7 +1540,7 @@
               "priority": 0,
               "quality": "test",
               "progress": 45,
-              "note": "Use the current stylesheet and shared Heebo fonts for layout. Compare the Android scene against the browser at matched display sizes. iOS and physical device verification are pending."
+              "note": "Three viewport checks cover bindings and direction. The Android lab now compares compact and expanded widgets, inbox, chat and keyboard with a synchronized browser reference. iOS and physical device verification remain open."
             }
           ]
         }

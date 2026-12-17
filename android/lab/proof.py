@@ -85,17 +85,25 @@ def capture_thread(name,view):
             return True
     return False
 
+def painter(s,reference):
+    send(s,b'R' if reference else b'N')
+    deadline=time.monotonic()+8
+    while time.monotonic()<deadline:
+        if viewport(s)['panels'].get('referenceFrame')==(1 if reference else -1):
+            time.sleep(.4)
+            return
+        time.sleep(.15)
+    raise TimeoutError('Missing renderer frame')
+
 def compare(s,name,bounds):
     # Both captures use the same APK, data, orientation, font, layout, IME and
     # device. Limit the comparison to the panel, excluding the moving line.
     first=Image.open('proof/'+name+'.png').convert('RGB').crop(bounds)
     try:
-        send(s,b'R')
-        time.sleep(.45)
+        painter(s,True)
         ref=capture(name+'-reference').crop(bounds)
     finally:
-        send(s,b'N')
-        time.sleep(.4)
+        painter(s,False)
     diff=ImageChops.difference(first,ref)
     hist=diff.convert('L').histogram()
     mean=sum(ImageStat.Stat(diff).mean)/3
@@ -200,6 +208,17 @@ try:
         report['widgetFrame']=frame('Genie assistant voice')
         report['widgetOverHome']=same_home(before,widget) and max(ImageStat.Stat(
             ImageChops.difference(listening,widget).crop((40,int(h*.87),w-40,int(h*.95)))).mean)>15
+        # Drag from the active native time button, not the empty grip.
+        adb('input','swipe',str(w//2),str(round(h*.91)),str(w//2),str(round(h*.44)),'505')
+        wide=settled(s,'widget')['panels']
+        report['nativeExpanded']=wide
+        if wide.get('widget'):
+            capture('expanded')
+            compare(s,'expanded',(16,int(h*.22),w-16,int(h*.75)))
+            tap(w//2,h//7)
+            time.sleep(.7)
+        compact=settled(s,'card')['panels']
+        report['nativeDrag']=bool(wide.get('widget') and wide.get('buttons') and compact.get('card'))
         tap(w//2,h//3)
         time.sleep(.7)
         # Synthetic account, before accepting a peer. Check the actual IME and
@@ -288,4 +307,4 @@ except Exception as err:
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
 assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
-    'visualParity','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
+    'visualParity','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'

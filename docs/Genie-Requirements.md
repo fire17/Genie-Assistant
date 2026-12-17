@@ -523,11 +523,11 @@ Rank 2 · P0 · 17/27 done · 87% complete · 16/26 good or verified
 - [ ] **R153 · P2 · #27 · 15% · Needs testing** — Use the same core in a future native iPhone host.
   - The core exposes a portable C API. The iPhone host, audio integration and on-device checks remain future work.
 - [ ] **R154 · P0 · #7 · 75% · Needs testing** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
-  - Native Android ScrollView, Canvas, buttons and IME fields consume shared layout records. Rich audio, previews and secondary overlays retain the existing presentation. Validate on Android.
+  - Native Android ScrollView, Canvas, buttons and IME fields consume shared layout records. Rich audio, previews and secondary overlays retain the existing presentation. Build 21 passed keyboard resize and restore checks on Android. Reference paint comparison remains open.
 - [ ] **R155 · P0 · #8 · 65% · Needs testing** — Give compact and expanded widgets native controls, including clock wheels and editable fields.
   - Android renders labels, touch targets, editable controls and native momentum dials. Opal backgrounds, transitions, privileged settings and specialized controls use the shared page.
 - [ ] **R156 · P0 · #9 · 45% · Needs testing** — Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.
-  - Use the current stylesheet and shared Heebo fonts for layout. Compare the Android scene against the browser at matched display sizes. iOS and physical device verification are pending.
+  - Three viewport checks cover bindings and direction. The Android lab now compares compact and expanded widgets, inbox, chat and keyboard with a synchronized browser reference. iOS and physical device verification remain open.
 
 ## Future ideas and connections
 
