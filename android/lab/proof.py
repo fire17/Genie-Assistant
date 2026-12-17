@@ -95,6 +95,15 @@ def painter(s,reference):
         time.sleep(.15)
     raise TimeoutError('Missing renderer frame')
 
+def capture_dock(name,requested):
+    # opalShine reverses every 8 s (src/chat/widget.css). The two painters
+    # are captured sequentially. Straddle its ease-in-out turnaround rather
+    # than comparing a moving highlight with a later, different position.
+    # Use one fixed sampling time, no retries or changes to comparison bounds.
+    time.sleep(max(0,requested+7.6-time.monotonic()))
+    report.setdefault('dockSampleMs',{})[name]=round(1000*(time.monotonic()-requested))
+    return capture(name)
+
 def compare(s,name,bounds):
     # Both captures use the same APK, data, orientation, font, layout, IME and
     # device. Limit the comparison to the panel, excluding the moving line.
@@ -215,12 +224,13 @@ try:
         report['assistantFrame']=frame('Genie assistant voice')
         report['assistantNavDelta']=navigation_delta(before,listening)
         report['assistantOverlay']='Genie assistant voice' in adb('dumpsys','window','windows')
+        timer_requested=time.monotonic()
         send(s,b'J{"type":"phone_action","id":"fixture","args":{"kind":"timer","seconds":180,"text":"Start a three minute timer"}}')
         time.sleep(1.4)
         ready=settled(s,'card')
         report['slideFrames']=ready['drawn']-health.get('drawn',0)
         report['independentLine']=report['slideFrames']>1
-        widget=capture('timer')
+        widget=capture_dock('timer',timer_requested)
         report['nativeCard']=viewport(s)['panels']
         compare(s,'timer',(30,int(h*.855),w-30,int(h*.948)))
         report['widgetFrame']=frame('Genie panels')
@@ -244,12 +254,13 @@ try:
         deadline=time.monotonic()+5
         while viewport(s)['panels'].get('card') and time.monotonic()<deadline:
             time.sleep(.18)
+        alarm_requested=time.monotonic()
         send(s,b'J{"type":"phone_action","id":"dial","args":{"kind":"alarm","time":"07:30","text":"Set an alarm for 7:30"}}')
         report['nativeWheel']=False
         def visible(box):
             return box and min(box[2:])>0
         alarm=settled(s,'card',ready=lambda state:visible(state.get('clockFace')))
-        capture('alarm-compact')
+        capture_dock('alarm-compact',alarm_requested)
         compare(s,'alarm-compact',(30,int(h*.865),w-30,int(h*.955)))
         print('Alarm digit target',alarm.get('clockFace'),alarm['panels'],flush=True)
         if visible(alarm.get('clockFace')):
