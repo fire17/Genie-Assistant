@@ -28,9 +28,9 @@ func init() {
 }
 
 type request struct {
-	Op, Phone, JID, Text, Before, ID string
-	Offset                           int
-	Flag                             bool
+	Op, Phone, JID, Text, Before, ID, Phase string
+	Offset                                  int
+	Flag                                    bool
 }
 type session struct {
 	ctx         context.Context
@@ -41,6 +41,7 @@ type session struct {
 	mu          sync.Mutex
 	phase, code string
 	linked      bool
+	pairChanged chan struct{}
 	rev         atomic.Uint64
 	voice
 }
@@ -56,7 +57,7 @@ func (e *Engine) start() (*session, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &session{ctx: ctx, cancel: cancel, phase: "idle"}
+	s := &session{ctx: ctx, cancel: cancel, phase: "idle", pairChanged: make(chan struct{})}
 	dsn := "?_foreign_keys=on&_busy_timeout=5000&_journal_mode=WAL&_synchronous=NORMAL"
 	db, err := sql.Open("sqlite3", filepath.Join(e.dir, "chat.db")+dsn)
 	if err != nil {
@@ -128,7 +129,35 @@ func (s *session) set(phase, code string) {
 	if s.linked && (phase == "expired" || phase == "code" || phase == "error") {
 		return
 	}
-	s.phase, s.code = phase, code
+	s.transitionLocked(phase, code, s.linked)
+}
+
+// Wait only on notifications from this linked-device session. Checking the
+// phase and subscribing under one lock also covers approval before subscribe.
+func (s *session) transitionLocked(phase, code string, linked bool) {
+	if phase == s.phase && code == s.code && linked == s.linked {
+		return
+	}
+	s.phase, s.code, s.linked = phase, code, linked
+	close(s.pairChanged)
+	s.pairChanged = make(chan struct{})
+}
+func (s *session) watchPair(phase string) object {
+	s.mu.Lock()
+	changed := s.pairChanged
+	wait := !s.linked && s.phase == phase && (phase == "pairing" || phase == "code")
+	s.mu.Unlock()
+	if wait {
+		select {
+		case <-changed:
+		case <-s.ctx.Done():
+		case <-time.After(12 * time.Second): // reconnect a dropped host callback
+		}
+	}
+	if s.ctx.Err() != nil {
+		return object{"phase": "idle"}
+	}
+	return s.state()
 }
 func (s *session) handle(event any) {
 	if s.ctx.Err() != nil {
@@ -137,15 +166,11 @@ func (s *session) handle(event any) {
 	switch v := event.(type) {
 	case *events.PairSuccess:
 		s.mu.Lock()
-		s.linked = true
-		s.code = ""
-		s.phase = "connecting"
+		s.transitionLocked("connecting", "", true)
 		s.mu.Unlock()
 	case *events.Connected:
 		s.mu.Lock()
-		s.phase = "online"
-		s.linked = true
-		s.code = ""
+		s.transitionLocked("online", "", true)
 		s.mu.Unlock()
 		go s.groups()
 	case *events.HistorySync:
@@ -154,9 +179,7 @@ func (s *session) handle(event any) {
 		s.incoming(v)
 	case *events.LoggedOut:
 		s.mu.Lock()
-		s.linked = false
-		s.phase = "revoked"
-		s.code = ""
+		s.transitionLocked("revoked", "", false)
 		s.mu.Unlock()
 		s.end()
 		s.cancel()
@@ -164,7 +187,7 @@ func (s *session) handle(event any) {
 	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
 		s.mu.Lock()
 		if s.linked {
-			s.phase = "offline"
+			s.transitionLocked("offline", "", true)
 		}
 		s.mu.Unlock()
 	}
@@ -174,6 +197,9 @@ var number = regexp.MustCompile("^[1-9][0-9]{6,14}$")
 
 func (s *session) pair(phone string) {
 	s.version()
+	if s.ctx.Err() != nil {
+		return
+	}
 	qr, err := s.client.GetQRChannel(s.ctx)
 	if err != nil || s.client.ConnectContext(s.ctx) != nil {
 		s.set("error", "")
@@ -254,6 +280,9 @@ func (e *Engine) action(r request) (object, error) {
 	state := s.state()
 	linked := state["linked"].(bool)
 	switch r.Op {
+	case "watchPair":
+		e.mu.Unlock()
+		return s.watchPair(r.Phase), nil
 	case "state":
 		e.mu.Unlock()
 		return state, nil
@@ -270,7 +299,8 @@ func (e *Engine) action(r request) (object, error) {
 			return object{"phase": "idle"}, e.close(s, true)
 		}
 		if linked {
-			return nil, invalid
+			// An approval raced a Cancel tap. Do not tear down an approved device.
+			return state, nil
 		}
 		if r.Op == "cancel" {
 			return object{"phase": "idle"}, e.close(s, false)

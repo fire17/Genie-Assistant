@@ -415,10 +415,10 @@
             },
             {
               "id": "R174",
-              "request": "Offer Continue with WhatsApp on first entry, prefill the current number when available and link with a phone-number code.",
-              "progress": 80,
+              "request": "Start linking on Continue with WhatsApp using the detected number when valid. Skip the extra Get code dialog and offer manual entry when needed.",
+              "progress": 95,
               "quality": "test",
-              "note": "Optional Android phone-number permission, editable international number and manual fallback. Simulated invalid and corrected numbers passed. Test on a SIM and a dual-SIM device.",
+              "note": "Detected and edited numbers, missing number, invalid input and delayed permission reply passed in the packaged UI with a simulated host. Verify detection and approval on a real SIM and dual-SIM phone.",
               "priority": 0
             },
             {
@@ -475,6 +475,30 @@
               "progress": 86,
               "quality": "test",
               "note": "Loopback access checks and isolated macOS launch passed. A synthetic ten-second ring now keeps the local audio connection alive with silence. Capture reaches the local socket only after connection and is silent while muted. A real desktop test call is still needed.",
+              "priority": 1
+            },
+            {
+              "id": "R182",
+              "request": "Show animated progress during linking. Cancel immediately to Check your number and allow a retry.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "The packaged page showed a rotating ring and progress bar. Cancel restored the editable number during discovery, pairing and approval. Late callbacks did not restart a cancelled attempt.",
+              "priority": 1
+            },
+            {
+              "id": "R183",
+              "request": "Listen for WhatsApp link notifications and open the inbox automatically as soon as WhatsApp confirms the connection.",
+              "progress": 90,
+              "quality": "test",
+              "note": "The shared engine requests a WhatsApp notification and watches linked-device events. Simulated approval, late subscription, expiry and cancellation passed. WhatsApp controls approval and any required code. Verify with a real device.",
+              "priority": 1
+            },
+            {
+              "id": "R184",
+              "request": "Keep the Genie Chat label fixed across onboarding screens.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "The header is outside the animated content. Browser tests checked the same node, bounds and absence of header animation throughout setup, including keyboard changes.",
               "priority": 1
             }
           ]

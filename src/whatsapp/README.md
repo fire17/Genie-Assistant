@@ -1,6 +1,6 @@
 # Genie Chat linked devices
 
-Open Genie Chat and choose **Continue with WhatsApp**. Android requests optional phone number access after that tap. Check the number, including its international dialing code. Phones without an available SIM number and computers allow manual entry. Confirm the request and use the displayed code in WhatsApp under **Linked devices → Link a device → Link with phone number instead**. Never share this code. Each installation has its own linked device.
+Choose **Continue with WhatsApp** to start linking. Android requests optional phone number access after that tap and tries a valid detected number immediately. Cancel to edit it. Computers and phones without a usable number go straight to manual entry. Tap the WhatsApp notification and approve in WhatsApp. If needed, use **Linked devices → Link a device → Link with phone number instead** and enter the code there. Never share this code. Genie watches its own linked-device events and opens your inbox after approval. It has no access to the notification tray. Each installation has its own linked device.
 
 The inbox menu lets you unlink. If a device is offline, use Linked devices in WhatsApp to revoke its access. Genie clears local history when it receives revocation. The app keeps its database in Android’s private no-backup directory or a private per-user desktop configuration folder. Database files contain sensitive information and rely on the device’s storage protection. Do not publish these files, screenshots of codes, traces or private chats.
 
@@ -8,7 +8,7 @@ The inbox menu lets you unlink. If a device is offline, use Linked devices in Wh
 
 - One Go engine handles linking, session persistence, direct and group history, live events, text sends, on-demand media and outgoing one-to-one audio. Hypermeow is the Whatsmeow fork used by the pinned Meowcaller release. One transport owns each linked device.
 - The shared chat renderer requests the available history and loads older records in pages. WhatsApp controls history availability. Unsupported message types, disappearing messages and view-once content may require the original client. Photos, audio and videos up to 8 MiB can be requested. Outbound attachments, voice notes, background calling, video calls and imports of WhatsApp call logs are outside the current build. Recent calls display attempts made in Genie on this device.
-- Both hosts ask for confirmation before pairing, sending, calling or unlinking. No assistant tool dispatches a WhatsApp send or call. Keep the calling window open. Android releases audio when the activity leaves the foreground.
+- Both hosts ask for confirmation before sending, calling or unlinking. No assistant tool dispatches a WhatsApp send or call. Keep the calling window open. Android releases audio when the activity leaves the foreground.
 - This integration uses an unofficial linked-device client. Treat it as experimental. The public website offers an isolated preview at [the setup screen](https://assistant.akeyo.io/?view=whatsapp). The public preview has no WhatsApp backend.
 
 ## Build and check

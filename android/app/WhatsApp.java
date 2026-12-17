@@ -22,13 +22,13 @@ final class WhatsApp {
     private final GenieChat host;
     private final WebView web;
     private final String path;
-    private boolean destroyed,visible,prompting,dialing;
+    private boolean destroyed,visible,prompting,dialing,resumeNumber;
     private int pending;
     private JSONObject call;
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "state","pair","cancel","logout","list","thread","media","calls","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "state","watchPair","pair","cancel","logout","list","thread","media","calls","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
@@ -59,19 +59,19 @@ final class WhatsApp {
                     error(id);return;
                 }
                 if(!allowed.contains(op)){error(id);return;}
-                if("send".equals(op)||"dial".equals(op)||"logout".equals(op)||"pair".equals(op)){
+                if("send".equals(op)||"dial".equals(op)||"logout".equals(op)){
                     if(prompting){error(id);return;}
                     prompting=true;
-                    boolean dial="dial".equals(op),send="send".equals(op),pair="pair".equals(op);
+                    boolean dial="dial".equals(op),send="send".equals(op);
                     String target=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
-                    String title=dial?"Call on WhatsApp?":send?"Send on WhatsApp?":pair?"Request a linking code?":"Unlink WhatsApp?";
-                    String body=pair?r.optString("phone"):dial||send?
+                    String title=dial?"Call on WhatsApp?":send?"Send on WhatsApp?":"Unlink WhatsApp?";
+                    String body=dial||send?
                         target+"\n"+r.optString("name")+(send?"\n\n"+r.optString("text"):""):
                         "Remove this linked device and its synced chats from Genie Chat.";
                     new AlertDialog.Builder(host).setTitle(title).setMessage(body)
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
-                        .setPositiveButton(dial?"Call":send?"Send":pair?"Get code":"Unlink",(d,w)->{
+                        .setPositiveButton(dial?"Call":send?"Send":"Unlink",(d,w)->{
                             prompting=false;
                             if(!visible||destroyed){error(id);return;}
                             if(dial&&!granted(Manifest.permission.RECORD_AUDIO)){call=r;ask(id,Manifest.permission.RECORD_AUDIO,MIC);}
@@ -88,7 +88,11 @@ final class WhatsApp {
     boolean permission(int code){
         if(code!=NUMBER&&code!=MIC)return false;
         prompting=false;
-        if(code==NUMBER)number(pending);
+        if(code==NUMBER){
+            // A permission result may arrive while the activity is paused.
+            // Wait for the foreground before the page starts pairing.
+            if(visible)number(pending);else resumeNumber=true;
+        }
         else if(call!=null&&granted(Manifest.permission.RECORD_AUDIO))run(pending,call);
         else reply(pending,"{\"error\":\"microphone\"}");
         call=null;return true;
@@ -139,7 +143,10 @@ final class WhatsApp {
     }
     private void stopSound(){if(sound!=null){sound.running=false;sound=null;}}
     private void hangup(){dialing=false;stopSound();tasks.execute(()->invoke("{\"op\":\"hangup\"}"));}
-    void resume(){visible=true;}
+    void resume(){
+        visible=true;
+        if(resumeNumber){resumeNumber=false;number(pending);}
+    }
     void pause(){visible=false;if(dialing||sound!=null)hangup();}
     void destroy(){destroyed=true;hangup();web.removeJavascriptInterface("GenieWhatsApp");}
 

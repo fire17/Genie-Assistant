@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const test=require('node:test'),vm=require('node:vm'),fs=require('node:fs');
 test('a slow answer keeps the transport alive with silence and releases the microphone at hangup',async()=>{
  let capture,stopped=false,phase='ringing',muted=false;
- const audio=[];
+ const audio=[],prompts=[];
  class Socket {
   constructor(){this.readyState=1;this.bufferedAmount=0;queueMicrotask(()=>this.onopen())}
   send(b){if(typeof b!=='string')audio.push(b.slice())}
@@ -19,11 +19,13 @@ test('a slow answer keeps the transport alive with silence and releases the micr
   window,AudioContext:Audio,WebSocket:Socket,location:{hash:'#'+'a'.repeat(64)},history:{replaceState(){}},
   document:{head:{append(){}},createElement(){return {}}},sessionStorage:{setItem(){}},setInterval(){},
   navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){stopped=true}}]})}},
-  confirm:()=>true,fetch:async()=>({ok:true,json:async()=>({call:{phase,muted}})})
+  confirm:message=>{prompts.push(message);return true},fetch:async()=>({ok:true,json:async()=>({call:{phase,muted}})})
  });
  const request=op=>window.GenieWhatsApp.request(1,JSON.stringify({op}));
  const tick=()=>capture.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(1024).fill(.5)}});
- await request('dial');
+ await request('pair');await request('watchPair');
+ assert.equal(prompts.length,0);
+ await request('dial');assert.equal(prompts.length,1);
  for(let i=0;i<160;i++)tick();
  assert.equal(audio.length,170);
  assert(audio.every(frame=>frame.length===960&&frame.every(sample=>!sample)));

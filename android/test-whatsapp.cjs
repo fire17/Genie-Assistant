@@ -21,11 +21,18 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
   };
   window.ops=[];window.s={phase:'idle',linked:false,rev:1};
   const jid='client@s.whatsapp.net';
+  window.sim='+15550100123';
+  window.transition=update=>{
+   Object.assign(s,update);
+   if(window.listener){waReply(window.listener,JSON.stringify(s));window.listener=0}
+  };
   window.GenieWhatsApp={request:(id,json)=>{
    const r=JSON.parse(json);ops.push(r);let v={};
    switch(r.op){
-    case 'number':v.phone='+15550100123';break;
-    case 'pair':Object.assign(s,{phase:'code',code:'TESTONLY'});break;
+    case 'number':if(sim===null){window.lateNumber=id;return}v.phone=sim;break;
+    case 'pair':transition({phase:'pairing'});v=s;break;
+    case 'watchPair':if(s.phase===r.phase){window.listener=id;return}v=s;break;
+    case 'cancel':transition({phase:'idle',code:''});break;
     case 'state':v=s;break;
     case 'calls':v.calls=[{jid,name:'Fixture',seconds:68,at:Date.now()}];break;
     case 'list':v.chats=[{jid,name:'Fixture <b>Test</b>',text:'History item',at:Date.now()+30000,unread:1},{jid:'group@g.us',group:true,name:'Group',at:Date.now()}];break;
@@ -45,15 +52,42 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
  await text('Continue with WhatsApp').waitFor();await shot('welcome');
  assert.deepEqual(await p.evaluate(()=>ops.map(o=>o.op)),['state']);
- await text('Continue with WhatsApp').click();
- await p.locator('.waNumber').waitFor();
+ const brand=p.locator('.waBrand');
+ const pos=await brand.boundingBox();
+ await p.evaluate(()=>window.label=document.querySelector('.waBrand'));
+ const stable=async()=>{
+  assert(await p.evaluate(()=>label===document.querySelector('.waBrand')&&!label.getAnimations().length));
+  assert.deepEqual(await brand.boundingBox(),pos)
+ };
+ const waiting=async()=>{await p.locator('.waSpinner').waitFor();await p.waitForFunction(()=>window.listener);await stable()};
+ const cancel=async()=>{await text('Cancel').click();await p.locator('.waNumber').waitFor();await stable()};
+ await text('Continue with WhatsApp').click();await waiting();await shot('waiting');
+ assert.equal(await p.locator('.waNumber').count(),0);
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair').map(o=>o.phone)),['+15550100123']);
+ await cancel();
  assert.equal(await p.locator('.waNumber').inputValue(),'+15550100123');
- await p.locator('.waNumber').fill('123');await text('Get linking code').click();await p.locator('.waWarning').waitFor();
+ await text('Back').click();
+ await p.evaluate(()=>window.sim=null);await text('Continue with WhatsApp').click();
+ await p.waitForFunction(()=>window.lateNumber);await cancel();
+ await p.evaluate(()=>waReply(lateNumber,JSON.stringify({phone:'+15550100123'})));
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').length),1);
+ await text('Back').click();await p.evaluate(()=>window.sim='');
+ await text('Continue with WhatsApp').click();await p.locator('.waNumber').waitFor();
+ assert.equal(await p.locator('.waNumber').inputValue(),'');
+ await p.locator('.waNumber').fill('123');await text('Continue').click();await p.locator('.waWarning').waitFor();
  await p.locator('.waNumber').fill('+1 555 010 0124');
- await p.evaluate(()=>deviceInsets(390,900,32,24,320));await shot('number');
- await text('Get linking code').click();await p.evaluate(()=>deviceInsets(390,900,32,24,0));await p.locator('.waCode').waitFor();await shot('code');
- assert.equal(await p.evaluate(()=>ops.find(o=>o.op==='pair').phone),'+15550100124');
- await p.evaluate(()=>Object.assign(s,{linked:true,phase:'online',code:''}));
+ await p.evaluate(()=>deviceInsets(390,900,32,24,320));await shot('number');await stable();
+ const code=async()=>{
+  await text('Continue').click();await p.evaluate(()=>deviceInsets(390,900,32,24,0));await waiting();
+  await p.evaluate(()=>transition({phase:'code',code:'TESTONLY'}));
+  await p.locator('.waCode').waitFor();await p.waitForFunction(()=>window.listener);await stable()
+ };
+ await code();await shot('code');await cancel();
+ assert.equal(await p.locator('.waNumber').inputValue(),'+15550100124');
+ await code();await p.evaluate(()=>transition({phase:'expired',code:''}));
+ await p.locator('.waWarning').waitFor();await code();
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').at(-1).phone),'+15550100124');
+ await p.evaluate(()=>transition({linked:true,phase:'online',code:''}));
  await text('Fixture <b>Test</b>').waitFor();await shot('inbox');
  assert.equal(await p.locator('#chatRows').getByText('מאיה לוי',{exact:true}).count(),0);
  await text('Fixture <b>Test</b>').click();await text('Diagnostic message').waitFor();await shot('room');

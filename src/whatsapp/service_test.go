@@ -44,6 +44,56 @@ func TestNoAutomaticLink(t *testing.T) {
 		t.Fatal("cancel")
 	}
 }
+func TestPairEvents(t *testing.T) {
+	e, s := local(t)
+	watch := func(phase string, change func()) object {
+		t.Helper()
+		result := make(chan object, 1)
+		go func() {
+			state, _ := e.action(request{Op: "watchPair", Phase: phase})
+			result <- state
+		}()
+		go change()
+		select {
+		case got := <-result:
+			return got
+		case <-time.After(time.Second):
+			t.Fatal("missed pairing notification or blocked engine")
+			return nil
+		}
+	}
+	s.set("pairing", "")
+	if got := watch("pairing", func() { s.set("code", "TESTONLY") }); got["code"] != "TESTONLY" {
+		t.Fatal("code was not delivered")
+	}
+	if got := watch("code", func() { s.handle(&events.PairSuccess{}) }); got["linked"] != true || got["code"] != "" {
+		t.Fatal("approval not delivered")
+	}
+	s.set("expired", "")
+	if got := watch("code", func() {}); got["linked"] != true || got["phase"] != "connecting" {
+		t.Fatal("missed approval before subscribe")
+	}
+	if got, err := e.action(request{Op: "cancel"}); err != nil || got["linked"] != true {
+		t.Fatal("late cancel tore down the link")
+	}
+}
+func TestCancelUnblocksPairWatcher(t *testing.T) {
+	e, s := local(t)
+	s.set("code", "TESTONLY")
+	done := make(chan object, 1)
+	go func() { v, _ := e.action(request{Op: "watchPair", Phase: "code"}); done <- v }()
+	if _, err := e.action(request{Op: "cancel"}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-done:
+		if got["phase"] != "idle" || got["code"] == "TESTONLY" {
+			t.Fatal("old session leaked")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("cancel did not unblock watcher")
+	}
+}
 func TestHistoryAndLive(t *testing.T) {
 	e, s := local(t)
 	j := types.NewJID("1234567", types.DefaultUserServer)

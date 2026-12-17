@@ -3,11 +3,17 @@
 window.waChat=(()=>{
  const host=window.GenieWhatsApp,preview=new URLSearchParams(location.search).get('view')==='whatsapp';
  const pending=new Map();
- let serial=0,screen='',live=false,linked=false,rows=[],more=false,version=-1,query='',busy=false,opening=0;
+ let serial=0,screen='',live=false,linked=false,rows=[],more=false,version=-1,query='',busy=null,opening=0;
  let pollTimer,refreshTimer,lastCall=null,phone='',attempt=0,sending=false,fetching=false,enabled=false;
  const gate=node('section','waGate');gate.id='waGate';gate.dir='ltr';gate.lang='en';gate.hidden=true;
  gate.setAttribute('aria-label','Genie Chat · WhatsApp');stage.append(gate);
- const page=node('div','waPage');gate.append(page);
+ const shell=node('div','waShell'),brand=node('div','waBrand','Genie Chat'),page=node('div','waPage');
+ brand.prepend(iconEl('bubble'));shell.append(brand,page);gate.append(shell);
+ let pairWatch='',pairQueue=Promise.resolve();
+ // Serialize mutations only. Cancelling must never wait for the event listener.
+ function pairingOp(op,params){
+  pairQueue=pairQueue.then(()=>ask(op,params));return pairQueue
+ }
  window.waReply=(id,json)=>{
   const job=pending.get(id);if(!job)return;
   clearTimeout(job.timer);pending.delete(id);
@@ -16,7 +22,7 @@ window.waChat=(()=>{
  function ask(op,params={}){
   if(!host)return Promise.resolve({error:'unavailable'});
   return new Promise(resolve=>{
-   const id=++serial,timer=setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:90000);
+   const id=++serial,timer=setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
@@ -37,7 +43,6 @@ window.waChat=(()=>{
  function show(next){
   screen=next;gate.hidden=false;glass.inert=true;stage.setAttribute('data-wa-screen',next);
   page.replaceChildren();page.scrollTop=0;
-  const brand=node('div','waBrand','Genie Chat');brand.prepend(iconEl('bubble'));page.append(brand)
  }
  function dismiss(){
   screen='';gate.hidden=true;page.replaceChildren();stage.removeAttribute('data-wa-screen');
@@ -54,46 +59,72 @@ window.waChat=(()=>{
   const start=button('Continue with WhatsApp',async()=>{
    if(!host){show('preview');title('Link on your device','Use Genie Chat on Android or run the local Genie Chat desktop host. This public preview never receives your number or chats.');
     page.append(button('Explore demo',demo),button('Back',intro,'waText'));return}
-   start.disabled=true;
-   const id=++attempt;
+   const id=++attempt;waiting();
    const result=await ask('number');
-   if(id!==attempt||screen!=='welcome')return;
-   phone=result.phone||'';numberScreen()
+   if(id!==attempt)return;
+   phone=normalize(result.phone);
+   if(phone)requestLink(id);else numberScreen()
   });
   start.prepend(iconEl('waPhone'));
   page.append(start,button('Explore demo',demo,'waText'),node('small','waFoot','Unofficial linked device · Approve in WhatsApp. Synced history stays on this device.'))
  }
+ function normalize(raw=''){
+  const digits=String(raw).replace(/[\s().-]/g,'');
+  return /^\+?[1-9]\d{6,14}$/.test(digits)?'+'+digits.replace(/^\+/,''):''
+ }
  function numberScreen(){
-  show('number');
+  pairWatch='';show('number');
   title('Check your number','Enter your WhatsApp number including the country code.');
   const field=node('input','waNumber');field.type='tel';field.autocomplete='tel';field.placeholder='+1 555 010 0123';field.value=phone;field.maxLength=26;
   field.setAttribute('aria-label','WhatsApp number');
-  const next=button('Get linking code',async()=>{
-   const digits=field.value.replace(/[\s().-]/g,'');
-   if(!/^\+?[1-9]\d{6,14}$/.test(digits)){warn('Include your country code, starting with +.');field.focus();return}
-   phone='+'+digits.replace(/^\+/,'');next.disabled=true;
-   const id=++attempt;const result=await ask('pair',{phone});
-   if(id!==attempt)return;
-   if(result.error){next.disabled=false;if(result.error!=='cancelled')warn('Couldn’t request a code. Check the number and your connection.');return}
-   waiting();schedule(80)
+  field.oninput=()=>page.querySelector('.waWarning')?.remove();
+  const next=button('Continue',()=>{
+   const value=normalize(field.value);
+   if(!value){warn('Include your country code, starting with +.');field.focus();return}
+   phone=value;waiting();requestLink(++attempt)
   });
-  field.onkeydown=e=>{if(e.key==='Enter')next.click()};
+  field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();next.click()}};
   page.append(field,next,button('Back',()=>{attempt++;intro()},'waText'),
-   node('small','waFoot','Enter the code in WhatsApp. No SMS needed.'))
+   node('small','waFoot','Approve the link in WhatsApp. No SMS needed.'))
+ }
+ function progress(label){
+  const bar=node('div','waProgress');bar.setAttribute('role','progressbar');bar.setAttribute('aria-label',label);
+  return bar
  }
  function waiting(){
-  show('pairing');title('Getting your code…','Keep this screen open for a moment.');
-  page.append(button('Cancel',cancelPair,'waText'))
+  show('pairing');
+  const spinner=node('div','waSpinner');spinner.append(iconEl('bubble'));spinner.setAttribute('aria-hidden','true');page.append(spinner);
+  title('Connecting to WhatsApp','Looking for your number…');
+  page.append(progress('Connecting to WhatsApp'),button('Cancel',cancelPair,'waText'))
  }
- async function cancelPair(){
-  ++attempt;await ask('cancel');phone='';intro()
+ function pairingStatus(){
+  page.querySelector('.waCopy').textContent=phone?'Requesting a link for ••• '+phone.slice(-4)+'…':'Requesting a link…'
+ }
+ async function requestLink(id){
+  pairingStatus();pairWatch='starting';
+  const result=await pairingOp('pair',{phone});
+  if(id!==attempt)return;
+  if(result.error){numberScreen();warn('Couldn’t start linking. Check the number and try again.');return}
+  pairWatch='pairing';schedule(0)
+ }
+ function cancelPair(){
+  const id=++attempt,started=!!pairWatch;
+  clearTimeout(pollTimer);numberScreen();
+  if(started)pairingOp('cancel').then(result=>{
+   if(id!==attempt)return;
+   if(result.linked){show('loading');schedule(0)}
+   else if(result.error)warn('Couldn’t confirm cancellation. Check Linked devices in WhatsApp.')
+  })
  }
  function codeScreen(code){
-  show('code');title('Approve in WhatsApp','On your primary phone, open Linked devices → Link a device → Link with phone number instead.');
+  show('code');title('Approve in WhatsApp','Tap the notification on your phone. Enter this code only in WhatsApp if asked.');
   const field=node('div','waCode',code.replace(/-/g,'').replace(/^(.{4})/,'$1 · '));
   field.setAttribute('aria-label','Linking code');page.append(field);
-  if(!host.desktop)page.append(button('Open WhatsApp',async()=>{if((await ask('open')).error)warn('Open WhatsApp on your primary phone.')}))
-  page.append(node('div','waWaiting','Waiting for approval…'),button('Cancel',cancelPair,'waText'),node('small','waFoot','Enter this code only in WhatsApp. Never share it with anyone.'))
+  if(!host.desktop)page.append(button('Open WhatsApp',async()=>{
+   const id=attempt;if((await ask('open')).error&&id===attempt&&screen==='code')warn('Open WhatsApp on your primary phone.')
+  }))
+  page.append(node('div','waWaiting','Waiting for approval…'),progress('Waiting for approval'),button('Cancel',cancelPair,'waText'),
+   node('small','waFoot','No notification? In WhatsApp, go to Linked devices → Link a device → Link with phone number instead.'))
  }
  function demo(){
   if(linked)return;
@@ -107,7 +138,7 @@ window.waChat=(()=>{
  }
  function schedule(ms){
   clearTimeout(pollTimer);
-  if(host&&enabled&&!document.hidden&&(ms||linked||['loading','pairing','code'].includes(screen)))pollTimer=setTimeout(poll,ms)
+  if(host&&enabled&&!document.hidden&&(linked||screen==='loading'||pairWatch==='pairing'||pairWatch==='code'))pollTimer=setTimeout(poll,ms)
  }
  function syncCall(info){
   if(!info){
@@ -147,18 +178,23 @@ window.waChat=(()=>{
   if(!result.error)disconnect();else if(result.error!=='cancelled')notice('לא ניתן לנתק כרגע. אפשר לנתק גם ב־WhatsApp')
  }
  async function poll(){
-  if(busy)return;
-  busy=true;
   const id=attempt;
+  if(busy===id)return;
+  busy=id;
+  let retry=0;
   try{
-   const state=await ask('state');
+   const state=pairWatch?await ask('watchPair',{phase:pairWatch}):await ask('state');
    if(id!==attempt)return;
    if(state.error){
+    if(pairWatch){
+     if(state.error==='cancelled'){retry=500;return}
+     cancelPair();warn('Link interrupted. Check your connection and try again.');return
+    }
     if(screen==='loading'&&state.error!=='cancelled'){intro();warn('Can’t open the local chat service. Reopen Genie Chat to retry.')}
     return
    }
    if(state.linked){
-    const first=!linked;linked=live=true;phone='';
+    const first=!linked;linked=live=true;phone=pairWatch='';
     glass.setAttribute('data-wa',state.phase);glass.setAttribute('aria-label','Genie Chat · WhatsApp');
     if(first){
      sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();selectChatKind('people');setMode('inbox')
@@ -169,14 +205,18 @@ window.waChat=(()=>{
      if(active?.wa)await messages(active,'sync')
     }
    }else if(linked)disconnect();
-   else if(state.phase==='code'&&screen!=='code')codeScreen(state.code);
-   else if(state.phase==='pairing'&&screen!=='pairing')waiting();
-   else if(['expired','error'].includes(state.phase)&&['loading','pairing','code'].includes(screen)){
-    numberScreen();warn(state.phase==='expired'?'This code expired. Request a new one.':'Couldn’t get a code. Check the number and try again.')
+   else if(state.phase==='code'&&state.code){
+    pairWatch='code';if(screen!=='code')codeScreen(state.code)
+   }else if(state.phase==='pairing'){
+    pairWatch='pairing';if(screen!=='pairing'){waiting();pairingStatus()}
+   }else if(pairWatch||['expired','error'].includes(state.phase)){
+    numberScreen();warn(state.phase==='expired'?'This code expired. Try again.':'Couldn’t link. Check the number and try again.')
    }else if(screen==='loading'){
     if(sessionStorage.getItem('genie.wa.preview'))demo();else intro()
    }
-  }finally{busy=false;schedule(lastCall?450:linked?1750:['code','pairing'].includes(screen)?650:0)}
+  }finally{
+   if(busy===id){busy=null;schedule(lastCall?450:linked?1750:retry)}
+  }
  }
  document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
  async function refresh(append=false){

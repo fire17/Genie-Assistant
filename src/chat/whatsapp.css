@@ -6,15 +6,16 @@
 }
 #waGate[hidden],#waDial[hidden],#stage[data-wa-screen] :is(#stripe,#voiceStrip),
 #glass[data-wa-thread] :is(#camera,#photo,#record){display:none!important}
-.waPage{
+.waShell{
  position:absolute;top:0;left:var(--device-left,0);display:flex;flex-direction:column;align-items:center;
- width:390px;height:calc(var(--view-height,903.285px) - var(--safe-end,0px));padding:calc(var(--safe-head,22px) + 32px) 28px 32px;overflow-y:auto;
+ width:390px;height:calc(var(--view-height,903.285px) - var(--safe-end,0px));padding-top:calc(var(--safe-head,22px) + 32px);
  transform-origin:top left;transform:scale(var(--ratio,1));box-sizing:border-box;line-height:1.4;
 }
+.waPage{width:100%;min-height:0;flex:1;display:flex;flex-direction:column;align-items:center;overflow-y:auto;box-sizing:border-box;padding:32px 28px}
 .waPage>*{flex:none;box-sizing:border-box}
-.waPage>:nth-child(2){margin-top:auto}
+#waGate .waPage>:first-child{margin-top:auto}
 .waPage>:last-child{margin-bottom:auto}
-.waPage .waBrand{margin-bottom:32px;display:flex;align-items:center;gap:9px;font-weight:600;font-size:19px;letter-spacing:-.6px}
+.waShell .waBrand{flex:none;height:27px;display:flex;align-items:center;gap:9px;font-weight:600;font-size:19px;letter-spacing:-.6px}
 .waBrand svg,.waAction svg{display:block;width:23px;height:23px}
 .waBrand svg{color:#a1fff4}
 .waHero{width:296px;max-width:100%;margin-bottom:25px;filter:drop-shadow(0 17px 24px #070c3b66)}
@@ -33,7 +34,15 @@
 #waGate .waCode{font:600 29px/1.6 monospace;letter-spacing:3px;color:#b4fff4;user-select:text}
 #stage[data-ime] .waPage{padding-block:13px}
 #stage[data-ime] .waPage .waFoot{display:none}
-#stage[data-ime] .waPage .waBrand{margin-bottom:18px}
+.waSpinner{position:relative;display:grid;place-items:center;width:104px;aspect-ratio:1;margin-bottom:34px;color:#cdfffa;
+ background:radial-gradient(ellipse at 45% 40%,#b3ffff2b,#9381ee14 68%,transparent 70%);border-radius:50%;box-shadow:0 0 48px #79dfff22}
+.waSpinner svg{width:45px;height:45px}
+.waSpinner:before{content:"";position:absolute;inset:0;border-radius:50%;
+ background:conic-gradient(from -30deg,#a1f9ff15 10%,#ceadff80 45%,#ffdeed 65%,#caddff 79%,#80fff4 99%,#80fff400);
+ -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 4px),black calc(100% - 3px))}
+.waProgress{width:172px;height:3px;position:relative;overflow:hidden;border-radius:10px;background:#c6e2ff26;box-shadow:0 0 14px #9aecff33;margin-bottom:17px}
+.waProgress:after{content:"";display:block;width:61%;height:100%;border-radius:inherit;background:var(--silica);transform:translateX(32%)}
+.waWaiting+.waProgress{margin:12px 0 4px}
 .waWaiting,.waWarning{margin:17px 0 0;font-size:14px;color:#a9f6f1}
 .waWarning{color:#ffcfcb}
 .waControls{width:100%;display:flex;gap:12px}
@@ -53,6 +62,10 @@
 .waSender{display:block;font-size:13px;color:#a2f9ee;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){
  .waPage>*{animation:waEnter .32s cubic-bezier(.15,.74,.18,1)}
+ .waSpinner:before{animation:waSpin 1.4s linear infinite}
+ .waProgress:after{animation:waSweep 1.65s ease-in-out infinite}
+ @keyframes waSpin{to{transform:rotate(1turn)}}
+ @keyframes waSweep{from{transform:translateX(-100%)}to{transform:translateX(165%)}}
  .waHero svg{animation:waFloat 6s ease-in-out infinite}
  @keyframes waFloat{50%{transform:translateY(-6px)}}
  @keyframes waEnter{from{opacity:0;transform:translateY(9px)}}

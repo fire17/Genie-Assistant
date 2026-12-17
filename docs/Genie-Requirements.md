@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 106/182 done · 91% complete · 111/179 good or verified
+**Current work** · 108/185 done · 91% complete · 113/182 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 14/28 done · 86% complete · 11/28 good or verified
+Rank 10 · P0 · 16/31 done · 88% complete · 13/31 good or verified
 
 ### Navigation and lists
 
@@ -147,12 +147,12 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 0/9 done · 79% complete · 0/9 good or verified
+Rank 1 · P0 · 2/12 done · 84% complete · 2/12 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
-- [ ] **R174 · P0 · #2 · 80% · Needs testing** — Offer Continue with WhatsApp on first entry, prefill the current number when available and link with a phone-number code.
-  - Optional Android phone-number permission, editable international number and manual fallback. Simulated invalid and corrected numbers passed. Test on a SIM and a dual-SIM device.
+- [ ] **R174 · P0 · #2 · 95% · Needs testing** — Start linking on Continue with WhatsApp using the detected number when valid. Skip the extra Get code dialog and offer manual entry when needed.
+  - Detected and edited numbers, missing number, invalid input and delayed permission reply passed in the packaged UI with a simulated host. Verify detection and approval on a real SIM and dual-SIM phone.
 - [ ] **R175 · P0 · #3 · 75% · Needs testing** — Read actual individual chats, groups, older messages and live updates in the Genie Chat inbox.
   - Shared Go store requests full sync. Synthetic history, duplicate delivery, Unicode, paging and unlink passed. WhatsApp decides which history a linked device receives. Check real history completeness and group names.
 - [ ] **R176 · P1 · #6 · 65% · Needs testing** — Read media and send messages from Genie’s existing thread UI.
@@ -167,6 +167,12 @@ Rank 1 · P0 · 0/9 done · 79% complete · 0/9 good or verified
   - The linked Calls tab now uses the account’s contacts and private local outgoing history. Synthetic recent calls and group exclusion passed. Check actual call durations after linking.
 - [ ] **R181 · P1 · #9 · 86% · Needs testing** — Run the shared chat experience on a computer without sharing the account with the public website.
   - Loopback access checks and isolated macOS launch passed. A synthetic ten-second ring now keeps the local audio connection alive with silence. Capture reaches the local socket only after connection and is silent while muted. A real desktop test call is still needed.
+- [x] **R182 · P1 · #11 · 100% · Verified** — Show animated progress during linking. Cancel immediately to Check your number and allow a retry.
+  - The packaged page showed a rotating ring and progress bar. Cancel restored the editable number during discovery, pairing and approval. Late callbacks did not restart a cancelled attempt.
+- [ ] **R183 · P1 · #10 · 90% · Needs testing** — Listen for WhatsApp link notifications and open the inbox automatically as soon as WhatsApp confirms the connection.
+  - The shared engine requests a WhatsApp notification and watches linked-device events. Simulated approval, late subscription, expiry and cancellation passed. WhatsApp controls approval and any required code. Verify with a real device.
+- [x] **R184 · P1 · #12 · 100% · Verified** — Keep the Genie Chat label fixed across onboarding screens.
+  - The header is outside the animated content. Browser tests checked the same node, bounds and absence of header animation throughout setup, including keyboard changes.
 
 ## Floating actions and phone utilities
 
