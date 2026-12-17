@@ -415,10 +415,10 @@
             },
             {
               "id": "R174",
-              "request": "Keep the welcome screen focused on QR linking. Offer phone linking through More and as a secondary option after starting QR.",
+              "request": "Keep a single Continue with WhatsApp button on the welcome screen. Provide both linking methods through More on Android.",
               "progress": 100,
               "quality": "verified",
-              "note": "Replaces the earlier request to hide every phone option on QR pages. The packaged welcome screen has no direct phone button. More, waiting and retry keep it available. Phone lookup begins only after selection.",
+              "note": "The main Android action now discloses code copying and starts phone linking. QR remains available in More. The packaged test exercises both choices.",
               "priority": 1
             },
             {
@@ -503,10 +503,10 @@
             },
             {
               "id": "R185",
-              "request": "Use the QR link by default. Open Linked devices in WhatsApp directly on Android. Let desktop users scan the current QR.",
+              "request": "Open QR links directly in WhatsApp on Android when selected. Let desktop users scan the current QR by default.",
               "progress": 90,
               "quality": "test",
-              "note": "The phone opened Linked devices through the QR URL. WhatsApp asked to scan again on the same phone. Genie offers a switch to phone linking. The desktop host generated a QR. Live approval remains to test.",
+              "note": "The earlier QR-first Android flow showed a second scan prompt without issuing a code. QR is now an alternate method on phones. Desktop keeps the scannable QR. Real approval remains to test.",
               "priority": 0
             },
             {
@@ -536,10 +536,10 @@
             {
               "id": "R192",
               "request": "Copy a fresh phone code before opening WhatsApp on Android so it is ready to paste. Offer a manual retry.",
-              "progress": 90,
+              "progress": 83,
               "quality": "test",
-              "note": "The packaged UI requested one handoff with a synthetic code and recovered from clipboard failure. Android copies the current code as sensitive and checks ownership before cleanup. Verify pasting and expiry on a phone.",
-              "priority": 1
+              "note": "Reopened after build 38. Android now checks focus, confirms the sensitive clip belongs to this attempt and verifies all eight characters before launch. An unverified write leaves the code available for retry. Test paste on the physical phone.",
+              "priority": 0
             },
             {
               "id": "R193",
@@ -556,6 +556,14 @@
               "quality": "unrated",
               "note": "The current handoff opens WhatsApp and prepares the clipboard. WhatsApp controls the choice of linking method, pasting and approval. No supported direct input handoff was found in the integration.",
               "priority": 3
+            },
+            {
+              "id": "R195",
+              "request": "Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.",
+              "progress": 0,
+              "quality": "unrated",
+              "note": "Keep both cancellation destinations available so the owner can compare them.",
+              "priority": 1
             }
           ]
         }

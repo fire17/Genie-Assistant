@@ -96,8 +96,18 @@ final class WhatsApp {
     }
     // Only put a code issued for the active device on the clipboard. Never
     // accept clipboard contents from the page or read other apps' clip text.
-    private boolean copyLinkCode(String code){
-        if(!code.matches("[A-Z0-9]{8}"))return false;
+    private boolean ours(ClipDescription desc,String owner){
+        PersistableBundle extras=desc==null?null:desc.getExtras();
+        return extras!=null&&owner!=null&&owner.equals(extras.getString(CLIP_OWNER));
+    }
+    private void copyLinkCode(int id,int ticket,String code,Uri target,boolean onlyCopy,int retries){
+        if(destroyed||!visible||ticket!=handoff){error(id);return;}
+        // A SIM permission dialog can return before Android restores window focus.
+        if(!host.hasWindowFocus()){
+            if(retries>0)web.postDelayed(()->copyLinkCode(id,ticket,code,target,onlyCopy,retries-1),50);
+            else reply(id,"{\"error\":\"clipboard\"}");
+            return;
+        }
         try{
             ClipboardManager manager=host.getSystemService(ClipboardManager.class);
             ClipData clip=ClipData.newPlainText("Genie Chat",code);
@@ -109,8 +119,22 @@ final class WhatsApp {
             manager.setPrimaryClip(clip);
             clipOwner=owner;clipUntil=SystemClock.elapsedRealtime()+60000;
             web.postDelayed(()->{if(owner.equals(clipOwner))clearLinkClip();},60000);
-            return true;
-        }catch(RuntimeException unavailable){return false;}
+            // Confirm our own clip before leaving Genie. Never overwrite a newer copy.
+            web.postDelayed(()->{
+                if(destroyed||!visible||ticket!=handoff){error(id);return;}
+                boolean verified=false;
+                try{
+                    if(owner.equals(clipOwner)&&ours(manager.getPrimaryClipDescription(),owner)){
+                        ClipData saved=manager.getPrimaryClip();
+                        verified=saved!=null&&ours(saved.getDescription(),owner)&&saved.getItemCount()==1
+                            &&code.equals(String.valueOf(saved.getItemAt(0).getText()));
+                    }
+                }catch(RuntimeException ignored){}
+                if(!verified){reply(id,"{\"error\":\"clipboard\"}");return;}
+                if(onlyCopy)reply(id,"{\"copied\":true}");
+                else launchWhatsApp(id,ticket,target,false);
+            },80);
+        }catch(RuntimeException unavailable){reply(id,"{\"error\":\"clipboard\"}");}
     }
     private void clearLinkClip(){
         if(clipOwner==null)return;
@@ -118,9 +142,7 @@ final class WhatsApp {
         if(!visible||!host.hasWindowFocus())return;
         try{
             ClipboardManager manager=host.getSystemService(ClipboardManager.class);
-            ClipDescription desc=manager.getPrimaryClipDescription();
-            PersistableBundle extras=desc==null?null:desc.getExtras();
-            if(extras!=null&&clipOwner.equals(extras.getString(CLIP_OWNER)))manager.clearPrimaryClip();
+            if(ours(manager.getPrimaryClipDescription(),clipOwner))manager.clearPrimaryClip();
             clipOwner=null;
         }catch(RuntimeException ignored){}
     }
@@ -147,27 +169,29 @@ final class WhatsApp {
             host.runOnUiThread(()->{
                 if(destroyed||!visible||ticket!=handoff){error(id);return;}
                 if(target==null){reply(id,"{\"error\":\"expired\"}");return;}
-                if(!qr&&!copyLinkCode(pendingCode)){reply(id,"{\"error\":\"clipboard\"}");return;}
-                if(onlyCopy){reply(id,"{}");return;}
-                for(String pkg:PACKAGES){
-                    try{
-                        host.startActivity(new Intent(Intent.ACTION_VIEW,target).setPackage(pkg));
-                    }catch(RuntimeException ignored){
-                        // Some versions do not route the plain settings URL.
-                        if(qr)continue;
-                        try{
-                            Intent launch=host.getPackageManager().getLaunchIntentForPackage(pkg);
-                            if(launch==null)continue;
-                            host.startActivity(launch);
-                        }catch(RuntimeException unavailable){continue;}
-                    }
-                    reply(id,"{}");
-                    watchApproval(ticket,qr?"qr":"code");
-                    return;
-                }
-                reply(id,"{\"error\":\"unavailable\"}");
+                if(qr)launchWhatsApp(id,ticket,target,true);
+                else copyLinkCode(id,ticket,pendingCode,target,onlyCopy,24);
             });
         });
+    }
+    private void launchWhatsApp(int id,int ticket,Uri target,boolean qr){
+        for(String pkg:PACKAGES){
+            try{
+                host.startActivity(new Intent(Intent.ACTION_VIEW,target).setPackage(pkg));
+            }catch(RuntimeException ignored){
+                // Some versions do not route the plain settings URL.
+                if(qr)continue;
+                try{
+                    Intent launch=host.getPackageManager().getLaunchIntentForPackage(pkg);
+                    if(launch==null)continue;
+                    host.startActivity(launch);
+                }catch(RuntimeException unavailable){continue;}
+            }
+            reply(id,qr?"{}":"{\"copied\":true}");
+            watchApproval(ticket,qr?"qr":"code");
+            return;
+        }
+        reply(id,"{\"error\":\"unavailable\"}");
     }
     // Android can suspend the WebView while WhatsApp is on top. Keep listening
     // natively only for this handoff, independently of the page's visibility.
@@ -236,11 +260,12 @@ final class WhatsApp {
     private void run(int id,JSONObject r){
         String op=r.optString("op");
         if("dial".equals(op))dialing=true;
+        String watchedClip=clipOwner;
         tasks.execute(()->{
             String result=invoke(r.toString());
             host.runOnUiThread(()->{
                 if(destroyed){if(op.equals("dial"))hangup();return;}
-                if(clipOwner!=null&&(op.equals("watchPair")||op.equals("state"))){
+                if(watchedClip!=null&&watchedClip.equals(clipOwner)&&(op.equals("watchPair")||op.equals("state"))){
                     try{
                         JSONObject state=new JSONObject(result);
                         if(state.has("phase")&&!"code".equals(state.optString("phase")))clearLinkClip();
