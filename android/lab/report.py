@@ -24,6 +24,8 @@ def suggestions(check):
             steps.append(f'Inspect {view}.png, the keyboard, overlay window and resting line after Android Home.')
     if check.get('nativePanels') is False:
         steps.append('Inspect nativeCard, nativeInbox, chat and typing controls. Check for a missing panel binding or fallback.')
+    if check.get('nativeWheel') is False:
+        steps.append('Check the alarm digit tap target, both wheel bindings and the change between alarm.png and alarm-step.png.')
     if check.get('nativeDrag') is False:
         steps.append('Check the timer button swipe handoff and the return to the compact card.')
     if check.get('visualParity') is False:

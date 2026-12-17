@@ -32,6 +32,7 @@ function alarmWheel(count,initial,label,onChange){
  const wheel=node('div','awWheel');wheel.tabIndex=0;wheel.dir='ltr';
  wheel.setAttribute('role','spinbutton');wheel.setAttribute('aria-label',label);
  wheel.setAttribute('aria-valuemin','0');wheel.setAttribute('aria-valuemax',count-1);
+ const core=typeof genieCore!=='undefined'?genieCore:null;
  const step=55,wrap=value=>(value%count+count)%count;
  let pos=initial,selected=initial,drag=null,frame=0,tail=0,goal=null,keySeq='',keyAt=0;
  const cells=Array.from({length:7},()=>node('span','awDigit'));
@@ -40,10 +41,16 @@ function alarmWheel(count,initial,label,onChange){
  function render(p){
   pos=p;
   const center=Math.round(pos),index=wrap(center);
+  if(core)core.e.dial(pos-center);
   for(let i=-3;i<=3;i++){
    const delta=center+i-pos,r=Math.abs(delta),c=cells[((center+i)%7+7)%7];
    const text=pad(wrap(center+i));if(c.textContent!==text)c.textContent=text;
    c.classList.toggle('awCenter',i===0);
+   if(core){
+    const q=core.wheel,k=(i+3)*4;
+    c.style.transform='translate3d(0,'+q[k]+'px,0) scale('+q[k+1]+','+q[k+2]+')';
+    c.style.opacity=q[k+3];continue
+   }
    const angle=delta*.62;
    const y=step*Math.sin(angle)/.62;
    c.style.transform='translate3d(0,'+y+'px,0) scale('+(1-.41*Math.min(1,r))+','+Math.max(.05,Math.cos(angle)*(1-.29*Math.min(1,r)))+')';
@@ -54,16 +61,25 @@ function alarmWheel(count,initial,label,onChange){
  }
  function halt(){cancelAnimationFrame(frame);clearTimeout(tail);goal=null}
  function glide(to,v=0){
-  halt();goal=Math.round(to);
-  const from=pos,dist=goal-from,start=performance.now();
-  if(reduced.matches||Math.abs(dist)<.001){render(goal);goal=null;return}
-  // A fast flick coasts for over a second. A one-step correction settles quickly.
-  const duration=v?Math.min(1680,Math.max(230,Math.abs(dist/v)*4.3)):Math.min(390,155+Math.abs(dist)*38);
-  const power=v?4.3:3;
+  halt();
+  const from=pos,start=performance.now();
+  let duration,power;
+  if(core){
+   core.e.glide(pos,to,v,+!reduced.matches);
+   [goal,duration,power]=core.wheel
+  }else{
+   // Compatibility for restricted browsers without WebAssembly.
+   v=reduced.matches||Math.abs(v)<.003?0:Math.max(-.068,Math.min(.068,v));
+   goal=Math.round(to+v*335);
+   duration=v?Math.min(1680,Math.max(230,Math.abs((goal-pos)/v)*4.3)):Math.min(390,155+Math.abs(goal-pos)*38);
+   power=v?4.3:3
+  }
+  const dist=goal-from;
+  if(!duration||reduced.matches||Math.abs(dist)<.001){render(goal);goal=null;return}
   function tick(now){
    if(!wheel.isConnected||goal===null)return;
    const t=Math.max(0,Math.min(1,(now-start)/duration));
-   render(from+dist*(1-(1-t)**power));
+   render(from+dist*(core?core.e.genie_ease(t,power):1-(1-t)**power));
    if(t<1)frame=requestAnimationFrame(tick);else goal=null
   }
   frame=requestAnimationFrame(tick)
@@ -97,8 +113,7 @@ function alarmWheel(count,initial,label,onChange){
    glide(Math.round(pos)+(d.moving?0:Math.abs(offset)>.48?Math.sign(offset):0));return
   }
   const v=Math.max(-.068,Math.min(.068,d.v))*Math.max(0,1-(e.timeStamp-d.t)/100);
-  if(Math.abs(v)<.003||reduced.matches)return glide(pos);
-  glide(pos+v*335,v)
+  glide(pos,v)
  }
  wheel.onpointerup=wheel.onpointercancel=wheel.onlostpointercapture=finish;
  wheel.addEventListener('wheel',e=>{

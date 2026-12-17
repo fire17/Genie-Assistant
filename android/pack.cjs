@@ -7,6 +7,11 @@ function patch(a,b){
  if(!(typeof a==='string'?html.includes(a):a.test(html)))throw Error('Android integration hook missing '+a);
  html=html.replace(a,()=>b);
 }
+if(process.argv[3]){
+ // Preserve the native photo ID via the shared photos table.
+ const uri=(file,type)=>'data:image/'+type+';base64,'+fs.readFileSync(file).toString('base64');
+ patch(uri('src/chat/photos/sun.jpg','jpeg'),uri(process.argv[3],'png'));
+}
 patch('if(call?.speaker)call.speaker.gain.setTargetAtTime(v/100,call.ctx.currentTime,.025)',
  "if(call?.direct)GenieHost.volume(v/100);else if(call?.speaker)call.speaker.gain.setTargetAtTime(v/100,call.ctx.currentTime,.025)");
 patch('function save(){','function save(){nativePreset();');

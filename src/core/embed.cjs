@@ -9,6 +9,6 @@ module.exports=`const genieCore=(()=>{
   const bytes=Uint8Array.from(atob('${read('genie.wasm').toString('base64')}'),s=>s.charCodeAt(0));
   const e=new WebAssembly.Instance(new WebAssembly.Module(bytes),{env:Math}).exports;
   const keys=${JSON.stringify(keys)};
-  return {e,keys,p:new Float32Array(e.memory.buffer,e.start(),15+keys.length),q:new Float32Array(e.memory.buffer,e.buffer(),32768)}
+  return {e,keys,wheel:new Float32Array(e.memory.buffer,e.dial(0),28),p:new Float32Array(e.memory.buffer,e.start(),15+keys.length),q:new Float32Array(e.memory.buffer,e.buffer(),32768)}
  }catch{return null}
 })();\n`;

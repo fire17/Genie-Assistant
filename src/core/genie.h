@@ -20,6 +20,13 @@ typedef struct {
     double bell[GENIE_SEGMENTS+1], path[2][6][GENIE_SEGMENTS+1];
     int count;
 } Genie;
+/* A wheel uses unbounded cell coordinates. Hosts only wrap the labels.
+ * Plan is [target, milliseconds, easing exponent]. Each of seven projected
+ * cells has [translation, horizontal scale, vertical scale, opacity]. */
+enum { GENIE_DIAL_CELLS=7, GENIE_DIAL_FLOATS=4*GENIE_DIAL_CELLS };
+void genie_glide(float *out,double from,double target,double velocity,int motion);
+double genie_ease(double fraction,double power);
+void genie_dial(float *out,double fraction);
 void genie_init(Genie *g);
 int genie_draw(Genie *g);
 void genie_meter(float *state,double dt,double sample,double smoothing);

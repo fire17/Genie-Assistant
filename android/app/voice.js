@@ -60,6 +60,7 @@ window.deviceEvent=(type,data)=>{
    GenieHost.send('T',JSON.stringify({type:'health',open:!!s,user:+stage.dataset.user,ai:+stage.dataset.ai,
      panels:GenieHost.panelStats?JSON.parse(GenieHost.panelStats()):{},
      viewport:{width:innerWidth,height:innerHeight,typing:!!stage.deviceLayout?.typing,
+       clockFace:box('#opalFace[data-kind="alarm"] .opValue'),wheel:box('.awStudio:not([hidden]) .awWheel'),
        row:box('#contacts .contact'),avatar:box('#who .face'),input:box('#draft'),
        record:box('#record'),history:box('#history'),line:box('#stripe')}}));
    return

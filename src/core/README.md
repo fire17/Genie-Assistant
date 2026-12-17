@@ -11,3 +11,7 @@ Run `bash src/core/build.sh` with ANDROID_HOME pointing at an SDK containing a r
 - The chat, widgets and document editor still share their existing presentation code. New platform hosts can link this C API and use the same frame tests. The iOS host is pending.
 
 The test compares every output value for native C and WebAssembly. Its timing excludes drawing, network, audio and display presentation. A device trace is required to assess interaction latency.
+
+## Time pickers
+
+Alarm, timer and planner wheels use the same C projection, glide planner and easing in Android and WebAssembly. Pass the unwrapped cell position, target and release velocity in cells per millisecond to `genie_glide`. A zero velocity snaps to the requested cell. The host supplies the animation clock and reduced-motion preference, then passes the offset from the nearest cell to `genie_dial`. Projection writes seven rows in order. Each row holds its vertical offset in design units, X and Y scale, and opacity. Only labels wrap at the end of a cycle. The browser scratch buffer is independent of the voice render buffer.

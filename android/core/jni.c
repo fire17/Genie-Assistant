@@ -35,3 +35,20 @@ JNIEXPORT jint JNI(render)(JNIEnv *env,jclass cls,jobject data,jfloatArray out,
     if(count)(*env)->SetFloatArrayRegion(env,out,0,count,g->list);
     return count;
 }
+
+#define WHEEL(name) JNICALL Java_io_akeyo_genie_qa_PanelWheel_##name
+JNIEXPORT void WHEEL(project)(JNIEnv *env,jclass cls,jfloatArray dst,jdouble fraction){
+    float q[GENIE_DIAL_FLOATS];
+    if((*env)->GetArrayLength(env,dst)<GENIE_DIAL_FLOATS)return;
+    genie_dial(q,fraction);
+    (*env)->SetFloatArrayRegion(env,dst,0,GENIE_DIAL_FLOATS,q);
+}
+JNIEXPORT void WHEEL(plan)(JNIEnv *env,jclass cls,jfloatArray dst,jdouble pos,jdouble target,jdouble v,jboolean moving){
+    float q[3];
+    if((*env)->GetArrayLength(env,dst)<3||!isfinite(pos)||!isfinite(target)||!isfinite(v))return;
+    genie_glide(q,pos,target,v,moving);
+    (*env)->SetFloatArrayRegion(env,dst,0,3,q);
+}
+JNIEXPORT jfloat WHEEL(ease)(JNIEnv *env,jclass cls,jfloat fraction,jfloat power){
+    return (jfloat)genie_ease(fraction,power);
+}

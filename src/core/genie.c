@@ -258,7 +258,36 @@ int genie_compact(Genie *g,double width,double t,double user,double reply){
     }
     return g->count;
 }
+/* Both the browser and native wheels use cells/ms, including at midnight.
+ * Keep snap targets consistent with Math.round for negative half steps. */
+void genie_glide(float *out,double from,double target,double velocity,int motion){
+    double v=motion?max(-.068,min(.068,velocity)):0;
+    if(v>-.003 && v<.003)v=0;
+    double goal=target+v*335+.5;
+    int cell=(int)goal;
+    if(cell>goal)cell--;
+    double distance=max(from-cell,cell-from);
+    out[0]=cell;
+    out[1]=!motion||distance<.001?0:v?
+        min(1680,max(230,distance/max(v,-v)*4.3)):min(390,155+distance*38);
+    out[2]=v?4.3:3;
+}
+double genie_ease(double fraction,double power){
+    return 1-pow(1-unit(fraction),power);
+}
+void genie_dial(float *out,double fraction){
+    for(int i=-3;i<=3;i++){
+        double delta=i-fraction,r=max(delta,-delta),angle=delta*.62;
+        *out++=55*sin(angle)/.62;
+        *out++=1-.41*min(1,r);
+        *out++=max(.05,cos(angle)*(1-.29*min(1,r)));
+        *out++=max(0,1-.64*r);
+    }
+}
 #ifdef __wasm__
+static float wheel[GENIE_DIAL_FLOATS];
+int dial(double fraction){genie_dial(wheel,fraction);return (int)wheel;}
+void glide(double from,double target,double velocity,int motion){genie_glide(wheel,from,target,velocity,motion);}
 static Genie state;
 int start(void){genie_init(&state);return (int)state.p;}
 int buffer(void){return (int)state.list;}

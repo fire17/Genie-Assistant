@@ -25,6 +25,13 @@ int main(void){
         emit(genie_draw(&g));
     }
     emit(genie_compact(&g,347,2,.7,.3));
+    for(int i=-8;i<=8;i++){
+        genie_glide(g.list,1.5,1.5,i*.01,1);emit(3);
+        for(int j=-6;j<=6;j++){
+            genie_dial(g.list,j/12.);emit(GENIE_DIAL_FLOATS);
+            g.list[0]=genie_ease((j+6)/12.,4.3);emit(1);
+        }
+    }
     clock_t start=clock();
     for(int j=0;j<1000;j++){
         g.p[G_MOTION]=j/60.;

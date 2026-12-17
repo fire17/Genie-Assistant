@@ -6,7 +6,7 @@ import android.graphics.*;
 import android.os.Bundle;
 import android.view.*;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.view.animation.DecelerateInterpolator;
+
 import java.util.function.IntConsumer;
 import org.json.*;
 
@@ -15,7 +15,14 @@ final class PanelWheel extends View {
     private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
     private final IntConsumer change;
     private final int count,color;
-    private final float step;
+    private static native void plan(float[] out,double from,double target,double velocity,boolean motion);
+    private static native float ease(float fraction,float power);
+    private static native void project(float[] out,double fraction);
+    private final float[] cells=new float[28];
+    private final float step,scale;
+    private final Paint fade=new Paint();
+    private boolean braking;
+    private int pending;
     private final String[] digits;
     private float pos,origin,down;
     private int last;
@@ -24,11 +31,15 @@ final class PanelWheel extends View {
     private boolean dragging;
     PanelWheel(Context context,PanelInk art,JSONObject o,float scale,IntConsumer change)throws JSONException{
         super(context);this.change=change;
+        if(!NativeLine.supported)throw new JSONException("Missing wheel core");
+        this.scale=scale;
         step=55*scale;count=o.getInt("count");last=o.getInt("value");pos=last;
         digits=new String[count];
         for(int i=0;i<count;i++)digits[i]=i<10?"0"+i:Integer.toString(i);
         color=o.getInt("color");
         ink.setTextSize((float)o.getDouble("size")*scale);
+        ink.setLetterSpacing((float)(o.optDouble("spacing",0)/o.getDouble("size")));
+        ink.setFontFeatureSettings("tnum");
         ink.setTypeface(art.font(o.getInt("weight")));ink.setTextAlign(Paint.Align.CENTER);
         setFocusable(true);setContentDescription(o.getString("label"));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -37,35 +48,55 @@ final class PanelWheel extends View {
     private void update(float p){
         pos=p;int v=wrap(Math.round(p));
         if(v!=last){
-            last=v;change.accept(v);
+            last=v;pending++;change.accept(v);
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         }
         invalidate();
     }
-    void sync(int value){if(velocity==null&&(animator==null||!animator.isRunning())){last=value;pos=value;invalidate();}}
-    private void settle(float goal){
+    int pending(){return pending;}
+    void sync(int value,int ack){
+        if(ack<pending||velocity!=null||animator!=null&&animator.isRunning())return;
+        pending=ack;
+        if(last!=value){last=value;pos=value;invalidate();}
+    }
+    private void settle(float target){settle(target,0);}
+    private void settle(float target,float speed){
         if(animator!=null)animator.cancel();
-        animator=ValueAnimator.ofFloat(pos,Math.round(goal));
-        animator.setDuration(Math.min(1000,155+Math.round(125*Math.sqrt(Math.abs(goal-pos)))));
-        animator.setInterpolator(new DecelerateInterpolator(1.6f));
+        plan(cells,pos,target,speed,ValueAnimator.areAnimatorsEnabled());
+        float end=cells[0],power=cells[2];
+        if(cells[1]==0){update(end);return;}
+        animator=ValueAnimator.ofFloat(pos,end);
+        animator.setDuration(Math.round(cells[1]));
+        animator.setInterpolator(t->ease(t,power));
         animator.addUpdateListener(a->update((float)a.getAnimatedValue()));
         animator.start();
     }
+    @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){
+        super.onSizeChanged(w,h,oldw,oldh);
+        if(h<=0)return;
+        fade.setShader(new LinearGradient(0,0,0,h,
+            new int[]{0,Color.BLACK,Color.BLACK,0},new float[]{0,.25f,.75f,1},Shader.TileMode.CLAMP));
+        fade.setBlendMode(BlendMode.DST_IN);
+    }
     @Override protected void onDraw(Canvas canvas){
         int center=Math.round(pos);
-        for(int i=-2;i<=2;i++){
-            float delta=center+i-pos,r=Math.abs(delta),angle=delta*.62f;
-            if(r>=1.57)continue;
-            float y=(float)(step*Math.sin(angle)/.62);
-            ink.setColor(color);ink.setAlpha(Math.max(0,Math.round(Color.alpha(color)*(1-.64f*r))));
-            canvas.save();canvas.translate(getWidth()/2f,getHeight()/2f+y);
-            canvas.scale(1-.41f*Math.min(1,r),Math.max(.05f,(float)Math.cos(angle)*(1-.29f*Math.min(1,r))));
+        project(cells,pos-center);
+        int save=canvas.saveLayer(0,0,getWidth(),getHeight(),null);
+        for(int i=-3;i<=3;i++){
+            int j=(i+3)*4;
+            if(cells[j+3]<=0)continue;
+            ink.setColor(color);ink.setAlpha(Math.round(Color.alpha(color)*cells[j+3]));
+            canvas.save();canvas.translate(getWidth()/2f,getHeight()/2f+cells[j]*scale);
+            canvas.scale(cells[j+1],cells[j+2]);
             canvas.drawText(digits[wrap(center+i)],0,-(ink.ascent()+ink.descent())/2,ink);canvas.restore();
         }
+        canvas.drawRect(0,0,getWidth(),getHeight(),fade);
+        canvas.restoreToCount(save);
     }
     @Override public boolean onTouchEvent(MotionEvent e){
         if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
-            if(animator!=null)animator.cancel();
+            braking=animator!=null&&animator.isRunning();
+            if(braking)animator.cancel();
             down=e.getY();origin=pos;dragging=false;
             if(velocity!=null)velocity.recycle();
             velocity=VelocityTracker.obtain();getParent().requestDisallowInterceptTouchEvent(true);
@@ -74,14 +105,19 @@ final class PanelWheel extends View {
         velocity.addMovement(e);
         float d=down-e.getY();
         if(e.getActionMasked()==MotionEvent.ACTION_MOVE){
-            if(Math.abs(d)>ViewConfiguration.get(getContext()).getScaledTouchSlop())dragging=true;
+            if(Math.abs(d)>=3*scale)dragging=true;
             if(dragging)update(origin+d/step);
         }
         if(e.getActionMasked()==MotionEvent.ACTION_UP||e.getActionMasked()==MotionEvent.ACTION_CANCEL){
             velocity.computeCurrentVelocity(1000);
-            float more=dragging?Math.max(-18,Math.min(18,-velocity.getYVelocity()*.18f/step)):(down-getHeight()/2f)/step;
+            float speed=-velocity.getYVelocity()/(step*1000);
             velocity.recycle();velocity=null;
-            settle(e.getActionMasked()==MotionEvent.ACTION_CANCEL?pos:pos+more);
+            if(e.getActionMasked()==MotionEvent.ACTION_CANCEL)settle(pos);
+            else if(dragging)settle(pos,speed);
+            else{
+                float offset=(down-getHeight()/2f)/step;
+                settle(Math.round(pos)+(!braking&&Math.abs(offset)>.48f?Math.signum(offset):0));
+            }
         }
         return true;
     }

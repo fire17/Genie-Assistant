@@ -13,7 +13,20 @@ async function check(browser,html,width,height,dir){
    overlayAllowed:()=>true,homeAccess:()=>true,linkState:()=>'online',shareHealth(){},linkHealth(){},sharingHealth:()=>false,
    listen(){},directTap:()=>false,send(t){if(t==='E')window.ends=(window.ends||0)+1},
    drafts:()=>window.savedDrafts||'[]',keepDrafts:s=>window.savedDrafts=s,panelArt(){},clearPanels(){window.failed=true},
-   panels(s){window.sceneCount=(window.sceneCount||0)+1;window.last=JSON.parse(s);return true}
+   panels(s){
+    const m=JSON.parse(s),before=window.last;
+    if(m.base&&m.base!==before?.rev)throw Error('Stale delta');
+    window.sceneCount=(window.sceneCount||0)+1;
+    window.wire=m;
+    const layers=m.layers.map(layer=>{
+     if(typeof layer!=='number')return layer;
+     const cached=before?.layers.find(l=>l.id===layer);
+     if(!cached||!m.base)throw Error('Unknown layer');
+     return cached
+    });
+    window.last={rev:m.rev,layers};
+    return true
+   }
   };
   window.ui=kind=>window.last?.layers.find(l=>l.kind===kind);
  });
@@ -45,15 +58,22 @@ async function check(browser,html,width,height,dir){
   await match('widget','#utilityHost');
   await p.mouse.click(width*.45,60);await p.waitForTimeout(500);
   await app({type:'phone_action',id:'alarm',args:{kind:'alarm',time:'07:30',text:'Set an alarm for 7:30'}});
-  await match('card','#opalFace');await p.click('.upGrip',{force:true});
+  await match('card','#opalFace');
+  if(dir==='rtl')await tap('card','עריכת השעון');
+  else await p.click('.upGrip',{force:true});
   await match('widget','#utilityHost');
-  await p.locator('#utilities .awPlus').first().click();
+  if(dir==='ltr')await p.locator('#utilities .awPlus').first().click();
+  else assert(await p.locator('#utilities .awWheel').first().isVisible(),'Clock tap must go straight to editing');
   await p.waitForFunction(()=>last.layers.some(l=>l.dials.length>=2));
   await p.evaluate(()=>{
    const wheel=last.layers.flatMap(l=>l.dials)[0];
-   panelClient.action(wheel.id,'dial',8)
+   panelClient.action(wheel.id,'dial',8,2);
+   panelClient.action(wheel.id,'dial',3,1)
   });
   await p.waitForFunction(()=>last.layers.flatMap(l=>l.dials)[0]?.value===8);
+  const wheel=await p.evaluate(()=>last.layers.flatMap(l=>l.dials)[0]);
+  assert.equal(wheel.v,2);
+  assert(wheel.spacing<0);
   await p.mouse.click(width*.45,60);await p.waitForTimeout(580);
   await app({type:'open_messages'});
   await match('contacts','#contacts');await match('search','#searchBox');
@@ -78,6 +98,32 @@ async function check(browser,html,width,height,dir){
   });
   assert.deepEqual(seen.true,[true,'1']);assert.deepEqual(seen.false,[true,'0']);
   assert.equal(seen.duplicate,0,'unchanged redraws must not cross the bridge');
+  // A keypress must not remeasure, reserialize or rebind the full room.
+  const costs=await p.evaluate(async()=>{
+   const key=ui('draft').edit[0].id,history=ui('history'),lines=document.querySelector('#history');
+   const measure=Range.prototype.getClientRects;
+   let reads=0;
+   Range.prototype.getClientRects=function(){
+    if(lines.contains(this.startContainer))reads++;
+    return measure.call(this)
+   };
+   const next=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+   try{
+    panelClient.input(key,'h',1,1,1);await next();
+    panelClient.input(key,'he',2,2,2);await next();
+    const cost={reads,retained:history===ui('history'),wire:JSON.stringify(wire).length,full:JSON.stringify(last).length};
+    const caption=lines.querySelector('.caption'),original=caption.textContent;
+    caption.textContent='Changed · בדיקה';await next();
+    cost.updated=ui('history')?.paint.some(t=>t.value==='Changed · בדיקה');
+    caption.textContent=original;await next();
+    panelClient.refresh();await next();
+    cost.reset=wire.base===0&&wire.layers.every(l=>typeof l==='object');
+    return cost
+   }finally{Range.prototype.getClientRects=measure}
+  });
+  console.log('Draft scene',width,costs);
+  assert(costs.retained&&costs.updated&&costs.reset&&costs.wire<costs.full*.15);
+  assert.equal(costs.reads,0);
   const sample='ניפגש ב-7? Yes ☕';
   await p.evaluate(text=>{
    const key=ui('draft').edit[0].id;

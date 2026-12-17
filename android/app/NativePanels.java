@@ -25,6 +25,10 @@ final class NativePanels extends FrameLayout {
     private volatile String geometry="{}";
     private final Object lock=new Object();
     private JSONObject queued;
+    // The bridge thread resolves references before coalescing UI frames.
+    // A skipped intermediate frame can never drop a layer update.
+    private SparseArray<JSONObject> accepted=new SparseArray<>();
+    private int acceptedRevision;
     NativePanels(Context ctx,WebView view){
         super(ctx);web=view;art=new PanelInk(ctx);
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
@@ -94,6 +98,23 @@ final class NativePanels extends FrameLayout {
         try{
             JSONObject scene=new JSONObject(raw);
             synchronized(lock){
+                int rev=scene.getInt("rev"),base=scene.getInt("base");
+                if(rev<=acceptedRevision||base!=0&&base!=acceptedRevision)return false;
+                JSONArray layers=scene.getJSONArray("layers");
+                SparseArray<JSONObject> next=new SparseArray<>();
+                for(int i=0;i<layers.length();i++){
+                    JSONObject spec=layers.optJSONObject(i);
+                    if(spec==null){
+                        if(base==0)return false;
+                        spec=accepted.get(layers.getInt(i));
+                        if(spec==null)return false;
+                        layers.put(i,spec);
+                    }
+                    int key=spec.getInt("id");
+                    if(next.get(key)!=null)return false;
+                    next.put(key,spec);
+                }
+                accepted=next;acceptedRevision=rev;
                 if(queued==null)post(this::commitFrame);
                 queued=scene;
             }
@@ -121,14 +142,14 @@ final class NativePanels extends FrameLayout {
         if(focused instanceof PanelEdit)((PanelEdit)focused).publish(false);
     }
     void abandon(){
-        synchronized(lock){queued=null;}
+        synchronized(lock){queued=null;accepted.clear();}
         clear();
     }
     void clear(){
         for(Layer layer:active.values())removeView(layer.outer);
         active.clear();status="{}";
     }
-    void destroy(){finishPointer();destroyed=true;clear();removeAllViews();}
+    void destroy(){finishPointer();destroyed=true;abandon();removeAllViews();}
     private boolean reference;
     private volatile int referenceFrame;
     private int request;
@@ -180,10 +201,14 @@ final class NativePanels extends FrameLayout {
             if("card".equals(spec.optString("kind")))cardKey=id;
             obsolete.remove(id);
             Layer l=active.get(id);
+            if(l!=null&&(l.scroll!=null)!=(spec.getDouble("content")>0)){
+                removeView(l.outer);l=null;
+            }
             if(l==null){
                 l=new Layer(spec);active.put(id,l);addView(l.outer);
             }
-            l.bind(spec);l.outer.setAlpha(reference?0:1);
+            if(l.bound!=spec){l.bind(spec);l.bound=spec;}
+            l.outer.setAlpha(reference?0:1);
             if(l.scroll!=null)scrollCount++;
             counts.put(spec.getString("kind"),true);
             editCount+=l.fields.size();wheelCount+=l.wheels.size();
@@ -191,9 +216,13 @@ final class NativePanels extends FrameLayout {
         }
         for(int id:obsolete)removeView(active.remove(id).outer);
         // Layers may become available after an SVG finishes decoding.
+        // Once a layer is out of order, move its entire suffix. Moving
+        // just a mismatched view can strand Compose underneath the inbox.
+        boolean reorder=false;
         for(int i=0;i<layers.length();i++){
             View v=active.get(layers.getJSONObject(i).getInt("id")).outer;
-            if(indexOfChild(v)!=i+1)v.bringToFront();
+            if(indexOfChild(v)!=i+1)reorder=true;
+            if(reorder)v.bringToFront();
         }
         status=counts.put("scrolls",scrollCount).put("inputs",editCount).put("buttons",tapCount).put("wheels",wheelCount).toString();
     }
@@ -205,17 +234,18 @@ final class NativePanels extends FrameLayout {
         final SparseArray<PanelEdit> fields=new SparseArray<>();
         final SparseArray<PanelWheel> wheels=new SparseArray<>();
         final ArrayList<View> buttons=new ArrayList<>();
-        private String signature="",hits="";
+        private String signature="";
         private int top=-1;
         private View artwork;
         private int primitives;
+        private JSONObject bound;
         Layer(JSONObject spec)throws JSONException{
             key=spec.getInt("id");content=new FrameLayout(getContext());
             if(spec.getDouble("content")>0){
                 scroll=new ScrollView(getContext());scroll.setVerticalScrollBarEnabled(false);
                 scroll.setDescendantFocusability(FOCUS_BEFORE_DESCENDANTS);
                 scroll.setFillViewport(true);scroll.setClipToPadding(true);
-                scroll.setVerticalFadingEdgeEnabled(true);
+                scroll.setVerticalFadingEdgeEnabled(!"history".equals(spec.optString("kind")));
                 scroll.setFadingEdgeLength(Math.round(12*scale));
                 scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{
                     top=y;event(key,"scroll",y/scale);
@@ -253,21 +283,31 @@ final class NativePanels extends FrameLayout {
                 signature=sig;if(artwork!=null)content.removeView(artwork);
                 artwork=art.content(getContext(),display,scale);content.addView(artwork,0,new LayoutParams(-1,inkHeight));
             }
-            String actions=taps.toString();
-            if(!hits.equals(actions)){
-                hits=actions;for(View v:buttons)content.removeView(v);buttons.clear();
-                for(int j=0;j<taps.length();j++){
-                    JSONObject t=taps.getJSONObject(j);
+            // A countdown changes the accessible label every second. Keep
+            // the same hit surface and ripple throughout a press or drag.
+            boolean rebuild=taps.length()!=buttons.size();
+            for(int j=0;!rebuild&&j<taps.length();j++)
+                rebuild=!buttons.get(j).getTag().equals(taps.getJSONObject(j).getInt("id"));
+            if(rebuild){
+                for(View v:buttons)content.removeView(v);
+                buttons.clear();
+            }
+            for(int j=0;j<taps.length();j++){
+                JSONObject t=taps.getJSONObject(j);
+                if(rebuild){
                     int id=t.getInt("id");
                     Button b=new Button(getContext(),null,0);
                     b.setMinimumWidth(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setStateListAnimator(null);
-                    b.setContentDescription(t.optString("label"));
                     GradientDrawable mask=new GradientDrawable();mask.setColor(Color.WHITE);mask.setCornerRadius(18*scale);
                     b.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x36aeffff),null,mask));
-                    if(!t.isNull("checked"))b.setSelected(t.optBoolean("checked"));
-                    b.setOnClickListener(v->event(id,"tap",0));
-                    buttons.add(b);content.addView(b,place(PanelInk.rect(t.getJSONArray("b"))));
+                    b.setTag(id);b.setOnClickListener(v->event(id,"tap",0));
+                    buttons.add(b);content.addView(b,1+j);
                 }
+                View button=buttons.get(j);
+                String label=t.optString("label");
+                if(!label.equals(button.getContentDescription()))button.setContentDescription(label);
+                button.setSelected(t.optBoolean("checked",false));
+                position(button,t);
             }
             JSONArray a=spec.getJSONArray("edit");
             for(int j=fields.size()-1;j>=0;j--)if(!has(a,fields.keyAt(j))){content.removeView(fields.valueAt(j));fields.removeAt(j);}
@@ -275,7 +315,7 @@ final class NativePanels extends FrameLayout {
                 JSONObject o=a.getJSONObject(j);int id=o.getInt("id");
                 PanelEdit field=fields.get(id);
                 if(field==null){field=new PanelEdit(getContext(),NativePanels.this,o,scale);fields.put(id,field);content.addView(field);}
-                field.setLayoutParams(place(PanelInk.rect(o.getJSONArray("b"))));field.sync(o);
+                position(field,o);field.sync(o);
             }
             JSONArray dials=spec.getJSONArray("dials");
             for(int j=wheels.size()-1;j>=0;j--)if(!has(dials,wheels.keyAt(j))){content.removeView(wheels.valueAt(j));wheels.removeAt(j);}
@@ -283,11 +323,20 @@ final class NativePanels extends FrameLayout {
                 JSONObject o=dials.getJSONObject(j);int id=o.getInt("id");
                 PanelWheel wheel=wheels.get(id);
                 if(wheel==null){
-                    wheel=new PanelWheel(getContext(),art,o,scale,value->event(id,"dial",value));
+                    wheel=new PanelWheel(getContext(),art,o,scale,value->{
+                        PanelWheel current=wheels.get(id);
+                        if(!destroyed&&current!=null)web.evaluateJavascript("window.panelClient?.action("+id+",'dial',"+value+","+current.pending()+")",null);
+                    });
                     wheels.put(id,wheel);content.addView(wheel);
                 }
-                wheel.setLayoutParams(place(PanelInk.rect(o.getJSONArray("b"))));wheel.sync(o.getInt("value"));
+                position(wheel,o);wheel.sync(o.getInt("value"),o.optInt("v"));
             }
+        }
+        void position(View view,JSONObject data)throws JSONException{
+            LayoutParams next=place(PanelInk.rect(data.getJSONArray("b")));
+            LayoutParams old=(LayoutParams)view.getLayoutParams();
+            if(old.width!=next.width||old.height!=next.height||old.leftMargin!=next.leftMargin||old.topMargin!=next.topMargin)
+                view.setLayoutParams(next);
         }
         boolean has(JSONArray a,int id)throws JSONException{
             for(int j=0;j<a.length();j++)if(a.getJSONObject(j).getInt("id")==id)return true;

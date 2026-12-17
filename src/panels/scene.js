@@ -1,8 +1,14 @@
 // Platform-neutral display records. Read layout only on a data/layout change.
 // A client receives logical coordinates at 390 units, never screen captures.
 function geniePanels(host){
+ // The clock face and the rest of its button have different destinations.
+ // Preserve the clicked descendant for the shared delegated handler.
+ const alarmTime='#opalFace[data-kind="alarm"] .opPrimary > .opValue';
  const ids=new WeakMap(),images=new Map(),edits=new WeakMap(),painted=new Map();
- let reference=false,previous='',targets=new Map(),seq=0,version=0,raf=0,disabled=false,settling=0;
+ // IDs in a delta refer only to the preceding accepted scene. Hold at
+ // most one measured conversation, and discard it as soon as it changes.
+ let previous=new Map(),historyCache=null;
+ let reference=false,targets=new Map(),seq=0,version=0,raf=0,disabled=false,settling=0;
  const id=el=>{if(!ids.has(el))ids.set(el,++seq);return ids.get(el)};
  const round=n=>Math.round(n*100)/100;
  const px=x=>parseFloat(x)||0;
@@ -19,7 +25,7 @@ function geniePanels(host){
   for(const [e,v] of next)if(painted.get(e)!==v){if(!reference)e.setAttribute('data-platform-paint',v);painted.set(e,v)}
  }
  function fallback(){
-  disabled=true;expose(new Map());targets.clear();host.clear()
+  disabled=true;expose(new Map());targets.clear();previous.clear();historyCache=null;host.clear()
  }
  // Rasterise individual bundled SVG icons once. Never transmit a screenshot,
  // an attachment, an account ID or the contents of a hidden field.
@@ -86,6 +92,7 @@ function geniePanels(host){
  }
  function publish(){
   const next=new Map(),nodes=new Map(),layers=[],scale=390/innerWidth;
+  let measured=null;
   const frame=el=>el.getBoundingClientRect();
   const bind=e=>{nodes.set(id(e),e);return id(e)};
   const visible=e=>e&&e.isConnected&&!e.closest('[hidden],[inert]')&&e.getClientRects().length&&style(e).visibility==='visible';
@@ -97,6 +104,16 @@ function geniePanels(host){
    const box=b=>[(b.x-r.x)*scale,(b.y-r.y)*scale+s,b.width*scale,b.height*scale].map(round);
    const layer={id:bind(root),kind,b:bounds,content:scroll?Math.max(root.scrollHeight,bounds[3]):0,
     top:round(s),paint:[],taps:[],edit:[],dials:[]};
+   // Typing and selection updates usually leave the scroll surface intact.
+   // Do not force style/range measurement for every message on each key.
+   const key=kind==='history'?JSON.stringify([layer.id,bounds,layer.content,stage.dir,innerWidth]):null;
+   if(key&&key===historyCache?.key){
+    measured=historyCache;
+    for(const [k,el] of measured.targets)nodes.set(k,el);
+    const spec=measured.layer;
+    layers.push(layer.top===spec.top?spec:{...spec,top:layer.top});
+    next.set(root,'all');return
+   }
    let ready=true,steps=0;
    const add=(k,b,other)=>layer.paint.push({k,b,...other});
    function visit(e,opacity=1){
@@ -121,7 +138,7 @@ function geniePanels(host){
     if(e.classList.contains('awWheel')&&e.setNativeValue){
      const digit=style(e.querySelector('.awCenter')||e.firstElementChild);
      layer.dials.push({id:bind(e),b,label:e.getAttribute('aria-label'),size:px(digit.fontSize),weight:+digit.fontWeight,
-      color:rgb(digit.color),count:+e.getAttribute('aria-valuemax')+1,value:+e.getAttribute('aria-valuenow')});
+      color:rgb(digit.color),spacing:px(digit.letterSpacing),v:edits.get(e)?.v||0,count:+e.getAttribute('aria-valuemax')+1,value:+e.getAttribute('aria-valuenow')});
      return
     }
     if(e instanceof SVGElement||e.tagName==='IMG'){
@@ -138,8 +155,11 @@ function geniePanels(host){
      if(color||gradient||stroke)add('box',b,{color,gradient,radii,stroke:stroke?alpha(stroke):0});
      if(e.matches('.contact:not(:last-child)')){
       const d=getComputedStyle(e,'::after');
-      add('box',[b[0]+px(d.left),b[1]+b[3]-1,b[2]-px(d.left)-px(d.right),1],{color:0x1ae5edff,gradient:fill(d)})
+      add('box',[b[0]+px(d.left),b[1]+b[3]-1,b[2]-px(d.left)-px(d.right),1],{color:alpha(d.backgroundColor),gradient:fill(d)})
      }
+    }
+    if(e.matches(alarmTime)&&b[2]&&b[3]){
+     layer.taps.push({id:bind(e),b,label:'עריכת השעון '+e.textContent})
     }
     const interactive=e.matches('button,a[href],[role=button],.bubble,[role=switch]')&&
       !e.disabled&&c.pointerEvents!=='none'&&b[2]&&b[3];
@@ -173,6 +193,7 @@ function geniePanels(host){
    visit(root);
    if(!ready)return;
    if(full&&scroll&&layer.paint.length===0)return;
+   if(key)measured={key,layer,targets:layer.taps.map(t=>[t.id,nodes.get(t.id)])};
    layers.push(layer);next.set(root,full?'all':'ink');
   }
   const hidden=id=>!by(id)||by(id).hidden;
@@ -231,14 +252,25 @@ function geniePanels(host){
      by('history').querySelector('img[src^="data:"]')&&[...images.values()].some(x=>x===null)){
     layers.length=0;nodes.clear();next.clear()
   }
-  if(!layers.length&&!targets.size)return;
-  const body=JSON.stringify(layers);
-  if(body===previous)return;
-  previous=body;
-  const raw='{"rev":'+(++version)+',"layers":'+body+'}';
+  historyCache=next.has(by('history'))?measured:null;
+  if(!layers.length&&!previous.size)return;
+  // Reused layers cost one numeric ID. Still transmit order/removals and
+  // enforce the original budget on the complete, reconstructed scene.
+  const records=new Map(),order=previous.keys(),parts=[];
+  let changed=layers.length!==previous.size,length=0;
+  for(const layer of layers){
+   const prior=previous.get(layer.id);
+   const wire=prior?.layer===layer?prior.wire:JSON.stringify(layer);
+   const same=wire===prior?.wire;
+   if(layer.id!==order.next().value||!same)changed=true;
+   parts.push(same?String(layer.id):wire);length+=wire.length+1;
+   records.set(layer.id,{layer,wire})
+  }
+  if(!changed)return;
+  const raw='{"rev":'+(version+1)+',"base":'+(previous.size?version:0)+',"layers":['+parts.join(',')+']}';
   expose(next);
-  if(raw.length>768000||host.show(raw)===false){fallback();return}
-  targets=nodes
+  if(length>767940||host.show(raw)===false){fallback();return}
+  version++;previous=records;targets=nodes
  }
  function input(key,value,rev,start,end,commit=false){
   const e=targets.get(key);
@@ -254,15 +286,18 @@ function geniePanels(host){
   if(commit)e.form?.requestSubmit();
   schedule()
  }
- function action(key,type,value){
+ function action(key,type,value,rev=0){
   const el=targets.get(key);
   if(!el?.isConnected||el.closest('[inert],[hidden]')||el.disabled)return;
   if(type==='scroll'){
    if(Math.abs(el.scrollTop-value)>1)el.scrollTop=value;
    return
   }
-  if(type==='dial'&&el.setNativeValue)el.setNativeValue(value);
-  else if(type==='tap'&&el.matches('button,a[href],[role=button],.bubble,[role=switch]'))el.click();
+  if(type==='dial'&&el.setNativeValue){
+   if(rev<(edits.get(el)?.v||0))return;
+   edits.set(el,{v:rev});el.setNativeValue(value)
+  }
+  else if(type==='tap'&&el.matches('button,a[href],[role=button],.bubble,[role=switch],'+alarmTime)&&!el.closest('button:disabled'))el.click();
   else if(type==='blur')el.dispatchEvent(new Event('change',{bubbles:true}));
   schedule()
  }
@@ -275,8 +310,10 @@ function geniePanels(host){
   let dirty=false;
   for(const m of records){
    if(m.attributeName==='data-platform-paint')continue;
+   if(m.target===glass||m.target===by('room')||by('history')?.contains(m.target))historyCache=null;
    if(m.target===stage){
     if(!['class','data-setup','data-ime','dir','data-compact'].includes(m.attributeName))continue;
+    historyCache=null;
     if(m.attributeName==='class'&&m.oldValue?.includes('in-chat')!==stage.classList.contains('in-chat')){settle(365);return}
    }
    if(m.target===glass&&m.attributeName==='class'&&m.oldValue?.includes('thread')!==glass.classList.contains('thread')){settle(250);return}
@@ -291,11 +328,17 @@ function geniePanels(host){
   if(el)observer.observe(el,{attributes:true,childList:true,characterData:true,subtree:true,attributeOldValue:true,
    attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow']})
  }
- stage.addEventListener('deviceviewport',schedule);
+ function remeasure(){historyCache=null;schedule()}
+ stage.addEventListener('deviceviewport',remeasure);
+ by('history')?.addEventListener('load',remeasure,true);
+ document.fonts.addEventListener('loadingdone',remeasure);
  stage.addEventListener('scroll',e=>{if(!['contacts','history'].includes(e.target.id))schedule()},true);
- for(const type of ['input','change','focusin','focusout','transitionend','animationend'])stage.addEventListener(type,schedule,true);
+ for(const type of ['input','change','focusin','focusout','transitionend','animationend'])stage.addEventListener(type,e=>{
+  if(by('history')?.contains(e.target))historyCache=null;
+  schedule()
+ },true);
  document.addEventListener('visibilitychange',schedule);
- document.fonts.ready.then(schedule);
+ document.fonts.ready.then(remeasure);
  return {action,input,fallback,reference(enabled){
   reference=enabled;
   for(const [e,kind] of painted){
@@ -303,5 +346,5 @@ function geniePanels(host){
    else e.setAttribute('data-platform-paint',kind)
   }
   return [...painted.keys()].every(e=>!enabled||!e.hasAttribute('data-platform-paint')&&(!e.matches('#history,#contacts')||Number(style(e).opacity)>.9))
- },refresh(){previous='';schedule()}}
+ },refresh(){previous.clear();remeasure()}}
 }

@@ -14,3 +14,9 @@ The adapter does not send screenshots to the native painter. It transfers text r
 ## Regression checks
 
 Run `node android/test-panels.cjs` with Playwright Core and Chrome to exercise bindings, both layout directions, keyboard resizing, wheel changes, contact search, stale edits and a synthetic send. The Android device lab checks actual controls on a disposable emulator and compares native and browser paint using the same data. Its numerical thresholds detect regressions. Exact equality is tracked separately. Inspect both images for any changed regions. A future native iOS host needs equivalent rendering and its own matched-device comparisons.
+
+## Incremental updates
+
+A packet supplies an ordered list of full layer objects or numeric IDs from the last accepted revision. The receiver resolves references before skipping intermediate display frames. A full refresh has base zero and no references. Omission removes a layer. A stale or unknown reference fails closed to the shared renderer. Only the visible history can reuse a measured list. Changes to its content, layout, direction or fonts invalidate it. The editable draft, selection and button visibility still update independently.
+
+The native control test measures the wire size against a full scene on the same edit and checks that typing does not remeasure chat history. The device lab also taps the time inside a compact alarm and checks the step change on the first Android dial. The standalone PNG rendition used in the Android web layer is generated at package time from the bundled ProPhoto JPEG to support WebView decoders that ignore its ICC profile.

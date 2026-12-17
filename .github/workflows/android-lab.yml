@@ -97,6 +97,8 @@ jobs:
             proof/homeVoice.png
             proof/timer.png
             proof/expanded.png
+            proof/alarm.png
+            proof/alarm-step.png
             proof/inbox.png
             proof/chat.png
             proof/typing.png

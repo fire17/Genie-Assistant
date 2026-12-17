@@ -237,6 +237,30 @@ try:
         report['nativeDrag']=bool(wide.get('widget') and wide.get('buttons') and compact.get('card'))
         tap(w//2,h//3)
         time.sleep(.7)
+        # A nested tap on the actual digits opens the editor. Check that a
+        # neighboring digit on the native wheel updates the visible selection.
+        send(s,b'J{"type":"phone_action","id":"dial","args":{"kind":"alarm","time":"07:30","text":"Set an alarm for 7:30"}}')
+        report['nativeWheel']=False
+        alarm=settled(s,'card')
+        if alarm.get('clockFace'):
+            tap_box(alarm,'clockFace')
+            editor=settled(s,'widget')
+            if editor['panels'].get('wheels')==2 and editor.get('wheel'):
+                x,y,dx,dy=editor['wheel']
+                scale=w/editor['width']
+                before_dial=capture('alarm')
+                compare(s,'alarm',(16,int(h*.18),w-16,int(h*.82)))
+                tap(round((x+.5*dx)*scale),round((y+.83*dy)*scale))
+                time.sleep(.75)
+                changed=settled(s,'widget')
+                region=tuple(round(n*scale) for n in (x,y+.3*dy,x+dx,y+.7*dy))
+                difference=ImageChops.difference(before_dial,capture('alarm-step')).crop(region)
+                report['dialChange']=round(sum(ImageStat.Stat(difference).mean)/3,3)
+                report['nativeWheel']=changed['panels'].get('wheels')==2 and report['dialChange']>1
+            tap(w//2,int(h*.09))
+            time.sleep(.8)
+        tap(w//2,h//3)
+        time.sleep(.7)
         # Synthetic account, before accepting a peer. Check the actual IME and
         # window frame separately from the CSS geometry inside the renderer.
         adb('settings','put','secure','show_ime_with_hard_keyboard','1')
@@ -346,4 +370,4 @@ except Exception as err:
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
 assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
-    'homeVoice','homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
+    'homeVoice','homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeWheel','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
