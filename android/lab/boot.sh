@@ -42,6 +42,7 @@ for i in {1..30}; do
 done
 sleep 5
 mkdir -p proof
+trap 'adb logcat -d -s Genie:I AndroidRuntime:E RoleManagerService:I RoleControllerService:I VoiceInteractionManagerService:I VoiceInteractionServiceInfo:I | tail -25' EXIT
 python3 android/lab/choose.py
 adb shell dumpsys role > "$RUNNER_TEMP/roles"
 adb shell settings get secure assistant

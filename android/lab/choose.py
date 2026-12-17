@@ -1,4 +1,4 @@
-"""Exercise the same system dialog a phone owner uses. No role assignments via shell."""
+"""Exercise the real Settings screens. Never grant roles or write defaults via ADB."""
 import re, subprocess, time
 from pathlib import Path
 from xml.etree import ElementTree
@@ -11,27 +11,45 @@ def capture(name):
 def tap(x,y):
     shell('input','tap',x,y)
     time.sleep(1)
-def choose(*labels):
-    nodes=[]
+def visible():
     for _ in range(3):
         shell('uiautomator','dump','/sdcard/chooser.xml')
         xml=shell('cat','/sdcard/chooser.xml')
         if not xml.startswith('<?xml'):continue
         nodes=list(ElementTree.fromstring(xml).iter('node'))
-        for node in nodes:
-            if node.get('text','').strip().lower() in labels and node.get('enabled')=='true':
-                x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
-                tap((x+r)//2,(y+b)//2)
-                return
-        time.sleep(.5)
-    print([node.get('text','')[:45] for node in nodes if node.get('text')][:14])
-    raise RuntimeError('System choice unavailable: '+str(labels))
+        print('UI',nodes[0].get('package'),[n.get('text','')[:40] for n in nodes if n.get('text')][:14],flush=True)
+        return nodes
+    raise RuntimeError('Android view hierarchy unavailable')
+def choose(nodes,*labels):
+    for node in nodes:
+        if node.get('text','').strip().lower() in labels and node.get('enabled')=='true':
+            x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
+            tap((x+r)//2,(y+b)//2)
+            return True
+    return False
+
 capture('welcome')
-tap(270,1008)
-capture('picker')
-choose('genie')
-capture('selection')
-choose('set as default','allow','ok','use app','yes')
+tap(270,1010)
+pkg='io.akeyo.genie.qa'
+for step in range(7):
+    nodes=visible()
+    if nodes[0].get('package')==pkg:
+        if choose(nodes,'open android defaults'):continue
+        raise RuntimeError('System settings did not open')
+    if any(n.get('text')=='Genie' for n in nodes):capture('picker')
+    else:capture('selection')
+    if not (choose(nodes,'set as default','allow','ok','use app','yes','switch')
+           or choose(nodes,'genie')
+           or choose(nodes,'default digital assistant app','digital assistant app','default assistant app','assist app','assistant app','assist & voice input','device assistance app')):
+        raise RuntimeError('Assistant option missing from the system UI')
+    if shell('settings','get','secure','assistant').startswith(pkg+'/'):break
+else:raise RuntimeError('Android did not confirm the assistant')
+for _ in range(5):
+    if pkg in shell('dumpsys','window','windows').split('mCurrentFocus=')[-1][:150]:break
+    if pkg in shell('dumpsys','activity','activities').split('mResumedActivity:')[-1][:210]:break
+    shell('input','keyevent','4')
+    time.sleep(1)
+    if visible()[0].get('package')==pkg:break
 capture('optional')
-tap(270,1090)
+if not choose(visible(),'skip for now'):raise RuntimeError('Optional link screen did not appear')
 capture('home')
