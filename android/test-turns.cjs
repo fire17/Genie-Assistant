@@ -46,3 +46,14 @@ test('the installation supports system Assist without Home privileges',()=>{
  assert.equal((manifest.match(/android.permission.BIND_VOICE_INTERACTION/g)||[]).length,3);
  assert.match(fs.readFileSync(__dirname+'/res/xml/interaction.xml','utf8'),/android:supportsAssist="true"/)
 });
+test('system and direct activation both render in place and keep the app icon separate',()=>{
+ const source=file=>fs.readFileSync(__dirname+'/app/'+file,'utf8');
+ const sessions=source('Sessions.java'),assistant=source('Assistant.java');
+ assert.doesNotMatch(sessions,/startAssistantActivity|Genie\.class|Invocation\.class/);
+ assert.match(sessions,/new GenieSurface\(window.getContext\(\),this\)/);
+ assert.match(assistant,/getBoolean\("directTap",false\)/);
+ assert.match(assistant,/a\.showSession\(new Bundle\(\),0\)/);
+ assert.match(assistant,/new DirectWindow\(/);
+ assert.match(source('DirectWindow.java'),/new GenieSurface\(context,this\)/);
+ assert.doesNotMatch(fs.readFileSync(__dirname+'/AndroidManifest.xml','utf8'),/android.intent.action.(VOICE_)?ASSIST"/);
+});

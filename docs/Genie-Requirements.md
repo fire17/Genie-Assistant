@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 89/136 done · 91% complete · 85/133 good or verified
+**Current work** · 93/139 done · 91% complete · 90/136 good or verified
 
 **Future scope** · 19 requests
 
@@ -437,7 +437,7 @@ Rank 3 · P1 · 1/1 done · 100% complete · 1/1 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 8/15 done · 90% complete · 6/14 good or verified
+Rank 4 · P0 · 12/18 done · 92% complete · 11/17 good or verified
 
 ### Independent build and delivery
 
@@ -448,14 +448,14 @@ Rank 3 · P1 · 2/3 done · 98% complete · 2/3 good or verified
 - [x] **R123 · P1 · #3 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
   - Independent Android checks and Pages checks passed in parallel with build 49934541901. The next CI build can ship without waiting for test results.
 - [ ] **R124 · P1 · #1 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
-  - The paired phone verified the signed v0.3 build 11 (49947000596) and the combined v0.4 build 12 (49948111966). The installer was requested for each. Final handset installation requires the owner.
+  - The paired phone verified v0.5 build 13 from Android build 49950057194. The installer was requested. That exact APK was installed on a disposable Android 14 device. Personal handset installation requires the owner.
 
 ### Android digital assistant
 
 Rank 4 · P1 · 1/2 done · 93% complete · 1/2 good or verified
 
 - [x] **R125 · P1 · #2 · 100% · Verified** — Install the signed build on a GitHub Android runner. Prove normal digital assistant selection, unchanged Home and visible magic line.
-  - Run 49944536569 selected Genie through the Android picker and preserved the Home activity. It checked the line inside Genie after invocation. The separate launcher overlay is tracked under R134.
+  - Android 14 selected Genie using the system picker, kept the original Home app and detected the line over the launcher on build 13. The separate setup harness is tracked under R131.
 - [ ] **R126 · P1 · #1 · 86% · Needs testing** — Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.
   - The runner checked a system Assist gesture and 15 frames in both directions. A live synthetic voice request on the packaged UI opened a three-minute timer and generated a spoken reply. Full physical microphone and speaker validation remains.
 
@@ -472,22 +472,28 @@ Rank 1 · P0 · 1/3 done · 91% complete · 1/3 good or verified
 
 ### Personal phone setup
 
-Rank 2 · P0 · 4/7 done · 84% complete · 2/6 good or verified
+Rank 2 · P0 · 8/10 done · 90% complete · 7/9 good or verified
 
-- [x] **R130 · P0 · #4 · 100% · Verified** — Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.
+- [x] **R130 · P0 · #3 · 100% · Verified** — Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.
   - The signed APK has no Home filter or installed-app grid. Fresh Android evidence covers the welcome, system assistant selection, optional Genie Link step and the ready screen after skipping.
-- [x] **R131 · P1 · #5 · 100% · Needs testing** — Open Genie Link from Android Settings. Let the phone generate an invitation the owner can copy or share with a trusted agent for pairing and optional live troubleshooting.
-  - Phone-issued Copy and Share replace Mac-generated codes. The packaged pairing UI and private owner worker exchanged a pinned invitation, checked the fingerprint and delivered a sealed synthetic credential. Confirm the native Sharesheet on the handset.
-- [ ] **R132 · P0 · #1 · 95% · Needs testing** — Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.
-  - The approved owner hands the phone a Keystore-sealed bundle. A synthetic key decrypted correctly through the updated exchange. The actual phone still needs its first approved invitation.
-- [ ] **R133 · P1 · #6 · 0% · Unrated** — Replace Genie Link provisioning with real account sign-in for Android voice access.
+- [x] **R131 · P1 · #10 · 100% · Verified** — Open Genie Link from Android Settings. Let the phone generate an invitation the owner can copy or share with a trusted agent for pairing and optional live troubleshooting.
+  - A phone-issued invitation reached the private owner receiver. The pinned fingerprint and Keystore challenge matched, and the phone acknowledged storage. Android also offers Copy and Share.
+- [x] **R132 · P0 · #2 · 100% · Looks good** — Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.
+  - The approved handset stored a dedicated APIPlan credential in its encrypted bundle. The independent Realtime call path still needs a spoken check from the new overlay.
+- [ ] **R133 · P1 · #8 · 0% · Unrated** — Replace Genie Link provisioning with real account sign-in for Android voice access.
   - Deferred. Genie Link remains optional for support after sign-in is available.
-- [x] **R134 · P0 · #2 · 100% · Needs testing** — Keep a tappable, draggable magic line above the existing Android launcher when Genie is the default assistant.
-  - Delivered in signed builds 11 and 12. Native overlay with saved height, Home only, All apps and Off. Setup checks overlay permission and optional usage access. Placement and behavior on the owner’s launcher await handset feedback.
-- [ ] **R135 · P0 · #3 · 95% · Needs testing** — Keep Genie Link paired across app backgrounding, process restarts, sleep and network changes without a new invitation.
-  - Build 12 uses independent pinned keys, a native Iroh listener, network callbacks and a retrying owner process. The JVM peer and Mac companion reconnected after a process restart. Android sleep and network handoff still need handset confirmation.
-- [x] **R136 · P1 · #7 · 100% · Looks good** — Show connection health, allow pausing or resuming the link, and keep diagnostic sharing optional and time limited.
+- [x] **R134 · P0 · #4 · 100% · Verified** — Keep a tappable, draggable magic line above the existing Android launcher when Genie is the default assistant.
+  - Detected and tapped the real Home overlay on Android 14. The default position overlaps the lower edge of icons on the test launcher. Drag to reposition. Home only needs usage access. All apps skips that permission.
+- [ ] **R135 · P0 · #1 · 95% · Needs testing** — Keep Genie Link paired across app backgrounding, process restarts, sleep and network changes without a new invitation.
+  - A physical phone completed pairing and returned repeated authenticated heartbeats. The local JVM peer recovered after a process restart. Android sleep and network handoff remain to be assessed.
+- [x] **R136 · P1 · #9 · 100% · Looks good** — Show connection health, allow pausing or resuming the link, and keep diagnostic sharing optional and time limited.
   - Genie Link shows connection status. Presence uses a fixed ping. The diagnostics allowlist excludes private content and each opt-in expires after 15 minutes. Unlink clears the stored credentials.
+- [x] **R137 · P0 · #5 · 100% · Verified** — Make Android’s assistant callback host an in-place voice conversation. Keep the current screen visible and never open the setup app for a tap or system gesture.
+  - Android 14 recorded the same launcher pixels above the line before and during the voice session. The callback now opens a transparent voice window. First use may require Android microphone consent.
+- [x] **R138 · P1 · #7 · 100% · Needs testing** — Choose Android assistant by default or a direct overlay when tapping the line. Preserve the system gesture in both modes.
+  - Settings → Magic line persists the route. Direct taps use a dedicated overlay window. The system gesture always enters Android’s voice session. The idle line still uses the selected assistant service.
+- [x] **R139 · P0 · #6 · 100% · Verified** — Show waves first and reveal only requested widgets and their follow-up interactions over the current task.
+  - On Android 14 the launcher remained visible during duplex synthetic audio and under a three-minute timer. The packaged UI test folded the card and dismissed the session. Other widgets share this renderer.
 
 ## Future ideas and connections
 

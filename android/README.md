@@ -8,7 +8,16 @@ The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant 
 2. Open **Settings → Magic line**. Select **Home only** to float the line above your existing launcher. Follow the Android prompts for display over apps and usage access where needed. Genie checks the resumed launcher locally. It does not save or share app history. **All apps** needs only the overlay permission. Drag the line vertically to place it above your dock. **Off** hides it.
 3. Tap **Show my code** during setup or open **Settings → Genie Link** later. Choose **Copy code** or **Share**. Send the invitation privately to your trusted owner, then return to Genie. The code expires after ten minutes. Android speech recognition handles unpaired commands where available.
 4. On the owner computer, open **More → Genie Link · Android** on the local Genie site. Paste the invitation, compare the eight fingerprint characters and approve the phone. The complete invitation pins the phone’s public key. Always compare both screens when typing the shorter code manually.
-5. Tap the line or invoke the system assistant. Allow microphone access when prompted. Tap the light again to end. Moving Genie to the background ends the call and keeps the link available.
+5. Tap the line or invoke the system assistant. Accept Android’s microphone prompt on first use. The waves should appear over the current screen. Ask for a timer or forecast to reveal a card. Pull it up to expand, tap outside to fold it, and tap the line to end the conversation.
+
+### How the line activates
+
+**Settings → Magic line → When you tap the line** offers two routes. Keep Genie selected as the default digital assistant so Android keeps the idle line service available. Both modes share the voice transport and the same web renderer for the line, widgets and follow-up controls.
+
+- **Android assistant** is the default. The line requests an Android voice session. The system gesture enters that same session directly. Android hosts the transparent assistant window over the current task.
+- **Direct overlay** opens the voice surface from the line using its display-over-apps permission. The normal Android assistant gesture still invokes the system session. Both routes leave the launcher in place.
+
+Open the app icon explicitly for onboarding or settings. A voice session never forwards you to the setup activity. The non-exported permission host only asks Android for microphone consent. Dismissing the session stops microphone capture. Genie Link has a separate lifetime.
 
 ## Automatic reconnection
 

@@ -1266,7 +1266,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The paired phone verified the signed v0.3 build 11 (49947000596) and the combined v0.4 build 12 (49948111966). The installer was requested for each. Final handset installation requires the owner."
+              "note": "The paired phone verified v0.5 build 13 from Android build 49950057194. The installer was requested. That exact APK was installed on a disposable Android 14 device. Personal handset installation requires the owner."
             }
           ]
         },
@@ -1280,7 +1280,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Run 49944536569 selected Genie through the Android picker and preserved the Home activity. It checked the line inside Genie after invocation. The separate launcher overlay is tracked under R134."
+              "note": "Android 14 selected Genie using the system picker, kept the original Home app and detected the line over the launcher on build 13. The separate setup harness is tracked under R131."
             },
             {
               "id": "R126",
@@ -1338,17 +1338,17 @@
               "id": "R131",
               "request": "Open Genie Link from Android Settings. Let the phone generate an invitation the owner can copy or share with a trusted agent for pairing and optional live troubleshooting.",
               "progress": 100,
-              "quality": "test",
+              "quality": "verified",
               "priority": 1,
-              "note": "Phone-issued Copy and Share replace Mac-generated codes. The packaged pairing UI and private owner worker exchanged a pinned invitation, checked the fingerprint and delivered a sealed synthetic credential. Confirm the native Sharesheet on the handset."
+              "note": "A phone-issued invitation reached the private owner receiver. The pinned fingerprint and Keystore challenge matched, and the phone acknowledged storage. Android also offers Copy and Share."
             },
             {
               "id": "R132",
               "request": "Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.",
-              "progress": 95,
-              "quality": "test",
+              "progress": 100,
+              "quality": "good",
               "priority": 0,
-              "note": "The approved owner hands the phone a Keystore-sealed bundle. A synthetic key decrypted correctly through the updated exchange. The actual phone still needs its first approved invitation."
+              "note": "The approved handset stored a dedicated APIPlan credential in its encrypted bundle. The independent Realtime call path still needs a spoken check from the new overlay."
             },
             {
               "id": "R133",
@@ -1362,9 +1362,9 @@
               "id": "R134",
               "request": "Keep a tappable, draggable magic line above the existing Android launcher when Genie is the default assistant.",
               "progress": 100,
-              "quality": "test",
+              "quality": "verified",
               "priority": 0,
-              "note": "Delivered in signed builds 11 and 12. Native overlay with saved height, Home only, All apps and Off. Setup checks overlay permission and optional usage access. Placement and behavior on the owner’s launcher await handset feedback."
+              "note": "Detected and tapped the real Home overlay on Android 14. The default position overlaps the lower edge of icons on the test launcher. Drag to reposition. Home only needs usage access. All apps skips that permission."
             },
             {
               "id": "R135",
@@ -1372,7 +1372,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Build 12 uses independent pinned keys, a native Iroh listener, network callbacks and a retrying owner process. The JVM peer and Mac companion reconnected after a process restart. Android sleep and network handoff still need handset confirmation."
+              "note": "A physical phone completed pairing and returned repeated authenticated heartbeats. The local JVM peer recovered after a process restart. Android sleep and network handoff remain to be assessed."
             },
             {
               "id": "R136",
@@ -1381,6 +1381,30 @@
               "quality": "good",
               "priority": 1,
               "note": "Genie Link shows connection status. Presence uses a fixed ping. The diagnostics allowlist excludes private content and each opt-in expires after 15 minutes. Unlink clears the stored credentials."
+            },
+            {
+              "id": "R137",
+              "request": "Make Android’s assistant callback host an in-place voice conversation. Keep the current screen visible and never open the setup app for a tap or system gesture.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Android 14 recorded the same launcher pixels above the line before and during the voice session. The callback now opens a transparent voice window. First use may require Android microphone consent."
+            },
+            {
+              "id": "R138",
+              "request": "Choose Android assistant by default or a direct overlay when tapping the line. Preserve the system gesture in both modes.",
+              "progress": 100,
+              "quality": "test",
+              "priority": 1,
+              "note": "Settings → Magic line persists the route. Direct taps use a dedicated overlay window. The system gesture always enters Android’s voice session. The idle line still uses the selected assistant service."
+            },
+            {
+              "id": "R139",
+              "request": "Show waves first and reveal only requested widgets and their follow-up interactions over the current task.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 0,
+              "note": "On Android 14 the launcher remained visible during duplex synthetic audio and under a three-minute timer. The packaged UI test folded the card and dismissed the session. Other widgets share this renderer."
             }
           ]
         }
