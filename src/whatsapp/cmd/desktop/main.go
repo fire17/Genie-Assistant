@@ -9,7 +9,9 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	_ "embed"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -25,6 +27,7 @@ import (
 
 	wa "genie/whatsapp"
 	"github.com/coder/websocket"
+	"rsc.io/qr"
 )
 
 //go:embed desktop.js
@@ -74,6 +77,20 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	h.seen.Store(time.Now().Unix())
 	w.Header().Set("Content-Type", "application/json")
+	// The local desktop needs pixels for the primary phone to scan.
+	// Render them here so the raw link never goes to a QR service.
+	var req struct{ Op string }
+	if json.Unmarshal(data, &req) == nil && req.Op == "qrImage" {
+		w.Header().Set("Cache-Control", "no-store")
+		if link := h.engine.PairURL(); link != "" {
+			if q, err := qr.Encode(link, qr.M); err == nil {
+				json.NewEncoder(w).Encode(map[string]string{"png": base64.StdEncoding.EncodeToString(q.PNG())})
+				return
+			}
+		}
+		w.Write([]byte("{\"error\":\"qrImage\"}"))
+		return
+	}
 	w.Write(h.engine.Request(data))
 }
 func (h *host) audio(w http.ResponseWriter, r *http.Request) {

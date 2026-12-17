@@ -44,6 +44,52 @@ func TestNoAutomaticLink(t *testing.T) {
 		t.Fatal("cancel")
 	}
 }
+func TestQRLinkScope(t *testing.T) {
+	e, s := local(t)
+	s.set("pairing", "")
+	payload := "test-ref,noise,identity,adv,9"
+	for _, bad := range []string{"", "https://example.org/#" + payload, linkPrefix + "partial", linkPrefix + payload + "\n", linkPrefix + "ref,a,,b,1"} {
+		if s.acceptQR(bad) || e.PairURL() != "" {
+			t.Fatal("accepted an invalid QR")
+		}
+	}
+	if !s.acceptQR(linkPrefix+payload) || e.PairURL() != linkPrefix+payload {
+		t.Fatal("missing current link")
+	}
+	for _, op := range []string{"state", "watchPair", "pairURL", "openQR"} {
+		out := string(e.Request([]byte(fmt.Sprintf("{\"op\":%q,\"phase\":\"pairing\"}", op))))
+		if strings.Contains(out, "test-ref") || strings.Contains(out, linkPrefix) {
+			t.Fatal("QR appeared in a page callback")
+		}
+	}
+	next := linkPrefix + "rotated," + strings.SplitN(payload, ",", 2)[1]
+	if !s.acceptQR(next) || e.PairURL() != next {
+		t.Fatal("QR rotation")
+	}
+	s.handle(&events.PairSuccess{})
+	if e.PairURL() != "" || s.acceptQR(next) || s.state()["linked"] != true {
+		t.Fatal("active QR after approval")
+	}
+}
+func TestClearQR(t *testing.T) {
+	for _, op := range []string{"expired", "error", "cancel"} {
+		e, s := local(t)
+		s.set("pairing", "")
+		if !s.acceptQR(linkPrefix + "test-ref,a,b,c,1") {
+			t.Fatal("fixture rejected")
+		}
+		if op == "cancel" {
+			if _, err := e.action(request{Op: op}); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			s.set(op, "")
+		}
+		if e.PairURL() != "" || s.acceptQR(linkPrefix+"test-ref,1,2,3,4") {
+			t.Fatal("inactive link still available")
+		}
+	}
+}
 func TestPairEvents(t *testing.T) {
 	e, s := local(t)
 	watch := func(phase string, change func()) object {

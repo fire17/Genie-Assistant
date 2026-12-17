@@ -14,14 +14,17 @@ var engine *wa.Engine
 var once sync.Once
 
 //export GenieWA
-func GenieWA(path *C.char, pcm C.int, data unsafe.Pointer, size C.int, out *C.int) unsafe.Pointer {
+func GenieWA(path *C.char, channel C.int, data unsafe.Pointer, size C.int, out *C.int) unsafe.Pointer {
 	once.Do(func() { engine = wa.Open(C.GoString(path)) })
 	input := C.GoBytes(data, size)
 	var result []byte
-	if pcm == 0 {
+	switch channel {
+	case 0:
 		result = engine.Request(input)
-	} else {
+	case 1:
 		result = engine.PCM(input)
+	case 2:
+		result = []byte(engine.PairURL())
 	}
 	*out = C.int(len(result))
 	return C.CBytes(result)

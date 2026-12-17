@@ -30,7 +30,9 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
    const r=JSON.parse(json);ops.push(r);let v={};
    switch(r.op){
     case 'number':if(sim===null){window.lateNumber=id;return}v.phone=sim;break;
+    case 'pairQR':
     case 'pair':transition({phase:'pairing'});v=s;break;
+    case 'openQR':if(window.noApp)v.error='unavailable';break;
     case 'watchPair':if(s.phase===r.phase){window.listener=id;return}v=s;break;
     case 'cancel':transition({phase:'idle',code:''});break;
     case 'state':v=s;break;
@@ -61,18 +63,37 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  };
  const waiting=async()=>{await p.locator('.waSpinner').waitFor();await p.waitForFunction(()=>window.listener);await stable()};
  const cancel=async()=>{await text('Cancel').click();await p.locator('.waNumber').waitFor();await stable()};
- await text('Continue with WhatsApp').click();await waiting();await shot('waiting');
+ const qr=async()=>{
+  await waiting();
+  const position=await p.locator('.waSpinner').boundingBox();
+  await p.evaluate(()=>transition({phase:'qr'}));
+  await text('Reopen WhatsApp').waitFor();await p.waitForFunction(()=>window.listener);await stable();
+  assert.deepEqual(await p.locator('.waSpinner').boundingBox(),position)
+ };
+ await text('Continue with WhatsApp').click();await qr();await shot('handoff');
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op!=='watchPair')), [{op:'state'},{op:'pairQR'},{op:'openQR'}]);
+ assert.equal(await p.locator('.waNumber,.waCode,.waQR,.waTick').count(),0);
+ await p.evaluate(()=>transition({phase:'qr'}));await p.waitForFunction(()=>window.listener);
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='openQR').length),1);
+ await text('Reopen WhatsApp').click();await p.waitForFunction(()=>ops.filter(o=>o.op==='openQR').length===2);
+ await p.evaluate(()=>transition({phase:'expired'}));await text('Link expired').waitFor();await stable();
+ await p.evaluate(()=>window.noApp=true);
+ await text('Try again').click();await qr();await p.getByText('Couldn’t open Linked devices.',{exact:false}).waitFor();
+ await p.evaluate(()=>window.noApp=false);
+ await text('Link with phone number').click();await waiting();
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op!=='watchPair').slice(-3).map(o=>o.op)),['cancel','number','pair']);
+ await shot('waiting');
  assert.equal(await p.locator('.waNumber').count(),0);
  assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair').map(o=>o.phone)),['+15550100123']);
  await cancel();
  assert.equal(await p.locator('.waNumber').inputValue(),'+15550100123');
  await text('Back').click();
- await p.evaluate(()=>window.sim=null);await text('Continue with WhatsApp').click();
+ await p.evaluate(()=>window.sim=null);await text('Link with phone number').click();
  await p.waitForFunction(()=>window.lateNumber);await cancel();
  await p.evaluate(()=>waReply(lateNumber,JSON.stringify({phone:'+15550100123'})));
  assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').length),1);
  await text('Back').click();await p.evaluate(()=>window.sim='');
- await text('Continue with WhatsApp').click();await p.locator('.waNumber').waitFor();
+ await text('Link with phone number').click();await p.locator('.waNumber').waitFor();
  assert.equal(await p.locator('.waNumber').inputValue(),'');
  await p.locator('.waNumber').fill('123');await text('Continue').click();await p.locator('.waWarning').waitFor();
  await p.locator('.waNumber').fill('+1 555 010 0124');
@@ -104,7 +125,22 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await shot('recents');await p.locator('[data-dock="chat"]').click();
  await p.locator('#inboxMore').click();await text('ניתוק WhatsApp').click();
  await text('Continue with WhatsApp').waitFor();assert.equal(await p.locator('#chatRows').getByText('Fixture <b>Test</b>').count(),0);
+ await text('Continue with WhatsApp').click();await qr();await cancel();
+ await text('Use QR instead').click();await qr();
+ const ring=await p.locator('.waSpinner').boundingBox();
+ await p.evaluate(()=>{
+  Object.defineProperty(document,'hidden',{configurable:true,value:true});
+  document.dispatchEvent(new Event('visibilitychange'));
+  transition({phase:'connecting',linked:true})
+ });
+ await p.waitForTimeout(150);
+ assert.equal(await p.locator('.waTick').count(),0);
+ await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+ await p.locator('.waDone .waTick').waitFor();await stable();await shot('check');
+ assert.deepEqual(await p.locator('.waSpinner').boundingBox(),ring);
+ await text('Fixture <b>Test</b>').waitFor();
+ await p.locator('#inboxMore').click();await text('ניתוק WhatsApp').click();
  await text('Explore demo').click();await text('מאיה לוי').waitFor();
- assert.deepEqual(errors,[]);console.log('WhatsApp setup, edited number, inbox isolation, messages, call actions, unlink and demo passed');
+ assert.deepEqual(errors,[]);console.log('WhatsApp QR handoff, rotation, retry, check on resume, edited number, inbox isolation, messages, call actions, unlink and demo passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));

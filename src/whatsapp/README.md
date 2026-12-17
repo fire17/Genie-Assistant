@@ -1,6 +1,10 @@
 # Genie Chat linked devices
 
-Choose **Continue with WhatsApp** to start linking. Android requests optional phone number access after that tap and tries a valid detected number immediately. Cancel to edit it. Computers and phones without a usable number go straight to manual entry. Tap the WhatsApp notification and approve in WhatsApp. If needed, use **Linked devices → Link a device → Link with phone number instead** and enter the code there. Never share this code. Genie watches its own linked-device events and opens your inbox after approval. It has no access to the notification tray. Each installation has its own linked device.
+Choose **Continue with WhatsApp**. On Android, Genie opens the current QR link directly in WhatsApp or WhatsApp Business. Approve the device there. If WhatsApp asks you to scan again, **Reopen WhatsApp** uses the current link. If the phone still requires a camera scan, use **Link with phone number**. On desktop, scan Genie's QR using **WhatsApp → Linked devices → Link a device**. Each installation has its own linked device.
+
+Genie shows a check after WhatsApp confirms the link, then opens the inbox. While WhatsApp is on top, Android listens for that approval and requests a return to the current Genie Chat task. If the phone keeps WhatsApp in front, switch back to Genie Chat. An expired link can be retried. Cancel returns to the number editor.
+
+Only the phone-number option asks for optional number access on Android. It tries a valid detected number immediately. Cancel to edit it. To use a code without a notification, open **Linked devices → Link a device → Link with phone number instead** in WhatsApp. Never share a linking code or QR. The Android QR URL stays in the native handoff. The desktop generates the image locally. Neither host reads your notification tray.
 
 The inbox menu lets you unlink. If a device is offline, use Linked devices in WhatsApp to revoke its access. Genie clears local history when it receives revocation. The app keeps its database in Android’s private no-backup directory or a private per-user desktop configuration folder. Database files contain sensitive information and rely on the device’s storage protection. Do not publish these files, screenshots of codes, traces or private chats.
 

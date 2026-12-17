@@ -3,6 +3,8 @@ package io.akeyo.genie.qa;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.net.Uri;
+import android.os.SystemClock;
 import android.content.pm.PackageManager;
 import android.media.*;
 import android.media.audiofx.AcousticEchoCanceler;
@@ -17,18 +19,22 @@ import org.json.JSONObject;
 
 /** Only installed on the bundled, navigation-locked Genie Chat page. */
 final class WhatsApp {
-    private static native byte[] exchange(String path,boolean pcm,byte[] input);
+    private static native byte[] exchange(String path,int channel,byte[] input);
     private static final ExecutorService tasks=Executors.newFixedThreadPool(3);
     private final GenieChat host;
     private final WebView web;
     private final String path;
     private boolean destroyed,visible,prompting,dialing,resumeNumber;
     private int pending;
+    private volatile int handoff;
+    private int heldId;
+    private String heldApproval;
+    private static final String[] PACKAGES={"com.whatsapp","com.whatsapp.w4b"};
     private JSONObject call;
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "state","watchPair","pair","cancel","logout","list","thread","media","calls","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "state","watchPair","pair","pairQR","cancel","logout","list","thread","media","calls","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
@@ -51,13 +57,10 @@ final class WhatsApp {
                     else ask(id,Manifest.permission.READ_PHONE_NUMBERS,NUMBER);
                     return;
                 }
-                if("open".equals(op)){
-                    for(String pkg:new String[]{"com.whatsapp","com.whatsapp.w4b"}){
-                        Intent i=host.getPackageManager().getLaunchIntentForPackage(pkg);
-                        if(i!=null){host.startActivity(i);reply(id,"{}");return;}
-                    }
-                    error(id);return;
+                if("openQR".equals(op)||"open".equals(op)){
+                    openWhatsApp(id,"openQR".equals(op));return;
                 }
+                if("pairQR".equals(op)||"pair".equals(op)||"cancel".equals(op)||"logout".equals(op))handoff++;
                 if(!allowed.contains(op)){error(id);return;}
                 if("send".equals(op)||"dial".equals(op)||"logout".equals(op)){
                     if(prompting){error(id);return;}
@@ -79,6 +82,59 @@ final class WhatsApp {
                         }).show();
                 }else run(id,r);
             }catch(Exception e){prompting=false;error(id);}
+        });
+    }
+    private void openWhatsApp(int id,boolean qr){
+        int ticket=++handoff;
+        tasks.execute(()->{
+            // Channel 2 never accepts a URL from JavaScript. Only the current
+            // local QR may be handed to a package that handles Linked devices.
+            Uri link=null;
+            if(qr)try{
+                String raw=new String(exchange(path,2,new byte[1]),StandardCharsets.UTF_8);
+                if(raw.startsWith("https://wa.me/settings/linked_devices#"))link=Uri.parse(raw);
+            }catch(LinkageError|RuntimeException ignored){}
+            final Uri target=link;
+            host.runOnUiThread(()->{
+                if(destroyed||!visible||ticket!=handoff||(qr&&target==null)){error(id);return;}
+                for(String pkg:PACKAGES){
+                    try{
+                        Intent i=qr?new Intent(Intent.ACTION_VIEW,target).setPackage(pkg):
+                            host.getPackageManager().getLaunchIntentForPackage(pkg);
+                        if(i==null)continue;
+                        host.startActivity(i);
+                        reply(id,"{}");
+                        watchApproval(ticket,qr?"qr":"code");
+                        return;
+                    }catch(RuntimeException ignored){} // Never log the intent or send it to a browser.
+                }
+                error(id);
+            });
+        });
+    }
+    // Android can suspend the WebView while WhatsApp is on top. Keep listening
+    // natively only for this handoff, independently of the page's visibility.
+    private void watchApproval(int ticket,String phase){
+        tasks.execute(()->{
+            long until=SystemClock.elapsedRealtime()+180000;
+            String request="{\"op\":\"watchPair\",\"phase\":\""+phase+"\"}";
+            while(handoff==ticket&&SystemClock.elapsedRealtime()<until){
+                try{
+                    JSONObject result=new JSONObject(invoke(request));
+                    if(result.optBoolean("linked")){
+                        host.runOnUiThread(()->{
+                            if(ticket!=handoff||visible||destroyed||host.isFinishing())return;
+                            handoff++;
+                            try{
+                                host.startActivity(new Intent(host,GenieChat.class)
+                                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                            }catch(RuntimeException ignored){} // Resume normally if Android blocks a foreground switch.
+                        });
+                        return;
+                    }
+                    if(!phase.equals(result.optString("phase")))return;
+                }catch(Exception ignored){return;}
+            }
         });
     }
     private boolean granted(String s){return host.checkSelfPermission(s)==PackageManager.PERMISSION_GRANTED;}
@@ -117,7 +173,7 @@ final class WhatsApp {
     private String invoke(String data){
         try{
             System.loadLibrary("geniewa");
-            return new String(exchange(path,false,data.getBytes(StandardCharsets.UTF_8)),StandardCharsets.UTF_8);
+            return new String(exchange(path,0,data.getBytes(StandardCharsets.UTF_8)),StandardCharsets.UTF_8);
         }catch(LinkageError|RuntimeException unavailable){return "{\"error\":\"unavailable\"}";}
     }
     private void run(int id,JSONObject r){
@@ -127,6 +183,12 @@ final class WhatsApp {
             String result=invoke(r.toString());
             host.runOnUiThread(()->{
                 if(destroyed){if(op.equals("dial"))hangup();return;}
+                if(!visible&&op.equals("watchPair")){
+                    // Do not let the success animation finish underneath WhatsApp.
+                    try{if(new JSONObject(result).optBoolean("linked")){
+                        heldId=id;heldApproval=result;return;
+                    }}catch(Exception ignored){}
+                }
                 if(op.equals("state")||op.equals("dial")||op.equals("hangup")||op.equals("logout")){
                     try{
                         JSONObject response=new JSONObject(result);
@@ -144,11 +206,12 @@ final class WhatsApp {
     private void stopSound(){if(sound!=null){sound.running=false;sound=null;}}
     private void hangup(){dialing=false;stopSound();tasks.execute(()->invoke("{\"op\":\"hangup\"}"));}
     void resume(){
-        visible=true;
+        visible=true;handoff++;
+        if(heldApproval!=null){reply(heldId,heldApproval);heldApproval=null;}
         if(resumeNumber){resumeNumber=false;number(pending);}
     }
     void pause(){visible=false;if(dialing||sound!=null)hangup();}
-    void destroy(){destroyed=true;hangup();web.removeJavascriptInterface("GenieWhatsApp");}
+    void destroy(){destroyed=true;handoff++;heldApproval=null;hangup();web.removeJavascriptInterface("GenieWhatsApp");}
 
     private final class Sound extends Thread {
         volatile boolean running=true;
@@ -182,7 +245,7 @@ final class WhatsApp {
                         n+=count;
                     }
                     if(!running)break;
-                    byte[] out=exchange(path,true,frame);
+                    byte[] out=exchange(path,1,frame);
                     if(out.length>0)speaker.write(out,0,out.length);
                 }
             }catch(RuntimeException failure){}

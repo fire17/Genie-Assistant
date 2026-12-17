@@ -415,10 +415,10 @@
             },
             {
               "id": "R174",
-              "request": "Start linking on Continue with WhatsApp using the detected number when valid. Skip the extra Get code dialog and offer manual entry when needed.",
-              "progress": 95,
+              "request": "Offer phone-number linking as a fallback. Try a valid detected number automatically, skip the extra Get code prompt and support manual entry.",
+              "progress": 90,
               "quality": "test",
-              "note": "Detected and edited numbers, missing number, invalid input and delayed permission reply passed in the packaged UI with a simulated host. Verify detection and approval on a real SIM and dual-SIM phone.",
+              "note": "Use Link with phone number when needed. Simulated detection, correction and cancellation passed. Enter the code under Linked devices when no notification arrives. Physical SIM approval remains to test.",
               "priority": 0
             },
             {
@@ -487,10 +487,10 @@
             },
             {
               "id": "R183",
-              "request": "Listen for WhatsApp link notifications and open the inbox automatically as soon as WhatsApp confirms the connection.",
-              "progress": 90,
+              "request": "Listen for WhatsApp approval events and open the inbox after confirmation, without depending on push notifications.",
+              "progress": 92,
               "quality": "test",
-              "note": "The shared engine requests a WhatsApp notification and watches linked-device events. Simulated approval, late subscription, expiry and cancellation passed. WhatsApp controls approval and any required code. Verify with a real device.",
+              "note": "Link notifications may never arrive. The native QR flow listens to linked-device events while WhatsApp is on top. Approval and cancellation passed with synthetic events. Verify the actual handoff on a phone.",
               "priority": 1
             },
             {
@@ -499,6 +499,30 @@
               "progress": 100,
               "quality": "verified",
               "note": "The header is outside the animated content. Browser tests checked the same node, bounds and absence of header animation throughout setup, including keyboard changes.",
+              "priority": 1
+            },
+            {
+              "id": "R185",
+              "request": "Use the QR link by default. Open Linked devices in WhatsApp directly on Android. Let desktop users scan the current QR.",
+              "progress": 90,
+              "quality": "test",
+              "note": "A live unauthenticated desktop handshake produced a QR and was cancelled without linking. The Android host passes the current link directly to WhatsApp or WhatsApp Business. Synthetic rotation, expiry, retry, cancellation and fallback passed. Check the approval screen and any second-scan requirement on a phone.",
+              "priority": 0
+            },
+            {
+              "id": "R186",
+              "request": "Return immediately to Genie Chat after the user approves in WhatsApp.",
+              "progress": 88,
+              "quality": "test",
+              "note": "The Android watcher requests the existing chat task on confirmed approval. If foreground switching is blocked, returning manually resumes the same link. Simulated app pause and return passed. A real device handoff remains to test.",
+              "priority": 0
+            },
+            {
+              "id": "R187",
+              "request": "Turn the spinner into a check in place on success, then show the inbox.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "The packaged page showed a check only after confirmation. Tests compared ring bounds during setup, approval and the check, and verified inbox entry after resuming.",
               "priority": 1
             }
           ]
