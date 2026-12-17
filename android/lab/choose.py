@@ -17,6 +17,9 @@ def visible():
         xml=shell('cat','/sdcard/chooser.xml')
         if not xml.startswith('<?xml'):continue
         nodes=list(ElementTree.fromstring(xml).iter('node'))
+        if not nodes or not any(node.get('text') for node in nodes):
+            time.sleep(1)
+            continue
         print('UI',nodes[0].get('package'),[n.get('text','')[:40] for n in nodes if n.get('text')][:14],flush=True)
         return nodes
     raise RuntimeError('Android view hierarchy unavailable')
@@ -28,6 +31,9 @@ def choose(nodes,*labels):
             return True
     return False
 
+def home():
+    return shell('cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN','-c','android.intent.category.HOME')
+Path('proof/original-home').write_text(home())
 capture('welcome')
 tap(270,1010)
 pkg='io.akeyo.genie.qa'

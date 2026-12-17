@@ -21,7 +21,7 @@ home=adb('cmd','package','resolve-activity','--brief','-a','android.intent.actio
 report=dict(api=adb('getprop','ro.build.version.sdk'),package=pkg,
     apkSha256=hashlib.sha256(Path('build/Genie.apk').read_bytes()).hexdigest(),
     installed=adb('pm','path',pkg).startswith('package:'),assistant=role,
-    voiceService=service,assistantSelected=role.startswith(pkg+'/') and service.startswith(pkg+'/'),homePreserved=pkg+'/' not in home,magicLineY=line)
+    voiceService=service,assistantSelected=role.startswith(pkg+'/') and service.startswith(pkg+'/'),homePreserved=bool(home) and home==Path('proof/original-home').read_text() and pkg+'/' not in home,magicLineY=line)
 def receive(sock):
     def take(length):
         body=bytearray()
@@ -53,6 +53,9 @@ try:
         send(s,b'P'+pcm)
         report['guestAudioLoop']=wait_for(s,b'S')==pcm
         report['guestLoopMs']=round(1000*(time.monotonic()-t))
+        # Invoke from the ordinary launcher, with the Genie activity in the background.
+        adb('input','keyevent','KEYCODE_HOME')
+        time.sleep(1.4)
         adb('input','keyevent','KEYCODE_ASSIST')
         wait_for(s,b'B')
         report['assistActivated']=True

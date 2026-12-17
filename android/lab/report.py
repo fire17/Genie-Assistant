@@ -17,6 +17,8 @@ def suggestions(check):
         steps.append('Inspect the Android KEYCODE_ASSIST route and foreground activity.')
     elif not check.get('duplexFrames') or not check.get('activeLine'):
         steps.append('Replay a short simultaneous mic and reply stream and check the magic line meters.')
+    if check.get('activeLine') and not check.get('phoneKeyProof'):
+        steps.append('Verify Iroh discovery, the phone fingerprint and Android Keystore challenge.')
     return steps
 
 if __name__=='__main__':
