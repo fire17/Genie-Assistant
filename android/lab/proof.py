@@ -195,6 +195,12 @@ try:
         # Invoke from the ordinary launcher, with the Genie activity in the background.
         adb('input','keyevent','KEYCODE_HOME')
         time.sleep(2)
+        # The launcher can initially land on the new shortcut's page. Home
+        # from a live overlay intentionally returns to the primary page.
+        # Save placement evidence, then use that primary page as the baseline.
+        capture('pinned')
+        adb('input','keyevent','KEYCODE_HOME')
+        time.sleep(1.6)
         before=capture('launcher')
         y=next((i for i in range(int(h*.72),int(h*.9)) if luminous(i,before)),None)
         report['launcherLineY']=y
@@ -401,12 +407,23 @@ try:
         report['homeShortcut']='genie-chat' in shortcuts and 'GenieChat' in shortcuts
         print('Genie Chat launcher shortcut present',report['homeShortcut'],flush=True)
         if not report['homeShortcut']:print('::warning::The launcher did not confirm the chat shortcut')
+        # A Dialog title belongs to its decor. Compare actual window tokens
+        # and types instead of assuming the OEM exposes that title to WMS.
+        def tool_windows():
+            windows=adb('dumpsys','window','windows')
+            blocks=re.split(r'(?m)^\s*Window #\d+ ',windows)
+            return {block.split('Window{',1)[1].split()[0] for block in blocks
+                    if 'Window{' in block.split('\n',1)[0] and pkg in block
+                    and re.search(r'\bty=(?:APPLICATION_OVERLAY|2038)\b',block)}
+        original_windows=tool_windows()
         tap_box(chat,'menu')
         time.sleep(.6)
         choose(view(),'הגדרות ג׳יני')
         time.sleep(1.4)
         target=viewport(s)
-        report['toolWindow']='Genie tools' in adb('dumpsys','window','windows') and not target['panels'].get('contacts') and not target['active']
+        attached=tool_windows()-original_windows
+        report['toolWindow']=len(attached)==1 and not target['panels'].get('contacts') and not target['active']
+        report['attachedToolCount']=len(attached)
         print('Chat tool in separate window',report['toolWindow'],flush=True)
         capture('chat-tool')
         def tasks():
@@ -416,7 +433,7 @@ try:
         launcher('GenieChat')
         second=tasks()
         resumed=settled(s,'contacts',ready=lambda v:bool(v.get('row')))
-        report['chatOnly']=bool(resumed['panels'].get('contacts') and not resumed['panels'].get('card') and not resumed['panels'].get('widget') and 'Genie tools' not in adb('dumpsys','window','windows'))
+        report['chatOnly']=bool(resumed['panels'].get('contacts') and not resumed['panels'].get('card') and not resumed['panels'].get('widget') and attached.isdisjoint(tool_windows()))
         report['separateTasks']=('GenieChat' in first and first==second and len(set(second.values()))==2)
         print('Launcher tasks',first,second,'slide frames',report['slideFrames'],flush=True)
         send(s,b'D')

@@ -104,6 +104,7 @@ jobs:
             proof/inbox.png
             proof/chat-launcher.png
             proof/pin.png
+            proof/pinned.png
             proof/chat-tool.png
             proof/chat.png
             proof/typing.png
