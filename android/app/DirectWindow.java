@@ -48,13 +48,13 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     }
     private void createSurface(Context context){
         surface=new GenieSurface(context,this);
-        addView(surface.web,0);
+        addView(surface.panels,0);
     }
     void mountPanel(){
         if(done||closing||cancelling||surface!=null)return;
         try {
             createSurface(getContext());
-            surface.web.setAlpha(.01f);
+            surface.panels.setAlpha(.01f);
             size();surface.resume();
         } catch(RuntimeException unavailable){cancelCall();}
     }
@@ -87,12 +87,12 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     @Override protected void onMeasure(int w,int h){
         setMeasuredDimension(MeasureSpec.getSize(w),MeasureSpec.getSize(h));
         if(nativeLine!=null)nativeLine.measure(w,h);
-        if(surface!=null)surface.web.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(),MeasureSpec.EXACTLY),
+        if(surface!=null)surface.panels.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(),MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(available,MeasureSpec.EXACTLY));
     }
     @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
         if(nativeLine!=null)nativeLine.layout(0,0,r-l,b-t);
-        if(surface!=null)surface.web.layout(0,-params.y,r-l,surface.web.getMeasuredHeight()-params.y);
+        if(surface!=null)surface.panels.layout(0,-params.y,r-l,surface.panels.getMeasuredHeight()-params.y);
     }
     @Override protected void onConfigurationChanged(Configuration config){
         super.onConfigurationChanged(config);
@@ -117,7 +117,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         if(done||closing||cancelling||painted)return;
         painted=true;
         if(nativeLine==null){Assistant.session(true);return;}
-        surface.web.setAlpha(1);
+        surface.panels.setAlpha(1);
         removeView(nativeLine);nativeLine=null;
     }
     @Override public void dismiss(){

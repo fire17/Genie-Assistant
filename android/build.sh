@@ -11,6 +11,9 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/assets" "$tmp/classes"
 bash android/deps.sh
 cp docs/device/irohman_web{.js,_bg.wasm} docs/device/LICENSE.txt "$tmp/assets/"
+cp -R android/app/fonts "$tmp/assets/fonts"
+cp src/heebo/LICENSE "$tmp/assets/fonts/LICENSE"
+cp -R src/chat/photos "$tmp/assets/photos"
 node android/pack.cjs "$tmp/assets/index.html"
 aapt2 compile --dir android/res -o "$tmp/res.zip"
 aapt2 link -I "$platform" --manifest android/AndroidManifest.xml --version-code "${GITHUB_RUN_NUMBER:-1}" --replace-version -A "$tmp/assets" -o "$tmp/base.apk" "$tmp/res.zip"

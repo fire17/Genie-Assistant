@@ -123,6 +123,8 @@ function alarmWheel(count,initial,label,onChange){
   }else return;
   e.preventDefault()
  };
+ // Platform pickers use the same validated draft update as touch and keys.
+ wheel.setNativeValue=n=>{if(Number.isInteger(n)&&n>=0&&n<count){halt();render(n)}};
  render(initial);
  return {wheel,settle,set(n){halt();render(n)}}
 }

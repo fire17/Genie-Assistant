@@ -54,7 +54,7 @@ public final class Sessions extends VoiceInteractionSessionService {
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT);
             root=new FrameLayout(window.getContext());
             surface=new GenieSurface(window.getContext(),this);
-            root.addView(surface.web,new FrameLayout.LayoutParams(-1,-1));
+            root.addView(surface.panels,new FrameLayout.LayoutParams(-1,-1));
             return root;
         }
 

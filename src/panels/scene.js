@@ -1,0 +1,274 @@
+// Platform-neutral display records. Read layout only on a data/layout change.
+// A client receives logical coordinates at 390 units, never screen captures.
+function geniePanels(host){
+ const ids=new WeakMap(),images=new Map(),edits=new WeakMap(),painted=new Map();
+ let targets=new Map(),seq=0,version=0,raf=0,disabled=false,settling=0;
+ const id=el=>{if(!ids.has(el))ids.set(el,++seq);return ids.get(el)};
+ const round=n=>Math.round(n*100)/100;
+ const px=x=>parseFloat(x)||0;
+ const style=e=>getComputedStyle(e);
+ const rgb=color=>{
+  const [r,g,b,a=1]=color.match(/[\d.]+/g)?.map(Number)||[];
+  return (Math.round(255*a)<<24)|(r<<16)|(g<<8)|b
+ };
+ function schedule(){
+  if(!disabled&&!raf)raf=requestAnimationFrame(()=>{raf=0;try{publish()}catch(e){fallback()}})
+ }
+ function expose(next){
+  for(const e of painted.keys())if(!next.has(e)){e.removeAttribute('data-platform-paint');painted.delete(e)}
+  for(const [e,v] of next)if(painted.get(e)!==v){e.setAttribute('data-platform-paint',v);painted.set(e,v)}
+ }
+ function fallback(){
+  disabled=true;expose(new Map());targets.clear();host.clear()
+ }
+ // Rasterise individual bundled SVG icons once. Never transmit a screenshot,
+ // an attachment, an account ID or the contents of a hidden field.
+ function icon(e,c){
+  const svg=e.cloneNode(true),view=e.viewBox.baseVal;
+  for(const prop of ['color','fill','stroke','stroke-width','stroke-linecap','stroke-linejoin'])
+   svg.style.setProperty(prop,c.getPropertyValue(prop));
+  svg.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  const w=Math.max(1,Math.min(192,Math.round((view.width||24)*3)));
+  const h=Math.max(1,Math.min(192,Math.round((view.height||24)*3)));
+  svg.setAttribute('width',w);svg.setAttribute('height',h);
+  const raw=new XMLSerializer().serializeToString(svg);
+  return asset(raw,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(raw),w,h)
+ }
+ function asset(key,src,w=144,h=144){
+  if(images.has(key))return images.get(key);
+  if(images.size>=160)throw Error('Icon capacity');
+  const index='i'+images.size,img=new Image();
+  images.set(key,null);
+  img.onload=()=>{
+   try{
+    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+    canvas.getContext('2d').drawImage(img,0,0,w,h);
+    host.asset(index,canvas.toDataURL().split(',')[1]);images.set(key,index);schedule()
+   }catch{fallback()}
+  };
+  img.onerror=fallback;img.src=src;return null
+ }
+ const photoIds=new Map(Object.entries(photos).map(([key,data])=>[data,key]));
+ function image(e,c){
+  if(e instanceof SVGElement)return icon(e,c);
+  if(photoIds.has(e.src))return photoIds.get(e.src);
+  if(e.src.startsWith('data:image/svg+xml'))return asset(e.src,e.src);
+  return null
+ }
+ // Preserve line breaks and the visible width used by ellipsized labels.
+ function runs(n,c,append){
+  if(!n.textContent.trim())return;
+  const r=new Range();r.selectNodeContents(n);
+  const boxes=Array.from(r.getClientRects()).filter(x=>x.width>.1);
+  if(!boxes.length)return;
+  const box=r.getBoundingClientRect(),value=n.textContent;
+  if(box.height<=boxes[0].height*1.5){append(value,box);return}
+  let start=0;
+  while(start<value.length){
+   if(value[start]==='\n'){start++;continue}
+   r.setStart(n,start);r.setEnd(n,start+1);
+   const y=r.getBoundingClientRect().y;
+   let lo=start+1,hi=value.indexOf('\n',start);if(hi<0)hi=value.length;
+   while(lo<hi){
+    const m=Math.ceil((lo+hi)/2);r.setStart(n,m-1);r.setEnd(n,m);
+    if(Math.abs(r.getBoundingClientRect().y-y)<1)lo=m;else hi=m-1
+   }
+   r.setStart(n,start);r.setEnd(n,lo);append(value.slice(start,lo),r.getBoundingClientRect());start=lo
+  }
+ }
+ function fill(c){
+  const raw=c.backgroundImage.match(/^linear-gradient\(([\d.]+)deg, (.+)\)$/);
+  if(!raw)return null;
+  const colors=[],stops=[];
+  for(const stop of raw[2].matchAll(/(rgba?\([^)]+\))(?: ([\d.]+)%)?/g)){colors.push(rgb(stop[1]));stops.push(stop[2]?Number(stop[2])*.01:null)}
+  if(colors.length<2)return null;
+  return [+raw[1],colors,stops.map((v,i)=>v??i/(colors.length-1))]
+ }
+ function publish(){
+  const next=new Map(),nodes=new Map(),layers=[],scale=390/innerWidth;
+  const frame=el=>el.getBoundingClientRect();
+  const bind=e=>{nodes.set(id(e),e);return id(e)};
+  const visible=e=>e&&e.isConnected&&!e.closest('[hidden],[inert]')&&e.getClientRects().length&&style(e).visibility==='visible';
+  function layer(root,kind,full=false,scroll=false,omit=''){
+   if(!visible(root))return;
+   const r=frame(root),s=scroll?root.scrollTop:0;
+   if(!r.width||!r.height)return;
+   const bounds=[r.x*scale,r.y*scale,r.width*scale,r.height*scale].map(round);
+   const box=b=>[(b.x-r.x)*scale,(b.y-r.y)*scale+s,b.width*scale,b.height*scale].map(round);
+   const layer={id:bind(root),kind,b:bounds,content:scroll?Math.max(root.scrollHeight,bounds[3]):0,
+    top:round(s),paint:[],taps:[],edit:[],dials:[]};
+   let ready=true,steps=0;
+   const add=(k,b,other)=>layer.paint.push({k,b,...other});
+   function visit(e,opacity=1){
+    if(e.hidden||e.inert||omit&&e.matches(omit))return;
+    const c=style(e);
+    if(c.display==='none'||c.visibility!=='visible')return;
+    const rect=frame(e),b=box(rect);
+    if(e!==root)opacity*=Number(c.opacity);
+    if(opacity<.01||++steps>1400){if(steps>1400)ready=false;return}
+    const alpha=v=>{const x=rgb(v);return (Math.round((x>>>24)*opacity)<<24)|(x&0xffffff)};
+    const face={size:px(c.fontSize),weight:+c.fontWeight||400,color:alpha(c.color),rtl:c.direction==='rtl',spacing:px(c.letterSpacing)};
+    if(e.matches('input,textarea')){
+     if(e.matches('input:not([type]),input:is([type=text],[type=search],[type=tel],[type=number]),textarea')&&!e.disabled&&!e.readOnly&&rect.width){
+      const state=edits.get(e)||{v:0};
+      layer.edit.push({id:bind(e),b,...face,hint:e.placeholder,value:e.value,name:e.getAttribute('aria-label')||e.placeholder,
+       hintColor:rgb(getComputedStyle(e,'::placeholder').color),v:state.v,max:e.maxLength,number:e.type==='number',lines:e.tagName==='TEXTAREA',
+       start:e.selectionStart,end:e.selectionEnd,focus:e===document.activeElement,
+       pad:[c.paddingLeft,c.paddingTop,c.paddingRight,c.paddingBottom].map(px)})
+     }
+     return
+    }
+    if(e.classList.contains('awWheel')&&e.setNativeValue){
+     const digit=style(e.querySelector('.awCenter')||e.firstElementChild);
+     layer.dials.push({id:bind(e),b,label:e.getAttribute('aria-label'),size:px(digit.fontSize),weight:+digit.fontWeight,
+      color:rgb(digit.color),count:+e.getAttribute('aria-valuemax')+1,value:+e.getAttribute('aria-valuenow')});
+     return
+    }
+    if(e instanceof SVGElement||e.tagName==='IMG'){
+     if(!full)return;
+     const src=image(e,c);if(!src){ready=false;return}
+     const rad=e.closest('.face')?b[2]/2:e.closest('.picture')?16:0;
+     add('image',b,{src,rad,opacity,flip:c.transform.startsWith('matrix(-1')});return
+    }
+    if(full&&rect.width>0){
+     const color=alpha(c.backgroundColor),gradient=fill(c);
+     const stroke=c.boxShadow.match(/rgba?\([^)]+\)(?=[^,]*?inset)/)?.[0];
+     const radius=x=>x.includes('%')?Math.min(b[2],b[3])/2:px(x);
+     const radii=[c.borderTopLeftRadius,c.borderTopRightRadius,c.borderBottomRightRadius,c.borderBottomLeftRadius].map(radius);
+     if(color||gradient||stroke)add('box',b,{color,gradient,radii,stroke:stroke?alpha(stroke):0});
+     if(e.matches('.contact:not(:last-child)')){
+      const d=getComputedStyle(e,'::after');
+      add('box',[b[0]+px(d.left),b[1]+b[3]-1,b[2]-px(d.left)-px(d.right),1],{color:0x1ae5edff,gradient:fill(d)})
+     }
+    }
+    const interactive=e.matches('button,a[href],[role=button],.bubble,[role=switch]')&&
+      !e.disabled&&c.pointerEvents!=='none'&&b[2]&&b[3];
+    if(interactive){
+     layer.taps.push({id:bind(e),b,label:(e.getAttribute('aria-label')||e.innerText||e.title||'').slice(0,220),
+      checked:e.getAttribute('aria-pressed')||e.getAttribute('aria-checked')})
+    }
+    for(const n of e.childNodes){
+     if(n.nodeType===1)visit(n,opacity);
+     if(n.nodeType===3)runs(n,c,(value,range)=>{
+      const b=box(range);
+      let ellipsis=false;
+      if(c.textOverflow==='ellipsis'&&range.width>rect.width+.5){
+       b[0]=box(rect)[0];b[2]=round(rect.width*scale);ellipsis=true
+      }
+      if(c.whiteSpace==='normal'||c.whiteSpace==='nowrap')value=value.replace(/\s+/g,' ').trim();
+      if(value)add('text',b,{...face,value,ellipsis})
+     })
+    }
+    if(full&&e.matches('.face.online')){
+     const d=getComputedStyle(e,'::before'),w=px(d.width)+4;
+     add('dot',[b[0]+px(d.left),b[1]+b[3]-w-px(d.bottom),w,w],{color:rgb(d.backgroundColor),stroke:rgb(d.borderColor)})
+    }
+   }
+   visit(root);
+   if(!ready)return;
+   layers.push(layer);next.set(root,full?'all':'ink');
+  }
+  const hidden=id=>!by(id)||by(id).hidden;
+  const q=s=>document.querySelector(s);
+  const gated=document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
+   !hidden('menu')||!hidden('picture')||!hidden('chatInfo')||!hidden('notice')||!hidden('gcLayer');
+  if(!gated&&performance.now()>=settling){
+   if(!hidden('floatLayer')&&!floatLayer.hasAttribute('data-motion')){
+    // Preserve the animated opal material, shaded grips and privileged controls.
+    if(widgetKind!=='settings'&&hidden('floatPill')){
+     if(floatLayer.hasAttribute('data-compact')){
+      layer(by('opalFace'),'card',false,false,'.upGrip')
+     }else{
+      layer(by('opalHeading'),'heading');
+      const skip='.awOthers,.plBody,.wxSlider,.awEditScroll,.plScroll';
+      layer(by('utilityHost'),'widget',false,false,skip);
+      for(const el of by('utilityHost').querySelectorAll(skip)){
+       if(el.matches('.awOthers,.plBody')&&!el.querySelector('input,textarea,select,.awWheel')&&el.scrollHeight>el.clientHeight+2)
+        layer(el,'rows',true,true);
+       else layer(el,'controls')
+      }
+      layer(by('quickRequest'),'request',false,false,'#quickVoice')
+     }
+    }
+   }else if(stage.classList.contains('in-chat')&&glass.dataset.page==='chat'){
+    if(glass.classList.contains('thread')){
+     layer(q('#room .roomHead'),'header');
+     const history=by('history');
+     if(!history.querySelector('audio,canvas,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
+     if(hidden('voiceNote')){
+      layer(by('draft'),'draft');
+      layer(by('send'),'send');
+      layer(by('happy'),'emoji')
+     }
+    }else{
+     layer(q('#inbox .titlebar'),'header');
+     layer(by('searchBox'),'search');
+     layer(by('contacts'),'contacts',true,true);
+     layer(by('compose'),'compose',true);
+     layer(q('#appDock .dockTabs'),'dock')
+    }
+   }
+  }
+  if(!layers.length&&!targets.size)return;
+  const raw=JSON.stringify({rev:++version,layers});
+  if(raw.length>768000||host.show(raw)===false){fallback();return}
+  targets=nodes;expose(next)
+ }
+ function input(key,value,rev,start,end,commit=false){
+  const e=targets.get(key);
+  if(!e?.isConnected||!e.matches('textarea,input')||e.disabled||e.readOnly)return;
+  const before=edits.get(e)?.v||0;
+  if(rev<before)return;
+  edits.set(e,{v:rev});
+  if(value!==e.value){
+   e.value=e.maxLength>0?value.slice(0,e.maxLength):value;
+   if(e.selectionStart!=null)e.setSelectionRange(start,end);
+   e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}))
+  }else if(e.selectionStart!=null)e.setSelectionRange(start,end);
+  if(commit)e.form?.requestSubmit();
+  schedule()
+ }
+ function action(key,type,value){
+  const el=targets.get(key);
+  if(!el?.isConnected||el.closest('[inert],[hidden]')||el.disabled)return;
+  if(type==='scroll'){
+   if(Math.abs(el.scrollTop-value)>1)el.scrollTop=value;
+   return
+  }
+  if(type==='dial'&&el.setNativeValue)el.setNativeValue(value);
+  else if(type==='tap'&&el.matches('button,a[href],[role=button],.bubble,[role=switch]'))el.click();
+  else if(type==='blur')el.dispatchEvent(new Event('change',{bubbles:true}));
+  schedule()
+ }
+ let timer;
+ function settle(time){
+  settling=performance.now()+time;clearTimeout(timer);
+  timer=setTimeout(schedule,time+18);schedule()
+ }
+ const observer=new MutationObserver(records=>{
+  let dirty=false;
+  for(const m of records){
+   if(m.attributeName==='data-platform-paint')continue;
+   if(m.target===stage){
+    if(!['class','data-setup','data-ime','dir','data-compact'].includes(m.attributeName))continue;
+    if(m.attributeName==='class'&&m.oldValue?.includes('in-chat')!==stage.classList.contains('in-chat')){settle(365);return}
+   }
+   if(m.target===glass&&m.attributeName==='class'&&m.oldValue?.includes('thread')!==glass.classList.contains('thread')){settle(250);return}
+   if(m.target===floatLayer&&m.attributeName==='data-compact'&&floatLayer.hasAttribute('data-compact')){settle(490);return}
+   if(m.target===by('opalFace')&&m.attributeName==='style'||m.target.closest?.('.awDigit'))continue;
+   dirty=true
+  }
+  if(dirty)schedule()
+ });
+ observer.observe(stage,{attributes:true,attributeOldValue:true});
+ for(const el of [glass,floatLayer,by('clockAlert'),by('phoneToast'),by('gcLayer')]){
+  if(el)observer.observe(el,{attributes:true,childList:true,characterData:true,subtree:true,attributeOldValue:true,
+   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow']})
+ }
+ stage.addEventListener('deviceviewport',schedule);
+ stage.addEventListener('scroll',e=>{if(!['contacts','history'].includes(e.target.id))schedule()},true);
+ for(const type of ['input','change','focusin','focusout','transitionend','animationend'])stage.addEventListener(type,schedule,true);
+ document.addEventListener('visibilitychange',schedule);
+ document.fonts.ready.then(schedule);
+ return {action,input,fallback,refresh:schedule}
+}

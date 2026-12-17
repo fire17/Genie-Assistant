@@ -47,7 +47,8 @@ def viewport(s):
     send(s,b'Q')
     for _ in range(12):
         event=json.loads(wait_for(s,b'T'))
-        if event.get('type')=='health':return event['viewport']
+        if event.get('type')=='health':
+            return dict(event['viewport'],panels=event.get('panels',{}))
     raise ValueError('Missing viewport')
 
 def tap_box(view,key):
@@ -159,6 +160,7 @@ try:
         send(s,b'J{"type":"phone_action","id":"fixture","args":{"kind":"timer","seconds":180,"text":"Start a three minute timer"}}')
         time.sleep(1.4)
         widget=capture('timer')
+        report['nativeCard']=viewport(s)['panels']
         report['widgetFrame']=frame('Genie assistant voice')
         report['widgetOverHome']=same_home(before,widget) and max(ImageStat.Stat(
             ImageChops.difference(listening,widget).crop((40,int(h*.87),w-40,int(h*.95)))).mean)>15
@@ -172,7 +174,9 @@ try:
         capture('inbox')
         report['chatFrame']=frame('Genie assistant voice')
         report['edgeToEdge']=report['chatFrame']==report['widgetFrame']==[0,0,w,h]
-        tap_box(viewport(s),'row')
+        inbox=viewport(s)
+        report['nativeInbox']=inbox['panels']
+        tap_box(inbox,'row')
         time.sleep(.85)
         normal=report['chat']=viewport(s)
         report['chatPainted']=capture_thread('chat',normal)
@@ -180,6 +184,9 @@ try:
         time.sleep(1.6)
         typing=report['typing']=viewport(s)
         report['typingPainted']=capture_thread('typing',typing)
+        report['nativePanels']=bool(report['nativeCard'].get('card') and report['nativeCard'].get('buttons',0)>0
+            and report['nativeInbox'].get('contacts') and report['nativeInbox'].get('scrolls',0)>0
+            and normal['panels'].get('history') and typing['panels'].get('draft') and typing['panels'].get('inputs',0)>0)
         report['imeShown']='mInputShown=true' in adb('dumpsys','input_method')
         report['stableControls']=(typing['typing'] and typing['avatar']==normal['avatar']
             and typing['record'][2:]==normal['record'][2:] and typing['record'][2]==typing['record'][3]
@@ -240,4 +247,4 @@ except Exception as err:
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
 assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
-    'nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
+    'nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'

@@ -19,7 +19,7 @@ patch(backdrop,read('android/app/home.html'));
 patch('<div class="refracted"', '<div class="glassSource" aria-hidden="true">'+
  backdrop.replace(/ id="(upper|lower)"/g,'')+'</div><div class="refracted"');
 patch('</head>',`<script type="text/javascript">if(window.GenieHost?.overlay?.())document.documentElement.setAttribute('data-assistant','')</script></head>`);
-patch('</style>',read('android/app/home.css')+read('android/app/overlay.css')+'\n</style>');
+patch('</style>',read('src/panels/native.css')+'\n'+read('android/app/home.css')+read('android/app/overlay.css')+'\n</style>');
 patch("script-src 'unsafe-inline' 'wasm-unsafe-eval'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'");
 patch("connect-src https://api.open-meteo.com", "connect-src 'self' wss: https: https://api.open-meteo.com");
 // Use the phone's own settings and pairing route in the expanded settings widget.
@@ -43,6 +43,6 @@ patch("function enableDictation(){phoneToast('הכתבה חיה זמינה בג�
   phoneToast('לכתיבה חכמה יש לחבר את הטלפון דרך Genie Link בהגדרות. הטיוטה נשמרה.');return
  }
  if(testing||voiceNote)`));
-patch('})();\n</script>','\n'+read('android/app/pair.js')+'\n'+read('android/app/overlay.js')+'\n'+read('android/app/viewport.js')+'\n'+read('android/app/home.js')+'\n})();\n</script>');
+patch('})();\n</script>','\n'+read('android/app/pair.js')+'\n'+read('android/app/overlay.js')+'\n'+read('android/app/viewport.js')+'\n'+read('android/app/home.js')+'\n'+read('src/panels/scene.js')+'\nif(GenieHost.panels)window.panelClient=geniePanels({show:json=>GenieHost.panels(json),clear:()=>GenieHost.clearPanels(),asset:(key,data)=>GenieHost.panelArt(key,data)});'+'\n})();\n</script>');
 new Function(html.split('<script>')[1].split('</script>')[0]);
 fs.writeFileSync(process.argv[2],html);

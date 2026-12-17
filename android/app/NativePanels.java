@@ -1,0 +1,199 @@
+package io.akeyo.genie.qa;
+
+import android.content.Context;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.util.Base64;
+import android.util.SparseArray;
+import android.view.*;
+import android.webkit.WebView;
+import android.widget.*;
+import java.util.*;
+import org.json.*;
+
+/** Owns Android panel controls above the shared material and motion surface.
+ * The WebView remains the layout and application state authority. Scrolling,
+ * drawing, wheel momentum and input are handled by Android between changes. */
+final class NativePanels extends FrameLayout {
+    private final WebView web;
+    final PanelInk art;
+    private final Map<Integer,Layer> active=new LinkedHashMap<>();
+    private float scale;
+    private int revision;
+    private boolean destroyed;
+    private volatile String status="{}";
+    private final Object lock=new Object();
+    private JSONObject queued;
+    NativePanels(Context ctx,WebView view){
+        super(ctx);web=view;art=new PanelInk(ctx);
+        setLayoutDirection(LAYOUT_DIRECTION_LTR);
+        setFocusableInTouchMode(true);setDescendantFocusability(FOCUS_BEFORE_DESCENDANTS);
+        addView(web,new LayoutParams(-1,-1));
+    }
+    void event(int key,String action,float value){
+        if(!destroyed)web.evaluateJavascript("window.panelClient?.action("+key+",'"+action+"',"+value+")",null);
+    }
+    void input(int key,String text,int v,int a,int b,boolean done){
+        if(!destroyed)web.evaluateJavascript("window.panelClient?.input("+key+","+JSONObject.quote(text)+","+v+","+a+","+b+","+done+")",null);
+    }
+    // Decode the bounded icon cache on the bridge thread, outside of drawing.
+    void asset(String key,String bytes){
+        if(key==null||!key.matches("i[0-9]{1,3}")||bytes==null||bytes.length()>215000)return;
+        try{
+            byte[] raw=Base64.decode(bytes,Base64.DEFAULT);
+            BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
+            BitmapFactory.decodeByteArray(raw,0,raw.length,opts);
+            if(opts.outWidth<=0||opts.outHeight<=0||opts.outWidth>192||opts.outHeight>192)return;
+            Bitmap b=BitmapFactory.decodeByteArray(raw,0,raw.length);
+            post(()->{if(!destroyed)art.icon(key,b);});
+        }catch(IllegalArgumentException ignored){}
+    }
+    boolean offer(String raw){
+        if(raw==null||raw.length()>768000)return false;
+        try{
+            JSONObject scene=new JSONObject(raw);
+            synchronized(lock){
+                if(queued==null)post(this::drain);
+                queued=scene;
+            }
+            return true;
+        }catch(JSONException e){return false;}
+    }
+    private void drain(){
+        JSONObject data;
+        synchronized(lock){data=queued;queued=null;}
+        if(destroyed||data==null)return;
+        try{apply(data);}catch(Exception invalid){
+            android.util.Log.w("Genie","Using shared layout fallback ("+invalid.getClass().getSimpleName()+")");
+            clear();web.evaluateJavascript("window.panelClient?.fallback()",null);
+        }
+    }
+    void clear(){
+        for(Layer layer:active.values())removeView(layer.outer);
+        active.clear();status="{}";
+    }
+    void destroy(){destroyed=true;clear();removeAllViews();}
+    String stats(){return status;}
+    private LayoutParams place(RectF b){
+        int x=Math.round(b.left*scale),y=Math.round(b.top*scale);
+        LayoutParams p=new LayoutParams(Math.max(1,Math.round(b.right*scale)-x),Math.max(1,Math.round(b.bottom*scale)-y),Gravity.TOP|Gravity.LEFT);
+        p.leftMargin=x;p.topMargin=y;return p;
+    }
+    private void apply(JSONObject scene)throws JSONException{
+        if(scene.getInt("rev")<=revision)return;
+        revision=scene.getInt("rev");
+        if(getWidth()<1){web.evaluateJavascript("window.panelClient?.refresh()",null);return;}
+        float ratio=getWidth()/390f;
+        if(ratio!=scale){clear();scale=ratio;}
+        JSONArray layers=scene.getJSONArray("layers");
+        Set<Integer> obsolete=new HashSet<>(active.keySet());
+        JSONObject counts=new JSONObject();
+        int editCount=0,scrollCount=0,tapCount=0,wheelCount=0;
+        for(int i=0;i<layers.length();i++){
+            JSONObject spec=layers.getJSONObject(i);int id=spec.getInt("id");
+            obsolete.remove(id);
+            Layer l=active.get(id);
+            if(l==null){
+                l=new Layer(spec);active.put(id,l);addView(l.outer);
+            }
+            l.bind(spec);
+            if(l.scroll!=null)scrollCount++;
+            counts.put(spec.getString("kind"),true);
+            editCount+=l.fields.size();wheelCount+=l.wheels.size();
+            tapCount+=spec.getJSONArray("taps").length();
+        }
+        for(int id:obsolete)removeView(active.remove(id).outer);
+        // Layers may become available after an SVG finishes decoding.
+        for(int i=0;i<layers.length();i++){
+            View v=active.get(layers.getJSONObject(i).getInt("id")).outer;
+            if(indexOfChild(v)!=i+1)v.bringToFront();
+        }
+        status=counts.put("scrolls",scrollCount).put("inputs",editCount).put("buttons",tapCount).put("wheels",wheelCount).toString();
+    }
+    private final class Layer {
+        final int key;
+        final FrameLayout content;
+        final ScrollView scroll;
+        final View outer;
+        final SparseArray<PanelEdit> fields=new SparseArray<>();
+        final SparseArray<PanelWheel> wheels=new SparseArray<>();
+        final ArrayList<View> buttons=new ArrayList<>();
+        private String signature="",hits="";
+        private int top=-1;
+        private View artwork;
+        Layer(JSONObject spec)throws JSONException{
+            key=spec.getInt("id");content=new FrameLayout(getContext());
+            if(spec.getDouble("content")>0){
+                scroll=new ScrollView(getContext());scroll.setVerticalScrollBarEnabled(false);
+                scroll.setFillViewport(true);scroll.setClipToPadding(true);
+                scroll.setVerticalFadingEdgeEnabled(true);
+                scroll.setFadingEdgeLength(Math.round(12*scale));
+                scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{
+                    top=y;event(key,"scroll",y/scale);
+                });
+                scroll.addView(content);outer=scroll;
+            }else{scroll=null;outer=content;}
+        }
+        void bind(JSONObject spec)throws JSONException{
+            LayoutParams p=place(PanelInk.rect(spec.getJSONArray("b")));
+            outer.setLayoutParams(p);
+            if(scroll!=null){
+                content.setLayoutParams(new LayoutParams(-1,Math.max(p.height,Math.round(scale*(float)spec.getDouble("content")))));
+                int y=Math.round(scale*(float)spec.getDouble("top"));
+                if(top<0||Math.abs(top-y)>Math.ceil(scale*1.5)){
+                    top=y;
+                    scroll.addOnLayoutChangeListener(new OnLayoutChangeListener(){
+                        public void onLayoutChange(View v,int a,int b,int c,int d,int e,int f,int g,int h){
+                            v.removeOnLayoutChangeListener(this);v.scrollTo(0,y);
+                        }
+                    });
+                }
+            }
+            JSONArray display=spec.getJSONArray("paint"),taps=spec.getJSONArray("taps");
+            String sig=display.toString();
+            if(!signature.equals(sig)){
+                signature=sig;if(artwork!=null)content.removeView(artwork);
+                artwork=art.content(getContext(),display,scale);content.addView(artwork,0,new LayoutParams(-1,-1));
+            }
+            String actions=taps.toString();
+            if(!hits.equals(actions)){
+                hits=actions;for(View v:buttons)content.removeView(v);buttons.clear();
+                for(int j=0;j<taps.length();j++){
+                    JSONObject t=taps.getJSONObject(j);
+                    int id=t.getInt("id");
+                    Button b=new Button(getContext());
+                    b.setMinimumWidth(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setStateListAnimator(null);
+                    b.setContentDescription(t.optString("label"));
+                    GradientDrawable mask=new GradientDrawable();mask.setColor(Color.WHITE);mask.setCornerRadius(18*scale);
+                    b.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x36aeffff),null,mask));
+                    if(!t.isNull("checked"))b.setSelected(t.optBoolean("checked"));
+                    b.setOnClickListener(v->event(id,"tap",0));
+                    buttons.add(b);content.addView(b,place(PanelInk.rect(t.getJSONArray("b"))));
+                }
+            }
+            JSONArray a=spec.getJSONArray("edit");
+            for(int j=fields.size()-1;j>=0;j--)if(!has(a,fields.keyAt(j))){content.removeView(fields.valueAt(j));fields.removeAt(j);}
+            for(int j=0;j<a.length();j++){
+                JSONObject o=a.getJSONObject(j);int id=o.getInt("id");
+                PanelEdit field=fields.get(id);
+                if(field==null){field=new PanelEdit(getContext(),NativePanels.this,o,scale);fields.put(id,field);content.addView(field);}
+                field.setLayoutParams(place(PanelInk.rect(o.getJSONArray("b"))));field.sync(o);
+            }
+            JSONArray dials=spec.getJSONArray("dials");
+            for(int j=wheels.size()-1;j>=0;j--)if(!has(dials,wheels.keyAt(j))){content.removeView(wheels.valueAt(j));wheels.removeAt(j);}
+            for(int j=0;j<dials.length();j++){
+                JSONObject o=dials.getJSONObject(j);int id=o.getInt("id");
+                PanelWheel wheel=wheels.get(id);
+                if(wheel==null){
+                    wheel=new PanelWheel(getContext(),art,o,scale,value->event(id,"dial",value));
+                    wheels.put(id,wheel);content.addView(wheel);
+                }
+                wheel.setLayoutParams(place(PanelInk.rect(o.getJSONArray("b"))));wheel.sync(o.getInt("value"));
+            }
+        }
+        boolean has(JSONArray a,int id)throws JSONException{
+            for(int j=0;j<a.length();j++)if(a.getJSONObject(j).getInt("id")==id)return true;
+            return false;
+        }
+    }
+}

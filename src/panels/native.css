@@ -1,0 +1,6 @@
+/* Native controls own the foreground. Keep the measured DOM layout alive
+   for state, backgrounds and the reversible transition timeline. */
+[data-platform-paint=all]{opacity:0!important;transition:none!important}
+[data-platform-paint=ink],[data-platform-paint=ink] *{-webkit-text-fill-color:transparent!important;caret-color:transparent!important}
+[data-platform-paint=ink]::placeholder,[data-platform-paint=ink] ::placeholder{opacity:0!important}
+[data-platform-paint=ink] :is(select,option),[data-platform-paint=ink] input:is([type=date],[type=time]){-webkit-text-fill-color:currentColor!important}

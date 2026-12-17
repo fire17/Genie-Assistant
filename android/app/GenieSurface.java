@@ -24,6 +24,7 @@ final class GenieSurface extends ContextWrapper {
         default Realtime attach(GenieSurface host,float gain){return null;}
     }
     final WebView web;
+    final NativePanels panels;
     final DeviceViewport viewport;
     private final Overlay overlay;
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -76,6 +77,7 @@ final class GenieSurface extends ContextWrapper {
         this.overlay=overlay;
         phone=new PhoneLink(context);
         web=new WebView(context);
+        panels=new NativePanels(context,web);
         web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         viewport=new DeviceViewport(web);
@@ -176,7 +178,7 @@ final class GenieSurface extends ContextWrapper {
         pause();destroyed=true;loaded=false;
         phone.cancel();
         if(recognizer!=null)recognizer.destroy();
-        web.destroy();
+        panels.destroy();web.destroy();
     }
     private boolean canListen(){
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)return true;
@@ -237,6 +239,10 @@ final class GenieSurface extends ContextWrapper {
     }
 
     public final class Host {
+        @JavascriptInterface public boolean panels(String scene){return panels.offer(scene);}
+        @JavascriptInterface public String panelStats(){return panels.stats();}
+        @JavascriptInterface public void panelArt(String key,String data){panels.asset(key,data);}
+        @JavascriptInterface public void clearPanels(){runOnUiThread(panels::clear);}
         @JavascriptInterface public boolean warm(){return overlay!=null&&overlay.warm();}
         @JavascriptInterface public void preset(String values,float gain){
             if(values==null||values.length()>512||!Float.isFinite(gain)||gain<0||gain>1)return;

@@ -58,6 +58,7 @@ window.deviceEvent=(type,data)=>{
      return r?[r.x,r.y,r.width,r.height].map(Math.round):null
    };
    GenieHost.send('T',JSON.stringify({type:'health',open:!!s,user:+stage.dataset.user,ai:+stage.dataset.ai,
+     panels:GenieHost.panelStats?JSON.parse(GenieHost.panelStats()):{},
      viewport:{width:innerWidth,height:innerHeight,typing:!!stage.deviceLayout?.typing,
        row:box('#contacts .contact'),avatar:box('#who .face'),input:box('#draft'),
        record:box('#record'),history:box('#history'),line:box('#stripe')}}));

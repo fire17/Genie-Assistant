@@ -11,7 +11,7 @@ public final class Genie extends Activity {
         super.onCreate(state);
         DeviceViewport.edge(getWindow());
         surface=new GenieSurface(this,null);
-        setContentView(surface.web);
+        setContentView(surface.panels);
     }
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);

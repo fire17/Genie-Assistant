@@ -1507,8 +1507,8 @@
               "request": "Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.",
               "priority": 0,
               "quality": "test",
-              "progress": 45,
-              "note": "Native paired voice, shared browser chat and widgets. Eight visual states match the original browser renderer within tolerance. The phone still needs full frame, power and screenshot comparisons."
+              "progress": 60,
+              "note": "Native chat surfaces and widget controls are in testing. Shared layout, backdrop and motion still use the browser engine. Full parity and device frame budgets remain open."
             },
             {
               "id": "R153",
@@ -1517,6 +1517,30 @@
               "quality": "test",
               "progress": 15,
               "note": "The core exposes a portable C API. The iPhone host, audio integration and on-device checks remain future work."
+            },
+            {
+              "id": "R154",
+              "request": "Use native controls and scrolling for the chat inbox, conversation history, message entry and search.",
+              "priority": 0,
+              "quality": "test",
+              "progress": 75,
+              "note": "Native Android ScrollView, Canvas, buttons and IME fields consume shared layout records. Rich audio, previews and secondary overlays retain the existing presentation. Validate on Android."
+            },
+            {
+              "id": "R155",
+              "request": "Give compact and expanded widgets native controls, including clock wheels and editable fields.",
+              "priority": 0,
+              "quality": "test",
+              "progress": 65,
+              "note": "Android renders labels, touch targets, editable controls and native momentum dials. Opal backgrounds, transitions, privileged settings and specialized controls use the shared page."
+            },
+            {
+              "id": "R156",
+              "request": "Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.",
+              "priority": 0,
+              "quality": "test",
+              "progress": 45,
+              "note": "Use the current stylesheet and shared Heebo fonts for layout. Compare the Android scene against the browser at matched display sizes. iOS and physical device verification are pending."
             }
           ]
         }
