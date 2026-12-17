@@ -10,6 +10,12 @@ The public Pages build is a static preview of the Hebrew-first phone interface. 
 
 [Set up Genie on your phone](android/README.md#set-up-your-phone). Choose Genie under **Default digital assistant app** and keep your existing launcher. Pair with **Settings → Genie Link** to enable direct Realtime voice. Copy or share the code from your phone. Approve the matching fingerprint on the local computer under **More → Genie Link · Android**. The trusted pair reconnects automatically. Tap the line to speak over your launcher. In **Settings → Magic line**, choose **Android assistant** (default) or **Direct overlay**. Both use the same floating widgets.
 
+## Shared rendering core
+
+The [portable C core](src/core/README.md) produces the Magic Line drawing commands for native Android Canvas and browser Canvas 2D. Standalone Composer uses the compact mode of the same core on desktop and web. A paired Android call starts directly in the native overlay. Chat and widgets retain their shared WebView layouts.
+
+Run `node src/core/test.cjs` to compare native and WebAssembly output. With Chrome and Playwright Core installed, `node scripts/line-parity.cjs` checks eight visual states against the original browser renderer. The Android device lab separately exercises the packaged native library on Android Canvas.
+
 ## Android device lab
 
 [Open Genie Link](https://assistant.akeyo.io/device.html) with a private invitation from the paired Mac. The Android switch is also available from the phone preview and More. See [Android setup and verification](android/README.md) for the separate build, checks, paired phone delivery and on-demand guest.

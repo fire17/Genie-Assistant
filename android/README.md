@@ -12,7 +12,9 @@ The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant 
 
 ### How the line activates
 
-**Settings → Magic line → When you tap the line** offers two routes. Keep Genie selected as the default digital assistant so Android keeps the idle line service available. Both modes share the voice transport and the same web renderer for the line, widgets and follow-up controls.
+**Settings → Magic line → When you tap the line** offers two routes. Keep Genie selected as the default digital assistant so Android keeps the idle line service available. Both routes use the same voice transport. After pairing, the overlay starts the microphone, speaker and animated line natively. A plain conversation can run entirely within that overlay.
+
+The first tool request or error loads the existing shared panel UI. The panel inherits the open voice session, both meters, the animation phase and the current microphone turn. No second microphone is started. Chat, widgets and Smart Dictation continue in the shared WebView. An unpaired device or a device without a supported native library starts with the shared panel renderer.
 
 - **Android assistant** is the default. The line requests an Android voice session. The system gesture enters that same session directly. With overlay access the callback stays windowless and starts the same floating surface as a direct tap. This keeps the navigation area and saved line position stable. Gestures without overlay access use a transparent Android voice window.
 - **Direct overlay** opens the voice surface from the line using its display-over-apps permission. The normal Android assistant gesture still invokes the system session. Both routes leave the launcher in place.

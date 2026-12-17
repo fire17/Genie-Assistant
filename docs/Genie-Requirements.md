@@ -513,13 +513,13 @@ Rank 2 · P0 · 17/24 done · 89% complete · 16/23 good or verified
 - [x] **R148 · P0 · #3 · 100% · Needs testing** — Start Smart Dictation inside a paired Android conversation from the chat menu or a voice handoff. Stream, revise and read the draft, preserve manual changes and finish without sending.
   - Build 18 restores the missing editor connection. Packaged UI tests passed the former timeout, marked previews, readback, a typing race, Finish and restart. Four live synthetic APIPlan cases passed through the Android turn adapter in Hebrew and English. An end-to-end check with the physical phone is pending.
 - [x] **R149 · P1 · #23 · 100% · Verified** — Run one portable Magic Line core on Android and the web, including the compact Composer on desktop.
-  - One C source builds four Android ABIs and WebAssembly. Native and browser builds matched every command across 33 deterministic samples. A stale web module blocks packaging.
+  - Build 19 includes four Android ABIs. The Android 14 lab executed the packaged renderer. Native C and WebAssembly matched on all 33 test frames. Both sites and desktop Composer load the shared module.
 - [ ] **R150 · P0 · #4 · 95% · Needs testing** — Start a paired Android conversation directly in a native overlay, without booting a browser or opening the app.
-  - Native Android Canvas, voice activation and duplex audio run until the first tool or error. Verify tap and system activation, first frame latency and audio routing on a paired handset.
+  - Build 19 was delivered and its bytes verified. Android 14 lab run 50087658339 passed native Canvas, microphone, playback, interruption, two overlay routes and stable positioning. A paired phone latency and audio check remains.
 - [ ] **R151 · P0 · #5 · 95% · Needs testing** — Carry a live conversation and both wave phases into chat, widgets or Smart Dictation without restarting the request.
-  - The packaged browser simulation opens messages once, suppresses stale actions and handles interruption. Test a real account request across the native handoff.
+  - Packaged UI tests passed one-time handoff, interruption, duplicate suppression and Smart Dictation. The lab verified chat and keyboard geometry. A live account session across the handoff remains to test.
 - [ ] **R152 · P0 · #6 · 45% · Needs testing** — Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.
-  - The paired voice path is native. Chat and widgets still use the shared browser UI. Six reference frames closely matched on the web. Whole-app frame timing, power and device screenshot parity remain open.
+  - Native paired voice, shared browser chat and widgets. Eight visual states match the original browser renderer within tolerance. The phone still needs full frame, power and screenshot comparisons.
 - [ ] **R153 · P2 · #24 · 15% · Needs testing** — Use the same core in a future native iPhone host.
   - The core exposes a portable C API. The iPhone host, audio integration and on-device checks remain future work.
 
