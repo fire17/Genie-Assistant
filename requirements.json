@@ -407,10 +407,10 @@
             {
               "id": "V001",
               "request": "Add WhatsApp (WA) quick connect.",
-              "progress": 80,
+              "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "First-run setup in Genie Chat and reconnect via the inbox menu. Simulated linking and return to demo passed. Approval on a real WhatsApp account is outstanding.",
+              "note": "Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.",
               "vision": 1
             },
             {
@@ -448,9 +448,9 @@
             {
               "id": "R178",
               "request": "Use the same WhatsApp engine, conversations and interaction design across platforms.",
-              "progress": 80,
+              "progress": 84,
               "quality": "test",
-              "note": "One Go engine and one page are shared by Android and desktop hosts. Local Apple Silicon launch, Windows and Linux builds, synthetic chat and call controls passed. Desktop-only changes are excluded from Android builds. Web setup preview is isolated. iOS host pending.",
+              "note": "Android, Apple Silicon, Windows and Linux builds passed. The desktop archives contain the shared chat page. The Mac local host opened in an isolated browser. Android APK 33 was delivered. The public site is preview-only and the iOS host is pending.",
               "priority": 1
             },
             {
@@ -1576,10 +1576,10 @@
             {
               "id": "R143",
               "request": "Move the composer and magic line together with the keyboard. Keep avatars, text, images and controls at their original proportions, let message history scroll, then restore the layout.",
-              "progress": 90,
-              "quality": "issue",
+              "progress": 100,
+              "quality": "verified",
               "priority": 0,
-              "note": "Build 32 Android 14 showed correct shared bounds but stale native message history over the input when the keyboard opened. Flush final IME geometry and remeasure history. Empty-draft and populated-draft projection checks passed. Verify the physical frame comparison again."
+              "note": "Android 14 run 50172106099 restored the native keyboard layout. History contracted from 632 to 400 CSS pixels, retained its bottom anchor and left the composer visible. Mean pixel difference dropped from 44.55 on build 32 to 2.18 on build 33. Original visual thresholds passed."
             },
             {
               "id": "R144",
