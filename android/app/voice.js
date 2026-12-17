@@ -26,7 +26,7 @@ window.deviceEvent=(type,data)=>{
  if(type==='resume')return roleState();
  if(type==='pause'){if(s)stop();return}
  if(type==='home'){if(s)stop();exitUtilities();closeMessages();return}
- if(type==='assist'){if(!s)toggle('live');return}
+ if(type==='assist'){deviceReady();if(!s)toggle('live');return}
  if(type==='L'||type==='D'){
    deviceLinked=type==='L';if(s&&s.linked!==deviceLinked)stop();return
  }
@@ -45,7 +45,7 @@ window.deviceEvent=(type,data)=>{
    if(type==='unavailable'){stop();phoneToast('הזיהוי הקולי אינו זמין במכשיר הזה');runQuick({kind:'actions'})}
    return
  }
- if(type==='J')return s.ws?.onmessage?.({data});
+ if(type==='J'){s.ws?.onmessage?.({data});deviceStatus();return}
  if(type==='M'){
     const pcm=new Int16Array(pcmBytes(data));let total=0;
     for(const n of pcm)total+=n*n;

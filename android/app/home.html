@@ -1,8 +1,39 @@
 <div id="upper" hidden></div><div id="lower" hidden></div>
-<section id="launcher" dir="ltr">
- <div id="deviceHead"><div><strong>Genie</strong><span id="deviceDate"></span></div>
- <button id="roles" aria-label="Android defaults" data-i="more"></button></div>
- <div id="deviceRoles" hidden><button id="asAssistant"></button><button id="asHome"></button></div>
- <div id="deviceApps"></div>
- <div id="deviceDock"></div>
+<section id="deviceUI" dir="ltr">
+ <div id="topDevice">
+  <button id="deviceReturn" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div id="wordmark"><svg viewBox="0 0 40 26" stroke-width="2.4"><path stroke="#97f9ff" d="M1 13C10 13 9 2 15 2S22 24 28 24 32 13 39 13"/><path stroke="#e9beff" d="M1 13C10 13 10 20 15 20S23 6 28 6 32 13 39 13"/></svg>Genie</div>
+  <button id="roles" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M10 2h4l.7 2.5 2 .9 2.3-1.2 2.7 3.6-1.8 2 .2 2.2 1.9 1.6-1.6 4-2.6-.2-1.7 1.4-.5 2.6h-7L8 18.9l-1.9-1.4-2.3.1-1.8-4 2-1.6.2-2.2-1.9-2L5 4.2l2.3 1.2 2-.9z"/></svg></button>
+ </div>
+ <div id="opalArt" aria-hidden="true">
+ <svg viewBox="0 0 360 300">
+  <defs>
+   <linearGradient id="silk" x1="0" y1=".25" x2="1" y2=".68">
+    <stop stop-color="#8afaea"/><stop offset=".22" stop-color="#32e1ff"/><stop offset=".42" stop-color="#9995ff"/><stop offset=".65" stop-color="#bba0ff"/><stop offset=".83" stop-color="#ffbbdd"/><stop offset="1" stop-color="#ffe5cb"/>
+   </linearGradient>
+   <linearGradient id="pearl" x2=".3" y2="1"><stop stop-color="#efffff"/><stop offset=".32" stop-color="#96eeff"/><stop offset=".58" stop-color="#9691ff"/><stop offset="1" stop-color="#ffe6ff"/></linearGradient>
+   <path id="glint" fill="#fff" d="M0-9Q.5-.5 7 0Q.5.5 0 9Q-.5.5-7 0Q-.5-.5 0-9"/>
+  </defs>
+  <g id="deviceSky"></g><g id="deviceSilk"></g>
+  <use href="#glint" x="104" y="61"/><use href="#glint" x="268" y="209"/><use href="#glint" x="222" y="88"/>
+ </svg>
+ </div>
+ <div id="deviceBody">
+  <h2 id="deviceHeadline">Welcome to Genie</h2>
+  <p id="deviceCopy">Make Genie your digital assistant to talk from any app. Your home screen stays the same.</p>
+  <div id="deviceRows" hidden>
+   <button id="chooseRole"><span>Digital assistant<small id="roleValue"></small></span>›</button>
+   <button id="chooseLink"><span>Genie Link<small id="pairValue"></small></span>›</button>
+   <button id="chooseMore"><span>Genie preferences<small>Voice, appearance and controls</small></span>›</button>
+  </div>
+  <div id="pairForm" hidden></div>
+ </div>
+ <div id="deviceBottom">
+  <button id="devicePrimary">Set as assistant</button>
+  <button id="deviceSecondary">Maybe later</button>
+ </div>
+ <button id="quickTalk" hidden>Tap the light to talk</button>
+ <div id="deviceShortcuts" hidden>
+  <button id="deviceChat">Messages</button><button id="deviceActions">Quick actions</button>
+ </div>
 </section>

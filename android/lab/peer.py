@@ -6,7 +6,7 @@ from wire import Channel, bind, frame, packet, identity, until_one
 
 def gesture(data):
     # No shell strings. The only remote controls are screen coordinates and two keys.
-    if data==b'H':return ['keyevent','3']
+    if data==b'H':return ['genie']
     if data==b'K':return ['keyevent','4']
     if data[:1]!=b'X' or len(data)!=11:raise ValueError('gesture')
     x,y,a,b,ms=struct.unpack('>5H',data[1:])
@@ -165,7 +165,9 @@ class Lab:
     async def inputs(self):
         while True:
             args=await self.events.get()
-            try:await adb('shell','input',*args)
+            try:
+                if args==['genie']:await adb('shell','am','start','-n','io.akeyo.genie.qa/.Genie')
+                else:await adb('shell','input',*args)
             except OSError:self.errors+=1
 
     async def route(self,name,ch):

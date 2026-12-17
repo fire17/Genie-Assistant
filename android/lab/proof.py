@@ -16,11 +16,12 @@ def luminous(y):
 
 line=next((y for y in range(int(.74*h),int(.88*h)) if luminous(y)),None)
 role=adb('settings','get','secure','assistant')
+service=adb('settings','get','secure','voice_interaction_service')
 home=adb('cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN','-c','android.intent.category.HOME')
 report=dict(api=adb('getprop','ro.build.version.sdk'),package=pkg,
     apkSha256=hashlib.sha256(Path('build/Genie.apk').read_bytes()).hexdigest(),
     installed=adb('pm','path',pkg).startswith('package:'),assistant=role,
-    assistantSelected=role.startswith(pkg+'/'),homeSelected=pkg+'/' in home,magicLineY=line)
+    voiceService=service,assistantSelected=role.startswith(pkg+'/') and service.startswith(pkg+'/'),homePreserved=pkg+'/' not in home,magicLineY=line)
 def receive(sock):
     def take(length):
         body=bytearray()
@@ -74,4 +75,4 @@ except Exception as err:
     report['audioError']=type(err).__name__
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
-assert all(report.get(k) for k in ('installed','assistantSelected','homeSelected','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine')), 'Genie guest proof failed'
+assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine')), 'Genie guest proof failed'

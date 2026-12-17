@@ -1,9 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.akeyo.genie.qa" android:versionCode="1" android:versionName="0.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.akeyo.genie.qa" android:versionCode="1" android:versionName="0.2">
  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
  <queries>
-  <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
   <intent><action android:name="android.speech.RecognitionService"/></intent>
  </queries>
  <application android:label="Genie" android:icon="@drawable/opal" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
@@ -12,11 +11,15 @@
     <action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/>
    </intent-filter>
    <intent-filter>
-    <action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.HOME"/>
-   </intent-filter>
-   <intent-filter>
-    <action android:name="android.intent.action.ASSIST"/><category android:name="android.intent.category.DEFAULT"/>
+    <action android:name="android.intent.action.ASSIST"/>
+    <action android:name="android.intent.action.VOICE_ASSIST"/>
+    <category android:name="android.intent.category.DEFAULT"/>
    </intent-filter>
   </activity>
+  <service android:name=".Assistant" android:label="Genie" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">
+   <intent-filter><action android:name="android.service.voice.VoiceInteractionService"/></intent-filter>
+   <meta-data android:name="android.voice_interaction" android:resource="@xml/interaction"/>
+  </service>
+  <service android:name=".Sessions" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION"/>
  </application>
 </manifest>

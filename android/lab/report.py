@@ -7,10 +7,10 @@ def suggestions(check):
     if not check.get('installed'):
         return ['Check KVM, the AVD boot log and the selected main build artifact.']
     steps=[]
-    if not check.get('assistantSelected') or not check.get('homeSelected'):
-        steps.append('Inspect Android role holders, launcher resolution and the Assist intent filter.')
+    if not check.get('assistantSelected') or not check.get('homePreserved'):
+        steps.append('Inspect Android role holders, the system chooser and the voice interaction service.')
     if not check.get('magicLineY'):
-        steps.append('Compare home.png with the launcher. Check WebView startup and device viewport scaling.')
+        steps.append('Compare home.png with the assistant screen. Check WebView startup and device viewport scaling.')
     if not check.get('guestAudioLoop'):
         steps.append('Verify the guest port, PCM framing and Web Audio initialization.')
     elif not check.get('assistActivated'):

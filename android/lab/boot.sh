@@ -30,9 +30,7 @@ adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 adb install -r build/Genie.apk
 pkg=io.akeyo.genie.qa
-adb shell cmd role add-role-holder --user 0 android.app.role.ASSISTANT "$pkg"
-adb shell cmd package set-home-activity --user 0 "$pkg/.Genie"
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
+adb shell am start -W -n "$pkg/.Genie" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
 adb forward tcp:37111 localabstract:genie.qa.v1
 adb shell getprop ro.hardware
 adb shell dumpsys webviewupdate |grep 'Current WebView' || true
@@ -42,7 +40,7 @@ for i in {1..30}; do
 done
 sleep 5
 mkdir -p proof
-adb exec-out screencap -p > proof/home.png
+python3 android/lab/choose.py
 adb shell dumpsys role > "$RUNNER_TEMP/roles"
 adb shell settings get secure assistant
 adb logcat -d -s Genie:I |tail -12

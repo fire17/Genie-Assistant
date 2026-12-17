@@ -1272,15 +1272,15 @@
         },
         {
           "id": "G12-2",
-          "name": "Android home and assistant",
+          "name": "Android digital assistant",
           "items": [
             {
               "id": "R125",
-              "request": "Boot real Android on GitHub Actions with no local emulator. Install the selected APK and prove the assistant and home defaults and the visible magic line.",
-              "progress": 100,
-              "quality": "verified",
+              "request": "Install the signed build on a GitHub Android runner. Prove normal digital assistant selection, unchanged Home and visible magic line.",
+              "progress": 65,
+              "quality": "test",
               "priority": 1,
-              "note": "Run 49936124642 installed CI build 49934541901 on Android 14. Assistant and Home were both selected. KEYCODE_ASSIST opened the line, measured at row 978 of 1170."
+              "note": "Earlier proof assigned both roles via shell. A user could only choose Home. The revised check exercises the Android picker and verifies the voice service without setting Home."
             },
             {
               "id": "R126",
@@ -1288,7 +1288,7 @@
               "progress": 78,
               "quality": "test",
               "priority": 1,
-              "note": "Android displayed actual installed apps. Remote taps opened the role menu and alarm editor. A voice request opened the running timer. The complete device feature set and physical phone behavior need more testing."
+              "note": "The Android surface now hides the launcher. Recheck voice actions, the magic line and app controls after onboarding."
             }
           ]
         },
@@ -1319,6 +1319,44 @@
               "quality": "test",
               "priority": 1,
               "note": "Nine automated lab tests cover pinning, bounds, early speech, mic gating, frame deltas and diagnostics. Live health messages detected slow frame rates. Suggestions and CI summaries run during tests. Continuous monitoring outside sessions is not configured."
+            }
+          ]
+        },
+        {
+          "id": "G12-4",
+          "name": "Personal phone setup",
+          "items": [
+            {
+              "id": "R130",
+              "request": "Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.",
+              "progress": 70,
+              "quality": "test",
+              "priority": 0,
+              "note": "Android build passes locally. Test the actual chooser and system invocation."
+            },
+            {
+              "id": "R131",
+              "request": "Make Genie Link available from Settings for pairing and optional live troubleshooting.",
+              "progress": 10,
+              "quality": "test",
+              "priority": 1,
+              "note": "Physical device pairing is separate from the existing lab connection."
+            },
+            {
+              "id": "R132",
+              "request": "Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.",
+              "progress": 25,
+              "quality": "test",
+              "priority": 0,
+              "note": "A new application credential opened a Realtime 2.1 session. Android transfer and live device behavior need verification."
+            },
+            {
+              "id": "R133",
+              "request": "Replace Genie Link provisioning with real account sign-in for Android voice access.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Deferred. Genie Link remains optional for support after sign-in is available."
             }
           ]
         }

@@ -4,8 +4,8 @@ import android.app.*;
 import android.app.role.RoleManager;
 import android.content.*;
 import android.content.pm.*;
-import android.graphics.*;
-import android.graphics.drawable.Drawable;
+import android.provider.Settings;
+import android.service.voice.VoiceInteractionService;
 import android.os.*;
 import android.speech.*;
 import android.util.Base64;
@@ -18,17 +18,36 @@ import java.util.*;
 
 public final class Genie extends Activity {
     private WebView web;
-    private final ArrayList<ComponentName> launchers = new ArrayList<>();
+    private static boolean invocation(Intent i) {
+        return Intent.ACTION_ASSIST.equals(i.getAction()) || "android.intent.action.VOICE_ASSIST".equals(i.getAction());
+    }
+    private boolean selected(){
+        RoleManager r=getSystemService(RoleManager.class);
+        return (r.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && r.isRoleHeld(RoleManager.ROLE_ASSISTANT))
+            || VoiceInteractionService.isActiveService(this,new ComponentName(this,Assistant.class));
+    }
+    private void defaults(boolean picker) {
+        if(!foreground)return;
+        RoleManager r=getSystemService(RoleManager.class);
+        if(picker && !selected() && r.isRoleAvailable(RoleManager.ROLE_ASSISTANT)){
+            try{startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT),5);return;}
+            catch(ActivityNotFoundException|SecurityException ignored){}
+        }
+        for(String action:new String[]{Settings.ACTION_VOICE_INPUT_SETTINGS,Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,Settings.ACTION_SETTINGS}) {
+            try{startActivity(new Intent(action));return;}catch(ActivityNotFoundException|SecurityException ignored){}
+        }
+        dispatch("defaultsUnavailable","");
+    }
     private SpeechRecognizer recognizer;
     private LabPort lab;
-    private boolean loaded, assist, foreground;
+    private boolean loaded, assist, foreground, requesting;
     private final String asset = "https://appassets.androidplatform.net/index.html";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        assist = Intent.ACTION_ASSIST.equals(getIntent().getAction());
+        assist = invocation(getIntent());
         web = new WebView(this);
-        web.setBackgroundColor(0xff12182f);
+        web.setBackgroundColor(0xff0b1122);
         web.setOnApplyWindowInsetsListener((v, in) -> {
             v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),
                          in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());
@@ -87,7 +106,7 @@ public final class Genie extends Activity {
     }
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        assist = Intent.ACTION_ASSIST.equals(i.getAction());
+        assist = invocation(i);
         if (!assist && loaded) dispatch("home","");
         showAssist();
     }
@@ -101,7 +120,7 @@ public final class Genie extends Activity {
     }
     @Override protected void onPause(){
         foreground=false;
-        if(loaded) dispatch("pause","");
+        if(loaded && !requesting) dispatch("pause","");
         if(recognizer!=null)recognizer.cancel();
         web.onPause();super.onPause();
     }
@@ -114,6 +133,7 @@ public final class Genie extends Activity {
     private void speech() {
         if(!foreground)return;
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            requesting=true;
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},7);
             return;
         }
@@ -140,46 +160,13 @@ public final class Genie extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] names,int[] grants){
         super.onRequestPermissionsResult(code,names,grants);
+        requesting=false;
         if(code==7)dispatch("permission",grants.length>0 && grants[0]==0?"yes":"no");
     }
 
     public final class Host {
-        @JavascriptInterface public String apps() throws JSONException {
-            PackageManager pm=getPackageManager();
-            Intent i=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-            List<ResolveInfo> items=pm.queryIntentActivities(i,0);
-            items.sort(new ResolveInfo.DisplayNameComparator(pm));
-            JSONArray result=new JSONArray();
-            launchers.clear();
-            for(ResolveInfo r:items){
-                ActivityInfo a=r.activityInfo;
-                if(!a.exported || a.packageName.equals(getPackageName())) continue;
-                Drawable d=r.loadIcon(pm);
-                Bitmap b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
-                d.setBounds(0,0,96,96);d.draw(new Canvas(b));
-                ByteArrayOutputStream buf=new ByteArrayOutputStream();
-                b.compress(Bitmap.CompressFormat.PNG,100,buf);b.recycle();
-                result.put(new JSONObject().put("name",r.loadLabel(pm).toString())
-                        .put("icon",Base64.encodeToString(buf.toByteArray(),Base64.NO_WRAP)));
-                launchers.add(new ComponentName(a.packageName,a.name));
-            }
-            return result.toString();
-        }
-        @JavascriptInterface public void launch(int index){
-            if(index<0 || index>=launchers.size()) return;
-            Intent i=Intent.makeMainActivity(launchers.get(index));
-            runOnUiThread(()->{try{startActivity(i);}catch(RuntimeException e){Toast.makeText(Genie.this,"App unavailable",Toast.LENGTH_SHORT).show();}});
-        }
-        @JavascriptInterface public boolean selected(boolean home){
-            return getSystemService(RoleManager.class).isRoleHeld(home?RoleManager.ROLE_HOME:RoleManager.ROLE_ASSISTANT);
-        }
-        @JavascriptInterface public void select(boolean home){
-            runOnUiThread(()->{
-                RoleManager r=getSystemService(RoleManager.class);
-                String role=home?RoleManager.ROLE_HOME:RoleManager.ROLE_ASSISTANT;
-                if(r.isRoleAvailable(role)&&!r.isRoleHeld(role))startActivityForResult(r.createRequestRoleIntent(role),5);
-            });
-        }
+        @JavascriptInterface public boolean selected(){return Genie.this.selected();}
+        @JavascriptInterface public void select(boolean picker){runOnUiThread(()->defaults(picker));}
         @JavascriptInterface public void listen(boolean enabled){
             runOnUiThread(()->{if(enabled)speech();else if(recognizer!=null)recognizer.cancel();});
         }
