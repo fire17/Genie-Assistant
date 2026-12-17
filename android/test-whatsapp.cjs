@@ -34,20 +34,17 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
     case 'openCode':
     case 'copyCode':
      if(window.clipError)v.error='clipboard';
-     else if(!window.unconfirmed){
-      v.copied=true;
-      if(r.op==='openCode')v.combined=!!ops.filter(o=>o.op==='pair').at(-1)?.combined&&!window.qrExpired
-     }
+     else if(!window.unconfirmed)v.copied=true;
      break;
     case 'pair':
     case 'pairQR':
      if(window.holdPair){window.pendingPair=id;return}
-     transition({phase:'pairing'});v=s;break;
+     transition({phase:'pairing',phoneCode:'',phoneIssue:'',code:''});v=s;break;
     case 'qrImage':
      // Stand-in pixel only. Never use a real account QR in tests.
      v.png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';break;
     case 'openQR':if(window.noApp)v.error='unavailable';break;
-    case 'watchPair':if(s.phase===r.phase){window.listener=id;return}v=s;break;
+    case 'watchPair':if(s.phase===r.phase&&(!r.phoneCode||r.phoneCode===s.phoneCode)){window.listener=id;return}v=s;break;
     case 'cancel':transition({phase:'idle',code:''});break;
     case 'state':v=s;break;
     case 'calls':v.calls=[{jid,name:'Fixture',seconds:68,at:Date.now()}];break;
@@ -74,31 +71,52 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const more=()=>p.getByRole('button',{name:'More linking options'}).click();
  const field=p.locator('.waNumber');
  await p.evaluate(()=>window.sim='+15550100123');
- await text('Continue with WhatsApp').click();await p.waitForFunction(()=>window.listener);
- await p.evaluate(()=>transition({phase:'code',code:'TEST-ONLY'}));
- await text('Reopen WhatsApp').waitFor();await shot('combined');
- assert.deepEqual(await p.evaluate(()=>ops.filter(o=>['pair','pairQR','openCode','openQR'].includes(o.op))),
-  [{op:'pair',phone:'+15550100123',combined:true},{op:'openCode'}]);
  const guide=p.locator('#waGate .waCopy');
+ const activate=async(phoneCode,phoneIssue='')=>{
+  await text('Continue with WhatsApp').click();await p.waitForFunction(()=>window.listener);
+  await p.evaluate(({phoneCode,phoneIssue})=>transition({phase:'qr',phoneCode,phoneIssue}),{phoneCode,phoneIssue});
+  await text('Reopen WhatsApp').waitFor();await p.waitForFunction(()=>window.listener)
+ };
+ // QR opens immediately, before the optional code and with no number prompt.
+ await activate('pending');await shot('qr-pending');
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op!=='watchPair')),
+  [{op:'state'},{op:'pairQR',combined:true},{op:'openQR'}]);
+ assert.deepEqual(await p.evaluate(()=>ops.at(-1)),{op:'watchPair',phase:'qr',phoneCode:'pending'});
+ const ringStart=await p.locator('.waSpinner').boundingBox();
+ // Code arrives while WhatsApp owns the foreground, before the next watch.
+ await p.evaluate(()=>{
+  Object.defineProperty(document,'hidden',{configurable:true,value:true});
+  document.dispatchEvent(new Event('visibilitychange'));transition({phoneCode:'ready'})
+ });
+ await p.waitForTimeout(90);
+ assert.equal(await text('Copy code').count(),0);
+ await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+ await text('Copy code').waitFor();await p.waitForFunction(()=>window.listener);
+ await shot('combined');
+ assert.deepEqual(await p.locator('.waSpinner').boundingBox(),ringStart);
  assert.match(await guide.innerText(),/Android.*scanner.*Link with phone number instead/);
+ assert.equal(await p.locator('.waCode,.waNumber').count(),0);
+ assert.equal(await text('Link with phone number').count(),0);
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='openQR').length),1);
+ await p.evaluate(()=>window.clipError=true);await text('Copy code').click();
+ await p.getByText('Couldn’t verify the copy.',{exact:false}).waitFor();
+ await p.evaluate(()=>window.clipError=false);
  await text('Copy code').click();await p.locator('.waCopied').waitFor();
- assert.match(await guide.innerText(),/scanner/);
- // The host may transparently fall back to the same phone code when the
- // QR expires. The guide must follow it without restarting either session.
- await p.evaluate(()=>window.qrExpired=true);
- await text('Reopen WhatsApp').click();await p.locator('.waCopied').waitFor();
- assert.match(await guide.innerText(),/Linked devices/);
- assert.equal(await p.locator('.waCode').textContent(),'TESTONLY');
+ await p.evaluate(()=>transition({phase:'qr',phoneCode:'ready'}));await p.waitForFunction(()=>window.listener);
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='openQR').length),1);
+ assert.equal(await p.locator('.waCopied').count(),1);
+ await text('Reopen WhatsApp').click();await p.waitForFunction(()=>ops.filter(o=>o.op==='openQR').length===2);
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair'||o.op==='pairQR')),[{op:'pairQR',combined:true}]);
  await text('Cancel').click();
  await text('Check your number').waitFor();await shot('cancel-number');
- assert.equal(await field.inputValue(),'+15550100123');
+ await p.waitForFunction(()=>document.querySelector('.waNumber').value==='+15550100123');
  assert(await preference('Phone number').isChecked());
  await field.fill('+1 555 010 0124');await preference('Welcome').check();
  assert.equal(await field.inputValue(),'+1 555 010 0124');
- assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').length),1);
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').length),0);
  assert(!await p.evaluate(()=>JSON.stringify(localStorage).includes('5550100123')));
  await text('Continue').click();await p.waitForFunction(()=>window.listener);
- assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair').at(-1)),{op:'pair',phone:'+15550100124',combined:true});
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pairQR').at(-1)),{op:'pairQR',phone:'+15550100124',combined:true});
  await text('Cancel').click();await more();assert(await preference('Welcome').isChecked());
  await preference('Phone number').check();
  // The optional SIM prefill may not prompt for permission or overwrite edits.
@@ -216,10 +234,24 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.evaluate(()=>window.unconfirmed=false);
  await text('Copy code').click();await p.getByText('Code copied. Long-press',{exact:false}).waitFor();
  await back();
- await text('Continue with WhatsApp').click();await waiting();await issued();
- await p.getByText('Code copied. Long-press',{exact:false}).waitFor();
- assert.equal(await p.locator('.waCode').textContent(),'TESTONLY');
- assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair').at(-1)),{op:'pair',phone:'+15550100123',combined:true});
+ // A rejected phone code or unavailable number must leave QR working.
+ await activate('pending');
+ const launches=await p.evaluate(()=>ops.filter(o=>o.op==='openQR').length);
+ await p.evaluate(()=>transition({phoneCode:'failed',phoneIssue:'limited'}));
+ await p.getByText('WhatsApp has limited code requests.',{exact:false}).waitFor();
+ await text('Link with phone number').waitFor();await shot('qr-failed');
+ assert.equal(await p.locator('.waCode,.waNumber').count(),0);
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='openQR').length),launches);
+ await text('Reopen WhatsApp').click();await p.waitForFunction(n=>ops.filter(o=>o.op==='openQR').length>n,launches);
+ await cancel();
+ await activate('unavailable');
+ await text('Link with phone number').waitFor();await cancel();
+ await options();await text('Link with phone number').click();await waiting();
+ await p.evaluate(()=>transition({phase:'error',phoneIssue:'rejected'}));
+ await text('Code unavailable').waitFor();await text('Check your number').click();
+ await field.waitFor();await back();
+ await activate('ready');await text('Copy code').waitFor();
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pairQR').at(-1)),{op:'pairQR',combined:true});
  assert.match(await guide.innerText(),/Android.*scanner/);
  assert(!await p.evaluate(()=>JSON.stringify(ops).includes('TEST-ONLY')));
  await p.evaluate(()=>transition({linked:true,phase:'online',code:''}));
@@ -256,6 +288,6 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('Fixture <b>Test</b>').waitFor();
  await p.locator('#inboxMore').click();await text('ניתוק WhatsApp').click();
  await text('Explore demo').click();await text('מאיה לוי').waitFor();
- assert.deepEqual(errors,[]);console.log('WhatsApp combined handoff, QR expiry fallback, phone-only and QR-only routes, rotation, retry, check on resume, configurable Cancel, Back to welcome, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
+ assert.deepEqual(errors,[]);console.log('WhatsApp QR-first handoff, background code readiness, failed code recovery, phone-only and QR-only routes, rotation, retry, check on resume, configurable Cancel, Back to welcome, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));

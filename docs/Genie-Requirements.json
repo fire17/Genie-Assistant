@@ -503,10 +503,10 @@
             },
             {
               "id": "R185",
-              "request": "Open the current QR link directly in WhatsApp on Android as part of Continue. Keep QR-only under More and a scannable QR on desktop.",
-              "progress": 94,
+              "request": "Continue opens the WhatsApp QR approval sheet first. QR-only remains available in More and desktop keeps a scannable QR.",
+              "progress": 96,
               "quality": "test",
-              "note": "QR alone previously reached the Android sheet but left the scanner without a phone code. Continue now opens the current QR after clipboard verification. Both standalone routes remain available. Confirm on WhatsApp.",
+              "note": "Build 41 blocked QR on the code request. The packaged Android test now opens the QR before number lookup, keeps it available through code failures and avoids relaunches on rotation.",
               "priority": 0
             },
             {
@@ -535,18 +535,18 @@
             },
             {
               "id": "R192",
-              "request": "Copy a fresh phone code before opening WhatsApp on Android so it is ready to paste. Offer a manual retry.",
-              "progress": 90,
+              "request": "Copy the active WhatsApp phone code in the background when available. Offer verified manual copy on return.",
+              "progress": 86,
               "quality": "test",
-              "note": "After the build 38 report the Android primary action requests a code. Native methods with simulated activities passed focus recovery, silent write failure, mismatched contents, sensitive clip checks and replacement. Verify paste in WhatsApp on the owner device.",
+              "note": "Supersedes waiting for clipboard verification before QR launch. The active Android handoff can write a sensitive clip while Genie is paused. Only foreground copy can confirm its contents. Physical paste in WhatsApp remains unverified.",
               "priority": 0
             },
             {
               "id": "R193",
-              "request": "Open WhatsApp automatically when the phone code is ready. Offer Reopen WhatsApp on return and show a check only after approval.",
-              "progress": 90,
+              "request": "Automatically hand off to WhatsApp. Allow explicit reopen and show success after approval.",
+              "progress": 92,
               "quality": "test",
-              "note": "The packaged Android page automatically opened the phone handoff once and allowed explicit retries. The native host watches approval for either method. Verify routing and task return on a real phone.",
+              "note": "Continue launches the QR intent first. The alternative phone-only route checks the clipboard before opening WhatsApp. Confirm return to foreground on the phone.",
               "priority": 1
             },
             {
@@ -567,10 +567,18 @@
             },
             {
               "id": "R196",
-              "request": "Continue with WhatsApp should prepare the QR and phone code together. Copy the code first, open the Android approval sheet and let the user paste at the scanner without returning to Genie.",
+              "request": "Start QR first on Android, then request the phone code in the background for the same session. Let the user paste at the scanner without going back to Genie.",
+              "progress": 92,
+              "quality": "test",
+              "note": "Replaces the code-first sequence from build 41. An Android launch starts one code request on the active session. Go race tests covered late subscribers, QR rotation, approval and cancellation. Live approval and background paste need phone verification.",
+              "priority": 0
+            },
+            {
+              "id": "R197",
+              "request": "A failed WhatsApp code request must not discard the QR or misdiagnose a connection problem. Provide specific, private failure feedback.",
               "progress": 90,
               "quality": "test",
-              "note": "Go tests exercised a single atomic handoff, rotation, cancellation, expiry, privacy and approval. The packaged UI test verified one request and the scanner instructions. Acceptance of a pasted code after WhatsApp opens the QR needs a real phone check.",
+              "note": "The earlier browser identity pair is restored for phone-code requests. Separate errors cover timeouts, rate limits and rejections. Synthetic failures preserve an active QR. The cause of the prior live rejection is unknown.",
               "priority": 0
             }
           ]

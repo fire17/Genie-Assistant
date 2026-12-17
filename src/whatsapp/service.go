@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -46,32 +47,29 @@ func identifyCompanion(props *waCompanionReg.DeviceProps, agent *waWa6.ClientPay
 	}
 }
 
-// The pairing client type is independent from the validated browser label
-// required by PairPhone. Keep Android consistent with the QR handoff.
-func phoneClientType(android bool) wa.PairClientType {
-	if android {
-		return wa.PairClientAndroid
-	}
-	return wa.PairClientChrome
-}
+// PairPhone validates the browser identity separately from the Android QR type.
+const phoneClientType = wa.PairClientChrome
+const phoneClientDisplay = "Chrome (Linux)"
 
 type request struct {
-	Op, Phone, JID, Text, Before, ID, Phase string
-	Offset                                  int
-	Flag, Combined                          bool
+	Op, Phone, JID, Text, Before, ID, Phase, PhoneCode string
+	Offset                                             int
+	Flag, Combined                                     bool
 }
 type session struct {
-	ctx         context.Context
-	cancel      context.CancelFunc
-	db          *sql.DB
-	client      *wa.Client
-	calls       *mc.Client
-	mu          sync.Mutex
-	phase, code string
-	qrLink      string // stays out of JSON state and web callbacks
-	linked      bool
-	pairChanged chan struct{}
-	rev         atomic.Uint64
+	ctx                   context.Context
+	cancel                context.CancelFunc
+	db                    *sql.DB
+	client                *wa.Client
+	calls                 *mc.Client
+	mu                    sync.Mutex
+	phase, code           string
+	qrLink                string // stays out of JSON state and web callbacks
+	phoneCode, phoneIssue string // non-sensitive progress, separate from QR
+	codeRequested         bool
+	linked                bool
+	pairChanged           chan struct{}
+	rev                   atomic.Uint64
 	voice
 }
 type Engine struct {
@@ -168,6 +166,7 @@ func (s *session) transitionLocked(phase, code string, linked bool) {
 		return
 	}
 	if phase != "qr" {
+		s.phoneCode, s.phoneIssue = "", ""
 		s.qrLink = ""
 	}
 	s.phase, s.code, s.linked = phase, code, linked
@@ -177,10 +176,10 @@ func (s *session) notifyPairLocked() {
 	close(s.pairChanged)
 	s.pairChanged = make(chan struct{})
 }
-func (s *session) watchPair(phase string) object {
+func (s *session) watchPair(phase, phoneCode string) object {
 	s.mu.Lock()
 	changed := s.pairChanged
-	wait := !s.linked && s.phase == phase && (phase == "pairing" || phase == "code" || phase == "qr")
+	wait := !s.linked && s.phase == phase && (phoneCode == "" || phoneCode == s.phoneCode) && (phase == "pairing" || phase == "code" || phase == "qr")
 	s.mu.Unlock()
 	if wait {
 		select {
@@ -282,49 +281,93 @@ func (e *Engine) PairURL() string {
 	return s.qrLink
 }
 
-// Keep the same socket and credentials for both choices. The first QR must
-// never signal readiness on its own when Android is waiting for a code.
-func (s *session) codeReady(code, link string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.ctx.Err() != nil || s.linked || s.phase != "pairing" {
-		return
-	}
-	s.transitionLocked("code", code, false)
-	if validPairLink(link) {
-		s.qrLink = link
+// The Android host signals a successful QR launch before looking up a number.
+// A rotating link, Reopen, or a late callback cannot issue a second request.
+func (e *Engine) QRLaunched(link, phone string) {
+	s := e.current.Load()
+	if s != nil && s.claimPhoneCode(link, phone) {
+		go s.requestCode(strings.TrimPrefix(phone, "+"), true)
 	}
 }
-
-// Rotation must not request a second code or trigger a second app launch.
-func (s *session) rotateCodeLink(link string) {
+func (s *session) claimPhoneCode(link, phone string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.ctx.Err() != nil || s.linked || s.phase != "code" {
-		return
+	if s.ctx.Err() != nil || s.linked || s.phase != "qr" || s.qrLink != link || s.phoneCode != "pending" || s.codeRequested {
+		return false
 	}
-	s.qrLink = ""
-	if validPairLink(link) {
-		s.qrLink = link
+	s.codeRequested = true
+	if !number.MatchString(strings.TrimPrefix(phone, "+")) {
+		s.phoneCode = "unavailable"
+		s.notifyPairLocked()
+		return false
 	}
+	return true
 }
 
-// CodeHandoff is a single consistent snapshot for Android only. The QR
-// fragment must never be exposed on the page's state or request channels.
-func (e *Engine) CodeHandoff() (string, string) {
+// The QR code and the phone code are two ways to approve the same device.
+// The phone code is available to Android only, except in explicit code mode.
+func (e *Engine) CodeHandoff() string {
 	s := e.current.Load()
 	if s == nil {
-		return "", ""
+		return ""
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.ctx.Err() != nil || s.linked || s.phase != "code" || s.code == "" {
-		return "", ""
+	if s.ctx.Err() != nil || s.linked || !(s.phase == "code" || (s.phase == "qr" && s.phoneCode == "ready")) {
+		return ""
 	}
-	return s.code, s.qrLink
+	return s.code
 }
 
-func (s *session) pair(phone string, combined bool) {
+func (s *session) requestCode(phone string, background bool) {
+	ctx, done := context.WithTimeout(s.ctx, 20*time.Second)
+	defer done()
+	code, err := s.client.PairPhone(ctx, phone, true, phoneClientType, phoneClientDisplay)
+	s.finishCode(background, code, err)
+}
+
+// Report a category, never a server response, account identifier or credential.
+func codeIssue(err error) string {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "timeout"
+	}
+	var iq *wa.IQError
+	if errors.As(err, &iq) {
+		switch iq.Code {
+		case 419, 429:
+			return "limited"
+		case 400, 401, 403, 406:
+			return "rejected"
+		}
+	}
+	return "unavailable"
+}
+func (s *session) finishCode(background bool, code string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ctx.Err() != nil || s.linked {
+		return
+	}
+	if background {
+		if s.phase != "qr" || s.phoneCode != "pending" || !s.codeRequested {
+			return
+		}
+		if err != nil || code == "" {
+			s.phoneCode, s.phoneIssue = "failed", codeIssue(err)
+		} else {
+			s.phoneCode, s.code = "ready", code
+		}
+		s.notifyPairLocked()
+	} else if s.phase == "pairing" {
+		if err != nil || code == "" {
+			s.transitionLocked("error", "", false)
+			s.phoneIssue = codeIssue(err)
+		} else {
+			s.transitionLocked("code", code, false)
+		}
+	}
+}
+func (s *session) pair(phone string) {
 	s.version()
 	if s.ctx.Err() != nil {
 		return
@@ -345,25 +388,10 @@ func (s *session) pair(phone string, combined bool) {
 				}
 				continue
 			}
-			link := ""
-			if combined {
-				link = item.Code
+			if !sent {
+				sent = true
+				s.requestCode(phone, false)
 			}
-			if sent {
-				if combined {
-					s.rotateCodeLink(link)
-				}
-				continue
-			}
-			sent = true
-			ctx, done := context.WithTimeout(s.ctx, 20*time.Second)
-			code, err := s.client.PairPhone(ctx, phone, true, phoneClientType(runtime.GOOS == "android"), "Chrome (Linux)")
-			done()
-			if err != nil {
-				s.set("error", "")
-				return
-			}
-			s.codeReady(code, link)
 		case "success":
 			return
 		case "timeout":
@@ -404,7 +432,17 @@ func (e *Engine) Close() {
 func (s *session) state() object {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return object{"phase": s.phase, "linked": s.linked, "code": s.code, "rev": s.rev.Load(), "call": s.status()}
+	out := object{"phase": s.phase, "linked": s.linked, "rev": s.rev.Load(), "call": s.status()}
+	if s.phase == "code" {
+		out["code"] = s.code
+	}
+	if s.phoneCode != "" {
+		out["phoneCode"] = s.phoneCode
+	}
+	if s.phoneIssue != "" {
+		out["phoneIssue"] = s.phoneIssue
+	}
+	return out
 }
 func (e *Engine) action(r request) (object, error) {
 	e.mu.Lock()
@@ -425,7 +463,7 @@ func (e *Engine) action(r request) (object, error) {
 	switch r.Op {
 	case "watchPair":
 		e.mu.Unlock()
-		return s.watchPair(r.Phase), nil
+		return s.watchPair(r.Phase, r.PhoneCode), nil
 	case "state":
 		e.mu.Unlock()
 		return state, nil
@@ -464,8 +502,13 @@ func (e *Engine) action(r request) (object, error) {
 				return nil, invalid
 			}
 		}
-		s.set("pairing", "")
-		go s.pair(phone, r.Combined)
+		s.mu.Lock()
+		s.transitionLocked("pairing", "", false)
+		if r.Op == "pairQR" && r.Combined {
+			s.phoneCode = "pending"
+		}
+		s.mu.Unlock()
+		go s.pair(phone)
 		return s.state(), nil
 	}
 	e.mu.Unlock()
