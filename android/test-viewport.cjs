@@ -280,9 +280,9 @@ async function cards(browser,html){
   assert(!/דף פתוח|לשונית|בדפדפן/.test(result.summary),result.summary);
   return result.status
  }
- const big=p.locator('#floatLayer[data-expanded]:not([data-motion]) #utilities');
+ const big=p.locator('#floatLayer[data-expanded]:not([data-motion]):not([data-arriving]) #utilities');
  async function size(margin=12){
-  await big.waitFor();await p.waitForTimeout(300);
+  await big.waitFor();
   const b=await big.boundingBox();
   assert(Math.abs(b.height-572)<1&&Math.abs(b.y+286-455.5)<1,JSON.stringify(b));
   assert.equal(b.x,margin);assert.equal(b.width,390-2*margin);
@@ -299,8 +299,8 @@ async function cards(browser,html){
   assert.equal(await p.locator('.awEdit:visible').count(),0);
   await outside();
   assert.equal(await tool('alarm','Set an alarm for two minutes from now',{seconds:120}),'started');
-  const face=p.locator('#floatLayer[data-compact] #opalFace');
-  await face.waitFor();await p.waitForTimeout(540);
+  const face=p.locator('#floatLayer[data-compact]:not([data-arriving]):not([data-motion]) #opalFace');
+  await face.waitFor();
   assert.equal((await face.boundingBox()).x,12);
   await p.locator('#opalFace .upGrip').tap();
   await size();await outside();
@@ -314,15 +314,16 @@ async function cards(browser,html){
    if(kind==='wishes'||kind==='apps')assert.equal(await p.locator('#floatLayer').getAttribute('data-tool'),'agenda');
    await outside()
   }
-  await tool('settings','Open Genie settings');
-  if(await face.isVisible())await p.locator('#opalFace .upGrip').tap();
+  // The voice action opens Settings on the next frame. A tap here races
+  // the transition and would conceal a broken auto-open on a slow device.
+  assert.equal(await tool('settings','Open Genie settings'),'shown');
   await size();
   const range=p.locator('#utilities input[name=inset]');
   await range.focus();await range.press('Home');
   await p.locator('.gpBtns button').first().click();
   await size(4);await outside();
   await open();await tool('timer','Start a five minute timer',{seconds:300});
-  await face.waitFor();await p.waitForTimeout(530);
+  await face.waitFor();
   assert.equal((await face.boundingBox()).x,4);
   await p.locator('#opalFace .upGrip').tap();await size(4);
   await p.locator('#downGrip').tap();await face.waitFor();await outside();

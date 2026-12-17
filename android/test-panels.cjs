@@ -73,6 +73,14 @@ async function check(browser,html,width,height,dir){
     }
    })
   }
+  if(stall){
+   await app({type:'phone_action',id:'quick',args:{kind:'timer',text:'Start a second timer for ten minutes',seconds:600}});
+   await p.waitForFunction(()=>!!window.arrival);
+   await p.mouse.click(width*.45,60);
+   await p.waitForFunction(()=>document.querySelector('#floatLayer').hidden);
+   assert(await p.evaluate(()=>!ui('widget')&&!ui('card')),'Labels remained on a reversed slide');
+   await p.evaluate(()=>{delete window.arrival})
+  }
   await app({type:'phone_action',id:'alarm',args:{kind:'alarm',time:'07:30',text:'Set an alarm for 7:30'}});
   if(stall){
    await p.waitForFunction(()=>!!window.arrival);
