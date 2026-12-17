@@ -16,6 +16,7 @@
     <category android:name="android.intent.category.DEFAULT"/>
    </intent-filter>
   </activity>
+  <activity android:name=".Invocation" android:exported="false" android:theme="@android:style/Theme.NoDisplay" android:taskAffinity="io.akeyo.genie.qa.invocation" android:excludeFromRecents="true"/>
   <service android:name=".Assistant" android:label="Genie" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">
    <intent-filter><action android:name="android.service.voice.VoiceInteractionService"/></intent-filter>
    <meta-data android:name="android.voice_interaction" android:resource="@xml/interaction"/>

@@ -48,5 +48,13 @@ adb shell dumpsys role > "$RUNNER_TEMP/roles"
 adb shell settings get secure assistant
 adb logcat -d -s Genie:I |tail -12
 trap 'adb logcat -d -s Genie:I AndroidRuntime:E | tail -24' EXIT
-python3 android/lab/proof.py
+result=0
+python3 android/lab/proof.py || result=1
+if [[ $result != 0 ]]; then
+  adb shell dumpsys activity activities |grep -E 'mResumedActivity|topResumedActivity|io.akeyo.genie' |head -20 || true
+  adb logcat -d -s ActivityTaskManager:I VoiceInteractionManagerService:I |grep -E 'genie|assistant'|tail -14 || true
+  adb shell am start -W -n "$pkg/.Genie" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
+  sleep 2
+fi
 python3 android/lab/linkcheck.py
+exit "$result"

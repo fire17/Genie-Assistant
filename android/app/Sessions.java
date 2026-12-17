@@ -27,7 +27,7 @@ public final class Sessions extends VoiceInteractionSessionService {
                 super.onShow(args,flags);
                 // Don't copy screen data, extras or the caller's intent to the app.
                 try {
-                    startAssistantActivity(new Intent(Sessions.this,Genie.class)
+                    startAssistantActivity(new Intent(Sessions.this,Invocation.class)
                         .putExtra("invocation",issue()).setAction(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } finally { hide(); }
             }
