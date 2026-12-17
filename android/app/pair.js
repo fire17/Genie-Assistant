@@ -48,6 +48,9 @@ async function pairWithOwner(code,diagnostics){
    return text
   }
   await write(JSON.stringify({key,diagnostics}));
+  const proof=GenieHost.challenge(await read());
+  if(!proof)throw Error();
+  await write(proof);
   deadline(300000);
   say('Match '+print.slice(0,4)+' '+print.slice(4)+' on the computer, then approve this phone.');
   const box=await read();
@@ -71,8 +74,9 @@ async function pairWithOwner(code,diagnostics){
 function phonePair(message='',replace=false){
  const saved=GenieHost.paired(),live=contact?.live,request=!contact&&(!saved||replace);
  const primary=by('devicePrimary'),secondary=by('deviceSecondary'),input=by('phoneCode');
- by('deviceCopy').textContent=live?'Sharing connection health with your computer while Genie stays open.':request?'Open Phone Link on your computer and enter the private code shown there.':'Realtime 2.1 is set up on this phone. Your computer can be offline.';
+ by('deviceCopy').textContent=live?'Sharing connection health with your computer while Genie stays open.':request?'On your computer, open More → Genie Link. Enter the one-time code below.':'Realtime 2.1 is set up on this phone. Your computer can be offline.';
  by('pairEntry').hidden=!request;
+ by('phoneCode').value='';
  by('pairStatus').textContent=message||(live?'Connected · diagnostics only':request?'The code expires after five minutes.':'');
  by('forgetPhone').hidden=!saved||!!contact;
  primary.disabled=false;

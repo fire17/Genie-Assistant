@@ -10,7 +10,7 @@ patch('toggle(\'demo\',e.detail?', "toggle('live',e.detail?");
 patch(/<img id="upper".*?<img id="lower"[^>]+>/,read('android/app/home.html'));
 patch('</style>',read('android/app/home.css')+'\n</style>');
 patch("script-src 'unsafe-inline'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'");
-patch("connect-src https://api.open-meteo.com", "connect-src 'self' wss: https://*.iroh.link https://*.iroh.computer https://*.n0.computer https://api.open-meteo.com");
+patch("connect-src https://api.open-meteo.com", "connect-src 'self' wss://*.iroh.link wss://*.iroh.link. https://*.iroh.link. https://*.iroh.link https://*.iroh.computer https://*.n0.computer https://api.open-meteo.com");
 const hf=read('src/chat/handsfree.js');
 const link=hf.slice(hf.indexOf('function link(s)'),hf.indexOf('async function toggle('))
  .replace("new WebSocket('ws://'+location.host+'/session')","deviceSocket(s)");

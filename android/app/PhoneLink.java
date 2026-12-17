@@ -57,7 +57,14 @@ final class PhoneLink {
     synchronized JSONObject credentials() throws Exception {
         return open(store.getString("alias",""),store.getString("box",""));
     }
-    private JSONObject open(String alias,String box)throws Exception {
+    synchronized String challenge(String box){
+        if(pending==null||box.length()>4096)return "";
+        try{
+            String value=decrypt(pending,box).getString("challenge");
+            return value.matches("[a-f0-9]{64}")?value:"";
+        }catch(Exception e){return "";}
+    }
+    private JSONObject decrypt(String alias,String box)throws Exception {
         JSONObject wrap=new JSONObject(box);
         Cipher rsa=Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
         rsa.init(Cipher.DECRYPT_MODE,keys().getKey(alias,null),
@@ -66,7 +73,10 @@ final class PhoneLink {
         aes.init(Cipher.DECRYPT_MODE,new SecretKeySpec(rsa.doFinal(bytes(wrap.getString("key"))),"AES"),
                  new GCMParameterSpec(128,bytes(wrap.getString("iv"))));
         aes.updateAAD("genie/phone/1".getBytes(StandardCharsets.UTF_8));
-        JSONObject fields=new JSONObject(new String(aes.doFinal(bytes(wrap.getString("body"))),StandardCharsets.UTF_8));
+        return new JSONObject(new String(aes.doFinal(bytes(wrap.getString("body"))),StandardCharsets.UTF_8));
+    }
+    private JSONObject open(String alias,String box)throws Exception {
+        JSONObject fields=decrypt(alias,box);
         // Pin the approved APIPlan WSS endpoint and model without publishing the private configuration.
         byte[] digest=MessageDigest.getInstance("SHA-256").digest(fields.getString("url").getBytes(StandardCharsets.UTF_8));
         StringBuilder hex=new StringBuilder();

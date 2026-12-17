@@ -1,0 +1,8 @@
+<resources>
+ <style name="GenieTheme" parent="@android:style/Theme.Material.NoActionBar">
+  <item name="android:windowBackground">@drawable/welcome</item>
+  <item name="android:statusBarColor">#0c182b</item>
+  <item name="android:navigationBarColor">#090e1d</item>
+  <item name="android:colorAccent">#9deffd</item>
+ </style>
+</resources>

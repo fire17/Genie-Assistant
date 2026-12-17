@@ -20,6 +20,11 @@ def seal(pub,payload):
     key=pub.encrypt(secret,padding.OAEP(mgf=padding.MGF1(hashes.SHA1()),algorithm=hashes.SHA256(),label=None))
     body=AESGCM(secret).encrypt(iv,json.dumps(payload).encode(),ALPN)
     return {k:base64.b64encode(v).decode() for k,v in dict(key=key,iv=iv,body=body).items()}
+async def prove_device(ch,pub):
+    challenge=secrets.token_hex(32)
+    await ch.send(json.dumps(seal(pub,dict(challenge=challenge))).encode())
+    if not secrets.compare_digest(await asyncio.wait_for(ch.read(),12),challenge.encode()):raise ValueError()
+
 def health(data):
     if data.get('state') not in ['idle','connecting','listening','responding','error']:raise ValueError()
     fault=data.get('fault')
@@ -50,6 +55,7 @@ async def pair(params):
                         pub,check=key_info(data['key'])
                         break
                 except Exception:continue
+            await prove_device(ch,pub)
             publish('verify',check=check,expires=expires)
             while not approval.exists():await asyncio.sleep(.2)
             if not secrets.compare_digest(approval.read_text().strip(),check):raise ValueError()
@@ -81,8 +87,10 @@ if __name__=='__main__':
     approval.unlink(missing_ok=True)
     publish('starting')
     try:asyncio.run(pair(json.load(sys.stdin)))
-    except Exception:pass
+    except Exception as error:
+        prev=json.loads(out.read_text()).get('phase')
+        if prev not in ['live','paired']:publish('expired',reason=type(error).__name__)
     finally:
         state=json.loads(out.read_text()).get('phase')
-        if state!='paired':publish('ended' if state=='live' else 'expired')
+        if state not in ['paired','expired']:publish('ended' if state=='live' else 'expired')
         approval.unlink(missing_ok=True)

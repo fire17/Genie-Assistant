@@ -57,7 +57,7 @@ jobs:
         run: |
           sudo apt-get update -qq > /dev/null
           sudo apt-get install -y -qq pulseaudio pulseaudio-utils > /dev/null
-          python3 -m pip install --quiet Pillow iroh==1.1.0 imageio-ffmpeg==0.6.0
+          python3 -m pip install --quiet Pillow cryptography iroh==1.1.0 imageio-ffmpeg==0.6.0
       - name: Boot, install, select and measure
         run: bash android/lab/boot.sh
       - name: Publish only pre-session evidence
@@ -70,6 +70,7 @@ jobs:
             proof/picker.png
             proof/selection.png
             proof/optional.png
+            proof/link.png
             proof/home.png
             proof/checks.json
           retention-days: 7

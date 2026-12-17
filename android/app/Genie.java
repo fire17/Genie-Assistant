@@ -8,10 +8,8 @@ import android.provider.Settings;
 import android.service.voice.VoiceInteractionService;
 import android.os.*;
 import android.speech.*;
-import android.util.Base64;
 import android.view.*;
 import android.webkit.*;
-import android.widget.Toast;
 import org.json.*;
 import java.io.*;
 import java.util.*;
@@ -19,7 +17,7 @@ import java.util.*;
 public final class Genie extends Activity {
     private WebView web;
     private static boolean invocation(Intent i) {
-        return Intent.ACTION_ASSIST.equals(i.getAction()) || "android.intent.action.VOICE_ASSIST".equals(i.getAction());
+        return Intent.ACTION_ASSIST.equals(i.getAction()) && Sessions.consume(i.getStringExtra("invocation"));
     }
     private boolean selected(){
         RoleManager r=getSystemService(RoleManager.class);
@@ -52,7 +50,7 @@ public final class Genie extends Activity {
         assist = invocation(getIntent());
         phone=new PhoneLink(this);
         web = new WebView(this);
-        web.setBackgroundColor(0xff0b1122);
+        web.setBackgroundColor(0x00000000);
         if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         web.setOnApplyWindowInsetsListener((v, in) -> {
             v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),
@@ -82,7 +80,7 @@ public final class Genie extends Activity {
                 }
                 String host=req.getUrl().getHost();
                 if(!req.isForMainFrame()&&"https".equals(req.getUrl().getScheme())&&host!=null&&
-                   (host.endsWith(".iroh.link")||host.endsWith(".iroh.computer")||host.endsWith(".n0.computer")))return null;
+                   (host.endsWith(".iroh.link")||host.endsWith(".iroh.link.")||host.endsWith(".iroh.computer")||host.endsWith(".n0.computer")))return null;
                 if (url.startsWith("https://api.open-meteo.com/") ||
                     url.startsWith("https://geocoding-api.open-meteo.com/")) return null;
                 return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
@@ -91,6 +89,7 @@ public final class Genie extends Activity {
                 if (!asset.equals(url) || loaded) return;
                 android.util.Log.i("Genie","Loaded, hardware="+Build.HARDWARE);
                 view.evaluateJavascript("typeof window.deviceEvent", r -> android.util.Log.i("Genie","Device adapter "+r));
+                view.setBackgroundColor(0xff0b1122);
                 loaded = true;
                 if (Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") || Build.PRODUCT.startsWith("sdk_gphone")) {
                     lab = new LabPort(Genie.this::dispatch);
@@ -205,6 +204,7 @@ public final class Genie extends Activity {
         @JavascriptInterface public boolean paired(){return phone.paired();}
         @JavascriptInterface public String requestKey(){return phone.request();}
         @JavascriptInterface public void cancelKey(){phone.cancel();}
+        @JavascriptInterface public String challenge(String box){return phone.challenge(box);}
         @JavascriptInterface public boolean install(String sealed){return phone.install(sealed);}
         @JavascriptInterface public void forget(){runOnUiThread(Genie.this::endLive);phone.forget();}
         @JavascriptInterface public void realtime(boolean start){

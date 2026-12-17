@@ -48,3 +48,4 @@ adb shell settings get secure assistant
 adb logcat -d -s Genie:I |tail -12
 trap 'adb logcat -d -s Genie:I AndroidRuntime:E | tail -24' EXIT
 python3 android/lab/proof.py
+python3 android/lab/linkcheck.py
