@@ -226,8 +226,18 @@ public final class Genie extends Activity {
         @JavascriptInterface public String requestKey(){return phone.request();}
         @JavascriptInterface public void cancelKey(){phone.cancel();}
         @JavascriptInterface public String challenge(String box){return phone.challenge(box);}
-        @JavascriptInterface public boolean install(String sealed){return phone.install(sealed);}
-        @JavascriptInterface public void forget(){runOnUiThread(Genie.this::endLive);phone.forget();}
+        @JavascriptInterface public boolean install(String sealed){
+            if(!phone.install(sealed))return false;
+            CompanionLink.share(false);
+            CompanionLink.reconnect();
+            return true;
+        }
+        @JavascriptInterface public String linkState(){return CompanionLink.status();}
+        @JavascriptInterface public void pauseLink(boolean pause){CompanionLink.pause(pause);}
+        @JavascriptInterface public void shareHealth(boolean share){CompanionLink.share(share);}
+        @JavascriptInterface public boolean sharingHealth(){return CompanionLink.sharing();}
+        @JavascriptInterface public void linkHealth(String state,String fault){CompanionLink.update(state,fault);}
+        @JavascriptInterface public void forget(){runOnUiThread(Genie.this::endLive);phone.forget();CompanionLink.reconnect();}
         @JavascriptInterface public void realtime(boolean start){
             runOnUiThread(()->{if(start)beginLive();else endLive();});
         }

@@ -1,5 +1,7 @@
 import json, base64
-from unittest import TestCase
+from unittest import TestCase, IsolatedAsyncioTestCase
+import companion
+from wire import public
 from phone import ENVELOPE, parse_invite, identity, key_info, health, seal, rsa, padding, serialization, hashes, AESGCM
 
 class Phone(TestCase):
@@ -26,3 +28,24 @@ class Phone(TestCase):
     def test_telemetry_allowlist(self):
         self.assertEqual(health(dict(state='idle',fault='',assistant=True,transcript='synthetic')),dict(state='idle',fault='',assistant=True))
         with self.assertRaises(ValueError):health(dict(state='idle',fault='private details'))
+
+    def test_independent_link_credentials(self):
+        phone,owner=companion.keys()
+        self.assertEqual(public(bytes.fromhex(phone['secret'])),owner['phone'])
+        self.assertEqual(public(bytes.fromhex(owner['secret'])),phone['owner'])
+        self.assertNotIn(phone['secret'],json.dumps(owner))
+        self.assertNotEqual(companion.keys()[1],owner)
+
+class Heartbeat(IsolatedAsyncioTestCase):
+    async def test_presence_only_and_allowlisted_diagnostics(self):
+        class Channel:
+            async def send(self,b):self.last=b
+            async def read(self):return self.data
+        peer=Channel()
+        peer.data=b'online'
+        self.assertEqual(await companion.heartbeat(peer),{})
+        self.assertEqual(peer.last,b'ping')
+        peer.data=b'{"state":"idle","assistant":true,"fault":"","text":"private"}'
+        self.assertNotIn('text',await companion.heartbeat(peer))
+        peer.data=b'{"state":"invalid","fault":""}'
+        with self.assertRaises(ValueError):await companion.heartbeat(peer)

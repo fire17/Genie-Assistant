@@ -24,7 +24,7 @@ function deviceReady(){
  localStorage.setItem(deviceDone,'1');showDevice('ready')
 }
 function showDevice(page){
- if(contact&&!contact.live&&page!=='pair')closePhoneLink();
+ if(contact&&page!=='pair')closePhoneLink();
  if(page!=='ready'&&call)stop();
  by('deviceSecondary').hidden=false;by('devicePrimary').disabled=false;
  devicePage=page;
@@ -52,7 +52,7 @@ function showDevice(page){
  }[page];
  for(const [i,id] of ['deviceHeadline','deviceCopy','devicePrimary','deviceSecondary'].entries())by(id).textContent=content[i]||'';
  by('roleValue').textContent=selected?'Genie is the default':'Choose Genie as the default';
- by('pairValue').textContent=contact?.live?'Sharing live diagnostics':GenieHost.paired()?'Realtime 2.1 · paired':'Copy or share a pairing code';
+ by('pairValue').textContent=GenieHost.paired()?'Realtime 2.1 · paired':'Copy or share a pairing code';
  if(page==='welcome'&&askedRole&&!selected)by('deviceCopy').textContent='Select Genie as the default digital assistant, confirm and return here.';
  by('chooseRole').onclick=()=>{GenieHost.select(true);askedRole=true};
  by('devicePrimary').onclick=()=>{
@@ -66,6 +66,7 @@ function showDevice(page){
  };
  if(page==='settings'||page==='line')lineOptions();
  if(page==='pair')phonePair();
+ if(page==='settings')renderPresence();
  if(ready)deviceStatus();
 }
 function roleState(){
@@ -73,13 +74,14 @@ function roleState(){
  else if(devicePage!=='pair')showDevice(devicePage)
 }
 function deviceStatus(){
+ reportLinkHealth();
  if(devicePage!=='ready')return;
  deviceUI.toggleAttribute('data-live',!!call);
  by('lineSetup').hidden=!!call||!linePermissionNeeded();
  by('quickTalk').textContent=call?'Tap the light to end':'Tap the light to talk';
  by('deviceHeadline').textContent=call?(call.ready?(call.generating?'Speaking…':'Listening…'):'Connecting…'):'What’s on your mind?';
  const errors={mic:'Allow microphone access in Android settings.',pair:'Pair again in Settings → Genie Link.',auth:'Voice access expired. Pair again in Settings → Genie Link.',unavailable:'Speech recognition is unavailable. Pair in Settings → Genie Link.'};
- by('deviceCopy').textContent=deviceFault?(errors[deviceFault]||'Voice connection failed. Tap the light to retry.'):contact?.live?'Sharing diagnostics · Settings to stop':GenieHost.paired()?'Realtime 2.1 · APIPlan':deviceLinked?'Connected to Android Lab':'Android voice · Settings for Realtime';
+ by('deviceCopy').textContent=deviceFault?(errors[deviceFault]||'Voice connection failed. Tap the light to retry.'):GenieHost.sharingHealth()?'Sharing diagnostics · Settings to stop':GenieHost.paired()?'Realtime 2.1 · APIPlan':deviceLinked?'Connected to Android Lab':'Android voice · Settings for Realtime';
 }
 function linePermissionNeeded(){
  const mode=GenieHost.lineMode();

@@ -67,3 +67,12 @@ body main #stage[data-setup]{height:100%!important;transform:none}
 #deviceUI [data-line][aria-pressed=true]{background:linear-gradient(110deg,#94eee9,#d8cfff);color:#101530}
 #lineInfo{color:#c1cbe2}
 #lineNext{color:#9ff1ed}
+
+#savedLink{padding:4vw;border-radius:5vw;background:linear-gradient(110deg,#87bfff12,#ceaeff0a);border:1px solid #c5efff25}
+#presenceRow{display:flex;align-items:center;gap:2.5vw;font-weight:600;margin-bottom:3vw}
+#presenceLight{width:2.4vw;height:2.4vw;border-radius:50%;background:#ffdfb9}
+#presenceLight[data-state=online]{background:#88f4df;box-shadow:0 0 12px #70ffddaa}
+#presenceLight[data-state=paused]{background:#a5afc0}
+#deviceUI #savedLink button{width:100%;justify-content:flex-start;color:#a8ecff;border-top:1px solid #ffffff18;font-weight:500;min-height:12vw}
+#savedLink small{display:block;color:#afbed8;font-size:3.65vw}
+#deviceUI #forgetPhone{margin:2vw auto 0}

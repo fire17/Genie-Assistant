@@ -45,7 +45,13 @@
     <label><input id="sharePhone" type="checkbox"><span>Share diagnostics for 15 minutes<small>Assistant status and errors only. No audio, messages or screen access.</small></span></label>
    </div>
    <p id="pairStatus" role="status"></p>
-   <button id="forgetPhone" hidden>Remove voice access</button>
+   <div id="savedLink" hidden>
+    <div id="presenceRow"><span id="presenceLight"></span><span id="presenceText" role="status"></span></div>
+    <button id="pauseLink"></button>
+    <button id="healthLink"></button>
+    <small>Diagnostics include assistant status and errors only. Your audio, messages and screen stay private.</small>
+   </div>
+   <button id="forgetPhone" hidden>Unlink and remove voice access</button>
   </div>
  </div>
  <div id="deviceBottom">

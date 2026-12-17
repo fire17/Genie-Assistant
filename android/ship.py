@@ -51,5 +51,5 @@ def main():
     if not info.startswith("package: name='io.akeyo.genie.qa'"):raise SystemExit('Unexpected Android application ID')
     digest=hashlib.sha256(apk.read_bytes()).hexdigest()
     print(f'Build {run}   {digest}   {apk}',flush=True)
-    if args.phone:subprocess.run(['apk2phone',apk,'--timeout','60'],check=True)
+    if args.phone:subprocess.run(['apk2phone',apk,'--timeout','180'],check=True)
 if __name__=='__main__':main()

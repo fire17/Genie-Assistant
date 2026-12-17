@@ -23,7 +23,7 @@ jobs:
           node --check android/app/voice.js
           node --test android/test-turns.cjs
           bash android/deps.sh
-          javac --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar:build/lib/*" -d "$RUNNER_TEMP/checks" android/app/*.java
+          bash android/native.sh "$RUNNER_TEMP/checks"
       - name: Check pinned identities, bounds, audio gating and diagnostics
         run: |
           python3 -m pip install --quiet iroh==1.1.0 cryptography Pillow websockets==13.1

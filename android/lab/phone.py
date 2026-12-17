@@ -6,6 +6,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from wire import Channel, bind, public
+from companion import keys, save, health
 
 ALPN=b'genie/phone/2'
 ENVELOPE=b'genie/phone/1'
@@ -27,11 +28,6 @@ async def prove_device(ch,pub):
     await ch.send(json.dumps(seal(pub,dict(challenge=challenge))).encode())
     if not secrets.compare_digest(await asyncio.wait_for(ch.read(),12),challenge.encode()):raise ValueError()
 
-def health(data):
-    if data.get('state') not in ['idle','connecting','listening','responding','error']:raise ValueError()
-    fault=data.get('fault')
-    if fault not in ['','mic','connection','service','pair','auth','model','configuration','unavailable','timeout']:raise ValueError()
-    return dict(state=data['state'],assistant=data.get('assistant') is True,fault=fault)
 def publish(phase,**values):
     tmp=out.with_suffix('.tmp')
     tmp.write_text(json.dumps(dict(phase=phase,**values)))
@@ -66,14 +62,14 @@ async def dial(ep,code,pin):
     actual=hashlib.sha256(base64.b64decode(data['key'],validate=True)).hexdigest()
     if pin and not secrets.compare_digest(pin,actual):raise ValueError('wrong phone')
     await prove_device(ch,pub)
-    return conn,ch,pub,check,data.get('diagnostics') is True
+    return conn,ch,pub,check,data.get('diagnostics') is True,data.get('persistent') is True
 
 async def pair(params):
     code,pin=parse_invite(params['invitation'])
     ep=await bind(identity(code,'owner'),ALPN)
     try:
         async with asyncio.timeout(600):
-            conn,ch,pub,check,diagnostics=await dial(ep,code,pin)
+            conn,ch,pub,check,diagnostics,durable=await dial(ep,code,pin)
             expires=int(time.time())+300
             publish('verify',check=check,expires=expires,pinned=bool(pin),diagnostics=diagnostics)
             while not approval.exists():
@@ -83,9 +79,16 @@ async def pair(params):
             approval.unlink()
             # Read the app key only after the owner approves this phone's public key.
             material=dict(url=params['url'],session=params['session'],token=Path(params['keyFile']).read_text().strip())
+            directory=Path(params['directory']) if params.get('directory') else None
+            if directory:
+                material['link'],owner=keys()
+                # Stage locally before the irreversible phone-side commit.
+                save(directory/'pending.json',owner)
             await ch.send(json.dumps(seal(pub,material)).encode())
             if await asyncio.wait_for(ch.read(),15)!=b'stored':raise ValueError()
-        if not diagnostics:
+            if directory:
+                os.replace(directory/'pending.json',directory/'owner.json')
+        if not diagnostics or (directory and durable):
             publish('paired')
             await ch.send(b'ok')
             await asyncio.sleep(1)

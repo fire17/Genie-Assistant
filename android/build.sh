@@ -14,10 +14,13 @@ cp docs/device/irohman_web{.js,_bg.wasm} docs/device/LICENSE.txt "$tmp/assets/"
 node android/pack.cjs "$tmp/assets/index.html"
 aapt2 compile --dir android/res -o "$tmp/res.zip"
 aapt2 link -I "$platform" --manifest android/AndroidManifest.xml --version-code "${GITHUB_RUN_NUMBER:-1}" --replace-version -A "$tmp/assets" -o "$tmp/base.apk" "$tmp/res.zip"
-javac --release 8 -encoding UTF-8 -classpath "$platform:build/lib/*" -d "$tmp/classes" android/app/*.java
+bash android/native.sh "$tmp/classes"
 jar cf "$tmp/app.jar" -C "$tmp/classes" .
-d8 --lib "$platform" --min-api 29 --output "$tmp" "$tmp/app.jar" build/lib/{okhttp,okio}.jar
-(cd "$tmp" && zip -q -0 base.apk classes.dex)
+d8 --lib "$platform" --min-api 29 --output "$tmp" "$tmp/app.jar" build/lib/{okhttp,okio}.jar build/native/*.jar
+for aar in build/native/*.aar; do
+ unzip -qo "$aar" 'jni/arm64-v8a/*' 'jni/armeabi-v7a/*' 'jni/x86_64/*' 'jni/x86/*' -d "$tmp"
+done
+(cd "$tmp" && mv jni lib && zip -q -1 -r base.apk classes*.dex lib)
 zipalign -f 4 "$tmp/base.apk" "$tmp/unsigned.apk"
 if [[ -n "${GENIE_QA_KEY:-}" ]]; then
   printf '%s' "$GENIE_QA_KEY" | base64 -d > "$tmp/qa.jks"

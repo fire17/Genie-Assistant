@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['android/app/**', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/deps.sh', 'docs/device/irohman_web*', 'android/pack.cjs', 'docs/index.html', '.github/workflows/android-build.yml']
+    paths: ['android/app/**', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/deps.sh', 'android/native.sh', 'android/native.lock', 'docs/device/irohman_web*', 'android/pack.cjs', 'docs/index.html', '.github/workflows/android-build.yml']
 permissions:
   contents: read
 jobs:

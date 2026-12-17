@@ -48,9 +48,11 @@ final class PhoneLink {
     synchronized boolean install(String box){
         if(pending==null||box.length()>65536)return false;
         try{
-            open(pending,box);
+            JSONObject link=open(pending,box).getJSONObject("link");
+            if(!link.getString("secret").matches("[a-f0-9]{64}")||
+               !link.getString("owner").matches("[a-f0-9]{64}"))return false;
             String old=store.getString("alias",null);
-            if(!store.edit().putString("alias",pending).putString("box",box).remove(PENDING).commit())return false;
+            if(!store.edit().remove("paused").putString("alias",pending).putString("box",box).remove(PENDING).commit())return false;
             pending=null;remove(old);return true;
         }catch(Exception e){return false;}
     }

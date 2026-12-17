@@ -52,7 +52,7 @@ async def run():
     assert current()[0]==code
     ep=await bind(identity(code,'owner'),ALPN)
     try:
-        conn,ch,pub,check,share=await dial(ep,code,'')
+        conn,ch,pub,check,share,durable=await dial(ep,code,'')
         assert not share
         print('Share returned to the same phone invite. Verified Keystore proof over pinned Iroh.')
         path=Path('proof/checks.json')

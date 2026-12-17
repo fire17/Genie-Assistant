@@ -31,7 +31,7 @@ window.deviceEvent=(type,data)=>{
  const s=call;
  if(type==='lineChanged'){if(devicePage==='line')lineOptions();return}
  if(type==='resume'){refreshInvite();return roleState()}
- if(type==='pause'){if(s)stop();if(contact?.live)closePhoneLink();return}
+ if(type==='pause'){if(s)stop();return}
  if(type==='shareUnavailable'){by('pairStatus').textContent='Sharing is unavailable. Try Copy code.';return}
  if(type==='defaultsUnavailable'){by('deviceCopy').textContent='Open Android Settings → Apps → Default apps → Digital assistant app.';return}
  if(type==='home'){if(s)stop();exitUtilities();closeMessages();return}
