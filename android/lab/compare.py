@@ -8,7 +8,7 @@ def assemble(source, destination):
     check=json.loads((source/'checks.json').read_text())
     rows=[]
     for key,title in [('inbox','Inbox'),('chat','Conversation'),('typing','Keyboard'),
-                      ('timer','Timer'),('expanded','Expanded timer'),('alarm','Alarm editor')]:
+                      ('timer','Timer'),('expanded','Expanded timer'),('alarm-compact','Alarm in dock'),('alarm','Alarm editor')]:
         visual=check.get('visual',{}).get(key)
         if not visual: continue
         def png(suffix):

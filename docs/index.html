@@ -7989,7 +7989,16 @@ function showWidget(){
  quickSheet.inert=true;floatLayer.dataset.compact='';viewportDock.hidden=false;
  paintWidget();
  if(unsent&&faceDock.querySelector('input'))faceDock.querySelector('input').value=unsent;
- slide=flyIn(faceDock)
+ slide=flyIn(faceDock);
+ if(slide){
+  // A timer cannot identify the last frame on a cold or busy renderer.
+  // Keep the card and its title together until the slide actually finishes.
+  floatLayer.setAttribute('data-arriving','');
+  const entering=slide;
+  entering.onfinish=()=>{
+   if(entering===slide&&!closing)floatLayer.removeAttribute('data-arriving')
+  }
+ }
 }
 function retireWidget(){
  closing=true;

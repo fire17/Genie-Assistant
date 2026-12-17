@@ -435,7 +435,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 2,
-              "note": "Closing now restores labels to the moving surface before sliding. Check for residual dock text during a high-refresh-rate dismissal on a phone."
+              "note": "Entry waits for actual animation completion. Closing restores labels to the moving surface before sliding. Check the transition during rapid dismissal on a phone."
             },
             {
               "id": "R044",
@@ -510,10 +510,10 @@
             {
               "id": "R047",
               "request": "Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 93,
+              "quality": "test",
               "priority": 2,
-              "note": "Build 26 gives the nested digits their own Android tap target. Lab 50130360008 went directly from the dock to two native wheels. The list and new-alarm route were also checked in the packaged browser test."
+              "note": "Android 14 build 27 opened the list when tapping the time. Binding now waits for the final slide frame. Awaiting device wheel verification."
             },
             {
               "id": "R048",
@@ -1588,7 +1588,7 @@
               "priority": 0,
               "quality": "test",
               "progress": 83,
-              "note": "Android controls, alarm wheels and native list scrolling remain active at rest. One renderer owns moving labels during a slide. Confirm fast dismissal and repeated opening on a handset."
+              "note": "Native wheels, editable fields and scroll lists stay active at rest. Moving labels have one renderer. Check compact alarm alignment on Android and fast repeated openings on a handset."
             },
             {
               "id": "R156",

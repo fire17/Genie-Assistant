@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 106/168 done · 91% complete · 106/165 good or verified
+**Current work** · 105/168 done · 91% complete · 105/165 good or verified
 
 **Future scope** · 19 requests
 
@@ -147,7 +147,7 @@ Rank 3 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ## Floating actions and phone utilities
 
-Rank 8 · P0 · 12/24 done · 90% complete · 13/24 good or verified
+Rank 8 · P0 · 11/24 done · 90% complete · 12/24 good or verified
 
 ### Shared behavior
 
@@ -158,7 +158,7 @@ Rank 4 · P1 · 8/10 done · 98% complete · 8/10 good or verified
 - [x] **R042 · P2 · #9 · 100% · Verified** — Default to covering dock icons. Offer a framed opal card and a borderless version filling the entire region below the line. Retain the layout choice.
   - Dock is the initial layout. The edge and framed options are available alongside the older alarm layouts.
 - [ ] **R043 · P2 · #5 · 95% · Needs testing** — Slide the card down from the line. Avoid a scale expansion on entry. A tap outside slides it back up into the line.
-  - Closing now restores labels to the moving surface before sliding. Check for residual dock text during a high-refresh-rate dismissal on a phone.
+  - Entry waits for actual animation completion. Closing restores labels to the moving surface before sliding. Check the transition during rapid dismissal on a phone.
 - [x] **R044 · P2 · #10 · 100% · Verified** — Pull up from the top of the compact card to center and expand it. Transition individual elements to their new positions and smoothly back.
   - The packaged UI test distinguishes an outside tap from a grip tap. The grip and Back return to compact. Drag and Home are tested separately.
 - [ ] **R045 · P2 · #6 · 80% · Needs testing** — Design expanded views as a natural extension of the compact card. Minimize menus and interactions. Keep a list of available views to test.
@@ -176,15 +176,15 @@ Rank 4 · P1 · 8/10 done · 98% complete · 8/10 good or verified
 
 ### Alarm
 
-Rank 2 · P0 · 3/5 done · 95% complete · 3/5 good or verified
+Rank 2 · P0 · 2/5 done · 94% complete · 2/5 good or verified
 
 - [ ] **R046 · P1 · #2 · 90% · Needs a fix** — Accept a delay from now or a specific wall time. Show hours and minutes only in the primary alarm clock.
   - The clock displays hours and minutes. Diagnostics flagged ambiguity between an explicit time and a delay.
-- [x] **R047 · P2 · #5 · 100% · Verified** — Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.
-  - Build 26 gives the nested digits their own Android tap target. Lab 50130360008 went directly from the dock to two native wheels. The list and new-alarm route were also checked in the packaged browser test.
-- [x] **R048 · P2 · #3 · 100% · Looks good** — Tap a listed alarm to edit. Use smooth, long-momentum dials. Make label, repetition, enabled state, save and cancel direct.
+- [ ] **R047 · P2 · #3 · 93% · Needs testing** — Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.
+  - Android 14 build 27 opened the list when tapping the time. Binding now waits for the final slide frame. Awaiting device wheel verification.
+- [x] **R048 · P2 · #4 · 100% · Looks good** — Tap a listed alarm to edit. Use smooth, long-momentum dials. Make label, repetition, enabled state, save and cancel direct.
   - The editor supports labels, recurrence, toggles, save and cancel. Native and browser wheels share the C motion curve, digit projection and velocity limits. The browser verifies midnight wrap and reduced motion. Android verified one-step selection. Physical flick feel still needs device feedback.
-- [x] **R049 · P2 · #4 · 100% · Looks good** — Include volume, advanced nudges, an alarm tone or song, and possible triggered actions. Support snooze and dismiss.
+- [x] **R049 · P2 · #5 · 100% · Looks good** — Include volume, advanced nudges, an alarm tone or song, and possible triggered actions. Support snooze and dismiss.
   - The browser supports volume, tones, song storage, nudges and follow-up actions. It must stay open to ring.
 - [ ] **R168 · P0 · #1 · 85% · Needs testing** — Schedule on the installed phone after the window closes, and describe actual Android timing restrictions instead of browser instructions.
   - Android persists local schedules, arms the next deadline and requests precise scheduling only by an explicit settings action. Without access it indicates approximate timing. Background alerts use a seven-second system tone. Test locked-device delivery and recurrence on hardware.
@@ -539,7 +539,7 @@ Rank 1 · P0 · 17/32 done · 90% complete · 18/31 good or verified
 - [ ] **R154 · P0 · #10 · 88% · Looks good** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
   - Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured.
 - [ ] **R155 · P0 · #9 · 83% · Needs testing** — Give compact and expanded widgets native controls, including clock wheels and editable fields.
-  - Android controls, alarm wheels and native list scrolling remain active at rest. One renderer owns moving labels during a slide. Confirm fast dismissal and repeated opening on a handset.
+  - Native wheels, editable fields and scroll lists stay active at rest. Moving labels have one renderer. Check compact alarm alignment on Android and fast repeated openings on a handset.
 - [ ] **R156 · P0 · #1 · 69% · Needs a fix** — Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.
   - Lab 50130360008 compared inbox, chat, keyboard, both timer views and the alarm editor for build 26. All six passed tolerance. That capture measured a 3.26 mean channel difference in chat and 2.02 with the keyboard open on a 0–255 scale. Native and browser captures are compared on the same emulator. Exact matches, physical devices and iOS remain open.
 - [x] **R157 · P0 · #21 · 100% · Verified** — Press Home once to fold all open Genie overlays back into the Magic Line at its saved height. Dismiss the keyboard, end live capture and keep unsent text. Back still steps through the UI.

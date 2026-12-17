@@ -159,7 +159,10 @@ function geniePanels(host){
      }
     }
     if(e.matches(alarmTime)&&b[2]&&b[3]){
-     layer.taps.push({id:bind(e),b,label:'עריכת השעון '+e.textContent})
+     // Match the height of the primary row while keeping the separate
+     // top grip and the label's list action outside the digit target.
+     const row=box(frame(e.parentElement)),top=Math.max(22,row[1]);
+     layer.taps.push({id:bind(e),b:[b[0],top,b[2],Math.max(b[3],row[1]+row[3]-top)],label:'עריכת השעון '+e.textContent})
     }
     const interactive=e.matches('button,a[href],[role=button],.bubble,[role=switch]')&&
       !e.disabled&&c.pointerEvents!=='none'&&b[2]&&b[3];
@@ -213,7 +216,11 @@ function geniePanels(host){
     // Preserve the animated opal material, shaded grips and privileged controls.
     if(widgetKind!=='settings'&&hidden('floatPill')){
      if(floatLayer.hasAttribute('data-compact')){
-      layer(by('opalFace'),'card',false,false,'.upGrip')
+      const face=by('opalFace');
+      // The compositor may report its final transform on the next vsync.
+      // Never bind stationary controls to an intermediate slide position.
+      if(style(face).transform!=='none')schedule();
+      else layer(face,'card',false,false,'.upGrip')
      }else{
       layer(by('opalHeading'),'heading');
       const skip='.awOthers,.plBody,.wxSlider,.awEditScroll,.plScroll';
@@ -317,7 +324,6 @@ function geniePanels(host){
     if(m.attributeName==='class'&&m.oldValue?.includes('in-chat')!==stage.classList.contains('in-chat')){settle(365);return}
    }
    if(m.target===glass&&m.attributeName==='class'&&m.oldValue?.includes('thread')!==glass.classList.contains('thread')){settle(250);return}
-   if(m.target===floatLayer&&m.attributeName==='data-compact'&&floatLayer.hasAttribute('data-compact')){settle(490);return}
    if(m.target===by('opalFace')&&m.attributeName==='style'||m.target.closest?.('.awDigit'))continue;
    dirty=true
   }

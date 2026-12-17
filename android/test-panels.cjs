@@ -59,8 +59,36 @@ async function check(browser,html,width,height,dir){
   await p.mouse.click(width*.45,60);await p.waitForTimeout(500);
   assert(await p.locator('#floatLayer').isHidden());
   assert(await p.evaluate(()=>!ui('widget')&&!ui('card')));
+  // Freeze an actual compositor slide beyond its nominal duration. Publishing
+  // controls on a wall clock here used to put the digit hit box above the time.
+  const stall=width===390;
+  if(stall){
+   await p.emulateMedia({reducedMotion:'no-preference'});
+   await p.waitForFunction(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
+   await p.evaluate(()=>{
+    const face=document.querySelector('#opalFace');
+    face.animate=(...args)=>{
+     const a=Element.prototype.animate.apply(face,args);
+     a.pause();a.currentTime=110;window.arrival=a;return a
+    }
+   })
+  }
   await app({type:'phone_action',id:'alarm',args:{kind:'alarm',time:'07:30',text:'Set an alarm for 7:30'}});
+  if(stall){
+   await p.waitForFunction(()=>!!window.arrival);
+   await p.waitForTimeout(600);
+   assert(await p.evaluate(()=>!ui('card')),'Controls bound before slide completion');
+   await p.evaluate(()=>{delete document.querySelector('#opalFace').animate;window.arrival.finish()});
+  }
   await match('card','#opalFace');
+  const aligned=await p.evaluate(()=>{
+   const card=ui('card'),digit=card.taps.find(t=>t.label.startsWith('עריכת השעון '));
+   const b=document.querySelector('#opalFace .opValue').getBoundingClientRect();
+   const y=(b.y+b.height/2)*390/innerWidth-card.b[1];
+   return y>digit.b[1]&&y<digit.b[1]+digit.b[3]&&digit.b[1]>=22
+  });
+  if(stall)await p.emulateMedia({reducedMotion:'reduce'});
+  assert(aligned,'Native digit target must contain the visual midpoint and clear the grip');
   if(dir==='rtl')await tap('card','עריכת השעון');
   else await p.click('.upGrip',{force:true});
   await match('widget','#utilityHost');

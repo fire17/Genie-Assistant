@@ -248,6 +248,7 @@ try:
             return box and min(box[2:])>0
         alarm=settled(s,'card',ready=lambda state:visible(state.get('clockFace')))
         capture('alarm-compact')
+        compare(s,'alarm-compact',(30,int(h*.865),w-30,int(h*.955)))
         print('Alarm digit target',alarm.get('clockFace'),alarm['panels'],flush=True)
         if visible(alarm.get('clockFace')):
             tap_box(alarm,'clockFace')
