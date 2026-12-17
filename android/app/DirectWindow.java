@@ -9,7 +9,7 @@ import android.util.DisplayMetrics;
 import android.view.*;
 import android.widget.FrameLayout;
 
-/** Optional direct entry. Crop the transparent renderer to the animated band until a card appears. */
+/** Shared display surface for system callbacks and direct taps. Crop the transparent renderer to the animated band until a card appears. */
 final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     private final WindowManager manager;
     private final WindowManager.LayoutParams params;
@@ -19,7 +19,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     private int available;
     private float center;
 
-    DirectWindow(Context context,WindowManager manager,Runnable closed){
+    DirectWindow(Context context,WindowManager manager,boolean fromTap,Runnable closed){
         super(context);
         this.manager=manager;
         this.closed=closed;
@@ -30,7 +30,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
         params.gravity=Gravity.TOP|Gravity.START;
         params.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
-        params.setTitle("Genie direct voice");
+        params.setTitle(fromTap?"Genie direct voice":"Genie assistant voice");
     }
     void open(){
         size();

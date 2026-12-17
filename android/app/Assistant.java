@@ -29,22 +29,38 @@ public final class Assistant extends VoiceInteractionService {
     static void invoke(boolean useDirect){
         Assistant a=active;
         if(a==null||!a.unlocked()||a.direct!=null||sessionVisible)return;
-        if(!useDirect){
-            a.showSession(new Bundle(),0);
-            return;
-        }
-        if(!Settings.canDrawOverlays(a))return;
+        if(!useDirect){a.showSession(new Bundle(),0);return;}
+        if(!openOverlay(true))a.systemWindow();
+    }
+    static boolean canOverlay(){
+        return active!=null&&active.listening&&Settings.canDrawOverlays(active);
+    }
+    private void systemWindow(){
+        Bundle args=new Bundle();
+        args.putBoolean("systemWindow",true);
+        showSession(args,0);
+    }
+    static void assistantCallback(){
+        Assistant a=active;
+        if(a!=null&&!openOverlay(false))a.systemWindow();
+    }
+    // The invocation route changes who starts the call, never the viewport.
+    private static boolean openOverlay(boolean fromTap){
+        Assistant a=active;
+        if(a==null||!a.unlocked()||a.direct!=null||sessionVisible)return true;
+        if(!canOverlay())return false;
         if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-            Microphone.ask(a,true);
-            return;
+            Microphone.ask(a,fromTap);
+            return true;
         }
         try{
-            a.direct=new DirectWindow(a.window,a.wm,()->{a.direct=null;session(false);});
+            a.direct=new DirectWindow(a.window,a.wm,fromTap,()->{a.direct=null;session(false);});
             a.direct.open();
+            return true;
         }catch(RuntimeException failure){
             if(a.direct!=null)a.direct.dismiss();
-            android.util.Log.w("Genie","Direct window unavailable, using system assistant");
-            a.showSession(new Bundle(),0);
+            android.util.Log.w("Genie","Shared overlay unavailable, using system voice window");
+            return false;
         }
     }
     private final Handler main=new Handler(Looper.getMainLooper());
