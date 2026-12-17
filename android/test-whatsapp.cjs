@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const file=path.join(dir,'index.html');
  execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
  const html=fs.readFileSync(file,'utf8');
- assert(!html.includes('Link with phone number\x27,'));
+ assert(!html.includes('Check your number'));
  const browser=await chromium.launch({channel:'chrome'});
  try{
  const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
@@ -22,7 +22,6 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
   };
   window.ops=[];window.s={phase:'idle',linked:false,rev:1};
   const jid='client@s.whatsapp.net';
-  window.sim='+15550100123';
   window.transition=update=>{
    Object.assign(s,update);
    if(window.listener){waReply(window.listener,JSON.stringify(s));window.listener=0}
@@ -30,9 +29,19 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
   window.GenieWhatsApp={request:(id,json)=>{
    const r=JSON.parse(json);ops.push(r);let v={};
    switch(r.op){
-    case 'number':if(sim===null){window.lateNumber=id;return}v.phone=sim;break;
+    case 'number':
+     if(window.deferNumber){window.numberRequest=id;return}
+     v.phone=window.sim||'';break;
+    case 'openCode':
+    case 'copyCode':
+     if(window.clipError)v.error='clipboard';break;
+    case 'pair':
     case 'pairQR':
-    case 'pair':transition({phase:'pairing'});v=s;break;
+     if(window.holdPair){window.pendingPair=id;return}
+     transition({phase:'pairing'});v=s;break;
+    case 'qrImage':
+     // Stand-in pixel only. Never use a real account QR in tests.
+     v.png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';break;
     case 'openQR':if(window.noApp)v.error='unavailable';break;
     case 'watchPair':if(s.phase===r.phase){window.listener=id;return}v=s;break;
     case 'cancel':transition({phase:'idle',code:''});break;
@@ -59,12 +68,19 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const pos=await brand.boundingBox();
  await p.evaluate(()=>window.label=document.querySelector('.waBrand'));
  const stable=async()=>{
-  assert.equal(await p.locator('#waGate').getByRole('button',{name:'Link with phone number',exact:true}).count(),0);
+  if(await p.locator('#stage').getAttribute('data-wa-screen')==='welcome')
+   assert.equal(await p.locator('#waGate').getByRole('button',{name:'Link with phone number',exact:true}).count(),0);
   assert(await p.evaluate(()=>label===document.querySelector('.waBrand')&&!label.getAnimations().length));
   assert.deepEqual(await brand.boundingBox(),pos)
  };
  const waiting=async()=>{await p.locator('.waSpinner').waitFor();await p.waitForFunction(()=>window.listener);await stable()};
- const cancel=async()=>{await text('Cancel').click();await p.locator('.waNumber').waitFor();await stable()};
+ const welcome=async()=>{
+  await p.locator('#stage[data-wa-screen=welcome]').waitFor();
+  await text('Continue with WhatsApp').waitFor();await stable();
+  assert.equal(await p.locator('#waGate input,.waCode,.waQR,.waSpinner').count(),0);
+ };
+ const cancel=async()=>{await text('Cancel').click();await welcome()};
+ const back=async()=>{assert(await p.evaluate(()=>waChat.back()));await welcome()};
  const qr=async()=>{
   await waiting();
   const position=await p.locator('.waSpinner').boundingBox();
@@ -83,36 +99,69 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('Try again').click();await qr();await p.getByText('Couldn’t open Linked devices.',{exact:false}).waitFor();
  await p.evaluate(()=>window.noApp=false);
  await cancel();
- await p.waitForFunction(()=>document.querySelector('.waNumber').value==='+15550100123');
- assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').length),0);
- assert(await p.evaluate(()=>ops.filter(o=>o.op==='number').every(o=>o.silent)));
- await text('Continue').click();await waiting();await shot('waiting');
- assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair').map(o=>o.phone)),['+15550100123']);
- await cancel();assert.equal(await p.locator('.waNumber').inputValue(),'+15550100123');
- await text('Back').click();await p.evaluate(()=>window.sim=null);
- await text('Continue with WhatsApp').click();await waiting();await cancel();
- await p.waitForFunction(()=>window.lateNumber);
- await p.locator('.waNumber').fill('+1 555 010 0124');
- await p.evaluate(()=>waReply(lateNumber,JSON.stringify({phone:'+15550100123'})));
- assert.equal(await p.locator('.waNumber').inputValue(),'+1 555 010 0124');
- assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').length),1);
- await text('Back').click();await p.evaluate(()=>window.sim='');
- await text('Continue with WhatsApp').click();await waiting();await cancel();
- assert.equal(await p.locator('.waNumber').inputValue(),'');
- await p.locator('.waNumber').fill('123');await text('Continue').click();await p.locator('.waWarning').waitFor();
- await p.locator('.waNumber').fill('+1 555 010 0124');
- await p.evaluate(()=>deviceInsets(390,900,32,24,320));await shot('number');await stable();
- const code=async()=>{
-  await text('Continue').click();await p.evaluate(()=>deviceInsets(390,900,32,24,0));await waiting();
-  await p.evaluate(()=>transition({phase:'code',code:'TESTONLY'}));
-  await p.locator('.waCode').waitFor();await p.waitForFunction(()=>window.listener);await stable()
+ // Back before a URL is ready and after an error always restores welcome.
+ await text('Continue with WhatsApp').click();await waiting();await shot('waiting');await back();
+ await text('Continue with WhatsApp').click();await waiting();
+ await p.evaluate(()=>transition({phase:'error'}));await text('Try again').waitFor();await back();
+ await text('Continue with WhatsApp').click();await qr();await back();
+ // Late confirmation for an abandoned attempt must never take over the page.
+ await text('Continue with WhatsApp').click();await qr();
+ await p.evaluate(()=>{window.pendingWatch=window.listener;window.listener=0});
+ await cancel();
+ await p.evaluate(()=>waReply(pendingWatch,JSON.stringify({phase:'online',linked:true})));await welcome();
+ // Cancel must be immediate while a start request is still in flight.
+ await p.evaluate(()=>window.holdPair=true);
+ await text('Continue with WhatsApp').click();await p.waitForFunction(()=>window.pendingPair);await cancel();
+ await p.evaluate(()=>{window.holdPair=false;waReply(pendingPair,JSON.stringify({phase:'pairing'}))});await welcome();
+ // The desktop scan path shares the same cancellation behavior.
+ await p.evaluate(()=>window.GenieWhatsApp.desktop=true);
+ await text('Continue with WhatsApp').click();await waiting();
+ await p.evaluate(()=>transition({phase:'qr'}));await p.locator('.waQR').waitFor();
+ await p.evaluate(()=>window.GenieWhatsApp.desktop=false);await cancel();
+ assert(!await p.evaluate(()=>ops.some(o=>o.op==='number'||o.op==='pair')));
+ const options=async()=>{
+  await p.getByRole('button',{name:'More linking options'}).click();
+  await text('Link with phone number').waitFor();await stable()
  };
- await code();await shot('code');await cancel();
- assert.equal(await p.locator('.waNumber').inputValue(),'+15550100124');
- await code();await p.evaluate(()=>transition({phase:'expired',code:''}));
- await p.locator('.waWarning').waitFor();await code();
+ await options();await shot('options');await cancel();
+ await options();await back();
+ assert(!await p.evaluate(()=>ops.some(o=>o.op==='number')));
+ // Delayed permission must never reopen the number screen after a cancel.
+ await p.evaluate(()=>window.deferNumber=true);
+ await options();await text('Link with phone number').click();
+ await p.waitForFunction(()=>window.numberRequest);await cancel();
+ await p.evaluate(()=>{window.deferNumber=false;waReply(numberRequest,JSON.stringify({phone:'+15550100123'}))});
+ await welcome();assert(!await p.evaluate(()=>ops.some(o=>o.op==='pair')));
+ await options();await text('Link with phone number').click();await p.locator('.waNumber').waitFor();await back();
+ await text('Continue with WhatsApp').click();await qr();await text('Link with phone number').click();
+ await p.locator('.waNumber').waitFor();
+ assert.deepEqual(await p.evaluate(()=>ops.slice(-2).map(o=>o.op)),['cancel','number']);
+ await p.locator('.waNumber').fill('12');await text('Continue').click();await p.locator('.waWarning').waitFor();
+ await p.locator('.waNumber').fill('+1 555 010 0124');
+ await p.evaluate(()=>deviceInsets(390,900,32,24,320));await stable();await shot('manual');
+ await text('Continue').click();await p.evaluate(()=>deviceInsets(390,900,32,24,0));await waiting();
  assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').at(-1).phone),'+15550100124');
+ const issued=async()=>{
+  await p.evaluate(()=>transition({phase:'code',code:'TEST-ONLY'}));
+  await p.locator('.waCode').waitFor();await p.waitForFunction(()=>window.listener);
+  await text('Reopen WhatsApp').waitFor();await stable()
+ };
+ await issued();await shot('phone-code');
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='openCode')),[{op:'openCode'}]);
+ await p.evaluate(()=>transition({phase:'code',code:'TEST-ONLY'}));await p.waitForFunction(()=>window.listener);
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='openCode').length),1);
+ await text('Copy code').click();await text('Reopen WhatsApp').click();
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>['openCode','copyCode'].includes(o.op))),[{op:'openCode'},{op:'copyCode'},{op:'openCode'}]);
+ await cancel();
+ await p.evaluate(()=>{window.sim='+15550100123';window.clipError=true});
+ await options();await text('Link with phone number').click();await waiting();await issued();
+ await p.getByText('Couldn’t copy the code.',{exact:false}).waitFor();await back();
+ await p.evaluate(()=>window.clipError=false);
+ await options();await text('Link with phone number').click();await waiting();await issued();
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').at(-1).phone),'+15550100123');
+ assert(!await p.evaluate(()=>JSON.stringify(ops).includes('TEST-ONLY')));
  await p.evaluate(()=>transition({linked:true,phase:'online',code:''}));
+ await p.locator('.waDone .waTick').waitFor();
  await text('Fixture <b>Test</b>').waitFor();await shot('inbox');
  assert.equal(await p.locator('#chatRows').getByText('מאיה לוי',{exact:true}).count(),0);
  await text('Fixture <b>Test</b>').click();await text('Diagnostic message').waitFor();await shot('room');
@@ -130,7 +179,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.locator('#inboxMore').click();await text('ניתוק WhatsApp').click();
  await text('Continue with WhatsApp').waitFor();assert.equal(await p.locator('#chatRows').getByText('Fixture <b>Test</b>').count(),0);
  await text('Continue with WhatsApp').click();await qr();await cancel();
- await text('Use QR instead').click();await qr();
+ await text('Continue with WhatsApp').click();await qr();
  const ring=await p.locator('.waSpinner').boundingBox();
  await p.evaluate(()=>{
   Object.defineProperty(document,'hidden',{configurable:true,value:true});
@@ -145,6 +194,6 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('Fixture <b>Test</b>').waitFor();
  await p.locator('#inboxMore').click();await text('ניתוק WhatsApp').click();
  await text('Explore demo').click();await text('מאיה לוי').waitFor();
- assert.deepEqual(errors,[]);console.log('WhatsApp QR handoff, rotation, retry, check on resume, edited number, inbox isolation, messages, call actions, unlink and demo passed');
+ assert.deepEqual(errors,[]);console.log('WhatsApp QR handoff, rotation, retry, check on resume, welcome on Cancel and Back, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));

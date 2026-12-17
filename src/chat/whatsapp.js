@@ -4,12 +4,16 @@ window.waChat=(()=>{
  const host=window.GenieWhatsApp,preview=new URLSearchParams(location.search).get('view')==='whatsapp';
  const pending=new Map();
  let serial=0,screen='',live=false,linked=false,rows=[],more=false,version=-1,query='',busy=null,opening=0;
- let pollTimer,refreshTimer,lastCall=null,phone='',attempt=0,sending=false,fetching=false,enabled=false;
+ let pollTimer,refreshTimer,lastCall=null,attempt=0,sending=false,fetching=false,enabled=false;
  const gate=node('section','waGate');gate.id='waGate';gate.dir='ltr';gate.lang='en';gate.hidden=true;
  gate.setAttribute('aria-label','Genie Chat · WhatsApp');stage.append(gate);
  const shell=node('div','waShell'),brand=node('div','waBrand','Genie Chat'),page=node('div','waPage');
  brand.prepend(iconEl('bubble'));shell.append(brand,page);gate.append(shell);
- let pairWatch='',qrMode=false,autoOpen=false,pairQueue=Promise.resolve();
+ const moreLink=button('',linkOptions,'waMore');
+ moreLink.setAttribute('aria-label','More linking options');moreLink.hidden=true;
+ moreLink.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>';
+ shell.insertBefore(moreLink,page);
+ let pairWatch='',phoneMode=false,autoOpen=false,pairQueue=Promise.resolve();
  // Serialize mutations only. Cancelling must never wait for the event listener.
  function pairingOp(op,params){
   pairQueue=pairQueue.then(()=>ask(op,params));return pairQueue
@@ -41,6 +45,7 @@ window.waChat=(()=>{
   page.append(node('h1','',h),node('p','waCopy',sub))
  }
  function show(next){
+  moreLink.hidden=next!=='welcome'||!host||!!host.desktop;
   screen=next;gate.hidden=false;glass.inert=true;stage.setAttribute('data-wa-screen',next);
   page.replaceChildren();page.scrollTop=0;
  }
@@ -53,7 +58,7 @@ window.waChat=(()=>{
   const w=node('p','waWarning',message);w.setAttribute('role','alert');page.append(w)
  }
  function intro(){
-  show('welcome');
+  phoneMode=false;show('welcome');
   const hero=node('div','waHero');hero.innerHTML=art;page.append(hero);
   title('Your chats, in Genie.','Link WhatsApp to bring your conversations, groups and voice calls into Genie Chat.');
   const start=button('Continue with WhatsApp',async()=>{
@@ -65,33 +70,89 @@ window.waChat=(()=>{
   page.append(start);
   page.append(button('Explore demo',demo,'waText'),node('small','waFoot','Unofficial linked device · Approve in WhatsApp. Synced history stays on this device.'))
  }
- function beginQR(){
-  qrMode=true;autoOpen=!host.desktop;phone='';
-  waiting();requestLink(++attempt)
+ function phoneChoice(primary=false){
+  const group=node('div','waAlternative');
+  group.append(button('Link with phone number',beginPhone,primary?'waAction':'waText'));
+  if(!host.desktop)group.append(node('small','','Genie will copy the code and open WhatsApp.'));
+  return group
+ }
+ function linkOptions(){
+  show('options');
+  page.append(iconEl('waPhone','waPhoneIcon'));
+  title('Link by phone','Use your WhatsApp number to request a code. You’ll approve the link in WhatsApp.');
+  page.append(phoneChoice(true),button('Cancel',intro,'waText'))
  }
  function normalize(raw=''){
   const digits=String(raw).replace(/[\s().-]/g,'');
   return /^\+?[1-9]\d{6,14}$/.test(digits)?'+'+digits.replace(/^\+/,''):''
  }
  function numberScreen(){
-  autoOpen=qrMode=false;pairWatch='';show('number');
-  title('Check your number','Enter your WhatsApp number including the country code.');
-  const field=node('input','waNumber');field.type='tel';field.autocomplete='tel';field.placeholder='+1 555 010 0123';field.value=phone;field.maxLength=26;
+  pairWatch='';show('number');
+  title('WhatsApp number','Enter your phone number including the country code.');
+  const field=node('input','waNumber');field.type='tel';field.autocomplete='tel';field.placeholder='+1 555 010 0123';field.maxLength=26;
   field.setAttribute('aria-label','WhatsApp number');
-  // After Cancel only prefill from an existing permission. Never begin a
-  // second pairing or request a new permission on the user's way out.
-  if(!phone&&host&&!host.desktop)ask('number',{silent:true}).then(result=>{
-   if(field.isConnected&&!field.value&&document.activeElement!==field)field.value=normalize(result.phone)
-  });
   field.oninput=()=>page.querySelector('.waWarning')?.remove();
   const next=button('Continue',()=>{
-   const value=normalize(field.value);
-   if(!value){warn('Include your country code, starting with +.');field.focus();return}
-   phone=value;waiting();requestLink(++attempt)
+   const phone=normalize(field.value);
+   if(!phone){warn('Include your country code, starting with +.');field.focus();return}
+   waiting();requestPhone(++attempt,phone)
   });
   field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();next.click()}};
-  page.append(field,next,button('Use QR instead',beginQR,'waText'),button('Back',()=>{attempt++;intro()},'waText'),
-   node('small','waFoot','Approve the link in WhatsApp. No SMS needed.'))
+  page.append(field,next,button('Cancel',cancelPair,'waText'))
+ }
+ async function beginPhone(){
+  const id=++attempt,started=!!pairWatch||screen==='qrRetry';
+  clearTimeout(pollTimer);pairWatch='';phoneMode=true;autoOpen=false;waiting();
+  if(started){
+   const result=await pairingOp('cancel');
+   if(id!==attempt)return;
+   if(result.linked){pairWatch='pairing';schedule(0);return}
+   if(result.error){linkFailure();return}
+  }
+  const result=await ask('number');
+  if(id!==attempt)return;
+  const phone=normalize(result.phone);
+  if(phone)requestPhone(id,phone);else numberScreen()
+ }
+ async function requestPhone(id,phone){
+  autoOpen=!host.desktop;pairWatch='starting';
+  page.querySelector('.waCopy').textContent='Requesting a code for ••• '+phone.slice(-4)+'…';
+  const result=await pairingOp('pair',{phone});
+  if(id!==attempt)return;
+  if(result.error){linkFailure();return}
+  pairWatch='pairing';schedule(0)
+ }
+ async function codeAction(op){
+  const id=attempt,actions=page.querySelectorAll('.waCodeActions button');
+  if(pairWatch!=='code'||!actions.length||actions[0].disabled)return;
+  actions.forEach(b=>b.disabled=true);
+  // The host reads its current code. No clipboard contents or code are handed back to it.
+  const result=await ask(op);
+  if(id!==attempt||screen!=='code'||pairWatch!=='code')return;
+  if(result.error==='expired'){linkFailure(true);return}
+  actions.forEach(b=>b.disabled=false);
+  const status=page.querySelector('.waCodeState');
+  status.textContent=result.error==='clipboard'?'Couldn’t copy the code. Enter it in WhatsApp.':
+   result.error==='unavailable'?'Open WhatsApp on your primary phone.':
+   result.error?'Couldn’t complete the request. Try again.':'Code copied. Paste it only in WhatsApp.';
+  page.querySelector('.waCodeActions .waAction').hidden=false
+ }
+ async function codeReady(code){
+  phoneMode=true;pairWatch='code';
+  if(screen==='code')return;
+  show('code');
+  title('Approve in WhatsApp','Go to Linked devices → Link a device → Link with phone number instead → '+(host.desktop?'Enter code.':'Paste.'));
+  const field=node('div','waCode',code.replace(/-/g,'').replace(/^(.{4})/,'$1 · '));
+  field.setAttribute('aria-label','Linking code');page.append(field);
+  const status=node('div','waCodeState','Waiting for approval…');status.setAttribute('role','status');
+  page.append(status,progress('Waiting for approval'));
+  if(!host.desktop){
+   const actions=node('div','waCodeActions');
+   const open=button('Reopen WhatsApp',()=>codeAction('openCode'));open.hidden=autoOpen;
+   actions.append(open,button('Copy code',()=>codeAction('copyCode'),'waText'));page.append(actions)
+  }
+  page.append(button('Cancel',cancelPair,'waText'));
+  if(autoOpen){autoOpen=false;await codeAction('openCode')}
  }
  function progress(label){
   const bar=node('div','waProgress');bar.setAttribute('role','progressbar');bar.setAttribute('aria-label',label);
@@ -100,25 +161,26 @@ window.waChat=(()=>{
  function waiting(){
   show('pairing');
   const spinner=node('div','waSpinner');spinner.append(iconEl('bubble'));spinner.setAttribute('aria-hidden','true');page.append(spinner);
-  if(qrMode&&!host.desktop)spinner.classList.add('waPreparing');
-  title(qrMode?'Link WhatsApp':'Connecting to WhatsApp',qrMode?'Preparing a secure link…':'Looking for your number…');
-  page.append(progress('Connecting to WhatsApp'),button('Cancel',cancelPair,'waText'))
+  if(!host.desktop&&!phoneMode)spinner.classList.add('waPreparing');
+  title('Link WhatsApp',phoneMode?'Looking for your number…':'Preparing a secure link…');
+  page.append(progress('Connecting to WhatsApp'));
+  if(!phoneMode)page.append(phoneChoice());
+  page.append(button('Cancel',cancelPair,'waText'))
  }
- function pairingStatus(){
-  page.querySelector('.waCopy').textContent=phone?'Requesting a link for ••• '+phone.slice(-4)+'…':'Requesting a link…'
- }
- async function requestLink(id){
-  if(!qrMode)pairingStatus();
-  pairWatch='starting';
-  const result=await (qrMode?pairingOp('pairQR'):pairingOp('pair',{phone}));
+ async function beginQR(){
+  const id=++attempt;
+  phoneMode=false;autoOpen=!host.desktop;pairWatch='starting';waiting();
+  const result=await pairingOp('pairQR');
   if(id!==attempt)return;
-  if(result.error){if(qrMode)qrFailure();else{numberScreen();warn('Couldn’t start linking. Check the number and try again.')}return}
+  if(result.error){linkFailure();return}
   pairWatch='pairing';schedule(0)
  }
- function qrFailure(expired=false){
+ function linkFailure(expired=false){
   pairWatch='';autoOpen=false;show('qrRetry');
   title(expired?'Link expired':'Couldn’t link WhatsApp',expired?'Create a fresh link to continue.':'Check your connection and try again.');
-  page.append(button('Try again',beginQR),button('Back',intro,'waText'))
+  if(phoneMode){
+   page.append(phoneChoice(true),button('Use QR instead',beginQR,'waText'),button('Cancel',cancelPair,'waText'))
+  }else page.append(button('Try again',beginQR),phoneChoice(),button('Back',cancelPair,'waText'))
  }
  async function openQR(){
   const id=attempt,open=page.querySelector('.waAction');
@@ -130,7 +192,7 @@ window.waChat=(()=>{
   if(result.error)page.querySelector('.waCopy').textContent='Couldn’t open Linked devices. Check that WhatsApp is installed and try again.'
  }
  async function qrReady(id){
-  qrMode=true;pairWatch='qr';
+  phoneMode=false;pairWatch='qr';
   if(host.desktop){
    const result=await ask('qrImage');
    if(id!==attempt)return;
@@ -138,13 +200,13 @@ window.waChat=(()=>{
     const current=await ask('state');
     if(id!==attempt)return;
     if(current.linked){pairWatch='pairing';return}
-    qrFailure(current.phase==='expired');return
+    linkFailure(current.phase==='expired');return
    }
    let image=page.querySelector('.waQR');
    if(!image){
     show('pairing');image=node('img','waQR');image.alt='WhatsApp device pairing QR';image.draggable=false;page.append(image);
     title('Scan in WhatsApp','On your phone, open Linked devices → Link a device and scan this QR.');
-    page.append(button('Cancel',cancelPair,'waText'))
+    page.append(phoneChoice(),button('Cancel',cancelPair,'waText'))
    }
    image.src='data:image/png;base64,'+result.png;return
   }
@@ -152,9 +214,8 @@ window.waChat=(()=>{
   if(!page.querySelector('.waAction')){
    page.querySelector('.waSpinner').classList.remove('waPreparing');
    page.querySelector('h1').textContent='Approve in WhatsApp';
-   page.querySelector('.waCopy').textContent='Choose Continue in Linked devices. If asked to scan again, reopen the link below.';
-   const cancel=page.lastElementChild;
-   cancel.before(button('Reopen WhatsApp',openQR))
+   page.querySelector('.waCopy').textContent='WhatsApp shows Android. If it asks to scan again on this phone, use the phone number option below.';
+   page.querySelector('.waAlternative').before(button('Reopen WhatsApp',openQR))
   }
   if(autoOpen){autoOpen=false;await openQR()}
  }
@@ -173,26 +234,18 @@ window.waChat=(()=>{
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   page.classList.add('waDone');
   await new Promise(resolve=>setTimeout(resolve,780));
-  page.classList.remove('waDone');qrMode=autoOpen=false
+  page.classList.remove('waDone');autoOpen=false
  }
  function cancelPair(){
-  const id=++attempt,started=!!pairWatch;
-  clearTimeout(pollTimer);numberScreen();
-  if(started)pairingOp('cancel').then(result=>{
-   if(id!==attempt)return;
-   if(result.linked){pairWatch='pairing';show('loading');schedule(0)}
+  // Invalidate pending QR, approval and image callbacks before restoring the
+  // welcome page. Only a fresh Continue may enter the next pairing attempt.
+  const id=++attempt;
+  clearTimeout(pollTimer);pairWatch='';autoOpen=false;intro();
+  pairingOp('cancel').then(result=>{
+   if(id!==attempt||screen!=='welcome')return;
+   if(result.linked)warn('WhatsApp already approved the link. Continue to open your chats.');
    else if(result.error)warn('Couldn’t confirm cancellation. Check Linked devices in WhatsApp.')
   })
- }
- function codeScreen(code){
-  show('code');title('Approve in WhatsApp','In WhatsApp, open Linked devices → Link a device → Link with phone number instead.');
-  const field=node('div','waCode',code.replace(/-/g,'').replace(/^(.{4})/,'$1 · '));
-  field.setAttribute('aria-label','Linking code');page.append(field);
-  if(!host.desktop)page.append(button('Open WhatsApp',async()=>{
-   const id=attempt;if((await ask('open')).error&&id===attempt&&screen==='code')warn('Open WhatsApp on your primary phone.')
-  }))
-  page.append(node('div','waWaiting','Waiting for approval…'),progress('Waiting for approval'),button('Cancel',cancelPair,'waText'),
-   node('small','waFoot','Enter this code only in WhatsApp. Never share it.'))
  }
  function demo(){
   if(linked)return;
@@ -206,7 +259,7 @@ window.waChat=(()=>{
  }
  function schedule(ms){
   clearTimeout(pollTimer);
-  if(host&&enabled&&!document.hidden&&(linked||screen==='loading'||pairWatch==='pairing'||pairWatch==='code'||pairWatch==='qr'))pollTimer=setTimeout(poll,ms)
+  if(host&&enabled&&!document.hidden&&(linked||screen==='loading'||pairWatch==='pairing'||pairWatch==='qr'||pairWatch==='code'))pollTimer=setTimeout(poll,ms)
  }
  function syncCall(info){
   if(!info){
@@ -237,7 +290,7 @@ window.waChat=(()=>{
  function disconnect(){
   if(active?.wa)leaveRoom();
   if(!by('chatInfo').hidden)closeChatInfo();
-  ++opening;++attempt;rows=[];query='';phone='';live=linked=more=false;lastCall=null;version=-1;
+  ++opening;++attempt;rows=[];query='';live=linked=more=false;lastCall=null;version=-1;
   glass.removeAttribute('data-wa');glass.setAttribute('aria-label','הודעות לדוגמה');
   switchDock('chat',true);by('dockPage').replaceChildren();stream.replaceChildren();draft.value='';search.value='';sessionStorage.removeItem('genie.wa.preview');makeList();intro()
  }
@@ -257,15 +310,14 @@ window.waChat=(()=>{
    if(state.error){
     if(pairWatch){
      if(state.error==='cancelled'){retry=500;return}
-     if(qrMode){qrFailure();return}
-     cancelPair();warn('Link interrupted. Check your connection and try again.');return
+     linkFailure();return
     }
     if(screen==='loading'&&state.error!=='cancelled'){intro();warn('Can’t open the local chat service. Reopen Genie Chat to retry.')}
     return
    }
    if(state.linked){
     const first=!linked,justPaired=first&&!!pairWatch;
-    phone=pairWatch='';
+    pairWatch='';
     if(justPaired){await connected();if(id!==attempt)return}
     linked=live=true;
     glass.setAttribute('data-wa',state.phase);glass.setAttribute('aria-label','Genie Chat · WhatsApp');
@@ -280,13 +332,12 @@ window.waChat=(()=>{
    }else if(linked)disconnect();
    else if(state.phase==='qr'){
     await qrReady(id)
-   }else if(state.phase==='code'&&state.code){
-    pairWatch='code';if(screen!=='code')codeScreen(state.code)
    }else if(state.phase==='pairing'){
-    pairWatch='pairing';if(screen!=='pairing'){waiting();pairingStatus()}
+    pairWatch='pairing';if(screen!=='pairing')waiting()
+   }else if(state.phase==='code'&&state.code){
+    await codeReady(state.code)
    }else if(pairWatch||['expired','error'].includes(state.phase)){
-    if(qrMode){qrFailure(state.phase==='expired');return}
-    numberScreen();warn(state.phase==='expired'?'This code expired. Try again.':'Couldn’t link. Check the number and try again.')
+    linkFailure(state.phase==='expired')
    }else if(screen==='loading'){
     if(sessionStorage.getItem('genie.wa.preview'))demo();else intro()
    }
@@ -448,8 +499,8 @@ window.waChat=(()=>{
  function back(){
   if(!screen)return false;
   if(screen==='calling'||screen==='connected')return true;
-  if(['pairing','code'].includes(screen))cancelPair();
-  else if(['number','preview','qrRetry'].includes(screen)){attempt++;intro()}
+  if(['pairing','code','number','qrRetry'].includes(screen))cancelPair();
+  else if(screen==='preview'||screen==='loading'||screen==='options'){attempt++;intro()}
   else if(stage.classList.contains('in-chat'))dismiss();
   else if(host)window.GenieHost?.leaveChatTask?.();else dismiss();
   return true

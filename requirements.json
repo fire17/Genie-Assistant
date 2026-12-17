@@ -415,10 +415,10 @@
             },
             {
               "id": "R174",
-              "request": "Hide phone-number buttons on QR linking screens. Keep manual entry after Cancel, prefilling an available number without restarting pairing.",
+              "request": "Keep the welcome screen focused on QR linking. Offer phone linking through More and as a secondary option after starting QR.",
               "progress": 100,
               "quality": "verified",
-              "note": "Packaged UI tests covered hidden buttons, the manual fallback, a delayed prefill and cancellation. A new phone-number link requires an explicit tap on Continue.",
+              "note": "Replaces the earlier request to hide every phone option on QR pages. The packaged welcome screen has no direct phone button. More, waiting and retry keep it available. Phone lookup begins only after selection.",
               "priority": 1
             },
             {
@@ -479,10 +479,10 @@
             },
             {
               "id": "R182",
-              "request": "Show animated progress during linking. Cancel immediately to Check your number and allow a retry.",
+              "request": "Show animated progress. Cancel or Back from Genie linking should return directly to the welcome screen.",
               "progress": 100,
               "quality": "verified",
-              "note": "The packaged page showed a rotating ring and progress bar. Cancel restored the editable number during discovery, pairing and approval. Late callbacks did not restart a cancelled attempt.",
+              "note": "Supersedes returning to Check your number. Packaged tests covered waiting, QR approval, number entry, code, error, desktop scan, delayed permission and stale approval callbacks.",
               "priority": 1
             },
             {
@@ -504,9 +504,9 @@
             {
               "id": "R185",
               "request": "Use the QR link by default. Open Linked devices in WhatsApp directly on Android. Let desktop users scan the current QR.",
-              "progress": 97,
+              "progress": 90,
               "quality": "test",
-              "note": "Android reached Linked devices through the QR URL. A live, unauthenticated desktop session generated its QR. Approval and repeat-scan behavior on a real account remain to test.",
+              "note": "The phone opened Linked devices through the QR URL. WhatsApp asked to scan again on the same phone. Genie offers a switch to phone linking. The desktop host generated a QR. Live approval remains to test.",
               "priority": 0
             },
             {
@@ -528,10 +528,34 @@
             {
               "id": "R188",
               "request": "Identify the new linked device as Genie Chat instead of an unnamed device in WhatsApp.",
-              "progress": 70,
-              "quality": "test",
-              "note": "Genie supplies Genie Chat as the device and OS name and identifies Android as a phone. The local QR format carries a client type. WhatsApp controls the displayed text. Check how the phone displays this on a new link.",
+              "progress": 80,
+              "quality": "issue",
+              "note": "Android is confirmed on the QR approval sheet. Its QR field is a device type. Genie supplies Genie Chat during registration. WhatsApp offers renaming from Linked devices after approval. The separate code protocol also requires a browser display label.",
               "priority": 1
+            },
+            {
+              "id": "R192",
+              "request": "Copy a fresh phone code before opening WhatsApp on Android so it is ready to paste. Offer a manual retry.",
+              "progress": 90,
+              "quality": "test",
+              "note": "The packaged UI requested one handoff with a synthetic code and recovered from clipboard failure. Android copies the current code as sensitive and checks ownership before cleanup. Verify pasting and expiry on a phone.",
+              "priority": 1
+            },
+            {
+              "id": "R193",
+              "request": "Open WhatsApp automatically when the phone code is ready. Offer Reopen WhatsApp on return and show a check only after approval.",
+              "progress": 90,
+              "quality": "test",
+              "note": "The packaged Android page automatically opened the phone handoff once and allowed explicit retries. The native host watches approval for either method. Verify routing and task return on a real phone.",
+              "priority": 1
+            },
+            {
+              "id": "R194",
+              "request": "Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.",
+              "progress": 0,
+              "quality": "unrated",
+              "note": "The current handoff opens WhatsApp and prepares the clipboard. WhatsApp controls the choice of linking method, pasting and approval. No supported direct input handoff was found in the integration.",
+              "priority": 3
             }
           ]
         }

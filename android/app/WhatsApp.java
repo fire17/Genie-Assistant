@@ -3,6 +3,10 @@ package io.akeyo.genie.qa;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
+import android.os.PersistableBundle;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.content.pm.PackageManager;
@@ -27,6 +31,9 @@ final class WhatsApp {
     private boolean destroyed,visible,prompting,dialing,resumeNumber;
     private int pending;
     private volatile int handoff;
+    private static final String CLIP_OWNER="io.akeyo.genie.link";
+    private String clipOwner;
+    private long clipUntil;
     private int heldId;
     private String heldApproval;
     private static final String[] PACKAGES={"com.whatsapp","com.whatsapp.w4b"};
@@ -58,10 +65,12 @@ final class WhatsApp {
                     else ask(id,Manifest.permission.READ_PHONE_NUMBERS,NUMBER);
                     return;
                 }
-                if("openQR".equals(op)||"open".equals(op)){
-                    openWhatsApp(id,"openQR".equals(op));return;
+                if("openQR".equals(op)||"openCode".equals(op)||"copyCode".equals(op)){
+                    openWhatsApp(id,op);return;
                 }
-                if("pairQR".equals(op)||"pair".equals(op)||"cancel".equals(op)||"logout".equals(op))handoff++;
+                if("pairQR".equals(op)||"pair".equals(op)||"cancel".equals(op)||"logout".equals(op)){
+                    handoff++;clearLinkClip();
+                }
                 if(!allowed.contains(op)){error(id);return;}
                 if("send".equals(op)||"dial".equals(op)||"logout".equals(op)){
                     if(prompting){error(id);return;}
@@ -85,31 +94,78 @@ final class WhatsApp {
             }catch(Exception e){prompting=false;error(id);}
         });
     }
-    private void openWhatsApp(int id,boolean qr){
+    // Only put a code issued for the active device on the clipboard. Never
+    // accept clipboard contents from the page or read other apps' clip text.
+    private boolean copyLinkCode(String code){
+        if(!code.matches("[A-Z0-9]{8}"))return false;
+        try{
+            ClipboardManager manager=host.getSystemService(ClipboardManager.class);
+            ClipData clip=ClipData.newPlainText("Genie Chat",code);
+            String owner=UUID.randomUUID().toString();
+            PersistableBundle extras=new PersistableBundle();
+            extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE,true);
+            extras.putString(CLIP_OWNER,owner);
+            clip.getDescription().setExtras(extras);
+            manager.setPrimaryClip(clip);
+            clipOwner=owner;clipUntil=SystemClock.elapsedRealtime()+60000;
+            web.postDelayed(()->{if(owner.equals(clipOwner))clearLinkClip();},60000);
+            return true;
+        }catch(RuntimeException unavailable){return false;}
+    }
+    private void clearLinkClip(){
+        if(clipOwner==null)return;
+        clipUntil=0;
+        if(!visible||!host.hasWindowFocus())return;
+        try{
+            ClipboardManager manager=host.getSystemService(ClipboardManager.class);
+            ClipDescription desc=manager.getPrimaryClipDescription();
+            PersistableBundle extras=desc==null?null:desc.getExtras();
+            if(extras!=null&&clipOwner.equals(extras.getString(CLIP_OWNER)))manager.clearPrimaryClip();
+            clipOwner=null;
+        }catch(RuntimeException ignored){}
+    }
+    private void openWhatsApp(int id,String op){
+        boolean qr="openQR".equals(op),onlyCopy="copyCode".equals(op);
         int ticket=++handoff;
         tasks.execute(()->{
-            // Channel 2 never accepts a URL from JavaScript. Only the current
-            // local QR may be handed to a package that handles Linked devices.
             Uri link=null;
-            if(qr)try{
-                String raw=new String(exchange(path,2,new byte[1]),StandardCharsets.UTF_8);
-                if(raw.startsWith("https://wa.me/settings/linked_devices#"))link=Uri.parse(raw);
-            }catch(LinkageError|RuntimeException ignored){}
+            String code="";
+            try{
+                if(qr){
+                    String raw=new String(exchange(path,2,new byte[1]),StandardCharsets.UTF_8);
+                    if(raw.startsWith("https://wa.me/settings/linked_devices#"))link=Uri.parse(raw);
+                }else{
+                    JSONObject state=new JSONObject(invoke("{\"op\":\"state\"}"));
+                    if("code".equals(state.optString("phase"))&&!state.optBoolean("linked")){
+                        code=state.optString("code").replace("-","");
+                        if(code.matches("[A-Z0-9]{8}"))link=Uri.parse("https://wa.me/settings/linked_devices");
+                    }
+                }
+            }catch(LinkageError|Exception ignored){}
             final Uri target=link;
+            final String pendingCode=code;
             host.runOnUiThread(()->{
-                if(destroyed||!visible||ticket!=handoff||(qr&&target==null)){error(id);return;}
+                if(destroyed||!visible||ticket!=handoff){error(id);return;}
+                if(target==null){reply(id,"{\"error\":\"expired\"}");return;}
+                if(!qr&&!copyLinkCode(pendingCode)){reply(id,"{\"error\":\"clipboard\"}");return;}
+                if(onlyCopy){reply(id,"{}");return;}
                 for(String pkg:PACKAGES){
                     try{
-                        Intent i=qr?new Intent(Intent.ACTION_VIEW,target).setPackage(pkg):
-                            host.getPackageManager().getLaunchIntentForPackage(pkg);
-                        if(i==null)continue;
-                        host.startActivity(i);
-                        reply(id,"{}");
-                        watchApproval(ticket,qr?"qr":"code");
-                        return;
-                    }catch(RuntimeException ignored){} // Never log the intent or send it to a browser.
+                        host.startActivity(new Intent(Intent.ACTION_VIEW,target).setPackage(pkg));
+                    }catch(RuntimeException ignored){
+                        // Some versions do not route the plain settings URL.
+                        if(qr)continue;
+                        try{
+                            Intent launch=host.getPackageManager().getLaunchIntentForPackage(pkg);
+                            if(launch==null)continue;
+                            host.startActivity(launch);
+                        }catch(RuntimeException unavailable){continue;}
+                    }
+                    reply(id,"{}");
+                    watchApproval(ticket,qr?"qr":"code");
+                    return;
                 }
-                error(id);
+                reply(id,"{\"error\":\"unavailable\"}");
             });
         });
     }
@@ -184,6 +240,12 @@ final class WhatsApp {
             String result=invoke(r.toString());
             host.runOnUiThread(()->{
                 if(destroyed){if(op.equals("dial"))hangup();return;}
+                if(clipOwner!=null&&(op.equals("watchPair")||op.equals("state"))){
+                    try{
+                        JSONObject state=new JSONObject(result);
+                        if(state.has("phase")&&!"code".equals(state.optString("phase")))clearLinkClip();
+                    }catch(Exception ignored){}
+                }
                 if(!visible&&op.equals("watchPair")){
                     // Do not let the success animation finish underneath WhatsApp.
                     try{if(new JSONObject(result).optBoolean("linked")){
@@ -208,8 +270,12 @@ final class WhatsApp {
     private void hangup(){dialing=false;stopSound();tasks.execute(()->invoke("{\"op\":\"hangup\"}"));}
     void resume(){
         visible=true;handoff++;
+        if(clipOwner!=null&&SystemClock.elapsedRealtime()>=clipUntil)web.postDelayed(this::clearExpiredClip,250);
         if(heldApproval!=null){reply(heldId,heldApproval);heldApproval=null;}
         if(resumeNumber){resumeNumber=false;number(pending);}
+    }
+    private void clearExpiredClip(){
+        if(!destroyed&&clipOwner!=null&&SystemClock.elapsedRealtime()>=clipUntil)clearLinkClip();
     }
     void pause(){visible=false;if(dialing||sound!=null)hangup();}
     void destroy(){destroyed=true;handoff++;heldApproval=null;hangup();web.removeJavascriptInterface("GenieWhatsApp");}

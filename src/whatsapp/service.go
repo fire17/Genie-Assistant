@@ -46,6 +46,15 @@ func identifyCompanion(props *waCompanionReg.DeviceProps, agent *waWa6.ClientPay
 	}
 }
 
+// The pairing client type is independent from the validated browser label
+// required by PairPhone. Keep Android consistent with the QR handoff.
+func phoneClientType(android bool) wa.PairClientType {
+	if android {
+		return wa.PairClientAndroid
+	}
+	return wa.PairClientChrome
+}
+
 type request struct {
 	Op, Phone, JID, Text, Before, ID, Phase string
 	Offset                                  int
@@ -293,7 +302,7 @@ func (s *session) pair(phone string) {
 			}
 			sent = true
 			ctx, done := context.WithTimeout(s.ctx, 20*time.Second)
-			code, err := s.client.PairPhone(ctx, phone, true, wa.PairClientChrome, "Chrome (Linux)")
+			code, err := s.client.PairPhone(ctx, phone, true, phoneClientType(runtime.GOOS == "android"), "Chrome (Linux)")
 			done()
 			if err != nil {
 				s.set("error", "")

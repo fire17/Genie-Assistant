@@ -30,6 +30,9 @@ func local(t *testing.T) (*Engine, *session) {
 	return e, s
 }
 func TestCompanionIdentity(t *testing.T) {
+	if phoneClientType(true) != "e" || phoneClientType(false) != "1" {
+		t.Fatal("phone-code client identity")
+	}
 	for _, android := range []bool{false, true} {
 		props := new(waCompanionReg.DeviceProps)
 		agent := new(waWa6.ClientPayload_UserAgent)
