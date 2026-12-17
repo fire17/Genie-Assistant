@@ -44,28 +44,13 @@ public final class Sessions extends VoiceInteractionSessionService {
 
         @Override public View onCreateContentView(){
             Window window=getWindow().getWindow();
-            if(android.os.Build.VERSION.SDK_INT>=30){
-                window.setDecorFitsSystemWindows(false);
-                WindowManager.LayoutParams attrs=window.getAttributes();
-                attrs.setFitInsetsTypes(0);
-                attrs.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-                window.setAttributes(attrs);
-            }else{
-                window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    |View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-            }
+            DeviceViewport.edge(window);
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             window.setDimAmount(0f);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND
                 |WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
             window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
             window.setWindowAnimations(0);
-            window.setStatusBarColor(Color.TRANSPARENT);
-            window.setNavigationBarColor(Color.TRANSPARENT);
-            window.setNavigationBarDividerColor(Color.TRANSPARENT);
-            window.setNavigationBarContrastEnforced(false);
-            window.setStatusBarContrastEnforced(false);
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT);
             root=new FrameLayout(window.getContext());
             surface=new GenieSurface(window.getContext(),this);

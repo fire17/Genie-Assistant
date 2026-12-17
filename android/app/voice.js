@@ -45,7 +45,18 @@ window.deviceEvent=(type,data)=>{
    probe.ai.node.connect(ctx.destination);playPCM(probe,raw);
    setTimeout(()=>ctx.close(),1200);GenieHost.send('S',data);return
  }
- if(type==='Q'){GenieHost.send('T',JSON.stringify({type:'health',open:!!s,user:+stage.dataset.user,ai:+stage.dataset.ai}));return}
+ if(type==='Q'){
+   // Numeric geometry only, for the emulator's pre-pair UI checks.
+   const box=selector=>{
+     const r=stage.querySelector(selector)?.getBoundingClientRect();
+     return r?[r.x,r.y,r.width,r.height].map(Math.round):null
+   };
+   GenieHost.send('T',JSON.stringify({type:'health',open:!!s,user:+stage.dataset.user,ai:+stage.dataset.ai,
+     viewport:{width:innerWidth,height:innerHeight,typing:!!stage.deviceLayout?.typing,
+       row:box('#contacts .contact'),avatar:box('#who .face'),input:box('#draft'),
+       record:box('#record'),history:box('#history'),line:box('#stripe')}}));
+   return
+ }
  if(!s)return;
  if(type==='permission'){
    if(data==='yes'){if(s.direct)GenieHost.realtime(true);else GenieHost.listen(true)}

@@ -25,9 +25,8 @@ function syncOverlay(){
 }
 function beginOverlay(anchor){
  if(!inAssistant||overlayRunning)return;
- const ratio=Math.max(.09,Math.min(.94,Number(anchor)||.83));
- stage.style.setProperty('--anchor',100*ratio+'%');
- stage.style.setProperty('--center-offset',((.5-Math.min(.8305085,Math.max(.46,ratio)))*H)+'px');
+ deviceAnchor=Math.max(.09,Math.min(.94,Number(anchor)||.83));
+ sizeDevice();
  overlayRunning=true;overlayRect='';
  showDevice('ready');
  toggle('live').catch(()=>failDevice('connection'));

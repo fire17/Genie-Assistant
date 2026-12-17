@@ -17,7 +17,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     private final GenieSurface surface;
     private boolean done,panel;
     private int available;
-    private float center;
+    private final float center;
 
     DirectWindow(Context context,WindowManager manager,boolean fromTap,Runnable closed){
         super(context);
@@ -29,7 +29,8 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         params=new WindowManager.LayoutParams(-1,-1,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
         params.gravity=Gravity.TOP|Gravity.START;
-        params.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+        DeviceViewport.edge(params);
+        params.flags|=WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
         params.setTitle(fromTap?"Genie direct voice":"Genie assistant voice");
     }
     void open(){
@@ -39,21 +40,31 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     }
     private void size(){
         DisplayMetrics metrics=getResources().getDisplayMetrics();
+        Insets bars=Insets.NONE;
+        int width=metrics.widthPixels;
         available=metrics.heightPixels;
         if(Build.VERSION.SDK_INT>=30){
             WindowMetrics m=manager.getCurrentWindowMetrics();
-            Insets bars=m.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars());
-            available=m.getBounds().height()-bars.top-bars.bottom;
+            bars=m.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            width=m.getBounds().width();
+            available=m.getBounds().height();
+        }else{
+            DisplayMetrics real=new DisplayMetrics();
+            manager.getDefaultDisplay().getRealMetrics(real);
+            width=real.widthPixels;available=real.heightPixels;
+            params.flags|=WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
         }
+        surface.viewport.display(width,available,bars,!panel);
+        int anchor=bars.top+Math.round(center*(available-bars.top-bars.bottom));
         params.height=panel?-1:Math.min(available,Math.round(142*metrics.density));
-        params.y=panel?0:Math.max(0,Math.min(available-params.height,Math.round(center*available)-params.height/2));
+        params.y=panel?0:Math.max(0,Math.min(available-params.height,anchor-params.height/2));
         if(panel)params.flags&=~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         else params.flags|=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         if(isAttachedToWindow())manager.updateViewLayout(this,params);
     }
     @Override protected void onMeasure(int w,int h){
-        super.onMeasure(w,h);
-        if(!panel)surface.web.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(),MeasureSpec.EXACTLY),
+        setMeasuredDimension(MeasureSpec.getSize(w),MeasureSpec.getSize(h));
+        surface.web.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(),MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(available,MeasureSpec.EXACTLY));
     }
     @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
@@ -70,10 +81,9 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     }
     @Override public void region(float top,float bottom,boolean full){
         if(done||!Float.isFinite(top)||!Float.isFinite(bottom))return;
-        float mid=(top+bottom)/2;
-        if(panel==full&&(panel||Math.abs(mid-center)<.002f))return;
-        center=mid;panel=full;size();
-        if(panel)surface.web.requestFocus();
+        if(panel==full)return;
+        panel=full;size();
+        if(panel){surface.web.requestFocus();surface.web.requestApplyInsets();}
     }
     @Override public void rendered(){if(!done)Assistant.session(true);}
     @Override public void dismiss(){

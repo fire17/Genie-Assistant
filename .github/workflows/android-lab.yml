@@ -76,6 +76,9 @@ jobs:
             proof/listening.png
             proof/direct.png
             proof/timer.png
+            proof/inbox.png
+            proof/chat.png
+            proof/typing.png
             proof/checks.json
           retention-days: 7
       - name: Interactive QA

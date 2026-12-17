@@ -9,6 +9,7 @@ public final class Genie extends Activity {
     private GenieSurface surface;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        DeviceViewport.edge(getWindow());
         surface=new GenieSurface(this,null);
         setContentView(surface.web);
     }

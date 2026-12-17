@@ -3,19 +3,20 @@ const composer=by('composeArea'),chatInfo=by('chatInfo');
 function syncThread(){
  if(!active||!glass.classList.contains('thread')||tab!=='chat')return;
  const v=window.visualViewport,rect=stage.getBoundingClientRect();
- const scale=rect.width/W;
+ const device=stage.deviceLayout;
+ const scale=device?parseFloat(stage.style.getPropertyValue("--ratio")):rect.width/W;
  if(!scale)return;
  const bottom=v?v.offsetTop+v.height:innerHeight;
  const keyboard=innerWidth<=820&&v&&(draft===document.activeElement||glass.classList.contains('typing'))&&rect.bottom-bottom>50;
- const inset=keyboard?Math.min(H-285,Math.max(0,(rect.bottom-bottom)/scale)):0;
- const base=inset?7:31;
+ const inset=device?device.foot:keyboard?Math.min(H-285,Math.max(0,(rect.bottom-bottom)/scale)):0;
+ const base=device?(device.typing?7:Math.max(7,31-device.foot)):inset?7:31;
  const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
- glass.classList.toggle('typing',!!inset);
+ glass.classList.toggle('typing',device?device.typing:!!inset);
  glass.style.setProperty('--keyboard',inset+'px');
  glass.style.setProperty('--safeBase',base+'px');
  const height=composer.hasAttribute('data-morph')?parseFloat(getComputedStyle(composer).height):composer.offsetHeight;
- const center=H-inset-base-height+21;
- stage.style.setProperty('--threadShift',(center-Y)*parseFloat(getComputedStyle(stage).width)/W+'px');
+ const center=(device?.height??H)-inset-base-height+21;
+ stage.style.setProperty('--threadShift',(center-(device?.dock??Y))*(device?scale:parseFloat(getComputedStyle(stage).width)/W)+'px');
  if(pinned)stream.scrollTop=stream.scrollHeight
 }
 // Preserve the bottom edge when an accessory, recording tray or widget changes the available height.
@@ -29,6 +30,7 @@ const threadMeasure=new ResizeObserver(()=>{
 threadMeasure.observe(stream);
 threadMeasure.observe(composer);threadMeasure.observe(stage);
 for(const target of [window,window.visualViewport])for(const event of ['resize','scroll'])target?.addEventListener(event,syncThread,{passive:true});
+stage.addEventListener('deviceviewport',syncThread);
 draft.addEventListener('focus',syncThread);draft.addEventListener('blur',()=>requestAnimationFrame(syncThread));
 function dismissChatExtras(){
  historyHeight=0;finishNote(false);if(noteMotion)settleNoteTray(false);stopNotePlayback();closeChatInfo();

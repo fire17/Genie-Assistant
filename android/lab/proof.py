@@ -43,6 +43,17 @@ def wait_for(sock,tag):
         if reply[:1]==tag:return reply[1:]
     raise ValueError('Missing response')
 
+def viewport(s):
+    send(s,b'Q')
+    for _ in range(12):
+        event=json.loads(wait_for(s,b'T'))
+        if event.get('type')=='health':return event['viewport']
+    raise ValueError('Missing viewport')
+
+def tap_box(view,key):
+    x,y,width,height=view[key]
+    tap(round(w*(x+width/2)/view['width']), round(h*(y+height/2)/view['height']))
+
 def capture(name):
     path=Path('proof/'+name+'.png')
     path.write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
@@ -111,10 +122,38 @@ try:
         send(s,b'J{"type":"phone_action","id":"fixture","args":{"kind":"timer","seconds":180,"text":"Start a three minute timer"}}')
         time.sleep(1.4)
         widget=capture('timer')
+        report['widgetFrame']=frame('Genie assistant voice')
         report['widgetOverHome']=same_home(before,widget) and max(ImageStat.Stat(
             ImageChops.difference(listening,widget).crop((40,int(h*.87),w-40,int(h*.95)))).mean)>15
         tap(w//2,h//3)
         time.sleep(.7)
+        # Synthetic account, before accepting a peer. Check the actual IME and
+        # window frame separately from the CSS geometry inside the renderer.
+        adb('settings','put','secure','show_ime_with_hard_keyboard','1')
+        send(s,b'J{"type":"open_messages"}')
+        time.sleep(1.2)
+        capture('inbox')
+        report['chatFrame']=frame('Genie assistant voice')
+        report['edgeToEdge']=report['chatFrame']==report['widgetFrame']==[0,0,w,h]
+        tap_box(viewport(s),'row')
+        time.sleep(.85)
+        capture('chat')
+        normal=report['chat']=viewport(s)
+        tap_box(normal,'input')
+        time.sleep(1.6)
+        capture('typing')
+        typing=report['typing']=viewport(s)
+        report['imeShown']='mInputShown=true' in adb('dumpsys','input_method')
+        report['stableControls']=(typing['typing'] and typing['avatar']==normal['avatar']
+            and typing['record'][2:]==normal['record'][2:] and typing['record'][2]==typing['record'][3]
+            and normal['record'][1]-typing['record'][1]>70
+            and abs((normal['history'][3]-typing['history'][3])-(normal['record'][1]-typing['record'][1]))<=2
+            and abs((normal['line'][1]-typing['line'][1])-(normal['record'][1]-typing['record'][1]))<=2)
+        if report['imeShown'] or typing['typing']:adb('input','keyevent','KEYCODE_BACK')
+        time.sleep(.9)
+        report['restored']=viewport(s)['record']==normal['record']
+        adb('input','keyevent','KEYCODE_BACK')
+        time.sleep(.85)
         tap(w//2,y or line)
         wait_for(s,b'E')
         time.sleep(1)
@@ -161,4 +200,4 @@ except Exception as err:
     report['audioError']=type(err).__name__
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
-assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport')), 'Genie guest proof failed'
+assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored')), 'Genie guest proof failed'

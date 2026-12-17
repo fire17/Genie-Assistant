@@ -36,7 +36,7 @@ const screenClock=()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minu
 function tick(){by('mobileTime').textContent=screenClock()}
 tick();setInterval(tick,20000);
 function fitScreen(){
- const w=parseFloat(getComputedStyle(stage).width);
+ const w=parseFloat(stage.style.getPropertyValue("--device-width"))||parseFloat(getComputedStyle(stage).width);
  if(w)stage.style.setProperty('--ratio',w/W);
 }
 fitScreen();new ResizeObserver(fitScreen).observe(stage);

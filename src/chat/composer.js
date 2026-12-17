@@ -269,7 +269,9 @@ const composePanel=(()=>{
   if(layer.hidden)return;
   const r=stage.getBoundingClientRect(),scale=r.width/W;
   const y=viewport?.offsetTop||0;
-  const high=Math.max(48,(y-r.top)/scale+7),low=Math.min(H-34,(y+(viewport?.height||innerHeight)-r.top)/scale-10);
+  const device=stage.deviceLayout;
+  const high=device?device.head+12:Math.max(48,(y-r.top)/scale+7);
+  const low=device?device.height-device.foot-12:Math.min(H-34,(y+(viewport?.height||innerHeight)-r.top)/scale-10);
   const avail=Math.max(245,low-high);
   height=Math.min(owner&&!owner.on&&!owner.trail?.length&&!draft.value?558:680,avail);top=high+(avail-height)/2;
   card.style.height=height+'px';card.style.top=top+'px';card.toggleAttribute('data-short',height<498);
@@ -380,6 +382,7 @@ const composePanel=(()=>{
  by('gcHandle').onclick=()=>{if(performance.now()>consumed)move(false)};
  by('gcFold').onclick=by('gcShade').onclick=()=>move(false);
  for(const v of [viewport,window])v?.addEventListener('resize',layout);
+ stage.addEventListener('deviceviewport',layout);
  viewport?.addEventListener('scroll',layout);
  document.addEventListener('keydown',e=>{
   if(layer.hidden||stage.hasAttribute('data-ringing'))return;

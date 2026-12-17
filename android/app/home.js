@@ -1,5 +1,3 @@
-function sizeDevice(){stage.style.setProperty('--device-height',innerHeight/(innerWidth*2242/968))}
-sizeDevice();window.addEventListener('resize',sizeDevice);
 function opalRibbon(){
  const sky=by('deviceSky'),silk=by('deviceSilk');
  const shape=(parent,tag,attrs)=>{

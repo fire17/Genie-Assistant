@@ -22,6 +22,7 @@ final class GenieSurface extends ContextWrapper {
         void rendered();
     }
     final WebView web;
+    final DeviceViewport viewport;
     private final Overlay overlay;
     private static final Handler main = new Handler(Looper.getMainLooper());
     private void runOnUiThread(Runnable action){
@@ -70,11 +71,7 @@ final class GenieSurface extends ContextWrapper {
         web=new WebView(context);
         web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
-        if(overlay==null)web.setOnApplyWindowInsetsListener((v, in) -> {
-            v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),
-                         in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());
-            return in;
-        });
+        viewport=new DeviceViewport(web);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -135,6 +132,7 @@ final class GenieSurface extends ContextWrapper {
         });
     }
     private void ready(){
+        viewport.ready();
         if(lab!=null)dispatch(linked?"L":"D","");
         if(overlay==null){
             dispatch("resume","");
@@ -160,6 +158,7 @@ final class GenieSurface extends ContextWrapper {
     }
     void pause(){
         if(!foreground)return;
+        viewport.stop();
         foreground=false;endLive();
         if(front==this)front=null;
         if(loaded&&!requesting)dispatch("pause","");

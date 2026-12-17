@@ -1,9 +1,8 @@
 body,html,body main {display:block!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden}
 #studio,#editor,#home>.appTarget,#stage .system,#gesture,#stage:after{display:none!important}
-body main #stage{display:block!important;border-radius:0!important;box-shadow:none!important;max-width:none!important;width:100vw!important;height:231.61157vw!important;transform-origin:0 0;transform:scaleY(var(--device-height,1));background:#090e1f}
+body main #stage{display:block!important;border-radius:0!important;box-shadow:none!important;max-width:none!important;width:100vw!important;height:100%!important;aspect-ratio:auto;transform:none;background:#090e1f}
 #deviceUI{position:absolute;inset:0;overflow:hidden;color:#fbfbff;text-align:center;font:400 4.15vw/1.5 Heebo,system-ui,sans-serif;background:radial-gradient(ellipse 78% 54% at 38% 29%,#19395a77,transparent),radial-gradient(ellipse 70% 44% at 83% 44%,#43205b6b,transparent),linear-gradient(164deg,#0a1424,#101229 60%,#090e1d)}
 #deviceUI [hidden],#stage[data-setup] :is(#voiceStrip,#stripe),#home>#upper,#home>#lower{display:none!important}
-body main #stage[data-setup]{height:100%!important;transform:none}
 #deviceUI button{font:inherit;color:inherit;background:transparent;justify-content:center;padding:0;cursor:pointer;min-height:44px;transition:transform .18s}
 #deviceUI button:active{transform:scale(.97)}
 #deviceUI button:disabled{opacity:.6}

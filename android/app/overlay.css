@@ -1,19 +1,58 @@
-/* Android draws the real task behind the assistant. The shared canvas stays at
-   its saved native anchor while cards keep the web renderer's 390px geometry. */
+/* Native windows fill the display. Insets constrain controls, never backgrounds. */
 html[data-assistant],html[data-assistant] body,html[data-assistant] body main,
 html[data-assistant] body main #stage,html[data-assistant] #home{
  background:transparent!important;box-shadow:none!important;color-scheme:normal
 }
 html[data-assistant] #deviceUI:not([data-page=pair]):not([data-page=settings]):not([data-page=line]){display:none!important}
 html[data-assistant] #deviceUI:is([data-page=pair],[data-page=settings],[data-page=line]){
- inset:6vh 3vw auto;max-height:86vh;border-radius:8vw;border:1px solid #ffffff42;box-shadow:0 18px 46px #03081d66
+ inset:calc(var(--safe-head)*var(--ratio) + 3vh) 3vw auto;max-height:calc(var(--usable)*var(--ratio) - 6vh);
+ border-radius:8vw;border:1px solid #ffffff42;box-shadow:0 18px 46px #03081d66
 }
+#deviceUI:is([data-page=settings],[data-page=pair],[data-page=line]){
+ padding-top:calc(var(--safe-head)*var(--ratio));padding-bottom:calc(var(--safe-end)*var(--ratio) + 6vw)
+}
+html[data-assistant] #deviceUI:is([data-page=pair],[data-page=settings],[data-page=line]){padding-block:0 6vw}
+#topDevice{top:max(3%,calc(var(--safe-head)*var(--ratio) + 6px))}
+#deviceBottom{bottom:max(3%,calc(var(--safe-end)*var(--ratio) + 5px))}
+
+/* One canvas origin and one touch target, even when the display isn't 968:2242. */
+body main #stage{--pos:var(--dock-y,83.05085%)}
 html[data-assistant] #stage:not(.in-chat){--pos:var(--anchor,83.05%)}
-html[data-assistant] #stage:not(.in-chat) #voiceStrip{bottom:calc(83.05085% - var(--pos))}
-html[data-assistant] #stage:not(.in-chat):is([data-ringing],:has(#floatLayer:not([hidden]))){
- --pos:clamp(46%,var(--anchor,83.05%),83.05085%)
+body main #stage:is([data-ringing],:has(#floatLayer:not([hidden]))){--pos:var(--widget-y)}
+body main #stage #voiceStrip{bottom:auto;top:var(--pos);translate:0 -50.612%}
+#stage:not(.in-chat) :is(#voiceStrip,#stripe){transition:top .24s ease}
+#stage :is(.glass-content,#floatLayer,#clockAlert,#gcLayer,#appDock .dockTabs){left:var(--device-left)}
+#stage #stripe{min-height:32px}
+#stage[data-ime] :is(#voiceStrip,#stripe,#utilities){transition:none!important}
+
+/* Same artwork, blur, saturation and foreground gradients as the site.
+   The opaque base also protects contrast on software-rendered WebViews. */
+#stage #glass{background:#535b74;backdrop-filter:none;-webkit-backdrop-filter:none}
+.glassSource{position:absolute;inset:0;overflow:hidden;pointer-events:none;filter:blur(31px) saturate(164%)}
+.glassSource img{position:absolute;inset:auto 0 0;width:100%;height:100%;display:block}
+.glassSource img+img{height:34.32%}
+@supports not (filter:blur(1px)){.glassSource{display:none}}
+#stage #glass .glass-content,#stage #glass #inbox{height:var(--inbox-height)}
+#stage #glass.thread[data-page=chat] .glass-content,#stage #gcLayer{height:var(--view-height)}
+#stage #glass :is(.sheet,#inbox,#room,#chatInfo){padding-top:var(--content-top)}
+#stage #glass #chatInfo{bottom:var(--safe-end)}
+#stage #glass #picture img{max-height:calc(var(--usable) - 80px)}
+#stage #appDock{height:calc(var(--dock-space)*var(--ratio))}
+#stage #appDock .dockTabs{bottom:calc((var(--safe-end) + 8px)*var(--ratio));height:94px}
+#stage #phoneToast{top:clamp(calc((var(--safe-head) + 8px)*var(--ratio)),calc(var(--pos) - 18%),70%);height:auto}
+html[data-assistant] #phoneToast{background:#111a32eb;color:#f5fbff;box-shadow:inset 0 0 0 1px #b4faff40,0 8px 24px #03091e44}
+
+/* Floating cards use the space above the keyboard. The list scrolls while
+   handles and actions stay reachable. Full-bleed cards paint below navigation. */
+#stage #floatLayer{--origin:calc(var(--pos)/var(--ratio))}
+#stage #floatLayer[data-expanded] #utilities{
+ top:calc(var(--center-y) - var(--origin));max-height:min(572px,calc(var(--usable) - 24px))
 }
-html[data-assistant] #stage:not(.in-chat) :is(#voiceStrip,#stripe){transition:top .24s ease,bottom .24s ease}
-html[data-assistant] #floatLayer[data-expanded] #utilities{top:var(--center-offset,-298.5px)}
-html[data-assistant] #floatLayer[data-expanded] #panelShade{top:calc(var(--center-offset,-298.5px) - 454px)}
-html[data-assistant] #phoneToast{top:clamp(5%,calc(var(--pos) - 18%),70%);background:#111a32eb;color:#f5fbff;box-shadow:inset 0 0 0 1px #b4faff40,0 8px 24px #03091e44}
+#stage #floatLayer[data-expanded] #panelShade{top:calc(0px - var(--origin));height:var(--view-height)}
+#stage #floatLayer:not([data-expanded]) #utilities{
+ max-height:calc(var(--origin) - var(--safe-head) - var(--gap) - 12px)
+}
+#stage[data-finish=edge] :is(#widgetWindow,#clockAlert){
+ height:max(155px,calc(var(--view-height) - var(--widget-y)/var(--ratio)))
+}
+#stage[data-finish=edge] .opalFace{height:100%;padding-bottom:calc(32px + max(0px,var(--view-height) - var(--widget-y)/var(--ratio) - 155px))}
