@@ -16,16 +16,22 @@ async def run():
         Path('proof/link.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
         tap(258,406)
         subprocess.run(['adb','shell','input','text',code],check=True)
-        time.sleep(.5)
-        if 'mInputShown=true' in subprocess.check_output(['adb','shell','dumpsys','input_method'],text=True):
-            subprocess.run(['adb','shell','input','keyevent','4'],check=True)
-            time.sleep(1)
-        tap(268,780)
+        time.sleep(.8)
+        # Submit via the entry field to avoid tapping Cancel after the IME resizes.
+        subprocess.run(['adb','shell','input','keyevent','66'],check=True)
         time.sleep(2)
-        # Only emit categorical UI evidence, never the code or the key.
         subprocess.run(['adb','shell','uiautomator','dump','/sdcard/state.xml'],stdout=subprocess.DEVNULL)
         view=subprocess.check_output(['adb','shell','cat','/sdcard/state.xml'],text=True)
         print('pairing view', [v for v in ['Connecting','Check','Match','Cancel pairing','Pair this phone','Settings','What’s on your mind'] if v in view])
+        if 'Pair this phone' in view and 'Cancel pairing' not in view:
+            from xml.etree import ElementTree
+            import re
+            for node in ElementTree.fromstring(view).iter('node'):
+                if node.get('text')=='Pair this phone':
+                    assert node.get('enabled')=='true'
+                    x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
+                    tap((x+r)//2,(y+b)//2)
+                    break
         async with asyncio.timeout(50):
             inc=await ep.accept_next()
             conn=await (await inc.accept()).connect()
