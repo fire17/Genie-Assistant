@@ -137,8 +137,36 @@ async function check(browser,html,width,height,dir){
   await tap('send');await p.waitForFunction(()=>ui('draft')?.edit[0]?.value==='');
   assert.equal(await p.locator('#history .caption').last().textContent(),sample);
   await p.waitForTimeout(280);
+  // Include the layout change when a long draft wraps. A resize may
+  // legitimately need a fresh history, an ordinary edit must stay small.
+  await p.evaluate(()=>{
+   const h=document.querySelector('#history'),sample=h.querySelector('.post:has(.caption)');
+   for(let i=0;i<115;i++){
+    const row=sample.cloneNode(true);
+    row.querySelector('.caption').textContent='שלום · message '+i;
+    h.append(row)
+   }
+   h.scrollTop=h.scrollHeight
+  });
+  await p.waitForFunction(()=>ui('history')?.paint.some(t=>t.value?.includes('message 114')));
+  const budget=await p.evaluate(async()=>{
+   const encoder=new TextEncoder(),key=ui('draft').edit[0].id;
+   const cost={bytes:0,full:0,redraws:0};
+   for(let i=1;i<=30;i++){
+    const v=i+10;
+    panelClient.input(key,'h'.repeat(i),v,i,i,false);
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    if(ui('draft').edit[0].v!==v||!ui('history'))throw Error('Lost edit during long conversation');
+    if(!wire.layers.includes(ui('history').id))cost.redraws++;
+    cost.bytes+=encoder.encode(JSON.stringify(wire)).length;
+    cost.full+=encoder.encode(JSON.stringify(last)).length
+   }
+   return cost
+  });
+  console.log('30 edits with 115 additional messages',width,budget);
+  assert(budget.redraws<=3&&budget.bytes<budget.full*.15,'Excessive chat updates');
   const unsent='draft only · טיוטה';
-  await p.evaluate(text=>panelClient.input(ui('draft').edit[0].id,text,9,text.length,text.length,false),unsent);
+  await p.evaluate(text=>panelClient.input(ui('draft').edit[0].id,text,41,text.length,text.length,false),unsent);
   await wait('send');
   const total=await p.locator('#history .post').count();
   await p.evaluate(()=>{prepareOverlayHome();prepareOverlayHome()});

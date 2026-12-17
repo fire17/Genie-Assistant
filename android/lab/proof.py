@@ -51,16 +51,16 @@ def viewport(s):
             return dict(event['viewport'],panels=event.get('panels',{}))
     raise ValueError('Missing viewport')
 
-def settled(s,kind,keyboard=None):
+def settled(s,kind,keyboard=None,ready=lambda state:True):
     # Wait for the actual renderer rather than assuming a fixed emulator speed.
     deadline=time.monotonic()+10
     while time.monotonic()<deadline:
         state=viewport(s)
-        if (state['panels'].get(kind) and (keyboard is None or keyboard==state['typing'])
+        if (state['panels'].get(kind) and ready(state) and (keyboard is None or keyboard==state['typing'])
                 and (kind!='history' or abs(state['history'][0])<=1)):
             time.sleep(.35)
             other=viewport(s)
-            if all(state.get(k)==other.get(k) for k in ('avatar','history','input','line','typing')) and other['panels'].get(kind):
+            if all(state.get(k)==other.get(k) for k in ('avatar','history','input','line','typing')) and other['panels'].get(kind) and ready(other):
                 return other
         time.sleep(.18)
     return state
@@ -239,13 +239,22 @@ try:
         time.sleep(.7)
         # A nested tap on the actual digits opens the editor. Check that a
         # neighboring digit on the native wheel updates the visible selection.
+        deadline=time.monotonic()+5
+        while viewport(s)['panels'].get('card') and time.monotonic()<deadline:
+            time.sleep(.18)
         send(s,b'J{"type":"phone_action","id":"dial","args":{"kind":"alarm","time":"07:30","text":"Set an alarm for 7:30"}}')
         report['nativeWheel']=False
-        alarm=settled(s,'card')
-        if alarm.get('clockFace'):
+        def visible(box):
+            return box and min(box[2:])>0
+        alarm=settled(s,'card',ready=lambda state:visible(state.get('clockFace')))
+        capture('alarm-compact')
+        print('Alarm digit target',alarm.get('clockFace'),alarm['panels'],flush=True)
+        if visible(alarm.get('clockFace')):
             tap_box(alarm,'clockFace')
-            editor=settled(s,'widget')
-            if editor['panels'].get('wheels')==2 and editor.get('wheel'):
+            editor=settled(s,'widget',ready=lambda state:state['panels'].get('wheels')==2 and visible(state.get('wheel')))
+            print('Alarm editor',editor.get('wheel'),editor['panels'],flush=True)
+            capture('alarm-open')
+            if editor['panels'].get('wheels')==2 and visible(editor.get('wheel')):
                 x,y,dx,dy=editor['wheel']
                 scale=w/editor['width']
                 before_dial=capture('alarm')
