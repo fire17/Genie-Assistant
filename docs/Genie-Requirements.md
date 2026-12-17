@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 105/168 done · 91% complete · 105/165 good or verified
+**Current work** · 106/168 done · 91% complete · 106/165 good or verified
 
 **Future scope** · 19 requests
 
@@ -147,7 +147,7 @@ Rank 3 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ## Floating actions and phone utilities
 
-Rank 8 · P0 · 11/24 done · 90% complete · 12/24 good or verified
+Rank 8 · P0 · 12/24 done · 90% complete · 13/24 good or verified
 
 ### Shared behavior
 
@@ -157,14 +157,14 @@ Rank 4 · P1 · 8/10 done · 98% complete · 8/10 good or verified
   - Requests route to utility-specific views. The public demo also exposes them through quick actions.
 - [x] **R042 · P2 · #9 · 100% · Verified** — Default to covering dock icons. Offer a framed opal card and a borderless version filling the entire region below the line. Retain the layout choice.
   - Dock is the initial layout. The edge and framed options are available alongside the older alarm layouts.
-- [ ] **R043 · P2 · #5 · 95% · Needs testing** — Slide the card down from the line. Avoid a scale expansion on entry. A tap outside slides it back up into the line.
-  - Entry waits for actual animation completion. Closing restores labels to the moving surface before sliding. Check the transition during rapid dismissal on a phone.
+- [ ] **R043 · P2 · #5 · 96% · Needs testing** — Slide the card down from the line. Avoid a scale expansion on entry. A tap outside slides it back up into the line.
+  - Tests stalled and reversed a real dock slide before arrival, then reopened the card. No detached controls remained. Verify the transition on a high-refresh handset.
 - [x] **R044 · P2 · #10 · 100% · Verified** — Pull up from the top of the compact card to center and expand it. Transition individual elements to their new positions and smoothly back.
   - The packaged UI test distinguishes an outside tap from a grip tap. The grip and Back return to compact. Drag and Home are tested separately.
 - [ ] **R045 · P2 · #6 · 80% · Needs testing** — Design expanded views as a natural extension of the compact card. Minimize menus and interactions. Keep a list of available views to test.
   - The alarm, calendar, reminder and timer views have dedicated layouts. Some other utilities still use shared details.
 - [x] **R162 · P1 · #1 · 100% · Verified** — Tap outside an expanded widget once to dismiss it entirely. Keep the conversation active, with drag down and Back available to minimize.
-  - The packaged UI test dismisses alarm, planner, timer and settings surfaces and continues the same conversation.
+  - Android 14 lab 50144590941 confirmed a single outside tap dismissed the expanded editor. Packaged UI tests also covered planner, timer and settings dismissal during a call.
 - [x] **R163 · P2 · #8 · 100% · Looks good** — Keep touch and voice openings free of selection rings on handles and navigation controls. Preserve keyboard focus visibility.
   - A physical navigation key opts into visible focus. Grip focus is skipped on touch. The packaged test checks the expanded handle.
 - [x] **R164 · P1 · #2 · 100% · Verified** — Use the calendar footprint for every expanded widget, including empty lists. Scroll the contents and stay above the keyboard.
@@ -176,18 +176,18 @@ Rank 4 · P1 · 8/10 done · 98% complete · 8/10 good or verified
 
 ### Alarm
 
-Rank 2 · P0 · 2/5 done · 94% complete · 2/5 good or verified
+Rank 2 · P0 · 3/5 done · 95% complete · 3/5 good or verified
 
 - [ ] **R046 · P1 · #2 · 90% · Needs a fix** — Accept a delay from now or a specific wall time. Show hours and minutes only in the primary alarm clock.
   - The clock displays hours and minutes. Diagnostics flagged ambiguity between an explicit time and a delay.
-- [ ] **R047 · P2 · #3 · 93% · Needs testing** — Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.
-  - Android 14 build 27 opened the list when tapping the time. Binding now waits for the final slide frame. Awaiting device wheel verification.
-- [x] **R048 · P2 · #4 · 100% · Looks good** — Tap a listed alarm to edit. Use smooth, long-momentum dials. Make label, repetition, enabled state, save and cancel direct.
+- [x] **R047 · P2 · #5 · 100% · Verified** — Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.
+  - Build 27 misrouted a tap on the digits. Build 28, Android 14 lab 50144590941 opened the editor directly from the dock and changed a native wheel. The binding test covers a stalled slide in addition to reduced motion.
+- [x] **R048 · P2 · #3 · 100% · Looks good** — Tap a listed alarm to edit. Use smooth, long-momentum dials. Make label, repetition, enabled state, save and cancel direct.
   - The editor supports labels, recurrence, toggles, save and cancel. Native and browser wheels share the C motion curve, digit projection and velocity limits. The browser verifies midnight wrap and reduced motion. Android verified one-step selection. Physical flick feel still needs device feedback.
-- [x] **R049 · P2 · #5 · 100% · Looks good** — Include volume, advanced nudges, an alarm tone or song, and possible triggered actions. Support snooze and dismiss.
+- [x] **R049 · P2 · #4 · 100% · Looks good** — Include volume, advanced nudges, an alarm tone or song, and possible triggered actions. Support snooze and dismiss.
   - The browser supports volume, tones, song storage, nudges and follow-up actions. It must stay open to ring.
 - [ ] **R168 · P0 · #1 · 85% · Needs testing** — Schedule on the installed phone after the window closes, and describe actual Android timing restrictions instead of browser instructions.
-  - Android persists local schedules, arms the next deadline and requests precise scheduling only by an explicit settings action. Without access it indicates approximate timing. Background alerts use a seven-second system tone. Test locked-device delivery and recurrence on hardware.
+  - Android persists deadlines and reports approximate timing when precise scheduling is unavailable. Recurrence checks covered 2,667 weekday combinations. Verify delivery on a locked handset and after reboot. Background audio currently uses a seven-second system alarm tone.
 
 ### Other widgets
 
@@ -538,16 +538,16 @@ Rank 1 · P0 · 17/32 done · 90% complete · 18/31 good or verified
   - The core exposes a portable C API. The iPhone host, audio integration and on-device checks remain future work.
 - [ ] **R154 · P0 · #10 · 88% · Looks good** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
   - Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured.
-- [ ] **R155 · P0 · #9 · 83% · Needs testing** — Give compact and expanded widgets native controls, including clock wheels and editable fields.
-  - Native wheels, editable fields and scroll lists stay active at rest. Moving labels have one renderer. Check compact alarm alignment on Android and fast repeated openings on a handset.
-- [ ] **R156 · P0 · #1 · 69% · Needs a fix** — Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.
-  - Lab 50130360008 compared inbox, chat, keyboard, both timer views and the alarm editor for build 26. All six passed tolerance. That capture measured a 3.26 mean channel difference in chat and 2.02 with the keyboard open on a 0–255 scale. Native and browser captures are compared on the same emulator. Exact matches, physical devices and iOS remain open.
+- [ ] **R155 · P0 · #9 · 86% · Needs testing** — Give compact and expanded widgets native controls, including clock wheels and editable fields.
+  - Build 28 lab 50144590941 verified native wheel movement, scroll, typing and one-tap dismissal. Labels move with the material until the final frame. Test repeated openings on a physical device.
+- [ ] **R156 · P0 · #1 · 74% · Needs a fix** — Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.
+  - Android 14 lab 50144590941 compared both timer and alarm sizes, inbox, chat and keyboard in build 28. Seven passed tolerance and 0 matched every pixel within the bounds. Largest mean channel difference 7.0883 in alarm-compact. Other device families remain unverified.
 - [x] **R157 · P0 · #21 · 100% · Verified** — Press Home once to fold all open Genie overlays back into the Magic Line at its saved height. Dismiss the keyboard, end live capture and keep unsent text. Back still steps through the UI.
-  - Android 14 lab 50124377402 pressed Home over a chat with the keyboard open, an expanded timer and a voice call in build 25. Each ended the session. The launcher and resting line matched the starting pixels in all three cases, excluding system bars. Local and Pages tests passed both motion settings, draft retention and expanded card alignment. Android drafts last for this process. Physical phone gestures remain unverified.
+  - Android 14 lab 50144590941 pressed Home in chat with the keyboard open, an expanded timer and a voice call. All three returned to the line. Sampled visibility stayed continuous. High-speed physical screen capture is still useful.
 - [ ] **R158 · P1 · #22 · 92% · Needs testing** — Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.
   - Home broadcasts wake detection. The foreground checks now run at 80 or 120 ms when idle and unlocked. Actual latency depends on launcher event delivery.
 - [ ] **R159 · P0 · #11 · 96% · Looks good** — Capture first words from the initial press through connection setup. Preserve order and discard cancelled touches.
-  - A bounded memory queue starts after touch down and permission checks. Only a confirmed tap and validated session can send frames. Synthetic PCM matched through 21 seconds of delay. Physical microphone startup remains to measure.
+  - A permission-checked, in-memory audio buffer keeps the initial speech until both tap and session are confirmed. Synthetic delays up to 21 seconds retained frame order. Cancelled or expired presses discard the audio. Measure physical microphone startup separately.
 - [ ] **R160 · P1 · #23 · 89% · Needs testing** — Open the first conversation as smoothly as later ones after a fresh install. Avoid partial text, imagery or placeholder screens.
   - The panel, bundled avatars and fonts prepare during the first request. A visual-state callback gates the first panel. Cold hardware frame times remain unmeasured.
 - [ ] **R161 · P1 · #24 · 92% · Needs testing** — Keep the line out of the status area when opening a card, calendar or chat for the first time.

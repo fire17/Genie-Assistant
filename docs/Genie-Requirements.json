@@ -432,10 +432,10 @@
             {
               "id": "R043",
               "request": "Slide the card down from the line. Avoid a scale expansion on entry. A tap outside slides it back up into the line.",
-              "progress": 95,
+              "progress": 96,
               "quality": "test",
               "priority": 2,
-              "note": "Entry waits for actual animation completion. Closing restores labels to the moving surface before sliding. Check the transition during rapid dismissal on a phone."
+              "note": "Tests stalled and reversed a real dock slide before arrival, then reopened the card. No detached controls remained. Verify the transition on a high-refresh handset."
             },
             {
               "id": "R044",
@@ -459,7 +459,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "The packaged UI test dismisses alarm, planner, timer and settings surfaces and continues the same conversation."
+              "note": "Android 14 lab 50144590941 confirmed a single outside tap dismissed the expanded editor. Packaged UI tests also covered planner, timer and settings dismissal during a call."
             },
             {
               "id": "R163",
@@ -510,10 +510,10 @@
             {
               "id": "R047",
               "request": "Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.",
-              "progress": 93,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 2,
-              "note": "Android 14 build 27 opened the list when tapping the time. Binding now waits for the final slide frame. Awaiting device wheel verification."
+              "note": "Build 27 misrouted a tap on the digits. Build 28, Android 14 lab 50144590941 opened the editor directly from the dock and changed a native wheel. The binding test covers a stalled slide in addition to reduced motion."
             },
             {
               "id": "R048",
@@ -537,7 +537,7 @@
               "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "Android persists local schedules, arms the next deadline and requests precise scheduling only by an explicit settings action. Without access it indicates approximate timing. Background alerts use a seven-second system tone. Test locked-device delivery and recurrence on hardware."
+              "note": "Android persists deadlines and reports approximate timing when precise scheduling is unavailable. Recurrence checks covered 2,667 weekday combinations. Verify delivery on a locked handset and after reboot. Background audio currently uses a seven-second system alarm tone."
             }
           ]
         },
@@ -1587,16 +1587,16 @@
               "request": "Give compact and expanded widgets native controls, including clock wheels and editable fields.",
               "priority": 0,
               "quality": "test",
-              "progress": 83,
-              "note": "Native wheels, editable fields and scroll lists stay active at rest. Moving labels have one renderer. Check compact alarm alignment on Android and fast repeated openings on a handset."
+              "progress": 86,
+              "note": "Build 28 lab 50144590941 verified native wheel movement, scroll, typing and one-tap dismissal. Labels move with the material until the final frame. Test repeated openings on a physical device."
             },
             {
               "id": "R156",
               "request": "Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.",
               "priority": 0,
               "quality": "issue",
-              "progress": 69,
-              "note": "Lab 50130360008 compared inbox, chat, keyboard, both timer views and the alarm editor for build 26. All six passed tolerance. That capture measured a 3.26 mean channel difference in chat and 2.02 with the keyboard open on a 0–255 scale. Native and browser captures are compared on the same emulator. Exact matches, physical devices and iOS remain open."
+              "progress": 74,
+              "note": "Android 14 lab 50144590941 compared both timer and alarm sizes, inbox, chat and keyboard in build 28. Seven passed tolerance and 0 matched every pixel within the bounds. Largest mean channel difference 7.0883 in alarm-compact. Other device families remain unverified."
             },
             {
               "id": "R157",
@@ -1604,7 +1604,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 0,
-              "note": "Android 14 lab 50124377402 pressed Home over a chat with the keyboard open, an expanded timer and a voice call in build 25. Each ended the session. The launcher and resting line matched the starting pixels in all three cases, excluding system bars. Local and Pages tests passed both motion settings, draft retention and expanded card alignment. Android drafts last for this process. Physical phone gestures remain unverified."
+              "note": "Android 14 lab 50144590941 pressed Home in chat with the keyboard open, an expanded timer and a voice call. All three returned to the line. Sampled visibility stayed continuous. High-speed physical screen capture is still useful."
             },
             {
               "id": "R158",
@@ -1620,7 +1620,7 @@
               "progress": 96,
               "quality": "good",
               "priority": 0,
-              "note": "A bounded memory queue starts after touch down and permission checks. Only a confirmed tap and validated session can send frames. Synthetic PCM matched through 21 seconds of delay. Physical microphone startup remains to measure."
+              "note": "A permission-checked, in-memory audio buffer keeps the initial speech until both tap and session are confirmed. Synthetic delays up to 21 seconds retained frame order. Cancelled or expired presses discard the audio. Measure physical microphone startup separately."
             },
             {
               "id": "R160",
