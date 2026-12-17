@@ -8,7 +8,23 @@ export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
 mkdir -p "$ANDROID_AVD_HOME"
 image='system-images;android-34;google_apis;x86_64'
-sdkmanager "$image" 'emulator' >/dev/null
+# Do not force a runtime upgrade on a runner with a working emulator.
+# Only install missing components. A truncated download must not skip QA.
+packages=()
+if [[ ! -s "$ANDROID_HOME/system-images/android-34/google_apis/x86_64/system.img" ]]; then
+  packages+=("$image")
+fi
+if ! emulator -version >/dev/null 2>&1; then
+  packages+=('emulator')
+fi
+if (( ${#packages[@]} )); then
+  for attempt in 1 2 3; do
+    if sdkmanager "${packages[@]}" >/dev/null; then break; fi
+    if (( attempt == 3 )); then exit 1; fi
+    echo "Retrying Android SDK preparation after a failed download"
+    sleep "$((attempt * 4))"
+  done
+fi
 echo no | avdmanager create avd --force --name genie --package "$image" --path "$ANDROID_AVD_HOME/genie.avd"
 test -s "$ANDROID_AVD_HOME/genie.avd/config.ini"
 printf 'avd.ini.encoding=UTF-8\npath=%s/genie.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/genie.ini"
