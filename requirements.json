@@ -4,7 +4,7 @@
     {
       "id": "G01",
       "name": "The assistant on the home screen",
-      "rank": 8,
+      "rank": 9,
       "short": "Home & magic line",
       "scope": "current",
       "branches": [
@@ -151,7 +151,7 @@
     {
       "id": "G02",
       "name": "Wake phrases and reliability",
-      "rank": 5,
+      "rank": 6,
       "short": "Wake phrases",
       "scope": "current",
       "branches": [
@@ -220,7 +220,7 @@
     {
       "id": "G03",
       "name": "Chat, projects, wishes and calls",
-      "rank": 9,
+      "rank": 10,
       "short": "Messaging & calls",
       "scope": "current",
       "branches": [
@@ -405,7 +405,7 @@
     {
       "id": "G04",
       "name": "Floating actions and phone utilities",
-      "rank": 7,
+      "rank": 8,
       "short": "Phone utilities",
       "scope": "current",
       "branches": [
@@ -729,7 +729,7 @@
     {
       "id": "G06",
       "name": "Call quality and benchmarking",
-      "rank": 6,
+      "rank": 7,
       "short": "Voice benchmarks",
       "scope": "current",
       "branches": [
@@ -1052,7 +1052,7 @@
     {
       "id": "G09",
       "name": "Requirements and public release",
-      "rank": 10,
+      "rank": 11,
       "short": "Tracking & release",
       "scope": "current",
       "branches": [
@@ -1145,7 +1145,7 @@
     {
       "id": "G11",
       "name": "Standalone Composer and shared editing",
-      "rank": 4,
+      "rank": 5,
       "short": "Standalone apps",
       "scope": "current",
       "branches": [
@@ -1236,7 +1236,7 @@
     {
       "id": "G12",
       "name": "Android and remote device testing",
-      "rank": 12,
+      "rank": 4,
       "short": "Android lab",
       "scope": "current",
       "branches": [
@@ -1280,15 +1280,15 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Android 14 proof 49934739359 confirms both roles, KEYCODE_ASSIST activation and the rendered magic line at row 978 on a 540 × 1170 display."
+              "note": "Run 49936124642 installed CI build 49934541901 on Android 14. Assistant and Home were both selected. KEYCODE_ASSIST opened the line, measured at row 978 of 1170."
             },
             {
               "id": "R126",
               "request": "Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.",
-              "progress": 65,
+              "progress": 78,
               "quality": "test",
               "priority": 1,
-              "note": "The Android launcher shows real installed apps, the shared magic line and dock. Device speech and utility parity need more testing. The private Realtime route is for the test guest."
+              "note": "Android displayed actual installed apps. Remote taps opened the role menu and alarm editor. A voice request opened the running timer. The complete device feature set and physical phone behavior need more testing."
             }
           ]
         },
@@ -1299,26 +1299,26 @@
             {
               "id": "R127",
               "request": "Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.",
-              "progress": 80,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Both sites expose Genie Link. A pinned browser peer and an owner voice peer use separate Iroh connections. Live guest control needs end-to-end verification."
+              "note": "Connected from the local site and GitHub Pages to the same Android guest over Iroh. Verified remote touches, Home, a private reconnect, returned sound and removal of the invite fragment."
             },
             {
               "id": "R128",
               "request": "Stream both audio directions to the guest with measured quality and latency.",
-              "progress": 75,
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "Run 49934739359 passed a PCM loop and 15 duplex frames through the Android app. This measures the digital path. Physical mic, speaker and sustained network quality need separate checks."
+              "note": "Android passed 15 simultaneous test frames. A Pages request for a three-minute timer opened it on the device and returned 5.25 seconds of reply PCM. Heartbeat latency varied with traffic. This does not verify physical audio or loss-free operation on all networks."
             },
             {
               "id": "R129",
               "request": "Detect faults automatically, report useful diagnostics through Genie Link and propose corrective steps.",
-              "progress": 75,
+              "progress": 85,
               "quality": "test",
               "priority": 1,
-              "note": "Pre-session failures receive suggested repairs. Active sessions monitor the guest, frames, mic and link health without recording screen contents in CI. No persistent background agent."
+              "note": "Nine automated lab tests cover pinning, bounds, early speech, mic gating, frame deltas and diagnostics. Live health messages detected slow frame rates. Suggestions and CI summaries run during tests. Continuous monitoring outside sessions is not configured."
             }
           ]
         }
@@ -1327,7 +1327,7 @@
     {
       "id": "G10",
       "name": "Future ideas and connections",
-      "rank": 11,
+      "rank": 12,
       "short": "Future ideas",
       "scope": "future",
       "branches": [

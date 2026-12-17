@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 84/129 done · 91% complete · 82/127 good or verified
+**Current work** · 85/129 done · 91% complete · 83/127 good or verified
 
 **Future scope** · 19 requests
 
@@ -10,7 +10,7 @@ Checks reflect implementation in the prototype. Progress and priority are estima
 
 ## The assistant on the home screen
 
-Rank 8 · P0 · 14/15 done · 99% complete · 14/15 good or verified
+Rank 9 · P0 · 14/15 done · 99% complete · 14/15 good or verified
 
 ### Placement and first touch
 
@@ -59,7 +59,7 @@ Rank 2 · P1 · 6/6 done · 100% complete · 6/6 good or verified
 
 ## Wake phrases and reliability
 
-Rank 5 · P0 · 3/6 done · 83% complete · 3/6 good or verified
+Rank 6 · P0 · 3/6 done · 83% complete · 3/6 good or verified
 
 ### Recognition
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 9 · P1 · 14/19 done · 90% complete · 11/19 good or verified
+Rank 10 · P1 · 14/19 done · 90% complete · 11/19 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 3 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ## Floating actions and phone utilities
 
-Rank 7 · P0 · 8/17 done · 87% complete · 8/17 good or verified
+Rank 8 · P0 · 8/17 done · 87% complete · 8/17 good or verified
 
 ### Shared behavior
 
@@ -256,7 +256,7 @@ Rank 2 · P0 · 3/5 done · 96% complete · 3/5 good or verified
 
 ## Call quality and benchmarking
 
-Rank 6 · P0 · 5/7 done · 93% complete · 5/7 good or verified
+Rank 7 · P0 · 5/7 done · 93% complete · 5/7 good or verified
 
 ### Review and follow-up
 
@@ -370,7 +370,7 @@ Rank 1 · P0 · 1/2 done · 50% complete · 1/1 good or verified
 
 ## Requirements and public release
 
-Rank 10 · P1 · 9/9 done · 100% complete · 9/9 good or verified
+Rank 11 · P1 · 9/9 done · 100% complete · 9/9 good or verified
 
 ### Living checklist
 
@@ -402,7 +402,7 @@ Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 
 ## Standalone Composer and shared editing
 
-Rank 4 · P0 · 4/8 done · 82% complete · 5/7 good or verified
+Rank 5 · P0 · 4/8 done · 82% complete · 5/7 good or verified
 
 ### One editor, multiple hosts
 
@@ -437,7 +437,7 @@ Rank 3 · P1 · 1/1 done · 100% complete · 1/1 good or verified
 
 ## Android and remote device testing
 
-Rank 12 · P0 · 3/8 done · 86% complete · 3/8 good or verified
+Rank 4 · P0 · 4/8 done · 93% complete · 4/8 good or verified
 
 ### Independent build and delivery
 
@@ -452,27 +452,27 @@ Rank 2 · P1 · 2/3 done · 97% complete · 2/3 good or verified
 
 ### Android home and assistant
 
-Rank 3 · P1 · 1/2 done · 82% complete · 1/2 good or verified
+Rank 3 · P1 · 1/2 done · 89% complete · 1/2 good or verified
 
 - [x] **R125 · P1 · #2 · 100% · Verified** — Boot real Android on GitHub Actions with no local emulator. Install the selected APK and prove the assistant and home defaults and the visible magic line.
-  - Android 14 proof 49934739359 confirms both roles, KEYCODE_ASSIST activation and the rendered magic line at row 978 on a 540 × 1170 display.
-- [ ] **R126 · P1 · #1 · 65% · Needs testing** — Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.
-  - The Android launcher shows real installed apps, the shared magic line and dock. Device speech and utility parity need more testing. The private Realtime route is for the test guest.
+  - Run 49936124642 installed CI build 49934541901 on Android 14. Assistant and Home were both selected. KEYCODE_ASSIST opened the line, measured at row 978 of 1170.
+- [ ] **R126 · P1 · #1 · 78% · Needs testing** — Use the shared magic line, widgets and voice capabilities on Android with behavior matching the existing assistant.
+  - Android displayed actual installed apps. Remote taps opened the role menu and alarm editor. A voice request opened the running timer. The complete device feature set and physical phone behavior need more testing.
 
 ### Genie Link
 
-Rank 1 · P0 · 0/3 done · 77% complete · 0/3 good or verified
+Rank 1 · P0 · 1/3 done · 91% complete · 1/3 good or verified
 
-- [ ] **R127 · P1 · #2 · 80% · Needs testing** — Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.
-  - Both sites expose Genie Link. A pinned browser peer and an owner voice peer use separate Iroh connections. Live guest control needs end-to-end verification.
-- [ ] **R128 · P0 · #1 · 75% · Needs testing** — Stream both audio directions to the guest with measured quality and latency.
-  - Run 49934739359 passed a PCM loop and 15 duplex frames through the Android app. This measures the digital path. Physical mic, speaker and sustained network quality need separate checks.
-- [ ] **R129 · P1 · #3 · 75% · Needs testing** — Detect faults automatically, report useful diagnostics through Genie Link and propose corrective steps.
-  - Pre-session failures receive suggested repairs. Active sessions monitor the guest, frames, mic and link health without recording screen contents in CI. No persistent background agent.
+- [x] **R127 · P1 · #3 · 100% · Verified** — Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.
+  - Connected from the local site and GitHub Pages to the same Android guest over Iroh. Verified remote touches, Home, a private reconnect, returned sound and removal of the invite fragment.
+- [ ] **R128 · P0 · #1 · 88% · Needs testing** — Stream both audio directions to the guest with measured quality and latency.
+  - Android passed 15 simultaneous test frames. A Pages request for a three-minute timer opened it on the device and returned 5.25 seconds of reply PCM. Heartbeat latency varied with traffic. This does not verify physical audio or loss-free operation on all networks.
+- [ ] **R129 · P1 · #2 · 85% · Needs testing** — Detect faults automatically, report useful diagnostics through Genie Link and propose corrective steps.
+  - Nine automated lab tests cover pinning, bounds, early speech, mic gating, frame deltas and diagnostics. Live health messages detected slow frame rates. Suggestions and CI summaries run during tests. Continuous monitoring outside sessions is not configured.
 
 ## Future ideas and connections
 
-Rank 11 · P1 · 0/19 done · 0% complete · Unrated
+Rank 12 · P1 · 0/19 done · 0% complete · Unrated
 
 ### Messaging and discovery
 
