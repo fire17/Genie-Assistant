@@ -61,6 +61,10 @@ downGrip.onclick=collapseSheet;
 function prepareExpansion(opening){
  if(!widgetHost||closing||expansion)return;
  stopSlide();swapMotion?.cancel();
+ // Release stationary labels in the same turn, before measuring the first
+ // moving frame. Waiting for a mutation observer can paint both copies.
+ floatLayer.dataset.motion='';
+ window.panelClient?.travel?.();
  const plan=widgetHost.firstElementChild?.planner;
  if(opening&&plan){plan.mode(plan.direct);plan.direct=false}
  plan?.settle();
@@ -99,21 +103,28 @@ function prepareExpansion(opening){
  const to=box(quickSheet);
  const from=above?{y:(original[0][1].top-origin.top)/ratio,h:original[0][1].height/ratio}:box(faceDock);
  const middle=from.y+from.h/2;
- const pivot=Math.min(to.h*.45,130);
+ const pivot=Math.min(to.h*.5,Math.max(130,from.h*.5));
  const distance=middle-to.y-pivot;
  const add=(el,frames)=>{
   const anim=el.animate(frames,{duration:480,fill:'both',easing:'linear'});anim.pause();m.effects.push(anim)
  };
  const translate=y=>'translate3d(0,'+y+'px,0)';
- const mask=(t,b,r)=>'inset('+t+'px 0 '+b+'px 0 round '+r+'px)';
+ // The whole journey uses the same opaque sheet. Clip from the exact dock
+ // bounds and keep its centre tied to the dock face while the two crossfade.
  const insetTop=Math.max(0,pivot-from.h/2),insetBottom=Math.max(0,to.h-pivot-from.h/2);
+ const radius=parseFloat(getComputedStyle(faceDock).borderTopLeftRadius)||24;
+ const sheet=(p,grow)=>({
+  transform:translate(distance*(1-p)),
+  clipPath:'inset('+insetTop*(1-grow)+'px 0 '+insetBottom*(1-grow)+'px 0 round '+(radius+(32-radius)*grow)+'px)',
+  opacity:1,offset:p
+ });
  add(panelShade,[{opacity:0},{opacity:1}]);
- add(quickSheet,[
-   {transform:translate(distance),clipPath:mask(insetTop,insetBottom,24),opacity:above?1:0},
-   {transform:translate(distance*.82),clipPath:mask(insetTop*.93,insetBottom*.9,25),opacity:above||m.root?.alarm?1:.55,offset:.18},
-   {transform:translate(distance*.56),clipPath:mask(insetTop*.46,insetBottom*.51,28),opacity:1,offset:.44},
-   {transform:translate(0),clipPath:mask(0,0,30),opacity:1}
- ]);
+ add(quickSheet,[sheet(0,0),sheet(.15,.018),sheet(.44,.36),sheet(1,1)]);
+ if(!above){
+  for(const el of quickSheet.children){
+   if(!el.hidden)add(el,[{opacity:0},{opacity:0,offset:.19},{opacity:1,offset:.52},{opacity:1}])
+  }
+ }
  if(above){
   if(m.root?.alarm){add(m.root.querySelector('.awStudio'),[{opacity:0},{opacity:1,offset:.52},{opacity:1}]);seekExpansion(m.progress);return}
   for(const a of m.effects)a.currentTime=480;
@@ -125,11 +136,9 @@ function prepareExpansion(opening){
   for(const el of quickSheet.querySelectorAll('#opalHeading,.pearlDial,.scEntry,.scRowsLabel,.scControls,.scAnother,.scNote'))add(el,[{opacity:0},{opacity:0,offset:.32},{opacity:1}]);
   seekExpansion(m.progress);return
  }
- const radius=parseFloat(getComputedStyle(faceDock).borderTopLeftRadius);
+
  const frame=(p,alpha,r)=>({transform:translate(-distance*p)+' scaleX('+(1+(to.w/from.w-1)*Math.min(p/.3,1))+')',borderRadius:r+'px',opacity:alpha,offset:p});
- add(faceDock,m.root?.alarm
-  ?[frame(0,1,radius),frame(.09,.95,25),frame(.2,0,27),frame(1,0,28)]
-  :[frame(0,1,radius),frame(.24,.97,26),frame(.51,0,28),frame(1,0,28)]);
+ add(faceDock,[frame(0,1,radius),frame(.08,.96,radius),frame(.28,0,27),frame(1,0,28)]);
  // Move text and icons individually so type never stretches with the sheet.
  const mappings={
   alarm:m.root?.hasAttribute('data-list')?[[ '.awH','.awSelected .awLH'],['.awM','.awSelected .awLM'],['.awSep','.awSelected .awLS'],['.opTitle','.awSelected strong']]:m.root?.alarm?[
@@ -211,15 +220,24 @@ function runExpansion(open){
  if(reduced.matches)return settleExpansion(open);
  const start=m.progress,goal=Number(open),delta=goal-start;
  if(Math.abs(delta)<.002)return settleExpansion(open);
- const begin=performance.now(),duration=(open?465:405)*Math.sqrt(Math.abs(delta));
+ // Compositor playback shares one document timeline. Only finger tracking
+ // scrubs currentTime. A slow JS task cannot jump the next frame to the end.
+ const duration=(open?465:405)*Math.sqrt(Math.abs(delta));
  const version=m.version=(m.version||0)+1;
- function frame(now){
-  if(expansion!==m||version!==m.version)return;
-  const t=clamp((now-begin)/duration);
-  seekExpansion(start+delta*(1-Math.pow(1-t,3.2)));
-  if(t<1)requestAnimationFrame(frame);else settleExpansion(open)
+ const linear=CSS.supports('animation-timing-function','linear(0, 1)');
+ const easing=linear?'linear('+Array.from({length:31},(_,i)=>
+   (start+delta*(1-Math.pow(1-i/30,2.55))).toFixed(6)).join(',')+')':'linear';
+ for(const a of m.effects){
+  a.onfinish=null;
+  a.effect.updateTiming({easing});
+  a.playbackRate=480/duration*(linear?1:delta);
+  a.currentTime=linear?0:480*start;
+  a.play()
  }
- requestAnimationFrame(frame)
+ m.effects[0].onfinish=()=>{
+  if(expansion===m&&version===m.version)settleExpansion(open)
+ }
+
 }
 function grabWidget(e){
  if(!e.isPrimary||e.button!==0||expansion||closing||!widgetHost||e.target.closest('input,textarea,select,#clockAlert'))return;

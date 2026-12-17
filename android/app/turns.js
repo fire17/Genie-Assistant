@@ -1,8 +1,8 @@
 // Only a new, committed microphone turn can authorize a single phone action.
 // Responses after tool results are spoken acknowledgements with tools disabled.
-function deviceTurns(control,notify,interrupt){
+function deviceTurns(control,notify,interrupt,checkSpeech=false){
  const writer=deviceWriter(control,notify);
- let language='';
+ let language='',heard='',pendingClock;
  let turn=0,active=false,waiting=null,speaking=false,pending=0,authorized=false,discard=false;
  function request(){
   if(writer.active||active||speaking||waiting||!pending)return;
@@ -29,12 +29,24 @@ function deviceTurns(control,notify,interrupt){
   if(!pending)pending=2;
   request()
  }
- function event(e){
+ function flushClock(){
+  if(!pendingClock)return;
+  const next=pendingClock;pendingClock=null;clearTimeout(next.timeout);
+  event(next.event,true)
+ }
+ function event(e,checked=false){
   if(writer.active){
    if(e.type==='input_audio_buffer.speech_started')interrupt();
    return writer.event(e)
   }
+  if(e.type==='conversation.item.input_audio_transcription.completed'){
+   if(turn&&e.item_id===turn&&typeof e.transcript==='string'){
+    heard=e.transcript.slice(0,2048);flushClock()
+   }
+   return
+  }
   if(e.type==='input_audio_buffer.speech_started'){
+   if(pendingClock){discard=true;authorized=false;flushClock()}
    speaking=true;authorized=false;pending=0;discard=true;interrupt();
    if(active)control({type:'response.cancel'});
    notify({type:'speech_start'})
@@ -42,9 +54,18 @@ function deviceTurns(control,notify,interrupt){
    speaking=false;notify({type:'speech_end'})
   }else if(e.type==='input_audio_buffer.committed'){
    if(!e.item_id||turn===e.item_id)return;
-   turn=e.item_id;pending=1;request()
+   if(pendingClock){discard=true;authorized=false;flushClock()}
+   heard='';turn=e.item_id;pending=1;request()
   }else if(e.type==='response.created')notify({type:'responding'});
   else if(e.type==='response.done'){
+   // Only the original utterance may resolve a pending clock decision.
+   if(checkSpeech&&!checked&&!heard&&authorized&&!discard&&e.response?.output?.some(item=>{
+    if(item.name!=='phone_action'||item.arguments?.length>7000)return false;
+    try{return ['alarm','timer'].includes(JSON.parse(item.arguments).kind)}catch{return false}
+   })){
+    if(!pendingClock)pendingClock={event:e,timeout:setTimeout(flushClock,650)};
+    return
+   }
    active=false;notify({type:'done'});
    for(const item of e.response?.output||[]){
     if(item.type!=='function_call'||!item.call_id)continue;
@@ -58,7 +79,7 @@ function deviceTurns(control,notify,interrupt){
     authorized=false;
     if(['alarm','timer','agenda','reminder','messages'].includes(args.kind))language=/[א-ת]/.test(args.text)?'Hebrew':'English';
     waiting={id,timer:setTimeout(()=>reply({type:'phone_result',id,result:{status:'timeout'}}),16500)};
-    notify({type:'phone_action',id,args})
+    notify({type:'phone_action',id,args,heard})
    }
    request()
   }
@@ -68,9 +89,9 @@ function deviceTurns(control,notify,interrupt){
  function adopt(state){
   if(adopted||turn||active||waiting||writer.active)return;
   adopted=true;
-  turn=state.turn;active=state.active===true;speaking=state.speaking===true;
+  turn=state.turn;heard=state.heard||'';active=state.active===true;speaking=state.speaking===true;
   pending=state.pending?1:0;discard=state.discard===true;
   authorized=!!turn&&active&&!discard&&!speaking
  }
- return {event,reply,adopt,audible:()=>!discard,close(){writer.close();clearTimeout(waiting?.timer);waiting=null}}
+ return {event,reply,adopt,audible:()=>!discard,close(){clearTimeout(pendingClock?.timeout);pendingClock=null;writer.close();clearTimeout(waiting?.timer);waiting=null}}
 }

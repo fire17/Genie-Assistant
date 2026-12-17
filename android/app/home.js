@@ -17,7 +17,8 @@ function opalRibbon(){
 }
 opalRibbon();
 const deviceUI=by('deviceUI'),deviceDone='genie.assistant.onboarded';
-let devicePage=inAssistant||localStorage.getItem(deviceDone)?'ready':'welcome',askedRole=false;
+const inChatTask=!!GenieHost.chatTask?.();
+let devicePage=inAssistant||inChatTask||localStorage.getItem(deviceDone)?'ready':'welcome',askedRole=false;
 function deviceReady(){
  if(!inAssistant)localStorage.setItem(deviceDone,'1');showDevice('ready')
 }
@@ -135,9 +136,14 @@ window.deviceBack=()=>{
  else if(devicePage==='settings')showDevice(localStorage.getItem(deviceDone)?'ready':'welcome');
  else if(devicePage==='link')showDevice('welcome');
  else if(!by('utilities').hidden)exitUtilities();
+ else if(inChatTask)goBack();
  else if(stage.classList.contains('in-chat'))closeMessages();
  else return false;
  return true
 };
 new MutationObserver(deviceStatus).observe(stage,{attributes:true,attributeFilter:['data-open']});
 showDevice(devicePage);
+if(inChatTask){
+ document.documentElement.setAttribute('data-chat-task','');
+ openMessages()
+}

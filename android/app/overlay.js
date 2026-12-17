@@ -13,6 +13,8 @@ if(inAssistant){
  });
  Promise.allSettled([...artwork,document.fonts.load('600 18px Heebo','Genie הודעות')])
 }
+const separateLine=inAssistant&&!!GenieHost.separateLine?.();
+let nativePainting=false;
 let overlayRunning=false,overlayTimeout,overlayFrame,overlayRect='';
 // Save only unsent drafts across short-lived overlay windows. This stays
 // inside the current Android process and never enters the voice transport.
@@ -50,6 +52,12 @@ function syncOverlay(){
   const panel=overlayPanel(),box=line.getBoundingClientRect();
   const top=box.top/innerHeight,end=box.bottom/innerHeight;
   const next=[top,end,panel].join('/');
+  if(separateLine){
+   const paint=!!call&&!stage.hasAttribute('data-setup')&&!stage.hasAttribute('data-home-fold');
+   if(nativePainting!==paint){
+    nativePainting=paint;stage.toggleAttribute('data-native-strip',paint);GenieHost.displayLine(paint)
+   }
+  }
   if(overlayRect!==next&&end>top){
    overlayRect=next;GenieHost.overlayBounds(top,end,panel)
   }
@@ -100,5 +108,21 @@ if(inAssistant){
  for(const el of [stage,floatLayer,by('clockAlert'),by('phoneToast')])
   changed.observe(el,{attributes:true,attributeFilter:['hidden','data-open','data-setup','class','data-compact','data-expanded']});
  window.addEventListener('resize',syncOverlay);
- line.addEventListener('transitionend',syncOverlay)
+ line.addEventListener('transitionend',syncOverlay);
+ if(separateLine){
+  // Keyboard, expanding composer and manually relocated line can all
+  // change the anchor without changing the viewport dimensions.
+  new ResizeObserver(syncOverlay).observe(line);
+  const observe=new MutationObserver(syncOverlay);
+  observe.observe(stage,{attributes:true,attributeFilter:['style','data-ime','data-home-fold','data-gc']});
+  observe.observe(by('glass'),{attributes:true,attributeFilter:['class','data-page']});
+  line.addEventListener('transitionrun',()=>{
+   function follow(){
+    if(!overlayRunning)return;
+    syncOverlay();
+    if(line.getAnimations().length)requestAnimationFrame(follow)
+   }
+   requestAnimationFrame(follow)
+  })
+ }
 }

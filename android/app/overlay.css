@@ -1,3 +1,4 @@
+#stage[data-native-strip] #voiceStrip{visibility:hidden}
 /* Native windows fill the display. Insets constrain controls, never backgrounds. */
 html[data-assistant],html[data-assistant] body,html[data-assistant] body main,
 html[data-assistant] body main #stage,html[data-assistant] #home{

@@ -18,7 +18,14 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     // The transparent call strip and the panel never trade buffers. Reusing
     // a 142dp surface at y=0 can expose its last frame in the status bar.
     private WindowManager.LayoutParams strip;
-    private boolean mounted,requested;
+    private boolean mounted,requested,showLine=true;
+    private float panelY=-1;
+    @Override public NativeLine strip(){return nativeLine;}
+    @Override public void displayLine(boolean visible){
+        if(nativeLine==null||done||closing||cancelling||showLine==visible)return;
+        showLine=visible;
+        nativeLine.setVisibility(visible?VISIBLE:INVISIBLE);
+    }
     private int change;
     private VoiceBridge bridge;
     private boolean cancelling,painted;
@@ -35,7 +42,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         this.closed=closed;
         center=context.getSharedPreferences("magic.line",0).getFloat("height",.83f);
         link=new PhoneLink(context);
-        if(link.paired()&&NativeLine.supported){
+        if((link.paired()||GenieSurface.synthetic())&&NativeLine.supported){
             nativeLine=new NativeLine(context,()->{if(!done&&!closing)Assistant.session(true);});
             nativeLine.setOnClickListener(v->cancelCall());
             strip=new WindowManager.LayoutParams();
@@ -57,7 +64,13 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         if(nativeLine==null){
             manager.addView(this,params);surface.resume();return;
         }
+        // Keep the transparent panel below the independent voice strip. The
+        // panel owns taps once visible, including the web line's hit target.
+        manager.addView(this,params);
         manager.addView(nativeLine,strip);
+        if(GenieSurface.synthetic()&&!link.paired()){
+            mountPanel();return;
+        }
         bridge=new VoiceBridge(getContext(),this,nativeLine,link);
         // Prepare the shared layout during the user's first turn. No voice
         // subscription or screen action until an actual tool request.
@@ -73,7 +86,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     }
     private void preparePanel(){
         createSurface(getContext());size();
-        manager.addView(this,params);
+        requestLayout();
     }
     void mountPanel(){
         if(done||closing||cancelling||mounted)return;
@@ -93,6 +106,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         cancelling=true;closing=true;returning=true;
         if(bridge!=null)bridge.stop();
         if(surface!=null)surface.prepareHome();
+        if(nativeLine!=null)nativeLine.setVisibility(INVISIBLE);
         Assistant.reveal(this);
         int y=new DeviceViewport.DisplayFrame(manager).anchor(center)-params.y;
         fold.start(this,y,this::removeNow);
@@ -121,7 +135,10 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         int h=Math.min(available,Math.round(142*metrics.density));
         int y=Math.max(0,Math.min(available-h,anchor-h/2));
         if(strip!=null){
-            strip.height=h;strip.y=y;
+            strip.height=h;
+            if(panel)strip.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            else strip.flags&=~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            strip.y=panel&&panelY>=0?stripTop(h):y;
             if(nativeLine.isAttachedToWindow())manager.updateViewLayout(nativeLine,strip);
             params.alpha=panel?1:0;
             if(panel)params.flags&=~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -153,9 +170,20 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         }
         return true;
     }
+    private int stripTop(int h){
+        return Math.max(0,Math.min(available-h,Math.round(panelY*available)-h/2));
+    }
     @Override public void region(float top,float bottom,boolean full){
         if(done||closing||!Float.isFinite(top)||!Float.isFinite(bottom))return;
-        if(cancelling||requested==full)return;
+        if(cancelling)return;
+        if(strip!=null&&full){
+            panelY=(top+bottom)/2;
+            if(panel&&strip.y!=stripTop(strip.height)){
+                strip.y=stripTop(strip.height);
+                manager.updateViewLayout(nativeLine,strip);
+            }
+        }
+        if(requested==full)return;
         requested=full;
         int seq=++change;
         if(strip!=null){
@@ -182,7 +210,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     }
     private void present(boolean full){
         panel=full;
-        if(nativeLine!=null)nativeLine.setVisibility(full?INVISIBLE:VISIBLE);
+        if(!full)displayLine(true);
         size();
         if(full){surface.web.requestFocus();surface.web.requestApplyInsets();}
         else if(nativeLine!=null)nativeLine.invalidate();

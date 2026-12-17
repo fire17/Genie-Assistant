@@ -20,6 +20,8 @@ final class GenieSurface extends ContextWrapper {
         void dismiss();
         void region(float top,float bottom,boolean panel);
         void rendered();
+        default void displayLine(boolean visible){}
+        default NativeLine strip(){return null;}
         default boolean warm(){return false;}
         default Realtime attach(GenieSurface host,float gain){return null;}
     }
@@ -58,6 +60,7 @@ final class GenieSurface extends ContextWrapper {
         if(front==null||!front.foreground||!front.loaded)return false;
         front.dispatch("clockTick","");return true;
     }
+    static boolean synthetic(){return linked&&lab!=null;}
     private static boolean linked;
     private static void labEvent(String type,String data){
         // Disposable lab only. Compare both painters without changing the
@@ -266,6 +269,7 @@ final class GenieSurface extends ContextWrapper {
         live=new Realtime(this,gain,(kind,value)->runOnUiThread(()->{
             if(foreground&&id==epoch)dispatch(kind,value);
         }));
+        if(overlay!=null)live.setVisual(overlay.strip());
         live.start(phone);
     }
 
@@ -300,6 +304,21 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void preset(String values,float gain){
             if(values==null||values.length()>512||!Float.isFinite(gain)||gain<0||gain>1)return;
             getSharedPreferences("magic.line",0).edit().putString("preset",values).putFloat("gain",gain).apply();
+        }
+        @JavascriptInterface public boolean chatTask(){return getBaseContext() instanceof GenieChat;}
+        @JavascriptInterface public void leaveChatTask(){
+            if(chatTask())runOnUiThread(()->{
+                if(foreground)((GenieChat)getBaseContext()).moveTaskToBack(true);
+            });
+        }
+        @JavascriptInterface public void displayLine(boolean visible){
+            if(overlay!=null)runOnUiThread(()->{if(foreground)overlay.displayLine(visible);});
+        }
+        @JavascriptInterface public boolean separateLine(){return overlay!=null&&overlay.strip()!=null;}
+        @JavascriptInterface public long drawnFrames(){return separateLine()?overlay.strip().frameCount():0;}
+        @JavascriptInterface public void labMeter(float user,float reply){
+            if(synthetic()&&separateLine()&&Float.isFinite(user)&&Float.isFinite(reply))
+                overlay.strip().meter(user,reply);
         }
         @JavascriptInterface public boolean overlay(){return overlay!=null;}
         @JavascriptInterface public void overlayPainted(){

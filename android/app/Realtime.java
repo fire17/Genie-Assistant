@@ -13,6 +13,8 @@ final class Realtime extends WebSocketListener {
     private static final OkHttpClient client=new OkHttpClient.Builder()
         .followRedirects(false).followSslRedirects(false).pingInterval(15,TimeUnit.SECONDS).build();
     private volatile BiConsumer<String,String> ui;
+    private volatile NativeLine visual;
+    void setVisual(NativeLine line){visual=line;}
     private boolean capturing;
     synchronized void prime(){
         if(stopped||capturing)return;
@@ -47,7 +49,7 @@ final class Realtime extends WebSocketListener {
                 String instructions=session.getString("instructions")
                     .replace("Remind once that alarms need the demo open and calendar saves are local.","Calendar saves are local.");
                 session.put("instructions",instructions+" This is the installed Android assistant. Never mention a web page, tab or demo needing to stay open. State the actual scheduling status returned by the tool. "
-                    +"When using phone_action respond first with just the function call, without any speech or preamble. Use phone_action immediately for open chat / בוא נפתח את הצ׳אט (messages), calendar / קלנדר / קאלנדר / יומן (agenda list, never apps or wishes), and show my alarms / השעונים המעוררים שלי (alarm list, never new). Preserve the original words in text. Device time: "+java.time.ZonedDateTime.now());
+                    +"When using phone_action respond first with just the function call, without any speech or preamble. Use phone_action immediately for open chat / בוא נפתח את הצ׳אט (messages), calendar / קלנדר / קאלנדר / יומן (agenda list, never apps or wishes), and show my alarms / השעונים המעוררים שלי (alarm list, never new). Keep alarm (שעון מעורר) and timer (טיימר) distinct. A relative alarm stays an alarm. לעוד שתי דקות means 120 seconds, never a ten minute preset. Never stop an alert for general feedback or a complaint. Preserve the original words in text. Device time: "+java.time.ZonedDateTime.now());
                 Request req=new Request.Builder().url(cfg.getString("url"))
                     .header("Authorization","Bearer "+cfg.getString("token")).build();
                 synchronized(this){if(!stopped)socket=client.newWebSocket(req,this);}
@@ -55,7 +57,7 @@ final class Realtime extends WebSocketListener {
         },"GenieConnect").start();
     }
     synchronized void stop(){
-        stopped=true;
+        stopped=true;visual=null;
         if(socket!=null)socket.cancel();
     }
     private synchronized void fail(String code){
@@ -113,7 +115,7 @@ final class Realtime extends WebSocketListener {
                         else {readResponse="";raw=evt.put("remainingMs",audio.remainingMs()).toString();}
                     }
                     ui.accept("realtime",raw);
-                }else if(type.startsWith("input_audio_buffer.")||
+                }else if(type.startsWith("input_audio_buffer.")||type.equals("conversation.item.input_audio_transcription.completed")||
                         (writing&&type.startsWith("conversation.item.input_audio_transcription."))){
                     ui.accept("realtime",raw);
                 }
@@ -208,7 +210,10 @@ final class Realtime extends WebSocketListener {
                     }
                     speaker=Math.max(speaker,path.speakerLevel);
                     if(++tick%2==0){
-                        ui.accept("duplex",Math.min(1,Math.sqrt(power/n)/3000)+","+Math.min(1,speaker/3000));
+                        float own=(float)Math.min(1,Math.sqrt(power/n)/3000),reply=(float)Math.min(1,speaker/3000);
+                        NativeLine line=visual;
+                        if(line!=null)line.meter(own,reply);
+                        ui.accept("duplex",own+","+reply);
                         speaker=0;
                     }
                     WebSocket ws=socket;

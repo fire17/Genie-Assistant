@@ -18,7 +18,7 @@ async function toggle(kind,origin=195){
     deviceOutput=0;
     for(const source of s.sources){try{source.stop()}catch{}}
     s.until=0
- });
+ },true);
  deviceInput=deviceOutput=0;
  if(s.direct){
    // Only Android may play this call. Web Audio remains available for the lab.
@@ -59,7 +59,7 @@ window.deviceEvent=(type,data)=>{
      const r=stage.querySelector(selector)?.getBoundingClientRect();
      return r?[r.x,r.y,r.width,r.height].map(Math.round):null
    };
-   GenieHost.send('T',JSON.stringify({type:'health',open:!!s,user:+stage.dataset.user,ai:+stage.dataset.ai,
+   GenieHost.send('T',JSON.stringify({type:'health',drawn:GenieHost.drawnFrames?.()||0,open:!!s,user:+stage.dataset.user,ai:+stage.dataset.ai,
      panels:GenieHost.panelStats?JSON.parse(GenieHost.panelStats()):{},
      viewport:{width:innerWidth,height:innerHeight,typing:!!stage.deviceLayout?.typing,
        clockFace:box('#opalFace[data-kind="alarm"] .opValue'),wheel:box('.awStudio:not([hidden]) .awWheel'),

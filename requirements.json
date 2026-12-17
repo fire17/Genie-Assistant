@@ -440,10 +440,10 @@
             {
               "id": "R044",
               "request": "Pull up from the top of the compact card to center and expand it. Transition individual elements to their new positions and smoothly back.",
-              "progress": 100,
-              "quality": "verified",
-              "priority": 2,
-              "note": "The packaged UI test distinguishes an outside tap from a grip tap. The grip and Back return to compact. Drag and Home are tested separately."
+              "progress": 94,
+              "quality": "test",
+              "priority": 1,
+              "note": "A shared clip tracks the opal material in both directions. Compositor animations take over after release, including reversals. Check rapid repeated toggles on a high-refresh phone."
             },
             {
               "id": "R045",
@@ -502,10 +502,10 @@
             {
               "id": "R046",
               "request": "Accept a delay from now or a specific wall time. Show hours and minutes only in the primary alarm clock.",
-              "progress": 90,
-              "quality": "issue",
-              "priority": 1,
-              "note": "The clock displays hours and minutes. Diagnostics flagged ambiguity between an explicit time and a delay."
+              "progress": 97,
+              "quality": "good",
+              "priority": 0,
+              "note": "The spoken delay can correct a conflicting numeric proposal. A two-minute alarm was stored at the intended time despite a contradictory timer proposal. Verify recognition on a noisy handset."
             },
             {
               "id": "R047",
@@ -538,6 +538,14 @@
               "quality": "test",
               "priority": 0,
               "note": "Android persists deadlines and reports approximate timing when precise scheduling is unavailable. Recurrence checks covered 2,667 weekday combinations. Verify delivery on a locked handset and after reboot. Background audio currently uses a seven-second system alarm tone."
+            },
+            {
+              "id": "R171",
+              "request": "Distinguish a relative alarm from a countdown. Check the spoken duration and clock type for this turn and avoid accidental stop actions.",
+              "progress": 96,
+              "quality": "good",
+              "note": "Replayed both languages with synthetic speech. Tests inject contradictory clock proposals, late transcripts and interruptions. A general complaint must not cancel a timer. Speech recognition on physical devices still needs sampling.",
+              "priority": 0
             }
           ]
         },
@@ -1555,8 +1563,8 @@
               "request": "Carry a live conversation and both wave phases into chat, widgets or Smart Dictation without restarting the request.",
               "priority": 0,
               "quality": "test",
-              "progress": 95,
-              "note": "Packaged UI tests passed one-time handoff, interruption, duplicate suppression and Smart Dictation. The lab verified chat and keyboard geometry. A live account session across the handoff remains to test."
+              "progress": 92,
+              "note": "The native call surface stays mounted over the first tool, with meter values supplied straight from the audio loop. Device frame verification pending."
             },
             {
               "id": "R152",
@@ -1609,10 +1617,10 @@
             {
               "id": "R158",
               "request": "Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.",
-              "progress": 92,
-              "quality": "test",
+              "progress": 98,
+              "quality": "good",
               "priority": 1,
-              "note": "Home broadcasts wake detection. The foreground checks now run at 80 or 120 ms when idle and unlocked. Actual latency depends on launcher event delivery."
+              "note": "Quick Home-only hide and return confirmed on a phone. Broader manufacturer and gesture coverage remains open."
             },
             {
               "id": "R159",
@@ -1637,6 +1645,22 @@
               "quality": "test",
               "priority": 1,
               "note": "Paired sessions use a fixed call strip and independently placed full panel. A clear-frame barrier guards single-window fallback. Verify on both activation paths."
+            },
+            {
+              "id": "R169",
+              "request": "Keep the Magic Line moving independently while loading chat, thinking, or opening and resizing widgets.",
+              "progress": 91,
+              "quality": "test",
+              "note": "An Android SurfaceView uses its own display callback on a dedicated rendering thread. Measure frame progress at the first tool and during transitions.",
+              "priority": 0
+            },
+            {
+              "id": "R170",
+              "request": "Offer a separate Genie Chat launcher icon and persistent Recents entry within one Android installation.",
+              "progress": 94,
+              "quality": "test",
+              "note": "The chat icon opens the shared inbox with its own task affinity. Packaged browser tests check cold entry without microphone activation and two levels of Back navigation. Android task proof pending.",
+              "priority": 1
             }
           ]
         }

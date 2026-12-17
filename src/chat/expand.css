@@ -24,9 +24,11 @@
 }
 #floatLayer[data-expanded] #utilityHost{overscroll-behavior:contain;touch-action:pan-x pan-y}
 #floatLayer[data-expanded] #quickRequest{margin-top:12px;flex:none}
-#floatLayer[data-motion] #widgetWindow{overflow:visible}
+#floatLayer[data-motion] #widgetWindow{overflow:visible;z-index:12}
+#floatLayer[data-motion] #opalFace{box-shadow:none}
 #floatLayer[data-motion] :is(#widgetWindow,#utilities,#opalFace){pointer-events:none!important;will-change:transform,opacity}
-#floatLayer[data-motion] #utilities{backdrop-filter:none}
+#floatLayer[data-expanded] #utilities{backdrop-filter:none;-webkit-backdrop-filter:none}
+#floatLayer[data-motion] #utilities{will-change:transform,clip-path}
 .travelPart{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;position:absolute;z-index:20;transform-origin:center;pointer-events:none;will-change:transform,opacity}
 .travelPart svg,.travelPart img{width:100%;height:100%;object-fit:cover}
 #floatLayer[data-expanded] #utilityHost .scRoot{gap:10px}

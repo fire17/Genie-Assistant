@@ -5,12 +5,17 @@ import android.content.Context;
 import android.graphics.*;
 import android.os.SystemClock;
 import android.util.SparseArray;
-import android.view.View;
+import android.view.SurfaceView;
+import android.view.SurfaceHolder;
+import android.view.Choreographer;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Process;
 import java.nio.ByteBuffer;
 import org.json.JSONArray;
 
 /** Overlay renderer. The C instance and display list belong to this view, never a session or account. */
-final class NativeLine extends View {
+final class NativeLine extends SurfaceView implements SurfaceHolder.Callback {
     static final boolean supported;
     static {
         boolean loaded=false;
@@ -33,14 +38,23 @@ final class NativeLine extends View {
     private final RectF rect=new RectF();
     private Bitmap bloom;
     private final boolean motion=ValueAnimator.areAnimatorsEnabled();
-    private long started,last,sampled;
-    private float amount,input,output;
-    private boolean closing;
-    private Runnable painted,finished;
+    private long started,last;
+    private volatile long sampled,frames;
+    private float amount;
+    private volatile float input,output;
+    private volatile boolean closing;
+    private volatile Runnable painted,finished;
+    private HandlerThread thread;
+    private volatile int generation;
+    private final Object state=new Object();
+    long frameCount(){return frames;}
 
     NativeLine(Context context,Runnable painted){
         super(context);
         this.painted=painted;
+        setZOrderOnTop(true);
+        getHolder().setFormat(PixelFormat.TRANSLUCENT);
+        getHolder().addCallback(this);
         float[] values=null;
         try {
             JSONArray a=new JSONArray(context.getSharedPreferences("magic.line",0).getString("preset","[]"));
@@ -55,34 +69,74 @@ final class NativeLine extends View {
     }
     // Read once on the UI thread. Carry both envelopes through panel loading,
     // including the accumulated phase of each voice and the preset speed.
-    String phase(){
+    String phase(){synchronized(state){
         java.nio.FloatBuffer p=data.order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
         StringBuilder state=new StringBuilder("[");
         for(int j=0;j<15;j++){
             if(j>0)state.append(',');
             state.append(p.get(j));
         }
-        return state.append(']').toString();
+        return state.append(']').toString();}
     }
     void meter(float user,float ai){
         input=user;output=ai;sampled=SystemClock.uptimeMillis();
     }
     void close(Runnable callback){
-        closing=true;input=output=0;finished=callback;invalidate();
+        finished=callback;input=output=0;closing=true;
     }
-    @Override protected void onDraw(Canvas canvas){
-        long now=SystemClock.uptimeMillis();
+    // A separate surface and vsync queue keep JNI drawing independent of
+    // WebView startup, bitmap decode, UI layout and native panel binding.
+    @Override public void surfaceCreated(SurfaceHolder holder){
+        final int epoch=++generation;
+        thread=new HandlerThread("GenieLine",Process.THREAD_PRIORITY_DISPLAY);
+        thread.start();
+        new Handler(thread.getLooper()).post(()->{
+            Choreographer clock=Choreographer.getInstance();
+            Choreographer.FrameCallback frame=new Choreographer.FrameCallback(){
+                @Override public void doFrame(long time){
+                    if(epoch!=generation)return;
+                    Canvas canvas=null;
+                    try{
+                        canvas=holder.lockHardwareCanvas();
+                        if(canvas!=null&&epoch==generation){
+                            canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR);
+                            synchronized(state){renderFrame(canvas,time/1000000);}
+                        }
+                    }catch(IllegalStateException|IllegalArgumentException unavailable){
+                        // The window may have been detached during a display change.
+                    }finally{
+                        if(canvas!=null)holder.unlockCanvasAndPost(canvas);
+                    }
+                    if(epoch!=generation)return;
+                    if(canvas!=null){
+                        frames++;
+                        Runnable first=painted;
+                        if(first!=null){painted=null;post(first);}
+                        if(closing&&amount==0){
+                            Runnable end=finished;finished=null;
+                            if(end!=null)post(end);
+                            return;
+                        }
+                    }
+                    clock.postFrameCallback(this);
+                }
+            };
+            clock.postFrameCallback(frame);
+        });
+    }
+    @Override public void surfaceChanged(SurfaceHolder h,int format,int width,int height){}
+    @Override public void surfaceDestroyed(SurfaceHolder holder){
+        generation++;
+        if(thread!=null){thread.quitSafely();thread=null;}
+    }
+    private void renderFrame(Canvas canvas,long now){
         if(started==0)started=now;
-        double dt=last==0?1./60:Math.min(.066,(now-last)*.001);
+        double dt=last==0?1./60:Math.max(0,Math.min(.066,(now-last)*.001));
         last=now;
         amount=motion?Math.max(0,Math.min(1,amount+(float)(closing?-dt/.43:dt/.34))):closing?0:1;
         float decay=(float)Math.exp(-Math.max(0,now-sampled-32)/190.);
         int count=render(data,q,(now-started)*.001,dt,(now-started)*.001,amount,input*decay,output*decay,motion);
-        drawFrame(canvas,count,getWidth(),getHeight()/2);
-        if(painted!=null){postOnAnimation(painted);painted=null;}
-        if(closing&&amount==0){
-            if(finished!=null){postOnAnimation(finished);finished=null;}
-        }else if(isShown())postInvalidateOnAnimation();
+        drawFrame(canvas,count,canvas.getWidth(),canvas.getHeight()/2);
     }
     private void gradient(int id,int n,float h,int pos){
         // The first two gradients drift only during the opening and closing.

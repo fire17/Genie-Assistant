@@ -14,6 +14,14 @@ if(process.argv[3]){
 }
 patch('if(call?.speaker)call.speaker.gain.setTargetAtTime(v/100,call.ctx.currentTime,.025)',
  "if(call?.direct)GenieHost.volume(v/100);else if(call?.speaker)call.speaker.gain.setTargetAtTime(v/100,call.ctx.currentTime,.025)");
+patch(' c.clearRect(-1,H-311,W+2,312);', [
+ ' if(nativePainting){',
+ '  if(deviceLinked)GenieHost.labMeter?.(u,a);',
+ '  if(stage.hasAttribute("data-gc"))composePanel.waveFrame();',
+ '  return',
+ ' }',
+ ' c.clearRect(-1,H-311,W+2,312);'
+].join('\n'));
 patch('function save(){','function save(){nativePreset();');
 patch('if(call?.direct)GenieHost.volume(v/100);','nativePreset();if(call?.direct)GenieHost.volume(v/100);');
 patch('toggle(\'demo\',e.detail?', "toggle('live',e.detail?");
@@ -23,6 +31,8 @@ const backdrop=html.match(/<img id="upper".*?<img id="lower"[^>]+>/)[0];
 patch(backdrop,read('android/app/home.html'));
 patch('<div class="refracted"', '<div class="glassSource" aria-hidden="true">'+
  backdrop.replace(/ id="(upper|lower)"/g,'')+'</div><div class="refracted"');
+patch('function closeMessages(){',`function closeMessages(){
+ if(inChatTask){GenieHost.leaveChatTask();return}`);
 patch('</head>',`<script type="text/javascript">if(window.GenieHost?.overlay?.())document.documentElement.setAttribute('data-assistant','')</script></head>`);
 patch('</style>',read('src/panels/native.css')+'\n'+read('android/app/home.css')+read('android/app/overlay.css')+'\n</style>');
 patch("script-src 'unsafe-inline' 'wasm-unsafe-eval'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'");

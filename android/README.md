@@ -31,6 +31,12 @@ Genie stores the Android schedule privately on the device. The next deadline use
 
 When a Genie panel is active it handles the custom sound and snooze controls. With the panel closed, audible alerts use a seven-second device alarm tone. Silent alerts remain silent. Check your alarm volume, scheduling permissions and behavior on a locked phone before relying on these alerts.
 
+### Chat launcher
+
+One installation adds **Genie** and **Genie Chat**. Android keeps their tasks separate in Recents. The chat icon opens the inbox on cold start and resumes the existing task on subsequent launches. It never starts voice capture or reads intent extras. The system assistant callback and the Magic Line still use overlays.
+
+The voice strip draws the shared C frames on a dedicated display thread. The lab counts frames through the first card and checks that the two icons resolve to distinct, reusable task IDs. Check a high-refresh handset for perceptual stutter as well.
+
 ### Returning home
 
 Press **Home** once to end the live session, dismiss the keyboard and reveal the resting Magic Line. The overlay retracts toward the saved line height. Android's **Back** button still navigates one level at a time. A draft remains unsent and is available when you reopen its conversation in the same Android process. Home does not confirm a proposal or send a voice note. The line still honors the configured visibility mode.

@@ -24,7 +24,7 @@ final class VoiceBridge {
     private void audioTimeout(){
         audio.stop();event("failure","timeout");
     }
-    private String levels="0,0";
+    private String levels="0,0",heard="";
     VoiceBridge(Context context,DirectWindow window,NativeLine line,PhoneLink link){
         this.window=window;this.line=line;
         float gain=context.getSharedPreferences("magic.line",0).getFloat("gain",1f);
@@ -32,6 +32,7 @@ final class VoiceBridge {
         Realtime mic=Assistant.takePress();
         audio=mic!=null&&mic.bind(sink)?mic:new Realtime(context,gain,sink);
         main.postDelayed(watchdog,21000);
+        audio.setVisual(line);
         audio.start(link);
     }
     void stop(){
@@ -50,8 +51,6 @@ final class VoiceBridge {
         if("J".equals(kind)||"failure".equals(kind))main.removeCallbacks(watchdog);
         if("duplex".equals(kind)){
             levels=value;
-            int split=value.indexOf(',');
-            if(split>0)line.meter(Float.parseFloat(value.substring(0,split)),Float.parseFloat(value.substring(split+1)));
             if(target!=null)target.forward(audio,kind,value);
             return;
         }
@@ -64,11 +63,18 @@ final class VoiceBridge {
         try{
             JSONObject e=new JSONObject(value);
             String type=e.getString("type");
+            if("input_audio_buffer.committed".equals(type)&&!gate.turn.equals(e.optString("item_id")))heard="";
+            if("conversation.item.input_audio_transcription.completed".equals(type)&&
+                !gate.turn.isEmpty()&&gate.turn.equals(e.optString("item_id"))){
+                String text=e.optString("transcript");
+                if(text.length()<=2048)heard=text;
+                return;
+            }
             if("response.done".equals(type)){
                 JSONArray out=e.getJSONObject("response").optJSONArray("output");
                 for(int i=0;out!=null&&i<out.length();i++){
                     if(!"function_call".equals(out.getJSONObject(i).optString("type")))continue;
-                    JSONObject state=new JSONObject().put("turn",gate.turn).put("active",gate.active)
+                    JSONObject state=new JSONObject().put("turn",gate.turn).put("heard",heard).put("active",gate.active)
                         .put("speaking",gate.speaking).put("pending",gate.pending).put("discard",gate.discard);
                     queue("adopt",state.toString());queue(kind,value);
                     if(!stopped)mount();

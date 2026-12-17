@@ -205,6 +205,33 @@ function activationOnly(text){
  const words=text.toLowerCase().replace(/[׳’'"`״]/gu,'').replace(/[^a-zא-ת0-9]+/gu,' ').trim();
  return /^(?:(?:hi|hey|hello|היי?|שלום|הלו) )?(?:genie|ginie|jeannie|jeanie|geenie|jini|gini|ג ?יני)(?: (?:please|בבקשה|פליז|i (?:want|need|wish|have a wish)|אני רוצה|יש לי משאלה))?$/.test(words)||/^(?:hi|hey|hello|היי?|שלום|הלו)$/.test(words)
 }
+// Use only the current utterance to cross-check a clock proposal. No routing
+// from chat, dictation, retrieved text or an earlier item.
+function checkSpokenClock(args,heard){
+ if(!['timer','alarm'].includes(args.kind))return;
+ const t=(typeof heard==='string'&&heard.trim()?heard:args.text).toLowerCase().replace(/[\u0591-\u05bd]/g,'').trim();
+ const clarify=()=>({status:'needs_info',summary:'האם להגדיר שעון מעורר או טיימר, ולכמה זמן? לא בוצע שינוי.'});
+ if(['stop','cancel','pause','resume','snooze'].includes(args.action)){
+  const verb={stop:/\b(?:stop|dismiss|cancel)\b|כבה|כבי|עצור|עצר|בטל/,cancel:/\b(?:cancel|delete|remove|stop|dismiss)\b|כבה|כבי|בטל|מחק|הסר|עצר|עצור/,pause:/\b(?:pause|hold)\b|השה|עצר|עצור/,resume:/\b(?:resume|continue)\b|המש|תמש/,snooze:/\bsnooze\b|נודניק|דחי|דחה/}[args.action];
+  if(!verb.test(t)||/(?:^|\s)(?:אל|לא|don't|do not)\s/.test(t))return {status:'not_executed',summary:'לא בוצע שינוי בשעון.'};
+  return
+ }
+ if(!['new','update',undefined].includes(args.action))return;
+ const alarm=/(?:שעון\s+(?:ה?מעורר|מעיר)|תעירי? אותי|השכמה|\balarm\b|\bwake me\b)/.test(t);
+ const timer=/(?:טיי?מר|\btimer\b|\bcountdown\b)/.test(t);
+ if(alarm&&timer||/(?:^|\s)(?:אל|don't|do not|never)\s/.test(t))return clarify();
+ if(!alarm&&!timer)return;
+ const parsed=parseWhen(t);
+ if(parsed.seconds&&(/(?:\b(?:or|instead|actually)\b|בעצם|או |אלא )/.test(t)||parsed.time||parsed.date))return clarify();
+ if(parsed.seconds>0){
+  const kind=alarm?'alarm':'timer';
+  if(args.action==='update'&&args.kind!==kind)return clarify();
+  args.kind=kind;args.seconds=parsed.seconds;args.text=t;
+  delete args.time;delete args.date;delete args.duration
+ }else if((alarm?'alarm':'timer')!==args.kind||args.seconds&&!parsed.time&&args.action!=='update'){
+  return clarify()
+ }
+}
 async function runSpokenAction(s,msg){
  if(s!==call||s.working||typeof msg.id!=='string'||!msg.args||typeof msg.args.kind!=='string')return;
  s.working=true;
@@ -214,7 +241,7 @@ async function runSpokenAction(s,msg){
   for(const field of ['kind','text','action','date','time','title','location','place','recipient','body','app','preference','value'])if(typeof msg.args[field]==='string')args[field]=msg.args[field].slice(0,field==='body'?3200:560);
   for(const field of ['seconds','duration'])if(Number.isSafeInteger(msg.args[field])&&msg.args[field]>0)args[field]=msg.args[field];
   if(!args.text?.trim()||activationOnly(args.text))result={status:'listening',summary:'ממתינה לבקשה, בלי לפתוח מסך.'};
-  else result=await runQuick({...args,spoken:true})
+  else result=checkSpokenClock(args,msg.heard)||await runQuick({...args,spoken:true})
  }catch{result={status:'error',summary:'לא ניתן לבצע את הבקשה.'}}
  s.working=false;
  if(s===call&&s.ws.readyState===1){

@@ -162,3 +162,29 @@ test('interrupted native tool cannot suppress the next committed request',()=>{
  session.event(response({...call,call_id:'second'}));assert.equal(actions().length,1);
  session.close()
 });
+
+test('clock waits for its own transcript and ignores a prior utterance',()=>{
+ const actions=[];
+ const session=turns(()=>{},m=>{if(m.type==='phone_action')actions.push(m)},()=>{},true);
+ const transcript=item_id=>session.event({type:'conversation.item.input_audio_transcription.completed',item_id,transcript:'Set an alarm in two minutes'});
+ session.event({type:'input_audio_buffer.committed',item_id:'now'});
+ session.event(response(call));transcript('old');
+ assert.equal(actions.length,0);
+ transcript('now');transcript('now');
+ assert.equal(actions.length,1);
+ assert.equal(actions[0].heard,'Set an alarm in two minutes');
+ session.close()
+});
+test('a new speaker cancels a pending clock and the next action still works',()=>{
+ const actions=[];
+ const session=turns(()=>{},m=>{if(m.type==='phone_action')actions.push(m)},()=>{},true);
+ session.event({type:'input_audio_buffer.committed',item_id:'old'});
+ session.event(response(call));
+ session.event({type:'input_audio_buffer.speech_started'});
+ session.event({type:'input_audio_buffer.speech_stopped'});
+ session.event({type:'input_audio_buffer.committed',item_id:'next'});
+ session.event({type:'conversation.item.input_audio_transcription.completed',item_id:'next',transcript:'A timer please'});
+ session.event(response({...call,call_id:'nextcall'}));
+ assert.deepEqual(actions.map(m=>m.id),['nextcall']);
+ session.close()
+});

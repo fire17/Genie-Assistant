@@ -1,3 +1,4 @@
+html[data-chat-task] #deviceUI[data-page=ready]{display:none!important}
 body,html,body main {display:block!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden}
 #studio,#editor,#home>.appTarget,#stage .system,#gesture,#stage:after{display:none!important}
 body main #stage{display:block!important;border-radius:0!important;box-shadow:none!important;max-width:none!important;width:100vw!important;height:100%!important;aspect-ratio:auto;transform:none;background:#090e1f}

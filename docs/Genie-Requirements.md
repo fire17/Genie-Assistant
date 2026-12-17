@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-17 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 106/168 done · 91% complete · 106/165 good or verified
+**Current work** · 105/171 done · 91% complete · 108/168 good or verified
 
 **Future scope** · 19 requests
 
@@ -147,47 +147,49 @@ Rank 3 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ## Floating actions and phone utilities
 
-Rank 8 · P0 · 12/24 done · 90% complete · 13/24 good or verified
+Rank 8 · P0 · 11/25 done · 90% complete · 14/25 good or verified
 
 ### Shared behavior
 
-Rank 4 · P1 · 8/10 done · 98% complete · 8/10 good or verified
+Rank 4 · P1 · 7/10 done · 97% complete · 7/10 good or verified
 
-- [x] **R041 · P2 · #7 · 100% · Looks good** — Show only a relevant floating widget after a request. Remove unrelated surrounding panels and duplicated controls.
+- [x] **R041 · P2 · #8 · 100% · Looks good** — Show only a relevant floating widget after a request. Remove unrelated surrounding panels and duplicated controls.
   - Requests route to utility-specific views. The public demo also exposes them through quick actions.
-- [x] **R042 · P2 · #9 · 100% · Verified** — Default to covering dock icons. Offer a framed opal card and a borderless version filling the entire region below the line. Retain the layout choice.
+- [x] **R042 · P2 · #10 · 100% · Verified** — Default to covering dock icons. Offer a framed opal card and a borderless version filling the entire region below the line. Retain the layout choice.
   - Dock is the initial layout. The edge and framed options are available alongside the older alarm layouts.
-- [ ] **R043 · P2 · #5 · 96% · Needs testing** — Slide the card down from the line. Avoid a scale expansion on entry. A tap outside slides it back up into the line.
+- [ ] **R043 · P2 · #6 · 96% · Needs testing** — Slide the card down from the line. Avoid a scale expansion on entry. A tap outside slides it back up into the line.
   - Tests stalled and reversed a real dock slide before arrival, then reopened the card. No detached controls remained. Verify the transition on a high-refresh handset.
-- [x] **R044 · P2 · #10 · 100% · Verified** — Pull up from the top of the compact card to center and expand it. Transition individual elements to their new positions and smoothly back.
-  - The packaged UI test distinguishes an outside tap from a grip tap. The grip and Back return to compact. Drag and Home are tested separately.
-- [ ] **R045 · P2 · #6 · 80% · Needs testing** — Design expanded views as a natural extension of the compact card. Minimize menus and interactions. Keep a list of available views to test.
+- [ ] **R044 · P1 · #1 · 94% · Needs testing** — Pull up from the top of the compact card to center and expand it. Transition individual elements to their new positions and smoothly back.
+  - A shared clip tracks the opal material in both directions. Compositor animations take over after release, including reversals. Check rapid repeated toggles on a high-refresh phone.
+- [ ] **R045 · P2 · #7 · 80% · Needs testing** — Design expanded views as a natural extension of the compact card. Minimize menus and interactions. Keep a list of available views to test.
   - The alarm, calendar, reminder and timer views have dedicated layouts. Some other utilities still use shared details.
-- [x] **R162 · P1 · #1 · 100% · Verified** — Tap outside an expanded widget once to dismiss it entirely. Keep the conversation active, with drag down and Back available to minimize.
+- [x] **R162 · P1 · #2 · 100% · Verified** — Tap outside an expanded widget once to dismiss it entirely. Keep the conversation active, with drag down and Back available to minimize.
   - Android 14 lab 50144590941 confirmed a single outside tap dismissed the expanded editor. Packaged UI tests also covered planner, timer and settings dismissal during a call.
-- [x] **R163 · P2 · #8 · 100% · Looks good** — Keep touch and voice openings free of selection rings on handles and navigation controls. Preserve keyboard focus visibility.
+- [x] **R163 · P2 · #9 · 100% · Looks good** — Keep touch and voice openings free of selection rings on handles and navigation controls. Preserve keyboard focus visibility.
   - A physical navigation key opts into visible focus. Grip focus is skipped on touch. The packaged test checks the expanded handle.
-- [x] **R164 · P1 · #2 · 100% · Verified** — Use the calendar footprint for every expanded widget, including empty lists. Scroll the contents and stay above the keyboard.
+- [x] **R164 · P1 · #3 · 100% · Verified** — Use the calendar footprint for every expanded widget, including empty lists. Scroll the contents and stay above the keyboard.
   - One 572-unit expanded height shrinks to fit available space. Geometry checks compare multiple widgets with a 390-unit viewport and three keyboard sizes.
-- [x] **R165 · P1 · #3 · 100% · Verified** — Use one adjustable margin for compact and expanded cards, preserving the optional edge-to-edge dock.
+- [x] **R165 · P1 · #4 · 100% · Verified** — Use one adjustable margin for compact and expanded cards, preserving the optional edge-to-edge dock.
   - Settings provides a 4 to 22 unit slider with confirmation. Tests match the original 12 and changed 4 unit insets, including after reopening.
-- [x] **R166 · P1 · #4 · 100% · Verified** — Resolve browsing requests to a full list without a brief compact preview. Show new clocks in the dock and keep an empty list free of invented entries.
+- [x] **R166 · P1 · #5 · 100% · Verified** — Resolve browsing requests to a full list without a brief compact preview. Show new clocks in the dock and keep an empty list free of invented entries.
   - Tested the alarm list with zero entries, after a creation and across a fresh host. Opening a collection overrides a contradictory creation hint.
 
 ### Alarm
 
-Rank 2 · P0 · 3/5 done · 95% complete · 3/5 good or verified
+Rank 2 · P0 · 3/6 done · 96% complete · 5/6 good or verified
 
-- [ ] **R046 · P1 · #2 · 90% · Needs a fix** — Accept a delay from now or a specific wall time. Show hours and minutes only in the primary alarm clock.
-  - The clock displays hours and minutes. Diagnostics flagged ambiguity between an explicit time and a delay.
-- [x] **R047 · P2 · #5 · 100% · Verified** — Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.
+- [ ] **R046 · P0 · #2 · 97% · Looks good** — Accept a delay from now or a specific wall time. Show hours and minutes only in the primary alarm clock.
+  - The spoken delay can correct a conflicting numeric proposal. A two-minute alarm was stored at the intended time despite a contradictory timer proposal. Verify recognition on a noisy handset.
+- [x] **R047 · P2 · #6 · 100% · Verified** — Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.
   - Build 27 misrouted a tap on the digits. Build 28, Android 14 lab 50144590941 opened the editor directly from the dock and changed a native wheel. The binding test covers a stalled slide in addition to reduced motion.
-- [x] **R048 · P2 · #3 · 100% · Looks good** — Tap a listed alarm to edit. Use smooth, long-momentum dials. Make label, repetition, enabled state, save and cancel direct.
+- [x] **R048 · P2 · #4 · 100% · Looks good** — Tap a listed alarm to edit. Use smooth, long-momentum dials. Make label, repetition, enabled state, save and cancel direct.
   - The editor supports labels, recurrence, toggles, save and cancel. Native and browser wheels share the C motion curve, digit projection and velocity limits. The browser verifies midnight wrap and reduced motion. Android verified one-step selection. Physical flick feel still needs device feedback.
-- [x] **R049 · P2 · #4 · 100% · Looks good** — Include volume, advanced nudges, an alarm tone or song, and possible triggered actions. Support snooze and dismiss.
+- [x] **R049 · P2 · #5 · 100% · Looks good** — Include volume, advanced nudges, an alarm tone or song, and possible triggered actions. Support snooze and dismiss.
   - The browser supports volume, tones, song storage, nudges and follow-up actions. It must stay open to ring.
 - [ ] **R168 · P0 · #1 · 85% · Needs testing** — Schedule on the installed phone after the window closes, and describe actual Android timing restrictions instead of browser instructions.
   - Android persists deadlines and reports approximate timing when precise scheduling is unavailable. Recurrence checks covered 2,667 weekday combinations. Verify delivery on a locked handset and after reboot. Background audio currently uses a seven-second system alarm tone.
+- [ ] **R171 · P0 · #3 · 96% · Looks good** — Distinguish a relative alarm from a countdown. Check the spoken duration and clock type for this turn and avoid accidental stop actions.
+  - Replayed both languages with synthetic speech. Tests inject contradictory clock proposals, late transcripts and interruptions. A general complaint must not cancel a timer. Speech recognition on physical devices still needs sampling.
 
 ### Other widgets
 
@@ -451,7 +453,7 @@ Rank 3 · P1 · 1/1 done · 100% complete · 1/1 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 21/40 done · 91% complete · 22/39 good or verified
+Rank 4 · P0 · 21/42 done · 91% complete · 23/41 good or verified
 
 ### Independent build and delivery
 
@@ -486,72 +488,76 @@ Rank 2 · P0 · 1/3 done · 91% complete · 1/3 good or verified
 
 ### Personal phone setup
 
-Rank 1 · P0 · 17/32 done · 90% complete · 18/31 good or verified
+Rank 1 · P0 · 17/34 done · 90% complete · 19/33 good or verified
 
-- [x] **R130 · P0 · #13 · 100% · Verified** — Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.
+- [x] **R130 · P0 · #14 · 100% · Verified** — Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.
   - The signed APK has no Home filter or installed-app grid. Fresh Android evidence covers the welcome, system assistant selection, optional Genie Link step and the ready screen after skipping.
-- [x] **R131 · P1 · #27 · 100% · Verified** — Open Genie Link from Android Settings. Let the phone generate an invitation the owner can copy or share with a trusted agent for pairing and optional live troubleshooting.
+- [x] **R131 · P1 · #29 · 100% · Verified** — Open Genie Link from Android Settings. Let the phone generate an invitation the owner can copy or share with a trusted agent for pairing and optional live troubleshooting.
   - Android 14 run 49951991445 rotated the phone code, exercised Copy and Share, returned to the same invitation and verified the Keystore challenge over Iroh. A separate owner pairing also succeeded.
-- [x] **R132 · P0 · #12 · 100% · Looks good** — Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.
+- [x] **R132 · P0 · #13 · 100% · Looks good** — Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.
   - The approved handset stored a dedicated APIPlan credential in its encrypted bundle. The independent Realtime call path still needs a spoken check from the new overlay.
-- [ ] **R133 · P1 · #25 · 0% · Unrated** — Replace Genie Link provisioning with real account sign-in for Android voice access.
+- [ ] **R133 · P1 · #26 · 0% · Unrated** — Replace Genie Link provisioning with real account sign-in for Android voice access.
   - Deferred. Genie Link remains optional for support after sign-in is available.
-- [x] **R134 · P0 · #14 · 100% · Verified** — Keep a tappable, draggable magic line above the existing Android launcher when Genie is the default assistant.
+- [x] **R134 · P0 · #15 · 100% · Verified** — Keep a tappable, draggable magic line above the existing Android launcher when Genie is the default assistant.
   - Detected and tapped the real Home overlay on Android 14. The default position overlaps the lower edge of icons on the test launcher. Drag to reposition. Home only needs usage access. All apps skips that permission.
 - [ ] **R135 · P0 · #2 · 95% · Needs testing** — Keep Genie Link paired across app backgrounding, process restarts, sleep and network changes without a new invitation.
   - A physical phone completed pairing and returned repeated authenticated heartbeats. The local JVM peer recovered after a process restart. Android sleep and network handoff remain to be assessed.
-- [x] **R136 · P1 · #26 · 100% · Looks good** — Show connection health, allow pausing or resuming the link, and keep diagnostic sharing optional and time limited.
+- [x] **R136 · P1 · #28 · 100% · Looks good** — Show connection health, allow pausing or resuming the link, and keep diagnostic sharing optional and time limited.
   - Genie Link shows connection status. Presence uses a fixed ping. The diagnostics allowlist excludes private content and each opt-in expires after 15 minutes. Unlink clears the stored credentials.
-- [x] **R137 · P0 · #15 · 100% · Verified** — Make Android’s assistant callback host an in-place voice conversation. Keep the current screen visible and never open the setup app for a tap or system gesture.
+- [x] **R137 · P0 · #16 · 100% · Verified** — Make Android’s assistant callback host an in-place voice conversation. Keep the current screen visible and never open the setup app for a tap or system gesture.
   - Run 49951991445 verified a windowless voice callback, the shared overlay, unchanged launcher and gesture invocation. System gestures without overlay access retain a transparent system window.
-- [x] **R138 · P1 · #28 · 100% · Verified** — Choose Android assistant by default or a direct overlay when tapping the line. Preserve the system gesture in both modes.
+- [x] **R138 · P1 · #30 · 100% · Verified** — Choose Android assistant by default or a direct overlay when tapping the line. Preserve the system gesture in both modes.
   - Run 49951991445 verified assistant activation, direct activation, direct dismissal and Android’s system gesture while Direct was selected.
-- [x] **R139 · P0 · #16 · 100% · Verified** — Show waves first and reveal only requested widgets and their follow-up interactions over the current task.
+- [x] **R139 · P0 · #17 · 100% · Verified** — Show waves first and reveal only requested widgets and their follow-up interactions over the current task.
   - On Android 14 the launcher remained visible during duplex synthetic audio and under a three-minute timer. The packaged UI test folded the card and dismissed the session. Other widgets share this renderer.
-- [x] **R140 · P0 · #17 · 100% · Verified** — Keep the magic line at its saved height and proportions when Android Assist starts. Leave the navigation and Home gesture area untouched, as in Direct mode.
+- [x] **R140 · P0 · #18 · 100% · Verified** — Keep the magic line at its saved height and proportions when Android Assist starts. Leave the navigation and Home gesture area untouched, as in Direct mode.
   - Build 14 cleared the navigation strip. Build 17 also anchors activation to the same screen pixel. In Android 14 run 50002217518 both ends of the painted line were centered at y = 977 on Home, Android Assist, Direct and return. Three browser sizes passed the dragged-height check.
-- [x] **R141 · P0 · #18 · 100% · Verified** — Draw every Android assistant surface to both screen edges. Leave system gestures available and keep interactive controls clear of the status area and camera cutout.
+- [x] **R141 · P0 · #19 · 100% · Verified** — Draw every Android assistant surface to both screen edges. Leave system gestures available and keep interactive controls clear of the status area and camera cutout.
   - Android 14 run 49955911446 measured the entire 540 × 1170 display for the timer and chat. Direct and assistant listening kept the original navigation area unchanged. The activity and permission fallback share the same edge handling.
-- [x] **R142 · P1 · #29 · 100% · Verified** — Match the website’s frosted chat backdrop across the inbox, conversations, contact views and all dock tabs. No sharp launcher icons or labels should show through.
+- [x] **R142 · P1 · #31 · 100% · Verified** — Match the website’s frosted chat backdrop across the inbox, conversations, contact views and all dock tabs. No sharp launcher icons or labels should show through.
   - Compared the site and packaged chat at the same dimensions. Both use the web artwork, 31 px blur, saturation and glass gradients. The Android 14 inbox showed no launcher labels. Outside chat the launcher stays visible around floating widgets.
-- [x] **R143 · P0 · #19 · 100% · Verified** — Move the composer and magic line together with the keyboard. Keep avatars, text, images and controls at their original proportions, let message history scroll, then restore the layout.
+- [x] **R143 · P0 · #20 · 100% · Verified** — Move the composer and magic line together with the keyboard. Keep avatars, text, images and controls at their original proportions, let message history scroll, then restore the layout.
   - Android 14 run 49955911446 opened and closed the system keyboard. The 44 × 44 avatar and 46 × 46 record button stayed square. The line and input moved together and returned to their starting position. The message list shrank from 632 to 400 CSS pixels.
-- [x] **R144 · P1 · #30 · 100% · Verified** — Apply the same keyboard and safe-area rules to widgets, search, dock pages, alerts, settings and the Compose sheet. Keep inputs reachable and let long content scroll.
+- [x] **R144 · P1 · #32 · 100% · Verified** — Apply the same keyboard and safe-area rules to widgets, search, dock pages, alerts, settings and the Compose sheet. Keep inputs reachable and let long content scroll.
   - The packaged UI checks covered search, Compose and ten expanded widget types on three portrait sizes. A tall keyboard clipped Save on a 360 × 760 timer. Build 16 constrains the inner editor scroll area, and the repeated test passes. Device-specific keyboard layouts still need hands-on review.
 - [ ] **R145 · P0 · #3 · 92% · Needs testing** — Keep the line continuously visible through activation, cancellation and return to Home. Preserve deliberate drag positioning.
   - The call strip stays at its own physical coordinates during paired panel changes. Matching fades transfer to idle on cancellation. Check for a brightness pulse on a handset.
-- [x] **R146 · P0 · #20 · 100% · Verified** — Prevent the assistant from hearing its own speaker at normal volume and starting or interrupting a turn on its own.
+- [x] **R146 · P0 · #21 · 100% · Verified** — Prevent the assistant from hearing its own speaker at normal volume and starting or interrupting a turn on its own.
   - The owner confirmed working speaker echo cancellation on the physical phone with build 17. Native capture, playback and cutoff passed in Android 14 run 50002217518. Build 18 keeps the same audio path for draft readback.
 - [ ] **R147 · P0 · #4 · 95% · Needs testing** — Keep genuine spoken interruptions working through the speaker and preserve simultaneous speech and wave activity.
   - The microphone stays live during output. Run 50002218335 verified the paired bridge with simultaneous meters, cancellation, a new turn and overlapping demo voices. The Android 14 audio probe confirmed playback stopped while capture continued. Test a spoken interruption at normal volume on the physical phone.
 - [x] **R148 · P0 · #5 · 100% · Needs testing** — Start Smart Dictation inside a paired Android conversation from the chat menu or a voice handoff. Stream, revise and read the draft, preserve manual changes and finish without sending.
   - Build 18 restores the missing editor connection. Packaged UI tests passed the former timeout, marked previews, readback, a typing race, Finish and restart. Four live synthetic APIPlan cases passed through the Android turn adapter in Hebrew and English. An end-to-end check with the physical phone is pending.
-- [x] **R149 · P1 · #31 · 100% · Verified** — Run one portable Magic Line core on Android and the web, including the compact Composer on desktop.
+- [x] **R149 · P1 · #33 · 100% · Verified** — Run one portable Magic Line core on Android and the web, including the compact Composer on desktop.
   - Build 26 includes four Android ABIs. Android 14 exercised the packaged renderer. Native C and WebAssembly agreed within 0.001 across 33 line frames and 459 picker samples. Web and desktop Composer were rebuilt from this module.
 - [ ] **R150 · P0 · #6 · 95% · Needs testing** — Start a paired Android conversation directly in a native overlay, without booting a browser or opening the app.
   - A paired call starts on the C renderer. The shared panel layout prepares after activation, in parallel with the first spoken request. No app activity opens for panel rendering.
-- [ ] **R151 · P0 · #7 · 95% · Needs testing** — Carry a live conversation and both wave phases into chat, widgets or Smart Dictation without restarting the request.
-  - Packaged UI tests passed one-time handoff, interruption, duplicate suppression and Smart Dictation. The lab verified chat and keyboard geometry. A live account session across the handoff remains to test.
+- [ ] **R151 · P0 · #7 · 92% · Needs testing** — Carry a live conversation and both wave phases into chat, widgets or Smart Dictation without restarting the request.
+  - The native call surface stays mounted over the first tool, with meter values supplied straight from the audio loop. Device frame verification pending.
 - [ ] **R152 · P0 · #8 · 76% · Needs testing** — Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.
   - The native voice strip now owns a separate surface. Android draws the interactive chat and widget layers. Layout, material effects and several transitions still use WebView.
-- [ ] **R153 · P2 · #32 · 15% · Needs testing** — Use the same core in a future native iPhone host.
+- [ ] **R153 · P2 · #34 · 15% · Needs testing** — Use the same core in a future native iPhone host.
   - The core exposes a portable C API. The iPhone host, audio integration and on-device checks remain future work.
-- [ ] **R154 · P0 · #10 · 88% · Looks good** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
+- [ ] **R154 · P0 · #11 · 88% · Looks good** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
   - Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured.
 - [ ] **R155 · P0 · #9 · 86% · Needs testing** — Give compact and expanded widgets native controls, including clock wheels and editable fields.
   - Build 28 lab 50144590941 verified native wheel movement, scroll, typing and one-tap dismissal. Labels move with the material until the final frame. Test repeated openings on a physical device.
 - [ ] **R156 · P0 · #1 · 74% · Needs a fix** — Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.
   - Android 14 lab 50144590941 compared both timer and alarm sizes, inbox, chat and keyboard in build 28. Seven passed tolerance and 0 matched every pixel within the bounds. Largest mean channel difference 7.0883 in alarm-compact. Other device families remain unverified.
-- [x] **R157 · P0 · #21 · 100% · Verified** — Press Home once to fold all open Genie overlays back into the Magic Line at its saved height. Dismiss the keyboard, end live capture and keep unsent text. Back still steps through the UI.
+- [x] **R157 · P0 · #22 · 100% · Verified** — Press Home once to fold all open Genie overlays back into the Magic Line at its saved height. Dismiss the keyboard, end live capture and keep unsent text. Back still steps through the UI.
   - Android 14 lab 50144590941 pressed Home in chat with the keyboard open, an expanded timer and a voice call. All three returned to the line. Sampled visibility stayed continuous. High-speed physical screen capture is still useful.
-- [ ] **R158 · P1 · #22 · 92% · Needs testing** — Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.
-  - Home broadcasts wake detection. The foreground checks now run at 80 or 120 ms when idle and unlocked. Actual latency depends on launcher event delivery.
-- [ ] **R159 · P0 · #11 · 96% · Looks good** — Capture first words from the initial press through connection setup. Preserve order and discard cancelled touches.
+- [ ] **R158 · P1 · #27 · 98% · Looks good** — Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.
+  - Quick Home-only hide and return confirmed on a phone. Broader manufacturer and gesture coverage remains open.
+- [ ] **R159 · P0 · #12 · 96% · Looks good** — Capture first words from the initial press through connection setup. Preserve order and discard cancelled touches.
   - A permission-checked, in-memory audio buffer keeps the initial speech until both tap and session are confirmed. Synthetic delays up to 21 seconds retained frame order. Cancelled or expired presses discard the audio. Measure physical microphone startup separately.
 - [ ] **R160 · P1 · #23 · 89% · Needs testing** — Open the first conversation as smoothly as later ones after a fresh install. Avoid partial text, imagery or placeholder screens.
   - The panel, bundled avatars and fonts prepare during the first request. A visual-state callback gates the first panel. Cold hardware frame times remain unmeasured.
 - [ ] **R161 · P1 · #24 · 92% · Needs testing** — Keep the line out of the status area when opening a card, calendar or chat for the first time.
   - Paired sessions use a fixed call strip and independently placed full panel. A clear-frame barrier guards single-window fallback. Verify on both activation paths.
+- [ ] **R169 · P0 · #10 · 91% · Needs testing** — Keep the Magic Line moving independently while loading chat, thinking, or opening and resizing widgets.
+  - An Android SurfaceView uses its own display callback on a dedicated rendering thread. Measure frame progress at the first tool and during transitions.
+- [ ] **R170 · P1 · #25 · 94% · Needs testing** — Offer a separate Genie Chat launcher icon and persistent Recents entry within one Android installation.
+  - The chat icon opens the shared inbox with its own task affinity. Packaged browser tests check cold entry without microphone activation and two levels of Back navigation. Android task proof pending.
 
 ## Future ideas and connections
 

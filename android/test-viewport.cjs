@@ -249,6 +249,32 @@ async function checkWriting(p,event,errors){
 }
 
 // Simulated host, with a fresh document for each native voice session.
+async function standaloneChat(browser,html){
+ const page=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6500);
+ await page.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
+ await page.addInitScript(()=>{
+  window.GenieHost={
+   chatTask:()=>true,leaveChatTask:()=>window.exited=true,overlay:()=>false,selected:()=>false,paired:()=>false,
+   overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
+   linkHealth(){},shareHealth(){},send(){},listen(){window.started=true},realtime(){window.started=true}
+  }
+ });
+ try{
+  await page.goto('https://appassets.androidplatform.net/index.html');
+  await page.evaluate(()=>deviceInsets(390,900,32,24,0));
+  await page.locator('#stage.in-chat #contacts .contact').first().click();
+  await page.locator('#draft').fill('Local draft');
+  await page.evaluate(()=>deviceBack());
+  await page.locator('#inbox .contact').first().waitFor();
+  await page.evaluate(()=>deviceBack());
+  assert(await page.evaluate(()=>!!window.exited&&!window.started&&document.querySelector('#stage').dataset.open!=='true'));
+  assert.deepEqual(errors,[]);
+  console.log('Chat launcher opens the inbox without setup or audio, Back unwinds before leaving')
+ }catch(error){console.log(errors.slice(0,3));throw error}
+ finally{await page.close()}
+}
+
 async function cards(browser,html){
  const p=await browser.newPage({viewport:{width:390,height:903},hasTouch:true,isMobile:true});
  p.setDefaultTimeout(4300);
@@ -341,6 +367,7 @@ async function cards(browser,html){
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
   const html=fs.readFileSync(file,'utf8');
   browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--mute-audio']});
+  await standaloneChat(browser,html);
   await cards(browser,html);
   await check(browser,html,390,903,0,'handoff');
   await Promise.all([check(browser,html,390,903,0,'writer'),check(browser,html,411,914,0,true)]);

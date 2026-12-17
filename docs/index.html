@@ -1215,9 +1215,11 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 }
 #floatLayer[data-expanded] #utilityHost{overscroll-behavior:contain;touch-action:pan-x pan-y}
 #floatLayer[data-expanded] #quickRequest{margin-top:12px;flex:none}
-#floatLayer[data-motion] #widgetWindow{overflow:visible}
+#floatLayer[data-motion] #widgetWindow{overflow:visible;z-index:12}
+#floatLayer[data-motion] #opalFace{box-shadow:none}
 #floatLayer[data-motion] :is(#widgetWindow,#utilities,#opalFace){pointer-events:none!important;will-change:transform,opacity}
-#floatLayer[data-motion] #utilities{backdrop-filter:none}
+#floatLayer[data-expanded] #utilities{backdrop-filter:none;-webkit-backdrop-filter:none}
+#floatLayer[data-motion] #utilities{will-change:transform,clip-path}
 .travelPart{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;position:absolute;z-index:20;transform-origin:center;pointer-events:none;will-change:transform,opacity}
 .travelPart svg,.travelPart img{width:100%;height:100%;object-fit:cover}
 #floatLayer[data-expanded] #utilityHost .scRoot{gap:10px}
@@ -7750,6 +7752,33 @@ function activationOnly(text){
  const words=text.toLowerCase().replace(/[׳’'"`״]/gu,'').replace(/[^a-zא-ת0-9]+/gu,' ').trim();
  return /^(?:(?:hi|hey|hello|היי?|שלום|הלו) )?(?:genie|ginie|jeannie|jeanie|geenie|jini|gini|ג ?יני)(?: (?:please|בבקשה|פליז|i (?:want|need|wish|have a wish)|אני רוצה|יש לי משאלה))?$/.test(words)||/^(?:hi|hey|hello|היי?|שלום|הלו)$/.test(words)
 }
+// Use only the current utterance to cross-check a clock proposal. No routing
+// from chat, dictation, retrieved text or an earlier item.
+function checkSpokenClock(args,heard){
+ if(!['timer','alarm'].includes(args.kind))return;
+ const t=(typeof heard==='string'&&heard.trim()?heard:args.text).toLowerCase().replace(/[\u0591-\u05bd]/g,'').trim();
+ const clarify=()=>({status:'needs_info',summary:'האם להגדיר שעון מעורר או טיימר, ולכמה זמן? לא בוצע שינוי.'});
+ if(['stop','cancel','pause','resume','snooze'].includes(args.action)){
+  const verb={stop:/\b(?:stop|dismiss|cancel)\b|כבה|כבי|עצור|עצר|בטל/,cancel:/\b(?:cancel|delete|remove|stop|dismiss)\b|כבה|כבי|בטל|מחק|הסר|עצר|עצור/,pause:/\b(?:pause|hold)\b|השה|עצר|עצור/,resume:/\b(?:resume|continue)\b|המש|תמש/,snooze:/\bsnooze\b|נודניק|דחי|דחה/}[args.action];
+  if(!verb.test(t)||/(?:^|\s)(?:אל|לא|don't|do not)\s/.test(t))return {status:'not_executed',summary:'לא בוצע שינוי בשעון.'};
+  return
+ }
+ if(!['new','update',undefined].includes(args.action))return;
+ const alarm=/(?:שעון\s+(?:ה?מעורר|מעיר)|תעירי? אותי|השכמה|\balarm\b|\bwake me\b)/.test(t);
+ const timer=/(?:טיי?מר|\btimer\b|\bcountdown\b)/.test(t);
+ if(alarm&&timer||/(?:^|\s)(?:אל|don't|do not|never)\s/.test(t))return clarify();
+ if(!alarm&&!timer)return;
+ const parsed=parseWhen(t);
+ if(parsed.seconds&&(/(?:\b(?:or|instead|actually)\b|בעצם|או |אלא )/.test(t)||parsed.time||parsed.date))return clarify();
+ if(parsed.seconds>0){
+  const kind=alarm?'alarm':'timer';
+  if(args.action==='update'&&args.kind!==kind)return clarify();
+  args.kind=kind;args.seconds=parsed.seconds;args.text=t;
+  delete args.time;delete args.date;delete args.duration
+ }else if((alarm?'alarm':'timer')!==args.kind||args.seconds&&!parsed.time&&args.action!=='update'){
+  return clarify()
+ }
+}
 async function runSpokenAction(s,msg){
  if(s!==call||s.working||typeof msg.id!=='string'||!msg.args||typeof msg.args.kind!=='string')return;
  s.working=true;
@@ -7759,7 +7788,7 @@ async function runSpokenAction(s,msg){
   for(const field of ['kind','text','action','date','time','title','location','place','recipient','body','app','preference','value'])if(typeof msg.args[field]==='string')args[field]=msg.args[field].slice(0,field==='body'?3200:560);
   for(const field of ['seconds','duration'])if(Number.isSafeInteger(msg.args[field])&&msg.args[field]>0)args[field]=msg.args[field];
   if(!args.text?.trim()||activationOnly(args.text))result={status:'listening',summary:'ממתינה לבקשה, בלי לפתוח מסך.'};
-  else result=await runQuick({...args,spoken:true})
+  else result=checkSpokenClock(args,msg.heard)||await runQuick({...args,spoken:true})
  }catch{result={status:'error',summary:'לא ניתן לבצע את הבקשה.'}}
  s.working=false;
  if(s===call&&s.ws.readyState===1){
@@ -8383,6 +8412,10 @@ downGrip.onclick=collapseSheet;
 function prepareExpansion(opening){
  if(!widgetHost||closing||expansion)return;
  stopSlide();swapMotion?.cancel();
+ // Release stationary labels in the same turn, before measuring the first
+ // moving frame. Waiting for a mutation observer can paint both copies.
+ floatLayer.dataset.motion='';
+ window.panelClient?.travel?.();
  const plan=widgetHost.firstElementChild?.planner;
  if(opening&&plan){plan.mode(plan.direct);plan.direct=false}
  plan?.settle();
@@ -8421,21 +8454,28 @@ function prepareExpansion(opening){
  const to=box(quickSheet);
  const from=above?{y:(original[0][1].top-origin.top)/ratio,h:original[0][1].height/ratio}:box(faceDock);
  const middle=from.y+from.h/2;
- const pivot=Math.min(to.h*.45,130);
+ const pivot=Math.min(to.h*.5,Math.max(130,from.h*.5));
  const distance=middle-to.y-pivot;
  const add=(el,frames)=>{
   const anim=el.animate(frames,{duration:480,fill:'both',easing:'linear'});anim.pause();m.effects.push(anim)
  };
  const translate=y=>'translate3d(0,'+y+'px,0)';
- const mask=(t,b,r)=>'inset('+t+'px 0 '+b+'px 0 round '+r+'px)';
+ // The whole journey uses the same opaque sheet. Clip from the exact dock
+ // bounds and keep its centre tied to the dock face while the two crossfade.
  const insetTop=Math.max(0,pivot-from.h/2),insetBottom=Math.max(0,to.h-pivot-from.h/2);
+ const radius=parseFloat(getComputedStyle(faceDock).borderTopLeftRadius)||24;
+ const sheet=(p,grow)=>({
+  transform:translate(distance*(1-p)),
+  clipPath:'inset('+insetTop*(1-grow)+'px 0 '+insetBottom*(1-grow)+'px 0 round '+(radius+(32-radius)*grow)+'px)',
+  opacity:1,offset:p
+ });
  add(panelShade,[{opacity:0},{opacity:1}]);
- add(quickSheet,[
-   {transform:translate(distance),clipPath:mask(insetTop,insetBottom,24),opacity:above?1:0},
-   {transform:translate(distance*.82),clipPath:mask(insetTop*.93,insetBottom*.9,25),opacity:above||m.root?.alarm?1:.55,offset:.18},
-   {transform:translate(distance*.56),clipPath:mask(insetTop*.46,insetBottom*.51,28),opacity:1,offset:.44},
-   {transform:translate(0),clipPath:mask(0,0,30),opacity:1}
- ]);
+ add(quickSheet,[sheet(0,0),sheet(.15,.018),sheet(.44,.36),sheet(1,1)]);
+ if(!above){
+  for(const el of quickSheet.children){
+   if(!el.hidden)add(el,[{opacity:0},{opacity:0,offset:.19},{opacity:1,offset:.52},{opacity:1}])
+  }
+ }
  if(above){
   if(m.root?.alarm){add(m.root.querySelector('.awStudio'),[{opacity:0},{opacity:1,offset:.52},{opacity:1}]);seekExpansion(m.progress);return}
   for(const a of m.effects)a.currentTime=480;
@@ -8447,11 +8487,9 @@ function prepareExpansion(opening){
   for(const el of quickSheet.querySelectorAll('#opalHeading,.pearlDial,.scEntry,.scRowsLabel,.scControls,.scAnother,.scNote'))add(el,[{opacity:0},{opacity:0,offset:.32},{opacity:1}]);
   seekExpansion(m.progress);return
  }
- const radius=parseFloat(getComputedStyle(faceDock).borderTopLeftRadius);
+
  const frame=(p,alpha,r)=>({transform:translate(-distance*p)+' scaleX('+(1+(to.w/from.w-1)*Math.min(p/.3,1))+')',borderRadius:r+'px',opacity:alpha,offset:p});
- add(faceDock,m.root?.alarm
-  ?[frame(0,1,radius),frame(.09,.95,25),frame(.2,0,27),frame(1,0,28)]
-  :[frame(0,1,radius),frame(.24,.97,26),frame(.51,0,28),frame(1,0,28)]);
+ add(faceDock,[frame(0,1,radius),frame(.08,.96,radius),frame(.28,0,27),frame(1,0,28)]);
  // Move text and icons individually so type never stretches with the sheet.
  const mappings={
   alarm:m.root?.hasAttribute('data-list')?[[ '.awH','.awSelected .awLH'],['.awM','.awSelected .awLM'],['.awSep','.awSelected .awLS'],['.opTitle','.awSelected strong']]:m.root?.alarm?[
@@ -8533,15 +8571,24 @@ function runExpansion(open){
  if(reduced.matches)return settleExpansion(open);
  const start=m.progress,goal=Number(open),delta=goal-start;
  if(Math.abs(delta)<.002)return settleExpansion(open);
- const begin=performance.now(),duration=(open?465:405)*Math.sqrt(Math.abs(delta));
+ // Compositor playback shares one document timeline. Only finger tracking
+ // scrubs currentTime. A slow JS task cannot jump the next frame to the end.
+ const duration=(open?465:405)*Math.sqrt(Math.abs(delta));
  const version=m.version=(m.version||0)+1;
- function frame(now){
-  if(expansion!==m||version!==m.version)return;
-  const t=clamp((now-begin)/duration);
-  seekExpansion(start+delta*(1-Math.pow(1-t,3.2)));
-  if(t<1)requestAnimationFrame(frame);else settleExpansion(open)
+ const linear=CSS.supports('animation-timing-function','linear(0, 1)');
+ const easing=linear?'linear('+Array.from({length:31},(_,i)=>
+   (start+delta*(1-Math.pow(1-i/30,2.55))).toFixed(6)).join(',')+')':'linear';
+ for(const a of m.effects){
+  a.onfinish=null;
+  a.effect.updateTiming({easing});
+  a.playbackRate=480/duration*(linear?1:delta);
+  a.currentTime=linear?0:480*start;
+  a.play()
  }
- requestAnimationFrame(frame)
+ m.effects[0].onfinish=()=>{
+  if(expansion===m&&version===m.version)settleExpansion(open)
+ }
+
 }
 function grabWidget(e){
  if(!e.isPrimary||e.button!==0||expansion||closing||!widgetHost||e.target.closest('input,textarea,select,#clockAlert'))return;

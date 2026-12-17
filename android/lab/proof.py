@@ -48,7 +48,7 @@ def viewport(s):
     for _ in range(12):
         event=json.loads(wait_for(s,b'T'))
         if event.get('type')=='health':
-            return dict(event['viewport'],panels=event.get('panels',{}))
+            return dict(event['viewport'],panels=event.get('panels',{}),drawn=event.get('drawn',0),active=event.get('open'))
     raise ValueError('Missing viewport')
 
 def settled(s,kind,keyboard=None,ready=lambda state:True):
@@ -217,7 +217,9 @@ try:
         report['assistantOverlay']='Genie assistant voice' in adb('dumpsys','window','windows')
         send(s,b'J{"type":"phone_action","id":"fixture","args":{"kind":"timer","seconds":180,"text":"Start a three minute timer"}}')
         time.sleep(1.4)
-        settled(s,'card')
+        ready=settled(s,'card')
+        report['slideFrames']=ready['drawn']-health.get('drawn',0)
+        report['independentLine']=report['slideFrames']>1
         widget=capture('timer')
         report['nativeCard']=viewport(s)['panels']
         compare(s,'timer',(30,int(h*.855),w-30,int(h*.948)))
@@ -375,6 +377,25 @@ try:
         choose(settings(),'Magic line')
         choose(view(),'Android assistant')
         choose(view(),'Done')
+        # Two exported icons in the same package, each with a distinct task.
+        def launcher(name):
+            adb('am','start','-W','-n',pkg+'/.'+name,'-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER')
+            time.sleep(1)
+        launcher('GenieChat')
+        send(s,b'L')
+        chat=settled(s,'contacts',ready=lambda v:bool(v.get('row')))
+        report['chatShortcut']=bool(chat['panels'].get('contacts') and not chat['active'])
+        capture('chat-launcher')
+        def tasks():
+            return {key:int(n) for key,n in re.findall(re.escape(pkg)+r'/\.(GenieChat|Genie) t(\d+)',adb('dumpsys','activity','activities'))}
+        first=tasks()
+        launcher('Genie')
+        launcher('GenieChat')
+        second=tasks()
+        report['separateTasks']=('GenieChat' in first and first==second and len(set(second.values()))==2)
+        print('Launcher tasks',first,second,'slide frames',report['slideFrames'],flush=True)
+        send(s,b'D')
+        launcher('Genie')
 except Exception as err:
     import traceback
     traceback.print_exc()
@@ -382,4 +403,4 @@ except Exception as err:
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
 assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
-    'homeVoice','homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeWheel','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
+    'separateTasks','chatShortcut','independentLine','homeVoice','homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeWheel','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
