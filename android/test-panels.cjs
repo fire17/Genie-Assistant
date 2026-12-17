@@ -1,0 +1,93 @@
+// Exercise the actual APK adapter with an in-memory host. All calls are local
+// fixtures and the same page supplies reference bounds and layout direction.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright-core');
+const tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'panel-test-'));
+async function check(browser,html,width,height,dir){
+ const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:2.625,reducedMotion:'reduce'});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(6000);
+ await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
+ await p.addInitScript(()=>{
+  window.GenieHost={
+   overlay:()=>true,selected:()=>true,dismissOverlay(){},overlayBounds(){},paired:()=>false,lineMode:()=>'home',
+   overlayAllowed:()=>true,homeAccess:()=>true,linkState:()=>'online',shareHealth(){},linkHealth(){},sharingHealth:()=>false,
+   listen(){},directTap:()=>false,send(){},panelArt(){},clearPanels(){window.failed=true},
+   panels(s){window.last=JSON.parse(s);return true}
+  };
+  window.ui=kind=>window.last?.layers.find(l=>l.kind===kind);
+ });
+ try{
+  await p.goto('https://appassets.androidplatform.net/index.html');
+  const signal=(type,data='')=>p.evaluate(a=>deviceEvent(...a),[type,data]);
+  const app=m=>signal('J',JSON.stringify(m));
+  const wait=kind=>p.waitForFunction(k=>!!ui(k),kind);
+  const tap=(kind,label)=>p.evaluate(([k,t])=>{
+   const b=ui(k).taps.find(a=>!t||a.label.includes(t));if(!b)throw Error('Missing '+k+' action '+t);
+   panelClient.action(b.id,'tap',0)
+  },[kind,label]);
+  const match=async(kind,selector)=>{
+   await wait(kind);
+   const d=await p.evaluate(([k,s])=>{
+    const b=document.querySelector(s).getBoundingClientRect();
+    const before=ui(k).b;
+    return Math.max(...[b.x,b.y,b.width,b.height].map((v,i)=>Math.abs(v-before[i]*innerWidth/390)))
+   },[kind,selector]);
+   assert(d<.55,kind+' differs by '+d+' CSS pixels')
+  };
+  await p.evaluate(({width,height})=>deviceInsets(width,height,32,24,0,0,0,Math.round(height*.82)),{width,height});
+  await signal('L');await signal('assist','0.83');await app({type:'ready'});
+  await p.evaluate(d=>document.getElementById('stage').dir=d,dir);
+  await app({type:'phone_action',id:'timer',args:{kind:'timer',text:'Start a three minute timer',seconds:180}});
+  await match('card','#opalFace');
+  assert(await p.evaluate(()=>ui('card').paint.some(t=>t.value?.includes(':'))));
+  await p.click('.upGrip',{force:true});
+  await match('widget','#utilityHost');
+  await p.mouse.click(width*.45,60);await p.waitForTimeout(500);
+  await app({type:'phone_action',id:'alarm',args:{kind:'alarm',time:'07:30',text:'Set an alarm for 7:30'}});
+  await match('card','#opalFace');await p.click('.upGrip',{force:true});
+  await match('widget','#utilityHost');
+  await p.locator('#utilities .awPlus').first().click();
+  await p.waitForFunction(()=>last.layers.some(l=>l.dials.length>=2));
+  await p.evaluate(()=>{
+   const wheel=last.layers.flatMap(l=>l.dials)[0];
+   panelClient.action(wheel.id,'dial',8)
+  });
+  await p.waitForFunction(()=>last.layers.flatMap(l=>l.dials)[0]?.value===8);
+  await p.mouse.click(width*.45,60);await p.waitForTimeout(580);
+  await app({type:'open_messages'});
+  await match('contacts','#contacts');await match('search','#searchBox');
+  assert(await p.evaluate(()=>ui('contacts').paint.some(t=>t.k==='image')));
+  await p.evaluate(()=>{
+   const key=ui('search').edit[0].id;panelClient.input(key,'מאיה',1,4,4,false)
+  });
+  await p.waitForFunction(()=>ui('search')?.edit[0]?.v===1&&ui('contacts')?.taps.some(t=>t.label.includes('מאיה'))&&document.querySelectorAll('.contact').length===1);
+  await tap('contacts','מאיה');await match('history','#history');await match('draft','#draft');
+  const sample='ניפגש ב-7? Yes ☕';
+  await p.evaluate(text=>{
+   const key=ui('draft').edit[0].id;
+   panelClient.input(key,text,3,text.length,text.length,false);
+   panelClient.input(key,'obsolete',1,1,1,false)
+  },sample);
+  await wait('send');
+  assert.equal(await p.inputValue('#draft'),sample);
+  await p.evaluate(({width,height})=>deviceInsets(width,height,32,24,305,0,0,Math.round(height*.82)),{width,height});
+  await p.waitForTimeout(380);await match('draft','#draft');await match('history','#history');
+  await tap('send');await p.waitForFunction(()=>ui('draft')?.edit[0]?.value==='');
+  assert.equal(await p.locator('#history .caption').last().textContent(),sample);
+  await p.waitForTimeout(280);
+  assert.equal(await p.evaluate(()=>!!window.failed),false);assert.deepEqual(errors,[]);
+  console.log('Passed native control bindings, editing and bounds',width,height,dir);
+ }catch(err){
+  console.log(width,await p.evaluate(()=>({declined:!!window.failed,panels:window.last?.layers.map(l=>l.kind),dials:window.last?.layers.map(l=>l.dials.length)})),errors.slice(0,2));throw err
+ }finally{await p.close()}
+}
+(async()=>{
+ let browser;
+ try{
+  const file=tmp+'/app.html';
+  require('node:child_process').execFileSync(process.execPath,['android/pack.cjs',file]);
+  const html=fs.readFileSync(file,'utf8');
+  browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--autoplay-policy=no-user-gesture-required']});
+  for(const spec of [[390,903,'rtl'],[360,760,'ltr'],[412,915,'rtl']])await check(browser,html,...spec)
+ }finally{await browser?.close();fs.rmSync(tmp,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1})

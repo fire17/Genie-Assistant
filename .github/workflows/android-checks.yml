@@ -56,3 +56,4 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node scripts/line-parity.cjs
           node android/test-viewport.cjs
+          node android/test-panels.cjs

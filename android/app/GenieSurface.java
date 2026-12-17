@@ -56,6 +56,13 @@ final class GenieSurface extends ContextWrapper {
     private static GenieSurface front;
     private static boolean linked;
     private static void labEvent(String type,String data){
+        // Disposable lab only. Compare both painters without changing the
+        // current layout, application state, focus or keyboard.
+        if("N".equals(type)||"R".equals(type)){
+            if(front!=null&&linked&&front.overlay!=null&&!front.phone.paired()&&front.live==null)
+                front.panels.reference("R".equals(type));
+            return;
+        }
         if("V".equals(type)){
             if(front!=null&&linked&&front.overlay==null&&front.live==null&&!front.phone.paired())
                 lab.probeAudio(front.getApplicationContext());

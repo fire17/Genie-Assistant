@@ -51,6 +51,20 @@ def viewport(s):
             return dict(event['viewport'],panels=event.get('panels',{}))
     raise ValueError('Missing viewport')
 
+def settled(s,kind,keyboard=None):
+    # Wait for the actual renderer rather than assuming a fixed emulator speed.
+    deadline=time.monotonic()+10
+    while time.monotonic()<deadline:
+        state=viewport(s)
+        if (state['panels'].get(kind) and (keyboard is None or keyboard==state['typing'])
+                and (kind!='history' or abs(state['history'][0])<=1)):
+            time.sleep(.35)
+            other=viewport(s)
+            if all(state.get(k)==other.get(k) for k in ('avatar','history','input','line','typing')) and other['panels'].get(kind):
+                return other
+        time.sleep(.18)
+    return state
+
 def tap_box(view,key):
     x,y,width,height=view[key]
     tap(round(w*(x+width/2)/view['width']), round(h*(y+height/2)/view['height']))
@@ -70,6 +84,26 @@ def capture_thread(name,view):
         if any(luminous(i,image) for i in range(y-6,y+7)):
             return True
     return False
+
+def compare(s,name,bounds):
+    # Both captures use the same APK, data, orientation, font, layout, IME and
+    # device. Limit the comparison to the panel, excluding the moving line.
+    first=Image.open('proof/'+name+'.png').convert('RGB').crop(bounds)
+    try:
+        send(s,b'R')
+        time.sleep(.45)
+        ref=capture(name+'-reference').crop(bounds)
+    finally:
+        send(s,b'N')
+        time.sleep(.4)
+    diff=ImageChops.difference(first,ref)
+    hist=diff.convert('L').histogram()
+    mean=sum(ImageStat.Stat(diff).mean)/3
+    changed=sum(hist[33:])/sum(hist)
+    pixels=report.setdefault('visual',{})
+    pixels[name]=dict(mean=round(mean,4),fractionOver32=round(changed,5),
+                      exact=not bool(diff.getbbox()),bounds=bounds)
+    print('Panel comparison',name,pixels[name],flush=True)
 
 def same_home(before,after):
     # Unchanged launcher icons above the line. Ignore status and navigation bars.
@@ -159,8 +193,10 @@ try:
         report['assistantOverlay']='Genie assistant voice' in adb('dumpsys','window','windows')
         send(s,b'J{"type":"phone_action","id":"fixture","args":{"kind":"timer","seconds":180,"text":"Start a three minute timer"}}')
         time.sleep(1.4)
+        settled(s,'card')
         widget=capture('timer')
         report['nativeCard']=viewport(s)['panels']
+        compare(s,'timer',(30,int(h*.855),w-30,int(h*.948)))
         report['widgetFrame']=frame('Genie assistant voice')
         report['widgetOverHome']=same_home(before,widget) and max(ImageStat.Stat(
             ImageChops.difference(listening,widget).crop((40,int(h*.87),w-40,int(h*.95)))).mean)>15
@@ -171,22 +207,27 @@ try:
         adb('settings','put','secure','show_ime_with_hard_keyboard','1')
         send(s,b'J{"type":"open_messages"}')
         time.sleep(1.2)
+        settled(s,'contacts')
         capture('inbox')
         report['chatFrame']=frame('Genie assistant voice')
         report['edgeToEdge']=report['chatFrame']==report['widgetFrame']==[0,0,w,h]
+        compare(s,'inbox',(0,65,w,int(h*.77)))
         inbox=viewport(s)
         report['nativeInbox']=inbox['panels']
         tap_box(inbox,'row')
         time.sleep(.85)
-        normal=report['chat']=viewport(s)
+        normal=report['chat']=settled(s,'history',False)
         report['chatPainted']=capture_thread('chat',normal)
+        compare(s,'chat',(0,65,w,round((normal['line'][1]-12)*h/normal['height'])))
         tap_box(normal,'input')
         time.sleep(1.6)
-        typing=report['typing']=viewport(s)
+        typing=report['typing']=settled(s,'history',True)
         report['typingPainted']=capture_thread('typing',typing)
         report['nativePanels']=bool(report['nativeCard'].get('card') and report['nativeCard'].get('buttons',0)>0
             and report['nativeInbox'].get('contacts') and report['nativeInbox'].get('scrolls',0)>0
             and normal['panels'].get('history') and typing['panels'].get('draft') and typing['panels'].get('inputs',0)>0)
+        compare(s,'typing',(0,65,w,round((typing['line'][1]-12)*h/typing['height'])))
+        report['visualParity']=all(x['mean']<=8 and x['fractionOver32']<=.08 for x in report['visual'].values())
         report['imeShown']='mInputShown=true' in adb('dumpsys','input_method')
         report['stableControls']=(typing['typing'] and typing['avatar']==normal['avatar']
             and typing['record'][2:]==normal['record'][2:] and typing['record'][2]==typing['record'][3]
@@ -195,7 +236,7 @@ try:
             and abs((normal['line'][1]-typing['line'][1])-(normal['record'][1]-typing['record'][1]))<=2)
         if report['imeShown'] or typing['typing']:adb('input','keyevent','KEYCODE_BACK')
         time.sleep(.9)
-        report['restored']=viewport(s)['record']==normal['record']
+        report['restored']=settled(s,'history',False)['record']==normal['record']
         adb('input','keyevent','KEYCODE_BACK')
         time.sleep(.85)
         tap(w//2,y or line)
@@ -247,4 +288,4 @@ except Exception as err:
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
 assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
-    'nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
+    'visualParity','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'

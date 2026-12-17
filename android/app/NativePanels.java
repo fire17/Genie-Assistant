@@ -22,6 +22,7 @@ final class NativePanels extends FrameLayout {
     private int revision;
     private boolean destroyed;
     private volatile String status="{}";
+    private volatile String geometry="{}";
     private final Object lock=new Object();
     private JSONObject queued;
     NativePanels(Context ctx,WebView view){
@@ -53,11 +54,18 @@ final class NativePanels extends FrameLayout {
         try{
             JSONObject scene=new JSONObject(raw);
             synchronized(lock){
-                if(queued==null)post(this::drain);
+                if(queued==null)post(this::commitFrame);
                 queued=scene;
             }
             return true;
         }catch(JSONException e){return false;}
+    }
+    private void commitFrame(){
+        if(destroyed)return;
+        // Hand off in the same visual transaction as the browser mask.
+        web.postVisualStateCallback(0,new WebView.VisualStateCallback(){
+            @Override public void onComplete(long id){drain();}
+        });
     }
     private void drain(){
         JSONObject data;
@@ -73,7 +81,22 @@ final class NativePanels extends FrameLayout {
         active.clear();status="{}";
     }
     void destroy(){destroyed=true;clear();removeAllViews();}
-    String stats(){return status;}
+    private boolean reference;
+    void reference(boolean enabled){
+        reference=enabled;
+        for(Layer l:active.values())l.outer.setAlpha(enabled?0:1);
+        web.evaluateJavascript("document.documentElement.toggleAttribute('data-lab-reference',"+enabled+")",null);
+    }
+    @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+        super.onLayout(changed,l,t,r,b);
+        for(Layer layer:active.values())if(layer.scroll!=null){
+            geometry="["+layer.scroll.getHeight()+","+layer.content.getHeight()+","+layer.scroll.getScrollY()+","+layer.buttons.size()+","+(layer.artwork==null?0:layer.artwork.getHeight())+","+layer.primitives+"]";
+        }
+    }
+    String stats(){
+        String s=status;
+        return s.equals("{}")?s:s.substring(0,s.length()-1)+",\"geometry\":"+geometry+"}";
+    }
     private LayoutParams place(RectF b){
         int x=Math.round(b.left*scale),y=Math.round(b.top*scale);
         LayoutParams p=new LayoutParams(Math.max(1,Math.round(b.right*scale)-x),Math.max(1,Math.round(b.bottom*scale)-y),Gravity.TOP|Gravity.LEFT);
@@ -96,7 +119,7 @@ final class NativePanels extends FrameLayout {
             if(l==null){
                 l=new Layer(spec);active.put(id,l);addView(l.outer);
             }
-            l.bind(spec);
+            l.bind(spec);l.outer.setAlpha(reference?0:1);
             if(l.scroll!=null)scrollCount++;
             counts.put(spec.getString("kind"),true);
             editCount+=l.fields.size();wheelCount+=l.wheels.size();
@@ -121,10 +144,12 @@ final class NativePanels extends FrameLayout {
         private String signature="",hits="";
         private int top=-1;
         private View artwork;
+        private int primitives;
         Layer(JSONObject spec)throws JSONException{
             key=spec.getInt("id");content=new FrameLayout(getContext());
             if(spec.getDouble("content")>0){
                 scroll=new ScrollView(getContext());scroll.setVerticalScrollBarEnabled(false);
+                scroll.setDescendantFocusability(FOCUS_BEFORE_DESCENDANTS);
                 scroll.setFillViewport(true);scroll.setClipToPadding(true);
                 scroll.setVerticalFadingEdgeEnabled(true);
                 scroll.setFadingEdgeLength(Math.round(12*scale));
@@ -136,24 +161,33 @@ final class NativePanels extends FrameLayout {
         }
         void bind(JSONObject spec)throws JSONException{
             LayoutParams p=place(PanelInk.rect(spec.getJSONArray("b")));
-            outer.setLayoutParams(p);
+            LayoutParams old=(LayoutParams)outer.getLayoutParams();
+            if(old.width!=p.width||old.height!=p.height||old.topMargin!=p.topMargin||old.leftMargin!=p.leftMargin)
+                outer.setLayoutParams(p);
             if(scroll!=null){
-                content.setLayoutParams(new LayoutParams(-1,Math.max(p.height,Math.round(scale*(float)spec.getDouble("content")))));
+                int height=Math.max(p.height,Math.round(scale*(float)spec.getDouble("content")));
+                if(content.getMinimumHeight()!=height){
+                    content.setMinimumHeight(height);content.setLayoutParams(new LayoutParams(-1,height));
+                }
                 int y=Math.round(scale*(float)spec.getDouble("top"));
                 if(top<0||Math.abs(top-y)>Math.ceil(scale*1.5)){
                     top=y;
-                    scroll.addOnLayoutChangeListener(new OnLayoutChangeListener(){
-                        public void onLayoutChange(View v,int a,int b,int c,int d,int e,int f,int g,int h){
-                            v.removeOnLayoutChangeListener(this);v.scrollTo(0,y);
+                    scroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+                        public boolean onPreDraw(){
+                            if(scroll.getViewTreeObserver().isAlive())scroll.getViewTreeObserver().removeOnPreDrawListener(this);
+                            if(top==y)scroll.scrollTo(0,y);
+                            return true;
                         }
                     });
                 }
             }
             JSONArray display=spec.getJSONArray("paint"),taps=spec.getJSONArray("taps");
             String sig=display.toString();
-            if(!signature.equals(sig)){
+            int inkHeight=scroll==null?-1:content.getMinimumHeight();
+            if(!signature.equals(sig)||artwork==null||artwork.getLayoutParams().height!=inkHeight){
+                primitives=display.length();
                 signature=sig;if(artwork!=null)content.removeView(artwork);
-                artwork=art.content(getContext(),display,scale);content.addView(artwork,0,new LayoutParams(-1,-1));
+                artwork=art.content(getContext(),display,scale);content.addView(artwork,0,new LayoutParams(-1,inkHeight));
             }
             String actions=taps.toString();
             if(!hits.equals(actions)){
@@ -161,7 +195,7 @@ final class NativePanels extends FrameLayout {
                 for(int j=0;j<taps.length();j++){
                     JSONObject t=taps.getJSONObject(j);
                     int id=t.getInt("id");
-                    Button b=new Button(getContext());
+                    Button b=new Button(getContext(),null,0);
                     b.setMinimumWidth(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setStateListAnimator(null);
                     b.setContentDescription(t.optString("label"));
                     GradientDrawable mask=new GradientDrawable();mask.setColor(Color.WHITE);mask.setCornerRadius(18*scale);

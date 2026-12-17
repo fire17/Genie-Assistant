@@ -78,7 +78,7 @@ final class LabPort extends Thread {
                         while(!done){
                             int size=in.readInt();if(size<1||size>196608)break;
                             String type=Character.toString((char)in.readUnsignedByte());
-                            if(!"MAJPLDQV".contains(type))break;
+                            if(!"MAJPLDQVNR".contains(type))break;
                             byte[] raw=new byte[size-1];in.readFully(raw);
                             notify.accept(type,type.equals("J")?new String(raw,StandardCharsets.UTF_8):Base64.encodeToString(raw,Base64.NO_WRAP));
                         }

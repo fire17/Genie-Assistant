@@ -166,11 +166,20 @@ function geniePanels(host){
    }
    visit(root);
    if(!ready)return;
+   if(full&&scroll&&layer.paint.length===0)return;
    layers.push(layer);next.set(root,full?'all':'ink');
   }
   const hidden=id=>!by(id)||by(id).hidden;
   const q=s=>document.querySelector(s);
-  const gated=document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
+  // CSS transitions can start a frame later on a busy renderer. Never
+  // transfer coordinates from a sheet that is still sliding in.
+  let moving=false;
+  if(stage.classList.contains('in-chat')&&glass.dataset.page==='chat'){
+   const sheet=by(glass.classList.contains('thread')?'room':'inbox');
+   moving=Math.abs(frame(sheet).left-frame(glass).left)>.45||Number(style(sheet).opacity)<.995;
+   if(moving)setTimeout(schedule,48)
+  }
+  const gated=moving||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
    !hidden('menu')||!hidden('picture')||!hidden('chatInfo')||!hidden('notice')||!hidden('gcLayer');
   if(!gated&&performance.now()>=settling){
    if(!hidden('floatLayer')&&!floatLayer.hasAttribute('data-motion')){
@@ -209,10 +218,18 @@ function geniePanels(host){
     }
    }
   }
+  // Keep the previous renderer for the entire thread until all of the
+  // local artwork is decoded. Do not expose half of a conversation.
+  if(layers.some(l=>l.kind==='draft')&&!layers.some(l=>l.kind==='history')&&
+     !by('history').querySelector('audio,canvas,.notePlayer,.voiceBubble,[data-jump]')&&
+     by('history').querySelector('img[src^="data:"]')&&[...images.values()].some(x=>x===null)){
+    layers.length=0;nodes.clear();next.clear()
+  }
   if(!layers.length&&!targets.size)return;
   const raw=JSON.stringify({rev:++version,layers});
+  expose(next);
   if(raw.length>768000||host.show(raw)===false){fallback();return}
-  targets=nodes;expose(next)
+  targets=nodes
  }
  function input(key,value,rev,start,end,commit=false){
   const e=targets.get(key);
