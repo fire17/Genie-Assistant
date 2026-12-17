@@ -30,9 +30,16 @@ const hf=read('src/chat/handsfree.js');
 const link=hf.slice(hf.indexOf('function link(s)'),hf.indexOf('async function toggle('))
  .replace("new WebSocket('ws://'+location.host+'/session')","deviceSocket(s)");
 patch("function link(){stop('local')}",link);
-patch(/async function toggle\(kind,[\s\S]*?^ \}/m,read('android/app/turns.js')+'\n'+read('android/app/voice.js'));
+const protocol=require('./protocol.cjs');
+patch('  playPCM(s,Uint8Array.from(atob(m.audio)', '  if(!m.native)playPCM(s,Uint8Array.from(atob(m.audio)');
+patch('Math.max(0,(s.until-s.ctx.currentTime)*1000+65)', 'Math.max(0,s.direct?(m.remainingMs||0)+65:(s.until-s.ctx.currentTime)*1000+65)');
+patch(/async function toggle\(kind,[\s\S]*?^ \}/m,protocol+'\n'+read('android/app/voice.js'));
 patch("function enableDictation(){phoneToast('הכתבה חיה זמינה בגרסה המחוברת למחשב')}",
- read('src/chat/daily.js').match(/^function enableDictation\(\)\{[\s\S]*?^\}/m)[0]);
+ read('src/chat/daily.js').match(/^function enableDictation\(\)\{[\s\S]*?^\}/m)[0]
+ .replace(' if(testing||voiceNote)', ` if(!deviceLinked&&!GenieHost.paired()){
+  phoneToast('לכתיבה חכמה יש לחבר את הטלפון דרך Genie Link בהגדרות. הטיוטה נשמרה.');return
+ }
+ if(testing||voiceNote)`));
 patch('})();\n</script>','\n'+read('android/app/pair.js')+'\n'+read('android/app/overlay.js')+'\n'+read('android/app/viewport.js')+'\n'+read('android/app/home.js')+'\n})();\n</script>');
 new Function(html.split('<script>')[1].split('</script>')[0]);
 fs.writeFileSync(process.argv[2],html);

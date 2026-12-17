@@ -585,10 +585,10 @@
             {
               "id": "R058",
               "request": "Treat listening for writing as one high-level ability across chat and, later, any editable app. Keep the editor separate from voice notes, calling and phone commands.",
-              "progress": 70,
+              "progress": 80,
               "quality": "test",
               "priority": 1,
-              "note": "Genie Compose has a chat editor and a separate voice-note flow. Other editable apps remain future work."
+              "note": "Smart Dictation in a paired Android chat now uses the shared Composer editor. Voice notes and normal phone tools are separate. Writing into arbitrary third-party phone apps remains future work."
             },
             {
               "id": "R059",
@@ -1457,10 +1457,10 @@
             {
               "id": "R146",
               "request": "Prevent the assistant from hearing its own speaker at normal volume and starting or interrupting a turn on its own.",
-              "progress": 95,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 0,
-              "note": "Build 17 uses communication audio, Android echo cancellation where available and a local playback-reference filter. Android 14 run 50002217518 passed native capture, playback and cutoff. Delayed copies and reflections of the demo voice fell by at least 45 dB in the echo-only simulation. Physical speaker verification remains open."
+              "note": "The owner confirmed working speaker echo cancellation on the physical phone with build 17. Native capture, playback and cutoff passed in Android 14 run 50002217518. Build 18 keeps the same audio path for draft readback."
             },
             {
               "id": "R147",
@@ -1469,6 +1469,14 @@
               "quality": "test",
               "priority": 0,
               "note": "The microphone stays live during output. Run 50002218335 verified the paired bridge with simultaneous meters, cancellation, a new turn and overlapping demo voices. The Android 14 audio probe confirmed playback stopped while capture continued. Test a spoken interruption at normal volume on the physical phone."
+            },
+            {
+              "id": "R148",
+              "request": "Start Smart Dictation inside a paired Android conversation from the chat menu or a voice handoff. Stream, revise and read the draft, preserve manual changes and finish without sending.",
+              "priority": 0,
+              "quality": "test",
+              "progress": 100,
+              "note": "Build 18 restores the missing editor connection. Packaged UI tests passed the former timeout, marked previews, readback, a typing race, Finish and restart. Four live synthetic APIPlan cases passed through the Android turn adapter in Hebrew and English. An end-to-end check with the physical phone is pending."
             }
           ]
         }

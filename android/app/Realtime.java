@@ -16,7 +16,9 @@ final class Realtime extends WebSocketListener {
     private volatile boolean stopped,ready;
     private volatile WebSocket socket;
     private JSONObject session;
-    private boolean model;
+    private boolean model,writing,readingStarted;
+    private String readTag="",readResponse="";
+    private volatile boolean finishing;
     private final DuplexAudio audio;
     // A rapid close/reopen must not release the new call's communication route.
     private static final Object AUDIO_OWNER=new Object();
@@ -53,7 +55,7 @@ final class Realtime extends WebSocketListener {
         try{ws.send(new JSONObject().put("type","session.update").put("session",session).toString());}
         catch(Exception e){fail("configuration");}
     }
-    @Override public void onMessage(WebSocket ws,String raw){
+    @Override public synchronized void onMessage(WebSocket ws,String raw){
         if(stopped)return;
         try {
             JSONObject evt=new JSONObject(raw);
@@ -72,24 +74,87 @@ final class Realtime extends WebSocketListener {
                     new Thread(this::microphone,"GenieMic").start();
                 }
             }else if(type.equals("error")){
-                String code=evt.getJSONObject("error").optString("code");
-                if(!"response_cancel_not_active".equals(code))fail("service");
-            }else if(ready){
-                if(type.equals("input_audio_buffer.speech_started"))audio.cut();
-                if(type.equals("response.output_audio.delta")||type.equals("response.audio.delta")){
-                    if(!audio.enqueue(Base64.decode(evt.getString("delta"),Base64.DEFAULT)))fail("audio");
-                }
-                else if(type.equals("response.created")||type.equals("response.done")||type.startsWith("input_audio_buffer."))
+                JSONObject error=evt.getJSONObject("error");
+                String code=error.optString("code"),id=error.optString("event_id");
+                if(writing&&(id.startsWith("transcriber_")||id.startsWith("writer_")||id.startsWith("read_"))){
                     ui.accept("realtime",raw);
+                }else if(!"response_cancel_not_active".equals(code))fail("service");
+            }else if(ready){
+                if(type.equals("input_audio_buffer.speech_started"))silence();
+                if(type.equals("response.output_audio.delta")||type.equals("response.audio.delta")){
+                    // A cancelled response may still be in flight. During writing
+                    // the only audible response is a specifically requested read.
+                    if(writing&&(readResponse.isEmpty()||!readResponse.equals(evt.optString("response_id"))))return;
+                    if(!audio.enqueue(Base64.decode(evt.getString("delta"),Base64.DEFAULT))){fail("audio");return;}
+                    if(writing&&!readingStarted){
+                        readingStarted=true;
+                        ui.accept("realtime",new JSONObject().put("type","read.started").put("tag",readTag).toString());
+                    }
+                }else if(type.equals("response.created")||type.equals("response.done")){
+                    JSONObject response=evt.getJSONObject("response");
+                    JSONObject meta=response.optJSONObject("metadata");
+                    if(writing&&meta!=null&&meta.has("readback")){
+                        if(readTag.isEmpty()||!readTag.equals(meta.optString("readback")))return;
+                        if(type.equals("response.created"))readResponse=response.getString("id");
+                        else {readResponse="";raw=evt.put("remainingMs",audio.remainingMs()).toString();}
+                    }
+                    ui.accept("realtime",raw);
+                }else if(type.startsWith("input_audio_buffer.")||
+                        (writing&&type.startsWith("conversation.item.input_audio_transcription."))){
+                    ui.accept("realtime",raw);
+                }
             }
         }catch(Exception e){fail("configuration");}
     }
-    void control(String text){
-        if(!ready||stopped||text.length()>12000)return;
+    private void silence(){
+        readResponse=readTag="";readingStarted=false;audio.cut();
+    }
+    // Only change transcription. Preserve the provisioned model, VAD,
+    // credentials and voice settings. No phone tools are available to edits.
+    private void configureWriter(JSONObject request)throws Exception{
+        JSONObject source=request.getJSONObject("session").getJSONObject("audio")
+            .getJSONObject("input").getJSONObject("transcription");
+        String name=source.getString("model"),lang=source.optString("language");
+        boolean stream=name.equals("gpt-realtime-whisper");
+        if(!stream&&!name.equals("gpt-4o-transcribe"))return;
+        JSONObject transcription=new JSONObject().put("model",name);
+        if(stream)transcription.put("delay","minimal");
+        if(lang.equals("he")||lang.equals("en"))transcription.put("language",lang);
+        JSONObject input=new JSONObject(session.getJSONObject("audio").getJSONObject("input").toString());
+        input.put("transcription",transcription);
+        JSONObject update=new JSONObject().put("type","realtime")
+            .put("audio",new JSONObject().put("input",input));
+        if(!writing){writing=true;silence();}
+        socket.send(new JSONObject().put("type","session.update").put("event_id",request.getString("event_id"))
+            .put("session",update).toString());
+    }
+    synchronized void control(String text){
+        if(!ready||stopped||text.length()>160000)return;
         try{
             JSONObject msg=new JSONObject(text);
             String type=msg.getString("type");
-            if(type.equals("response.create"))audio.arm();
+            if(type.equals("session.update")&&msg.optString("event_id").startsWith("transcriber_")){
+                configureWriter(msg);return;
+            }
+            if(type.equals("finish_writing")&&writing){finishing=true;silence();return;}
+            if(type.equals("stop_reading")&&writing){
+                if(readTag.equals(msg.optString("tag")))silence();
+                return;
+            }
+            if(type.equals("response.create")){
+                JSONObject r=msg.getJSONObject("response");
+                if(writing){
+                    if(!"none".equals(r.optString("conversation")))return;
+                    JSONObject meta=r.getJSONObject("metadata");
+                    String tag=msg.getString("event_id");
+                    if(tag.startsWith("read_")&&tag.equals(meta.optString("readback"))){
+                        if(finishing||r.getJSONArray("tools").length()!=0||!"none".equals(r.optString("tool_choice")))return;
+                        readTag=tag;readResponse="";readingStarted=false;audio.arm();
+                    }else if(!tag.startsWith("writer_")||!tag.equals(meta.optString("writer"))||
+                        r.getJSONArray("tools").length()!=1||
+                        !"revise_draft".equals(r.getJSONArray("tools").getJSONObject(0).optString("name")))return;
+                }else audio.arm();
+            }
             if(type.equals("response.create")||type.equals("response.cancel")||
                 (type.equals("conversation.item.create")&&msg.getJSONObject("item").getString("type").equals("function_call_output")))
                 socket.send(text);
@@ -104,10 +169,17 @@ final class Realtime extends WebSocketListener {
                 short[] pcm=new short[EchoFilter.FRAME];
                 byte[] frame=new byte[2*pcm.length];
                 int tick=0;double speaker=0;
+                int silenceLeft=EchoFilter.RATE*8/10;
                 while(!stopped){
                     int n=path.read(pcm);
                     if(stopped)return;
                     if(n<=0){fail("mic");return;}
+                    // Drain the last phrase through server VAD. Never send speech
+                    // captured after Finish, including during the final edit.
+                    if(finishing){
+                        if(silenceLeft<=0)continue;
+                        java.util.Arrays.fill(pcm,(short)0);silenceLeft-=n;
+                    }
                     double power=0;
                     for(int i=0;i<n;i++){
                         int sample=pcm[i];power+=sample*sample;

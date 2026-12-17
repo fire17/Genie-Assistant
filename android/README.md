@@ -27,6 +27,12 @@ Paired calls use a native microphone and speaker in Android communication mode. 
 
 The device lab checks the native audio path with a test tone before pairing, samples the line during dismissal and compares the two tap routes. Synthetic delayed copies and simultaneous speech are covered separately. For an acoustic check, disconnect headphones, use ordinary speaker volume, ask for a long answer, listen silently and then interrupt partway through the next answer. Expect one reply in the quiet case and a prompt switch to the new request in the second case. Repeat after a quick close and reopen.
 
+### Smart Dictation in chat
+
+With a paired phone, open a conversation and use **⋮ → כתיבה קולית חכמה**. You can also ask Genie to write a message to a contact during a live call. Start speaking when the panel shows **מקשיבה**. Try “ניפגש בשש, בעצם בשבע, ותוסיפי לב” and then “תקריאי לי את המשפט האחרון”. Tap **סיום** to review. Sending requires a separate tap.
+
+The phone passes the original audio turn and the current draft to the shared Composer editor. Partial captions appear in the preview. Only a completed, validated edit can replace the draft. Manual typing wins over a late edit. The editor has no phone tools. Readback uses Android’s existing speaker path and stops on interruption. A phone paired before this update can keep its existing link.
+
 ## Automatic reconnection
 
 The invitation establishes a temporary Iroh channel. The computer verifies a challenge encrypted to the phone's Android Keystore key. After approval it seals an APIPlan app credential, session configuration and independent long-lived link identity to the phone. The APK contains no APIPlan key. Direct Realtime 2.1 works independently of the computer. Direct calls use the native microphone, TLS WebSocket, shared phone actions and local playback. They do not use the desktop transcript archive or Compose editor.

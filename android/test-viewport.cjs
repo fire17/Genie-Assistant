@@ -23,6 +23,7 @@ async function check(browser,html,width,height,keyboard,native=false){
  });
  await p.goto(url);
  const event=(type,data='')=>p.evaluate(a=>window.deviceEvent(...a),[type,data]);
+ if(native==='writer')return checkWriting(p,event,errors);
  if(native){
   await checkNative(p,event,errors);
   return
@@ -156,6 +157,77 @@ async function checkNative(p,event,errors){
  await p.close()
 }
 
+// Start inside a live call exactly as the paired phone does. The old Android
+// adapter silently ignored 'screen' and disconnected this panel after 3.4s.
+async function checkWriting(p,event,errors){
+ await p.evaluate(()=>{
+  window.outbound=[];window.sessions=[];
+  Object.assign(GenieHost,{
+   paired:()=>true,control:m=>outbound.push(JSON.parse(m)),
+   realtime:enabled=>sessions.push(enabled)
+  });
+  window.deviceInsets(390,903,32,24,0,0,0,735)
+ });
+ const app=m=>event('J',JSON.stringify(m)),rt=m=>event('realtime',JSON.stringify(m));
+ await event('assist','0.83');await app({type:'ready'});
+ await app({type:'open_messages'});
+ await p.locator('#contacts .contact').first().click();
+ await p.click('#roomMore');
+ await p.getByRole('button',{name:'כתיבה קולית חכמה',exact:true}).click();
+ await p.waitForFunction(()=>document.getElementById('dictTitle').textContent==='מקשיבה');
+ await p.waitForTimeout(3600);
+ assert.equal(await p.textContent('#dictTitle'),'מקשיבה');
+ assert.deepEqual(await p.evaluate(()=>sessions),[true]);
+ assert.equal(await p.evaluate(()=>outbound[0].session.audio.input.transcription.model),'gpt-realtime-whisper');
+ async function utterance(item_id,text){
+  await rt({type:'input_audio_buffer.speech_started',item_id});
+  await rt({type:'conversation.item.input_audio_transcription.delta',item_id,delta:text});
+  assert.equal(await p.textContent('#draftStream'),text);
+  await rt({type:'input_audio_buffer.speech_stopped',item_id});
+  await rt({type:'input_audio_buffer.committed',item_id});
+  const r=await p.evaluate(()=>outbound.at(-1).response);
+  assert.equal(r.conversation,'none');
+  assert.deepEqual(r.tools.map(tool=>tool.name),['revise_draft']);
+  assert.equal(r.input[1].id,item_id);
+  return r.metadata
+ }
+ const edit=(metadata,text)=>rt({type:'response.done',response:{metadata,status:'completed',output:[
+  {type:'function_call',status:'completed',name:'revise_draft',arguments:JSON.stringify({action:'write',text})}
+ ]}});
+ const meta=await utterance('a','ניפגש בשש בעצם בשבע ותוסיפי לב');
+ assert.equal(await p.inputValue('#draft'),'');
+ assert(await p.locator('#draftStream mark').count()>0);
+ await edit(meta,'ניפגש בשבע ❤️');
+ assert.equal(await p.inputValue('#draft'),'ניפגש בשבע ❤️');
+ await p.click('#dictRead');
+ const read=await p.evaluate(()=>outbound.at(-1).response);
+ assert.deepEqual(read.tools,[]);
+ await rt({type:'response.created',response:{id:'reader',metadata:read.metadata}});
+ await rt({type:'read.started',tag:read.metadata.readback});
+ assert.equal(await p.textContent('#dictTitle'),'מקריאה');
+ await rt({type:'response.done',remainingMs:200,response:{status:'completed',metadata:read.metadata}});
+ await p.waitForFunction(()=>document.getElementById('dictTitle').textContent==='מקשיבה');
+ const late=await utterance('b','הוסיפי עוד לב');
+ await p.fill('#draft','שינוי ידני');
+ await edit(late,'Late reply');
+ assert.equal(await p.inputValue('#draft'),'שינוי ידני');
+ await p.click('#dictButton');
+ await p.waitForFunction(()=>sessions.length===2);
+ assert.equal(await p.inputValue('#draft'),'שינוי ידני');
+ await p.click('#dictButton');await app({type:'ready'});
+ await p.waitForFunction(()=>document.getElementById('dictTitle').textContent==='מקשיבה');
+ assert.deepEqual(await p.evaluate(()=>sessions),[true,false,true]);
+ const last=await utterance('last','תוסיפי לב');
+ await p.click('#dictButton');
+ assert.equal(await p.evaluate(()=>outbound.at(-1).type),'finish_writing');
+ await edit(last,'שינוי ידני ❤️');
+ await p.waitForFunction(()=>sessions.length===4);
+ assert.equal(await p.inputValue('#draft'),'שינוי ידני ❤️');
+ assert.deepEqual(errors,[]);
+ console.log('Passed paired Smart Dictation start, live highlights, edit, readback, manual conflict, finish and restart');
+ await p.close()
+}
+
 (async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-viewport-'));
  const file=path.join(dir,'index.html');
@@ -164,7 +236,7 @@ async function checkNative(p,event,errors){
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
   const html=fs.readFileSync(file,'utf8');
   browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--mute-audio']});
-  await check(browser,html,411,914,0,true);
+  await Promise.all([check(browser,html,390,903,0,'writer'),check(browser,html,411,914,0,true)]);
   await Promise.all([[390,903,292],[360,760,325],[412,915,372]].map(args=>check(browser,html,...args)))
  }finally{
   await browser?.close();fs.rmSync(dir,{recursive:true,force:true})

@@ -22,7 +22,8 @@ final class DuplexAudio implements AutoCloseable {
     private volatile float volume;
     private float applied=-1;
     private int offset,queued;
-    private long head;
+    private volatile long head;
+    private long written;
     double speakerLevel;
 
     DuplexAudio(Context context,float gain){
@@ -83,6 +84,11 @@ final class DuplexAudio implements AutoCloseable {
         if(input.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IllegalStateException();
     }
 
+    // Include both unsubmitted PCM and the samples still in AudioTrack.
+    synchronized long remainingMs(){
+        long samples=queued+(flushing?0:Math.max(0,written-head));
+        return samples*1000/RATE;
+    }
     synchronized void arm(){discard=false;}
     synchronized boolean enqueue(byte[] data){
         if(closed||discard)return true;
@@ -101,7 +107,7 @@ final class DuplexAudio implements AutoCloseable {
         if(flushing){
             output.pause();
             echo.flush(Integer.toUnsignedLong(output.getPlaybackHeadPosition()));
-            output.flush();head=0;output.play();flushing=false;
+            output.flush();written=head=0;output.play();flushing=false;
         }
         if(applied!=volume){applied=volume;output.setVolume(applied);}
         while(!pending.isEmpty()){
@@ -110,7 +116,7 @@ final class DuplexAudio implements AutoCloseable {
             if(sent<0)throw new IllegalStateException();
             if(sent==0)break;
             echo.write(chunk,offset,sent);
-            offset+=sent;queued-=sent;
+            offset+=sent;queued-=sent;written+=sent;
             if(offset==chunk.length){pending.remove();offset=0;}
         }
     }

@@ -1,9 +1,10 @@
 // Only a new, committed microphone turn can authorize a single phone action.
 // Responses after tool results are spoken acknowledgements with tools disabled.
 function deviceTurns(control,notify,interrupt){
+ const writer=deviceWriter(control,notify);
  let turn=0,active=false,waiting=null,speaking=false,pending=0,authorized=false,discard=false;
  function request(){
-  if(active||speaking||waiting||!pending)return;
+  if(writer.active||active||speaking||waiting||!pending)return;
   authorized=pending===1;pending=0;active=true;discard=false;
   control({type:'response.create',response:{tool_choice:authorized?'auto':'none'}})
  }
@@ -11,13 +12,24 @@ function deviceTurns(control,notify,interrupt){
   control({type:'conversation.item.create',item:{type:'function_call_output',call_id:id,output:JSON.stringify(result)}})
  }
  function reply(msg){
-  if(msg.type!=='phone_result'||!waiting||waiting.id!==msg.id)return;
+  if(msg.type!=='phone_result'){
+   if(msg.type==='screen'&&msg.writer&&!writer.active){
+    pending=0;authorized=false;discard=true;
+    if(active)control({type:'response.cancel'})
+   }
+   return writer.reply(msg)
+  }
+  if(!waiting||waiting.id!==msg.id)return;
   clearTimeout(waiting.timer);waiting=null;
   output(msg.id,msg.result);
   if(!pending)pending=2;
   request()
  }
  function event(e){
+  if(writer.active){
+   if(e.type==='input_audio_buffer.speech_started')interrupt();
+   return writer.event(e)
+  }
   if(e.type==='input_audio_buffer.speech_started'){
    speaking=true;authorized=false;pending=0;discard=true;interrupt();
    if(active)control({type:'response.cancel'});
@@ -46,5 +58,5 @@ function deviceTurns(control,notify,interrupt){
    request()
   }
  }
- return {event,reply,audible:()=>!discard,close(){clearTimeout(waiting?.timer);waiting=null}}
+ return {event,reply,audible:()=>!discard,close(){writer.close();clearTimeout(waiting?.timer);waiting=null}}
 }

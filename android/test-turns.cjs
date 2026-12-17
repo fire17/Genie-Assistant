@@ -1,5 +1,5 @@
 const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs');
-const turns=new Function(fs.readFileSync(__dirname+'/app/turns.js','utf8')+';return deviceTurns')();
+const turns=new Function(require('./protocol.cjs')+';return deviceTurns')();
 const call={type:'function_call',name:'phone_action',call_id:'requested',status:'completed',arguments:JSON.stringify({kind:'timer',text:'Set a timer for three minutes.',seconds:180})};
 const response=(...output)=>({type:'response.done',response:{status:'completed',output}});
 function setup(){
@@ -70,4 +70,67 @@ test('Android callback leaves navigation to the launcher and shares the direct w
  const direct=source('DirectWindow.java');
  assert.equal(direct.match(/fromTap\?/g).length,1);
  assert.match(direct,/params.setTitle\(fromTap\?/);
+});
+
+const compose={type:'screen',dictate:'draft-1',writer:true,streaming:true,language:'he'};
+test('a spoken handoff starts writing without a second assistant reply',()=>{
+ const {session,wire,phone,commit,actions}=setup();
+ commit('open');
+ session.event(response({...call,arguments:JSON.stringify({kind:'message',recipient:'maya',text:'Write to Maya'})}));
+ session.reply(compose);
+ session.reply({type:'phone_result',id:call.call_id,result:{status:'draft'}});
+ session.reply(compose);
+ assert.equal(wire.filter(e=>e.type==='response.create').length,1);
+ assert.equal(phone.filter(e=>e.type==='writer_ready').length,1);
+ assert.equal(wire.find(e=>e.type==='session.update').session.audio.input.transcription.language,'he');
+ commit('body');commit('body');
+ assert.equal(phone.filter(e=>e.type==='writing_turn').length,1);
+ session.event(response(call));
+ assert.equal(actions().length,1);
+ session.close()
+});
+test('only a committed item in the current draft can authorize one isolated edit',()=>{
+ const {session,wire,phone,commit,actions}=setup();
+ session.reply(compose);
+ const edit={type:'edit',item:'first',key:compose.dictate,draft:'Start a timer.'};
+ session.reply(edit);commit(edit.item);
+ session.reply({...edit,key:'other'});
+ assert.equal(wire.length,1);
+ session.reply(edit);session.reply(edit);
+ assert.equal(wire.length,2);
+ const {metadata,conversation,input,tools}=wire.at(-1).response;
+ assert.equal(conversation,'none');
+ assert.deepEqual(input[1],{type:'item_reference',id:'first'});
+ assert.deepEqual(tools.map(t=>t.name),['revise_draft']);
+ const invalid=response(call);
+ invalid.response.metadata=metadata;session.event(invalid);
+ assert.equal(phone.at(-1).action,'failed');
+ assert.equal(actions().length,0);
+ commit('second');session.reply({...edit,item:'second'});
+ const stale=response({type:'function_call',status:'completed',name:'revise_draft',arguments:'{"action":"write","text":"old"}'});
+ stale.response.metadata=wire.at(-1).response.metadata;
+ session.reply({...compose,dictate:'new-draft'});
+ session.event(stale);
+ assert.equal(phone.at(-1).type,'writer_ready');
+ assert.equal(phone.at(-1).key,'new-draft');
+ assert.equal(phone.filter(e=>e.type==='written').length,1);
+ session.close()
+});
+test('streaming failure falls back to editing with the original audio, and interrupted reads cannot resume',()=>{
+ const {session,wire,phone,commit}=setup();
+ session.reply(compose);
+ session.event({type:'error',error:{event_id:wire.at(-1).event_id}});
+ assert.equal(phone.at(-1).type,'stream_unavailable');
+ assert.equal(wire.at(-1).session.audio.input.transcription.model,'gpt-4o-transcribe');
+ session.reply({type:'read_draft',key:compose.dictate,id:'reading',text:'hello'});
+ const metadata=wire.at(-1).response.metadata;
+ session.event({type:'response.created',response:{metadata,id:'r'}});
+ session.event({type:'input_audio_buffer.speech_started',item_id:'interrupt'});
+ assert.equal(wire.at(-1).response_id,'r');
+ session.event({type:'read.started',tag:metadata.readback});
+ assert(!phone.some(e=>e.type==='read_audio'));
+ commit('interrupt');
+ session.reply({type:'edit',item:'interrupt',draft:'hello',key:compose.dictate});
+ assert.equal(wire.at(-1).response.input[1].id,'interrupt');
+ session.close()
 });
