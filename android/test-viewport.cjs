@@ -255,6 +255,7 @@ async function standaloneChat(browser,html){
  await page.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
  await page.addInitScript(()=>{
   window.GenieHost={
+   pinChat(manual){window.pin=manual},showTool(id,data){window.forwarded=JSON.parse(data);deviceEvent('toolResult',id+'\n{"status":"shown"}')},
    chatTask:()=>true,leaveChatTask:()=>window.exited=true,overlay:()=>false,selected:()=>false,paired:()=>false,
    overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
    linkHealth(){},shareHealth(){},send(){},listen(){window.started=true},realtime(){window.started=true}
@@ -263,8 +264,19 @@ async function standaloneChat(browser,html){
  try{
   await page.goto('https://appassets.androidplatform.net/index.html');
   await page.evaluate(()=>deviceInsets(390,900,32,24,0));
+  await page.waitForFunction(()=>window.pin===false);
+  await page.locator('#inboxMore').click();
+  await page.getByText('הוספת Genie Chat למסך הבית',{exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.pin),true);
+  await page.locator('#inboxMore').click();
+  await page.getByText('הגדרות ג׳יני',{exact:true}).filter({visible:true}).first().click();
+  assert.equal(await page.evaluate(()=>window.forwarded.args.kind),'settings');
+  assert(await page.locator('#floatLayer').isHidden());
   await page.locator('#stage.in-chat #contacts .contact').first().click();
   await page.locator('#draft').fill('Local draft');
+  await page.evaluate(()=>{deviceEvent('chatCover','1');deviceEvent('home');deviceEvent('chatCover','0')});
+  assert.equal(await page.locator('#draft').inputValue(),'Local draft');
+  assert(await page.locator('#room').isVisible());
   await page.evaluate(()=>deviceBack());
   await page.locator('#inbox .contact').first().waitFor();
   await page.evaluate(()=>deviceBack());

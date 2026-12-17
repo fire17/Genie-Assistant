@@ -19,7 +19,15 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     // a 142dp surface at y=0 can expose its last frame in the status bar.
     private WindowManager.LayoutParams strip;
     private boolean mounted,requested,showLine=true;
-    private float panelY=-1;
+    private float panelY=-1,chatY=-1;
+    void chatAnchor(float y){
+        if(done||closing||strip==null||!Float.isFinite(y)||y>1)return;
+        chatY=y;
+        if(!panel&&strip.height>0&&nativeLine.isAttachedToWindow()){
+            int next=stripTop(strip.height);
+            if(strip.y!=next){strip.y=next;manager.updateViewLayout(nativeLine,strip);}
+        }
+    }
     @Override public NativeLine strip(){return nativeLine;}
     @Override public void displayLine(boolean visible){
         if(nativeLine==null||done||closing||cancelling||showLine==visible)return;
@@ -138,7 +146,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
             strip.height=h;
             if(panel)strip.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
             else strip.flags&=~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-            strip.y=panel&&panelY>=0?stripTop(h):y;
+            strip.y=panel&&panelY>=0||chatY>=0?stripTop(h):y;
             if(nativeLine.isAttachedToWindow())manager.updateViewLayout(nativeLine,strip);
             params.alpha=panel?1:0;
             if(panel)params.flags&=~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -171,7 +179,9 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         return true;
     }
     private int stripTop(int h){
-        return Math.max(0,Math.min(available-h,Math.round(panelY*available)-h/2));
+        int anchor=panel&&panelY>=0?Math.round(panelY*available):chatY>=0?
+            Math.round(chatY*available):new DeviceViewport.DisplayFrame(manager).anchor(center);
+        return Math.max(0,Math.min(available-h,anchor-h/2));
     }
     @Override public void region(float top,float bottom,boolean full){
         if(done||closing||!Float.isFinite(top)||!Float.isFinite(bottom))return;

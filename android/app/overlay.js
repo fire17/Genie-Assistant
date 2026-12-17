@@ -147,3 +147,41 @@ if(inAssistant){
   })
  }
 }
+
+// Chat never hosts a utility view. Deliver the normalized request to a
+// temporary assistant window and carry the actual result back to this call.
+const chatToolRequests=new Map();
+let nextChatTool=0;
+function sendChatTool(args){
+ const id=++nextChatTool;
+ const unavailable={status:'cancelled',summary:'החלון נסגר או אינו זמין.'};
+ return new Promise(resolve=>{
+  const finish=result=>{
+   clearTimeout(timer);chatToolRequests.delete(id);resolve(result||unavailable)
+  };
+  const timer=setTimeout(()=>finish(null),14500);
+  chatToolRequests.set(id,finish);
+  try{
+   if(!GenieHost.showTool)return finish(null);
+   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+   GenieHost.showTool(id,JSON.stringify({id,args}))
+  }catch{finish(null)}
+ })
+}
+function resolveChatTool(data){
+ if(!inChatTask)return;
+ const i=data.indexOf('\n'),id=Number(data.slice(0,i));
+ const finish=chatToolRequests.get(id);
+ if(finish)try{finish(JSON.parse(data.slice(i+1)))}catch{finish(null)}
+}
+async function receiveChatTool(data){
+ if(!inAssistant||call)return;
+ const {id,args}=JSON.parse(data);
+ if(!Number.isSafeInteger(id)||!Object.hasOwn(dailyLabels,args?.kind)||args.kind==='message')return;
+ overlayRunning=true;overlayRect='';
+ showDevice('ready');
+ let result;
+ try{result=await runQuick(args)}catch{result={status:'error',summary:'לא ניתן לפתוח את הפעולה.'}}
+ GenieHost.toolResult(id,JSON.stringify(result||null));
+ syncOverlay()
+}

@@ -55,7 +55,22 @@ final class GenieSurface extends ContextWrapper {
     private SpeechRecognizer recognizer;
     // One emulator-only port follows the surface actually in front of the user.
     private static LabPort lab;
-    private static GenieSurface front;
+    private static GenieSurface front,chatVisible;
+    private ToolWindow tools;
+    static void chatCovered(boolean covered){
+        if(chatVisible!=null)chatVisible.dispatch("chatCover",covered?"1":"0");
+    }
+    void toolsClosed(ToolWindow window){
+        if(tools!=window)return;
+        tools=null;
+        if(foreground){
+            if(front==null)front=this;
+            dispatch("clockResume","");
+        }
+    }
+    void toolResult(int id,String result){
+        if(foreground)dispatch("toolResult",id+"\n"+(result==null?"null":result));
+    }
     static boolean clockTick(){
         if(front==null||!front.foreground||!front.loaded)return false;
         front.dispatch("clockTick","");return true;
@@ -161,7 +176,9 @@ final class GenieSurface extends ContextWrapper {
         viewport.ready();
         dispatch("clockResume","");
         if(lab!=null)dispatch(linked?"L":"D","");
+        if(overlay instanceof ToolWindow){((ToolWindow)overlay).ready();return;}
         if(overlay==null){
+            if(this==chatVisible)chatCovered(Assistant.overlayActive());
             dispatch("resume","");
             if(retryMic){retryMic=false;dispatch("permission","yes");}
         }else{
@@ -182,7 +199,7 @@ final class GenieSurface extends ContextWrapper {
         if(loaded)web.evaluateJavascript("window.prepareOverlayHome?.()",null);
         foreground=false;
         endLive();
-        if(front==this)front=null;
+        if(front==this)front=chatVisible==this?null:chatVisible;
         if(recognizer!=null){recognizer.destroy();recognizer=null;}
     }
     void finishHome(){
@@ -196,6 +213,7 @@ final class GenieSurface extends ContextWrapper {
     void resume(){
         if(foreground||destroyed)return;
         front=this;
+        if(getBaseContext() instanceof GenieChat)chatVisible=this;
         foreground=true;web.onResume();
         if(loaded)ready();
     }
@@ -203,7 +221,9 @@ final class GenieSurface extends ContextWrapper {
         if(!foreground)return;
         viewport.stop();
         foreground=false;endLive();
-        if(front==this)front=null;
+        if(chatVisible==this){chatVisible=null;Assistant.chatAnchor(-1);}
+        if(tools!=null)tools.dismiss();
+        if(front==this)front=chatVisible==this?null:chatVisible;
         if(loaded&&!requesting)dispatch("pause","");
         if(recognizer!=null){recognizer.destroy();recognizer=null;}
         web.onPause();
@@ -304,6 +324,44 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void preset(String values,float gain){
             if(values==null||values.length()>512||!Float.isFinite(gain)||gain<0||gain>1)return;
             getSharedPreferences("magic.line",0).edit().putString("preset",values).putFloat("gain",gain).apply();
+        }
+        @JavascriptInterface public void chatAnchor(float center){
+            if(chatTask())runOnUiThread(()->{if(foreground&&center>=0)Assistant.chatAnchor(center);});
+        }
+        @JavascriptInterface public void pinChat(boolean manual){
+            if(overlay==null&&getBaseContext() instanceof Genie)runOnUiThread(()->{
+                if(foreground&&tools==null&&(manual||!Assistant.overlayActive()))
+                    ChatShortcut.request((Genie)getBaseContext(),manual);
+            });
+        }
+        @JavascriptInterface public void openChat(){
+            runOnUiThread(()->{
+                if(!foreground||chatTask())return;
+                try{
+                    launch(ChatShortcut.intent(GenieSurface.this));
+                    if(overlay instanceof ToolWindow)overlay.dismiss();
+                }catch(RuntimeException blocked){dispatch("chatUnavailable","");}
+            });
+        }
+        @JavascriptInterface public void showTool(int id,String input){
+            if(!chatTask()||input==null||input.length()>16384||id<1)return;
+            runOnUiThread(()->{
+                if(!foreground)return;
+                try{
+                    if(tools==null){
+                        tools=new ToolWindow((GenieChat)getBaseContext(),GenieSurface.this);
+                        dispatch("clockHold","");
+                    }
+                    tools.showTool(id,input);
+                }catch(RuntimeException unavailable){
+                    if(tools!=null)tools.dismiss();
+                    toolResult(id,null);
+                }
+            });
+        }
+        @JavascriptInterface public void toolResult(int id,String result){
+            if(overlay instanceof ToolWindow&&result!=null&&result.length()<16384)
+                runOnUiThread(()->((ToolWindow)overlay).result(id,result));
         }
         @JavascriptInterface public boolean chatTask(){return getBaseContext() instanceof GenieChat;}
         @JavascriptInterface public void leaveChatTask(){

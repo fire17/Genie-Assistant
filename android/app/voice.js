@@ -35,6 +35,11 @@ async function toggle(kind,origin=195){
 }
 window.deviceEvent=(type,data)=>{
  const s=call;
+ if(type==='tool'){receiveChatTool(data);return}
+ if(type==='toolResult'){resolveChatTool(data);return}
+ if(type==='chatCover'){document.documentElement.toggleAttribute('data-chat-cover',data==='1');return}
+ if(type==='chatUnavailable'){phoneToast('לא ניתן לפתוח את הצ׳אט');return}
+ if(type==='clockHold'){deviceClockEvent('pause');return}
  if(type==='clockTick'||type==='clockResume'||type==='pause')deviceClockEvent(type);
  if(type==='clockTick'||type==='clockResume')return;
  if(type==='lineChanged'){if(devicePage==='line')lineOptions();return}
@@ -42,7 +47,7 @@ window.deviceEvent=(type,data)=>{
  if(type==='pause'){if(inAssistant)endOverlay();else if(s)stop();return}
  if(type==='shareUnavailable'){by('pairStatus').textContent='Sharing is unavailable. Try Copy code.';return}
  if(type==='defaultsUnavailable'){by('deviceCopy').textContent='Open Android Settings → Apps → Default apps → Digital assistant app.';return}
- if(type==='home'){if(s)stop();exitUtilities();closeMessages();return}
+ if(type==='home'){if(s)stop();if(!inChatTask){exitUtilities();closeMessages()}return}
  if(type==='assist'){beginOverlay(data);return}
  if(type==='L'||type==='D'){
    deviceLinked=type==='L';if(s&&s.linked!==deviceLinked)stop();return
@@ -63,7 +68,7 @@ window.deviceEvent=(type,data)=>{
      panels:GenieHost.panelStats?JSON.parse(GenieHost.panelStats()):{},
      viewport:{width:innerWidth,height:innerHeight,typing:!!stage.deviceLayout?.typing,
        clockFace:box('#opalFace[data-kind="alarm"] .opValue'),wheel:box('.awStudio:not([hidden]) .awWheel'),
-       row:box('#contacts .contact'),avatar:box('#who .face'),input:box('#draft'),
+       menu:box('#inboxMore'),row:box('#contacts .contact'),avatar:box('#who .face'),input:box('#draft'),
        record:box('#record'),history:box('#history'),line:box('#stripe')}}));
    return
  }

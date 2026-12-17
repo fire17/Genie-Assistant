@@ -19,10 +19,10 @@ public class Genie extends Activity {
     }
     @Override public void onBackPressed(){surface.back(()->moveTaskToBack(true));}
     @Override protected void onResume(){
-        super.onResume();Assistant.foreground(true);surface.resume();
+        super.onResume();Assistant.foreground(true,this instanceof GenieChat);surface.resume();
     }
     @Override protected void onPause(){
-        surface.pause();Assistant.foreground(false);super.onPause();
+        surface.pause();Assistant.foreground(false,false);super.onPause();
     }
     @Override protected void onDestroy(){surface.destroy();super.onDestroy();}
     @Override public void onRequestPermissionsResult(int code,String[] names,int[] grants){

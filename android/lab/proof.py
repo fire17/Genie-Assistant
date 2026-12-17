@@ -397,12 +397,26 @@ try:
         chat=settled(s,'contacts',ready=lambda v:bool(v.get('row')))
         report['chatShortcut']=bool(chat['panels'].get('contacts') and not chat['active'])
         capture('chat-launcher')
+        shortcuts=adb('dumpsys','shortcut')
+        report['homeShortcut']='genie-chat' in shortcuts and 'GenieChat' in shortcuts
+        print('Genie Chat launcher shortcut present',report['homeShortcut'],flush=True)
+        if not report['homeShortcut']:print('::warning::The launcher did not confirm the chat shortcut')
+        tap_box(chat,'menu')
+        time.sleep(.6)
+        choose(view(),'הגדרות ג׳יני')
+        time.sleep(1.4)
+        target=viewport(s)
+        report['toolWindow']='Genie tools' in adb('dumpsys','window','windows') and not target['panels'].get('contacts') and not target['active']
+        print('Chat tool in separate window',report['toolWindow'],flush=True)
+        capture('chat-tool')
         def tasks():
             return {key:int(n) for key,n in re.findall(re.escape(pkg)+r'/\.(GenieChat|Genie) t(\d+)',adb('dumpsys','activity','activities'))}
         first=tasks()
         launcher('Genie')
         launcher('GenieChat')
         second=tasks()
+        resumed=settled(s,'contacts',ready=lambda v:bool(v.get('row')))
+        report['chatOnly']=bool(resumed['panels'].get('contacts') and not resumed['panels'].get('card') and not resumed['panels'].get('widget') and 'Genie tools' not in adb('dumpsys','window','windows'))
         report['separateTasks']=('GenieChat' in first and first==second and len(set(second.values()))==2)
         print('Launcher tasks',first,second,'slide frames',report['slideFrames'],flush=True)
         send(s,b'D')
@@ -414,4 +428,4 @@ except Exception as err:
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
 assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
-    'separateTasks','chatShortcut','independentLine','homeVoice','homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeWheel','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
+    'separateTasks','chatShortcut','toolWindow','chatOnly','independentLine','homeVoice','homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeWheel','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'

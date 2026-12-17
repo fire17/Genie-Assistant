@@ -17,6 +17,7 @@ public final class Assistant extends VoiceInteractionService {
     private static boolean appVisible,sessionVisible;
     static void session(boolean visible){
         sessionVisible=visible;
+        GenieSurface.chatCovered(visible);
         if(active==null)return;
         if(active.line!=null){
             active.line.animate().cancel();
@@ -143,9 +144,13 @@ public final class Assistant extends VoiceInteractionService {
         c.getSharedPreferences(PREFS,0).edit().putString("mode",value).apply();
         if(active!=null)active.wake();
     }
-    static void foreground(boolean visible){
+    static void chatAnchor(float y){
+        if(active!=null&&active.direct!=null)active.direct.chatAnchor(y);
+    }
+    static boolean overlayActive(){return sessionVisible||active!=null&&active.direct!=null;}
+    static void foreground(boolean visible,boolean chat){
         appVisible=visible;
-        if(visible)closeDirect();
+        if(visible&&!chat)closeDirect();
         if(active!=null)active.wake();
     }
     static boolean usage(Context c){

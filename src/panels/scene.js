@@ -206,7 +206,10 @@ function geniePanels(host){
   let moving=false;
   if(stage.classList.contains('in-chat')&&glass.dataset.page==='chat'){
    const sheet=by(glass.classList.contains('thread')?'room':'inbox');
-   moving=Math.abs(frame(sheet).left-frame(glass).left)>.45||Number(style(sheet).opacity)<.995;
+   // The content can reach final bounds before the background clip opens.
+   // Android text must never float over the launcher during that interval.
+   moving=glass.getAnimations().some(a=>a.transitionProperty==='clip-path'&&(a.pending||a.playState==='running'))||
+    Math.abs(frame(sheet).left-frame(glass).left)>.45||Number(style(sheet).opacity)<.995;
    if(moving)setTimeout(schedule,48)
   }
   const gated=moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||

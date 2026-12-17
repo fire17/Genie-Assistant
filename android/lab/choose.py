@@ -51,4 +51,13 @@ for _ in range(5):
     time.sleep(1)
 capture('optional')
 if not choose(visible(),'skip for now'):raise RuntimeError('Optional link screen did not appear')
+# Accept the system launcher prompt only on this disposable guest.
+time.sleep(1)
+prompt=visible()
+if any('genie chat' in (n.get('text','')+n.get('content-desc','')).lower() for n in prompt):
+    capture('pin')
+    if choose(prompt,'add to home screen','add automatically','add','add to home'):
+        time.sleep(1)
+        shell('am','start','-W','-n',pkg+'/.Genie','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER')
+        time.sleep(1)
 capture('home')

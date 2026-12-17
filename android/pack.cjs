@@ -32,6 +32,18 @@ const backdrop=html.match(/<img id="upper".*?<img id="lower"[^>]+>/)[0];
 patch(backdrop,read('android/app/home.html'));
 patch('<div class="refracted"', '<div class="glassSource" aria-hidden="true">'+
  backdrop.replace(/ id="(upper|lower)"/g,'')+'</div><div class="refracted"');
+// Android alone has a dedicated launcher task. Keep the shared action parser,
+// scheduling logic and widget renderer identical to the other hosts.
+patch(" if(k==='message')return composeTo(args);",` if(k==='messages'&&!inChatTask&&GenieHost.openChat){
+  if(visibleTool)hideUtilities();
+  if(stage.classList.contains('in-chat'))closeMessages();
+  GenieHost.openChat();
+  return {status:'shown',summary:'נפתח Genie Chat'}
+ }
+ if(inChatTask&&Object.hasOwn(dailyLabels,k)&&k!=='message')return sendChatTool(args);
+ if(k==='message')return composeTo(args);`);
+patch(" ['phone','חזרה למסך הבית',closeMessages]",` ...(GenieHost.pinChat?[['phone','הוספת Genie Chat למסך הבית',()=>GenieHost.pinChat(true)]]:[]),
+ ['phone','חזרה למסך הבית',closeMessages]`);
 patch('function closeMessages(){',`function closeMessages(){
  if(inChatTask){GenieHost.leaveChatTask();return}`);
 patch('</head>',`<script type="text/javascript">if(window.GenieHost?.overlay?.())document.documentElement.setAttribute('data-assistant','')</script></head>`);

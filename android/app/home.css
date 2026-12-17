@@ -1,3 +1,5 @@
+html[data-chat-cover] :is(#stripe,#voiceStrip){visibility:hidden!important}
+html[data-chat-task] #stage.in-chat #glass{clip-path:none;transition:none}
 html[data-chat-task] #deviceUI[data-page=ready]{display:none!important}
 body,html,body main {display:block!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden}
 #studio,#editor,#home>.appTarget,#stage .system,#gesture,#stage:after{display:none!important}

@@ -66,7 +66,10 @@ function showDevice(page){
  if(page==='settings'||page==='line')lineOptions();
  if(page==='pair')phonePair();
  if(page==='settings')renderPresence();
- if(ready)deviceStatus();
+ if(ready){
+  deviceStatus();
+  if(!inAssistant)requestAnimationFrame(()=>{if(devicePage==='ready'&&!call)GenieHost.pinChat?.(false)})
+ }
 }
 function roleState(){
  if(devicePage==='welcome'&&askedRole&&GenieHost.selected())showDevice('link');
@@ -126,7 +129,8 @@ by('chooseMore').onclick=()=>{deviceReady();by('appPreferences').click()};
 by('openDefaults').onclick=()=>GenieHost.select(false);
 by('deviceReturn').onclick=()=>window.deviceBack();
 by('quickTalk').onclick=()=>toggle('live');
-by('deviceChat').onclick=()=>by('appChat').click();
+by('deviceChat').onclick=()=>GenieHost.openChat?GenieHost.openChat():by('appChat').click();
+by('pinChat').onclick=()=>GenieHost.pinChat?.(true);
 by('deviceActions').onclick=()=>by('dailyStudio').click();
 window.deviceBack=()=>{
  if(inAssistant)return overlayBack();
@@ -145,5 +149,21 @@ new MutationObserver(deviceStatus).observe(stage,{attributes:true,attributeFilte
 showDevice(devicePage);
 if(inChatTask){
  document.documentElement.setAttribute('data-chat-task','');
+ if(GenieHost.chatAnchor){
+  let ticket=0;
+  const align=()=>{
+   if(ticket||!document.documentElement.hasAttribute('data-chat-cover'))return;
+   ticket=requestAnimationFrame(()=>{
+    ticket=0;
+    const r=line.getBoundingClientRect();
+    if(r.height&&innerHeight)GenieHost.chatAnchor((r.top+r.bottom)/2/innerHeight);
+    if(line.getAnimations().length)align()
+   })
+  };
+  new MutationObserver(align).observe(document.documentElement,{attributes:true,attributeFilter:['data-chat-cover']});
+  new MutationObserver(align).observe(by('glass'),{attributes:true,attributeFilter:['class','data-page']});
+  stage.addEventListener('deviceviewport',align);
+  line.addEventListener('transitionrun',align)
+ }
  openMessages()
 }

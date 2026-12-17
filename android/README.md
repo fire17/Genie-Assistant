@@ -10,6 +10,12 @@ The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant 
 4. On the owner computer, open **More → Genie Link · Android** on the local Genie site. Paste the invitation, compare the eight fingerprint characters and approve the phone. The complete invitation pins the phone’s public key. Always compare both screens when typing the shorter code manually.
 5. Tap the line or invoke the system assistant. Accept Android’s microphone prompt on first use. The waves should appear over the current screen. Ask for a timer or forecast to reveal a card. Pull it up to expand, tap outside to fold it, and tap the line to end the conversation.
 
+### Genie Chat on Home
+
+One APK installs two launcher entries. **Genie Chat** has its own recent task. The Messages button and a request to show messages bring it forward. Asking for a widget while in that chat opens a temporary assistant window. Leaving the task releases the window. The chat keeps its draft. Direct dictation into a named conversation stays with the live writing session.
+
+On the first foreground opening after setup or an update that adds the shortcut, Genie asks the launcher to pin **Genie Chat**. Accept the system prompt if one appears. After dismissal you can retry in **Genie → Settings → Genie Chat** or in the chat inbox menu. On launchers without a pin API, drag the chat icon from the app drawer.
+
 ### How the line activates
 
 **Settings → Magic line → When you tap the line** offers two routes. Keep Genie selected as the default digital assistant so Android keeps the idle line service available. Both routes use the same voice transport. After pairing, the overlay starts the microphone, speaker and animated line natively. A plain conversation can run entirely within that overlay.
