@@ -37,7 +37,8 @@ public final class Sessions extends VoiceInteractionSessionService {
     private static final class Floating extends VoiceInteractionSession implements GenieSurface.Overlay {
         private GenieSurface surface;
         private FrameLayout root;
-        private boolean shown, panel;
+        private boolean shown, panel, returning;
+        private final HomeReturn fold=new HomeReturn();
         private float top=.79f, bottom=.87f;
 
         Floating(Context context){super(context);}
@@ -95,13 +96,23 @@ public final class Sessions extends VoiceInteractionSessionService {
             out.touchableRegion.set(xy[0],xy[1]+(panel?0:(int)(top*h)),
                 xy[0]+root.getWidth(),xy[1]+(panel?h:(int)Math.ceil(bottom*h)));
         }
+        @Override public void onCloseSystemDialogs(){
+            if(!shown||root==null){super.onCloseSystemDialogs();return;}
+            if(returning)return;
+            returning=true;
+            surface.prepareHome();
+            float ratio=getContext().getSharedPreferences("magic.line",0).getFloat("height",.83f);
+            fold.start(root,Math.round(ratio*root.getHeight()),this::dismiss);
+        }
         @Override public void onBackPressed(){
             if(surface==null||!shown)hide();else surface.back(this::dismiss);
         }
         private void stop(){
             if(!shown)return;
             shown=false;
-            surface.pause();
+            if(returning){
+                returning=false;fold.reset(root);surface.finishHome();
+            }else surface.pause();
             Assistant.session(false);
         }
         @Override public void onHide(){stop();super.onHide();}

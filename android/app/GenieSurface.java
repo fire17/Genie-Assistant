@@ -161,7 +161,26 @@ final class GenieSurface extends ContextWrapper {
             dispatch("assist",Float.toString(anchor));
         }
     }
+    static void activityHome(){
+        if(front!=null&&front.overlay==null)front.home();
+    }
     void home(){dispatch("home","");}
+    // End capture immediately. Keep the existing layout still until the
+    // native clip has finished, including the pre-dismissal IME geometry.
+    void prepareHome(){
+        if(!foreground)return;
+        viewport.stop();
+        panels.flushEdit();
+        if(loaded)web.evaluateJavascript("window.prepareOverlayHome?.()",null);
+        foreground=false;
+        endLive();
+        if(front==this)front=null;
+        if(recognizer!=null){recognizer.destroy();recognizer=null;}
+    }
+    void finishHome(){
+        if(loaded)dispatch("pause","");
+        web.onPause();
+    }
     void back(Runnable close){
         if(!loaded){close.run();return;}
         web.evaluateJavascript("window.deviceBack()",r->{if(foreground&&!"true".equals(r))close.run();});
@@ -245,7 +264,14 @@ final class GenieSurface extends ContextWrapper {
         live.start(phone);
     }
 
+    // A floating WebView is destroyed with its window. Keep only unsent
+    // draft text in this process, never in the phone link or diagnostics.
+    private static volatile String pendingDrafts="[]";
     public final class Host {
+        @JavascriptInterface public String drafts(){return overlay!=null?pendingDrafts:"[]";}
+        @JavascriptInterface public void keepDrafts(String json){
+            if(overlay!=null&&json!=null&&json.length()<=262144)pendingDrafts=json;
+        }
         @JavascriptInterface public boolean panels(String scene){return panels.offer(scene);}
         @JavascriptInterface public String panelStats(){return panels.stats();}
         @JavascriptInterface public void panelArt(String key,String data){panels.asset(key,data);}

@@ -430,12 +430,61 @@ function goBack(){
 }
 by('leaveRoom').onclick=leaveRoom;
 by('exitChat').onclick=goBack;
-by('gesture').onclick=closeMessages;
+// Home exits the whole presentation. Back still unwinds one level.
+const homeKey=by('gesture');
+function syncHomeKey(){
+ homeKey.disabled=!(stage.classList.contains('in-chat')||stage.dataset.open==='true'||
+   !by('floatLayer').hidden||!by('gcLayer').hidden||!by('clockAlert').hidden||!by('phoneToast').hidden)
+}
+const homeState=new MutationObserver(syncHomeKey);
+homeState.observe(stage,{attributes:true,attributeFilter:['class','data-open']});
+for(const id of ['floatLayer','gcLayer','clockAlert','phoneToast'])
+ homeState.observe(by(id),{attributes:true,attributeFilter:['hidden']});
+function prepareHome(){
+ // Stopping a draft or a voice note must never send it.
+ if(active){active.draft=draft.value;saveChat()}
+ finishNote(false);stopNotePlayback();releaseCallAudio();
+ if(call||silent)stop();
+ document.activeElement?.blur()
+}
+function returnToLine(){
+ if(stage.hasAttribute('data-home-fold'))return;
+ stage.setAttribute('data-home-fold','');
+ prepareHome();
+ const effects=[];
+ const finish=()=>{
+  if(!stage.hasAttribute('data-home-fold'))return;
+  hideUtilities();closeMessages();
+  by('phoneToast').hidden=true;
+  // Hide ringing UI without approving an action or completing a reminder.
+  for(const entry of remindersQueue.splice(0))entry.silence?.();
+  by('clockAlert').hidden=true;stage.removeAttribute('data-ringing');
+  for(const a of effects)a.cancel();
+  void glass.offsetWidth;
+  stage.removeAttribute('data-home-fold');syncHomeKey();
+  line.focus({preventScroll:true})
+ };
+ if(reduced.matches||!stage.animate)return finish();
+ const screen=stage.getBoundingClientRect(),position=getComputedStyle(stage).getPropertyValue('--pos').trim();
+ const center=screen.top+screen.height*(position.endsWith('%')?parseFloat(position)/100:.8305085);
+ const timing={duration:295,easing:'cubic-bezier(.32,0,.18,1)',fill:'forwards'};
+ for(const el of [glass,by('floatLayer'),by('gcLayer'),by('phoneToast'),by('clockAlert')]){
+  if(el.hidden||el===glass&&!stage.classList.contains('in-chat'))continue;
+  const r=el.getBoundingClientRect();
+  if(!r.height)continue;
+  const y=Math.max(0,Math.min(100,100*(center-r.top)/r.height));
+  effects.push(el.animate([{clipPath:'inset(0% 0 0% 0)',opacity:1},
+    {clipPath:'inset('+y+'% 0 '+(100-y)+'% 0)',opacity:0}],timing))
+ }
+ if(!effects.length)return finish();
+ Promise.allSettled(effects.map(a=>a.finished)).then(finish)
+}
+homeKey.onclick=returnToLine;
 function syncPhone(open){
  glass.inert=!open;by('home').inert=open;
  by('openApp').setAttribute('aria-expanded',open);
  by('openApp').querySelector('b').textContent=open?'חזרה למסך הבית':'פתיחת הודעות';
- by('gesture').disabled=!open;
+ syncHomeKey();
  by('explain').textContent=open?'הפס נשאר זמין בכל לשונית. לחיצה עליו פותחת שיחה קולית עם נימה.':'לחיצה על פס האור מתחילה שיחה. להפעלה בלי מגע, הפעילו ״הפעלה קולית״ ואמרו ״היי ג׳יני״. אם תבקשו טיימר, הוא יופיע מעל הפס.';
  updateLine()
 }
@@ -460,7 +509,7 @@ function closeMessages(){
  line.focus({preventScroll:true});
  coverTimer=setTimeout(()=>{if(!stage.classList.contains('in-chat')){leaveRoom();setMode('inbox');switchDock('chat',true)}},reduced.matches?0:280)
 }
-by('openApp').onclick=()=>stage.classList.contains('in-chat')?closeMessages():openMessages();
+by('openApp').onclick=()=>stage.classList.contains('in-chat')?returnToLine():openMessages();
 by('appChat').onclick=by('appMessages').onclick=openMessages;
 const request=new URLSearchParams(location.search);
 if(request.has('phone')){main.classList.add('focused');fitScreen()}else if(request.has('dock'))setScale(true);

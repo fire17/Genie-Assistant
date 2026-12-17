@@ -89,7 +89,19 @@ public final class Assistant extends VoiceInteractionService {
     private long cursor,lookup;
     private boolean atHome;
     private final BroadcastReceiver screen=new BroadcastReceiver(){
-        @Override public void onReceive(Context c,Intent i){if(!unlocked())closeDirect();wake();}
+        @Override public void onReceive(Context c,Intent i){
+            if(Intent.ACTION_CLOSE_SYSTEM_DIALOGS.equals(i.getAction())){
+                // Home is consumed by Android before overlay views get key events.
+                // The assistant, Recents and notification shade use other reasons.
+                if("homekey".equals(i.getStringExtra("reason"))){
+                    if(direct!=null)direct.home();
+                    else GenieSurface.activityHome();
+                }
+                return;
+            }
+            if(!unlocked())closeDirect();
+            wake();
+        }
     };
     static String mode(Context c){return c.getSharedPreferences(PREFS,0).getString("mode","home");}
     static void choose(Context c,String value){
@@ -121,6 +133,7 @@ public final class Assistant extends VoiceInteractionService {
         worker=new HandlerThread("GenieHome",android.os.Process.THREAD_PRIORITY_BACKGROUND);
         worker.start();background=new Handler(worker.getLooper());
         IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
         filter.addAction(Intent.ACTION_SCREEN_OFF);filter.addAction(Intent.ACTION_USER_PRESENT);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(screen,filter);

@@ -115,7 +115,11 @@
 #gcOptions button:first-child,#gcSetting #streamConfirm{background:#d8c9ff;color:#1b1947;font-weight:575}
 #gcSetting #streamReview{margin:0;font-size:14px}
 #gcSetting #streamReview strong{flex:1}
-#stage[data-gc] #stripe,#stage[data-gc] #gesture{pointer-events:none}
+#stage[data-gc] #stripe{pointer-events:none}
+#stage #gesture{z-index:12}
+#stage[data-home-fold] :is(#glass,#floatLayer,#gcLayer,#phoneToast,#clockAlert){transition:none!important}
+#stage[data-home-fold],#stage[data-home-fold] *{pointer-events:none!important}
+#stage[data-home-fold] #voiceStrip{transform:translateY(0)!important;transition:transform .295s cubic-bezier(.32,0,.18,1)!important}
 #stage[data-gc] #voiceStrip{opacity:calc(1 - var(--gcOpen,1))}
 #stage[data-gc] #dictationBar{opacity:calc(1 - var(--gcOpen,1))}
 #gcSheet[data-short] #gcHead{margin-bottom:-6px}

@@ -189,7 +189,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
  function trigger(item){
   item.ringing=true;persist();drawIfVisible();chime(item);
   const summary=item.kind==='timer'?'הזמן נגמר':item.kind==='alarm'?'הגיע הזמן לקום':'הגיע הזמן';
-  if(typeof scheduleAlert==='function')scheduleAlert({kind:item.kind,id:item.id,title:item.title,summary,minutes:item.prefs?.snooze,dismiss:()=>{
+  if(typeof scheduleAlert==='function')scheduleAlert({kind:item.kind,id:item.id,title:item.title,summary,minutes:item.prefs?.snooze,silence:()=>stopRing(item),dismiss:()=>{
    if(item.kind==='reminder')completeReminder(item);
    else if(item.kind==='alarm')finishAlarm(item);
    else deleteClock(item);

@@ -21,6 +21,8 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
     private boolean done,panel,closing;
     private int available;
     private final float center;
+    private final HomeReturn fold=new HomeReturn();
+    private boolean returning;
 
     DirectWindow(Context context,WindowManager manager,boolean fromTap,Runnable closed){
         super(context);
@@ -62,6 +64,21 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         return !cancelling&&bridge!=null&&host==surface?bridge.attach(host,gain):null;
     }
     @Override public boolean warm(){return bridge!=null&&!painted;}
+    void home(){
+        if(done||closing||cancelling)return;
+        if(nativeLine!=null&&!panel){cancelCall();return;}
+        cancelling=true;closing=true;returning=true;
+        if(bridge!=null)bridge.stop();
+        if(surface!=null)surface.prepareHome();
+        Assistant.reveal(this);
+        int y=new DeviceViewport.DisplayFrame(manager).anchor(center)-params.y;
+        fold.start(this,y,this::removeNow);
+        // A suspended choreographer must never leave a touch-blocking window.
+        if(!done)postDelayed(this::removeNow,550);
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        return closing||super.dispatchTouchEvent(e);
+    }
     void cancelCall(){
         if(done||closing||cancelling)return;
         cancelling=true;
@@ -99,6 +116,7 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         post(()->{if(!done)size();});
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event){
+        if(closing)return true;
         if(event.getKeyCode()!=KeyEvent.KEYCODE_BACK)return super.dispatchKeyEvent(event);
         if(event.getAction()==KeyEvent.ACTION_UP){
             if(surface==null)cancelCall();else surface.back(this::dismiss);
@@ -136,8 +154,9 @@ final class DirectWindow extends FrameLayout implements GenieSurface.Overlay {
         if(done)return;
         done=true;
         if(bridge!=null)bridge.stop();
-        if(surface!=null)surface.pause();
+        if(surface!=null){if(returning)surface.finishHome();else surface.pause();}
         if(isAttachedToWindow())manager.removeViewImmediate(this);
+        fold.reset(this);
         removeAllViews();if(surface!=null)surface.destroy();
         closed.run();
     }

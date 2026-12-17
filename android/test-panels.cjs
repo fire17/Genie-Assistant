@@ -11,7 +11,8 @@ async function check(browser,html,width,height,dir){
   window.GenieHost={
    overlay:()=>true,selected:()=>true,dismissOverlay(){},overlayBounds(){},paired:()=>false,lineMode:()=>'home',
    overlayAllowed:()=>true,homeAccess:()=>true,linkState:()=>'online',shareHealth(){},linkHealth(){},sharingHealth:()=>false,
-   listen(){},directTap:()=>false,send(){},panelArt(){},clearPanels(){window.failed=true},
+   listen(){},directTap:()=>false,send(t){if(t==='E')window.ends=(window.ends||0)+1},
+   drafts:()=>window.savedDrafts||'[]',keepDrafts:s=>window.savedDrafts=s,panelArt(){},clearPanels(){window.failed=true},
    panels(s){window.sceneCount=(window.sceneCount||0)+1;window.last=JSON.parse(s);return true}
   };
   window.ui=kind=>window.last?.layers.find(l=>l.kind===kind);
@@ -90,6 +91,17 @@ async function check(browser,html,width,height,dir){
   await tap('send');await p.waitForFunction(()=>ui('draft')?.edit[0]?.value==='');
   assert.equal(await p.locator('#history .caption').last().textContent(),sample);
   await p.waitForTimeout(280);
+  const unsent='draft only · טיוטה';
+  await p.evaluate(text=>panelClient.input(ui('draft').edit[0].id,text,9,text.length,text.length,false),unsent);
+  await wait('send');
+  const total=await p.locator('#history .post').count();
+  await p.evaluate(()=>{prepareOverlayHome();prepareOverlayHome()});
+  const result=await p.evaluate(()=>[window.ends,JSON.parse(window.savedDrafts),document.querySelector('#stage').dataset.open]);
+  assert.deepEqual(result,[1,[['maya',unsent]],'false']);
+  assert.equal(await p.locator('#history .post').count(),total);
+  await signal('pause');
+  await p.waitForFunction(()=>!document.querySelector('#stage').classList.contains('in-chat'));
+
   assert.equal(await p.evaluate(()=>!!window.failed),false);assert.deepEqual(errors,[]);
   console.log('Passed native control bindings, editing and bounds',width,height,dir);
  }catch(err){

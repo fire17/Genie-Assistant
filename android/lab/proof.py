@@ -148,6 +148,22 @@ def check_return(label,center):
     report[label+'Samples']=samples
     return all(v for _,v in samples) and frame('Genie magic line')==report['restFrame']
 
+def press_home(sock,label,center,before):
+    # Exercise the real OS Home key, even when the launcher is already
+    # foreground underneath the overlay. No command goes to the UI bridge.
+    start=time.monotonic()
+    adb('input','keyevent','KEYCODE_HOME')
+    wait_for(sock,b'E')
+    report[label+'StoppedMs']=round(1000*(time.monotonic()-start))
+    time.sleep(.65)
+    windows=adb('dumpsys','window','windows')
+    clear=all(title not in windows for title in ('Genie assistant voice','Genie direct voice'))
+    screen=capture(label)
+    report[label]=bool(clear and same_home(before,screen)
+        and 'mInputShown=true' not in adb('dumpsys','input_method')
+        and check_return(label,center))
+    print('Home return',label,report[label],flush=True)
+
 def tap(x,y):
     adb('input','tap',str(x),str(y))
 
@@ -261,6 +277,16 @@ try:
         tap(w//2,y or line)
         wait_for(s,b'E')
         report['assistantReturn']=check_return('assistant',center)
+        tap(w//2,y or line)
+        wait_for(s,b'B')
+        send(s,b'J{"type":"ready"}')
+        send(s,b'J{"type":"open_messages"}')
+        inbox=settled(s,'contacts')
+        tap_box(inbox,'row')
+        room=settled(s,'history',False)
+        tap_box(room,'input')
+        report['homeFromKeyboard']=settled(s,'history',True)['typing']
+        press_home(s,'homeChat',center,before)
         # Choose the direct route through the same controls as the owner.
         from linkcheck import settings,choose,view
         choose(settings(),'Magic line')
@@ -288,6 +314,14 @@ try:
         wait_for(s,b'E')
         report['directReturn']=check_return('direct',center)
         report['directClosed']='Genie direct voice' not in adb('dumpsys','window','windows')
+        tap(w//2,y or line)
+        wait_for(s,b'B')
+        send(s,b'J{"type":"ready"}')
+        send(s,b'J{"type":"phone_action","id":"home","args":{"kind":"timer","seconds":180,"text":"Start a three minute timer"}}')
+        settled(s,'card')
+        adb('input','swipe',str(w//2),str(round(h*.91)),str(w//2),str(round(h*.44)),'505')
+        report['homeFromExpanded']=settled(s,'widget')['panels'].get('widget',False)
+        press_home(s,'homeWidget',center,before)
         adb('input','keyevent','KEYCODE_ASSIST')
         wait_for(s,b'B')
         report['gestureInDirectMode']='Genie assistant voice' in adb('dumpsys','window','windows')
@@ -307,4 +341,4 @@ except Exception as err:
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
 assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
-    'visualParity','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
+    'homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'

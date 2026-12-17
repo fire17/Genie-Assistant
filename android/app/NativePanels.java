@@ -116,6 +116,10 @@ final class NativePanels extends FrameLayout {
             clear();web.evaluateJavascript("window.panelClient?.fallback()",null);
         }
     }
+    void flushEdit(){
+        View focused=findFocus();
+        if(focused instanceof PanelEdit)((PanelEdit)focused).publish(false);
+    }
     void abandon(){
         synchronized(lock){queued=null;}
         clear();

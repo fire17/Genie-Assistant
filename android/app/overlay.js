@@ -6,6 +6,27 @@ function nativePreset(){
 nativePreset();
 const inAssistant=document.documentElement.hasAttribute('data-assistant');
 let overlayRunning=false,overlayTimeout,overlayFrame,overlayRect='';
+// Save only unsent drafts across short-lived overlay windows. This stays
+// inside the current Android process and never enters the voice transport.
+if(inAssistant&&GenieHost.drafts){
+ try{
+  const pending=new Map(JSON.parse(GenieHost.drafts()));
+  for(const chat of chats){
+   const text=pending.get(chat.id);
+   if(typeof text==='string')chat.draft=text
+  }
+ }catch{}
+}
+function retainOverlayDrafts(){
+ if(!inAssistant||!GenieHost.keepDrafts)return;
+ if(active)active.draft=draft.value;
+ GenieHost.keepDrafts(JSON.stringify(chats.filter(t=>t.draft).map(t=>[t.id,t.draft])))
+}
+window.prepareOverlayHome=()=>{
+ if(!inAssistant)return;
+ overlayRunning=false;clearTimeout(overlayTimeout);cancelAnimationFrame(overlayFrame);
+ prepareHome();retainOverlayDrafts()
+};
 function overlayPanel(){
  return !by('phoneToast').hidden||!floatLayer.hidden||!by('clockAlert').hidden||stage.classList.contains('in-chat')||stage.hasAttribute('data-setup')
 }
@@ -44,6 +65,7 @@ function beginOverlay(anchor){
  syncOverlay()
 }
 function endOverlay(){
+ retainOverlayDrafts();
  stage.removeAttribute('data-anchored');
  overlayRunning=false;clearTimeout(overlayTimeout);cancelAnimationFrame(overlayFrame);
  if(call)stop();

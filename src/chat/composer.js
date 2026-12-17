@@ -342,7 +342,7 @@ const composePanel=(()=>{
    frame(from+(to-from)*(1-(1-n)**3));
    if(n<1){anim=requestAnimationFrame(update);return}
    if(!open){reset();return}
-   glass.inert=true;line.inert=true;by('gesture').inert=true;
+   glass.inert=true;line.inert=true;
    if(!layer.contains(document.activeElement))card.focus({preventScroll:true});
    layout()
   }

@@ -92,6 +92,8 @@ jobs:
             proof/listening.png
             proof/direct.png
             proof/returned.png
+            proof/homeChat.png
+            proof/homeWidget.png
             proof/timer.png
             proof/expanded.png
             proof/inbox.png

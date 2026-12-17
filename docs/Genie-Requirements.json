@@ -1541,6 +1541,14 @@
               "quality": "issue",
               "progress": 62,
               "note": "Android lab 50119471957 compared the timer, expanded timer, inbox, chat and keyboard. All five passed tolerance. None was identical. Mean channel errors were 1.64–6.31 out of 255. Automatic comparisons are configured for owner pushes. The offline viewer shows measured regions. Physical devices and iOS remain open."
+            },
+            {
+              "id": "R157",
+              "request": "Press Home once to fold all open Genie overlays back into the Magic Line at its saved height. Dismiss the keyboard, end live capture and keep unsent text. Back still steps through the UI.",
+              "progress": 70,
+              "quality": "test",
+              "priority": 0,
+              "note": "Assistant and direct overlays use a common clip animation. The web preview uses the same timing. Android Home from an open conversation and an expanded timer is awaiting device verification."
             }
           ]
         }
