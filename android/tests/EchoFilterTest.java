@@ -48,8 +48,10 @@ public final class EchoFilterTest {
                 retained+=(double)mic[j]*near[j];
             }
         }
-        System.out.printf("lag %d near %.2f echo %.2f reflection %.2f residual %.2f dB near retained %.2f%%%n",
-            delay,person,leak,bounce,db(after,before),100*retained/Math.max(1,energy));
+        System.out.printf("lag %d near %.2f echo %.2f reflection %.2f",delay,person,leak,bounce);
+        if(before>0)System.out.printf(" residual %.2f dB",db(after,before));
+        if(energy>0)System.out.printf(" near projection %.2f%%",100*retained/energy);
+        System.out.println();
         if(person>0&&retained<.90*energy)throw new AssertionError("near speech lost");
         if(leak!=0&&person==0&&db(after,before)>-20)throw new AssertionError("echo escaped");
         if(leak==0&&after>energy*.01)throw new AssertionError("unrelated speech suppressed");

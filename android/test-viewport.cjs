@@ -6,8 +6,8 @@ const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 
-async function check(browser,html,width,height,keyboard){
- const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+async function check(browser,html,width,height,keyboard,native=false){
+ const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:native?2.625:1,reducedMotion:native?'no-preference':'reduce'});
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
  p.setDefaultTimeout(4500);
@@ -23,6 +23,10 @@ async function check(browser,html,width,height,keyboard){
  });
  await p.goto(url);
  const event=(type,data='')=>p.evaluate(a=>window.deviceEvent(...a),[type,data]);
+ if(native){
+  await checkNative(p,event,errors);
+  return
+ }
  // Exercise a dragged position far from the default. During startup neither
  // the hit target nor the canvas origin may interpolate from the default.
  const anchor=Math.round((height-56)*.67)+32;
@@ -106,6 +110,52 @@ async function check(browser,html,width,height,keyboard){
  await p.close()
 }
 
+// A paired phone receives both meters from the Android bridge. Exercise the
+// animated path with a fractional pixel density and no emulator audio stream.
+async function checkNative(p,event,errors){
+ await p.evaluate(()=>{
+  window.events=[];
+  Object.assign(GenieHost,{
+   paired:()=>true,
+   realtime:(enabled,gain)=>events.push([enabled,gain]),
+   control:raw=>events.push(JSON.parse(raw).type),
+   overlayPainted:()=>window.painted=true,
+   dismissOverlay:()=>window.dismissed=true
+  });
+  window.deviceInsets(1080,2400,84,63,0,0,0,1594)
+ });
+ await event('assist','0.67');
+ await event('J','{"type":"ready"}');
+ await p.waitForFunction(()=>window.painted);
+ const turn=(type,id)=>event('realtime',JSON.stringify({type,item_id:id}));
+ await turn('input_audio_buffer.speech_started');
+ await turn('input_audio_buffer.speech_stopped');
+ await turn('input_audio_buffer.committed','first');
+ await turn('response.created');
+ for(let i=0;i<9;i++){
+  await event('duplex','0.75,0.9');
+  await p.waitForTimeout(30)
+ }
+ await p.waitForFunction(()=>Number(stage.dataset.user)>.1&&Number(stage.dataset.ai)>.1);
+ await turn('input_audio_buffer.speech_started');
+ await turn('response.done');
+ await turn('input_audio_buffer.speech_stopped');
+ await turn('input_audio_buffer.committed','second');
+ await p.click('#stripe');
+ for(const delay of [0,100,160,215]){
+  if(delay)await p.waitForTimeout(delay);
+  const canvas=await p.locator('#voiceStrip').boundingBox();
+  assert(Math.abs((canvas.y+canvas.height*.50612)*2.625-1594)<.6,'moving line on dismissal');
+ }
+ await p.waitForFunction(()=>window.dismissed);
+ const events=await p.evaluate(()=>window.events);
+ assert(events[0][0]===true&&events[0][1]>=0&&events[0][1]<=1);
+ assert.deepEqual(events.slice(1),['response.create','response.cancel','response.create',[false,0]]);
+ assert.deepEqual(errors,[]);
+ console.log('Passed native bridge, simultaneous meters, interruption, dismissal');
+ await p.close()
+}
+
 (async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-viewport-'));
  const file=path.join(dir,'index.html');
@@ -114,6 +164,7 @@ async function check(browser,html,width,height,keyboard){
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
   const html=fs.readFileSync(file,'utf8');
   browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--mute-audio']});
+  await check(browser,html,411,914,0,true);
   await Promise.all([[390,903,292],[360,760,325],[412,915,372]].map(args=>check(browser,html,...args)))
  }finally{
   await browser?.close();fs.rmSync(dir,{recursive:true,force:true})

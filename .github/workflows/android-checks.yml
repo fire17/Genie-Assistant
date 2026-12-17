@@ -27,6 +27,14 @@ jobs:
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.EchoFilterTest
           bash android/deps.sh
           bash android/native.sh "$RUNNER_TEMP/checks"
+      - name: Check echo and overlapping speech with the public demo voices
+        run: |
+          python3 -m pip install --quiet imageio-ffmpeg==0.6.0
+          ffmpeg=$(python3 -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')
+          for voice in answer question; do
+            "$ffmpeg" -loglevel error -i "src/duplex/$voice.mp3" -ac 1 -ar 24000 -f s16le "$RUNNER_TEMP/$voice.pcm"
+          done
+          java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.EchoFilterTest "$RUNNER_TEMP/answer.pcm" "$RUNNER_TEMP/question.pcm"
       - name: Check pinned identities, bounds, audio gating and diagnostics
         run: |
           python3 -m pip install --quiet iroh==1.1.0 cryptography Pillow websockets==13.1

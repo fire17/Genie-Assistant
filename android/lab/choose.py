@@ -1,7 +1,7 @@
 """Exercise the real Settings screens. Never grant roles or write defaults via ADB."""
 import re, subprocess, time
 from pathlib import Path
-from xml.etree import ElementTree
+from hierarchy import hierarchy
 
 def shell(*args):
     return subprocess.check_output(['adb','shell',*map(str,args)],text=True).strip()
@@ -12,17 +12,9 @@ def tap(x,y):
     shell('input','tap',x,y)
     time.sleep(1)
 def visible():
-    for _ in range(3):
-        shell('uiautomator','dump','/sdcard/chooser.xml')
-        xml=shell('cat','/sdcard/chooser.xml')
-        if not xml.startswith('<?xml'):continue
-        nodes=list(ElementTree.fromstring(xml).iter('node'))
-        if not nodes or not any(node.get('text') for node in nodes):
-            time.sleep(1)
-            continue
-        print('UI',nodes[0].get('package'),[n.get('text','')[:40] for n in nodes if n.get('text')][:14],flush=True)
-        return nodes
-    raise RuntimeError('Android view hierarchy unavailable')
+    nodes=hierarchy(shell,'/sdcard/chooser.xml')
+    print('Setup UI',nodes[0].get('package'),flush=True)
+    return nodes
 def choose(nodes,*labels):
     for node in nodes:
         if node.get('text','').strip().lower() in labels and node.get('enabled')=='true':

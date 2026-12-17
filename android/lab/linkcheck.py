@@ -1,22 +1,14 @@
 """Verify the phone's short-lived invite, Sharesheet return, Iroh and Keystore with no API key."""
 import asyncio, json, re, subprocess, time
 from pathlib import Path
-from xml.etree import ElementTree
+from hierarchy import hierarchy
 from phone import ALPN, dial, identity, parse_invite
 from wire import bind
 
 def shell(*args):
     return subprocess.check_output(['adb','shell',*map(str,args)],text=True)
 def view():
-    for _ in range(4):
-        shell('uiautomator','dump','/sdcard/invite.xml')
-        xml=shell('cat','/sdcard/invite.xml')
-        shell('rm','-f','/sdcard/invite.xml')
-        if xml.startswith('<?xml'):
-            nodes=list(ElementTree.fromstring(xml).iter('node'))
-            if any(n.get('text') for n in nodes):return nodes
-        time.sleep(1)
-    raise RuntimeError('View unavailable')
+    return hierarchy(shell,'/sdcard/invite.xml')
 def tap(x,y):
     shell('input','tap',x,y)
     time.sleep(1)
