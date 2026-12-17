@@ -16,6 +16,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('--run',help='Use a specific build. Otherwise dispatch a new build from main.')
     p.add_argument('--phone',action='store_true',help='Send to the already paired phone via apk2phone.')
+    p.add_argument('--abi',choices=('arm64','universal'),help='Defaults to ARM64 for the paired phone and universal for other downloads.')
     p.add_argument('--proof',action='store_true',help='Also dispatch a disposable Android proof run.')
     p.add_argument('--dest',type=Path,default=Path('build/delivery'))
     args=p.parse_args()
@@ -42,13 +43,18 @@ def main():
     if args.proof:gh('workflow','run','android-lab.yml','--ref','main','-f','build='+run)
     directory=args.dest.resolve()/run
     directory.mkdir(parents=True,exist_ok=True)
-    apk=directory/'Genie.apk'
-    if not apk.exists():gh('run','download',run,'--name','Genie-APK','--dir',str(directory))
+    abi=args.abi or ('arm64' if args.phone else 'universal')
+    suffix='-arm64' if abi=='arm64' else ''
+    apk=directory/('Genie'+suffix+'.apk')
+    if not apk.exists():
+        gh('run','download',run,'--name','Genie-APK'+suffix,'--dir',str(directory))
     sdk=Path(os.environ['ANDROID_HOME'])/'build-tools'/'35.0.0'
     cert=subprocess.check_output([sdk/'apksigner','verify','--print-certs',apk],text=True)
     if 'Signer #1 certificate SHA-256 digest: '+QA_CERT not in cert:raise SystemExit('QA signing certificate mismatch')
     info=subprocess.check_output([sdk/'aapt','dump','badging',apk],text=True)
     if not info.startswith("package: name='io.akeyo.genie.qa'"):raise SystemExit('Unexpected Android application ID')
+    if abi=='arm64' and "native-code: 'arm64-v8a'" not in info.splitlines():
+        raise SystemExit('Expected only ARM64 native libraries')
     digest=hashlib.sha256(apk.read_bytes()).hexdigest()
     print(f'Build {run}   {digest}   {apk}',flush=True)
     if args.phone:subprocess.run(['apk2phone',apk,'--timeout','180'],check=True)

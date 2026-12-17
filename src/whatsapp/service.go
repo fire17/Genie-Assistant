@@ -7,13 +7,16 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	wa "github.com/polymorfa/hypermeow"
+	"github.com/polymorfa/hypermeow/proto/waCompanionReg"
 	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
+	"github.com/polymorfa/hypermeow/proto/waWa6"
 	"github.com/polymorfa/hypermeow/store"
 	"github.com/polymorfa/hypermeow/store/sqlstore"
 	"github.com/polymorfa/hypermeow/types"
@@ -22,9 +25,25 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+const companionName = "Genie Chat"
+
 func init() {
 	store.DeviceProps.RequireFullSync = proto.Bool(true)
-	store.DeviceProps.Os = proto.String("Genie Chat")
+	identifyCompanion(store.DeviceProps, store.BaseClientPayload.UserAgent, runtime.GOOS == "android")
+}
+
+// WhatsApp owns the pre-approval label. Advertise the actual device class
+// (including the QR client type derived from it) and name in registration.
+func identifyCompanion(props *waCompanionReg.DeviceProps, agent *waWa6.ClientPayload_UserAgent, android bool) {
+	props.Os = proto.String(companionName)
+	agent.Device = proto.String(companionName)
+	if android {
+		props.PlatformType = waCompanionReg.DeviceProps_ANDROID_PHONE.Enum()
+		agent.DeviceType = waWa6.ClientPayload_UserAgent_PHONE.Enum()
+	} else {
+		props.PlatformType = waCompanionReg.DeviceProps_DESKTOP.Enum()
+		agent.DeviceType = waWa6.ClientPayload_UserAgent_DESKTOP.Enum()
+	}
 }
 
 type request struct {

@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/polymorfa/hypermeow/proto/waCommon"
+	"github.com/polymorfa/hypermeow/proto/waCompanionReg"
 	"github.com/polymorfa/hypermeow/proto/waE2E"
 	"github.com/polymorfa/hypermeow/proto/waHistorySync"
+	"github.com/polymorfa/hypermeow/proto/waWa6"
 	"github.com/polymorfa/hypermeow/proto/waWeb"
 	"github.com/polymorfa/hypermeow/types"
 	"github.com/polymorfa/hypermeow/types/events"
@@ -26,6 +28,22 @@ func local(t *testing.T) (*Engine, *session) {
 	}
 	t.Cleanup(e.Close)
 	return e, s
+}
+func TestCompanionIdentity(t *testing.T) {
+	for _, android := range []bool{false, true} {
+		props := new(waCompanionReg.DeviceProps)
+		agent := new(waWa6.ClientPayload_UserAgent)
+		identifyCompanion(props, agent, android)
+		if props.GetOs() != "Genie Chat" || agent.GetDevice() != "Genie Chat" {
+			t.Fatal("missing companion name")
+		}
+		if android && (props.GetPlatformType() != waCompanionReg.DeviceProps_ANDROID_PHONE || agent.GetDeviceType() != waWa6.ClientPayload_UserAgent_PHONE) {
+			t.Fatal("Android identity")
+		}
+		if !android && (props.GetPlatformType() != waCompanionReg.DeviceProps_DESKTOP || agent.GetDeviceType() != waWa6.ClientPayload_UserAgent_DESKTOP) {
+			t.Fatal("desktop identity")
+		}
+	}
 }
 func TestNoAutomaticLink(t *testing.T) {
 	e, s := local(t)

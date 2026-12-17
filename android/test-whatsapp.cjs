@@ -7,6 +7,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const file=path.join(dir,'index.html');
  execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
  const html=fs.readFileSync(file,'utf8');
+ assert(!html.includes('Link with phone number\x27,'));
  const browser=await chromium.launch({channel:'chrome'});
  try{
  const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
@@ -58,6 +59,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const pos=await brand.boundingBox();
  await p.evaluate(()=>window.label=document.querySelector('.waBrand'));
  const stable=async()=>{
+  assert.equal(await p.locator('#waGate').getByRole('button',{name:'Link with phone number',exact:true}).count(),0);
   assert(await p.evaluate(()=>label===document.querySelector('.waBrand')&&!label.getAnimations().length));
   assert.deepEqual(await brand.boundingBox(),pos)
  };
@@ -80,20 +82,22 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.evaluate(()=>window.noApp=true);
  await text('Try again').click();await qr();await p.getByText('Couldn’t open Linked devices.',{exact:false}).waitFor();
  await p.evaluate(()=>window.noApp=false);
- await text('Link with phone number').click();await waiting();
- assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op!=='watchPair').slice(-3).map(o=>o.op)),['cancel','number','pair']);
- await shot('waiting');
- assert.equal(await p.locator('.waNumber').count(),0);
- assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair').map(o=>o.phone)),['+15550100123']);
  await cancel();
- assert.equal(await p.locator('.waNumber').inputValue(),'+15550100123');
- await text('Back').click();
- await p.evaluate(()=>window.sim=null);await text('Link with phone number').click();
- await p.waitForFunction(()=>window.lateNumber);await cancel();
+ await p.waitForFunction(()=>document.querySelector('.waNumber').value==='+15550100123');
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').length),0);
+ assert(await p.evaluate(()=>ops.filter(o=>o.op==='number').every(o=>o.silent)));
+ await text('Continue').click();await waiting();await shot('waiting');
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pair').map(o=>o.phone)),['+15550100123']);
+ await cancel();assert.equal(await p.locator('.waNumber').inputValue(),'+15550100123');
+ await text('Back').click();await p.evaluate(()=>window.sim=null);
+ await text('Continue with WhatsApp').click();await waiting();await cancel();
+ await p.waitForFunction(()=>window.lateNumber);
+ await p.locator('.waNumber').fill('+1 555 010 0124');
  await p.evaluate(()=>waReply(lateNumber,JSON.stringify({phone:'+15550100123'})));
+ assert.equal(await p.locator('.waNumber').inputValue(),'+1 555 010 0124');
  assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pair').length),1);
  await text('Back').click();await p.evaluate(()=>window.sim='');
- await text('Link with phone number').click();await p.locator('.waNumber').waitFor();
+ await text('Continue with WhatsApp').click();await waiting();await cancel();
  assert.equal(await p.locator('.waNumber').inputValue(),'');
  await p.locator('.waNumber').fill('123');await text('Continue').click();await p.locator('.waWarning').waitFor();
  await p.locator('.waNumber').fill('+1 555 010 0124');

@@ -75,7 +75,7 @@ The channel accepts only a fixed ping. It normally reports online status. **Shar
 
 ## Three separate workflows
 
-- **Android · Build APK** packages and signs the app on main. It uploads `Genie-APK/Genie.apk`. It has no dependency on checks and no test step. The signing secrets are a dedicated base64 QA keystore and its password. Local builds without secrets use a temporary key.
+- **Android · Build APK** packages and signs the app on main. It uploads the smaller `Genie-APK-arm64/Genie-arm64.apk` for ARM64 phones and the universal `Genie-APK/Genie.apk` for other devices and the emulator. Both use maximum ZIP compression on native libraries and bytecode. The ARM64 package installs directly and keeps every feature. It has no dependency on checks and no test step. The signing secrets are a dedicated base64 QA keystore and its password. Local builds without secrets use a temporary key.
 - **Android · Checks** runs in parallel. It validates Kotlin, Java, shell and UI integration and exercises the peer protocol. Pages and Composer checks keep their own workflow.
 - **Android · Device lab** compares native and reference frames automatically after successful main APK builds from owner pushes. Only manual owner dispatch can open an interactive session. Supply a successful main APK workflow run ID to repeat the lab on demand. It installs that exact artifact on a disposable Android 14 x86_64 emulator with KVM. The runner interacts with Android’s system chooser and records the welcome, selection, Genie Link and assistant screens in `Genie-proof`. It checks the system invocation, both line activation routes, window geometry, navigation area, sound routing and a one-time cryptographic challenge without provisioning any account. The disposable guest pre-grants microphone, overlay and usage access for the fixture. It selects the assistant through the real Android picker. An interactive QA run requires an authenticated owner bridge and viewer. Sessions end after 20 minutes at most. The job has a 30 minute limit including setup. No external ADB port is exposed.
 
@@ -84,6 +84,7 @@ Use JDK 17 and an Android SDK containing platform 35 and build-tools 35.0.0. Run
 ```sh
 python3 android/ship.py --phone --proof
 python3 android/ship.py --run BUILD_RUN_ID --phone
+python3 android/ship.py --run BUILD_RUN_ID --phone --abi universal
 ```
 
 ## Using Genie Link with the disposable emulator

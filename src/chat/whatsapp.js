@@ -63,26 +63,11 @@ window.waChat=(()=>{
   });
   start.prepend(iconEl('waPhone'));
   page.append(start);
-  if(host)page.append(button('Link with phone number',beginPhone,'waText'));
   page.append(button('Explore demo',demo,'waText'),node('small','waFoot','Unofficial linked device · Approve in WhatsApp. Synced history stays on this device.'))
  }
  function beginQR(){
   qrMode=true;autoOpen=!host.desktop;phone='';
   waiting();requestLink(++attempt)
- }
- async function beginPhone(){
-  const id=++attempt,started=!!pairWatch;
-  autoOpen=qrMode=false;pairWatch='';clearTimeout(pollTimer);waiting();
-  if(started){
-   const result=await pairingOp('cancel');
-   if(id!==attempt)return;
-   if(result.linked){pairWatch='pairing';show('loading');schedule(0);return}
-   if(result.error){numberScreen();warn('Couldn’t cancel the previous link. Try again.');return}
-  }
-  const result=await ask('number');
-  if(id!==attempt)return;
-  phone=normalize(result.phone);
-  if(phone)requestLink(id);else numberScreen()
  }
  function normalize(raw=''){
   const digits=String(raw).replace(/[\s().-]/g,'');
@@ -93,6 +78,11 @@ window.waChat=(()=>{
   title('Check your number','Enter your WhatsApp number including the country code.');
   const field=node('input','waNumber');field.type='tel';field.autocomplete='tel';field.placeholder='+1 555 010 0123';field.value=phone;field.maxLength=26;
   field.setAttribute('aria-label','WhatsApp number');
+  // After Cancel only prefill from an existing permission. Never begin a
+  // second pairing or request a new permission on the user's way out.
+  if(!phone&&host&&!host.desktop)ask('number',{silent:true}).then(result=>{
+   if(field.isConnected&&!field.value&&document.activeElement!==field)field.value=normalize(result.phone)
+  });
   field.oninput=()=>page.querySelector('.waWarning')?.remove();
   const next=button('Continue',()=>{
    const value=normalize(field.value);
@@ -128,7 +118,7 @@ window.waChat=(()=>{
  function qrFailure(expired=false){
   pairWatch='';autoOpen=false;show('qrRetry');
   title(expired?'Link expired':'Couldn’t link WhatsApp',expired?'Create a fresh link to continue.':'Check your connection and try again.');
-  page.append(button('Try again',beginQR),button('Link with phone number',beginPhone,'waText'),button('Back',intro,'waText'))
+  page.append(button('Try again',beginQR),button('Back',intro,'waText'))
  }
  async function openQR(){
   const id=attempt,open=page.querySelector('.waAction');
@@ -137,7 +127,7 @@ window.waChat=(()=>{
   const result=await ask('openQR');
   if(id!==attempt||pairWatch!=='qr')return;
   open.disabled=false;
-  if(result.error)page.querySelector('.waCopy').textContent='Couldn’t open Linked devices. Try again or link with your phone number.'
+  if(result.error)page.querySelector('.waCopy').textContent='Couldn’t open Linked devices. Check that WhatsApp is installed and try again.'
  }
  async function qrReady(id){
   qrMode=true;pairWatch='qr';
@@ -154,7 +144,7 @@ window.waChat=(()=>{
    if(!image){
     show('pairing');image=node('img','waQR');image.alt='WhatsApp device pairing QR';image.draggable=false;page.append(image);
     title('Scan in WhatsApp','On your phone, open Linked devices → Link a device and scan this QR.');
-    page.append(button('Link with phone number',beginPhone,'waText'),button('Cancel',cancelPair,'waText'))
+    page.append(button('Cancel',cancelPair,'waText'))
    }
    image.src='data:image/png;base64,'+result.png;return
   }
@@ -164,7 +154,7 @@ window.waChat=(()=>{
    page.querySelector('h1').textContent='Approve in WhatsApp';
    page.querySelector('.waCopy').textContent='Choose Continue in Linked devices. If asked to scan again, reopen the link below.';
    const cancel=page.lastElementChild;
-   cancel.before(button('Reopen WhatsApp',openQR),button('Link with phone number',beginPhone,'waText'))
+   cancel.before(button('Reopen WhatsApp',openQR))
   }
   if(autoOpen){autoOpen=false;await openQR()}
  }

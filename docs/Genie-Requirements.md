@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 109/188 done · 91% complete · 114/185 good or verified
+**Current work** · 110/190 done · 91% complete · 115/187 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 17/34 done · 88% complete · 14/34 good or verified
+Rank 10 · P0 · 18/35 done · 88% complete · 15/35 good or verified
 
 ### Navigation and lists
 
@@ -147,38 +147,40 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 3/15 done · 86% complete · 3/15 good or verified
+Rank 1 · P0 · 4/16 done · 86% complete · 4/16 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
-- [ ] **R174 · P0 · #2 · 90% · Needs testing** — Offer phone-number linking as a fallback. Try a valid detected number automatically, skip the extra Get code prompt and support manual entry.
-  - Use Link with phone number when needed. Simulated detection, correction and cancellation passed. Enter the code under Linked devices when no notification arrives. Physical SIM approval remains to test.
-- [ ] **R175 · P0 · #3 · 75% · Needs testing** — Read actual individual chats, groups, older messages and live updates in the Genie Chat inbox.
+- [x] **R174 · P1 · #13 · 100% · Verified** — Hide phone-number buttons on QR linking screens. Keep manual entry after Cancel, prefilling an available number without restarting pairing.
+  - Packaged UI tests covered hidden buttons, the manual fallback, a delayed prefill and cancellation. A new phone-number link requires an explicit tap on Continue.
+- [ ] **R175 · P0 · #2 · 75% · Needs testing** — Read actual individual chats, groups, older messages and live updates in the Genie Chat inbox.
   - Shared Go store requests full sync. Synthetic history, duplicate delivery, Unicode, paging and unlink passed. WhatsApp decides which history a linked device receives. Check real history completeness and group names.
-- [ ] **R176 · P1 · #8 · 65% · Needs testing** — Read media and send messages from Genie’s existing thread UI.
+- [ ] **R176 · P1 · #7 · 65% · Needs testing** — Read media and send messages from Genie’s existing thread UI.
   - Send text with explicit confirmation. Load supported photos, video and audio on demand up to 8 MiB. Verify delivery and downloads with a linked account. Outgoing attachments and voice notes are pending.
-- [ ] **R177 · P0 · #4 · 65% · Needs testing** — Make WhatsApp voice calls directly in Genie Chat.
+- [ ] **R177 · P0 · #3 · 65% · Needs testing** — Make WhatsApp voice calls directly in Genie Chat.
   - Foreground one-to-one audio with a native microphone and speaker bridge, mute and end. Offline audio frame and UI tests pass. Call negotiation and remote audio require a real contact test.
-- [ ] **R178 · P1 · #9 · 84% · Needs testing** — Use the same WhatsApp engine, conversations and interaction design across platforms.
+- [ ] **R178 · P1 · #8 · 84% · Needs testing** — Use the same WhatsApp engine, conversations and interaction design across platforms.
   - Android, Apple Silicon, Windows and Linux builds passed. The desktop archives contain the shared chat page. The Mac local host opened in an isolated browser. Android APK 33 was delivered. The public site is preview-only and the iOS host is pending.
-- [ ] **R179 · P0 · #5 · 80% · Needs testing** — Keep WhatsApp account material on the linked device and separate from the public preview, demo data and automatic assistant actions.
+- [ ] **R179 · P0 · #4 · 80% · Needs testing** — Keep WhatsApp account material on the linked device and separate from the public preview, demo data and automatic assistant actions.
   - Private database outside Android backups, view-once content omitted, unlink removes files. Test account revocation and reconnect on a phone. Chat history is separate from demo sessions.
-- [ ] **R180 · P1 · #10 · 88% · Needs testing** — Use the Genie Calls tab for WhatsApp contacts and calls placed through Genie, keeping demo calls separate.
+- [ ] **R180 · P1 · #9 · 88% · Needs testing** — Use the Genie Calls tab for WhatsApp contacts and calls placed through Genie, keeping demo calls separate.
   - The linked Calls tab now uses the account’s contacts and private local outgoing history. Synthetic recent calls and group exclusion passed. Check actual call durations after linking.
-- [ ] **R181 · P1 · #11 · 86% · Needs testing** — Run the shared chat experience on a computer without sharing the account with the public website.
+- [ ] **R181 · P1 · #10 · 86% · Needs testing** — Run the shared chat experience on a computer without sharing the account with the public website.
   - Loopback access checks and isolated macOS launch passed. A synthetic ten-second ring now keeps the local audio connection alive with silence. Capture reaches the local socket only after connection and is silent while muted. A real desktop test call is still needed.
-- [x] **R182 · P1 · #13 · 100% · Verified** — Show animated progress during linking. Cancel immediately to Check your number and allow a retry.
+- [x] **R182 · P1 · #14 · 100% · Verified** — Show animated progress during linking. Cancel immediately to Check your number and allow a retry.
   - The packaged page showed a rotating ring and progress bar. Cancel restored the editable number during discovery, pairing and approval. Late callbacks did not restart a cancelled attempt.
-- [ ] **R183 · P1 · #12 · 92% · Needs testing** — Listen for WhatsApp approval events and open the inbox after confirmation, without depending on push notifications.
+- [ ] **R183 · P1 · #11 · 92% · Needs testing** — Listen for WhatsApp approval events and open the inbox after confirmation, without depending on push notifications.
   - Link notifications may never arrive. The native QR flow listens to linked-device events while WhatsApp is on top. Approval and cancellation passed with synthetic events. Verify the actual handoff on a phone.
-- [x] **R184 · P1 · #14 · 100% · Verified** — Keep the Genie Chat label fixed across onboarding screens.
+- [x] **R184 · P1 · #15 · 100% · Verified** — Keep the Genie Chat label fixed across onboarding screens.
   - The header is outside the animated content. Browser tests checked the same node, bounds and absence of header animation throughout setup, including keyboard changes.
-- [ ] **R185 · P0 · #6 · 90% · Needs testing** — Use the QR link by default. Open Linked devices in WhatsApp directly on Android. Let desktop users scan the current QR.
-  - A live unauthenticated desktop handshake produced a QR and was cancelled without linking. The Android host passes the current link directly to WhatsApp or WhatsApp Business. Synthetic rotation, expiry, retry, cancellation and fallback passed. Check the approval screen and any second-scan requirement on a phone.
-- [ ] **R186 · P0 · #7 · 88% · Needs testing** — Return immediately to Genie Chat after the user approves in WhatsApp.
+- [ ] **R185 · P0 · #5 · 97% · Needs testing** — Use the QR link by default. Open Linked devices in WhatsApp directly on Android. Let desktop users scan the current QR.
+  - Android reached Linked devices through the QR URL. A live, unauthenticated desktop session generated its QR. Approval and repeat-scan behavior on a real account remain to test.
+- [ ] **R186 · P0 · #6 · 88% · Needs testing** — Return immediately to Genie Chat after the user approves in WhatsApp.
   - The Android watcher requests the existing chat task on confirmed approval. If foreground switching is blocked, returning manually resumes the same link. Simulated app pause and return passed. A real device handoff remains to test.
-- [x] **R187 · P1 · #15 · 100% · Verified** — Turn the spinner into a check in place on success, then show the inbox.
+- [x] **R187 · P1 · #16 · 100% · Verified** — Turn the spinner into a check in place on success, then show the inbox.
   - The packaged page showed a check only after confirmation. Tests compared ring bounds during setup, approval and the check, and verified inbox entry after resuming.
+- [ ] **R188 · P1 · #12 · 70% · Needs testing** — Identify the new linked device as Genie Chat instead of an unnamed device in WhatsApp.
+  - Genie supplies Genie Chat as the device and OS name and identifies Android as a phone. The local QR format carries a client type. WhatsApp controls the displayed text. Check how the phone displays this on a new link.
 
 ## Floating actions and phone utilities
 
@@ -488,18 +490,20 @@ Rank 3 · P1 · 1/1 done · 100% complete · 1/1 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 22/44 done · 92% complete · 26/43 good or verified
+Rank 4 · P0 · 22/45 done · 92% complete · 26/44 good or verified
 
 ### Independent build and delivery
 
-Rank 3 · P1 · 2/3 done · 98% complete · 2/3 good or verified
+Rank 3 · P1 · 2/4 done · 96% complete · 2/4 good or verified
 
-- [x] **R122 · P1 · #2 · 100% · Verified** — Build a signed Android APK in seconds independently of tests and checks.
+- [x] **R122 · P1 · #3 · 100% · Verified** — Build a signed Android APK in seconds independently of tests and checks.
   - GitHub run 49932566081 packaged and signed in 10 seconds.
-- [x] **R123 · P1 · #3 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
+- [x] **R123 · P1 · #4 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
   - Independent Android checks and Pages checks passed in parallel with build 49934541901. The next CI build can ship without waiting for test results.
 - [ ] **R124 · P1 · #1 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
   - The owner’s phone verified signed build 14 via apk2phone. The local APK and CI build 49951888224 matched on all 18 payload files. Installation on the owner’s phone still requires approval.
+- [ ] **R189 · P1 · #2 · 90% · Needs testing** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
+  - The universal APK bundles four CPU architectures. A compressed ARM64 package reuses the same code, assets and signer. The universal package remains available for emulators and other processors. Verify the signed artifacts after CI.
 
 ### Android digital assistant
 

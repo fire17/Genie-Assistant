@@ -415,11 +415,11 @@
             },
             {
               "id": "R174",
-              "request": "Offer phone-number linking as a fallback. Try a valid detected number automatically, skip the extra Get code prompt and support manual entry.",
-              "progress": 90,
-              "quality": "test",
-              "note": "Use Link with phone number when needed. Simulated detection, correction and cancellation passed. Enter the code under Linked devices when no notification arrives. Physical SIM approval remains to test.",
-              "priority": 0
+              "request": "Hide phone-number buttons on QR linking screens. Keep manual entry after Cancel, prefilling an available number without restarting pairing.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "Packaged UI tests covered hidden buttons, the manual fallback, a delayed prefill and cancellation. A new phone-number link requires an explicit tap on Continue.",
+              "priority": 1
             },
             {
               "id": "R175",
@@ -504,9 +504,9 @@
             {
               "id": "R185",
               "request": "Use the QR link by default. Open Linked devices in WhatsApp directly on Android. Let desktop users scan the current QR.",
-              "progress": 90,
+              "progress": 97,
               "quality": "test",
-              "note": "A live unauthenticated desktop handshake produced a QR and was cancelled without linking. The Android host passes the current link directly to WhatsApp or WhatsApp Business. Synthetic rotation, expiry, retry, cancellation and fallback passed. Check the approval screen and any second-scan requirement on a phone.",
+              "note": "Android reached Linked devices through the QR URL. A live, unauthenticated desktop session generated its QR. Approval and repeat-scan behavior on a real account remain to test.",
               "priority": 0
             },
             {
@@ -523,6 +523,14 @@
               "progress": 100,
               "quality": "verified",
               "note": "The packaged page showed a check only after confirmation. Tests compared ring bounds during setup, approval and the check, and verified inbox entry after resuming.",
+              "priority": 1
+            },
+            {
+              "id": "R188",
+              "request": "Identify the new linked device as Genie Chat instead of an unnamed device in WhatsApp.",
+              "progress": 70,
+              "quality": "test",
+              "note": "Genie supplies Genie Chat as the device and OS name and identifies Android as a phone. The local QR format carries a client type. WhatsApp controls the displayed text. Check how the phone displays this on a new link.",
               "priority": 1
             }
           ]
@@ -1458,6 +1466,14 @@
               "quality": "test",
               "priority": 1,
               "note": "The owner’s phone verified signed build 14 via apk2phone. The local APK and CI build 49951888224 matched on all 18 payload files. Installation on the owner’s phone still requires approval."
+            },
+            {
+              "id": "R189",
+              "request": "Reduce Android download size with a directly installable compressed phone APK while keeping all features.",
+              "progress": 90,
+              "quality": "test",
+              "note": "The universal APK bundles four CPU architectures. A compressed ARM64 package reuses the same code, assets and signer. The universal package remains available for emulators and other processors. Verify the signed artifacts after CI.",
+              "priority": 1
             }
           ]
         },

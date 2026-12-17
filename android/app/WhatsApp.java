@@ -54,6 +54,7 @@ final class WhatsApp {
                 if("number".equals(op)){
                     if(prompting){error(id);return;}
                     if(granted(Manifest.permission.READ_PHONE_NUMBERS))number(id);
+                    else if(r.optBoolean("silent"))reply(id,"{\"phone\":\"\"}");
                     else ask(id,Manifest.permission.READ_PHONE_NUMBERS,NUMBER);
                     return;
                 }

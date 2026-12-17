@@ -32,12 +32,20 @@ if [[ -n "${GENIE_WA_LIBS:-}" ]]; then
 else
   bash android/whatsapp.sh "$tmp/jni"
 fi
-(cd "$tmp" && mv jni lib && zip -q -1 -r base.apk classes*.dex lib)
-zipalign -f 4 "$tmp/base.apk" "$tmp/unsigned.apk"
+# Compress the bytecode and all native modules once. Both packages use
+# identical assets, version, signing identity and ARM64 payloads.
+(cd "$tmp" && mv jni lib && zip -q -9 -r base.apk classes*.dex lib)
+cp "$tmp/base.apk" "$tmp/arm64.apk"
+zip -qd "$tmp/arm64.apk" 'lib/armeabi-v7a/*' 'lib/x86/*' 'lib/x86_64/*'
 if [[ -n "${GENIE_QA_KEY:-}" ]]; then
   printf '%s' "$GENIE_QA_KEY" | base64 -d > "$tmp/qa.jks"
 else
   export GENIE_QA_PASS="$(openssl rand -hex 24)"
   keytool -genkeypair -keystore "$tmp/qa.jks" -alias qa -keyalg RSA -keysize 2048 -validity 30 -storepass:env GENIE_QA_PASS -dname "CN=Local Genie Test"
 fi
-apksigner sign --ks "$tmp/qa.jks" --ks-pass env:GENIE_QA_PASS --out "$out/Genie.apk" "$tmp/unsigned.apk"
+sign_genie_package() {
+  zipalign -f 4 "$tmp/$1.apk" "$tmp/unsigned.apk"
+  apksigner sign --ks "$tmp/qa.jks" --ks-pass env:GENIE_QA_PASS --out "$out/$2.apk" "$tmp/unsigned.apk"
+}
+sign_genie_package arm64 Genie-arm64
+sign_genie_package base Genie
