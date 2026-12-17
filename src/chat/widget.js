@@ -101,6 +101,7 @@ function foldWidget(){
  slide.playbackRate=-1.3;slide.play()
 }
 stage.addEventListener('click',e=>{
+ if(e.target.closest('#gesture'))return;
  if(e.detail&&e.target===stage&&clock()<blockClickUntil){e.preventDefault();e.stopImmediatePropagation();return}
  if(e.target.closest('#clockAlert,.micIndicator'))return;
  if(floatLayer.hasAttribute('data-expanded')&&!e.target.closest('#utilities,#stripe')){

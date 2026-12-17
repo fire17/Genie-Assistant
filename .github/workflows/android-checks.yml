@@ -57,3 +57,4 @@ jobs:
           node scripts/line-parity.cjs
           node android/test-viewport.cjs
           node android/test-panels.cjs
+          node scripts/home-return.cjs

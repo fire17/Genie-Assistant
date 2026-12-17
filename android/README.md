@@ -21,6 +21,12 @@ The first tool request or error loads the existing shared panel UI. The panel in
 
 Open the app icon explicitly for onboarding or settings. A voice session never forwards you to the setup activity. The non-exported permission host only asks Android for microphone consent. Dismissing the session stops microphone capture. Genie Link has a separate lifetime.
 
+### Returning home
+
+Press **Home** once to end the live session, dismiss the keyboard and reveal the resting Magic Line. The overlay retracts toward the saved line height. Android's **Back** button still navigates one level at a time. A draft remains unsent and is available when you reopen its conversation in the same Android process. Home does not confirm a proposal or send a voice note. The line still honors the configured visibility mode.
+
+The assistant callback and direct window handle Android's Home signal even if the launcher was already in front. The system voice window handles the system dismissal callback. The browser preview uses the bottom gesture bar. Run `node scripts/home-return.cjs` to exercise the browser preview with standard and reduced motion.
+
 ### Speaker and interruption checks
 
 The phone renders the idle line and the active canvas at the same saved screen pixel. Both tap routes keep the eligible Home line attached throughout the call. To test, drag the line to another height, tap to speak and tap again to cancel. The glow should settle on the same horizontal axis without a blank interval.

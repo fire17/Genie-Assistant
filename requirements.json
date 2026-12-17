@@ -1548,7 +1548,7 @@
               "progress": 70,
               "quality": "test",
               "priority": 0,
-              "note": "Assistant and direct overlays use a common clip animation. The web preview uses the same timing. Android Home from an open conversation and an expanded timer is awaiting device verification."
+              "note": "Assistant and direct overlays use a common clip animation. The web preview uses the same timing. Local and packaged tests passed for unsent drafts, standard and reduced motion, and compact and expanded widgets. Android Home with the keyboard, timer and voice is in device testing."
             }
           ]
         }

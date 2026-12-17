@@ -25,6 +25,9 @@ function retainOverlayDrafts(){
 window.prepareOverlayHome=()=>{
  if(!inAssistant)return;
  overlayRunning=false;clearTimeout(overlayTimeout);cancelAnimationFrame(overlayFrame);
+ // The native window clips the panel. Return its raised voice strip to
+ // the same anchor as the resting window during that clip.
+ stage.setAttribute('data-home-fold','');
  prepareHome();retainOverlayDrafts()
 };
 function overlayPanel(){
@@ -65,6 +68,7 @@ function beginOverlay(anchor){
  syncOverlay()
 }
 function endOverlay(){
+ stage.removeAttribute('data-home-fold');
  retainOverlayDrafts();
  stage.removeAttribute('data-anchored');
  overlayRunning=false;clearTimeout(overlayTimeout);cancelAnimationFrame(overlayFrame);

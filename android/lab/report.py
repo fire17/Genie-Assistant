@@ -19,6 +19,9 @@ def suggestions(check):
         steps.append('Replay a short simultaneous mic and reply stream and check the magic line meters.')
     if check.get('assistantOverlay') is False:
         steps.append('Check display-over-apps access and the windowless Android assistant callback.')
+    for view in ('homeChat','homeWidget','homeVoice'):
+        if check.get(view) is False:
+            steps.append(f'Inspect {view}.png, the keyboard, overlay window and resting line after Android Home.')
     if check.get('nativePanels') is False:
         steps.append('Inspect nativeCard, nativeInbox, chat and typing controls. Check for a missing panel binding or fallback.')
     if check.get('nativeDrag') is False:

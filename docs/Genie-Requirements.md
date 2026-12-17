@@ -529,7 +529,7 @@ Rank 1 · P0 · 17/28 done · 88% complete · 18/27 good or verified
 - [ ] **R156 · P0 · #1 · 62% · Needs a fix** — Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.
   - Android lab 50119471957 compared the timer, expanded timer, inbox, chat and keyboard. All five passed tolerance. None was identical. Mean channel errors were 1.64–6.31 out of 255. Automatic comparisons are configured for owner pushes. The offline viewer shows measured regions. Physical devices and iOS remain open.
 - [ ] **R157 · P0 · #8 · 70% · Needs testing** — Press Home once to fold all open Genie overlays back into the Magic Line at its saved height. Dismiss the keyboard, end live capture and keep unsent text. Back still steps through the UI.
-  - Assistant and direct overlays use a common clip animation. The web preview uses the same timing. Android Home from an open conversation and an expanded timer is awaiting device verification.
+  - Assistant and direct overlays use a common clip animation. The web preview uses the same timing. Local and packaged tests passed for unsent drafts, standard and reduced motion, and compact and expanded widgets. Android Home with the keyboard, timer and voice is in device testing.
 
 ## Future ideas and connections
 

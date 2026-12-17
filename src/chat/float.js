@@ -78,7 +78,7 @@ floatHandle.onlostpointercapture=e=>{
  dragState=null;floatLayer.classList.remove('dragging')
 };
 stage.addEventListener('pointerdown',e=>{
- if(!visibleTool||!floatPill.hidden||e.target.closest('#floatLayer,#stripe,#clockAlert,.micIndicator'))return;
+ if(!visibleTool||!floatPill.hidden||e.target.closest('#gesture,#floatLayer,#stripe,#clockAlert,.micIndicator'))return;
  if(widgetOpen()||floatLayer.hasAttribute('data-expanded'))return;
  if(e.target.closest('.appTarget'))return;
  minimizeFloat()

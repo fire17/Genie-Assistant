@@ -468,13 +468,16 @@ function returnToLine(){
  const screen=stage.getBoundingClientRect(),position=getComputedStyle(stage).getPropertyValue('--pos').trim();
  const center=screen.top+screen.height*(position.endsWith('%')?parseFloat(position)/100:.8305085);
  const timing={duration:295,easing:'cubic-bezier(.32,0,.18,1)',fill:'forwards'};
- for(const el of [glass,by('floatLayer'),by('gcLayer'),by('phoneToast'),by('clockAlert')]){
+ // The dock's positioning wrapper has zero height. Clip the visible
+ // children individually so compact and expanded cards both reach the line.
+ for(const el of [glass,...by('floatLayer').children,by('gcLayer'),by('phoneToast'),by('clockAlert')]){
   if(el.hidden||el===glass&&!stage.classList.contains('in-chat'))continue;
   const r=el.getBoundingClientRect();
-  if(!r.height)continue;
+  if(!r.height||getComputedStyle(el).visibility==='hidden')continue;
   const y=Math.max(0,Math.min(100,100*(center-r.top)/r.height));
-  effects.push(el.animate([{clipPath:'inset(0% 0 0% 0)',opacity:1},
-    {clipPath:'inset('+y+'% 0 '+(100-y)+'% 0)',opacity:0}],timing))
+  const shift=(center-(r.top+r.height*y/100))*el.offsetHeight/r.height;
+  effects.push(el.animate([{clipPath:'inset(0% 0 0% 0)',translate:'0 0',opacity:1},
+    {clipPath:'inset('+y+'% 0 '+(100-y)+'% 0)',translate:'0 '+shift+'px',opacity:0}],timing))
  }
  if(!effects.length)return finish();
  Promise.allSettled(effects.map(a=>a.finished)).then(finish)

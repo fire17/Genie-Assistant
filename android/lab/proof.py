@@ -327,9 +327,7 @@ try:
         report['gestureInDirectMode']='Genie assistant voice' in adb('dumpsys','window','windows')
         send(s,b'J{"type":"ready"}')
         time.sleep(.6)
-        tap(w//2,y or line)
-        wait_for(s,b'E')
-        time.sleep(1)
+        press_home(s,'homeVoice',center,before)
         send(s,b'D')
         choose(settings(),'Magic line')
         choose(view(),'Android assistant')
@@ -341,4 +339,4 @@ except Exception as err:
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
 assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
-    'homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
+    'homeVoice','homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
