@@ -30,26 +30,29 @@ function showDevice(page){
  devicePage=page;
  deviceUI.dataset.page=page;
  deviceUI.scrollTop=0;
- const ready=page==='ready',detail=page==='settings'||page==='pair',selected=GenieHost.selected();
+ const ready=page==='ready',detail=page==='settings'||page==='pair'||page==='line',selected=GenieHost.selected();
  stage.toggleAttribute('data-setup',!ready);
  by('wordmark').hidden=detail;
  by('deviceReturn').hidden=!detail;
  by('roles').hidden=detail;
  by('deviceRows').hidden=page!=='settings';
+ by('lineForm').hidden=page!=='line';
+ by('lineSetup').hidden=true;
  by('pairForm').hidden=page!=='pair';
  by('opalArt').hidden=detail;
  by('quickTalk').hidden=by('deviceShortcuts').hidden=!ready;
  by('deviceBottom').hidden=ready||page==='settings';
  const content={
   welcome:['Welcome to Genie','Choose Genie under Digital assistant app in Android settings. Your home screen stays the same.',selected?'Continue':'Set as assistant','Maybe later'],
-  link:['Genie Link','Pair with your computer to enable Realtime voice. You can also do this later in Settings.','Connect Genie Link','Skip for now'],
+  link:['Genie Link','Share a private code with Genie to enable Realtime voice. You can also do this later in Settings.','Show my code','Skip for now'],
   settings:['Settings',''],
+  line:['Magic line','Tap to talk. Drag the light up or down to place it above your dock.'],
   pair:['Genie Link',''],
   ready:['What’s on your mind?',selected?'Your default digital assistant':'Genie is ready']
  }[page];
  for(const [i,id] of ['deviceHeadline','deviceCopy','devicePrimary','deviceSecondary'].entries())by(id).textContent=content[i]||'';
  by('roleValue').textContent=selected?'Genie is the default':'Choose Genie as the default';
- by('pairValue').textContent=contact?.live?'Sharing live diagnostics':GenieHost.paired()?'Realtime 2.1 · paired':'Pair with your computer';
+ by('pairValue').textContent=contact?.live?'Sharing live diagnostics':GenieHost.paired()?'Realtime 2.1 · paired':'Copy or share a pairing code';
  if(page==='welcome'&&askedRole&&!selected)by('deviceCopy').textContent='Select Genie as the default digital assistant, confirm and return here.';
  by('chooseRole').onclick=()=>{GenieHost.select(true);askedRole=true};
  by('devicePrimary').onclick=()=>{
@@ -61,6 +64,7 @@ function showDevice(page){
   if(page==='welcome')showDevice('link');
   else deviceReady()
  };
+ if(page==='settings'||page==='line')lineOptions();
  if(page==='pair')phonePair();
  if(ready)deviceStatus();
 }
@@ -71,11 +75,40 @@ function roleState(){
 function deviceStatus(){
  if(devicePage!=='ready')return;
  deviceUI.toggleAttribute('data-live',!!call);
+ by('lineSetup').hidden=!!call||!linePermissionNeeded();
  by('quickTalk').textContent=call?'Tap the light to end':'Tap the light to talk';
  by('deviceHeadline').textContent=call?(call.ready?(call.generating?'Speaking…':'Listening…'):'Connecting…'):'What’s on your mind?';
  const errors={mic:'Allow microphone access in Android settings.',pair:'Pair again in Settings → Genie Link.',auth:'Voice access expired. Pair again in Settings → Genie Link.',unavailable:'Speech recognition is unavailable. Pair in Settings → Genie Link.'};
  by('deviceCopy').textContent=deviceFault?(errors[deviceFault]||'Voice connection failed. Tap the light to retry.'):contact?.live?'Sharing diagnostics · Settings to stop':GenieHost.paired()?'Realtime 2.1 · APIPlan':deviceLinked?'Connected to Android Lab':'Android voice · Settings for Realtime';
 }
+function linePermissionNeeded(){
+ const mode=GenieHost.lineMode();
+ if(mode==='off')return '';
+ if(!GenieHost.selected())return 'assistant';
+ if(!GenieHost.overlayAllowed())return 'overlay';
+ return mode==='home'&&!GenieHost.homeAccess()?'usage':''
+}
+function lineOptions(){
+ const mode=GenieHost.lineMode(),need=linePermissionNeeded();
+ by('lineValue').textContent=({off:'Off',home:'Home only',all:'All apps'})[mode]+(need?' · Finish setup':'');
+ for(const b of by('lineModes').children){
+  b.setAttribute('aria-pressed',b.dataset.line===mode);
+  b.onclick=()=>GenieHost.setLineMode(b.dataset.line)
+ }
+ by('lineInfo').textContent=mode==='off'?'Use the assistant gesture to talk to Genie.':mode==='home'?'Usage access helps Genie recognize your launcher. No app history is saved or shared.':'The line floats over apps while your phone is unlocked. No usage access is needed.';
+ const [label,hint]=({
+  assistant:['Set as assistant','Choose Genie under Digital assistant app.'],
+  overlay:['Allow display over apps','Choose Genie in Android settings and allow it to appear on top.'],
+  usage:['Allow usage access','Select Genie in Usage access and turn on the switch.']
+ })[need]||['Done',mode==='off'?'':'Ready. Go to your Home screen to try it.'];
+ by('lineNext').textContent=hint;
+ by('devicePrimary').textContent=label;
+ by('deviceSecondary').textContent='Back';
+ by('deviceSecondary').hidden=!need;
+ by('deviceSecondary').onclick=()=>window.deviceBack();
+ by('devicePrimary').onclick=()=>!need?deviceReady():need==='assistant'?GenieHost.select(true):GenieHost.linePermission(need==='overlay')
+}
+by('chooseLine').onclick=by('lineSetup').onclick=()=>showDevice('line');
 by('roles').onclick=()=>showDevice('settings');
 by('chooseLink').onclick=()=>showDevice('pair');
 by('chooseMore').onclick=()=>{deviceReady();by('appPreferences').click()};
@@ -86,6 +119,7 @@ by('deviceChat').onclick=()=>by('appChat').click();
 by('deviceActions').onclick=()=>by('dailyStudio').click();
 window.deviceBack=()=>{
  if(call)stop();
+ else if(devicePage==='line')showDevice('settings');
  else if(devicePage==='pair')showDevice(localStorage.getItem(deviceDone)?'settings':'link');
  else if(devicePage==='settings')showDevice(localStorage.getItem(deviceDone)?'ready':'welcome');
  else if(devicePage==='link')showDevice('welcome');

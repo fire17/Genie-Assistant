@@ -1,6 +1,230 @@
 package io.akeyo.genie.qa;
 
+import android.app.*;
+import android.app.usage.*;
+import android.content.*;
+import android.graphics.*;
+import android.os.*;
+import android.provider.Settings;
 import android.service.voice.VoiceInteractionService;
+import android.view.*;
+import android.view.accessibility.AccessibilityNodeInfo;
 
-/** The system holds this service while Genie is selected. No background mic. */
-public final class Assistant extends VoiceInteractionService {}
+/** OS-bound lifetime. No overlay process, recording service, or access to screen contents. */
+public final class Assistant extends VoiceInteractionService {
+    private static final String PREFS="magic.line";
+    private static Assistant active;
+    private static boolean appVisible;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private final Runnable poll=this::refresh;
+    private WindowManager wm;
+    private Context window;
+    private MagicLine line;
+    private HandlerThread worker;
+    private Handler background;
+    private int generation;
+    private boolean listening;
+    private String launcher="";
+    private long cursor,lookup;
+    private boolean atHome;
+    private final BroadcastReceiver screen=new BroadcastReceiver(){
+        @Override public void onReceive(Context c,Intent i){wake();}
+    };
+    static String mode(Context c){return c.getSharedPreferences(PREFS,0).getString("mode","home");}
+    static void choose(Context c,String value){
+        if(!"off".equals(value)&&!"home".equals(value)&&!"all".equals(value))return;
+        c.getSharedPreferences(PREFS,0).edit().putString("mode",value).apply();
+        if(active!=null)active.wake();
+    }
+    static void foreground(boolean visible){
+        appVisible=visible;
+        if(active!=null)active.wake();
+    }
+    static boolean usage(Context c){
+        AppOpsManager ops=c.getSystemService(AppOpsManager.class);
+        return ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),
+            c.getPackageName())==AppOpsManager.MODE_ALLOWED;
+    }
+    @Override public void onReady(){
+        super.onReady();
+        if(active==this)return;
+        active=this;
+        window=this;
+        if(Build.VERSION.SDK_INT>=30){
+            Display display=getSystemService(android.hardware.display.DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
+            if(display!=null)window=createDisplayContext(display)
+                .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,null);
+        }
+        wm=window.getSystemService(WindowManager.class);
+        worker=new HandlerThread("GenieHome",android.os.Process.THREAD_PRIORITY_BACKGROUND);
+        worker.start();background=new Handler(worker.getLooper());
+        IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_SCREEN_OFF);filter.addAction(Intent.ACTION_USER_PRESENT);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(screen,filter);
+        listening=true;wake();
+    }
+    private void wake(){
+        generation++;
+        main.removeCallbacks(poll);
+        if(background!=null)background.removeCallbacksAndMessages(null);
+        refresh();
+    }
+    private boolean unlocked(){
+        return getSystemService(PowerManager.class).isInteractive()
+             &&!getSystemService(KeyguardManager.class).isKeyguardLocked();
+    }
+    private void refresh(){
+        if(active!=this||!listening||appVisible||!unlocked()||"off".equals(mode(this))){
+            visible(false);return;
+        }
+        if(!Settings.canDrawOverlays(this)){
+            visible(false);main.postDelayed(poll,4000);return;
+        }
+        if("all".equals(mode(this))){
+            visible(true);main.postDelayed(poll,2500);return;
+        }
+        if(!usage(this)){
+            visible(false);main.postDelayed(poll,4000);return;
+        }
+        int stamp=++generation;
+        background.post(()->{
+            boolean show=false;
+            try{show=isLauncherVisible();}catch(RuntimeException ignored){atHome=false;}
+            final boolean home=show;
+            main.post(()->{
+                if(stamp!=generation||active!=this)return;
+                visible(home&&!appVisible&&unlocked());
+                main.postDelayed(poll,home?380:650);
+            });
+        });
+    }
+    // Only retain a boolean and the system's resolved launcher. No app history is saved or relayed.
+    private boolean isLauncherVisible(){
+        long now=System.currentTimeMillis();
+        if(launcher.isEmpty()||now-lookup>30000||now<lookup){
+            Intent home=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ComponentName found=home.resolveActivity(getPackageManager());
+            String next=found==null?"":found.getPackageName();
+            if(!next.equals(launcher)){cursor=0;atHome=false;}
+            lookup=now;launcher=next;
+        }
+        if(launcher.isEmpty()||"android".equals(launcher))return false;
+        long since=(cursor<=0||cursor>now)?now-60000:Math.max(now-60000,cursor-1500);
+        UsageEvents events=getSystemService(UsageStatsManager.class).queryEvents(since,now+1);
+        if(events==null)return false;
+        UsageEvents.Event event=new UsageEvents.Event();
+        while(events.hasNextEvent()){
+            events.getNextEvent(event);
+            if(event.getEventType()==UsageEvents.Event.ACTIVITY_RESUMED)
+                atHome=launcher.equals(event.getPackageName());
+            else if(event.getEventType()==UsageEvents.Event.ACTIVITY_PAUSED&&launcher.equals(event.getPackageName()))
+                atHome=false;
+        }
+        cursor=now;
+        return atHome;
+    }
+    private void visible(boolean show){
+        if(!show){
+            if(line!=null){
+                try{wm.removeViewImmediate(line);}catch(IllegalArgumentException ignored){}
+                line=null;
+            }
+            return;
+        }
+        if(line!=null)return;
+        MagicLine view=new MagicLine(window);
+        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,view.dp(22),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT);
+        lp.gravity=Gravity.TOP|Gravity.START;
+        lp.setTitle("Genie magic line");
+        lp.alpha=.95f;
+        try{
+            view.place(lp);wm.addView(view,lp);line=view;
+        }catch(RuntimeException e){android.util.Log.w("Genie","Overlay unavailable");}
+    }
+    private void release(){
+        listening=false;generation++;main.removeCallbacks(poll);visible(false);
+        if(active==this)active=null;
+        if(worker!=null){worker.quitSafely();worker=null;unregisterReceiver(screen);}
+        background=null;
+    }
+    @Override public void onShutdown(){release();super.onShutdown();}
+    @Override public void onDestroy(){release();super.onDestroy();}
+
+    private final class MagicLine extends View {
+        final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final int[] colors={0xff57f7ed,0xff91f8ff,0xffbac5ff,0xffefb9ff,0xffffdbc9};
+        final int slop;
+        float ratio,startY,startX,pressRatio;
+        boolean moved;
+        int height;
+        MagicLine(Context c){
+            super(c);setClickable(true);setContentDescription("Talk to Genie");
+            slop=ViewConfiguration.get(c).getScaledTouchSlop();
+            ratio=c.getSharedPreferences(PREFS,0).getFloat("height",.83f);
+        }
+        int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
+        void place(WindowManager.LayoutParams params){
+            height=getResources().getDisplayMetrics().heightPixels;
+            if(Build.VERSION.SDK_INT>=30){
+                WindowMetrics metrics=wm.getCurrentWindowMetrics();
+                Insets in=metrics.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars());
+                height=metrics.getBounds().height()-in.top-in.bottom;
+            }
+            params.y=Math.round(height*ratio)-params.height/2;
+        }
+        void update(){
+            if(!isAttachedToWindow())return;
+            WindowManager.LayoutParams p=(WindowManager.LayoutParams)getLayoutParams();
+            place(p);wm.updateViewLayout(this,p);
+        }
+        @Override protected void onConfigurationChanged(android.content.res.Configuration c){
+            super.onConfigurationChanged(c);post(this::update);
+        }
+        @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
+            paint.setShader(new LinearGradient(0,0,w,0,colors,null,Shader.TileMode.CLAMP));
+        }
+        @Override protected void onDraw(Canvas canvas){
+            float center=getHeight()*.5f;
+            float unit=getResources().getDisplayMetrics().density;
+            paint.setStyle(Paint.Style.STROKE);
+            for(int i=10;i>0;i--){
+                paint.setAlpha(4+(10-i)*2);paint.setStrokeWidth(i*1.94f*unit);
+                canvas.drawLine(0,center,getWidth(),center,paint);
+            }
+            paint.setAlpha(255);paint.setStrokeWidth(unit*(isPressed()?3:1.9f));
+            canvas.drawLine(0,center,getWidth(),center,paint);
+        }
+        @Override public boolean onTouchEvent(MotionEvent e){
+            float dy=e.getRawY()-startY;
+            switch(e.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:
+                    setPressed(true);startY=e.getRawY();startX=e.getRawX();pressRatio=ratio; moved=false;break;
+                case MotionEvent.ACTION_MOVE:
+                    if(Math.hypot(e.getRawX()-startX,dy)>slop)moved=true;
+                    if(moved){
+                        setPressed(false);ratio=Math.max(.09f,Math.min(.94f,pressRatio+dy/height));update();
+                    }break;
+                case MotionEvent.ACTION_UP:
+                    setPressed(false);
+                    if(moved)getSharedPreferences(PREFS,0).edit().putFloat("height",ratio).apply();
+                    else if(Math.hypot(e.getRawX()-startX,dy)<=slop)performClick();
+                    break;
+                case MotionEvent.ACTION_CANCEL:setPressed(false);ratio=pressRatio;update();break;
+            }
+            return true;
+        }
+        @Override public boolean performClick(){
+            super.performClick();
+            if(active==Assistant.this&&unlocked())showSession(new Bundle(),0);
+            return true;
+        }
+        @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info){
+            super.onInitializeAccessibilityNodeInfo(info);info.setClassName("android.widget.Button");
+        }
+    }
+}

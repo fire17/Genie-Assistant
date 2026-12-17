@@ -1,4 +1,5 @@
-"""One owner-initiated, five-minute pairing. No shell, file access or media channel."""
+"""Dial an invitation issued by the phone. No shell, file access or media channel."""
+import re, iroh
 import asyncio, base64, hashlib, json, os, secrets, sys, time
 from pathlib import Path
 from cryptography.hazmat.primitives import hashes, serialization
@@ -6,10 +7,11 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from wire import Channel, bind, public
 
-ALPN=b'genie/phone/1'
+ALPN=b'genie/phone/2'
+ENVELOPE=b'genie/phone/1'
 ALPHABET='23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 def identity(code,side):
-    return hashlib.sha256(('genie/phone/1/'+side+'/'+code).encode()).digest()
+    return hashlib.sha256(('genie/phone/2/'+side+'/'+code).encode()).digest()
 def key_info(key):
     raw=base64.b64decode(key,validate=True)
     pub=serialization.load_der_public_key(raw)
@@ -18,7 +20,7 @@ def key_info(key):
 def seal(pub,payload):
     secret,iv=os.urandom(32),os.urandom(12)
     key=pub.encrypt(secret,padding.OAEP(mgf=padding.MGF1(hashes.SHA1()),algorithm=hashes.SHA256(),label=None))
-    body=AESGCM(secret).encrypt(iv,json.dumps(payload).encode(),ALPN)
+    body=AESGCM(secret).encrypt(iv,json.dumps(payload).encode(),ENVELOPE)
     return {k:base64.b64encode(v).decode() for k,v in dict(key=key,iv=iv,body=body).items()}
 async def prove_device(ch,pub):
     challenge=secrets.token_hex(32)
@@ -34,37 +36,56 @@ def publish(phase,**values):
     tmp=out.with_suffix('.tmp')
     tmp.write_text(json.dumps(dict(phase=phase,**values)))
     tmp.replace(out)
-async def pair(params):
-    code=''.join(secrets.choice(ALPHABET) for _ in range(20))
+def parse_invite(text):
+    """Copy/Share includes a key pin. A manually entered code needs visual verification."""
+    if not isinstance(text,str) or len(text)>160:raise ValueError('invalid invitation')
+    payload=text.strip().removeprefix('GENIE-ASSISTANT ').strip()
+    pin,sep,code=payload.partition(':')
+    if not sep:pin,code='',payload
+    elif not re.fullmatch('[0-9a-f]{64}',pin):raise ValueError('invalid fingerprint')
+    code=re.sub(r'[ -]','',code).upper()
+    if len(code)!=20 or any(c not in ALPHABET for c in code):raise ValueError('invalid code')
+    return code,pin
+
+async def dial(ep,code,pin):
     expected=public(identity(code,'phone'))
+    addr=iroh.EndpointAddr(iroh.EndpointId.from_string(expected),None,[])
+    for attempt in range(4):
+        try:
+            conn=await asyncio.wait_for(ep.connect(addr,ALPN),12)
+            break
+        except Exception:
+            if attempt==3:raise
+            await asyncio.sleep(1+attempt)
+    if str(conn.remote_id())!=expected:raise ValueError('wrong peer')
+    ch=Channel(await conn.open_bi())
+    # The accepting endpoint needs a first outgoing frame to see our stream.
+    await ch.send(ALPN)
+    data=json.loads(await asyncio.wait_for(ch.read(),25))
+    pub,check=key_info(data['key'])
+    actual=hashlib.sha256(base64.b64decode(data['key'],validate=True)).hexdigest()
+    if pin and not secrets.compare_digest(pin,actual):raise ValueError('wrong phone')
+    await prove_device(ch,pub)
+    return conn,ch,pub,check,data.get('diagnostics') is True
+
+async def pair(params):
+    code,pin=parse_invite(params['invitation'])
     ep=await bind(identity(code,'owner'),ALPN)
     try:
-        async with asyncio.timeout(300):
+        async with asyncio.timeout(600):
+            conn,ch,pub,check,diagnostics=await dial(ep,code,pin)
             expires=int(time.time())+300
-            publish('code',code=code,expires=expires)
-            while True:
-                inc=await ep.accept_next()
-                try:
-                    async with asyncio.timeout(8):
-                        conn=await (await inc.accept()).connect()
-                        if str(conn.remote_id())!=expected:
-                            conn.close(1,b'unknown')
-                            continue
-                        ch=Channel(await conn.accept_bi())
-                        data=json.loads(await ch.read())
-                        pub,check=key_info(data['key'])
-                        break
-                except Exception:continue
-            await prove_device(ch,pub)
-            publish('verify',check=check,expires=expires)
-            while not approval.exists():await asyncio.sleep(.2)
+            publish('verify',check=check,expires=expires,pinned=bool(pin),diagnostics=diagnostics)
+            while not approval.exists():
+                if time.time()>=expires:raise TimeoutError()
+                await asyncio.sleep(.2)
             if not secrets.compare_digest(approval.read_text().strip(),check):raise ValueError()
             approval.unlink()
             # Read the app key only after the owner approves this phone's public key.
             material=dict(url=params['url'],session=params['session'],token=Path(params['keyFile']).read_text().strip())
             await ch.send(json.dumps(seal(pub,material)).encode())
             if await asyncio.wait_for(ch.read(),15)!=b'stored':raise ValueError()
-        if data.get('diagnostics') is not True:
+        if not diagnostics:
             publish('paired')
             await ch.send(b'ok')
             await asyncio.sleep(1)

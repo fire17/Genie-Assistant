@@ -126,13 +126,13 @@ public final class Genie extends Activity {
         web.evaluateJavascript("window.deviceBack()", r -> {if (!"true".equals(r)) moveTaskToBack(true);});
     }
     @Override protected void onResume() {
-        super.onResume();foreground=true;web.onResume();
+        super.onResume();foreground=true;Assistant.foreground(true);web.onResume();
         if(loaded)dispatch("resume","");
         if(retryMic){retryMic=false;dispatch("permission","yes");}
         showAssist();
     }
     @Override protected void onPause(){
-        foreground=false;endLive();
+        foreground=false;Assistant.foreground(false);endLive();
         if(loaded && !requesting) dispatch("pause","");
         if(recognizer!=null)recognizer.cancel();
         web.onPause();super.onPause();
@@ -200,6 +200,28 @@ public final class Genie extends Activity {
     }
 
     public final class Host {
+        @JavascriptInterface public boolean exportInvite(String line,boolean share){
+            if(line==null||!line.matches("GENIE-ASSISTANT [a-f0-9]{64}:[2-9A-HJ-NP-Z]{20}"))return false;
+            try{
+                ClipData clip=ClipData.newPlainText("Genie Link",line);
+                PersistableBundle extras=new PersistableBundle();
+                extras.putBoolean("android.content.extra.IS_SENSITIVE",true);
+                clip.getDescription().setExtras(extras);
+                if(!share){
+                    getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+                    return true;
+                }
+                Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT,line).putExtra(Intent.EXTRA_TITLE,"Genie Link");
+                send.setClipData(clip);
+                runOnUiThread(()->{
+                    if(!foreground)return;
+                    try{startActivity(Intent.createChooser(send,"Share Genie Link"));}
+                    catch(ActivityNotFoundException|SecurityException e){dispatch("shareUnavailable","");}
+                });
+                return true;
+            }catch(RuntimeException e){return false;}
+        }
         @JavascriptInterface public boolean paired(){return phone.paired();}
         @JavascriptInterface public String requestKey(){return phone.request();}
         @JavascriptInterface public void cancelKey(){phone.cancel();}
@@ -211,6 +233,25 @@ public final class Genie extends Activity {
         }
         @JavascriptInterface public void control(String data){
             runOnUiThread(()->{if(live!=null)live.control(data);});
+        }
+        @JavascriptInterface public String lineMode(){return Assistant.mode(Genie.this);}
+        @JavascriptInterface public boolean overlayAllowed(){return Settings.canDrawOverlays(Genie.this);}
+        @JavascriptInterface public boolean homeAccess(){return Assistant.usage(Genie.this);}
+        @JavascriptInterface public void setLineMode(String mode){
+            runOnUiThread(()->{Assistant.choose(Genie.this,mode);dispatch("lineChanged","");});
+        }
+        @JavascriptInterface public void linePermission(boolean overlay){
+            runOnUiThread(()->{
+                if(!foreground)return;
+                String action=overlay?Settings.ACTION_MANAGE_OVERLAY_PERMISSION:Settings.ACTION_USAGE_ACCESS_SETTINGS;
+                for(boolean specific:new boolean[]{true,false}){
+                    Intent intent=new Intent(action);
+                    if(specific)intent.setData(android.net.Uri.parse("package:"+getPackageName()));
+                    try{startActivity(intent);return;}
+                    catch(ActivityNotFoundException|SecurityException ignored){}
+                }
+                dispatch("defaultsUnavailable","");
+            });
         }
         @JavascriptInterface public boolean selected(){return Genie.this.selected();}
         @JavascriptInterface public void select(boolean picker){runOnUiThread(()->defaults(picker));}

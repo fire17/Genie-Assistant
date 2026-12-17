@@ -1,40 +1,84 @@
-// One-time code derives independent Iroh identities. It never enters a URL or the log.
+// A ten-minute, phone-issued invitation. Never store the code, put it in a URL, or log it.
 let contact=null,deviceFault='',phoneModule;
 const hexBytes=buffer=>Array.from(new Uint8Array(buffer),n=>n.toString(16).padStart(2,'0')).join('');
 async function phoneDigest(bytes){return hexBytes(await crypto.subtle.digest('SHA-256',bytes))}
 function failDevice(code){
  deviceFault=code;stop(code);deviceStatus()
 }
+function clearInviteUI(){
+ by('phoneCode').textContent='';
+ by('pairEntry').hidden=true;
+ by('deviceBottom').classList.remove('invitation');
+ by('devicePrimary').disabled=false;
+ by('deviceSecondary').hidden=false;
+ by('deviceSecondary').disabled=false
+}
 function closePhoneLink(message){
  const c=contact;if(!c)return;
- contact=null;clearTimeout(c.timeout);
+ contact=null;clearTimeout(c.timeout);clearInterval(c.tick);clearTimeout(c.copied);
+ c.code='';c.line='';
  try{c.stream?.close()}catch{}
  try{c.peer?.close()}catch{}
  if(!c.saved)GenieHost.cancelKey();
- if(devicePage==='pair')phonePair(message);
+ clearInviteUI();
+ if(devicePage==='pair')phonePair(message||'Connection closed.');
  if(devicePage==='settings')showDevice('settings')
 }
-async function pairWithOwner(code,diagnostics){
+function refreshInvite(){
+ const c=contact;
+ if(!c||c.saved)return;
+ const left=Math.ceil((c.expires-Date.now())/1000);
+ if(left<=0)return closePhoneLink('This code has expired. Generate a new one to connect.');
+ by('phoneTimer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+}
+function exportInvite(share){
+ const c=contact;
+ refreshInvite();
+ if(!c?.line||contact!==c)return;
+ if(!GenieHost.exportInvite(c.line,share)){
+  by('pairStatus').textContent=share?'Sharing is unavailable. Try Copy code.':'Couldn’t copy. Try Share instead.';
+  return
+ }
+ if(!share){
+  by('devicePrimary').textContent='✓ Copied';
+  by('pairStatus').textContent='Paste the invitation into your private chat with Genie.';
+  clearTimeout(c.copied);
+  c.copied=setTimeout(()=>{if(c===contact&&c.line)by('devicePrimary').textContent='Copy code'},2400)
+ }
+}
+async function listenForOwner(){
  if(contact)return;
- const c=contact={saved:false};
- const encoder=new TextEncoder(),decoder=new TextDecoder();
+ const alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+ const code=Array.from(crypto.getRandomValues(new Uint8Array(20)),n=>alphabet[n&31]).join('');
+ const c=contact={saved:false,expires:Date.now()+600000,code};
+ const protocol='genie/phone/2',encoder=new TextEncoder(),decoder=new TextDecoder();
  const say=t=>by('pairStatus').textContent=t;
- const hash=side=>phoneDigest(encoder.encode('genie/phone/1/'+side+'/'+code));
- const deadline=ms=>{clearTimeout(c.timeout);c.timeout=setTimeout(()=>{if(c===contact)closePhoneLink(c.saved?'Diagnostics ended.':'Pairing timed out. Get a fresh code on the computer.')},ms)};
- deadline(45000);
+ const hash=side=>phoneDigest(encoder.encode(protocol+'/'+side+'/'+code));
+ const deadline=ms=>{clearTimeout(c.timeout);c.timeout=setTimeout(()=>{if(c===contact)closePhoneLink(c.saved?'Diagnostics ended.':'Connection timed out. Generate a new code.')},ms)};
+ c.tick=setInterval(refreshInvite,1000);refreshInvite();
  try{
   const key=GenieHost.requestKey();
   if(!key)throw Error();
-  const print=(await phoneDigest(new Uint8Array(pcmBytes(key)))).slice(0,8).toUpperCase();
-  const mod=await (phoneModule??=import('./irohman_web.js').then(async m=>{await m.default();return m}));
+  const print=await phoneDigest(new Uint8Array(pcmBytes(key)));
+  const mod=await (phoneModule??=import('./irohman_web.js').then(async m=>{await m.default();return m}).catch(e=>{phoneModule=null;throw e}));
   if(c!==contact)return;
   const owner=mod.secretToNodeId(await hash('owner'));
-  const peer=await mod.IrohLink.bind(await hash('phone'),'{}');
+  const peer=await mod.IrohLink.bind(await hash('phone'),JSON.stringify({alpns:[protocol],publish:true}));
   if(c!==contact){peer.close();return}
   c.peer=peer;
-  const stream=await peer.connect(owner,'genie/phone/1');
-  if(c!==contact||stream.remoteId()!==owner){stream.close();throw Error()}
-  c.stream=stream;
+  c.line='GENIE-ASSISTANT '+print+':'+code;
+  by('phoneCode').textContent=code.match(/.{4}/g).join(' ');
+  by('devicePrimary').disabled=by('deviceSecondary').disabled=false;
+  say('Waiting for a connection…');
+  while(c===contact){
+   const stream=await peer.accept();
+   if(!stream)throw Error();
+   if(c!==contact){stream.close();return}
+   if(stream.remoteId()!==owner){stream.close();continue}
+   c.stream=stream;break
+  }
+  if(c!==contact)return;
+  const stream=c.stream;
   async function write(text){
    const b=encoder.encode(text),frame=new Uint8Array(4+b.length);
    new DataView(frame.buffer).setUint32(0,b.length);
@@ -44,18 +88,29 @@ async function pairWithOwner(code,diagnostics){
    const h=await stream.readExact(4),n=new DataView(h.buffer,h.byteOffset,4).getUint32(0);
    if(!n||n>65536)throw Error();
    const text=decoder.decode(await stream.readExact(n));
+   refreshInvite();
    if(c!==contact)throw Error();
    return text
   }
+  deadline(30000);
+  if(await read()!==protocol)throw Error();
+  const diagnostics=by('sharePhone').checked;
+  c.code='';c.line='';clearInviteUI();
+  by('deviceCopy').textContent='Checking this phone’s identity…';
+  by('devicePrimary').textContent='Cancel connection';
+  by('devicePrimary').onclick=()=>closePhoneLink('Connection cancelled.');
+  by('deviceSecondary').hidden=true;
+  say('');
   await write(JSON.stringify({key,diagnostics}));
   const proof=GenieHost.challenge(await read());
   if(!proof)throw Error();
   await write(proof);
   deadline(300000);
-  say('Match '+print.slice(0,4)+' '+print.slice(4)+' on the computer, then approve this phone.');
+  by('deviceCopy').textContent='Waiting for Genie to approve this phone.';
+  say('Phone fingerprint · '+print.slice(0,4).toUpperCase()+' '+print.slice(4,8).toUpperCase());
   const box=await read();
   if(c!==contact||!GenieHost.install(box))throw Error();
-  c.saved=true;deviceFault='';deadline(12000);
+  c.saved=true;clearInterval(c.tick);deviceFault='';deadline(12000);
   await write('stored');
   const mode=await read();
   if(mode!=='live'||!diagnostics){closePhoneLink('Realtime 2.1 is ready.');return}
@@ -68,40 +123,40 @@ async function pairWithOwner(code,diagnostics){
    await new Promise(r=>setTimeout(r,1800))
   }
  }catch{
-  if(contact===c)closePhoneLink(c.saved?'Realtime 2.1 is ready. Diagnostics closed.':'Couldn’t pair. Check the code, connection and computer approval, then try again.')
+  if(contact===c)closePhoneLink(c.saved?'Realtime 2.1 is ready. Diagnostics closed.':'Connection closed. Check your internet and generate a new code.')
  }
 }
 function phonePair(message='',replace=false){
- const saved=GenieHost.paired(),live=contact?.live,request=!contact&&(!saved||replace);
- const primary=by('devicePrimary'),secondary=by('deviceSecondary'),input=by('phoneCode');
- by('deviceCopy').textContent=live?'Sharing connection health with your computer while Genie stays open.':request?'On your computer, open More → Genie Link. Enter the one-time code below.':'Realtime 2.1 is set up on this phone. Your computer can be offline.';
- by('pairEntry').hidden=!request;
- by('phoneCode').value='';
- by('pairStatus').textContent=message||(live?'Connected · diagnostics only':request?'The code expires after five minutes.':'');
+ const saved=GenieHost.paired(),live=contact?.live;
+ const primary=by('devicePrimary'),secondary=by('deviceSecondary');
+ clearInviteUI();
  by('forgetPhone').hidden=!saved||!!contact;
- primary.disabled=false;
- primary.textContent=request?'Pair this phone':contact&&!live?'Cancel pairing':'Done';
- secondary.textContent=live?'Stop sharing':request?'Cancel':contact?'':'Reconnect or share diagnostics';
- secondary.hidden=!!contact&&!live;
- primary.onclick=()=>deviceReady();
- secondary.onclick=()=>{
-  if(contact)return closePhoneLink('Diagnostics closed.');
-  if(request){if(saved)phonePair();else window.deviceBack()}
-  else phonePair('',true)
- };
- if(!request)return;
- input.value='';by('sharePhone').checked=false;
- const value=()=>input.value.toUpperCase().replace(/[\s-]/g,'');
- (input.oninput=()=>{primary.disabled=!/^[2-9A-HJ-NP-Z]{20}$/.test(value())})();
- input.onkeydown=e=>{if(e.key==='Enter'&&!primary.disabled)primary.click()};
- primary.onclick=()=>{
-  const code=value();input.value='';input.blur();
-  by('pairEntry').hidden=by('forgetPhone').hidden=secondary.hidden=true;
-  primary.textContent='Cancel pairing';primary.onclick=()=>closePhoneLink('Pairing cancelled.');
-  by('pairStatus').textContent='Connecting…';
-  pairWithOwner(code,by('sharePhone').checked)
+ const newInvite=()=>phonePair('',true);
+ if(saved&&!replace){
+  by('deviceCopy').textContent=live?'Sharing connection health while Genie stays open.':'Realtime 2.1 is set up on this phone. Your computer can be offline.';
+  by('pairStatus').textContent=message||(live?'Connected · diagnostics only':'');
+  primary.textContent='Done';primary.onclick=deviceReady;
+  secondary.textContent=live?'Stop sharing':'Create a new link';
+  secondary.onclick=live?()=>closePhoneLink('Diagnostics closed.'):newInvite;
+  return
  }
+ if(message){
+  by('deviceCopy').textContent=message;
+  by('pairStatus').textContent='';
+  primary.textContent='New code';primary.onclick=newInvite;
+  secondary.textContent='Back';secondary.onclick=()=>window.deviceBack();return
+ }
+ by('deviceCopy').textContent='Send this one-time code to Genie in a private chat, then return here.';
+ by('pairEntry').hidden=false;
+ by('forgetPhone').hidden=true;
+ by('deviceBottom').classList.add('invitation');
+ by('phoneCode').textContent='Preparing…';by('sharePhone').checked=false;
+ by('pairStatus').textContent='Opening a private link…';
+ primary.textContent='Copy code';primary.disabled=secondary.disabled=true;
+ secondary.textContent='Share';primary.onclick=()=>exportInvite(false);secondary.onclick=()=>exportInvite(true);
+ listenForOwner()
 }
+by('renewPhone').onclick=()=>{closePhoneLink();phonePair('',true)};
 by('forgetPhone').onclick=()=>{
  if(confirm('Remove Realtime access from this phone? You can pair again later.')){
   closePhoneLink();GenieHost.forget();phonePair('Access removed from this phone.')

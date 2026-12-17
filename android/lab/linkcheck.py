@@ -1,50 +1,67 @@
-"""Verify Iroh and Android Keystore on the disposable guest, without any service key."""
-import asyncio, json, secrets, subprocess, time
+"""Verify the phone's short-lived invite, Sharesheet return, Iroh and Keystore with no API key."""
+import asyncio, json, re, subprocess, time
 from pathlib import Path
-from phone import ALPN, ALPHABET, identity, key_info, prove_device
-from wire import Channel, bind, public
+from xml.etree import ElementTree
+from phone import ALPN, dial, identity, parse_invite
+from wire import bind
 
+def shell(*args):
+    return subprocess.check_output(['adb','shell',*map(str,args)],text=True)
+def view():
+    for _ in range(4):
+        shell('uiautomator','dump','/sdcard/invite.xml')
+        xml=shell('cat','/sdcard/invite.xml')
+        shell('rm','-f','/sdcard/invite.xml')
+        if xml.startswith('<?xml'):
+            nodes=list(ElementTree.fromstring(xml).iter('node'))
+            if any(n.get('text') for n in nodes):return nodes
+        time.sleep(1)
+    raise RuntimeError('View unavailable')
 def tap(x,y):
-    subprocess.run(['adb','shell','input','tap',str(x),str(y)],check=True)
+    shell('input','tap',x,y)
     time.sleep(1)
+def choose(nodes,label):
+    for node in nodes:
+        if node.get('text')==label and node.get('enabled')=='true':
+            x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
+            tap((x+r)//2,(y+b)//2)
+            return
+    raise RuntimeError('Button unavailable: '+label)
+def current():
+    for _ in range(4):
+        nodes=view()
+        for n in nodes:
+            try:code,_=parse_invite(n.get('text',''))
+            except ValueError:continue
+            if n.get('text','').count(' ')==4:return code,nodes
+        time.sleep(1)
+    raise RuntimeError('Phone did not issue code')
 async def run():
-    code=''.join(secrets.choice(ALPHABET) for _ in range(20))
+    tap(479,98)
+    choose(view(),'Genie Link')
+    original,nodes=current()
+    choose(nodes,'New code')
+    code,nodes=current()
+    assert original!=code
+    choose(nodes,'Copy code')
+    time.sleep(3)
+    choose(view(),'Share')
+    assert view()[0].get('package')!='io.akeyo.genie.qa'
+    shell('input','keyevent','4')
+    time.sleep(1)
+    assert current()[0]==code
     ep=await bind(identity(code,'owner'),ALPN)
     try:
-        tap(479,98)
-        tap(220,457)
-        Path('proof/link.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
-        tap(258,406)
-        subprocess.run(['adb','shell','input','text',code],check=True)
-        time.sleep(.8)
-        # Submit via the entry field to avoid tapping Cancel after the IME resizes.
-        subprocess.run(['adb','shell','input','keyevent','66'],check=True)
-        time.sleep(2)
-        subprocess.run(['adb','shell','uiautomator','dump','/sdcard/state.xml'],stdout=subprocess.DEVNULL)
-        view=subprocess.check_output(['adb','shell','cat','/sdcard/state.xml'],text=True)
-        print('pairing view', [v for v in ['Connecting','Check','Match','Cancel pairing','Pair this phone','Settings','What’s on your mind'] if v in view])
-        if 'Pair this phone' in view and 'Cancel pairing' not in view:
-            from xml.etree import ElementTree
-            import re
-            for node in ElementTree.fromstring(view).iter('node'):
-                if node.get('text')=='Pair this phone':
-                    assert node.get('enabled')=='true'
-                    x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
-                    tap((x+r)//2,(y+b)//2)
-                    break
-        async with asyncio.timeout(50):
-            inc=await ep.accept_next()
-            conn=await (await inc.accept()).connect()
-            assert str(conn.remote_id())==public(identity(code,'phone'))
-            ch=Channel(await conn.accept_bi())
-            pub,_=key_info(json.loads(await ch.read())['key'])
-            await prove_device(ch,pub)
-        print('Verified the Android key and pinned Iroh connection, no provisioning.')
-        check=Path('proof/checks.json')
-        check.write_text(json.dumps(dict(json.loads(check.read_text()),phoneKeyProof=True),indent=2))
-        await asyncio.sleep(.5)
+        conn,ch,pub,check,share=await dial(ep,code,'')
+        assert not share
+        print('Share returned to the same phone invite. Verified Keystore proof over pinned Iroh.')
+        path=Path('proof/checks.json')
+        path.write_text(json.dumps(dict(json.loads(path.read_text()),phoneKeyProof=True,phoneIssued=True,sharesheetReturn=True),indent=2))
+        time.sleep(.6)
+        # Record evidence only after the live code is removed from the UI.
+        if any('Phone fingerprint' in n.get('text','') for n in view()):
+            Path('proof/link.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
     finally:
         await ep.close()
-    # Return to the assistant after the unprovisioned challenge.
     for _ in range(2):tap(61,96)
 if __name__=='__main__':asyncio.run(run())

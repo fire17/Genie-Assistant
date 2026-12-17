@@ -24,12 +24,24 @@
   <div id="deviceRows" hidden>
    <button id="chooseRole"><span>Digital assistant<small id="roleValue"></small></span>›</button>
    <button id="chooseLink"><span>Genie Link<small id="pairValue"></small></span>›</button>
+   <button id="chooseLine"><span>Magic line<small id="lineValue"></small></span>›</button>
    <button id="openDefaults"><span>Android defaults<small>Manage default apps</small></span>›</button>
    <button id="chooseMore"><span>Genie preferences<small>Voice, appearance and controls</small></span>›</button>
   </div>
+  <div id="lineForm" hidden>
+   <div class="lightSample"></div>
+   <div id="lineModes" role="group" aria-label="Show magic line">
+    <button data-line="home">Home only</button><button data-line="all">All apps</button><button data-line="off">Off</button>
+   </div>
+   <p id="lineInfo"></p><p id="lineNext" role="status"></p>
+  </div>
   <div id="pairForm" hidden>
    <div id="pairEntry">
-    <input id="phoneCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="XXXX XXXX XXXX XXXX XXXX" aria-label="Private pairing code">
+    <div id="codeCard">
+     <div class="pairMeta"><span>Pairing code</span><span id="phoneTimer"></span></div>
+     <output id="phoneCode" dir="ltr" aria-label="Pairing code"></output>
+     <button id="renewPhone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 6v5h-5M20 11a8 8 0 1 0-1.2 5"/></svg>New code</button>
+    </div>
     <label><input id="sharePhone" type="checkbox"><span>Share diagnostics for 15 minutes<small>Assistant status and errors only. No audio, messages or screen access.</small></span></label>
    </div>
    <p id="pairStatus" role="status"></p>
@@ -40,6 +52,7 @@
   <button id="devicePrimary">Set as assistant</button>
   <button id="deviceSecondary">Maybe later</button>
  </div>
+ <button id="lineSetup" hidden>Enable the Home screen line  ›</button>
  <button id="quickTalk" hidden>Tap the light to talk</button>
  <div id="deviceShortcuts" hidden>
   <button id="deviceChat">Messages</button><button id="deviceActions">Quick actions</button>

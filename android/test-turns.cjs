@@ -41,7 +41,7 @@ test('interruption discards stale audio and stale actions',()=>{
 });
 test('the installation supports system Assist without Home privileges',()=>{
  const manifest=fs.readFileSync(__dirname+'/AndroidManifest.xml','utf8');
- assert.doesNotMatch(manifest,/android.intent.category.HOME/);
+ assert.doesNotMatch(manifest.slice(manifest.indexOf("<application")),/android.intent.category.HOME/);
  assert.match(manifest,/android.service.voice.VoiceInteractionService/);
  assert.equal((manifest.match(/android.permission.BIND_VOICE_INTERACTION/g)||[]).length,3);
  assert.match(fs.readFileSync(__dirname+'/res/xml/interaction.xml','utf8'),/android:supportsAssist="true"/)

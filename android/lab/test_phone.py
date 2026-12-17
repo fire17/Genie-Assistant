@@ -1,8 +1,15 @@
 import json, base64
 from unittest import TestCase
-from phone import ALPN, identity, key_info, health, seal, rsa, padding, serialization, hashes, AESGCM
+from phone import ENVELOPE, parse_invite, identity, key_info, health, seal, rsa, padding, serialization, hashes, AESGCM
 
 class Phone(TestCase):
+    def test_phone_invitation(self):
+        code='ABCD EFGH JKLM NPQR STUV'
+        pin='cd'*32
+        self.assertEqual(parse_invite('GENIE-ASSISTANT '+pin+':'+code),(code.replace(' ',''),pin))
+        self.assertEqual(parse_invite(code.lower()),(code.replace(' ',''),''))
+        for invalid in [None, 'A'*21, 'GENIE-ASSISTANT oops:'+code, 'https://test.invalid/'+code,'A'*20+';extra', '1'*20]:
+            with self.assertRaises(ValueError):parse_invite(invalid)
     def test_distinct_identity(self):
         self.assertNotEqual(identity('code','phone'),identity('code','owner'))
         self.assertNotEqual(identity('code','phone'),identity('new','phone'))
@@ -14,7 +21,7 @@ class Phone(TestCase):
         msg=seal(pub,dict(token='synthetic'))
         self.assertNotIn('synthetic',json.dumps(msg))
         key=dev.decrypt(base64.b64decode(msg['key']),padding.OAEP(mgf=padding.MGF1(hashes.SHA1()),algorithm=hashes.SHA256(),label=None))
-        clear=AESGCM(key).decrypt(base64.b64decode(msg['iv']),base64.b64decode(msg['body']),ALPN)
+        clear=AESGCM(key).decrypt(base64.b64decode(msg['iv']),base64.b64decode(msg['body']),ENVELOPE)
         self.assertEqual(json.loads(clear),dict(token='synthetic'))
     def test_telemetry_allowlist(self):
         self.assertEqual(health(dict(state='idle',fault='',assistant=True,transcript='synthetic')),dict(state='idle',fault='',assistant=True))
