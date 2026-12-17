@@ -255,14 +255,14 @@ try:
             print('Alarm editor',editor.get('wheel'),editor['panels'],flush=True)
             capture('alarm-open')
             if editor['panels'].get('wheels')==2 and visible(editor.get('wheel')):
-                x,y,dx,dy=editor['wheel']
+                dial_x,dial_y,dx,dy=editor['wheel']
                 scale=w/editor['width']
                 before_dial=capture('alarm')
                 compare(s,'alarm',(16,int(h*.18),w-16,int(h*.82)))
-                tap(round((x+.5*dx)*scale),round((y+.83*dy)*scale))
+                tap(round((dial_x+.5*dx)*scale),round((dial_y+.83*dy)*scale))
                 time.sleep(.75)
                 changed=settled(s,'widget')
-                region=tuple(round(n*scale) for n in (x,y+.3*dy,x+dx,y+.7*dy))
+                region=tuple(round(n*scale) for n in (dial_x,dial_y+.3*dy,dial_x+dx,dial_y+.7*dy))
                 difference=ImageChops.difference(before_dial,capture('alarm-step')).crop(region)
                 report['dialChange']=round(sum(ImageStat.Stat(difference).mean)/3,3)
                 report['nativeWheel']=changed['panels'].get('wheels')==2 and report['dialChange']>1
@@ -334,7 +334,7 @@ try:
         choose(view(),'Done')
         adb('input','keyevent','KEYCODE_HOME')
         time.sleep(2)
-        tap(w//2,y or line)
+        tap(w//2,center)
         wait_for(s,b'B')
         send(s,b'J{"type":"ready"}')
         for _ in range(12):
@@ -350,11 +350,11 @@ try:
         report['bottomStable']=max(report['assistantNavDelta'],report['directNavDelta'])<1
         report['sameViewport']=report['assistantFrame'] is not None and report['assistantFrame']==report['directFrame']
         report['directOverHome']=same_home(before,direct) and 'Genie direct voice' in adb('dumpsys','window','windows')
-        tap(w//2,y or line)
+        tap(w//2,center)
         wait_for(s,b'E')
         report['directReturn']=check_return('direct',center)
         report['directClosed']='Genie direct voice' not in adb('dumpsys','window','windows')
-        tap(w//2,y or line)
+        tap(w//2,center)
         wait_for(s,b'B')
         send(s,b'J{"type":"ready"}')
         send(s,b'J{"type":"phone_action","id":"home","args":{"kind":"timer","seconds":180,"text":"Start a three minute timer"}}')
