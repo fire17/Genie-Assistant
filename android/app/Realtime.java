@@ -12,7 +12,18 @@ import org.json.JSONObject;
 final class Realtime extends WebSocketListener {
     private static final OkHttpClient client=new OkHttpClient.Builder()
         .followRedirects(false).followSslRedirects(false).pingInterval(15,TimeUnit.SECONDS).build();
-    private final BiConsumer<String,String> ui;
+    private volatile BiConsumer<String,String> ui;
+    private boolean capturing;
+    synchronized void prime(){
+        if(stopped||capturing)return;
+        capturing=true;
+        new Thread(this::microphone,"GenieMic").start();
+    }
+    synchronized boolean bind(BiConsumer<String,String> events){
+        if(stopped)return false;
+        ui=events;
+        return true;
+    }
     private volatile boolean stopped,ready;
     private volatile WebSocket socket;
     private JSONObject session;
@@ -28,11 +39,15 @@ final class Realtime extends WebSocketListener {
     }
     void volume(float gain){audio.volume(gain);}
     void start(PhoneLink link) {
+        prime();
         new Thread(()->{
             try{
                 JSONObject cfg=link.credentials();
                 session=cfg.getJSONObject("session");
-                session.put("instructions",session.getString("instructions")+" Device time: "+java.time.ZonedDateTime.now());
+                String instructions=session.getString("instructions")
+                    .replace("Remind once that alarms need the demo open and calendar saves are local.","Calendar saves are local.");
+                session.put("instructions",instructions+" This is the installed Android assistant. Never mention a web page, tab or demo needing to stay open. State the actual scheduling status returned by the tool. "
+                    +"When using phone_action respond first with just the function call, without any speech or preamble. Use phone_action immediately for open chat / בוא נפתח את הצ׳אט (messages), calendar / קלנדר / קאלנדר / יומן (agenda list, never apps or wishes), and show my alarms / השעונים המעוררים שלי (alarm list, never new). Preserve the original words in text. Device time: "+java.time.ZonedDateTime.now());
                 Request req=new Request.Builder().url(cfg.getString("url"))
                     .header("Authorization","Bearer "+cfg.getString("token")).build();
                 synchronized(this){if(!stopped)socket=client.newWebSocket(req,this);}
@@ -71,7 +86,6 @@ final class Realtime extends WebSocketListener {
                     if(!model||!vad.getString("type").equals("server_vad")||vad.getBoolean("create_response")
                          ||vad.getBoolean("interrupt_response")){fail("configuration");return;}
                     ready=true;ui.accept("J","{\"type\":\"ready\"}");
-                    new Thread(this::microphone,"GenieMic").start();
                 }
             }else if(type.equals("error")){
                 JSONObject error=evt.getJSONObject("error");
@@ -160,10 +174,17 @@ final class Realtime extends WebSocketListener {
                 socket.send(text);
         }catch(Exception ignored){}
     }
+    private boolean sendMic(byte[] bytes,int offset,int count){
+        WebSocket ws=socket;
+        return !stopped&&ready&&ws!=null&&ws.queueSize()<=192000&&ws.send(
+            "{\"type\":\"input_audio_buffer.append\",\"audio\":\""+
+            Base64.encodeToString(bytes,offset,count,Base64.NO_WRAP)+"\"}");
+    }
     private void microphone(){
         synchronized(AUDIO_OWNER){
             if(stopped)return;
-            try(DuplexAudio path=audio){
+            try(DuplexAudio path=audio;OpeningAudio opening=new OpeningAudio()){
+                OpeningAudio.Sink send=this::sendMic;
                 Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
                 path.open();
                 short[] pcm=new short[EchoFilter.FRAME];
@@ -190,8 +211,9 @@ final class Realtime extends WebSocketListener {
                         ui.accept("duplex",Math.min(1,Math.sqrt(power/n)/3000)+","+Math.min(1,speaker/3000));
                         speaker=0;
                     }
-                    if(socket.queueSize()>192000||!socket.send("{\"type\":\"input_audio_buffer.append\",\"audio\":\""+
-                        Base64.encodeToString(frame,0,2*n,Base64.NO_WRAP)+"\"}")){fail("connection");return;}
+                    WebSocket ws=socket;
+                    boolean writable=ready&&ws!=null&&ws.queueSize()<128000;
+                    if(!opening.push(frame,2*n,writable,send)){fail("connection");return;}
                 }
             }catch(Exception e){fail("mic");}
         }

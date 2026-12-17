@@ -35,6 +35,8 @@ async function toggle(kind,origin=195){
 }
 window.deviceEvent=(type,data)=>{
  const s=call;
+ if(type==='clockTick'||type==='clockResume'||type==='pause')deviceClockEvent(type);
+ if(type==='clockTick'||type==='clockResume')return;
  if(type==='lineChanged'){if(devicePage==='line')lineOptions();return}
  if(type==='resume'){refreshInvite();return roleState()}
  if(type==='pause'){if(inAssistant)endOverlay();else if(s)stop();return}

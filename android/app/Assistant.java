@@ -25,6 +25,14 @@ public final class Assistant extends VoiceInteractionService {
         }
         active.wake();
     }
+    static boolean crossfade(DirectWindow owner,View front){
+        Assistant a=active;
+        if(a==null||owner!=a.direct||a.line==null||appVisible||!a.unlocked()||!a.line.isAttachedToWindow())return false;
+        a.line.animate().cancel();
+        a.line.animate().alpha(1f).setDuration(86).start();
+        front.animate().alpha(0f).setDuration(86).withEndAction(owner::removeNow).start();
+        return true;
+    }
     static boolean reveal(DirectWindow owner){
         Assistant a=active;
         if(a==null||owner!=a.direct||a.line==null||appVisible||!a.unlocked())return false;
@@ -33,6 +41,32 @@ public final class Assistant extends VoiceInteractionService {
         return a.line.isAttachedToWindow();
     }
     private DirectWindow direct;
+    // Touch down starts local capture. Only a confirmed tap may hand the
+    // bounded buffer to a session, including through the system callback.
+    private Realtime tentative;
+    private boolean confirmed;
+    private final Runnable expire=this::discardPress;
+    private void discardPress(){
+        main.removeCallbacks(expire);
+        if(tentative!=null)tentative.stop();
+        tentative=null;confirmed=false;
+    }
+    private void press(){
+        discardPress();
+        if(!unlocked()||direct!=null||sessionVisible||appVisible||
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED||
+            !getSharedPreferences("phone.link",0).contains("box")||!NativeLine.supported)return;
+        tentative=new Realtime(window,getSharedPreferences(PREFS,0).getFloat("gain",1f),(k,v)->{});
+        tentative.prime();
+        main.postDelayed(expire,4000);
+    }
+    static Realtime takePress(){
+        Assistant a=active;
+        if(a==null||!a.confirmed||!a.unlocked())return null;
+        Realtime mic=a.tentative;
+        a.tentative=null;a.discardPress();
+        return mic;
+    }
     static void closeDirect(){
         if(active!=null&&active.direct!=null)active.direct.removeNow();
     }
@@ -95,11 +129,11 @@ public final class Assistant extends VoiceInteractionService {
                 // The assistant, Recents and notification shade use other reasons.
                 if("homekey".equals(i.getStringExtra("reason"))){
                     if(direct!=null)direct.home();
-                    else GenieSurface.activityHome();
+                    else {discardPress();GenieSurface.activityHome();wake();}
                 }
                 return;
             }
-            if(!unlocked())closeDirect();
+            if(!unlocked()){discardPress();closeDirect();}
             wake();
         }
     };
@@ -170,7 +204,8 @@ public final class Assistant extends VoiceInteractionService {
             main.post(()->{
                 if(stamp!=generation||active!=this)return;
                 visible(home&&!appVisible&&unlocked());
-                main.postDelayed(poll,home?380:650);
+                // The launcher can change without a Home key broadcast (swipe or Back).
+                main.postDelayed(poll,direct!=null?300:home?80:120);
             });
         });
     }
@@ -201,6 +236,7 @@ public final class Assistant extends VoiceInteractionService {
     }
     private void visible(boolean show){
         if(!show){
+            discardPress();
             if(line!=null){
                 try{wm.removeViewImmediate(line);}catch(IllegalArgumentException ignored){}
                 line=null;
@@ -278,18 +314,22 @@ public final class Assistant extends VoiceInteractionService {
             float dy=e.getRawY()-startY;
             switch(e.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:
-                    setPressed(true);startY=e.getRawY();startX=e.getRawX();pressRatio=ratio; moved=false;break;
+                    press();setPressed(true);startY=e.getRawY();startX=e.getRawX();pressRatio=ratio; moved=false;break;
                 case MotionEvent.ACTION_MOVE:
                     if(Math.hypot(e.getRawX()-startX,dy)>slop)moved=true;
                     if(moved){
-                        setPressed(false);ratio=Math.max(.09f,Math.min(.94f,pressRatio+dy/height));update();
+                        discardPress();setPressed(false);ratio=Math.max(.09f,Math.min(.94f,pressRatio+dy/height));update();
                     }break;
                 case MotionEvent.ACTION_UP:
                     setPressed(false);
                     if(moved)getSharedPreferences(PREFS,0).edit().putFloat("height",ratio).apply();
-                    else if(Math.hypot(e.getRawX()-startX,dy)<=slop)performClick();
+                    else if(Math.hypot(e.getRawX()-startX,dy)<=slop){
+                        confirmed=tentative!=null;
+                        performClick();
+                    }else discardPress();
                     break;
-                case MotionEvent.ACTION_CANCEL:setPressed(false);ratio=pressRatio;update();break;
+                case MotionEvent.ACTION_POINTER_DOWN:moved=true;discardPress();break;
+                case MotionEvent.ACTION_CANCEL:discardPress();setPressed(false);ratio=pressRatio;update();break;
             }
             return true;
         }

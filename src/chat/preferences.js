@@ -46,10 +46,11 @@ const geniePrefs=(()=>{
  };
  // This local selector has no phone_action binding.
  const keys=Object.keys(defs);
+ defs.inset=['שוליים של כרטיסים','gpLayout',4,22,null];
  defs.previewLanguage=['שפת התמלול','gpWave',0,0,null,{auto:'אוטומטי',he:'עברית',en:'English'}];
  const volKey='genie.volume',logKey='genie.prefHistory';
  const volume=()=>{const n=localRead(volKey,100);return Number.isInteger(n)&&n>=0&&n<=100?n:100};
- const format=(k,v)=>defs[k][5]?.[v]??v+'%';
+ const format=(k,v)=>k==='inset'?v+' px':defs[k][5]?.[v]??v+'%';
  function parse(a,read){
   const text=a.text||'',found=keys.filter(k=>defs[k][4].test(text));
   const k=a.preference||(found.length===1?found[0]:null);
@@ -76,7 +77,7 @@ const geniePrefs=(()=>{
  function open(host,a){
   let policy=null,timeout,controller,dead=false;
   const root=node('div','gp');host.append(root);
-  const read=k=>k==='previewLanguage'?streamLanguage():k==='streaming'?(streaming()?'on':'off'):k==='volume'?volume():k==='layout'?widgetStyle:k==='direction'?stage.dir:k==='tools'?policy?(policy.enabled?'on':'off'):null:style[k];
+  const read=k=>k==='inset'?widgetMargin():k==='previewLanguage'?streamLanguage():k==='streaming'?(streaming()?'on':'off'):k==='volume'?volume():k==='layout'?widgetStyle:k==='direction'?stage.dir:k==='tools'?policy?(policy.enabled?'on':'off'):null:style[k];
   const proposed=parse(a,read);
   function clear(){clearTimeout(timeout);root.replaceChildren();host.scrollTop=0}
   function row(k){
@@ -92,7 +93,7 @@ const geniePrefs=(()=>{
    clear();
    if(message)root.append(node('div','gpNote',message));
    const group=node('div','gpGroup');root.append(group);
-   for(const k of keys.slice(0,4)){
+   for(const k of [...keys.slice(0,4),'inset']){
     const el=row(k),range=node('input'),value=node('output','',format(k,read(k)));
     range.type='range';range.min=defs[k][2];range.max=defs[k][3];range.value=read(k);range.dir='ltr';
     range.setAttribute('aria-label',defs[k][0]);range.name=k;
@@ -149,7 +150,7 @@ const geniePrefs=(()=>{
     if(n===old)comparison.append(node('span','',stage.dir==='rtl'?'←':'→'))
    }
    panel.append(iconEl(defs[k][1]),node('small','',source||'בחירה ידנית'),node('h3','',defs[k][0]),comparison);
-   const note=node('p','',k==='previewLanguage'?'בחירת השפה מסייעת לזיהוי המילים הראשונות בתצוגה החיה. במצב אוטומטי ג׳יני נעזרת בשפת הטיוטה ובכיוון הממשק. אפשר להמשיך להכתיב בשתי השפות.':k==='streaming'?(v==='on'?'המילים יופיעו תוך כדי דיבור. תוכן ההודעה יסומן בטורקיז, הוראות עריכה באפרסק, תיקונים בוורוד ובקשות לג׳יני בסגול. הסימון זמני ויכול להשתנות בזמן הדיבור.':'הטיוטה תתעדכן אחרי הפסקה בדיבור. אפשר להמשיך לערוך ולבקש הקראה בקול.'):k==='tools'?(v==='on'?'ג׳יני תוכל לפתוח כלים ולבצע פעולות בקול בכל השיחות במחשב הזה.':'כל השיחות במחשב הזה יוגבלו לדיבור. חידוש ההרשאה דרך ההגדרות בלבד.'):'השינוי יישמר בדפדפן הזה בלבד.');
+   const note=node('p','',k==='previewLanguage'?'בחירת השפה מסייעת לזיהוי המילים הראשונות בתצוגה החיה. במצב אוטומטי ג׳יני נעזרת בשפת הטיוטה ובכיוון הממשק. אפשר להמשיך להכתיב בשתי השפות.':k==='streaming'?(v==='on'?'המילים יופיעו תוך כדי דיבור. תוכן ההודעה יסומן בטורקיז, הוראות עריכה באפרסק, תיקונים בוורוד ובקשות לג׳יני בסגול. הסימון זמני ויכול להשתנות בזמן הדיבור.':'הטיוטה תתעדכן אחרי הפסקה בדיבור. אפשר להמשיך לערוך ולבקש הקראה בקול.'):k==='tools'?(v==='on'?'ג׳יני תוכל לפתוח כלים ולבצע פעולות בקול בכל השיחות במחשב הזה.':'כל השיחות במחשב הזה יוגבלו לדיבור. חידוש ההרשאה דרך ההגדרות בלבד.'):'השינוי יישמר במכשיר הזה בלבד.');
    const actions=node('div','gpBtns'),cancel=btn('ביטול','',()=>home());
    const accept=btn(k==='tools'?'אישור ב־Touch ID':'אישור השינוי','',async e=>{
     if(performance.now()<readyAt||!e.isTrusted||!document.hasFocus()||document.hidden||!accept.isConnected||host!==widgetHost||expansion||!floatLayer.hasAttribute('data-expanded')||accept.disabled)return;
@@ -172,6 +173,8 @@ const geniePrefs=(()=>{
      }else if(k==='direction'){
       localStorage.setItem(directionKey,JSON.stringify(v));stage.dir=v;
       if(active){updateDraft();syncThread()}
+     }else if(k==='inset'){
+      localStorage.setItem(marginKey,JSON.stringify(v));setWidgetMargin(v)
      }else if(k==='layout'){
       localStorage.setItem(widgetPref,JSON.stringify(v));widgetStyle=v;alarmStyle=null;paintLook()
      }else{

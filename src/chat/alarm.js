@@ -253,7 +253,7 @@ function renderAlarm(container,selected,seed=null,samples=null){
  const remove=btn(null,'awDelete',()=>erase());remove.setAttribute('aria-label','מחיקת שעון');
  remove.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7"/></svg>';
  actions.append(remove,save,cancel);
- const others=node('div','awOthers'),hint=node('div','awHint',samples?'הדגמה בלבד · השעונים לא יצלצלו':'השעון יצלצל כל עוד הלשונית פתוחה');
+ const others=node('div','awOthers'),hint=node('div','awHint',samples?'הדגמה בלבד · השעונים לא יצלצלו':clockHint());
  const listing=node('div','awStudio awList'),bar=node('div','awListHead awDrag');
  const plus=btn(null,'awPlus',()=>reopen(null,true));plus.append(iconEl('plus'));plus.setAttribute('aria-label','שעון חדש');
  bar.append(iconEl('alarm'),node('strong','','שעונים מעוררים'),plus);
@@ -373,6 +373,11 @@ function renderAlarm(container,selected,seed=null,samples=null){
    row.lastChild.setAttribute('aria-checked',String(on));
    if(item===selected){enabled=on;switcher.setAttribute('aria-checked',String(on));refresh()}
   }));others.append(row)
+ }
+ if(!rows.length){
+  const empty=node('div','awEmpty');
+  empty.append(iconEl('alarm'),node('strong','','אין עדיין שעונים'),node('span','','אפשר להוסיף שעון כאן או לבקש מג׳יני להעיר אותך.'));
+  others.append(empty)
  }
  others.append(addRow);mode(!selected);
  refresh();

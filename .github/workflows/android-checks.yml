@@ -27,6 +27,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/echo"
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/EchoFilter.java android/tests/EchoFilterTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.EchoFilterTest
+          javac --release 8 -d "$RUNNER_TEMP/echo" android/app/EchoFilter.java android/app/OpeningAudio.java android/tests/OpeningAudioTest.java
+          java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.OpeningAudioTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/VoiceTurns.java android/tests/VoiceTurnsTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.VoiceTurnsTest
           bash android/deps.sh

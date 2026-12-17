@@ -5,6 +5,16 @@ const looks=[...document.querySelectorAll('#alarmLooks [data-look]')];
 const initialLook=request.get('alarm');
 const alarmBlur=by('lower').cloneNode();
 alarmBlur.id='alarmBlur';by('lower').after(alarmBlur);
+// Both sizes are measured in the same logical phone coordinates.
+const marginKey='genie.widgets.inset.v1';
+const widgetMargin=()=>Math.max(4,Math.min(22,Number(localRead(marginKey,12))||12));
+function setWidgetMargin(n){stage.style.setProperty('--card-inset',n+'px')}
+setWidgetMargin(widgetMargin());
+window.addEventListener('storage',e=>{if(e.key===marginKey)setWidgetMargin(widgetMargin())});
+document.addEventListener('pointerdown',()=>stage.removeAttribute('data-key-nav'),true);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Tab'||e.key.startsWith('Arrow'))stage.dataset.keyNav=''
+},true);
 const widgetPref='ginie.widgets.layout.v1';
 let widgetStyle=localRead(widgetPref,localRead('ginie.alarm.layout.v2','dock'));
 let alarmStyle=['free','boxed'].includes(initialLook)?initialLook:null;
@@ -56,7 +66,7 @@ function flyIn(el){
 }
 function stopSlide(){
  if(slide){slide.onfinish=null;slide.cancel();slide=null}
- closing=false
+ closing=false;floatLayer.removeAttribute('data-leaving');floatLayer.removeAttribute('data-arriving')
 }
 function releaseWidget(){
  widgetHost?.disposePrefs?.();
@@ -71,7 +81,7 @@ function revealSheet(autoFocus=false){
  quickSheet.inert=false;setLift(0);
  widgetHost.querySelector('.alarmTarget')?.setAttribute('aria-expanded','true');
  if(autoFocus){quickSheet.setAttribute('data-write','');opalWrite.setAttribute('aria-expanded','true');askField.focus({preventScroll:true})}
- else (floatLayer.hasAttribute('data-expanded')?downGrip:by('quickMin')).focus({preventScroll:true});
+ else if(stage.hasAttribute('data-key-nav'))(floatLayer.hasAttribute('data-expanded')?downGrip:by('quickMin')).focus({preventScroll:true});
  // Weather can finish loading before the expanded view becomes visible.
  for(const el of widgetHost.querySelectorAll('.wxSlider [aria-pressed=true]')){
   const row=el.parentNode;row.scrollLeft=el.offsetLeft-(row.clientWidth-el.offsetWidth)/2
@@ -92,11 +102,27 @@ function showWidget(){
  if(unsent&&faceDock.querySelector('input'))faceDock.querySelector('input').value=unsent;
  slide=flyIn(faceDock)
 }
+function retireWidget(){
+ closing=true;
+ floatLayer.setAttribute('data-leaving','');
+ // Restore the moving glyphs before translating their painted background.
+ window.panelClient?.travel?.();
+}
+function dismissSheet(){
+ if(closing)return;
+ if(reduced.matches||expansion)return hideUtilities();
+ retireWidget();
+ const bounds=quickSheet.getBoundingClientRect();
+ const distance=(floatLayer.getBoundingClientRect().top-bounds.top-bounds.height/2)/(stage.getBoundingClientRect().width/390);
+ slide=quickSheet.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY('+distance+'px) scale(.94,.06)'}],
+  {duration:270,easing:'cubic-bezier(.5,0,.24,1)',fill:'both'});
+ slide.onfinish=hideUtilities
+}
 function foldWidget(){
  if(!widgetOpen()||closing)return;
  if(reduced.matches)return hideUtilities();
  if(!slide){slide=flyIn(faceDock);slide.finish()}
- closing=true;
+ retireWidget();
  slide.onfinish=hideUtilities;
  slide.playbackRate=-1.3;slide.play()
 }
@@ -105,7 +131,7 @@ stage.addEventListener('click',e=>{
  if(e.detail&&e.target===stage&&clock()<blockClickUntil){e.preventDefault();e.stopImmediatePropagation();return}
  if(e.target.closest('#clockAlert,.micIndicator'))return;
  if(floatLayer.hasAttribute('data-expanded')&&!e.target.closest('#utilities,#stripe')){
-  e.stopImmediatePropagation();e.preventDefault();collapseSheet();return
+  e.stopImmediatePropagation();e.preventDefault();dismissSheet();return
  }
  if(!widgetOpen()||e.target.closest('#floatLayer'))return;
  if(!e.target.closest('#stripe')){e.preventDefault();e.stopImmediatePropagation()}
@@ -138,7 +164,14 @@ function syncWidget(){
  if(!previous){
   if(floatLayer.hasAttribute('data-expanded')){
    paintLook();labelExpanded();revealSheet();
-   if(!reduced.matches)widgetHost.animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:215,easing:'ease-out'});
+   if(!reduced.matches){
+    // Reveal a complete list. No compact placeholder or detached native
+    // labels while its surface is still moving.
+    const owner=widgetHost;
+    floatLayer.setAttribute('data-arriving','');
+    slide=quickSheet.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:215,easing:'ease-out'});
+    slide.onfinish=()=>{if(widgetHost===owner)floatLayer.removeAttribute('data-arriving')}
+   }
   }else{
    showWidget();
    if(root.alarm&&root.alarm.editing&&root.alarm.autoOpen)requestAnimationFrame(()=>{if(widgetHost?.firstElementChild===root)showDetails()})

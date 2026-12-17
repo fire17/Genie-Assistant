@@ -206,7 +206,7 @@ function geniePanels(host){
    moving=Math.abs(frame(sheet).left-frame(glass).left)>.45||Number(style(sheet).opacity)<.995;
    if(moving)setTimeout(schedule,48)
   }
-  const gated=moving||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
+  const gated=moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
    !hidden('menu')||!hidden('picture')||!hidden('chatInfo')||!hidden('notice')||!hidden('gcLayer');
   if(!gated&&performance.now()>=settling){
    if(!hidden('floatLayer')&&!floatLayer.hasAttribute('data-motion')){
@@ -326,7 +326,7 @@ function geniePanels(host){
  observer.observe(stage,{attributes:true,attributeOldValue:true});
  for(const el of [glass,floatLayer,by('clockAlert'),by('phoneToast'),by('gcLayer')]){
   if(el)observer.observe(el,{attributes:true,childList:true,characterData:true,subtree:true,attributeOldValue:true,
-   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow']})
+   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow']})
  }
  function remeasure(){historyCache=null;schedule()}
  stage.addEventListener('deviceviewport',remeasure);
@@ -339,7 +339,10 @@ function geniePanels(host){
  },true);
  document.addEventListener('visibilitychange',schedule);
  document.fonts.ready.then(remeasure);
- return {action,input,fallback,reference(enabled){
+ return {action,input,fallback,travel(){
+  if(disabled)return;
+  try{publish()}catch{fallback()}
+ },reference(enabled){
   reference=enabled;
   for(const [e,kind] of painted){
    if(enabled)e.removeAttribute('data-platform-paint');

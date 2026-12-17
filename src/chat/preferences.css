@@ -41,3 +41,27 @@
 #utilities .gp .streamSetting span{font-size:13px;font-weight:600;color:#37446b}
 #utilities .gp .previewLanguage{padding:4px 8px 2px;row-gap:5px;font-size:13px}
 #utilities .gp .previewLanguage .gpSeg button{font-size:12px;padding:0 8px}
+
+/* One inset and one expanded viewport, independent of list length. */
+#stage[data-finish=dock] .opalFace{
+ width:calc(390px - 2 * var(--card-inset,12px));margin-left:calc(var(--card-inset,12px) - 195px)
+}
+#stage #floatLayer[data-expanded] #utilities{
+ left:var(--card-inset,12px);width:calc(390px - 2 * var(--card-inset,12px));
+ height:min(572px,calc(var(--usable,903px) - 24px));max-height:min(572px,calc(var(--usable,903px) - 24px))
+}
+#stage #floatLayer[data-expanded] #utilityHost{flex:1 1 auto;min-height:0;max-height:none}
+#stage #floatLayer[data-expanded] #utilityHost :is(.planRoot,.awRoot,.awStudio){height:100%;min-height:0}
+#stage #floatLayer[data-expanded] #utilityHost .awStudio{max-height:100%}
+.awStudio :is(.awOthers,.plBody,.awScroll){flex:1 1 auto;min-height:0;max-height:none}
+.awList .awOthers:has(.awEmpty){display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:20px}
+.awList .awEmpty{display:grid;justify-items:center;gap:8px;text-align:center;font-size:15px;color:#42557c;max-width:15em}
+.awList .awEmpty strong{font-size:20px;color:var(--ink)}
+.awList .awEmpty>span:first-child{display:grid;place-content:center;width:74px;height:74px;border-radius:50%;background:#fff6;box-shadow:var(--pearl);margin-bottom:8px}
+.awList .awEmpty svg{width:42px;height:42px;stroke-width:1.35}
+#utilities .awEmpty+.awLast{background:#233458;color:white;min-height:44px;width:auto;padding-inline:22px;border-radius:28px}
+#floatLayer[data-leaving] #utilities{transform-origin:center}
+#floatLayer[data-leaving] #panelShade{opacity:0;transition:opacity .22s}
+#floatLayer[data-leaving] :is(#utilities,#opalFace){pointer-events:none}
+#stage button,#stage [role=button]{-webkit-tap-highlight-color:transparent}
+#stage:not([data-key-nav]) :is(button,[role=button],#stripe):focus{outline:none!important}

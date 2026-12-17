@@ -14,12 +14,22 @@ The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant 
 
 **Settings → Magic line → When you tap the line** offers two routes. Keep Genie selected as the default digital assistant so Android keeps the idle line service available. Both routes use the same voice transport. After pairing, the overlay starts the microphone, speaker and animated line natively. A plain conversation can run entirely within that overlay.
 
-The first tool request or error loads the existing shared panel UI. The panel inherits the open voice session, both meters, the animation phase and the current microphone turn. No second microphone is started. Chat and widgets use [Android controls and drawing](../src/panels/README.md) over the shared layout. Smart Dictation, rich media and sensitive confirmations still use the shared page. An unpaired device or a device without a supported native library starts with the shared panel renderer.
+On a paired, unlocked phone with microphone permission, pressing the line starts local capture. The opening audio waits in memory for a confirmed tap and validated connection. Dragging or cancelling discards it. The buffer has a 25-second ceiling. A failed connection ends the call.
+
+The shared panel prepares behind the native voice strip during the first turn. A tool request or error activates it. The panel inherits the open voice session, both meters, the animation phase and the current microphone turn. No second microphone is started. Chat and widgets use [Android controls and drawing](../src/panels/README.md) over the shared layout. Smart Dictation, rich media and sensitive confirmations still use the shared page. An unpaired device or a device without a supported native library starts with the shared panel renderer.
 
 - **Android assistant** is the default. The line requests an Android voice session. The system gesture enters that same session directly. With overlay access the callback stays windowless and starts the same floating surface as a direct tap. This keeps the navigation area and saved line position stable. Gestures without overlay access use a transparent Android voice window.
 - **Direct overlay** opens the voice surface from the line using its display-over-apps permission. The normal Android assistant gesture still invokes the system session. Both routes leave the launcher in place.
 
 Open the app icon explicitly for onboarding or settings. A voice session never forwards you to the setup activity. The non-exported permission host only asks Android for microphone consent. Dismissing the session stops microphone capture. Genie Link has a separate lifetime.
+
+### Cards and schedules
+
+Ask to see alarms, timers, reminders or the calendar to open a full list. A new clock appears in the dock. Tap outside once to dismiss the card or drag the handle down to minimize. The **שוליים של כרטיסים** slider in Genie settings changes the inset of both card sizes. The borderless dock still spans the display.
+
+Genie stores the Android schedule privately on the device. The next deadline uses Android AlarmManager. If exact scheduling is unavailable, the phone may delay alerts. Select **הרשאה לתזמון מדויק** in Genie settings to open Android’s access screen. The web version still needs its tab open.
+
+When a Genie panel is active it handles the custom sound and snooze controls. With the panel closed, audible alerts use a seven-second device alarm tone. Silent alerts remain silent. Check your alarm volume, scheduling permissions and behavior on a locked phone before relying on these alerts.
 
 ### Returning home
 

@@ -1718,6 +1718,30 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 #utilities .gp .streamSetting span{font-size:13px;font-weight:600;color:#37446b}
 #utilities .gp .previewLanguage{padding:4px 8px 2px;row-gap:5px;font-size:13px}
 #utilities .gp .previewLanguage .gpSeg button{font-size:12px;padding:0 8px}
+
+/* One inset and one expanded viewport, independent of list length. */
+#stage[data-finish=dock] .opalFace{
+ width:calc(390px - 2 * var(--card-inset,12px));margin-left:calc(var(--card-inset,12px) - 195px)
+}
+#stage #floatLayer[data-expanded] #utilities{
+ left:var(--card-inset,12px);width:calc(390px - 2 * var(--card-inset,12px));
+ height:min(572px,calc(var(--usable,903px) - 24px));max-height:min(572px,calc(var(--usable,903px) - 24px))
+}
+#stage #floatLayer[data-expanded] #utilityHost{flex:1 1 auto;min-height:0;max-height:none}
+#stage #floatLayer[data-expanded] #utilityHost :is(.planRoot,.awRoot,.awStudio){height:100%;min-height:0}
+#stage #floatLayer[data-expanded] #utilityHost .awStudio{max-height:100%}
+.awStudio :is(.awOthers,.plBody,.awScroll){flex:1 1 auto;min-height:0;max-height:none}
+.awList .awOthers:has(.awEmpty){display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:20px}
+.awList .awEmpty{display:grid;justify-items:center;gap:8px;text-align:center;font-size:15px;color:#42557c;max-width:15em}
+.awList .awEmpty strong{font-size:20px;color:var(--ink)}
+.awList .awEmpty>span:first-child{display:grid;place-content:center;width:74px;height:74px;border-radius:50%;background:#fff6;box-shadow:var(--pearl);margin-bottom:8px}
+.awList .awEmpty svg{width:42px;height:42px;stroke-width:1.35}
+#utilities .awEmpty+.awLast{background:#233458;color:white;min-height:44px;width:auto;padding-inline:22px;border-radius:28px}
+#floatLayer[data-leaving] #utilities{transform-origin:center}
+#floatLayer[data-leaving] #panelShade{opacity:0;transition:opacity .22s}
+#floatLayer[data-leaving] :is(#utilities,#opalFace){pointer-events:none}
+#stage button,#stage [role=button]{-webkit-tap-highlight-color:transparent}
+#stage:not([data-key-nav]) :is(button,[role=button],#stripe):focus{outline:none!important}
 /* Compact inbox. The filters belong to the scroll surface. */
 #glass #inbox{height:737px;padding:44px 0 0}
 #glass:not(.thread)[data-page=chat] .glass-content{height:737px}
@@ -5637,7 +5661,7 @@ function quickHome(host){
 
 // Calendar and countdowns share the local device clock. No permissions to the
 // device's native alarms or calendar are implied by a successful local save.
-const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
+const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>{
  const pad=x=>String(x).padStart(2,'0');
  const dateKey=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');
  const hhmm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
@@ -5733,11 +5757,43 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
  let model={events:[],clocks:[]},draft=null,host=null,root=null,current=null,kind=null,listDate=null,audio=null;
  const clockLabel={timer:'טיימר',alarm:'שעון מעורר',reminder:'תזכורת'};
  const clockKind=n=>Object.hasOwn(clockLabel,n);
- try{
-  const saved=JSON.parse(sessionStorage.getItem(storage));
-  if(Array.isArray(saved?.events)&&Array.isArray(saved?.clocks))model=saved
- }catch{}
- function persist(){try{sessionStorage.setItem(storage,JSON.stringify(model))}catch{}}
+ const deviceClocks=typeof GenieHost!=='undefined'&&typeof GenieHost.clockData==='function';
+ let clockActive=!deviceClocks,delivery='';
+ function loadClocks(){
+  try{
+   const raw=deviceClocks?GenieHost.clockData():sessionStorage.getItem(storage);
+   if(!raw||raw===JSON.stringify(model))return;
+   const saved=JSON.parse(raw);
+   if(Array.isArray(saved?.events)&&Array.isArray(saved?.clocks)){
+    model=saved;
+    if(current)current=[...model.events,...model.clocks].find(i=>i.id===current.id)||null
+   }
+  }catch{}
+ }
+ loadClocks();
+ function persist(){
+  try{
+   if(deviceClocks){
+    delivery=GenieHost.saveClocks(JSON.stringify(model));
+    if(delivery==='error')phoneToast('לא ניתן לשמור את התזמון במכשיר');
+   }else sessionStorage.setItem(storage,JSON.stringify(model))
+  }catch{delivery='error'}
+ }
+ function clockHint(){
+  if(!deviceClocks)return 'ההתראות פעילות כשהלשונית פתוחה';
+  return GenieHost.exactClocks()?'התזמון נשמר במכשיר':'התזמון משוער · אפשר לאשר תזמון מדויק בהגדרות ג׳יני'
+ }
+ function deviceClockEvent(event){
+  if(!deviceClocks)return;
+  if(event==='pause'){
+   clockActive=false;for(const c of model.clocks)stopRing(c);return
+  }
+  if(event==='clockResume'){
+   loadClocks();clockActive=true;
+   if(root?.isConnected&&!draft)draw()
+  }
+  tick()
+ }
  const id=()=>crypto.randomUUID();
  const sortedEvents=date=>model.events.filter(e=>!date||e.date===date).sort((a,b)=>a.at-b.at);
  const pretty=d=>new Date(d+'T12:00').toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});
@@ -5824,6 +5880,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
   persist();drawIfVisible()
  }
  function trigger(item){
+  if(deviceClocks)makeAudio();
   item.ringing=true;persist();drawIfVisible();chime(item);
   const summary=item.kind==='timer'?'הזמן נגמר':item.kind==='alarm'?'הגיע הזמן לקום':'הגיע הזמן';
   if(typeof scheduleAlert==='function')scheduleAlert({kind:item.kind,id:item.id,title:item.title,summary,minutes:item.prefs?.snooze,silence:()=>stopRing(item),dismiss:()=>{
@@ -5836,6 +5893,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
  }
  const notified=new Set();
  function tick(){
+  if(!clockActive)return;
   for(const c of model.clocks){
    if(c.enabled===false||c.paused||notified.has(c.id))continue;
    if(c.at>Date.now()){
@@ -5924,7 +5982,9 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
   }
   model.clocks=model.clocks.filter(c=>c.id!==item.id);model.clocks.unshift(item);notified.delete(item.id);
   draft=null;kind=d.kind;current=item;persist();draw();
-  return {status:'started',summary:item.title+' · '+(d.kind==='timer'?secsToText(d.seconds):shortDay(dateKey(new Date(at)))+' '+hhmm(new Date(at))+(d.absolute?':'+pad(new Date(at).getSeconds()):''))+' · פועל בדפדפן כל עוד הדף פתוח.'}
+  if(deviceClocks&&delivery==='error')return {status:'error',summary:'השמירה במכשיר נכשלה'};
+  const availability=deviceClocks?delivery==='approximate'?' · '+clockHint():'':' · פועל בדפדפן כל עוד הדף פתוח.';
+  return {status:'started',summary:item.title+' · '+(d.kind==='timer'?secsToText(d.seconds):shortDay(dateKey(new Date(at)))+' '+hhmm(new Date(at))+(d.absolute?':'+pad(new Date(at).getSeconds()):''))+availability}
  }
  function draftFor(kind){return kind==='event'?{kind,duration:30}:{kind}}
  function fillDraft(d,args,parsed){
@@ -6006,7 +6066,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
     current=null;draw();const events=sortedEvents(listDate);
     return {status:'listed',summary:'ביומן המקומי '+(listDate?shortDay(listDate)+' · ':'')+(events.length?events.slice(0,8).map(summary).join(' | '):'אין אירועים')}
    }
-   current=selected;if(!selected&&key==='alarm')draft=draftFor(kind);draw();
+   current=selected||null;draw();
    return {status:'listed',summary:list.length?list.map(c=>c.title+' '+(c.enabled===false?'כבוי':(c.paused?'מושהה ':'')+howLong(remain(c)))).join(' · '):'אין '+clockLabel[key]+' פעיל'}
   }
   if(action==='cancel'||action==='stop'){
@@ -6054,7 +6114,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
   else if(kind==='event'||kind==='agenda')agenda();
   else clocks();
  }
- const note=()=>el('Note','ההתראה פועלת בדפדפן. יש להשאיר את הדף פתוח. צליל תלוי בהגדרות המכשיר.');
+ const note=()=>el('Note',clockHint());
  function openForm(k,item=null){
   draft=item?{...item}:draftFor(k);kind=k;current=null;
   if(k==='event'&&!item&&listDate)draft.date=listDate;
@@ -6467,7 +6527,7 @@ function renderAlarm(container,selected,seed=null,samples=null){
  const remove=btn(null,'awDelete',()=>erase());remove.setAttribute('aria-label','מחיקת שעון');
  remove.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7"/></svg>';
  actions.append(remove,save,cancel);
- const others=node('div','awOthers'),hint=node('div','awHint',samples?'הדגמה בלבד · השעונים לא יצלצלו':'השעון יצלצל כל עוד הלשונית פתוחה');
+ const others=node('div','awOthers'),hint=node('div','awHint',samples?'הדגמה בלבד · השעונים לא יצלצלו':clockHint());
  const listing=node('div','awStudio awList'),bar=node('div','awListHead awDrag');
  const plus=btn(null,'awPlus',()=>reopen(null,true));plus.append(iconEl('plus'));plus.setAttribute('aria-label','שעון חדש');
  bar.append(iconEl('alarm'),node('strong','','שעונים מעוררים'),plus);
@@ -6588,6 +6648,11 @@ function renderAlarm(container,selected,seed=null,samples=null){
    if(item===selected){enabled=on;switcher.setAttribute('aria-checked',String(on));refresh()}
   }));others.append(row)
  }
+ if(!rows.length){
+  const empty=node('div','awEmpty');
+  empty.append(iconEl('alarm'),node('strong','','אין עדיין שעונים'),node('span','','אפשר להוסיף שעון כאן או לבקש מג׳יני להעיר אותך.'));
+  others.append(empty)
+ }
  others.append(addRow);mode(!selected);
  refresh();
  function updateStatus(){
@@ -6655,7 +6720,7 @@ function planner(){
    resume.prepend(iconEl('write'));body.prepend(resume)
   }
   if(!cal)body.append(bottom);
-  show(top,...extra,body,...(cal?[bottom]:[]),node('div','awHint',cal?'אירועים מהלשונית הזו':'ההתראות פעילות כשהלשונית פתוחה'))
+  show(top,...extra,body,...(cal?[bottom]:[]),node('div','awHint',cal?(deviceClocks?'אירועים במכשיר הזה':'אירועים מהלשונית הזו'):clockHint()))
 
  }
  function dateInput(value,onchange){
@@ -6969,7 +7034,7 @@ function planner(){
   clockList(root,list.filter(c=>c!==item),timer,c=>{current=c;draw()});
   root.append(note())
  }
- return {parseWhen,showSchedule,scheduleState,previewAlarm}
+ return {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}
 })();
 
 // Weather data is fetched on demand. The only persistent field is the last successfully resolved place.
@@ -7325,10 +7390,11 @@ const geniePrefs=(()=>{
  };
  // This local selector has no phone_action binding.
  const keys=Object.keys(defs);
+ defs.inset=['שוליים של כרטיסים','gpLayout',4,22,null];
  defs.previewLanguage=['שפת התמלול','gpWave',0,0,null,{auto:'אוטומטי',he:'עברית',en:'English'}];
  const volKey='genie.volume',logKey='genie.prefHistory';
  const volume=()=>{const n=localRead(volKey,100);return Number.isInteger(n)&&n>=0&&n<=100?n:100};
- const format=(k,v)=>defs[k][5]?.[v]??v+'%';
+ const format=(k,v)=>k==='inset'?v+' px':defs[k][5]?.[v]??v+'%';
  function parse(a,read){
   const text=a.text||'',found=keys.filter(k=>defs[k][4].test(text));
   const k=a.preference||(found.length===1?found[0]:null);
@@ -7355,7 +7421,7 @@ const geniePrefs=(()=>{
  function open(host,a){
   let policy=null,timeout,controller,dead=false;
   const root=node('div','gp');host.append(root);
-  const read=k=>k==='previewLanguage'?streamLanguage():k==='streaming'?(streaming()?'on':'off'):k==='volume'?volume():k==='layout'?widgetStyle:k==='direction'?stage.dir:k==='tools'?policy?(policy.enabled?'on':'off'):null:style[k];
+  const read=k=>k==='inset'?widgetMargin():k==='previewLanguage'?streamLanguage():k==='streaming'?(streaming()?'on':'off'):k==='volume'?volume():k==='layout'?widgetStyle:k==='direction'?stage.dir:k==='tools'?policy?(policy.enabled?'on':'off'):null:style[k];
   const proposed=parse(a,read);
   function clear(){clearTimeout(timeout);root.replaceChildren();host.scrollTop=0}
   function row(k){
@@ -7371,7 +7437,7 @@ const geniePrefs=(()=>{
    clear();
    if(message)root.append(node('div','gpNote',message));
    const group=node('div','gpGroup');root.append(group);
-   for(const k of keys.slice(0,4)){
+   for(const k of [...keys.slice(0,4),'inset']){
     const el=row(k),range=node('input'),value=node('output','',format(k,read(k)));
     range.type='range';range.min=defs[k][2];range.max=defs[k][3];range.value=read(k);range.dir='ltr';
     range.setAttribute('aria-label',defs[k][0]);range.name=k;
@@ -7428,7 +7494,7 @@ const geniePrefs=(()=>{
     if(n===old)comparison.append(node('span','',stage.dir==='rtl'?'←':'→'))
    }
    panel.append(iconEl(defs[k][1]),node('small','',source||'בחירה ידנית'),node('h3','',defs[k][0]),comparison);
-   const note=node('p','',k==='previewLanguage'?'בחירת השפה מסייעת לזיהוי המילים הראשונות בתצוגה החיה. במצב אוטומטי ג׳יני נעזרת בשפת הטיוטה ובכיוון הממשק. אפשר להמשיך להכתיב בשתי השפות.':k==='streaming'?(v==='on'?'המילים יופיעו תוך כדי דיבור. תוכן ההודעה יסומן בטורקיז, הוראות עריכה באפרסק, תיקונים בוורוד ובקשות לג׳יני בסגול. הסימון זמני ויכול להשתנות בזמן הדיבור.':'הטיוטה תתעדכן אחרי הפסקה בדיבור. אפשר להמשיך לערוך ולבקש הקראה בקול.'):k==='tools'?(v==='on'?'ג׳יני תוכל לפתוח כלים ולבצע פעולות בקול בכל השיחות במחשב הזה.':'כל השיחות במחשב הזה יוגבלו לדיבור. חידוש ההרשאה דרך ההגדרות בלבד.'):'השינוי יישמר בדפדפן הזה בלבד.');
+   const note=node('p','',k==='previewLanguage'?'בחירת השפה מסייעת לזיהוי המילים הראשונות בתצוגה החיה. במצב אוטומטי ג׳יני נעזרת בשפת הטיוטה ובכיוון הממשק. אפשר להמשיך להכתיב בשתי השפות.':k==='streaming'?(v==='on'?'המילים יופיעו תוך כדי דיבור. תוכן ההודעה יסומן בטורקיז, הוראות עריכה באפרסק, תיקונים בוורוד ובקשות לג׳יני בסגול. הסימון זמני ויכול להשתנות בזמן הדיבור.':'הטיוטה תתעדכן אחרי הפסקה בדיבור. אפשר להמשיך לערוך ולבקש הקראה בקול.'):k==='tools'?(v==='on'?'ג׳יני תוכל לפתוח כלים ולבצע פעולות בקול בכל השיחות במחשב הזה.':'כל השיחות במחשב הזה יוגבלו לדיבור. חידוש ההרשאה דרך ההגדרות בלבד.'):'השינוי יישמר במכשיר הזה בלבד.');
    const actions=node('div','gpBtns'),cancel=btn('ביטול','',()=>home());
    const accept=btn(k==='tools'?'אישור ב־Touch ID':'אישור השינוי','',async e=>{
     if(performance.now()<readyAt||!e.isTrusted||!document.hasFocus()||document.hidden||!accept.isConnected||host!==widgetHost||expansion||!floatLayer.hasAttribute('data-expanded')||accept.disabled)return;
@@ -7446,6 +7512,8 @@ const geniePrefs=(()=>{
      }else if(k==='direction'){
       localStorage.setItem(directionKey,JSON.stringify(v));stage.dir=v;
       if(active){updateDraft();syncThread()}
+     }else if(k==='inset'){
+      localStorage.setItem(marginKey,JSON.stringify(v));setWidgetMargin(v)
      }else if(k==='layout'){
       localStorage.setItem(widgetPref,JSON.stringify(v));widgetStyle=v;alarmStyle=null;paintLook()
      }else{
@@ -7479,13 +7547,26 @@ const scheduling=['event','agenda','alarm','timer','reminder'];
 const appLinks=[
  ['maps','מפות','https://maps.google.com/'],['youtube','YouTube','https://www.youtube.com/'],['spotify','Spotify','https://open.spotify.com/'],['gmail','Gmail','https://mail.google.com/'],['google','Google','https://www.google.com/']
 ];
+// Resolve a request to browse before considering generic app shortcuts.
+ // A title, dictation or edit mentioning another app is never a navigation request.
+function browseKind(value){
+ const t=String(value||'').toLowerCase().replace(/[\u0591-\u05bd׳״'’.,?!]/gu,'').replace(/\s+/g,' ').trim();
+ if(!t||/(?:^| )(?:cancel|delete|remove|set|create|edit|add|pause|resume|stop|new|snooze|send|write|schedule a|dont|אל|לא|חדש[ה]?|ת?בטל[י]?|ל[קכ]בוע|ת?קבעי?|תוסיף|תוסיפי|להוסיף|תזכירי?|תעירי?|לשלוח|לכתוב)(?: |$)/u.test(t))return;
+ const ask=/(?:^| )(?:ת?פתחי?|נפתח|לפתוח|להיכנס|ניכנס|תראי|תראה|תציגי?|הצג|אילו|איזה|מה יש|open|show|see|view|list|check|what(?:s)?|display)(?: |$)/.test(t);
+ if(!ask&&!/^(?:(?:my|the) )?(?:calendar|alarms|reminders|timers|agenda|ה?ק[א]?ל[א]?נדר|ה?יומן|ה?שעונים(?: ה?מעוררים)?|ה?תזכורות|ה?טיימרים)(?: שלי)?$/.test(t))return;
+ if(/(?:^| )(?:ה?ק[א]?ל[א]?נדר|ה?יומן|calendar|agenda)(?: |$)/.test(t))return 'agenda';
+ if(/(?:^| )(?:ה?שעונים(?: ה?מעוררים)?|ה?שעון ה?מעורר|alarms?)(?: |$)/.test(t))return 'alarm';
+ if(/(?:^| )(?:ה?תזכורות|reminders)(?: |$)/.test(t))return 'reminder';
+ if(/(?:^| )(?:ה?טיימרים|timers)(?: |$)/.test(t))return 'timer';
+ if(/(?:^| )(?:ה?צט|ה?צאט|ה?הודעות|chats?|messages)$/.test(t))return 'messages'
+}
 function detectApp(text){
  const list=[
   ['messages',/הודעות|ווטסאפ|וואטסאפ|צ.אט|messages|whats\s*app|chats?/i],
   ['agents',/סוכנים|agents/i],['projects',/פרויקטים|projects/i],['wishes',/משאלות|wishes/i],
   ['calls',/שיחות|calls/i],['library',/גלריה|תמונות|ספרי[יה]|gallery|photos|library/i],
   ['calculator',/מחשבון|calculator/i],['packing',/רשימת ציוד|אורזים|packing/i],
-  ['agenda',/יומן|calendar|agenda/i],['alarm',/שעון|clock/i],['apps',/אפליקציות|apps/i],
+  ['agenda',/יומן|ק[א]?ל[א]?נדר|calendar|agenda/i],['alarm',/שעון|שעונים|alarm|clock/i],['apps',/אפליקציות|apps/i],
   ['settings',/הגדרות|settings/i],['home',/מסך הבית|home/i],['actions',/ג.יני|פעולות|genie|actions/i],
   ['weather',/מזג|weather/i],['timer',/טיימר|timer/i],['reminder',/תזכורות|reminders/i]
  ];
@@ -7579,6 +7660,8 @@ function ordinaryCalculator(host){
 function parseQuick(text){
  const t=text.trim().replace(/[.!?]+$/,'').replace(/[־–]/g,'-'),state=scheduleState();
  const args={text:t};
+ const browse=browseKind(t);
+ if(browse)return {text:t,kind:browse,action:'list'};
  if(/^(?:ת?שלחי?|שלח|לשלוח|אני רוצה לשלוח) (?:הודעה )?ל[^ ]+/.test(t)&&!t.includes('הודעה ל')){
   const m=t.match(/(?:^| )ל([^ :,]+)(?: (?:הודעה|מסרון))?(?:[,:] ?(.*))?$/);
   if(m)return {text:t,kind:'message',recipient:m[1],body:m[2]||''}
@@ -7617,6 +7700,11 @@ function typedQuick(text){
 }
 async function runQuick(input){
  const args={...input};let k=args.kind;
+ if(!args.recipient&&!args.body&&!args.preference&&['app','apps','wishes','actions','messages','calls','event',...scheduling].includes(k)&&
+    (!args.action||args.action==='list'||args.action==='new')){
+  const browse=browseKind(args.text);
+  if(browse){k=args.kind=browse;args.action='list'}
+ }
  if(k==='app')k=args.kind=detectApp(args.app||args.text||'')||'app';
  if(k!=='message')awaitingContact='';
  if(k==='message')return composeTo(args);
@@ -7641,6 +7729,10 @@ async function runQuick(input){
   else if(k==='weather')result=await showWeather(host,args);
   else if(scheduling.includes(k)){
    result=showSchedule(host,args);
+   if(result.status==='listed'&&!args.preview){
+    host.firstElementChild?.alarm?.mode(false);
+    floatLayer.dataset.expanded=''
+   }
    if(k==='alarm'&&host.firstElementChild?.alarm)host.firstElementChild.alarm.autoOpen=!!args.openDial&&host.firstElementChild.alarm.editing;
    const state=scheduleState();
    if(state.kind&&state.kind!==k){visibleTool=state.kind;by('quickTitle').textContent=dailyLabels[state.kind]}
@@ -7688,7 +7780,7 @@ by('appPreferences').onclick=()=>runQuick({kind:'settings'});
 by('appCalc').onclick=()=>runQuick({kind:'calculator'});
 by('appPhotos').onclick=()=>runQuick({kind:'library'});
 if(Object.hasOwn(dailyLabels,dest)||dest==='dictate'){
- requestAnimationFrame(()=>requestAnimationFrame(()=>runQuick(dest==='dictate'?{kind:'message',recipient:'יונתן'}:dest==='alarm'&&request.get('edit')==='1'?{kind:'alarm',action:'new',openDial:true}:{kind:dest,...(['timer','alarm','reminder'].includes(dest)?{action:'list'}:{})})))
+ requestAnimationFrame(()=>requestAnimationFrame(()=>runQuick(dest==='dictate'?{kind:'message',recipient:'יונתן'}:dest==='alarm'&&request.get('edit')==='1'?{kind:'alarm',action:'new',openDial:true}:{kind:dest,preview:true,...(['timer','alarm','reminder'].includes(dest)?{action:'list'}:{})})))
 }
 
 // A peer of the home screen and the chat glass. The original screen stays mounted.
@@ -7802,6 +7894,16 @@ const looks=[...document.querySelectorAll('#alarmLooks [data-look]')];
 const initialLook=request.get('alarm');
 const alarmBlur=by('lower').cloneNode();
 alarmBlur.id='alarmBlur';by('lower').after(alarmBlur);
+// Both sizes are measured in the same logical phone coordinates.
+const marginKey='genie.widgets.inset.v1';
+const widgetMargin=()=>Math.max(4,Math.min(22,Number(localRead(marginKey,12))||12));
+function setWidgetMargin(n){stage.style.setProperty('--card-inset',n+'px')}
+setWidgetMargin(widgetMargin());
+window.addEventListener('storage',e=>{if(e.key===marginKey)setWidgetMargin(widgetMargin())});
+document.addEventListener('pointerdown',()=>stage.removeAttribute('data-key-nav'),true);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Tab'||e.key.startsWith('Arrow'))stage.dataset.keyNav=''
+},true);
 const widgetPref='ginie.widgets.layout.v1';
 let widgetStyle=localRead(widgetPref,localRead('ginie.alarm.layout.v2','dock'));
 let alarmStyle=['free','boxed'].includes(initialLook)?initialLook:null;
@@ -7853,7 +7955,7 @@ function flyIn(el){
 }
 function stopSlide(){
  if(slide){slide.onfinish=null;slide.cancel();slide=null}
- closing=false
+ closing=false;floatLayer.removeAttribute('data-leaving');floatLayer.removeAttribute('data-arriving')
 }
 function releaseWidget(){
  widgetHost?.disposePrefs?.();
@@ -7868,7 +7970,7 @@ function revealSheet(autoFocus=false){
  quickSheet.inert=false;setLift(0);
  widgetHost.querySelector('.alarmTarget')?.setAttribute('aria-expanded','true');
  if(autoFocus){quickSheet.setAttribute('data-write','');opalWrite.setAttribute('aria-expanded','true');askField.focus({preventScroll:true})}
- else (floatLayer.hasAttribute('data-expanded')?downGrip:by('quickMin')).focus({preventScroll:true});
+ else if(stage.hasAttribute('data-key-nav'))(floatLayer.hasAttribute('data-expanded')?downGrip:by('quickMin')).focus({preventScroll:true});
  // Weather can finish loading before the expanded view becomes visible.
  for(const el of widgetHost.querySelectorAll('.wxSlider [aria-pressed=true]')){
   const row=el.parentNode;row.scrollLeft=el.offsetLeft-(row.clientWidth-el.offsetWidth)/2
@@ -7889,11 +7991,27 @@ function showWidget(){
  if(unsent&&faceDock.querySelector('input'))faceDock.querySelector('input').value=unsent;
  slide=flyIn(faceDock)
 }
+function retireWidget(){
+ closing=true;
+ floatLayer.setAttribute('data-leaving','');
+ // Restore the moving glyphs before translating their painted background.
+ window.panelClient?.travel?.();
+}
+function dismissSheet(){
+ if(closing)return;
+ if(reduced.matches||expansion)return hideUtilities();
+ retireWidget();
+ const bounds=quickSheet.getBoundingClientRect();
+ const distance=(floatLayer.getBoundingClientRect().top-bounds.top-bounds.height/2)/(stage.getBoundingClientRect().width/390);
+ slide=quickSheet.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY('+distance+'px) scale(.94,.06)'}],
+  {duration:270,easing:'cubic-bezier(.5,0,.24,1)',fill:'both'});
+ slide.onfinish=hideUtilities
+}
 function foldWidget(){
  if(!widgetOpen()||closing)return;
  if(reduced.matches)return hideUtilities();
  if(!slide){slide=flyIn(faceDock);slide.finish()}
- closing=true;
+ retireWidget();
  slide.onfinish=hideUtilities;
  slide.playbackRate=-1.3;slide.play()
 }
@@ -7902,7 +8020,7 @@ stage.addEventListener('click',e=>{
  if(e.detail&&e.target===stage&&clock()<blockClickUntil){e.preventDefault();e.stopImmediatePropagation();return}
  if(e.target.closest('#clockAlert,.micIndicator'))return;
  if(floatLayer.hasAttribute('data-expanded')&&!e.target.closest('#utilities,#stripe')){
-  e.stopImmediatePropagation();e.preventDefault();collapseSheet();return
+  e.stopImmediatePropagation();e.preventDefault();dismissSheet();return
  }
  if(!widgetOpen()||e.target.closest('#floatLayer'))return;
  if(!e.target.closest('#stripe')){e.preventDefault();e.stopImmediatePropagation()}
@@ -7935,7 +8053,14 @@ function syncWidget(){
  if(!previous){
   if(floatLayer.hasAttribute('data-expanded')){
    paintLook();labelExpanded();revealSheet();
-   if(!reduced.matches)widgetHost.animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:215,easing:'ease-out'});
+   if(!reduced.matches){
+    // Reveal a complete list. No compact placeholder or detached native
+    // labels while its surface is still moving.
+    const owner=widgetHost;
+    floatLayer.setAttribute('data-arriving','');
+    slide=quickSheet.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:215,easing:'ease-out'});
+    slide.onfinish=()=>{if(widgetHost===owner)floatLayer.removeAttribute('data-arriving')}
+   }
   }else{
    showWidget();
    if(root.alarm&&root.alarm.editing&&root.alarm.autoOpen)requestAnimationFrame(()=>{if(widgetHost?.firstElementChild===root)showDetails()})
@@ -8231,7 +8356,7 @@ function settleExpansion(open){
   viewportDock.hidden=false;floatLayer.dataset.compact='';quickSheet.inert=true;
   paintWidget();
   if(widgetKind==='actions'&&faceDock.querySelector('input'))faceDock.querySelector('input').value=askField.value;
-  if(document.activeElement===document.body)faceDock.querySelector('.upGrip')?.focus({preventScroll:true})
+  if(stage.hasAttribute('data-key-nav')&&document.activeElement===document.body)faceDock.querySelector('.upGrip')?.focus({preventScroll:true})
  }
 }
 function showDetails(focus=false){

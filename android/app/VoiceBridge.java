@@ -28,7 +28,9 @@ final class VoiceBridge {
     VoiceBridge(Context context,DirectWindow window,NativeLine line,PhoneLink link){
         this.window=window;this.line=line;
         float gain=context.getSharedPreferences("magic.line",0).getFloat("gain",1f);
-        audio=new Realtime(context,gain,(kind,value)->main.post(()->event(kind,value)));
+        java.util.function.BiConsumer<String,String> sink=(kind,value)->main.post(()->event(kind,value));
+        Realtime mic=Assistant.takePress();
+        audio=mic!=null&&mic.bind(sink)?mic:new Realtime(context,gain,sink);
         main.postDelayed(watchdog,21000);
         audio.start(link);
     }
@@ -46,13 +48,14 @@ final class VoiceBridge {
     private void event(String kind,String value){
         if(stopped)return;
         if("J".equals(kind)||"failure".equals(kind))main.removeCallbacks(watchdog);
-        if(target!=null){target.forward(audio,kind,value);return;}
         if("duplex".equals(kind)){
             levels=value;
             int split=value.indexOf(',');
             if(split>0)line.meter(Float.parseFloat(value.substring(0,split)),Float.parseFloat(value.substring(split+1)));
+            if(target!=null)target.forward(audio,kind,value);
             return;
         }
+        if(target!=null){target.forward(audio,kind,value);return;}
         if(loading){queue(kind,value);return;}
         if("failure".equals(kind)){
             failed=true;queue(kind,value);mount();return;

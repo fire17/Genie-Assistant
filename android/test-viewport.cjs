@@ -248,6 +248,90 @@ async function checkWriting(p,event,errors){
  await p.close()
 }
 
+// Simulated host, with a fresh document for each native voice session.
+async function cards(browser,html){
+ const p=await browser.newPage({viewport:{width:390,height:903},hasTouch:true,isMobile:true});
+ p.setDefaultTimeout(4300);
+ const errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ const url='https://appassets.androidplatform.net/index.html';
+ await p.route('**/*',r=>r.request().url()===url?r.fulfill({contentType:'text/html',body:html}):r.abort());
+ await p.addInitScript(()=>{
+  window.results=[];
+  window.GenieHost={selected:()=>true,overlay:()=>true,overlayBounds(){},dismissOverlay(){},lineMode:()=>'home',
+   overlayAllowed:()=>true,homeAccess:()=>true,linkState:()=>'online',linkHealth(){},shareHealth(){},sharingHealth:()=>false,
+   paired:()=>false,listen(){},directTap:()=>false,
+   exactClocks:()=>true,clockData:()=>localStorage.testClocks||'',
+   saveClocks:raw=>{localStorage.testClocks=raw;return 'exact'},
+   send(type,raw){if(type==='T')results.push(JSON.parse(raw))}
+  };
+ });
+ let id=0;
+ const event=(type,data='')=>p.evaluate(pair=>deviceEvent(...pair),[type,data]);
+ async function open(){
+  await p.goto(url);
+  await p.evaluate(()=>deviceInsets(390,903,32,24,0,0,0,735));
+  await event('clockResume');await event('L');await event('assist','.83');await event('J','{"type":"ready"}');
+ }
+ async function tool(kind,text,fields={}){
+  await event('J',JSON.stringify({type:'phone_action',id:String(++id),args:{kind,text,...fields}}));
+  await p.waitForFunction(id=>results.some(r=>r.type==='phone_result'&&r.id===id),String(id));
+  const result=await p.evaluate(()=>results.filter(r=>r.type==='phone_result').at(-1).result);
+  assert(!/דף פתוח|לשונית|בדפדפן/.test(result.summary),result.summary);
+  return result.status
+ }
+ const big=p.locator('#floatLayer[data-expanded]:not([data-motion]) #utilities');
+ async function size(margin=12){
+  await big.waitFor();await p.waitForTimeout(300);
+  const b=await big.boundingBox();
+  assert(Math.abs(b.height-572)<1&&Math.abs(b.y+286-455.5)<1,JSON.stringify(b));
+  assert.equal(b.x,margin);assert.equal(b.width,390-2*margin);
+  assert.equal(await p.locator('#downGrip').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+ }
+ const outside=async()=>{
+  await p.touchscreen.tap(82,70);await p.waitForSelector('#floatLayer[hidden]',{state:'attached'});
+  assert.equal(await p.locator('#stage.in-chat').count(),0)
+ };
+ try{
+  await open();
+  assert.equal(await tool('alarm','תראי את השעונים המעוררים שלי',{action:'new',time:'07:30'}),'listed');
+  await size();assert(await p.locator('.awEmpty').isVisible());
+  assert.equal(await p.locator('.awEdit:visible').count(),0);
+  await outside();
+  assert.equal(await tool('alarm','Set an alarm for two minutes from now',{seconds:120}),'started');
+  const face=p.locator('#floatLayer[data-compact] #opalFace');
+  await face.waitFor();await p.waitForTimeout(540);
+  assert.equal((await face.boundingBox()).x,12);
+  await p.locator('#opalFace .upGrip').tap();
+  await size();await outside();
+  await open();
+  assert.equal(await tool('alarm','Show my alarms',{action:'list'}),'listed');
+  await size();assert.equal(await p.locator('.awRow').count(),1);
+  await outside();
+  for(const [kind,text] of [['wishes','בבקשה לפתוח את הקלנדר'],['apps','Open my calendar'],['timer','Show my timers'],['reminder','Show my reminders']]){
+   assert.equal(await tool(kind,text),'listed');
+   await size();assert.equal(await big.locator('.planRoot').count(),1);
+   if(kind==='wishes'||kind==='apps')assert.equal(await p.locator('#floatLayer').getAttribute('data-tool'),'agenda');
+   await outside()
+  }
+  await tool('settings','Open Genie settings');
+  if(await face.isVisible())await p.locator('#opalFace .upGrip').tap();
+  await size();
+  const range=p.locator('#utilities input[name=inset]');
+  await range.focus();await range.press('Home');
+  await p.locator('.gpBtns button').first().click();
+  await size(4);await outside();
+  await open();await tool('timer','Start a five minute timer',{seconds:300});
+  await face.waitFor();await p.waitForTimeout(530);
+  assert.equal((await face.boundingBox()).x,4);
+  await p.locator('#opalFace .upGrip').tap();await size(4);
+  await p.locator('#downGrip').tap();await face.waitFor();await outside();
+  assert.deepEqual(errors,[]);
+  console.log('Passed intent, empty alarm list, persistence, synchronized insets, uniform height and one-tap outside dismissal')
+ }catch(e){console.error(errors,await p.evaluate(()=>[document.querySelector('#floatLayer')?.outerHTML.slice(0,160),window.results?.at(-1)?.result]));throw e}
+ finally{await p.close()}
+}
+
 (async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-viewport-'));
  const file=path.join(dir,'index.html');
@@ -256,6 +340,7 @@ async function checkWriting(p,event,errors){
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
   const html=fs.readFileSync(file,'utf8');
   browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--mute-audio']});
+  await cards(browser,html);
   await check(browser,html,390,903,0,'handoff');
   await Promise.all([check(browser,html,390,903,0,'writer'),check(browser,html,411,914,0,true)]);
   await Promise.all([[390,903,292],[360,760,325],[412,915,372]].map(args=>check(browser,html,...args)))

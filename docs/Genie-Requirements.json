@@ -432,18 +432,18 @@
             {
               "id": "R043",
               "request": "Slide the card down from the line. Avoid a scale expansion on entry. A tap outside slides it back up into the line.",
-              "progress": 100,
-              "quality": "good",
+              "progress": 95,
+              "quality": "test",
               "priority": 2,
-              "note": "The dock uses a slide transition on open and dismissal. Exercise interrupted gestures on device."
+              "note": "Closing now restores labels to the moving surface before sliding. Check for residual dock text during a high-refresh-rate dismissal on a phone."
             },
             {
               "id": "R044",
               "request": "Pull up from the top of the compact card to center and expand it. Transition individual elements to their new positions and smoothly back.",
               "progress": 100,
-              "quality": "good",
+              "quality": "verified",
               "priority": 2,
-              "note": "Shared expansion moves card elements and restores the compact state. Device-level frame pacing remains unmeasured."
+              "note": "The packaged UI test distinguishes an outside tap from a grip tap. The grip and Back return to compact. Drag and Home are tested separately."
             },
             {
               "id": "R045",
@@ -452,6 +452,46 @@
               "quality": "test",
               "priority": 2,
               "note": "The alarm, calendar, reminder and timer views have dedicated layouts. Some other utilities still use shared details."
+            },
+            {
+              "id": "R162",
+              "request": "Tap outside an expanded widget once to dismiss it entirely. Keep the conversation active, with drag down and Back available to minimize.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The packaged UI test dismisses alarm, planner, timer and settings surfaces and continues the same conversation."
+            },
+            {
+              "id": "R163",
+              "request": "Keep touch and voice openings free of selection rings on handles and navigation controls. Preserve keyboard focus visibility.",
+              "progress": 100,
+              "quality": "good",
+              "priority": 2,
+              "note": "A physical navigation key opts into visible focus. Grip focus is skipped on touch. The packaged test checks the expanded handle."
+            },
+            {
+              "id": "R164",
+              "request": "Use the calendar footprint for every expanded widget, including empty lists. Scroll the contents and stay above the keyboard.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "One 572-unit expanded height shrinks to fit available space. Geometry checks compare multiple widgets with a 390-unit viewport and three keyboard sizes."
+            },
+            {
+              "id": "R165",
+              "request": "Use one adjustable margin for compact and expanded cards, preserving the optional edge-to-edge dock.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Settings provides a 4 to 22 unit slider with confirmation. Tests match the original 12 and changed 4 unit insets, including after reopening."
+            },
+            {
+              "id": "R166",
+              "request": "Resolve browsing requests to a full list without a brief compact preview. Show new clocks in the dock and keep an empty list free of invented entries.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Tested the alarm list with zero entries, after a creation and across a fresh host. Opening a collection overrides a contradictory creation hint."
             }
           ]
         },
@@ -490,6 +530,14 @@
               "quality": "good",
               "priority": 2,
               "note": "The browser supports volume, tones, song storage, nudges and follow-up actions. It must stay open to ring."
+            },
+            {
+              "id": "R168",
+              "request": "Schedule on the installed phone after the window closes, and describe actual Android timing restrictions instead of browser instructions.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 0,
+              "note": "Android persists local schedules, arms the next deadline and requests precise scheduling only by an explicit settings action. Without access it indicates approximate timing. Background alerts use a seven-second system tone. Test locked-device delivery and recurrence on hardware."
             }
           ]
         },
@@ -544,6 +592,14 @@
               "quality": "test",
               "priority": 2,
               "note": "The demo opens a recipient draft and supports app destinations. Direct writing into another app is future work."
+            },
+            {
+              "id": "R167",
+              "request": "Understand bilingual calendar names, inbox requests and alarm lists without opening unrelated app or wish views.",
+              "progress": 96,
+              "quality": "good",
+              "priority": 1,
+              "note": "The focused five-case Realtime 2.1 run passed all tasks and strict response checks. The offline test also injects incorrect screen hints. Broader accented speech testing remains."
             }
           ]
         },
@@ -1449,10 +1505,10 @@
             {
               "id": "R145",
               "request": "Keep the line continuously visible through activation, cancellation and return to Home. Preserve deliberate drag positioning.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 92,
+              "quality": "test",
               "priority": 0,
-              "note": "In Android 14 run 50002217518 the resting line remained attached under the active surface. All five Home samples on each route showed the line and its original window bounds returned. These are sampled frames. The paired bridge test also checks the animated dismissal at fractional display density."
+              "note": "The call strip stays at its own physical coordinates during paired panel changes. Matching fades transfer to idle on cancellation. Check for a brightness pulse on a handset."
             },
             {
               "id": "R146",
@@ -1492,7 +1548,7 @@
               "priority": 0,
               "quality": "test",
               "progress": 95,
-              "note": "Build 19 was delivered and its bytes verified. Android 14 lab run 50087658339 passed native Canvas, microphone, playback, interruption, two overlay routes and stable positioning. A paired phone latency and audio check remains."
+              "note": "A paired call starts on the C renderer. The shared panel layout prepares after activation, in parallel with the first spoken request. No app activity opens for panel rendering."
             },
             {
               "id": "R151",
@@ -1507,8 +1563,8 @@
               "request": "Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.",
               "priority": 0,
               "quality": "test",
-              "progress": 72,
-              "note": "Build 26 ran on Android 14 with native chat controls and clock wheels. The phone verified delivery. Incremental updates and shared dial motion reduce differences between renderers. Layout and some interaction surfaces still use WebView. Exact pixel matching and physical device frame times remain open."
+              "progress": 76,
+              "note": "The native voice strip now owns a separate surface. Android draws the interactive chat and widget layers. Layout, material effects and several transitions still use WebView."
             },
             {
               "id": "R153",
@@ -1530,9 +1586,9 @@
               "id": "R155",
               "request": "Give compact and expanded widgets native controls, including clock wheels and editable fields.",
               "priority": 0,
-              "quality": "good",
-              "progress": 81,
-              "note": "Android 14 lab 50130360008 checked the timer swipe, expansion, return and native alarm wheel. Countdown label changes retain touch targets. The time pickers share C motion and reject stale revisions. More device tests are needed for the planner and weather. Artwork, transitions and protected settings still use the shared renderer."
+              "quality": "test",
+              "progress": 83,
+              "note": "Android controls, alarm wheels and native list scrolling remain active at rest. One renderer owns moving labels during a slide. Confirm fast dismissal and repeated opening on a handset."
             },
             {
               "id": "R156",
@@ -1549,6 +1605,38 @@
               "quality": "verified",
               "priority": 0,
               "note": "Android 14 lab 50124377402 pressed Home over a chat with the keyboard open, an expanded timer and a voice call in build 25. Each ended the session. The launcher and resting line matched the starting pixels in all three cases, excluding system bars. Local and Pages tests passed both motion settings, draft retention and expanded card alignment. Android drafts last for this process. Physical phone gestures remain unverified."
+            },
+            {
+              "id": "R158",
+              "request": "Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.",
+              "progress": 92,
+              "quality": "test",
+              "priority": 1,
+              "note": "Home broadcasts wake detection. The foreground checks now run at 80 or 120 ms when idle and unlocked. Actual latency depends on launcher event delivery."
+            },
+            {
+              "id": "R159",
+              "request": "Capture first words from the initial press through connection setup. Preserve order and discard cancelled touches.",
+              "progress": 96,
+              "quality": "good",
+              "priority": 0,
+              "note": "A bounded memory queue starts after touch down and permission checks. Only a confirmed tap and validated session can send frames. Synthetic PCM matched through 21 seconds of delay. Physical microphone startup remains to measure."
+            },
+            {
+              "id": "R160",
+              "request": "Open the first conversation as smoothly as later ones after a fresh install. Avoid partial text, imagery or placeholder screens.",
+              "progress": 89,
+              "quality": "test",
+              "priority": 1,
+              "note": "The panel, bundled avatars and fonts prepare during the first request. A visual-state callback gates the first panel. Cold hardware frame times remain unmeasured."
+            },
+            {
+              "id": "R161",
+              "request": "Keep the line out of the status area when opening a card, calendar or chat for the first time.",
+              "progress": 92,
+              "quality": "test",
+              "priority": 1,
+              "note": "Paired sessions use a fixed call strip and independently placed full panel. A clear-frame barrier guards single-window fallback. Verify on both activation paths."
             }
           ]
         }

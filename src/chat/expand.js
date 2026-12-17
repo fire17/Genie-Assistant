@@ -43,7 +43,7 @@ function settleExpansion(open){
   viewportDock.hidden=false;floatLayer.dataset.compact='';quickSheet.inert=true;
   paintWidget();
   if(widgetKind==='actions'&&faceDock.querySelector('input'))faceDock.querySelector('input').value=askField.value;
-  if(document.activeElement===document.body)faceDock.querySelector('.upGrip')?.focus({preventScroll:true})
+  if(stage.hasAttribute('data-key-nav')&&document.activeElement===document.body)faceDock.querySelector('.upGrip')?.focus({preventScroll:true})
  }
 }
 function showDetails(focus=false){

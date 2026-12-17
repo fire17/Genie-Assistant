@@ -71,6 +71,8 @@ final class DuplexAudio implements AutoCloseable {
                 if(noise!=null)noise.setEnabled(true);
             }
         }catch(RuntimeException ignored){Log.w("Genie","Hardware noise suppression unavailable");}
+        input.startRecording();
+        if(input.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IllegalStateException();
         output=new AudioTrack.Builder()
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -80,8 +82,6 @@ final class DuplexAudio implements AutoCloseable {
             .setTransferMode(AudioTrack.MODE_STREAM).build();
         if(Build.VERSION.SDK_INT>=31)try{output.setStartThresholdInFrames(2*FRAME);}catch(RuntimeException ignored){}
         output.play();
-        input.startRecording();
-        if(input.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IllegalStateException();
     }
 
     // Include both unsubmitted PCM and the samples still in AudioTrack.

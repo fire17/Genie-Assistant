@@ -5,6 +5,14 @@ function nativePreset(){
 }
 nativePreset();
 const inAssistant=document.documentElement.hasAttribute('data-assistant');
+// Decode only bundled inbox art and both scripts during native preflight.
+// A slow or corrupt asset must not hold up an otherwise usable panel.
+if(inAssistant){
+ const artwork=Object.entries(photos).filter(([k])=>k!=='sun').map(([,src])=>{
+  const image=new Image();image.src=src;return image.decode()
+ });
+ Promise.allSettled([...artwork,document.fonts.load('600 18px Heebo','Genie הודעות')])
+}
 let overlayRunning=false,overlayTimeout,overlayFrame,overlayRect='';
 // Save only unsent drafts across short-lived overlay windows. This stays
 // inside the current Android process and never enters the voice transport.

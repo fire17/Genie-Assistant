@@ -54,6 +54,10 @@ final class GenieSurface extends ContextWrapper {
     // One emulator-only port follows the surface actually in front of the user.
     private static LabPort lab;
     private static GenieSurface front;
+    static boolean clockTick(){
+        if(front==null||!front.foreground||!front.loaded)return false;
+        front.dispatch("clockTick","");return true;
+    }
     private static boolean linked;
     private static void labEvent(String type,String data){
         // Disposable lab only. Compare both painters without changing the
@@ -152,6 +156,7 @@ final class GenieSurface extends ContextWrapper {
     }
     private void ready(){
         viewport.ready();
+        dispatch("clockResume","");
         if(lab!=null)dispatch(linked?"L":"D","");
         if(overlay==null){
             dispatch("resume","");
@@ -268,6 +273,21 @@ final class GenieSurface extends ContextWrapper {
     // draft text in this process, never in the phone link or diagnostics.
     private static volatile String pendingDrafts="[]";
     public final class Host {
+        @JavascriptInterface public String clockData(){return DeviceClocks.load(GenieSurface.this);}
+        @JavascriptInterface public boolean exactClocks(){return DeviceClocks.exact(GenieSurface.this);}
+        @JavascriptInterface public String saveClocks(String json){
+            return DeviceClocks.save(GenieSurface.this,json);
+        }
+        @JavascriptInterface public void alarmAccess(){
+            runOnUiThread(()->{
+                if(!foreground||Build.VERSION.SDK_INT<31||DeviceClocks.exact(GenieSurface.this))return;
+                try{
+                    startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        android.net.Uri.parse("package:"+getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    if(overlay!=null)overlay.dismiss();
+                }catch(ActivityNotFoundException|SecurityException blocked){dispatch("defaultsUnavailable","");}
+            });
+        }
         @JavascriptInterface public String drafts(){return overlay!=null?pendingDrafts:"[]";}
         @JavascriptInterface public void keepDrafts(String json){
             if(overlay!=null&&json!=null&&json.length()<=262144)pendingDrafts=json;

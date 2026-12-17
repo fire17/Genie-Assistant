@@ -55,7 +55,7 @@ function planner(){
    resume.prepend(iconEl('write'));body.prepend(resume)
   }
   if(!cal)body.append(bottom);
-  show(top,...extra,body,...(cal?[bottom]:[]),node('div','awHint',cal?'אירועים מהלשונית הזו':'ההתראות פעילות כשהלשונית פתוחה'))
+  show(top,...extra,body,...(cal?[bottom]:[]),node('div','awHint',cal?(deviceClocks?'אירועים במכשיר הזה':'אירועים מהלשונית הזו'):clockHint()))
 
  }
  function dateInput(value,onchange){

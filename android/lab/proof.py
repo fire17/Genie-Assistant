@@ -231,7 +231,7 @@ try:
         if wide.get('widget'):
             capture('expanded')
             compare(s,'expanded',(16,int(h*.22),w-16,int(h*.75)))
-            tap(w//2,h//7)
+            adb('input','keyevent','4')
             time.sleep(.7)
         compact=settled(s,'card')['panels']
         report['nativeDrag']=bool(wide.get('widget') and wide.get('buttons') and compact.get('card'))
@@ -268,7 +268,9 @@ try:
                 report['nativeWheel']=changed['panels'].get('wheels')==2 and report['dialChange']>1
             tap(w//2,int(h*.09))
             time.sleep(.8)
-        tap(w//2,h//3)
+            closed=viewport(s)['panels']
+            report['outsideDismissed']=not closed.get('card') and not closed.get('widget')
+            if not report['outsideDismissed']:raise AssertionError('Expanded alarm survived outside tap')
         time.sleep(.7)
         # Synthetic account, before accepting a peer. Check the actual IME and
         # window frame separately from the CSS geometry inside the renderer.

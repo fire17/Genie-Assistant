@@ -57,6 +57,8 @@ async function check(browser,html,width,height,dir){
   await p.click('.upGrip',{force:true});
   await match('widget','#utilityHost');
   await p.mouse.click(width*.45,60);await p.waitForTimeout(500);
+  assert(await p.locator('#floatLayer').isHidden());
+  assert(await p.evaluate(()=>!ui('widget')&&!ui('card')));
   await app({type:'phone_action',id:'alarm',args:{kind:'alarm',time:'07:30',text:'Set an alarm for 7:30'}});
   await match('card','#opalFace');
   if(dir==='rtl')await tap('card','עריכת השעון');

@@ -2,13 +2,26 @@ const scheduling=['event','agenda','alarm','timer','reminder'];
 const appLinks=[
  ['maps','מפות','https://maps.google.com/'],['youtube','YouTube','https://www.youtube.com/'],['spotify','Spotify','https://open.spotify.com/'],['gmail','Gmail','https://mail.google.com/'],['google','Google','https://www.google.com/']
 ];
+// Resolve a request to browse before considering generic app shortcuts.
+ // A title, dictation or edit mentioning another app is never a navigation request.
+function browseKind(value){
+ const t=String(value||'').toLowerCase().replace(/[\u0591-\u05bd׳״'’.,?!]/gu,'').replace(/\s+/g,' ').trim();
+ if(!t||/(?:^| )(?:cancel|delete|remove|set|create|edit|add|pause|resume|stop|new|snooze|send|write|schedule a|dont|אל|לא|חדש[ה]?|ת?בטל[י]?|ל[קכ]בוע|ת?קבעי?|תוסיף|תוסיפי|להוסיף|תזכירי?|תעירי?|לשלוח|לכתוב)(?: |$)/u.test(t))return;
+ const ask=/(?:^| )(?:ת?פתחי?|נפתח|לפתוח|להיכנס|ניכנס|תראי|תראה|תציגי?|הצג|אילו|איזה|מה יש|open|show|see|view|list|check|what(?:s)?|display)(?: |$)/.test(t);
+ if(!ask&&!/^(?:(?:my|the) )?(?:calendar|alarms|reminders|timers|agenda|ה?ק[א]?ל[א]?נדר|ה?יומן|ה?שעונים(?: ה?מעוררים)?|ה?תזכורות|ה?טיימרים)(?: שלי)?$/.test(t))return;
+ if(/(?:^| )(?:ה?ק[א]?ל[א]?נדר|ה?יומן|calendar|agenda)(?: |$)/.test(t))return 'agenda';
+ if(/(?:^| )(?:ה?שעונים(?: ה?מעוררים)?|ה?שעון ה?מעורר|alarms?)(?: |$)/.test(t))return 'alarm';
+ if(/(?:^| )(?:ה?תזכורות|reminders)(?: |$)/.test(t))return 'reminder';
+ if(/(?:^| )(?:ה?טיימרים|timers)(?: |$)/.test(t))return 'timer';
+ if(/(?:^| )(?:ה?צט|ה?צאט|ה?הודעות|chats?|messages)$/.test(t))return 'messages'
+}
 function detectApp(text){
  const list=[
   ['messages',/הודעות|ווטסאפ|וואטסאפ|צ.אט|messages|whats\s*app|chats?/i],
   ['agents',/סוכנים|agents/i],['projects',/פרויקטים|projects/i],['wishes',/משאלות|wishes/i],
   ['calls',/שיחות|calls/i],['library',/גלריה|תמונות|ספרי[יה]|gallery|photos|library/i],
   ['calculator',/מחשבון|calculator/i],['packing',/רשימת ציוד|אורזים|packing/i],
-  ['agenda',/יומן|calendar|agenda/i],['alarm',/שעון|clock/i],['apps',/אפליקציות|apps/i],
+  ['agenda',/יומן|ק[א]?ל[א]?נדר|calendar|agenda/i],['alarm',/שעון|שעונים|alarm|clock/i],['apps',/אפליקציות|apps/i],
   ['settings',/הגדרות|settings/i],['home',/מסך הבית|home/i],['actions',/ג.יני|פעולות|genie|actions/i],
   ['weather',/מזג|weather/i],['timer',/טיימר|timer/i],['reminder',/תזכורות|reminders/i]
  ];
@@ -102,6 +115,8 @@ function ordinaryCalculator(host){
 function parseQuick(text){
  const t=text.trim().replace(/[.!?]+$/,'').replace(/[־–]/g,'-'),state=scheduleState();
  const args={text:t};
+ const browse=browseKind(t);
+ if(browse)return {text:t,kind:browse,action:'list'};
  if(/^(?:ת?שלחי?|שלח|לשלוח|אני רוצה לשלוח) (?:הודעה )?ל[^ ]+/.test(t)&&!t.includes('הודעה ל')){
   const m=t.match(/(?:^| )ל([^ :,]+)(?: (?:הודעה|מסרון))?(?:[,:] ?(.*))?$/);
   if(m)return {text:t,kind:'message',recipient:m[1],body:m[2]||''}
@@ -140,6 +155,11 @@ function typedQuick(text){
 }
 async function runQuick(input){
  const args={...input};let k=args.kind;
+ if(!args.recipient&&!args.body&&!args.preference&&['app','apps','wishes','actions','messages','calls','event',...scheduling].includes(k)&&
+    (!args.action||args.action==='list'||args.action==='new')){
+  const browse=browseKind(args.text);
+  if(browse){k=args.kind=browse;args.action='list'}
+ }
  if(k==='app')k=args.kind=detectApp(args.app||args.text||'')||'app';
  if(k!=='message')awaitingContact='';
  if(k==='message')return composeTo(args);
@@ -164,6 +184,10 @@ async function runQuick(input){
   else if(k==='weather')result=await showWeather(host,args);
   else if(scheduling.includes(k)){
    result=showSchedule(host,args);
+   if(result.status==='listed'&&!args.preview){
+    host.firstElementChild?.alarm?.mode(false);
+    floatLayer.dataset.expanded=''
+   }
    if(k==='alarm'&&host.firstElementChild?.alarm)host.firstElementChild.alarm.autoOpen=!!args.openDial&&host.firstElementChild.alarm.editing;
    const state=scheduleState();
    if(state.kind&&state.kind!==k){visibleTool=state.kind;by('quickTitle').textContent=dailyLabels[state.kind]}
@@ -211,5 +235,5 @@ by('appPreferences').onclick=()=>runQuick({kind:'settings'});
 by('appCalc').onclick=()=>runQuick({kind:'calculator'});
 by('appPhotos').onclick=()=>runQuick({kind:'library'});
 if(Object.hasOwn(dailyLabels,dest)||dest==='dictate'){
- requestAnimationFrame(()=>requestAnimationFrame(()=>runQuick(dest==='dictate'?{kind:'message',recipient:'יונתן'}:dest==='alarm'&&request.get('edit')==='1'?{kind:'alarm',action:'new',openDial:true}:{kind:dest,...(['timer','alarm','reminder'].includes(dest)?{action:'list'}:{})})))
+ requestAnimationFrame(()=>requestAnimationFrame(()=>runQuick(dest==='dictate'?{kind:'message',recipient:'יונתן'}:dest==='alarm'&&request.get('edit')==='1'?{kind:'alarm',action:'new',openDial:true}:{kind:dest,preview:true,...(['timer','alarm','reminder'].includes(dest)?{action:'list'}:{})})))
 }

@@ -32,7 +32,12 @@ patch("function home(message=''){\n   clear();",`function home(message=''){
    clear();
    const connectPhone=btn(null,'gpSecurity',()=>{exitUtilities();closeMessages();showDevice('pair')});
    connectPhone.append(iconEl('gpLock'),node('b','','Genie Link'),node('span','',GenieHost.paired()?'Realtime 2.1':'חיבור לטלפון'),iconEl('next'));
-   root.append(connectPhone);`);
+   root.append(connectPhone);
+   if(GenieHost.exactClocks&&!GenieHost.exactClocks()){
+    const alarms=btn(null,'gpSecurity',e=>{if(e.isTrusted)GenieHost.alarmAccess()});
+    alarms.append(iconEl('alarm'),node('b','','הרשאה לתזמון מדויק'),iconEl('next'));
+    root.append(alarms)
+   }`);
 patch(/   const secure=btn\(null,'gpSecurity',[\s\S]*?root.append\(replay\);/, '');
 const hf=read('src/chat/handsfree.js');
 const link=hf.slice(hf.indexOf('function link(s)'),hf.indexOf('async function toggle('))

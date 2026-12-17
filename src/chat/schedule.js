@@ -1,6 +1,6 @@
 // Calendar and countdowns share the local device clock. No permissions to the
 // device's native alarms or calendar are implied by a successful local save.
-const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
+const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>{
  const pad=x=>String(x).padStart(2,'0');
  const dateKey=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');
  const hhmm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
@@ -96,11 +96,43 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
  let model={events:[],clocks:[]},draft=null,host=null,root=null,current=null,kind=null,listDate=null,audio=null;
  const clockLabel={timer:'טיימר',alarm:'שעון מעורר',reminder:'תזכורת'};
  const clockKind=n=>Object.hasOwn(clockLabel,n);
- try{
-  const saved=JSON.parse(sessionStorage.getItem(storage));
-  if(Array.isArray(saved?.events)&&Array.isArray(saved?.clocks))model=saved
- }catch{}
- function persist(){try{sessionStorage.setItem(storage,JSON.stringify(model))}catch{}}
+ const deviceClocks=typeof GenieHost!=='undefined'&&typeof GenieHost.clockData==='function';
+ let clockActive=!deviceClocks,delivery='';
+ function loadClocks(){
+  try{
+   const raw=deviceClocks?GenieHost.clockData():sessionStorage.getItem(storage);
+   if(!raw||raw===JSON.stringify(model))return;
+   const saved=JSON.parse(raw);
+   if(Array.isArray(saved?.events)&&Array.isArray(saved?.clocks)){
+    model=saved;
+    if(current)current=[...model.events,...model.clocks].find(i=>i.id===current.id)||null
+   }
+  }catch{}
+ }
+ loadClocks();
+ function persist(){
+  try{
+   if(deviceClocks){
+    delivery=GenieHost.saveClocks(JSON.stringify(model));
+    if(delivery==='error')phoneToast('לא ניתן לשמור את התזמון במכשיר');
+   }else sessionStorage.setItem(storage,JSON.stringify(model))
+  }catch{delivery='error'}
+ }
+ function clockHint(){
+  if(!deviceClocks)return 'ההתראות פעילות כשהלשונית פתוחה';
+  return GenieHost.exactClocks()?'התזמון נשמר במכשיר':'התזמון משוער · אפשר לאשר תזמון מדויק בהגדרות ג׳יני'
+ }
+ function deviceClockEvent(event){
+  if(!deviceClocks)return;
+  if(event==='pause'){
+   clockActive=false;for(const c of model.clocks)stopRing(c);return
+  }
+  if(event==='clockResume'){
+   loadClocks();clockActive=true;
+   if(root?.isConnected&&!draft)draw()
+  }
+  tick()
+ }
  const id=()=>crypto.randomUUID();
  const sortedEvents=date=>model.events.filter(e=>!date||e.date===date).sort((a,b)=>a.at-b.at);
  const pretty=d=>new Date(d+'T12:00').toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});
@@ -187,6 +219,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
   persist();drawIfVisible()
  }
  function trigger(item){
+  if(deviceClocks)makeAudio();
   item.ringing=true;persist();drawIfVisible();chime(item);
   const summary=item.kind==='timer'?'הזמן נגמר':item.kind==='alarm'?'הגיע הזמן לקום':'הגיע הזמן';
   if(typeof scheduleAlert==='function')scheduleAlert({kind:item.kind,id:item.id,title:item.title,summary,minutes:item.prefs?.snooze,silence:()=>stopRing(item),dismiss:()=>{
@@ -199,6 +232,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
  }
  const notified=new Set();
  function tick(){
+  if(!clockActive)return;
   for(const c of model.clocks){
    if(c.enabled===false||c.paused||notified.has(c.id))continue;
    if(c.at>Date.now()){
@@ -287,7 +321,9 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
   }
   model.clocks=model.clocks.filter(c=>c.id!==item.id);model.clocks.unshift(item);notified.delete(item.id);
   draft=null;kind=d.kind;current=item;persist();draw();
-  return {status:'started',summary:item.title+' · '+(d.kind==='timer'?secsToText(d.seconds):shortDay(dateKey(new Date(at)))+' '+hhmm(new Date(at))+(d.absolute?':'+pad(new Date(at).getSeconds()):''))+' · פועל בדפדפן כל עוד הדף פתוח.'}
+  if(deviceClocks&&delivery==='error')return {status:'error',summary:'השמירה במכשיר נכשלה'};
+  const availability=deviceClocks?delivery==='approximate'?' · '+clockHint():'':' · פועל בדפדפן כל עוד הדף פתוח.';
+  return {status:'started',summary:item.title+' · '+(d.kind==='timer'?secsToText(d.seconds):shortDay(dateKey(new Date(at)))+' '+hhmm(new Date(at))+(d.absolute?':'+pad(new Date(at).getSeconds()):''))+availability}
  }
  function draftFor(kind){return kind==='event'?{kind,duration:30}:{kind}}
  function fillDraft(d,args,parsed){
@@ -369,7 +405,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
     current=null;draw();const events=sortedEvents(listDate);
     return {status:'listed',summary:'ביומן המקומי '+(listDate?shortDay(listDate)+' · ':'')+(events.length?events.slice(0,8).map(summary).join(' | '):'אין אירועים')}
    }
-   current=selected;if(!selected&&key==='alarm')draft=draftFor(kind);draw();
+   current=selected||null;draw();
    return {status:'listed',summary:list.length?list.map(c=>c.title+' '+(c.enabled===false?'כבוי':(c.paused?'מושהה ':'')+howLong(remain(c)))).join(' · '):'אין '+clockLabel[key]+' פעיל'}
   }
   if(action==='cancel'||action==='stop'){
@@ -417,7 +453,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
   else if(kind==='event'||kind==='agenda')agenda();
   else clocks();
  }
- const note=()=>el('Note','ההתראה פועלת בדפדפן. יש להשאיר את הדף פתוח. צליל תלוי בהגדרות המכשיר.');
+ const note=()=>el('Note',clockHint());
  function openForm(k,item=null){
   draft=item?{...item}:draftFor(k);kind=k;current=null;
   if(k==='event'&&!item&&listDate)draft.date=listDate;
@@ -610,5 +646,5 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm}=(()=>{
   clockList(root,list.filter(c=>c!==item),timer,c=>{current=c;draw()});
   root.append(note())
  }
- return {parseWhen,showSchedule,scheduleState,previewAlarm}
+ return {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}
 })();
