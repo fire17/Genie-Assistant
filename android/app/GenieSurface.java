@@ -314,6 +314,9 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void displayLine(boolean visible){
             if(overlay!=null)runOnUiThread(()->{if(foreground)overlay.displayLine(visible);});
         }
+        @JavascriptInterface public void lineCover(float x,float y,float right,float bottom,float radius){
+            if(separateLine())overlay.strip().cover(x,y,right,bottom,radius);
+        }
         @JavascriptInterface public boolean separateLine(){return overlay!=null&&overlay.strip()!=null;}
         @JavascriptInterface public long drawnFrames(){return separateLine()?overlay.strip().frameCount():0;}
         @JavascriptInterface public void labMeter(float user,float reply){

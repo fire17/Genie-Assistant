@@ -8470,7 +8470,7 @@ function prepareExpansion(opening){
   opacity:1,offset:p
  });
  add(panelShade,[{opacity:0},{opacity:1}]);
- add(quickSheet,[sheet(0,0),sheet(.15,.018),sheet(.44,.36),sheet(1,1)]);
+ add(quickSheet,[sheet(0,0),sheet(.19,0),sheet(.48,.41),sheet(1,1)]);
  if(!above){
   for(const el of quickSheet.children){
    if(!el.hidden)add(el,[{opacity:0},{opacity:0,offset:.19},{opacity:1,offset:.52},{opacity:1}])
@@ -8489,7 +8489,7 @@ function prepareExpansion(opening){
  }
 
  const frame=(p,alpha,r)=>({transform:translate(-distance*p)+' scaleX('+(1+(to.w/from.w-1)*Math.min(p/.3,1))+')',borderRadius:r+'px',opacity:alpha,offset:p});
- add(faceDock,[frame(0,1,radius),frame(.08,.96,radius),frame(.28,0,27),frame(1,0,28)]);
+ add(faceDock,[frame(0,1,radius),frame(.05,.98,radius),frame(.19,0,radius),frame(1,0,28)]);
  // Move text and icons individually so type never stretches with the sheet.
  const mappings={
   alarm:m.root?.hasAttribute('data-list')?[[ '.awH','.awSelected .awLH'],['.awM','.awSelected .awLM'],['.awSep','.awSelected .awLS'],['.opTitle','.awSelected strong']]:m.root?.alarm?[
@@ -8505,7 +8505,7 @@ function prepareExpansion(opening){
   message:[['.opTitle','.askPerson']]
  };
  const pairs=(plan?[
-  ['.opTitle','.plSelected .awDetails strong,.plTitle'],['.opDate','.plDay[aria-pressed=true],.plDate'],['.opCount','.plSelected [data-clock],.plLive [data-clock]'],['.opValue:not(:has(.opCount))','.plSelected .plTimes strong']
+  ['.opTitle',m.root.querySelector('.plSelected .awDetails strong')?'.plSelected .awDetails strong':'.awListHead strong,.plTitle'],['.opDate',m.root.querySelector('.plDay[aria-pressed=true]')?'.plDay[aria-pressed=true]':'.plDate'],['.opCount','.plSelected [data-clock],.plLive [data-clock]'],['.opValue:not(:has(.opCount))','.plSelected .plTimes strong']
  ]:mappings[widgetKind]||[]).map(([a,b])=>{
   const match=widgetHost.querySelector(b);
   return [faceDock.querySelector(a),match?.classList.contains('isGeneric')?by('opalLabel'):match]
@@ -8550,9 +8550,13 @@ function prepareExpansion(opening){
   const scale=image?Math.min(1.4,t.h/s.h):Math.min(m.root?.alarm?2:1.65,parseFloat(end.fontSize)/parseFloat(style.fontSize));
   const tr=p=>'translate3d('+dx*p+'px,'+dy*p+'px,0) scale('+(1+(scale-1)*p)+')';
   add(source,[{opacity:0},{opacity:0}]);
-  const cross=m.root?.alarm ? .98 : image ? .5 : .91;
+  const cross=m.root?.alarm ? .98 : source.matches('.opDate') ? .62 : image ? .5 : .91;
   add(target,[{opacity:0},{opacity:0,offset:cross},{opacity:1}]);
-  add(g,[{transform:tr(0),opacity:1,color:style.color},{transform:tr(cross),opacity:1,color:end.color,offset:cross},{transform:tr(1),opacity:0,color:end.color}])
+  // Keep the date alongside the title until there is vertical room to
+  // move it into the week. The same path works in either text direction.
+  const date=source.matches('.opDate')&&plan;
+  const lift=date?[{transform:'translate3d(0,'+dy*.4+'px,0) scale(1)',opacity:1,offset:.4}]:[];
+  add(g,[{transform:tr(0),opacity:1,color:style.color},...lift,{transform:tr(cross),opacity:1,color:end.color,offset:cross},{transform:tr(1),opacity:0,color:end.color}])
  }
  cascade.forEach((el,i)=>{
   const start=.33+Math.min(i,9)*.024;

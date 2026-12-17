@@ -43,6 +43,26 @@ window.prepareOverlayHome=()=>{
 function overlayPanel(){
  return !by('phoneToast').hidden||!floatLayer.hidden||!by('clockAlert').hidden||stage.classList.contains('in-chat')||stage.hasAttribute('data-setup')
 }
+let previousCover='';
+function syncLineCover(){
+ if(!nativePainting||!GenieHost.lineCover)return;
+ let bounds=[0,0,0,0,0];
+ if(!floatLayer.hidden&&floatLayer.hasAttribute('data-expanded')&&!quickSheet.hidden){
+  const sheet=quickSheet.getBoundingClientRect(),band=line.getBoundingClientRect();
+  const mid=(band.top+band.bottom)/2,scale=stage.getBoundingClientRect().width/390;
+  const style=getComputedStyle(quickSheet),mask=style.clipPath;
+  let top=0,bottom=0,radius=parseFloat(style.borderTopLeftRadius)||0;
+  if(mask.startsWith('inset(')){
+   const [edges,round]=mask.slice(6,-1).split(' round ');
+   const px=edges.trim().split(/\s+/).map(parseFloat);
+   top=px[0];bottom=px[2]??top;radius=parseFloat(round)||radius
+  }
+  bounds=[sheet.left,sheet.top+top*scale-mid,sheet.right,sheet.bottom-bottom*scale-mid,radius*scale]
+   .map(n=>n/innerWidth)
+ }
+ const key=bounds.join('/');
+ if(key!==previousCover){GenieHost.lineCover(...bounds);previousCover=key}
+}
 function syncOverlay(){
  if(!inAssistant||!overlayRunning)return;
  clearTimeout(overlayTimeout);
@@ -58,6 +78,7 @@ function syncOverlay(){
     nativePainting=paint;stage.toggleAttribute('data-native-strip',paint);GenieHost.displayLine(paint)
    }
   }
+  syncLineCover();
   if(overlayRect!==next&&end>top){
    overlayRect=next;GenieHost.overlayBounds(top,end,panel)
   }
@@ -106,7 +127,7 @@ function overlayBack(){
 if(inAssistant){
  const changed=new MutationObserver(syncOverlay);
  for(const el of [stage,floatLayer,by('clockAlert'),by('phoneToast')])
-  changed.observe(el,{attributes:true,attributeFilter:['hidden','data-open','data-setup','class','data-compact','data-expanded']});
+  changed.observe(el,{attributes:true,attributeFilter:['hidden','data-open','data-setup','class','data-compact','data-expanded','data-motion','data-leaving']});
  window.addEventListener('resize',syncOverlay);
  line.addEventListener('transitionend',syncOverlay);
  if(separateLine){

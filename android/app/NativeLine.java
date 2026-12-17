@@ -30,7 +30,11 @@ final class NativeLine extends SurfaceView implements SurfaceHolder.Callback {
     private final ByteBuffer data=ByteBuffer.allocateDirect(size());
     private final float[] q=new float[32768];
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-    private final Path line=new Path();
+    private final Path line=new Path(),occlusion=new Path();
+    private volatile float[] card;
+    void cover(float x,float y,float right,float bottom,float radius){
+        card=right>x&&bottom>y&&radius>=0?new float[]{x,y,right,bottom,radius}:null;
+    }
     private final Shader[] ramps=new Shader[13];
     private final float[] heights=new float[13];
     private final SparseArray<Shader> lights=new SparseArray<>();
@@ -136,7 +140,20 @@ final class NativeLine extends SurfaceView implements SurfaceHolder.Callback {
         amount=motion?Math.max(0,Math.min(1,amount+(float)(closing?-dt/.43:dt/.34))):closing?0:1;
         float decay=(float)Math.exp(-Math.max(0,now-sampled-32)/190.);
         int count=render(data,q,(now-started)*.001,dt,(now-started)*.001,amount,input*decay,output*decay,motion);
-        drawFrame(canvas,count,canvas.getWidth(),canvas.getHeight()/2);
+        float[] mask=card;
+        int center=canvas.getHeight()/2;
+        float scale=canvas.getWidth();
+        if(mask!=null){
+            // A dedicated SurfaceView is above the web window. Subtract the
+            // visible rounded card so waves pass behind it while it moves.
+            float radius=mask[4]*scale;
+            occlusion.reset();
+            occlusion.addRoundRect(mask[0]*scale,center+mask[1]*scale,mask[2]*scale,
+                center+mask[3]*scale,radius,radius,Path.Direction.CW);
+            canvas.save();canvas.clipOutPath(occlusion);
+        }
+        drawFrame(canvas,count,(int)scale,center);
+        if(mask!=null)canvas.restore();
     }
     private void gradient(int id,int n,float h,int pos){
         // The first two gradients drift only during the opening and closing.

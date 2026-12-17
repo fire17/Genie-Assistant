@@ -157,7 +157,7 @@ def press_home(sock,label,center,before):
     report[label+'StoppedMs']=round(1000*(time.monotonic()-start))
     time.sleep(.65)
     windows=adb('dumpsys','window','windows')
-    clear=all(title not in windows for title in ('Genie assistant voice','Genie direct voice'))
+    clear=all(title not in windows for title in ('Genie assistant voice','Genie direct voice','Genie panels'))
     screen=capture(label)
     report[label]=bool(clear and same_home(before,screen)
         and 'mInputShown=true' not in adb('dumpsys','input_method')
@@ -223,7 +223,7 @@ try:
         widget=capture('timer')
         report['nativeCard']=viewport(s)['panels']
         compare(s,'timer',(30,int(h*.855),w-30,int(h*.948)))
-        report['widgetFrame']=frame('Genie assistant voice')
+        report['widgetFrame']=frame('Genie panels')
         report['widgetOverHome']=same_home(before,widget) and max(ImageStat.Stat(
             ImageChops.difference(listening,widget).crop((40,int(h*.87),w-40,int(h*.95)))).mean)>15
         # Drag from the active native time button, not the empty grip.
@@ -282,7 +282,7 @@ try:
         time.sleep(1.2)
         settled(s,'contacts')
         capture('inbox')
-        report['chatFrame']=frame('Genie assistant voice')
+        report['chatFrame']=frame('Genie panels')
         report['edgeToEdge']=report['chatFrame']==report['widgetFrame']==[0,0,w,h]
         compare(s,'inbox',(0,65,w,int(h*.77)))
         inbox=viewport(s)

@@ -17,6 +17,7 @@ patch('if(call?.speaker)call.speaker.gain.setTargetAtTime(v/100,call.ctx.current
 patch(' c.clearRect(-1,H-311,W+2,312);', [
  ' if(nativePainting){',
  '  if(deviceLinked)GenieHost.labMeter?.(u,a);',
+ "  if(floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||floatLayer.hasAttribute('data-arriving'))syncLineCover();",
  '  if(stage.hasAttribute("data-gc"))composePanel.waveFrame();',
  '  return',
  ' }',

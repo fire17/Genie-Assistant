@@ -283,8 +283,9 @@ async function cards(browser,html){
  const url='https://appassets.androidplatform.net/index.html';
  await p.route('**/*',r=>r.request().url()===url?r.fulfill({contentType:'text/html',body:html}):r.abort());
  await p.addInitScript(()=>{
-  window.results=[];
-  window.GenieHost={selected:()=>true,overlay:()=>true,overlayBounds(){},dismissOverlay(){},lineMode:()=>'home',
+  window.results=[];window.covers=[];window.meterCount=0;
+  window.GenieHost={separateLine:()=>true,displayLine:v=>window.showLine=v,labMeter:()=>window.meterCount++,
+   lineCover:(...bounds)=>window.covers.push(bounds),selected:()=>true,overlay:()=>true,overlayBounds(){},dismissOverlay(){},lineMode:()=>'home',
    overlayAllowed:()=>true,homeAccess:()=>true,linkState:()=>'online',linkHealth(){},shareHealth(){},sharingHealth:()=>false,
    paired:()=>false,listen(){},directTap:()=>false,
    exactClocks:()=>true,clockData:()=>localStorage.testClocks||'',
@@ -322,6 +323,9 @@ async function cards(browser,html){
   await open();
   assert.equal(await tool('alarm','תראי את השעונים המעוררים שלי',{action:'new',time:'07:30'}),'listed');
   await size();assert(await p.locator('.awEmpty').isVisible());
+  assert(await p.evaluate(()=>window.showLine&&window.meterCount>0&&
+   getComputedStyle(document.querySelector('#voiceStrip')).visibility==='hidden'&&
+   window.covers.some(([l,t,r,b])=>l>0&&r>l&&b>t)),'A single renderer must own the line and respect expanded card bounds');
   assert.equal(await p.locator('.awEdit:visible').count(),0);
   await outside();
   assert.equal(await tool('alarm','Set an alarm for two minutes from now',{seconds:120}),'started');
@@ -333,6 +337,17 @@ async function cards(browser,html){
   await open();
   assert.equal(await tool('alarm','Show my alarms',{action:'list'}),'listed');
   await size();assert.equal(await p.locator('.awRow').count(),1);
+  const reduced=await p.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if(!reduced){
+   for(let pass=0;pass<2;pass++){
+    await p.locator('#downGrip').tap();
+    await face.waitFor();
+    assert(await p.evaluate(()=>window.covers.at(-1).every(v=>v===0)),'Compact view should release the moving mask');
+    await p.locator('#opalFace .upGrip').tap();
+    await size();
+    assert.equal(await p.locator('.travelPart').count(),0,'Traveling text remained after arrival')
+   }
+  }
   await outside();
   for(const [kind,text] of [['wishes','בבקשה לפתוח את הקלנדר'],['apps','Open my calendar'],['timer','Show my timers'],['reminder','Show my reminders']]){
    assert.equal(await tool(kind,text),'listed');
