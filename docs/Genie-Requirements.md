@@ -170,11 +170,11 @@ Rank 2 · P1 · 3/4 done · 98% complete · 3/4 good or verified
 
 - [ ] **R046 · P1 · #1 · 90% · Needs a fix** — Accept a delay from now or a specific wall time. Show hours and minutes only in the primary alarm clock.
   - The clock displays hours and minutes. Diagnostics flagged ambiguity between an explicit time and a delay.
-- [x] **R047 · P2 · #2 · 100% · Looks good** — Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.
-  - The expanded list, both add controls and direct edit from the dock are implemented.
-- [x] **R048 · P2 · #3 · 100% · Looks good** — Tap a listed alarm to edit. Use smooth, long-momentum dials. Make label, repetition, enabled state, save and cancel direct.
-  - The alarm designer has inertial wheels, repeat, labels, enabled state, save and cancel.
-- [x] **R049 · P2 · #4 · 100% · Looks good** — Include volume, advanced nudges, an alarm tone or song, and possible triggered actions. Support snooze and dismiss.
+- [x] **R047 · P2 · #4 · 100% · Verified** — Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.
+  - Build 26 gives the nested digits their own Android tap target. Lab 50130360008 went directly from the dock to two native wheels. The list and new-alarm route were also checked in the packaged browser test.
+- [x] **R048 · P2 · #2 · 100% · Looks good** — Tap a listed alarm to edit. Use smooth, long-momentum dials. Make label, repetition, enabled state, save and cancel direct.
+  - The editor supports labels, recurrence, toggles, save and cancel. Native and browser wheels share the C motion curve, digit projection and velocity limits. The browser verifies midnight wrap and reduced motion. Android verified one-step selection. Physical flick feel still needs device feedback.
+- [x] **R049 · P2 · #3 · 100% · Looks good** — Include volume, advanced nudges, an alarm tone or song, and possible triggered actions. Support snooze and dismiss.
   - The browser supports volume, tones, song storage, nudges and follow-up actions. It must stay open to ring.
 
 ### Other widgets
@@ -437,7 +437,7 @@ Rank 3 · P1 · 1/1 done · 100% complete · 1/1 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 22/36 done · 90% complete · 23/35 good or verified
+Rank 4 · P0 · 22/36 done · 91% complete · 23/35 good or verified
 
 ### Independent build and delivery
 
@@ -513,21 +513,21 @@ Rank 1 · P0 · 18/28 done · 89% complete · 19/27 good or verified
 - [x] **R148 · P0 · #4 · 100% · Needs testing** — Start Smart Dictation inside a paired Android conversation from the chat menu or a voice handoff. Stream, revise and read the draft, preserve manual changes and finish without sending.
   - Build 18 restores the missing editor connection. Packaged UI tests passed the former timeout, marked previews, readback, a typing race, Finish and restart. Four live synthetic APIPlan cases passed through the Android turn adapter in Hebrew and English. An end-to-end check with the physical phone is pending.
 - [x] **R149 · P1 · #27 · 100% · Verified** — Run one portable Magic Line core on Android and the web, including the compact Composer on desktop.
-  - Build 19 includes four Android ABIs. The Android 14 lab executed the packaged renderer. Native C and WebAssembly matched on all 33 test frames. Both sites and desktop Composer load the shared module.
+  - Build 26 includes four Android ABIs. Android 14 exercised the packaged renderer. Native C and WebAssembly agreed within 0.001 across 33 line frames and 459 picker samples. Web and desktop Composer were rebuilt from this module.
 - [ ] **R150 · P0 · #5 · 95% · Needs testing** — Start a paired Android conversation directly in a native overlay, without booting a browser or opening the app.
   - Build 19 was delivered and its bytes verified. Android 14 lab run 50087658339 passed native Canvas, microphone, playback, interruption, two overlay routes and stable positioning. A paired phone latency and audio check remains.
 - [ ] **R151 · P0 · #6 · 95% · Needs testing** — Carry a live conversation and both wave phases into chat, widgets or Smart Dictation without restarting the request.
   - Packaged UI tests passed one-time handoff, interruption, duplicate suppression and Smart Dictation. The lab verified chat and keyboard geometry. A live account session across the handoff remains to test.
-- [ ] **R152 · P0 · #7 · 68% · Needs testing** — Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.
-  - The phone verified delivery of Android build 22. Android 14 checked native controls and IME geometry. Browser layout, artwork and some interactions remain. Exact pixel parity, broader screen coverage and frame budgets on real devices remain open.
+- [ ] **R152 · P0 · #7 · 72% · Needs testing** — Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.
+  - Build 26 ran on Android 14 with native chat controls and clock wheels. The phone verified delivery. Incremental updates and shared dial motion reduce differences between renderers. Layout and some interaction surfaces still use WebView. Exact pixel matching and physical device frame times remain open.
 - [ ] **R153 · P2 · #28 · 15% · Needs testing** — Use the same core in a future native iPhone host.
   - The core exposes a portable C API. The iPhone host, audio integration and on-device checks remain future work.
-- [ ] **R154 · P0 · #8 · 83% · Looks good** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
-  - Build 22 mounted Android ScrollView, Canvas, text input and buttons. Lab 50119471957 confirmed inbox navigation, a populated chat, keyboard clearance and restoration. Browser tests covered search and mixed-direction drafts. Rich audio, previews and secondary overlays retain their shared presentation.
-- [ ] **R155 · P0 · #9 · 74% · Looks good** — Give compact and expanded widgets native controls, including clock wheels and editable fields.
-  - Build 22 passed the Android timer swipe, expansion and return with nine expanded native buttons. Browser binding tests covered changing an alarm dial. Further device checks are needed for other widgets. WebView still handles opal artwork, gestures, transitions and protected settings.
-- [ ] **R156 · P0 · #1 · 62% · Needs a fix** — Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.
-  - Android lab 50119471957 compared the timer, expanded timer, inbox, chat and keyboard. All five passed tolerance. None was identical. Mean channel errors were 1.64–6.31 out of 255. Automatic comparisons are configured for owner pushes. The offline viewer shows measured regions. Physical devices and iOS remain open.
+- [ ] **R154 · P0 · #8 · 88% · Looks good** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
+  - Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured.
+- [ ] **R155 · P0 · #9 · 81% · Looks good** — Give compact and expanded widgets native controls, including clock wheels and editable fields.
+  - Android 14 lab 50130360008 checked the timer swipe, expansion, return and native alarm wheel. Countdown label changes retain touch targets. The time pickers share C motion and reject stale revisions. More device tests are needed for the planner and weather. Artwork, transitions and protected settings still use the shared renderer.
+- [ ] **R156 · P0 · #1 · 69% · Needs a fix** — Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.
+  - Lab 50130360008 compared inbox, chat, keyboard, both timer views and the alarm editor for build 26. All six passed tolerance. That capture measured a 3.26 mean channel difference in chat and 2.02 with the keyboard open on a 0–255 scale. Native and browser captures are compared on the same emulator. Exact matches, physical devices and iOS remain open.
 - [x] **R157 · P0 · #20 · 100% · Verified** — Press Home once to fold all open Genie overlays back into the Magic Line at its saved height. Dismiss the keyboard, end live capture and keep unsent text. Back still steps through the UI.
   - Android 14 lab 50124377402 pressed Home over a chat with the keyboard open, an expanded timer and a voice call in build 25. Each ended the session. The launcher and resting line matched the starting pixels in all three cases, excluding system bars. Local and Pages tests passed both motion settings, draft retention and expanded card alignment. Android drafts last for this process. Physical phone gestures remain unverified.
 

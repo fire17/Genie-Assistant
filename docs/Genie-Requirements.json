@@ -471,9 +471,9 @@
               "id": "R047",
               "request": "Pull up to a clean alarm list with a plus at top left and an add row last. Tapping the compact clock goes directly to editing.",
               "progress": 100,
-              "quality": "good",
+              "quality": "verified",
               "priority": 2,
-              "note": "The expanded list, both add controls and direct edit from the dock are implemented."
+              "note": "Build 26 gives the nested digits their own Android tap target. Lab 50130360008 went directly from the dock to two native wheels. The list and new-alarm route were also checked in the packaged browser test."
             },
             {
               "id": "R048",
@@ -481,7 +481,7 @@
               "progress": 100,
               "quality": "good",
               "priority": 2,
-              "note": "The alarm designer has inertial wheels, repeat, labels, enabled state, save and cancel."
+              "note": "The editor supports labels, recurrence, toggles, save and cancel. Native and browser wheels share the C motion curve, digit projection and velocity limits. The browser verifies midnight wrap and reduced motion. Android verified one-step selection. Physical flick feel still needs device feedback."
             },
             {
               "id": "R049",
@@ -1484,7 +1484,7 @@
               "priority": 1,
               "quality": "verified",
               "progress": 100,
-              "note": "Build 19 includes four Android ABIs. The Android 14 lab executed the packaged renderer. Native C and WebAssembly matched on all 33 test frames. Both sites and desktop Composer load the shared module."
+              "note": "Build 26 includes four Android ABIs. Android 14 exercised the packaged renderer. Native C and WebAssembly agreed within 0.001 across 33 line frames and 459 picker samples. Web and desktop Composer were rebuilt from this module."
             },
             {
               "id": "R150",
@@ -1507,8 +1507,8 @@
               "request": "Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.",
               "priority": 0,
               "quality": "test",
-              "progress": 68,
-              "note": "The phone verified delivery of Android build 22. Android 14 checked native controls and IME geometry. Browser layout, artwork and some interactions remain. Exact pixel parity, broader screen coverage and frame budgets on real devices remain open."
+              "progress": 72,
+              "note": "Build 26 ran on Android 14 with native chat controls and clock wheels. The phone verified delivery. Incremental updates and shared dial motion reduce differences between renderers. Layout and some interaction surfaces still use WebView. Exact pixel matching and physical device frame times remain open."
             },
             {
               "id": "R153",
@@ -1523,24 +1523,24 @@
               "request": "Use native controls and scrolling for the chat inbox, conversation history, message entry and search.",
               "priority": 0,
               "quality": "good",
-              "progress": 83,
-              "note": "Build 22 mounted Android ScrollView, Canvas, text input and buttons. Lab 50119471957 confirmed inbox navigation, a populated chat, keyboard clearance and restoration. Browser tests covered search and mixed-direction drafts. Rich audio, previews and secondary overlays retain their shared presentation."
+              "progress": 88,
+              "note": "Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured."
             },
             {
               "id": "R155",
               "request": "Give compact and expanded widgets native controls, including clock wheels and editable fields.",
               "priority": 0,
               "quality": "good",
-              "progress": 74,
-              "note": "Build 22 passed the Android timer swipe, expansion and return with nine expanded native buttons. Browser binding tests covered changing an alarm dial. Further device checks are needed for other widgets. WebView still handles opal artwork, gestures, transitions and protected settings."
+              "progress": 81,
+              "note": "Android 14 lab 50130360008 checked the timer swipe, expansion, return and native alarm wheel. Countdown label changes retain touch targets. The time pickers share C motion and reject stale revisions. More device tests are needed for the planner and weather. Artwork, transitions and protected settings still use the shared renderer."
             },
             {
               "id": "R156",
               "request": "Continuously check chat and widget visual parity across platforms and catch layout drift before shipping.",
               "priority": 0,
               "quality": "issue",
-              "progress": 62,
-              "note": "Android lab 50119471957 compared the timer, expanded timer, inbox, chat and keyboard. All five passed tolerance. None was identical. Mean channel errors were 1.64–6.31 out of 255. Automatic comparisons are configured for owner pushes. The offline viewer shows measured regions. Physical devices and iOS remain open."
+              "progress": 69,
+              "note": "Lab 50130360008 compared inbox, chat, keyboard, both timer views and the alarm editor for build 26. All six passed tolerance. That capture measured a 3.26 mean channel difference in chat and 2.02 with the keyboard open on a 0–255 scale. Native and browser captures are compared on the same emulator. Exact matches, physical devices and iOS remain open."
             },
             {
               "id": "R157",
