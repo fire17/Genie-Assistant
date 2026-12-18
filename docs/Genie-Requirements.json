@@ -2699,7 +2699,7 @@
               "progress": 96,
               "quality": "good",
               "priority": 1,
-              "note": "Packaged viewport and panel tests cover dock removal, touch targets, list height and restoration. The Android proof also opens search and checks the actual keyboard before testing the chat composer."
+              "note": "The Android lab reproduced a missing dock after Back. A queued final inset could be mistaken for an already displayed position. A native regression test now checks the final frame, reversal and late callbacks after a page reset. Recheck dismissal on different keyboards."
             },
             {
               "id": "R145",

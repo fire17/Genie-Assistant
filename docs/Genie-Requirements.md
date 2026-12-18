@@ -820,7 +820,7 @@ Rank 1 · P0 · 21/42 done · 91% complete · 26/41 good or verified
 - [x] **R144 · P1 · #38 · 100% · Verified** — Apply the same keyboard and safe-area rules to widgets, search, dock pages, alerts, settings and the Compose sheet. Keep inputs reachable and let long content scroll.
   - The packaged UI checks covered search, Compose and ten expanded widget types on three portrait sizes. A tall keyboard clipped Save on a 360 × 760 timer. Build 16 constrains the inner editor scroll area, and the repeated test passes. Device-specific keyboard layouts still need hands-on review.
 - [ ] **R319 · P1 · #31 · 96% · Looks good** — Let the keyboard replace the dock, with the Magic Line at its top edge. Restore the dock when typing ends. Keep the open-thread composer intact.
-  - Packaged viewport and panel tests cover dock removal, touch targets, list height and restoration. The Android proof also opens search and checks the actual keyboard before testing the chat composer.
+  - The Android lab reproduced a missing dock after Back. A queued final inset could be mistaken for an already displayed position. A native regression test now checks the final frame, reversal and late callbacks after a page reset. Recheck dismissal on different keyboards.
 - [ ] **R145 · P0 · #4 · 92% · Needs testing** — Keep the line continuously visible through activation, cancellation and return to Home. Preserve deliberate drag positioning.
   - The call strip stays at its own physical coordinates during paired panel changes. Matching fades transfer to idle on cancellation. Check for a brightness pulse on a handset.
 - [x] **R146 · P0 · #23 · 100% · Verified** — Prevent the assistant from hearing its own speaker at normal volume and starting or interrupting a turn on its own.

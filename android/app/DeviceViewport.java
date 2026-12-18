@@ -12,12 +12,11 @@ import java.util.List;
 final class DeviceViewport {
     private final WebView web;
     private final NativePanels panels;
-    private boolean inFlight,heldByNative;
-    private String pending;
+    private boolean heldByNative;
+    private final InsetFrames frames;
     private Insets safe=Insets.NONE;
     private int keyboard, displayWidth, displayHeight, anchor=-1;
     private boolean ready, cropped;
-    private String last="";
 
     // The resting View, cropped assistant and canvas share this exact screen pixel.
     static final class DisplayFrame {
@@ -66,6 +65,8 @@ final class DeviceViewport {
 
     DeviceViewport(WebView web,NativePanels panels){
         this.web=web;this.panels=panels;
+        frames=new InsetFrames((data,done)->web.evaluateJavascript("window.deviceInsets("+data+")",
+            done==null?null:result->done.run()));
         if(Build.VERSION.SDK_INT>=30)animateInsets();
         else web.setOnApplyWindowInsetsListener((v,in)->{
             if(!cropped){
@@ -93,7 +94,6 @@ final class DeviceViewport {
             @Override public void onEnd(WindowInsetsAnimation a){
                 if((a.getTypeMask()&WindowInsets.Type.ime())!=0&&moving>0&&--moving==0){
                     panels.finishIme();
-                    pending=null;
                     WindowInsets end=web.getRootWindowInsets();
                     if(end!=null)apply(end,false);
                     else publish();
@@ -122,8 +122,8 @@ final class DeviceViewport {
         if(cropped)keyboard=0;
         publish();
     }
-    void ready(){ready=true;last="";publish();web.requestApplyInsets();}
-    void stop(){ready=false;heldByNative=false;pending=null;panels.finishIme();}
+    void ready(){ready=true;frames.reset();publish();web.requestApplyInsets();}
+    void stop(){ready=false;heldByNative=false;frames.reset();panels.finishIme();}
     private void publish(){publish(false,false);}
     private void publish(boolean tracking,boolean moving){
         if(!ready)return;
@@ -136,22 +136,6 @@ final class DeviceViewport {
         boolean owned=tracking&&panels.ownsIme();
         if(owned&&heldByNative)return;
         heldByNative=owned;
-        if(data.equals(last))return;
-        last=data;
-        if(!moving){
-            pending=null;
-            web.evaluateJavascript("window.deviceInsets("+data+")",null);
-        }else if(inFlight)pending=data;
-        else movingFrame(data);
-    }
-    // When Chromium is occupied, retain only the newest intermediate
-    // frame. The exact settled geometry always bypasses the queue.
-    private void movingFrame(String data){
-        inFlight=true;
-        web.evaluateJavascript("window.deviceInsets("+data+")",result->{
-            inFlight=false;
-            String next=pending;pending=null;
-            if(next!=null&&ready)movingFrame(next);
-        });
+        frames.offer(data,moving);
     }
 }

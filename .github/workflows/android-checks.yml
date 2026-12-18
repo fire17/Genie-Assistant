@@ -26,6 +26,8 @@ jobs:
           node --check android/app/voice.js
           node --test android/test-turns.cjs
           mkdir -p "$RUNNER_TEMP/echo"
+          javac --release 8 -d "$RUNNER_TEMP/echo" android/app/InsetFrames.java android/tests/InsetFramesTest.java
+          java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.InsetFramesTest
           javac --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/echo" android/app/ChatSms.java android/tests/ChatSmsTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatSmsTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/GmailRules.java android/tests/ChatGmailTest.java

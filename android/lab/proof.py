@@ -365,7 +365,11 @@ try:
         capture('inbox-search')
         adb('input','keyevent','KEYCODE_BACK')
         inbox=settled(s,'contacts',False,lambda v:v['dock'][2]>0)
-        if inbox['typing'] or not inbox['dock'][2]:raise AssertionError('Dock did not return after search')
+        report['dockAfterSearch']=bool(not inbox['typing'] and inbox['dock'][2])
+        if not report['dockAfterSearch']:
+            report['searchDismissal']={'systemIme':'mInputShown=true' in adb('dumpsys','input_method'),
+                'typing':inbox['typing'],'dock':inbox['dock'],'line':inbox['line']}
+            raise AssertionError('Dock did not return after search')
         stage='chatKeyboard'
         tap_box(inbox,'row')
         time.sleep(.85)
