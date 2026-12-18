@@ -6,7 +6,7 @@ import java.util.*;
 import org.json.*;
 
 /** Only Inbox conversations cross the bridge, as plain text. No remote HTML,
- * attachments, drafts, spam or trash. Scope every ID to the current grant. */
+ * attachment bodies, drafts, spam or trash. Scope every ID to the current grant. */
 final class GmailMailbox {
     private static final int PAGE=30;
     private final List<JSONObject> messages=new ArrayList<>();
@@ -73,6 +73,25 @@ final class GmailMailbox {
         }
         return "";
     }
+    // Include bounded display labels only. Never copy an attachment ID or its
+    // bytes into the message, including in a nested MIME part.
+    private static void attachments(JSONObject part,int depth,List<String> names){
+        if(depth>10||names.size()>8)return;
+        String filename=part.optString("filename","");
+        if(!filename.isEmpty()){
+            filename=limit(filename,120).replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}/\\\\]"," ").trim();
+            JSONObject body=part.optJSONObject("body");
+            long size=body==null?-1:body.optLong("size",-1);
+            if(!filename.isEmpty())names.add("📎 \u2068"+filename+"\u2069"+(size<0?"":" · "+size+" B"));
+            return;
+        }
+        JSONArray parts=part.optJSONArray("parts");
+        if(!part.optString("mimeType").startsWith("multipart/")||parts==null)return;
+        for(int i=0;i<parts.length()&&names.size()<=8;i++){
+            JSONObject child=parts.optJSONObject(i);
+            if(child!=null)attachments(child,depth+1,names);
+        }
+    }
     JSONObject preview(String grant,boolean send)throws JSONException{
         if(messages.isEmpty())return null;
         JSONObject last=messages.get(messages.size()-1);
@@ -96,12 +115,19 @@ final class GmailMailbox {
         JSONArray rows=new JSONArray();
         for(int i=Math.max(0,end-PAGE);i<end;i++){
             JSONObject m=messages.get(i);
-            String text=plain(m.getJSONObject("payload"),0);
+            JSONObject payload=m.getJSONObject("payload");
+            List<String> names=new ArrayList<>();
+            attachments(payload,0,names);
+            String text=plain(payload,0);
             if(text.isEmpty())text=snippet(m,"[…]");
             boolean mine=has(m,"SENT");
             if(!mine&&people.size()>1){
                 String from=GmailRules.sender(header(m,"From"));
                 text=(from.isEmpty()?"[?]":from)+"\n"+text;
+            }
+            if(!names.isEmpty()){
+                String files="\n\n"+String.join("\n",names.subList(0,Math.min(names.size(),8)))+(names.size()>8?"\n…":"");
+                text=limit(text,8192-files.length())+files;
             }
             rows.put(new JSONObject().put("id",m.getString("id")).put("mine",mine)
                 .put("at",m.getLong("internalDate")).put("text",limit(text,8192)));

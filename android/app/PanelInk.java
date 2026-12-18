@@ -58,7 +58,7 @@ final class PanelInk {
             boolean avatar=key.startsWith("a");
             Map<String,Bitmap> cache=avatar?avatars:previews;
             cache.put(key,b);
-            if(cache.size()>(avatar?192:48))cache.remove(cache.keySet().iterator().next());
+            if(cache.size()>(avatar?192:18))cache.remove(cache.keySet().iterator().next());
             return;
         }
         if(b!=null&&b.getWidth()<=192&&b.getHeight()<=192&&images.size()<180)images.put(key,b);

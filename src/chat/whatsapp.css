@@ -180,3 +180,12 @@ audio.waMedia[hidden]{display:none!important}
  #glass .running+.waTrack:not(:active) svg+svg{transition:clip-path .18s linear}
  #glass .running+.waTrack:not(:active) i{transition:left .18s linear}
 }
+
+/* Keep every edge of the original in the timeline, even when a rare extreme
+   ratio reaches the size limits of a compact bubble. */
+#glass .waVisual>.waPreview:not(.waSticker){height:auto;min-height:68px;max-height:396px;margin-inline:auto;background:#10172b93;isolation:isolate}
+#glass .waVisual .waThumb{object-fit:contain}
+#glass .waVisual>.waPreview:not(.waReady,.waSticker){background:linear-gradient(135deg,#33536b,#343954 56%,#493d5e)}
+#glass .waVisual .waPlay{background:#10172e99;box-shadow:inset 0 0 0 1px #ffffff59;width:49px;height:49px}
+#glass .waVisual .waPhoto{position:absolute;align-self:center;justify-self:center}
+#glass .waVisual .waFallback{position:absolute;inset-inline:5px;bottom:8px;font-size:12px;text-align:center;text-shadow:0 1px 4px #1117}

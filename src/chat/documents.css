@@ -3,7 +3,7 @@
 #glass .waDocPanel{display:flex;align-items:center;background:#0a13273d;border-radius:15px;overflow:hidden}
 #glass .mine .waDocPanel{background:#29386814}
 #glass .waDocHead{min-width:0;flex:1;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:10px;padding-inline-end:0;text-align:start;color:inherit;background:none}
-#glass .waDocType{display:grid;place-items:end center;padding-bottom:6px;height:36px;width:29px;flex:none;font:800 9px/1 system-ui;border-radius:4px;background:linear-gradient(45deg,transparent 49%,#fff9 50%) top right/10px 10px no-repeat,linear-gradient(135deg,#adf7ef,#b0cee9 50%,#d1c2fc);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);color:#202f49}
+#glass .waDocType{display:grid;place-items:end center;padding-bottom:6px;height:36px;width:29px;flex:none;font:800 9px/1 system-ui;border-radius:4px;background:#bce7f2;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);color:#202f49}
 #glass .mine .waDocType{background:linear-gradient(45deg,#90a7ca 49%,transparent 50%) top right/10px 10px no-repeat,#354b73;color:#eefcff}
 #glass .waDocLabel{min-width:0;flex:1;display:grid;gap:4px}
 #glass .waDocLabel bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit;font-size:15px;font-weight:560;line-height:1.35;letter-spacing:0;text-align:match-parent}

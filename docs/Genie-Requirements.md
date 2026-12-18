@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 126/312 done · 90% complete · 150/308 good or verified
+**Current work** · 125/312 done · 90% complete · 148/308 good or verified
 
 **Future scope** · 18 requests
 
@@ -205,8 +205,8 @@ Rank 1 · P0 · 12/125 done · 87% complete · 28/124 good or verified
   - Previously expired after ten minutes. Retain authorized thumbnails up to seven days in private storage, with a ten-minute freshness window and 128-photo / 2 MiB cap. A synthetic 200-row inbox showed all first 12 portraits in their correct bounds before reconnect and preserved identity on reverse sort. A local photo outside the initial 32 appeared while all three network slots were blocked. Tested old data, clock boundaries, races, account isolation and revocation. Previously purged images need one download. Verify an upgrade on hardware.
 - [ ] **R204 · P1 · #50 · 88% · Needs testing** — Explain and reduce unsupported message placeholders in previews and conversations.
   - Replayed history retires metadata placeholders and recognizes call and group events, business templates and nested messages. Explicit retrieval depends on the original phone. Unknown formats and missing data may still show gaps.
-- [ ] **R205 · P0 · #10 · 89% · Needs testing** — Show photo and video previews directly in the conversation, with a recognizable video player.
-  - Fixtures cover separate thumbnails, expired media, repair after sync, seekable full-size playback, image fallback and Android video frame previews. Verify on a real linked account.
+- [ ] **R205 · P0 · #10 · 92% · Needs testing** — Show a clear in-chat preview for each supported WhatsApp photo, screenshot and video. Respect original proportions, preserve all edges and open full media on tap.
+  - Replaced forced cropping with measured media sizes. A visible low-resolution preview can upgrade once using verified thumbnails or a small original. Large video playback, saves, seeking and gestures passed a packaged test. Confirm real synced previews on Android.
 - [ ] **R206 · P1 · #51 · 94% · Needs testing** — Eliminate flashes, overlapping ink and empty frames when entering, leaving and reopening a conversation.
   - One slide moves both surfaces. Native frames release at navigation and resume after settling. Synthetic reversal, LTR and RTL pass. Recheck on hardware during live sync.
 - [ ] **R207 · P1 · #52 · 87% · Needs testing** — Restore missing media or messages on demand from the primary phone when available.
@@ -349,10 +349,10 @@ Rank 1 · P0 · 12/125 done · 87% complete · 28/124 good or verified
   - Hold Send retains the raw touch stream in a mixed thread. Synthetic checks for platform choice, destination review, cancellation and revocation. On Android recheck the SMS recipient and SIM after approval.
 - [ ] **R277 · P1 · #101 · 85% · Needs testing** — Connect Telegram entirely on the phone using QR or a code, and support conversations and replies without a computer.
   - Shipped in Android 122. Bundled Telegram client supports phone codes, QR sign-in, two-step verification, saved sessions, personal conversations and replies. Public builds still need a Telegram app ID and hash entered on the phone. Offline tests covered code retries, account isolation and disconnect. Live sign-in is pending. Corrected the optional desktop Telethon command.
-- [ ] **R278 · P1 · #102 · 86% · Needs testing** — Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.
-  - Build 122 opens the Google account picker and requests read-only access first. Optional reviewed replies, refresh and disconnect are available. A dedicated Genie Chat Cloud project is active with the Gmail API enabled. The Android signing certificate was verified. Google consent setup, client registration and a live test are still required. Synthetic mailbox and packaged UI checks passed.
-- [ ] **R311 · P1 · #103 · 15% · Needs testing** — Compare the Google Workspace capabilities of ChatGPT and Claude, and support the corresponding tasks through phone-based Google sign-in.
-  - Gmail Inbox search added to the Android account provider with scoped query tests. Calendar, Drive, coverage comparison and live Google sign-in remain in progress.
+- [ ] **R278 · P1 · #102 · 94% · Needs testing** — Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.
+  - Google registered the signed Android client in the dedicated test project. Gmail Inbox search and read-only access, optional reviewed replies and named attachment labels are implemented. Verify sign-in and Google consent on the phone, including one account with a conflicting Console warning.
+- [ ] **R311 · P1 · #103 · 45% · Needs testing** — Compare the Google Workspace capabilities of ChatGPT and Claude, and support the corresponding tasks through phone-based Google sign-in.
+  - See android/WORKSPACE.md for the sourced comparison. Android supports Gmail Inbox search, reviewed mail and event handoffs, a seven-day agenda and selected Drive previews and exports. JVM tests passed. Live device authorization, broader agent tools and native document collaboration remain.
 - [ ] **R279 · P0 · #29 · 96% · Looks good** — New chat → Connect with my agent. Copy one short invitation, connect the exact Codex session first and open a live agent conversation with name, picture and greeting.
   - A physical Android update retained the paired agent and delivered another message into the current Codex session without a new code. Profile layouts tested separately in Chrome.
 - [ ] **R280 · P0 · #1 · 88% · Needs a fix** — Deliver the actual message to the intended live session with an event-driven peer or monitor, including mid-turn messages in Codex. Check compatibility with Claude and other harnesses.
@@ -712,28 +712,28 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/56 done · 92% complete · 36/55 good or verified
+Rank 4 · P0 · 29/56 done · 90% complete · 34/55 good or verified
 
 ### Independent build and delivery
 
-Rank 3 · P1 · 5/8 done · 97% complete · 7/8 good or verified
+Rank 3 · P1 · 4/8 done · 86% complete · 5/8 good or verified
 
-- [ ] **R122 · P1 · #2 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
+- [ ] **R122 · P1 · #4 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
-- [x] **R123 · P1 · #4 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
+- [x] **R123 · P1 · #5 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
   - Independent Android checks and Pages checks passed in parallel with build 49934541901. The next CI build can ship without waiting for test results.
 - [ ] **R124 · P1 · #1 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
   - Build 114 reported on the primary phone. Build 115 was sent after validation and is awaiting device confirmation. Delivery and installation are tracked separately for each phone.
-- [x] **R297 · P1 · #5 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
+- [x] **R297 · P1 · #6 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
   - Build 115 used one certificate-checked ARM64 APK. The phone transfer was confirmed and the WhatsApp sender returned a send receipt. Both paths used the same temporary file. This does not confirm installation.
-- [x] **R189 · P1 · #6 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
+- [x] **R189 · P1 · #7 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
-- [x] **R260 · P1 · #7 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
+- [x] **R260 · P1 · #8 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
-- [ ] **R308 · P1 · #3 · 94% · Looks good** — Check every minute for new Android builds, download the correct signed APK automatically and offer installation in Genie Chat.
+- [ ] **R308 · P1 · #2 · 71% · Needs testing** — Enable automatic Android updates by default. Check every minute while active, check in the background, and minimize installation prompts where Android permits.
   - Build 122 is the first version with the updater. The real feed reader verified the published ARM64 and universal release sizes and hashes. Eight policy checks passed. Checks run every minute in active Chat. Unmetered downloads are automatic. Android controls installation. Test a full upgrade from 122 when a newer build is available.
-- [x] **R309 · P2 · #8 · 100% · Looks good** — Research efficient automatic over-the-air updates to shared features across Genie platforms.
-  - Research in android/UPDATES.md covers signed configuration and asset rollout, rollback, background hints, Google Play, web and macOS. Executable changes remain in signed packages. Cross-platform OTA delivery is a future phase.
+- [ ] **R309 · P1 · #3 · 30% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
+  - The rollout comparison is complete. Android signed delivery, staged activation, rollback, and adoption on other hosts require implementation and verification.
 
 ### Android digital assistant
 

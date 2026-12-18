@@ -16,7 +16,7 @@ public final class GmailMailboxTest {
             .put(header("Reply-To","other@example.invalid")).put(header("Message-ID","<m"+id+"@example.invalid>"));
         JSONObject content=new JSONObject().put("mimeType","text/plain").put("body",new JSONObject().put("data",text));
         JSONObject attachment=new JSONObject().put("filename","skip.txt").put("mimeType","text/plain")
-            .put("body",new JSONObject().put("data","bm90IGJvZHk="));
+            .put("body",new JSONObject().put("data","bm90IGJvZHk=").put("size",8).put("attachmentId","private-id"));
         JSONObject payload=new JSONObject().put("mimeType","multipart/mixed").put("headers",headers)
             .put("parts",new JSONArray().put(attachment).put(content));
         return new JSONObject().put("id",Integer.toHexString(id)).put("internalDate",id).put("payload",payload)
@@ -37,7 +37,16 @@ public final class GmailMailboxTest {
         check(box.reply(owner,address,"Hello").getString("threadId").equals("abc"));
         JSONObject page=box.page("");
         check(page.getJSONArray("messages").length()==30);
-        check(page.getJSONArray("messages").getJSONObject(0).getString("text").equals("Test 2"));
+        String first=page.getJSONArray("messages").getJSONObject(0).getString("text");
+        check(first.equals("Test 2\n\n📎 \u2068skip.txt\u2069 · 8 B"));
+        check(!page.toString().contains("private-id")&&!page.toString().contains("not body")&&!page.toString().contains("bm90IGJvZHk="));
+        JSONObject hostile=message(8,"INBOX",address);
+        JSONArray parts=hostile.getJSONObject("payload").getJSONArray("parts");
+        parts.getJSONObject(0).put("filename","doc\u202e\nname.pdf");
+        for(int i=0;i<10;i++)parts.put(new JSONObject().put("filename","file"+i));
+        String bounded=new GmailMailbox("abc",new JSONObject().put("id","abc").put("messages",new JSONArray().put(hostile)))
+            .page("").getJSONArray("messages").getJSONObject(0).getString("text");
+        check(bounded.contains("doc  name.pdf")&&!bounded.contains("\u202e")&&bounded.endsWith("…")&&!bounded.contains("file7"));
         check(box.page(page.getString("before")).getJSONArray("messages").length()==1);
         rows.put(message(35,"INBOX","second@example.invalid"));
         box=new GmailMailbox("abc",result);
@@ -48,6 +57,6 @@ public final class GmailMailboxTest {
         check(!new GmailMailbox("abc",result).preview("one",true).getBoolean("canSend"));
         result.put("messages",new JSONArray().put(message(1,"SENT",owner)));
         check(new GmailMailbox("abc",result).preview("one",true)==null);
-        System.out.println("Gmail Inbox filtering, sender selection, attachment exclusion and paging passed");
+        System.out.println("Gmail Inbox filtering, sender selection, bounded attachment labels and paging passed");
     }
 }

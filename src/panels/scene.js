@@ -109,7 +109,7 @@ function geniePanels(host){
   if(cache.has(src))return cache.get(src);
   const key=(avatar?'a':'p')+(++seq);
   host.asset(key,src.slice(src.indexOf(',')+1));
-  if(cache.size>=(avatar?96:24))cache.delete(cache.keys().next().value);
+  if(cache.size>=(avatar?96:16))cache.delete(cache.keys().next().value);
   cache.set(src,key);return key
  }
  function image(e,c){
@@ -356,7 +356,7 @@ function geniePanels(host){
     if(glass.classList.contains('thread')){
      layer(q('#room .roomHead'),'header');
      const history=by('history');
-     if(!history.querySelector('audio,canvas,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
+     if(history.querySelectorAll('.waPreview .waThumb').length<=16&&!history.querySelector('audio,canvas,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
      if(!hidden('waScrollDate'))layer(by('waScrollDate'),'dateChip',true);
      if(!hidden('waQuoteBack'))layer(by('waQuoteBack'),'returnJump',true);
      if(hidden('voiceNote')){
@@ -383,7 +383,7 @@ function geniePanels(host){
   // Keep the previous renderer for the entire thread until all of the
   // local artwork is decoded. Do not expose half of a conversation.
   if(layers.some(l=>l.kind==='draft')&&!layers.some(l=>l.kind==='history')&&
-     !by('history').querySelector('audio,canvas,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]')&&
+     by('history').querySelectorAll('.waPreview .waThumb').length<=16&&!by('history').querySelector('audio,canvas,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]')&&
      by('history').querySelector('img[src^="data:"]')&&[...images.values()].some(x=>x===null)){
     layers.length=0;nodes.clear();next.clear()
   }

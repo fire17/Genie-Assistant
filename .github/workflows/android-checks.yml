@@ -61,6 +61,7 @@ jobs:
         run: |
           python3 -m pip install --quiet iroh==1.1.0 cryptography Pillow websockets==13.1
           PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 android/test-friend-native.py --ci
+          PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 android/test-workspace.py --ci
           python3 -m unittest discover -s android/lab
           python3 -m unittest discover -s src/feeds/providers
   whatsapp:

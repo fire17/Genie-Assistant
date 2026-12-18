@@ -958,24 +958,90 @@ window.waChat=(()=>{
   const ready=[...portraitsReady.values()];portraitsReady.clear();
   for(const mount of ready)mount()
  }
- function fulfill(lane,key,entry,src){
+ // The frame follows the actual media, including phone screenshots and
+ // panoramas. Unknown sizes may settle once on decode without moving the reader.
+ function fitMedia(el,w,h){
+  if(!(w>0&&h>0))return;
+  const ratio=w/h;
+  if(!(ratio>0&&isFinite(ratio)))return;
+  const width=Math.max(110,Math.min(278,396*ratio));
+  el.style.width=width+'px';
+  el.style.aspectRatio=String(ratio)
+ }
+ // Prefer the inline thumbnail immediately. Upgrade just the onscreen items
+ // in a separate single-file queue so detail never blocks first previews.
+ let refining=false;
+ const detailQueue=new Map();
+ const onScreen=el=>{
+  if(!el?.isConnected||!el.matches('.waVisual .waPreview,.waDocImage'))return false;
+  const a=el.getBoundingClientRect(),b=stream.getBoundingClientRect();
+  return a.height>0&&a.bottom>b.top&&a.top<b.bottom
+ };
+ const detailObserver=new IntersectionObserver(rows=>{
+  for(const {target,isIntersecting} of rows){
+   const entry=jobs.get(target);
+   if(!entry)continue;
+   if(isIntersecting)detailQueue.set(entry.key,entry);
+   else if(detailQueue.get(entry.key)===entry)detailQueue.delete(entry.key)
+  }
+  refine()
+ },{root:stream});
+ async function refine(){
+  if(refining||!live||document.hidden||stage.imeSliding)return;
+  const lane=lanes.preview;
+  for(const [key,entry] of detailQueue){
+   detailQueue.delete(key);
+   const cached=lane.cache.get(key);
+   if(!cached?.upgrade||entry.revoked||!entry.version)continue;
+   const visible=()=>[...entry.targets].some(el=>jobs.get(el)===entry&&onScreen(el));
+   if(!visible())continue;
+   const phase=cached.upgrade;delete cached.upgrade;
+   for(const el of entry.targets)detailObserver.unobserve(el);
+   refining=true;
+   try{
+    const r=await ask('preview',{...entry.params,before:entry.version,phase});
+    if(lane!==lanes.preview||lane.cache.get(key)!==cached||entry.revoked||!live||!visible()||
+       !/^image\/(jpeg|png|webp)$/.test(r.mime)||!r.bytes||r.bytes.length>(r.source==='sticker'?700000:349528))continue;
+    const src='data:'+r.mime+';base64,'+r.bytes;
+    if(src===cached.src)continue;
+    const img=new Image();img.src=src;await img.decode();
+    if(lane!==lanes.preview||lane.cache.get(key)!==cached||entry.revoked||!live||!visible())continue;
+    const old=[...entry.targets].find(onScreen)?.querySelector('.waThumb');
+    if(old&&img.naturalWidth*img.naturalHeight<=old.naturalWidth*old.naturalHeight)continue;
+    cacheImage(lane,key,src,300);fulfill(lane,key,entry,src,img)
+   }catch{}finally{refining=false}
+  }
+ }
+ function fulfill(lane,key,entry,src,decoded){
   const portrait=entry.op==='avatar';
   if(portrait&&[...entry.targets].every(el=>el.firstElementChild?.src===src))return;
-  const image=new Image();
+  const image=decoded||new Image();
   image.alt='';image.decoding='async';image.className=entry.op==='avatar'?'waPortrait':'waThumb';
-  image.src=src;
+  if(!decoded)image.src=src;
   const mount=()=>{
    if(lane!==lanes[entry.op]||entry.revoked||!live)return;
-   if(portrait&&lane.cache.get(key)?.src!==src)return;
+   if(lane.cache.get(key)?.src!==src)return;
    for(const el of entry.targets){
     if(!el.isConnected||jobs.get(el)!==entry)continue;
     // The keyboard can start while the decoder is running. Return the
     // target to visibility tracking, without retaining decoded bitmaps.
     if(stage.imeSliding||document.hidden){visibleImages.observe(el);continue}
     if(portrait&&el.firstElementChild?.src===src)continue;
-    const img=portrait&&!image.parentElement?image:image.cloneNode();
+    const img=!image.parentElement?image:image.cloneNode();
     if(portrait)el.replaceChildren(img);
-    else{el.querySelector('.waFallback')?.remove();el.querySelector('.waThumb')?.remove();el.prepend(img);el.classList.remove('waNoPreview');el.classList.add('waReady')}
+    else{
+     const resize=el.hasAttribute('data-unmeasured');
+     if(resize){
+      const bottom=stream.scrollHeight-stream.scrollTop-stream.clientHeight;
+      const above=el.getBoundingClientRect().bottom<=stream.getBoundingClientRect().top;
+      const old=stream.scrollHeight;
+      fitMedia(el,image.naturalWidth,image.naturalHeight);delete el.dataset.unmeasured;
+      if(bottom<10||above)stream.scrollTop+=stream.scrollHeight-old
+     }
+     el.querySelector('.waFallback')?.remove();el.querySelector('.waThumb')?.remove();el.prepend(img);
+     el.classList.remove('waNoPreview');el.classList.add('waReady');
+     if(lane.cache.get(key)?.upgrade&&entry.version)detailObserver.observe(el)
+    }
    }
   };
   image.decode().then(()=>{
@@ -1089,7 +1155,10 @@ window.waChat=(()=>{
      // retries visible rows, with the native backoff and no per-row timer.
      entry.retryAt=Date.now()+1000*(r.ttl||12);
      for(const el of entry.targets)visibleImages.observe(el)
-    }else if(!r.error&&(src||op==='avatar'))cacheImage(lane,key,src,r.ttl||(src?300:30));
+    }else if(!r.error&&(src||op==='avatar')){
+     cacheImage(lane,key,src,r.ttl||(src?300:30));
+     if(op==='preview'&&['detail','original'].includes(r.upgrade))lane.cache.get(key).upgrade=r.upgrade
+    }
     else if(op==='preview')entry.failure=r.status||'unknown';
     else lane.queue.delete(key);
     if(stage.imeSliding||document.hidden){
@@ -1128,6 +1197,13 @@ window.waChat=(()=>{
   jobs.set(el,{op,key,params,version,targets:new Set()});
   // An authorized local photo need not wait for intersection or transport.
   // Stale photos remain in place while visible rows revalidate.
+  if(op==='preview'&&!stage.imeSliding){
+   const cached=lanes.preview.cache.get(key);
+   if(cached?.src&&cached.expires>Date.now()){
+    const job=jobs.get(el);job.targets.add(el);
+    fulfill(lanes.preview,key,job,cached.src);return
+   }
+  }
   const seed=op==='avatar'&&lanes.avatar.cache.get(key);
   if(!stage.imeSliding&&seed?.src&&seed.expires>Date.now()){
    const img=seed.ready||new Image();delete seed.ready;
@@ -1143,7 +1219,7 @@ window.waChat=(()=>{
   visibleImages.observe(el)
  }
  function resumeImages(){
-  if(!document.hidden&&live){pump('preview');pump('avatar')}
+  if(!document.hidden&&live){pump('preview');pump('avatar');refine()}
  }
  stage.addEventListener('imeend',()=>{
   if(stage.imeSliding)return;
@@ -1158,7 +1234,9 @@ window.waChat=(()=>{
   for(const change of changes)for(const removed of change.removedNodes){
    if(removed.nodeType!==1||removed.isConnected)continue;
    const detach=el=>{
-    visibleImages.unobserve(el);
+    visibleImages.unobserve(el);detailObserver.unobserve(el);
+    const job=jobs.get(el);
+    if(job&&detailQueue.get(job.key)===job)detailQueue.delete(job.key);
     withdraw(el);jobs.delete(el)
    };
    if(jobs.has(removed))detach(removed);
@@ -1289,9 +1367,9 @@ window.waChat=(()=>{
   },'waPreview');
   key.setAttribute('aria-label','פתיחת '+label);
   bubble.classList.add('waVisual');
-  const aspect=p.width&&p.height?p.width/p.height:1.5;
-  key.style.aspectRatio=p.kind==='sticker'?'1':String(Math.min(1.94,Math.max(.82,aspect)));
-  if(p.kind==='sticker')key.classList.add('waSticker');
+  if(p.kind==='sticker'){key.style.aspectRatio='1';key.classList.add('waSticker')}
+  else if(p.width>0&&p.height>0)fitMedia(key,p.width,p.height);
+  else{key.style.aspectRatio='1.5';key.dataset.unmeasured=''}
   const center=node('span',video?'waPlay':'waPhoto');center.append(iconEl(video?'notePlay':'photo'));
   key.append(center);
   if(video)key.append(node('span','waLength',p.seconds?duration(p.seconds):label));

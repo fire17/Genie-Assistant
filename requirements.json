@@ -631,10 +631,10 @@
             },
             {
               "id": "R205",
-              "request": "Show photo and video previews directly in the conversation, with a recognizable video player.",
-              "progress": 89,
+              "request": "Show a clear in-chat preview for each supported WhatsApp photo, screenshot and video. Respect original proportions, preserve all edges and open full media on tap.",
+              "progress": 92,
               "quality": "test",
-              "note": "Fixtures cover separate thumbnails, expired media, repair after sync, seekable full-size playback, image fallback and Android video frame previews. Verify on a real linked account.",
+              "note": "Replaced forced cropping with measured media sizes. A visible low-resolution preview can upgrade once using verified thumbnails or a small original. Large video playback, saves, seeking and gestures passed a packaged test. Confirm real synced previews on Android.",
               "priority": 0
             },
             {
@@ -1208,18 +1208,18 @@
             {
               "id": "R278",
               "request": "Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.",
-              "progress": 86,
+              "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Build 122 opens the Google account picker and requests read-only access first. Optional reviewed replies, refresh and disconnect are available. A dedicated Genie Chat Cloud project is active with the Gmail API enabled. The Android signing certificate was verified. Google consent setup, client registration and a live test are still required. Synthetic mailbox and packaged UI checks passed."
+              "note": "Google registered the signed Android client in the dedicated test project. Gmail Inbox search and read-only access, optional reviewed replies and named attachment labels are implemented. Verify sign-in and Google consent on the phone, including one account with a conflicting Console warning."
             },
             {
               "id": "R311",
               "request": "Compare the Google Workspace capabilities of ChatGPT and Claude, and support the corresponding tasks through phone-based Google sign-in.",
-              "progress": 15,
+              "progress": 45,
               "quality": "test",
               "priority": 1,
-              "note": "Gmail Inbox search added to the Android account provider with scoped query tests. Calendar, Drive, coverage comparison and live Google sign-in remain in progress."
+              "note": "See android/WORKSPACE.md for the sourced comparison. Android supports Gmail Inbox search, reviewed mail and event handoffs, a seven-day agenda and selected Drive previews and exports. JVM tests passed. Live device authorization, broader agent tools and native document collaboration remain."
             },
             {
               "id": "R279",
@@ -2381,19 +2381,19 @@
             },
             {
               "id": "R308",
-              "request": "Check every minute for new Android builds, download the correct signed APK automatically and offer installation in Genie Chat.",
-              "progress": 94,
-              "quality": "good",
+              "request": "Enable automatic Android updates by default. Check every minute while active, check in the background, and minimize installation prompts where Android permits.",
+              "progress": 71,
+              "quality": "test",
               "priority": 1,
               "note": "Build 122 is the first version with the updater. The real feed reader verified the published ARM64 and universal release sizes and hashes. Eight policy checks passed. Checks run every minute in active Chat. Unmetered downloads are automatic. Android controls installation. Test a full upgrade from 122 when a newer build is available."
             },
             {
               "id": "R309",
-              "request": "Research efficient automatic over-the-air updates to shared features across Genie platforms.",
-              "progress": 100,
-              "quality": "good",
-              "priority": 2,
-              "note": "Research in android/UPDATES.md covers signed configuration and asset rollout, rollback, background hints, Google Play, web and macOS. Executable changes remain in signed packages. Cross-platform OTA delivery is a future phase."
+              "request": "Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.",
+              "progress": 30,
+              "quality": "test",
+              "priority": 1,
+              "note": "The rollout comparison is complete. Android signed delivery, staged activation, rollback, and adoption on other hosts require implementation and verification."
             }
           ]
         },

@@ -8,8 +8,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"image"
+	"image/color"
 	"image/jpeg"
-	"image/png"
+	_ "image/png"
 	"io"
 	"net/http"
 	"net/url"
@@ -26,6 +27,7 @@ import (
 
 const (
 	maxPhotoBytes  = 3 << 20
+	detailLimit    = 512 << 10
 	fullMediaLimit = 8 << 20
 	previewLimit   = 256 << 10
 	previewEdge    = 2048
@@ -46,7 +48,8 @@ func mediaFields(m *e2e.Message, row object) []byte {
 		d := m.DocumentMessage
 		caption, thumb = d.GetCaption(), d.GetJPEGThumbnail()
 		documentFields(d, row)
-		row["docThumb"] = previewMIME(thumb) != "" || hasRemoteThumbnail(d)
+		width, height = d.GetThumbnailWidth(), d.GetThumbnailHeight()
+		row["docThumb"] = previewMIME(thumb) != "" || hasRemoteThumbnail(d) || smallImageDocument(d, row)
 	case m.ImageMessage != nil:
 		i := m.ImageMessage
 		width, height, caption, thumb = i.GetWidth(), i.GetHeight(), i.GetCaption(), i.GetJPEGThumbnail()
@@ -76,6 +79,11 @@ func mediaFields(m *e2e.Message, row object) []byte {
 		width, height, thumb = st.GetWidth(), st.GetHeight(), st.GetPngThumbnail()
 	default:
 		return nil
+	}
+	if width == 0 || height == 0 {
+		if _, w, h := previewInfo(thumb); w > 0 {
+			width, height = uint32(w), uint32(h)
+		}
 	}
 	row["width"], row["height"], row["seconds"], row["caption"] = width, height, seconds, caption
 	return thumb
@@ -127,7 +135,7 @@ func (s *session) storedMedia(ctx context.Context, r request) (*e2e.Message, err
 	if r.ID == "" || r.JID == "" || s.db.QueryRowContext(ctx, "SELECT media FROM messages m WHERE jid=? AND id=? AND NOT EXISTS(SELECT 1 FROM post_flags p WHERE p.jid=m.jid AND p.id=m.id AND p.hidden=1) AND kind IN ('photo','video','audio','sticker','file') AND length(media) BETWEEN 1 AND ?", r.JID, r.ID, maxEnvelope).Scan(&raw) != nil {
 		return nil, invalid
 	}
-	if r.Op == "openVisual" && r.Before != "" && thumbnailRevision(raw) != r.Before {
+	if (r.Op == "openVisual" || r.Op == "preview") && r.Before != "" && thumbnailRevision(raw) != r.Before {
 		return nil, invalid
 	}
 	m, _ := decodeMedia(raw)
@@ -162,25 +170,30 @@ func webpCanvas(b []byte, length int64) (int, int) {
 }
 
 func previewMIME(b []byte) string {
+	mime, _, _ := previewInfo(b)
+	return mime
+}
+
+func previewInfo(b []byte) (string, int, int) {
 	if len(b) < 2 || len(b) > previewLimit {
-		return ""
+		return "", 0, 0
 	}
-	valid := func(w, h int) bool { return w > 0 && h > 0 && w <= previewEdge && h <= previewEdge }
+	var w, h int
+	var mime string
 	switch b[0] {
-	case 0xff:
-		if c, err := jpeg.DecodeConfig(bytes.NewReader(b)); err == nil && valid(c.Width, c.Height) {
-			return "image/jpeg"
-		}
-	case 0x89:
-		if c, err := png.DecodeConfig(bytes.NewReader(b)); err == nil && valid(c.Width, c.Height) {
-			return "image/png"
+	case 0xff, 0x89:
+		cfg, format, err := image.DecodeConfig(bytes.NewReader(b))
+		if err == nil && (format == "jpeg" || format == "png") {
+			mime, w, h = "image/"+format, cfg.Width, cfg.Height
 		}
 	case 'R':
-		if valid(webpSize(b)) {
-			return "image/webp"
-		}
+		mime = "image/webp"
+		w, h = webpSize(b)
 	}
-	return ""
+	if w < 1 || h < 1 || w > previewEdge || h > previewEdge {
+		return "", 0, 0
+	}
+	return mime, w, h
 }
 
 // A later history chunk can fill in the missing thumbnail or download path
@@ -197,10 +210,11 @@ func improvesPreview(previous, raw []byte) bool {
 	if a == nil {
 		return true
 	}
-	fields := func(m *e2e.Message) int {
+	fields := func(m *e2e.Message) (int, int) {
 		flags := 0
 		row := object{}
-		if previewMIME(mediaFields(m, row)) != "" {
+		mime, w, h := previewInfo(mediaFields(m, row))
+		if mime != "" {
 			flags |= 1
 		}
 		if hasRemoteThumbnail(m.GetImageMessage()) || hasRemoteThumbnail(m.GetVideoMessage()) || hasRemoteThumbnail(m.GetDocumentMessage()) {
@@ -212,10 +226,11 @@ func improvesPreview(previous, raw []byte) bool {
 		if _, mime := playbackSource(m, "openAudio"); mime != "" || row["streamMedia"] == true || row["canSave"] == true {
 			flags |= 8
 		}
-		return flags
+		return flags, w * h
 	}
-	old, next := fields(a), fields(b)
-	return next != old && next&old == old
+	old, area := fields(a)
+	next, newArea := fields(b)
+	return next&old == old && (next != old || newArea > area)
 }
 
 func thumbnailRevision(raw []byte) string {
@@ -289,43 +304,63 @@ func remoteThumbnail(ctx context.Context, c previewProvider, m *e2e.Message) ([]
 	return c.DownloadMediaWithPath(thumb, path, ref.GetThumbnailEncSHA256(), ref.GetThumbnailSHA256(), ref.GetMediaKey(), keyType, media, false)
 }
 
-// Downsample an ordinary JPEG in memory when the sender provided only the
-// photo. Cap dimensions, pixel count and transfer bytes before decoding.
+// Serialize expensive decodes across visible rows. JPEG phone photos often
+// exceed 9.6 MP even when the encrypted original is less than a megabyte.
+var resizing = make(chan struct{}, 1)
+
 func photoPreview(data []byte) []byte {
 	if len(data) > maxPhotoBytes {
 		return nil
 	}
-	cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || (format != "jpeg" && format != "png") {
 		if previewMIME(data) != "" {
 			return data
 		}
 		return nil
 	}
 	w, h := cfg.Width, cfg.Height
-	if w < 1 || h < 1 || w > 6000 || h > 6000 || w*h > 9600000 {
+	if w < 1 || h < 1 || w > 6000 || h > 6000 || w*h > 13_000_000 || format == "png" && w*h > 4_500_000 {
 		return nil
 	}
 	if len(data) <= previewLimit && w <= 640 && h <= 640 {
 		return data
 	}
-	src, err := jpeg.Decode(bytes.NewReader(data))
+	resizing <- struct{}{}
+	defer func() { <-resizing }()
+	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil
 	}
 	edge := max(640, w, h)
 	dst := image.NewRGBA(image.Rect(0, 0, max(1, w*640/edge), max(1, h*640/edge)))
-	for y := 0; y < dst.Rect.Dy(); y++ {
-		for x := 0; x < dst.Rect.Dx(); x++ {
-			dst.Set(x, y, src.At(x*w/dst.Rect.Dx(), y*h/dst.Rect.Dy()))
+	// Average four samples per destination pixel to avoid aliasing on text,
+	// patterned clothing and other fine detail. Composite transparency on white.
+	dx, dy := dst.Rect.Dx(), dst.Rect.Dy()
+	for y := 0; y < dy; y++ {
+		for x := 0; x < dx; x++ {
+			var r, g, b uint32
+			for _, j := range [...]int{1, 3} {
+				for _, i := range [...]int{1, 3} {
+					red, green, blue, a := src.At((4*x+i)*w/(4*dx), (4*y+j)*h/(4*dy)).RGBA()
+					r += red + 65535 - a
+					g += green + 65535 - a
+					b += blue + 65535 - a
+				}
+			}
+			dst.SetRGBA(x, y, color.RGBA{R: uint8(r >> 10), G: uint8(g >> 10), B: uint8(b >> 10), A: 255})
 		}
 	}
-	var b bytes.Buffer
-	if jpeg.Encode(&b, dst, &jpeg.Options{Quality: 78}) != nil || b.Len() > previewLimit {
-		return nil
+	var buf bytes.Buffer
+	for _, q := range [...]int{86, 72, 54} {
+		buf.Reset()
+		if jpeg.Encode(&buf, dst, &jpeg.Options{Quality: q}) == nil && buf.Len() <= previewLimit {
+			return buf.Bytes()
+		}
 	}
-	return b.Bytes()
+	return nil
 }
+
 func previewStatus(err error) string {
 	switch {
 	case err == nil:
@@ -336,17 +371,58 @@ func previewStatus(err error) string {
 		return "retry"
 	}
 }
+
+// Never download an arbitrary document for a row. Only ordinary, small
+// raster images with the full authenticated media reference are eligible.
+func smallImageDocument(d *e2e.DocumentMessage, row object) bool {
+	if row["canSave"] != true || d.GetFileLength() > detailLimit {
+		return false
+	}
+	switch row["mime"] {
+	case "image/jpeg", "image/png", "image/webp":
+		return true
+	}
+	return false
+}
+
+func smallOriginal(m *e2e.Message, row object) bool {
+	if d := m.GetDocumentMessage(); d != nil {
+		return smallImageDocument(d, row)
+	}
+	if m.ImageMessage == nil && m.StickerMessage == nil {
+		return false
+	}
+	src, _ := playbackSource(m, "openVisual")
+	return src != nil && src.GetFileLength() > 0 && src.GetFileLength() <= detailLimit
+}
+
 func makePreview(ctx context.Context, c previewProvider, m *e2e.Message) object {
+	return previewPhase(ctx, c, m, "")
+}
+
+func previewPhase(ctx context.Context, c previewProvider, m *e2e.Message, phase string) object {
 	out := object{}
+	embedded := mediaFields(m, out)
+	small := smallOriginal(m, out)
+	remote := hasRemoteThumbnail(m.GetImageMessage()) || hasRemoteThumbnail(m.GetVideoMessage()) || hasRemoteThumbnail(m.GetDocumentMessage())
 	set := func(b []byte, source string) bool {
-		mime := previewMIME(b)
+		mime, w, h := previewInfo(b)
 		if mime == "" {
 			return false
 		}
 		out["bytes"], out["mime"], out["source"] = b, mime, source
+		out["previewWidth"], out["previewHeight"] = w, h
+		if phase == "" && max(w, h) < 384 && c.IsLoggedIn() {
+			switch {
+			case source == "embedded" && (small || remote):
+				out["upgrade"] = "detail"
+			case source == "thumbnail" && small:
+				out["upgrade"] = "original"
+			}
+		}
 		return true
 	}
-	if set(mediaFields(m, out), "embedded") {
+	if phase == "" && set(embedded, "embedded") {
 		return out
 	}
 	if !c.IsLoggedIn() {
@@ -355,56 +431,90 @@ func makePreview(ctx context.Context, c previewProvider, m *e2e.Message) object 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	b, err := remoteThumbnail(ctx, c, m)
-	if err == nil && set(b, "thumbnail") {
+	// A detail request is only made after a small embedded placeholder has
+	// been painted. An original request has already tried the remote thumbnail.
+	// Never download the same payload twice, or fetch a video for an upgrade.
+	var err error
+	thumbnail := func() bool {
+		var b []byte
+		b, err = remoteThumbnail(ctx, c, m)
+		return err == nil && set(b, "thumbnail")
+	}
+	if phase == "" && remote && thumbnail() {
 		return out
 	}
-	switch {
-	case m.ImageMessage != nil:
-		i := m.ImageMessage
-		if i.GetFileLength() > maxPhotoBytes {
-			out["status"] = "too_large"
-			return out
-		}
-		if i.GetFileLength() > 0 && strings.HasPrefix(i.GetDirectPath(), "/") {
-			b, err = c.Download(withMediaLimit(ctx, maxPhotoBytes), i)
-			if err == nil && set(photoPreview(b), "photo") {
+	if phase == "" || small {
+		switch {
+		case m.ImageMessage != nil && m.DocumentMessage == nil || smallImageDocument(m.DocumentMessage, out):
+			var src playbackMedia = m.ImageMessage
+			if m.DocumentMessage != nil {
+				src = m.DocumentMessage
+			}
+			limit := maxPhotoBytes
+			if phase != "" || m.DocumentMessage != nil {
+				limit = detailLimit
+			}
+			if src.GetFileLength() > uint64(limit) {
+				out["status"] = "too_large"
 				return out
 			}
-		}
-	case m.VideoMessage != nil:
-		v := m.VideoMessage
-		if v.GetFileLength() > fullMediaLimit {
-			out["status"] = "too_large"
-			return out
-		}
-		if v.GetFileLength() > 0 && strings.HasPrefix(v.GetDirectPath(), "/") {
-			out["canFrame"] = true
-		}
-	case m.StickerMessage != nil:
-		st := m.StickerMessage
-		// Some animated stickers carry the original WebP without a PNG thumb.
-		const stickerPreview = 512 << 10
-		if !st.GetIsLottie() && st.GetFileLength() > 0 && st.GetFileLength() <= stickerPreview {
-			b, err = c.Download(withMediaLimit(ctx, stickerPreview), st)
-			if w, h := webpSize(b); err == nil && len(b) > previewLimit && len(b) <= stickerPreview && w > 0 && h > 0 && w <= 512 && h <= 512 {
-				out["bytes"], out["mime"], out["source"] = b, "image/webp", "sticker"
+			if src.GetFileLength() > 0 && validMediaPath(src.GetDirectPath()) {
+				var b []byte
+				b, err = c.Download(withMediaLimit(ctx, limit), src)
+				if err == nil && len(b) <= limit && set(photoPreview(b), "photo") {
+					return out
+				}
+			}
+		case m.VideoMessage != nil:
+			v := m.VideoMessage
+			if v.GetFileLength() > fullMediaLimit {
+				out["status"] = "too_large"
 				return out
 			}
-			if err == nil && set(b, "sticker") {
-				return out
+			if v.GetFileLength() > 0 && validMediaPath(v.GetDirectPath()) {
+				out["canFrame"] = true
+			}
+		case m.StickerMessage != nil:
+			st := m.StickerMessage
+			if !st.GetIsLottie() && st.GetFileLength() > 0 && st.GetFileLength() <= detailLimit && validMediaPath(st.GetDirectPath()) {
+				var b []byte
+				b, err = c.Download(withMediaLimit(ctx, detailLimit), st)
+				if err == nil && len(b) <= detailLimit {
+					if w, h := webpSize(b); len(b) > previewLimit && w > 0 && h > 0 && w <= 512 && h <= 512 {
+						out["bytes"], out["mime"], out["source"] = b, "image/webp", "sticker"
+						out["previewWidth"], out["previewHeight"] = w, h
+						return out
+					}
+					if set(b, "sticker") {
+						return out
+					}
+				}
 			}
 		}
+	}
+	if phase == "detail" && remote && thumbnail() {
+		return out
 	}
 	out["status"] = previewStatus(err)
 	return out
 }
+
 func (s *session) preview(ctx context.Context, r request) (object, error) {
+	if r.Phase != "" && (r.Before == "" || r.Phase != "detail" && r.Phase != "original") {
+		return nil, invalid
+	}
 	m, err := s.storedMedia(ctx, r)
 	if err != nil {
 		return nil, err
 	}
-	return makePreview(ctx, s.client, m), nil
+	result := previewPhase(ctx, s.client, m, r.Phase)
+	if result["source"] != "embedded" && (result["bytes"] != nil || result["canFrame"] == true) {
+		// A hide, revoke, replacement or restriction may arrive during I/O.
+		if current, err := s.storedMedia(ctx, r); err != nil || !proto.Equal(m, current) {
+			return nil, invalid
+		}
+	}
+	return result, nil
 }
 
 type mediaReference interface {

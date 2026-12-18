@@ -204,7 +204,7 @@ final class NativePanels extends FrameLayout {
             byte[] raw=Base64.decode(bytes,Base64.DEFAULT);
             BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
             BitmapFactory.decodeByteArray(raw,0,raw.length,opts);
-            int edge=Math.max(opts.outWidth,opts.outHeight),limit=avatar?144:preview?384:192;
+            int edge=Math.max(opts.outWidth,opts.outHeight),limit=avatar?144:preview?640:192;
             if(opts.outWidth<=0||opts.outHeight<=0||edge>(avatar?512:preview?2048:192))return;
             opts.inJustDecodeBounds=false;opts.inSampleSize=1;
             while(edge>=2*opts.inSampleSize*limit)opts.inSampleSize*=2;
