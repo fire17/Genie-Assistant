@@ -55,6 +55,7 @@ type voice struct {
 	lock             sync.Mutex
 	call             mediaCall
 	offerID          string
+	offerGeneration  uint64
 	cancelCall       context.CancelFunc
 	logEnd           func(int64)
 	peer, name, mode string

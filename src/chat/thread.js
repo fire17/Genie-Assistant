@@ -39,9 +39,9 @@ function dismissChatExtras(){
 }
 function closeChatInfo(){
  if(chatInfo.hidden)return;
- chatInfo.hidden=true;chatInfo.back=null;chatInfo.replaceChildren();by('room').inert=false;
+ chatInfo.hidden=true;chatInfo.back=null;chatInfo.replaceChildren();by('room').inert=!active;by('inbox').inert=!!active;
  const restore=chatInfo.restoreTo;chatInfo.restoreTo=null;
- (restore?.isConnected&&by("room").contains(restore)?restore:who).focus({preventScroll:true})
+ (restore?.isConnected&&glass.contains(restore)?restore:active?who:by('inboxMore')).focus({preventScroll:true})
 }
 who.onclick=()=>openChatInfo();
 Object.assign(lineArt,{
@@ -104,6 +104,7 @@ function openChatInfo(entry=null){
   }
  }
  function searchChat(){
+  if(person.wa)return window.waChat.findLibrary(person,'all',profile);
   show('חיפוש בשיחה',profile);
   const input=node('input'),field=node('label','lookup'),results=node('div','infoBlock');
   input.type='search';input.placeholder='חיפוש בשיחה עם '+person.name;input.maxLength=120;input.dir='auto';input.setAttribute('aria-label',input.placeholder);
@@ -150,6 +151,10 @@ function openChatInfo(entry=null){
   if(person.id==='genie')group.append(item('settings','הגדרות ג׳יני',null,()=>{closeChatInfo();runQuick({kind:'settings'})}));
   body.append(hero,shortcuts,group);
   if(person.wa&&person.group)window.waChat.groupProfile(person,group,show,profile,body,item);
+  if(person.wa){
+   group.append(item('photo','מדיה, קבצים וקישורים',null,()=>window.waChat.findLibrary(person,'media',profile)),
+    item('star','הודעות שסומנו בכוכב',null,()=>window.waChat.findLibrary(person,'star',profile)))
+  }
   if(media.length){
    const reel=node('div','infoMedia');
    body.append(sectionTitle('מדיה משותפת · '+media.length),reel);

@@ -223,7 +223,7 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 			s.db.ExecContext(s.ctx, "DELETE FROM messages WHERE jid=? AND id=? AND kind='unavailable'", jid, id)
 		}
 		return
-	case kind == "photo" || kind == "audio" || kind == "video" || kind == "sticker":
+	case kind == "photo" || kind == "audio" || kind == "video" || kind == "sticker" || kind == "file":
 		if proto.Size(env.msg) <= maxEnvelope {
 			raw, _ = proto.Marshal(env.msg)
 		}
@@ -390,7 +390,7 @@ func (s *session) thread(r request) (object, error) {
 				row["reason"] = "format"
 			}
 		}
-		if kind == "photo" || kind == "video" || kind == "audio" || kind == "sticker" {
+		if kind == "photo" || kind == "video" || kind == "audio" || kind == "sticker" || kind == "file" {
 			m, private := decodeMedia(media)
 			if private != "" {
 				row["text"], row["kind"] = privateLabel(private), private
@@ -398,7 +398,9 @@ func (s *session) thread(r request) (object, error) {
 				mediaFields(m, row)
 				row["thumbRev"] = thumbnailRevision(media)
 			} else {
-				row["caption"] = ""
+				if kind != "file" {
+					row["caption"] = ""
+				}
 			}
 		}
 		if row["kind"] != "deleted" && row["kind"] != "once" && row["kind"] != "ephemeral" && row["kind"] != "masked" {
@@ -432,9 +434,6 @@ func (s *session) media(ctx context.Context, r request) (object, error) {
 	case m.ImageMessage != nil && m.ImageMessage.GetFileLength() <= limit:
 		b, err = s.client.Download(ctx, m.ImageMessage)
 		mime = "image/jpeg"
-	case m.AudioMessage != nil && m.AudioMessage.GetFileLength() <= limit:
-		b, err = s.client.Download(ctx, m.AudioMessage)
-		mime = "audio/ogg"
 	case m.VideoMessage != nil && m.VideoMessage.GetFileLength() <= limit:
 		b, err = s.client.Download(ctx, m.VideoMessage)
 		mime = "video/mp4"

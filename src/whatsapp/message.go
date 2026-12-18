@@ -338,7 +338,7 @@ func (s *session) recoveryRequest(ctx context.Context, r request) (*e2e.Message,
 	err = s.db.QueryRowContext(ctx, `SELECT m.mine,coalesce(p.peer,'') FROM messages m
  JOIN conversations c USING(jid)
  LEFT JOIN message_peers p USING(jid,id) LEFT JOIN post_flags f USING(jid,id)
- WHERE m.jid=? AND m.id=? AND coalesce(f.hidden,0)=0 AND m.kind='unavailable'`, r.JID, r.ID).Scan(&mine, &peer)
+ WHERE m.jid=? AND m.id=? AND coalesce(f.hidden,0)=0 AND (m.kind='unavailable' OR (m.kind='file' AND m.media IS NULL))`, r.JID, r.ID).Scan(&mine, &peer)
 	if err != nil {
 		return nil, invalid
 	}

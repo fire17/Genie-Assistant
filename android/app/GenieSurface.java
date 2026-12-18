@@ -120,6 +120,7 @@ final class GenieSurface extends ContextWrapper {
         ChatCapture.file(this,capture).delete();capture=null;
     }
     void chosen(int code,int result,Intent data){
+        if(code>643&&whatsapp!=null){whatsapp.files.chosen(code,result,data);return;}
         if(code!=CHOOSE_MEDIA||chooser==null)return;
         ValueCallback<Uri[]> pending=chooser;chooser=null;
         Uri uri=null;
@@ -164,6 +165,8 @@ final class GenieSurface extends ContextWrapper {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 String url = req.getUrl().toString();
+                if (whatsapp!=null && !req.isForMainFrame() && url.startsWith(ChatPlayback.PREFIX))
+                    return ChatPlayback.open(whatsapp,req);
                 if (url.equals(asset) && req.isForMainFrame()) {
                     try{return new WebResourceResponse("text/html","utf-8",getAssets().open("index.html"));}
                     catch(IOException err){android.util.Log.e("Genie","Missing device UI");}

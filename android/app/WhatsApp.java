@@ -24,11 +24,16 @@ import org.json.JSONObject;
 /** Only installed on the bundled, navigation-locked Genie Chat page. */
 final class WhatsApp {
     private static native byte[] exchange(String path,int channel,byte[] input);
+    byte[] noteBytes(byte[] input) {
+        try { return exchange(path, 8, input); }
+        catch (LinkageError | RuntimeException e) { return null; }
+    }
     // A slow profile CDN must never queue control or call requests behind thumbnails.
     private static final ExecutorService portraits=Executors.newFixedThreadPool(3);
     private static final ExecutorService thumbnails=Executors.newFixedThreadPool(2);
     private static final ExecutorService tasks=Executors.newFixedThreadPool(3);
     private final GenieChat host;
+    final ChatExport files;
     private final WebView web;
     private final String path;
     private boolean destroyed,visible,prompting,dialing,resumeNumber;
@@ -44,9 +49,10 @@ final class WhatsApp {
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "state","watchPair","answer","reject","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","thread","media","preview","avatar","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "openAudio","pollAudio","closeAudio","state","watchPair","answer","reject","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
+        files=new ChatExport(host,web,tasks,this::invoke,this::reply,()->visible&&!destroyed);
         path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
         web.addJavascriptInterface(this,"GenieWhatsApp");
     }
@@ -105,6 +111,8 @@ final class WhatsApp {
                     handoff++;clearLinkClip();
                 }
                 if(!allowed.contains(op)){error(id);return;}
+                if("document".equals(op)){files.start(id,r);return;}
+                if("logout".equals(op))files.discard();
                 if("answer".equals(op)||"reject".equals(op)){
                     if(prompting||r.optString("id").isEmpty()){error(id);return;}
                     boolean answer="answer".equals(op);
@@ -472,7 +480,7 @@ final class WhatsApp {
         if(!destroyed&&clipOwner!=null&&SystemClock.elapsedRealtime()>=clipUntil)clearLinkClip();
     }
     void pause(){visible=false;ChatNotifications.visible(false);if(dialing||sound!=null)hangup();}
-    void destroy(){destroyed=true;handoff++;heldApproval=null;hangup();web.removeJavascriptInterface("GenieWhatsApp");}
+    void destroy(){files.discard();destroyed=true;handoff++;heldApproval=null;hangup();web.removeJavascriptInterface("GenieWhatsApp");}
 
     private final class Sound extends Thread {
         volatile boolean running=true;

@@ -43,6 +43,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.locator('.gpMembers .gpMember').count(),3);
   assert.equal(await options.count(),1);
   await shot('group');
+  assert.equal(await p.locator('#stage').evaluate(el=>el.scrollTop),0);
+  assert.ok((await p.locator('#chatInfo .infoBar').boundingBox()).y >=32);
   await p.getByPlaceholder('חיפוש משתתף').fill('אורי');
   assert.equal(await p.locator('.gpMembers .gpMember').count(),1);
   await options.click();await click('מינוי לניהול הקבוצה');

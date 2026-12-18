@@ -38,6 +38,14 @@ func mediaFields(m *e2e.Message, row object) []byte {
 	var caption string
 	var thumb []byte
 	switch {
+	case m.DocumentMessage != nil:
+		d := m.DocumentMessage
+		caption, thumb = d.GetCaption(), d.GetJPEGThumbnail()
+		if !documentFields(d, row) && row["docStatus"] == nil {
+			row["docStatus"] = "unsupported"
+			caption = first(caption, d.GetFileName(), "Document")
+		}
+		row["docThumb"] = previewMIME(thumb) != ""
 	case m.ImageMessage != nil:
 		i := m.ImageMessage
 		width, height, caption, thumb = i.GetWidth(), i.GetHeight(), i.GetCaption(), i.GetJPEGThumbnail()
@@ -72,7 +80,7 @@ func decodeMedia(raw []byte) (*e2e.Message, string) {
 
 func (s *session) storedMedia(ctx context.Context, r request) (*e2e.Message, error) {
 	var raw []byte
-	if r.ID == "" || r.JID == "" || s.db.QueryRowContext(ctx, "SELECT media FROM messages m WHERE jid=? AND id=? AND NOT EXISTS(SELECT 1 FROM post_flags p WHERE p.jid=m.jid AND p.id=m.id AND p.hidden=1) AND kind IN ('photo','video','audio','sticker') AND length(media) BETWEEN 1 AND ?", r.JID, r.ID, maxEnvelope).Scan(&raw) != nil {
+	if r.ID == "" || r.JID == "" || s.db.QueryRowContext(ctx, "SELECT media FROM messages m WHERE jid=? AND id=? AND NOT EXISTS(SELECT 1 FROM post_flags p WHERE p.jid=m.jid AND p.id=m.id AND p.hidden=1) AND kind IN ('photo','video','audio','sticker','file') AND length(media) BETWEEN 1 AND ?", r.JID, r.ID, maxEnvelope).Scan(&raw) != nil {
 		return nil, invalid
 	}
 	m, _ := decodeMedia(raw)
@@ -149,7 +157,7 @@ func improvesPreview(previous, raw []byte) bool {
 		if m.GetImageMessage().GetThumbnailDirectPath() != "" || m.GetVideoMessage().GetThumbnailDirectPath() != "" {
 			flags |= 2
 		}
-		if m.GetImageMessage().GetDirectPath() != "" || m.GetVideoMessage().GetDirectPath() != "" || m.GetStickerMessage().GetDirectPath() != "" || m.GetAudioMessage().GetDirectPath() != "" {
+		if m.GetImageMessage().GetDirectPath() != "" || m.GetVideoMessage().GetDirectPath() != "" || m.GetStickerMessage().GetDirectPath() != "" || m.GetAudioMessage().GetDirectPath() != "" || m.GetDocumentMessage().GetDirectPath() != "" {
 			flags |= 4
 		}
 		return flags
@@ -339,6 +347,8 @@ func (s *session) preview(ctx context.Context, r request) (object, error) {
 // refreshed media path. Background previews never emit retry receipts.
 func retryRef(m *e2e.Message) ([]byte, **string) {
 	switch {
+	case m.DocumentMessage != nil:
+		return m.DocumentMessage.GetMediaKey(), &m.DocumentMessage.DirectPath
 	case m.ImageMessage != nil:
 		return m.ImageMessage.GetMediaKey(), &m.ImageMessage.DirectPath
 	case m.VideoMessage != nil:
@@ -423,7 +433,7 @@ func (s *session) replaceMediaPath(r request, m *e2e.Message, newPath string) {
 		return
 	}
 	// An edit, privacy change or revoke while waiting invalidates the update.
-	res, err := s.db.ExecContext(s.ctx, `UPDATE messages SET media=? WHERE jid=? AND id=? AND media=? AND kind IN ('photo','video','audio','sticker')
+	res, err := s.db.ExecContext(s.ctx, `UPDATE messages SET media=? WHERE jid=? AND id=? AND media=? AND kind IN ('photo','video','audio','sticker','file')
  AND NOT EXISTS(SELECT 1 FROM post_flags f WHERE f.jid=messages.jid AND f.id=messages.id AND f.hidden=1)`, raw, r.JID, r.ID, old)
 	if err == nil {
 		if n, _ := res.RowsAffected(); n == 1 {

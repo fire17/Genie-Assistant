@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/polymorfa/hypermeow/types"
+	"github.com/polymorfa/hypermeow/types/events"
 	mc "github.com/purpshell/meowcaller"
 )
 
@@ -43,7 +44,7 @@ func TestRingingNeedsSpecificOwnerAction(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := &offerFixture{phase: mc.CallPhaseRinging}
-	s.ring(first, peer, "Example")
+	s.ring(first, peer, "Example", 0)
 	if s.acceptOffer(mc.IncomingOffer{CallID: "busy", From: peer}) {
 		t.Fatal("second call accepted")
 	}
@@ -68,7 +69,7 @@ func TestRingingNeedsSpecificOwnerAction(t *testing.T) {
 	}
 	time.Sleep(2 * time.Millisecond)
 	second := &offerFixture{phase: mc.CallPhaseRinging}
-	s.ring(second, peer, "Example")
+	s.ring(second, peer, "Example", 0)
 	if _, err := s.answerOffer(r); err == nil {
 		t.Fatal("stale user confirmation")
 	}
@@ -93,7 +94,7 @@ func TestRingingNeedsSpecificOwnerAction(t *testing.T) {
 	}
 	time.Sleep(2 * time.Millisecond)
 	third := &offerFixture{phase: mc.CallPhaseRinging}
-	s.ring(third, peer, "Example")
+	s.ring(third, peer, "Example", 0)
 	r.ID = s.status().(object)["id"].(string)
 	r.Op = "reject"
 	if _, err := s.answerOffer(r); err != nil {
@@ -115,9 +116,28 @@ func TestExpiredOfferCannotShareMedia(t *testing.T) {
 	_, s := local(t)
 	peer := types.NewJID("222", types.HiddenUserServer)
 	expired := &offerFixture{phase: mc.CallPhaseRinging, failure: true}
-	s.ring(expired, peer, "Unknown")
+	s.ring(expired, peer, "Unknown", 0)
 	_, err := s.answerOffer(request{Op: "answer", JID: peer.String(), ID: s.status().(object)["id"].(string), Phase: "confirmed"})
 	if err == nil || s.sound != nil || expired.players != 0 || s.status() != nil {
 		t.Fatal("expired answer")
 	}
+}
+
+func TestDisconnectExpiresOfferAndCallerLookup(t *testing.T) {
+	_, s := local(t)
+	peer := types.NewJID("222", types.HiddenUserServer)
+	c := &offerFixture{phase: mc.CallPhaseRinging}
+	s.ring(c, peer, "Example", 0)
+	r := request{Op: "answer", JID: peer.String(), ID: s.status().(object)["id"].(string), Phase: "confirmed"}
+	s.handle(&events.Disconnected{})
+	s.ring(c, peer, "Late lookup", 0)
+	if _, err := s.answerOffer(r); err == nil || s.status() != nil || c.answers != 0 || c.declines != 0 {
+		t.Fatal("connection loss accepted, declined or resurrected a stale call")
+	}
+	replacement := &offerFixture{phase: mc.CallPhaseRinging}
+	s.ring(replacement, peer, "Example", 1)
+	if s.status() == nil {
+		t.Fatal("fresh offer after reconnect failed")
+	}
+	replacement.end("end")
 }

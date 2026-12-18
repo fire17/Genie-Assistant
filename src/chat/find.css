@@ -1,0 +1,33 @@
+#glass:not(.thread):has(.waFind) #compose{visibility:hidden}
+#glass.thread #chatInfo:has(.waFind){bottom:var(--keyboard,0px)}
+#glass .waTile.waNoPreview small{display:none}
+#glass .waTile .waFallback{position:absolute;bottom:10px;font-size:12px;color:#dae6f6}
+#glass .waTile.waReady:not(.waMovie)>span{display:none}
+#glass .waTile.waMovie>span{z-index:1}
+#chatInfo:has(.waFind) h2,.waFound strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.waFind{padding:0 15px 10px;border-bottom:1px solid #d7fdff1c}
+.waFindTop,.waFindFields,.waCategories{display:flex;align-items:center;gap:7px}
+#chatInfo .waFind .lookup{flex:1;min-width:0;margin:1px 0}
+#chatInfo .waFind input{min-width:0;color:inherit;background:none;border:0;outline:none;font:inherit}
+#chatInfo .waFind input::placeholder{color:#e1eeffd4}
+.waFind .lookup:focus-within,#chatInfo .waFindFields input:focus{box-shadow:0 0 0 1px #97fff4}
+.waCategories{padding-top:11px;overflow-x:auto;scrollbar-width:none}
+#glass .waChip,#glass .waLatest{border-radius:22px;padding:6px 13px;color:#e9eeff;background:#eaf4ff0d;border:1px solid #c7dbff29;font-size:14px;white-space:nowrap}
+#glass .waChip[aria-pressed=true],#glass .waAdvanced:is(.on,[aria-expanded=true]){background:#affff0;color:#123843;font-weight:600}
+.waFindFields{padding-top:10px;color-scheme:dark;font-size:14px}
+#chatInfo .waFindFields input{padding:8px;border-radius:12px;background:#08163654;flex:1}
+.waFindFields input[type=date]{max-width:144px}
+#glass .waReset{width:32px;height:32px}
+#chatInfo .waResults{padding:5px 16px 64px;min-height:0;overflow-y:auto;flex:1}
+.waFindState,.waResults .waLoad{grid-column:1/-1;color:#c8d9f3;text-align:center;padding:20px 0;font-size:15px}
+#glass .waFound{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;padding:15px 3px;border-bottom:1px solid #d7fdff1c;text-align:start;border-radius:0}
+.waFound strong{color:#b1fff3;font-size:15px;font-weight:560}
+.waFound time{font-size:12px;color:#b9c6d7}
+.waFound span{grid-column:1/-1;font-size:16px;line-height:1.48;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.waFound mark{background:#a9f3e7;color:#142432;border-radius:3px}
+#chatInfo .waGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:4px;padding:10px 10px 64px}
+#glass .waGrid .waTile{width:100%;aspect-ratio:1;min-height:0;height:auto;border-radius:11px}
+.waGrid .waTile small{position:absolute;inset:auto 0 0;font-size:11px;padding:18px 7px 6px;text-align:end;background:linear-gradient(transparent,#07162caa)}
+.waGrid .waTile svg{filter:drop-shadow(0 1px 3px #0008)}
+#glass .waLatest{align-self:center;margin:5px auto;background:#affff0;color:#123843;font-weight:600}
+#glass .waLatest:after{content:' ↓'}

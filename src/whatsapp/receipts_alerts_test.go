@@ -123,7 +123,7 @@ func TestAlertIncomingCallDoesNotLeakNameOrAnswer(t *testing.T) {
 	s.handle(&events.PairSuccess{})
 	e.alertCommand("start")
 	c := &offerFixture{phase: mc.CallPhaseRinging}
-	s.ring(c, types.NewJID("123", types.DefaultUserServer), "private name")
+	s.ring(c, types.NewJID("123", types.DefaultUserServer), "private name", 0)
 	ch := make(chan object, 1)
 	go func() { ch <- e.alertCommand("watch") }()
 	select {

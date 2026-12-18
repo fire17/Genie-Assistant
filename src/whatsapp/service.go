@@ -52,12 +52,14 @@ const phoneClientType = wa.PairClientChrome
 const phoneClientDisplay = "Chrome (Linux)"
 
 type request struct {
+	findOptions
 	uploadSpec
 	Op, Phone, JID, Text, Before, ID, Phase, PhoneCode string
 	Offset                                             int
 	Flag, Combined                                     bool
 }
 type session struct {
+	playing               notePlayback
 	uploads               uploadBuffer
 	ctx                   context.Context
 	cancel                context.CancelFunc
@@ -254,13 +256,18 @@ func (s *session) handle(event any) {
 		s.mu.Unlock()
 		s.end()
 		s.cancel()
+		s.playing.stop("")
 		s.db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
 	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
 		s.mu.Lock()
 		if s.linked {
 			s.transitionLocked("offline", "", true)
 		}
+		s.loseOffers()
 		s.mu.Unlock()
+		if _, temporary := v.(*events.Disconnected); !temporary {
+			s.end()
+		}
 	}
 }
 
@@ -474,6 +481,7 @@ func (s *session) pair(phone string, combined bool) {
 func (e *Engine) close(s *session, wipe bool) error {
 	s.end()
 	s.cancel()
+	s.playing.stop("")
 	s.uploads.mu.Lock()
 	s.uploads.discard()
 	s.uploads.mu.Unlock()
@@ -602,6 +610,10 @@ func (e *Engine) action(r request) (object, error) {
 			ctx = s.ctx
 		}
 		return s.uploadAction(ctx, r)
+	case "findPosts":
+		return s.findPosts(ctx, r)
+	case "around":
+		return s.around(ctx, r)
 	case "thread":
 		return s.thread(r)
 	case "recover":
@@ -611,8 +623,20 @@ func (e *Engine) action(r request) (object, error) {
 		return s.selectionAction(ctx, r)
 	case "avatar":
 		return s.avatar(ctx, r)
+	case "document", "documentText", "documentValid":
+		return s.downloadDocument(ctx, r, s.client)
 	case "preview":
 		return s.preview(ctx, r)
+	case "openAudio":
+		return s.openNote(e.dir, r, s.client)
+	case "pollAudio":
+		return s.noteStatus(r.ID), nil
+	case "closeAudio":
+		if r.ID == "" {
+			return nil, invalid
+		}
+		s.playing.stop(r.ID)
+		return object{}, nil
 	case "media":
 		return s.media(ctx, r)
 	case "answer", "reject":

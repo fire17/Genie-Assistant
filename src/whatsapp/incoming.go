@@ -65,6 +65,9 @@ func (s *session) acceptOffer(o mc.IncomingOffer) bool {
 	return s.mode == ""
 }
 func (s *session) offered(c *mc.Call) {
+	s.lock.Lock()
+	generation := s.offerGeneration
+	s.lock.Unlock()
 	// Never block the signaling handler while resolving a local identity.
 	go func() {
 		peer := s.address(c.Peer())
@@ -72,24 +75,29 @@ func (s *session) offered(c *mc.Call) {
 		if peer.Server == types.DefaultUserServer {
 			fallback = "+" + peer.User
 		}
-		s.ring(c, peer, s.name(peer, fallback))
+		s.ring(c, peer, s.name(peer, fallback), generation)
 	}()
 }
 
-// Optional nonblocking Android alert listener. Nothing is sent to the network.
-func (s *session) callNotice() {
-	if alerts, ok := any(s).(interface{ notifyAlerts() }); ok {
-		alerts.notifyAlerts()
+// An offer cannot be accepted after its signaling connection has gone.
+// Do not decline it for other devices or interrupt established media on a
+// transient reconnect. Invalidate asynchronous caller lookups as well.
+func (v *voice) loseOffers() {
+	v.lock.Lock()
+	defer v.lock.Unlock()
+	v.offerGeneration++
+	if v.mode == "incoming" {
+		v.reset()
 	}
 }
 
-func (s *session) ring(c mediaCall, peer types.JID, name string) {
+func (s *session) ring(c mediaCall, peer types.JID, name string, generation uint64) {
 	v := &s.voice
 	if !supported(peer) || peer.Server == types.GroupServer || c.State() != mc.CallPhaseRinging {
 		return
 	}
 	v.lock.Lock()
-	if v.mode != "" || s.ctx.Err() != nil {
+	if v.offerGeneration != generation || v.mode != "" || s.ctx.Err() != nil {
 		v.lock.Unlock()
 		return
 	}
@@ -108,7 +116,7 @@ func (s *session) ring(c mediaCall, peer types.JID, name string) {
 		if s.ctx.Err() == nil {
 			s.db.ExecContext(s.ctx, "INSERT OR IGNORE INTO incoming_calls(started,jid,name,seconds,outcome) VALUES(?,?,?,?,?)", started, peer.String(), name, seconds, outcome)
 			s.rev.Add(1)
-			s.callNotice()
+			s.notifyAlerts()
 		}
 	}
 	v.lock.Unlock()
@@ -117,7 +125,7 @@ func (s *session) ring(c mediaCall, peer types.JID, name string) {
 		v.onEnded(c)
 		return
 	}
-	s.callNotice()
+	s.notifyAlerts()
 	time.AfterFunc(60*time.Second, func() {
 		v.lock.Lock()
 		if v.mode == "incoming" && v.offerID == id {
@@ -146,7 +154,7 @@ func (s *session) answerOffer(r request) (object, error) {
 	}
 	v.mode = "connecting"
 	v.lock.Unlock()
-	s.callNotice()
+	s.notifyAlerts()
 	if err := c.Answer(); err != nil {
 		v.onEnded(c)
 		return nil, err

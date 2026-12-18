@@ -704,10 +704,10 @@
             {
               "id": "R217",
               "request": "Send and play voice notes of any size or duration, without app-imposed limits.",
-              "progress": 81,
+              "progress": 93,
               "quality": "test",
               "priority": 1,
-              "note": "Removed the app recording and outgoing byte caps. A 2,500-second WebM over 10 MB passes the local remux test and the capture UI supports recording past one hour. Long incoming playback and real device confirmation still need verification."
+              "note": "Recording, staged send and incoming audio have no Genie size or duration cap. Synthetic tests include a 2,500-second WebM over 10 MB, UI timing beyond one hour, and playback and seeking on a 9 MiB recording. Incoming files are verified before playback and require free local storage. Pending live device validation."
             },
             {
               "id": "R218",
@@ -728,18 +728,18 @@
             {
               "id": "R220",
               "request": "Search across chat history by text, date, sender and message type, and jump to the original.",
-              "progress": 15,
+              "progress": 91,
               "quality": "test",
               "priority": 1,
-              "note": "Current search is limited to loaded text."
+              "note": "Search synchronized history globally or from a conversation. Jump to an older post, return to latest, preserve drafts and avoid read side effects from searching. Local fixtures cover paging, privacy, filters and navigation."
             },
             {
               "id": "R221",
               "request": "Browse shared media and starred messages from the chat.",
-              "progress": 15,
+              "progress": 87,
               "quality": "test",
               "priority": 1,
-              "note": "Expand existing profile previews and allow access to older media."
+              "note": "Profile gallery and starred results use the synchronized local database. Thumbnails load on visibility. Missing original media may need recovery from a phone."
             },
             {
               "id": "R222",
@@ -772,6 +772,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Prevent stale thread fetches from resurrecting hidden rows. Distinguish an ambiguous upload from a cancellation. Local undo still pending."
+            },
+            {
+              "id": "R226",
+              "request": "Preview and save linked documents on Android and desktop.",
+              "progress": 76,
+              "quality": "test",
+              "priority": 1,
+              "note": "Save supported documents via the device picker or browser. Plain text previews stay inert. Other formats, large documents beyond the existing media budget and device confirmation remain."
             }
           ]
         }

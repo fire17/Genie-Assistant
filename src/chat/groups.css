@@ -13,3 +13,7 @@
 #glass textarea.gpEdit{height:145px;resize:vertical}
 #glass .gpEdit:focus{border-color:var(--ice)}
 #chatInfo:has(.gpEdit,.gpMembers,.gpMember){bottom:var(--keyboard,0px)}
+
+/* Browser focus may otherwise scroll the entire phone behind a contact
+   profile. Keep internal profile and participant lists independently scrollable. */
+#stage.in-chat:has(#chatInfo:not([hidden])){overflow:clip}

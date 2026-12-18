@@ -22,6 +22,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -56,6 +57,24 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" && r.URL.Path == "/" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(h.page)
+		return
+	}
+	// The authenticated command bridge grants one random, temporary handle.
+	// Native audio controls make same-origin requests without custom headers.
+	if (r.Method == "GET" || r.Method == "HEAD") && strings.HasPrefix(r.URL.Path, "/genie-audio/") {
+		origin, site, dest := r.Header.Get("Origin"), r.Header.Get("Sec-Fetch-Site"), r.Header.Get("Sec-Fetch-Dest")
+		if origin != "" && origin != "http://"+h.addr || site != "" && site != "same-origin" || dest != "" && dest != "audio" || strings.Contains(r.Header.Get("Range"), ",") {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		stream, mime := h.engine.NoteStream(strings.TrimPrefix(r.URL.Path, "/genie-audio/"))
+		if stream == nil {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		h.seen.Store(time.Now().Unix())
+		w.Header().Set("Content-Type", mime)
+		http.ServeContent(w, r, "note", time.Time{}, stream)
 		return
 	}
 	if r.Header.Get("Origin") != "http://"+h.addr {

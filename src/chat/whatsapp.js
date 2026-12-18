@@ -446,7 +446,7 @@ window.waChat=(()=>{
   if(active?.wa)leaveRoom();
   if(!by('chatInfo').hidden)closeChatInfo();
   if(glass.hasAttribute('data-wa'))who.replaceChildren();
-  visibleImages.disconnect();resetLane('avatar');resetLane('preview');dismissMedia();avatarRev=undefined;
+  window.waPlayback.stop();visibleImages.disconnect();resetLane('avatar');resetLane('preview');dismissMedia();avatarRev=undefined;
   ++opening;++attempt;rows=[];query='';live=linked=more=false;lastCall=null;version=-1;
   glass.removeAttribute('data-wa');glass.setAttribute('aria-label','הודעות לדוגמה');
   switchDock('chat',true);by('dockPage').replaceChildren();stream.replaceChildren();draft.value='';search.value='';sessionStorage.removeItem('genie.wa.preview');makeList();intro()
@@ -503,7 +503,7 @@ window.waChat=(()=>{
     }
     if(first||version!==state.rev){
      if(await refresh())version=state.rev;
-     if(active?.wa)await messages(active,'sync')
+     if(active?.wa&&!active.historical)await messages(active,'sync')
     }
    }else if(linked)disconnect();
    else if(state.phase==='qr'){
@@ -564,7 +564,7 @@ window.waChat=(()=>{
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
   const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
-  if(kind==='open'){t.posts=batch;t.more=result.more;openRoom(t,null,true)}
+  if(kind==='open'){t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true)}
   else{
    const existing=new Set(t.posts.map(p=>p.id));
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
@@ -599,10 +599,12 @@ window.waChat=(()=>{
   if(t.more&&!stream.querySelector('.waLoad'))stream.prepend(button('הודעות קודמות',()=>messages(t,'older'),'waLoad'))
  }
  function bind(t){
+  window.waPlayback.stop();
   host?.alertFocus?.(t?.jid||'');
   glass.toggleAttribute('data-wa-thread',!!t?.wa);
   by('send').setAttribute('aria-label',t?.wa?'שליחה ב־WhatsApp':'שליחה בהדגמה');
   dialKey.hidden=!t?.wa||!!t.group;
+  latest.hidden=!t?.historical;
   if(t?.wa)older(t);
   else{
    ++opening;
@@ -626,6 +628,7 @@ window.waChat=(()=>{
     }
     stream.scrollTop=stream.scrollHeight
    }
+   if(active===t&&t.historical&&r.cached)messages(t,'open');
    if(!r.cached)notice('נשלח. העותק המקומי לא נשמר');
    version=-1;schedule(100)
   }finally{sending=false}
@@ -701,7 +704,7 @@ window.waChat=(()=>{
      for(const el of entry.targets){
       if(!el.isConnected||jobs.get(el)!==entry)continue;
       if(r.status==='offline')el.dataset.waitOnline='';
-      if(r.status==='expired'&&el.parentElement)offerRecovery(el.parentElement,entry.params);
+      if(r.status==='expired'&&el.parentElement&&!el.classList.contains('waTile'))offerRecovery(el.parentElement,entry.params);
       el.classList.add('waNoPreview');
       el.querySelector('.waFallback')?.remove();
       el.append(node('span','waFallback',({offline:'ממתינים לחיבור',expired:'הקובץ פג',too_large:'קובץ גדול',missing:'אין תצוגה מקדימה'})[r.status]||'פתיחה'))
@@ -786,6 +789,7 @@ window.waChat=(()=>{
  }
  function media(p,bubble){
   if(p.sender)bubble.append(node('strong','waSender',p.sender));
+  if(p.kind==='file')return window.waDocument.render(p,bubble,ask,lazyImage,offerRecovery);
   if(p.kind==='unavailable'||p.kind==='deleted')bubble.classList.add('waUnavailable');
   if(p.kind==='unavailable'){
    const legacy=p.reason==='missing_history';
@@ -806,20 +810,17 @@ window.waChat=(()=>{
   const audio=p.kind==='audio',video=p.kind==='video',params={jid:p.jid,id:p.id};
   const key=button('',async e=>{
    e.stopPropagation();
+   if(audio)return window.waPlayback.start(key,params,ask,()=>offerRecovery(bubble,params));
    const session=opening;
    key.disabled=true;key.setAttribute('aria-busy','true');
    const r=await ask('media',params);
    key.disabled=false;key.removeAttribute('aria-busy');
    if(session!==opening||!live||!key.isConnected||active?.jid!==p.jid)return;
    if(r.status==='expired'){offerRecovery(bubble,params);notice('הקישור פג. אפשר לבקש את המדיה מחדש');return}
-   if(!r.bytes||!(/^(image\/(jpeg|webp|png)|video\/mp4|audio\/(ogg|mp4|mpeg))$/.test(r.mime))){
+   if(!r.bytes||!(/^(image\/(jpeg|webp|png)|video\/mp4)$/.test(r.mime))){
     notice('המדיה לא זמינה כאן. אפשר לפתוח אותה ב־WhatsApp');return
    }
    const src='data:'+r.mime+';base64,'+r.bytes;
-   if(audio){
-    const el=node('audio','waMedia');el.controls=true;el.src=src;
-    key.replaceWith(el);el.play().catch(()=>{});return
-   }
    dismissMedia();viewerKey=p.id;
    if(video){
     const player=node('video','waMedia');
@@ -886,6 +887,7 @@ window.waChat=(()=>{
   }
   contacts(results[1],0)
  }
+ FIND_SURFACE
  GROUP_SURFACE
  function menuItems(){
   if(!host&&!preview&&window.GenieHost)return [];
@@ -895,7 +897,7 @@ window.waChat=(()=>{
    if(result.error==='cancelled')return;
    notice(result.error?'יש לאשר התראות עבור ג׳יני בהגדרות Android':host.alertsEnabled()?'התראות Genie Chat פעילות':'ההתראות כובו')
   }]]:[];
-  return [...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
+  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
  }
  function back(){
   if(!screen)return false;
@@ -908,7 +910,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,callsPanel,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+ return {start,back,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
    if(!live||!t?.wa||!['upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});
