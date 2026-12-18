@@ -21,7 +21,9 @@ window.agentPeer=(()=>{
  function icon(name,label,click,cls=''){
   const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
  }
+ let detachJump;
  function show(v,p=null){
+  detachJump?.();detachJump=null;
   view=v;person=p;pane.dir=stage.dir||"rtl";pane.hidden=false;stage.dataset.peer=v;
   document.activeElement?.blur();glass.querySelector('.glass-content').inert=true;
   const head=node('div','gcHead');
@@ -29,6 +31,7 @@ window.agentPeer=(()=>{
   pane.replaceChildren(head);return head
  }
  function close(){
+  detachJump?.();detachJump=null;
   epoch++;line='';stop();link.cancel();view='';person=null;pane.hidden=true;
   delete stage.dataset.peer;glass.querySelector('.glass-content').inert=false;
   pane.replaceChildren();makeList()
@@ -318,7 +321,21 @@ window.agentPeer=(()=>{
    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&field.value.trim()){e.preventDefault();submit.click()}
   };
   edit.append(attach,field,submit,input);
-  pane.append(stream,node('div','gcRule'),edit);
+  const rule=node('div','gcRule'),latest=latestButton(stream,field);
+  rule.append(latest.jump);pane.append(stream,rule,edit);
+  let frame=0;
+  const refreshJump=()=>{
+   if(!frame)frame=requestAnimationFrame(()=>{
+    frame=0;latest.update(stream.scrollHeight-stream.clientHeight-stream.scrollTop)
+   })
+  };
+  const size=new ResizeObserver(refreshJump),rows=new MutationObserver(refreshJump);
+  size.observe(stream);rows.observe(stream,{childList:true});
+  stream.addEventListener('scroll',refreshJump,{passive:true});
+  detachJump=()=>{
+   size.disconnect();rows.disconnect();stream.removeEventListener('scroll',refreshJump);
+   cancelAnimationFrame(frame)
+  };
   if(p.unread)link.seen(p);header();update();timeline(true)
  }
  document.addEventListener('visibilitychange',()=>{

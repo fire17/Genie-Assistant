@@ -26,10 +26,12 @@
 #glass .waPeople summary:dir(rtl)::after{transform:rotate(-45deg)}
 #glass .waPeople details[open] summary::after{scale:1 -1}
 #glass .waMoment{display:flex;align-items:center;justify-content:space-between;padding-block:6px}
-/* Fit the entire stamp beside plain text or wrap it intact. The two flex
-   items keep independent paragraph directions, even on a mixed-language row. */
-#history .bubble:has(>.caption:first-child + .stamp:last-child):not(:has(>.caption:is([class*=onlyEmoji],.multiline))){
+/* Only text bubbles. A group sender gets a line above, reactions below.
+   Natural wrapping moves the whole stamp when the text no longer fits. */
+#history .inlineStamp:has(>.caption + .stamp){
  display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:8px
 }
-#history .bubble>.caption:first-child:has(+.stamp:last-child){max-width:100%;min-width:0}
-#history .bubble>.caption:first-child+.stamp:last-child{flex:none}
+#history .inlineStamp>.waSender{flex-basis:100%;min-width:0}
+#history .inlineStamp>.caption{max-width:100%;min-width:0}
+#history .inlineStamp>.stamp{flex:none}
+#history .inlineStamp>.waReactions{flex-basis:calc(100% - 6px)}

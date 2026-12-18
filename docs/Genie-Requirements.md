@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 140/344 done · 90% complete · 175/340 good or verified
+**Current work** · 141/345 done · 90% complete · 176/341 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 38/175 done · 89% complete · 63/174 good or verified
+Rank 10 · P0 · 39/176 done · 89% complete · 64/175 good or verified
 
 ### Navigation and lists
 
@@ -95,12 +95,12 @@ Rank 3 · P1 · 11/14 done · 98% complete · 12/14 good or verified
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
 - [x] **R325 · P2 · #9 · 100% · Looks good** — Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.
   - Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone.
-- [x] **R321 · P1 · #5 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
+- [x] **R321 · P1 · #4 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
   - The light and its touch target share an anchor. Measured the same center in inbox and chat at 528 × 1312 with a 39 px bottom inset. Packaged viewport tests also cover compact screens and keyboard transitions.
-- [x] **R023 · P1 · #6 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
+- [x] **R023 · P1 · #5 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
   - Replaced the always-visible selector. Hebrew and English tests cover native and touch input, keyboard controls, per-view filters and restoring a saved view after the linked inbox reloads.
-- [x] **R316 · P1 · #4 · 100% · Looks good** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
-  - The packaged navigation test checks the main title, New Chat, the return path and both directions. The heading receives focus on return without opening the keyboard.
+- [x] **R316 · P1 · #6 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
+  - Touch and native-panel inbox checks in both directions cover title, back navigation, search, filters, archive, empty state and new chat. Root has no Back button.
 - [x] **R317 · P2 · #10 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
   - Navigation tests compare path, 27px icon box and mirrored direction with the New Chat chevron, then return to Chat from both tabs.
 - [x] **R024 · P3 · #14 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
@@ -122,7 +122,7 @@ Rank 3 · P1 · 11/14 done · 98% complete · 12/14 good or verified
 
 ### Inside a conversation
 
-Rank 2 · P0 · 4/11 done · 91% complete · 6/11 good or verified
+Rank 2 · P0 · 5/12 done · 92% complete · 7/12 good or verified
 
 - [ ] **R028 · P0 · #1 · 95% · Looks good** — Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.
   - The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones.
@@ -132,20 +132,22 @@ Rank 2 · P0 · 4/11 done · 91% complete · 6/11 good or verified
   - A WhatsApp thread can show a 90-second, local suggestion with a close control. Optional Android photo permission enables real thumbnails. Without permission, Android 14+ screenshot callbacks offer a photo picker. Synthetic tests covered a one-use handle, cancellation, expiry, chat changes, stable line geometry, draft captions and zero automatic sends. Confirm screenshot names, OEM callbacks and full-resolution file handoff on physical devices. Both text directions passed alignment checks for the dismiss control and its icon.
 - [ ] **R029 · P1 · #3 · 89% · Needs testing** — Open call details from a call event. Open the contact page from the name, and preview a photo from the avatar.
   - Name opens details. The later photo request supersedes the earlier header avatar behavior. Preserves call detail navigation. Test the physical tap targets.
-- [ ] **R030 · P2 · #11 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
+- [ ] **R030 · P2 · #12 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
   - Profiles expose identity, search, sharing and shared content. Contact-specific notifications and group metadata are incomplete.
 - [x] **R031 · P1 · #4 · 100% · Needs testing** — Mirror input order, buttons and directional icons in RTL. Allow LTR or RTL in settings. Preserve mixed-script message content.
   - Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices.
 - [ ] **R032 · P1 · #5 · 64% · Needs testing** — Reference details for contact pages include business hours, category, website, shared media counts and previews, storage, starred messages, chat lock, restrictions, disappearing messages, language and translation, common groups, add to list, block and report. Show only genuine available capabilities and verified security claims.
   - Profile enters from above. Added shared content by type, scoped search, jump to date, pin, mute, favorite and group actions. Business, moderation, retention and privacy features still need backing services.
-- [x] **R332 · P1 · #8 · 100% · Looks good** — Place the timestamp, platform and receipt beside short messages when space permits in either direction.
-  - Plain captions and their stamps wrap as independent items. Longer text retains a separate footer.
+- [x] **R332 · P1 · #8 · 100% · Verified** — Place the timestamp, platform and receipt beside short messages when space permits in either direction.
+  - Short text with sender names or reactions keeps its stamp inline in both directions. Long, quoted, media and multiline content keeps its fallback layout.
 - [ ] **R333 · P1 · #6 · 95% · Needs testing** — Render sent-together photos and videos as one album. Support horizontal or stacked pairs, four orientations for three, a four-cell grid and an overflow count with access to every item.
   - Both directions tested for captions and reactions inside the grid. Covered controls stay inactive until expansion. Geometry covers eight arrangements, sender boundaries, jumps and stable rerenders. Quoted replies stay separate. Missing album IDs need a replay.
-- [x] **R334 · P1 · #9 · 100% · Looks good** — Select or swipe a message across its full row. Show six quick reactions, eight more on scroll and a fixed circular plus button.
-  - Touch and panel tests cover both directions and the expanded rail. Album selection highlights one tile and the gutter targets the closest tile on that line.
+- [x] **R334 · P1 · #9 · 100% · Verified** — Select or swipe a message across its full row. Show six quick reactions, eight more on scroll and a fixed circular plus button.
+  - Touch and native bridge tests in both directions exercise side holds, drags from empty row space, normal scrolling and the extra eight reactions. An album gutter targets the nearest tile.
 - [x] **R335 · P1 · #10 · 100% · Verified** — Open a reaction drawer with search, categories, default and frequent emoji and editable saved defaults.
-  - Both directions tested for editing, reset and persistence. Successful reactions are ranked with bounded local counts, including quick taps. Removals and edits do not increment them.
+  - Edit opens a full-height emoji picker with a selected slot. Both directions tested for Back, Escape, Done, reset, persistence and no unintended sends. Selection and the composer draft survive.
+- [x] **R344 · P1 · #11 · 100% · Verified** — Float a dark round double-chevron control above messages to jump to the latest message. Keep the control visible and tappable over native history.
+  - Shared control for chats and paired agents with a padded target, reduced motion and an unread count where available. Packaged checks exercised tap, remote reads, arrival and hide at bottom. Three native panel layouts tested layer order, bounds and scroll position.
 
 ### Text composer and voice notes
 

@@ -317,6 +317,21 @@ async function check(browser,html,width,height,dir){
    h.scrollTop=h.scrollHeight
   });
   await p.waitForFunction(()=>ui('history')?.paint.some(t=>t.value?.includes('message 114')));
+  // An HTML-only jump can be painted under native history and its tap is
+  // swallowed by the last row. Exercise the actual native tap above the IME.
+  await p.evaluate(()=>panelClient.action(ui('history').id,'scroll',125));
+  await p.waitForFunction(()=>ui('returnJump')?.paint.some(x=>x.k==='image'));
+  assert(await p.evaluate(()=>{
+   const history=ui('history'),jump=ui('returnJump'),j=jump.b;
+   return last.layers.indexOf(jump)>last.layers.indexOf(history)&&
+    jump.taps.length===1&&jump.taps[0].label&&j[2]>=47&&j[3]>=47&&
+    j[1]+j[3]<=history.b[1]+history.b[3]+1&&jump.paint.some(x=>x.k==='box')
+  }),'Native jump needs an icon, a full touch target and a layer above the messages');
+  await tap('returnJump');
+  await p.waitForFunction(()=>{
+   const h=document.getElementById('history');
+   return !ui('returnJump')&&h.scrollHeight-h.scrollTop-h.clientHeight<2&&Math.abs(ui('history').top-h.scrollTop)<2
+  });
   const budget=await p.evaluate(async()=>{
    const encoder=new TextEncoder(),key=ui('draft').edit[0].id;
    const cost={bytes:0,full:0,redraws:0};

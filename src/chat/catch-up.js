@@ -1,9 +1,8 @@
 // A thread fetch is never a read. Only a normal open arms this viewport.
 // Search results, profile sheets and old rooms cannot acknowledge a message.
  const catchUp=(()=>{
-  const unread=new Set(),jump=button('',end,'waCatchUp');
-  const count=node('bdi','waPending');
-  jump.append(count,node('span','waDown','↓'));jump.hidden=true;
+  const unread=new Set(),control=latestButton(stream,draft),jump=control.jump;
+  jump.id='jumpLatest';
   by('composeArea').append(jump);
   const incoming=p=>!p.mine&&!['deleted','notice'].includes(p.kind);
   const label=n=>stage.dir==='ltr'?(n===1?'1 unread message':n+' unread messages'):(n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו');
@@ -103,22 +102,12 @@
      if(unread.size===owner.unread)break
     }
    }
-   const n=unread.size,hidden=gap<36||(!n&&gap<Math.min(stream.clientHeight*.6,210));
-   if(jump.hidden!==hidden)jump.hidden=hidden;
-   if(hidden)return;
-   const text=n?String(n):'';
-   if(count.textContent!==text)count.textContent=text;
-   count.hidden=!n;
-   jump.setAttribute('aria-label',n?label(n):stage.dir==='ltr'?'Jump to latest':'להודעות האחרונות')
+   control.update(gap,unread.size,unread.size?label(unread.size):'')
   }
   function schedule(){if(owner&&!frame)frame=requestAnimationFrame(update)}
-  function end(){
-   if(active===owner&&!active.historical){
-    stream.scrollTo({top:stream.scrollHeight,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
-   }
-  }
   function open(t,n){
    reset();owner=t;
+   if(!t?.wa){schedule();return}
    const covers=[chatInfo,viewer,menu,by('waUpload'),by('clockAlert'),by('gcLayer'),by('floatLayer')].filter(Boolean);
    reading={account:attempt,covers};
    for(const el of [glass,stage,by('room'),...covers])

@@ -80,6 +80,7 @@ async function check(browser,dir,width,height){
   });
   await page.reload();await select();assert.deepEqual(await row(),defaults);
   await act('cancel').tap();
+  await q('#draft').fill('Keep this draft');
   const last=q('#history .post .bubble').last();
   await last.dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
   const rail=q('.reactionRail'),plus=q('.reactionPlus');
@@ -88,10 +89,29 @@ async function check(browser,dir,width,height){
   assert(await rail.evaluate(e=>{e.scrollTo({left:getComputedStyle(e).direction==='rtl'?-900:900,behavior:'instant'});return Math.abs(e.scrollLeft)>30}));
   assert.equal((await plus.boundingBox()).x,x);
   await plus.tap();await q('#emojis[data-reaction-drawer]').waitFor();
-  await q('.reactionHeading button').tap();await q('.reactionSlots button').nth(3).tap();
+  const panel=q('#emojis'),edit=q('.reactionHeading .reactionEdit'),goBack=q('.reactionHeading .reactionBack');
+  const openHeight=(await panel.boundingBox()).height;
+  const initialDefaults=await saved();
+  const drawerRestored=async()=>assert(Math.abs((await panel.boundingBox()).height-openHeight)<1);
+  await q('.reactionHeading button').tap();
+  assert(await panel.evaluate(el=>{
+   const box=node=>node.getBoundingClientRect(),room=box(document.getElementById('room')),sheet=box(el);
+   const header=box(el.querySelector('.reactionHeading')),slots=box(el.querySelector('.reactionSlots'));
+   const field=box(el.querySelector('#emojiSearch')),tabs=box(el.querySelector('#emojiTabs'));
+   return Math.abs(room.top-sheet.top)<1&&Math.abs(room.bottom-sheet.bottom)<1&&
+    header.bottom<=slots.top+1&&slots.bottom<=field.top+1&&field.bottom<tabs.top&&tabs.bottom<=sheet.bottom
+  }),'Edit should fill the room with a heading, presets, search and bottom tabs');
+  assert.equal(await q('.reactionSlots [aria-pressed=true]').textContent(),'👍');
+  await goBack.tap();
+  await drawerRestored();
+  assert.deepEqual(await saved(),initialDefaults);
+  await edit.tap();await q('.reactionSlots button').nth(3).tap();
   await q('#emojiSearch').fill('✨');await q('#emojiGrid [data-glyph="✨"]').tap();
   assert.equal((await saved()).presets[3],'✨');
-  await q('.reactionHeading button').tap();await q('.reactionSlots button').nth(3).tap();
+  await page.keyboard.press('Escape');assert.equal(await q('#emojiSearch').inputValue(),'');
+  await page.keyboard.press('Escape');await drawerRestored();
+  assert.equal(await q('#draft').inputValue(),'Keep this draft');assert.equal(await picked.count(),1);
+  await edit.tap();await edit.tap();await q('.reactionSlots button').nth(3).tap();
   await q('#history .post .waReactions').last().waitFor();
   // A preset edit is not a use, and a removal must not increment the count.
   const react=async i=>{

@@ -23,7 +23,12 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      r.op==='list'?{chats:[{...first,receipt}]}:
      r.op==='thread'?{messages:[{...out,receipt},
       {...out,id:'2',mine:false,incomingPlayed:statusCode===5,at:at-1500},
-      {...out,id:'3',mine:false,fileAudio:true,at:at-2500}]}:{};
+      {...out,id:'3',mine:false,fileAudio:true,at:at-2500},
+      ...['group','reacted','both','long','break'].map((key,i)=>({
+       id:key,kind:'text',text:i===3?'A longer message that cannot fit inside a single chat line.':i===4?'Line 1\nLine 2':'עוד פעם',mine:false,
+       sender:i===0||i===2?'Sample group member':'',at:at-3500-i*1000,
+       reactions:i===1||i===2?[{emoji:'❤️',count:1}]:[]
+      }))]}:{};
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
    }}
   });
@@ -33,6 +38,22 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#chatRows .waReceipt[data-status="2"]').click();
   await check(2);
   assert.equal(await p.locator('#history .waReceipt').count(),1);
+  // A sender heading and a reaction badge belong on separate lines.
+  // Neither forces the time below a short text.
+  for(const dir of ['ltr','rtl']){
+   const result=await p.evaluate(dir=>{
+    document.querySelector('#stage').dir=dir;
+    return ['group','reacted','both','long','break'].map(id=>{
+     const bubble=document.querySelector('[data-wa-id="'+id+'"] .bubble');
+     const box=q=>bubble.querySelector(q)?.getBoundingClientRect();
+     const text=box('.caption'),time=box('.stamp'),sender=box('.waSender'),reaction=box('.waReactions');
+     const inline=time.top<text.bottom&&(dir==='rtl'?time.right<=text.left:time.left>=text.right);
+     return (!sender||sender.bottom<=text.top+1)&&(!reaction||reaction.top>=Math.max(text.bottom,time.bottom)-1)&&
+      (id==='long'||id==='break'?time.top>=text.bottom-1:inline)&&bubble.scrollWidth<=bubble.clientWidth+1
+    })
+   },dir);
+   assert.deepEqual(result,[true,true,true,true,true],dir+' stamp layout for groups, reactions and long messages')
+  }
   const mic=p.locator('#history .waPlayedMic'),tick=p.locator('#history .waReceipt');
   const color=el=>el.evaluate(n=>getComputedStyle(n).color);
   assert.equal(await mic.count(),2);

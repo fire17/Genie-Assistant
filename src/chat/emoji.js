@@ -44,18 +44,30 @@ window.genieEmoji=(()=>{
   }
   save()
  }
+ function editDefaults(index){
+  editingSlot=index;drawDefaults();select(0);
+  defaults.querySelector(index<0?'.reactionEdit':'[aria-pressed=true]')?.focus({preventScroll:true})
+ }
  function drawDefaults(){
   const heading=node('div','reactionHeading'),slots=node('div','reactionSlots');
-  const toggle=btn(editingSlot<0?l('Edit','עריכה'):l('Done','סיום'),'',()=>{
-   editingSlot=editingSlot<0?0:-1;drawDefaults();select(0)
-  });
-  heading.append(node('strong','',l('Default reactions','תגובות ברירת מחדל')),toggle);
+  const editing=editingSlot>=0,title=l('Default reactions','תגובות ברירת מחדל');
+  label(panel,editing?title:l('Choose a reaction','בחירת תגובה'));
+  if(editing){
+   const back=btn('','reactionBack',()=>editDefaults(-1));
+   back.innerHTML=graphic('arrow');label(back,l('Back to reactions','חזרה לתגובות'));
+   heading.append(back)
+  }
+  const toggle=btn(editing?l('Done','סיום'):l('Edit','עריכה'),'reactionEdit',()=>editDefaults(editing?-1:0));
+  heading.append(node('strong','',title),toggle);
   for(const [i,char] of quick().entries()){
    const b=btn(char,'emojiGlyph',()=>{
     if(editingSlot<0)pick(char);
-    else{editingSlot=i;drawDefaults()}
+    else{editingSlot=i;drawDefaults();defaults.querySelector('[aria-pressed=true]').focus({preventScroll:true})}
    });
-   if(editingSlot>=0)b.setAttribute('aria-pressed',i===editingSlot);
+   if(editing){
+    b.setAttribute('aria-pressed',i===editingSlot);
+    label(b,l('Replace shortcut ','החלפת תגובה ')+(i+1)+' · '+char)
+   }
    slots.append(b)
   }
   defaults.replaceChildren(heading,slots);
@@ -281,7 +293,7 @@ window.genieEmoji=(()=>{
   if(window.waChat?.stickers?.close())return true;
   if(!options.hidden)dismissOptions();
   else if(query){input.value=query='';render()}
-  else if(drawer&&editingSlot>=0){editingSlot=-1;drawDefaults();select(0)}
+  else if(drawer&&editingSlot>=0)editDefaults(-1);
   else hide();
   return true
  }
@@ -301,7 +313,7 @@ window.genieEmoji=(()=>{
   drawer=asDrawer;
   if(drawer){
    panel.setAttribute('data-reaction-drawer','');defaults.hidden=handle.hidden=false;
-   input.placeholder=l('Search with text or emoji','חיפוש בטקסט או באימוג׳י');
+   input.placeholder=l('Search with text or emoji','חיפוש בטקסט או באימוג׳י');label(input,input.placeholder);
    drawDefaults()
   }
   select(drawer||recent.length?0:1);syncThread();

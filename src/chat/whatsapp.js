@@ -688,9 +688,9 @@ window.waChat=(()=>{
   if(!live)return;
   filterChanged();populateContacts();
   if(!rows.length&&!query&&!search.value&&mode==='inbox'&&chatKind!=='agents'){
-   const status=node('div','waSync',glass.dataset.wa==='online'?'WhatsApp · ממתינים לסנכרון השיחות':'WhatsApp · מתחברים מחדש…');chatRows.prepend(status)
+   const status=node('div','waSync',glass.dataset.wa==='online'?inboxLabel('WhatsApp · ממתינים לסנכרון השיחות','WhatsApp · Waiting for chats to sync'):inboxLabel('WhatsApp · מתחברים מחדש…','WhatsApp · Reconnecting…'));chatRows.prepend(status)
   }
-  if(more&&chatKind!=='agents')chatRows.append(button('שיחות נוספות',()=>refresh(true),'waLoad'))
+  if(more&&chatKind!=='agents')chatRows.append(button(inboxLabel('שיחות נוספות','More chats'),()=>refresh(true),'waLoad'))
  }
  // A separate epoch advances only for a committed deletion or restriction.
  // Recheck identifiers in the loaded history, never download its media again.
@@ -908,6 +908,7 @@ window.waChat=(()=>{
  }
  function bind(t){
   dates.reset(t);catchUp.reset();
+  if(t&&!t.wa)catchUp.open(t,0);
   chatActivity.bind(t);tagging.bind(t);
   quotes.reset();
   window.waPlayback.stop();
@@ -1635,13 +1636,13 @@ window.waChat=(()=>{
  function menuItems(){
   if(!host&&!preview&&window.GenieHost)return [];
   if(!live)return [['waPhone','Continue with WhatsApp',()=>{enabled=true;intro()}]];
-  const alerts=host?.alertsEnabled?[['waAlert',host.alertsEnabled()?'כיבוי התראות ברקע':'הפעלת התראות ברקע',async()=>{
+  const alerts=host?.alertsEnabled?[['waAlert',host.alertsEnabled()?inboxLabel('כיבוי התראות ברקע','Turn off background notifications'):inboxLabel('הפעלת התראות ברקע','Turn on background notifications'),async()=>{
    const result=await ask('alertSettings');
    if(result.error==='cancelled')return;
-   notice(result.error?'יש לאשר התראות עבור ג׳יני בהגדרות Android':host.alertsEnabled()?'התראות Genie Chat פעילות':'ההתראות כובו')
+   notice(result.error?inboxLabel('יש לאשר התראות עבור ג׳יני בהגדרות Android','Allow Genie notifications in Android settings'):host.alertsEnabled()?inboxLabel('התראות Genie Chat פעילות','Genie Chat notifications are on'):inboxLabel('ההתראות כובו','Notifications are off'))
   }]]:[];
   if(host?.notificationOptions&&host.alertsEnabled())alerts.unshift(['waAlert',stage.dir==='ltr'?'Notification style and sounds':'סגנון וצלילי התראות',()=>host.notificationOptions(stage.dir==='ltr')]);
-  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['waChannels',stage.dir==='ltr'?'Channels':'ערוצים',openChannels],['people','קבוצה חדשה',openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
+  return [['search',inboxLabel('חיפוש בכל ההודעות','Search all messages'),()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['waChannels',stage.dir==='ltr'?'Channels':'ערוצים',openChannels],['people',inboxLabel('קבוצה חדשה','New group'),openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone',inboxLabel('חיבור מחדש','Reconnect'),()=>ask('retry')]]:[]),['waPhone',inboxLabel('ניתוק WhatsApp','Disconnect WhatsApp'),logout]]
  }
  function back(){
   if(!screen)return false;

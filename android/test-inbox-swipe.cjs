@@ -64,7 +64,24 @@ async function checkPicker(page,native,dir){
  assert.equal(await list.textContent(),'Family');
  await list.tap();assert.equal(await page.locator('#chatRows .contact').count(),1);
  await list.tap();await page.locator('.listHeader button').last().tap();
- assert.equal(await list.count(),0)
+ assert.equal(await list.count(),0);
+ const label=(he,en)=>dir==='ltr'?en:he;
+ const search=page.locator('#searchBox'),compose=page.locator('#compose'),title=page.locator('#boxTitle');
+ assert.equal(await search.getAttribute('placeholder'),label('חיפוש בשיחות עם אנשים','Search'));
+ assert.equal(await compose.getAttribute('aria-label'),label('שיחה חדשה','New chat'));
+ const yesterday=page.locator('#chatRows .contact').filter({hasText:'Example 13'}).locator('time');
+ assert.equal(await yesterday.textContent(),label('אתמול','Yesterday'));
+ await page.locator('#inboxMore').tap();
+ await menu.getByText(label('חיפוש בכל ההודעות','Search all messages'),{exact:true}).waitFor();
+ await menu.getByText(label('ארכיון','Archive'),{exact:true}).tap();
+ assert.equal(await title.textContent(),label('ארכיון','Archive'));
+ await page.locator('#chatRows .empty').getByText(label('הארכיון ריק','Archive is empty')).waitFor();
+ await page.locator('#exitChat').tap();await compose.tap();
+ assert.equal(await title.textContent(),label('שיחה חדשה','New chat'));
+ await page.locator('.waStart').getByText(label('הודעות לעצמי','Message yourself'),{exact:true}).waitFor();
+ await page.locator('.waStart').getByText(label('קבוצה חדשה','New group'),{exact:true}).waitFor();
+ await page.locator('#exitChat').tap();
+ assert.equal(await title.textContent(),label('ג׳יני','Genie'))
 }
 async function check(browser,html,native,dir){
  const page=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
@@ -93,12 +110,14 @@ async function check(browser,html,native,dir){
   });
   const now=Date.now();window.changes=[];window.fail=false;
   const people=Array.from({length:14},(_,i)=>({jid:'test'+i+'@s.whatsapp.net',name:'Example '+i,text:'Fixture',at:now-i*1000,unread:i?0:6}));
+  people.at(-1).at=new Date(now).setHours(-12,0,0,0);
   window.GenieWhatsApp={request(id,raw){
    const req=JSON.parse(raw);operations.push(req.op);
    let result={};
    switch(req.op){
     case 'state':result={phase:'online',linked:true,rev:1};break;
     case 'list':result.chats=people;break;
+    case 'addressBook':result={self:'self@s.whatsapp.net',contacts:[]};break;
     case 'archive':case 'seen':{
      changes.push(req);
      if(fail){result.error='offline';break}
@@ -216,7 +235,7 @@ async function check(browser,html,native,dir){
   await page.evaluate(()=>window.fail=true);await reveal(archive);await action.tap();
   await page.locator('#notice').waitFor();assert.equal(await first.locator('strong').textContent(),'Example 0');
   assert(await undo.isHidden());
-  assert.deepEqual(await page.evaluate(()=>operations.filter(op=>!['avatar','state','list','archive','seen'].includes(op))),[]);
+  assert.deepEqual(await page.evaluate(()=>operations.filter(op=>!['avatar','state','list','archive','seen','addressBook'].includes(op))),[]);
   assert.deepEqual(errors,[]);
   console.log('Inbox picker persistence, swipe reveal, guarded read, archive, undo, cancellation and offline errors passed',native?'native':'touch',dir)
  }finally{await page.close()}

@@ -136,6 +136,17 @@ async function run(browser,dir){
  assert.equal(await q(message).getAttribute('data-status'),'delivered');
  await confirm('text','read',label('נקרא','Read'));
  assert(await q('.gcStream').evaluate(e=>e.scrollWidth===e.clientWidth));
+ await q('.gcStream').evaluate(el=>{
+  const filler=document.createElement('div');filler.id='olderPosts';filler.style.minHeight='1600px';
+  el.prepend(filler);el.scrollTop=0
+ });
+ await q('#agentPanel .waCatchUp .waDown svg').waitFor();
+ await tap('#agentPanel .waCatchUp');
+ await p.waitForFunction(()=>{
+  const s=document.querySelector('.gcStream');
+  return document.querySelector('#agentPanel .waCatchUp')?.hidden&&s.scrollHeight-s.scrollTop-s.clientHeight<2
+ });
+ await q('#olderPosts').evaluate(el=>el.remove());
  await q('.gcEdit input').setInputFiles({name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('sample')});
  await q('.gcFile .gcSend:enabled').waitFor();
  await p.evaluate(()=>window.drop());await q('.gcFile .gcSend:disabled').waitFor();

@@ -48,6 +48,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await line.waitFor();
   assert.equal(await line.evaluate(el=>el.nextElementSibling.dataset.waId),'item23');
   await jump.waitFor();
+  await jump.tap({trial:true}); // Wait for the room slide to finish before measuring hit targets.
+  assert.equal(await jump.locator('.waDown svg').count(),1,'Use the double chevron instead of a text arrow');
+  assert(await jump.evaluate(el=>{
+   const rect=el.getBoundingClientRect(),glyph=el.querySelector('svg').getBoundingClientRect();
+   const dx=Math.abs(glyph.left+glyph.width/2-rect.left-rect.width/2);
+   return dx<1&&rect.width>=47&&rect.height>=47&&el.contains(document.elementFromPoint(glyph.x+glyph.width/2,glyph.y+glyph.height/2))
+  }),'Latest must be centered and tappable');
   await p.waitForFunction(()=>requests.some(r=>r.op==='readThrough'));
   const first=(await reads())[0];
   assert.equal(first.jid,'111@s.whatsapp.net');

@@ -264,9 +264,9 @@
               "id": "R316",
               "request": "Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.",
               "progress": 100,
-              "quality": "good",
+              "quality": "verified",
               "priority": 1,
-              "note": "The packaged navigation test checks the main title, New Chat, the return path and both directions. The heading receives focus on return without opening the keyboard."
+              "note": "Touch and native-panel inbox checks in both directions cover title, back navigation, search, filters, archive, empty state and new chat. Root has no Back button."
             },
             {
               "id": "R317",
@@ -406,9 +406,9 @@
               "id": "R332",
               "request": "Place the timestamp, platform and receipt beside short messages when space permits in either direction.",
               "progress": 100,
-              "quality": "good",
+              "quality": "verified",
               "priority": 1,
-              "note": "Plain captions and their stamps wrap as independent items. Longer text retains a separate footer."
+              "note": "Short text with sender names or reactions keeps its stamp inline in both directions. Long, quoted, media and multiline content keeps its fallback layout."
             },
             {
               "id": "R333",
@@ -422,9 +422,9 @@
               "id": "R334",
               "request": "Select or swipe a message across its full row. Show six quick reactions, eight more on scroll and a fixed circular plus button.",
               "progress": 100,
-              "quality": "good",
+              "quality": "verified",
               "priority": 1,
-              "note": "Touch and panel tests cover both directions and the expanded rail. Album selection highlights one tile and the gutter targets the closest tile on that line."
+              "note": "Touch and native bridge tests in both directions exercise side holds, drags from empty row space, normal scrolling and the extra eight reactions. An album gutter targets the nearest tile."
             },
             {
               "id": "R335",
@@ -432,7 +432,15 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Both directions tested for editing, reset and persistence. Successful reactions are ranked with bounded local counts, including quick taps. Removals and edits do not increment them."
+              "note": "Edit opens a full-height emoji picker with a selected slot. Both directions tested for Back, Escape, Done, reset, persistence and no unintended sends. Selection and the composer draft survive."
+            },
+            {
+              "id": "R344",
+              "request": "Float a dark round double-chevron control above messages to jump to the latest message. Keep the control visible and tappable over native history.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Shared control for chats and paired agents with a padded target, reduced motion and an unread count where available. Packaged checks exercised tap, remote reads, arrival and hide at bottom. Three native panel layouts tested layer order, bounds and scroll position."
             }
           ]
         },

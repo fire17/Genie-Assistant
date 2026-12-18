@@ -371,7 +371,10 @@ function geniePanels(host){
      const history=by('history');
      if(hidden('recentShot')&&history.querySelectorAll('.waPreview .waThumb').length<=16&&!history.querySelector('audio,canvas,.mediaAlbum,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
      if(!hidden('waScrollDate'))layer(by('waScrollDate'),'dateChip',true);
+     // Native history renders above the WebView. Give the latest button
+     // the same overlay and keyboard movement as the reply return target.
      if(!hidden('waQuoteBack'))layer(by('waQuoteBack'),'returnJump',true);
+     else if(!hidden('jumpLatest'))layer(by('jumpLatest'),'returnJump',true);
      if(hidden('voiceNote')){
       // Paint only. Transparent form targets still own raw pointer streams
       // including press / hold / drag on Record. No cloned field or action.

@@ -13,9 +13,10 @@
 #glass .reactionFloat button[aria-pressed=true],#glass .reactionFloat button:active{background:#ffffff26}
 #glass .reactionFloat .reactionPlus{color:#10161b;background:#85909a;flex:0 0 34px;height:34px;position:relative}
 #glass .reactionPlus svg{width:24px;height:24px;stroke-width:2.3}
-#glass #emojis[data-reaction-drawer]{height:min(415px,47vh);border-radius:14px 14px 0 0;background:#141c26}
-#glass #emojis[data-reaction-drawer]:is([data-tall],[data-edit-defaults]){height:min(610px,65vh)}
-#glass.typing #emojis[data-reaction-drawer]{height:clamp(240px,calc(var(--view-height,900px) - var(--keyboard,0px) - 230px),365px)}
+#glass #composeArea:has(>#emojis[data-reaction-drawer]){--drawer-size:min(415px,47vh)}
+#glass #composeArea:has(>#emojis[data-reaction-drawer][data-tall]){--drawer-size:min(610px,65vh)}
+#glass.typing #composeArea:has(>#emojis[data-reaction-drawer]){--drawer-size:clamp(240px,calc(var(--view-height,900px) - var(--keyboard,0px) - 230px),365px)}
+#glass #emojis[data-reaction-drawer]{height:var(--drawer-size);border-radius:14px 14px 0 0;background:#141c26}
 #emojis[data-reaction-drawer] #emojiTabs{order:4;border-top:1px solid #ffffff18;border-bottom:none}
 #emojis[data-reaction-drawer] #emojiFooter{order:1}
 #emojis[data-reaction-drawer] #emojiGrid{order:3}
@@ -27,6 +28,29 @@
 #glass #emojis .reactionHeading button{height:33px;padding:0 7px;font-weight:700;color:var(--ice)}
 .reactionSlots{display:flex;gap:3px;padding:0 8px 5px}
 #glass #emojis .reactionSlots button{width:44px;height:44px;border-radius:24px}
-#glass #emojis[data-edit-defaults] .reactionSlots{justify-content:center;background:#ffffff08;border-radius:32px;margin:0 8px;padding:5px}
 #glass #emojis .reactionSlots [aria-pressed=true]{background:#ffffff25}
 #emojis[data-reaction-drawer]:has(#emojiSearch:not(:placeholder-shown)):not([data-edit-defaults]) .reactionDefaults{display:none}
+/* Edit occupies the safe room above the IME. Reserve the old drawer footprint
+   underneath so Back restores the same selected message and scroll position. */
+#glass #composeArea:has(>#emojis[data-edit-defaults]){position:static}
+#glass #composeArea:has(>#emojis[data-edit-defaults])::after{content:'';display:block;height:var(--drawer-size);margin-top:9px}
+#glass #room:has(#emojis[data-edit-defaults])>:not(#composeArea),
+#glass #composeArea:has(>#emojis[data-edit-defaults])>:not(#emojis),
+#stage.in-chat:has(#emojis[data-edit-defaults]) :is(#stripe,#voiceStrip){visibility:hidden}
+#glass #room #emojis[data-edit-defaults]{
+ position:absolute;inset:0;z-index:15;height:auto;margin:0;border-radius:0;padding:var(--content-top,44px) 0 var(--safeBase,31px)
+}
+#glass #emojis[data-edit-defaults] :is(.reactionGrip,#emojiErase,#emojiFavorite){display:none}
+#emojis[data-edit-defaults] .reactionDefaults{order:0;background:#0c131c}
+#emojis[data-edit-defaults] .reactionHeading{height:54px;padding:0 8px;gap:7px;font-size:21px;color:#f6fbff;border-bottom:1px solid #ffffff16}
+#emojis[data-edit-defaults] .reactionHeading strong{flex:1;font-weight:500}
+#glass #emojis[data-edit-defaults] .reactionHeading button{height:44px;font-size:15px}
+#glass #emojis[data-edit-defaults] .reactionBack{width:44px;color:inherit}
+#stage[dir=rtl] .reactionBack svg{scale:-1 1}
+#glass #emojis[data-edit-defaults] .reactionSlots{justify-content:center;background:#ffffff08;border-radius:32px;margin:14px 24px;padding:6px}
+#glass #emojis[data-edit-defaults] .reactionSlots button{font-size:29px;border-radius:50%}
+#glass #emojis[data-edit-defaults] #emojiFooter{height:64px;padding:0 12px}
+#glass #emojis[data-edit-defaults] #emojiLookup{height:46px;border-radius:26px;background:#060b10}
+#glass #emojis[data-edit-defaults] #emojiLookup svg{color:white;width:21px;height:21px}
+#glass #emojis[data-edit-defaults] #emojiSearch{font-size:17px}
+#glass #emojis[data-edit-defaults] #emojiTabs{height:49px;background:#141c26}

@@ -1,5 +1,15 @@
-#glass .waCatchUp{position:absolute;inset-inline-end:14px;bottom:calc(100% + 11px);display:grid;place-items:center;background:linear-gradient(135deg,#9ff9f4,#cbcfff 75%,#ffddcb);color:#122343;box-shadow:0 4px 20px #01061862;border-radius:50%;width:43px;height:43px;font-size:23px;line-height:1;z-index:3}
-#glass .waPending{position:absolute;top:-8px;inset-inline-start:-4px;border-radius:16px;min-width:23px;line-height:20px;padding-inline:5px;background:#182446;color:#cefff9;border:1px solid #a0fff2aa;font-size:13px;font-weight:700}
+/* The circular face sits inside a 48-unit tap target. Android clips the
+   native layer to the button bounds, so the badge must stay inside too. */
+#glass .waCatchUp{position:absolute;inset-inline-end:5px;bottom:calc(100% + 2px);z-index:3;display:flex;justify-content:center;align-items:flex-end;width:48px;height:53px;box-sizing:border-box;padding:0 0 4px;border:0;border-radius:24px;background:none;touch-action:manipulation}
+#glass .waCatchUp .waDown{display:grid;place-items:center;border-radius:50%;width:34px;height:34px;color:#b5c0c5;background:#263439;box-shadow:0 2px 6px #050f2273;pointer-events:none}
+#glass .waDown svg{display:block;width:22px;height:22px;stroke-width:2.8}
+#glass .waCatchUp:active .waDown{background:#3b4d54}
+#glass .waPending{position:absolute;top:0;min-width:20px;line-height:20px;white-space:nowrap;padding-inline:5px;background:#9ffff0;color:#152538;border-radius:12px;font-size:12px;font-weight:700;direction:ltr;pointer-events:none}
 #glass .waCatchUp[hidden],#glass .waPending[hidden],#glass[data-picking] .waCatchUp,#room[data-recording] .waCatchUp,#composeArea:has(#waQuoteBack:not([hidden]),.selUndo:not([hidden])) .waCatchUp{display:none}
+#glass #composeArea:has(#recentShot:not([hidden])) .waCatchUp{bottom:calc(100% + 44px)}
 #glass #history .day.waUnread{margin-block:14px;background:#162343d6;border:1px solid #8cfbeb4f;color:#b1fff2;font-weight:600}
-@media(prefers-reduced-motion:no-preference){.waCatchUp{animation:selIn .15s ease-out}}
+#agentPanel .gcRule{position:relative}
+@media(prefers-reduced-motion:no-preference){
+ #glass .waCatchUp:not([data-platform-paint]){animation:jumpIn .14s ease-out}
+ @keyframes jumpIn{from{opacity:0}}
+}

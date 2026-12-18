@@ -193,17 +193,23 @@ async function check(browser,html,native,dir){
   }
   // The empty space beside a message supports hold and swipe, without
   // turning an ordinary tap into a click on its contents.
-  if(native){
+  async function inGutter(action){
    await page.waitForFunction(()=>!!layer('history'));
-   await page.evaluate(selector=>{
+   await page.evaluate(([selector,action])=>{
     const l=layer('history'),card=hit('history',selector);
     const gutter=l.taps.find(t=>t.bubble===card.id&&t.b[0]===0&&t.b[2]===l.b[2]&&t.hold);
     if(!gutter)throw Error('Missing full-width gesture target');
-    panelClient.action(gutter.id,'hold',0)
-   },bubble);
-  }else{
+    panelClient.action(gutter.id,action,0)
+   },[bubble,action])
+  }
+  const gutterPoint=async()=>{
    const b=await page.locator(bubble).boundingBox();
-   await touch('touchStart',{x:b.x>40?20:365,y:b.y+b.height/2});
+   return {x:b.x>40?20:365,y:b.y+b.height/2}
+  };
+  if(native){
+   await inGutter('hold')
+  }else{
+   await touch('touchStart',await gutterPoint())
   }
   await page.locator('.reactionFloat').waitFor();
   if(!native)await touch('touchEnd');
@@ -216,7 +222,7 @@ async function check(browser,html,native,dir){
     const text=hit('history',bubble),video=hit('history','[data-wa-id=clip] .bubble');
     return text.bubble===text.id&&hit('history',media).bubble===video.id
    },[bubble,media]),'Native gesture follows the enclosing message, even on a media button');
-   await nativeAction('history',bubble,'quote')
+   await inGutter('quote')
   }
   else{
    const p=await center(bubble);
@@ -231,10 +237,11 @@ async function check(browser,html,native,dir){
    await touch('touchCancel');
    assert(await page.locator('#quoteBox').isHidden());
    await page.waitForFunction(selector=>!document.querySelector(selector).getAnimations().length,bubble);
-   await touch('touchStart',p);
-   for(const x of [18,39,60,74])await touch('touchMove',{x:p.x-x,y:p.y});
+   const from=await gutterPoint(),sign=from.x<195?1:-1;
+   await touch('touchStart',from);
+   for(const x of [18,39,60,74])await touch('touchMove',{x:from.x+sign*x,y:from.y});
    await page.locator('.quoteCue.ready').waitFor();
-   await moved(62,70); // Past the threshold, overdrag has resistance.
+   await moved(sign===1?-70:62,sign===1?-62:70); // Past the threshold, overdrag has resistance.
    await touch('touchEnd')
   }
   await page.locator('#quoteBox').waitFor();
