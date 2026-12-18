@@ -514,7 +514,7 @@
               "request": "Return immediately to Genie Chat after the user approves in WhatsApp.",
               "progress": 90,
               "quality": "test",
-              "note": "Build 118 needed a manual return after approval. Check for real activity resume and offer a private one-tap notification on silent or explicit denial when notifications are allowed. Lifecycle tests cover cancellation, locked screens and stale callbacks. Retest on hardware.",
+              "note": "Build 118 needed a manual return after approval. Shipped in 119 and 120, Genie checks for an actual resume and offers a private notification if Android blocks the return and notifications are allowed. Lifecycle tests cover cancellation, locked screens and stale callbacks. Retest on hardware.",
               "priority": 0
             },
             {
@@ -1339,23 +1339,23 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Message sources now meets the dock without exposing the conversation underneath it. The Android packaged-view test measured the edge with 0, 24 and 48 px navigation insets."
+              "note": "Delivered in builds 119 and 120. Message sources now meets the dock without exposing the conversation underneath it. The Android packaged-view test measured the edge with 0, 24 and 48 px navigation insets."
             },
             {
               "id": "R302",
               "request": "Recognize friends using Genie in existing private WhatsApp chats and let both sides agree to a direct connection.",
-              "progress": 85,
-              "quality": "test",
+              "progress": 88,
+              "quality": "good",
               "priority": 0,
-              "note": "Genie Direct in the conversation menu and contact profile uses a seven-day invitation and explicit acceptance in the same private WhatsApp conversation. Checks cover a phone address and a private WhatsApp ID, cancellation, altered invitations and blocked replay. No automatic directory or address book upload. Verify with two installations."
+              "note": "Build 120 recognizes friends through a seven-day invitation and explicit acceptance in a private WhatsApp conversation. A Genie badge identifies connected friends. Two packaged chat views with simulated WhatsApp tested phone and private ID matching, cancellation and altered invitations. There is no address book upload or automatic directory. Verify with two physical installations."
             },
             {
               "id": "R303",
               "request": "Deliver direct Genie messages between friends over P2P in the same contact timeline, with an acknowledgement from the recipient device.",
-              "progress": 82,
-              "quality": "test",
+              "progress": 89,
+              "quality": "good",
               "priority": 0,
-              "note": "Native Android Iroh text with acknowledgements after SQLite commit. Two real loopback endpoints passed duplicate, offline failure, Unicode, rollback and revocation tests. Two isolated app pages with simulated transports passed a lost receipt retry and single thread. Still need physical network testing. No offline queue or media transfer yet."
+              "note": "Build 120 uses Iroh P2P for online text. Two packaged chat views exchanged a message through separate native processes on one computer with simulated WhatsApp. An acknowledgement is issued after SQLite commits. Retrying after a lost receipt left exactly one copy. Two-way discovery, Unicode, rollback and revocation also passed. Testing across cellular networks is pending. No offline queue or media transfer yet."
             },
             {
               "id": "R304",
@@ -1363,7 +1363,7 @@
               "progress": 94,
               "quality": "good",
               "priority": 1,
-              "note": "WhatsApp remains the initial choice. Choose Genie, WhatsApp or Automatic from the contact or the delivery badge. Browser tests cover retained choice, restart, failed sends and revocation. Dual delivery is deferred. Test on both phones."
+              "note": "Build 120 starts with WhatsApp. Choose Genie, WhatsApp or Automatic from the contact or delivery badge. Tests covered saved choice after reload, retaining the draft on a failed delivery, retry without sending via WhatsApp and revocation. Sending through both channels at once is deferred. Test on both phones."
             }
           ]
         }
