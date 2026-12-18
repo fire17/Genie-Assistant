@@ -313,8 +313,8 @@ Rank 1 · P0 · 6/84 done · 86% complete · 6/83 good or verified
   - The Android picker and shared tray support photo and MP4 review and one confirmed send per item. Browser and picker fixtures covered cancel, errors and uncertain results. Device provider behavior is unverified.
 - [ ] **R262 · P1 · #69 · 86% · Needs testing** — Tag group participants by name with @ while composing a text message or reply.
   - Group membership, displayed names, quoted text and tags are rechecked for a single confirmed send. Synthetic tests covered edits, draft restoration and stale members. Live WhatsApp mentions need device testing.
-- [ ] **R263 · P1 · #70 · 88% · Needs testing** — Tap the scrolling conversation date to jump to the closest synced day and return.
-  - RTL, LTR and local calendar fixtures cover neighboring dates, daylight saving, restricted messages, drafts and returning to the prior position. Check on-device native scrolling.
+- [ ] **R263 · P1 · #70 · 89% · Needs testing** — Tap the scrolling conversation date to jump to the closest synced day and return.
+  - Build 93 could obscure Earlier messages. The date now yields while the loader is visible. Local checks passed for tapping the loader, returning to history, protected content, drafts and RTL and LTR date jumps. Device scrolling still needs verification.
 - [ ] **R264 · P1 · #71 · 84% · Needs testing** — Show sender-provided link previews alongside the original chat link.
   - Only matching visible HTTP or HTTPS links can open after a tap. Use embedded metadata without fetching remote resources. Older messages may lack metadata until synced again.
 

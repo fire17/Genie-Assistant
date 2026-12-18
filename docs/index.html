@@ -17290,6 +17290,10 @@ const dates=(()=>{
  function show(){
   frame=0;
   if(!eligible()||stream.scrollHeight-stream.clientHeight-stream.scrollTop<8||stream.clientHeight<100)return hide();
+  // The pagination control occupies this same space at the head of the
+  // list. Yield until it has fully scrolled out, including during momentum.
+  const first=stream.firstElementChild;
+  if(first?.classList.contains('waLoad')&&first.getBoundingClientRect().bottom>stream.getBoundingClientRect().top)return hide();
   const post=stream.children[position()]?.chatPost;
   if(!Number.isFinite(post?.at))return hide();
   const at=day(post.at);

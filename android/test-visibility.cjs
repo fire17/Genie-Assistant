@@ -50,7 +50,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   },ids);
   const text='  unsent\nטיוטה  ';
   await p.locator('#chatRows .contact').first().tap();
-  await p.locator('#history .waLoad').click();
+  const load=p.locator('#history .waLoad');
+  await load.scrollIntoViewIfNeeded();
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  assert.equal(await p.locator('#waScrollDate').isVisible(),false,'load history remains tappable');
+  await load.click();
   await row(3).waitFor();
   await p.locator('#draft').fill(text);
   await row(35).evaluate(el=>el.scrollIntoView({block:'center'}));

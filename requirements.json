@@ -1064,10 +1064,10 @@
             {
               "id": "R263",
               "request": "Tap the scrolling conversation date to jump to the closest synced day and return.",
-              "progress": 88,
+              "progress": 89,
               "quality": "test",
               "priority": 1,
-              "note": "RTL, LTR and local calendar fixtures cover neighboring dates, daylight saving, restricted messages, drafts and returning to the prior position. Check on-device native scrolling."
+              "note": "Build 93 could obscure Earlier messages. The date now yields while the loader is visible. Local checks passed for tapping the loader, returning to history, protected content, drafts and RTL and LTR date jumps. Device scrolling still needs verification."
             },
             {
               "id": "R264",
