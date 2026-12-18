@@ -972,6 +972,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Enter coordinates or paste a pair and label the location. Supported secure desktop hosts allow one manual location fix. No Android GPS permission added. Confirm recipient display and device support. No live tracking."
+            },
+            {
+              "id": "R251",
+              "request": "Zoom, pan and navigate photos and clips in an open conversation.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 2,
+              "note": "The viewer supports pinch, double tap, drag and mirrored photo swipes. Arrow controls and keys open adjacent items only on demand. Hardware gestures, rotation and more video formats need testing."
             }
           ]
         }

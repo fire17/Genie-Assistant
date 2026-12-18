@@ -617,7 +617,7 @@ window.waChat=(()=>{
       const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
       t.posts[index]=p;
       if(['deleted','once','ephemeral','masked','unavailable'].includes(p.kind))quotes.invalidate(t,p.id);
-      if(p.kind==='deleted'&&viewerKey===p.id)viewer.hidden=true;
+      if(viewerKey===p.id&&(p.kind!==previous.kind||p.thumbRev!==previous.thumbRev))viewer.hidden=true;
       if(el)el.replaceWith(addPost(p,document.createDocumentFragment(),true))
      }
     }
@@ -801,9 +801,10 @@ window.waChat=(()=>{
   })
  }
  const viewer=by('picture'),still=viewer.querySelector('img'),blank=still.src;
+ MEDIA_CONTROLS
  function dismissMedia(){
   if(!viewerKey)return;
-  viewerKey=null;
+  viewerKey=null;gallery.reset();
   const video=viewer.querySelector('video');
   if(video){video.pause();video.removeAttribute('src');video.load();video.remove()}
   still.onload=still.onerror=null;still.hidden=false;still.src=blank;
@@ -875,7 +876,7 @@ window.waChat=(()=>{
    }else{
     still.onload=()=>frame(still);still.onerror=fail;still.src=src
    }
-   viewer.hidden=false;
+   viewer.hidden=false;gallery.open(key,video);
    by('closePicture').setAttribute('aria-label','סגירת '+label);
    by('closePicture').focus({preventScroll:true})
   }

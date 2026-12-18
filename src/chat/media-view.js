@@ -1,0 +1,100 @@
+// Viewer controls only traverse this thread's rendered media. Opening the
+// next file reuses the same authorization, progress and recovery as a tap.
+ function viewerControls(){
+  const nav=node('div','waViewNav'),points=new Map();
+  let scale=1,x=0,y=0,start=null,pinch=null,lastTap=null,current=null;
+  const en=()=>stage.dir==='ltr',direction=()=>en()?1:-1;
+  function key(glyph,run){
+   const b=button(glyph,e=>{e.stopPropagation();run()},'waViewKey');
+   nav.append(b);return b
+  }
+  const prev=key('‹',()=>step(-1)),counter=node('bdi','waViewCount');nav.append(counter);
+  const next=key('›',()=>step(1)),zoom=key('+',()=>toggle(0,0));
+  viewer.append(nav);nav.hidden=true;
+  nav.onclick=e=>e.stopPropagation();
+  const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker)')).filter(b=>!b.disabled);
+  function step(by){
+   if(!current||viewer.hidden||glass.dataset.picking)return;
+   const all=items(),index=all.indexOf(current),target=all[index+by];
+   if(index<0||!target)return;
+   viewer.hidden=true;window.waPlayback.closeViewer();dismissMedia();
+   target.scrollIntoView({block:'nearest'});target.click()
+  }
+  function paint(){
+   const bounds=viewer.getBoundingClientRect();
+   const dx=Math.max(0,(still.offsetWidth*scale*(bounds.width/viewer.offsetWidth)-bounds.width)/2);
+   const dy=Math.max(0,(still.offsetHeight*scale*(bounds.height/viewer.offsetHeight)-bounds.height)/2);
+   x=Math.max(-dx,Math.min(x,dx))||0;y=Math.max(-dy,Math.min(y,dy))||0;
+   still.style.transform='translate3d('+(x*viewer.offsetWidth/bounds.width)+'px,'+(y*viewer.offsetHeight/bounds.height)+'px,0) scale('+scale+')';
+   zoom.textContent=scale>1?'−':'+';
+   zoom.setAttribute('aria-label',scale>1?(en()?'Reset zoom':'איפוס תקריב'):(en()?'Zoom in':'הגדלה'))
+  }
+  function toggle(cx,cy){
+   const z=scale>1?1:2.5;x=cx*(1-z);y=cy*(1-z);scale=z;paint()
+  }
+  function pos(e){
+   const r=viewer.getBoundingClientRect();
+   return {x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2}
+  }
+  function pair(){
+   const [a,b]=points.values();
+   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+  }
+  still.addEventListener('dragstart',e=>e.preventDefault());
+  still.addEventListener('click',e=>{if(current)e.stopPropagation()});
+  still.addEventListener('pointerdown',e=>{
+   if(!current||e.button!==0||points.size>=2)return;
+   still.setPointerCapture(e.pointerId);
+   const p=pos(e);points.set(e.pointerId,p);
+   if(points.size===2){
+    pinch={...pair(),tx:x,ty:y,scale};start=lastTap=null
+   }else start={...p,tx:x,ty:y,time:performance.now()}
+  });
+  still.addEventListener('pointermove',e=>{
+   if(!points.has(e.pointerId))return;
+   const p=pos(e);points.set(e.pointerId,p);
+   if(pinch&&points.size===2){
+    const a=pair();scale=Math.min(6,Math.max(1,pinch.scale*a.d/pinch.d));
+    x=a.x-(pinch.x-pinch.tx)*scale/pinch.scale;
+    y=a.y-(pinch.y-pinch.ty)*scale/pinch.scale;paint()
+   }else if(scale>1&&start){x=start.tx+p.x-start.x;y=start.ty+p.y-start.y;paint()}
+  });
+  function end(e){
+   if(!points.delete(e.pointerId))return;
+   const a=start;start=pinch=null;
+   if(!a||e.type!=='pointerup')return;
+   const b=pos(e),dx=b.x-a.x,dy=b.y-a.y,time=performance.now();
+   if(scale===1&&Math.abs(dx)>52&&Math.abs(dx)>1.5*Math.abs(dy))return step(dx<0?direction():-direction());
+   if(scale===1&&dy>75&&dy>1.5*Math.abs(dx)){viewer.hidden=true;return}
+   if(Math.hypot(dx,dy)>10||time-a.time>360)return;
+   if(lastTap&&time-lastTap.time<340&&Math.hypot(lastTap.x-b.x,lastTap.y-b.y)<32){
+    lastTap=null;toggle(b.x,b.y)
+   }else lastTap={...b,time}
+  }
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])still.addEventListener(type,end);
+  viewer.addEventListener('keydown',e=>{
+   if(!current||e.target.closest('video'))return;
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();step(e.key==='ArrowRight'?direction():-direction())
+   }
+  });
+  return {
+   open(button,video){
+    current=button;viewer.classList.add('waViewing');
+    const all=items(),index=all.indexOf(button);
+    nav.hidden=false;nav.dir=stage.dir;zoom.hidden=video;
+    prev.disabled=index<=0;next.disabled=index<0||index+1>=all.length;
+    prev.textContent=en()?'‹':'›';next.textContent=en()?'›':'‹';
+    prev.setAttribute('aria-label',en()?'Previous media':'מדיה קודמת');
+    next.setAttribute('aria-label',en()?'Next media':'מדיה הבאה');
+    prev.hidden=next.hidden=counter.hidden=index<0||all.length<2;
+    counter.textContent=(index+1)+' / '+all.length;
+    if(!video)paint()
+   },
+   reset(){
+    current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();
+    still.style.transform='';nav.hidden=true;viewer.classList.remove('waViewing')
+   }
+  }
+ }
+ const gallery=viewerControls();
