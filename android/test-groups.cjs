@@ -11,7 +11,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
-   const team={jid:'team@g.us',group:true,name:'קבוצת הטיול',at:Date.now()},other={jid:'new@example',name:'אמיר',at:Date.now()};
+   const team={jid:'team@g.us',group:true,name:'קבוצת הטיול',at:Date.now()},other={jid:'new@example',name:'אמיר',at:team.at+1};
    window.copies=[];
    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>copies.push(text)}});
    window.requests=[];window.teamInfo={subject:team.name,topic:'מסלולים ורעיונות לשבת',version:'v1',canAdd:true,admin:true,locked:true,announce:false,members:[
@@ -42,7 +42,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const calls=op=>p.evaluate(op=>requests.filter(r=>r.op===op),op);
   const click=text=>p.locator('#chatInfo').getByText(text,{exact:true}).click();
   const back=()=>p.locator('#chatInfo .infoBack').click();
-  await p.locator('#chatRows .contact').first().click();
+  // A direct chat can be newer even when both fixtures are created in the same tick.
+  await p.locator('#chatRows .contact').filter({hasText:'קבוצת הטיול'}).click();
   await p.locator('#who').click();await p.locator('.waGroupOpen').click();
   const options=p.locator('.gpMembers button.gpMember');
   await options.waitFor();
