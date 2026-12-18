@@ -488,9 +488,9 @@
             {
               "id": "R183",
               "request": "Listen for WhatsApp approval events and open the inbox after confirmation, without depending on push notifications.",
-              "progress": 92,
-              "quality": "test",
-              "note": "Link notifications may never arrive. The native QR flow listens to linked-device events while WhatsApp is on top. Approval and cancellation passed with synthetic events. Verify the actual handoff on a phone.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "On hardware, build 118 received approval while Genie was in the background. It then completed linking and entered the inbox. Tests also exercise cancellation without relying on a notification.",
               "priority": 1
             },
             {
@@ -504,17 +504,17 @@
             {
               "id": "R185",
               "request": "Open the Android QR approval link after preparing the phone code. Keep a separate QR-only option in More and a scannable QR on desktop.",
-              "progress": 94,
-              "quality": "test",
-              "note": "The combined flow holds the QR until the code is ready. The standalone QR and a user-selected fallback after code failure still work independently.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "Build 118 completed the combined flow on hardware in order, preparing and copying a code before the WhatsApp handoff. Packaged tests separately cover the QR-only path and explicit fallback.",
               "priority": 0
             },
             {
               "id": "R186",
               "request": "Return immediately to Genie Chat after the user approves in WhatsApp.",
-              "progress": 88,
-              "quality": "test",
-              "note": "The Android watcher requests the existing chat task on confirmed approval. If foreground switching is blocked, returning manually resumes the same link. Simulated app pause and return passed. A real device handoff remains to test.",
+              "progress": 95,
+              "quality": "good",
+              "note": "Build 118 received approval while in the background, resumed and entered the inbox. The app requests focus on approval. Timing alone cannot distinguish automatic foregrounding from a manual return.",
               "priority": 0
             },
             {
@@ -522,7 +522,7 @@
               "request": "Turn the spinner into a check in place on success, then show the inbox.",
               "progress": 100,
               "quality": "verified",
-              "note": "The packaged page showed a check only after confirmation. Tests compared ring bounds during setup, approval and the check, and verified inbox entry after resuming.",
+              "note": "The packaged page verified stable ring bounds through approval and the check. The build 118 hardware test reached the connected state and then the inbox.",
               "priority": 1
             },
             {
@@ -536,9 +536,9 @@
             {
               "id": "R192",
               "request": "Copy and verify the phone code in the foreground immediately before opening WhatsApp. Keep manual copy available.",
-              "progress": 90,
-              "quality": "test",
-              "note": "Genie checks its own sensitive clip while focused. A blocked copy keeps Genie open for retry. Physical paste still needs testing on the phone.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "Build 118 verified its own sensitive clip before handing off to WhatsApp on hardware. Tests also cover blocked copies and manual retry. On a slow return the copied label can outlast the temporary clip. Use Copy code again if needed.",
               "priority": 0
             },
             {
@@ -568,9 +568,9 @@
             {
               "id": "R196",
               "request": "Keep the loading screen until the phone code arrives, then copy it as the WhatsApp QR flow opens. Allow pasting at the scanner without returning to Genie.",
-              "progress": 90,
-              "quality": "issue",
-              "note": "Build 115 copied a code and opened WhatsApp after a manual retry. The paired phone stayed in touch throughout approval. WhatsApp did not report a successful link. Verify first-try approval after the recovery change.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "An earlier handoff expired without approval. Build 118 completed a first-tap link on hardware with a single request, verified copy, WhatsApp opening, background approval and inbox entry. Only the user controls pasting inside WhatsApp.",
               "priority": 0
             },
             {
@@ -592,18 +592,18 @@
             {
               "id": "R295",
               "request": "Keep the approval session alive after leaving Genie. Identify failure during the final handshake without collecting codes or WhatsApp content.",
-              "progress": 87,
-              "quality": "test",
+              "progress": 94,
+              "quality": "good",
               "priority": 0,
-              "note": "Android temporarily keeps the pairing process active. A real handoff started this service and reported expiry after the full QR window. Go tests cover clearing invalid credentials and retaining later approval. Some failures appear only inside WhatsApp."
+              "note": "Confirmed background approval on a physical phone. The Issues filter now includes background hold and final handshake failures. The temporary hold ends after 145 seconds. Late approval after that point still needs a separate test."
             },
             {
               "id": "R298",
               "request": "Connect to WhatsApp from the first tap. Recover from an interrupted connection before code dispatch without another tap, duplicate codes or a second number prompt.",
-              "progress": 83,
-              "quality": "test",
+              "progress": 96,
+              "quality": "good",
               "priority": 0,
-              "note": "A first request reported expiry within two seconds. The old signal cannot identify the stage of disconnection. Native tests distinguish a failure before the first QR reference from a pending or issued code. Packaged tests cover one automatic reconnect and a visible retry after a second drop. First-tap approval still needs confirmation on hardware."
+              "note": "The interrupted transport change is in build 118. A hardware run completed the first request through approval and the inbox without a retry. Packaged tests cover one pre-dispatch retry and a second interruption. Recheck recovery after an Android process restart."
             },
             {
               "id": "R202",
@@ -2384,10 +2384,10 @@
             {
               "id": "R130",
               "request": "Keep the existing Chat welcome and WhatsApp onboarding first. Make assistant activation and pairing optional in Settings. Preserve Android Home.",
-              "progress": 98,
-              "quality": "good",
+              "progress": 100,
+              "quality": "verified",
               "priority": 0,
-              "note": "Replaces the assistant-first welcome. The packaged phone test starts at Continue with WhatsApp and visits settings and Genie Link without starting account linking. Check the system picker on Android."
+              "note": "Replaces the assistant-first welcome. Android 14 lab 50341109627 opened Continue with WhatsApp, reached assistant setup from the gear and selected the assistant while preserving the default Home app."
             },
             {
               "id": "R131",
@@ -2657,24 +2657,24 @@
               "id": "R170",
               "request": "Open a single Genie Chat app and reuse its Recents task for Chat and assistant setup.",
               "progress": 100,
-              "quality": "good",
-              "note": "The earlier two launcher entries are superseded. Android 14 build 117 reported only GenieChat and opened the existing WhatsApp welcome. The packaged fixture checks cold entry without starting the microphone and a return from the link notification.",
+              "quality": "verified",
+              "note": "The earlier two launcher entries are superseded. Android 14 lab 50341109627 found only GenieChat and reused one task after Home and relaunch. Packaged tests also cover a Genie Link notification and entry without microphone capture.",
               "priority": 1
             },
             {
               "id": "R172",
               "request": "Keep Genie Chat dedicated to messaging. Show both compact and expanded tools in a separate transient assistant window and leave no widgets in chat when switching tasks.",
-              "progress": 98,
-              "quality": "good",
-              "note": "The Chat settings page opens Quick actions and Genie preferences through the existing temporary tool host. Packaged tests verify both routes and draft retention. Recheck window dismissal on Android.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "Android 14 lab 50341109627 opened an independent Quick actions window, left the task and saw Chat alone on return. Packaged checks covered draft retention, settings, a compact alarm and expanded tools.",
               "priority": 0
             },
             {
               "id": "R173",
               "request": "Keep existing Genie Chat pins usable and retire the separate shortcut request and retry menu.",
               "progress": 100,
-              "quality": "good",
-              "note": "The earlier automatic placement prompt is superseded. Old Chat pins target the retained activity. The packaged test checks that the inbox offers no extra pin command. Home screen placement depends on the launcher.",
+              "quality": "verified",
+              "note": "The earlier automatic placement prompt is superseded. Old Chat pins target the retained activity. Android 14 lab 50341109627 found no duplicate shortcut on a clean installation. Upgraded Home screen layouts depend on the launcher.",
               "priority": 1
             },
             {
@@ -2696,10 +2696,10 @@
             {
               "id": "R299",
               "request": "Put the previous Genie controls in Settings → Genie Assistant, reachable before and after linking. Retain Genie Link, Magic line, voice, widgets, background services and Android defaults.",
-              "progress": 98,
-              "quality": "good",
+              "progress": 100,
+              "quality": "verified",
               "priority": 0,
-              "note": "Checked both settings entry points, Genie Link, temporary widgets, starting and stopping voice and Back. Fixed sideways scrolling in the Magic line preview. Tested settings at five sizes including landscape. System assistant checks run separately on Android."
+              "note": "Android 14 lab 50341109627 exercised both settings routes, system assistant selection, both Magic line modes, temporary widgets and Genie Link. Packaged tests cover starting and stopping voice and Back. Fixed sideways scrolling and checked five screen sizes."
             },
             {
               "id": "R300",
@@ -2707,7 +2707,7 @@
               "progress": 98,
               "quality": "good",
               "priority": 0,
-              "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 build 117 opened Chat onboarding with no white band across 13 sampled frames. Sampling can miss a single frame. Confirm on the affected handset."
+              "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset."
             }
           ]
         }

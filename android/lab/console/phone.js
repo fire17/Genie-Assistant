@@ -34,7 +34,7 @@ const events={
  mic:'Microphone issue',connection:'Connection issue',service:'Service issue',auth:'Authorization issue',model:'Model issue',
  configuration:'Configuration issue',unavailable:'Service unavailable',timeout:'Timed out'
 };
-const issues=new Set('script_error link_error link_expired wa_limited wa_rejected wa_timeout wa_unavailable wa_expired wa_copy_fail wa_open_fail crash call_error mic connection service auth model configuration unavailable timeout'.split(' '));
+const issues=new Set('script_error link_error link_expired wa_limited wa_rejected wa_timeout wa_unavailable wa_expired wa_copy_fail wa_open_fail wa_hold_failed wa_finish crash call_error mic connection service auth model configuration unavailable timeout'.split(' '));
 const success=new Set('role_ok link_ok wa_ready wa_linked upgrade'.split(' '));
 const faults={
  mic:'Check Android microphone permission.',auth:'Check the app key or pair again.',pair:'Pair this device again.',

@@ -1,14 +1,17 @@
 import asyncio
+import base64
 import json
+import os
 import struct
 from unittest import TestCase, IsolatedAsyncioTestCase
+from hierarchy import hierarchy
 from wire import identity, public, frame, packet, MAX
 from peer import gesture, Lab
 from link import recommendation, voice
 from report import suggestions
 from launcher import PACKAGE, launcher_components, launch_args, white_band
 from linkcheck import assistant_page
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 class ChatLauncher(TestCase):
     def test_legacy_and_unified_components(self):
@@ -37,6 +40,28 @@ class ChatLauncher(TestCase):
             with patch('linkcheck.choose') as tap,patch('linkcheck.view',side_effect=screens[1:]):
                 self.assertEqual(assistant_page(screens[0]),details)
                 self.assertEqual([c.args[1] for c in tap.call_args_list],route+['Genie Assistant'])
+
+    def test_waits_for_controls_in_animated_settings(self):
+        def row(text,clickable='true'):
+            return {'text':text,'enabled':'true','clickable':clickable,'bounds':'[20,40][100,120]'}
+        title=row('Settings','false')
+        hub=[title,row('Genie AssistantSet up voice and the Magic line')]
+        details=[row('Genie Assistant','false'),row('Magic lineHome only'),row('Genie LinkConnect')]
+        with patch('linkcheck.tap') as tap,patch('linkcheck.time.sleep'),\
+                patch('linkcheck.view',side_effect=[[title],hub,[details[0]],details]):
+            self.assertEqual(assistant_page([row('Settings')]),details)
+            self.assertEqual(tap.call_count,2)
+
+    @patch.dict(os.environ,{'GENIE_GUEST_TEST':'1'})
+    def test_guest_reads_live_app_then_android_picker(self):
+        app=[{'text':'Settings','package':PACKAGE},{'text':'Genie Assistant','package':PACKAGE}]
+        payload=base64.b64encode(json.dumps(app).encode()).decode()
+        shell=Mock(return_value='INSTRUMENTATION_RESULT: layout='+payload+'\nINSTRUMENTATION_CODE: 0')
+        self.assertEqual(hierarchy(shell,'picker.xml'),app)
+        shell.assert_called_once_with('am','instrument','-w','-r','io.akeyo.genie.lab/.Layout')
+        shell.side_effect=['INSTRUMENTATION_CODE: 0','','',
+                           '<hierarchy><node package="com.android.settings" text="Genie Chat"/></hierarchy>','']
+        self.assertEqual(hierarchy(shell,'picker.xml')[0].get('package'),'com.android.settings')
 
 class Protocol(TestCase):
     def test_each_run_has_a_different_server(self):

@@ -16,7 +16,10 @@ const d=__dirname;
    [17500,'exit','wa_request','',7300],[17500,'enter','wa_qr'],[17700,'event','wa_qr','wa_copy'],[17900,'event','wa_qr','wa_open'],
    [19500,'exit','wa_qr','',2000],[39500,'enter','wa_qr'],[40700,'event','wa_qr','wa_linked'],[41000,'exit','wa_qr','',1500],[41000,'enter','inbox']
  ].map(([ms,k,s,n='',t=0],i)=>[i+1,base+ms,k,s,n,t]);
- const old={session:'123abc0000000001',rows:[[1,base-100000,'enter','welcome','',0],[2,base-95000,'exit','welcome','',5000]],build:43};
+ const old={session:'123abc0000000001',rows:[
+   [1,base-100000,'enter','welcome','',0],[2,base-95000,'exit','welcome','',5000],
+   [3,base-94000,'event','wa_qr','wa_hold_failed',0],[4,base-93000,'event','wa_qr','wa_finish',0]
+ ],build:43};
  const state={phase:'online',at:Math.floor(now/1000),story:'on',build:44,installed:now-70830,lastSeen:now,versions:[{build:43,installed:now-2200000,seen:now-2131232},{build:44,installed:now-70830,seen:now-65000}], timeline:{session:'123afc0000000002',rows,current:'inbox',elapsed:8000}, sessions:[old]};
  let fake=state;
  const requests=[];
@@ -40,6 +43,8 @@ const d=__dirname;
  await mobile(320);
  await p.selectOption('#filter','issue');assert.equal(await p.locator('#events li').count(),1);
  await p.selectOption('#session',old.session);assert.equal(await p.locator('#total').textContent(),'5s active');
+ assert.equal(await p.locator('#issues').textContent(),' · 2 issues');
+ assert.deepEqual(await p.locator('#events li').evaluateAll(items=>items.map(item=>[item.id,item.className])),[['event-3','issue'],['event-4','issue']]);
  await p.locator('#builds summary').click();await p.locator('#manage').click();
  await p.evaluate(()=>request('state'));
  assert.equal(await p.locator('#session').inputValue(),old.session);assert(await p.locator('#versions').isVisible());assert(await p.locator('#action').isVisible());
