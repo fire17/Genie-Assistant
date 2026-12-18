@@ -327,10 +327,10 @@
             {
               "id": "R342",
               "request": "Prefer signed automatic over-the-air UI updates without an APK prompt on compatible hosts.",
-              "progress": 90,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Builds 139 and 140 had matching host fingerprints and distinct UI packages. Verified signed staging offline. Paired QA can now distinguish active Chat UI from the APK. Confirm a live UI-only upgrade."
+              "note": "Hosted Android proof 50408926102 observed automatic signed UI 143 download on APK 142, then healthy activation with data and Wi-Fi disabled after a cold start. The installed package stayed at 142. Native changes still require an APK."
             },
             {
               "id": "R343",
@@ -2848,10 +2848,10 @@
             {
               "id": "R319",
               "request": "Hide the dock during inbox search. Keep the whole Magic Line wave and touch area above the keyboard, with the usual list fade above it. Restore the dock after Back without moving the chat composer.",
-              "progress": 100,
-              "quality": "good",
+              "progress": 95,
+              "quality": "test",
               "priority": 1,
-              "note": "Supersedes placing the line center directly on the keyboard edge. Web and Android tests check 32 design units of wave clearance and 21 between list and line. Native tests exercise delayed keyboard updates."
+              "note": "The wave needs 32 design units of clearance and 21 between list and line, superseding exact edge placement. Android lab 50408848147 observed a hidden dock with native targets still reported. Recheck on phones. The lab now requires matching geometry and native targets on open and return, records skew and rejects sustained mismatches."
             },
             {
               "id": "R145",

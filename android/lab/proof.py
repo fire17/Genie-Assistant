@@ -3,6 +3,7 @@ import hashlib, json, math, re, socket, struct, subprocess, time
 from pathlib import Path
 from PIL import Image,ImageChops,ImageStat
 from launcher import LAUNCH, launch_args
+from dock import search_dock
 
 def adb(*args):
     return subprocess.check_output(['adb','shell',*args], text=True).strip()
@@ -355,7 +356,8 @@ try:
         report['nativeInbox']=inbox['panels']
         stage='inboxKeyboard'
         tap_box(inbox,'search')
-        searching=settled(s,'contacts',True,lambda v:not v['dock'][2])
+        report['dockTransition']={'open':{},'close':{}}
+        searching=search_dock(lambda:viewport(s),True,report['dockTransition']['open'])
         line=searching['line']
         report['inboxLineGap']=round(line[1]+line[3]/2-sum(searching['inbox'][1::2]),1)
         scale=searching['inbox'][2]/390
@@ -374,10 +376,11 @@ try:
         if not report['inboxKeyboard']:raise AssertionError('Search keyboard did not replace the dock at the Magic Line')
         capture('inbox-search')
         adb('input','keyevent','KEYCODE_BACK')
-        inbox=settled(s,'contacts',False,lambda v:v['dock'][2]>0)
-        report['dockAfterSearch']=bool(not inbox['typing'] and inbox['dock'][2])
+        inbox=search_dock(lambda:viewport(s),False,report['dockTransition']['close'])
+        ime_still_open='mInputShown=true' in adb('dumpsys','input_method')
+        report['dockAfterSearch']=bool(not ime_still_open and not inbox['typing'] and inbox['dock'][2] and inbox['panels'].get('dock'))
         if not report['dockAfterSearch']:
-            report['searchDismissal']={'systemIme':'mInputShown=true' in adb('dumpsys','input_method'),
+            report['searchDismissal']={'systemIme':ime_still_open,
                 'typing':inbox['typing'],'dock':inbox['dock'],'line':inbox['line']}
             raise AssertionError('Dock did not return after search')
         stage='chatKeyboard'
