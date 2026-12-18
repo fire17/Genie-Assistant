@@ -117,11 +117,12 @@ func (e *Engine) start() (*session, error) {
 	s.client = wa.NewClient(device, nil)
 	s.client.SetMediaHTTPClient(previewHTTPClient())
 	s.client.InitialAutoReconnect = true
-	s.calls = mc.NewClient(s.client)
+	s.calls = mc.NewClient(s.client, mc.WithOfferGate(s.acceptOffer))
+	s.calls.OnIncomingCall(s.offered)
 	s.client.AddEventHandler(s.handle)
 	s.linked = device.ID != nil
 	if !s.linked {
-		if _, err = db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
+		if _, err = db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
 			return nil, err
 		}
 	} else {
@@ -227,7 +228,7 @@ func (s *session) handle(event any) {
 		s.mu.Unlock()
 		s.end()
 		s.cancel()
-		s.db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
+		s.db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
 	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
 		s.mu.Lock()
 		if s.linked {
@@ -583,8 +584,10 @@ func (e *Engine) action(r request) (object, error) {
 		return s.preview(ctx, r)
 	case "media":
 		return s.media(ctx, r)
+	case "answer", "reject":
+		return s.answerOffer(r)
 	case "hangup":
-		s.end()
+		s.stop(true)
 		return s.state(), nil
 	case "mute":
 		s.mute(r.Flag)

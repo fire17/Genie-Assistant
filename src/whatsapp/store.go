@@ -20,7 +20,7 @@ type object = map[string]any
 
 var invalid = errors.New("invalid request")
 
-const schema = receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
+const schema = incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS conversations(jid TEXT PRIMARY KEY,name TEXT NOT NULL DEFAULT '',ts INTEGER DEFAULT 0,unread INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,fav INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS messages(jid TEXT,id TEXT,ts INTEGER,mine INTEGER,sender TEXT,body TEXT,kind TEXT,media BLOB,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS reactions(jid TEXT,id TEXT,actor TEXT,emoji TEXT,stamp INTEGER,PRIMARY KEY(jid,id,actor));" +
@@ -439,10 +439,12 @@ func (s *session) media(ctx context.Context, r request) (object, error) {
 	return object{"bytes": b, "mime": mime}, nil
 }
 
-// Show only calls initiated from this linked account. Sample calls and
+// Show only calls seen by this linked account. Sample calls and
 // assistant recordings are never mixed into the person's call history.
 func (s *session) recentCalls() (object, error) {
-	rows, err := s.db.QueryContext(s.ctx, "SELECT c.jid,c.name,o.started,o.seconds FROM outgoing_calls o JOIN conversations c ON c.jid=o.jid ORDER BY o.started DESC LIMIT 100")
+	rows, err := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,o.started AS started,o.seconds,'outgoing',1 FROM outgoing_calls o JOIN conversations c ON c.jid=o.jid
+    UNION ALL SELECT i.jid,COALESCE(NULLIF(c.name,''),i.name),i.started,i.seconds,i.outcome,c.jid IS NOT NULL
+    FROM incoming_calls i LEFT JOIN conversations c ON c.jid=i.jid ORDER BY started DESC LIMIT 100`)
 	if err != nil {
 		return nil, err
 	}
@@ -451,11 +453,13 @@ func (s *session) recentCalls() (object, error) {
 	for rows.Next() {
 		var jid, name string
 		var started, sec int64
-		if err = rows.Scan(&jid, &name, &started, &sec); err != nil {
+		var outcome string
+		var known bool
+		if err = rows.Scan(&jid, &name, &started, &sec, &outcome, &known); err != nil {
 			return nil, err
 		}
 		j, _ := types.ParseJID(jid)
-		recent = append(recent, object{"jid": jid, "name": first(name, j.User), "at": started, "seconds": sec})
+		recent = append(recent, object{"jid": jid, "name": first(name, j.User), "at": started, "seconds": sec, "direction": outcome, "known": known})
 	}
 	return object{"calls": recent}, rows.Err()
 }

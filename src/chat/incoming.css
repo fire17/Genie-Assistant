@@ -1,0 +1,12 @@
+.waIncoming button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:55px;border-radius:32px;font-weight:600}
+.waIncoming .waAnswer{color:#17203c;background:var(--silica)}
+.waIncoming svg{width:22px;height:22px}
+.waIncoming .waEnd svg{transform:rotate(135deg)}
+.waRinging{position:relative;isolation:isolate}
+.waRinging:before,.waRinging:after{content:'';position:absolute;inset:-10px;border-radius:50%;border:1px solid #9cffe0aa;z-index:-1}
+.waRinging:after{inset:-19px;border-color:#b0cbff44}
+@media(prefers-reduced-motion:no-preference){
+ .waRinging:before,.waRinging:after{animation:waRing 2.1s ease-out infinite}
+ .waRinging:after{animation-delay:.4s}
+ @keyframes waRing{0%{transform:scale(.9);opacity:0}20%{opacity:1}100%{transform:scale(1.42);opacity:0}}
+}

@@ -2320,6 +2320,18 @@ html:has(#library[open]){overflow:hidden}
 #glass .stamp small{font-size:inherit;margin-inline-end:3px}
 #glass #picture video.waMedia{margin:auto;width:100%;max-width:100%;max-height:700px;object-fit:contain;border-radius:0}
 #glass #picture #closePicture{z-index:1}
+.waIncoming button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:55px;border-radius:32px;font-weight:600}
+.waIncoming .waAnswer{color:#17203c;background:var(--silica)}
+.waIncoming svg{width:22px;height:22px}
+.waIncoming .waEnd svg{transform:rotate(135deg)}
+.waRinging{position:relative;isolation:isolate}
+.waRinging:before,.waRinging:after{content:'';position:absolute;inset:-10px;border-radius:50%;border:1px solid #9cffe0aa;z-index:-1}
+.waRinging:after{inset:-19px;border-color:#b0cbff44}
+@media(prefers-reduced-motion:no-preference){
+ .waRinging:before,.waRinging:after{animation:waRing 2.1s ease-out infinite}
+ .waRinging:after{animation-delay:.4s}
+ @keyframes waRing{0%{transform:scale(.9);opacity:0}20%{opacity:1}100%{transform:scale(1.42);opacity:0}}
+}
 #chatInfo .gpHero{display:grid;gap:5px;margin:18px 10px 22px;text-align:center;overflow-wrap:anywhere}
 .gpHero strong{font-size:23px;font-weight:600}
 .gpHero small,.gpHint{font-size:15px;color:var(--quiet);white-space:pre-wrap;unicode-bidi:plaintext}
@@ -13544,12 +13556,40 @@ window.waChat=(()=>{
   clearTimeout(pollTimer);
   if(host&&enabled&&!document.hidden&&(linked||screen==='loading'||pairWatch==='pairing'||pairWatch==='qr'||pairWatch==='code'))pollTimer=setTimeout(poll,ms)
  }
+ function showIncoming(info){
+ if(screen==='calling'&&lastCall?.phase==='incoming'&&lastCall.id===info.id)return;
+ lastCall=info;
+ show('calling');
+ const ring=node('div','waPortrait waRinging',Array.from(info.name||'W')[0]);
+ ring.setAttribute('aria-hidden','true');page.append(ring);
+ title(info.name||'WhatsApp','Incoming WhatsApp voice call');
+ page.querySelector('h1').dir='auto';
+ const controls=node('div','waControls waIncoming');
+ async function respond(op){
+  if(lastCall?.id!==info.id||lastCall.phase!=='incoming')return;
+  for(const el of controls.children)el.disabled=true;
+  const r=await ask(op,{id:info.id,jid:info.jid,name:info.name});
+  if(lastCall?.id!==info.id)return;
+  if(!r.error)syncCall(r.call);
+  else{
+   for(const el of controls.children)el.disabled=false;
+   if(r.error!=='cancelled')warn(r.error==='microphone'?'Allow microphone access to answer.':'Couldn’t connect to that call.')
+  }
+  schedule(90)
+ }
+ const decline=button('Decline',()=>respond('reject'),'waEnd');
+ const answer=button('Answer',()=>respond('answer'),'waAnswer');
+ decline.prepend(iconEl('waPhone'));answer.prepend(iconEl('waPhone'));
+ controls.append(decline,answer);page.append(controls)
+}
+
  function syncCall(info){
   if(!info){
    if(lastCall){lastCall=null;dismiss();if(tab==='calls')renderDock();notice('WhatsApp · השיחה הסתיימה')}
    return
   }
-  if(!lastCall||screen!=='calling'){
+  if(info.phase==='incoming'){showIncoming(info);return}
+  if(!lastCall||screen!=='calling'||lastCall.phase==='incoming'||lastCall.id!==info.id){
    show('calling');page.append(node('div','waPortrait',Array.from(info.name)[0]));
    title(info.name,'WhatsApp');
    const controls=node('div','waControls');
@@ -13560,7 +13600,7 @@ window.waChat=(()=>{
   lastCall=info;
   const muted=page.querySelector('.waMute');
   muted.textContent=info.muted?'Unmute':'Mute';muted.setAttribute('aria-pressed',info.muted);
-  page.querySelector('.waCopy').textContent='WhatsApp · '+(info.phase==='active'?callTime(Math.max(0,Math.floor((Date.now()-info.since)/1000))):info.phase==='ringing'?'Ringing…':'Calling…')
+  page.querySelector('.waCopy').textContent='WhatsApp · '+(info.phase==='active'?callTime(Math.max(0,Math.floor((Date.now()-info.since)/1000))):info.phase==='ringing'?'Ringing…':info.phase==='connecting'?'Connecting…':'Calling…')
  }
  async function hangup(){await ask('hangup');syncCall(null);schedule(100)}
  async function dial(t){
@@ -13974,14 +14014,19 @@ window.waChat=(()=>{
   function item(entry,recent){
    const person=rows.find(t=>t.jid===entry.jid)||{...entry,wa:true,id:'wa-'+entry.jid,posts:[]};
    const row=node('div','callRow');
-   const open=button('',()=>{switchDock('chat',true);setMode('inbox');messages(person,'open')},'recent outgoing');
+   const direction=['incoming','missed','declined'].includes(entry.direction)?entry.direction:'outgoing';
+   const icon=direction==='declined'?'missed':direction;
+   const open=button('',()=>{switchDock('chat',true);setMode('inbox');messages(person,'open')},'recent '+icon);
    const meta=node('span','about'),line=node('small');
-   line.append(iconEl(recent?'outgoing':'bubble'),node('span','',recent?(entry.seconds?callTime(entry.seconds):'ניסיון שיחה'):'WhatsApp'));
+   const summary=direction==='declined'?'שיחה שנדחתה':direction==='missed'?'שיחה שלא נענתה':entry.seconds?(direction==='incoming'?'שיחה נכנסת · ':'')+callTime(entry.seconds):'ניסיון שיחה';
+   line.append(iconEl(recent?icon:'bubble'),node('span','',recent?summary:'WhatsApp'));
    meta.append(node('strong','',person.name),line);open.append(avatar(person),meta);
    if(recent)open.append(node('time','',dayLabel(entry.at,displayTime(entry.at))));
    const key=button('',()=>dial(person),'callToChat');
    key.append(iconEl('waPhone'));key.setAttribute('aria-label','WhatsApp · '+person.name);
-   row.append(open,key);list.append(row)
+   if(entry.known===false){open.disabled=true;row.append(open)}
+   else row.append(open,key);
+   list.append(row)
   }
   if(results[0].calls?.length){
    list.append(sectionTitle('שיחות אחרונות דרך ג׳יני'));

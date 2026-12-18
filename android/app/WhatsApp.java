@@ -44,7 +44,7 @@ final class WhatsApp {
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "state","watchPair","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","thread","media","preview","avatar","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "state","watchPair","answer","reject","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","thread","media","preview","avatar","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
@@ -75,6 +75,25 @@ final class WhatsApp {
                     handoff++;clearLinkClip();
                 }
                 if(!allowed.contains(op)){error(id);return;}
+                if("answer".equals(op)||"reject".equals(op)){
+                    if(prompting||r.optString("id").isEmpty()){error(id);return;}
+                    boolean answer="answer".equals(op);
+                    String label=answer?"Answer":"Decline";
+                    String peer=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
+                    prompting=true;
+                    new AlertDialog.Builder(host).setTitle(label+" this WhatsApp call?")
+                        .setMessage(peer+"\n"+r.optString("name")+(answer?"\n\nYour microphone will be shared during the call.":""))
+                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
+                        .setOnCancelListener(d->{prompting=false;error(id);})
+                        .setPositiveButton(label,(d,w)->{
+                            prompting=false;
+                            if(!visible||destroyed){error(id);return;}
+                            try{r.put("phase","confirmed");}catch(Exception invalid){error(id);return;}
+                            if(answer&&!granted(Manifest.permission.RECORD_AUDIO)){call=r;ask(id,Manifest.permission.RECORD_AUDIO,MIC);}
+                            else run(id,r);
+                        }).show();
+                    return;
+                }
                 if(op.startsWith("group")&&!"group".equals(op)){
                     if(prompting){error(id);return;}
                     String groupAction;
@@ -358,7 +377,7 @@ final class WhatsApp {
     }
     private void run(int id,JSONObject r){
         String op=r.optString("op");
-        if("dial".equals(op))dialing=true;
+        if("dial".equals(op)||"answer".equals(op))dialing=true;
         String watchedClip=clipOwner;
         ExecutorService executor="avatar".equals(op)?portraits:"preview".equals(op)?thumbnails:tasks;
         executor.execute(()->{
@@ -369,7 +388,7 @@ final class WhatsApp {
                 return;
             }
             host.runOnUiThread(()->{
-                if(destroyed){if(op.equals("dial"))hangup();return;}
+                if(destroyed){if(op.equals("dial")||op.equals("answer"))hangup();return;}
                 if(watchedClip!=null&&watchedClip.equals(clipOwner)&&(op.equals("watchPair")||op.equals("state"))){
                     try{
                         JSONObject state=new JSONObject(result);
@@ -383,11 +402,11 @@ final class WhatsApp {
                         heldId=id;heldApproval=result;return;
                     }}catch(Exception ignored){}
                 }
-                if(op.equals("state")||op.equals("dial")||op.equals("hangup")||op.equals("logout")){
+                if(op.equals("state")||op.equals("dial")||op.equals("answer")||op.equals("reject")||op.equals("hangup")||op.equals("logout")){
                     try{
                         JSONObject response=new JSONObject(result);
                         JSONObject info=response.optJSONObject("call");
-                        if(info==null&&!response.has("error")){dialing=false;stopSound();}
+                        if(info!=null&&"incoming".equals(info.optString("phase"))||info==null&&!response.has("error")){dialing=false;stopSound();}
                         else if(info!=null&&visible&&"active".equals(info.optString("phase"))&&sound==null){
                             sound=new Sound();sound.start();
                         }else if(info!=null&&!visible)hangup();

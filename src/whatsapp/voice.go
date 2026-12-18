@@ -53,7 +53,8 @@ func (a *audio) receive(samples []float32) {
 
 type voice struct {
 	lock             sync.Mutex
-	call             *mc.Call
+	call             mediaCall
+	offerID          string
 	cancelCall       context.CancelFunc
 	logEnd           func(int64)
 	peer, name, mode string
@@ -68,7 +69,7 @@ func (v *voice) status() any {
 	if v.mode == "" {
 		return nil
 	}
-	return object{"jid": v.peer, "name": v.name, "phase": v.mode, "muted": v.muted, "since": v.since}
+	return object{"jid": v.peer, "id": v.offerID, "name": v.name, "phase": v.mode, "muted": v.muted, "since": v.since}
 }
 func (v *voice) mute(flag bool) { v.lock.Lock(); v.muted = flag; v.lock.Unlock() }
 func (v *voice) reset() {
@@ -84,15 +85,26 @@ func (v *voice) reset() {
 		v.cancelCall()
 	}
 	v.call = nil
+	v.offerID = ""
 	v.sound = nil
 	v.mode = ""
 	v.since = 0
 	v.muted = false
 	v.cancelCall = nil
 }
-func (v *voice) end() {
+func (v *voice) end() { v.stop(false) }
+func (v *voice) stop(keepRinging bool) {
 	v.lock.Lock()
 	c := v.call
+	// A late audio-socket cleanup or Activity pause must never reject or
+	// interrupt an unanswered offer, including one on the primary device.
+	if v.mode == "incoming" {
+		if keepRinging {
+			v.lock.Unlock()
+			return
+		}
+		c = nil
+	}
 	v.reset()
 	v.lock.Unlock()
 	if c != nil {
@@ -135,31 +147,7 @@ func (s *session) dial(j types.JID, name string) (object, error) {
 		v.call = c
 		v.mode = "ringing"
 		v.lock.Unlock()
-		ready := func() {
-			v.lock.Lock()
-			defer v.lock.Unlock()
-			if v.call == c && v.since == 0 {
-				v.mode = "active"
-				v.since = time.Now().UnixMilli()
-			}
-		}
-		ended := func(string) {
-			v.lock.Lock()
-			defer v.lock.Unlock()
-			if v.call == c {
-				v.reset()
-			}
-		}
-		c.OnEnd(ended)
-		c.OnReady(ready)
-		c.Play(a)
-		c.Receive(mc.SinkFunc(a.receive))
-		switch c.State() {
-		case mc.CallPhaseEnded:
-			ended("")
-		case mc.CallPhaseActive:
-			ready()
-		}
+		v.attach(c, a)
 	}()
 	time.AfterFunc(60*time.Second, func() {
 		v.lock.Lock()

@@ -71,10 +71,16 @@
     r.phase='confirmed'
    }
    if(Object.hasOwn(prompt,r.op)&&!confirm(prompt[r.op]))return reply({error:'cancelled'});
-   if(r.op==='dial')await start();
+   if(r.op==='answer'||r.op==='reject'){
+    if(!r.id||!confirm((r.op==='answer'?'Answer this WhatsApp call and share your microphone?':'Decline this WhatsApp call?')+'\n'+target+'\n'+r.name))return reply({error:'cancelled'});
+    r.phase='confirmed';
+    const current=(await post({op:'state'})).call;
+    if(current?.phase!=='incoming'||current.id!==r.id||current.jid!==r.jid)return reply({error:'expired'})
+   }
+   if(r.op==='dial'||r.op==='answer')await start();
    const result=await post(r);
-   if(r.op==='dial'&&call)call.dialed=true;
-   if(r.op==='hangup'||r.op==='logout'||call?.dialed&&!result.call&&['state','dial'].includes(r.op))stop();
+   if((r.op==='dial'||r.op==='answer')&&call)call.dialed=true;
+   if(r.op==='hangup'||r.op==='logout'||call?.dialed&&(!result.call||result.call.phase==='incoming')&&['state','dial','answer'].includes(r.op))stop();
    if(call&&result.call)call.active=result.call.phase==='active'&&!result.call.muted;
    reply(result)
   }catch(e){if(call)stop();reply({error:'connection'})}

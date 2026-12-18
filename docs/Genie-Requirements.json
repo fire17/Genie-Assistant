@@ -752,10 +752,10 @@
             {
               "id": "R223",
               "request": "Receive, answer, decline and end incoming voice calls.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 72,
+              "quality": "test",
               "priority": 1,
-              "note": "Only enable a microphone after accepting the call. Test audio and routing on two devices."
+              "note": "Incoming one-to-one audio uses a unique offer, confirmation and microphone permission on answer. Android and desktop fixtures cover decline, stale answers, mute, end and history. Real duplex and background behavior need verification. Active Android calls still end on pause."
             },
             {
               "id": "R224",

@@ -411,12 +411,14 @@ window.waChat=(()=>{
   clearTimeout(pollTimer);
   if(host&&enabled&&!document.hidden&&(linked||screen==='loading'||pairWatch==='pairing'||pairWatch==='qr'||pairWatch==='code'))pollTimer=setTimeout(poll,ms)
  }
+ INCOMING_SURFACE
  function syncCall(info){
   if(!info){
    if(lastCall){lastCall=null;dismiss();if(tab==='calls')renderDock();notice('WhatsApp · השיחה הסתיימה')}
    return
   }
-  if(!lastCall||screen!=='calling'){
+  if(info.phase==='incoming'){showIncoming(info);return}
+  if(!lastCall||screen!=='calling'||lastCall.phase==='incoming'||lastCall.id!==info.id){
    show('calling');page.append(node('div','waPortrait',Array.from(info.name)[0]));
    title(info.name,'WhatsApp');
    const controls=node('div','waControls');
@@ -427,7 +429,7 @@ window.waChat=(()=>{
   lastCall=info;
   const muted=page.querySelector('.waMute');
   muted.textContent=info.muted?'Unmute':'Mute';muted.setAttribute('aria-pressed',info.muted);
-  page.querySelector('.waCopy').textContent='WhatsApp · '+(info.phase==='active'?callTime(Math.max(0,Math.floor((Date.now()-info.since)/1000))):info.phase==='ringing'?'Ringing…':'Calling…')
+  page.querySelector('.waCopy').textContent='WhatsApp · '+(info.phase==='active'?callTime(Math.max(0,Math.floor((Date.now()-info.since)/1000))):info.phase==='ringing'?'Ringing…':info.phase==='connecting'?'Connecting…':'Calling…')
  }
  async function hangup(){await ask('hangup');syncCall(null);schedule(100)}
  async function dial(t){
@@ -841,14 +843,19 @@ window.waChat=(()=>{
   function item(entry,recent){
    const person=rows.find(t=>t.jid===entry.jid)||{...entry,wa:true,id:'wa-'+entry.jid,posts:[]};
    const row=node('div','callRow');
-   const open=button('',()=>{switchDock('chat',true);setMode('inbox');messages(person,'open')},'recent outgoing');
+   const direction=['incoming','missed','declined'].includes(entry.direction)?entry.direction:'outgoing';
+   const icon=direction==='declined'?'missed':direction;
+   const open=button('',()=>{switchDock('chat',true);setMode('inbox');messages(person,'open')},'recent '+icon);
    const meta=node('span','about'),line=node('small');
-   line.append(iconEl(recent?'outgoing':'bubble'),node('span','',recent?(entry.seconds?callTime(entry.seconds):'ניסיון שיחה'):'WhatsApp'));
+   const summary=direction==='declined'?'שיחה שנדחתה':direction==='missed'?'שיחה שלא נענתה':entry.seconds?(direction==='incoming'?'שיחה נכנסת · ':'')+callTime(entry.seconds):'ניסיון שיחה';
+   line.append(iconEl(recent?icon:'bubble'),node('span','',recent?summary:'WhatsApp'));
    meta.append(node('strong','',person.name),line);open.append(avatar(person),meta);
    if(recent)open.append(node('time','',dayLabel(entry.at,displayTime(entry.at))));
    const key=button('',()=>dial(person),'callToChat');
    key.append(iconEl('waPhone'));key.setAttribute('aria-label','WhatsApp · '+person.name);
-   row.append(open,key);list.append(row)
+   if(entry.known===false){open.disabled=true;row.append(open)}
+   else row.append(open,key);
+   list.append(row)
   }
   if(results[0].calls?.length){
    list.append(sectionTitle('שיחות אחרונות דרך ג׳יני'));
