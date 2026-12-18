@@ -60,6 +60,16 @@ final class WhatsApp {
         web.addJavascriptInterface(this,"GenieWhatsApp");
     }
     private void reply(int id,String result){
+        if(id==0){
+            if(visible&&!destroyed){
+                try{
+                    String failure=new JSONObject(result).optString("error");
+                    if(!failure.isEmpty()&&!"cancelled".equals(failure))android.widget.Toast.makeText(host,
+                        "microphone".equals(failure)?"נדרשת הרשאה למיקרופון":"השיחה כבר אינה זמינה",android.widget.Toast.LENGTH_SHORT).show();
+                }catch(Exception ignored){}
+            }
+            return;
+        }
         if(!destroyed)web.evaluateJavascript("window.waReply?.("+id+","+JSONObject.quote(result)+")",null);
     }
     private void error(int id){reply(id,"{\"error\":\"cancelled\"}");}
@@ -628,7 +638,15 @@ final class WhatsApp {
                     try{
                         JSONObject state=new JSONObject(result);
                         if(op.equals("logout")&&!state.has("error"))ChatNotifications.disable(host);
-                        else ChatNotifications.state(host,state,visible);
+                        else{
+                            ChatNotifications.state(host,state,visible);
+                            if(visible&&!prompting&&!resumeCall){
+                                JSONObject prompt=ChatNotifications.incomingPrompt(host,state);
+                                // ID zero has no WebView callback. The existing native
+                                // dialog still requires fresh positive confirmation.
+                                if(prompt!=null)request(0,prompt.toString());
+                            }
+                        }
                     }catch(Exception ignored){}
                 }
                 if(watchedClip!=null&&watchedClip.equals(clipOwner)&&(op.equals("watchPair")||op.equals("state"))){

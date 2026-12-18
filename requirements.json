@@ -752,10 +752,10 @@
             {
               "id": "R223",
               "request": "Receive, answer, decline and end incoming voice calls.",
-              "progress": 79,
+              "progress": 86,
               "quality": "test",
               "priority": 1,
-              "note": "The running client handles individual and group offers. Answering needs owner approval and microphone permission. Connected Android calls can continue in the background with notification controls. Test on a physical device. Receiving a call after closing the client remains open."
+              "note": "Android's opt-in background service offers Answer and Decline while the conversation screen is closed. One-use actions open the matching confirmation after unlock. Check phone delivery under actual power restrictions. A force-stopped app cannot take calls."
             },
             {
               "id": "R224",
@@ -900,6 +900,30 @@
               "quality": "test",
               "priority": 1,
               "note": "Voice and audio support 1×, 1.5× and 2×, touch and keyboard seeking, timeline recovery and waveforms. A fixed buffer samples outgoing notes by elapsed time excluding pauses. Tested a simulated hour and silence. Physical audio still needs verification."
+            },
+            {
+              "id": "R242",
+              "request": "Read synced WhatsApp Status updates separately from conversations and discard expired or removed updates.",
+              "progress": 12,
+              "quality": "test",
+              "priority": 1,
+              "note": "The linked client receives separate history and live events. Implementing an in-memory viewer and verified playback."
+            },
+            {
+              "id": "R243",
+              "request": "Browse followed WhatsApp Channels and the posts available to the linked device.",
+              "progress": 8,
+              "quality": "test",
+              "priority": 1,
+              "note": "Read-only list and posts are in development. Live account access and publishing are unverified."
+            },
+            {
+              "id": "R244",
+              "request": "Forward eligible media from message selection with the correct destination and caption.",
+              "progress": 12,
+              "quality": "test",
+              "priority": 1,
+              "note": "Building an explicit review flow for individual shared attachments. Disappearing and hidden items must stay private."
             }
           ]
         }

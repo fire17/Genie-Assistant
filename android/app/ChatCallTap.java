@@ -1,0 +1,31 @@
+package io.akeyo.genie.qa;
+
+import java.util.UUID;
+
+/** A notification selects one confirmation prompt. Its opaque Android
+ * identifiers are separate from the engine's call ID and never persisted. */
+final class ChatCallTap {
+    private String offer="",answer="",decline="",pending="";
+    synchronized void show(String id){
+        offer=id;
+        pending="";
+        answer=id.isEmpty()?"":UUID.randomUUID().toString();
+        decline=id.isEmpty()?"":UUID.randomUUID().toString();
+    }
+    synchronized String ticket(boolean accept){return accept?answer:decline;}
+    synchronized boolean choose(String key){
+        if(key==null||key.isEmpty()||offer.isEmpty())return false;
+        if(key.equals(answer))pending="answer";
+        else if(key.equals(decline))pending="reject";
+        else return false;
+        answer=decline="";
+        return true;
+    }
+    synchronized boolean waiting(){return !pending.isEmpty();}
+    synchronized String take(String incoming,boolean unlocked){
+        if(!unlocked||pending.isEmpty())return "";
+        String result=offer.equals(incoming)?pending:"";
+        pending="";
+        return result;
+    }
+}

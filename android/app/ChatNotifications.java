@@ -12,6 +12,8 @@ import org.json.JSONObject;
 final class ChatNotifications {
     static final int PERMISSION=137;
     static final String CHANNEL="genie.chats", CALLS="genie.incoming", SYNC="genie.connected";
+    static final ChatCallTap callTap=new ChatCallTap();
+    static final String CALL_TAP="genie.chat.call.tap";
     static final String TICKET="genie.chat.ticket";
     private static final String PREFS="chat.notifications";
     private static volatile String ticket="", current="";
@@ -29,6 +31,12 @@ final class ChatNotifications {
     static void accept(Intent intent){
         if(intent==null)return;
         try{
+            String key=intent.getStringExtra(CALL_TAP);
+            if(key!=null){
+                intent.removeExtra(CALL_TAP);
+                if(callTap.choose(key))ticket="";
+                return;
+            }
             String value=intent.getStringExtra(TICKET);
             if(value!=null && value.matches("[0-9a-f]{32}"))ticket=value;
         }catch(RuntimeException ignored){}
@@ -42,6 +50,7 @@ final class ChatNotifications {
     static void stopped(){started=false;}
     static void disable(Context c){
         current=ticket="";started=false;
+        callTap.show("");
         options(c).edit().clear().apply();
         c.stopService(new Intent(c,ChatNotificationService.class));
         ChatNotificationService.clear(c);
@@ -76,6 +85,19 @@ final class ChatNotifications {
             if(chat.has("jid")&&value.equals(ticket))return state.put("alertChat",chat).toString();
         }catch(Exception ignored){}
         return raw;
+    }
+    // Android inputs never supply an operation, call ID or recipient. Resolve
+    // only the engine's current offer, with an unlocked activity in front.
+    static JSONObject incomingPrompt(Context c,JSONObject state)throws org.json.JSONException{
+        if(!visible||!callTap.waiting()||!state.optBoolean("linked"))return null;
+        if(!enabled(c)||!allowed(c)){callTap.show("");return null;}
+        JSONObject info=state.optJSONObject("call");
+        if(info==null||!"incoming".equals(info.optString("phase")))return null;
+        KeyguardManager screen=c.getSystemService(KeyguardManager.class);
+        String op=callTap.take(info.optString("id"),screen!=null&&!screen.isKeyguardLocked()&&!screen.isDeviceLocked());
+        if(op.isEmpty())return null;
+        return new JSONObject().put("op",op).put("id",info.getString("id"))
+            .put("jid",info.getString("jid")).put("name",info.optString("name"));
     }
     static void consumed(){ticket="";}
     static void state(Context c,JSONObject state,boolean foreground){

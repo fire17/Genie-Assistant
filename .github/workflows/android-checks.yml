@@ -33,6 +33,8 @@ jobs:
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.VoiceTurnsTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/StoryClock.java android/tests/StoryClockTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.StoryClockTest
+          javac --release 8 -d "$RUNNER_TEMP/echo" android/app/ChatCallTap.java android/tests/ChatCallTapTest.java
+          java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatCallTapTest
           bash android/deps.sh
           bash android/native.sh "$RUNNER_TEMP/checks"
       - name: Check echo and overlapping speech with the public demo voices

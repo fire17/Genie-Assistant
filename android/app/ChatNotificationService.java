@@ -25,6 +25,17 @@ public final class ChatNotificationService extends Service {
         }
         return PendingIntent.getActivity(this,0,i,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
     }
+    private Notification.Action callButton(boolean answer){
+        String ticket=ChatNotifications.callTap.ticket(answer);
+        Intent i=new Intent(this,GenieChat.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .setIdentifier("genie.chat.call."+ticket).putExtra(ChatNotifications.CALL_TAP,ticket);
+        PendingIntent tap=PendingIntent.getActivity(this,0,i,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_ONE_SHOT);
+        Notification.Action.Builder b=new Notification.Action.Builder(
+            answer?android.R.drawable.sym_action_call:android.R.drawable.ic_menu_close_clear_cancel,
+            answer?"מענה":"דחייה",tap);
+        if(Build.VERSION.SDK_INT>=31)b.setAuthenticationRequired(true);
+        return b.build();
+    }
     private Notification.Builder base(String channel,String title,String text,String ticket){
         return new Notification.Builder(this,channel).setSmallIcon(android.R.drawable.stat_notify_chat)
             .setContentTitle(title).setContentText(text).setContentIntent(open(ticket))
@@ -73,9 +84,11 @@ public final class ChatNotificationService extends Service {
     private void apply(JSONObject packet){
         String incoming=packet.optString("incoming");
         if(!call.equals(incoming)){
+            ChatNotifications.callTap.show(incoming);
             if(incoming.isEmpty())manager.cancel(CALL_ID);
-            else manager.notify(CALL_ID,base(ChatNotifications.CALLS,"שיחת WhatsApp נכנסת","פתיחת Genie Chat כדי לענות","")
-                .setCategory(Notification.CATEGORY_CALL).setTimeoutAfter(45000).build());
+            else manager.notify(CALL_ID,base(ChatNotifications.CALLS,"שיחת WhatsApp נכנסת","מענה או דחייה לאחר אישור ב־Genie Chat","")
+                .setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_SECRET)
+                .setTimeoutAfter(60000).addAction(callButton(false)).addAction(callButton(true)).build());
             call=incoming;
         }
         JSONArray rows=packet.optJSONArray("alerts");
@@ -112,6 +125,8 @@ public final class ChatNotificationService extends Service {
     @Override public void onDestroy(){
         running=false;
         if(watcher!=null)watcher.interrupt();
+        ChatNotifications.callTap.show("");
+        if(manager!=null)manager.cancel(CALL_ID);
         ChatNotifications.stopped();
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
