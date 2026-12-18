@@ -73,6 +73,7 @@ type session struct {
 	pairChanged           chan struct{}
 	rev                   atomic.Uint64
 	pictures              avatarCache
+	alerts                alertState
 	voice
 }
 type Engine struct {
@@ -87,7 +88,7 @@ func (e *Engine) start() (*session, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &session{ctx: ctx, cancel: cancel, phase: "idle", pairChanged: make(chan struct{})}
+	s := &session{ctx: ctx, cancel: cancel, phase: "idle", pairChanged: make(chan struct{}), alerts: alertState{changed: make(chan struct{}, 1)}}
 	dsn := "?_foreign_keys=on&_busy_timeout=5000&_journal_mode=WAL&_synchronous=NORMAL"
 	db, err := sql.Open("sqlite3", filepath.Join(e.dir, "chat.db")+dsn)
 	if err != nil {
@@ -214,8 +215,14 @@ func (s *session) handle(event any) {
 		go s.groups()
 	case *events.HistorySync:
 		s.history(v)
+	case *events.Mute:
+		s.peerMute(v)
 	case *events.Receipt:
-		s.receipt(v)
+		if v.IsFromMe && (v.Type == types.ReceiptTypeRead || v.Type == types.ReceiptTypeReadSelf) {
+			s.peerRead(v)
+		} else {
+			s.receipt(v)
+		}
 	case *events.Message:
 		s.incoming(v)
 	case *events.MediaRetry:
@@ -577,6 +584,7 @@ func (e *Engine) action(r request) (object, error) {
 	case "recover":
 		return s.recoverMessage(ctx, r)
 	case "pin", "chatmute", "star", "hide", "react", "revise", "revoke":
+		defer s.notifyAlerts()
 		return s.selectionAction(ctx, r)
 	case "avatar":
 		return s.avatar(ctx, r)
@@ -599,6 +607,7 @@ func (e *Engine) action(r request) (object, error) {
 		}
 		return s.state(), nil
 	case "fav", "archive", "seen":
+		defer s.notifyAlerts()
 		col := map[string]string{"fav": "fav", "archive": "archived", "seen": "unread"}[r.Op]
 		_, err := s.db.ExecContext(ctx, "UPDATE conversations SET "+col+"=? WHERE jid=?", r.Flag, r.JID)
 		s.rev.Add(1)

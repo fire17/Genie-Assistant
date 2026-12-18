@@ -13111,7 +13111,7 @@ const composePanel=(()=>{
 // Show only acknowledgements supplied by this account. The linked chat does
 // not emit a read receipt when a local draft, preview or thread is opened.
 window.waReceipts=(()=>{
- Object.assign(lineArt,{ackError:'M12 7v6m0 4v.2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',ackWait:'M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0'});
+ Object.assign(lineArt,{waAlert:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0',ackError:'M12 7v6m0 4v.2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',ackWait:'M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0'});
  const labels=['השליחה נכשלה','בהמתנה','נשלחה','נמסרה','נקראה','הושמעה'];
  function mark(post){
   const status=post.receipt?.status??2;
@@ -13661,6 +13661,15 @@ window.waChat=(()=>{
      sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();selectChatKind('people');setMode('inbox')
     }
     syncCall(state.call);
+    if(state.alertChat&&host?.alertsEnabled&&!state.call&&!document.hidden){
+     const target=state.alertChat;
+     if(voiceNote||previewURL||dictate?.on||sending||by('waUpload')?.hidden===false)notice('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה');
+     else if(active?.jid!==target.jid){
+      const t=rows.find(row=>row.jid===target.jid)||{wa:true,id:'wa-'+target.jid,jid:target.jid,name:target.name,group:target.group?'WhatsApp · קבוצה':'',posts:[]};
+      window.chatSelection?.close();openMessages();switchDock('chat',true);setMode('inbox');
+      await messages(t,'open')
+     }
+    }
     if(first||version!==state.rev){
      if(await refresh())version=state.rev;
      if(active?.wa)await messages(active,'sync')
@@ -13759,6 +13768,7 @@ window.waChat=(()=>{
   if(t.more&&!stream.querySelector('.waLoad'))stream.prepend(button('הודעות קודמות',()=>messages(t,'older'),'waLoad'))
  }
  function bind(t){
+  host?.alertFocus?.(t?.jid||'');
   glass.toggleAttribute('data-wa-thread',!!t?.wa);
   by('send').setAttribute('aria-label',t?.wa?'שליחה ב־WhatsApp':'שליחה בהדגמה');
   dialKey.hidden=!t?.wa||!!t.group;
@@ -14181,7 +14191,12 @@ function groupProfile(person,group,show,profile,body,item){
  function menuItems(){
   if(!host&&!preview&&window.GenieHost)return [];
   if(!live)return [['waPhone','Continue with WhatsApp',()=>{enabled=true;intro()}]];
-  return [...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
+  const alerts=host?.alertsEnabled?[['waAlert',host.alertsEnabled()?'כיבוי התראות ברקע':'הפעלת התראות ברקע',async()=>{
+   const result=await ask('alertSettings');
+   if(result.error==='cancelled')return;
+   notice(result.error?'יש לאשר התראות עבור ג׳יני בהגדרות Android':host.alertsEnabled()?'התראות Genie Chat פעילות':'ההתראות כובו')
+  }]]:[];
+  return [...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
  }
  function back(){
   if(!screen)return false;

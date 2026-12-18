@@ -1,0 +1,152 @@
+package whatsapp
+
+import (
+	"encoding/json"
+	"github.com/polymorfa/hypermeow/proto/waSyncAction"
+	"github.com/polymorfa/hypermeow/types"
+	"github.com/polymorfa/hypermeow/types/events"
+	mc "github.com/purpshell/meowcaller"
+	"google.golang.org/protobuf/proto"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestAlertPrivacyAndDedup(t *testing.T) {
+	e, s := local(t)
+	if p := e.alertCommand("start"); p["unlinked"] != true || s.alerts.enabled.Load() {
+		t.Fatal("service armed before link")
+	}
+	s.handle(&events.PairSuccess{})
+	j := types.NewJID("100", types.DefaultUserServer)
+	if err := s.upsert(j, "private display name", 0, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	write := func(id string, mine, live bool) {
+		t.Helper()
+		if err := s.save(j.String(), id, time.Now().Unix(), mine, "private sender", "private body", "text", nil, live); err != nil {
+			t.Fatal(err)
+		}
+	}
+	snapshot := func(count int) []object {
+		t.Helper()
+		p := e.alertCommand("start")
+		b, _ := json.Marshal(p)
+		if strings.Contains(string(b), "private") {
+			t.Fatal("message details exposed")
+		}
+		if len(p["alerts"].([]object)) != count {
+			t.Fatal(count, p)
+		}
+		return p["alerts"].([]object)
+	}
+	write("disabled", false, true)
+	snapshot(0)
+	write("history", false, false)
+	write("mine", true, true)
+	snapshot(0)
+	write("one", false, true)
+	a := snapshot(1)[0]
+	token := a["ticket"].(string)
+	if len(token) != 32 || e.alertCommand(token)["jid"] != j.String() || e.alertCommand(strings.Repeat("7", 32))["jid"] != nil {
+		t.Fatal("bad route")
+	}
+	write("one", false, true)
+	if snapshot(1)[0]["version"] != a["version"] {
+		t.Fatal("replayed message alerted")
+	}
+	write("two", false, true)
+	b := snapshot(1)[0]
+	if b["ticket"] != token || b["version"] == a["version"] {
+		t.Fatal("incorrect update")
+	}
+	s.handle(&events.Receipt{MessageSource: types.MessageSource{Chat: j, IsFromMe: true}, Type: types.ReceiptTypeReadSelf, MessageIDs: []string{"one"}})
+	snapshot(1)
+	s.handle(&events.Receipt{MessageSource: types.MessageSource{Chat: j, IsFromMe: true}, Type: types.ReceiptTypeReadSelf, MessageIDs: []string{"two"}})
+	snapshot(0)
+	if e.alertCommand(token)["jid"] != nil {
+		t.Fatal("stale route")
+	}
+	write("3", false, true)
+	snapshot(1)
+	s.handle(&events.Mute{JID: j, Action: &waSyncAction.MuteAction{Muted: proto.Bool(true)}})
+	write("4", false, true)
+	snapshot(0)
+	s.handle(&events.Mute{JID: j, Action: &waSyncAction.MuteAction{Muted: proto.Bool(false)}})
+	write("5", false, true)
+	snapshot(1)
+	if _, err := s.thread(request{JID: j.String(), Flag: true}); err != nil {
+		t.Fatal(err)
+	}
+	snapshot(0)
+	if _, err := e.action(request{Op: "archive", JID: j.String(), Flag: true}); err != nil {
+		t.Fatal(err)
+	}
+	write("6", false, true)
+	snapshot(0)
+	if _, err := e.action(request{Op: "archive", JID: j.String(), Flag: false}); err != nil {
+		t.Fatal(err)
+	}
+	write("7", false, true)
+	snapshot(1)
+	e.alertCommand("disable")
+	write("8", false, true)
+	snapshot(0)
+	if _, err := e.action(request{Op: "watchAlerts"}); err == nil {
+		t.Fatal("page can watch native alerts")
+	}
+}
+func TestAlertWakeAndLogout(t *testing.T) {
+	e, s := local(t)
+	s.handle(&events.PairSuccess{})
+	e.alertCommand("start")
+	ch := make(chan object, 1)
+	go func() { ch <- e.alertCommand("watch") }()
+	s.notifyAlerts()
+	select {
+	case state := <-ch:
+		if state["alerts"] == nil {
+			t.Fatal(state)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("late wake")
+	}
+	go func() { ch <- e.alertCommand("watch") }()
+	s.handle(&events.LoggedOut{})
+	select {
+	case state := <-ch:
+		if state["unlinked"] != true {
+			t.Fatal(state)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("blocked after logout")
+	}
+}
+func TestAlertIncomingCallDoesNotLeakNameOrAnswer(t *testing.T) {
+	e, s := local(t)
+	s.handle(&events.PairSuccess{})
+	e.alertCommand("start")
+	c := &offerFixture{phase: mc.CallPhaseRinging}
+	s.ring(c, types.NewJID("123", types.DefaultUserServer), "private name")
+	ch := make(chan object, 1)
+	go func() { ch <- e.alertCommand("watch") }()
+	select {
+	case v := <-ch:
+		b, _ := json.Marshal(v)
+		if v["incoming"] == nil || strings.Contains(string(b), "private name") || c.answers > 0 || c.sinks > 0 || c.players > 0 {
+			t.Fatal("incoming alert payload or authorization")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no incoming alert")
+	}
+	c.end("missed")
+	go func() { ch <- e.alertCommand("watch") }()
+	select {
+	case v := <-ch:
+		if v["incoming"] != nil {
+			t.Fatal("stale call alert")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("missed call alert did not clear")
+	}
+}

@@ -720,10 +720,10 @@
             {
               "id": "R219",
               "request": "Offer opt-in background notifications that respect muted chats and privacy.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 77,
+              "quality": "test",
               "priority": 1,
-              "note": "Check deduplication, permission denial and opening the intended conversation."
+              "note": "An optional Android messaging foreground service polls the linked engine. Notification taps use opaque one-time destinations. Message names and text stay private. Needs on-device background validation under battery restrictions."
             },
             {
               "id": "R220",

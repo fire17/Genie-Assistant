@@ -29,7 +29,7 @@ const schema = incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outg
 	"CREATE TABLE IF NOT EXISTS message_peers(jid TEXT,id TEXT,peer TEXT,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS chat_flags(jid TEXT PRIMARY KEY,pinned INTEGER DEFAULT 0,muted INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS post_flags(jid TEXT,id TEXT,star INTEGER DEFAULT 0,hidden INTEGER DEFAULT 0,reply TEXT DEFAULT '',PRIMARY KEY(jid,id));" +
-	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);"
+	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);" + alertsSchema
 
 // Old builds checked wrapper flags but could miss restrictions set directly
 // on a media item. Scrub positively identified private content once, before
@@ -170,6 +170,7 @@ func (s *session) incoming(m *events.Message) {
 	}
 	if s.upsert(j, s.name(j, name), 0, 0, false) == nil {
 		s.insert(j, m, m.UnavailableRequestID == "")
+		s.notifyAlerts()
 		s.rev.Add(1)
 	}
 }
@@ -273,6 +274,9 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 		if e != nil {
 			return e
 		}
+		if live && !mine {
+			s.queueAlert(tx, jid, id)
+		}
 	} else {
 		// Keep unread counts stable on repeated history chunks. Only replace
 		// legacy placeholders and missing data, never overwrite an edit.
@@ -329,6 +333,7 @@ func (s *session) list(r request) (object, error) {
 }
 func (s *session) thread(r request) (object, error) {
 	if r.Before == "" && r.Flag {
+		defer s.notifyAlerts()
 		s.db.ExecContext(s.ctx, "UPDATE conversations SET unread=0 WHERE jid=?", r.JID)
 	}
 	query := `SELECT m.id,m.ts,m.mine,m.sender,m.body,m.kind,

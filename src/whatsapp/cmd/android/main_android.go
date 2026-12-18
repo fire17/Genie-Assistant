@@ -28,6 +28,8 @@ func GenieWA(path *C.char, channel C.int, data unsafe.Pointer, size C.int, out *
 		result = []byte(engine.PairURL())
 	case 3:
 		result = []byte(engine.CodeHandoff())
+	case 7:
+		result = engine.Alerts(input)
 	case 4:
 		// Atomic native-only snapshot, never part of a page callback.
 		code, link := engine.CombinedHandoff()

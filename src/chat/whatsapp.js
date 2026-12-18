@@ -490,6 +490,15 @@ window.waChat=(()=>{
      sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();selectChatKind('people');setMode('inbox')
     }
     syncCall(state.call);
+    if(state.alertChat&&host?.alertsEnabled&&!state.call&&!document.hidden){
+     const target=state.alertChat;
+     if(voiceNote||previewURL||dictate?.on||sending||by('waUpload')?.hidden===false)notice('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה');
+     else if(active?.jid!==target.jid){
+      const t=rows.find(row=>row.jid===target.jid)||{wa:true,id:'wa-'+target.jid,jid:target.jid,name:target.name,group:target.group?'WhatsApp · קבוצה':'',posts:[]};
+      window.chatSelection?.close();openMessages();switchDock('chat',true);setMode('inbox');
+      await messages(t,'open')
+     }
+    }
     if(first||version!==state.rev){
      if(await refresh())version=state.rev;
      if(active?.wa)await messages(active,'sync')
@@ -588,6 +597,7 @@ window.waChat=(()=>{
   if(t.more&&!stream.querySelector('.waLoad'))stream.prepend(button('הודעות קודמות',()=>messages(t,'older'),'waLoad'))
  }
  function bind(t){
+  host?.alertFocus?.(t?.jid||'');
   glass.toggleAttribute('data-wa-thread',!!t?.wa);
   by('send').setAttribute('aria-label',t?.wa?'שליחה ב־WhatsApp':'שליחה בהדגמה');
   dialKey.hidden=!t?.wa||!!t.group;
@@ -878,7 +888,12 @@ window.waChat=(()=>{
  function menuItems(){
   if(!host&&!preview&&window.GenieHost)return [];
   if(!live)return [['waPhone','Continue with WhatsApp',()=>{enabled=true;intro()}]];
-  return [...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
+  const alerts=host?.alertsEnabled?[['waAlert',host.alertsEnabled()?'כיבוי התראות ברקע':'הפעלת התראות ברקע',async()=>{
+   const result=await ask('alertSettings');
+   if(result.error==='cancelled')return;
+   notice(result.error?'יש לאשר התראות עבור ג׳יני בהגדרות Android':host.alertsEnabled()?'התראות Genie Chat פעילות':'ההתראות כובו')
+  }]]:[];
+  return [...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
  }
  function back(){
   if(!screen)return false;

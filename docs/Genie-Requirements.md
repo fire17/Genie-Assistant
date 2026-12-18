@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 115/226 done · 89% complete · 122/221 good or verified
+**Current work** · 115/226 done · 89% complete · 122/222 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 20/65 done · 82% complete · 17/63 good or verified
+Rank 10 · P0 · 20/65 done · 83% complete · 17/64 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/46 done · 79% complete · 6/44 good or verified
+Rank 1 · P0 · 6/46 done · 80% complete · 6/45 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -227,19 +227,19 @@ Rank 1 · P0 · 6/46 done · 79% complete · 6/44 good or verified
   - Preview and approve a normal or listen-once voice message. Chrome Opus samples were remuxed to playable Ogg. Check on a physical device and a second account.
 - [ ] **R218 · P1 · #32 · 90% · Needs testing** — Show delivery, reading and playback receipts with times.
   - Status updates in the list, thread and message info. Synthetic live and historical receipts verified. Partial group receipts show counts. No assumed receipt times or outgoing read requests.
-- [ ] **R219 · P1 · #39 · 0% · Unrated** — Offer opt-in background notifications that respect muted chats and privacy.
-  - Check deduplication, permission denial and opening the intended conversation.
-- [ ] **R220 · P1 · #33 · 15% · Needs testing** — Search across chat history by text, date, sender and message type, and jump to the original.
+- [ ] **R219 · P1 · #33 · 77% · Needs testing** — Offer opt-in background notifications that respect muted chats and privacy.
+  - An optional Android messaging foreground service polls the linked engine. Notification taps use opaque one-time destinations. Message names and text stay private. Needs on-device background validation under battery restrictions.
+- [ ] **R220 · P1 · #34 · 15% · Needs testing** — Search across chat history by text, date, sender and message type, and jump to the original.
   - Current search is limited to loaded text.
-- [ ] **R221 · P1 · #34 · 15% · Needs testing** — Browse shared media and starred messages from the chat.
+- [ ] **R221 · P1 · #35 · 15% · Needs testing** — Browse shared media and starred messages from the chat.
   - Expand existing profile previews and allow access to older media.
-- [ ] **R222 · P1 · #35 · 82% · Needs testing** — Manage WhatsApp group participants, roles and details.
+- [ ] **R222 · P1 · #36 · 82% · Needs testing** — Manage WhatsApp group participants, roles and details.
   - Member search, add, remove, promote, demote, title, description and two permissions. The host asks before edits. Scripted role checks passed. Invites and real account validation remain.
-- [ ] **R223 · P1 · #36 · 72% · Needs testing** — Receive, answer, decline and end incoming voice calls.
+- [ ] **R223 · P1 · #37 · 72% · Needs testing** — Receive, answer, decline and end incoming voice calls.
   - Incoming one-to-one audio uses a unique offer, confirmation and microphone permission on answer. Android and desktop fixtures cover decline, stale answers, mute, end and history. Real duplex and background behavior need verification. Active Android calls still end on pause.
-- [ ] **R224 · P1 · #37 · 35% · Needs testing** — Synchronize chat state between linked devices.
+- [ ] **R224 · P1 · #38 · 35% · Needs testing** — Synchronize chat state between linked devices.
   - Pin, star and mute have outgoing support. Verify incoming changes, read status, archive and favorites.
-- [ ] **R225 · P1 · #38 · 52% · Needs testing** — Reply safely to a temporary network failure and offer undo for local removal.
+- [ ] **R225 · P1 · #39 · 52% · Needs testing** — Reply safely to a temporary network failure and offer undo for local removal.
   - Prevent stale thread fetches from resurrecting hidden rows. Distinguish an ambiguous upload from a cancellation. Local undo still pending.
 
 ## Floating actions and phone utilities

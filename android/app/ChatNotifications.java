@@ -1,0 +1,92 @@
+package io.akeyo.genie.qa;
+
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import org.json.JSONObject;
+
+/** Only the installed Chat task offers background delivery. No previews are
+ * sent to Android, the companion, the assistant, or any analytics service. */
+final class ChatNotifications {
+    static final int PERMISSION=137;
+    static final String CHANNEL="genie.chats", CALLS="genie.incoming", SYNC="genie.connected";
+    static final String TICKET="genie.chat.ticket";
+    private static final String PREFS="chat.notifications";
+    private static volatile String ticket="", current="";
+    private static volatile boolean visible, started;
+
+    private static SharedPreferences options(Context c){return c.getSharedPreferences(PREFS,Context.MODE_PRIVATE);}
+    static boolean enabled(Context c){return options(c).getBoolean("enabled",false);}
+    static boolean allowed(Context c){
+        if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return false;
+        return c.getSystemService(NotificationManager.class).areNotificationsEnabled();
+    }
+    static boolean reading(String jid){return visible && !jid.isEmpty() && jid.equals(current);}
+    static void focus(String jid){current=jid==null?"":jid;}
+    static void visible(boolean state){visible=state;}
+    static void accept(Intent intent){
+        if(intent==null)return;
+        try{
+            String value=intent.getStringExtra(TICKET);
+            if(value!=null && value.matches("[0-9a-f]{32}"))ticket=value;
+        }catch(RuntimeException ignored){}
+    }
+    static void channels(Context c){
+        NotificationManager m=c.getSystemService(NotificationManager.class);
+        m.createNotificationChannel(new NotificationChannel(CHANNEL,"הודעות · Genie Chat",NotificationManager.IMPORTANCE_DEFAULT));
+        m.createNotificationChannel(new NotificationChannel(CALLS,"שיחות · Genie Chat",NotificationManager.IMPORTANCE_HIGH));
+        m.createNotificationChannel(new NotificationChannel(SYNC,"חיבור ברקע · Genie Chat",NotificationManager.IMPORTANCE_LOW));
+    }
+    static void stopped(){started=false;}
+    static void disable(Context c){
+        current=ticket="";started=false;
+        options(c).edit().clear().apply();
+        c.stopService(new Intent(c,ChatNotificationService.class));
+        ChatNotificationService.clear(c);
+        Context app=c.getApplicationContext();
+        new Thread(()->WhatsApp.alerts(app,"disable"),"Chat alert cleanup").start();
+    }
+    static boolean start(Context c){
+        if(!enabled(c)||!allowed(c))return false;
+        if(started)return true;
+        try{
+            channels(c);
+            c.startForegroundService(new Intent(c,ChatNotificationService.class));
+            started=true;
+            return true;
+        }catch(RuntimeException denied){return false;}
+    }
+    static void setEnabled(Context c,boolean on){
+        if(!on||!allowed(c)){disable(c);return;}
+        options(c).edit().putBoolean("enabled",true).apply();
+        if(!start(c))disable(c);
+    }
+    // A tap can only resolve a still-unread item owned by the active link.
+    // Never use a recipient, URI or message text from a launcher intent.
+    static String decorate(Context c,String raw){
+        String value=ticket;
+        if(value.isEmpty()||!enabled(c)||!visible)return raw;
+        try{
+            JSONObject state=new JSONObject(raw);
+            if(!state.optBoolean("linked")||!state.isNull("call"))return raw;
+            JSONObject chat=new JSONObject(WhatsApp.alerts(c,value));
+            if(chat.optBoolean("expired")&&value.equals(ticket))consumed();
+            if(chat.has("jid")&&value.equals(ticket))return state.put("alertChat",chat).toString();
+        }catch(Exception ignored){}
+        return raw;
+    }
+    static void consumed(){ticket="";}
+    static void state(Context c,JSONObject state,boolean foreground){
+        if(state.has("alertChat")&&foreground)consumed();
+        if(!state.has("linked"))return;
+        if(!state.optBoolean("linked")){
+            if(enabled(c))disable(c);
+            return;
+        }
+        if(enabled(c)&&foreground){
+            if(!allowed(c))disable(c);else start(c);
+        }
+    }
+}

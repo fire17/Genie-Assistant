@@ -54,6 +54,35 @@ final class WhatsApp {
         if(!destroyed)web.evaluateJavascript("window.waReply?.("+id+","+JSONObject.quote(result)+")",null);
     }
     private void error(int id){reply(id,"{\"error\":\"cancelled\"}");}
+    static String alerts(android.content.Context c,String op){
+        try{
+            System.loadLibrary("geniewa");
+            String path=new File(c.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
+            return new String(exchange(path,7,op.getBytes(StandardCharsets.UTF_8)),StandardCharsets.UTF_8);
+        }catch(LinkageError|RuntimeException unavailable){return "{}";}
+    }
+    @JavascriptInterface public boolean alertsEnabled(){return ChatNotifications.enabled(host);}
+    @JavascriptInterface public void alertFocus(String jid){ChatNotifications.focus(jid);}
+    private void changeAlerts(int id){
+        if(prompting){error(id);return;}
+        boolean on=!alertsEnabled();
+        prompting=true;
+        new AlertDialog.Builder(host).setTitle(on?"הפעלת התראות WhatsApp":"כיבוי התראות WhatsApp")
+            .setMessage(on?"החיבור של Genie Chat יישאר פעיל ברקע. נציג התראה קבועה בזמן החיבור. התראות על הודעות ושיחות יופיעו בלי שמות ותוכן.":"להפסיק את שירות ההתראות ברקע ולהסיר את ההתראות הקיימות?")
+            .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
+            .setOnCancelListener(d->{prompting=false;error(id);})
+            .setPositiveButton(on?"הפעלה":"כיבוי",(d,w)->{
+                prompting=false;
+                if(!visible||destroyed){error(id);return;}
+                if(on&&Build.VERSION.SDK_INT>=33&&!granted(Manifest.permission.POST_NOTIFICATIONS)){
+                    pending=id;prompting=true;
+                    host.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},ChatNotifications.PERMISSION);
+                    return;
+                }
+                ChatNotifications.setEnabled(host,on);
+                reply(id,on&&!alertsEnabled()?"{\"error\":\"blocked\"}":"{}");
+            }).show();
+    }
     @JavascriptInterface public void request(int id,String data){
         if(data==null||data.length()>100000)return;
         host.runOnUiThread(()->{
@@ -61,6 +90,7 @@ final class WhatsApp {
             try{
                 JSONObject r=new JSONObject(data);
                 String op=r.getString("op");
+                if("alertSettings".equals(op)){changeAlerts(id);return;}
                 if("number".equals(op)){
                     if(prompting){error(id);return;}
                     if(granted(Manifest.permission.READ_PHONE_NUMBERS))number(id);
@@ -300,6 +330,12 @@ final class WhatsApp {
         pending=id;prompting=true;host.requestPermissions(new String[]{permission},code);
     }
     boolean permission(int code){
+        if(code==ChatNotifications.PERMISSION){
+            prompting=false;
+            ChatNotifications.setEnabled(host,ChatNotifications.allowed(host));
+            reply(pending,alertsEnabled()?"{}":"{\"error\":\"blocked\"}");
+            return true;
+        }
         if(code!=NUMBER&&code!=MIC)return false;
         if(code==NUMBER)DebugStory.event(granted(Manifest.permission.READ_PHONE_NUMBERS)?"number_allowed":"number_denied");
         else DebugStory.event(granted(Manifest.permission.RECORD_AUDIO)?"mic_allowed":"mic_denied");
@@ -381,7 +417,8 @@ final class WhatsApp {
         String watchedClip=clipOwner;
         ExecutorService executor="avatar".equals(op)?portraits:"preview".equals(op)?thumbnails:tasks;
         executor.execute(()->{
-            String result="preview".equals(op)?preview(r):invoke(r.toString());
+            String rawResult="preview".equals(op)?preview(r):invoke(r.toString());
+            String result="state".equals(op)?ChatNotifications.decorate(host,rawResult):rawResult;
             if(executor!=tasks||"media".equals(op)){
                 String callback="window.waReply?.("+id+","+JSONObject.quote(result)+")";
                 host.runOnUiThread(()->{if(!destroyed)web.evaluateJavascript(callback,null);});
@@ -389,6 +426,13 @@ final class WhatsApp {
             }
             host.runOnUiThread(()->{
                 if(destroyed){if(op.equals("dial")||op.equals("answer"))hangup();return;}
+                if(op.equals("state")||op.equals("logout")){
+                    try{
+                        JSONObject state=new JSONObject(result);
+                        if(op.equals("logout")&&!state.has("error"))ChatNotifications.disable(host);
+                        else ChatNotifications.state(host,state,visible);
+                    }catch(Exception ignored){}
+                }
                 if(watchedClip!=null&&watchedClip.equals(clipOwner)&&(op.equals("watchPair")||op.equals("state"))){
                     try{
                         JSONObject state=new JSONObject(result);
@@ -419,7 +463,7 @@ final class WhatsApp {
     private void stopSound(){if(sound!=null){sound.running=false;sound=null;}}
     private void hangup(){dialing=false;stopSound();tasks.execute(()->invoke("{\"op\":\"hangup\"}"));}
     void resume(){
-        visible=true;
+        visible=true;ChatNotifications.visible(true);
         if(clipOwner!=null&&SystemClock.elapsedRealtime()>=clipUntil)web.postDelayed(this::clearExpiredClip,250);
         if(heldApproval!=null){reply(heldId,heldApproval);heldApproval=null;}
         if(resumeNumber){resumeNumber=false;number(pending);}
@@ -427,7 +471,7 @@ final class WhatsApp {
     private void clearExpiredClip(){
         if(!destroyed&&clipOwner!=null&&SystemClock.elapsedRealtime()>=clipUntil)clearLinkClip();
     }
-    void pause(){visible=false;if(dialing||sound!=null)hangup();}
+    void pause(){visible=false;ChatNotifications.visible(false);if(dialing||sound!=null)hangup();}
     void destroy(){destroyed=true;handoff++;heldApproval=null;hangup();web.removeJavascriptInterface("GenieWhatsApp");}
 
     private final class Sound extends Thread {
