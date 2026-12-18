@@ -1,5 +1,5 @@
 // Discovery is private to an existing 1:1 conversation. WhatsApp transports
-// two user-approved introductions. The subsequent text stream is separate.
+// two user-approved introductions. Messages and files then travel directly.
 window.genieFriends=(()=>{
  const host=window.GenieHost;
  if(typeof host?.friendRequest!=='function'||!window.crypto?.subtle)return;
@@ -20,13 +20,83 @@ window.genieFriends=(()=>{
  function native(s,op,data={}){
   return new Promise(resolve=>{
    const id=++ticket;
-   const timeout=setTimeout(()=>done({error:'timeout'}),op==='send'?21000:8000);
+   // The native transfer has a per-operation idle timeout. Large, progressing
+   // files and a user choosing a save location have no total time limit.
+   const timeout=['mediaSend','mediaSave'].includes(op)?null:setTimeout(()=>done({error:'timeout'}),op==='send'?21000:15000);
    function done(value){clearTimeout(timeout);pending.delete(id);resolve(s===session?value:{error:'cancelled'})}
    pending.set(id,done);
-   try{host.friendRequest(id,JSON.stringify({...data,op,account:s.account}))}catch{done({error:'unavailable'})}
+   try{
+    if(op==='mediaSave'&&data.open&&typeof host.friendOpen==='function')host.friendOpen(id,data.token);
+    else if(op==='mediaSave')host.friendSave(id,data.token);
+    else host.friendRequest(id,JSON.stringify({...data,op,account:s.account}))
+   }catch{done({error:'unavailable'})}
   })
  }
  const refresh=()=>window.chatFeeds.changed('genie');
+ const retries=new WeakMap();
+ function matches(t,peer){
+  return eligible(t)&&keyOK(peer)&&session.records.get(t.jid)?.peer===peer&&window.chatFeeds.attachmentRoute(t)===peer
+ }
+ async function sendText(t,peer,text){
+  if(!matches(t,peer))return {error:'cancelled'};
+  const r=await api.genie.request('send',{jid:t.jid,address:peer,text,confirmed:true});
+  if(r.sent)refresh();
+  return r
+ }
+ function chunk(blob){
+  return new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result.split(',')[1]);
+   reader.onerror=reader.onabort=reject;
+   reader.readAsDataURL(blob)
+  })
+ }
+ async function sendAttachment(t,peer,blob,meta,{signal,onProgress,retrySource=blob}={}){
+  const s=session,valid=()=>!signal?.aborted&&session===s&&matches(t,peer);
+  if(!valid())return {error:'cancelled'};
+  if(!Number.isSafeInteger(blob?.size)||blob.size<=0||meta.once||meta.flag)return {error:'invalid'};
+  const {kind,filename,seconds,width,height,fileAudio,waveform}=meta;
+  const fields={kind,filename,seconds,width,height,fileAudio,waveform,mime:meta.mime||blob.type,size:blob.size,caption:meta.text||''};
+  // Retrying an unconfirmed send reuses the receiver's deduplication key.
+  // The weak key releases the draft as soon as the review is discarded.
+  const fingerprint=JSON.stringify([s.account,peer,fields]),previous=retries.get(retrySource);
+  const id=previous?.fingerprint===fingerprint?previous.id:random();
+  retries.set(retrySource,{id,fingerprint});
+  const request=(op,data)=>native(s,op,{peer,id,...data});
+  let cancelled,delivered=false;
+  const cancel=()=>cancelled??=request('mediaCancel');
+  signal?.addEventListener('abort',cancel,{once:true});
+  try{
+   const started=await request('mediaStart',fields);
+   if(!started.ok)return {error:started.error||'connection'};
+   for(let offset=0;offset<blob.size;){
+    if(!valid())return {error:'cancelled'};
+    const end=Math.min(offset+192*1024,blob.size);
+    const bytes=await chunk(blob.slice(offset,end));
+    if(!valid())return {error:'cancelled'};
+    const part=await request('mediaPart',{offset,bytes});
+    if(!part.ok||part.offset!==end)return {error:part.error||'invalid'};
+    offset=end;onProgress?.(offset)
+   }
+   if(!valid())return {error:'cancelled'};
+   const sent=await request('mediaSend');
+   if(!sent.ok)return {error:sent.error||'connection'};
+   delivered=true;retries.delete(retrySource);refresh();
+   return {id,cached:true}
+  }catch{return {error:'connection'}}
+  finally{
+   signal?.removeEventListener('abort',cancel);
+   if(!delivered)await cancel()
+  }
+ }
+ async function saveAttachment(token,open=false){
+  if(!session||!keyOK(token))return;
+  const r=await native(session,'mediaSave',{token,open});
+  if(r.opened)return;
+  if(open&&r.error==='noViewer'){notice(l('אין יישום מתאים. אפשר לשמור את הקובץ','No viewer available. Use Save to keep this file.'));return}
+  if(r.ok)notice(l('הקובץ נשמר','File saved'));
+  else if(r.error!=='cancelled')notice(l('לא ניתן לשמור את הקובץ','Couldn’t save this file'))
+ }
  window.friendChanged=()=>{
   const s=session;
   if(!s||s.update)return;
@@ -328,7 +398,7 @@ window.genieFriends=(()=>{
   area.append(choices);
   for(const [id,text,sub] of [
    ['whatsapp','WhatsApp',l('שליחה דרך WhatsApp כרגיל','Keep sending through WhatsApp')],
-   ['genie','Genie',l('טקסט ישיר כששניכם מחוברים','Direct text when you’re both online')],
+   ['genie','Genie',l('הודעות וקבצים כששניכם מחוברים','Messages and files when you’re both online')],
    ['auto',l('אוטומטי','Automatic'),l('לפי ההודעה הנכנסת או הבחירה האחרונה','Latest incoming channel or your last choice')]
   ]){
    const key=option(v,null,()=>{
@@ -406,8 +476,8 @@ window.genieFriends=(()=>{
   }
   if(data.offer&&!(record?.ignoreUntil>Date.now()&&data.offer.until<=record.ignoreUntil)){
    describe(v,l('התקבלה הזמנה','Invitation received'),
-    l('אישור יישלח ב־WhatsApp. לאחר מכן תוכלו לשלוח טקסט ישירות בין המכשירים באותה שיחה.',
-      'Send an acceptance on WhatsApp. You can then exchange direct texts here when both devices are online.'));
+    l('אישור יישלח ב־WhatsApp. לאחר מכן תוכלו לשלוח הודעות וקבצים ישירות בין המכשירים באותה שיחה.',
+      'Send an acceptance on WhatsApp. You can then exchange messages and files here when both devices are online.'));
    option(v,l('אישור דרך WhatsApp','Accept via WhatsApp'),()=>exchange(v,data.offer));
    option(v,l('דחיית ההזמנה','Decline'),()=>{
     if(save(s,jid,{ignoreUntil:data.offer.until}))closeChatInfo();else notice(problem())
@@ -430,5 +500,5 @@ window.genieFriends=(()=>{
   area.append(node('small','friendNote',l('ההזמנה תקפה לשבעה ימים. היא כוללת מפתח ציבורי לחיבור בין המכשירים.',
    'Invitations last seven days and include a public key for the device connection.')))
  }
- return {bind,stop,check,eligible,render,preview,open,title,label}
+ return {bind,stop,check,eligible,render,preview,open,title,label,sendAttachment,sendText,saveAttachment}
 })();

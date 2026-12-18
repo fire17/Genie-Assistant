@@ -1,6 +1,7 @@
 // Static coordinates only. The map-like marker is drawn locally. Nothing is
 // fetched, and a browser fix can only be requested by pressing its own key.
-function showPlace(t){
+function showPlace(t,destination){
+ const direct=destination!=='whatsapp';
  if(sharing)return notice(l('שיתוף כבר מתבצע','Sharing in progress'));
  const pane=node('div','selPane waPlace'),head=node('div','selHead'),info=node('div','selDescription');
  const title=l('שיתוף מיקום','Share location');
@@ -25,7 +26,7 @@ function showPlace(t){
  const status=node('div','waPlaceStatus');
  status.setAttribute('role','status');
  const heading=l('מיקום קבוע','Static location'),hint=l('אפשר להדביק צמד קואורדינטות בשדה אחד','Paste a coordinate pair into either field');
- const send=btn(l('בדיקה ושיתוף','Review and share'),'selPrimary',submit);
+ const send=btn(direct?viaGenie():l('בדיקה ושיתוף','Review and share'),'selPrimary',submit);
  let serial=0,fix;
  const present=()=>pane.isConnected&&active===t&&window.waChat.live;
  if(window.GenieWhatsApp?.desktop&&window.isSecureContext&&navigator.geolocation?.getCurrentPosition){
@@ -65,20 +66,27 @@ function showPlace(t){
   coords.textContent=good?a+', '+b:'— , —';
   send.disabled=!good||sharing;
   status.textContent=bad?l('יש לבדוק את טווח הקואורדינטות','Check the coordinate ranges'):good?
-   l('יישלח מיקום קבוע ללא מעקב','One static pin. No live tracking.'):hint;
+   direct?l('יישלח קישור למיקום קבוע ב־Google Maps','Shares a Google Maps link to this static pin'):l('יישלח מיקום קבוע ללא מעקב','One static pin. No live tracking.'):hint;
   return good?{lat:a,lon:b,name:title,address:line}:null
  }
  async function submit(e){
   e.preventDefault();
   if(!present()||sharing)return;
   const value=refresh();
-  if(!value)return;
+  if(!value||!matches(t,destination))return;
   sharing=true;serial++;form.inert=true;send.disabled=true;
-  status.textContent=l('ממתין לאישור…','Waiting for confirmation…');
+  status.textContent=direct?l('בשליחה…','Sending…'):l('ממתין לאישור…','Waiting for confirmation…');
   let result;
-  try{result=await window.waChat.sharePlace(t,value)}
+  try{
+   result=direct?await directText(t,destination,[value.name,value.address,
+    'https://maps.google.com/?q='+value.lat+','+value.lon].filter(Boolean).join('\n')):await window.waChat.sharePlace(t,value)
+  }
   finally{sharing=false}
   if(!present())return;
+  if(direct&&result.error){
+   form.inert=false;if(fix)fix.disabled=false;
+   refresh();status.textContent=l('המסירה לא אושרה. כדאי לבדוק את השיחה לפני ניסיון נוסף.','Delivery unconfirmed. Check the chat before retrying.');return
+  }
   if(result.error==='cancelled'){
    form.inert=false;if(fix)fix.disabled=false;
    refresh();send.focus({preventScroll:true});return

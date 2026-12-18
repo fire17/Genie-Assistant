@@ -641,7 +641,7 @@ final class WhatsApp {
     // The closest keyframe is sometimes a white or black opening slate.
     // Try one later frame from the same in-memory clip, keeping the first
     // if the decoder cannot seek precisely or both frames are blank.
-    private static android.graphics.Bitmap poster(MediaMetadataRetriever reader){
+    static android.graphics.Bitmap poster(MediaMetadataRetriever reader){
         android.graphics.Bitmap first=reader.getScaledFrameAtTime(200000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,480,480);
         android.graphics.Bitmap next=null;
         try{

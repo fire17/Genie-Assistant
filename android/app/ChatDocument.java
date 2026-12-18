@@ -27,8 +27,12 @@ public final class ChatDocument extends ContentProvider {
         final Uri uri=new Uri.Builder().scheme("content").authority(AUTH).appendPath(UUID.randomUUID().toString()).build();
         final String token,name,mime;
         final long size;
+        final FriendMedia direct;
         Grant(String token,String name,String mime,long size){
-            this.token=token;this.name=name;this.mime=mime;this.size=size;
+            this(token,name,mime,size,null);
+        }
+        Grant(String token,String name,String mime,long size,FriendMedia direct){
+            this.token=token;this.name=name;this.mime=mime;this.size=size;this.direct=direct;
         }
     }
 
@@ -37,13 +41,16 @@ public final class ChatDocument extends ContentProvider {
         current=g;
         return g;
     }
+    static synchronized Grant grant(FriendMedia media){
+        return current=new Grant(null,media.getFilename(),media.getMime(),media.getSize(),media);
+    }
 
     // Called on the transfer worker before requesting the next document.
     static synchronized void release(Context context,ChatExport.Request request){
         Grant g=current;current=null;
         if(g==null)return;
         context.revokeUriPermission(g.uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        request.invoke("{\"op\":\"closeDocument\",\"id\":\""+g.token+"\"}");
+        if(g.direct==null)request.invoke("{\"op\":\"closeDocument\",\"id\":\""+g.token+"\"}");
         if(reader!=null){reader.quitSafely();reader=null;}
     }
     private static synchronized Handler worker(){
@@ -52,7 +59,7 @@ public final class ChatDocument extends ContentProvider {
     }
     private static Grant find(Uri uri){
         Grant g=current;
-        return g!=null&&g.uri.equals(uri)?g:null;
+        return g!=null&&g.uri.equals(uri)&&(g.direct==null||g.direct.valid())?g:null;
     }
     @Override public boolean onCreate(){return true;}
     @Override public String getType(Uri uri){Grant g=find(uri);return g==null?null:g.mime;}
@@ -76,6 +83,14 @@ public final class ChatDocument extends ContentProvider {
                 if(current!=g||offset<0)throw new ErrnoException("read",OsConstants.EBADF);
                 if(offset>=g.size)return 0;
                 int n=(int)Math.min(length,g.size-offset);
+                if(g.direct!=null){
+                    if(!g.direct.valid())throw new ErrnoException("read",OsConstants.EBADF);
+                    try(java.io.RandomAccessFile file=new java.io.RandomAccessFile(g.direct.getFile(),"r")){
+                        file.seek(offset);file.readFully(buffer,0,n);
+                        if(current==g&&g.direct.valid())return n;
+                    }catch(IOException unavailable){/* revoked or removed */}
+                    throw new ErrnoException("read",OsConstants.EIO);
+                }
                 for(int copied=0;copied<n;){
                     int block=Math.min(n-copied,128*1024);
                     try{

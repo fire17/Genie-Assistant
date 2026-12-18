@@ -29,6 +29,13 @@ final class ChatExport {
     private final Active active;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private Transfer pending;
+    private DirectExport direct;
+    private static final class DirectExport {
+        final int id;
+        final Reply reply;
+        FriendMedia media;
+        DirectExport(int id,Reply reply){this.id=id;this.reply=reply;}
+    }
     private String tapped;
     // Authorize opening on the original user tap, before a potentially slow
     // download. Bind it to the handle returned by the native media engine.
@@ -65,7 +72,7 @@ final class ChatExport {
         this.host=host;this.web=web;this.worker=worker;this.request=request;this.bytes=bytes;this.reply=reply;this.active=active;
     }
     void start(int id,JSONObject data)throws Exception{
-        if(pending!=null){reply.send(id,"{\"error\":\"busy\"}");return;}
+        if(pending!=null||direct!=null){reply.send(id,"{\"error\":\"busy\"}");return;}
         Transfer t=new Transfer(id,data);
         if(t.open&&!t.handle.equals(tapped)){reply.send(id,"{\"error\":\"cancelled\"}");return;}
         tapped=null;pending=t;
@@ -120,13 +127,77 @@ final class ChatExport {
             });
         },30000);
     }
+    // The same system viewer and picker handle Direct files. Their read
+    // authority comes from the pairing lease, never from the WhatsApp host.
+    void direct(int id,String token,boolean open,Reply callback){
+        if(pending!=null||direct!=null){callback.send(id,"{\"error\":\"busy\"}");return;}
+        DirectExport job=direct=new DirectExport(id,callback);
+        worker.execute(()->{
+            FriendMedia media=FriendLink.media(token);
+            if(open&&media!=null)ChatDocument.release(host,request);
+            ui.post(()->{
+                if(direct!=job)return;
+                if(media==null||!active.visible()||!media.valid()){cancelDirect();return;}
+                job.media=media;
+                try{
+                    if(open){
+                        ChatDocument.Grant grant=ChatDocument.grant(media);
+                        Intent view=new Intent(Intent.ACTION_VIEW).setDataAndType(grant.uri,grant.mime)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        view.setClipData(android.content.ClipData.newRawUri("Attachment",grant.uri));
+                        host.startActivity(view);
+                        direct=null;callback.send(id,"{\"opened\":true}");
+                    }else{
+                        Intent picker=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType(media.getMime()).putExtra(Intent.EXTRA_TITLE,media.getFilename());
+                        if(++sequence>64000)sequence=644;
+                        host.startActivityForResult(picker,sequence);
+                    }
+                }catch(RuntimeException failed){
+                    if(open)worker.execute(()->ChatDocument.release(host,request));
+                    direct=null;callback.send(id,"{\"error\":\"noViewer\"}");
+                }
+            });
+        });
+    }
+    private void cancelDirect(){
+        DirectExport job=direct;direct=null;
+        if(job!=null)job.reply.send(job.id,"{\"error\":\"cancelled\"}");
+    }
+    private void saveDirect(Uri uri){
+        DirectExport job=direct;
+        FriendMedia media=job.media;
+        if(media==null||!media.valid()){cancelDirect();return;}
+        direct=null;
+        worker.execute(()->{
+            boolean saved=false;
+            try(java.io.InputStream in=new java.io.FileInputStream(media.getFile());
+                OutputStream out=host.getContentResolver().openOutputStream(uri,"wt")){
+                byte[] buffer=new byte[64*1024];
+                long left=media.getSize();
+                while(left>0&&media.valid()){
+                    int n=in.read(buffer,0,(int)Math.min(left,buffer.length));
+                    if(n<0||!media.valid())break;
+                    out.write(buffer,0,n);left-=n;
+                }
+                saved=left==0;
+            }catch(Exception failed){saved=false;}
+            job.reply.send(job.id,saved?"{\"ok\":true}":"{\"error\":\"write\"}");
+        });
+    }
     void chosen(int code,int result,Intent intent){
         if(code!=sequence)return;
         Transfer t=pending;
-        if(t==null)return;
+        if(t==null&&direct==null)return;
         Uri uri=intent==null?null:intent.getData();
-        if(result!=Activity.RESULT_OK||uri==null||!"content".equals(uri.getScheme())||
-            ChatCapture.AUTH.equals(uri.getAuthority())||ChatDocument.AUTH.equals(uri.getAuthority())||UpdateProvider.AUTH.equals(uri.getAuthority())){finish(t,"{\"error\":\"cancelled\"}");return;}
+        String authority=uri==null?null:uri.getAuthority();
+        if(authority!=null)authority=authority.substring(authority.lastIndexOf('@')+1);
+        if(result!=Activity.RESULT_OK||authority==null||authority.isEmpty()||!"content".equals(uri.getScheme())||
+            ChatCapture.AUTH.equals(authority)||ChatDocument.AUTH.equals(authority)||UpdateProvider.AUTH.equals(authority)){
+            if(direct!=null)cancelDirect();else finish(t,"{\"error\":\"cancelled\"}");
+            return;
+        }
+        if(direct!=null){saveDirect(uri);return;}
         pending=null;
         worker.execute(()->{
             boolean saved=false;
@@ -151,6 +222,7 @@ final class ChatExport {
         });
     }
     void discard(){
+        cancelDirect();
         Transfer t=pending;pending=null;
         if(t!=null)worker.execute(()->request.invoke(t.close));
     }

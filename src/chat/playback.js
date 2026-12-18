@@ -77,7 +77,7 @@ window.waPlayback=(()=>{
    ui.key.replaceChildren(iconEl(playing?'notePause':'notePlay'))
   }
  }
- function render(p,bubble,ask,recover){
+ function render(p,bubble,ask,recover,local=null){
   const id=JSON.stringify([p.jid,p.id,p.thumbRev||p.at]);
   const existing=active?.ui?.id===id?active:null;
   const label=p.fileAudio?tr('audio','קובץ שמע'):tr('voice message','הודעה קולית');
@@ -103,7 +103,7 @@ window.waPlayback=(()=>{
    b.setAttribute('aria-label',tr('Playback speed ','מהירות השמעה ')+rate+'×')
   }
   showRate(speed);
-  const ui={id,label,key,track,time,seek,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  const ui={id,label,key,track,time,seek,local,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
   ui.open=queue=>start(key,{jid:p.jid,id:p.id},ask,recover,null,ui,queue);
   if(p.jid&&!p.mine&&!p.fileAudio&&p.kind==='audio'){
    ui.jid=p.jid;incoming.set(row,ui)
@@ -169,7 +169,7 @@ window.waPlayback=(()=>{
    stop();
    if(next&&next.id===clip.queue.pop())next.open(clip.queue)
   };
-  document.body.append(el);el.src='/genie-audio/'+clip.token;
+  document.body.append(el);el.src=clip.ui.local||'/genie-audio/'+clip.token;
   display(clip.ui,clip);play(clip)
  }
  function pause(){
@@ -213,6 +213,7 @@ window.waPlayback=(()=>{
   clip.observer=new MutationObserver(()=>current(clip));
   clip.observer.observe(by('history'),{childList:true,subtree:true});
   if(ui)for(const el of [by('room'),glass,stage])clip.observer.observe(el,{attributeFilter:['inert','hidden','data-recording','data-open']});
+  if(ui?.local){attach(clip,fail);return}
   const {token}=await ask(visual?'openVisual':'openAudio',params);
   if(!current(clip)){
    if(token)ask('closeAudio',{id:token});
@@ -221,7 +222,8 @@ window.waPlayback=(()=>{
   function fail(status){
    if(!current(clip))return;
    stop();
-   if(status==='expired'){clip.recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש')}
+   if(ui?.local)notice(tr('Audio unavailable','השמע לא זמין'));
+   else if(status==='expired'){clip.recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש')}
    else notice('לא ניתן לפתוח כעת. אפשר לנסות שוב או לפתוח ב־WhatsApp')
   }
   if(!/^[A-Z2-7]{26,64}$/.test(token))return fail();

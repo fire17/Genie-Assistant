@@ -11,7 +11,9 @@ import computer.iroh.EndpointAddr
 import computer.iroh.EndpointId
 import computer.iroh.EndpointOptions
 import computer.iroh.Incoming
+import computer.iroh.RecvStream
 import computer.iroh.SecretKey
+import computer.iroh.SendStream
 import computer.iroh.presetN0
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,10 +23,13 @@ import kotlinx.coroutines.sync.Semaphore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Consumer
 
-/** One text per authenticated bidirectional stream. No remote commands, names or account data. */
+/** Each authenticated bidirectional stream carries one message, never remote commands. */
 internal object FriendWire {
     val alpn = "genie/chat/friend/1".toByteArray()
     val hello = byteArrayOf(1)
@@ -50,26 +55,33 @@ internal object FriendWire {
     // Bind the receipt to both the message ID and its exact contents on this pinned stream.
     fun receipt(frame: ByteArray) = byteArrayOf(3) + MessageDigest.getInstance("SHA-256").digest(frame)
 
-    private fun pin(conn: Connection, peer: String) {
+    fun pin(conn: Connection, peer: String) {
         require(conn.alpn().contentEquals(alpn) && conn.remoteId().use { it.toString() } == peer)
     }
 
     suspend fun receive(conn: Connection, peer: String, stillAllowed: () -> Boolean,
+                        media: suspend (RecvStream, SendStream) -> Unit,
                         store: (String, String) -> Unit) {
         pin(conn, peer)
         require(stillAllowed())
-        conn.acceptBi().use { stream ->
+        withTimeout(15000) { conn.acceptBi() }.use { stream ->
             stream.recv().use { recv ->
                 stream.send().use { send ->
-                    require(recv.readExact(1u).contentEquals(hello) && stillAllowed())
-                    send.writeAll(ready)
-                    val frame = recv.readToEnd(MAX_FRAME.toUInt())
-                    val (id, text) = decode(frame)
+                    val type = withTimeout(15000) { recv.readExact(1u).single() }
                     require(stillAllowed())
-                    store(id, text)
-                    send.writeAll(receipt(frame))
-                    send.finish()
-                    send.stopped()
+                    if (type == MediaWire.HELLO) {
+                        media(recv, send)
+                    } else withTimeout(15000) {
+                        require(type == hello.single())
+                        send.writeAll(ready)
+                        val frame = recv.readToEnd(MAX_FRAME.toUInt())
+                        val (id, text) = decode(frame)
+                        require(stillAllowed())
+                        store(id, text)
+                        send.writeAll(receipt(frame))
+                        send.finish()
+                        send.stopped()
+                    }
                 }
             }
         }
@@ -101,9 +113,17 @@ object FriendLink {
     private val incoming = Semaphore(8)
     private val peerPattern = Regex("[a-f0-9]{64}")
     private const val PAGE = 50
+    private val readers = ConcurrentHashMap<String, Grant>()
     private class Grant(val peer: String, val lease: Long) {
+        val access = UUID.randomUUID().toString().replace("-", "")
         val transfers = mutableSetOf<Job>()
-        fun cancel() = transfers.toList().forEach { it.cancel() }
+        val drafts = mutableMapOf<String, FriendUpload>()
+        fun cancel() {
+            readers.remove(access)
+            transfers.toList().forEach { it.cancel() }
+            drafts.values.forEach { it.discard() }
+            drafts.clear()
+        }
     }
     private class Account(val id: String, val secret: ByteArray, val key: String) {
         val grants = mutableMapOf<String, Grant>()
@@ -116,6 +136,17 @@ object FriendLink {
     @Volatile private lateinit var app: Application
     @Volatile private lateinit var changed: Runnable
     private val cm by lazy { app.getSystemService(ConnectivityManager::class.java) }
+    private val files by lazy {
+        File(app.noBackupFilesDir, "friend-media").apply { check(isDirectory || mkdir()) }
+    }
+    private val staging by lazy {
+        File(files, "staging").apply {
+            check(isDirectory || mkdir())
+            // A killed process may have left an uncommitted transfer here.
+            listFiles()?.forEach { if (it.name.endsWith(".part")) it.delete() }
+        }
+    }
+    private fun attachment(grant: Grant, id: String) = File(files, "${grant.lease}-$id.bin")
     private val db by lazy {
         SQLiteDatabase.openOrCreateDatabase(File(app.noBackupFilesDir, "friend-link.db"), null).apply {
             execSQL("PRAGMA synchronous=FULL")
@@ -128,6 +159,9 @@ object FriendLink {
                 seq INTEGER PRIMARY KEY,lease INTEGER NOT NULL REFERENCES grants(lease),
                 id TEXT NOT NULL,text TEXT NOT NULL,mine INTEGER NOT NULL,at INTEGER NOT NULL,UNIQUE(lease,id))""")
             execSQL("CREATE INDEX IF NOT EXISTS friend_thread ON messages(lease,seq DESC)")
+            execSQL("""CREATE TABLE IF NOT EXISTS attachments (
+                lease INTEGER NOT NULL,id TEXT NOT NULL,info TEXT NOT NULL,digest TEXT NOT NULL,
+                PRIMARY KEY(lease,id))""")
         }
     }
 
@@ -150,6 +184,8 @@ object FriendLink {
         scope.launch {
             val result = try {
                 handle(JSONObject(json)).toString()
+            } catch (_: IOException) {
+                """{"error":"storage"}"""
             } catch (_: SQLiteException) {
                 """{"error":"storage"}"""
             } catch (_: LinkageError) {
@@ -265,6 +301,7 @@ object FriendLink {
                 if (it.executeUpdateDelete() > 0) changed.run()
             }
             "thread" -> return thread(grant, r.optLong("before").takeIf { it > 0 } ?: Long.MAX_VALUE)
+            "mediaStart", "mediaPart", "mediaSend", "mediaCancel" -> return upload(grant, op, r)
             "send" -> {
                 val id = r.opt("id") as String
                 val text = r.opt("text") as String
@@ -275,7 +312,11 @@ object FriendLink {
                     withTimeout(15000) {
                         val transfer = coroutineContext.job
                         grant.transfers.add(transfer)
-                        try { deliver(grant, frame) } finally { grant.transfers.remove(transfer) }
+                        try {
+                            connect(grant).use { conn ->
+                                FriendWire.transmit(conn, grant.peer, frame) { authorized(grant) }
+                            }
+                        } finally { grant.transfers.remove(transfer) }
                     }
                 } catch (_: Exception) {
                     return JSONObject().put("error", "offline")
@@ -289,28 +330,127 @@ object FriendLink {
 
     private fun authorized(grant: Grant) = active?.grants?.get(grant.peer) === grant
 
-    private fun stored(grant: Grant, id: String, text: String, mine: Boolean): Boolean {
+    // Called by the WebView and save workers. The opaque token is scoped to this
+    // authorization, not the persisted grant row. Never resolve user-supplied paths.
+    @JvmStatic fun media(token: String): FriendMedia? {
+        if (!peerPattern.matches(token)) return null
+        val grant = readers[token.take(32)] ?: return null
+        val id = token.drop(32)
+        return try {
+            val info = db.rawQuery("SELECT info FROM attachments WHERE lease=? AND id=?",
+                arrayOf(grant.lease.toString(), id)).use { c ->
+                if (!c.moveToFirst()) return null
+                MediaInfo.parse(JSONObject(c.getString(0)))
+            }
+            val file = attachment(grant, id)
+            if (file.length() != info.size || readers[grant.access] !== grant) return null
+            FriendMedia(file, info.mime, info.kind, info.filename, info.size) {
+                readers[grant.access] === grant
+            }
+        } catch (_: Exception) { null }
+    }
+
+    private suspend fun upload(grant: Grant, op: String, r: JSONObject): JSONObject {
+        val id = r.getString("id")
+        require(MediaInfo.ids.matches(id))
+        val ok = JSONObject().put("ok", true)
+        fun failed(reason: String) = JSONObject().put("error", reason)
+        if (op == "mediaCancel") {
+            grant.drafts.remove(id)?.let { it.sending?.cancel(); it.discard() }
+            return ok
+        }
+        if (op == "mediaStart") {
+            if (id in grant.drafts || active!!.grants.values.sumOf { it.drafts.size } >= 4) return failed("busy")
+            val info = MediaInfo.parse(r)
+            if (info.size > staging.usableSpace) return failed("storage")
+            val draft = FriendUpload(info, staging)
+            grant.drafts[id] = draft
+            draft.expiry = scope.launch {
+                var last = draft.written
+                while (true) {
+                    delay(120000)
+                    if (last == draft.written) break
+                    last = draft.written
+                }
+                if (grant.drafts[id] === draft) {
+                    grant.drafts.remove(id)
+                    draft.discard()
+                }
+            }
+            return ok
+        }
+        val draft = grant.drafts[id] ?: return failed("cancelled")
+        if (draft.sending != null) return failed("busy")
+        if (op == "mediaPart") {
+            return ok.put("offset", draft.append(r.getLong("offset"), r.getString("bytes")))
+        }
+        if (!sends.tryAcquire()) return failed("busy")
+        val transfer = currentCoroutineContext().job
+        try {
+            draft.sending = transfer
+            grant.transfers.add(transfer)
+            val hash = draft.finish()
+            val text = draft.info.caption.ifEmpty { draft.info.filename }
+            if (stored(grant, id, text, true, draft.info, hash)) return ok
+            try {
+                withTimeout(15000) { connect(grant) }.use { conn ->
+                    MediaWire.transmit(conn, grant.peer, draft.info, hash, draft.file) { authorized(grant) }
+                }
+            } catch (_: Exception) {
+                return failed(if (transfer.isActive) "offline" else "cancelled")
+            }
+            store(grant, id, text, true, draft.info, hash, draft.file)
+            return ok
+        } finally {
+            grant.transfers.remove(transfer)
+            if (grant.drafts[id] === draft) grant.drafts.remove(id)
+            draft.discard()
+            sends.release()
+        }
+    }
+
+    private fun stored(grant: Grant, id: String, text: String, mine: Boolean,
+                       info: MediaInfo? = null, hash: String? = null): Boolean {
         require(authorized(grant))
-        db.rawQuery("SELECT text,mine FROM messages WHERE lease=? AND id=?",
+        db.rawQuery("""SELECT m.text,m.mine,a.info,a.digest FROM messages m
+            LEFT JOIN attachments a ON a.lease=m.lease AND a.id=m.id WHERE m.lease=? AND m.id=?""",
             arrayOf(grant.lease.toString(), id)).use { c ->
             if (!c.moveToFirst()) return false
             require(c.getString(0) == text && (c.getInt(1) != 0) == mine)
+            val description = c.getString(2)
+            if (info == null) require(description.isNullOrEmpty())
+            else require(!description.isNullOrEmpty() && MediaInfo.parse(JSONObject(description)) == info &&
+                c.getString(3) == hash && attachment(grant, id).length() == info.size)
             return true
         }
     }
 
-    private fun store(grant: Grant, id: String, text: String, mine: Boolean) {
+    private fun store(grant: Grant, id: String, text: String, mine: Boolean,
+                      info: MediaInfo? = null, hash: String? = null, temp: File? = null) {
         // A lost ACK may produce a retry. Never acknowledge a collision or count a retry twice.
-        if (stored(grant, id, text, mine)) return
+        if (stored(grant, id, text, mine, info, hash)) return
         val at = System.currentTimeMillis()
+        var moved: File? = null
         db.beginTransaction()
         try {
-            db.execSQL("INSERT INTO messages(lease,id,text,mine,at) VALUES(?,?,?,?,?)",
-                arrayOf<Any>(grant.lease, id, text, if (mine) 1 else 0, at))
-            if (!mine) db.execSQL("UPDATE grants SET unread=unread+1,lastInbound=? WHERE lease=?",
-                arrayOf(at, grant.lease))
-            db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
+            try {
+                db.execSQL("INSERT INTO messages(lease,id,text,mine,at) VALUES(?,?,?,?,?)",
+                    arrayOf<Any>(grant.lease, id, text, if (mine) 1 else 0, at))
+                if (info != null) {
+                    db.execSQL("INSERT INTO attachments(lease,id,info,digest) VALUES(?,?,?,?)",
+                        arrayOf<Any>(grant.lease, id, info.json().toString(), requireNotNull(hash)))
+                    val file = attachment(grant, id)
+                    if (temp == null || !temp.renameTo(file)) throw IOException("Unable to commit media")
+                    moved = file
+                }
+                if (!mine) db.execSQL("UPDATE grants SET unread=unread+1,lastInbound=? WHERE lease=?",
+                    arrayOf(at, grant.lease))
+                db.setTransactionSuccessful()
+            } finally { db.endTransaction() }
+        } catch (e: Exception) {
+            moved?.delete()
+            throw e
+        }
         changed.run()
     }
 
@@ -332,7 +472,9 @@ object FriendLink {
         val messages = mutableListOf<JSONObject>()
         var last = 0L
         var bytes = 0
-        db.rawQuery("SELECT seq,id,text,mine,at FROM messages WHERE lease=? AND seq<? ORDER BY seq DESC LIMIT ?",
+        db.rawQuery("""SELECT m.seq,m.id,m.text,m.mine,m.at,a.info FROM messages m
+            LEFT JOIN attachments a ON a.lease=m.lease AND a.id=m.id
+            WHERE m.lease=? AND m.seq<? ORDER BY m.seq DESC LIMIT ?""",
             arrayOf(grant.lease.toString(), before.toString(), (PAGE+1).toString())).use { c ->
             while (c.moveToNext()) {
                 if (messages.size == PAGE || bytes >= 256 * 1024) {
@@ -342,8 +484,15 @@ object FriendLink {
                 last = c.getLong(0)
                 val text = c.getString(2)
                 bytes += text.length * 2
-                messages.add(JSONObject().put("id", c.getString(1)).put("text", text)
-                    .put("mine", c.getInt(3) != 0).put("at", c.getLong(4)))
+                val message = JSONObject().put("id", c.getString(1)).put("text", text)
+                    .put("mine", c.getInt(3) != 0).put("at", c.getLong(4))
+                val info = c.getString(5)
+                if (!info.isNullOrEmpty()) {
+                    bytes += info.length * 2
+                    readers[grant.access] = grant
+                    message.put("media", JSONObject(info).put("token", grant.access + c.getString(1)))
+                }
+                messages.add(message)
             }
         }
         return result.put("messages", JSONArray(messages.asReversed()))
@@ -410,7 +559,7 @@ object FriendLink {
                 val offer = ep.acceptNext() ?: break
                 if (!incoming.tryAcquire()) { offer.close(); continue }
                 launch(start = CoroutineStart.UNDISPATCHED) {
-                    try { withTimeout(15000) { accept(owner, offer) } }
+                    try { accept(owner, offer) }
                     catch (_: Exception) { /* An interrupted stream or malformed frame gets no receipt. */ }
                     finally { offer.close(); incoming.release() }
                 }
@@ -425,26 +574,32 @@ object FriendLink {
     }
 
     private suspend fun accept(owner: Account, offer: Incoming) {
-        offer.accept().use { accepting ->
-            require(accepting.alpn().contentEquals(FriendWire.alpn))
-            accepting.connect()
+        withTimeout(15000) {
+            offer.accept().use { accepting ->
+                require(accepting.alpn().contentEquals(FriendWire.alpn))
+                accepting.connect()
+            }
         }.use { conn ->
             val peer = conn.remoteId().use { it.toString() }
             val grant = owner.grants[peer] ?: return
-            FriendWire.receive(conn, peer, { authorized(grant) }) { id, text ->
-                store(grant, id, text, false)
-            }
+            FriendWire.receive(conn, peer, { authorized(grant) }, { recv, send ->
+                val job = currentCoroutineContext().job
+                grant.transfers.add(job)
+                try {
+                    MediaWire.receive(recv, send, staging, { authorized(grant) }) { info, hash, file ->
+                        store(grant, info.id, info.caption.ifEmpty { info.filename }, false, info, hash, file)
+                    }
+                } finally { grant.transfers.remove(job) }
+            }) { id, text -> store(grant, id, text, false) }
         }
     }
 
-    private suspend fun deliver(grant: Grant, frame: ByteArray) {
+    private suspend fun connect(grant: Grant): Connection {
         if (watching && network == null) error("offline")
         val ep = endpoint.filterNotNull().first()
         require(authorized(grant))
-        EndpointId.fromString(grant.peer).use { id ->
+        return EndpointId.fromString(grant.peer).use { id ->
             EndpointAddr(id, null, emptyList()).use { addr -> ep.connect(addr, FriendWire.alpn) }
-        }.use { conn ->
-            FriendWire.transmit(conn, grant.peer, frame) { authorized(grant) }
         }
     }
 }

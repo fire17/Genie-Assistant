@@ -81,7 +81,7 @@ def run(directory, ci):
             if row[1].endswith(".jar") and "coroutines-android" not in row[1]]
     jars.extend(dependency(row, directory, ci) for row in DESKTOP)
     cp = os.pathsep.join(jars)
-    sources = [ROOT / "app/FriendLink.kt", *sorted((ROOT / "tests").glob("Friend*.kt"))]
+    sources = [ROOT / "app/FriendLink.kt", ROOT / "app/FriendMedia.kt", *sorted((ROOT / "tests").glob("Friend*.kt"))]
     subprocess.run(["java", "-cp", cp, "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
                     "-no-stdlib", "-no-reflect", "-jvm-target", "1.8", "-classpath", cp,
                     "-d", directory, *sources], cwd=directory, check=True, timeout=60)

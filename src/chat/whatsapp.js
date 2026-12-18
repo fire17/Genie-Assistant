@@ -1403,7 +1403,8 @@ window.waChat=(()=>{
   const gif=p.kind==='video'&&p.gif===true;
   const label=gif?'GIF':({photo:'תמונה',video:'סרטון',sticker:'מדבקה'})[p.kind];
   const video=p.kind==='video',params={jid:p.jid,id:p.id};
-  if(p.kind==='audio')return window.waPlayback.render(p,bubble,ask,()=>offerRecovery(bubble,params));
+  const local=p.direct?'/genie-direct/'+p.token:null;
+  if(p.kind==='audio')return window.waPlayback.render(p,bubble,ask,()=>offerRecovery(bubble,params),local);
   if(!label)return;
   // Reuse a sharper poster after an explicit open, without another download.
   // Never replace an animated sticker with a flattened frame.
@@ -1457,12 +1458,20 @@ window.waChat=(()=>{
    }else{
     still.onload=()=>frame(still);still.onerror=fail;still.src=src
    }
-   viewer.hidden=false;gallery.open(key,video,transfer&&p.thumbRev&&p.kind!=='sticker'?{...params,before:p.thumbRev,transfer}:null);
+   viewer.hidden=false;gallery.open(key,video,local?{id:p.id,direct:p.token}:transfer&&p.thumbRev&&p.kind!=='sticker'?{...params,before:p.thumbRev,transfer}:null);
    by('closePicture').setAttribute('aria-label','סגירת '+label);
    by('closePicture').focus({preventScroll:true})
   }
   const key=button('',async e=>{
    e.stopPropagation();
+   if(local){
+    window.waPlayback.stop();
+    present(local,()=>{
+     if(viewerKey!==p.id)return;
+     viewer.hidden=true;notice(stage.dir==='ltr'?'Media unavailable':'המדיה לא זמינה')
+    });
+    return
+   }
    const recover=()=>offerRecovery(bubble,params);
    if(p.streamMedia)return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
     open:present,
@@ -1499,7 +1508,7 @@ window.waChat=(()=>{
   if(p.kind!=='sticker'){
    const meta=node('span','waMediaMeta');
    const bytes=Number.isSafeInteger(p.size)&&p.size>0?p.size:0;
-   if(bytes||p.streamMedia){
+   if(!local&&(bytes||p.streamMedia)){
     const size=bytes>=1048576?Number((bytes/1048576).toFixed(1))+' MB':bytes?Math.ceil(bytes/1024)+' KB':'';
     const fetch=node('span','waFetch');
     fetch.append(iconEl('waSaveVisual'));
@@ -1514,7 +1523,25 @@ window.waChat=(()=>{
    }
    key.append(meta)
   }
-  lazyImage(key,'preview',params,p.thumbRev)
+  if(local){
+   // Direct files are already verified and stored. Decode a small poster
+   // near the viewport and open the original only on request.
+   showOriginal(key,{hd:Math.min(p.width,p.height)>=720});
+   const img=new Image();img.alt='';img.className='waThumb';img.loading='lazy';img.decoding='async';
+   img.onload=()=>{
+    if(key.hasAttribute('data-unmeasured')){
+     const bottom=stream.scrollHeight-stream.scrollTop-stream.clientHeight;
+     const above=key.getBoundingClientRect().bottom<=stream.getBoundingClientRect().top;
+     const old=stream.scrollHeight;
+     fitMedia(key,img.naturalWidth,img.naturalHeight);delete key.dataset.unmeasured;
+     if(bottom<10||above)stream.scrollTop+=stream.scrollHeight-old
+    }
+    key.classList.add('waReady')
+   };
+   img.onerror=()=>img.remove();
+   img.src=local+(p.kind==='sticker'?'':'/preview');
+   key.prepend(img)
+  }else lazyImage(key,'preview',params,p.thumbRev)
   bubble.append(key)
  }
  const dialKey=button('',()=>dial(active),'icon mini');dialKey.id='waDial';dialKey.hidden=true;

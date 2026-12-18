@@ -2711,6 +2711,7 @@ audio.waMedia[hidden]{display:none!important}
 #glass #waUpload .waShareRow{min-height:60px;gap:12px;padding:7px 6px}
 #stage[dir=rtl] #waUpload .waShareRow :is(strong,bdi){text-align:right}
 #stage[dir=ltr] #waUpload .waShareRow :is(strong,bdi){text-align:left}
+#glass #waUpload div.waShareRow{display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-wrap:anywhere}
 #waUpload .waShareRow bdi{font-size:14px;color:#c4d4eb}
 #waUpload .waCardStatus{padding:11px 14px 15px;color:#b3eae4;font-size:14px;text-align:center;border-top:1px solid #d6f8ff19}
 #glass #waUpload .waAttachGrid [data-attach=place]:last-child{--ink:#f6add6}
@@ -3203,7 +3204,7 @@ audio.waMedia[hidden]{display:none!important}
 .feedPanel p.feedReview{white-space:pre-wrap;font-size:17px;color:white}
 #glass .feedConnect{font-weight:540}
 .feedConnect svg{width:24px;height:24px}
-#glass[data-feed-route]:not([data-feed-route=whatsapp]) :is(#record,#photo,#camera,#stickerSwitch){display:none}
+#glass[data-feed-route]:not([data-feed-route=whatsapp],[data-feed-route=genie]) :is(#record,#photo,#camera,#stickerSwitch){display:none}
 #glass[data-feed-route] #send{touch-action:none;-webkit-touch-callout:none}
 /* The demonstration dock includes sample people and call history. */
 #glass[data-standalone] #appDock{display:none}
@@ -5456,6 +5457,9 @@ function addPost(post,target=stream,replacing=false){
  }
  const bubble=node('div','bubble');bubble.tabIndex=0;bubble.setAttribute('aria-haspopup','dialog');
  if(post.wa){row.dataset.waId=post.id;window.waChat.media(post,bubble)}
+ else if(post.feed==='genie'&&post.media){
+  window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine},bubble)
+ }
  if(post.wa&&(post.reply||post.replyBlocked))window.waChat.quotes.render(post,bubble);
  else if(post.reply)bubble.append(node('div','snippet',post.reply));
  const url=photos[post.photo]||localPhotos.get(post.upload);
@@ -5474,7 +5478,7 @@ function addPost(post,target=stream,replacing=false){
   imgBtn.append(img);bubble.append(imgBtn)
  }else if(post.placeholder)bubble.append(node('div','caption','התמונה לא נשמרה לאחר הרענון'));
  if(post.note)renderNote(post,bubble);
- const body=post.wa?post.caption??post.text:post.text;
+ const body=post.wa?post.caption??post.text:post.media?post.media.caption:post.text;
  if(body&&!(post.wa&&window.genieFriends?.render(post,bubble))){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
   if(count)caption.classList.add('onlyEmoji'+count);
@@ -5497,7 +5501,7 @@ function addPost(post,target=stream,replacing=false){
  if(!post.feed&&post.mine&&post.kind!=='deleted')stamp.append(post.wa?window.waReceipts.mark(post):iconEl(post.local?'local':'seen'));
  // Keep captions and their receipts together. Bare photos and videos carry
  // the same live timestamp, source and receipt over the bottom of the frame.
- const mediaMeta=post.wa&&!body&&bubble.querySelector('.waMediaMeta');
+ const mediaMeta=(post.wa||post.media)&&!body&&bubble.querySelector('.waMediaMeta');
  (mediaMeta||bubble).append(stamp);
  if(post.feed){
   row.dataset.feed=post.feed;bubble.removeAttribute('aria-haspopup');bubble.removeAttribute('tabindex');
@@ -9673,6 +9677,7 @@ function paintNote(s){
  if(!by('sendNote').querySelector('.mic'))by('sendNote').innerHTML=graphic('mic')+graphic('dispatch');
  by('pauseNote').replaceChildren(iconEl(paused?'notePlay':'notePause'),paused?'המשך':'השהיה');
  by('pauseNote').disabled=by('sendNote').disabled=pending||!!s.pointer;
+ by('hearOnce').hidden=!!s.contact.wa&&s.route!=='whatsapp';
  by('hearOnce').setAttribute('aria-pressed',s.once);
  by('noteHint').textContent=s.pointer?.cancel?'שחרור לביטול':pending?'ממתינה למיקרופון…':slideHint()
 }
@@ -9827,13 +9832,15 @@ function deliverNote(s){
  else makeList()
 }
 async function beginNote(e){
- if(voiceNote||!active||window.chatFeeds?.external()||document.hidden||by('sendForm').hidden||!by('send').hidden)return;
+ if(voiceNote||!active||document.hidden||by('sendForm').hidden||!by('send').hidden)return;
+ const route=active.wa?window.waUpload.route(active):null;
+ if(active.wa?!route:window.chatFeeds?.external())return;
  if(call||dictate?.on){notice('כדי להקליט הודעה צריך לסיים את השיחה עם ג׳יני');return}
  if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){notice('הקלטה לא זמינה בדפדפן הזה');return}
  const oldHeight=composer.offsetHeight;
  if(dictate)endDictation();
  stopNotePlayback();hideEmojis();draft.blur();
- const s=voiceNote={contact:active,reply:quote,target:replyTarget,envelope:active.wa?noteEnvelope():null,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
+ const s=voiceNote={contact:active,route,reply:quote,target:replyTarget,envelope:active.wa?noteEnvelope():null,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
   pointer:e?{id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}:null};
  if(e)composer.setPointerCapture(e.pointerId);
  by('quoteBox').hidden=true;
@@ -9888,7 +9895,7 @@ by('sendNote').onpointerdown=()=>{if(voiceNote)voiceNote.sendPressed=true};
 by('sendNote').onpointercancel=()=>{if(voiceNote)voiceNote.sendPressed=false};
 by('sendNote').onclick=e=>{if(!e.detail||voiceNote?.sendPressed)finishNote(true)};
 by('hearOnce').onclick=()=>{
- const s=voiceNote;if(!s)return;
+ const s=voiceNote;if(!s||by('hearOnce').hidden)return;
  s.once=!s.once;paintNote(s)
 };
 by('pauseNote').onclick=()=>{
@@ -15125,7 +15132,7 @@ window.waPlayback=(()=>{
    ui.key.replaceChildren(iconEl(playing?'notePause':'notePlay'))
   }
  }
- function render(p,bubble,ask,recover){
+ function render(p,bubble,ask,recover,local=null){
   const id=JSON.stringify([p.jid,p.id,p.thumbRev||p.at]);
   const existing=active?.ui?.id===id?active:null;
   const label=p.fileAudio?tr('audio','קובץ שמע'):tr('voice message','הודעה קולית');
@@ -15151,7 +15158,7 @@ window.waPlayback=(()=>{
    b.setAttribute('aria-label',tr('Playback speed ','מהירות השמעה ')+rate+'×')
   }
   showRate(speed);
-  const ui={id,label,key,track,time,seek,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  const ui={id,label,key,track,time,seek,local,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
   ui.open=queue=>start(key,{jid:p.jid,id:p.id},ask,recover,null,ui,queue);
   if(p.jid&&!p.mine&&!p.fileAudio&&p.kind==='audio'){
    ui.jid=p.jid;incoming.set(row,ui)
@@ -15217,7 +15224,7 @@ window.waPlayback=(()=>{
    stop();
    if(next&&next.id===clip.queue.pop())next.open(clip.queue)
   };
-  document.body.append(el);el.src='/genie-audio/'+clip.token;
+  document.body.append(el);el.src=clip.ui.local||'/genie-audio/'+clip.token;
   display(clip.ui,clip);play(clip)
  }
  function pause(){
@@ -15261,6 +15268,7 @@ window.waPlayback=(()=>{
   clip.observer=new MutationObserver(()=>current(clip));
   clip.observer.observe(by('history'),{childList:true,subtree:true});
   if(ui)for(const el of [by('room'),glass,stage])clip.observer.observe(el,{attributeFilter:['inert','hidden','data-recording','data-open']});
+  if(ui?.local){attach(clip,fail);return}
   const {token}=await ask(visual?'openVisual':'openAudio',params);
   if(!current(clip)){
    if(token)ask('closeAudio',{id:token});
@@ -15269,7 +15277,8 @@ window.waPlayback=(()=>{
   function fail(status){
    if(!current(clip))return;
    stop();
-   if(status==='expired'){clip.recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש')}
+   if(ui?.local)notice(tr('Audio unavailable','השמע לא זמין'));
+   else if(status==='expired'){clip.recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש')}
    else notice('לא ניתן לפתוח כעת. אפשר לנסות שוב או לפתוח ב־WhatsApp')
   }
   if(!/^[A-Z2-7]{26,64}$/.test(token))return fail();
@@ -15589,6 +15598,16 @@ window.chatFeeds=(()=>{
  // only, preserving mounted media and the reader's scroll anchor.
  function mixed(){return !!room?.t.wa}
  function external(){return !!active?.feed||!!room&&!room.route?.wa}
+ // Capture the actual endpoint before a picker, recording or review opens.
+ // A new inbound message or a revoked pairing must never reroute a file.
+ function attachmentRoute(t){
+  if(!t?.wa||active!==t||!window.waChat?.live)return null;
+  if(!room)return pair(t)?null:'whatsapp';
+  const target=room.route;
+  if(room.t!==t||!target||room.needsChoice||room.review||target.pending)return null;
+  if(target.wa)return 'whatsapp';
+  return target.feed==='genie'&&target.canSend&&pair(t)?.id===target.id?target.address:null
+ }
  function firstVisible(){
   const rows=stream.querySelectorAll('.post'),top=stream.getBoundingClientRect().top;
   let low=0,high=rows.length;
@@ -15659,7 +15678,10 @@ window.chatFeeds=(()=>{
    if(!Array.isArray(r.messages)){page.error=true;merge();unavailable();return}
    const block=r.messages.map(p=>{
     const old=cached.get(p.id);
-    return old&&old.at===p.at&&old.text===p.text&&old.mine===p.mine?old:{at:p.at,text:p.text,mine:p.mine,feed:t.feed,key:p.id}
+    const media=t.feed==='genie'&&/^[a-f0-9]{64}$/.test(p.media?.token)&&
+     ['photo','video','audio','file','sticker'].includes(p.media.kind)?p.media:null;
+    if(old&&old.at===p.at&&old.text===p.text&&old.mine===p.mine&&old.media?.token===media?.token)return old;
+    return {at:p.at,text:p.text,mine:p.mine,feed:t.feed,key:p.id,...(media?{media,kind:media.kind}:{})}
    });
    items=block.concat(items);
    if(before===r.before||!block.length){before=null;break}
@@ -15943,7 +15965,7 @@ window.chatFeeds=(()=>{
   }
   changed(t.feed)
  }
- return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,drop,icon,sources,choose,bind,sync,mixed,external,initialDraft,keepDraft,submit,preferred,setPreferred}
+ return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,drop,icon,sources,choose,bind,sync,mixed,external,attachmentRoute,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();
 
 // Chat transport has no access to Genie Link credentials, device controls or
@@ -17670,7 +17692,7 @@ async function selectGroupCall(t){
   schedule(200)
  }
  // Discovery is private to an existing 1:1 conversation. WhatsApp transports
-// two user-approved introductions. The subsequent text stream is separate.
+// two user-approved introductions. Messages and files then travel directly.
 window.genieFriends=(()=>{
  const host=window.GenieHost;
  if(typeof host?.friendRequest!=='function'||!window.crypto?.subtle)return;
@@ -17691,13 +17713,83 @@ window.genieFriends=(()=>{
  function native(s,op,data={}){
   return new Promise(resolve=>{
    const id=++ticket;
-   const timeout=setTimeout(()=>done({error:'timeout'}),op==='send'?21000:8000);
+   // The native transfer has a per-operation idle timeout. Large, progressing
+   // files and a user choosing a save location have no total time limit.
+   const timeout=['mediaSend','mediaSave'].includes(op)?null:setTimeout(()=>done({error:'timeout'}),op==='send'?21000:15000);
    function done(value){clearTimeout(timeout);pending.delete(id);resolve(s===session?value:{error:'cancelled'})}
    pending.set(id,done);
-   try{host.friendRequest(id,JSON.stringify({...data,op,account:s.account}))}catch{done({error:'unavailable'})}
+   try{
+    if(op==='mediaSave'&&data.open&&typeof host.friendOpen==='function')host.friendOpen(id,data.token);
+    else if(op==='mediaSave')host.friendSave(id,data.token);
+    else host.friendRequest(id,JSON.stringify({...data,op,account:s.account}))
+   }catch{done({error:'unavailable'})}
   })
  }
  const refresh=()=>window.chatFeeds.changed('genie');
+ const retries=new WeakMap();
+ function matches(t,peer){
+  return eligible(t)&&keyOK(peer)&&session.records.get(t.jid)?.peer===peer&&window.chatFeeds.attachmentRoute(t)===peer
+ }
+ async function sendText(t,peer,text){
+  if(!matches(t,peer))return {error:'cancelled'};
+  const r=await api.genie.request('send',{jid:t.jid,address:peer,text,confirmed:true});
+  if(r.sent)refresh();
+  return r
+ }
+ function chunk(blob){
+  return new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result.split(',')[1]);
+   reader.onerror=reader.onabort=reject;
+   reader.readAsDataURL(blob)
+  })
+ }
+ async function sendAttachment(t,peer,blob,meta,{signal,onProgress,retrySource=blob}={}){
+  const s=session,valid=()=>!signal?.aborted&&session===s&&matches(t,peer);
+  if(!valid())return {error:'cancelled'};
+  if(!Number.isSafeInteger(blob?.size)||blob.size<=0||meta.once||meta.flag)return {error:'invalid'};
+  const {kind,filename,seconds,width,height,fileAudio,waveform}=meta;
+  const fields={kind,filename,seconds,width,height,fileAudio,waveform,mime:meta.mime||blob.type,size:blob.size,caption:meta.text||''};
+  // Retrying an unconfirmed send reuses the receiver's deduplication key.
+  // The weak key releases the draft as soon as the review is discarded.
+  const fingerprint=JSON.stringify([s.account,peer,fields]),previous=retries.get(retrySource);
+  const id=previous?.fingerprint===fingerprint?previous.id:random();
+  retries.set(retrySource,{id,fingerprint});
+  const request=(op,data)=>native(s,op,{peer,id,...data});
+  let cancelled,delivered=false;
+  const cancel=()=>cancelled??=request('mediaCancel');
+  signal?.addEventListener('abort',cancel,{once:true});
+  try{
+   const started=await request('mediaStart',fields);
+   if(!started.ok)return {error:started.error||'connection'};
+   for(let offset=0;offset<blob.size;){
+    if(!valid())return {error:'cancelled'};
+    const end=Math.min(offset+192*1024,blob.size);
+    const bytes=await chunk(blob.slice(offset,end));
+    if(!valid())return {error:'cancelled'};
+    const part=await request('mediaPart',{offset,bytes});
+    if(!part.ok||part.offset!==end)return {error:part.error||'invalid'};
+    offset=end;onProgress?.(offset)
+   }
+   if(!valid())return {error:'cancelled'};
+   const sent=await request('mediaSend');
+   if(!sent.ok)return {error:sent.error||'connection'};
+   delivered=true;retries.delete(retrySource);refresh();
+   return {id,cached:true}
+  }catch{return {error:'connection'}}
+  finally{
+   signal?.removeEventListener('abort',cancel);
+   if(!delivered)await cancel()
+  }
+ }
+ async function saveAttachment(token,open=false){
+  if(!session||!keyOK(token))return;
+  const r=await native(session,'mediaSave',{token,open});
+  if(r.opened)return;
+  if(open&&r.error==='noViewer'){notice(l('אין יישום מתאים. אפשר לשמור את הקובץ','No viewer available. Use Save to keep this file.'));return}
+  if(r.ok)notice(l('הקובץ נשמר','File saved'));
+  else if(r.error!=='cancelled')notice(l('לא ניתן לשמור את הקובץ','Couldn’t save this file'))
+ }
  window.friendChanged=()=>{
   const s=session;
   if(!s||s.update)return;
@@ -17999,7 +18091,7 @@ window.genieFriends=(()=>{
   area.append(choices);
   for(const [id,text,sub] of [
    ['whatsapp','WhatsApp',l('שליחה דרך WhatsApp כרגיל','Keep sending through WhatsApp')],
-   ['genie','Genie',l('טקסט ישיר כששניכם מחוברים','Direct text when you’re both online')],
+   ['genie','Genie',l('הודעות וקבצים כששניכם מחוברים','Messages and files when you’re both online')],
    ['auto',l('אוטומטי','Automatic'),l('לפי ההודעה הנכנסת או הבחירה האחרונה','Latest incoming channel or your last choice')]
   ]){
    const key=option(v,null,()=>{
@@ -18077,8 +18169,8 @@ window.genieFriends=(()=>{
   }
   if(data.offer&&!(record?.ignoreUntil>Date.now()&&data.offer.until<=record.ignoreUntil)){
    describe(v,l('התקבלה הזמנה','Invitation received'),
-    l('אישור יישלח ב־WhatsApp. לאחר מכן תוכלו לשלוח טקסט ישירות בין המכשירים באותה שיחה.',
-      'Send an acceptance on WhatsApp. You can then exchange direct texts here when both devices are online.'));
+    l('אישור יישלח ב־WhatsApp. לאחר מכן תוכלו לשלוח הודעות וקבצים ישירות בין המכשירים באותה שיחה.',
+      'Send an acceptance on WhatsApp. You can then exchange messages and files here when both devices are online.'));
    option(v,l('אישור דרך WhatsApp','Accept via WhatsApp'),()=>exchange(v,data.offer));
    option(v,l('דחיית ההזמנה','Decline'),()=>{
     if(save(s,jid,{ignoreUntil:data.offer.until}))closeChatInfo();else notice(problem())
@@ -18101,7 +18193,7 @@ window.genieFriends=(()=>{
   area.append(node('small','friendNote',l('ההזמנה תקפה לשבעה ימים. היא כוללת מפתח ציבורי לחיבור בין המכשירים.',
    'Invitations last seven days and include a public key for the device connection.')))
  }
- return {bind,stop,check,eligible,render,preview,open,title,label}
+ return {bind,stop,check,eligible,render,preview,open,title,label,sendAttachment,sendText,saveAttachment}
 })();
 
  function disconnect(){
@@ -18977,7 +19069,10 @@ window.genieFriends=(()=>{
    const isOpen=()=>source===params&&current===target&&!viewer.hidden&&viewerKey===params.id;
    if(!e.isTrusted||!params||!isOpen()||save.disabled)return;
    save.disabled=true;save.setAttribute('aria-busy','true');
-   try{await window.waDocument.saveVisual(target,params,ask,isOpen)}
+   try{
+    if(params.direct)await window.genieFriends.saveAttachment(params.direct);
+    else await window.waDocument.saveVisual(target,params,ask,isOpen)
+   }
    finally{save.disabled=false;save.removeAttribute('aria-busy')}
   },'waViewKey waViewerSave');
   save.append(iconEl('waSaveVisual'));nav.append(save);
@@ -18986,6 +19081,9 @@ window.genieFriends=(()=>{
   viewer.append(nav);nav.hidden=true;
   nav.onclick=e=>e.stopPropagation();
   const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker)')).filter(b=>!b.disabled);
+  new MutationObserver(()=>{
+   if(source?.direct&&!current?.isConnected){viewer.hidden=true;dismissMedia()}
+  }).observe(stream,{childList:true});
   function step(by){
    if(!current||viewer.hidden||glass.dataset.picking)return;
    const all=items(),index=all.indexOf(current),target=all[index+by];
@@ -19144,7 +19242,8 @@ window.genieFriends=(()=>{
   const gif=p.kind==='video'&&p.gif===true;
   const label=gif?'GIF':({photo:'תמונה',video:'סרטון',sticker:'מדבקה'})[p.kind];
   const video=p.kind==='video',params={jid:p.jid,id:p.id};
-  if(p.kind==='audio')return window.waPlayback.render(p,bubble,ask,()=>offerRecovery(bubble,params));
+  const local=p.direct?'/genie-direct/'+p.token:null;
+  if(p.kind==='audio')return window.waPlayback.render(p,bubble,ask,()=>offerRecovery(bubble,params),local);
   if(!label)return;
   // Reuse a sharper poster after an explicit open, without another download.
   // Never replace an animated sticker with a flattened frame.
@@ -19198,12 +19297,20 @@ window.genieFriends=(()=>{
    }else{
     still.onload=()=>frame(still);still.onerror=fail;still.src=src
    }
-   viewer.hidden=false;gallery.open(key,video,transfer&&p.thumbRev&&p.kind!=='sticker'?{...params,before:p.thumbRev,transfer}:null);
+   viewer.hidden=false;gallery.open(key,video,local?{id:p.id,direct:p.token}:transfer&&p.thumbRev&&p.kind!=='sticker'?{...params,before:p.thumbRev,transfer}:null);
    by('closePicture').setAttribute('aria-label','סגירת '+label);
    by('closePicture').focus({preventScroll:true})
   }
   const key=button('',async e=>{
    e.stopPropagation();
+   if(local){
+    window.waPlayback.stop();
+    present(local,()=>{
+     if(viewerKey!==p.id)return;
+     viewer.hidden=true;notice(stage.dir==='ltr'?'Media unavailable':'המדיה לא זמינה')
+    });
+    return
+   }
    const recover=()=>offerRecovery(bubble,params);
    if(p.streamMedia)return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
     open:present,
@@ -19240,7 +19347,7 @@ window.genieFriends=(()=>{
   if(p.kind!=='sticker'){
    const meta=node('span','waMediaMeta');
    const bytes=Number.isSafeInteger(p.size)&&p.size>0?p.size:0;
-   if(bytes||p.streamMedia){
+   if(!local&&(bytes||p.streamMedia)){
     const size=bytes>=1048576?Number((bytes/1048576).toFixed(1))+' MB':bytes?Math.ceil(bytes/1024)+' KB':'';
     const fetch=node('span','waFetch');
     fetch.append(iconEl('waSaveVisual'));
@@ -19255,7 +19362,25 @@ window.genieFriends=(()=>{
    }
    key.append(meta)
   }
-  lazyImage(key,'preview',params,p.thumbRev)
+  if(local){
+   // Direct files are already verified and stored. Decode a small poster
+   // near the viewport and open the original only on request.
+   showOriginal(key,{hd:Math.min(p.width,p.height)>=720});
+   const img=new Image();img.alt='';img.className='waThumb';img.loading='lazy';img.decoding='async';
+   img.onload=()=>{
+    if(key.hasAttribute('data-unmeasured')){
+     const bottom=stream.scrollHeight-stream.scrollTop-stream.clientHeight;
+     const above=key.getBoundingClientRect().bottom<=stream.getBoundingClientRect().top;
+     const old=stream.scrollHeight;
+     fitMedia(key,img.naturalWidth,img.naturalHeight);delete key.dataset.unmeasured;
+     if(bottom<10||above)stream.scrollTop+=stream.scrollHeight-old
+    }
+    key.classList.add('waReady')
+   };
+   img.onerror=()=>img.remove();
+   img.src=local+(p.kind==='sticker'?'':'/preview');
+   key.prepend(img)
+  }else lazyImage(key,'preview',params,p.thumbRev)
   bubble.append(key)
  }
  const dialKey=button('',()=>dial(active),'icon mini');dialKey.id='waDial';dialKey.hidden=true;
@@ -19543,13 +19668,15 @@ async function callsPanel(){
  }
  function createPoll(t){
   if(!live||!t?.wa||t!==active||voiceNote||!chatInfo.hidden)return;
+  const destination=window.waUpload.route(t),direct=destination!=='whatsapp';
+  if(!window.waUpload.matches(t,destination))return;
   hideMenu();hideEmojis();stopNotePlayback();draft.blur();
-  const label=pollLabel,title=label('סקר חדש','New poll');
+  const label=pollLabel,title=direct?label('סקר בטקסט','Text poll'):label('סקר חדש','New poll');
   const head=node('div','infoBar'),body=node('div','infoBody scroll pollEditor');
   const valid=()=>live&&active===t&&body.isConnected;
   let busy=false;
   const close=()=>{if(!busy)closeChatInfo()};
-  const submit=button(label('שליחה','Send'),submitPoll,'pollSubmit');
+  const submit=button(direct?label('שליחה בג׳יני','Send via Genie'):label('שליחה','Send'),submitPoll,'pollSubmit');
   head.append(dockBtn('next',label('חזרה','Back'),close,'infoBack'),node('h2','',title),submit);
   function field(what,n){
    const el=node('input','pollInput');el.maxLength=n;el.dir='auto';el.placeholder=what;el.autocomplete='off';
@@ -19560,6 +19687,7 @@ async function callsPanel(){
   add.prepend(iconEl('plus'));
   const multi=node('input');multi.type='checkbox';multi.checked=true;
   const rule=node('label','pollToggle');rule.append(multi,node('span','',label('אפשר לבחור כמה תשובות','Allow multiple answers')));
+  const prompt=()=>multi.checked?label('ענו במספר אחד או יותר','Reply with one or more numbers'):label('ענו במספר אחד','Reply with one number');
   const status=node('div','pollStatus');status.setAttribute('role','status');
   const fields=()=>Array.from(list.querySelectorAll('input'));
   const answers=()=>fields().map(el=>el.value.trim()).filter(Boolean);
@@ -19587,14 +19715,24 @@ async function callsPanel(){
    e.preventDefault();const all=[question,...fields()],next=all[all.indexOf(e.target)+1];
    if(next)next.focus();else if(e.target.value.trim())option(true)
   };
-  body.append(node('small','pollRecipient',t.name),question,node('strong','',label('תשובות','Answers')),list,add,rule,status);
+  body.append(node('small','pollRecipient',t.name));
+  if(direct)body.append(node('small','pollRecipient',label('יישלחו אפשרויות ממוספרות למענה בהודעה','Sends numbered options for replies by text')));
+  body.append(question,node('strong','',label('תשובות','Answers')),list,add,rule,status);
   option(false);option(false);
   chatInfo.restoreTo=by('roomMore');chatInfo.back=close;chatInfo.replaceChildren(head,body);
   chatInfo.hidden=false;chatInfo.setAttribute('aria-label',title);by('room').inert=by('inbox').inert=true;
   question.focus({preventScroll:true});
   async function submitPoll(){
-   if(!valid()||busy||submit.disabled)return;
+   if(!valid()||busy||submit.disabled||!window.waUpload.matches(t,destination))return;
    busy=true;submit.disabled=true;body.inert=true;
+   if(direct){
+    const text=[question.value.trim(),...answers().map((answer,i)=>(i+1)+'. '+answer),prompt()].join('\n');
+    const result=await window.waUpload.directText(t,destination,text);
+    if(!valid())return;
+    busy=false;body.inert=false;
+    if(!result.sent){validate();status.textContent=pollError(result);return}
+    closeChatInfo();stream.scrollTop=stream.scrollHeight;return
+   }
    const r=await ask('createPoll',{jid:t.jid,name:t.name,text:question.value.trim(),options:answers(),flag:multi.checked});
    if(!valid())return;
    busy=false;body.inert=false;
@@ -19899,15 +20037,25 @@ async function callsPanel(){
   // Editor state lives only in this sheet. The source file, name and EXIF
  // never cross the host bridge. Only the finished canvas can be submitted.
  let stickerPicker=null;
+ const stickerRoute=t=>window.chatFeeds.attachmentRoute(t);
+ function directSticker(contact,route,src){
+  const match=/^data:(image\/(webp|png|jpeg|gif));base64,([A-Za-z0-9+/=]+)$/.exec(src);
+  if(!match)return {error:'format'};
+  const bytes=Uint8Array.from(atob(match[3]),c=>c.charCodeAt(0));
+  return window.genieFriends.sendAttachment(contact,route,new Blob([bytes],{type:match[1]}),
+   {kind:'sticker',filename:'sticker.'+match[2]})
+ }
  function pickStickerPhoto(contact){
   if(!contact?.wa||!live||voiceNote||!chatInfo.hidden)return;
+  const route=stickerRoute(contact);
+  if(!route)return;
   const input=node('input');
   stickerPicker?.remove();stickerPicker=input;
   input.type='file';input.accept='image/jpeg,image/png,image/webp';input.hidden=true;
   input.oncancel=()=>{input.remove();if(stickerPicker===input)stickerPicker=null};
   input.onchange=()=>{
    const file=input.files?.[0],ok=stickerPicker===input;input.oncancel();
-   if(ok&&file&&live&&contact===active&&!voiceNote&&chatInfo.hidden)makeSticker(contact,file)
+   if(ok&&file&&live&&contact===active&&!voiceNote&&chatInfo.hidden&&stickerRoute(contact)===route)makeSticker(contact,file,route)
   };
   glass.append(input);input.click()
  }
@@ -19949,7 +20097,7 @@ async function callsPanel(){
   }
   throw Error('webp')
  }
- async function makeSticker(contact,file){
+ async function makeSticker(contact,file,route){
   hideEmojis();draft.blur();stopNotePlayback();
   const l=(he,en)=>stage.dir==='ltr'?en:he;
   const title=l('יצירת מדבקה','Create sticker'),reply=replyTarget;
@@ -20029,7 +20177,9 @@ async function callsPanel(){
     status.textContent=l('מכינים את המדבקה…','Preparing sticker…');
     const sticker=await stickerWebP(canvas,valid);
     if(!valid()||document.hidden)return;
-    const result=await ask('sendMadeSticker',{jid:contact.jid,name:String(contact.name).slice(0,250),sticker,text:reply?.id||''});
+    if(stickerRoute(contact)!==route){status.textContent=l('ערוץ השליחה השתנה','Sending platform changed');return}
+    const result=route==='whatsapp'?await ask('sendMadeSticker',{jid:contact.jid,name:String(contact.name).slice(0,250),sticker,text:reply?.id||''}):
+     await directSticker(contact,route,'data:image/webp;base64,'+sticker);
     if(result.error){
      if(valid())status.textContent=result.error==='cancelled'?'':result.error==='uncertain'||result.error==='timeout'?
       l('אין אישור שליחה. כדאי לבדוק בשיחה לפני ניסיון נוסף','Send unconfirmed. Check the chat before retrying.'):
@@ -20043,7 +20193,7 @@ async function callsPanel(){
      if(contact.historical&&result.cached)messages(contact,'open');
      if(!result.cached)notice(l('נשלח. שמירת העותק המקומי נכשלה','Sent. Local copy unavailable'))
     }
-    version=-1;schedule(50)
+    if(route==='whatsapp'){version=-1;schedule(50)}
    }catch{
     if(valid())status.textContent=l('לא ניתן להמיר את התמונה למדבקה. אפשר לנסות תמונה אחרת','Could not convert this photo to WebP. Try a different image.')
    }finally{busy=false;if(valid())lock(false)}
@@ -20133,7 +20283,7 @@ const stickers=(()=>{
  async function load(onlyStars){
   if(selected===onlyStars)return;
   selected=onlyStars;
-  const gen=++generation,t=active;
+  const gen=++generation,t=active,route=stickerRoute(t);
   recent.setAttribute('aria-pressed',!onlyStars);favorites.setAttribute('aria-pressed',onlyStars);
   info(l('טוען מדבקות…','Loading stickers…'));
   const result=await ask('stickers',{flag:onlyStars});
@@ -20169,11 +20319,13 @@ const stickers=(()=>{
    }
    async function send(){
     if(gen!==generation||!live||t!==active||busy||sending)return;
+    if(!route||route!==stickerRoute(t)){close();notice(l('ערוץ השליחה השתנה','Sending platform changed'));return}
     if(!key.classList.contains('waReady')){notice(l('התצוגה המקדימה עדיין לא זמינה','Preview unavailable'));return}
     busy=true;key.setAttribute('aria-busy','true');
     const reply=replyTarget;
     try{
-     const res=await ask('sendSticker',{jid:t.jid,name:String(t.name).slice(0,250),id:item.id,before:item.jid,text:reply?.id||''});
+     const res=route==='whatsapp'?await ask('sendSticker',{jid:t.jid,name:String(t.name).slice(0,250),id:item.id,before:item.jid,text:reply?.id||''}):
+      await directSticker(t,route,key.querySelector('.waThumb')?.src);
      if(!live)return;
      if(res.error){
       if(t!==active||res.error==='cancelled')return;
@@ -20187,7 +20339,7 @@ const stickers=(()=>{
       if(t.historical&&res.cached)messages(t,'open');
       if(!res.cached)notice(l('נשלח. שמירת העותק המקומי נכשלה','Sent. Local copy unavailable'))
      }
-     version=-1;schedule(50)
+     if(route==='whatsapp'){version=-1;schedule(50)}
     }finally{busy=false;key.removeAttribute('aria-busy')}
    }
   }
@@ -21377,11 +21529,32 @@ window.waUpload=(()=>{
  const part=60*1024;
  const docs={pdf:'application/pdf',txt:'text/plain',csv:'text/csv',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
  const photos=['image/jpeg','image/png','image/webp'];
+ const directPhotos=[...photos,'image/gif'],directVideos=['video/mp4','video/webm','video/3gpp'];
+ const directAudio=['webm','ogg','mp4','mpeg','aac','mp3','opus','wav','x-wav','x-m4a','m4a','3gpp','amr','flac','x-flac'].map(ext=>'audio/'+ext);
+ const mime=f=>f.type.split(';')[0].trim().toLowerCase();
+ const isVideo=(type,destination)=>destination==='whatsapp'?type==='video/mp4':directVideos.includes(type);
+ const isPhoto=(type,destination)=>destination==='whatsapp'?photos.includes(type):directPhotos.includes(type);
+
  const shade=node('section');shade.id='waUpload';shade.hidden=true;
  shade.setAttribute('role','dialog');shade.setAttribute('aria-label','אישור קובץ לשליחה');shade.setAttribute('aria-modal','true');
  glass.querySelector('.glass-content').append(shade);
  let pending=null,picker=null;
  const valid=u=>pending===u&&u.contact===active&&window.waChat.live&&active?.wa;
+ // Pin the recipient and platform at the first gesture. A new incoming
+ // message can change the default route while a system picker is open.
+ const route=t=>window.chatFeeds.attachmentRoute(t);
+ function matches(t,destination){
+  if(t===active&&destination&&route(t)===destination)return true;
+  notice(l('ערוץ השליחה השתנה. יש לבחור מחדש.','The sending platform changed. Select again.'));
+  return false
+ }
+ const viaGenie=()=>l('שליחה בג׳יני','Send via Genie');
+ async function directText(t,destination,text){
+  try{
+   const result=await window.genieFriends.sendText(t,destination,text);
+   return result?.sent?result:{error:result?.error||'uncertain'}
+  }catch{return {error:'uncertain'}}
+ }
  const bytes=n=>n<1048576?Math.ceil(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';
  function cancel(){
   hideTray(false);
@@ -21389,7 +21562,8 @@ window.waUpload=(()=>{
   const u=pending;if(!u)return;
   pending=null;
   u.album?.dispose();u.cancelWait?.();
-  if(u.transfer&&!u.confirming)window.waChat.action(u.contact,'uploadCancel',{transfer:u.transfer});
+  u.controller?.abort();
+  if(u.destination==='whatsapp'&&u.transfer&&!u.confirming)window.waChat.action(u.contact,'uploadCancel',{transfer:u.transfer});
   u.media?.pause?.();
   if(u.url)URL.revokeObjectURL(u.url);
   shade.replaceChildren();shade.hidden=true;by('room').inert=false;
@@ -21422,14 +21596,15 @@ window.waUpload=(()=>{
  }
  async function inspect(u,file,note){
   const meta=u.meta;
-  const type=file.type.split(';')[0].trim().toLowerCase();
+  const type=mime(file),direct=u.destination!=='whatsapp';
+  u.kind='audio';
   if(note){
    if(!['audio/webm','audio/ogg'].includes(type))throw Error('audio');
    const el=u.media=node('audio');el.controls=true;el.preload='metadata';
    u.preview.append(el);el.src=u.url=URL.createObjectURL(file);
    Object.assign(meta,{mime:type,seconds:note.seconds,waveform:note.waveform,flag:note.once});
-   showFile(u,file,'voice-note.ogg');
-   u.detail.textContent=(note.once?'הודעה להאזנה אחת':'הודעה קולית')+' · '+noteClock(note.seconds);
+   showFile(u,file,u.destination!=='whatsapp'&&type==='audio/webm'?'voice-note.webm':'voice-note.ogg');
+   u.detail.textContent=(note.once?l('הודעה להאזנה אחת','Listen once'):l('הודעה קולית','Voice note'))+' · '+noteClock(note.seconds);
    return
   }
   if(u.audio){
@@ -21440,13 +21615,15 @@ window.waUpload=(()=>{
    if(!Number.isFinite(audio.duration)||audio.duration<=0)throw Error('audio');
    const name=file.name.replace(/[\p{Cc}\p{Cf}\\/]/gu,'').trim();
    if(!name||new TextEncoder().encode(name).length>255)throw Error('filename');
-   Object.assign(meta,{mime:audioMime(file),seconds:Math.max(1,Math.round(audio.duration))});
+   Object.assign(meta,{mime:audioMime(file)||type,seconds:Math.max(1,Math.round(audio.duration))});
    showFile(u,file,name);return
   }
-  if(photos.includes(type)||type==='video/mp4'){
-   const video=type==='video/mp4',el=u.media=node(video?'video':'img');
+  const video=isVideo(type,u.destination);
+  if(!u.document&&(isPhoto(type,u.destination)||video)){
+   u.kind=video?'video':'photo';
+   const el=u.media=node(video?'video':'img');
    if(video){el.playsInline=el.controls=true;el.preload='auto'}
-   else el.alt='תצוגה מקדימה';
+   else el.alt=l('תצוגה מקדימה','Preview');
    u.preview.append(el);
    const ready=untilReady(u,el,video?'onloadeddata':'onload');
    el.src=u.url=URL.createObjectURL(file);
@@ -21454,12 +21631,17 @@ window.waUpload=(()=>{
    if(!valid(u))return;
    const w=video?el.videoWidth:el.naturalWidth,h=video?el.videoHeight:el.naturalHeight;
    if(!w||!h||w*h>64000000||w>16384||h>16384)throw Error('dimensions');
-   let thumb=scale(el,w,h,180).toDataURL('image/jpeg',.71).split(',')[1];
-   if(thumb&&thumb.length<42000)meta.thumbnail=thumb;
+   if(!direct||u.album){
+    const thumb=scale(el,w,h,180).toDataURL('image/jpeg',.71).split(',')[1];
+    if(thumb&&thumb.length<42000)meta.thumbnail=thumb
+   }
    if(video){
     if(!Number.isFinite(el.duration))throw Error('video');
     Object.assign(meta,{mime:type,seconds:Math.max(1,Math.round(el.duration)),width:w,height:h});
-    showFile(u,file,'video.mp4')
+    showFile(u,file,'video.'+({'video/webm':'webm','video/3gpp':'3gp'}[type]||'mp4'))
+   }else if(type==='image/gif'){
+    Object.assign(meta,{mime:type,width:w,height:h});
+    showFile(u,file,'photo.gif')
    }else{
     // Normalize pixel orientation and strip location-bearing EXIF metadata.
     const image=scale(el,w,h,2560),blob=await jpeg(image,.9);
@@ -21469,17 +21651,20 @@ window.waUpload=(()=>{
    }
   }else{
    const ext=file.name.split('.').at(-1).toLowerCase();
-   if(!Object.hasOwn(docs,ext))throw Error('document');
-   meta.mime=docs[ext];
+   u.kind='file';
+   if(!direct&&!Object.hasOwn(docs,ext))throw Error('document');
+   meta.mime=Object.hasOwn(docs,ext)?docs[ext]:type||'application/octet-stream';
    const name=file.name.replace(/[\p{Cc}\p{Cf}\\/]/gu,'').trim();
    if(!name||new TextEncoder().encode(name).length>255)throw Error('filename');
-   const page=node('div','waFileIcon',ext.toUpperCase());
+   const page=node('div','waFileIcon',/^[a-z0-9]{1,6}$/.test(ext)?ext.toUpperCase():'FILE');
    u.preview.append(page);
    showFile(u,file,name)
   }
  }
- async function open(contact,file,note=null,screenshot=false){
+ async function open(contact,file,note=null,destination=route(contact),kind=''){
   if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
+  const direct=destination!=='whatsapp';
+  if(!destination||direct&&note?.once)return notice(l('ההודעה לא נשלחה. יש לבדוק את ערוץ השליחה.','Message not sent. Check your sending platform.'));
   if(!file?.size){notice(l('הקובץ ריק','The file is empty'));return}
   hideEmojis();draft.blur();stopNotePlayback();
   const pane=node('div','selPane'),head=node('div','selHead'),desc=node('div','selDescription'),list=node('div','selList');
@@ -21488,11 +21673,13 @@ window.waUpload=(()=>{
   desc.append(node('strong','',contact.name),detail);head.append(avatar(contact),desc,close);
   const status=node('small','waFileStatus',l('הכנת תצוגה מקדימה…','Preparing preview…'));status.setAttribute('role','status');
   const caption=node('textarea');caption.maxLength=1024;caption.rows=2;caption.dir='auto';caption.placeholder=l('הוספת כיתוב','Add a caption');caption.setAttribute('aria-label',caption.placeholder);
-  const progress=node('progress');progress.max=file.size;progress.hidden=true;progress.setAttribute('aria-label','הכנת קובץ לשליחה');
-  const target=note?note.target:replyTarget;
-  const submit=btn(l('שליחה ב־WhatsApp','Send via WhatsApp'),'selPrimary',()=>send(u));submit.disabled=true;
+  const progress=node('progress');progress.max=file.size;progress.hidden=true;progress.setAttribute('aria-label',l('הכנת קובץ לשליחה','Preparing attachment'));
+  const target=direct?null:note?note.target:replyTarget;
+  const submit=btn(direct?viaGenie():l('שליחה ב־WhatsApp','Send via WhatsApp'),'selPrimary',()=>send(u));submit.disabled=true;
   submit.prepend(iconEl('dispatch'));
-  const u=pending={contact,screenshot,meta:{},initial:draft.value,target,caption,preview,detail,submit,status,progress,close,note:!!note,audio:!note&&!!audioMime(file)};
+  const asFile=direct&&kind==='doc';
+  const audio=!note&&!asFile&&(!!audioMime(file)||direct&&directAudio.includes(mime(file)));
+  const u=pending={contact,destination,meta:{},initial:draft.value,target,caption,preview,detail,submit,status,progress,close,note:!!note,audio,document:asFile};
   list.append(preview);
   if(target?.id)list.append(node('div','waFileQuote',target.text));
   if(!note&&!u.audio){
@@ -21511,7 +21698,9 @@ window.waUpload=(()=>{
   }catch{
    if(!valid(u))return;
    submit.hidden=true;
-   status.textContent=note?'פורמט ההקלטה אינו נתמך במכשיר הזה':'לא ניתן לפתוח את הקובץ. אפשר לשלוח תמונה, שמע, MP4, PDF, מסמך Office או קובץ טקסט.'
+   status.textContent=note?l('פורמט ההקלטה אינו נתמך במכשיר הזה','Recording format unsupported on this device'):
+    direct?l('לא ניתן להציג את הקובץ. אפשר לנסות לשלוח אותו כמסמך.','Preview unavailable. Try sending as a document.'):
+    l('לא ניתן לפתוח את הקובץ. אפשר לשלוח תמונה, שמע, MP4, PDF, מסמך Office או קובץ טקסט.','Cannot open file. Try a photo, audio, MP4, PDF, Office document or text file.')
   }
  }
  const audioFormats={mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',aac:'audio/aac'};
@@ -21533,7 +21722,8 @@ window.waUpload=(()=>{
  }
  function showTray(){
   if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on)return;
-  const t=active;
+  const t=active,destination=route(t);
+  if(!matches(t,destination))return;
   hideMenu();hideEmojis();draft.blur();
   const pane=node('div','selPane'),head=node('div','selHead'),info=node('div','selDescription'),grid=node('div','waAttachGrid');
   const name=node('strong');name.append(node('bdi','',t.name));
@@ -21543,7 +21733,7 @@ window.waUpload=(()=>{
   function item(id,title,symbol,fn){
    const b=btn('','',()=>{
     hideTray(false);
-    if(t===active&&window.waChat.live)fn()
+    if(t===active&&window.waChat.live&&matches(t,destination))fn()
    });
    b.dataset.attach=id;
    b.append(iconEl(symbol),node('span','',title));
@@ -21557,8 +21747,8 @@ window.waUpload=(()=>{
    window.genieEmoji.open();by('stickerSwitch').click()
   });
   if(typeof window.waChat?.createPoll==='function')item('poll',l('סקר','Poll'),'waSurvey',()=>window.waChat?.createPoll?.(active));
-  item('contact',l('איש קשר','Contact'),'people',()=>showContacts(t));
-  item('place',l('מיקום','Location'),'waPlacePin',()=>showPlace(t));
+  item('contact',l('איש קשר','Contact'),'people',()=>showContacts(t,destination));
+  item('place',l('מיקום','Location'),'waPlacePin',()=>showPlace(t,destination));
   pane.append(head,grid);shade.replaceChildren(pane);
   shade.setAttribute('aria-label',l('צירוף לשיחה','Attach to chat'));
   by('photo').setAttribute('aria-expanded','true');by('room').inert=true;
@@ -21568,7 +21758,8 @@ window.waUpload=(()=>{
  let sharing=false;
  // Static coordinates only. The map-like marker is drawn locally. Nothing is
 // fetched, and a browser fix can only be requested by pressing its own key.
-function showPlace(t){
+function showPlace(t,destination){
+ const direct=destination!=='whatsapp';
  if(sharing)return notice(l('שיתוף כבר מתבצע','Sharing in progress'));
  const pane=node('div','selPane waPlace'),head=node('div','selHead'),info=node('div','selDescription');
  const title=l('שיתוף מיקום','Share location');
@@ -21593,7 +21784,7 @@ function showPlace(t){
  const status=node('div','waPlaceStatus');
  status.setAttribute('role','status');
  const heading=l('מיקום קבוע','Static location'),hint=l('אפשר להדביק צמד קואורדינטות בשדה אחד','Paste a coordinate pair into either field');
- const send=btn(l('בדיקה ושיתוף','Review and share'),'selPrimary',submit);
+ const send=btn(direct?viaGenie():l('בדיקה ושיתוף','Review and share'),'selPrimary',submit);
  let serial=0,fix;
  const present=()=>pane.isConnected&&active===t&&window.waChat.live;
  if(window.GenieWhatsApp?.desktop&&window.isSecureContext&&navigator.geolocation?.getCurrentPosition){
@@ -21633,20 +21824,27 @@ function showPlace(t){
   coords.textContent=good?a+', '+b:'— , —';
   send.disabled=!good||sharing;
   status.textContent=bad?l('יש לבדוק את טווח הקואורדינטות','Check the coordinate ranges'):good?
-   l('יישלח מיקום קבוע ללא מעקב','One static pin. No live tracking.'):hint;
+   direct?l('יישלח קישור למיקום קבוע ב־Google Maps','Shares a Google Maps link to this static pin'):l('יישלח מיקום קבוע ללא מעקב','One static pin. No live tracking.'):hint;
   return good?{lat:a,lon:b,name:title,address:line}:null
  }
  async function submit(e){
   e.preventDefault();
   if(!present()||sharing)return;
   const value=refresh();
-  if(!value)return;
+  if(!value||!matches(t,destination))return;
   sharing=true;serial++;form.inert=true;send.disabled=true;
-  status.textContent=l('ממתין לאישור…','Waiting for confirmation…');
+  status.textContent=direct?l('בשליחה…','Sending…'):l('ממתין לאישור…','Waiting for confirmation…');
   let result;
-  try{result=await window.waChat.sharePlace(t,value)}
+  try{
+   result=direct?await directText(t,destination,[value.name,value.address,
+    'https://maps.google.com/?q='+value.lat+','+value.lon].filter(Boolean).join('\n')):await window.waChat.sharePlace(t,value)
+  }
   finally{sharing=false}
   if(!present())return;
+  if(direct&&result.error){
+   form.inert=false;if(fix)fix.disabled=false;
+   refresh();status.textContent=l('המסירה לא אושרה. כדאי לבדוק את השיחה לפני ניסיון נוסף.','Delivery unconfirmed. Check the chat before retrying.');return
+  }
   if(result.error==='cancelled'){
    form.inert=false;if(fix)fix.disabled=false;
    refresh();send.focus({preventScroll:true});return
@@ -21663,7 +21861,8 @@ function showPlace(t){
  refresh();close.focus({preventScroll:true})
 }
 
- async function showContacts(t){
+ async function showContacts(t,destination){
+  const direct=destination!=='whatsapp';
   if(sharing)return notice(l('שיתוף כבר מתבצע','Sharing in progress'));
   const pane=node('div','selPane waShareContacts'),head=node('div','selHead'),info=node('div','selDescription');
   const title=l('שיתוף איש קשר','Share contact');
@@ -21686,7 +21885,7 @@ function showPlace(t){
   if(!present())return;
   if(book.error){
    status.textContent=l('לא ניתן לטעון את אנשי הקשר','Could not load contacts');
-   list.append(btn(l('ניסיון נוסף','Retry'),'selPrimary',()=>showContacts(t)));return
+   list.append(btn(l('ניסיון נוסף','Retry'),'selPrimary',()=>showContacts(t,destination)));return
   }
   // Do not merge chat history, group participants, device contacts or
   // manually typed numbers into the linked account's saved address book.
@@ -21695,19 +21894,31 @@ function showPlace(t){
   const collate=new Intl.Collator(l('he','en'),{sensitivity:'base'}),fold=x=>x.toLocaleLowerCase().replace(/[׳’']/g,'');
   contacts.sort((a,b)=>collate.compare(a.name,b.name));
   const hint=l('יישלחו רק השם ומספר הטלפון','Only the name and phone number will be shared');
+  function reviewPerson(person){
+   if(!present()||sharing||!matches(t,destination))return;
+   const summary=node('div','waShareRow'),phone=node('bdi','','+'+person.jid.split('@')[0]);
+   phone.dir='ltr';summary.append(node('bdi','',person.name),phone);
+   const send=btn(viaGenie(),'selPrimary',()=>choosePerson(person,send));
+   input.hidden=true;list.replaceChildren(summary,send);
+   status.textContent=l('השם והמספר יישלחו כהודעת טקסט','The name and number will be sent as text');
+   send.focus({preventScroll:true})
+  }
   async function choosePerson(person,b){
-   if(!present()||sharing)return;
+   if(!present()||sharing||!matches(t,destination))return;
    sharing=true;input.disabled=true;list.inert=true;b.setAttribute('aria-busy','true');
-   status.textContent=l('ממתין לאישור…','Waiting for confirmation…');
+   status.textContent=direct?l('בשליחה…','Sending…'):l('ממתין לאישור…','Waiting for confirmation…');
    let result;
-   try{result=await window.waChat.shareCard(t,person)}
+   try{result=direct?await directText(t,destination,person.name+'\n+'+person.jid.split('@')[0]):await window.waChat.shareCard(t,person)}
    finally{sharing=false}
    if(!present())return;
    input.disabled=false;list.inert=false;b.removeAttribute('aria-busy');
+   if(direct&&result.error){
+    status.textContent=l('המסירה לא אושרה. כדאי לבדוק את השיחה לפני ניסיון נוסף.','Delivery unconfirmed. Check the chat before retrying.');return
+   }
    if(result.error==='cancelled'){status.textContent=hint;b.focus({preventScroll:true});return}
    if(result.error==='changed'){
     status.textContent=l('איש הקשר השתנה. יש לבחור מחדש','The contact changed. Refresh to choose again.');
-    list.replaceChildren(btn(l('רענון','Refresh'),'selPrimary',()=>showContacts(t)));
+    list.replaceChildren(btn(l('רענון','Refresh'),'selPrimary',()=>showContacts(t,destination)));
     input.disabled=true;return
    }
    hideTray();
@@ -21724,7 +21935,7 @@ function showPlace(t){
    function more(){
     const page=matches.slice(offset,offset+40);
     for(const person of page){
-     const row=btn('','waShareRow',()=>choosePerson(person,row));
+     const row=btn('','waShareRow',()=>direct?reviewPerson(person):choosePerson(person,row));
      const lines=node('span','selDescription'),name=node('strong','',person.name),phone=node('bdi','','+'+person.jid.split('@')[0]);
      name.dir='auto';phone.dir='ltr';lines.append(name,phone);
      const initial=node('span','waShareInitial',Array.from(person.name)[0]);initial.setAttribute('aria-hidden','true');
@@ -21742,10 +21953,10 @@ function showPlace(t){
  }
  // Multiple files share a local review sheet. Only the selected item can enter
  // send(), and each submission still needs its own native recipient approval.
- function gallery(contact,files){
+ function gallery(contact,files,destination){
   if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
   hideEmojis();draft.blur();stopNotePlayback();
-  const original=draft.value,reply=replyTarget;
+  const original=draft.value,reply=destination==='whatsapp'?replyTarget:null;
   const pane=node('div','selPane waAlbum'),head=node('div','selHead'),desc=node('div','selDescription');
   const count=node('small'),name=node('strong');name.append(node('bdi','',contact.name));
   const close=btn(null,'selClose',back);close.setAttribute('aria-label',l('סגירה','Close'));close.append(iconEl('x'));
@@ -21811,9 +22022,9 @@ function showPlace(t){
    }
   }
   const items=files.map((file,index)=>{
-   const type=file.type.split(';')[0].trim().toLowerCase(),video=type==='video/mp4';
+   const type=mime(file),video=isVideo(type,destination);
    const key=btn('','waFrame',()=>{if(!pending?.transfer&&item!==current)show(item)});
-   const badge=node('bdi','waIndex'),item={file,video,supported:file.size&&(video||photos.includes(type)),
+   const badge=node('bdi','waIndex'),item={file,video,supported:file.size&&(video||isPhoto(type,destination)),
     key,badge,first:index===0,text:index===0?original:'',state:'pending'};
    key.fileItem=item;key.append(iconEl(video?'notePlay':'photo'),badge);rail.append(key);
    observer.observe(key);return item
@@ -21822,7 +22033,7 @@ function showPlace(t){
    current.state=state;current.locked=locked;current.status=status.textContent;
    const n=items.indexOf(current)+1;
    count.textContent=n+' / '+items.length+'  ·  '+items.filter(x=>x.state==='sent').length+' '+labels.sent;
-   submit.replaceChildren(iconEl('dispatch'),node('span','',l('שליחת פריט ','Send item ')+n));
+   submit.replaceChildren(iconEl('dispatch'),node('span','',l('שליחת פריט ','Send item ')+n+(destination==='whatsapp'?'':' · Genie')));
    remove.disabled=locked||!!pending.transfer;
    for(const [i,item] of items.entries()){
     item.key.disabled=!!pending.transfer;
@@ -21858,7 +22069,9 @@ function showPlace(t){
    if(disposed||contact!==active||pending?.transfer)return;
    release();current=item;
    const target=item.first&&reply===replyTarget?reply:null;
-   const u=pending={album,contact,initial:item.first?original:undefined,target,meta:{},preview,caption,status,submit,close,detail,progress};
+   // Re-encoding a photo after a thumbnail switch creates a new Blob. Its
+   // source File stays stable for deduplication across an uncertain retry.
+   const u=pending={album,contact,destination,retrySource:item.file,initial:item.first?original:undefined,target,meta:{},preview,caption,status,submit,close,detail,progress};
    preview.replaceChildren();detail.textContent=bytes(item.file.size);detail.dir='auto';
    caption.value=item.text;caption.disabled=!!item.locked;
    submit.disabled=true;submit.hidden=!!item.locked;
@@ -21898,7 +22111,7 @@ function showPlace(t){
   const thumb=node('img'),label=node('span'),generic=iconEl('photo');
   const pick=btn('','shotPick',e=>{
    if(!e.isTrusted||!eligible()||!offer||chip.hidden||owner!==active)return;
-   if(Date.now()>=offer.expires)return drop();
+   if(Date.now()>=offer.expires||!matches(owner,destination))return drop();
    const shot=offer;
    drop(!shot.thumbnail);
    choose('screenshot',shot)
@@ -21909,9 +22122,9 @@ function showPlace(t){
   pick.append(thumb,generic,label);chip.append(pick,dismiss);
   // This row borrows height from the history. The line and input never move.
   composer.before(chip);
-  let token='',owner=null,offer=null,timer;
+  let token='',owner=null,destination=null,offer=null,timer;
   const enabled=()=>localStorage.getItem(key)!=='off';
-  const eligible=()=>active?.wa&&window.waChat?.live&&!window.chatFeeds?.external();
+  const eligible=()=>active?.wa&&window.waChat?.live&&!!route(active);
   function drop(notify=true){
    if(offer&&notify)host?.dismissScreenshot?.(offer.id);
    clearTimeout(timer);offer=null;thumb.removeAttribute('src');chip.hidden=true
@@ -21926,8 +22139,9 @@ function showPlace(t){
   function watch(){
    if(!host?.watchScreenshots)return;
    const current=eligible()&&enabled()?active:null;
-   if(current===owner)return;
-   drop();owner=current;
+   const next=current?route(current):null;
+   if(current===owner&&next===destination)return;
+   drop();owner=current;destination=next;
    token=current?Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(36)).join(''):'';
    host.watchScreenshots(token)
   }
@@ -21961,10 +22175,14 @@ function showPlace(t){
  })();
  function choose(kind,shot){
   if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on)return;
-  const contact=active;
+  const contact=active,destination=route(contact);
+  if(!matches(contact,destination))return;
   picker?.remove();
   const file=picker=node('input');file.type='file';file.hidden=true;
   const types={camera:photos,gallery:[...photos,'video/mp4'],doc:Object.values(docs),audio:[...Object.values(audioFormats),'audio/x-m4a','audio/x-wav']};
+  if(destination!=='whatsapp'){
+   types.gallery=[...directPhotos,...directVideos];types.doc=['*/*'];types.audio=directAudio
+  }
   file.accept=shot?(shot.thumbnail?'application/x-genie-screenshot-'+shot.id:'image/*'):types[kind].join(',');
   file.multiple=kind==='gallery';
   if(kind==='camera')file.setAttribute('capture','environment');
@@ -21975,7 +22193,7 @@ function showPlace(t){
   };
   file.onchange=()=>{
    const chosen=Array.from(file.files||[]),ok=picker===file;file.oncancel();
-   if(!ok||!chosen.length||contact!==active||window.chatFeeds?.external())return;
+   if(!ok||!chosen.length||contact!==active||!matches(contact,destination))return;
    if(shot){
     if(!shots.current(shot)||chosen.length!==1)return;
     let photo=chosen[0];
@@ -21984,10 +22202,10 @@ function showPlace(t){
     if(shot.thumbnail&&!photos.includes(photo.type)&&photos.includes(shot.mime))
      photo=new File([photo],photo.name,{type:shot.mime,lastModified:photo.lastModified});
     if(!photos.includes(photo.type))return notice(l('בחרו תמונת PNG, JPEG או WebP','Choose a PNG, JPEG or WebP image'));
-    return open(contact,photo,null,true)
+    return open(contact,photo,null,destination)
    }
-   if(kind==='gallery'&&chosen.length>1)gallery(contact,chosen);
-   else open(contact,chosen[0])
+   if(kind==='gallery'&&chosen.length>1)gallery(contact,chosen,destination);
+   else open(contact,chosen[0],null,destination,kind)
   };
   glass.append(file);file.click()
  }
@@ -22001,11 +22219,9 @@ function showPlace(t){
  }
  async function send(u){
   if(!valid(u)||!u.ready||u.submit.disabled)return;
-  if(u.screenshot&&window.chatFeeds?.external()){
-   cancel();notice(l('ערוץ השליחה השתנה. יש לבחור מחדש את התמונה.','The sending platform changed. Select the photo again.'));
-   return
-  }
-  const {contact,blob,progress,status,submit,caption,close}=u;
+  if(!matches(u.contact,u.destination))return cancel();
+  const {contact,destination,blob,progress,status,submit,caption,close}=u;
+  const direct=destination!=='whatsapp';
   const transfer=u.transfer=crypto.randomUUID(),size=blob.size;
   u.album?.mark('busy');
   u.ready=false;submit.disabled=caption.disabled=true;progress.value=0;progress.hidden=false;
@@ -22013,41 +22229,66 @@ function showPlace(t){
   let error='stage';
   try{
    status.textContent=l('הכנת הקובץ לשליחה…','Preparing file…');
-   for(let offset=0;offset<size;offset+=part){
-    const text=await partData(blob.slice(offset,offset+part));
+   let r;
+   if(direct){
+    const controller=u.controller=new AbortController();
+    const {mime,seconds,width,height,waveform}=u.meta;
+    const meta={kind:u.kind,mime,filename:u.filename,seconds,width,height,waveform,text:caption.value.trim()};
+    if(u.audio)meta.fileAudio=true;
+    r=await window.genieFriends.sendAttachment(contact,destination,blob,meta,{signal:controller.signal,retrySource:u.retrySource,onProgress(n){
+     if(!valid(u)||controller.signal.aborted)return;
+     progress.value=n;
+     status.textContent=n>=size?l('ממתין לאישור מסירה…','Waiting for delivery…'):
+      l('שליחה בג׳יני','Sending via Genie')+' · '+Math.floor(progress.value/size*100)+'%'
+    }});
     if(!valid(u))return;
-    const cursor={mime:u.meta.mime,cursor:offset};
-    const r=await window.waChat.action(contact,'uploadPart',{transfer,size,text,...cursor});
+    u.controller=null;
+    if(r.error||!r.id){
+     error=['cancelled','format'].includes(r.error)?r.error:'direct';
+     throw Error('direct')
+    }
+   }else{
+    for(let offset=0;offset<size;offset+=part){
+     const text=await partData(blob.slice(offset,offset+part));
+     if(!valid(u))return;
+     const cursor={mime:u.meta.mime,cursor:offset};
+     const r=await window.waChat.action(contact,'uploadPart',{transfer,size,text,...cursor});
+     if(!valid(u))return;
+     if(!r.staged)throw Error('staging');
+     progress.value=Math.min(offset+part,size);
+     status.textContent=(u.note?l('הכנת הודעה קולית','Preparing voice note'):l('הכנת הקובץ','Preparing file'))+' · '+Math.floor(progress.value/size*100)+'%'
+    }
     if(!valid(u))return;
-    if(!r.staged)throw Error('staging');
-    progress.value=Math.min(offset+part,size);
-    status.textContent=(u.note?l('הכנת הודעה קולית','Preparing voice note'):l('הכנת הקובץ','Preparing file'))+' · '+Math.floor(progress.value/size*100)+'%'
-   }
-   if(document.hidden||!valid(u)){cancel();return}
-   u.confirming=close.disabled=true;progress.removeAttribute('value');status.textContent=l('ממתינה לאישור השליחה…','Waiting for confirmation…');
-   error='uncertain';
-   const r=await window.waChat.action(contact,'upload',{...u.meta,transfer,size,text:caption.value.trim(),filename:u.filename,...(u.target?.id?{id:u.target.id}:{})});
-   if(!valid(u))return;
-   if(r.error||!r.id){
-    if(['cancelled','offline','format','quote','transfer'].includes(r.error))error=r.error;
-    throw Error('upload')
+    if(document.hidden||!matches(contact,destination))return cancel();
+    u.confirming=close.disabled=true;progress.removeAttribute('value');status.textContent=l('ממתינה לאישור השליחה…','Waiting for confirmation…');
+    error='uncertain';
+    r=await window.waChat.action(contact,'upload',{...u.meta,transfer,size,text:caption.value.trim(),filename:u.filename,...(u.target?.id?{id:u.target.id}:{})});
+    if(!valid(u))return;
+    if(r.error||!r.id){
+     if(['cancelled','offline','format','quote','transfer'].includes(r.error))error=r.error;
+     throw Error('upload')
+    }
    }
    u.transfer=null;
-   if(draft.value===u.initial&&!u.note&&!u.audio)draft.value='';
-   if(replyTarget===u.target)setReply();
+   if(route(contact)===destination){
+    if(draft.value===u.initial&&!u.note&&!u.audio)draft.value='';
+    if(replyTarget===u.target)setReply()
+   }
    if(u.album){updateDraft();close.disabled=u.confirming=false;u.album.sent(r.cached);return}
    cancel();updateDraft();
-   if(!r.cached)notice('נשלח. העותק המקומי לא נשמר');
+   if(direct)notice(l('נשלח בג׳יני','Sent via Genie'));
+   else if(!r.cached)notice('נשלח. העותק המקומי לא נשמר');
    else notice('נשלח ב־WhatsApp')
   }catch{
    if(!valid(u))return;
-   if(error!=='uncertain')window.waChat.action(contact,'uploadCancel',{transfer});
+   if(!direct&&error!=='uncertain')window.waChat.action(contact,'uploadCancel',{transfer});
    u.transfer=null;close.disabled=u.confirming=false;
    progress.hidden=true;
    const fatal=['uncertain','quote','format'].includes(error);
    u.ready=!fatal;caption.disabled=submit.disabled=fatal;
    status.textContent=({
     cancelled:l('השליחה בוטלה','Sending cancelled'),
+    direct:l('לא התקבל אישור מסירה. נסו שוב כששני המכשירים מחוברים.','Delivery unconfirmed. Retry when both devices are online.'),
     offline:l('אין כרגע חיבור ל־WhatsApp','WhatsApp is offline'),
     format:l('פורמט הקובץ אינו נתמך','Unsupported file format'),
     quote:l('ההודעה המקורית אינה זמינה עוד','Original message unavailable'),
@@ -22072,7 +22313,7 @@ function showPlace(t){
   }
  },true);
  window.addEventListener('pagehide',cancel);
- return {cancel,back,watchScreenshots:shots.watch,screenshotSuggestions:shots,note:(s,file)=>open(s.contact,file,s)}
+ return {cancel,back,route,matches,directText,watchScreenshots:shots.watch,screenshotSuggestions:shots,note:(s,file)=>open(s.contact,file,s,s.route)}
 })();
 
 // Downloads are always user initiated. Never render a document as HTML,
@@ -22149,6 +22390,12 @@ window.waDocument=(()=>{
    box.append(thumb);lazyImage(thumb,'preview',params,p.thumbRev)
   }
   panel.append(title);box.append(panel,status);bubble.append(box);
+  if(p.direct){
+   const save=tr('Save ','שמירה ')+filename;
+   const download=btn('','waDocSave',e=>run(e,'save'));
+   download.setAttribute('aria-label',save);download.append(iconEl('waSaveVisual'));
+   panel.append(download);return
+  }
   if(!p.canSave){
    title.disabled=true;
    status.textContent=tr('File missing from synced history','הקובץ חסר בהיסטוריה');
@@ -22169,6 +22416,14 @@ window.waDocument=(()=>{
   let text;
   async function run(e,action){
    e.stopPropagation();
+   if(p.direct){
+    if(!e.isTrusted||title.disabled)return;
+    const save=panel.querySelector('.waDocSave');
+    title.disabled=save.disabled=true;
+    try{await window.genieFriends.saveAttachment(p.token,action==='open')}
+    finally{title.disabled=save.disabled=false}
+    return
+   }
    const peek=action==='peek',open=action==='open'&&!window.GenieWhatsApp?.desktop;
    if(peek&&text){text.remove();text=null;title.setAttribute('aria-expanded','false');return}
    if(pending){notice(tr('Another transfer is in progress','כבר מתבצעת הורדת קובץ'));return}

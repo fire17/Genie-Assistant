@@ -7,13 +7,15 @@
  }
  function createPoll(t){
   if(!live||!t?.wa||t!==active||voiceNote||!chatInfo.hidden)return;
+  const destination=window.waUpload.route(t),direct=destination!=='whatsapp';
+  if(!window.waUpload.matches(t,destination))return;
   hideMenu();hideEmojis();stopNotePlayback();draft.blur();
-  const label=pollLabel,title=label('סקר חדש','New poll');
+  const label=pollLabel,title=direct?label('סקר בטקסט','Text poll'):label('סקר חדש','New poll');
   const head=node('div','infoBar'),body=node('div','infoBody scroll pollEditor');
   const valid=()=>live&&active===t&&body.isConnected;
   let busy=false;
   const close=()=>{if(!busy)closeChatInfo()};
-  const submit=button(label('שליחה','Send'),submitPoll,'pollSubmit');
+  const submit=button(direct?label('שליחה בג׳יני','Send via Genie'):label('שליחה','Send'),submitPoll,'pollSubmit');
   head.append(dockBtn('next',label('חזרה','Back'),close,'infoBack'),node('h2','',title),submit);
   function field(what,n){
    const el=node('input','pollInput');el.maxLength=n;el.dir='auto';el.placeholder=what;el.autocomplete='off';
@@ -24,6 +26,7 @@
   add.prepend(iconEl('plus'));
   const multi=node('input');multi.type='checkbox';multi.checked=true;
   const rule=node('label','pollToggle');rule.append(multi,node('span','',label('אפשר לבחור כמה תשובות','Allow multiple answers')));
+  const prompt=()=>multi.checked?label('ענו במספר אחד או יותר','Reply with one or more numbers'):label('ענו במספר אחד','Reply with one number');
   const status=node('div','pollStatus');status.setAttribute('role','status');
   const fields=()=>Array.from(list.querySelectorAll('input'));
   const answers=()=>fields().map(el=>el.value.trim()).filter(Boolean);
@@ -51,14 +54,24 @@
    e.preventDefault();const all=[question,...fields()],next=all[all.indexOf(e.target)+1];
    if(next)next.focus();else if(e.target.value.trim())option(true)
   };
-  body.append(node('small','pollRecipient',t.name),question,node('strong','',label('תשובות','Answers')),list,add,rule,status);
+  body.append(node('small','pollRecipient',t.name));
+  if(direct)body.append(node('small','pollRecipient',label('יישלחו אפשרויות ממוספרות למענה בהודעה','Sends numbered options for replies by text')));
+  body.append(question,node('strong','',label('תשובות','Answers')),list,add,rule,status);
   option(false);option(false);
   chatInfo.restoreTo=by('roomMore');chatInfo.back=close;chatInfo.replaceChildren(head,body);
   chatInfo.hidden=false;chatInfo.setAttribute('aria-label',title);by('room').inert=by('inbox').inert=true;
   question.focus({preventScroll:true});
   async function submitPoll(){
-   if(!valid()||busy||submit.disabled)return;
+   if(!valid()||busy||submit.disabled||!window.waUpload.matches(t,destination))return;
    busy=true;submit.disabled=true;body.inert=true;
+   if(direct){
+    const text=[question.value.trim(),...answers().map((answer,i)=>(i+1)+'. '+answer),prompt()].join('\n');
+    const result=await window.waUpload.directText(t,destination,text);
+    if(!valid())return;
+    busy=false;body.inert=false;
+    if(!result.sent){validate();status.textContent=pollError(result);return}
+    closeChatInfo();stream.scrollTop=stream.scrollHeight;return
+   }
    const r=await ask('createPoll',{jid:t.jid,name:t.name,text:question.value.trim(),options:answers(),flag:multi.checked});
    if(!valid())return;
    busy=false;body.inert=false;

@@ -1376,10 +1376,18 @@
             {
               "id": "R303",
               "request": "Deliver direct Genie messages between friends over P2P in the same contact timeline, with an acknowledgement from the recipient device.",
-              "progress": 89,
+              "progress": 93,
               "quality": "good",
               "priority": 0,
-              "note": "Build 120 uses Iroh P2P for online text. Two packaged chat views exchanged a message through separate native processes on one computer with simulated WhatsApp. An acknowledgement is issued after SQLite commits. Retrying after a lost receipt left exactly one copy. Two-way discovery, Unicode, rollback and revocation also passed. Testing across cellular networks is pending. No offline queue or media transfer yet."
+              "note": "Genie Direct uses Iroh for text and streaming attachments with an acknowledgement after local storage commits. Two real loopback peers verified file integrity, retry, cancellation and revocation. The combined timeline passed in two simulated chats. Verify cellular delivery on two phones. Offline queuing remains open."
+            },
+            {
+              "id": "R313",
+              "request": "Keep the WhatsApp-style composer available on Genie Direct. Send images, albums, camera captures, videos, files, audio, voice notes, stickers and other attachment choices to the selected friend.",
+              "progress": 91,
+              "quality": "good",
+              "priority": 0,
+              "note": "Two packaged chat views tested media review, opening, playback, file saving, retries after a lost receipt and channel isolation. Direct sends contacts and map links as text and polls as numbered choices. Interactive votes and listen-once playback are pending. Verify the Android chooser and real microphone on two updated handsets."
             },
             {
               "id": "R304",

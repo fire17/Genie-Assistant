@@ -14,6 +14,7 @@ function paintNote(s){
  if(!by('sendNote').querySelector('.mic'))by('sendNote').innerHTML=graphic('mic')+graphic('dispatch');
  by('pauseNote').replaceChildren(iconEl(paused?'notePlay':'notePause'),paused?'המשך':'השהיה');
  by('pauseNote').disabled=by('sendNote').disabled=pending||!!s.pointer;
+ by('hearOnce').hidden=!!s.contact.wa&&s.route!=='whatsapp';
  by('hearOnce').setAttribute('aria-pressed',s.once);
  by('noteHint').textContent=s.pointer?.cancel?'שחרור לביטול':pending?'ממתינה למיקרופון…':slideHint()
 }
@@ -168,13 +169,15 @@ function deliverNote(s){
  else makeList()
 }
 async function beginNote(e){
- if(voiceNote||!active||window.chatFeeds?.external()||document.hidden||by('sendForm').hidden||!by('send').hidden)return;
+ if(voiceNote||!active||document.hidden||by('sendForm').hidden||!by('send').hidden)return;
+ const route=active.wa?window.waUpload.route(active):null;
+ if(active.wa?!route:window.chatFeeds?.external())return;
  if(call||dictate?.on){notice('כדי להקליט הודעה צריך לסיים את השיחה עם ג׳יני');return}
  if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){notice('הקלטה לא זמינה בדפדפן הזה');return}
  const oldHeight=composer.offsetHeight;
  if(dictate)endDictation();
  stopNotePlayback();hideEmojis();draft.blur();
- const s=voiceNote={contact:active,reply:quote,target:replyTarget,envelope:active.wa?noteEnvelope():null,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
+ const s=voiceNote={contact:active,route,reply:quote,target:replyTarget,envelope:active.wa?noteEnvelope():null,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
   pointer:e?{id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}:null};
  if(e)composer.setPointerCapture(e.pointerId);
  by('quoteBox').hidden=true;
@@ -229,7 +232,7 @@ by('sendNote').onpointerdown=()=>{if(voiceNote)voiceNote.sendPressed=true};
 by('sendNote').onpointercancel=()=>{if(voiceNote)voiceNote.sendPressed=false};
 by('sendNote').onclick=e=>{if(!e.detail||voiceNote?.sendPressed)finishNote(true)};
 by('hearOnce').onclick=()=>{
- const s=voiceNote;if(!s)return;
+ const s=voiceNote;if(!s||by('hearOnce').hidden)return;
  s.once=!s.once;paintNote(s)
 };
 by('pauseNote').onclick=()=>{

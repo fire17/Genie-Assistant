@@ -7,11 +7,16 @@ import computer.iroh.Endpoint
 import computer.iroh.EndpointAddr
 import computer.iroh.EndpointOptions
 import computer.iroh.Incoming
+import computer.iroh.NoHandle
 import computer.iroh.RelayMode
 import computer.iroh.presetMinimal
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 
@@ -64,9 +69,10 @@ private suspend fun receive(offer: Incoming): Unit = suspendCoroutineUnintercept
 }
 
 private suspend fun exchange(sender: Endpoint, receiver: Endpoint,
+                             listener: suspend (Incoming) -> Unit = ::receive,
                              transmit: suspend (Connection, String) -> Unit): Boolean = coroutineScope {
     val delivery = async {
-        checkNotNull(receiver.acceptNext()).use { offer -> runCatching { receive(offer) } }
+        checkNotNull(receiver.acceptNext()).use { offer -> runCatching { listener(offer) } }
     }
     val senderResult = receiver.id().use { destination ->
         val address = receiver.boundSockets().single { it.startsWith("127.0.0.1:") }
@@ -106,6 +112,178 @@ private suspend fun revokeInFlight(sender: Endpoint, receiver: Endpoint, peer: S
         }
     }
     check(renewed && !acknowledged)
+}
+
+// Exercise mediaStart -> mediaPart -> mediaSend against a second real Iroh
+// endpoint. Supply a loopback route instead of contacting a public relay.
+private suspend fun outbound(local: Endpoint, remote: Endpoint, peer: String, info: MediaInfo, bytes: ByteArray) = coroutineScope {
+    val address = remote.boundSockets().single { it.startsWith("127.0.0.1:") }
+    val self = local.id().use { it.toString() }
+    val route = object : Endpoint(NoHandle) {
+        override suspend fun connect(addr: EndpointAddr, alpn: ByteArray): Connection = addr.id().use { key ->
+            check(key.toString() == peer)
+            EndpointAddr(key, null, listOf(address)).use { local.connect(it, alpn) }
+        }
+    }
+    val type = FriendLink::class.java
+    val net = type.getDeclaredField("network").apply { isAccessible = true }
+    @Suppress("UNCHECKED_CAST")
+    val ep = type.getDeclaredField("endpoint").apply { isAccessible = true }.get(FriendLink) as MutableStateFlow<Endpoint?>
+    try {
+        net.set(FriendLink, android.net.Network())
+        ep.value = route
+        var committed = false
+        val incoming = async {
+            checkNotNull(remote.acceptNext()).use { offer ->
+                offer.accept().use { it.connect() }.use { connection ->
+                    FriendWire.receive(connection, self, { true }, { recv, send ->
+                        MediaWire.receive(recv, send, File("."), { true }) { actual, _, file ->
+                            check(actual == info && file.readBytes().contentEquals(bytes))
+                            committed = true
+                        }
+                    }) { _, _ -> error("Sent a text instead of an attachment") }
+                }
+            }
+        }
+        val before = changes.get()
+        repeat(2) {
+            ask("mediaStart", peer, data = info.json())
+            for (offset in bytes.indices step 192 * 1024) {
+                val end = minOf(offset + 192 * 1024, bytes.size)
+                val part = JSONObject().put("id", info.id).put("offset", offset)
+                    .put("bytes", Base64.getEncoder().encodeToString(bytes.copyOfRange(offset, end)))
+                check(ask("mediaPart", peer, data = part).getInt("offset") == end)
+            }
+            ask("mediaSend", peer, data = JSONObject().put("id", info.id))
+        }
+        incoming.await()
+        check(committed && changes.get() == before + 1)
+        val messages = ask("thread", peer).getJSONArray("messages")
+        val sent = messages.getJSONObject(messages.length() - 1)
+        check(sent.getBoolean("mine") && sent.getString("id") == info.id)
+        val token = sent.getJSONObject("media").getString("token")
+        check(checkNotNull(FriendLink.media(token)).file.readBytes().contentEquals(bytes))
+
+        // A peer stalls before granting permission to write. Cancel must interrupt
+        // the active transfer promptly, without waiting for its idle watchdog.
+        val pending = info.copy(id = "e".repeat(32), size = 3)
+        fun ref() = JSONObject().put("id", pending.id)
+        ask("mediaStart", peer, data = pending.json())
+        ask("mediaPart", peer, data = ref().put("offset", 0).put("bytes", "YWJj"))
+        val blocked = async { ask("mediaSend", peer, data = ref(), error = "cancelled") }
+        checkNotNull(remote.acceptNext()).use { offer ->
+            offer.accept().use { it.connect() }.use { connection ->
+                connection.acceptBi().use { stream ->
+                    stream.recv().use { recv ->
+                        check(recv.readExact(1u).single() == MediaWire.HELLO)
+                        ask("mediaCancel", peer, data = ref())
+                        blocked.await()
+                    }
+                }
+            }
+        }
+        check(changes.get() == before + 1 && File("friend-media/staging").listFiles()!!.isEmpty())
+    } finally {
+        ep.value = null
+        net.set(FriendLink, null)
+        route.close()
+    }
+}
+
+private suspend fun mediaCases(sender: Endpoint, receiver: Endpoint, peer: String) {
+    val body = ByteArray(460001) { (it * 19).toByte() }
+    val source = File.createTempFile("fixture-", ".bin").apply { writeBytes(body) }
+    val digest = MediaWire.digest(MessageDigest.getInstance("SHA-256").apply { update(body) })
+    val waveform = Base64.getEncoder().encodeToString(body.copyOf(64))
+    val info = MediaInfo.parse(JSONObject().put("id", "c".repeat(32)).put("kind", "audio")
+        .put("mime", "Audio/WebM;codecs=opus").put("seconds", 12).put("filename", "note.webm")
+        .put("caption", text).put("size", source.length()).put("waveform", waveform))
+    check(info.mime == "audio/webm" && info.waveform == waveform)
+    val fallback = MediaInfo.parse(info.json().put("mime", "text/html"))
+    check(fallback.kind == "file" && MediaInfo.parse(fallback.json()) == fallback)
+    for ((kind, mime) in listOf("photo" to "image/jpeg", "video" to "video/mp4",
+            "sticker" to "image/webp", "file" to "application/vnd.android.package-archive")) {
+        val meta = info.json().apply { remove("waveform") }.put("kind", kind).put("mime", mime)
+        check(MediaInfo.parse(meta).kind == kind)
+    }
+    check(runCatching { MediaInfo.parse(info.json().put("once", true)) }.isFailure)
+    check(runCatching { MediaInfo.parse(info.json().put("waveform",
+        Base64.getEncoder().encodeToString(body.copyOf(65)))) }.isFailure)
+    val folder = File("friend-media")
+    val staging = File(folder, "staging")
+    val initial = changes.get()
+    suspend fun transfer(header: MediaInfo = info, hash: String = digest) =
+        exchange(sender, receiver) { conn, key ->
+            MediaWire.transmit(conn, key, header, hash, source) { true }
+        }
+
+    // A text-only peer must never receive the caption, header or binary payload.
+    var probed = false
+    check(!exchange(sender, receiver, { offer ->
+        offer.accept().use { it.connect() }.use { connection ->
+            connection.acceptBi().use { stream ->
+                stream.recv().use { recv ->
+                    probed = recv.readExact(1u).single() == MediaWire.HELLO
+                    stream.send().use { it.finish() }
+                    check(recv.readToEnd(1u).isEmpty())
+                }
+            }
+        }
+    }) { conn, key -> MediaWire.transmit(conn, key, info, digest, source) { true } })
+    check(probed)
+    val db = SQLiteDatabase.current
+    check(!transfer(hash = "f".repeat(64)))
+    db.execSQL("CREATE TEMP TRIGGER fail BEFORE UPDATE OF unread ON grants BEGIN SELECT RAISE(ABORT,'fixture'); END")
+    check(!transfer())
+    db.execSQL("DROP TRIGGER fail")
+    check(changes.get() == initial && folder.listFiles()!!.none { it.isFile })
+    check(transfer() && transfer())
+    check(!transfer(info.copy(filename = "different.webm")))
+    check(!deliver(sender, receiver, info.caption, info.id))
+    check(changes.get() == initial + 1)
+    suspend fun latest() = ask("thread", peer).getJSONArray("messages").let {
+        it.getJSONObject(it.length() - 1)
+    }
+    val row = latest()
+    val metadata = row.getJSONObject("media")
+    check(row.getString("text") == text && !row.getBoolean("mine") && MediaInfo.parse(metadata) == info)
+    val token = metadata.getString("token")
+    val handle = checkNotNull(FriendLink.media(token))
+    check(handle.valid() && handle.file.readBytes().contentEquals(body))
+    check(FriendLink.media("../$token") == null && FriendLink.media(token.take(32) + id) == null)
+    check(staging.listFiles()!!.isEmpty())
+
+    // Draft ordering, cancellation, storage cleanup, account and grant checks.
+    val draft = info.copy(id = "d".repeat(32))
+    fun ref() = JSONObject().put("id", draft.id)
+    fun part(offset: Int, size: Int) = ref().put("offset", offset)
+        .put("bytes", Base64.getEncoder().encodeToString(body.copyOfRange(offset, offset + size)))
+    ask("mediaStart", peer, owner = other, data = draft.json(), error = "inactive")
+    ask("mediaStart", peer, data = draft.json())
+    ask("mediaStart", peer, data = draft.json(), error = "busy")
+    ask("mediaPart", peer, data = part(1, 10), error = "invalid")
+    check(ask("mediaPart", peer, data = part(0, 8192)).getInt("offset") == 8192)
+    ask("mediaCancel", peer, data = ref())
+    ask("mediaSend", peer, data = ref(), error = "cancelled")
+    check(staging.listFiles()!!.isEmpty())
+    ask("mediaStart", peer, data = draft.json())
+    for (offset in body.indices step 192 * 1024) {
+        val length = minOf(192 * 1024, body.size - offset)
+        check(ask("mediaPart", peer, data = part(offset, length)).getInt("offset") == offset + length)
+    }
+    ask("mediaSend", peer, data = ref(), error = "offline")
+    check(staging.listFiles()!!.isEmpty() && changes.get() == initial + 1)
+    ask("mediaStart", peer, data = draft.json())
+    ask("revoke", peer)
+    check(!handle.valid() && FriendLink.media(token) == null && staging.listFiles()!!.isEmpty())
+    check(!transfer())
+    ask("allow", peer)
+    ask("mediaSend", peer, data = ref(), error = "cancelled")
+    val renewed = latest().getJSONObject("media").getString("token")
+    check(renewed != token && FriendLink.media(token) == null)
+    check(checkNotNull(FriendLink.media(renewed)).file.readBytes().contentEquals(body))
+    outbound(receiver, sender, peer, draft, body)
+    source.delete()
 }
 
 private suspend fun exercise(sender: Endpoint, receiver: Endpoint) {
@@ -173,6 +351,7 @@ private suspend fun exercise(sender: Endpoint, receiver: Endpoint) {
         (0 until rows.length()).map { rows.getJSONObject(it).getString("id") }
     }
     check(!older.has("before") && keys(older) + keys(recent) == listOf(id, next) + ids)
+    mediaCases(sender, receiver, peer)
     ask("start", data = JSONObject().put("peers", JSONArray()))
     ask("stop")
     ask("start")
@@ -198,5 +377,5 @@ fun main(args: Array<String>) = runBlocking {
             }
         }
     } } finally { db.close() }
-    println("FriendLink Iroh loopback, receipts, rollback, retries, grants and SQLite account isolation passed")
+    println("FriendLink Iroh loopback, streaming media integrity, cancellation, receipts, rollback, retries, grants and SQLite account isolation passed")
 }

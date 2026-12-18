@@ -286,6 +286,16 @@ window.chatFeeds=(()=>{
  // only, preserving mounted media and the reader's scroll anchor.
  function mixed(){return !!room?.t.wa}
  function external(){return !!active?.feed||!!room&&!room.route?.wa}
+ // Capture the actual endpoint before a picker, recording or review opens.
+ // A new inbound message or a revoked pairing must never reroute a file.
+ function attachmentRoute(t){
+  if(!t?.wa||active!==t||!window.waChat?.live)return null;
+  if(!room)return pair(t)?null:'whatsapp';
+  const target=room.route;
+  if(room.t!==t||!target||room.needsChoice||room.review||target.pending)return null;
+  if(target.wa)return 'whatsapp';
+  return target.feed==='genie'&&target.canSend&&pair(t)?.id===target.id?target.address:null
+ }
  function firstVisible(){
   const rows=stream.querySelectorAll('.post'),top=stream.getBoundingClientRect().top;
   let low=0,high=rows.length;
@@ -356,7 +366,10 @@ window.chatFeeds=(()=>{
    if(!Array.isArray(r.messages)){page.error=true;merge();unavailable();return}
    const block=r.messages.map(p=>{
     const old=cached.get(p.id);
-    return old&&old.at===p.at&&old.text===p.text&&old.mine===p.mine?old:{at:p.at,text:p.text,mine:p.mine,feed:t.feed,key:p.id}
+    const media=t.feed==='genie'&&/^[a-f0-9]{64}$/.test(p.media?.token)&&
+     ['photo','video','audio','file','sticker'].includes(p.media.kind)?p.media:null;
+    if(old&&old.at===p.at&&old.text===p.text&&old.mine===p.mine&&old.media?.token===media?.token)return old;
+    return {at:p.at,text:p.text,mine:p.mine,feed:t.feed,key:p.id,...(media?{media,kind:media.kind}:{})}
    });
    items=block.concat(items);
    if(before===r.before||!block.length){before=null;break}
@@ -640,5 +653,5 @@ window.chatFeeds=(()=>{
   }
   changed(t.feed)
  }
- return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,drop,icon,sources,choose,bind,sync,mixed,external,initialDraft,keepDraft,submit,preferred,setPreferred}
+ return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,drop,icon,sources,choose,bind,sync,mixed,external,attachmentRoute,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();

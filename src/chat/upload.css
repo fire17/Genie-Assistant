@@ -45,6 +45,7 @@
 #glass #waUpload .waShareRow{min-height:60px;gap:12px;padding:7px 6px}
 #stage[dir=rtl] #waUpload .waShareRow :is(strong,bdi){text-align:right}
 #stage[dir=ltr] #waUpload .waShareRow :is(strong,bdi){text-align:left}
+#glass #waUpload div.waShareRow{display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-wrap:anywhere}
 #waUpload .waShareRow bdi{font-size:14px;color:#c4d4eb}
 #waUpload .waCardStatus{padding:11px 14px 15px;color:#b3eae4;font-size:14px;text-align:center;border-top:1px solid #d6f8ff19}
 #glass #waUpload .waAttachGrid [data-attach=place]:last-child{--ink:#f6add6}

@@ -1,15 +1,25 @@
  // Editor state lives only in this sheet. The source file, name and EXIF
  // never cross the host bridge. Only the finished canvas can be submitted.
  let stickerPicker=null;
+ const stickerRoute=t=>window.chatFeeds.attachmentRoute(t);
+ function directSticker(contact,route,src){
+  const match=/^data:(image\/(webp|png|jpeg|gif));base64,([A-Za-z0-9+/=]+)$/.exec(src);
+  if(!match)return {error:'format'};
+  const bytes=Uint8Array.from(atob(match[3]),c=>c.charCodeAt(0));
+  return window.genieFriends.sendAttachment(contact,route,new Blob([bytes],{type:match[1]}),
+   {kind:'sticker',filename:'sticker.'+match[2]})
+ }
  function pickStickerPhoto(contact){
   if(!contact?.wa||!live||voiceNote||!chatInfo.hidden)return;
+  const route=stickerRoute(contact);
+  if(!route)return;
   const input=node('input');
   stickerPicker?.remove();stickerPicker=input;
   input.type='file';input.accept='image/jpeg,image/png,image/webp';input.hidden=true;
   input.oncancel=()=>{input.remove();if(stickerPicker===input)stickerPicker=null};
   input.onchange=()=>{
    const file=input.files?.[0],ok=stickerPicker===input;input.oncancel();
-   if(ok&&file&&live&&contact===active&&!voiceNote&&chatInfo.hidden)makeSticker(contact,file)
+   if(ok&&file&&live&&contact===active&&!voiceNote&&chatInfo.hidden&&stickerRoute(contact)===route)makeSticker(contact,file,route)
   };
   glass.append(input);input.click()
  }
@@ -51,7 +61,7 @@
   }
   throw Error('webp')
  }
- async function makeSticker(contact,file){
+ async function makeSticker(contact,file,route){
   hideEmojis();draft.blur();stopNotePlayback();
   const l=(he,en)=>stage.dir==='ltr'?en:he;
   const title=l('יצירת מדבקה','Create sticker'),reply=replyTarget;
@@ -131,7 +141,9 @@
     status.textContent=l('מכינים את המדבקה…','Preparing sticker…');
     const sticker=await stickerWebP(canvas,valid);
     if(!valid()||document.hidden)return;
-    const result=await ask('sendMadeSticker',{jid:contact.jid,name:String(contact.name).slice(0,250),sticker,text:reply?.id||''});
+    if(stickerRoute(contact)!==route){status.textContent=l('ערוץ השליחה השתנה','Sending platform changed');return}
+    const result=route==='whatsapp'?await ask('sendMadeSticker',{jid:contact.jid,name:String(contact.name).slice(0,250),sticker,text:reply?.id||''}):
+     await directSticker(contact,route,'data:image/webp;base64,'+sticker);
     if(result.error){
      if(valid())status.textContent=result.error==='cancelled'?'':result.error==='uncertain'||result.error==='timeout'?
       l('אין אישור שליחה. כדאי לבדוק בשיחה לפני ניסיון נוסף','Send unconfirmed. Check the chat before retrying.'):
@@ -145,7 +157,7 @@
      if(contact.historical&&result.cached)messages(contact,'open');
      if(!result.cached)notice(l('נשלח. שמירת העותק המקומי נכשלה','Sent. Local copy unavailable'))
     }
-    version=-1;schedule(50)
+    if(route==='whatsapp'){version=-1;schedule(50)}
    }catch{
     if(valid())status.textContent=l('לא ניתן להמיר את התמונה למדבקה. אפשר לנסות תמונה אחרת','Could not convert this photo to WebP. Try a different image.')
    }finally{busy=false;if(valid())lock(false)}

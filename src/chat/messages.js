@@ -377,6 +377,9 @@ function addPost(post,target=stream,replacing=false){
  }
  const bubble=node('div','bubble');bubble.tabIndex=0;bubble.setAttribute('aria-haspopup','dialog');
  if(post.wa){row.dataset.waId=post.id;window.waChat.media(post,bubble)}
+ else if(post.feed==='genie'&&post.media){
+  window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine},bubble)
+ }
  if(post.wa&&(post.reply||post.replyBlocked))window.waChat.quotes.render(post,bubble);
  else if(post.reply)bubble.append(node('div','snippet',post.reply));
  const url=photos[post.photo]||localPhotos.get(post.upload);
@@ -395,7 +398,7 @@ function addPost(post,target=stream,replacing=false){
   imgBtn.append(img);bubble.append(imgBtn)
  }else if(post.placeholder)bubble.append(node('div','caption','התמונה לא נשמרה לאחר הרענון'));
  if(post.note)renderNote(post,bubble);
- const body=post.wa?post.caption??post.text:post.text;
+ const body=post.wa?post.caption??post.text:post.media?post.media.caption:post.text;
  if(body&&!(post.wa&&window.genieFriends?.render(post,bubble))){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
   if(count)caption.classList.add('onlyEmoji'+count);
@@ -418,7 +421,7 @@ function addPost(post,target=stream,replacing=false){
  if(!post.feed&&post.mine&&post.kind!=='deleted')stamp.append(post.wa?window.waReceipts.mark(post):iconEl(post.local?'local':'seen'));
  // Keep captions and their receipts together. Bare photos and videos carry
  // the same live timestamp, source and receipt over the bottom of the frame.
- const mediaMeta=post.wa&&!body&&bubble.querySelector('.waMediaMeta');
+ const mediaMeta=(post.wa||post.media)&&!body&&bubble.querySelector('.waMediaMeta');
  (mediaMeta||bubble).append(stamp);
  if(post.feed){
   row.dataset.feed=post.feed;bubble.removeAttribute('aria-haspopup');bubble.removeAttribute('tabindex');

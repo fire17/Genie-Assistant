@@ -62,7 +62,7 @@ const stickers=(()=>{
  async function load(onlyStars){
   if(selected===onlyStars)return;
   selected=onlyStars;
-  const gen=++generation,t=active;
+  const gen=++generation,t=active,route=stickerRoute(t);
   recent.setAttribute('aria-pressed',!onlyStars);favorites.setAttribute('aria-pressed',onlyStars);
   info(l('טוען מדבקות…','Loading stickers…'));
   const result=await ask('stickers',{flag:onlyStars});
@@ -98,11 +98,13 @@ const stickers=(()=>{
    }
    async function send(){
     if(gen!==generation||!live||t!==active||busy||sending)return;
+    if(!route||route!==stickerRoute(t)){close();notice(l('ערוץ השליחה השתנה','Sending platform changed'));return}
     if(!key.classList.contains('waReady')){notice(l('התצוגה המקדימה עדיין לא זמינה','Preview unavailable'));return}
     busy=true;key.setAttribute('aria-busy','true');
     const reply=replyTarget;
     try{
-     const res=await ask('sendSticker',{jid:t.jid,name:String(t.name).slice(0,250),id:item.id,before:item.jid,text:reply?.id||''});
+     const res=route==='whatsapp'?await ask('sendSticker',{jid:t.jid,name:String(t.name).slice(0,250),id:item.id,before:item.jid,text:reply?.id||''}):
+      await directSticker(t,route,key.querySelector('.waThumb')?.src);
      if(!live)return;
      if(res.error){
       if(t!==active||res.error==='cancelled')return;
@@ -116,7 +118,7 @@ const stickers=(()=>{
       if(t.historical&&res.cached)messages(t,'open');
       if(!res.cached)notice(l('נשלח. שמירת העותק המקומי נכשלה','Sent. Local copy unavailable'))
      }
-     version=-1;schedule(50)
+     if(route==='whatsapp'){version=-1;schedule(50)}
     }finally{busy=false;key.removeAttribute('aria-busy')}
    }
   }

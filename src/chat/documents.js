@@ -72,6 +72,12 @@ window.waDocument=(()=>{
    box.append(thumb);lazyImage(thumb,'preview',params,p.thumbRev)
   }
   panel.append(title);box.append(panel,status);bubble.append(box);
+  if(p.direct){
+   const save=tr('Save ','שמירה ')+filename;
+   const download=btn('','waDocSave',e=>run(e,'save'));
+   download.setAttribute('aria-label',save);download.append(iconEl('waSaveVisual'));
+   panel.append(download);return
+  }
   if(!p.canSave){
    title.disabled=true;
    status.textContent=tr('File missing from synced history','הקובץ חסר בהיסטוריה');
@@ -92,6 +98,14 @@ window.waDocument=(()=>{
   let text;
   async function run(e,action){
    e.stopPropagation();
+   if(p.direct){
+    if(!e.isTrusted||title.disabled)return;
+    const save=panel.querySelector('.waDocSave');
+    title.disabled=save.disabled=true;
+    try{await window.genieFriends.saveAttachment(p.token,action==='open')}
+    finally{title.disabled=save.disabled=false}
+    return
+   }
    const peek=action==='peek',open=action==='open'&&!window.GenieWhatsApp?.desktop;
    if(peek&&text){text.remove();text=null;title.setAttribute('aria-expanded','false');return}
    if(pending){notice(tr('Another transfer is in progress','כבר מתבצעת הורדת קובץ'));return}

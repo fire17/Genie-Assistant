@@ -43,7 +43,7 @@
 .feedPanel p.feedReview{white-space:pre-wrap;font-size:17px;color:white}
 #glass .feedConnect{font-weight:540}
 .feedConnect svg{width:24px;height:24px}
-#glass[data-feed-route]:not([data-feed-route=whatsapp]) :is(#record,#photo,#camera,#stickerSwitch){display:none}
+#glass[data-feed-route]:not([data-feed-route=whatsapp],[data-feed-route=genie]) :is(#record,#photo,#camera,#stickerSwitch){display:none}
 #glass[data-feed-route] #send{touch-action:none;-webkit-touch-callout:none}
 /* The demonstration dock includes sample people and call history. */
 #glass[data-standalone] #appDock{display:none}

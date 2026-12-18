@@ -33,7 +33,7 @@ final class ChatPlayback extends InputStream {
         throw new IOException("Audio unavailable");
     }
 
-    private static WebResourceResponse empty(int status, Map<String,String> headers) {
+    static WebResourceResponse empty(int status, Map<String,String> headers) {
         headers.put("Content-Length", "0");
         return new WebResourceResponse("text/plain", "utf-8", status,
                 status == 416 ? "Range Not Satisfiable" : "Not Found", headers, new ByteArrayInputStream(new byte[0]));

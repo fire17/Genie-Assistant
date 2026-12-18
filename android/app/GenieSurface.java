@@ -252,6 +252,8 @@ final class GenieSurface extends ContextWrapper {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 String url = req.getUrl().toString();
+                if (whatsapp!=null && !req.isForMainFrame() && url.startsWith(FriendFiles.PREFIX))
+                    return FriendFiles.open(req);
                 if (whatsapp!=null && !req.isForMainFrame() && url.startsWith(ChatPlayback.PREFIX))
                     return ChatPlayback.open(whatsapp,req);
                 if (url.equals(asset) && req.isForMainFrame()) {
@@ -331,7 +333,8 @@ final class GenieSurface extends ContextWrapper {
                 }
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
                 if(multipleMedia)intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
-                if(types.length>0)intent.putExtra(Intent.EXTRA_MIME_TYPES,types);
+                if(types.length>0&&!(types.length==1&&("*/*".equals(types[0])||types[0].isEmpty())))
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES,types);
                 try{
                     if(params.isCaptureEnabled()){
                         if(checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)
@@ -608,16 +611,28 @@ final class GenieSurface extends ContextWrapper {
                 web.evaluateJavascript("window.dispatchEvent(new Event('genieUpdatePreference'))",null);
             });
         }
+        private void friendReply(int ticket,String reply){
+            String script="window.friendReply?.("+ticket+","+JSONObject.quote(reply)+")";
+            main.post(()->{
+                if(!destroyed&&asset.equals(web.getUrl()))web.evaluateJavascript(script,null);
+            });
+        }
+        @JavascriptInterface public void friendSave(int ticket,String token){friendFile(ticket,token,false);}
+        @JavascriptInterface public void friendOpen(int ticket,String token){friendFile(ticket,token,true);}
+        private void friendFile(int ticket,String token,boolean open){
+            runOnUiThread(()->{
+                if(ticket<1||!foreground||!chatOrigin()||token==null||!token.matches("[0-9a-f]{64}")||
+                        !((GenieChat)getBaseContext()).consumeSmsGesture()){
+                    friendReply(ticket,"{\"error\":\"cancelled\"}");return;
+                }
+                whatsapp.files.direct(ticket,token,open,this::friendReply);
+            });
+        }
         @JavascriptInterface public void friendRequest(int ticket,String json){
             if(ticket<1||json==null)return;
             runOnUiThread(()->{
                 if(destroyed||!asset.equals(web.getUrl()))return;
-                FriendLink.request(json,reply->{
-                    String script="window.friendReply?.("+ticket+","+JSONObject.quote(reply)+")";
-                    main.post(()->{
-                        if(!destroyed&&asset.equals(web.getUrl()))web.evaluateJavascript(script,null);
-                    });
-                });
+                FriendLink.request(json,reply->friendReply(ticket,reply));
             });
         }
     }

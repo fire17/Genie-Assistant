@@ -18,7 +18,10 @@
    const isOpen=()=>source===params&&current===target&&!viewer.hidden&&viewerKey===params.id;
    if(!e.isTrusted||!params||!isOpen()||save.disabled)return;
    save.disabled=true;save.setAttribute('aria-busy','true');
-   try{await window.waDocument.saveVisual(target,params,ask,isOpen)}
+   try{
+    if(params.direct)await window.genieFriends.saveAttachment(params.direct);
+    else await window.waDocument.saveVisual(target,params,ask,isOpen)
+   }
    finally{save.disabled=false;save.removeAttribute('aria-busy')}
   },'waViewKey waViewerSave');
   save.append(iconEl('waSaveVisual'));nav.append(save);
@@ -27,6 +30,9 @@
   viewer.append(nav);nav.hidden=true;
   nav.onclick=e=>e.stopPropagation();
   const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker)')).filter(b=>!b.disabled);
+  new MutationObserver(()=>{
+   if(source?.direct&&!current?.isConnected){viewer.hidden=true;dismissMedia()}
+  }).observe(stream,{childList:true});
   function step(by){
    if(!current||viewer.hidden||glass.dataset.picking)return;
    const all=items(),index=all.indexOf(current),target=all[index+by];

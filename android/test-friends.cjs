@@ -7,7 +7,7 @@ const url='https://appassets.androidplatform.net/index.html';
 const identity=jid=>createHash('sha256').update('genie.chat.v1|'+jid).digest('hex');
 const make=(n,name)=>({
  self:n+'@s.whatsapp.net',lid:n+'@lid',key:String(n).at(-1).repeat(64),name,wa:[],text:[],grants:new Set(),
- rev:1,attempts:[],requests:[]
+ rev:1,attempts:[],requests:[],files:new Map(),staged:new Map(),mediaAttempts:[]
 });
 const a=make(15550100001,'Alpha'),b=make(15550100002,'Beta');
 const sides=[a,b],errors=[];
@@ -15,6 +15,10 @@ let index=0;
 const append=(side,text)=>side.wa.unshift({id:String(++index),kind:'text',at:Date.now(),text,mine:false});
 const receive=(side,q)=>{
  const other=side.other;
+ if(/^(upload|openAudio|openVisual|document|createPoll|send(Sticker|MadeSticker|Contact|Place))/.test(q.op))assert.fail('Direct media leaked to WhatsApp: '+q.op);
+ if(q.op==='addressBook')return {contacts:[{name:'Delta',jid:'15550100003@s.whatsapp.net'}],self:side.self};
+ if(q.op==='stickers')return {items:[{id:'synthetic',jid:side.jid}]};
+ if(q.op==='preview'&&q.id==='synthetic')return {bytes:side.sticker,mime:'image/webp',source:'sticker'};
  if(q.op==='state')return {linked:true,phase:'online',rev:side.rev,account:identity(side.self),accountLid:identity(side.lid)};
  if(q.op==='list')return {chats:[{jid:side.jid,name:other.name,...side.wa[0]},{jid:'123456789@g.us',group:true,name:'Group'}]};
  if(q.op==='thread')return {messages:q.jid===side.jid?side.wa:[]};
@@ -31,6 +35,42 @@ const receive=(side,q)=>{
  }
  return {}
 };
+// Separate device-local tokens. Simulate a lost receipt *after* the peer has
+// received the file, so retrying with a new ID would duplicate the attachment.
+function transfer(s,q){
+ const {op,peer,id,account,...media}=q;
+ assert.match(id,/^[a-f0-9]{32}$/);
+ if(op==='mediaCancel'){s.staged.delete(id);return {ok:true}}
+ if(op==='mediaStart'){
+  assert.match(media.kind,/^(photo|video|audio|file|sticker)$/);
+  assert(!media.flag&&!media.once);
+  assert(media.size>0&&media.mime&&media.filename);
+  s.staged.set(id,{media,parts:[],offset:0});
+  return {ok:true}
+ }
+ const part=s.staged.get(id);assert(part);
+ if(op==='mediaPart'){
+  assert.equal(part.offset,q.offset);
+  const bytes=Buffer.from(q.bytes,'base64');
+  assert.equal(bytes.toString('base64'),q.bytes);
+  assert(bytes.length>0&&bytes.length<=192*1024);
+  part.parts.push(bytes);part.offset+=bytes.length;
+  return {ok:true,offset:part.offset}
+ }
+ assert.equal(op,'mediaSend');
+ const bytes=Buffer.concat(part.parts),meta=part.media;
+ assert.equal(bytes.length,meta.size);
+ s.staged.delete(id);s.mediaAttempts.push(id);
+ if(!s.other.grants.has(s.key))return {error:'offline'};
+ for(const side of [s.other,s]){
+  if(side===s&&s.loseMediaAck)return {error:'offline'};
+  if(side.text.some(m=>m.id===id))continue;
+  const token=identity(side.self+'|'+id);
+  side.files.set(token,{bytes,mime:meta.mime});
+  side.text.push({id,mine:side===s,at:Date.now(),text:meta.caption||meta.filename,media:{...meta,token}})
+ }
+ return {ok:true}
+}
 function direct(s,q){
  s.requests.push(q.op);
  assert.equal(q.account,identity(s.self));
@@ -43,6 +83,7 @@ function direct(s,q){
  else if(q.op==='revoke')s.grants.delete(q.peer);
  else if(!s.grants.has(q.peer))return {error:'denied'};
  else if(q.op==='thread')return {messages:s.text};
+ else if(q.op.startsWith('media'))return transfer(s,q);
  else if(q.op==='send'){
   s.attempts.push(q.id);assert.match(q.id,/^[a-f0-9]{32}$/);
   if(!d.grants.has(s.key))return {error:'offline'};
@@ -53,19 +94,44 @@ function direct(s,q){
  }
  return {ok:true}
 }
+const fixture=file=>path.join(__dirname,'../src/chat',file);
+const poster=fs.readFileSync(fixture('media/poster.jpg'));
+function serve(r,s,html){
+ const req=r.request();
+ if(req.url()===url)return r.fulfill({contentType:'text/html',body:html});
+ const match=req.url().match(/^https:\/\/appassets\.androidplatform\.net\/genie-direct\/([a-f0-9]{64})(\/preview)?$/);
+ if(!match)return r.abort();
+ const file=s.grants.has(s.other.key)&&s.files.get(match[1]);
+ if(!file){errors.push('Invalid local Direct media URL');return r.abort()}
+ const preview=match[2]&&file.mime==='video/mp4';
+ const body=preview?poster:file.bytes;
+ const range=req.headers().range?.match(/^bytes=(\d+)-(\d*)/);
+ const start=Number(range?.[1]||0),end=Math.min(Number(range?.[2]||body.length-1),body.length-1);
+ const headers={'accept-ranges':'bytes','cache-control':'no-store'};
+ if(range)headers['content-range']='bytes '+start+'-'+end+'/'+body.length;
+ return r.fulfill({body:body.subarray(start,end+1),status:range?206:200,contentType:preview?'image/jpeg':file.mime,headers})
+}
 async function launch(browser,html,s){
  const p=s.page=await browser.newPage({viewport:{width:s===a?360:320,height:780},isMobile:true,hasTouch:true});
  p.setDefaultTimeout(7100);
  p.on('pageerror',e=>errors.push(e.message));
- await p.route('**/*',r=>r.request().url()===url?r.fulfill({contentType:'text/html',body:html}):r.abort());
+ await p.route('**/*',r=>serve(r,s,html));
  for(const [name,fn] of Object.entries({fakeWA:receive,fakePeer:direct}))
   await p.exposeFunction(name,q=>{try{return fn(s,q)}catch(e){errors.push(e.message);return {error:'invalid'}}});
  await p.addInitScript(()=>{
+  Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+   const ctx=new AudioContext(),tone=ctx.createOscillator(),out=ctx.createMediaStreamDestination();
+   tone.connect(out);tone.start();await ctx.resume();return out.stream
+  }});
+  window.saved=[];window.opened=[];window.played=[];
+  document.addEventListener('playing',e=>{if(e.target.matches('audio.waMedia'))played.push(e.target.src)},true);
   window.GenieHost={
    chatReady(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,selected:()=>false,paired:()=>false,
    overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
    linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){},story(){},storyEnabled:()=>false,
-   friendRequest:(id,raw)=>fakePeer(JSON.parse(raw)).then(r=>friendReply(id,JSON.stringify(r)))
+   friendRequest:(id,raw)=>fakePeer(JSON.parse(raw)).then(r=>friendReply(id,JSON.stringify(r))),
+   friendOpen(id,token){opened.push(token);queueMicrotask(()=>friendReply(id,JSON.stringify({ok:true,opened:true})))},
+   friendSave(id,token){saved.push(token);queueMicrotask(()=>friendReply(id,JSON.stringify({ok:true,saved:true})))}
   };
   window.GenieWhatsApp={request:(id,raw)=>fakeWA(JSON.parse(raw)).then(r=>waReply(id,JSON.stringify(r)))}
  });
@@ -110,6 +176,149 @@ async function panel(p){
  await p.locator('#roomMore').tap();
  await p.locator('#menu button').filter({hasText:/Genie Direct|ג׳יני ישיר/}).tap()
 }
+async function routeTo(p,id){
+ await p.locator('.feedRoute').tap();
+ await p.locator('.feedItem[data-route='+id+']').tap();
+ await p.locator('#glass[data-feed-route='+id+']').waitFor()
+}
+async function pick(p,kind){
+ let key=p.locator('#camera');
+ if(kind!=='camera'){
+  await p.locator('#photo').tap();
+  for(const action of ['gallery','camera','doc','audio','contact','place','poll','stickers'])
+   assert(await p.locator('[data-attach='+action+']').isVisible(),'Missing attachment option: '+action);
+  key=p.locator('[data-attach='+kind+']')
+ }
+ const [chooser]=await Promise.all([p.waitForEvent('filechooser'),key.tap()]);
+ assert.equal(chooser.isMultiple(),kind==='gallery');
+ if(kind==='camera')assert.equal(await chooser.element().getAttribute('capture'),'environment');
+ return chooser
+}
+async function shareExtras(){
+ const A=a.page,B=b.page;
+ const tray=A.locator('#waUpload');
+ const select=async kind=>{
+  await A.locator('#photo').tap();
+  await tray.locator('[data-attach='+kind+']').tap()
+ };
+ a.sticker=await A.evaluate(()=>{
+  const c=document.createElement('canvas');
+  c.height=c.width=96;c.getContext('2d').fillRect(12,12,72,72);
+  return c.toDataURL('image/webp').split(',')[1]
+ });
+ await select('stickers');await A.locator('.waStickerTile .waReady').tap();
+ await A.locator('#emojis').waitFor({state:'hidden'});
+ await B.evaluate(()=>friendChanged());
+ await B.waitForFunction(()=>document.querySelector('[data-feed=genie] .waSticker img')?.naturalWidth===96);
+ assert.equal(b.text.at(-1).media.kind,'sticker');
+ await select('contact');await tray.locator('.waShareRow').tap();
+ await tray.locator('.selPrimary').tap();await tray.waitFor({state:'hidden'});
+ assert.equal(b.text.at(-1).text,'Delta\n+15550100003');
+ await select('place');await tray.locator('input[name=lat]').fill('1.25, 2.75');
+ await tray.locator('.selPrimary').tap();await tray.waitFor({state:'hidden'});
+ assert.equal(b.text.at(-1).text,'https://maps.google.com/?q=1.25,2.75');
+ await select('poll');
+ const fields=A.locator('.pollInput');
+ await fields.nth(0).fill('When?');await fields.nth(1).fill('Morning');await fields.nth(2).fill('Evening');
+ await A.locator('#chatInfo .pollSubmit').tap();await A.locator('#chatInfo').waitFor({state:'hidden'});
+ assert.match(b.text.at(-1).text,/^When\?\n1\. Morning\n2\. Evening\n/)
+}
+async function mediaScenario(){
+ const A=a.page,B=b.page,photo=fixture('photos/sun.jpg'),movie=fixture('media/opal.mp4');
+ const tray=A.locator('#waUpload'),send=tray.locator('.selPrimary:enabled');
+ const direct='#history [data-feed=genie] ';
+ const submit=async(s,kind,more=false)=>{
+  const p=s.page,d=s.other;
+  await p.locator('#waUpload .selPrimary:enabled').tap();
+  if(more)await p.locator('#waUpload .waFrame[data-state=sent]').waitFor();
+  else await p.locator('#waUpload').waitFor({state:'hidden'});
+  const own=s.text.at(-1),incoming=d.text.at(-1);
+  assert.equal(own.media?.kind,kind);assert.equal(own.id,incoming.id);
+  assert.notEqual(own.media.token,incoming.media.token);
+  assert.equal(d.text.filter(m=>m.id===own.id).length,1);
+  const file=d.files.get(incoming.media.token);
+  assert(file.bytes.equals(s.files.get(own.media.token).bytes));
+  await d.page.evaluate(()=>friendChanged());
+  return {...incoming.media,bytes:file.bytes}
+ };
+ await A.locator('#glass[data-feed-route=genie] #record').waitFor();
+ for(const button of ['#record','#camera','#photo']){
+  assert(await A.locator(button).evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+  }),button+' not tappable')
+ }
+ // The Android picker can return after a route change. Discard that choice.
+ const pending=await pick(A,'camera');
+ await routeTo(A,'whatsapp');await pending.setFiles(photo);
+ assert(await tray.isHidden());await routeTo(A,'genie');
+ await (await pick(A,'camera')).setFiles(photo);
+ await tray.locator('img').waitFor();await tray.locator('.selClose').tap();
+ assert(!a.requests.includes('mediaStart'));
+ await (await pick(A,'gallery')).setFiles([photo,movie]);
+ const caption='צילום • photo';
+ await tray.locator('textarea').fill(caption);
+ a.loseMediaAck=true;await send.tap();
+ await tray.locator('.waFileStatus').filter({hasText:'לא התקבל אישור מסירה'}).waitFor();
+ a.loseMediaAck=false;
+ // Switching frames recreates the compressed image, but its delivery ID
+ // and caption must survive to prevent duplicates at the receiving phone.
+ const frames=tray.locator('.waFrame');
+ await frames.nth(1).tap();await send.waitFor();
+ await frames.nth(0).tap();await send.waitFor();
+ assert.equal(await tray.locator('textarea').inputValue(),caption);
+ const image=await submit(a,'photo',true);
+ assert.equal(a.mediaAttempts.length,2);assert.equal(a.mediaAttempts[0],a.mediaAttempts[1]);
+ assert(a.requests.includes('mediaCancel'));
+ assert.equal(image.caption,caption);assert(image.width>image.height);
+ for(const p of [A,B])await p.locator(direct+'.bubble').filter({hasText:caption}).locator('.waPreview.waReady').waitFor();
+ await B.locator(direct+'.waPreview').tap();
+ await B.waitForFunction(()=>document.querySelector('#picture img')?.naturalWidth>100);
+ await B.locator('#closePicture').tap();
+ assert.equal(await tray.locator('textarea').inputValue(),'');
+ const video=await submit(a,'video');
+ assert(video.width&&video.height&&video.seconds&&video.bytes.equals(fs.readFileSync(movie)));
+ const clip=B.locator(direct+'.waPreview.waReady').nth(1);
+ await clip.waitFor();
+ assert.equal(await clip.locator('.waThumb').getAttribute('src'),'/genie-direct/'+video.token+'/preview');
+ await clip.tap();
+ await B.waitForFunction(()=>document.querySelector('#picture video')?.duration>0);
+ await B.locator('#closePicture').tap();
+ // B is still sending over WhatsApp while receiving Genie media.
+ assert.equal(await B.locator('#glass').getAttribute('data-feed-route'),'whatsapp');
+ await routeTo(B,'genie');
+ const doc={name:'test.txt',mimeType:'text/plain',buffer:Buffer.alloc(400000,65)};
+ await (await pick(B,'doc')).setFiles(doc);
+ const file=await submit(b,'file');
+ assert.equal(file.filename,doc.name);assert(file.bytes.equals(doc.buffer));
+ assert(b.requests.filter(op=>op==='mediaPart').length>=3);
+ await A.locator(direct+'.waDocHead').tap();
+ await A.waitForFunction(token=>opened.includes(token),file.token);
+ assert.equal(await A.evaluate(()=>saved.length),0);
+ await A.locator(direct+'.waDocSave').tap();
+ await A.waitForFunction(token=>saved.includes(token),file.token);
+ await A.locator('#record').tap();await A.locator('#sendNote:enabled').waitFor();
+ assert(await A.locator('#hearOnce').isHidden());
+ await A.waitForTimeout(450);await A.locator('#sendNote').tap();
+ await tray.locator('audio').waitFor();
+ const voice=await submit(a,'audio');
+ assert(voice.seconds>0&&!voice.fileAudio);
+ await B.locator(direct+'.waPlayer .waDownload').tap();
+ await B.waitForFunction(token=>played.includes(location.origin+'/genie-direct/'+token),voice.token);
+ // A one-second silent PCM file should remain a music attachment, even
+ // after recording and playing a voice note in the same conversation.
+ const wav=Buffer.alloc(32044);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
+ wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(16000,24);wav.writeUInt32LE(32000,28);
+ wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(32000,40);
+ await (await pick(A,'audio')).setFiles({name:'sample.wav',mimeType:'audio/wav',buffer:wav});
+ const song=await submit(a,'audio');
+ assert(song.fileAudio&&song.seconds===1&&song.bytes.equals(wav));
+ await shareExtras();
+ for(const s of sides){
+  assert.equal(s.wa.length,4);assert.equal(s.staged.size,0);
+  assert.equal(s.text.filter(m=>m.media).length,6)
+ }
+}
 const save=async(s,name)=>{
  if(!process.env.GENIE_UI_DIR)return;
  await s.page.screenshot({path:path.join(process.env.GENIE_UI_DIR,name+'.png')})
@@ -121,7 +330,7 @@ const save=async(s,name)=>{
   const file=path.join(dir,'index.html');
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:path.resolve(__dirname,'..')});
   const html=fs.readFileSync(file,'utf8');
-  browser=await chromium.launch({channel:'chrome'});
+  browser=await chromium.launch({channel:'chrome',args:['--mute-audio']});
   a.other=b;b.other=a;a.jid=b.self;b.jid=a.lid;
   for(const s of sides){append(s,'WhatsApp history');await launch(browser,html,s)}
   const A=a.page,B=b.page;
@@ -207,15 +416,17 @@ const save=async(s,name)=>{
   await B.getByText('לילה טוב 🌙',{exact:true}).first().waitFor();
   assert.equal(await B.locator('#chatRows .contact').count(),2);
   assert.equal(await B.locator('#chatRows .meta [data-source=genie]').count(),1);
-  await room(b);await panel(B);await B.locator('.friendQuiet').tap();
+  await room(b);await mediaScenario();
+  await panel(B);await B.locator('.friendQuiet').tap();
   await B.locator('.friendDanger').tap();await B.locator('#chatInfo').waitFor({state:'hidden'});
   assert(!b.grants.size);await B.reload();await B.evaluate(()=>document.querySelector('#stage').dir='ltr');
   await room(b);
   assert.equal(await B.locator('#history .friendCheck').count(),0);
+  assert.equal(await B.locator('#history [data-feed=genie]').count(),0);
   await panel(B);
   await B.getByText('Invite via WhatsApp',{exact:true}).waitFor();
   assert(!b.grants.size);assert.equal(b.wa.length,4);assert.deepEqual(errors,[]);
-  console.log('Genie Direct · private invite, PN ↔ LID approval, cancel, changed invite, crossed invitations on one card, pin, reload, lost receipt retry, one timeline and disconnect passed')
+  console.log('Genie Direct · private invite, PN ↔ LID approval, cancel, changed invite, crossed invitations on one card, pin, reload, lost receipt retry, route isolation, camera, mixed album, photo, video, open/save file, voice playback, audio file, sticker, contact, place, text poll, one timeline and disconnect passed')
  }catch(err){
   console.error(errors);
   for(const s of sides)if(s.page){
