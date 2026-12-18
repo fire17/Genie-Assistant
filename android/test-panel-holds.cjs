@@ -102,7 +102,7 @@ async function check(browser,html,native,dir){
    await page.locator('#contacts').evaluate(el=>el.scrollTop=0)
   }
   await hold('contacts',chat,'pin');
-  assert.equal(await page.evaluate(()=>operations.includes('thread')),false);
+  assert.equal(await page.evaluate(()=>operations.some(op=>op==='thread'||op==='readThrough')),false);
   if(native)await nativeAction('contacts',chat,'tap');else await page.locator(chat).first().tap();
   await page.locator(bubble).waitFor();
   await page.waitForFunction(()=>document.getElementById('room').getBoundingClientRect().left===0);
@@ -168,7 +168,7 @@ async function check(browser,html,native,dir){
    await page.waitForFunction(()=>!!layer('history'));
    assert.deepEqual(await page.evaluate(()=>probes.filter(c=>c==='🧑🏽‍🚀'||c==='🫨')),['🧑🏽‍🚀','🫨'])
   }
-  assert.deepEqual(await page.evaluate(()=>operations.filter(op=>!['avatar','preview','state','list','thread'].includes(op))),[]);
+  assert.deepEqual(await page.evaluate(()=>operations.filter(op=>!['avatar','preview','state','list','thread','readThrough'].includes(op))),[]);
   assert(await page.locator('#picture').isHidden());assert.deepEqual(errors,[]);
   console.log('Passed conversation, message and media holds without activation',native?'Android bridge':'touch',dir)
  }finally{await page.close()}

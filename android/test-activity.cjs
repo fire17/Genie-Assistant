@@ -26,6 +26,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      }
     }else if(r.op==='list')out.chats=people;
     else if(r.op==='thread')out.messages=[{id:'sample',kind:'text',text:'Hello',at}];
+    else if(r.op==='readThrough')out={ok:true,unread:0};
     later(()=>waReply(id,JSON.stringify(out)),6)
    }}
   });
@@ -35,6 +36,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const who=p.locator('#who small');
   await p.locator('#chatRows .contact').getByText('First').click();
   await wait('typing');assert.match(await who.textContent(),/בהקלדה/);
+  await p.waitForFunction(()=>requests.some(r=>r.op==='readThrough'&&r.jid==='111@s.whatsapp.net'));
   await mode('recording');await wait('recording');
   await p.locator('#who').click();await p.locator('.infoHero').waitFor();
   assert.doesNotMatch(await p.locator('.infoHero').textContent(),/הקלטת/);
@@ -55,7 +57,14 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await mode('typing');await wait('typing');await mode('unlink');await p.locator('#waGate').waitFor();
   assert.equal(await who.count(),0);
   const ops=await p.evaluate(()=>requests);
-  assert(ops.every(r=>['state','list','thread','avatar'].includes(r.op)));
+  assert(ops.every(r=>['state','list','thread','avatar','readThrough'].includes(r.op)));
+  // Presence refreshes must never cause repeat reads or publish typing.
+  const reads=ops.filter(r=>r.op==='readThrough');
+  assert.equal(new Set(reads.map(r=>r.jid)).size,reads.length);
+  for(const r of reads){
+   assert(['111@s.whatsapp.net','222@g.us'].includes(r.jid));
+   assert.deepEqual(r,{op:'readThrough',jid:r.jid,id:'sample'});
+  }
   assert(ops.filter(r=>r.op==='state'&&r.jid).every(r=>r.phase==='chat'&&Object.keys(r).length===3));
   assert.deepEqual(errors,[]);
   console.log('Passive typing, recording, group, profile, expiry, stale reply, disconnect and unlink passed')
