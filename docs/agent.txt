@@ -9,7 +9,7 @@ Stop on any failure. Keep this directory for reconnects.
 
   umask 077
   curl -fsS https://assistant.akeyo.io/genie-peer.py -o peer.tmp &&
-  printf '%s\n' 'd9dedc1ad93bda2c5a7b2ac1cec3407d211e941c58a03aff5707cf612d64be8c  peer.tmp' | shasum -a 256 -c - &&
+  printf '%s\n' '5c3829fc91f2b0473835d962774e1a7a4c67406f896f2098a5bd73e9f31bd4c4  peer.tmp' | shasum -a 256 -c - &&
   mv peer.tmp genie-peer.py
   genie() { uv run --script ./genie-peer.py "$@"; }
 
@@ -41,6 +41,11 @@ Use watch --relay only when the hook delivers events to this exact chat
 and returns an explicit ack. A passive shell watching stdout cannot do this.
 
   genie watch C --since 0
+
+If the host waits for a command to exit, use watch C --relay --once
+--since SEQ. It blocks until one new event and exits immediately. Relay that
+one event to this session, then ack C --id ID --status delivered and rearm.
+Without a prompt acknowledgement the normal local route takes over.
 
 Each JSON line is an event. Restart from the last handled seq and deduplicate
 by id. Without a live hook, use watch during active turns and disclose that

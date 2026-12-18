@@ -170,6 +170,28 @@ class ChatPeer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(route.call.await_args.kwargs["expectedTurnId"], "current")
         self.assertEqual(await self.control("status", id=mid), [dict(id=mid, status="accepted")])
 
+    async def test_single_event_command_holds_only_until_ack(self):
+        self.codex()
+        a,b = chat.tag(),chat.tag()
+        await self.dispatch(dict(kind="text", id=a, text="first"),dict(kind="text",id=b,text="second"))
+        self.peer.attempt(a,1)
+        events=await self.control("watch",once=True,relay=True,since=0)
+        self.assertEqual([m["id"] for m in events],[b])
+        self.assertTrue(self.peer.relay)
+        self.assertFalse(self.peer.monitor)
+        await self.control("ack",id=a,status="delivered")
+        self.assertTrue(self.peer.relay)
+        await self.control("ack",id=b,status="delivered")
+        self.assertIsNone(self.peer.handoff_timeout)
+        self.assertIsNotNone(self.peer.rearm)
+        c=chat.tag()
+        await self.dispatch(dict(kind="text",id=c,text="third"))
+        events=await self.control("watch",once=True,relay=True,since=events[0]["seq"])
+        self.assertEqual([m["id"] for m in events],[c])
+        self.assertIsNone(self.peer.rearm)
+        self.peer.release_handoff()  # Lost client falls back to RPC.
+        self.assertFalse(self.peer.relay)
+
     async def test_lost_upgrade_ack_replays_only_latest_status(self):
         self.codex()
         mid = chat.tag()

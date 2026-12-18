@@ -354,6 +354,7 @@ class Peer:
          CREATE TABLE IF NOT EXISTS outgoing(seq INTEGER PRIMARY KEY,body TEXT);
         """)
         self.route=asyncio.Event();self.relay=False;self.route_state="idle";self.receipts=False
+        self.handoff=None;self.handoff_timeout=None;self.rearm=None
         self.phase="starting"
         self.stop=asyncio.Event();self.changed=asyncio.Event();self.online=False
         self.key=secrets.token_hex(32);self.reader=None;self.sender=None;self.upload=None
@@ -368,6 +369,15 @@ class Peer:
             if length+len(body.encode())>MAX-10000:break
             items.append(dict(json.loads(body),seq=seq));length+=len(body.encode())
         return items
+    def release_handoff(self,grace=False):
+        if self.handoff_timeout:self.handoff_timeout.cancel()
+        if self.rearm:self.rearm.cancel()
+        self.handoff=self.handoff_timeout=self.rearm=None
+        # Allow a one-shot host to subscribe to the next message in a burst
+        # before the default route takes it. No sleep on the receiving path.
+        if grace:self.rearm=asyncio.get_running_loop().call_later(.75,self.release_handoff)
+        else:self.relay=False
+        self.route.set()
     def attempt(self,mid,value):
         with self.db:self.db.execute("UPDATE routes SET attempt=? WHERE id=?",(value,mid))
     def upgrade(self,mid,status):
@@ -381,7 +391,9 @@ class Peer:
             # Coalesce offline upgrades and never let an old ACK erase a newer one.
             self.db.execute("INSERT OR REPLACE INTO receipts VALUES(?,?,?)",(mid,tag(),status))
         self.changed.set()
-        if status in ("delivered","read"):self.route.set()
+        if status in ("delivered","read"):
+            if self.handoff==mid:self.release_handoff(grace=True)
+            self.route.set()
         return dict(id=mid,status=status)
     async def notify(self,msg):
         via=self.cfg["via"]
@@ -627,7 +639,8 @@ class Peer:
                 await respond({"stopped":True});self.stop.set()
             elif self.cfg["scope"]!="agent":return
             elif op=="watch":
-                if self.monitor:return
+                if self.monitor or self.handoff:return
+                if self.rearm:self.rearm.cancel();self.rearm=None
                 watching=self.monitor=True
                 self.relay=m.get("relay") is True
                 if self.relay:self.route.set()
@@ -638,7 +651,19 @@ class Peer:
                     batch=self.inbox(cursor)
                     if batch:
                         for item in batch:
-                            await respond(item);cursor=item["seq"]
+                            cursor=item["seq"]
+                            if m.get("once"):
+                                if self.relay and self.cfg["via"]=="codex":
+                                    # Only take an event not already submitted through RPC.
+                                    if not self.db.execute("SELECT 1 FROM routes WHERE id=? AND attempt=0",(item["id"],)).fetchone():
+                                        continue
+                                    # A command-based host wakes when its command exits. Give
+                                    # it time to acknowledge the event before normal routing.
+                                    self.handoff=item["id"]
+                                    self.handoff_timeout=asyncio.get_running_loop().call_later(10,self.release_handoff)
+                                await respond(item)
+                                return
+                            await respond(item)
                     else:
                         # A single blocking subscription. EOF immediately releases it.
                         wait=[asyncio.create_task(self.push.wait()),asyncio.create_task(reader.read(1))]
@@ -673,7 +698,8 @@ class Peer:
         except (TimeoutError,OSError,ValueError,KeyError,TypeError,asyncio.IncompleteReadError):pass
         finally:
             if watching:
-                self.monitor=self.relay=False
+                self.monitor=False
+                if not self.handoff:self.relay=False
                 self.route.set()
                 await self.report_monitor()
             writer.close()
@@ -688,6 +714,7 @@ class Peer:
                 done,_=await asyncio.wait(jobs,return_when=asyncio.FIRST_COMPLETED)
                 for job in done:job.result()
             finally:
+                self.stop.set();self.push.set();self.release_handoff()
                 for job in jobs:job.cancel()
                 await asyncio.gather(*jobs,return_exceptions=True)
                 if ctl.exists() and load(ctl)["key"]==self.key:ctl.unlink()
@@ -700,6 +727,7 @@ async def client(ref,op,**kw):
     try:
         writer.write(frame(dict(kw,op=op,key=cfg["key"])));await writer.drain()
         if op=="watch":
+            if kw.get("once"):return await receive(reader.readexactly)
             try:
                 while True:print(encode(await receive(reader.readexactly)).decode(),flush=True)
             except asyncio.IncompleteReadError:return None
@@ -741,6 +769,7 @@ async def main():
         if cmd=="watch":
             p.add_argument("--since",type=int,default=0)
             p.add_argument("--relay",action="store_true")
+            p.add_argument("--once",action="store_true",help="Return immediately after one event")
     args=parser.parse_args();op=args.command
     if op in ("pair","resume"):import iroh
     if op=="pair":

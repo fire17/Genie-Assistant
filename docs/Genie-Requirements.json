@@ -1200,10 +1200,10 @@
             {
               "id": "R280",
               "request": "Deliver the actual message to the intended live session with an event-driven peer or monitor, including mid-turn messages in Codex. Check compatibility with Claude and other harnesses.",
-              "progress": 82,
+              "progress": 85,
               "quality": "issue",
               "priority": 0,
-              "note": "Reported missing follow-ups reproduced with a passive monitor. Active Desktop relay carried actual messages. Five isolated real Codex app-server runs with a stub model verified idle, steering, queue order and thread isolation. Private Desktop sessions still require a live relay or their owning server for immediate delivery while idle."
+              "note": "Replaced a passive monitor with a direct local route and a one-event command for hosts that buffer stdout. Verified delivery to a running Desktop session and isolated idle/active/queued Codex turns with a local model fixture. Private Desktop sessions still require a live hook or owning server to wake immediately when idle."
             },
             {
               "id": "R281",
@@ -1248,10 +1248,10 @@
             {
               "id": "R286",
               "request": "Expose programmatic per-message acknowledgements from durable receipt through actual session delivery and explicit read, including reactions.",
-              "progress": 92,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Stable message IDs, status queries, independent token ACKs for upgraded receipts, safe retries and expandable labels. Simulated lost and stale acknowledgements pass. Confirm the upgraded phone and Desktop together."
+              "note": "Stable IDs, machine-readable status, independent receipt tokens and explicit read. An isolated real Iroh session dropped a receipt, reconnected, recovered the same token without creating a duplicate and stopped on unlink. Awaiting a new phone message on the updated build."
             },
             {
               "id": "R287",
@@ -1268,6 +1268,14 @@
               "quality": "verified",
               "priority": 0,
               "note": "Reproduced a secondary surface consuming a pending message before release. Blocked alternate owners. Synthetic tests cover late stream closure, healthy probes, stalled attempts and immediate retry. Physical resume remains to verify."
+            },
+            {
+              "id": "R289",
+              "request": "Release events immediately even when a host waits for command completion. Allow rapid follow-ups without two routes submitting the same event.",
+              "progress": 94,
+              "quality": "verified",
+              "priority": 0,
+              "note": "The one-event subscription exits on delivery. A bounded handoff waits for an explicit acknowledgement, then allows the host to rearm. Burst and timeout recovery covered in isolated tests. No model polling."
             }
           ]
         }
