@@ -570,7 +570,7 @@
               "request": "Keep the loading screen until the phone code arrives, then copy it as the WhatsApp QR flow opens. Allow pasting at the scanner without returning to Genie.",
               "progress": 90,
               "quality": "issue",
-              "note": "A second phone reached code ready, verified copy and WhatsApp launch. Approval failed in the external app. Retest the foreground handoff and recovery on that phone.",
+              "note": "Build 115 copied a code and opened WhatsApp after a manual retry. The paired phone stayed in touch throughout approval. WhatsApp did not report a successful link. Verify first-try approval after the recovery change.",
               "priority": 0
             },
             {
@@ -595,7 +595,15 @@
               "progress": 87,
               "quality": "test",
               "priority": 0,
-              "note": "Android temporarily keeps the pairing process active. Go tests cover clearing invalid credentials and retaining later approval. Some failures are shown only inside WhatsApp."
+              "note": "Android temporarily keeps the pairing process active. A real handoff started this service and reported expiry after the full QR window. Go tests cover clearing invalid credentials and retaining later approval. Some failures appear only inside WhatsApp."
+            },
+            {
+              "id": "R298",
+              "request": "Connect to WhatsApp from the first tap. Recover from an interrupted connection before code dispatch without another tap, duplicate codes or a second number prompt.",
+              "progress": 83,
+              "quality": "test",
+              "priority": 0,
+              "note": "A first request reported expiry within two seconds. The old signal cannot identify the stage of disconnection. Native tests distinguish a failure before the first QR reference from a pending or issued code. Packaged tests cover one automatic reconnect and a visible retry after a second drop. First-tap approval still needs confirmation on hardware."
             },
             {
               "id": "R202",
@@ -2427,7 +2435,7 @@
               "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Paired defaults, unpaired installs, opt-outs and filtered event names passed. Signed build 115 passed the Android check suite. Verify the new foreground services and fresh pairing on hardware."
+              "note": "Paired defaults, unpaired installs, opt-outs and filtered event names passed. A fresh install of build 115 paired with timing on and reported in the background independently of an already paired phone. Verify extended idle and reboot behavior on hardware."
             },
             {
               "id": "R136",

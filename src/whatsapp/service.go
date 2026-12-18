@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -198,6 +199,19 @@ func (s *session) set(phase, code string) {
 		return
 	}
 	if s.linked && (phase == "expired" || phase == "code" || phase == "error") {
+		return
+	}
+	// The QR library also reports a disconnected socket as a timeout.
+	// Only a drop before the first reference can safely restart setup.
+	// The lock also protects pairingRef's decision to dispatch PairPhone.
+	if phase == "expired" && s.phase == "pairing" && !s.linked && s.ctx.Err() == nil {
+		early := !s.codeRequested && s.qrLink == ""
+		s.transitionLocked(phase, "", false)
+		if early {
+			s.phoneIssue = "interrupted"
+		} else {
+			s.phoneIssue = "awaiting_code"
+		}
 		return
 	}
 	s.transitionLocked(phase, code, s.linked)
@@ -525,11 +539,31 @@ func (s *session) pair(phone string, combined bool) {
 		return
 	}
 	qr, err := s.client.GetQRChannel(s.ctx)
-	if err != nil || s.client.ConnectContext(s.ctx) != nil {
+	if err != nil {
 		s.set("error", "")
 		return
 	}
-	for item := range qr {
+	if err = s.client.ConnectContext(s.ctx); err != nil {
+		var socket *net.OpError
+		if errors.As(err, &socket) || errors.Is(err, context.DeadlineExceeded) {
+			s.set("expired", "")
+		} else {
+			s.set("error", "")
+		}
+		return
+	}
+	for {
+		var item wa.QRChannelItem
+		var ok bool
+		select {
+		case <-s.ctx.Done():
+			return
+		case item, ok = <-qr:
+			if !ok {
+				s.set("expired", "")
+				return
+			}
+		}
 		switch item.Event {
 		case wa.QRChannelEventCode:
 			requestCode, err := s.pairingRef(item.Code, phone, combined)
@@ -550,7 +584,6 @@ func (s *session) pair(phone string, combined bool) {
 			return
 		}
 	}
-	s.set("expired", "")
 }
 func (e *Engine) close(s *session, wipe bool) error {
 	s.end()

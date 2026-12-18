@@ -119,6 +119,38 @@ func pendingQR(t *testing.T) (*Engine, *session) {
 	return e, s
 }
 
+func TestEarlyPairInterruption(t *testing.T) {
+	e, s := local(t)
+	s.set("pairing", "")
+	s.phoneCode = "pending"
+	s.set("expired", "")
+	state, err := e.action(request{Op: "watchPair", Phase: "pairing"})
+	if err != nil || state["phoneIssue"] != "interrupted" || state["phase"] != "expired" || state["linked"] != false {
+		t.Fatal("a disconnect before the first reference must permit recovery")
+	}
+	if start, _ := s.pairingRef(testQR, testPhone, true); start {
+		t.Fatal("old reference started a phone request after disconnect")
+	}
+	_, pending := pendingQR(t)
+	pending.set("expired", "")
+	pending.finishCode(true, "LATE-ONLY", nil)
+	if state := pending.state(); state["phoneIssue"] != "awaiting_code" || state["code"] != nil {
+		t.Fatal("a request in flight cannot be automatically replayed")
+	}
+	_, issued := pendingQR(t)
+	issued.finishCode(true, "TEST-ONLY", nil)
+	issued.set("expired", "")
+	if state := issued.state(); state["phase"] != "expired" || state["phoneIssue"] != nil {
+		t.Fatal("real expiry after code handoff must not restart pairing")
+	}
+	_, failed := local(t)
+	failed.set("pairing", "")
+	failed.set("error", "")
+	if failed.state()["phoneIssue"] != nil {
+		t.Fatal("unexpected errors cannot trigger a retry")
+	}
+}
+
 func TestCombinedCodeHandoff(t *testing.T) {
 	e, s := pendingQR(t)
 	changed := s.pairChanged

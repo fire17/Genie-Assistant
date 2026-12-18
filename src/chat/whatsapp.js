@@ -17,7 +17,7 @@ window.waChat=(()=>{
  moreLink.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>';
  shell.insertBefore(moreLink,page);
  let pairWatch='',phoneMode=false,autoOpen=false,pairQueue=Promise.resolve();
- let qrWithCode=false,phoneCode='';
+ let qrWithCode=false,phoneCode='',recoveredAttempt=-1;
  const cancelKey='genie.wa.cancelDestination';
  let cancelToNumber=localRead(cancelKey,'number')!=='welcome',attemptPhone='';
  // Serialize mutations only. Cancelling must never wait for the event listener.
@@ -198,11 +198,7 @@ window.waChat=(()=>{
  async function requestPhone(id,phone){
   attemptPhone=phone;qrWithCode=false;phoneMode=true;autoOpen=!host.desktop;pairWatch='starting';
   page.querySelector('.waCopy').textContent='Requesting a code for ••• '+phone.slice(-4)+'…';
-  event('wa_requested');
-  const result=await pairingOp('pair',{phone});
-  if(id!==attempt)return;
-  if(result.error){linkFailure();return}
-  pairWatch='pairing';schedule(0)
+  await startTransport(id)
  }
  const phoneGuide='Go to Linked devices → Link a device → Link with phone number instead → '+(host?.desktop?'Enter code.':'Paste.');
  const scannerGuide='Tap Continue on the Android prompt. At the scanner, choose Link with phone number instead.';
@@ -267,9 +263,13 @@ window.waChat=(()=>{
   attemptPhone=phone;phoneMode=false;autoOpen=!host.desktop;pairWatch='starting';
   if(!combined||!page.querySelector('.waQRStatus'))waiting();
   if(combined)page.querySelector('.waCopy').textContent='Requesting a code for ••• '+phone.slice(-4)+'…';
-  event(combined?'wa_requested':'wa_qr_only');
-  const params=combined?{combined:true,phone}:{};
-  const result=await pairingOp('pairQR',params);
+  await startTransport(id)
+ }
+ async function startTransport(id){
+  const phone=attemptPhone;
+  const params=phoneMode?{phone}:qrWithCode?{combined:true,phone}:{};
+  event(phoneMode||qrWithCode?'wa_requested':'wa_qr_only');
+  const result=await pairingOp(phoneMode?'pair':'pairQR',params);
   if(id!==attempt)return;
   if(result.error){linkFailure();return}
   pairWatch='pairing';schedule(0)
@@ -292,6 +292,8 @@ window.waChat=(()=>{
    return
   }
   if(expired)title('Link expired','Create a fresh link to continue.');
+  else if(issue==='interrupted'||issue==='awaiting_code')
+   title('Connection interrupted',issue==='interrupted'?'Couldn’t reach WhatsApp. Try again when your connection is stable.':'The connection dropped while waiting for a code. Try again to request a fresh one.');
   else if(phoneMode)title('Code unavailable',codeIssue(issue));
   else title('QR link unavailable','Try a new QR link or use a phone code.');
   if(phoneMode){
@@ -595,6 +597,16 @@ window.waChat=(()=>{
     pairWatch='pairing';if(screen!=='pairing')waiting()
    }else if(state.phase==='code'&&state.code){
     await codeReady(state.code)
+   }else if(state.phase==='expired'&&['interrupted','awaiting_code'].includes(state.phoneIssue)){
+    // The engine marks only a drop before dispatch as safe to restart.
+    // Keep the same spinner and number. Never replay an approval or a code.
+    if(state.phoneIssue==='interrupted'&&pairWatch==='pairing'&&screen==='pairing'&&id!==recoveredAttempt){
+     await new Promise(resolve=>setTimeout(resolve,350));
+     if(id!==attempt||document.hidden||pairWatch!=='pairing')return;
+     recoveredAttempt=id;
+     pairWatch='starting';
+     await startTransport(id)
+    }else linkFailure(false,state.phoneIssue)
    }else if(pairWatch||['expired','error'].includes(state.phase)){
     linkFailure(state.phase==='expired',state.phoneIssue)
    }else if(screen==='loading'){

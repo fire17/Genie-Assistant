@@ -281,6 +281,37 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.evaluate(()=>window.unconfirmed=false);
  await text('Copy code').click();await p.getByText('Code copied. Long-press',{exact:false}).waitFor();
  await back();
+ // A dropped transport before code issuance gets one automatic recovery
+ // per tap. Never prompt for the number again or hand off the failed attempt.
+ const interrupt=()=>p.evaluate(()=>transition({phase:'expired',phoneIssue:'interrupted'}));
+ const combined={op:'pairQR',phone:'+15550100123',combined:true};
+ for(const dropsAgain of [false,true]){
+  const start=await p.evaluate(()=>ops.length);
+  await text('Continue with WhatsApp').click();await waiting();
+  await p.evaluate(()=>window.firstSpinner=document.querySelector('.waSpinner'));
+  await interrupt();await waiting();
+  assert(await p.evaluate(()=>firstSpinner===document.querySelector('.waSpinner')));
+  if(dropsAgain){
+   await interrupt();await text('Try again').waitFor()
+  }else{
+   await p.evaluate(()=>transition({phase:'qr',phoneCode:'ready'}));
+   await p.locator('.waCopied').waitFor();await text('Reopen WhatsApp').waitFor()
+  }
+  assert.deepEqual(await p.evaluate(n=>ops.slice(n).filter(o=>!['watchPair','cancel'].includes(o.op)),start),
+   [{op:'number'},combined,combined,...(dropsAgain?[]:[{op:'openQR'}])]);
+  await back()
+ }
+ // Leaving during the brief reconnect delay must invalidate the restart.
+ const cancelledAt=await p.evaluate(()=>ops.length);
+ await text('Continue with WhatsApp').click();await waiting();
+ await interrupt();await back();await p.waitForTimeout(420);
+ assert.equal(await p.evaluate(n=>ops.slice(n).filter(o=>o.op==='pairQR').length,cancelledAt),1);
+ const pendingAt=await p.evaluate(()=>ops.length);
+ await text('Continue with WhatsApp').click();await waiting();
+ await p.evaluate(()=>transition({phase:'expired',phoneIssue:'awaiting_code'}));
+ await text('Connection interrupted').waitFor();
+ assert.equal(await p.evaluate(n=>ops.slice(n).filter(o=>o.op==='pairQR').length,pendingAt),1);
+ await back();
  // The fallback must be an explicit action on the existing QR, never a
  // second pairing attempt. Rotation must not launch it automatically.
  await activate('pending');
