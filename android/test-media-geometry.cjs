@@ -52,7 +52,8 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
     if(r.op==='openVisual')v={token:'V'.repeat(26)};
     if(r.op==='pollAudio')v={status:'loading',size:6081741,received:3040871};
     if(r.op==='thread'){
-     if(r.checkIDs)v.blocked=removed?[deleted]:[];
+     if(window.albums)v.messages=albums;
+     else if(r.checkIDs)v.blocked=removed?[deleted]:[];
      else if(r.jid===chats[3].jid)v.messages=[
       {...row('recording','video',1080,2340,0),streamMedia:true,size:6081741,seconds:33}];
      else if(r.jid===chats[2].jid)v.messages=[
@@ -167,6 +168,20 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   assert.deepEqual(requests.filter(r=>r.phase).map(r=>[r.id,r.phase,r.before]),
    [['portrait','detail','rev-portrait'],['screen','original','rev-screen']]);
   assert.deepEqual(requests.filter(r=>!r.phase).map(r=>r.id).sort(),['landscape','page','portrait','recording','scan','screen']);
+  await p.evaluate(()=>{
+   const groups=[[1,1],[2,2],[.4,1,1],[1,1,.4],[2,1,1],[1,1,2],[1,1,1,1],[1,1,1,1,1,1]];
+   window.albums=groups.flatMap((group,g)=>group.map((w,i)=>({id:g+'-'+i,album:'a'+g,kind:'video',caption:'',text:'Video',width:100*w,height:100,at:Date.now(),mine:true}))).reverse()
+  });
+  await open('a@example');
+  await p.waitForSelector('.albumMore',{state:'attached'});
+  const result=await p.evaluate(()=>{
+   const boxes=[...document.querySelectorAll('.mediaAlbum')];
+   const rects=boxes.map(box=>[...box.querySelectorAll('.waPreview')].map(k=>k.getBoundingClientRect()));
+   const more=document.querySelector('.albumMore'),label=more.textContent;
+   more.click();
+   return [boxes.map(b=>b.dataset.album),rects[0][0].x!==rects[0][1].x,rects[1][0].y!==rects[1][1].y,label,boxes.at(-1).querySelectorAll('.waPreview')[5].offsetWidth>0]
+  });
+  assert.deepEqual(result,[['pair','stack','start','end','top','bottom','grid','grid'],true,true,'+3',true]);
   assert.deepEqual(errors,[]);
   console.log('Chat media geometry, native drawing, progressive detail and late revocation passed')
  }finally{if(browser)await browser.close();fs.rmSync(tmp,{recursive:true,force:true})}

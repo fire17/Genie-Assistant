@@ -285,7 +285,7 @@ function makeList(){
  .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group)||members?.has(t.id))
  .filter(t=>!query||(t.wa&&wa.query===search.value.trim())||normalized(t.name).includes(query)||t.feedTerms?.some(term=>normalized(term).includes(query))||agentProfiles[t.id]?.role.includes(query)||(mode!=='new'&&t.posts.some(p=>normalized(p.text).includes(query))));
  if(mode==='new')visible.sort((a,b)=>a.name.localeCompare(b.name,'he'));
- else visible.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(b.posts.at(-1)?.at||0)-(a.posts.at(-1)?.at||0));
+ else visible.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.pinned&&b.pinned&&((b.pinRank||0)-(a.pinRank||0)))||(b.posts.at(-1)?.at||0)-(a.posts.at(-1)?.at||0));
  // Keep decoded portraits and scroll anchors alive across sync and back.
  const current=new Map([...chatRows.children].map(row=>[row.dataset.contact,row]));
  // Invalidate row labels on a new local day or after a possible time
@@ -681,6 +681,7 @@ function openRoom(t,match=null,loaded=false){
  // Commit a complete room in one operation. No partially painted history.
  const fragment=document.createDocumentFragment();let scrollTo;
  for(const msg of roomTimeline(t)){const item=msg.callEvent?addCallEvent(msg,msg===match,fragment):addPost(msg,fragment);if(msg===match)scrollTo=item}
+ window.groupAlbums(fragment);
  stream.replaceChildren(fragment);
  window.waChat?.bind(t);
  if(!t.feed&&!t.posts.length)stream.append(node('div','day','תחילת שיחה'));

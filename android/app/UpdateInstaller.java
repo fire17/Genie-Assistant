@@ -75,12 +75,14 @@ public final class UpdateInstaller extends BroadcastReceiver {
     @Override public void onReceive(Context context,Intent result){
         if(Intent.ACTION_MY_PACKAGE_REPLACED.equals(result.getAction())){
             AppUpdates.schedule(context);
+            UpdateReturn.replaced(context);
             return;
         }
         int id=result.getIntExtra(PackageInstaller.EXTRA_SESSION_ID,-1);
         SharedPreferences state=AppUpdates.prefs(context);
         if(!ACTION.equals(result.getAction())||id<0||state.getInt(SESSION,-1)!=id)return;
         int status=result.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE);
+        if(status!=PackageInstaller.STATUS_SUCCESS)UpdateReturn.clear(context);
         int version=state.getInt(MANUAL,0);
         // Only a timeout or storage error earns one later retry during a normal idle check.
         // Missing permission, denial or a pending confirmation always ends this automatic attempt.

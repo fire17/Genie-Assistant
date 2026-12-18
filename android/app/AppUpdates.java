@@ -57,6 +57,7 @@ final class AppUpdates {
         return staged>chat.surface.currentPage()&&enabled(chat)&&!pausedEditing&&audioIdle(chat)&&!GenieSurface.synthetic();
     }
     static void resume(Activity activity){
+        UpdateReturn.resumed(activity);
         schedule(activity);
         screen=activity;
         main.removeCallbacks(tick);
@@ -65,6 +66,7 @@ final class AppUpdates {
     static void pause(Activity activity){
         if(screen!=activity)return;
         pausedEditing=!((GenieChat)activity).surface.updateSafe()||!keyboardClosed(activity);
+        UpdateReturn.paused(activity);
         screen=null;
         main.removeCallbacks(tick);
     }
@@ -183,7 +185,10 @@ final class AppUpdates {
                             // A call, editor, or opt-out may have arrived during the copy.
                             if(!active.getAsBoolean()||!UpdateInstaller.canAttempt(app,feed,installSafe(app))){
                                 if(id>=0)UpdateInstaller.abandon(app,id);
-                            }else UpdateInstaller.submit(app,feed,id);
+                            }else{
+                                if(id>=0&&screen!=null)UpdateReturn.arm(app,feed.version,false);
+                                if(!UpdateInstaller.submit(app,feed,id))UpdateReturn.clear(app);
+                            }
                             finish.run();
                         });
                     });
@@ -229,10 +234,11 @@ final class AppUpdates {
                             chat.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                     Uri.parse("package:"+chat.getPackageName())));
                         }else{
+                            UpdateReturn.arm(chat,feed.version,true);
                             chat.startActivity(new Intent(Intent.ACTION_INSTALL_PACKAGE,UpdateProvider.uri(feed.name))
                                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
                         }
-                    }catch(RuntimeException unavailable){android.util.Log.w("Genie","Android update review unavailable");}
+                    }catch(RuntimeException unavailable){UpdateReturn.clear(chat);android.util.Log.w("Genie","Android update review unavailable");}
                 });
             }catch(Exception unavailable){
                 main.post(()->{busy=false;ready=null;checkSoon();});

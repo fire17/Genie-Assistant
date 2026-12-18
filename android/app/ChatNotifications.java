@@ -7,8 +7,8 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import org.json.JSONObject;
 
-/** Only the installed Chat task offers background delivery. No previews are
- * sent to Android, the companion, the assistant, or any analytics service. */
+/** Only the installed Chat task offers background delivery. Android previews
+ * require a separate choice. They never go through the companion. */
 final class ChatNotifications {
     static final int PERMISSION=137;
     static final String CHANNEL="genie.chats", CALLS="genie.incoming", SYNC="genie.connected";

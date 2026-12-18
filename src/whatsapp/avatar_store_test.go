@@ -347,3 +347,34 @@ func TestAvatarChangedAliasesAndBlocks(t *testing.T) {
 		t.Fatal("unblocking should require a fresh lookup")
 	}
 }
+
+func TestAvatarProgressive(t *testing.T) {
+	_, s := local(t)
+	owner := types.NewJID("100", types.DefaultUserServer)
+	j := types.NewJID("101", types.DefaultUserServer)
+	if err := s.upsert(j, "Visible", 1, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	s.handle(&events.PairSuccess{ID: owner})
+	mini, sharp := syntheticAvatar(t, 64), syntheticAvatar(t, 480)
+	a := &s.pictures
+	ctx := t.Context()
+	a.get(ctx, j, func(context.Context, types.JID, bool) ([]byte, error) { return mini, nil })
+	a.detail(ctx, j, func(context.Context, types.JID, bool) ([]byte, error) { return sharp, nil })
+	a.bind(ctx, s.db, owner)
+	if !bytes.Equal(a.get(ctx, j, nil)["bytes"].([]byte), mini) {
+		t.Fatal("startup mini replaced")
+	}
+	fail := func(context.Context, types.JID, bool) ([]byte, error) {
+		t.Fatal("unexpected download")
+		return nil, nil
+	}
+	if !bytes.Equal(a.detail(ctx, j, fail)["bytes"].([]byte), sharp) {
+		t.Fatal("portrait not restored")
+	}
+	s.pictureChanged(&events.Picture{JID: j})
+	var count int
+	if err := s.db.QueryRow("SELECT count(*) FROM chat_portraits").Scan(&count); err != nil || count != 0 {
+		t.Fatal("portrait survived removal", err)
+	}
+}

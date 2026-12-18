@@ -317,7 +317,7 @@ window.chatSelection=(()=>{
   const combined=canText?values.map(content).join('\n'):'';
   function enter(fn){resetBatch();selected=s;dialogItems=items;fn()}
   if(canReact&&section==='react'){quickReactions.draw(s,count);return}
-  quickReactions.stop();
+  if(!canReact||section||!quickReactions.containsSelection(s))quickReactions.stop();
   if(single&&section==='more'){
    if(canReact)tool('react','תגובה באימוג׳י','smile',()=>{section='react';drawBatch()});
    if(p.mine&&canText&&(!p.wa||p.kind==='text'&&Date.now()-p.at<900000))
@@ -410,13 +410,15 @@ window.chatSelection=(()=>{
   list.splice(index,0,post);
   const after=chat.wa?list:roomTimeline(chat);
   const next=after[after.indexOf(post)+1];
+  for(const box of stream.querySelectorAll('.mediaAlbum'))box.replaceWith(...box.querySelectorAll('.post'));
   const anchor=next&&[...stream.children].find(el=>next.callEvent?el.dataset.event===String(next.index):el.chatPost===next);
   const row=addPost(post,document.createDocumentFragment(),true);
   const divider=anchor?.previousElementSibling;
   if(divider?.classList.contains('day')&&row.dataset.date!==anchor.dataset.date)stream.insertBefore(row,divider);
   else stream.insertBefore(row,anchor||null);
   const prev=row.previousElementSibling;
-  if(!prev?.classList.contains('day')&&prev?.dataset.date!==row.dataset.date)row.before(node('div','day',row.dataset.date))
+  if(!prev?.classList.contains('day')&&prev?.dataset.date!==row.dataset.date)row.before(node('div','day',row.dataset.date));
+  window.groupAlbums(stream)
  }
  async function restoreHidden(){
   const job=undo;if(!job||job.pending||active!==job.chat)return;
@@ -477,7 +479,8 @@ window.chatSelection=(()=>{
   const day=row?.previousElementSibling;
   if(day?.classList.contains('day')&&row.nextElementSibling?.dataset.date!==row.dataset.date)day.remove();
   row?.querySelectorAll('audio,video').forEach(m=>m.pause());
-  row?.remove()
+  row?.remove();
+  window.groupAlbums(stream)
  }
  function protectedPost(p){return ['deleted','once','ephemeral','unavailable','masked'].includes(p.kind)}
  function eligible(s){
@@ -499,7 +502,7 @@ window.chatSelection=(()=>{
  }
  stream.addEventListener('pointerdown',e=>{
   finishDrag(false);
-  const s=find(e.target);
+  const s=hit(e);
   if(!eligible(s)||!e.isPrimary||e.button!==0)return;
   drag={...s,x:e.clientX,y:e.clientY,id:e.pointerId,scale:stream.getBoundingClientRect().width/stream.offsetWidth}
  });
@@ -531,9 +534,10 @@ window.chatSelection=(()=>{
  for(const event of ['pointercancel','scroll'])stream.addEventListener(event,()=>finishDrag(false));
  stream.addEventListener('lostpointercapture',e=>{if(e.target===drag?.element)finishDrag(false)});
 
+ function hit(e){return find(e.target===stream?besideBubble(e.clientY)||stream:e.target)}
  function find(target){
   if(!shade.hidden||!stage.classList.contains('in-chat'))return;
-  const element=target.closest?.('#chatRows .contact[data-contact],#history .post .bubble');
+  const element=target.matches?.('#history .post')?target.querySelector('.bubble'):target.closest?.('#chatRows .contact[data-contact],#history .post .bubble');
   if(!element||element.closest('[inert]')||target.closest('audio,video,input,textarea'))return;
   const post=element.closest('.post')?.chatPost,chat=post?active:element.chatPerson;
   if(chat&&!chat.peer&&!chat.feed&&!post?.feed)return {element,post,chat}
@@ -544,12 +548,13 @@ window.chatSelection=(()=>{
   if(!valid(s)||!shade.hidden)return;
   finishDrag(false);
   stopPress();hideMenu();hideEmojis();document.activeElement?.blur();
-  pick(s)
+  pick(s);
+  if(chosen.size===1&&s.post&&!protectedPost(s.post)&&s.post.hasPeer!==false)quickReactions.float(s)
  }
  function nativeHold(target){
   const s=find(target);if(s&&bar.hidden)show(s)
  }
- // A blank tap beside a bubble belongs to that row only during selection.
+ // Holds, horizontal drags and selection taps also target the surrounding row.
  // Use viewport coordinates so scaling, RTL and a scrolled thread agree.
  function besideBubble(y){
   const rows=stream.children;
@@ -562,15 +567,15 @@ window.chatSelection=(()=>{
   }
  }
  glass.addEventListener('contextmenu',e=>{
-  const s=find(e.target);
+  const s=hit(e);
   if(!s&&shade.hidden)return;
   e.preventDefault();e.stopPropagation();if(s&&suppress!==s.element){suppress=s.element;show(s)}
  },true);
  glass.addEventListener('pointerdown',e=>{
   stopPress();suppress=null;
-  if(!bar.hidden&&!bar.contains(e.target)&&!stream.contains(e.target)&&!chatRows.contains(e.target)&&
+  if(!bar.hidden&&!quickReactions.contains(e.target)&&!bar.contains(e.target)&&!stream.contains(e.target)&&!chatRows.contains(e.target)&&
     !(quickReactions.editing&&(by('emojis').contains(e.target)||by('happy').contains(e.target))))resetBatch();
-  const s=find(e.target);if(!s||e.button!==0||!e.isPrimary)return;
+  const s=hit(e);if(!s||e.button!==0||!e.isPrimary)return;
   press={...s,x:e.clientX,y:e.clientY,id:e.pointerId,timer:setTimeout(()=>{
    suppress=s.element;show(s)
   },435)}

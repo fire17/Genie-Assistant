@@ -84,6 +84,8 @@ func (e *Engine) alertCommand(op string) object {
 		case <-s.alerts.changed:
 		case <-time.After(25 * time.Second):
 		}
+	} else if len(op) > 0 && op[0] == '{' {
+		return s.notificationAction(op)
 	} else if len(op) == 32 && s.alerts.enabled.Load() {
 		var name, jid string
 		if err := s.db.QueryRowContext(s.ctx, `SELECT c.jid,c.name FROM chat_alerts a JOIN conversations c USING(jid) WHERE a.ticket=? AND c.unread>0 AND c.archived=0`, op).Scan(&jid, &name); err != nil {

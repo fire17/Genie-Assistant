@@ -40,6 +40,12 @@ const (
 func mediaFields(m *e2e.Message, row object) []byte {
 	var width, height, seconds uint32
 	var visualSize uint64
+	if a := mediaAlbum(m); a != nil && (m.ImageMessage != nil || m.VideoMessage != nil) {
+		row["album"] = a.GetParentMessageKey().GetID()
+		if a.MessageIndex != nil && a.GetMessageIndex() >= 0 {
+			row["albumIndex"] = a.GetMessageIndex()
+		}
+	}
 	var caption string
 	var thumb []byte
 	if _, mime := playbackSource(m, "openVisual"); mime != "" {
@@ -118,7 +124,7 @@ func decodeMedia(raw []byte) (*e2e.Message, string) {
 	if envelope.msg != nil {
 		restoreMediaPath(envelope.msg)
 	}
-	return envelope.msg, ""
+	return withAlbum(envelope.msg, envelope.album), ""
 }
 
 func validMediaPath(ref string) bool {
@@ -213,17 +219,21 @@ func previewInfo(b []byte) (string, int, int) {
 
 // A later history chunk can fill in the missing thumbnail or download path
 // for an already-present message. A thinner duplicate cannot remove either.
-func improvesPreview(previous, raw []byte) bool {
+func improvesPreview(previous, raw []byte) bool { return upgradedPreview(previous, raw) != nil }
+
+// A replay may contain the missing album link but a worse thumbnail, or
+// supply a better thumbnail without the link. Preserve both independently.
+func upgradedPreview(previous, raw []byte) []byte {
 	if bytes.Equal(previous, raw) {
-		return false
+		return nil
 	}
 	a, private := decodeMedia(previous)
 	b, _ := decodeMedia(raw)
 	if private != "" || b == nil {
-		return false
+		return nil
 	}
 	if a == nil {
-		return true
+		return raw
 	}
 	fields := func(m *e2e.Message) (int, int) {
 		flags := 0
@@ -245,7 +255,22 @@ func improvesPreview(previous, raw []byte) bool {
 	}
 	old, area := fields(a)
 	next, newArea := fields(b)
-	return next&old == old && (next != old || newArea > area)
+	better := next&old == old && (next != old || newArea > area)
+	if better && (mediaAlbum(a) == nil || mediaAlbum(b) != nil) {
+		return raw
+	}
+	if !better {
+		if mediaAlbum(a) != nil || mediaAlbum(b) == nil {
+			return nil
+		}
+		a, b = b, a
+	}
+	merged := withAlbum(b, mediaAlbum(a))
+	if merged == b || proto.Size(merged) > maxEnvelope {
+		return nil
+	}
+	out, _ := proto.Marshal(merged)
+	return out
 }
 
 func thumbnailRevision(raw []byte) string {

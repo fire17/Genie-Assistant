@@ -34,8 +34,10 @@
    for(let i=lo-1;i>=0;i--){
     const row=rows[i],rect=row.getBoundingClientRect();
     if(rect.bottom<=top)break;
-    const p=row.chatPost;
-    if(!p?.wa||!p.id||p.jid!==owner.jid||!row.dataset.waId||p.kind==='notice')continue;
+    const member=row.matches('.mediaAlbum')&&rect.bottom<=bottom?
+     [...row.querySelectorAll('.post')].find(el=>el.chatPost.readEdge)||row.querySelector('.post:last-of-type'):row;
+    const p=member?.chatPost;
+    if(!p?.wa||!p.id||p.jid!==owner.jid||!member.dataset.waId||p.kind==='notice')continue;
     if(latest&&p.at!==latest.at)break;
     const y1=Math.max(top,rect.top),y2=Math.min(bottom,rect.bottom);
     if(y2-y1<Math.min(22*scale,rect.height/2))continue;
@@ -121,7 +123,7 @@
     if(rows.length){
      const text=n>rows.length&&t.more?(stage.dir==='ltr'?'Unread messages':'הודעות שלא נקראו'):label(rows.length);
      const line=node('div','day waUnread',text);
-     rows[0].before(line);
+     (rows[0].closest('.mediaAlbum')||rows[0]).before(line);
      const r=stream.getBoundingClientRect();
      if(r.height)stream.scrollTop+=(line.getBoundingClientRect().top-r.top)*stream.clientHeight/r.height-22;
     }

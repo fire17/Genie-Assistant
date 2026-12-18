@@ -79,6 +79,20 @@ async function check(browser,dir,width,height){
    localStorage.setItem('genie.emoji.v1.local',JSON.stringify({presets:['text','😅','😅','😂','😮','😢']}));
   });
   await page.reload();await select();assert.deepEqual(await row(),defaults);
+  await act('cancel').tap();
+  const last=q('#history .post .bubble').last();
+  await last.dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
+  const rail=q('.reactionRail'),plus=q('.reactionPlus');
+  assert.equal(await rail.locator('button').count(),14);
+  const x=(await plus.boundingBox()).x;
+  assert(await rail.evaluate(e=>{e.scrollTo({left:getComputedStyle(e).direction==='rtl'?-900:900,behavior:'instant'});return Math.abs(e.scrollLeft)>30}));
+  assert.equal((await plus.boundingBox()).x,x);
+  await plus.tap();await q('#emojis[data-reaction-drawer]').waitFor();
+  await q('.reactionHeading button').tap();await q('.reactionSlots button').nth(3).tap();
+  await q('#emojiSearch').fill('✨');await q('#emojiGrid [data-glyph="✨"]').tap();
+  assert.equal((await saved()).presets[3],'✨');
+  await q('.reactionHeading button').tap();await q('.reactionSlots button').nth(3).tap();
+  await q('#history .post .waReactions').last().waitFor();
   assert.deepEqual(errors,[]);
   console.log('Quick reactions',dir,width,'hold, edit, multi-select exit, swap, persistence, reset and own reaction passed')
  }finally{await page.close()}

@@ -191,6 +191,23 @@ async function check(browser,html,native,dir){
    assert(!await page.evaluate(()=>layer('draft').sendHit),'Native button must release the shared gesture guard');
    await page.evaluate(()=>{const b=document.querySelector('#send');b.hidden=b.disabled=true;document.querySelector('#record').hidden=false})
   }
+  // The empty space beside a message supports hold and swipe, without
+  // turning an ordinary tap into a click on its contents.
+  if(native){
+   await page.waitForFunction(()=>!!layer('history'));
+   await page.evaluate(selector=>{
+    const l=layer('history'),card=hit('history',selector);
+    const gutter=l.taps.find(t=>t.bubble===card.id&&t.b[0]===0&&t.b[2]===l.b[2]&&t.hold);
+    if(!gutter)throw Error('Missing full-width gesture target');
+    panelClient.action(gutter.id,'hold',0)
+   },bubble);
+  }else{
+   const b=await page.locator(bubble).boundingBox();
+   await touch('touchStart',{x:b.x>40?20:365,y:b.y+b.height/2});
+  }
+  await page.locator('.reactionFloat').waitFor();
+  if(!native)await touch('touchEnd');
+  await cancel.click();
   await hold('history',bubble,'copy');
   await hold('history',media,'reply');
   if(native){

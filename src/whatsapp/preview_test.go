@@ -176,7 +176,9 @@ func TestHistoryToBridge(t *testing.T) {
 		t.Fatal(err)
 	}
 	video.JPEGThumbnail = nil
+	item.Message.MessageContextInfo = albumContext()
 	s.handle(h)
+	item.Message.MessageContextInfo = nil
 	before := messagesByID(t, s, j)[key.GetID()]["thumbRev"]
 	video.JPEGThumbnail = b
 	s.handle(h)
@@ -187,7 +189,7 @@ func TestHistoryToBridge(t *testing.T) {
 	}
 	s.reaction(j, key.GetID(), "", true, "🌴", 25)
 	row := messagesByID(t, s, j)[key.GetID()]
-	if row["star"] != true || row["hasPeer"] != true || row["reply"] != "Hello 👋" || row["ownReaction"] != "🌴" || row["thumbRev"] == nil {
+	if row["album"] != "batch" || row["star"] != true || row["hasPeer"] != true || row["reply"] != "Hello 👋" || row["ownReaction"] != "🌴" || row["thumbRev"] == nil {
 		t.Fatal(row)
 	}
 	req := request{JID: j.String(), ID: key.GetID(), Op: "preview"}

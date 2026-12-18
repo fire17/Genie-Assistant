@@ -59,6 +59,7 @@ const clearChatData = `
  DELETE FROM chat_receipts; DELETE FROM chat_receipt_audiences; DELETE FROM read_out;
  DELETE FROM pending_self_reads; DELETE FROM incoming_played;
  DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags;
+ DELETE FROM synced_calls; DELETE FROM synced_status;
  DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls;
  DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;`
 
@@ -181,7 +182,12 @@ func (e *Engine) start() (*session, error) {
 	ok = true
 	e.current.Store(s)
 	if s.linked {
-		go s.connect()
+		go func() {
+			s.restoreStatuses()
+			if s.ctx.Err() == nil {
+				s.connect()
+			}
+		}()
 	}
 	return s, nil
 }
@@ -283,9 +289,14 @@ func (s *session) handle(event any) {
 		s.transitionLocked("online", "", true)
 		s.mu.Unlock()
 		go s.groups()
+		go s.syncPins()
 		s.wakeReads()
 	case *events.HistorySync:
 		s.history(v)
+	case *events.AppState:
+		if a := v.GetCallLogAction(); a != nil {
+			s.syncCall(a.GetCallLogRecord(), v.GetTimestamp())
+		}
 	case *events.Pin:
 		if v.Action != nil && v.Action.Pinned != nil {
 			_ = s.applySetting(v.JID, v.Timestamp, setting{kind: "pin", flag: v.Action.GetPinned()})
@@ -788,7 +799,7 @@ func (e *Engine) action(r request) (object, error) {
 	case "group", "groupInvite", "groupAdd", "groupRemove", "groupPromote", "groupDemote", "groupSubject", "groupTopic", "groupAnnounce", "groupLock":
 		return s.groupAction(ctx, r, s.client)
 	case "calls":
-		return s.recentCalls()
+		return s.callPage(r)
 	case "list":
 		out, err := s.list(r)
 		if err == nil && r.Phase == "cached" && r.Offset == 0 && r.Text == "" {

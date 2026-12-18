@@ -7,7 +7,7 @@ function geniePanels(host){
  // Nested targets such as a video play button get their own native hit box.
  // A long press on them still belongs to the enclosing message.
  const portraitTap='#chatRows .contact .face,#who .face';
- const canHold=e=>!!e.closest('#chatRows .contact[data-contact],#history .post .bubble');
+ const canHold=e=>!!e.closest('#chatRows .contact[data-contact],#history .post .bubble')||e.matches('#history .post');
  const glyphSupport=new Map();
  // One small composer painting, independent of the text and the transcript.
  // Hold display primitives only. The draft stays in its real native editor.
@@ -206,6 +206,7 @@ function geniePanels(host){
    // frame. Pending icon decodes, unlike structural limits, remain retryable.
    const sharedList=()=>{if(key)measured={key,shared:true}};
    if(key&&root.childElementCount>1400)return sharedList();
+   if(full&&root.querySelector('.waFading'))return sharedList();
    if(full&&(root.querySelectorAll('.face img').length>96||root.querySelectorAll('.waPreview img.waThumb').length>24))return sharedList();
    let ready=true,steps=0;
    const add=(k,b,other)=>layer.paint.push({k,b,...other});
@@ -271,6 +272,11 @@ function geniePanels(host){
       !e.disabled&&c.pointerEvents!=='none'&&b[2]&&b[3];
     if(interactive&&!tray){
      const bubble=kind==='history'&&canHold(e)&&window.chatSelection?.canSwipe(e)?e.closest('.bubble'):null;
+     // Put a hold/swipe-only target behind the original controls. A tap
+     // in the gutter must never activate a media or download button.
+     if(kind==='history'&&e.matches('.bubble')&&bubble&&!e.closest('[data-album]')){
+      layer.taps.push({id:bind(e.closest('.post')),b:[0,b[1],bounds[2],b[3]],hold:true,bubble:bind(bubble)})
+     }
      layer.taps.push({id:bind(e),b,hold:canHold(e)||undefined,bubble:bubble?bind(bubble):undefined,
       label:portrait?(stage.dir==='ltr'?'Profile photo':'תמונת פרופיל'):(e.getAttribute('aria-label')||e.innerText||e.title||'').slice(0,220),
       checked:e.getAttribute('aria-pressed')||e.getAttribute('aria-checked')})
@@ -363,7 +369,7 @@ function geniePanels(host){
     if(glass.classList.contains('thread')){
      layer(q('#room .roomHead'),'header');
      const history=by('history');
-     if(hidden('recentShot')&&history.querySelectorAll('.waPreview .waThumb').length<=16&&!history.querySelector('audio,canvas,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
+     if(hidden('recentShot')&&history.querySelectorAll('.waPreview .waThumb').length<=16&&!history.querySelector('audio,canvas,.mediaAlbum,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
      if(!hidden('waScrollDate'))layer(by('waScrollDate'),'dateChip',true);
      if(!hidden('waQuoteBack'))layer(by('waQuoteBack'),'returnJump',true);
      if(hidden('voiceNote')){
@@ -390,7 +396,7 @@ function geniePanels(host){
   // Keep the previous renderer for the entire thread until all of the
   // local artwork is decoded. Do not expose half of a conversation.
   if(layers.some(l=>l.kind==='draft')&&!layers.some(l=>l.kind==='history')&&
-     by('history').querySelectorAll('.waPreview .waThumb').length<=16&&!by('history').querySelector('audio,canvas,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]')&&
+     by('history').querySelectorAll('.waPreview .waThumb').length<=16&&!by('history').querySelector('audio,canvas,.mediaAlbum,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]')&&
      by('history').querySelector('img[src^="data:"]')&&[...images.values()].some(x=>x===null)){
     layers.length=0;nodes.clear();next.clear()
   }

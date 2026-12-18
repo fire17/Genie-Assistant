@@ -643,6 +643,7 @@ window.waChat=(()=>{
       cacheImage(lanes.avatar,key,'data:image/jpeg;base64,'+c.avatar.bytes,Math.min(600,c.avatar.ttl));
       const seed=lanes.avatar.cache.get(key);
       seed.stale=!!c.avatar.stale;
+      seed.upgrade=c.avatar.upgrade==='portrait';
       // Start only the first screen's decodes, while the restoration gate
       // is still up. Mount these very same nodes without a second decode.
       if(decoding.length<14){
@@ -654,7 +655,7 @@ window.waChat=(()=>{
       }
      }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
-     Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:c.unread});
+     Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
      t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,kind:c.kind,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
@@ -727,6 +728,7 @@ window.waChat=(()=>{
    t.posts[i]=post;
    nodes.get(p.id)?.replaceWith(addPost(post,document.createDocumentFragment(),true))
   }
+  window.groupAlbums(stream);
   // Correct only the residual shift after the browser's native scroll anchoring.
   if(pinned)stream.scrollTop=stream.scrollHeight;
   else if(anchor&&rect.height)stream.scrollTop+=(offset()-top)*stream.clientHeight/rect.height
@@ -819,7 +821,7 @@ window.waChat=(()=>{
      else{
       const index=existing.get(p.id),previous=t.posts[index];
       previous.readEdge=p.readEdge;
-      if(previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&previous.incomingPlayed===p.incomingPlayed&&
+      if(previous.albumSender===p.albumSender&&previous.albumIndex===p.albumIndex&&previous.album===p.album&&previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&previous.incomingPlayed===p.incomingPlayed&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
          JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
@@ -832,6 +834,7 @@ window.waChat=(()=>{
     }
    }
    if(window.chatFeeds?.mixed())window.chatFeeds.sync(t,batch,kind==='older'||batch.some(p=>!existing.has(p.id)));
+   if(batch.some(p=>p.album)||stream.querySelector('.mediaAlbum'))window.groupAlbums(stream);
    if(kind==='sync')catchUp.append(t,batch,existing,pinned,lastAt);
    if(kind==='older'){
     older(t);
@@ -958,7 +961,8 @@ window.waChat=(()=>{
  const portraitsReady=new Map();
  function flushPortraits(){
   const ready=[...portraitsReady.values()];portraitsReady.clear();
-  for(const mount of ready)mount()
+  for(const mount of ready)mount();
+  pump("avatar")
  }
  // The frame follows the actual media, including phone screenshots and
  // panoramas. Unknown sizes may settle once on decode without moving the reader.
@@ -1074,7 +1078,14 @@ window.waChat=(()=>{
     if(stage.imeSliding||document.hidden){visibleImages.observe(el);continue}
     if(portrait&&el.firstElementChild?.src===src)continue;
     const img=!image.parentElement?image:image.cloneNode();
-    if(portrait)el.replaceChildren(img);
+    if(portrait){
+     const old=el.querySelector('img.waPortrait');
+     if(old&&lane.cache.get(key)?.sharp&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      el.replaceChildren(img,old);
+      old.classList.add('waFading');
+      old.animate([{opacity:1},{opacity:0}],{duration:780,easing:'ease-in-out',fill:'forwards'}).finished.then(()=>old.remove(),()=>old.remove())
+     }else el.replaceChildren(img)
+    }
     else{
      // Android's static bitmap painter would freeze animated WebP stickers.
      if(el.hasAttribute('data-animated')&&src.startsWith('data:image/webp;'))img.classList.add('waMedia');
@@ -1181,6 +1192,32 @@ window.waChat=(()=>{
    el.append(node('span','waFallback',({offline:'ממתינים לחיבור',expired:'הקובץ פג',too_large:'קובץ גדול',missing:'אין תצוגה מקדימה'})[status]||'פתיחה'))
   }
  }
+ // Spend one of the existing three portrait slots on detail, only for
+ // near-visible rows. Revision and cache identity guard every late result.
+ async function sharpen(lane,key,entry,cached){
+  lane.sharpening=true;lane.busy++;cached.upgrade=false;
+  try{
+   const r=await ask('avatar',{...entry.params,phase:'detail'});
+   if(!live||lane!==lanes.avatar||entry.revoked||lane.cache.get(key)!==cached)return;
+   if(r.missing){
+    cacheImage(lane,key,'',r.ttl||90);
+    for(const el of glass.querySelectorAll('.face'))if(jobs.get(el)?.key===key)el.textContent=el.initial;
+    return
+   }
+   if(r.mime!=='image/jpeg'||!r.bytes||r.bytes.length>174764||!r.ttl)return;
+   const src='data:image/jpeg;base64,'+r.bytes;
+   cacheImage(lane,key,src,r.ttl);
+   lane.cache.get(key).sharp=true;
+   const targets=new Set();
+   for(const el of glass.querySelectorAll('.face')){
+    const job=jobs.get(el);
+    if(job?.key===key&&el.querySelector('img.waPortrait'))targets.add(job)
+   }
+   for(const target of targets)fulfill(lane,key,target,src)
+  }catch{}finally{
+   lane.sharpening=false;lane.busy--;if(lane===lanes.avatar)pump('avatar')
+  }
+ }
  function pump(op){
   // Hold both cached and fresh thumbnails during keyboard travel. Reuse
   // the bounded cache and existing visibility queue, never a second copy.
@@ -1192,6 +1229,19 @@ window.waChat=(()=>{
     lane.queue.delete(key);continue
    }
    const cached=lane.cache.get(key);
+   if(op==='avatar'&&cached?.upgrade&&!cached.stale&&cached.expires>Date.now()){
+    if(!entry.mini){
+     entry.mini=true;
+     fulfill(lane,key,entry,cached.src);
+     for(const el of entry.targets)visibleImages.observe(el)
+    }
+    if(![...entry.targets].some(el=>el.firstElementChild?.src===cached.src))continue;
+    if(lane.sharpening||lane.busy>=lane.limit||glass.dataset.wa!=='online')continue;
+    lane.queue.delete(key);
+    for(const el of entry.targets)visibleImages.unobserve(el);
+    sharpen(lane,key,entry,cached);
+    continue
+   }
    if(cached?.expires>Date.now()&&!cached.stale||entry.failure){
     lane.queue.delete(key);
     for(const el of entry.targets)visibleImages.unobserve(el);
@@ -1230,6 +1280,7 @@ window.waChat=(()=>{
     if(local){
      if(src&&!r.error){
       cacheImage(lane,key,src,r.ttl||300);
+      lane.cache.get(key).upgrade=r.upgrade==='portrait';
       if(r.stale){
        lane.cache.get(key).stale=true;
        fulfill(lane,key,entry,src)
@@ -1247,6 +1298,7 @@ window.waChat=(()=>{
      for(const el of entry.targets)visibleImages.observe(el)
     }else if(!r.error&&(src||op==='avatar')){
      cacheImage(lane,key,src,r.ttl||(src?300:30),op==='preview'&&r.source==='photo');
+     if(op==='avatar'&&src)lane.cache.get(key).upgrade=r.upgrade==='portrait';
      if(op==='preview'&&['detail','original'].includes(r.upgrade))lane.cache.get(key).upgrade=r.upgrade
     }
     else if(op==='preview')entry.failure=r.status||'unknown';
@@ -1296,6 +1348,7 @@ window.waChat=(()=>{
   }
   const seed=op==='avatar'&&lanes.avatar.cache.get(key);
   if(!stage.imeSliding&&seed?.src&&seed.expires>Date.now()){
+   jobs.get(el).targets.add(el);
    const img=seed.ready||new Image();delete seed.ready;
    img.alt='';img.className='waPortrait';
    img.onerror=()=>{
@@ -1304,7 +1357,7 @@ window.waChat=(()=>{
     el.textContent=el.initial;visibleImages.observe(el)
    };
    if(!img.src)img.src=seed.src;
-   el.replaceChildren(img);if(!seed.stale)return
+   el.replaceChildren(img);if(!seed.stale&&!seed.upgrade)return
   }
   visibleImages.observe(el)
  }
@@ -1569,6 +1622,7 @@ window.waChat=(()=>{
    if(result.error==='cancelled')return;
    notice(result.error?'יש לאשר התראות עבור ג׳יני בהגדרות Android':host.alertsEnabled()?'התראות Genie Chat פעילות':'ההתראות כובו')
   }]]:[];
+  if(host?.notificationOptions&&host.alertsEnabled())alerts.unshift(['waAlert',stage.dir==='ltr'?'Notification style and sounds':'סגנון וצלילי התראות',()=>host.notificationOptions(stage.dir==='ltr')]);
   return [['search','חיפוש בכל ההודעות',()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['waChannels',stage.dir==='ltr'?'Channels':'ערוצים',openChannels],['people','קבוצה חדשה',openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
  }
  function back(){

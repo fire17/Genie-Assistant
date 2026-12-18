@@ -85,12 +85,27 @@ final class WhatsApp {
         if(!destroyed)web.evaluateJavascript("window.waReply?.("+id+","+JSONObject.quote(result)+")",null);
     }
     private void error(int id){reply(id,"{\"error\":\"cancelled\"}");}
+    // The alert watcher has loaded the native library and restored the link.
+    // Only readiness leaves this helper. Never pass account state to Android.
+    static boolean alertOnline(android.content.Context c){
+        try{
+            String path=new File(c.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
+            byte[] state=exchange(path,0,"{\"op\":\"state\"}".getBytes(StandardCharsets.UTF_8));
+            JSONObject status=new JSONObject(new String(state,StandardCharsets.UTF_8));
+            return status.optBoolean("linked")&&"online".equals(status.optString("phase"));
+        }catch(LinkageError|RuntimeException|org.json.JSONException unavailable){return false;}
+    }
     static String alerts(android.content.Context c,String op){
         try{
             System.loadLibrary("geniewa");
             String path=new File(c.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
             return new String(exchange(path,7,op.getBytes(StandardCharsets.UTF_8)),StandardCharsets.UTF_8);
         }catch(LinkageError|RuntimeException unavailable){return "{}";}
+    }
+    @JavascriptInterface public void notificationOptions(boolean english){
+        host.runOnUiThread(()->{
+            if(visible&&!destroyed&&!prompting&&alertsEnabled())ChatAlertOptions.show(host,english);
+        });
     }
     @JavascriptInterface public boolean alertsEnabled(){return ChatNotifications.enabled(host);}
     @JavascriptInterface public void alertFocus(String jid){ChatNotifications.focus(jid);}

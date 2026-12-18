@@ -37,6 +37,7 @@ type statusCache struct {
 	byToken map[string]*statusEntry
 	timer   *time.Timer
 	next    time.Time
+	purge   func()
 }
 
 func (c *statusCache) clear() {
@@ -46,6 +47,7 @@ func (c *statusCache) clear() {
 		c.timer.Stop()
 	}
 	c.timer = nil
+	c.purge = nil
 	c.next = time.Time{}
 	c.byKey = nil
 	c.byToken = nil
@@ -56,6 +58,9 @@ func (c *statusCache) expire() {
 	defer c.Unlock()
 	c.timer = nil
 	c.next = time.Time{}
+	if c.purge != nil {
+		c.purge()
+	}
 	now := time.Now()
 	for k, e := range c.byKey {
 		if !now.Before(e.until) {
@@ -139,10 +144,14 @@ func (s *session) statusMessage(m *events.Message) {
 		entry.token = rand.Text()
 		entry.name = first(s.name(author, ""), m.Info.PushName)
 	}
+	s.keepStatus(entry, true)
+}
+func (s *session) keepStatus(entry *statusEntry, save bool) {
+	k, masked := entry.key, entry.token == ""
 	c := &s.broadcasts
 	c.Lock()
 	defer c.Unlock()
-	if s.ctx.Err() != nil {
+	if s.ctx.Err() != nil || !entry.until.After(time.Now()) {
 		return
 	}
 	if c.byKey == nil {
@@ -156,6 +165,14 @@ func (s *session) statusMessage(m *events.Message) {
 		}
 		delete(c.byToken, old.token)
 	}
+	if save {
+		var media []byte
+		if entry.media != nil {
+			media, _ = proto.Marshal(entry.media)
+		}
+		_, _ = s.db.ExecContext(s.ctx, `INSERT OR REPLACE INTO synced_status VALUES(?,?,?,?,?,?,?)`, k.author.String(), k.id, entry.created.UnixMilli(), entry.mine, entry.kind, entry.body, media)
+	}
+	c.purge = s.purgeStatuses
 	c.byKey[k] = entry
 	if !masked {
 		c.byToken[entry.token] = entry
@@ -201,4 +218,54 @@ func (s *session) playbackMessage(ctx context.Context, r request) (*e2e.Message,
 		return e.media, nil
 	}
 	return nil, invalid
+}
+
+// Keep the expiring feed across ordinary process replacement. Revoked rows
+// retain only a tombstone, and playback tokens never survive a session.
+func (s *session) purgeStatuses() {
+	_, _ = s.db.ExecContext(s.ctx, "DELETE FROM synced_status WHERE created<=?", time.Now().Add(-updateLifetime).UnixMilli())
+}
+func (s *session) restoreStatuses() {
+	s.purgeStatuses()
+	rows, err := s.db.QueryContext(s.ctx, "SELECT jid,id,created,mine,kind,body,media FROM synced_status")
+	if err != nil {
+		return
+	}
+	var entries []*statusEntry
+	for rows.Next() {
+		e := new(statusEntry)
+		var jid string
+		var at int64
+		var media []byte
+		if rows.Scan(&jid, &e.key.id, &at, &e.mine, &e.kind, &e.body, &media) != nil {
+			continue
+		}
+		j, err := types.ParseJID(jid)
+		if err != nil || !supported(j) {
+			continue
+		}
+		e.key.author = j
+		e.created = time.UnixMilli(at)
+		e.until = e.created.Add(updateLifetime)
+		if e.kind != "" {
+			e.token = rand.Text()
+		}
+		if len(media) > 0 {
+			e.media = new(e2e.Message)
+			if len(media) > maxEnvelope || proto.Unmarshal(media, e.media) != nil {
+				continue
+			}
+		}
+		entries = append(entries, e)
+	}
+	rows.Close()
+	for _, e := range entries {
+		if s.ctx.Err() != nil {
+			return
+		}
+		if e.kind != "" {
+			e.name = s.name(e.key.author, "")
+		}
+		s.keepStatus(e, false)
+	}
 }

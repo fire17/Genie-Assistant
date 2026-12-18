@@ -14,7 +14,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    let enabled=false;
    const at=Date.now(),chat={jid:'test@example',name:'אור',at,text:'צילום'},second={jid:'other@example',name:'בר',at,text:'קפה'};
    window.operations=[];
-   window.GenieWhatsApp={alertsEnabled:()=>enabled,alertFocus:jid=>window.focused=jid,request(id,raw){
+   window.GenieWhatsApp={notificationOptions:en=>window.openedAlertOptions=en,alertsEnabled:()=>enabled,alertFocus:jid=>window.focused=jid,request(id,raw){
     const r=JSON.parse(raw);operations.push(r.op);
     if(r.op==='alertSettings')enabled=!enabled;
     const v=r.op==='state'?{phase:'online',linked:true,rev:1,alertChat:window.alertTap?second:undefined}:
@@ -31,6 +31,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await key.click();
   assert.equal(await change.innerText(),'הפעלת התראות ברקע');
   await change.click();await p.waitForTimeout(80);
+  await key.click();assert.equal(await change.innerText(),'כיבוי התראות ברקע');
+  await p.locator('#menu button').filter({hasText:'סגנון וצלילי התראות'}).click();
+  assert.equal(await p.evaluate(()=>window.openedAlertOptions),false);
   await key.click();assert.equal(await change.innerText(),'כיבוי התראות ברקע');
   // Dismiss beside the menu even when actions are added or wrap in Hebrew.
   const panel=await p.locator('#menu').boundingBox(),veil=await p.locator('#veil').boundingBox();

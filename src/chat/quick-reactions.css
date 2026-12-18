@@ -5,3 +5,28 @@
 #glass #pickBar .selReact.editing [data-slot]{background:#d3eeff0e;box-shadow:inset 0 0 0 1px #d5f5ff30}
 #glass #pickBar .selReact.editing [aria-pressed=true]{background:#9cfff235;box-shadow:inset 0 0 0 1.5px #b1fff3}
 #glass #pickBar [data-act=stopQuick]{color:var(--ice)}
+#glass #history{touch-action:pan-y}
+#glass .reactionFloat{position:absolute;z-index:10;inset-inline:12px;height:57px;border-radius:32px;display:flex;align-items:center;gap:2px;padding:5px 10px;background:#202a37;box-shadow:0 4px 14px #080c1745;animation:selShade .13s ease-out}
+#glass .reactionFloat[hidden]{display:none}
+.reactionRail{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity;mask-image:linear-gradient(to right,transparent,#000 6%,#000 94%,transparent)}
+#glass .reactionFloat button{display:grid;place-items:center;background:none;border-radius:50%;flex:0 0 15.5%;padding:0;height:45px;font:31px var(--glyphs);scroll-snap-align:start;touch-action:pan-x}
+#glass .reactionFloat button[aria-pressed=true],#glass .reactionFloat button:active{background:#ffffff26}
+#glass .reactionFloat .reactionPlus{color:#10161b;background:#85909a;flex:0 0 34px;height:34px;position:relative}
+#glass .reactionPlus svg{width:24px;height:24px;stroke-width:2.3}
+#glass #emojis[data-reaction-drawer]{height:min(415px,47vh);border-radius:14px 14px 0 0;background:#141c26}
+#glass #emojis[data-reaction-drawer]:is([data-tall],[data-edit-defaults]){height:min(610px,65vh)}
+#glass.typing #emojis[data-reaction-drawer]{height:clamp(240px,calc(var(--view-height,900px) - var(--keyboard,0px) - 230px),365px)}
+#emojis[data-reaction-drawer] #emojiTabs{order:4;border-top:1px solid #ffffff18;border-bottom:none}
+#emojis[data-reaction-drawer] #emojiFooter{order:1}
+#emojis[data-reaction-drawer] #emojiGrid{order:3}
+.reactionDefaults{order:2;flex:none}
+.reactionGrip{height:20px;flex:none;touch-action:none;display:grid;place-items:center;cursor:ns-resize}
+.reactionGrip:before{content:'';width:34px;height:4px;background:#9aa4ae;border-radius:8px}
+.reactionHeading,.reactionGroup{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#d6dde5;padding:0 12px;grid-column:1/-1}
+.reactionGroup{padding:0 4px}
+#glass #emojis .reactionHeading button{height:33px;padding:0 7px;font-weight:700;color:var(--ice)}
+.reactionSlots{display:flex;gap:3px;padding:0 8px 5px}
+#glass #emojis .reactionSlots button{width:44px;height:44px;border-radius:24px}
+#glass #emojis[data-edit-defaults] .reactionSlots{justify-content:center;background:#ffffff08;border-radius:32px;margin:0 8px;padding:5px}
+#glass #emojis .reactionSlots [aria-pressed=true]{background:#ffffff25}
+#emojis[data-reaction-drawer]:has(#emojiSearch:not(:placeholder-shown)):not([data-edit-defaults]) .reactionDefaults{display:none}

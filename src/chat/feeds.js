@@ -326,14 +326,16 @@ window.chatFeeds=(()=>{
     row=addPost(item,document.createDocumentFragment(),true);
     room.rendered.set(item,row)
    }
-   const next=wa[i]?.previousElementSibling?.matches('.waUnread')?wa[i].previousElementSibling:wa[i];
+   const unit=wa[i]?.closest('.mediaAlbum')||wa[i];
+   const next=unit?.previousElementSibling?.matches('.waUnread')?unit.previousElementSibling:unit;
    stream.insertBefore(row,next||null)
   }
   let date;
   for(const row of stream.querySelectorAll('.post')){
    if(row.dataset.date!==date){
     date=row.dataset.date;
-    const anchor=row.previousElementSibling?.matches('.waUnread')?row.previousElementSibling:row;
+    const unit=row.closest('.mediaAlbum')||row;
+    const anchor=unit.previousElementSibling?.matches('.waUnread')?unit.previousElementSibling:unit;
     anchor.before(node('div','day',date))
    }
    if(row.chatPost.wa){

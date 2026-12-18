@@ -2,10 +2,51 @@
 const quickReactions=(()=>{
  lineArt.resetQuick='M4 11a8 8 0 1 1 2 7M4 4v7h7';
  const l=(he,en)=>stage.dir==='ltr'?en:he;
- let editor=null,held=null;
+ let editor=null,held=null,owner=null;
+ const pop=node('div','reactionFloat');
+ pop.hidden=true;by('room').append(pop);
+ function place(){
+  if(!owner||pop.hidden)return;
+  const room=pop.parentElement,r=room.getBoundingClientRect(),scale=r.width/room.offsetWidth;
+  const clip=stream.getBoundingClientRect(),anchor=owner.element.getBoundingClientRect();
+  if(anchor.bottom<clip.top||anchor.top>clip.bottom){pop.hidden=true;return}
+  const top=anchor.top-59*scale;
+  // Use empty space below the last message before covering its neighbour.
+  const spaceBelow=!owner.element.closest('.post')?.nextElementSibling&&anchor.bottom+62*scale<=clip.bottom;
+  const y=!spaceBelow&&top>=clip.top?top:Math.min(clip.bottom-58*scale,anchor.bottom+5*scale);
+  pop.style.top=(Math.max(clip.top,y)-r.top)/scale+'px'
+ }
+ stream.addEventListener('scroll',place,{passive:true});
+ new ResizeObserver(place).observe(stream);
+ function float(s){
+  owner=s;
+  const picker=window.genieEmoji,rail=node('div','reactionRail');
+  const mine=picker.canonical(s.post.ownReaction);
+  const row=picker.quick();
+  for(const char of new Set([...row,...picker.frequent(),...'💪💜✨🔥😍😇🤩🥳🤗😻😅😘🤔😎'])){
+   if(rail.childElementCount===14)break;
+   const b=btn(char,'',()=>{if(owner===s&&valid(s))reaction(s,char)});
+   b.setAttribute('aria-pressed',mine===char);
+   rail.append(b)
+  }
+  const plus=btn('','reactionPlus',()=>{
+   if(owner!==s||!valid(s))return;
+   pop.hidden=true;
+   picker.open(char=>{
+    if(owner!==s)return;
+    if(char)reaction(s,char);else resetBatch()
+   },false,true)
+  });
+  plus.setAttribute('aria-label',l('כל האימוג׳ים','All emoji'));plus.append(iconEl('plus'));
+  pop.replaceChildren(rail,plus);pop.hidden=false;place()
+ }
  function release(){clearTimeout(held?.timer);held=null}
  function stop(){
   release();
+  if(owner){
+   owner=null;pop.hidden=true;pop.replaceChildren();
+   if(by('emojis').hasAttribute('data-reaction-drawer'))window.genieEmoji.hide()
+  }
   if(!editor)return;
   editor=null;
   window.genieEmoji.hide()
@@ -47,6 +88,7 @@ const quickReactions=(()=>{
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=release
  }
  function draw(s,count){
+  if(owner)stop();
   release();
   count.remove();
   const strip=node('div','selReact'),picker=window.genieEmoji,row=picker.quick();
@@ -88,5 +130,6 @@ const quickReactions=(()=>{
   }
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
- return {draw,stop,get editing(){return !!editor}}
+ return {draw,stop,float,contains:el=>pop.contains(el),containsSelection:s=>owner===s,
+  get editing(){return !!editor||!!owner&&by('emojis').hasAttribute('data-reaction-drawer')}}
 })();

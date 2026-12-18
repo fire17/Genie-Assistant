@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
+	wa "github.com/polymorfa/hypermeow"
 	"image/jpeg"
 	"time"
 
@@ -17,6 +19,10 @@ const avatarSchema = `
 CREATE TABLE IF NOT EXISTS chat_avatars(
  jid TEXT PRIMARY KEY REFERENCES conversations(jid) ON DELETE CASCADE,
  owner TEXT NOT NULL, parent INTEGER NOT NULL, expires INTEGER NOT NULL,
+ image BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chat_portraits(
+ jid TEXT PRIMARY KEY REFERENCES chat_avatars(jid) ON DELETE CASCADE,
  image BLOB NOT NULL
 );
 CREATE TABLE IF NOT EXISTS chat_avatar_blocks(
@@ -230,4 +236,82 @@ func (a *avatarCache) inbox(ctx context.Context, chats []object) bool {
 		}
 	}
 	return false
+}
+
+// Keep only minis in the startup working set. A full portrait belongs to a
+// specific mini and cascades away on replacement, block, unlink or expiry.
+// Never renew a mini's lifetime merely by reading or upgrading its portrait.
+func (a *avatarCache) detail(ctx context.Context, j types.JID, fetch func(context.Context, types.JID, bool) ([]byte, error)) object {
+	a.mu.Lock()
+	entry := a.entries[j]
+	valid := func() bool {
+		return entry != nil && a.entries[j] == entry && !a.blocked[j] && len(entry.image) > 0 && entry.pending == nil && time.Now().Before(entry.expires()) && ctx.Err() == nil
+	}
+	if !valid() {
+		a.mu.Unlock()
+		return object{}
+	}
+	result := func(data []byte) object {
+		out := a.result(ctx, j, entry)
+		if out["bytes"] != nil {
+			out["bytes"] = data
+			delete(out, "upgrade")
+		}
+		return out
+	}
+	if a.db != nil {
+		var data []byte
+		if a.db.QueryRowContext(ctx, "SELECT image FROM chat_portraits WHERE jid=? AND length(image) BETWEEN 1 AND ?", j.String(), avatarMaxBytes).Scan(&data) == nil {
+			if cfg, err := jpeg.DecodeConfig(bytes.NewReader(data)); err == nil && cfg.Width <= 512 && cfg.Height <= 512 {
+				defer a.mu.Unlock()
+				return result(data)
+			}
+		}
+	}
+	now := time.Now()
+	if !now.Before(entry.until) || now.Before(a.backoff) || a.next.Sub(now) > time.Second {
+		a.mu.Unlock()
+		return object{}
+	}
+	if a.slots == nil {
+		a.slots = make(chan struct{}, 3)
+	}
+	start := a.next
+	if start.Before(now) {
+		start = now
+	}
+	a.next = start.Add(160 * time.Millisecond)
+	community := a.communities[j]
+	stamp := entry.until
+	a.mu.Unlock()
+	data, err := a.run(ctx, start, func() ([]byte, error) { return fetch(ctx, j, community) })
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.entries[j] != entry || entry.until != stamp {
+		return object{}
+	}
+	if avatarDenied(err) {
+		a.removePicture(j, true)
+		return object{"missing": true, "ttl": int(avatarMissTTL / time.Second)}
+	}
+	if errors.Is(err, wa.ErrIQRateOverLimit) {
+		a.backoff = time.Now().Add(avatarMissTTL)
+	}
+	if err != nil || !valid() || len(data) == 0 || len(data) > avatarMaxBytes {
+		return object{}
+	}
+	if a.db != nil {
+		if tx, e := a.db.BeginTx(ctx, nil); e == nil {
+			defer tx.Rollback()
+			if _, e = tx.ExecContext(ctx, `INSERT OR REPLACE INTO chat_portraits(jid,image)
+    SELECT jid,? FROM chat_avatars WHERE jid=? AND owner=? AND expires=?`, data, j.String(), a.owner, stamp.UnixMilli()); e == nil {
+				if _, e = tx.ExecContext(ctx, `DELETE FROM chat_portraits WHERE rowid IN (
+     SELECT rowid FROM (SELECT rowid,sum(length(image)) OVER (ORDER BY rowid DESC) AS bytes FROM chat_portraits)
+     WHERE bytes>?)`, 4<<20); e == nil {
+					_ = tx.Commit()
+				}
+			}
+		}
+	}
+	return result(data)
 }

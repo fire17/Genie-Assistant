@@ -24,6 +24,15 @@ public final class UpdateFeedTest {
         expect(!arm.accepts(124,"other",125,UpdateFeed.SIGNER));
         expect(!arm.accepts(124,UpdateFeed.PACKAGE,126,UpdateFeed.SIGNER));
         expect(!arm.accepts(124,UpdateFeed.PACKAGE,125,sha));
+        expect(UpdateFeed.restore(125,125,100,200,false,true,false));
+        expect(UpdateFeed.restore(125,125,100,45000,true,true,false));
+        expect(!UpdateFeed.restore(125,125,100,45000,false,true,false));
+        expect(!UpdateFeed.restore(125,125,100,125000,true,true,false));
+        expect(!UpdateFeed.restore(125,126,100,200,false,true,false));
+        expect(!UpdateFeed.restore(125,125,100,200,false,false,false));
+        expect(!UpdateFeed.restore(125,125,100,200,false,true,true));
+        expect(!UpdateFeed.restore(125,125,100,20,false,true,false));
+        expect(!UpdateFeed.restore(0,125,0,200,false,true,false));
         expect(arm.newer(123,124));
         expect(!arm.newer(124,125));
         expect(!arm.newer(125,124));

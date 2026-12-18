@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"image"
 	"image/jpeg"
 	"io"
 	"net/http"
@@ -44,20 +45,27 @@ func (s *session) avatar(ctx context.Context, r request) (object, error) {
 	if r.Phase == "cached" {
 		return s.pictures.get(ctx, j, nil), nil
 	}
-	return s.pictures.get(ctx, j, s.fetchAvatar), nil
+	if r.Phase == "detail" {
+		return s.pictures.detail(ctx, j, func(ctx context.Context, j types.JID, community bool) ([]byte, error) {
+			return s.fetchAvatar(ctx, j, community, false)
+		}), nil
+	}
+	return s.pictures.get(ctx, j, func(ctx context.Context, j types.JID, community bool) ([]byte, error) {
+		return s.fetchAvatar(ctx, j, community, true)
+	}), nil
 }
 
-// Request only a preview under the linked account's normal visibility rules.
+// Request both sizes under the linked account's normal visibility rules.
 // Hidden, unset and removed pictures all keep the same initials fallback.
-func (s *session) fetchAvatar(ctx context.Context, j types.JID, community bool) ([]byte, error) {
+func (s *session) fetchAvatar(ctx context.Context, j types.JID, community, preview bool) ([]byte, error) {
 	if !s.client.IsLoggedIn() {
 		return nil, invalid
 	}
-	pic, err := s.client.GetProfilePictureInfo(ctx, j, &wa.GetProfilePictureParams{Preview: true, IsCommunity: community})
+	pic, err := s.client.GetProfilePictureInfo(ctx, j, &wa.GetProfilePictureParams{Preview: preview, IsCommunity: community})
 	if err != nil || pic == nil {
 		return nil, err
 	}
-	return readAvatar(ctx, pic.URL, http.DefaultTransport)
+	return readPortrait(ctx, pic.URL, http.DefaultTransport, !preview)
 }
 
 func avatarURL(u *url.URL) bool {
@@ -70,6 +78,14 @@ func avatarURL(u *url.URL) bool {
 }
 
 func readAvatar(ctx context.Context, raw string, transport http.RoundTripper) ([]byte, error) {
+	return readPortrait(ctx, raw, transport, false)
+}
+
+func readPortrait(ctx context.Context, raw string, transport http.RoundTripper, detail bool) ([]byte, error) {
+	maxInput, edge := avatarMaxBytes, 512
+	if detail {
+		maxInput, edge = 512<<10, 1024
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil || !avatarURL(req.URL) {
 		return nil, invalid
@@ -94,15 +110,15 @@ func readAvatar(ctx context.Context, raw string, transport http.RoundTripper) ([
 	case http.StatusTooManyRequests:
 		return nil, wa.ErrIQRateOverLimit
 	}
-	if res.StatusCode != http.StatusOK || res.ContentLength > avatarMaxBytes {
+	if res.StatusCode != http.StatusOK || res.ContentLength > int64(maxInput) {
 		return nil, invalid
 	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, avatarMaxBytes+1))
-	if err != nil || len(body) > avatarMaxBytes {
+	body, err := io.ReadAll(io.LimitReader(res.Body, int64(maxInput+1)))
+	if err != nil || len(body) > maxInput {
 		return nil, invalid
 	}
 	cfg, err := jpeg.DecodeConfig(bytes.NewReader(body))
-	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 512 || cfg.Height > 512 {
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > edge || cfg.Height > edge {
 		return nil, invalid
 	}
 	// Re-encoding strips metadata and prevents arbitrary CDN content crossing
@@ -111,8 +127,27 @@ func readAvatar(ctx context.Context, raw string, transport http.RoundTripper) ([
 	if err != nil {
 		return nil, invalid
 	}
+	if side := max(cfg.Width, cfg.Height); side > 512 {
+		w, h := max(1, 512*cfg.Width/side), max(1, 512*cfg.Height/side)
+		dst := image.NewRGBA(image.Rect(0, 0, w, h))
+		for y := 0; y < h; y++ {
+			for x := 0; x < w; x++ {
+				dst.Set(x, y, pic.At(x*cfg.Width/w, y*cfg.Height/h))
+			}
+		}
+		pic = dst
+	}
 	var clean bytes.Buffer
-	if jpeg.Encode(&clean, pic, &jpeg.Options{Quality: 90}) != nil || clean.Len() > avatarMaxBytes {
+	if jpeg.Encode(&clean, pic, &jpeg.Options{Quality: 90}) != nil {
+		return nil, invalid
+	}
+	if detail && clean.Len() > avatarMaxBytes {
+		clean.Reset()
+		if jpeg.Encode(&clean, pic, &jpeg.Options{Quality: 75}) != nil {
+			return nil, invalid
+		}
+	}
+	if clean.Len() > avatarMaxBytes {
 		return nil, invalid
 	}
 	return clean.Bytes(), nil
@@ -403,6 +438,7 @@ func (a *avatarCache) result(ctx context.Context, j types.JID, entry *avatarEntr
 	}
 	out["ttl"] = avatarSeconds(until.Sub(now))
 	if len(entry.image) > 0 {
+		out["upgrade"] = "portrait"
 		out["mime"], out["bytes"] = "image/jpeg", entry.image
 	}
 	return out

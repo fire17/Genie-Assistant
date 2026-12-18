@@ -66,6 +66,15 @@ func TestLinkedStatusLifetime(t *testing.T) {
 		t.Fatal("replayed deletion")
 	}
 	s.broadcasts.clear()
+	s.restoreStatuses()
+	if len(list()) != 1 || list()[0]["text"] != "hello" {
+		t.Fatal("status restore or revoked media replay", list())
+	}
+	s.incoming(photo)
+	if len(list()) != 1 {
+		t.Fatal("revoked restored")
+	}
+	s.broadcasts.clear()
 	if len(list()) != 0 {
 		t.Fatal("logout retained updates")
 	}

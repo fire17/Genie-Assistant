@@ -63,6 +63,14 @@ func TestAvatarSourceAndBounds(t *testing.T) {
 			t.Fatal("unsafe image accepted")
 		}
 	}
+	data = syntheticAvatar(t, 640)
+	detail, err := readPortrait(t.Context(), ok, mock, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err := jpeg.DecodeConfig(bytes.NewReader(detail)); err != nil || cfg.Width != 512 || cfg.Height != 512 {
+		t.Fatal("oversized detail")
+	}
 	calls = 0
 	redirect := avatarTransport(func(r *http.Request) *http.Response {
 		calls++

@@ -17,6 +17,19 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,12,12);
     return {mime:'image/jpeg',bytes:canvas.toDataURL('image/jpeg').split(',')[1],ttl:100}
    };
+   if(location.search==='?sharp'){
+    window.GenieWhatsApp={request(id,raw){
+     const r=JSON.parse(raw),send=v=>waReply(id,JSON.stringify(v));
+     if(r.op==='state')return send({linked:true,phase:'online',avatarRev:1,rev:1});
+     if(r.op==='list')return send({chats:[{name:'Test',jid:'1@example',at,text:'Hi'}]});
+     if(r.op==='avatar'){
+      if(r.phase==='detail'){window.detail=()=>send(photo('blue'));return}
+      return send({...photo('red'),upgrade:'portrait'})
+     }
+     send({})
+    }};
+    return
+   }
    if(location.search==='?long'){
     const photos=Array.from({length:33},(_,i)=>photo('hsl('+i*10+' 100% 50%)'));
     const rows=Array.from({length:200},(_,i)=>({name:'Test '+i,jid:i+'@example',at:at-i*1000,text:'Hi'}));
@@ -121,6 +134,15 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.evaluate(()=>{window.reverse=true;document.dispatchEvent(new Event('visibilitychange'))});
   await p.waitForFunction(()=>document.querySelector('#chatRows .contact').textContent.includes('Test 199'));
   assert(await p.evaluate(()=>nodes.every((img,i)=>img.isConnected&&img.closest('.contact').dataset.contact==='wa-'+i+'@example')));
+  await p.goto('https://appassets.androidplatform.net/index.html?sharp');
+  await p.waitForFunction(()=>window.detail&&document.querySelector('#chatRows .waPortrait'));
+  await p.evaluate(()=>detail());
+  await p.waitForFunction(()=>document.querySelector('#chatRows .waFading'));
+  assert(await p.evaluate(()=>{
+   const imgs=document.querySelectorAll('#chatRows .waPortrait');
+   return imgs.length===2&&imgs[0].src!==imgs[1].src&&imgs[0].clientWidth===imgs[1].clientWidth&&imgs[0].clientHeight===imgs[1].clientHeight
+  }));
+  await p.waitForFunction(()=>document.querySelectorAll('#chatRows .waPortrait').length===1);
   assert.deepEqual(errors,[]);
   console.log('First-frame photos, offline cache, refresh, scoped changes, skipped revisions and late replies passed');
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

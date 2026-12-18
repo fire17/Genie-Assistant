@@ -150,3 +150,34 @@ func TestAlertIncomingCallDoesNotLeakNameOrAnswer(t *testing.T) {
 		t.Fatal("missed call alert did not clear")
 	}
 }
+
+func TestNotificationRevision(t *testing.T) {
+	e, s := local(t)
+	s.handle(&events.PairSuccess{})
+	e.alertCommand("start")
+	j := types.NewJID("100", types.DefaultUserServer)
+	if err := s.upsert(j, "Display", 0, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	write := func(id string) object {
+		if err := s.save(j.String(), id, time.Now().Unix(), false, "private", "sample", "text", nil, true); err != nil {
+			t.Fatal(err)
+		}
+		return e.alertCommand("start")["alerts"].([]object)[0]
+	}
+	run := func(row object, act string) object {
+		raw, _ := json.Marshal(notificationAction{Ticket: row["ticket"].(string), Version: row["version"].(string), Action: act})
+		return e.alertCommand(string(raw))
+	}
+	a := write("a")
+	if run(a, "preview")["text"] != "sample" {
+		t.Fatal("preview missing")
+	}
+	b := write("b")
+	if len(run(a, "read")) > 0 || len(run(a, "preview")) > 0 || len(run(b, "reply")) > 0 || len(run(b, "logout")) > 0 {
+		t.Fatal("invalid action accepted")
+	}
+	if run(b, "read")["ok"] != true || len(run(b, "read")) > 0 || len(run(b, "preview")) > 0 {
+		t.Fatal("read revision")
+	}
+}

@@ -22,7 +22,39 @@ window.genieEmoji=(()=>{
  const del='M8 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-6-7ZM11 9l6 6m0-6-6 6';
  const close='M6 6l12 12M18 6 6 18';
  let choices,searchTerms,category=1,recipient=null,held=null,blockClick=false,storage;
- let presets=null,choosingPreset=false;
+ let presets=null,choosingPreset=false,drawer=false,editingSlot=-1;
+ const defaults=node('div','reactionDefaults'),handle=node('div','reactionGrip');
+ defaults.hidden=handle.hidden=true;panel.prepend(handle,defaults);
+ function frequent(){
+  initialize();load();
+  return [...new Set([...recent,...favorites])].slice(0,32)
+ }
+ function drawDefaults(){
+  const heading=node('div','reactionHeading'),slots=node('div','reactionSlots');
+  const toggle=btn(editingSlot<0?l('Edit','עריכה'):l('Done','סיום'),'',()=>{
+   editingSlot=editingSlot<0?0:-1;drawDefaults();select(0)
+  });
+  heading.append(node('strong','',l('Default reactions','תגובות ברירת מחדל')),toggle);
+  for(const [i,char] of quick().entries()){
+   const b=btn(char,'emojiGlyph',()=>{
+    if(editingSlot<0)pick(char);
+    else{editingSlot=i;drawDefaults()}
+   });
+   if(editingSlot>=0)b.setAttribute('aria-pressed',i===editingSlot);
+   slots.append(b)
+  }
+  defaults.replaceChildren(heading,slots);
+  panel.toggleAttribute('data-edit-defaults',editingSlot>=0)
+ }
+ let gripY;
+ handle.onpointerdown=e=>{gripY=e.clientY;handle.setPointerCapture(e.pointerId)};
+ handle.onpointerup=e=>{
+  if(gripY==null)return;
+  const dy=e.clientY-gripY;gripY=null;
+  if(dy>42&&!panel.hasAttribute('data-tall'))back();
+  else if(Math.abs(dy)>16){panel.toggleAttribute('data-tall',dy<0);syncThread()}
+ };
+ handle.onpointercancel=()=>{gripY=null};
  let recent=[],favorites=[],tones={},startX=null,restore=null,query='',rtl=true;
  const l=(en,he)=>rtl?he:en;
  const title=i=>categories[i][rtl?1:0];
@@ -89,6 +121,7 @@ window.genieEmoji=(()=>{
  }
  function pick(char){
   if(!choices.has(char)||panel.hidden)return;
+  if(drawer&&editingSlot>=0){setQuick(editingSlot,char);dismissOptions();drawDefaults();return}
   if(choosingPreset){hide(char);return}
   if(!recipient&&!insert(char))return;
   const row=choices.get(char);
@@ -129,8 +162,16 @@ window.genieEmoji=(()=>{
  function render(preserve=false){
   const y=preserve?grid.scrollTop:0;
   const batch=document.createDocumentFragment(),chars=results();
-  for(const char of chars)batch.append(cell(char));
-  if(!chars.length){
+  if(drawer&&!query&&category===0){
+   const frequentChoices=frequent();
+   if(frequentChoices.length){
+    batch.append(node('strong','reactionGroup',l('Frequently used','בשימוש תכוף')));
+    for(const char of frequentChoices)batch.append(cell(char))
+   }
+   batch.append(node('strong','reactionGroup',title(1)));
+   for(const row of data)if(row[0]===1)batch.append(cell(tones[row[1]]||row[1]))
+  }else for(const char of chars)batch.append(cell(char));
+  if(!chars.length&&!(drawer&&!query&&category===0)){
    const text=query?l('No emoji found','לא נמצאו אימוג׳ים'):category===9?
     l('Hold an emoji to add it to favorites','לחיצה ארוכה על אימוג׳י תוסיף אותו למועדפים'):
     l('The emoji you use will appear here','האימוג׳ים שבחרת יופיעו כאן');
@@ -207,6 +248,8 @@ window.genieEmoji=(()=>{
  erase.onclick=eraseLast;star.onclick=()=>select(9);
  function hide(char=null){
   if(panel.hidden)return;
+  drawer=false;editingSlot=-1;defaults.hidden=handle.hidden=true;
+  panel.removeAttribute('data-reaction-drawer');panel.removeAttribute('data-edit-defaults');panel.removeAttribute('data-tall');
   const fn=recipient;recipient=null;choosingPreset=false;window.waChat?.stickers?.close();
   stopHolding();dismissOptions();input.blur();panel.hidden=true;
   grid.replaceChildren();input.value=query='';blockClick=false;
@@ -219,10 +262,11 @@ window.genieEmoji=(()=>{
   if(window.waChat?.stickers?.close())return true;
   if(!options.hidden)dismissOptions();
   else if(query){input.value=query='';render()}
+  else if(drawer&&editingSlot>=0){editingSlot=-1;drawDefaults();select(0)}
   else hide();
   return true
  }
- function open(callback,customizing=false){
+ function open(callback,customizing=false,asDrawer=false){
   if(!active||!glass.classList.contains('thread')){callback?.(null);return}
   hide();initialize();load();
   rtl=stage.dir!=='ltr';recipient=callback||null;choosingPreset=customizing&&!!recipient;
@@ -235,7 +279,13 @@ window.genieEmoji=(()=>{
   icon(erase,recipient?close:del,recipient?l('Cancel','ביטול'):l('Backspace','מחיקת תו'));
   erase.toggleAttribute('data-delete',!recipient);
   [...tabs.children].forEach((b,i)=>label(b,title(i)));
-  select(recent.length?0:1);syncThread();
+  drawer=asDrawer;
+  if(drawer){
+   panel.setAttribute('data-reaction-drawer','');defaults.hidden=handle.hidden=false;
+   input.placeholder=l('Search with text or emoji','חיפוש בטקסט או באימוג׳י');
+   drawDefaults()
+  }
+  select(drawer||recent.length?0:1);syncThread();
   if(!recipient)stream.scrollTop=stream.scrollHeight
  }
  function dismissChatMenus(){hideMenu();draft.blur()}
@@ -290,6 +340,6 @@ window.genieEmoji=(()=>{
   }
   return n
  }
- return {open,hide,back,clearAccount,emojiCount,canonical,quick,setQuick,resetQuick}
+ return {open,hide,back,clearAccount,emojiCount,canonical,quick,frequent,setQuick,resetQuick}
 })();
 

@@ -22,7 +22,7 @@ type object = map[string]any
 
 var invalid = errors.New("invalid request")
 
-const schema = "CREATE TABLE IF NOT EXISTS chat_drafts(jid TEXT PRIMARY KEY, body TEXT NOT NULL);" + draftMentionSchema + settingSchema + incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
+const schema = historySchema + "CREATE TABLE IF NOT EXISTS chat_drafts(jid TEXT PRIMARY KEY, body TEXT NOT NULL);" + draftMentionSchema + settingSchema + incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS conversations(jid TEXT PRIMARY KEY,name TEXT NOT NULL DEFAULT '',ts INTEGER DEFAULT 0,unread INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,fav INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS messages(jid TEXT,id TEXT,ts INTEGER,mine INTEGER,sender TEXT,body TEXT,kind TEXT,media BLOB,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS reactions(jid TEXT,id TEXT,actor TEXT,emoji TEXT,stamp INTEGER,PRIMARY KEY(jid,id,actor));" +
@@ -125,11 +125,17 @@ func (s *session) history(h *events.HistorySync) {
 	if h.Data == nil {
 		return
 	}
+	for _, r := range h.Data.GetCallLogRecords() {
+		if s.ctx.Err() != nil {
+			return
+		}
+		s.syncCall(r, 0)
+	}
 	for _, st := range h.Data.GetStatusV3Messages() {
 		if s.ctx.Err() != nil {
 			return
 		}
-		if st == nil || st.GetKey().GetRemoteJID() != statusFeed {
+		if st == nil || st.GetKey().GetRemoteJID() != "" && st.GetKey().GetRemoteJID() != statusFeed {
 			continue
 		}
 		if m, e := s.client.ParseWebMessage(types.StatusBroadcastJID, st); e == nil {
@@ -152,8 +158,15 @@ func (s *session) history(h *events.HistorySync) {
 		if s.upsert(j, s.name(j, first(c.GetDisplayName(), c.GetName())), int64(c.GetConversationTimestamp()), unread, c.GetArchived()) != nil {
 			continue
 		}
-		if c.GetPinned() > 0 {
-			_ = s.applySetting(j, time.Time{}, setting{kind: "pin", flag: true})
+		if c.Pinned != nil {
+			rank := int64(c.GetPinned())
+			// Compact ordinal ranks start at 1. Unix pin clocks use newest first.
+			if rank > 0 && rank < 1000000 {
+				rank = -rank
+			} else if rank > 0 {
+				rank = receiptMillis(rank)
+			}
+			_ = s.applySetting(j, time.Time{}, setting{kind: "pin", flag: c.GetPinned() > 0, until: rank})
 		}
 		if c.GetMuteEndTime() > 0 {
 			s.muteUntil(j, time.Time{}, true, int64(c.GetMuteEndTime()))
@@ -169,6 +182,7 @@ func (s *session) history(h *events.HistorySync) {
 		s.reconcileHistoryReads(j.String())
 		s.rev.Add(1)
 	}
+	s.restorePins()
 }
 func (s *session) groups() {
 	ctx, cancel := context.WithTimeout(s.ctx, 35*time.Second)
@@ -222,6 +236,8 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 		raw := unwrap(m.RawMessage)
 		if raw.edit != nil || raw.private != "" {
 			env = raw
+		} else if env.album == nil {
+			env.album = raw.album
 		}
 	}
 	if m.IsViewOnce || m.IsViewOnceV2 || m.IsViewOnceV2Extension {
@@ -284,7 +300,13 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 		raw = sharePayload(env.msg, kind)
 	case kind == "photo" || kind == "audio" || kind == "video" || kind == "sticker" || kind == "file":
 		if proto.Size(env.msg) <= maxEnvelope {
-			raw, _ = proto.Marshal(env.msg)
+			if env.album == nil && m.SourceWebMsg.GetMessage() != nil && m.SourceWebMsg.GetMessage() != m.RawMessage && m.SourceWebMsg.GetMessage() != m.Message {
+				env.album = unwrap(m.SourceWebMsg.GetMessage()).album
+			}
+			raw, _ = proto.Marshal(withAlbum(env.msg, env.album))
+			if len(raw) > maxEnvelope {
+				raw, _ = proto.Marshal(env.msg)
+			}
 		}
 	}
 	sender := ""
@@ -364,8 +386,11 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 		if len(raw) > 0 {
 			var previous []byte
 			err := tx.QueryRow(`SELECT media FROM messages WHERE jid=? AND id=? AND kind=? AND length(media) BETWEEN 1 AND ?`, jid, id, kind, maxEnvelope).Scan(&previous)
-			if err == nil && !improvesPreview(previous, raw) {
-				return tx.Commit()
+			if err == nil {
+				raw = upgradedPreview(previous, raw)
+				if raw == nil {
+					return tx.Commit()
+				}
 			}
 		}
 		if _, e = tx.Exec(`UPDATE messages SET body=?,kind=?,media=? WHERE jid=? AND id=? AND
@@ -381,15 +406,16 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 	return e
 }
 func (s *session) list(r request) (object, error) {
-	rows, e := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.kind,''),coalesce(m.mine,0),coalesce(cf.pinned,0),coalesce(cf.muted,0),coalesce(substr(d.body,1,96),''),`+receiptColumn+`
+	rows, e := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.kind,''),coalesce(m.mine,0),coalesce(cf.pinned,0),CASE WHEN cf.pinned THEN coalesce(nullif(pin.stamp,0),pin.until,0) ELSE 0 END AS pin_rank,coalesce(cf.muted,0),coalesce(substr(d.body,1,96),''),`+receiptColumn+`
   FROM conversations c LEFT JOIN chat_drafts d ON d.jid=c.jid LEFT JOIN chat_flags cf ON cf.jid=c.jid
+  LEFT JOIN chat_setting pin ON pin.jid=c.jid AND pin.kind='pin' AND pin.id=''
   LEFT JOIN messages m ON m.rowid=(
     SELECT v.rowid FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
     WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 ORDER BY v.ts DESC,v.id DESC LIMIT 1)
   WHERE (?='' OR instr(lower(c.name||c.jid),lower(?))>0 OR EXISTS(
     SELECT 1 FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
     WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 AND instr(lower(v.body),lower(?))>0))
-  ORDER BY coalesce(cf.pinned,0) DESC,c.ts DESC,c.jid LIMIT 201 OFFSET ?`, r.Text, r.Text, r.Text, max(r.Offset, 0))
+  ORDER BY coalesce(cf.pinned,0) DESC,pin_rank DESC,c.ts DESC,c.jid LIMIT 201 OFFSET ?`, r.Text, r.Text, r.Text, max(r.Offset, 0))
 	if e != nil {
 		return nil, e
 	}
@@ -399,8 +425,9 @@ func (s *session) list(r request) (object, error) {
 		var jid, name, body, kind, draft string
 		var receipt []byte
 		var ts, unread int64
+		var pinRank int64
 		var archived, fav, mine, pinned, muted bool
-		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &kind, &mine, &pinned, &muted, &draft, &receipt); e != nil {
+		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &kind, &mine, &pinned, &pinRank, &muted, &draft, &receipt); e != nil {
 			return nil, e
 		}
 		if len(out) == 200 {
@@ -411,7 +438,7 @@ func (s *session) list(r request) (object, error) {
 		if j.Server == types.DefaultUserServer {
 			fallback = "+" + fallback
 		}
-		out = append(out, object{"draftPreview": draft, "receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "muted": muted, "text": body, "kind": kind, "mine": mine})
+		out = append(out, object{"draftPreview": draft, "receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "pinRank": pinRank, "muted": muted, "text": body, "kind": kind, "mine": mine})
 	}
 	return object{"chats": out}, rows.Err()
 }
@@ -459,7 +486,7 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		,coalesce(p.star,0),CASE WHEN p.reply<>'' AND EXISTS(SELECT 1 FROM changes c WHERE c.jid=orig.jid AND c.id=orig.id)
   THEN substr(orig.body,1,240) ELSE coalesce(p.reply,'') END,
   coalesce(q.target,''),coalesce(orig.mine,0),coalesce(orig.sender,''),coalesce(orig.kind,''),coalesce(qf.hidden,0),
-  EXISTS(SELECT 1 FROM message_peers WHERE jid=m.jid AND id=m.id),
+  coalesce((SELECT peer FROM message_peers WHERE jid=m.jid AND id=m.id),''),
   CASE WHEN m.mine=0 AND m.kind='audio' THEN EXISTS(SELECT 1 FROM incoming_played WHERE jid=m.jid AND id=m.id) ELSE 0 END,
   coalesce((SELECT emoji FROM reactions WHERE jid=m.jid AND id=m.id AND actor='self'),''),` + receiptColumn + `
   FROM messages m LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id
@@ -506,11 +533,12 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 	for rows.Next() {
 		var id, sender, text, kind string
 		var rowID, ts int64
-		var mine, edited, star, hasPeer, played bool
+		var peer string
+		var mine, edited, star, played bool
 		var reply, ownReaction, originID, originAuthor, originKind string
 		var originMine, originHidden bool
 		var media, reactions, receipt []byte
-		if e = rows.Scan(&rowID, &id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &originID, &originMine, &originAuthor, &originKind, &originHidden, &hasPeer, &played, &ownReaction, &receipt); e != nil {
+		if e = rows.Scan(&rowID, &id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &originID, &originMine, &originAuthor, &originKind, &originHidden, &peer, &played, &ownReaction, &receipt); e != nil {
 			return nil, e
 		}
 		if len(out) == limit {
@@ -551,7 +579,7 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 			row["textRev"] = thumbnailRevision([]byte(text))
 		}
 		row["star"] = star
-		row["hasPeer"] = mine || hasPeer || !strings.HasSuffix(r.JID, "@"+types.GroupServer)
+		row["hasPeer"] = mine || peer != "" || !strings.HasSuffix(r.JID, "@"+types.GroupServer)
 		if kind == "contact" || kind == "location" {
 			var c sharedCard
 			if json.Unmarshal(media, &c) == nil && c.valid(kind) {
@@ -577,6 +605,9 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 				row["text"], row["kind"] = privateLabel(private), private
 			} else if m != nil {
 				mediaFields(m, row)
+				if album, ok := row["album"].(string); ok && peer != "" {
+					row["albumSender"] = thumbnailRevision([]byte(album + "\x00" + peer))
+				}
 				row["thumbRev"] = thumbnailRevision(media)
 			} else {
 				if kind != "file" {
@@ -644,12 +675,15 @@ func (s *session) media(ctx context.Context, r request) (object, error) {
 	return object{"bytes": b, "mime": mime}, nil
 }
 
-// Show only calls seen by this linked account. Sample calls and
-// assistant recordings are never mixed into the person's call history.
-func (s *session) recentCalls() (object, error) {
-	rows, err := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,o.started AS started,o.seconds,'outgoing',1 FROM outgoing_calls o JOIN conversations c ON c.jid=o.jid
-    UNION ALL SELECT i.jid,COALESCE(NULLIF(c.name,''),i.name),i.started,i.seconds,i.outcome,c.jid IS NOT NULL
-    FROM incoming_calls i LEFT JOIN conversations c ON c.jid=i.jid ORDER BY started DESC LIMIT 100`)
+func (s *session) recentCalls() (object, error) { return s.callPage(request{}) }
+func (s *session) callPage(r request) (object, error) {
+	rows, err := s.db.QueryContext(s.ctx, `SELECT * FROM (SELECT c.jid,c.name,o.started AS started,o.seconds,'outgoing' AS direction,1,0,'' AS identifier FROM outgoing_calls o JOIN conversations c ON c.jid=o.jid
+ WHERE NOT EXISTS(SELECT 1 FROM synced_calls l WHERE l.jid=o.jid AND l.direction='outgoing' AND l.started BETWEEN o.started-1500 AND o.started+1500)
+ UNION ALL SELECT i.jid,COALESCE(NULLIF(c.name,''),i.name),i.started,i.seconds,i.outcome,c.jid IS NOT NULL,0,''
+ FROM incoming_calls i LEFT JOIN conversations c ON c.jid=i.jid
+ WHERE NOT EXISTS(SELECT 1 FROM synced_calls l WHERE l.jid=i.jid AND l.direction!='outgoing' AND l.started BETWEEN i.started-1500 AND i.started+1500)
+ UNION ALL SELECT l.jid,coalesce(c.name,''),l.started,l.seconds,l.direction,c.jid IS NOT NULL,l.video,l.id
+ FROM synced_calls l LEFT JOIN conversations c ON c.jid=l.jid) WHERE (?1='' OR jid=?1) AND (NOT ?2 OR direction='missed') ORDER BY started DESC,identifier LIMIT 101 OFFSET ?3`, r.JID, r.Flag, max(r.Offset, 0))
 	if err != nil {
 		return nil, err
 	}
@@ -659,12 +693,16 @@ func (s *session) recentCalls() (object, error) {
 		var jid, name string
 		var started, sec int64
 		var outcome string
-		var known bool
-		if err = rows.Scan(&jid, &name, &started, &sec, &outcome, &known); err != nil {
+		var known, video bool
+		var id string
+		if len(recent) == 100 {
+			return object{"calls": recent, "more": true}, nil
+		}
+		if err = rows.Scan(&jid, &name, &started, &sec, &outcome, &known, &video, &id); err != nil {
 			return nil, err
 		}
 		j, _ := types.ParseJID(jid)
-		recent = append(recent, object{"jid": jid, "name": first(name, j.User), "at": started, "seconds": sec, "direction": outcome, "known": known})
+		recent = append(recent, object{"jid": jid, "name": first(name, j.User), "at": started, "seconds": sec, "direction": outcome, "known": known, "video": video})
 	}
 	return object{"calls": recent}, rows.Err()
 }

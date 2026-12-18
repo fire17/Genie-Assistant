@@ -1,5 +1,4 @@
-// The linked log is the latest 100 attempts seen by Genie, never the demo
-// or a claim to be the phone's complete WhatsApp history. Keep it in view only.
+// Page linked history without mixing in demo calls.
 let callFilter='all';
 lineArt.waDeclined='M5 8l7 7 7-7M5 15V8h7M16 15l5 5m0-5-5 5';
 async function callsPanel(){
@@ -38,6 +37,7 @@ async function callsPanel(){
  function status(e){
   const line=node('small','logStatus '+e.direction);
   line.append(iconEl(icon(e.direction)),node('span','',description(e)));
+  if(e.video)line.append(iconEl('previewVideo'));
   if(e.seconds>0)line.append(node('bdi','',duration(e.seconds)));
   return line
  }
@@ -114,27 +114,51 @@ async function callsPanel(){
  }
  list.setAttribute('aria-busy','true');
  list.append(node('p','logEmpty',l('יומן השיחות נטען…','Loading calls…')));
- const [log,initial]=await Promise.all([ask('calls'),peer||callFilter==='missed'?null:ask('list',{offset:0,text:''})]);
+ const scope=peer&&/@(s\.whatsapp\.net|lid|g\.us)$/.test(peer)?{jid:peer}:{};
+ const [log,initial]=await Promise.all([ask('calls',scope),peer||callFilter==='missed'?null:ask('list',{offset:0,text:''})]);
  if(!valid())return;
  list.setAttribute('aria-busy','false');list.replaceChildren();
  if(log.error||!Array.isArray(log.calls)){retry(list);return}
- const calls=log.calls.filter(e=>e?.jid&&Number.isFinite(e.at)).map(e=>({...e,
+ const normalize=rows=>rows.filter(e=>e?.jid&&Number.isFinite(e.at)).map(e=>({...e,
   direction:['incoming','declined','missed'].includes(e.direction)?e.direction:'outgoing',
   seconds:Number.isFinite(e.seconds)&&e.seconds>0?Math.floor(e.seconds):0
  })).sort((a,b)=>b.at-a.at);
- if(peer){showDetail(calls.filter(e=>e.jid===peer));return}
- const filters=node('div','filters callFilters logFilters'),missed=calls.filter(c=>c.direction==='missed');
+ const calls=normalize(log.calls);
+ let more=!!log.more,offset=log.calls.length;
+ function loadOlder(){
+  if(!more)return;
+  const b=button(l('שיחות קודמות','Earlier calls'),async()=>{
+   b.disabled=true;
+   const next=await ask('calls',{...scope,offset});
+   if(!valid()||!b.isConnected)return;
+   if(!Array.isArray(next.calls)||next.error){
+    b.disabled=false;b.textContent=l('ניסיון נוסף','Try again');return
+   }
+   const top=list.scrollTop;
+   more=!!next.more&&next.calls.length>0;offset+=next.calls.length;
+   calls.push(...normalize(next.calls));
+   if(peer)details();else render();
+   list.scrollTop=top
+  },'waLoad');
+  list.append(b)
+ }
+ function details(){
+  list.replaceChildren();showDetail(calls.filter(e=>e.jid===peer));loadOlder()
+ }
+ if(peer){details();return}
+ const filters=node('div','filters callFilters logFilters');
  filters.setAttribute('role','group');filters.setAttribute('aria-label',l('סינון שיחות','Filter calls'));
  const directory=node('div','logDirectory');
  directory.append(sectionTitle(l('שיחה חדשה ב־WhatsApp','New WhatsApp call')));
  let requested=false;
  function render(){
-  const offset=scrollPlaces.calls||0;
+  const offset=scrollPlaces.calls||0,missed=calls.filter(c=>c.direction==='missed');
+  filters.querySelector('[data-log-filter=missed]').textContent=l('לא נענו','Missed')+(missed.length?' · '+missed.length+(more?'+':''):'');
   list.replaceChildren();
   for(const b of filters.children)b.setAttribute('aria-pressed',b.dataset.logFilter===callFilter);
   if(callFilter!=='contacts'){
    const entries=callFilter==='missed'?missed:calls;
-   list.append(sectionTitle(l('שיחות אחרונות דרך ג׳יני','Recent calls through Genie')));
+   list.append(sectionTitle(l('שיחות WhatsApp','WhatsApp calls')));
    if(!entries.length)list.append(node('p','logEmpty',callFilter==='missed'?l('אין שיחות שלא נענו','No missed calls'):l('עדיין אין שיחות','No recent calls')));
    const groups=new Map();
    for(const e of entries){
@@ -143,7 +167,7 @@ async function callsPanel(){
     groups.get(key).push(e)
    }
    for(const group of groups.values())list.append(row(group[0],group));
-   if(calls.length===100)list.append(node('small','logScope',l('מתוך 100 השיחות האחרונות','From the latest 100 calls')))
+   loadOlder()
   }
   if(callFilter!=='missed'){
    list.append(directory);
@@ -155,7 +179,7 @@ async function callsPanel(){
   }
   list.scrollTop=offset
  }
- for(const [key,label] of [['all',l('הכול','All')],['missed',l('לא נענו','Missed')+(missed.length?' · '+missed.length:'')],['contacts',l('אנשי קשר','Contacts')]]){
+ for(const [key,label] of [['all',l('הכול','All')],['missed',l('לא נענו','Missed')],['contacts',l('אנשי קשר','Contacts')]]){
   const b=button(label,()=>{
    if(!valid()||callFilter===key)return;
    callFilter=key;scrollPlaces.calls=0;render()

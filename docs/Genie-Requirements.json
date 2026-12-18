@@ -319,26 +319,26 @@
             {
               "id": "R339",
               "request": "Load small contact portraits first, then progressively cache sharper images and crossfade without changing the crop.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 95,
+              "quality": "test",
               "priority": 1,
-              "note": "Limit network, memory and disk use. Keep privacy invalidation."
+              "note": "Miniature then detail with a 780 ms fade and 4 MiB bounded detail storage. Restore and expiry tested offline."
             },
             {
               "id": "R342",
               "request": "Prefer signed automatic over-the-air UI updates without an APK prompt on compatible hosts.",
-              "progress": 80,
+              "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "Verify the UI-only release against the previous native host. Android bridge and transport changes still require a package."
+              "note": "Published signed UI 140 for compatible 139 hosts. Native changes require package installation. Device activation still to confirm."
             },
             {
               "id": "R343",
               "request": "Restore Genie Chat after a native upgrade only if it was in the foreground.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 85,
+              "quality": "test",
               "priority": 1,
-              "note": "Respect Android background activity restrictions. Do not launch over other apps."
+              "note": "Single-use foreground ticket and brief return notification if launch is blocked. Test on a subsequent self-update."
             }
           ]
         },
@@ -413,26 +413,26 @@
             {
               "id": "R333",
               "request": "Render sent-together photos and videos as one album. Support horizontal or stacked pairs, four orientations for three, a four-cell grid and an overflow count with access to every item.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 90,
+              "quality": "test",
               "priority": 1,
-              "note": "Preserve sender boundaries and individual playback and download controls."
+              "note": "Packaged geometry covers eight layouts and expansion. Group only adjacent captionless media with a known parent. Older missing IDs need replay."
             },
             {
               "id": "R334",
               "request": "Select or swipe a message across its full row. Show six quick reactions, eight more on scroll and a fixed circular plus button.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 100,
+              "quality": "good",
               "priority": 1,
-              "note": "Include the margins in both directions and verify normal vertical scrolling."
+              "note": "Touch and Android panel tests cover both directions and the expanded rail. Album tiles have independent hit regions."
             },
             {
               "id": "R335",
               "request": "Open a reaction drawer with search, categories, default and frequent emoji and editable saved defaults.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 90,
+              "quality": "test",
               "priority": 1,
-              "note": "Editing defaults must not send a reaction."
+              "note": "Saved defaults, reset and reaction dispatch tested. Frequent section currently combines recent and favorite choices."
             }
           ]
         },
@@ -1616,42 +1616,42 @@
             {
               "id": "R336",
               "request": "Restore pinned chat order on first sync and subsequent launches.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 90,
+              "quality": "test",
               "priority": 1,
-              "note": "Check history import before any live pin event."
+              "note": "History ranks and reconnect patches tested offline. Compare initial order on a physical account."
             },
             {
               "id": "R337",
               "request": "Load all available WhatsApp call history and show older calls.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 90,
+              "quality": "test",
               "priority": 1,
-              "note": "Account for the history actually supplied by the linked device."
+              "note": "Pagination tested over 101 records. History is limited to records delivered to the linked client."
             },
             {
               "id": "R338",
               "request": "Restore available WhatsApp updates and refresh their content after reconnecting.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 85,
+              "quality": "test",
               "priority": 1,
-              "note": "Check expiry, storage and initial sync."
+              "note": "Status persistence, expiry and revocation tested. Live account coverage remains to verify."
             },
             {
               "id": "R340",
               "request": "Support rich message notifications, style choices, custom sounds, buttons and inline replies.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 75,
+              "quality": "test",
               "priority": 1,
-              "note": "Validate actions against the intended account and conversation."
+              "note": "WhatsApp channel sounds, private counts, previews, reply and read actions implemented. Other providers and device checks remain."
             },
             {
               "id": "R341",
               "request": "Provide rich incoming and ongoing call notifications with call actions and custom sounds.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 70,
+              "quality": "test",
               "priority": 1,
-              "note": "Respect Android notification permissions and channel preferences."
+              "note": "Incoming Android call style and channel settings added. Confirm ongoing controls on a phone."
             }
           ]
         }

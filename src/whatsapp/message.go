@@ -13,6 +13,7 @@ import (
 const unavailable = "Message unavailable"
 
 type envelope struct {
+	album   *e2e.MessageAssociation
 	msg     *e2e.Message
 	private string
 	edit    *e2e.ProtocolMessage
@@ -26,6 +27,9 @@ func unwrap(m *e2e.Message) envelope {
 	var e envelope
 	task := false
 	for depth := 0; m != nil && depth < 12; depth++ {
+		if a := mediaAlbum(m); a != nil {
+			e.album = a
+		}
 		task = task || m.BotTaskMessage != nil
 		if task && (m.GetMessageContextInfo().GetLimitSharing().GetSharingLimited() || m.GetMessageContextInfo().GetLimitSharingV2().GetSharingLimited()) {
 			return envelope{private: "masked"}
