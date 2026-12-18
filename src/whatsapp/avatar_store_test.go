@@ -166,6 +166,20 @@ func TestAvatarPersistentLimits(t *testing.T) {
 	}
 }
 
+func TestAvatarRetryClockResolution(t *testing.T) {
+	for left, want := range map[time.Duration]int{
+		time.Nanosecond:               1,
+		avatarRetry:                   12,
+		avatarRetry - time.Nanosecond: 12,
+		avatarRetry + time.Nanosecond: 13,
+		avatarRetention:               600,
+	} {
+		if got := avatarSeconds(left); got != want {
+			t.Fatalf("%v remaining = %d seconds, want %d", left, got, want)
+		}
+	}
+}
+
 func TestAvatarUpgradeAndRefresh(t *testing.T) {
 	e, s := local(t)
 	owner := types.NewJID("100", types.DefaultUserServer)

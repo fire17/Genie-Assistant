@@ -592,9 +592,9 @@
             {
               "id": "R203",
               "request": "Show saved profile photos in their correct rows on the first inbox frame after launch or an APK update, even before reconnecting. Keep private storage bounded and respect revocations.",
-              "progress": 93,
+              "progress": 95,
               "quality": "test",
-              "note": "A ten-minute expiry made photos disappear after updates. Existing previews now stay in the private account cache for up to seven days with a ten-minute refresh interval, limited to 128 photos or 2 MiB. The first page carries up to 32 actual hits. Offline migration, privacy revocation, blocking and targeted updates passed. Previously deleted images need a fresh download. Check a real upgrade on hardware.",
+              "note": "Previously expired after ten minutes. Retain authorized thumbnails up to seven days in private storage, with a ten-minute freshness window and 128-photo / 2 MiB cap. A synthetic 200-row inbox showed all first 12 portraits in their correct bounds before reconnect and preserved identity on reverse sort. A local photo outside the initial 32 appeared while all three network slots were blocked. Tested old data, clock boundaries, races, account isolation and revocation. Previously purged images need one download. Verify an upgrade on hardware.",
               "priority": 0
             },
             {

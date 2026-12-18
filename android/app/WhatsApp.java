@@ -797,11 +797,14 @@ final class WhatsApp {
         String op=r.optString("op");
         if("dial".equals(op)||"dialGroup".equals(op)||"answer".equals(op))dialing=true;
         String watchedClip=clipOwner;
-        ExecutorService executor="avatar".equals(op)?portraits:"preview".equals(op)?thumbnails:tasks;
+        // Cache-only reads never fetch, even if all three download workers
+        // are occupied. The renderer submits at most one such read at once.
+        boolean fetchPortrait="avatar".equals(op)&&!"cached".equals(r.optString("phase"));
+        ExecutorService executor=fetchPortrait?portraits:"preview".equals(op)?thumbnails:tasks;
         executor.execute(()->{
             String rawResult="preview".equals(op)?preview(r):invoke(r.toString());
             String result="state".equals(op)?ChatNotifications.decorate(host,rawResult):rawResult;
-            if(executor!=tasks||"media".equals(op)||"list".equals(op)){
+            if(executor!=tasks||"media".equals(op)||"list".equals(op)||"avatar".equals(op)){
                 String callback="window.waReply?.("+id+","+JSONObject.quote(result)+")";
                 host.runOnUiThread(()->{if(!destroyed)web.evaluateJavascript(callback,null);});
                 return;

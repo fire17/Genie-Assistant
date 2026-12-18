@@ -16173,19 +16173,25 @@ async function selectGroupCall(t){
     }
     continue
    }
-   if(lane.busy>=lane.limit||entry.retryAt>Date.now())continue;
+   if(entry.retryAt>Date.now())continue;
    // Look beyond the bounded first page without waiting on the socket.
    // A local miss never counts as an authoritative negative result.
    const offline=op==='avatar'&&glass.dataset.wa!=='online';
    const local=op==='avatar'&&!entry.probed&&!cached?.src&&(offline||hasAvatars);
-   if(offline&&!local)continue;
-   if(local)entry.probed=true;
-   else for(const target of entry.targets)visibleImages.unobserve(target);
-   entry.busy=true;lane.busy++;
+   // One independent local read can pass three slow downloads, even
+   // while scrolling. No new worker or per-row timer is needed.
+   if(local?lane.reading:offline||lane.busy>=lane.limit)continue;
+   if(local){entry.probed=true;lane.reading=true}
+   else{
+    lane.busy++;
+    for(const target of entry.targets)visibleImages.unobserve(target)
+   }
+   entry.busy=true;
    ask(op,local?{...entry.params,phase:'cached'}:entry.params).then(r=>op==='preview'&&r.canFrame&&!document.hidden&&entry.targets.size&&!entry.revoked&&lane===lanes[op]?framePreview(r,entry.params):r)
     .catch(()=>({error:'decode'})).then(r=>{
     if(lane!==lanes[op])return;
-    lane.busy--;entry.busy=false;
+    if(local)lane.reading=false;else lane.busy--;
+    entry.busy=false;
     if(entry.revoked||lane.queue.get(key)!==entry){pump(op);return}
     const src=/^image\/(jpeg|png|webp)$/.test(r.mime)&&r.bytes?.length<(r.source==='sticker'?700000:400000)?'data:'+r.mime+';base64,'+r.bytes:'';
     if(local){

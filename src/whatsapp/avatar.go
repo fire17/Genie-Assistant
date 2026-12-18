@@ -378,6 +378,12 @@ func (a *avatarCache) run(ctx context.Context, start time.Time, fn func() ([]byt
 	return fn()
 }
 
+// Round partial seconds up, but preserve an exact retry deadline even
+// when two consecutive clock reads return the same tick.
+func avatarSeconds(left time.Duration) int {
+	return int((min(left, avatarTTL) + time.Second - 1) / time.Second)
+}
+
 func (a *avatarCache) result(ctx context.Context, j types.JID, entry *avatarEntry) object {
 	now := time.Now()
 	if ctx.Err() != nil || a.blocked[j] || a.entries[j] != entry || !now.Before(entry.expires()) || entry.until.After(now.Add(avatarTTL)) {
@@ -395,7 +401,7 @@ func (a *avatarCache) result(ctx context.Context, j types.JID, entry *avatarEntr
 			until = entry.retry
 		}
 	}
-	out["ttl"] = min(int(avatarTTL/time.Second), 1+int(until.Sub(now)/time.Second))
+	out["ttl"] = avatarSeconds(until.Sub(now))
 	if len(entry.image) > 0 {
 		out["mime"], out["bytes"] = "image/jpeg", entry.image
 	}

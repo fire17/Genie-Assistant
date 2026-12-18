@@ -17,6 +17,36 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,12,12);
     return {mime:'image/jpeg',bytes:canvas.toDataURL('image/jpeg').split(',')[1],ttl:100}
    };
+   if(location.search==='?long'){
+    const photos=Array.from({length:33},(_,i)=>photo('hsl('+i*10+' 100% 50%)'));
+    const rows=Array.from({length:200},(_,i)=>({name:'Test '+i,jid:i+'@example',at:at-i*1000,text:'Hi'}));
+    window.transfers=0;
+    window.GenieWhatsApp={request(id,raw){
+     const r=JSON.parse(raw),send=v=>waReply(id,JSON.stringify(v));
+     if(r.op==='state')return send({linked:true,phase:'online',avatarRev:1,rev:window.reverse?2:1});
+     if(r.op==='list'&&r.phase==='cached'){
+      window.boot=()=>{
+       send({hasAvatars:true,chats:rows.map((row,i)=>i<32?{...row,avatar:{...photos[i],stale:true}}:row)});
+       requestAnimationFrame(function frame(){
+        if(!document.querySelector('#stage.in-chat'))return requestAnimationFrame(frame);
+        window.nodes=[...document.querySelectorAll('#chatRows .contact')].slice(0,12).map(row=>row.querySelector('img'));
+        window.decoded=nodes.filter((img,i)=>{
+         if(!img?.complete||!img.naturalWidth||!img.src.endsWith(photos[i].bytes))return false;
+         const a=img.getBoundingClientRect(),b=img.closest('.face').getBoundingClientRect();
+         return a.width>0&&['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<1)
+        }).length
+       })
+      };return
+     }
+     if(r.op==='list')return send({chats:rows.map((row,i)=>({...row,at:at+i*1000,text:'Updated'}))});
+     if(r.op==='avatar'){
+      if(r.phase==='cached')return send(r.jid==='32@example'?photos[32]:{error:'miss'});
+      window.transfers++;return // deliberately hold every network download
+     }
+     send({})
+    }};
+    return
+   }
    const old=photo('red'),fresh=photo('blue'),other=photo('green');
    const chats=['Ada','Bob','Cal','Dan'].map((name,i)=>({name,jid:name+'@example',at:at-i*1000,text:'Hi'}));
    window.state={phase:'connecting',linked:true,rev:1,avatarRev:1};
@@ -79,6 +109,18 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.evaluate(()=>waiting[1].release());
   await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   assert.equal(await p.locator('#chatRows .waPortrait').count(),0);
+  await p.goto('https://appassets.androidplatform.net/index.html?long');
+  await p.waitForFunction(()=>window.boot);
+  await p.evaluate(()=>{deviceInsets(390,900,32,24,0);boot()});
+  await p.waitForFunction(()=>window.decoded!=null&&transfers===3);
+  assert.equal(await p.evaluate(()=>decoded),12);
+  assert.equal(await p.locator('#chatRows .contact').count(),200);
+  await p.locator('#chatRows .contact').nth(32).evaluate(el=>el.scrollIntoView({block:'center'}));
+  await p.locator('#chatRows .contact').nth(32).locator('.face img').waitFor();
+  assert.equal(await p.evaluate(()=>transfers),3,'local reads should bypass busy downloads');
+  await p.evaluate(()=>{window.reverse=true;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.waitForFunction(()=>document.querySelector('#chatRows .contact').textContent.includes('Test 199'));
+  assert(await p.evaluate(()=>nodes.every((img,i)=>img.isConnected&&img.closest('.contact').dataset.contact==='wa-'+i+'@example')));
   assert.deepEqual(errors,[]);
   console.log('First-frame photos, offline cache, refresh, scoped changes, skipped revisions and late replies passed');
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
