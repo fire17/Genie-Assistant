@@ -1208,10 +1208,10 @@
             {
               "id": "R278",
               "request": "Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.",
-              "progress": 83,
+              "progress": 86,
               "quality": "test",
               "priority": 1,
-              "note": "Android 122 starts with the Google account picker. Read-only by default with optional replies, refresh and local disconnect. Synthetic mailbox and packaged UI tests passed. Signed app identifiers are documented. Google Cloud registration, live authorization and delivery still need verification."
+              "note": "Build 122 opens the Google account picker and requests read-only access first. Optional reviewed replies, refresh and disconnect are available. A dedicated Genie Chat Cloud project is active with the Gmail API enabled. The Android signing certificate was verified. Google consent setup, client registration and a live test are still required. Synthetic mailbox and packaged UI checks passed."
             },
             {
               "id": "R279",
