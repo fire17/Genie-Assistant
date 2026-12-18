@@ -599,7 +599,7 @@ window.waChat=(()=>{
       const index=t.posts.findIndex(m=>m.id===p.id),previous=t.posts[index];
       if(previous.kind===p.kind&&previous.text===p.text&&previous.edited===p.edited&&previous.caption===p.caption&&
          previous.reply===p.reply&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
-         JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
+         JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
       t.posts[index]=p;
       if(p.kind==='deleted'&&viewerKey===p.id)viewer.hidden=true;
@@ -938,6 +938,7 @@ window.waChat=(()=>{
   }
   contacts(results[1],0)
  }
+ POLL_SURFACE
  CONTACTS_SURFACE
  STICKER_SHELF
  FIND_SURFACE
@@ -966,7 +967,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+ return {start,back,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
    if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});

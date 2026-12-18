@@ -29,7 +29,7 @@ const schema = settingSchema + incomingSchema + receiptSchema + "CREATE TABLE IF
 	"CREATE TABLE IF NOT EXISTS message_peers(jid TEXT,id TEXT,peer TEXT,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS chat_flags(jid TEXT PRIMARY KEY,pinned INTEGER DEFAULT 0,muted INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS post_flags(jid TEXT,id TEXT,star INTEGER DEFAULT 0,hidden INTEGER DEFAULT 0,reply TEXT DEFAULT '',PRIMARY KEY(jid,id));" +
-	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);" + alertsSchema + stickerSchema
+	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);" + alertsSchema + stickerSchema + pollSchema
 
 // Old builds checked wrapper flags but could miss restrictions set directly
 // on a media item. Scrub positively identified private content once, before
@@ -208,12 +208,19 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 			s.revoke(jid, p.GetKey().GetID(), i.Timestamp.Unix())
 			return
 		}
+		if env.msg.GetPollUpdateMessage() != nil {
+			s.incomingBallot(j, m, env.msg)
+			return
+		}
 		if s.processReaction(j, m, env.msg) {
 			return
 		}
 	}
 	text, kind := content(env.msg)
 	var raw []byte
+	if env.private == "" && text != "" {
+		raw = pollPayload(env.msg)
+	}
 	switch {
 	case env.private != "":
 		text, kind = privateLabel(env.private), env.private
@@ -223,6 +230,8 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 			s.db.ExecContext(s.ctx, "DELETE FROM messages WHERE jid=? AND id=? AND kind='unavailable'", jid, id)
 		}
 		return
+	case raw != nil:
+		kind = "poll"
 	case kind == "photo" || kind == "audio" || kind == "video" || kind == "sticker" || kind == "file":
 		if proto.Size(env.msg) <= maxEnvelope {
 			raw, _ = proto.Marshal(env.msg)
@@ -297,9 +306,9 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 			}
 		}
 		if _, e = tx.Exec(`UPDATE messages SET body=?,kind=?,media=? WHERE jid=? AND id=? AND
-       ((kind='unavailable' OR (kind=? AND ?))
+       ((kind='unavailable' OR (kind='text' AND ?='poll') OR (kind=? AND ?))
         AND NOT EXISTS(SELECT 1 FROM changes WHERE jid=messages.jid AND id=messages.id)
-        OR (? IN ('once','ephemeral','masked') AND kind!='deleted'))`, text, kind, raw, jid, id, kind, len(raw) > 0, kind); e != nil {
+        OR (? IN ('once','ephemeral','masked') AND kind!='deleted'))`, text, kind, raw, jid, id, kind, kind, len(raw) > 0, kind); e != nil {
 			return e
 		}
 	}
@@ -383,6 +392,8 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 			return nil, e
 		}
 		if len(out) == 80 {
+			rows.Close()
+			s.pollResults(r.JID, out)
 			return object{"messages": out, "more": true}, nil
 		}
 		row := object{"id": id, "at": ts * 1000, "text": text, "sender": sender, "mine": mine, "kind": kind}
@@ -391,6 +402,12 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		}
 		row["star"] = star
 		row["hasPeer"] = mine || hasPeer || !strings.HasSuffix(r.JID, "@"+types.GroupServer)
+		if kind == "poll" {
+			var p pollCard
+			if json.Unmarshal(media, &p) == nil && p.valid() {
+				row["poll"] = &p
+			}
+		}
 		if kind == "unavailable" {
 			row["reason"] = "missing_history"
 			if text != unavailable {
@@ -426,6 +443,8 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		}
 		out = append(out, row)
 	}
+	rows.Close()
+	s.pollResults(r.JID, out)
 	return object{"messages": out}, rows.Err()
 }
 func (s *session) media(ctx context.Context, r request) (object, error) {

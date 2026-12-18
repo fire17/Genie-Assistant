@@ -52,7 +52,7 @@ final class WhatsApp {
     private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","sendSticker","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","sendSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::noteBytes,this::reply,()->visible&&!destroyed);
@@ -133,6 +133,27 @@ final class WhatsApp {
                             try{r.put("phase","confirmed");}catch(Exception invalid){error(id);return;}
                             if(answer)approveAudio(id,r);
                             else run(id,r);
+                        }).show();
+                    return;
+                }
+                if("createPoll".equals(op)||"votePoll".equals(op)){
+                    org.json.JSONArray options=r.optJSONArray("options");
+                    if(prompting||options==null||options.length()>12){error(id);return;}
+                    boolean create="createPoll".equals(op);
+                    StringBuilder detail=new StringBuilder(r.optString("jid")).append("\n").append(r.optString("name"))
+                        .append("\n\n").append(r.optString("text"));
+                    for(int i=0;i<options.length();i++)detail.append("\n• ").append(options.optString(i));
+                    if(create)detail.append(r.optBoolean("flag")?"\nMultiple answers":"\nSingle answer");
+                    prompting=true;
+                    new AlertDialog.Builder(host).setTitle(create?"Send WhatsApp poll?":options.length()==0?"Withdraw vote?":"Submit WhatsApp vote?")
+                        .setMessage(detail.toString())
+                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
+                        .setOnCancelListener(d->{prompting=false;error(id);})
+                        .setPositiveButton(create?"Send":"Confirm",(d,w)->{
+                            prompting=false;
+                            if(!visible||destroyed){error(id);return;}
+                            try{r.put("phase","confirmed");}catch(Exception invalid){error(id);return;}
+                            run(id,r);
                         }).show();
                     return;
                 }

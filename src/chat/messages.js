@@ -1,6 +1,7 @@
 // Message data and attachments never go through the voice connection.
 const photos=PHOTO_SOURCES;
 const lineArt={
+ poll:'M4 5v14h17M8 14v-4m5 4V5m5 9v-2',
  waPhone:'M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-1.9 1.9a15 15 0 0 1-7-7L9 8Z',
  clip:'M21 11 12 20a6 6 0 0 1-8.5-8.5L13 2a4 4 0 0 1 5.7 5.7l-9.6 9.6a2 2 0 0 1-2.8-2.8l8.3-8.3',
  snap:'M5 6h2l2-3h6l2 3h2q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V9q0-3 3-3ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
@@ -292,7 +293,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['settings','הגדרות ג׳יני',()=>runQuick({kind:'settings'})],
  ['phone','חזרה למסך הבית',closeMessages]]);
 by('roomMore').onclick=()=>popMenu(by('roomMore'),[
- ...(active?.wa?[['search','חיפוש בשיחה',()=>window.waChat.findLibrary(active)],['photo','מדיה וקבצים',()=>window.waChat.findLibrary(active,'media')]]:[]),
+ ...(active?.wa?[['poll',stage.dir==='ltr'?'New poll':'סקר חדש',()=>window.waChat.createPoll(active)],['search','חיפוש בשיחה',()=>window.waChat.findLibrary(active)],['photo','מדיה וקבצים',()=>window.waChat.findLibrary(active,'media')]]:[]),
  ['agents','כתיבה קולית חכמה',()=>startDictation(active,'',true)],
  ['bubble','סימון כלא נקרא',()=>{active.unread=1;window.waChat.change(active,'seen',true);leaveRoom()}],
  ['archive',(active.archived?'הוצאה מהארכיון':'העברה לארכיון')+(active.wa?' ב־WhatsApp':''),async()=>{
@@ -361,6 +362,7 @@ function addPost(post,target=stream,replacing=false){
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
   if(count)caption.classList.add('onlyEmoji'+count);
   bubble.append(caption)}
+ if(post.wa&&post.poll)window.waChat.renderPoll(post,bubble);
  if(post.wishId||(active?.agent&&post.mine&&post.local&&post.text)){
   const link=btn(null,'wishLink',e=>{
    e.stopPropagation();

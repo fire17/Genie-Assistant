@@ -864,10 +864,10 @@
             {
               "id": "R237",
               "request": "Create, vote on, revise and withdraw votes in WhatsApp polls.",
-              "progress": 10,
+              "progress": 81,
               "quality": "test",
               "priority": 1,
-              "note": "The linked client has poll support. Building shared cards, confirmation and vote history."
+              "note": "Single and multiple choice polls support host approval, vote changes and withdrawals. Local results use the latest synced vote from each participant. Some histories may lack older ballots. Real account delivery is unverified."
             },
             {
               "id": "R238",
