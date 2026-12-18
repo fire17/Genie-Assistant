@@ -51,8 +51,20 @@ def dependency(item, directory, download=False):
     path = next((p for p in candidates if p.is_file()), None)
     if not path and download:
         path = directory / name
-        with urllib.request.urlopen("https://repo.maven.apache.org/maven2/" + artifact, timeout=15) as jar:
-            path.write_bytes(jar.read(2_100_000))
+        # Shared CI runner IPs sometimes receive HTTP 429 from one mirror.
+        # Verify the pinned bytes before placing anything on the classpath.
+        for origin in ("https://maven-central.storage-download.googleapis.com/maven2/",
+                       "https://repo.maven.apache.org/maven2/", "https://repo1.maven.org/maven2/"):
+            try:
+                with urllib.request.urlopen(origin + artifact, timeout=15) as jar:
+                    data = jar.read(2_100_000)
+            except OSError:
+                continue
+            if hashlib.sha256(data).hexdigest() == digest:
+                path.write_bytes(data)
+                break
+        else:
+            raise RuntimeError(f"Cannot fetch verified {name} from any Maven mirror")
     if not path or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
         raise RuntimeError(f"Missing or mismatched {artifact}")
     return str(path)
