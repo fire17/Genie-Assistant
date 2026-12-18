@@ -11,6 +11,9 @@ import java.util.List;
  * Backgrounds fill the display. Only interactive content avoids bars and IME. */
 final class DeviceViewport {
     private final WebView web;
+    private final NativePanels panels;
+    private boolean inFlight;
+    private String pending;
     private Insets safe=Insets.NONE;
     private int keyboard, displayWidth, displayHeight, anchor=-1;
     private boolean ready, cropped;
@@ -61,8 +64,8 @@ final class DeviceViewport {
         window.setStatusBarContrastEnforced(false);
     }
 
-    DeviceViewport(WebView web){
-        this.web=web;
+    DeviceViewport(WebView web,NativePanels panels){
+        this.web=web;this.panels=panels;
         if(Build.VERSION.SDK_INT>=30)animateInsets();
         else web.setOnApplyWindowInsetsListener((v,in)->{
             if(!cropped){
@@ -80,35 +83,37 @@ final class DeviceViewport {
             int moving;
             Animation(){super(DISPATCH_MODE_STOP);}
             @Override public void onPrepare(WindowInsetsAnimation a){
-                if((a.getTypeMask()&WindowInsets.Type.ime())!=0)moving++;
+                if((a.getTypeMask()&WindowInsets.Type.ime())!=0&&moving++==0&&ready&&!cropped)
+                    panels.beginIme(keyboard,safe.bottom);
             }
             @Override public WindowInsets onProgress(WindowInsets in,List<WindowInsetsAnimation> running){
-                apply(in);
+                apply(in,moving>0);
                 return in;
             }
             @Override public void onEnd(WindowInsetsAnimation a){
                 if((a.getTypeMask()&WindowInsets.Type.ime())!=0&&moving>0&&--moving==0){
+                    panels.finishIme();
+                    pending=null;
+                    WindowInsets end=web.getRootWindowInsets();
+                    if(end!=null)apply(end,false);
+                    else publish();
                     web.requestApplyInsets();
-                    // The WebView can stop producing frames once the IME
-                    // covers its native editor. Flush the final geometry.
-                    web.postOnAnimation(()->{
-                        if(ready)web.evaluateJavascript("window.panelClient?.travel()",null);
-                    });
+                    if(ready)web.evaluateJavascript("window.panelClient?.travel()",null);
                 }
             }
         }
         Animation animation=new Animation();
         web.setWindowInsetsAnimationCallback(animation);
         web.setOnApplyWindowInsetsListener((v,in)->{
-            if(animation.moving==0)apply(in);
+            if(animation.moving==0)apply(in,false);
             return WindowInsets.CONSUMED;
         });
     }
-    private void apply(WindowInsets in){
+    private void apply(WindowInsets in,boolean moving){
         if(cropped)return;
         safe=in.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
         keyboard=in.getInsets(WindowInsets.Type.ime()).bottom;
-        publish();
+        publish(moving&&ready&&panels.moveIme(keyboard,safe.bottom));
     }
     void display(DisplayFrame frame,int anchor,boolean cropped){
         displayWidth=frame.width;displayHeight=frame.height;this.anchor=anchor;
@@ -118,14 +123,29 @@ final class DeviceViewport {
         publish();
     }
     void ready(){ready=true;last="";publish();web.requestApplyInsets();}
-    void stop(){ready=false;}
-    private void publish(){
+    void stop(){ready=false;pending=null;panels.finishIme();}
+    private void publish(){publish(false);}
+    private void publish(boolean tracking){
         if(!ready)return;
         int width=displayWidth>0?displayWidth:web.getWidth(),height=displayHeight>0?displayHeight:web.getHeight();
         if(width<=0||height<=0)return;
-        String data=width+","+height+","+safe.top+","+safe.bottom+","+keyboard+","+safe.left+","+safe.right+","+anchor;
+        String data=width+","+height+","+safe.top+","+safe.bottom+","+keyboard+","+safe.left+","+safe.right+","+anchor+","+tracking;
         if(data.equals(last))return;
         last=data;
-        web.evaluateJavascript("window.deviceInsets("+data+")",null);
+        if(!tracking){
+            pending=null;
+            web.evaluateJavascript("window.deviceInsets("+data+")",null);
+        }else if(inFlight)pending=data;
+        else movingFrame(data);
+    }
+    // When Chromium is occupied, retain only the newest intermediate
+    // frame. The exact settled geometry always bypasses the queue.
+    private void movingFrame(String data){
+        inFlight=true;
+        web.evaluateJavascript("window.deviceInsets("+data+")",result->{
+            inFlight=false;
+            String next=pending;pending=null;
+            if(next!=null&&ready)movingFrame(next);
+        });
     }
 }

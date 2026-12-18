@@ -146,6 +146,9 @@ function geniePanels(host){
   return [+raw[1],colors,stops.map((v,i)=>v??i/(colors.length-1))]
  }
  function publish(){
+  // Android owns the moving layers. Publish changed data once the exact
+  // final viewport arrives, while navigation can still release immediately.
+  if(stage.imeSliding&&glass.classList.contains('thread'))return;
   const next=new Map(),nodes=new Map(),layers=[],scale=390/innerWidth;
   let measured=null;
   const frame=el=>el.getBoundingClientRect();

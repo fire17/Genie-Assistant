@@ -37,6 +37,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'preview':v.status='missing';break;
      case 'media':v={mime:'image/png',bytes:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='};break
     }
+    if(r.op==='thread'&&r.before){window.finishPage=()=>waReply(id,JSON.stringify(v));return}
     setTimeout(()=>waReply(id,JSON.stringify(v)),8)
    }}
   });
@@ -52,10 +53,14 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#chatRows .contact').first().tap();
   const load=p.locator('#history .waLoad');
   await load.scrollIntoViewIfNeeded();
+  await p.waitForFunction(()=>!!window.finishPage);
   await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
-  assert.equal(await p.locator('#waScrollDate').isVisible(),false,'load history remains tappable');
-  await load.click();
+  assert.equal(await p.locator('#waScrollDate').isVisible(),false,'date yields to the local history control');
+  assert(await load.isDisabled(),'automatic local read cannot overlap a tap');
+  await p.evaluate(()=>window.finishPage());
   await row(3).waitFor();
+  assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='thread'&&r.before).length),1);
+  assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='earlier').length),0);
   await p.locator('#draft').fill(text);
   await row(35).evaluate(el=>el.scrollIntoView({block:'center'}));
   const top=()=>row(35).evaluate(el=>el.getBoundingClientRect().top-el.closest('#history').getBoundingClientRect().top);

@@ -1,7 +1,7 @@
 // Measure in the phone's own coordinate space. The visual viewport may pan as well as shrink.
 const composer=by('composeArea'),chatInfo=by('chatInfo');
 function syncThread(){
- if(!active||!glass.classList.contains('thread')||tab!=='chat')return;
+ if(stage.imeSliding||!active||!glass.classList.contains('thread')||tab!=='chat')return;
  const v=window.visualViewport,rect=stage.getBoundingClientRect();
  const device=stage.deviceLayout;
  const scale=device?parseFloat(stage.style.getPropertyValue("--ratio")):rect.width/W;
@@ -22,7 +22,7 @@ function syncThread(){
 // Preserve the bottom edge when an accessory, recording tray or widget changes the available height.
 let historyHeight=0;
 const threadMeasure=new ResizeObserver(()=>{
- if(!active||tab!=='chat')return;
+ if(stage.imeSliding||!active||tab!=='chat')return;
  if(historyHeight&&stream.scrollHeight-stream.scrollTop-historyHeight<4&&historyHeight>stream.clientHeight)
   stream.scrollTop=stream.scrollHeight;
  syncThread();historyHeight=stream.clientHeight

@@ -276,6 +276,31 @@ async function check(browser,html,width,height,dir){
   },{width,height});
   console.log('11 IME frames',width,movement);
   assert(movement.reads===0&&movement.moves>=9&&movement.peak<6500&&movement.drift<.6&&movement.bottom<2);
+  // The Android window follows the moving keyboard locally. The tray and
+  // line track it without republishing a single scene until the final inset.
+  const live=await p.evaluate(async({width,height})=>{
+   const by=id=>document.getElementById(id),frame=()=>new Promise(r=>requestAnimationFrame(r));
+   const top=id=>by(id).getBoundingClientRect().top;
+   const h=by('history'),original=h.getBoundingClientRect().height;
+   const y=top('draft'),line=top('voiceStrip'),initial=window.sceneCount;
+   let drift=0;
+   for(const ime of [272,241,178,119,87,46,0,55,113,175,235]){
+    deviceInsets(width,height,32,24,ime,0,0,Math.round(height*.82),true);
+    await frame();
+    const expected=305-Math.max(ime,24,width*24/390);
+    drift=Math.max(drift,Math.abs(top('draft')-y-expected),Math.abs(top('voiceStrip')-line-expected),
+     Math.abs(h.getBoundingClientRect().height-original))
+   }
+   const frames=window.sceneCount-initial;
+   deviceInsets(width,height,32,24,262,0,0,Math.round(height*.82),false);
+   panelClient.travel();await frame();await frame();
+   drift=Math.max(drift,Math.abs(top('draft')-y-43),Math.abs(top('voiceStrip')-line-43));
+   const anchored=Math.abs(h.scrollHeight-h.scrollTop-h.clientHeight);
+   const delta=Math.abs(ui('history').b[3]-h.getBoundingClientRect().height*390/innerWidth);
+   return {frames,drift,anchored,delta}
+  },{width,height});
+  console.log('Native IME tracking',width,live);
+  assert(live.frames===0&&live.drift<1.2&&live.anchored<2&&live.delta<1);
   // A long conversation which cannot use the Android paint surface must
   // not repeatedly probe the same rows, either. Verify re-entry on shrink.
   if(width===390){

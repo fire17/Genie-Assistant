@@ -330,6 +330,10 @@ try:
         time.sleep(1.6)
         typing=report['typing']=settled(s,'history',True)
         report['typingPainted']=capture_thread('typing',typing)
+        # Android can disable animation altogether. Report actual direct
+        # updates separately from correctness of the settled positions.
+        report['imeMotion']={'directUpdates':typing['panels'].get('imeMoves',0)-normal['panels'].get('imeMoves',0),
+                             'peakMoveUs':typing['panels'].get('imePeakUs',0)}
         report['nativePanels']=bool(report['nativeCard'].get('card') and report['nativeCard'].get('buttons',0)>0
             and report['nativeInbox'].get('contacts') and report['nativeInbox'].get('scrolls',0)>0
             and normal['panels'].get('history') and typing['panels'].get('draft') and typing['panels'].get('inputs',0)>0)

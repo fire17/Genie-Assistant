@@ -2,9 +2,56 @@
 // Android reports physical pixels. Subtract the keyboard once, including
 // WebViews which already shortened their visual or layout viewport.
 let deviceFrame=null,deviceAnchor=Y/H,lastDeviceLayout;
-window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1)=>{
- deviceFrame={width,height,top,bottom,ime,left,right,anchor};
- sizeDevice()
+// During a native IME animation keep the stage geometry unchanged. Only
+// move the shared composer art and Magic Line. A media thread rendered by
+// Chromium changes one local box instead of reflowing the entire stage.
+function followKeyboard(f){
+ const previous=stage.deviceLayout;
+ const history=by('history'),room=by('room'),tray=by('composeArea');
+ if(!previous||!deviceFrame||!history||!room||!tray||
+    !by('glass').classList.contains('thread')||!by('chatInfo').hidden||
+    f.width!==deviceFrame.width||f.height!==deviceFrame.height||
+    f.left!==deviceFrame.left||f.right!==deviceFrame.right)return false;
+ if(!stage.imeSliding){
+  const native=history.getAttribute('data-platform-paint')==='all';
+  stage.imeSliding={native,pinned:history.scrollHeight-history.clientHeight-history.scrollTop<4,
+   initial:previous.foot+(previous.typing?7:Math.max(7,31-previous.foot)),
+   shift:parseFloat(stage.style.getPropertyValue('--threadShift'))||0,
+   ratio:parseFloat(stage.style.getPropertyValue('--ratio'))||1};
+  for(const el of [by('stripe'),by('voiceStrip')])el.style.transition='none'
+ }
+ const travel=stage.imeSliding;
+ const unit=390/(f.width-f.left-f.right);
+ const end=f.ime>f.bottom?f.ime*unit+7:Math.max(31,f.bottom*unit+7);
+ const delta=travel.initial-end;
+ if(travel.native)tray.style.translate='0 '+delta+'px';
+ else{
+  room.style.height=(previous.height-previous.foot+delta)+'px';
+  if(travel.pinned)history.scrollTop=history.scrollHeight
+ }
+ const shift=(travel.shift+delta*travel.ratio)+'px';
+ for(const el of [by('stripe'),by('voiceStrip')])el.style.setProperty('--threadShift',shift);
+ return true
+}
+window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1,tracking=false)=>{
+ const next={width,height,top,bottom,ime,left,right,anchor};
+ if(tracking&&followKeyboard(next))return;
+ const travel=stage.imeSliding;
+ if(travel){
+  stage.imeSliding=null;lastDeviceLayout=null;
+  by('composeArea').style.removeProperty('translate');
+  by('room').style.removeProperty('height');
+  for(const el of [by('stripe'),by('voiceStrip')])el.style.removeProperty('--threadShift')
+ }
+ deviceFrame=next;
+ sizeDevice();
+ if(travel){
+  const history=by('history');
+  if(travel.pinned)history.scrollTop=history.scrollHeight;
+  requestAnimationFrame(()=>{
+   if(!stage.imeSliding)for(const el of [by('stripe'),by('voiceStrip')])el.style.removeProperty('transition')
+  })
+ }
 };
 function sizeDevice(){
  const f=deviceFrame,v=window.visualViewport;

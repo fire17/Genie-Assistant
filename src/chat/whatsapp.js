@@ -550,7 +550,7 @@ window.waChat=(()=>{
       await messages(t,'open')
      }
     }
-    if(first||version!==state.rev){
+    if(version!==state.rev){
      const before=mutation;
      if(await refresh()&&before===mutation)version=state.rev;
      if(active?.wa&&!active.historical)await messages(active,'sync')
@@ -695,20 +695,31 @@ window.waChat=(()=>{
  }
  async function messages(t,kind,loaded=null){
   const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
-  const result=loaded||await readWindow('thread',{jid:t.jid,before,flag:kind!=='older'});
+  const phase=kind==='open'?'recent':kind==='older'?'page':'sync';
+  const floor=kind==='sync'&&t.more?t.posts[0]:null;
+  const result=loaded||await readWindow('thread',{jid:t.jid,before,phase,flag:kind!=='older',...(floor?{id:floor.id}:{})});
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
   if(kind==='sync'&&(revision!==mutation||t.historical))return;
-  if(result.error){notice('לא ניתן לטעון את השיחה');return}
-  const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
-  if(kind==='open'){const unread=t.unread;restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true);catchUp.open(t,unread)}
+  if(kind==='older'&&before!==t.posts[0]?.id)return;
+  if(result.error||!Array.isArray(result.messages)){notice('לא ניתן לטעון את השיחה');return}
+  // Older hosts may return a full tail even after a small initial window.
+  // Never append unseen history as if it were a new arrival.
+  const edge=floor?result.messages.findIndex(p=>p.id===floor.id):-1;
+  const rows=edge<0?result.messages:result.messages.slice(0,edge+1);
+  const batch=rows.filter(p=>!t.hiddenHere?.has(p.id)&&(!floor||p.at>=floor.at)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
+  if(kind==='open'){
+   const unread=t.unread;restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;
+   openRoom(t,null,true);catchUp.open(t,unread);historyTop=stream.scrollTop
+  }
   else{
    const existing=new Map(t.posts.map((p,i)=>[p.id,i])),lastAt=t.posts.at(-1)?.at||0;
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
    if(kind==='older'){
-    t.posts=[...batch.filter(p=>!existing.has(p.id)),...t.posts];t.more=result.more;
+    const added=batch.filter(p=>!existing.has(p.id));
+    t.posts=[...added,...t.posts];t.more=result.more;
     stream.querySelector('.waLoad')?.remove();
     const history=document.createDocumentFragment();
-    for(const p of batch)if(!existing.has(p.id))addPost(p,history);
+    for(const p of added)addPost(p,history);
     if(history.lastElementChild?.dataset.date===stream.firstElementChild?.textContent&&stream.firstElementChild?.matches('.day'))stream.firstElementChild.remove();
     stream.prepend(history)
    }else{
@@ -716,7 +727,7 @@ window.waChat=(()=>{
     // only gaps known to be inside the refreshed time window.
     const present=new Set(batch.map(p=>p.id));
     const retired=new Set(t.posts.filter(p=>p.kind==='unavailable'&&!present.has(p.id)&&
-      (!result.more||p.at>batch[0]?.at)).map(p=>p.id));
+      (!floor&&!result.more||p.at>batch[0]?.at)).map(p=>p.id));
     if(retired.size){
      t.posts=t.posts.filter(p=>!retired.has(p.id));
      for(const row of stream.querySelectorAll('.post'))if(retired.has(row.dataset.waId)){
@@ -745,19 +756,37 @@ window.waChat=(()=>{
     }
    }
    if(kind==='sync')catchUp.append(t,batch,existing,pinned,lastAt);
-   if(kind==='older')older(t);
-   if(kind==='older')stream.scrollTop=pos+stream.scrollHeight-old;
+   if(kind==='older'){
+    older(t);
+    stream.scrollTop=pos+stream.scrollHeight-old;
+    historyTop=stream.scrollTop
+   }
    else if(pinned)stream.scrollTop=stream.scrollHeight
   }
   if(kind==='older')return batch.length
  }
+ // A scroll may request a local page only. The separate primary-phone
+ // control below always requires an explicit trusted tap and approval.
+ let historyTop=0;
+ async function localPage(t,key){
+  if(!live||active!==t||!t.more||!key.isConnected||key.disabled)return;
+  key.disabled=true;key.setAttribute('aria-busy','true');
+  try{await messages(t,'older')}
+  finally{key.disabled=false;key.removeAttribute('aria-busy')}
+ }
+ stream.addEventListener('scroll',()=>{
+  const top=stream.scrollTop,up=top<historyTop;
+  historyTop=top;
+  if(!up||!active?.wa||!active.more||document.hidden||!chatInfo.hidden||glass.dataset.picking)return;
+  const key=stream.firstElementChild;
+  if(key?.classList.contains('waLocalPage')&&top<stream.clientHeight*.55)localPage(active,key)
+ },{passive:true});
  function older(t){
+  historyTop=0;
   if(!t.posts.length||stream.querySelector('.waLoad'))return;
   const en=stage.dir==='ltr',oldest=t.posts[0].id;
   if(t.more){
-   const load=button(en?'Earlier messages':'הודעות קודמות',async()=>{
-    load.disabled=true;await messages(t,'older');load.disabled=false
-   },'waLoad');
+   const load=button(en?'Earlier messages':'הודעות קודמות',()=>localPage(t,load),'waLoad waLocalPage');
    stream.prepend(load);return
   }
   const label=en?'Request older messages from phone':'בקשת הודעות קודמות מהטלפון';
@@ -779,7 +808,7 @@ window.waChat=(()=>{
     await new Promise(done=>setTimeout(done,wait));
     if(!current())return;
     if(document.hidden)continue;
-    const page=await readWindow('thread',{jid:t.jid,before:oldest,flag:false});
+    const page=await readWindow('thread',{jid:t.jid,before:oldest,flag:false,phase:'page'});
     if(!current())return;
     if(page.messages?.length){await messages(t,'older',page);return}
    }

@@ -285,10 +285,10 @@
             {
               "id": "R028",
               "request": "Hide the dock. Position the line just above the message composer. Lift both with the real mobile keyboard.",
-              "progress": 74,
-              "quality": "issue",
+              "progress": 88,
+              "quality": "test",
               "priority": 0,
-              "note": "Phone testing still showed visible lag while the keyboard moved. Removed a native frame wait and scroll feedback. Cached oversized list fallback. Further isolate keyboard movement from conversation layout and verify on device."
+              "note": "Native Android scroll and editor surfaces now follow IME progress directly. Only the newest pending shared tray frame survives, with full layout on settlement. The packaged bridge test verifies no intermediate scene submissions and bottom anchoring at three sizes. Check real phone pacing with media and long conversations."
             },
             {
               "id": "R029",
@@ -1080,10 +1080,10 @@
             {
               "id": "R265",
               "request": "Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.",
-              "progress": 80,
-              "quality": "issue",
+              "progress": 87,
+              "quality": "test",
               "priority": 0,
-              "note": "Long real conversations still feel slow while the keyboard opens. Test both normal and oversized histories, reduce the initial page and move keyboard animation off the shared layout path."
+              "note": "A 12,400-message fixture now opens 24 posts instead of 80. Earlier local history pages arrive by upward scroll. Native IME updates bypass ordinary scene submission. Confirm perceived latency on a physical phone."
             },
             {
               "id": "R266",
@@ -1132,6 +1132,22 @@
               "quality": "test",
               "priority": 1,
               "note": "Verified loaded photos, initials, Back, no read on preview, draft preservation and profile actions. The shared view uses the authorized preview resolution. Check the physical native targets."
+            },
+            {
+              "id": "R272",
+              "request": "Open long chats instantly, load only needed local history, and reveal older messages seamlessly on upward scroll.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 0,
+              "note": "24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action."
+            },
+            {
+              "id": "R273",
+              "request": "Keep the entire thread moving smoothly with the keyboard, even with long message histories and fallback rendering.",
+              "progress": 86,
+              "quality": "test",
+              "priority": 0,
+              "note": "The native window adjusts the existing list and composer with Android keyboard progress. The shared tray moves separately, and rich threads use a local resize. The test uses 11 moving frames per size and an oversized history. Confirm on device."
             }
           ]
         }

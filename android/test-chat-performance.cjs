@@ -33,7 +33,7 @@ async function run(){
    window.hasLayer=k=>layers.some(l=>l.kind===k);
    const at=Date.now()-86400000*7;
    const chats=Array.from({length:200},(_,i)=>({name:'Fixture '+i,jid:i+'@s.whatsapp.net',at:at-i*100000,text:'Preview '+i}));
-   window.rev=1;
+   window.rev=1;window.tail=12400;window.localPages=[];
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);let v={};
     if(r.op==='state'){measure.states++;v={phase:'online',linked:true,rev:window.rev,privacyRev:0,avatarRev:window.avatarRev}}
@@ -43,9 +43,13 @@ async function run(){
     }
     if(r.op==='thread'){
      measure.thread++;
-     const end=r.before?Number(r.before.slice(1))-1:240;
-     v={messages:Array.from({length:80},(_,i)=>({id:'m'+(end-i),kind:'text',at:at+(end-i)*1000,text:'Message '+(end-i),mine:i%2===1})),more:end>80}
+     const end=r.before?Number(r.before.slice(1))-1:window.tail;
+     const limit=r.phase==='recent'?24:r.phase==='page'?32:80;
+     const size=Math.min(limit,end-(r.id?Number(r.id.slice(1))-1:0));
+     v={messages:Array.from({length:size},(_,i)=>({id:'m'+(end-i),kind:'text',at:at+(end-i)*1000,text:'Message '+(end-i),mine:(end-i)%2===1})),more:end>size};
+     if(r.before){localPages.push(r);window.finishPage=()=>{waReply(id,JSON.stringify(v));delete window.finishPage};return}
     }
+    if(r.op==='earlier')window.requestedPhone=true;
     queueMicrotask(()=>waReply(id,JSON.stringify(v)))
    }};
   });
@@ -80,12 +84,14 @@ async function run(){
    for(let i=0;i<5;i++){rev++;await tick()}
    return {syncMs:+(performance.now()-begin).toFixed(2),localeCalls:stats.dates-before}
   }));
-  console.log('200 chats · 80 messages · 6 opens · 5 idle polls · 5 syncs',JSON.stringify(results));
+  console.log('200 chats · 12,400 messages · 6 opens · 5 idle polls · 5 syncs',JSON.stringify(results));
   assert.equal(results.states,5);
   assert.deepEqual(errors,[]);
   if(process.argv.includes('--measure'))return;
   assert.equal(results.idleRangeReads,0);
   assert.equal(results.idleScenes,0);
+  assert.equal(await p.locator('#history .post').count(),24,'sync widened the initial window');
+  assert.equal(await p.evaluate(()=>localPages.length),0,'opening should not page automatically');
   assert(results.retained<=5,'Closed chats must release history');
   assert(results.localeCalls<20,'Repeated sync created per-row locale formatters');
   // A linked chat keeps its own drafts. No navigation or typing should
@@ -122,7 +128,30 @@ async function run(){
    await new Promise(done=>setTimeout(done,420));
    return {count,visible:document.querySelectorAll('#history .post').length}
   });
-  assert.deepEqual(reuse,{count:1,visible:80});
+  assert.deepEqual(reuse,{count:1,visible:24});
+  const history=p.locator('#history');
+  await history.evaluate(el=>el.scrollTop=64);
+  await p.waitForFunction(()=>!!window.finishPage);
+  await history.evaluate(el=>el.scrollTop=28);
+  await p.evaluate(async()=>{tail++;rev++;await tick()});
+  await p.locator('[data-wa-id="m12401"]').waitFor();
+  const anchor=p.locator('[data-wa-id="m12377"]');
+  const offset=()=>anchor.evaluate(el=>el.getBoundingClientRect().top-el.closest('#history').getBoundingClientRect().top);
+  const before=await offset();
+  await p.evaluate(()=>finishPage());
+  await p.waitForFunction(()=>document.querySelectorAll('#history .post').length===57);
+  assert(Math.abs(await offset()-before)<2,'an older page moved the visible row');
+  assert.deepEqual(await p.evaluate(()=>localPages.map(r=>[r.before,r.flag,r.phase])),[['m12377',false,'page']]);
+  const ids=await history.locator('.post').evaluateAll(els=>els.map(el=>el.dataset.waId));
+  assert.deepEqual(ids,Array.from({length:57},(_,i)=>'m'+(12345+i)));
+  await history.evaluate(el=>el.scrollTop=0);
+  await p.waitForFunction(()=>!!window.finishPage);
+  await p.evaluate(async()=>{
+   document.querySelector('#leaveRoom').click();
+   await waChat.open(waChat.rows[11]);finishPage()
+  });
+  assert.equal(await history.locator('.post').count(),24,'stale page crossed conversations');
+  assert.equal(await p.evaluate(()=>!!window.requestedPhone),false);
   await p.evaluate(()=>document.querySelector('#leaveRoom').click());
   await p.waitForFunction(()=>!document.querySelector('#history .post'));
   // Occupy the three avatar slots while the inbox is flung to the end.

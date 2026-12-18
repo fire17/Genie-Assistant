@@ -395,7 +395,7 @@ func (s *session) list(r request) (object, error) {
 	return object{"chats": out}, rows.Err()
 }
 func (s *session) thread(r request) (object, error) {
-	return s.threadWindow(r, r.Before == "")
+	return s.threadWindow(r, r.Before == "" && r.Phase != "sync")
 }
 
 // A search result can open a composer even when its window begins in history.
@@ -420,7 +420,7 @@ func (s *session) threadWindow(r request, withDraft bool) (object, error) {
 func (s *session) readThread(r request, onlyID string) (object, error) {
 	if r.Before == "" && r.Flag {
 		defer s.notifyAlerts()
-		s.db.ExecContext(s.ctx, "UPDATE conversations SET unread=0 WHERE jid=?", r.JID)
+		s.db.ExecContext(s.ctx, "UPDATE conversations SET unread=0 WHERE jid=? AND unread<>0", r.JID)
 	}
 	query := `SELECT m.id,m.ts,m.mine,m.sender,m.body,m.kind,
 		CASE WHEN length(m.media)<=? THEN m.media END,
@@ -447,7 +447,26 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		query += " AND (m.ts,m.id)<(SELECT ts,id FROM messages WHERE jid=? AND id=?)"
 		args = append(args, r.JID, r.Before)
 	}
-	rows, e := s.db.QueryContext(s.ctx, query+" ORDER BY m.ts DESC,m.id DESC LIMIT 81", args...)
+	// Keep search, quotes and earlier clients on their existing window.
+	// Bound the SQL read itself, before decoding any media envelopes.
+	limit := 80
+	if onlyID == "" && r.Op == "thread" {
+		switch r.Phase {
+		case "recent":
+			limit = 24
+		case "page":
+			limit = 32
+		case "sync":
+			if r.ID != "" && r.Before == "" {
+				// Start at the oldest loaded row, not the beginning of the
+				// database. A removed cursor falls back to the latest window.
+				query += " AND (m.ts,m.id)>=(SELECT ts,id FROM messages WHERE jid=? AND id=? UNION ALL SELECT 0,'' LIMIT 1)"
+				args = append(args, r.JID, r.ID)
+			}
+		}
+	}
+	args = append(args, limit+1)
+	rows, e := s.db.QueryContext(s.ctx, query+" ORDER BY m.ts DESC,m.id DESC LIMIT ?", args...)
 	if e != nil {
 		return nil, e
 	}
@@ -463,7 +482,7 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		if e = rows.Scan(&id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &originID, &originMine, &originAuthor, &originKind, &originHidden, &hasPeer, &ownReaction, &receipt); e != nil {
 			return nil, e
 		}
-		if len(out) == 80 {
+		if len(out) == limit {
 			rows.Close()
 			s.resolveMentions(out)
 			s.pollResults(r.JID, out)

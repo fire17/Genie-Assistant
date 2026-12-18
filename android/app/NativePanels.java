@@ -325,6 +325,81 @@ final class NativePanels extends FrameLayout {
             clear();web.evaluateJavascript("window.panelClient?.fallback()",null);
         }
     }
+    // IME animation belongs to the display thread. Cache only the handful
+    // of moving surfaces, never individual messages or a bitmap of the screen.
+    private final ArrayList<Layer> movingFields=new ArrayList<>(4);
+    private Layer movingHistory;
+    private int imeStart,imeOffset,startHeight,startScroll;
+    // Aggregate counters for the isolated Android lab. No input or chat data.
+    private volatile int imeMoves,imePeakUs;
+    private float chatLine=-1,startLine=-1;
+    private boolean pinned;
+    void chatAnchor(float center){
+        if(!movingFields.isEmpty())return;
+        chatLine=center;
+        Assistant.chatAnchor(center);
+    }
+    private int imeEdge(int keyboard,int bar){
+        // Same bottom clearance as syncThread in the shared 390-unit layout.
+        return keyboard>bar?keyboard+Math.round(7*scale):Math.max(Math.round(31*scale),bar+Math.round(7*scale));
+    }
+    void beginIme(int keyboard,int bar){
+        finishIme();
+        if(destroyed||scale<=0||getHeight()<=0||reference)return;
+        boolean draft=false;
+        for(Layer layer:active.values()){
+            if(layer.bound==null)continue;
+            String kind=layer.bound.optString("kind");
+            if("history".equals(kind))movingHistory=layer;
+            if("draft".equals(kind))draft=true;
+            if("draft".equals(kind)||"emoji".equals(kind)||"send".equals(kind)||"returnJump".equals(kind))
+                movingFields.add(layer);
+        }
+        if(!draft){finishIme();return;}
+        imeStart=imeEdge(keyboard,bar);
+        startLine=chatLine;
+        if(movingHistory!=null){
+            ScrollView list=movingHistory.scroll;
+            startHeight=list.getHeight();
+            startScroll=list.getScrollY();
+            pinned=movingHistory.content.getHeight()-startHeight-startScroll<=4*scale;
+        }
+    }
+    boolean moveIme(int keyboard,int bar){
+        if(movingFields.isEmpty()||destroyed)return false;
+        int next=imeEdge(keyboard,bar)-imeStart;
+        if(next==imeOffset)return true;
+        long began=System.nanoTime();
+        int delta=imeOffset-next;
+        imeOffset=next;
+        for(int i=0;i<movingFields.size();i++){
+            View v=movingFields.get(i).outer;
+            ((LayoutParams)v.getLayoutParams()).topMargin+=delta;
+            v.offsetTopAndBottom(delta);
+        }
+        if(movingHistory!=null){
+            ScrollView v=movingHistory.scroll;
+            int h=Math.max(1,startHeight-next);
+            int end=Math.max(0,movingHistory.content.getHeight()-h);
+            int y=pinned?end:Math.min(end,startScroll);
+            ((LayoutParams)v.getLayoutParams()).height=h;
+            // Reuse the measured content and all child controls. No parent
+            // requestLayout, bridge round trip or new row bindings per frame.
+            v.layout(v.getLeft(),v.getTop(),v.getRight(),v.getTop()+h);
+            v.scrollTo(0,y);
+            movingHistory.top=v.getScrollY();
+        }
+        if(startLine>=0&&getHeight()>0){
+            chatLine=startLine-(float)next/getHeight();
+            Assistant.chatAnchor(chatLine);
+        }
+        imeMoves++;
+        imePeakUs=Math.max(imePeakUs,(int)((System.nanoTime()-began)/1000));
+        return true;
+    }
+    void finishIme(){
+        movingFields.clear();movingHistory=null;imeOffset=0;
+    }
     void flushEdit(){
         View focused=findFocus();
         if(focused instanceof PanelEdit)((PanelEdit)focused).publish(false);
@@ -335,7 +410,7 @@ final class NativePanels extends FrameLayout {
     }
     void clear(){
         for(Layer layer:active.values())removeView(layer.outer);
-        active.clear();inboxList=null;composeCutout.rewind();status="{}";
+        finishIme();active.clear();inboxList=null;composeCutout.rewind();status="{}";
     }
     void destroy(){finishPointer();destroyed=true;abandon();removeAllViews();}
     private boolean reference;
@@ -366,7 +441,7 @@ final class NativePanels extends FrameLayout {
     }
     String stats(){
         String s=status;
-        return s.equals("{}")?s:s.substring(0,s.length()-1)+",\"geometry\":"+geometry+",\"referenceFrame\":"+referenceFrame+"}";
+        return s.equals("{}")?s:s.substring(0,s.length()-1)+",\"imeMoves\":"+imeMoves+",\"imePeakUs\":"+imePeakUs+",\"geometry\":"+geometry+",\"referenceFrame\":"+referenceFrame+"}";
     }
     private LayoutParams place(RectF b){
         int x=Math.round(b.left*scale),y=Math.round(b.top*scale);
@@ -376,6 +451,9 @@ final class NativePanels extends FrameLayout {
     private void apply(JSONObject scene)throws JSONException{
         if(scene.getInt("rev")<=revision)return;
         revision=scene.getInt("rev");
+        // A data/navigation change may have been queued before onPrepare.
+        // Rebase on the shared geometry instead of animating stale views.
+        if(!movingFields.isEmpty())finishIme();
         if(getWidth()<1){web.evaluateJavascript("window.panelClient?.refresh()",null);return;}
         float ratio=getWidth()/390f;
         if(ratio!=scale){clear();scale=ratio;}
@@ -446,7 +524,7 @@ final class NativePanels extends FrameLayout {
                 scroll.setFadingEdgeLength(Math.round(12*scale));
                 scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{
                     if(active.get(key)!=this)return;
-                    if(top==y)return; // do not echo a programmatic scroll to its source
+                    if(movingHistory==Layer.this||top==y)return; // do not echo a programmatic scroll to its source
                     top=y;event(key,"scroll",y/scale);
                 });
                 scroll.addView(content);outer=scroll;

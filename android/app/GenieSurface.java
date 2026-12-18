@@ -190,7 +190,7 @@ final class GenieSurface extends ContextWrapper {
         whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
         web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
-        viewport=new DeviceViewport(web);
+        viewport=new DeviceViewport(web,panels);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -491,7 +491,7 @@ final class GenieSurface extends ContextWrapper {
             getSharedPreferences("magic.line",0).edit().putString("preset",values).putFloat("gain",gain).apply();
         }
         @JavascriptInterface public void chatAnchor(float center){
-            if(chatTask())runOnUiThread(()->{if(foreground&&center>=0)Assistant.chatAnchor(center);});
+            if(chatTask())runOnUiThread(()->{if(foreground&&center>=0)panels.chatAnchor(center);});
         }
         @JavascriptInterface public void pinChat(boolean manual){
             if(overlay==null&&getBaseContext() instanceof Genie)runOnUiThread(()->{
