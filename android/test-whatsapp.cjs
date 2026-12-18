@@ -16,6 +16,8 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const asset=f=>fs.readFileSync(path.join(root,'src/chat',f)).toString('base64');
  await p.addInitScript(({face,sunset,poster,clip})=>{
   window.trail=[];window.timing=false;
+  // A fresh launcher tap must ignore role selection left by a killed task.
+  localStorage.setItem('genie.setup.roleUntil',String(Date.now()+120000));
   window.GenieHost={
    story:(kind,name)=>trail.push([kind,name]),
    storyEnabled:()=>timing,shareStory:value=>window.timing=value,
@@ -90,6 +92,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
  await text('Continue with WhatsApp').waitFor();await shot('welcome');
  await p.waitForFunction(()=>window.firstScreen==='welcome');
+ assert(await p.locator('#deviceUI').isHidden());
  assert.deepEqual(await p.evaluate(()=>ops.map(o=>o.op)),['state']);
  // A cancelled phone link keeps only the last number in memory. Changing
  // the destination should neither pair nor discard a partially edited field.
@@ -167,9 +170,24 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.evaluate(()=>window.testPaired=true);
  await p.locator('#chooseLink').click();
  await p.locator('#savedLink #presenceText').waitFor();
- await p.evaluate(()=>{deviceBack();deviceBack();deviceBack();window.testPaired=false});
+ await p.evaluate(()=>{deviceBack();deviceBack();deviceBack()});
  await text('Continue with WhatsApp').waitFor();
  assert.equal(await p.evaluate(()=>ops.length),requestCount);
+ // The fixture reloads later. Assert the screens in the renderer that saw them.
+ const setupTrail=await p.evaluate(()=>trail.filter(([kind])=>kind==='screen').map(([,name])=>name));
+ for(const name of ['preferences','settings','paired'])assert(setupTrail.includes(name),name);
+ assert.equal(setupTrail.at(-1),'wa_welcome');
+ await p.evaluate(()=>{
+  GenieHost.takeLinkSettings=()=>true;deviceEvent('chatRoute','');
+  GenieHost.takeLinkSettings=()=>false
+ });
+ await p.locator('#savedLink #presenceText').waitFor();
+ await p.evaluate(()=>{
+  GenieHost.takeChatLaunch=()=>true;deviceEvent('chatRoute','');
+  GenieHost.takeChatLaunch=()=>false;window.testPaired=false
+ });
+ assert(await p.locator('#deviceUI').isHidden());
+ assert(!await p.locator('#waGate').evaluate(el=>el.inert));
  await more();assert(await preference('Welcome').isChecked());
  const timingSwitch=p.getByRole('switch',{name:'Screen timing'});
  assert.equal(await timingSwitch.getAttribute('aria-checked'),'false');
@@ -457,9 +475,9 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const trail=await p.evaluate(()=>window.trail);
  for(const [kind,label] of trail){
   assert(['screen','event'].includes(kind));
-  assert.match(label,/^(?:wa_[a-z_]+|inbox|thread|calls|preferences|settings|paired)$/);
+  assert.match(label,/^(?:wa_[a-z_]+|inbox|thread|calls)$/);
  }
- for(const name of ['wa_error','wa_rejected','wa_linked','wa_connected','inbox','thread','calls','wa_call','wa_unlink','preferences','settings','paired'])
+ for(const name of ['wa_error','wa_rejected','wa_linked','wa_connected','inbox','thread','calls','wa_call','wa_unlink'])
   assert(trail.some(([,label])=>label===name),name);
  assert(!/Fixture|Diagnostic|TEST-ONLY|55501|@|טקסט/.test(JSON.stringify(trail)));
  assert.deepEqual(errors,[]);console.log('WhatsApp wait for verified code before QR handoff, permission fallback, explicit QR after failed code, phone-only and QR-only routes, rotation, retry, check on resume, configurable Cancel, Back to welcome, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
