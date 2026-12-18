@@ -1,0 +1,33 @@
+.updateList{flex:1;min-height:0;overflow-y:auto}
+.updateIntro,.updatePerson,.updateFooter{display:flex;align-items:center;gap:14px}
+.updateIntro{color:#aef8ef;font-size:14px;font-weight:560;padding:19px 0 12px}
+.updateIntro svg{display:block;width:24px;height:24px}
+.updateEmpty{margin:20vh auto 0;text-align:center;max-width:245px;color:#ccd6ea;line-height:1.6}
+#chatInfo .updatePerson{width:100%;text-align:start;color:inherit;background:none;border:0;border-bottom:1px solid #ffffff14;padding:15px 0;font:inherit}
+.updatePerson:active{opacity:.7}
+.updateBadge{height:54px;width:54px;flex:none;border-radius:50%;position:relative;display:grid;place-items:center;font-weight:650;color:#b9fbf8;background:linear-gradient(150deg,#2c6176,#3e345d)}
+.updateBadge:before{content:'';position:absolute;inset:0;border-radius:inherit;background:repeating-conic-gradient(#91f4e6 0 calc(1turn/var(--parts) - 5deg),transparent 0 calc(1turn/var(--parts)));mask:radial-gradient(transparent 63%,black 65%)}
+.updateSender{flex:1;min-width:0}
+.updateSender>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.updateSender small{color:#c4cee6;margin-top:4px}
+.updateNumber{font-variant-numeric:tabular-nums;color:#acffef}
+.updateGo svg{width:18px;height:18px;transform:rotate(180deg);opacity:.6}
+[dir=ltr] .updateGo svg{transform:none}
+.updateSegments{display:flex;margin:5px 16px 10px;gap:3px}
+.updateSegments i{height:3px;border-radius:4px;flex:1;background:#ffffff29}
+.updateSegments .lit{background:#a3fff4}
+#chatInfo:has(.updateList) h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.updateCount{flex:none;margin-inline-start:auto;direction:ltr;color:#bfefe9;padding:0 13px}
+.updateList.reading{padding:0 12px 20px}
+.updateFrame{border-radius:25px;overflow:hidden;height:100%;display:flex;flex-direction:column;background:radial-gradient(ellipse at 92% 10%,#72559677,transparent 66%),linear-gradient(157deg,#23697e,#2a3966 46%,#171b37)}
+.updateBody{min-height:0;flex:1;display:flex;flex-direction:column;overflow-y:auto}
+.updateBody>*{flex:none}
+.updateBody>:first-child{margin-top:auto}
+.updateBody>:last-child{margin-bottom:auto}
+.updateText,.updateCaption,.updateHint{padding:22px 20px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;text-align:center}
+.updateText{font-size:25px;font-weight:620;letter-spacing:-.4px}
+.updateAsset img,.updateAsset video,.updateAsset audio{display:block;max-height:51vh;width:100%;object-fit:contain}
+.updateFooter{justify-content:space-between;padding:10px 12px}
+.updateFooter time{font-size:13px;opacity:.8}
+#chatInfo .updateNav{font:inherit;font-weight:570;color:#a7fff7;min-width:76px;min-height:44px;background:#ffffff12;border:1px solid #ffffff25;border-radius:24px}
+#chatInfo .updateNav:disabled{opacity:.4}

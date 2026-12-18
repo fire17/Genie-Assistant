@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/65 done · 82% complete · 6/64 good or verified
+Rank 1 · P0 · 6/65 done · 83% complete · 6/64 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -273,8 +273,8 @@ Rank 1 · P0 · 6/65 done · 82% complete · 6/64 good or verified
   - Bold, italics, strikethrough, bullets, quotes and code render as text nodes. Links require a tap and confirmation, with no preview fetch. More mixed-format cases and installed browser routing need testing.
 - [ ] **R241 · P1 · #55 · 93% · Needs testing** — Scrub through synced voice notes, choose a playback speed and retain position during updates.
   - Voice and audio support 1×, 1.5× and 2×, touch and keyboard seeking, timeline recovery and waveforms. A fixed buffer samples outgoing notes by elapsed time excluding pauses. Tested a simulated hour and silence. Physical audio still needs verification.
-- [ ] **R242 · P1 · #56 · 12% · Needs testing** — Read synced WhatsApp Status updates separately from conversations and discard expired or removed updates.
-  - The linked client receives separate history and live events. Implementing an in-memory viewer and verified playback.
+- [ ] **R242 · P1 · #56 · 81% · Needs testing** — Read synced WhatsApp Status updates separately from conversations and discard expired or removed updates.
+  - In-memory text, photo, video and audio viewer for synced Status. Synthetic tests cover grouped updates, expiration, revocation, media revalidation and no message receipts. No publishing yet. Live account and device compatibility remain unverified.
 - [ ] **R243 · P1 · #57 · 8% · Needs testing** — Browse followed WhatsApp Channels and the posts available to the linked device.
   - Read-only list and posts are in development. Live account access and publishing are unverified.
 - [ ] **R244 · P1 · #58 · 12% · Needs testing** — Forward eligible media from message selection with the correct destination and caption.

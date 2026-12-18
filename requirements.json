@@ -904,10 +904,10 @@
             {
               "id": "R242",
               "request": "Read synced WhatsApp Status updates separately from conversations and discard expired or removed updates.",
-              "progress": 12,
+              "progress": 81,
               "quality": "test",
               "priority": 1,
-              "note": "The linked client receives separate history and live events. Implementing an in-memory viewer and verified playback."
+              "note": "In-memory text, photo, video and audio viewer for synced Status. Synthetic tests cover grouped updates, expiration, revocation, media revalidation and no message receipts. No publishing yet. Live account and device compatibility remain unverified."
             },
             {
               "id": "R243",

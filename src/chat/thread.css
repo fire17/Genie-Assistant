@@ -15,6 +15,7 @@
 .contact .about{gap:3px}
 .contact:not(:last-child):after{right:79px}
 #glass #compose{position:absolute;z-index:1;left:15px;bottom:12px;height:53px;width:53px;border-radius:19px;box-shadow:inset 0 1px 2px #fff9,0 4px 22px #080c23a6}
+#glass:not(.thread):has(#chatInfo:not([hidden])) #compose{visibility:hidden}
 #glass #compose svg{width:25px;height:25px}
 #stage.in-chat:has(#glass[data-page=chat]:not(.thread)) #stripe{height:4.8%;transform:translateY(-29%)}
 #glass #chatKinds{display:flex;flex:none;align-items:center;margin:0;padding:3px;border-radius:20px;gap:1px}

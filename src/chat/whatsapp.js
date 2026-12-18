@@ -496,6 +496,7 @@ window.waChat=(()=>{
     linked=live=true;
     glass.setAttribute('data-wa',state.phase);glass.setAttribute('aria-label','Genie Chat · WhatsApp');
     portraitsChanged(state.avatarRev);
+    if(statusScreen&&state.statusRev!=null&&state.statusRev!==statusScreen.revision)statusScreen.refresh();
     if(state.phase==='online'){
      pump('avatar');
      for(const el of stream.querySelectorAll('[data-wait-online]')){
@@ -936,6 +937,7 @@ window.waChat=(()=>{
   contacts(results[1],0)
  }
  POLL_SURFACE
+ STATUS_VIEW
  CONTACTS_SURFACE
  STICKER_SHELF
  FIND_SURFACE
@@ -950,7 +952,7 @@ window.waChat=(()=>{
    if(result.error==='cancelled')return;
    notice(result.error?'יש לאשר התראות עבור ג׳יני בהגדרות Android':host.alertsEnabled()?'התראות Genie Chat פעילות':'ההתראות כובו')
   }]]:[];
-  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],['people','קבוצה חדשה',openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
+  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['people','קבוצה חדשה',openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
  }
  function back(){
   if(!screen)return false;

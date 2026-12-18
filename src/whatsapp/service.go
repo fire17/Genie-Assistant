@@ -61,6 +61,7 @@ type request struct {
 	Flag, Combined                                     bool
 }
 type session struct {
+	broadcasts            statusCache
 	callReviews           callReviews
 	groupReviews          groupReviews
 	playing, documents    notePlayback
@@ -263,6 +264,7 @@ func (s *session) handle(event any) {
 		s.mu.Unlock()
 		s.end()
 		s.cancel()
+		s.broadcasts.clear()
 		s.playing.stop("")
 		s.documents.stop("")
 		s.db.Exec("DELETE FROM poll_votes; DELETE FROM sticker_favorites; DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
@@ -489,6 +491,7 @@ func (s *session) pair(phone string, combined bool) {
 func (e *Engine) close(s *session, wipe bool) error {
 	s.end()
 	s.cancel()
+	s.broadcasts.clear()
 	s.playing.stop("")
 	s.documents.stop("")
 	s.uploads.mu.Lock()
@@ -522,6 +525,7 @@ func (s *session) state() object {
 	defer s.mu.Unlock()
 	out := object{"phase": s.phase, "linked": s.linked, "rev": s.rev.Load(), "call": s.status()}
 	if s.linked {
+		out["statusRev"] = s.broadcasts.rev.Load()
 		out["avatarRev"] = s.pictures.revision.Load()
 	}
 	if s.phase == "code" {
@@ -608,6 +612,8 @@ func (e *Engine) action(r request) (object, error) {
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
 	switch r.Op {
+	case "statusUpdates":
+		return s.statusList(), nil
 	case "addressBook":
 		return s.addressBook(ctx)
 	case "startContact":

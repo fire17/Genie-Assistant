@@ -123,6 +123,17 @@ func (s *session) history(h *events.HistorySync) {
 	if h.Data == nil {
 		return
 	}
+	for _, st := range h.Data.GetStatusV3Messages() {
+		if s.ctx.Err() != nil {
+			return
+		}
+		if st == nil || st.GetKey().GetRemoteJID() != statusFeed {
+			continue
+		}
+		if m, e := s.client.ParseWebMessage(types.StatusBroadcastJID, st); e == nil {
+			s.statusMessage(m)
+		}
+	}
 	for _, c := range h.Data.GetConversations() {
 		if s.ctx.Err() != nil {
 			return
@@ -168,6 +179,10 @@ func (s *session) groups() {
 	s.rev.Add(1)
 }
 func (s *session) incoming(m *events.Message) {
+	if m.Info.Chat == types.StatusBroadcastJID {
+		s.statusMessage(m)
+		return
+	}
 	s.expireMutes()
 	j := s.address(m.Info.Chat)
 	if !supported(j) {

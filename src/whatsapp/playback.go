@@ -117,7 +117,7 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 		p = &s.documents
 		source, mime, filename = d, metadata["mime"].(string), metadata["filename"].(string)
 	} else {
-		m, err := s.storedMedia(s.ctx, r)
+		m, err := s.playbackMessage(s.ctx, r)
 		if err != nil {
 			return nil, invalid
 		}
@@ -214,7 +214,7 @@ func (s *session) validNoteLocked(p *notePlayback, token string) *noteClip {
 		note.touched = time.Now()
 		return note
 	}
-	m, err := s.storedMedia(note.ctx, request{JID: note.jid, ID: note.id})
+	m, err := s.playbackMessage(note.ctx, request{JID: note.jid, ID: note.id})
 	source, mime := playbackSource(m, note.op)
 	if err != nil || source == nil || mime != note.mime || !bytes.Equal(note.digest, source.GetFileSHA256()) {
 		p.discardLocked()
