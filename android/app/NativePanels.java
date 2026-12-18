@@ -270,6 +270,40 @@ final class NativePanels extends FrameLayout {
             return true;
         }catch(JSONException e){return false;}
     }
+    // The dock contributes native hit targets only. Its artwork stays with
+    // the shared surface, so adding/removing it changes no paint ownership.
+    // A visual-state fence here could strand buttons under an open keyboard.
+    private boolean dockOnlyChange(JSONArray next){
+        if(next==null||Math.abs(next.length()-active.size())!=1)return false;
+        boolean hadDock=false,hasDock=false,search=false;
+        for(Layer layer:active.values()){
+            if(layer.bound==null)return false;
+            if("dock".equals(layer.bound.optString("kind"))){
+                if(hadDock||!touchDock(layer.bound))return false;
+                hadDock=true;
+            }
+        }
+        for(int i=0;i<next.length();i++){
+            JSONObject spec=next.optJSONObject(i);
+            if(spec==null)return false;
+            String kind=spec.optString("kind");
+            if("dock".equals(kind)){
+                if(hasDock||!touchDock(spec))return false;
+                hasDock=true;
+            }else{
+                Layer current=active.get(spec.optInt("id",-1));
+                if(current==null||!kind.equals(current.bound.optString("kind")))return false;
+                if("search".equals(kind))search=true;
+            }
+        }
+        // offer() rejects duplicate IDs. Equal counts of matched non-dock
+        // layers therefore rule out a simultaneous navigation or mask change.
+        return search&&hadDock!=hasDock&&next.length()-(hasDock?1:0)==active.size()-(hadDock?1:0);
+    }
+    private static boolean touchDock(JSONObject layer){
+        JSONArray paint=layer.optJSONArray("paint");
+        return paint!=null&&paint.length()==0&&layer.optDouble("content")==0;
+    }
     private void commitFrame(int ticket,boolean superseded){
         if(destroyed)return;
         // For an already masked thread an IME resize does not change
@@ -285,6 +319,7 @@ final class NativePanels extends FrameLayout {
                 Layer layer=spec==null?null:active.get(spec.optInt("id",-1));
                 same=layer!=null&&layer.bound!=null&&layer.bound.optString("kind").equals(spec.optString("kind"));
             }
+            if(!same)same=dockOnlyChange(next);
         }
         // Already on the UI thread. No renderer handoff, so avoid a second
         // frame of input latency. Never call apply while holding the lock.

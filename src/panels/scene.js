@@ -516,7 +516,17 @@ function geniePanels(host){
   }
  });
  if(measuredHistory)layoutObserver.observe(measuredHistory);
- stage.addEventListener('deviceviewport',schedule);
+ // Native search can receive the next tap before the WebView's next rAF.
+ // Publish only the two dock visibility edges synchronously. Intermediate
+ // keyboard positions still coalesce, including on long conversations.
+ const searchField=by('searchBox'),dockTabs=document.querySelector('#appDock .dockTabs');
+ stage.addEventListener('deviceviewport',()=>{
+  if(!disabled&&!document.hidden&&painted.has(searchField)&&
+     painted.has(dockTabs)===stage.hasAttribute('data-ime')){
+   if(raf){cancelAnimationFrame(raf);raf=0}
+   try{publish()}catch{fallback()}
+  }else schedule()
+ });
  by('history')?.addEventListener('load',remeasure,true);
  // A portrait fills an already measured square. Its insertion changed the
  // scene once, and decoding the same pixels cannot change list geometry.

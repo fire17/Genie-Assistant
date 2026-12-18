@@ -188,7 +188,12 @@ async function check(browser,html,width,height,dir){
   // dock hit targets and keep the painted list above the full waveform.
   const searchId=await p.evaluate(()=>ui('search').edit[0].id);
   for(const inset of [150,305,75,0]){
-   await p.evaluate(([w,h,k])=>deviceInsets(w,h,32,24,k),[width,height,inset]);
+   // A busy WebView may not get another rAF until after the system keyboard
+   // finishes. The first visible/hidden edge must already update dock controls.
+   assert(await p.evaluate(([w,h,k])=>{
+    deviceInsets(w,h,32,24,k);
+    return k?!ui('dock'):ui('dock')?.taps.length===4
+   },[width,height,inset]),'Dock hit targets disagreed with the keyboard before the next frame');
    await p.waitForFunction(k=>{
     const b=ui('contacts')?.b;
     return b&&(!k?ui('dock')?.taps.length===4:
