@@ -61,6 +61,11 @@
 #waGate .waAlternative .waText{color:#a1fff4;min-height:44px;margin-top:6px}
 .waAlternative small{color:#acb9d5;font-size:13px;line-height:1.45;max-width:280px}
 .waQRStatus{min-height:95px;justify-content:center}
+#waGate .waRetryActions{display:flex;align-items:center;justify-content:center;width:100%}
+#waGate .waRetryActions .waText{min-height:44px;margin-top:6px;padding:0 15px;color:#a1fff4}
+#waGate .waRetryActions .waText+button{color:#dae4ff}
+.waRetryActions:before{content:"";order:1;width:1px;height:16px;background:#e2eeff40;margin-top:6px}
+.waRetryActions button:last-child{order:2}
 .waQRStatus.waCopied small{color:#adfff4}
 .waAlternative .waAction+small{margin-top:14px}
 .waPhoneIcon{display:grid;place-items:center;width:90px;height:90px;margin-bottom:26px;color:#b6fefa;background:#a6fbff14;border-radius:50%;box-shadow:0 0 48px #79dfff22}

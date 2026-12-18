@@ -3,6 +3,9 @@
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <!-- Paired-computer network link. Android requires network permission for connectedDevice. -->
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+ <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -28,6 +31,12 @@
  </queries>
  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
  <application android:name=".GenieApp" android:extractNativeLibs="true" android:label="Genie" android:icon="@drawable/opal" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/GenieTheme">
+  <receiver android:name=".GenieLinkService$Restore" android:exported="false">
+   <intent-filter>
+    <action android:name="android.intent.action.BOOT_COMPLETED"/>
+    <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+   </intent-filter>
+  </receiver>
   <receiver android:name=".DeviceClocks" android:exported="false">
    <intent-filter>
     <action android:name="android.intent.action.BOOT_COMPLETED"/>
@@ -49,6 +58,8 @@
    </intent-filter>
   </activity>
   <activity android:name=".Microphone" android:exported="false" android:theme="@style/PermissionTheme" android:taskAffinity="io.akeyo.genie.qa.permission" android:excludeFromRecents="true"/>
+  <service android:name=".GenieLinkService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
+  <service android:name=".PairingService" android:exported="false" android:foregroundServiceType="shortService" android:stopWithTask="true"/>
   <service android:name=".ChatCallService" android:exported="false" android:foregroundServiceType="microphone"/>
   <service android:name=".ChatNotificationService" android:exported="false" android:foregroundServiceType="remoteMessaging"/>
   <service android:name=".Assistant" android:label="Genie" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">

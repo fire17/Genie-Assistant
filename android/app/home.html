@@ -51,12 +51,18 @@
      <span id="phoneCode" dir="ltr" aria-live="polite"></span>
      <button id="renewPhone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 6v5h-5M20 11a8 8 0 1 0-1.2 5"/></svg>New code</button>
     </div>
-    <label><input id="sharePhone" type="checkbox"><span>Share diagnostics for 15 minutes<small>Assistant status and errors only. No audio, messages or screen access.</small></span></label>
+    <label><input id="sharePhone" type="checkbox"><span>Share voice status for 15 minutes<small>Assistant status and errors only. No audio, messages or screen access.</small></span></label>
    </div>
    <p id="pairStatus" role="status"></p>
    <div id="savedLink" hidden>
     <div id="presenceRow"><span id="presenceLight"></span><span id="presenceText" role="status"></span></div>
     <button id="pauseLink"></button>
+    <div id="backgroundLink" hidden>
+     <button id="backgroundSwitch" type="button" role="switch" aria-checked="false" aria-describedby="backgroundHint">
+      Keep connected in background <span id="backgroundState" aria-hidden="true" style="margin-inline-start:auto"></span>
+     </button>
+     <small id="backgroundHint"></small>
+    </div>
     <button id="healthLink"></button>
     <small>Share assistant status and error categories.</small>
     <div id="storyOptions" hidden>

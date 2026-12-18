@@ -568,9 +568,9 @@
             {
               "id": "R196",
               "request": "Keep the loading screen until the phone code arrives, then copy it as the WhatsApp QR flow opens. Allow pasting at the scanner without returning to Genie.",
-              "progress": 94,
-              "quality": "test",
-              "note": "Replaces build 42’s early QR launch. The shared engine requests one code, returns it with the current QR under one lock, and keeps QR refreshes internal. Race tests passed. Live approval still needs phone verification.",
+              "progress": 90,
+              "quality": "issue",
+              "note": "A second phone reached code ready, verified copy and WhatsApp launch. Approval failed in the external app. Retest the foreground handoff and recovery on that phone.",
               "priority": 0
             },
             {
@@ -580,6 +580,22 @@
               "quality": "test",
               "note": "The earlier browser identity pair is restored for phone-code requests. Separate errors cover timeouts, rate limits and rejections. Synthetic failures preserve an active QR. The cause of the prior live rejection is unknown.",
               "priority": 0
+            },
+            {
+              "id": "R294",
+              "request": "Recover from WhatsApp declining a pasted code. Let the user check the registered number, select the right WhatsApp edition and retry without QR.",
+              "progress": 87,
+              "quality": "test",
+              "priority": 0,
+              "note": "Packaged tests cover a rejected code, a fresh request only after confirmation, chooser cancellation and preserving phone-only mode. The original device rejection needs a physical retest."
+            },
+            {
+              "id": "R295",
+              "request": "Keep the approval session alive after leaving Genie. Identify failure during the final handshake without collecting codes or WhatsApp content.",
+              "progress": 87,
+              "quality": "test",
+              "priority": 0,
+              "note": "Android temporarily keeps the pairing process active. Go tests cover clearing invalid credentials and retaining later approval. Some failures are shown only inside WhatsApp."
             },
             {
               "id": "R202",
@@ -2236,6 +2252,14 @@
               "note": "The phone reported running build 78. Build 82 superseded the build 81 transfer. The delivery command now serializes phone offers while parallel builds and verification continue. Installation remains a phone-side action."
             },
             {
+              "id": "R297",
+              "request": "Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "Use the same signed ARM64 artifact for both paths. Verify installation separately for each paired device."
+            },
+            {
               "id": "R189",
               "request": "Reduce Android download size with a directly installable compressed phone APK while keeping all features.",
               "progress": 100,
@@ -2368,10 +2392,18 @@
             {
               "id": "R135",
               "request": "Keep Genie Link paired across app backgrounding, process restarts, sleep and network changes without a new invitation.",
-              "progress": 95,
+              "progress": 86,
+              "quality": "issue",
+              "priority": 0,
+              "note": "Two physical devices paired separately. One dropped its heartbeat after leaving Genie. A dedicated Android service now supports a persistent link independently of the default assistant role. Verify on the affected phone after upgrade and sleep."
+            },
+            {
+              "id": "R296",
+              "request": "After pairing on QA or beta builds, keep Genie Link available in the background and share screen timing by default. Preserve Pause, Unlink and explicit opt-outs.",
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "A physical phone completed pairing and returned repeated authenticated heartbeats. The local JVM peer recovered after a process restart. Android sleep and network handoff remain to be assessed."
+              "note": "Tests cover paired defaults, unpaired installs, stored choices and filtered event names. Confirm background recovery and a fresh install on physical Android."
             },
             {
               "id": "R136",
@@ -2623,10 +2655,10 @@
             },
             {
               "id": "R201",
-              "request": "Prepare opt-in beta journey analysis for setup, onboarding and later product flows across testers.",
-              "progress": 36,
+              "request": "Prepare beta journey analysis for onboarding and later product flows. Make screen timing automatic for paired test devices with clear notice and an off switch.",
+              "progress": 54,
               "quality": "test",
-              "note": "The reusable event vocabulary, opt-in controls and bounded session summaries work for a private QA pairing. Before beta, validate consent and deletion across devices and add aggregate completion, abandonment and time distributions. No tester collection endpoint is enabled.",
+              "note": "Supersedes a separate opt-in for paired test phones. Local reporting remains limited to a trusted computer. Cross-tester aggregates, retention review and deletion checks remain.",
               "priority": 1
             }
           ]

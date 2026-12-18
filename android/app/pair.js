@@ -41,6 +41,16 @@ function renderPresence(){
   by('presenceText').textContent=label;
   by('pauseLink').hidden=state==='legacy';
   by('pauseLink').textContent=paused?'Resume automatic connection':'Pause automatic connection';
+  const background=GenieHost.backgroundLinkState?.();
+  by('backgroundLink').hidden=!background||state==='legacy';
+  if(background){
+   const toggle=by('backgroundSwitch'),on=['on','starting','paused'].includes(background);
+   toggle.setAttribute('aria-checked',String(on));toggle.disabled=paused&&!on;
+   by('backgroundState').textContent=({on:'On',paused:'Paused',starting:'Starting…'})[background]||'Off';
+   by('backgroundHint').textContent=background==='failed'?'Android stopped the background service. Tap to try again.':
+    paused?'Resume the link to reconnect.':'Keeps the connection available while using other apps. May use more battery.';
+   toggle.onclick=e=>{if(e.isTrusted)GenieHost.setBackgroundLink(!on)}
+  }
   by('healthLink').hidden=paused||state==='legacy';
   by('healthLink').textContent=sharing?'Stop sharing diagnostics':'Share diagnostics for 15 minutes';
   by('pauseLink').onclick=()=>{
@@ -194,7 +204,7 @@ function phonePair(message='',replace=false){
  const newInvite=()=>phonePair('',true);
  deviceStory(saved&&!replace?'paired':'pair','screen');
  if(saved&&!replace){
-  by('deviceCopy').textContent=GenieHost.linkState()==='legacy'?'Create a new link once to enable automatic reconnection.':'Realtime 2.1 works even when your computer is offline. Genie reconnects when it returns.';
+  by('deviceCopy').textContent=GenieHost.linkState()==='legacy'?'Create a new link once to enable automatic reconnection.':'You can leave this screen. Genie reconnects automatically when your computer is available.';
   by('savedLink').hidden=false;
   renderPresence();
   by('pairStatus').textContent=message;
@@ -209,11 +219,11 @@ function phonePair(message='',replace=false){
   primary.textContent='New code';primary.onclick=newInvite;
   secondary.textContent='Back';secondary.onclick=()=>window.deviceBack();return
  }
- by('deviceCopy').textContent='Send this code privately to Genie, then return here. After approval, this phone reconnects automatically.';
+ by('deviceCopy').textContent='Share privately, then return here. Pairing keeps Genie connected and shares screen names, actions and timing with your computer. No messages, screenshots or audio. Change this in Genie Link.';
  by('pairEntry').hidden=false;
  by('forgetPhone').hidden=true;
  by('deviceBottom').classList.add('invitation');
- by('phoneCode').textContent='Preparing…';by('sharePhone').checked=false;
+ by('phoneCode').textContent='Preparing…';by('sharePhone').checked=true;
  by('pairStatus').textContent='Opening a private link…';
  primary.textContent='Copy code';primary.disabled=secondary.disabled=true;
  secondary.textContent='Share';primary.onclick=()=>exportInvite(false);secondary.onclick=()=>exportInvite(true);

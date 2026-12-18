@@ -25,6 +25,7 @@ const events={
  link_pause:'Paused Genie Link',link_resume:'Resumed Genie Link',wa_start:'Continue with WhatsApp',wa_manual:'Manual number entry',
  wa_phone:'Phone linking selected',wa_qr_only:'QR only selected',wa_cancel:'WhatsApp linking canceled',wa_back:'Back to welcome',
  wa_retry:'Retried linking',wa_requested:'Requested linking code',wa_ready:'Linking code ready',wa_limited:'WhatsApp rate limit',
+ wa_hold:'Approval session active',wa_hold_failed:'Background session unavailable',wa_approved:'WhatsApp approved link',wa_finish:'Link handshake failed',
  wa_rejected:'WhatsApp declined request',wa_timeout:'Code request timed out',wa_unavailable:'Code unavailable',
  wa_expired:'WhatsApp link expired',wa_open:'Opened WhatsApp',wa_copy:'Copied linking code',wa_copy_fail:'Copy failed',
  wa_open_fail:'Couldn’t open WhatsApp',wa_linked:'WhatsApp linked',wa_demo:'Opened demo',wa_unlink:'Removed WhatsApp link',

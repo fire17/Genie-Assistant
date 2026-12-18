@@ -3,6 +3,12 @@ package io.akeyo.genie.qa;
 public class StoryClockTest {
     static void check(boolean value){if(!value)throw new AssertionError();}
     public static void main(String[] args){
+        check(StoryClock.testBuild("io.akeyo.genie.qa")&&StoryClock.testBuild("io.akeyo.genie.beta"));
+        check(!StoryClock.testBuild("io.akeyo.genie"));
+        check(StoryClock.pairedDefault(true,false,"off"));
+        check(!StoryClock.pairedDefault(false,false,"off"));
+        check(!StoryClock.pairedDefault(true,true,"off"));
+        check(StoryClock.pairedDefault(true,true,"on"));
         StoryClock c=new StoryClock();
         long t=1800000000000L;
         c.resume(1,"welcome",t,0);

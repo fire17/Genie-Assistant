@@ -16,7 +16,7 @@ EVENTS = frozenset("""
 role_open role_ok role_skip link_skip overlay_open usage_open line_mode line_route
 link_create link_ready link_copy link_share link_error link_cancel link_expired link_ok
 link_pause link_resume wa_start wa_manual wa_phone wa_qr_only wa_cancel wa_back wa_retry
-wa_requested wa_ready wa_limited wa_rejected wa_timeout wa_unavailable wa_expired wa_open
+wa_requested wa_ready wa_hold wa_hold_failed wa_approved wa_finish wa_limited wa_rejected wa_timeout wa_unavailable wa_expired wa_open
 wa_copy wa_copy_fail wa_open_fail wa_linked wa_demo wa_unlink launch upgrade crash
 foreground background call_connect call_listen call_speak call_end call_error mic
 connection service auth model configuration unavailable timeout script_error mic_request mic_allowed mic_denied number_request number_allowed number_denied
@@ -92,6 +92,13 @@ def observation(data):
     if result['story'] == 'on' and 'timeline' in data:
         item = data['timeline']
         timeline = rows_for(item, 96)
+        if 'pairingRows' in item:
+            extra = rows_for(dict(session=timeline['session'], rows=item['pairingRows']),
+                             96 - len(timeline['rows']))['rows']
+            for row in extra:
+                allowed(row[4], ('wa_hold', 'wa_hold_failed', 'wa_approved', 'wa_finish'))
+            combined = sorted(timeline['rows'] + extra, key=lambda row: row[0])
+            timeline = rows_for(dict(session=timeline['session'], rows=combined), 96)
         current = item.get('current')
         timeline['current'] = allowed(current, SCREENS) if current != '' else ''
         timeline['elapsed'] = bounded(item.get('elapsed'), 0, DAY)

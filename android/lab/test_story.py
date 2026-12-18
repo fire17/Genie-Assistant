@@ -58,6 +58,17 @@ class StoryTests(IsolatedAsyncioTestCase):
             self.assertIsNotNone(match)
             self.assertEqual(set(match[1].split()), names)
 
+    def test_pairing_extension(self):
+        info = packet()
+        info['timeline']['pairingRows'] = [[2, NOW, 'event', 'app_start', 'wa_finish', 0]]
+        self.assertEqual(observation(info)['timeline']['rows'][-1][4], 'wa_finish')
+        info['timeline']['pairingRows'][0][0] = 1
+        with self.assertRaises(ValueError): observation(info)
+        info['timeline']['pairingRows'][0] = [2, NOW, 'event', 'wa_qr', 'wa_open', 0]
+        with self.assertRaises(ValueError): observation(info)
+        info['story'] = 'off'
+        self.assertNotIn('timeline', observation(info))
+
     async def monitor(self, *frames):
         peer = Peer(*frames, None)
         def publish(phase, info):

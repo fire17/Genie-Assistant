@@ -350,6 +350,7 @@ final class GenieSurface extends ContextWrapper {
         DebugStory.resume(storyHost,storyScreen);
         if(getBaseContext() instanceof GenieChat)chatVisible=this;
         foreground=true;if(whatsapp!=null)whatsapp.resume();web.onResume();
+        if(overlay==null)GenieLinkService.sync(this);
         if(sms!=null)sms.resume();
         if(pendingPhoto)launchPhoto();
         if(loaded)ready();
@@ -415,6 +416,10 @@ final class GenieSurface extends ContextWrapper {
         Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         recognizer.startListening(i);
+    }
+    private void backgroundMode(boolean enable){
+        if(overlay!=null||destroyed||!foreground||!loaded||!asset.equals(web.getUrl()))return;
+        GenieLinkService.choose(this,enable);
     }
     void permission(int code,int[] grants){
         if(code==PHOTO_CAMERA){
@@ -628,7 +633,8 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public boolean install(String sealed){
             boolean replacing=phone.paired();
             if(!phone.install(sealed))return false;
-            if(replacing)DebugStory.choose(false);
+            DebugStory.paired(replacing);
+            runOnUiThread(()->{if(foreground&&!destroyed)GenieLinkService.sync(GenieSurface.this);});
             DebugStory.pause(false);
             CompanionLink.share(false);
             CompanionLink.reconnect();
@@ -660,11 +666,16 @@ final class GenieSurface extends ContextWrapper {
             });
         }
         @JavascriptInterface public String linkState(){return CompanionLink.status();}
-        @JavascriptInterface public void pauseLink(boolean pause){CompanionLink.pause(pause);}
+        @JavascriptInterface public String backgroundLinkState(){return GenieLinkService.state(GenieSurface.this);}
+        @JavascriptInterface public void setBackgroundLink(boolean on){runOnUiThread(()->backgroundMode(on));}
+        @JavascriptInterface public void pauseLink(boolean pause){
+            CompanionLink.pause(pause);
+            runOnUiThread(()->{if(pause||foreground)GenieLinkService.sync(GenieSurface.this);});
+        }
         @JavascriptInterface public void shareHealth(boolean share){CompanionLink.share(share);}
         @JavascriptInterface public boolean sharingHealth(){return CompanionLink.sharing();}
         @JavascriptInterface public void linkHealth(String state,String fault){CompanionLink.update(state,fault);}
-        @JavascriptInterface public void forget(){runOnUiThread(GenieSurface.this::endLive);DebugStory.choose(false);phone.forget();CompanionLink.reconnect();}
+        @JavascriptInterface public void forget(){runOnUiThread(GenieSurface.this::endLive);DebugStory.choose(false);phone.forget();GenieLinkService.sync(GenieSurface.this);CompanionLink.reconnect();}
         @JavascriptInterface public void realtime(boolean start,float gain){
             runOnUiThread(()->{if(start)beginLive(gain);else endLive();});
         }

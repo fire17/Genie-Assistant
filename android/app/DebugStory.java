@@ -30,7 +30,7 @@ final class DebugStory {
     private static long now(){return SystemClock.elapsedRealtime();}
 
     static synchronized void init(Application app){
-        if(!"io.akeyo.genie.qa".equals(app.getPackageName()))return;
+        if(!StoryClock.testBuild(app.getPackageName()))return;
         try{
             PackageInfo pkg=app.getPackageManager().getPackageInfo(app.getPackageName(),0);
             build=pkg.getLongVersionCode();
@@ -38,10 +38,12 @@ final class DebugStory {
             if(build<44)return;
             settings=app.getSharedPreferences("phone.link",Context.MODE_PRIVATE);
             paused=settings.getBoolean("paused",false);
-            // Only the already-paired, upgraded QA install can consume its owner's
-            // one-time request. No account, key or remote endpoint is baked into an APK.
-            boolean prior=settings.contains("box") && installed>pkg.firstInstallTime;
-            policy=settings.getString(POLICY,prior?"eligible":"off");
+            // Older versions persisted "off" even before a choice. storySince
+            // distinguishes an explicit opt-out from this legacy default.
+            policy=StoryClock.pairedDefault(settings.contains("box"),settings.contains("storySince"),
+                settings.getString(POLICY,"off"))?"on":"off";
+            if("on".equals(policy)&&!settings.contains("storySince"))
+                settings.edit().putLong("storySince",wall()).apply();
             long previous=settings.getLong("lastBuild",0);
             upgraded=previous!=build && installed>pkg.firstInstallTime;
             settings.edit().putString(POLICY,policy).putLong("lastBuild",build).apply();
@@ -75,6 +77,12 @@ final class DebugStory {
         saveSoon();
     }
     static synchronized boolean enabled(){return qa && policy.equals("on");}
+    static synchronized void paired(boolean replacing){
+        if(!qa||!settings.contains("box"))return;
+        boolean on=StoryClock.pairedDefault(true,settings.contains("storySince"),policy);
+        // Reset the previous peer's history before opening a replacement link.
+        if(replacing||enabled()!=on)choose(on);
+    }
     static synchronized void choose(boolean value){
         if(!qa)return;
         policy=value?"on":"off";
@@ -156,6 +164,21 @@ final class DebugStory {
         if(!qa||paused||!settings.contains("box"))return;
         if(requested && "eligible".equals(policy))choose(true);
         reply.put("build",build).put("installed",installed).put("story",policy);
-        if(enabled())reply.put("timeline",timeline());
+        if(enabled()){
+            // Older companions reject unknown row names. Keep their heartbeat
+            // readable while sending newer handoff events as an optional extension.
+            JSONObject value=timeline();
+            JSONArray all=value.getJSONArray("rows"),base=new JSONArray(),extra=new JSONArray();
+            for(int i=0;i<all.length();i++){
+                JSONArray row=all.getJSONArray(i);
+                switch(row.getString(4)){
+                    case "wa_hold":case "wa_hold_failed":case "wa_approved":case "wa_finish":
+                        extra.put(row);break;
+                    default:base.put(row);
+                }
+            }
+            if(extra.length()>0)value.put("rows",base).put("pairingRows",extra);
+            reply.put("timeline",value);
+        }
     }
 }

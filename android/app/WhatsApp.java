@@ -41,6 +41,7 @@ final class WhatsApp {
     private boolean visible,prompting,dialing,resumeNumber,started;
     private int pending;
     private volatile int handoff;
+    private long pairingToken;
     private static final String CLIP_OWNER="io.akeyo.genie.link";
     private String clipOwner;
     private long clipUntil;
@@ -127,7 +128,7 @@ final class WhatsApp {
                     openWhatsApp(id,op,r.optBoolean("qrOnly"));return;
                 }
                 if("pairQR".equals(op)||"pair".equals(op)||"cancel".equals(op)||"logout".equals(op)){
-                    handoff++;clearLinkClip();
+                    handoff++;PairingService.end(host,pairingToken);clearLinkClip();
                 }
                 if(!allowed.contains(op)){error(id);return;}
                 if("createGroup".equals(op)||"dialGroup".equals(op)){confirmGroup(id,r.optString("id"),"dialGroup".equals(op));return;}
@@ -296,11 +297,11 @@ final class WhatsApp {
         PersistableBundle extras=desc==null?null:desc.getExtras();
         return extras!=null&&owner!=null&&owner.equals(extras.getString(CLIP_OWNER));
     }
-    private void copyLinkCode(int id,int ticket,String code,Uri target,boolean onlyCopy,int retries){
+    private void copyLinkCode(int id,int ticket,String code,Uri target,String pkg,int retries){
         if(destroyed||!visible||ticket!=handoff){error(id);return;}
         // A SIM permission dialog can return before Android restores window focus.
         if(!host.hasWindowFocus()){
-            if(retries>0)web.postDelayed(()->copyLinkCode(id,ticket,code,target,onlyCopy,retries-1),50);
+            if(retries>0)web.postDelayed(()->copyLinkCode(id,ticket,code,target,pkg,retries-1),50);
             else reply(id,"{\"error\":\"clipboard\"}");
             return;
         }
@@ -320,8 +321,8 @@ final class WhatsApp {
                 }catch(RuntimeException ignored){}
                 if(!verified){reply(id,"{\"error\":\"clipboard\"}");return;}
                 DebugStory.event("wa_copy");
-                if(onlyCopy)reply(id,"{\"copied\":true}");
-                else launchWhatsApp(id,ticket,target,true);
+                if(pkg==null)reply(id,"{\"copied\":true}");
+                else launchWhatsApp(id,ticket,target,pkg,true);
             },80);
         }catch(RuntimeException unavailable){reply(id,"{\"error\":\"clipboard\"}");}
     }
@@ -353,9 +354,32 @@ final class WhatsApp {
         }catch(RuntimeException ignored){}
     }
     private void openWhatsApp(int id,String op,boolean qrOnly){
-        boolean qr="openQR".equals(op),onlyCopy="copyCode".equals(op);
-        // A foreground Copy retry belongs to the same approval watcher.
-        int ticket=onlyCopy?handoff:++handoff;
+        if(prompting){error(id);return;}
+        // Copy alone has no destination and keeps the active approval watcher.
+        if("copyCode".equals(op)){prepareLink(id,handoff,false,false,null);return;}
+        int ticket=++handoff;
+        boolean qr="openQR".equals(op);
+        ArrayList<String> installed=new ArrayList<>();
+        for(String pkg:PACKAGES){
+            try{
+                if(host.getPackageManager().getApplicationInfo(pkg,0).enabled)installed.add(pkg);
+            }catch(PackageManager.NameNotFoundException|SecurityException unavailable){}
+        }
+        if(installed.isEmpty()){reply(id,"{\"error\":\"unavailable\"}");return;}
+        if(installed.size()==1){prepareLink(id,ticket,qr,qrOnly,installed.get(0));return;}
+        // Ask before reading the rotating link or writing anything to the clipboard.
+        // This is an in-app choice. Never give the link to a system share sheet.
+        prompting=true;
+        new AlertDialog.Builder(host).setTitle("Which app has your WhatsApp number?")
+            .setItems(new String[]{"WhatsApp","WhatsApp Business"},(d,index)->{
+                if(destroyed||!visible||ticket!=handoff){error(id);return;}
+                prepareLink(id,ticket,qr,qrOnly,installed.get(index));
+            })
+            .setNegativeButton(android.R.string.cancel,(d,w)->error(id))
+            .setOnCancelListener(d->error(id))
+            .setOnDismissListener(d->prompting=false).show();
+    }
+    private void prepareLink(int id,int ticket,boolean qr,boolean qrOnly,String pkg){
         tasks.execute(()->{
             Uri link=null;
             String code="";
@@ -382,8 +406,8 @@ final class WhatsApp {
             host.runOnUiThread(()->{
                 if(destroyed||!visible||ticket!=handoff){error(id);return;}
                 if(target==null){reply(id,"{\"error\":\"expired\"}");return;}
-                if(qr&&qrOnly)launchWhatsApp(id,ticket,target,false);
-                else copyLinkCode(id,ticket,pendingCode,target,onlyCopy,24);
+                if(qr&&qrOnly)launchWhatsApp(id,ticket,target,pkg,false);
+                else copyLinkCode(id,ticket,pendingCode,target,pkg,24);
             });
         });
     }
@@ -446,40 +470,41 @@ final class WhatsApp {
                 .setNegativeButton(android.R.string.cancel,null).show();
         });
     }
-    private void launchWhatsApp(int id,int ticket,Uri target,boolean copied){
+    private void launchWhatsApp(int id,int ticket,Uri target,String pkg,boolean copied){
+        if(destroyed||!visible||ticket!=handoff){error(id);return;}
+        if(!Arrays.asList(PACKAGES).contains(pkg)){reply(id,"{\"error\":\"unavailable\"}");return;}
         boolean qr=target.getFragment()!=null;
-        for(String pkg:PACKAGES){
-            try{
-                host.startActivity(new Intent(Intent.ACTION_VIEW,target).setPackage(pkg));
-            }catch(RuntimeException unavailable){continue;}
-            reply(id,copied?"{\"copied\":true}":"{}");
-            DebugStory.event("wa_open");
-            watchApproval(ticket,qr?"qr":"code");
-            return;
-        }
-        if(!qr)for(String pkg:PACKAGES){
+        long token=pairingToken=PairingService.begin(host);
+        // A failed launch must never send this account's link to the other app.
+        try{
+            host.startActivity(new Intent(Intent.ACTION_VIEW,target).setPackage(pkg));
+        }catch(RuntimeException unavailable){
+            if(qr){PairingService.end(host,token);reply(id,"{\"error\":\"unavailable\"}");return;}
             try{
                 Intent launch=host.getPackageManager().getLaunchIntentForPackage(pkg);
-                if(launch==null)continue;
+                if(launch==null||launch.getComponent()==null||!pkg.equals(launch.getComponent().getPackageName())){
+                    PairingService.end(host,token);reply(id,"{\"error\":\"unavailable\"}");return;
+                }
                 host.startActivity(launch);
-            }catch(RuntimeException unavailable){continue;}
-            reply(id,"{\"copied\":true}");
-            DebugStory.event("wa_open");
-            watchApproval(ticket,"code");
-            return;
+            }catch(RuntimeException missing){PairingService.end(host,token);reply(id,"{\"error\":\"unavailable\"}");return;}
         }
-        reply(id,"{\"error\":\"unavailable\"}");
+        reply(id,copied?"{\"copied\":true}":"{}");
+        DebugStory.event("wa_open");
+        watchApproval(ticket,qr?"qr":"code",token);
     }
     // Watch only for approval while the page is suspended. No clipboard
     // writes, repeat code requests or relaunches on QR rotation.
-    private void watchApproval(int ticket,String phase){
+    private void watchApproval(int ticket,String phase,long token){
         tasks.execute(()->{
+          try{
             long until=SystemClock.elapsedRealtime()+180000;
             String request="{\"op\":\"watchPair\",\"phase\":\""+phase+"\"}";
             while(handoff==ticket&&SystemClock.elapsedRealtime()<until){
                 try{
                     JSONObject result=new JSONObject(invoke(request));
+                    if(ticket!=handoff)return;
                     if(result.optBoolean("linked")){
+                        DebugStory.event("wa_approved");
                         host.runOnUiThread(()->{
                             if(ticket!=handoff||destroyed)return;
                             clearLinkClip();
@@ -492,9 +517,14 @@ final class WhatsApp {
                         });
                         return;
                     }
-                    if(!phase.equals(result.optString("phase")))return;
+                    if(!phase.equals(result.optString("phase"))){
+                        DebugStory.event("finish".equals(result.optString("phoneIssue"))?"wa_finish":
+                            "expired".equals(result.optString("phase"))?"wa_expired":"wa_unavailable");
+                        return;
+                    }
                 }catch(LinkageError|Exception ignored){return;}
             }
+          }finally{PairingService.end(host,token);}
         });
     }
     private boolean granted(String s){return host.checkSelfPermission(s)==PackageManager.PERMISSION_GRANTED;}

@@ -48,7 +48,8 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
      // Stand-in pixel only. Never use a real account QR in tests.
      v.png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';break;
     case 'openQR':
-     if(window.noApp)v.error='unavailable';
+     if(window.cancelChooser)v.error='cancelled';
+     else if(window.noApp)v.error='unavailable';
      else if(!r.qrOnly){
       if(s.phoneCode!=='ready')throw Error('attempted handoff without a code');
       if(window.clipError)v.error='clipboard';
@@ -312,6 +313,32 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.evaluate(()=>transition({phase:'error',phoneIssue:'rejected'}));
  await text('Code unavailable').waitFor();await text('Check your number').click();
  await field.waitFor();await back();
+ // A rejected paste in the other app may have no event. Re-check the
+ // account without auto-submit, and never reuse this attempt or its QR.
+ await p.evaluate(()=>window.cancelChooser=true);
+ await activate('ready');await p.getByText('Choose the app',{exact:false}).waitFor();
+ await p.evaluate(()=>window.cancelChooser=false);
+ await text('Open WhatsApp').click();await p.locator('.waCopied').waitFor();
+ const since=await p.evaluate(()=>ops.length);
+ await text('Couldn’t link?').click();
+ await field.waitFor();assert.equal(await field.inputValue(),'+15550100123');
+ await field.fill('+1 555 010 0133');await shot('recover');
+ assert.deepEqual(await p.evaluate(n=>ops.slice(n).map(x=>x.op),since),['cancel']);
+ await text('Get a fresh code').click();await waiting();
+ assert.deepEqual(await p.evaluate(n=>ops.slice(n).filter(x=>x.op!=='watchPair'),since),
+  [{op:'cancel'},{op:'pair',phone:'+15550100133'}]);
+ await issued();
+ await p.evaluate(()=>transition({phase:'error',phoneIssue:'finish',code:''}));
+ await text('Couldn’t finish linking').waitFor();
+ assert.equal(await p.locator('.waCode').count(),0);
+ await text('Check your number').click();await field.waitFor();
+ assert.equal(await field.inputValue(),'+15550100133');await back();
+ await options();await preference('Phone number').check();
+ await text('Link with phone number').click();await waiting();await issued();
+ await text('Cancel').click();await field.waitFor();
+ await text('Continue').click();await waiting();
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='pairQR'||o.op==='pair').at(-1).op),'pair');
+ await back();await options();await preference('Welcome').check();await text('Back').click();
  await activate('ready');await text('Copy code').waitFor();
  assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pairQR').at(-1)),{op:'pairQR',combined:true,phone:'+15550100123'});
  assert.match(await guide.innerText(),/Android.*scanner/);

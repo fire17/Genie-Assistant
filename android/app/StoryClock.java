@@ -6,8 +6,14 @@ import java.util.*;
 final class StoryClock {
     static final int LIMIT = 96;
     static final long DAY = 86400000L;
+    static boolean testBuild(String pkg){
+        return "io.akeyo.genie.qa".equals(pkg)||"io.akeyo.genie.beta".equals(pkg);
+    }
+    static boolean pairedDefault(boolean paired,boolean explicit,String existing){
+        return "on".equals(existing)||(paired&&!explicit);
+    }
     static final Set<String> SCREENS = names("app_start welcome link settings line pair invite verify approval paired ready assistant wa_loading wa_welcome wa_options wa_number wa_request wa_code wa_qr wa_error wa_connected wa_call inbox thread projects wishes calls actions agenda timer alarm event reminder message weather app calculator preferences");
-    static final Set<String> EVENTS = names("role_open role_ok role_skip link_skip overlay_open usage_open line_mode line_route link_create link_ready link_copy link_share link_error link_cancel link_expired link_ok link_pause link_resume wa_start wa_manual wa_phone wa_qr_only wa_cancel wa_back wa_retry wa_requested wa_ready wa_limited wa_rejected wa_timeout wa_unavailable wa_expired wa_open wa_copy wa_copy_fail wa_open_fail wa_linked wa_demo wa_unlink launch upgrade crash foreground background call_connect call_listen call_speak call_end call_error mic connection service auth model configuration unavailable timeout script_error mic_request mic_allowed mic_denied number_request number_allowed number_denied");
+    static final Set<String> EVENTS = names("role_open role_ok role_skip link_skip overlay_open usage_open line_mode line_route link_create link_ready link_copy link_share link_error link_cancel link_expired link_ok link_pause link_resume wa_start wa_manual wa_phone wa_qr_only wa_cancel wa_back wa_retry wa_requested wa_ready wa_hold wa_hold_failed wa_approved wa_finish wa_limited wa_rejected wa_timeout wa_unavailable wa_expired wa_open wa_copy wa_copy_fail wa_open_fail wa_linked wa_demo wa_unlink launch upgrade crash foreground background call_connect call_listen call_speak call_end call_error mic connection service auth model configuration unavailable timeout script_error mic_request mic_allowed mic_denied number_request number_allowed number_denied");
     private static Set<String> names(String text) {
         return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(text.split(" "))));
     }

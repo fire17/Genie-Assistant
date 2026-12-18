@@ -22,6 +22,7 @@ import (
 	"github.com/polymorfa/hypermeow/store/sqlstore"
 	"github.com/polymorfa/hypermeow/types"
 	"github.com/polymorfa/hypermeow/types/events"
+	waLog "github.com/polymorfa/hypermeow/util/log"
 	mc "github.com/purpshell/meowcaller"
 	"google.golang.org/protobuf/proto"
 )
@@ -142,10 +143,12 @@ func (e *Engine) start() (*session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.client = wa.NewClient(device, nil)
+	s.client = wa.NewClient(device, pairFailureSink{waLog.Noop, s})
 	s.pictures.alias = s.pictureAlias
 	s.client.SetMediaHTTPClient(previewHTTPClient())
-	s.client.InitialAutoReconnect = true
+	// Hypermeow cannot reconnect before registration. Otherwise it converts
+	// a failed initial dial into a disconnect that looks like QR expiry.
+	s.client.InitialAutoReconnect = device.ID != nil
 	s.client.EmitAppStateEventsOnFullSync = true
 	s.nextMuteCheck(1)
 	s.calls = mc.NewClient(s.client, mc.WithOfferGate(s.acceptOffer))
@@ -190,6 +193,10 @@ func (s *session) connect() {
 func (s *session) set(phase, code string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// The QR listener can still report a disconnect after a failed finish.
+	if phase == "expired" && s.phase == "error" && s.phoneIssue == "finish" {
+		return
+	}
 	if s.linked && (phase == "expired" || phase == "code" || phase == "error") {
 		return
 	}
@@ -413,6 +420,29 @@ func (s *session) requestCode(phone string, combined bool) {
 	defer done()
 	code, err := s.client.PairPhone(ctx, phone, true, phoneClientType, phoneClientDisplay)
 	s.finishCode(combined, code, err)
+}
+
+// Pinned hypermeow pair-code.go reports a failed companion notification
+// only through this fixed format. Drop the arguments without formatting them.
+// Every other method, including Sub, stays on the library's silent logger.
+type pairFailureSink struct {
+	waLog.Logger
+	session *session
+}
+
+func (sink pairFailureSink) Errorf(format string, _ ...any) {
+	if format != "Failed to handle code pair notification: %s" {
+		return
+	}
+	s := sink.session
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ready := s.phase == "code" || (s.phase == "qr" && s.phoneCode == "ready")
+	if s.ctx.Err() != nil || s.linked || !s.codeRequested || !ready || s.code == "" {
+		return
+	}
+	s.transitionLocked("error", "", false)
+	s.phoneIssue = "finish"
 }
 
 // Report a category, never a server response, account identifier or credential.

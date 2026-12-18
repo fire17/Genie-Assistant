@@ -46,6 +46,7 @@ object CompanionLink {
     @Volatile private var phase = "offline"
     private var job: Job? = null
     private var network: Network? = null
+    private var watchingNetwork = false
 
     fun start(context: Application) {
         app = context
@@ -59,6 +60,7 @@ object CompanionLink {
                     if (n == network) change(null)
                 } }
             })
+            watchingNetwork = true
         }
         reconnect()
     }
@@ -77,6 +79,9 @@ object CompanionLink {
             else -> "waiting"
         }
         if (phase != "waiting") { diagnosticsUntil = 0; return }
+        // Don't wake every 30 seconds while offline. The registered callback
+        // restarts this same listener when Android supplies a default network.
+        if (watchingNetwork && network == null) return
         job = scope.launch {
             previous?.join()
             var backoff = 1000L

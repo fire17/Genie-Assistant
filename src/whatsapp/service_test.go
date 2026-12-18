@@ -462,3 +462,95 @@ func TestLocalCalls(t *testing.T) {
 		t.Fatal(history)
 	}
 }
+
+// Formatting even an error argument could disclose pairing details.
+type sensitivePairArgument struct{ formatted bool }
+
+func (arg *sensitivePairArgument) Error() string {
+	arg.formatted = true
+	return "private"
+}
+
+const finishFailureFormat = "Failed to handle code pair notification: %s"
+
+func TestCompanionFinishFailure(t *testing.T) {
+	for _, combined := range []bool{true, false} {
+		t.Run(fmt.Sprintf("combined=%t", combined), func(t *testing.T) {
+			e, s := local(t)
+			if s.client.InitialAutoReconnect {
+				t.Fatal("an unregistered client cannot automatically reconnect")
+			}
+			s.set("pairing", "")
+			if combined {
+				s.phoneCode = "pending"
+			}
+			if start, err := s.pairingRef(testQR, testPhone, combined); !start || err != nil {
+				t.Fatal("expected a single code request")
+			}
+			arg := &sensitivePairArgument{}
+			s.client.Log.Errorf(finishFailureFormat, arg)
+			s.finishCode(combined, "TEST-ONLY", nil)
+			if start, err := s.pairingRef(testQR, testPhone, combined); start || err != nil {
+				t.Fatal("rotation started another code request")
+			}
+			s.client.Log.Errorf("another error: %s", arg)
+			s.client.Log.Sub("Socket").Errorf(finishFailureFormat, arg)
+			s.client.Log.Warnf(finishFailureFormat, arg)
+			if e.CodeHandoff() == "" {
+				t.Fatal("unrelated event invalidated active code")
+			}
+			changed := s.pairChanged
+			s.client.Log.Errorf(finishFailureFormat, arg)
+			select {
+			case <-changed:
+			default:
+				t.Fatal("failure did not wake approval watcher")
+			}
+			if arg.formatted {
+				t.Fatal("formatted a sensitive argument")
+			}
+			s.set("expired", "")
+			s.client.Log.Errorf(finishFailureFormat, arg)
+			state := s.state()
+			if state["phase"] != "error" || state["phoneIssue"] != "finish" || state["linked"] != false || state["code"] != nil || state["phoneCode"] != nil {
+				t.Fatal("missing terminal finish failure or stale code")
+			}
+			if code, link := e.CombinedHandoff(); code != "" || link != "" || e.CodeHandoff() != "" || e.PairURL() != "" || s.acceptQR(testQR) {
+				t.Fatal("failed attempt still usable")
+			}
+			s.handle(&events.PairSuccess{})
+			s.client.Log.Errorf(finishFailureFormat, arg)
+			if state := s.state(); state["linked"] != true || state["phoneIssue"] != nil {
+				t.Fatal("approval must win")
+			}
+		})
+	}
+}
+
+func TestLateCompanionFinishFailure(t *testing.T) {
+	e, s := pendingQR(t)
+	s.finishCode(true, "TEST-ONLY", nil)
+	s.set("expired", "")
+	s.client.Log.Errorf(finishFailureFormat, &sensitivePairArgument{})
+	if state := s.state(); state["phase"] != "expired" || state["phoneIssue"] != nil {
+		t.Fatal("misclassified ordinary expiry")
+	}
+	e, s = pendingQR(t)
+	s.finishCode(true, "TEST-ONLY", nil)
+	if _, err := e.action(request{Op: "cancel"}); err != nil {
+		t.Fatal(err)
+	}
+	next, err := e.start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	next.set("pairing", "")
+	if start, err := next.pairingRef(testQR, testPhone, false); !start || err != nil {
+		t.Fatal("replacement request")
+	}
+	next.finishCode(false, "NEW-ONLY", nil)
+	s.client.Log.Errorf(finishFailureFormat, &sensitivePairArgument{})
+	if e.CodeHandoff() != "NEW-ONLY" || s.state()["phoneIssue"] != nil {
+		t.Fatal("cancelled worker affected a replacement")
+	}
+}
