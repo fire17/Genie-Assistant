@@ -142,6 +142,7 @@ function showDevice(page){
  by('roleValue').textContent=selected?'Genie is the default':'Set as assistant';
  by('chooseRole').setAttribute('aria-label',selected?'Digital assistant':'Set as assistant');
  if(page==='hub'){
+  renderUpdatePreference();
   by('assistantSummary').textContent=selected?'Your digital assistant':'Set up voice and the Magic line';
   by('linkEntry').querySelector('small').textContent=GenieHost.paired()?'Manage your paired computer':'Connect to your computer';
   const account=by('chatAccount').querySelector('span:not(.deviceSymbol)');
@@ -244,6 +245,19 @@ function lineOptions(){
  }
 }
 by('chooseLine').onclick=by('lineSetup').onclick=()=>showDevice('line');
+function renderUpdatePreference(){
+ const row=by('updateEntry');
+ if(!inChatTask||!GenieHost.autoUpdates||!GenieHost.setAutoUpdates)return;
+ const enabled=GenieHost.autoUpdates(),he=stage.dir==='rtl';
+ const app=GenieHost.appRevision(),ui=GenieHost.uiRevision();
+ const version=ui>app?'Genie '+app+' · UI '+ui:'Genie '+app;
+ row.hidden=false;
+ row.setAttribute('aria-checked',String(enabled));
+ by('updateHeading').textContent=he?'עדכונים אוטומטיים':'Automatic updates';
+ by('updateDetail').textContent=version+' · '+(enabled?(he?'ברשת ללא הגבלת נתונים':'On unmetered networks'):(he?'כבוי':'Off'));
+ row.onclick=()=>GenieHost.setAutoUpdates(!enabled)
+}
+window.addEventListener('genieUpdatePreference',renderUpdatePreference);
 by('roles').onclick=()=>showDevice('settings');
 by('chooseLink').onclick=()=>showDevice('pair');
 by('chooseMore').onclick=()=>{if(!inChatTask)deviceReady();by('appPreferences').click()};
@@ -283,9 +297,10 @@ if(inChatTask){
  gear.append(by('roles').querySelector('svg').cloneNode(true));
  by('waGate')?.querySelector('.waShell')?.prepend(gear);
  lineArt.wave='M2 12c5 0 4-8 9-8s5 16 9 16l2-1M2 13c4 0 4 5 8 5s5-11 9-11l3 3';
+ lineArt.updates='M12 3v12m-5-5 5 5 5-5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3';
  for(const row of deviceUI.querySelectorAll('[data-symbol]')){
   row.prepend(iconEl(row.dataset.symbol,'deviceSymbol'));
-  row.append(iconEl('next','deviceChevron'))
+  if(row.id!=='updateEntry')row.append(iconEl('next','deviceChevron'))
  }
  by('assistantEntry').append(iconEl('next','deviceChevron'));
  by('assistantEntry').onclick=()=>showDevice('settings');

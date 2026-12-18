@@ -4,25 +4,33 @@ import json
 import os
 from pathlib import Path
 import re
+import ssl
+import struct
 import subprocess
 import sys
 import tempfile
+import zipfile
+import zlib
 
 from ship import QA_CERT, gh
 
 TAG = 'genie-qa'
 FEED = 'update.txt'
-APK = re.compile(r'Genie-([1-9][0-9]*)(?:-arm64)?[.]apk')
+ASSET = re.compile(r'Genie-([1-9][0-9]*)(?:(?:-arm64)?[.]apk|[.]ui)')
 MAX_BYTES = 256 * 1024 * 1024
+MAX_UI = 16 * 1024 * 1024
+MAX_HTML = 32 * 1024 * 1024
+HEADER = struct.Struct('>8sI32s32s')
 
 
 def verify(path, version, arm64):
     if path.is_symlink() or not 0 < path.stat().st_size <= MAX_BYTES:
         raise ValueError('Invalid update size or path')
     sdk = Path(os.environ['ANDROID_HOME']) / 'build-tools' / '35.0.0'
-    cert = subprocess.check_output([sdk/'apksigner', 'verify', '--print-certs', path], text=True)
+    cert = subprocess.check_output([sdk/'apksigner', 'verify', '--print-certs-pem', path], text=True)
     signers = re.findall(r'^Signer #\d+ certificate SHA-256 digest: (.+)$', cert, re.M)
-    if signers != [QA_CERT]:
+    chain = re.findall(r'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----', cert, re.S)
+    if signers != [QA_CERT] or len(chain) != 1 or hashlib.sha256(ssl.PEM_cert_to_DER_cert(chain[0])).hexdigest() != QA_CERT:
         raise ValueError('Wrong QA signer')
     info = subprocess.check_output([sdk/'aapt', 'dump', 'badging', path], text=True).splitlines()
     if not info[0].startswith(f"package: name='io.akeyo.genie.qa' versionCode='{version}' "):
@@ -32,7 +40,38 @@ def verify(path, version, arm64):
     if set(re.findall("'([^']+)'", native)) != expected:
         raise ValueError('Wrong ABI set')
     with path.open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
+        return hashlib.file_digest(stream, 'sha256').hexdigest(), chain[0]
+
+
+def verify_ui(path, version, cert, apks):
+    """Require the same signed header, native host and exact HTML as the verified APKs."""
+    if path.is_symlink() or not HEADER.size+4 < path.stat().st_size <= MAX_UI:
+        raise ValueError('Invalid UI size or path')
+    data = path.read_bytes()
+    magic, code, host, digest = HEADER.unpack_from(data)
+    size, = struct.unpack_from('>I', data, HEADER.size)
+    offset = HEADER.size+4
+    if magic != b'GENIEUI1' or code != version or not 128 <= size <= 1024 or offset+size >= len(data):
+        raise ValueError('Invalid UI header')
+    with tempfile.TemporaryDirectory() as directory:
+        key, sig = Path(directory)/'public.pem', Path(directory)/'signature'
+        key.write_bytes(subprocess.check_output(['openssl', 'x509', '-pubkey', '-noout'], input=cert.encode()))
+        sig.write_bytes(data[offset:offset+size])
+        check = subprocess.run(['openssl', 'dgst', '-sha256', '-verify', key, '-signature', sig],
+                               input=data[:HEADER.size], capture_output=True)
+        if check.returncode:
+            raise ValueError('Invalid UI signature')
+    gzip = zlib.decompressobj(16+zlib.MAX_WBITS)
+    html = gzip.decompress(data[offset+size:], MAX_HTML+1)
+    if (not gzip.eof or gzip.unused_data or not 0 < len(html) <= MAX_HTML or
+            hashlib.sha256(html).digest() != digest):
+        raise ValueError('Invalid UI payload')
+    for apk in apks:
+        with zipfile.ZipFile(apk) as archive:
+            for name, expected in [('assets/ui-host.txt', host.hex().encode()), ('assets/index.html', html)]:
+                if archive.namelist().count(name) != 1 or archive.getinfo(name).file_size != len(expected) or archive.read(name) != expected:
+                    raise ValueError('UI differs from packaged assets')
+    return hashlib.sha256(data).hexdigest()
 
 
 def release():
@@ -49,11 +88,16 @@ def publish(root, version):
     fields = ['qa1', str(version)]
     for folder, suffix in (('arm64', '-arm64'), ('universal', '')):
         original = root/folder/f'Genie{suffix}.apk'
-        sha = verify(original, version, bool(suffix))
+        sha, cert = verify(original, version, bool(suffix))
         target = root/f'Genie-{version}{suffix}.apk'
         original.rename(target)
         fields.extend((str(target.stat().st_size), sha))
         packages.append((target, 'sha256:'+sha))
+    ui = root/'ui'/'Genie.ui'
+    digest = verify_ui(ui, version, cert, [item[0] for item in packages])
+    target = root/f'Genie-{version}.ui'
+    ui.rename(target)
+    packages.append((target, 'sha256:'+digest))
 
     try:
         assets = release()
@@ -61,20 +105,20 @@ def publish(root, version):
         gh('release', 'create', TAG, '--prerelease', '--target', 'main', '--title', 'Android QA updates',
            '--notes', 'Signed Genie Chat QA builds. The current build number and SHA-256 checksums are in update.txt.')
         assets = release()
-    versions = {int(match[1]) for name in assets if (match := APK.fullmatch(name))}
+    versions = {int(match[1]) for name in assets if (match := ASSET.fullmatch(name))}
     if any(number > version for number in versions):
         print('A newer build is already staged')
         return
-    for apk, digest in packages:
-        if apk.name in assets:
-            if assets[apk.name]['digest'] != digest:
-                raise ValueError('Cannot replace an existing build with different bytes')
-        else:
-            gh('release', 'upload', TAG, str(apk))
+    for package, digest in packages:
+        if package.name in assets and assets[package.name]['digest'] != digest:
+            raise ValueError('Cannot replace an existing build with different bytes')
+    for package, digest in packages:
+        if package.name not in assets:
+            gh('release', 'upload', TAG, str(package))
     uploaded = release()
-    for apk, digest in packages:
-        if uploaded[apk.name]['digest'] != digest:
-            raise ValueError('Published APK checksum mismatch')
+    for package, digest in packages:
+        if uploaded.get(package.name, {}).get('digest') != digest:
+            raise ValueError('Published update checksum mismatch')
 
     # Never advertise partial uploads. gh removes the old asset before --clobber.
     feed = root/FEED
@@ -90,10 +134,10 @@ def publish(root, version):
             raise
     if release()[FEED]['digest'] != 'sha256:'+hashlib.sha256(feed.read_bytes()).hexdigest():
         raise ValueError('Published feed checksum mismatch')
-    # Leave the previous pair available to devices finishing an older download.
+    # Leave the previous release available to devices finishing an older download.
     keep = sorted(versions | {version})[-2:]
     for name in assets:
-        match = APK.fullmatch(name)
+        match = ASSET.fullmatch(name)
         if match and int(match[1]) not in keep:
             gh('release', 'delete-asset', TAG, name, '--yes')
 

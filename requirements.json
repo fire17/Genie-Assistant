@@ -632,9 +632,9 @@
             {
               "id": "R205",
               "request": "Show a clear in-chat preview for each supported WhatsApp photo, screenshot and video. Respect original proportions, preserve all edges and open full media on tap.",
-              "progress": 92,
+              "progress": 95,
               "quality": "test",
-              "note": "Replaced forced cropping with measured media sizes. A visible low-resolution preview can upgrade once using verified thumbnails or a small original. Large video playback, saves, seeking and gestures passed a packaged test. Confirm real synced previews on Android.",
+              "note": "Build 124 removed forced cropping and added progressive thumbnails. Packaged tests verify portrait, screenshot and landscape dimensions, native draw bounds, stable detail upgrades and revocation. Confirm real WhatsApp previews across devices.",
               "priority": 0
             },
             {
@@ -856,10 +856,10 @@
             {
               "id": "R233",
               "request": "Use stickers from chat, favorites and the picker.",
-              "progress": 79,
+              "progress": 84,
               "quality": "test",
               "priority": 1,
-              "note": "Recent synced WebP stickers and favorites now support keyboard navigation and focus recovery. Test fixtures covered repeat lookups, reply, draft continuity and host approval. Verify real delivery."
+              "note": "Recent synced WebP stickers and favorites support keyboard navigation and focus recovery. Animated WebP uses the live renderer when motion is enabled. The shared viewer test passed. Verify real stickers and delivery. Lottie rendering remains open."
             },
             {
               "id": "R234",
@@ -872,10 +872,10 @@
             {
               "id": "R235",
               "request": "Open and seek large shared media and show previews wherever possible.",
-              "progress": 86,
+              "progress": 91,
               "quality": "test",
               "priority": 1,
-              "note": "Verified full-size photos, videos and WebP stickers use a local stream. Tested large synthetic photos and video seek, fallback previews, cancellation and private content. Available storage and supported codecs still apply. Older incomplete media may need the original phone."
+              "note": "Verified full-size photos, videos and WebP stickers use local streams. Shared viewer tests covered large video seeking, zoom, sharper posters, muted GIF playback and reduced motion. Small GIF files get first-frame previews. Storage, supported codecs and the availability of the original still matter."
             },
             {
               "id": "R236",
@@ -2382,18 +2382,18 @@
             {
               "id": "R308",
               "request": "Enable automatic Android updates by default. Check every minute while active, check in the background, and minimize installation prompts where Android permits.",
-              "progress": 71,
+              "progress": 93,
               "quality": "test",
-              "priority": 1,
-              "note": "Build 122 is the first version with the updater. The real feed reader verified the published ARM64 and universal release sizes and hashes. Eight policy checks passed. Checks run every minute in active Chat. Unmetered downloads are automatic. Android controls installation. Test a full upgrade from 122 when a newer build is available."
+              "priority": 0,
+              "note": "The initial 122 updater checked active Chat. Automatic updates now default on with an opt-out in Settings, minute checks, unmetered background jobs, signed package validation and an Android 12+ self-install request with confirmation fallback. Offline tests covered cancellation and installer outcomes. Verify upgrades and permission behavior on both phones."
             },
             {
               "id": "R309",
               "request": "Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.",
-              "progress": 30,
+              "progress": 82,
               "quality": "test",
-              "priority": 1,
-              "note": "The rollout comparison is complete. Android signed delivery, staged activation, rollback, and adoption on other hosts require implementation and verification."
+              "priority": 0,
+              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Verify Android rollout and add native desktop distribution."
             }
           ]
         },

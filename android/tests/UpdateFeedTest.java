@@ -24,6 +24,17 @@ public final class UpdateFeedTest {
         expect(!arm.accepts(124,"other",125,UpdateFeed.SIGNER));
         expect(!arm.accepts(124,UpdateFeed.PACKAGE,126,UpdateFeed.SIGNER));
         expect(!arm.accepts(124,UpdateFeed.PACKAGE,125,sha));
+        expect(arm.newer(123,124));
+        expect(!arm.newer(124,125));
+        expect(!arm.newer(125,124));
+        expect(!arm.newer(124,126));
+        expect(arm.automatic(31,true,true,true,0));
+        expect(arm.automatic(35,true,true,true,124));
+        expect(!arm.automatic(30,true,true,true,0));
+        expect(!arm.automatic(35,false,true,true,0));
+        expect(!arm.automatic(35,true,false,true,0));
+        expect(!arm.automatic(35,true,true,false,0));
+        expect(!arm.automatic(35,true,true,true,125));
         for(String invalid:new String[]{feed.replace("qa1","qa2"),feed.replace("125 ","9999999999 "),
             feed.replace(" 3 "," 268435457 "),feed.replace(sha,"bad"),feed+"x",feed.trim(),feed+feed})
             reject(()->UpdateFeed.parse(invalid,true));
@@ -37,6 +48,9 @@ public final class UpdateFeedTest {
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         UpdateFeed.copy(input("abc"),out,3,sha);
         expect("abc".equals(out.toString("US-ASCII")));
+        ByteArrayOutputStream cancelled=new ByteArrayOutputStream();
+        reject(()->UpdateFeed.copy(input("abc"),cancelled,3,sha,()->false));
+        expect(cancelled.size()==0);
         reject(()->UpdateFeed.copy(input("ab"),out,3,sha));
         reject(()->UpdateFeed.copy(input("abcX"),out,3,sha));
         reject(()->UpdateFeed.copy(input("abd"),out,3,sha));

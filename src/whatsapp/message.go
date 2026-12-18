@@ -118,6 +118,9 @@ func content(m *e2e.Message) (string, string) {
 	case m.ImageMessage != nil:
 		return first(m.ImageMessage.GetCaption(), "📷 Photo"), "photo"
 	case m.VideoMessage != nil:
+		if m.VideoMessage.GetGifPlayback() {
+			return first(m.VideoMessage.GetCaption(), "GIF"), "video"
+		}
 		return first(m.VideoMessage.GetCaption(), "🎥 Video"), "video"
 	case m.AudioMessage != nil:
 		if !m.AudioMessage.GetPTT() {

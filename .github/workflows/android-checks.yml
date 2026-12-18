@@ -31,6 +31,8 @@ jobs:
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/GmailRules.java android/tests/ChatGmailTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatGmailTest
           python3 -B android/test-updates.py
+          python3 -B android/test-ui-updates.py
+          python3 -B android/test-ui-activation.py
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/EchoFilter.java android/tests/EchoFilterTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.EchoFilterTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/EchoFilter.java android/app/OpeningAudio.java android/tests/OpeningAudioTest.java
@@ -139,6 +141,8 @@ jobs:
           node android/test-reactions.cjs
           node android/test-stickers.cjs
           node android/test-visual.cjs
+          node android/test-media-geometry.cjs
+          node src/chat/test-motion-media.cjs
           node android/test-conference.cjs
           node android/test-contacts.cjs
           node android/test-create-group.cjs

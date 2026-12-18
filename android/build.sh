@@ -17,6 +17,7 @@ cp src/heebo/LICENSE "$tmp/assets/fonts/LICENSE"
 cp -R src/chat/photos "$tmp/assets/photos"
 java -Djava.awt.headless=true android/PhotoAsset.java src/chat/photos/sun.jpg "$tmp/sun.png"
 node android/pack.cjs "$tmp/assets/index.html" "$tmp/sun.png"
+python3 android/ui-host.py > "$tmp/assets/ui-host.txt"
 aapt2 compile --dir android/res -o "$tmp/res.zip"
 aapt2 link -I "$platform" --manifest android/AndroidManifest.xml --version-code "${GITHUB_RUN_NUMBER:-1}" --replace-version -A "$tmp/assets" -o "$tmp/base.apk" "$tmp/res.zip"
 bash android/native.sh "$tmp/classes"
@@ -50,3 +51,4 @@ sign_genie_package() {
 }
 sign_genie_package arm64 Genie-arm64
 sign_genie_package base Genie
+java android/SignUI.java "$tmp/qa.jks" "$tmp/assets" "${GITHUB_RUN_NUMBER:-1}" "$out/Genie.ui"

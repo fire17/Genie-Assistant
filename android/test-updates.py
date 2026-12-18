@@ -1,10 +1,14 @@
-"""Offline update checks. No signing key, phone, repository writes or network."""
+"""Offline update checks. No production signing key, phone, repository writes or network."""
 from pathlib import Path
+import gzip
 import hashlib
 import os
+import ssl
+import struct
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 import publish_updates as updates
 
@@ -20,12 +24,14 @@ class Channel(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        for folder, name in [('arm64', 'Genie-arm64.apk'), ('universal', 'Genie.apk')]:
+        for folder, name in [('arm64', 'Genie-arm64.apk'), ('universal', 'Genie.apk'), ('ui', 'Genie.ui')]:
             (self.root/folder).mkdir()
             (self.root/folder/name).write_bytes(folder.encode())
-        self.assets = {'Genie-8.apk': b'8', 'Genie-9.apk': b'9', 'update.txt': b'prior', 'other': b'other'}
+        self.assets = {'Genie-8.apk': b'8', 'Genie-9.apk': b'9', 'Genie-8.ui': b'8', 'Genie-9.ui': b'9',
+                       'update.txt': b'prior', 'other': b'other'}
         self.ops = []
         self.fault = ''
+        self.corrupt = ''
 
     def release(self):
         return {name: {'digest': digest(data)} for name, data in self.assets.items()}
@@ -42,7 +48,7 @@ class Channel(unittest.TestCase):
             if self.fault == path.name:
                 self.fault = ''
                 raise subprocess.CalledProcessError(1, 'upload')
-            self.assets[path.name] = path.read_bytes()
+            self.assets[path.name] = b'corrupt' if self.corrupt == path.name else path.read_bytes()
         elif op == 'delete-asset':
             del self.assets[args[0]]
         else:
@@ -50,17 +56,20 @@ class Channel(unittest.TestCase):
 
     def publish(self):
         def verify(apk, version, arm64):
-            return hashlib.sha256(apk.read_bytes()).hexdigest()
+            return hashlib.sha256(apk.read_bytes()).hexdigest(), 'test'
+        def verify_ui(ui, version, cert, apks):
+            self.assertEqual((version, cert, len(apks)), (10, 'test', 2))
+            return hashlib.sha256(ui.read_bytes()).hexdigest()
         with patch.object(updates, 'gh', self.github), patch.object(updates, 'release', self.release), \
-                patch.object(updates, 'verify', verify):
+                patch.object(updates, 'verify', verify), patch.object(updates, 'verify_ui', verify_ui):
             updates.publish(self.root, 10)
 
     def test_publication(self):
         self.publish()
-        self.assertEqual(self.ops, ['Genie-10-arm64.apk', 'Genie-10.apk', 'update.txt'])
+        self.assertEqual(self.ops, ['Genie-10-arm64.apk', 'Genie-10.apk', 'Genie-10.ui', 'update.txt'])
         self.assertEqual(self.assets['update.txt'].decode(),
                          'qa1 10 5 '+digest(b'arm64')[7:]+' 9 '+digest(b'universal')[7:]+'\n')
-        self.assertEqual(set(self.assets), set(self.ops) | {'Genie-9.apk', 'other'})
+        self.assertEqual(set(self.assets), set(self.ops) | {'Genie-9.apk', 'Genie-9.ui', 'other'})
 
     def test_stale(self):
         self.assets['Genie-11-arm64.apk'] = b'11'
@@ -72,6 +81,24 @@ class Channel(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.publish()
         self.assertFalse(self.ops)
+
+    def test_no_ui_replacement(self):
+        self.assets['Genie-10.ui'] = b'other'
+        with self.assertRaises(ValueError):
+            self.publish()
+        self.assertFalse(self.ops)
+
+    def test_bad_ui_download_digest(self):
+        self.corrupt = 'Genie-10.ui'
+        with self.assertRaises(ValueError):
+            self.publish()
+        self.assertEqual(self.assets['update.txt'], b'prior')
+
+    def test_interrupted_ui_upload(self):
+        self.fault = 'Genie-10.ui'
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.publish()
+        self.assertEqual(self.assets['update.txt'], b'prior')
 
     def test_partial(self):
         self.fault = 'Genie-10.apk'
@@ -87,16 +114,59 @@ class Channel(unittest.TestCase):
 
     def test_signer_and_package(self):
         path = self.root/'arm64/Genie-arm64.apk'
-        cert = 'Signer #1 certificate SHA-256 digest: '+updates.QA_CERT
+        pin = hashlib.sha256(b'synthetic').hexdigest()
+        pem = ssl.DER_cert_to_PEM_cert(b'synthetic').strip()
+        cert = 'Signer #1 certificate SHA-256 digest: '+pin+'\n'+pem
         info = "package: name='io.akeyo.genie.qa' versionCode='10' versionName='QA'\nnative-code: 'arm64-v8a'"
         def check(signature, manifest):
-            with patch.dict(os.environ, ANDROID_HOME='sdk'), patch.object(subprocess, 'check_output', side_effect=[signature, manifest]):
+            with patch.dict(os.environ, ANDROID_HOME='sdk'), patch.object(updates, 'QA_CERT', pin), \
+                    patch.object(subprocess, 'check_output', side_effect=[signature, manifest]):
                 return updates.verify(path, 10, True)
-        self.assertEqual(check(cert, info), digest(b'arm64')[7:])
-        for bad, invalid in [(cert+'x', info), (cert+'\n'+cert, info), (cert, info.replace('qa', 'other')),
+        self.assertEqual(check(cert, info), (digest(b'arm64')[7:], pem))
+        for bad, invalid in [(cert.replace(pin, pin+'x'), info), (cert+'\n'+cert, info),
+                             (cert.replace(pem, ssl.DER_cert_to_PEM_cert(b'other')), info),
+                             (cert, info.replace('qa', 'other')),
                              (cert, info.replace('10', '11')), (cert, info.replace('arm64-v8a', 'x86'))]:
             with self.assertRaises(ValueError):
                 check(bad, invalid)
+
+    def test_signed_ui(self):
+        key, cert = self.root/'test.key', self.root/'test.crt'
+        subprocess.run(['openssl', 'req', '-newkey', 'rsa:2048', '-nodes', '-x509', '-days', '1',
+                        '-subj', '/CN=TemporaryTest', '-keyout', key, '-out', cert],
+                       check=True, capture_output=True)
+        host = hashlib.sha256(b'host').digest()
+        html = b'<html>synthetic test</html>'
+        head = b'GENIEUI1'+struct.pack('>I', 10)+host+hashlib.sha256(html).digest()
+        sig = subprocess.check_output(['openssl', 'dgst', '-sha256', '-sign', key], input=head)
+        signed = head+struct.pack('>I', len(sig))+sig
+        bundle = signed+gzip.compress(html)
+        file = self.root/'ui'/'Genie.ui'
+        apks = [self.root/'arm64/Genie-arm64.apk', self.root/'universal/Genie.apk']
+        def pack(apk, native=host, markup=html):
+            with zipfile.ZipFile(apk, 'w') as archive:
+                archive.writestr('assets/index.html', markup)
+                archive.writestr('assets/ui-host.txt', native.hex())
+        for apk in apks:
+            pack(apk)
+        def check(data):
+            file.write_bytes(data)
+            return updates.verify_ui(file, 10, cert.read_text(), apks)
+        self.assertEqual(check(bundle), digest(bundle)[7:])
+        for invalid in [b'', b'X'+bundle[1:], head[:11]+b'\x0b'+bundle[12:],
+                        head+struct.pack('>I', 1025)+bundle[80:],
+                        bundle[:80]+bytes([bundle[80]^1])+bundle[81:],
+                        signed+gzip.compress(b'other'), bundle[:-1], bundle+b'extra']:
+            with self.assertRaises(ValueError):
+                check(invalid)
+        pack(apks[1], markup=b'other')
+        with self.assertRaises(ValueError):
+            check(bundle)
+        pack(apks[1], native=hashlib.sha256(b'other').digest())
+        with self.assertRaises(ValueError):
+            check(bundle)
+        with patch.object(updates, 'MAX_HTML', len(html)-1), self.assertRaises(ValueError):
+            check(bundle)
 
     def test_non_modal_integration(self):
         source = (ROOT/'app/AppUpdates.java').read_text()
@@ -107,6 +177,31 @@ class Channel(unittest.TestCase):
             self.assertIn(guard, source)
         self.assertIn('AppUpdates.pause(this)', (ROOT/'app/GenieChat.java').read_text())
         self.assertIn('boolean updateSafe()', (ROOT/'app/GenieSurface.java').read_text())
+
+    def test_automatic_updates(self):
+        source = (ROOT/'app/AppUpdates.java').read_text()
+        installer = (ROOT/'app/UpdateInstaller.java').read_text()
+        job = (ROOT/'app/UpdateJob.java').read_text()
+        for required in ['getBoolean("automatic",true)', 'generation++', 'installSafe(app)',
+                         'feed.newer(current,UiUpdates.version(app))', 'feed.verify(apk)',
+                         'validate(pm,apk,feed,current)', 'validate(pm,part,feed,current)',
+                         'UpdateInstaller.canAttempt(app,feed,installSafe(app))']:
+            self.assertIn(required, source)
+        self.assertIn('start(feed,true)', source)
+        self.assertIn('canRequestPackageInstalls())start(requested,false)', source)
+        self.assertNotIn('isActiveNetworkMetered(),requested!=null', source)
+        self.assertLess(source.index('UpdateFeed.downloadAllowed('), source.index('UiUpdates.stage('))
+        self.assertLess(source.index('UiUpdates.stage('), source.index('feed.download('))
+        for required in ['JobInfo.NETWORK_TYPE_UNMETERED', 'setPersisted(true)',
+                         'JobInfo.getMinPeriodMillis()', 'jobs.cancel(ID)', 'running==params']:
+            self.assertIn(required, job)
+        for required in ['setAppPackageName(UpdateFeed.PACKAGE)', 'USER_ACTION_NOT_REQUIRED',
+                         'UpdateFeed.copy(in,out,feed.bytes,feed.sha,active)', 'session.fsync(out)',
+                         'new Intent(app,UpdateInstaller.class)', 'PendingIntent.FLAG_MUTABLE',
+                         'PackageInstaller.STATUS_PENDING_USER_ACTION', 'abandon(context,id)',
+                         'putInt(MANUAL,feed.version)', 'AppUpdates.retryManual()']:
+            self.assertIn(required, installer)
+        self.assertNotIn('startActivity(', installer + job)
 
     def test_policy(self):
         self.assertIn(updates.QA_CERT, (ROOT/'app/UpdateFeed.java').read_text())

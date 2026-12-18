@@ -125,6 +125,9 @@ final class GenieSurface extends ContextWrapper {
     private boolean loaded, foreground, requesting, destroyed;
     private final int storyHost=System.identityHashCode(this);
     private volatile String storyScreen;
+    private volatile int pageVersion;
+    boolean idleInbox(){return loaded&&!destroyed&&"inbox".equals(storyScreen)&&chooser==null&&!requesting&&noteMic==null;}
+    int currentPage(){return pageVersion;}
     boolean updateSafe(){
         return foreground&&loaded&&("inbox".equals(storyScreen)||"settings".equals(storyScreen)||"preferences".equals(storyScreen));
     }
@@ -248,7 +251,11 @@ final class GenieSurface extends ContextWrapper {
                 if (whatsapp!=null && !req.isForMainFrame() && url.startsWith(ChatPlayback.PREFIX))
                     return ChatPlayback.open(whatsapp,req);
                 if (url.equals(asset) && req.isForMainFrame()) {
-                    try{return new WebResourceResponse("text/html","utf-8",getAssets().open("index.html"));}
+                    try{
+                        UiUpdates.Page page=UiUpdates.open(GenieSurface.this);
+                        pageVersion=page.version;
+                        return new WebResourceResponse("text/html","utf-8",page.body);
+                    }
                     catch(IOException err){android.util.Log.e("Genie","Missing device UI");}
                 }
                 if(!req.isForMainFrame() && (url.equals("https://appassets.androidplatform.net/irohman_web.js")
@@ -268,7 +275,16 @@ final class GenieSurface extends ContextWrapper {
             @Override public void onPageFinished(WebView view,String url) {
                 if (destroyed || !asset.equals(url) || loaded) return;
                 android.util.Log.i("Genie","Loaded, hardware="+Build.HARDWARE);
-                view.evaluateJavascript("typeof window.deviceEvent", r -> android.util.Log.i("Genie","Device adapter "+r));
+                int revision=pageVersion;
+                view.evaluateJavascript("window.genieReady===true && typeof window.deviceEvent==='function'", r -> {
+                    if(destroyed||revision==0||revision!=pageVersion)return;
+                    boolean healthy="true".equals(r);
+                    UiUpdates.finished(GenieSurface.this,revision,healthy);
+                    if(!healthy){
+                        loaded=false;
+                        view.reload();
+                    }
+                });
                 if(overlay==null&&whatsapp==null)view.setBackgroundColor(0xff0b1122);
                 loaded = true;
                 if(sms!=null){sms.focused();if(foreground)sms.refresh();}
@@ -528,6 +544,17 @@ final class GenieSurface extends ContextWrapper {
     // Only the bundled Chat document has this interface, including during initial
     // script evaluation before onPageFinished. Never send a late reply to another URL.
     public final class ChatHost extends Host {
+        @JavascriptInterface public boolean autoUpdates(){return AppUpdates.enabled(GenieSurface.this);}
+        @JavascriptInterface public int appRevision(){return UiUpdates.installed(GenieSurface.this);}
+        @JavascriptInterface public int uiRevision(){return pageVersion;}
+        @JavascriptInterface public void setAutoUpdates(boolean enabled){
+            runOnUiThread(()->{
+                if(!foreground||!chatOrigin())return;
+                GenieChat chat=(GenieChat)getBaseContext();
+                if(chat.consumeSmsGesture())AppUpdates.setEnabled(chat,enabled);
+                web.evaluateJavascript("window.dispatchEvent(new Event('genieUpdatePreference'))",null);
+            });
+        }
         @JavascriptInterface public void friendRequest(int ticket,String json){
             if(ticket<1||json==null)return;
             runOnUiThread(()->{

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
 	"io"
@@ -55,6 +56,9 @@ func mediaFields(m *e2e.Message, row object) []byte {
 		width, height, caption, thumb = i.GetWidth(), i.GetHeight(), i.GetCaption(), i.GetJPEGThumbnail()
 	case m.VideoMessage != nil:
 		v := m.VideoMessage
+		if v.GetGifPlayback() {
+			row["gif"] = true
+		}
 		width, height, seconds, caption, thumb = v.GetWidth(), v.GetHeight(), v.GetSeconds(), v.GetCaption(), v.GetJPEGThumbnail()
 	case m.AudioMessage != nil:
 		seconds = m.AudioMessage.GetSeconds()
@@ -76,6 +80,9 @@ func mediaFields(m *e2e.Message, row object) []byte {
 		}
 	case m.StickerMessage != nil:
 		st := m.StickerMessage
+		if st.GetIsAnimated() && !st.GetIsLottie() {
+			row["animated"] = true
+		}
 		width, height, thumb = st.GetWidth(), st.GetHeight(), st.GetPngThumbnail()
 	default:
 		return nil
@@ -313,21 +320,23 @@ func photoPreview(data []byte) []byte {
 		return nil
 	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || (format != "jpeg" && format != "png") {
+	if err != nil || (format != "jpeg" && format != "png" && format != "gif") {
 		if previewMIME(data) != "" {
 			return data
 		}
 		return nil
 	}
 	w, h := cfg.Width, cfg.Height
-	if w < 1 || h < 1 || w > 6000 || h > 6000 || w*h > 13_000_000 || format == "png" && w*h > 4_500_000 {
+	if w < 1 || h < 1 || w > 6000 || h > 6000 || w*h > 13_000_000 || format != "jpeg" && w*h > 4_500_000 {
 		return nil
 	}
-	if len(data) <= previewLimit && w <= 640 && h <= 640 {
+	if format != "gif" && len(data) <= previewLimit && w <= 640 && h <= 640 {
 		return data
 	}
 	resizing <- struct{}{}
 	defer func() { <-resizing }()
+	// Decode reads the first GIF frame only. Keep the original animation
+	// behind the existing explicit file open action.
 	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil
@@ -379,7 +388,7 @@ func smallImageDocument(d *e2e.DocumentMessage, row object) bool {
 		return false
 	}
 	switch row["mime"] {
-	case "image/jpeg", "image/png", "image/webp":
+	case "image/jpeg", "image/png", "image/webp", "image/gif":
 		return true
 	}
 	return false
@@ -412,7 +421,7 @@ func previewPhase(ctx context.Context, c previewProvider, m *e2e.Message, phase 
 		}
 		out["bytes"], out["mime"], out["source"] = b, mime, source
 		out["previewWidth"], out["previewHeight"] = w, h
-		if phase == "" && max(w, h) < 384 && c.IsLoggedIn() {
+		if phase == "" && (max(w, h) < 384 || out["animated"] == true && mime != "image/webp") && c.IsLoggedIn() {
 			switch {
 			case source == "embedded" && (small || remote):
 				out["upgrade"] = "detail"

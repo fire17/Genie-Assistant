@@ -205,8 +205,8 @@ Rank 1 · P0 · 12/125 done · 87% complete · 28/124 good or verified
   - Previously expired after ten minutes. Retain authorized thumbnails up to seven days in private storage, with a ten-minute freshness window and 128-photo / 2 MiB cap. A synthetic 200-row inbox showed all first 12 portraits in their correct bounds before reconnect and preserved identity on reverse sort. A local photo outside the initial 32 appeared while all three network slots were blocked. Tested old data, clock boundaries, races, account isolation and revocation. Previously purged images need one download. Verify an upgrade on hardware.
 - [ ] **R204 · P1 · #50 · 88% · Needs testing** — Explain and reduce unsupported message placeholders in previews and conversations.
   - Replayed history retires metadata placeholders and recognizes call and group events, business templates and nested messages. Explicit retrieval depends on the original phone. Unknown formats and missing data may still show gaps.
-- [ ] **R205 · P0 · #10 · 92% · Needs testing** — Show a clear in-chat preview for each supported WhatsApp photo, screenshot and video. Respect original proportions, preserve all edges and open full media on tap.
-  - Replaced forced cropping with measured media sizes. A visible low-resolution preview can upgrade once using verified thumbnails or a small original. Large video playback, saves, seeking and gestures passed a packaged test. Confirm real synced previews on Android.
+- [ ] **R205 · P0 · #10 · 95% · Needs testing** — Show a clear in-chat preview for each supported WhatsApp photo, screenshot and video. Respect original proportions, preserve all edges and open full media on tap.
+  - Build 124 removed forced cropping and added progressive thumbnails. Packaged tests verify portrait, screenshot and landscape dimensions, native draw bounds, stable detail upgrades and revocation. Confirm real WhatsApp previews across devices.
 - [ ] **R206 · P1 · #51 · 94% · Needs testing** — Eliminate flashes, overlapping ink and empty frames when entering, leaving and reopening a conversation.
   - One slide moves both surfaces. Native frames release at navigation and resume after settling. Synthetic reversal, LTR and RTL pass. Recheck on hardware during live sync.
 - [ ] **R207 · P1 · #52 · 87% · Needs testing** — Restore missing media or messages on demand from the primary phone when available.
@@ -261,12 +261,12 @@ Rank 1 · P0 · 12/125 done · 87% complete · 28/124 good or verified
   - Select the specific members in the linked group and review in the host. The pinned library supports 2 to 31 remote participants. Synthetic tests cover confirmation, membership change, cancellation and call controls. Live group interoperability needs testing.
 - [ ] **R232 · P1 · #73 · 52% · Needs testing** — Offer one-to-one video calling.
   - Android supports an experimental foreground camera upgrade during a linked audio call. Separate one-use approval, peer acceptance, permission and AVC frame handling have offline tests. Real relay and device compatibility are unverified. Direct incoming video, group video and desktop camera support remain open.
-- [ ] **R233 · P1 · #74 · 79% · Needs testing** — Use stickers from chat, favorites and the picker.
-  - Recent synced WebP stickers and favorites now support keyboard navigation and focus recovery. Test fixtures covered repeat lookups, reply, draft continuity and host approval. Verify real delivery.
+- [ ] **R233 · P1 · #74 · 84% · Needs testing** — Use stickers from chat, favorites and the picker.
+  - Recent synced WebP stickers and favorites support keyboard navigation and focus recovery. Animated WebP uses the live renderer when motion is enabled. The shared viewer test passed. Verify real stickers and delivery. Lottie rendering remains open.
 - [ ] **R234 · P1 · #75 · 78% · Needs testing** — Continue active calls in the background on Android with clear controls.
   - The foreground service holds confirmed connected audio while controls are allowed. Revocation and stale controls are guarded by per-call tokens. Verify interruption, screen lock and reconnection on physical hardware.
-- [ ] **R235 · P1 · #76 · 86% · Needs testing** — Open and seek large shared media and show previews wherever possible.
-  - Verified full-size photos, videos and WebP stickers use a local stream. Tested large synthetic photos and video seek, fallback previews, cancellation and private content. Available storage and supported codecs still apply. Older incomplete media may need the original phone.
+- [ ] **R235 · P1 · #76 · 91% · Needs testing** — Open and seek large shared media and show previews wherever possible.
+  - Verified full-size photos, videos and WebP stickers use local streams. Shared viewer tests covered large video seeking, zoom, sharper posters, muted GIF playback and reduced motion. Small GIF files get first-frame previews. Storage, supported codecs and the availability of the original still matter.
 - [ ] **R236 · P1 · #77 · 92% · Needs testing** — Inspect who reacted to a message, filter by emoji and change or remove my own reaction.
   - Synced names, times and emoji filters with local participant search. Long lists render in batches. Changes still require approval. Check a real large group.
 - [ ] **R237 · P1 · #78 · 81% · Needs testing** — Create, vote on, revise and withdraw votes in WhatsApp polls.
@@ -712,17 +712,17 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 29/56 done · 90% complete · 34/55 good or verified
+Rank 4 · P0 · 29/56 done · 92% complete · 34/55 good or verified
 
 ### Independent build and delivery
 
-Rank 3 · P1 · 4/8 done · 86% complete · 5/8 good or verified
+Rank 2 · P0 · 4/8 done · 95% complete · 5/8 good or verified
 
 - [ ] **R122 · P1 · #4 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
 - [x] **R123 · P1 · #5 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
   - Independent Android checks and Pages checks passed in parallel with build 49934541901. The next CI build can ship without waiting for test results.
-- [ ] **R124 · P1 · #1 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
+- [ ] **R124 · P1 · #3 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
   - Build 114 reported on the primary phone. Build 115 was sent after validation and is awaiting device confirmation. Delivery and installation are tracked separately for each phone.
 - [x] **R297 · P1 · #6 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
   - Build 115 used one certificate-checked ARM64 APK. The phone transfer was confirmed and the WhatsApp sender returned a send receipt. Both paths used the same temporary file. This does not confirm installation.
@@ -730,10 +730,10 @@ Rank 3 · P1 · 4/8 done · 86% complete · 5/8 good or verified
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
 - [x] **R260 · P1 · #8 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
-- [ ] **R308 · P1 · #2 · 71% · Needs testing** — Enable automatic Android updates by default. Check every minute while active, check in the background, and minimize installation prompts where Android permits.
-  - Build 122 is the first version with the updater. The real feed reader verified the published ARM64 and universal release sizes and hashes. Eight policy checks passed. Checks run every minute in active Chat. Unmetered downloads are automatic. Android controls installation. Test a full upgrade from 122 when a newer build is available.
-- [ ] **R309 · P1 · #3 · 30% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
-  - The rollout comparison is complete. Android signed delivery, staged activation, rollback, and adoption on other hosts require implementation and verification.
+- [ ] **R308 · P0 · #1 · 93% · Needs testing** — Enable automatic Android updates by default. Check every minute while active, check in the background, and minimize installation prompts where Android permits.
+  - The initial 122 updater checked active Chat. Automatic updates now default on with an opt-out in Settings, minute checks, unmetered background jobs, signed package validation and an Android 12+ self-install request with confirmation fallback. Offline tests covered cancellation and installer outcomes. Verify upgrades and permission behavior on both phones.
+- [ ] **R309 · P0 · #2 · 82% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
+  - The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Verify Android rollout and add native desktop distribution.
 
 ### Android digital assistant
 
@@ -746,7 +746,7 @@ Rank 4 · P1 · 1/2 done · 93% complete · 1/2 good or verified
 
 ### Genie Link
 
-Rank 2 · P0 · 3/5 done · 95% complete · 3/5 good or verified
+Rank 3 · P0 · 3/5 done · 95% complete · 3/5 good or verified
 
 - [x] **R127 · P1 · #5 · 100% · Verified** — Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.
   - Connected from the local site and GitHub Pages to the same Android guest over Iroh. Verified remote touches, Home, a private reconnect, returned sound and removal of the invite fragment.

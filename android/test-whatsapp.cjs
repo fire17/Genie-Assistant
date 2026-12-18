@@ -20,6 +20,8 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
   localStorage.setItem('genie.setup.roleUntil',String(Date.now()+120000));
   window.GenieHost={
    story:(kind,name)=>trail.push([kind,name]),
+   autoUpdates:()=>window.updates!==false,appRevision:()=>125,uiRevision:()=>127,
+   setAutoUpdates(value){window.updates=value;window.dispatchEvent(new Event('genieUpdatePreference'))},
    storyEnabled:()=>timing,shareStory:value=>window.timing=value,
    chatReady(){window.firstScreen=document.querySelector('#stage').dataset.waScreen},
    chatTask:()=>true,leaveChatTask:()=>{},overlay:()=>false,selected:()=>false,paired:()=>!!window.testPaired,
@@ -165,6 +167,12 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('Cancel').click();
  const requestCount=await p.evaluate(()=>ops.length);
  await p.locator('#welcomeSettings').click();
+ assert.equal(await p.evaluate(()=>window.genieReady),true);
+ const updates=p.locator('#updateEntry');
+ assert.equal(await updates.getAttribute('aria-checked'),'true');
+ assert.match(await updates.innerText(),/125.*127/);
+ await updates.click();assert.equal(await updates.getAttribute('aria-checked'),'false');
+ await updates.click();assert.equal(await updates.getAttribute('aria-checked'),'true');
  await p.locator('#assistantEntry').click();
  await p.locator('#deviceRows #storySwitch').waitFor();
  await p.evaluate(()=>window.testPaired=true);

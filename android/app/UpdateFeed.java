@@ -5,6 +5,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.function.BooleanSupplier;
 import javax.net.ssl.HttpsURLConnection;
 
 /** Public QA builds only. The feed supplies numbers and hashes, never URLs or actions. */
@@ -34,6 +35,12 @@ final class UpdateFeed {
     static boolean downloadAllowed(boolean metered,boolean confirmed){
         return !metered||confirmed;
     }
+    boolean newer(long installed,int staged){
+        return version>Math.max(installed,staged);
+    }
+    boolean automatic(int sdk,boolean enabled,boolean permitted,boolean idle,int manualVersion){
+        return sdk>=31&&enabled&&permitted&&idle&&manualVersion!=version;
+    }
     boolean accepts(long installed,String packageName,long code,String signer){
         return version>installed&&version==code&&PACKAGE.equals(packageName)&&SIGNER.equals(signer);
     }
@@ -53,11 +60,15 @@ final class UpdateFeed {
              "objects.githubusercontent.com".equals(host));
     }
     static void copy(InputStream in,OutputStream out,int limit,String expected)throws IOException{
+        copy(in,out,limit,expected,()->true);
+    }
+    static void copy(InputStream in,OutputStream out,int limit,String expected,BooleanSupplier active)throws IOException{
         byte[] block=new byte[32768];
         MessageDigest digest=digest();
         long start=System.nanoTime();
         int count=0;
         for(int n;(n=in.read(block))!=-1;){
+            if(!active.getAsBoolean())throw new InterruptedIOException();
             count+=n;
             if(count>limit||System.nanoTime()-start>180_000_000_000L)throw new IOException();
             digest.update(block,0,n);
@@ -65,9 +76,10 @@ final class UpdateFeed {
         }
         if(expected!=null&&(count!=limit||!expected.equals(hex(digest.digest()))))throw new IOException();
     }
-    private static void fetch(String file,OutputStream out,int limit,String expected)throws IOException{
+    static void fetch(String file,OutputStream out,int limit,String expected,BooleanSupplier active)throws IOException{
         URL url=new URL(BASE+file);
         for(int redirects=0;redirects<=3&&trusted(url);redirects++){
+            if(!active.getAsBoolean())throw new InterruptedIOException();
             HttpsURLConnection connection=(HttpsURLConnection)url.openConnection();
             try{
                 connection.setInstanceFollowRedirects(false);
@@ -84,19 +96,19 @@ final class UpdateFeed {
                     continue;
                 }
                 if(status!=200||connection.getContentLengthLong()>limit)throw new IOException();
-                try(InputStream stream=connection.getInputStream()){copy(stream,out,limit,expected);}
+                try(InputStream stream=connection.getInputStream()){copy(stream,out,limit,expected,active);}
                 return;
             }finally{connection.disconnect();}
         }
         throw new IOException();
     }
-    static UpdateFeed latest(boolean arm64)throws IOException{
+    static UpdateFeed latest(boolean arm64,BooleanSupplier active)throws IOException{
         ByteArrayOutputStream buffer=new ByteArrayOutputStream();
-        fetch("update.txt",buffer,256,null);
+        fetch("update.txt",buffer,256,null,active);
         return parse(new String(buffer.toByteArray(),StandardCharsets.US_ASCII),arm64);
     }
-    void download(File target)throws IOException{
-        try(OutputStream out=new FileOutputStream(target)){fetch(name,out,bytes,sha);}
+    void download(File target,BooleanSupplier active)throws IOException{
+        try(OutputStream out=new FileOutputStream(target)){fetch(name,out,bytes,sha,active);}
     }
     void verify(File target)throws IOException{
         try(InputStream in=new FileInputStream(target)){

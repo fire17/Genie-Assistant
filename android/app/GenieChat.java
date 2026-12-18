@@ -41,6 +41,16 @@ public final class GenieChat extends Genie {
         super.onWindowFocusChanged(focus);
         if(focus&&surface!=null)surface.chatFocused();
     }
+    @Override protected void onRestart(){
+        super.onRestart();
+        // The assistant service can keep the process alive indefinitely. Only a stopped
+        // inbox can take a staged page here. Never replace an editor or a live call.
+        if(surface.idleInbox()&&AppUpdates.canRefresh(this)){
+            surface.destroy();
+            surface=new GenieSurface(this,null);
+            setContentView(surface.panels);
+        }
+    }
     @Override protected void onResume(){super.onResume();AppUpdates.resume(this);}
     @Override public void onPause(){released=0;AppUpdates.pause(this);super.onPause();}
     @Override public void onCreate(android.os.Bundle state){

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/whatsapp/*.go', 'src/whatsapp/go.*', 'src/whatsapp/cmd/android/**', 'android/whatsapp.sh', 'src/core/**', 'android/core/**', 'android/core.sh', 'android/app/**', 'android/telegram/**', 'src/panels/**', 'src/chat/photos/**', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/PhotoAsset.java', 'android/deps.sh', 'android/native.sh', 'android/native.lock', 'docs/device/irohman_web*', 'android/pack.cjs', 'android/protocol.cjs', 'src/composer/engine/realtime-writer.js', 'docs/index.html', '.github/workflows/android-build.yml']
+    paths: ['src/whatsapp/*.go', 'src/whatsapp/go.*', 'src/whatsapp/cmd/android/**', 'android/whatsapp.sh', 'src/core/**', 'android/core/**', 'android/core.sh', 'android/app/**', 'android/telegram/**', 'src/panels/**', 'src/chat/photos/**', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/PhotoAsset.java', 'android/SignUI.java', 'android/ui-host.py', 'android/deps.sh', 'android/native.sh', 'android/native.lock', 'docs/device/irohman_web*', 'android/pack.cjs', 'android/protocol.cjs', 'src/composer/engine/realtime-writer.js', 'docs/index.html', '.github/workflows/android-build.yml']
 permissions:
   contents: read
 jobs:
@@ -72,6 +72,13 @@ jobs:
         with:
           name: Genie-APK
           path: build/Genie.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genie-UI
+          path: build/Genie.ui
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

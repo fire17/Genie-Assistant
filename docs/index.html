@@ -18556,7 +18556,8 @@ window.genieFriends=(()=>{
     const img=new Image();img.src=src;await img.decode();
     if(lane!==lanes.preview||lane.cache.get(key)!==cached||entry.revoked||!live||!visible())continue;
     const old=[...entry.targets].find(onScreen)?.querySelector('.waThumb');
-    if(old&&img.naturalWidth*img.naturalHeight<=old.naturalWidth*old.naturalHeight)continue;
+    const motion=old?.closest('[data-animated]')&&r.source==='sticker'&&r.mime==='image/webp';
+    if(old&&!motion&&img.naturalWidth*img.naturalHeight<=old.naturalWidth*old.naturalHeight)continue;
     cacheImage(lane,key,src,300);fulfill(lane,key,entry,src,img)
    }catch{}finally{refining=false}
   }
@@ -18579,6 +18580,8 @@ window.genieFriends=(()=>{
     const img=!image.parentElement?image:image.cloneNode();
     if(portrait)el.replaceChildren(img);
     else{
+     // Android's static bitmap painter would freeze animated WebP stickers.
+     if(el.hasAttribute('data-animated')&&src.startsWith('data:image/webp;'))img.classList.add('waMedia');
      const resize=el.hasAttribute('data-unmeasured');
      if(resize){
       const bottom=stream.scrollHeight-stream.scrollTop-stream.clientHeight;
@@ -19000,23 +19003,26 @@ window.genieFriends=(()=>{
     },'waRecover');bubble.append(retry)
    }
   }
-  const label=({photo:'תמונה',video:'סרטון',sticker:'מדבקה'})[p.kind];
+  const gif=p.kind==='video'&&p.gif===true;
+  const label=gif?'GIF':({photo:'תמונה',video:'סרטון',sticker:'מדבקה'})[p.kind];
   const video=p.kind==='video',params={jid:p.jid,id:p.id};
   if(p.kind==='audio')return window.waPlayback.render(p,bubble,ask,()=>offerRecovery(bubble,params));
   if(!label)return;
-  // A legitimate large item may have no embedded thumbnail. Cache a small
-  // frame after the user has explicitly opened it, never the source bytes.
+  // Reuse a sharper poster after an explicit open, without another download.
+  // Never replace an animated sticker with a flattened frame.
   function frame(media){
    const entry=jobs.get(key),lane=lanes.preview;
-   if(!entry||!key.isConnected||key.classList.contains('waReady')||viewerKey!==p.id||!live)return;
+   if(!entry||entry.revoked||!key.isConnected||viewerKey!==p.id||!live||p.animated)return;
    const w=video?media.videoWidth:media.naturalWidth,h=video?media.videoHeight:media.naturalHeight;
    if(!w||!h)return;
+   const old=key.querySelector('.waThumb'),scale=Math.min(1,640/Math.max(w,h));
+   if(old&&old.naturalWidth*old.naturalHeight>=w*h*scale*scale)return;
    try{
-    const canvas=document.createElement('canvas'),scale=Math.min(1,480/Math.max(w,h));
+    const canvas=document.createElement('canvas');
     canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
     canvas.getContext('2d').drawImage(media,0,0,canvas.width,canvas.height);
     const src=canvas.toDataURL(p.kind==='sticker'?'image/webp':'image/jpeg',.82);
-    if(src.length>400000)return;
+    if(src.length>349560)return;
     cacheImage(lane,entry.key,src,300);fulfill(lane,entry.key,entry,src)
    }catch{}
   }
@@ -19025,6 +19031,10 @@ window.genieFriends=(()=>{
    if(video){
     const player=node('video','waMedia');
     player.controls=player.playsInline=true;player.poster=key.querySelector('img')?.src||'';
+    if(gif){
+     player.defaultMuted=player.muted=true;
+     player.loop=!matchMedia('(prefers-reduced-motion: reduce)').matches
+    }
     player.onclick=e=>e.stopPropagation();player.onerror=()=>{if(player.isConnected)fail()};
     player.onloadeddata=()=>frame(player);
     still.hidden=true;viewer.append(player);player.src=src;player.play().catch(()=>{})
@@ -19056,12 +19066,15 @@ window.genieFriends=(()=>{
   },'waPreview');
   key.setAttribute('aria-label','פתיחת '+label);
   bubble.classList.add('waVisual');
-  if(p.kind==='sticker'){key.style.aspectRatio='1';key.classList.add('waSticker')}
+  if(p.kind==='sticker'){
+   key.style.aspectRatio='1';key.classList.add('waSticker');
+   if(p.animated&&!matchMedia('(prefers-reduced-motion: reduce)').matches)key.dataset.animated=''
+  }
   else if(p.width>0&&p.height>0)fitMedia(key,p.width,p.height);
   else{key.style.aspectRatio='1.5';key.dataset.unmeasured=''}
   const center=node('span',video?'waPlay':'waPhoto');center.append(iconEl(video?'notePlay':'photo'));
   key.append(center);
-  if(video)key.append(node('span','waLength',p.seconds?duration(p.seconds):label));
+  if(video)key.append(node('span','waLength',gif?'GIF':p.seconds?duration(p.seconds):label));
   lazyImage(key,'preview',params,p.thumbRev)
   bubble.append(key)
  }

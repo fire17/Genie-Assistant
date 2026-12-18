@@ -22,8 +22,14 @@ if(mode!=='mac'){
  const icons=[192,512].map(n=>({src:'./'+n+'.png',sizes:n+'x'+n,type:'image/png'}));
  const manifest=JSON.stringify({name:'Genie Composer',short_name:'Composer',id:'./',start_url:'./',scope:'./',display:'standalone',background_color:'#101828',theme_color:'#101828',icons},null,2)+'\n';
  write('app.webmanifest',manifest);
- const images=icons.map(i=>{const b=fs.readFileSync(path.join(__dirname,i.src));write(i.src,b);return digest(b)});
- if(mode==='public')write('sw.js',"const version='genie-composer-"+digest(html+manifest+images.join(''))+"';\n"+read('app/sw.js'))
+ const assets={'./':html,'./index.html':html,'./app.webmanifest':manifest};
+ for(const {src} of icons){assets[src]=fs.readFileSync(path.join(__dirname,src));write(src,assets[src])}
+ if(mode==='public'){
+  const worker=read('app/sw.js');
+  const files=JSON.stringify(Object.fromEntries(Object.entries(assets).map(([file,value])=>
+   [file,'sha256-'+createHash('sha256').update(value).digest('base64')])));
+  write('sw.js',"const version='genie-composer-"+digest(worker+files)+"';\nconst files="+files+";\n"+worker)
+ }
 }
 write('index.html',html);
 console.log(mode,'shared editor',digest(core),Buffer.byteLength(html),'bytes')
