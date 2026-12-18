@@ -924,6 +924,22 @@
               "quality": "test",
               "priority": 1,
               "note": "Mixed batches send in thread order after host review. Go and bridge fixtures check changed content, private sources and stopping after an uncertain result. Confirm delivery with a linked recipient."
+            },
+            {
+              "id": "R245",
+              "request": "Show received contact cards and start a chat from a shared number.",
+              "progress": 87,
+              "quality": "test",
+              "priority": 1,
+              "note": "Display names and valid international numbers are read from single and multiple contact cards. A tap starts a lookup. Test with real vCard variants and a linked account."
+            },
+            {
+              "id": "R246",
+              "request": "Open a shared static location on a map from the message.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "Coordinates are validated before storage. A tap uses the host's external link confirmation. Live tracking and sending locations remain separate work."
             }
           ]
         }

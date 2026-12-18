@@ -6,17 +6,18 @@
   if(!t?.wa||!live)return;
   if(t.draft)drafts.set(t.jid,t.draft);else drafts.delete(t.jid)
  }
- async function selectContact(row,params){
+ async function selectContact(row,params,fromThread=null){
   const generation=book,q=search.value,ticket=++opening;
   row.disabled=true;row.setAttribute('aria-busy','true');
   const r=await ask('startContact',params);
   row.disabled=false;row.removeAttribute('aria-busy');
-  if(!live||generation!==book||mode!=='new'||ticket!==opening||q!==search.value)return;
+  if(!live||generation!==book||(fromThread?active!==fromThread||!row.isConnected:mode!=='new')||ticket!==opening||q!==search.value)return;
   if(r.error||!r.jid){
    notice(({missing:'המספר לא נמצא ב־WhatsApp',changed:'איש הקשר השתנה. יש לבחור אותו שוב',mismatch:'המספר לא תואם. יש לבדוק את קידומת המדינה'})[r.error]||'לא ניתן לפתוח שיחה כרגע. נסו שוב');
    return
   }
   const t=rows.find(t=>t.jid===r.jid)||{wa:true,id:'wa-'+r.jid,jid:r.jid,name:r.name,posts:[],draft:drafts.get(r.jid)};
+  if(fromThread){if(active.jid===t.jid)return;rememberDraft(fromThread)}
   messages(t,'open')
  }
  function populateContacts(){

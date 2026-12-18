@@ -247,6 +247,8 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 		return
 	case raw != nil:
 		kind = "poll"
+	case kind == "contact" || kind == "location":
+		raw = sharePayload(env.msg, kind)
 	case kind == "photo" || kind == "audio" || kind == "video" || kind == "sticker" || kind == "file":
 		if proto.Size(env.msg) <= maxEnvelope {
 			raw, _ = proto.Marshal(env.msg)
@@ -429,6 +431,13 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		}
 		row["star"] = star
 		row["hasPeer"] = mine || hasPeer || !strings.HasSuffix(r.JID, "@"+types.GroupServer)
+		if kind == "contact" || kind == "location" {
+			var c sharedCard
+			if json.Unmarshal(media, &c) == nil && c.valid(kind) {
+				row["shared"] = &c
+				row["caption"] = ""
+			}
+		}
 		if kind == "poll" {
 			var p pollCard
 			if json.Unmarshal(media, &p) == nil && p.valid() {

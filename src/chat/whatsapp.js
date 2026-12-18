@@ -600,7 +600,7 @@ window.waChat=(()=>{
       const index=t.posts.findIndex(m=>m.id===p.id),previous=t.posts[index];
       if(previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
-         JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
+         JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
       t.posts[index]=p;
       if(['deleted','once','ephemeral','masked','unavailable'].includes(p.kind))quotes.invalidate(t,p.id);
@@ -814,6 +814,7 @@ window.waChat=(()=>{
  }
  function media(p,bubble){
   if(p.sender)bubble.append(node('strong','waSender',p.sender));
+  if(p.shared)return sharedItems(p,bubble);
   if(p.kind==='file')return window.waDocument.render(p,bubble,ask,lazyImage,offerRecovery);
   if(p.kind==='unavailable'||p.kind==='deleted')bubble.classList.add('waUnavailable');
   if(p.kind==='unavailable'){
@@ -936,6 +937,7 @@ window.waChat=(()=>{
   }
   contacts(results[1],0)
  }
+ SHARED_ITEMS
  POLL_SURFACE
  STATUS_VIEW
  CONTACTS_SURFACE

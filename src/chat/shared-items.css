@@ -1,0 +1,9 @@
+.waShared{width:min(246px,58cqw);max-width:100%;text-align:start;line-height:1.34}
+.waCardEntry{display:flex;align-items:center;gap:12px;padding:8px 1px 10px}
+.waCardIcon{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:linear-gradient(145deg,#97fcf2,#cfcfff 70%,#ffdec6);color:#152545}
+.waCardIcon svg{width:22px;height:22px}
+.waCardInfo{min-width:0;overflow-wrap:anywhere;font-size:16px}
+.waCardSub{opacity:.83;margin-block-start:2px;font-size:14px;unicode-bidi:isolate;text-align:match-parent}
+.waCardAction{display:block;width:100%;min-height:42px;font:inherit;font-weight:650;font-size:15px;color:inherit;background:none;border:0;border-block-start:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.waCardAction:active{background:#809ab422}
+.waCardAction[aria-busy]{opacity:.55}
