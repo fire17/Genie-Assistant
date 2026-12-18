@@ -53,6 +53,36 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const calls=await p.evaluate(()=>ops.filter(r=>r.op==='sendSticker'));
   assert.equal(calls.length,2);
   assert(calls.every(x=>x.id==='s0'&&x.jid==='test@example'&&x.before==='source@example'&&!x.phase));
+  // Keyboard navigation preserves the chosen action in the RTL grid.
+  await q('#happy').tap();await q('#stickerSwitch').press('Enter');
+  const recent=q('.waShelfHead button').nth(1),favorites=q('.waShelfHead button').last();
+  const focused=el=>el.evaluate(b=>b===document.activeElement);
+  assert(await focused(recent));
+  assert.equal(await q('#emojis').getAttribute('aria-label'),'מדבקות');
+  await star.waitFor();
+  const stars=q('.waTileStar');
+  await star.press('ArrowLeft');assert(await focused(stars.nth(1)));
+  await p.keyboard.press('ArrowDown');assert(await focused(stars.nth(5)));
+  await p.keyboard.press('Home');assert(await focused(star));
+  await key.press('End');assert(await focused(q('.waStickerTile .waTile').last()));
+  await p.keyboard.press('Escape');assert(await focused(q('#stickerSwitch')));
+  assert.equal(await q('#emojis').getAttribute('aria-label'),'אימוג׳י');
+  await q('#stickerSwitch').press('Enter');
+  await favorites.press('Enter');
+  await p.waitForFunction(()=>document.querySelectorAll('.waStickerTile').length===2);
+  const reads=()=>p.evaluate(()=>ops.filter(x=>x.op==='stickers').length);
+  const before=await reads();
+  await favorites.press('Enter');
+  await star.press('Enter');
+  await p.waitForFunction(()=>document.querySelectorAll('.waStickerTile').length===1);
+  assert(await focused(star));
+  assert.equal(await q('.waStickerTile').getAttribute('aria-label'),'מדבקה 1 מתוך 1');
+  await p.keyboard.press('Enter');
+  await q('#stickerShelf [role=status]').waitFor();
+  assert(await focused(favorites));
+  assert.equal(await reads(),before);
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='sendSticker').length),2);
+  assert.equal(await q('#draft').inputValue(),'draft');
   await p.evaluate(()=>genieEmoji.open(()=>{}));assert(await q('#stickerSwitch').isHidden());
   assert.deepEqual(errors,[]);
   console.log('Sticker shelf, recent, favorite, lazy preview, confirmation, cancellation and draft safety passed')

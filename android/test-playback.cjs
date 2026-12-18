@@ -9,17 +9,20 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
   const errors=[];p.on('pageerror',err=>errors.push(err.message));p.setDefaultTimeout(5500);
   // Procedural silent WAV. No account, exported messages, or recordings.
-  const data=Buffer.alloc(44+9*1024*1024);
-  data.write('RIFF',0);data.writeUInt32LE(data.length-8,4);data.write('WAVEfmt ',8);
-  data.writeUInt32LE(16,16);data.writeUInt16LE(1,20);data.writeUInt16LE(1,22);
-  data.writeUInt32LE(16000,24);data.writeUInt32LE(32000,28);data.writeUInt16LE(2,32);data.writeUInt16LE(16,34);
-  data.write('data',36);data.writeUInt32LE(data.length-44,40);
+  const long=Buffer.alloc(44+9*1024*1024),short=Buffer.alloc(44+12*32000);
+  for(const data of [long,short]){
+   data.write('RIFF',0);data.writeUInt32LE(data.length-8,4);data.write('WAVEfmt ',8);
+   data.writeUInt32LE(16,16);data.writeUInt16LE(1,20);data.writeUInt16LE(1,22);
+   data.writeUInt32LE(16000,24);data.writeUInt32LE(32000,28);data.writeUInt16LE(2,32);data.writeUInt16LE(16,34);
+   data.write('data',36);data.writeUInt32LE(data.length-44,40);
+  }
   const urls=[];
   await p.route('**/*',async r=>{
    const req=r.request();
    if(req.resourceType()==='document')return r.fulfill({contentType:'text/html',path:file});
    if(req.resourceType()!=='media')return r.abort();
    urls.push(req.url());
+   const data=req.url().endsWith('T'.repeat(26))?long:short;
    const offset=Number(req.headers().range?.match(/^bytes=(\d+)-/)?.[1]||0);
    try{await r.fulfill({body:data.subarray(offset),status:206,contentType:'audio/wav',headers:{
     'accept-ranges':'bytes','cache-control':'no-store','content-range':'bytes '+offset+'-'+(data.length-1)+'/'+data.length
@@ -31,10 +34,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.ops=[];window.ready=false;
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);ops.push(r);
-    const v=r.op==='state'?{phase:'online',linked:true,rev:window.refresh?3:2}:
+    const v=r.op==='state'?{phase:'online',linked:true,rev:window.rev||(window.refresh?3:2)}:
      r.op==='list'?{chats:[{...out,jid:'test@example',name:'אור'}]}:
-     r.op==='thread'?{messages:[{...out,star:!!window.refresh},{id:'2',kind:'once',text:'(1)',at:at-1500}]}:
-     r.op==='openAudio'?{token}:
+     r.op==='thread'?{messages:window.batch||[{...out,star:!!window.refresh},{id:'2',kind:'once',text:'(1)',at:at-1500}]}:
+     r.op==='openAudio'?{token:window.batch?r.id.repeat(26):token}:
      r.op==='pollAudio'?{status:ready?'ready':'loading',size:9437228,received:5000000}:{};
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
    }}
@@ -87,7 +90,73 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.waitForFunction(()=>!document.querySelector('audio.waMedia'));
   assert.equal(await seek.inputValue(),'0');
   await p.waitForFunction(()=>ops.filter(r=>r.op==='closeAudio').length===3);
+  // A tap captures this run only. Use real media end events and separate
+  // tokens to check ordering, cancellation and release of the previous clip.
+  const thread=async(...posts)=>p.evaluate(async posts=>{
+   const base=new Date().setHours(12,0,0,0);
+   window.batch=posts.map((post,i)=>({kind:'audio',seconds:12,at:base+i*1000,text:'קול',id:'ABCD'[i],...post})).reverse();
+   await waChat.open(waChat.rows[0]);ops.length=0
+  },posts);
+  const button=id=>p.locator('#history [data-wa-id="'+id+'"] .waDownload');
+  const playing=async id=>p.waitForFunction(id=>{
+   const a=document.querySelector('audio.waMedia');
+   return a?.src.endsWith(id.repeat(26))&&!a.paused&&a.duration===12&&a.playbackRate===1.5
+  },id);
+  const finish=async()=>p.evaluate(()=>{const a=document.querySelector('audio.waMedia');a.currentTime=a.duration-.1});
+  const stopped=async()=>p.waitForFunction(()=>!document.querySelector('audio.waMedia')&&!document.querySelector('.waDownload[aria-busy]'));
+  const order=async()=>p.evaluate(()=>ops.filter(r=>['openAudio','closeAudio'].includes(r.op)).map(r=>(r.op==='openAudio'?'+':'-')+r.id[0]).join(''));
+  await thread({},{},{},{fileAudio:true});
+  await button('A').click();await playing('A');
+  assert.equal(await order(),'+A');
+  await finish();await playing('B');
+  assert.equal(await order(),'+A-A+B');
+  await finish();await playing('C');
+  await finish();await stopped();
+  assert.equal(await order(),'+A-A+B-B+C-C');
+  for(const boundary of [{mine:true},{kind:'text'},{kind:'once'},{kind:'ephemeral'},{kind:'masked'},{kind:'deleted'}]){
+   await thread({},boundary,{});
+   await button('A').click();await playing('A');await finish();await stopped();
+   assert.equal(await order(),'+A-A')
+  }
+  // A pending next note can disappear during a sync. Never skip over it.
+  await thread({},{},{});
+  await button('A').click();await playing('A');
+  await p.evaluate(()=>{batch[1].kind='deleted';window.rev=4;document.dispatchEvent(new Event('visibilitychange'))});
+  await button('B').waitFor({state:'detached'});await finish();await stopped();
+  assert.equal(await order(),'+A-A');
+  // Notes added after Play require a new tap, even if the current row redraws.
+  await thread({});
+  await button('A').click();await playing('A');
+  await p.evaluate(()=>{
+   batch.unshift({...batch[0],id:'B',at:batch[0].at+1000});batch[1].star=true;
+   window.rev=5;document.dispatchEvent(new Event('visibilitychange'))
+  });
+  await button('B').waitFor();await finish();await stopped();
+  assert.equal(await order(),'+A-A');
+  // Seeking to the end is not a natural completion.
+  await button('A').click();await playing('A');
+  await p.locator('#history [data-wa-id="A"] .waTrack input').press('End');
+  await stopped();assert.equal(await order(),'+A-A+A-A');
+  // A new tap takes priority. An old ended callback cannot open another note.
+  await thread({},{},{});
+  await button('A').click();await playing('A');
+  await p.evaluate(()=>{window.oldEnd=document.querySelector('audio.waMedia').onended});
+  await button('C').click();await playing('C');await p.evaluate(()=>oldEnd());
+  await finish();await stopped();assert.equal(await order(),'+A-A+C-C');
+  // Recording or leaving the conversation while the next clip loads cancels it.
+  for(const recording of [true,false]){
+   await thread({},{},{});
+   await button('A').click();await playing('A');
+   await p.evaluate(()=>{window.ready=false});await finish();await button('B').getByText('52%').waitFor();
+   await p.evaluate(recording=>{
+    if(recording)document.querySelector('#room').setAttribute('data-recording','');
+    else waChat.bind(null);
+    window.ready=true
+   },recording);
+   await stopped();assert.equal(await order(),'+A-A+B-B');
+   await p.evaluate(()=>document.querySelector('#room').removeAttribute('data-recording'))
+  }
   assert.deepEqual(errors,[]);
-  console.log('Long note playback, permission wrappers, cancel, seek, speed, redrawing and cleanup passed')
+  console.log('Long notes, consecutive playback, interruption, protection, cancellation, seek, speed, redraw and cleanup passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

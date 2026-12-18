@@ -19,7 +19,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     const v=r.op==='state'?{phase:'online',linked:true,rev:1}:
      r.op==='list'?{chats:[first]}:
      r.op==='thread'?{messages:[out]}:
-     r.op==='reactionPeople'?{people:[{mine:true,emoji:'❤',at},{label:'מאיה',emoji:'❤️',at},{label:'יואל',emoji:'🫶🏽',at}]}:
+     r.op==='reactionPeople'?{people:window.crowd||[{mine:true,emoji:'❤',at},{label:'מאיה',emoji:'❤️',at},{label:'יואל',emoji:'🫶🏽',at}]}:
      r.op==='react'&&choice?{error:choice}:{};
     if(!choice&&r.op==='react'){out.ownReaction='';out.reactions.splice(1,1)}
     setTimeout(()=>waReply(id,JSON.stringify(v)),8)
@@ -37,6 +37,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   if(process.env.SHOTS)await p.waitForTimeout(300);
   if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'reactions.png')});
   assert.equal(await q('.reactionPerson').count(),3);
+  assert.equal(await q('.reactionSearch').count(),0);
   await q('.reactionFilter [data-choice="❤️"]').click();
   assert.equal(await q('.reactionPerson').count(),2);
   assert.equal(await p.evaluate(()=>ops.some(r=>r.op==='react')),false);
@@ -47,7 +48,43 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await q('.myReaction').waitFor({state:'detached'});
   assert.equal(await q('.waReactions > span').count(),2);
   assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='react').length),2);
+  await p.evaluate(()=>{
+   window.crowd=Array.from({length:510},(_,i)=>({label:'Member '+i,emoji:i%2?'❤':'❤️',at:Date.now()}));
+   crowd.push({label:'יָעֵל',emoji:'❤'},{label:'Álex',emoji:'🫶🏽'});
+   document.querySelector('#stage').dir='rtl'
+  });
+  const search=q('.reactionSearch input'),roster=q('.reactionRoster'),count=q('.reactionSearch [role=status]');
+  await q('.waReactions').tap();await search.waitFor();
+  assert.equal(await search.getAttribute('aria-label'),'חיפוש לפי שם');
+  assert.equal(await count.textContent(),'512 / 512');
+  assert.equal(await q('.reactionPerson').count(),24);
+  await roster.evaluate(el=>el.scrollTop=el.scrollHeight);
+  await p.waitForFunction(()=>document.querySelectorAll('.reactionPerson').length===48);
+  await search.fill('יעל');
+  assert.equal(await count.textContent(),'1 / 512');
+  assert.equal(await q('.reactionPerson div bdi').textContent(),'יָעֵל');
+  assert.equal(await roster.evaluate(el=>el.scrollTop),0);
+  await q('.reactionFilter [data-choice="❤️"]').click();
+  await search.fill(' ALEX ');
+  assert.equal(await count.textContent(),'0 / 512');
+  assert.equal(await roster.textContent(),'לא נמצאו תוצאות');
+  await q('.reactionFilter [data-choice="🫶🏽"]').click();
+  assert.equal(await q('.reactionPerson div bdi').textContent(),'Álex');
+  assert.equal(await q('[data-act=removeReaction]').count(),0);
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='reactionPeople').length),3);
+  await p.keyboard.press('Escape');await search.waitFor({state:'detached'});
+  await q('#stage').evaluate(el=>el.dir='ltr');
+  await q('.waReactions').tap();await search.waitFor();
+  assert.equal(await search.getAttribute('aria-label'),'Search by name');
+  assert.equal(await search.inputValue(),'');
+  assert.equal(await count.textContent(),'512 / 512');
+  await p.evaluate(()=>deviceInsets(390,900,32,24,380));
+  await search.fill('member 509');
+  assert.equal(await q('.reactionPerson div bdi').textContent(),'Member 509');
+  assert(await q('.reactionList').evaluate(el=>el.clientWidth===el.scrollWidth&&el.clientHeight===el.scrollHeight));
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='reactionPeople').length),4);
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='react').length),2);
   assert.deepEqual(errors,[]);
-  console.log('Reaction details, grouped variants, read-only filter, cancellation and removal passed')
+  console.log('Reaction details, local name and emoji filters, incremental rendering, cancellation and removal passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

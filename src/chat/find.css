@@ -31,3 +31,11 @@
 .waGrid .waTile svg{filter:drop-shadow(0 1px 3px #0008)}
 #glass .waLatest{align-self:center;margin:5px auto;background:#affff0;color:#123843;font-weight:600}
 #glass .waLatest:after{content:' ↓'}
+.waFindSteps{display:flex;flex:none;align-items:center;gap:3px;padding-inline:15px 8px;background:#08163038;border-bottom:1px solid #d7fdff1c;font-size:14px}
+.waFindSteps>span svg{width:17px;height:17px;display:block;color:var(--ice)}
+.waFindSteps .waTerm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-inline:5px;text-align:start;font-weight:550}
+.waFindSteps [role=status]{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ice);font-size:13px}
+#glass .waFindSteps .icon{width:42px;height:44px}
+#glass .waFindSteps .icon:disabled{opacity:.38}
+#glass .waFindSteps .icon svg{width:20px;height:20px}
+#history mark.waHit{color:#17223d;background:#ffdf8e;border-radius:3px}

@@ -1,9 +1,13 @@
 #glass #picture.waViewing{overflow:hidden;align-items:center;grid-template-rows:100%;align-content:stretch;isolation:isolate;background:#060916ee}
 #glass #picture.waViewing :is(img,video.waMedia){max-height:calc(100% - 144px)}
 #glass #picture.waViewing img{touch-action:none;user-select:none;-webkit-user-drag:none;transform-origin:center;cursor:zoom-in}
+@media(prefers-reduced-motion:no-preference){
+ #glass #picture.waViewing img.waReturning{transition:transform 180ms cubic-bezier(.2,.75,.3,1)}
+}
 .waViewNav{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;border:1px solid #d9eaff25;border-radius:28px;background:#162033db;backdrop-filter:blur(16px);z-index:1;color:#f4fbff}
 .waViewKey{width:46px;height:46px;border:0;background:none;color:inherit;font:400 28px/1 Arial;border-radius:50%;direction:ltr}
 .waViewKey:active{background:#b9fff135}
+.waViewKey:focus-visible{outline:2px solid var(--ice,#a1fff5);outline-offset:-4px}
 .waViewKey:disabled{opacity:.32}
 .waViewCount{direction:ltr;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .waViewerSave span{display:grid;place-items:center}

@@ -1,0 +1,102 @@
+// Synthetic linked account, packed client and native scene bridge. No network or phone.
+const {chromium}=require('playwright-core'), assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+async function run(){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-speed-'));
+ let html;
+ try{
+  const file=path.join(dir,'index.html');
+  execFileSync(process.execPath,['android/pack.cjs',file]);
+  html=fs.readFileSync(file,'utf8')
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+ const browser=await chromium.launch({channel:'chrome'});
+ try{
+  const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(6800);
+  await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
+  await p.addInitScript(()=>{
+   let layers=[],poll;
+   const measure=window.stats={reads:0,dates:0,scenes:0,thread:0,states:0};
+   const range=Range.prototype.getClientRects,time=Date.prototype.toLocaleTimeString,date=Date.prototype.toLocaleDateString;
+   Range.prototype.getClientRects=function(){measure.reads++;return range.call(this)};
+   Date.prototype.toLocaleTimeString=function(...args){measure.dates++;return time.apply(this,args)};
+   Date.prototype.toLocaleDateString=function(...args){measure.dates++;return date.apply(this,args)};
+   const defer=window.setTimeout;
+   window.setTimeout=function(fn,ms,...args){
+    if(fn?.name==='poll'){poll=fn;return 0}
+    return defer(fn,ms,...args)
+   };
+   window.tick=()=>poll();
+   window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){},
+    panelArt(){},clearPanels(){},panelGlyphs:q=>'1'.repeat(JSON.parse(q).length),
+    panels(raw){measure.scenes++;layers=JSON.parse(raw).layers.map(l=>typeof l==='number'?layers.find(v=>v.id===l):l);return true}};
+   window.hasLayer=k=>layers.some(l=>l.kind===k);
+   const at=Date.now()-86400000*7;
+   const chats=Array.from({length:200},(_,i)=>({name:'Fixture '+i,jid:i+'@s.whatsapp.net',at:at-i*100000,text:'Preview '+i}));
+   window.rev=1;
+   window.GenieWhatsApp={request(id,raw){
+    const r=JSON.parse(raw);let v={};
+    if(r.op==='state'){measure.states++;v={phase:'online',linked:true,rev:window.rev,privacyRev:0}}
+    if(r.op==='list')v={chats};
+    if(r.op==='thread'){
+     measure.thread++;
+     const end=r.before?Number(r.before.slice(1))-1:240;
+     v={messages:Array.from({length:80},(_,i)=>({id:'m'+(end-i),kind:'text',at:at+(end-i)*1000,text:'Message '+(end-i),mine:i%2===1})),more:end>80}
+    }
+    queueMicrotask(()=>waReply(id,JSON.stringify(v)))
+   }};
+  });
+  await p.goto('https://appassets.androidplatform.net/index.html');
+  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+  await p.waitForFunction(()=>window.waChat?.rows.length===200);
+  await p.evaluate(()=>document.fonts.ready);
+  const results=await p.evaluate(async()=>{
+   const frames=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+   const timings=[];
+   for(let i=0;i<6;i++){
+    const start=performance.now();
+    await waChat.open(waChat.rows[i]);
+    timings.push(performance.now()-start);
+    if(i<5)document.querySelector('#leaveRoom').click()
+   }
+   await frames();
+   return {medianOpenMs:+timings.sort((a,b)=>a-b)[3].toFixed(2),retained:waChat.rows.slice(0,5).reduce((n,t)=>n+t.posts.length,0)}
+  });
+  await p.waitForFunction(()=>hasLayer('history'));
+  await p.waitForTimeout(330);
+  Object.assign(results,await p.evaluate(async()=>{
+   const before={...stats};
+   for(let i=0;i<5;i++){
+    await tick();
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+   }
+   return {idleRangeReads:stats.reads-before.reads,idleScenes:stats.scenes-before.scenes,states:stats.states-before.states}
+  }));
+  Object.assign(results,await p.evaluate(async()=>{
+   const before=stats.dates,begin=performance.now();
+   for(let i=0;i<5;i++){rev++;await tick()}
+   return {syncMs:+(performance.now()-begin).toFixed(2),localeCalls:stats.dates-before}
+  }));
+  console.log('200 chats · 80 messages · 6 opens · 5 idle polls · 5 syncs',JSON.stringify(results));
+  assert.equal(results.states,5);
+  assert.deepEqual(errors,[]);
+  if(process.argv.includes('--measure'))return;
+  assert.equal(results.idleRangeReads,0);
+  assert.equal(results.idleScenes,0);
+  assert(results.retained<=5,'Closed chats must release history');
+  assert(results.localeCalls<20,'Repeated sync created per-row locale formatters');
+  const reuse=await p.evaluate(async()=>{
+   const t=waChat.rows[9],before=stats.thread;
+   await Promise.all([waChat.open(t),waChat.open(t),waChat.open(t)]);
+   const count=stats.thread-before;
+   document.querySelector('#leaveRoom').click();
+   await waChat.open(waChat.rows[10]);
+   await new Promise(done=>setTimeout(done,420));
+   return {count,visible:document.querySelectorAll('#history .post').length}
+  });
+  assert.deepEqual(reuse,{count:1,visible:80});
+  await p.evaluate(()=>document.querySelector('#leaveRoom').click());
+  await p.waitForFunction(()=>!document.querySelector('#history .post'));
+ }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

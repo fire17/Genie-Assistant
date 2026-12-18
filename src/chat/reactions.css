@@ -16,3 +16,14 @@
 #glass .reactionFilter .reactionIcon{font-size:19px}
 #glass .reactionPerson .reactionIcon{font-size:24px}
 #glass .reactionRoster button.reactionPerson{background:#c9fbff0d}
+#glass .reactionList{display:flex;flex-direction:column}
+#glass .reactionList>*{flex:none}
+#glass .reactionList .reactionRoster{height:280px;min-height:88px;flex-shrink:1}
+#glass .reactionSearch{display:flex;align-items:center;gap:9px;padding:0 12px;margin:3px 0 8px;background:#09183057;border:1px solid #d6f8ff29;border-radius:18px;color:#cbd9ef}
+#glass .reactionSearch:focus-within,#glass .reactionRoster:focus-visible{outline:2px solid #a4fff7;outline-offset:1px}
+#glass .reactionSearch span{display:flex}
+#glass .reactionSearch svg{width:18px;height:18px}
+#glass .selList .reactionSearch input{min-width:0;flex:1;margin:0;padding:10px 0;background:none;border:0;outline:none;color-scheme:dark;unicode-bidi:plaintext}
+#glass .reactionSearch input::placeholder{color:#cbd9ef}
+#glass .reactionSearch bdi{direction:ltr;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#glass .reactionRoster .reactionMore{color:#a4fff7;justify-content:center;flex:none}

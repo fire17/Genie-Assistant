@@ -161,10 +161,18 @@ function avatar(t){
  }
  return a
 }
-function displayTime(at){return new Date(at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+// Reuse ICU formatters across the whole inbox and thread. Recreate when
+// resuming so a system time zone change is reflected without a restart.
+let clockFormat,shortDateFormat;
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden){clockFormat=null;shortDateFormat=null}
+});
+function displayTime(at){
+ return (clockFormat??=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'})).format(at)
+}
 function dayLabel(at,today='היום'){
  const date=new Date(at),diff=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/86400000);
- return diff===0?today:diff===1?'אתמול':date.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})
+ return diff===0?today:diff===1?'אתמול':(shortDateFormat??=new Intl.DateTimeFormat('he-IL',{day:'numeric',month:'numeric'})).format(date)
 }
 let active=null,filter='all',mode='inbox',quote=null,previewURL=null,noticeTimer=null,coverTimer=null;
 const menu=by('menu'),veil=by('veil');
@@ -210,7 +218,8 @@ function makeList(){
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
-  const key=t.wa&&JSON.stringify([mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,last?.at&&dayLabel(last.at,displayTime(last.at))]);
+  const timeLabel=last&&dayLabel(last.at,displayTime(last.at));
+  const key=t.wa&&JSON.stringify([stage.dir,mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,timeLabel]);
   if(t.wa&&old?.person===t&&key===old.signature){place(old);continue}
   const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t,match));
   row.chatPerson=t;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
@@ -220,7 +229,7 @@ function makeList(){
   else{
    if(t.pinned)meta.append(iconEl('selPin','selPinMark'));
    if(t.muted)meta.append(iconEl('selMute','selPinMark'));
-   if(last)meta.append(node('time','',dayLabel(last.at,displayTime(last.at))));
+   if(last)meta.append(node('time','',timeLabel));
    if(t.draft||t.draftPreview)summary.append(node('small','',(stage.dir==='ltr'?'Draft':'טיוטה')+' · '+(t.draft||t.draftPreview)));
    else if(last){
     if(last.mine&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
@@ -414,17 +423,20 @@ function addPost(post,target=stream,replacing=false){
  bubble.onkeydown=e=>{if(e.target===bubble&&(e.key==='Enter'||e.key===' ')){e.preventDefault();bubble.click()}};
  row.append(bubble);target.append(row);return row
 }
+let retireHistory;
 function openRoom(t,match=null,loaded=false){
  window.chatSelection?.resetSwipe();
  if(t.wa&&!loaded)return window.waChat.open(t);
  if(active&&active!==t)leaveRoom();
  if(!inAudience(t))selectChatKind(kindFor(t));
- hideMenu();active=t;t.unread=0;
+ clearTimeout(retireHistory);hideMenu();active=t;t.unread=0;
  who.replaceChildren(avatar(t));const name=node('div');
  const subtitle=t.wa?t.group||'WhatsApp':t.agent?agentProfiles[t.id].role+' · הדגמה':t.group||(t.online?t.id==='daniel'?'מחובר כעת':'מחוברת כעת':'הודעה פרטית');
  name.append(node('strong','',t.name),node('small','',subtitle));who.append(name);updateFav();
- stream.replaceChildren();let scrollTo;
- for(const msg of roomTimeline(t)){const item=msg.callEvent?addCallEvent(msg,msg===match):addPost(msg);if(msg===match)scrollTo=item}
+ // Commit a complete room in one operation. No partially painted history.
+ const fragment=document.createDocumentFragment();let scrollTo;
+ for(const msg of roomTimeline(t)){const item=msg.callEvent?addCallEvent(msg,msg===match,fragment):addPost(msg,fragment);if(msg===match)scrollTo=item}
+ stream.replaceChildren(fragment);
  window.waChat?.bind(t);
  if(!t.posts.length)stream.append(node('div','day','תחילת שיחה'));
  if(mode==='new')setMode('inbox');
@@ -442,7 +454,17 @@ function leaveRoom(){
  window.chatSelection?.close();dismissChatExtras();
  if(!by("dictationBar").hidden)endDictation();
  if(!active)return;
- active.draft=draft.value;window.waChat?.rememberDraft(active,true);active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
+ active.draft=draft.value;window.waChat?.rememberDraft(active,true);
+ if(active.wa){
+  // Retain a lightweight inbox preview, never a gallery, reply tree or
+  // search window. The next open reads the authorized local database.
+  const last=active.historical?active.inboxPreview:active.posts.at(-1);
+  active.inboxPreview=last&&{text:last.text,at:last.at,mine:last.mine,receipt:last.receipt,wa:true};
+  active.posts=active.inboxPreview?[active.inboxPreview]:[];
+  active.historical=false;
+  retireHistory=setTimeout(()=>{if(!active){stream.replaceChildren();who.replaceChildren()}},360)
+ }
+ active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
  by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
  const y=box.scrollTop;makeList();box.scrollTop=y;saveChat();
  if(!glass.inert)by('exitChat').focus({preventScroll:true})

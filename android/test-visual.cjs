@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
  const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']});
  try{
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
-  const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
+  const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
   const errors=[];p.on('pageerror',err=>errors.push(err.message));p.setDefaultTimeout(6800);
   const read=n=>fs.readFileSync(path.join(root,'src/chat/media',n));
   const large=Buffer.alloc(9*1024*1024);
@@ -85,12 +85,38 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='openVisual').length),3);
   const rect=await image.boundingBox(),cx=rect.x+rect.width/2,cy=rect.y+rect.height/2;
   const input=await p.context().newCDPSession(p);
-  const finger=(id,dx)=>({x:cx+dx,y:cy,id});
+  const finger=(id,dx,dy=0)=>({x:cx+dx,y:cy+dy,id});
   const touch=(type,...touchPoints)=>input.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const pull=async dy=>{
+   await touch('touchStart',finger(1,0));
+   await touch('touchMove',finger(1,0,dy))
+  };
+  const settled=()=>p.waitForFunction(()=>{
+   const img=document.querySelector('#picture.waViewing img:not([hidden])');
+   if(!img)return false;
+   const t=new DOMMatrix(getComputedStyle(img).transform);
+   return t.a===1&&t.f===0
+  });
+  await pull(42);
+  assert(await image.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).f>30));
+  await touch('touchEnd');await settled();
+  assert.notEqual(await image.evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
+  await pull(110);await touch('touchCancel');await settled();
+  await pull(28);await touch('touchMove',finger(1,100,20));await touch('touchEnd');await settled();
   await touch('touchStart',finger(1,-18),finger(2,18));
   await touch('touchMove',finger(1,-50),finger(2,50));
   await touch('touchEnd');
   assert(await image.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a>2));
+  await nav.locator('button').last().click();
+  // A second finger takes over a pull. Once zoomed, a long drag pans only.
+  await pull(26);
+  await touch('touchStart',finger(1,0,26),finger(2,36,26));
+  await touch('touchMove',finger(1,-32,26),finger(2,68,26));
+  await touch('touchEnd');
+  assert(await image.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a>2));
+  await pull(110);await touch('touchEnd');
+  assert(await image.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a>2));
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='openVisual').length),3);
   await nav.locator('button').last().click();
   const delta=await p.locator('#stage').evaluate(s=>s.dir==='ltr'?-70:70);
   await touch('touchStart',finger(1,0));
@@ -98,12 +124,25 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await touch('touchEnd');
   await p.locator('#picture video').waitFor();
   assert.equal(await nav.locator('bdi').textContent(),'2 / 2');
+  await p.locator('#picture video').press('ArrowLeft');
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='openVisual').length),4);
   await p.locator('#closePicture').click();await photoButton.locator('.waThumb').waitFor();
   assert.equal(await nav.isVisible(),false);
+  assert(await clip.evaluate(el=>el===document.activeElement));
   await p.waitForFunction(()=>ops.filter(r=>r.op==='closeAudio').length===4);
+  await p.emulateMedia({reducedMotion:'reduce'});
+  await p.locator('#stage').evaluate(s=>s.dir=s.dir==='ltr'?'rtl':'ltr');
+  await photoButton.click();await image.waitFor();await settled();
+  assert.equal(await nav.getAttribute('aria-label'),delta>0?'Media controls':'פקדי מדיה');
+  await pull(42);await touch('touchEnd');await settled();
+  assert.equal(await image.evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
+  await pull(110);await touch('touchEnd');
+  await p.waitForFunction(()=>ops.filter(r=>r.op==='closeAudio').length===5);
+  assert.equal(await nav.isVisible(),false);
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='openVisual').length),5);
   assert(urls.some(u=>u.endsWith('P'))&&urls.some(u=>u.endsWith('V')));
   assert(await p.evaluate(()=>ops.filter(r=>r.op==='openVisual').every(r=>r.before==='r1')&&!ops.some(r=>r.op==='media')));
   assert.deepEqual(errors,[]);
-  console.log('Large visual media playback and seek, no base64, cancel, frame previews and cleanup passed.')
+  console.log('Large media playback, save, seek, zoom, pull dismissal, reduced motion, focus return and cleanup passed.')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

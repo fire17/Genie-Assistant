@@ -23,6 +23,7 @@
   },'waViewKey waViewerSave');
   save.append(iconEl('waSaveVisual'));nav.append(save);
   const zoom=key('+',()=>toggle(0,0));
+  nav.setAttribute('role','group');counter.setAttribute('aria-live','polite');
   viewer.append(nav);nav.hidden=true;
   nav.onclick=e=>e.stopPropagation();
   const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker)')).filter(b=>!b.disabled);
@@ -43,6 +44,7 @@
    zoom.setAttribute('aria-label',scale>1?(en()?'Reset zoom':'איפוס תקריב'):(en()?'Zoom in':'הגדלה'))
   }
   function toggle(cx,cy){
+   still.classList.remove('waReturning');
    const z=scale>1?1:2.5;x=cx*(1-z);y=cy*(1-z);scale=z;paint()
   }
   function pos(e){
@@ -57,12 +59,17 @@
   still.addEventListener('click',e=>{if(current)e.stopPropagation()});
   still.addEventListener('pointerdown',e=>{
    if(!current||e.button!==0||points.size>=2)return;
+   still.classList.remove('waReturning');
    still.setPointerCapture(e.pointerId);
    const p=pos(e);points.set(e.pointerId,p);
    if(points.size===2){
+    if(start?.pull)paint();
     pinch={...pair(),tx:x,ty:y,scale};start=lastTap=null
-   }else start={...p,tx:x,ty:y,time:performance.now()}
+   }else start={...p,tx:x,ty:y,time:performance.now(),ratio:viewer.offsetHeight/viewer.getBoundingClientRect().height}
   });
+  // Draw only the open photo. A vertical pull must never open a neighbour,
+  // even when the finger drifts sideways or a second finger starts a pinch.
+  const downward=(dx,dy)=>dy>1.5*Math.abs(dx);
   still.addEventListener('pointermove',e=>{
    if(!points.has(e.pointerId))return;
    const p=pos(e);points.set(e.pointerId,p);
@@ -71,15 +78,30 @@
     x=a.x-(pinch.x-pinch.tx)*scale/pinch.scale;
     y=a.y-(pinch.y-pinch.ty)*scale/pinch.scale;paint()
    }else if(scale>1&&start){x=start.tx+p.x-start.x;y=start.ty+p.y-start.y;paint()}
+   else if(start){
+    const dx=p.x-start.x,dy=p.y-start.y;
+    if(!start.drag&&Math.hypot(dx,dy)>10){
+     start.drag=true;start.pull=downward(dx,dy);lastTap=null
+    }
+    if(start.pull){
+     const drop=Math.max(0,dy);
+     still.style.transform='translate3d(0,'+drop*start.ratio+'px,0) scale('+(1-Math.min(.12,drop/1000))+')'
+    }
+   }
   });
   function end(e){
    if(!points.delete(e.pointerId))return;
    const a=start;start=pinch=null;
-   if(!a||e.type!=='pointerup')return;
+   if(!a||viewer.hidden)return;
    const b=pos(e),dx=b.x-a.x,dy=b.y-a.y,time=performance.now();
+   if(a.pull){
+    if(e.type==='pointerup'&&scale===1&&dy>75&&downward(dx,dy))viewer.hidden=true;
+    else{still.classList.add('waReturning');paint()}
+    return
+   }
+   if(e.type!=='pointerup'){lastTap=null;return}
    if(scale===1&&Math.abs(dx)>52&&Math.abs(dx)>1.5*Math.abs(dy))return step(dx<0?direction():-direction());
-   if(scale===1&&dy>75&&dy>1.5*Math.abs(dx)){viewer.hidden=true;return}
-   if(Math.hypot(dx,dy)>10||time-a.time>360)return;
+   if(a.drag||Math.hypot(dx,dy)>10||time-a.time>360)return;
    if(lastTap&&time-lastTap.time<340&&Math.hypot(lastTap.x-b.x,lastTap.y-b.y)<32){
     lastTap=null;toggle(b.x,b.y)
    }else lastTap={...b,time}
@@ -99,6 +121,7 @@
     current=button;viewer.classList.add('waViewing');
     const all=items(),index=all.indexOf(button);
     nav.hidden=false;nav.dir=stage.dir;zoom.hidden=video;
+    nav.setAttribute('aria-label',en()?'Media controls':'פקדי מדיה');
     prev.disabled=index<=0;next.disabled=index<0||index+1>=all.length;
     prev.textContent=en()?'‹':'›';next.textContent=en()?'›':'‹';
     prev.setAttribute('aria-label',en()?'Previous media':'מדיה קודמת');
@@ -108,8 +131,9 @@
     if(!video)paint()
    },
    reset(){
+    if(viewer.hidden&&viewer.contains(document.activeElement))current?.focus({preventScroll:true});
     source=current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();
-    still.style.transform='';nav.hidden=true;viewer.classList.remove('waViewing')
+    still.classList.remove('waReturning');still.style.transform='';nav.hidden=true;viewer.classList.remove('waViewing')
    }
   }
  }

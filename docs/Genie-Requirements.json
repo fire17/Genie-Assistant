@@ -728,10 +728,10 @@
             {
               "id": "R220",
               "request": "Search across chat history by text, date, sender and message type, and jump to the original.",
-              "progress": 91,
+              "progress": 93,
               "quality": "test",
               "priority": 1,
-              "note": "Search synchronized history globally or from a conversation. Jump to an older post, return to latest, preserve drafts and avoid read side effects from searching. Local fixtures cover paging, privacy, filters and navigation."
+              "note": "In-chat text matches are highlighted and can be stepped through in either direction. Verified paging, RTL, LTR, drafts, stale search and restricted targets with synthetic chats."
             },
             {
               "id": "R221",
@@ -832,10 +832,10 @@
             {
               "id": "R233",
               "request": "Use stickers from chat, favorites and the picker.",
-              "progress": 72,
+              "progress": 79,
               "quality": "test",
               "priority": 1,
-              "note": "The picker surfaces recent synced WebP stickers and local favorites. Reply, draft continuity and explicit host approval are covered. Test live delivery. Static creation is covered by R247. Sticker packs and Lottie remain."
+              "note": "Recent synced WebP stickers and favorites now support keyboard navigation and focus recovery. Test fixtures covered repeat lookups, reply, draft continuity and host approval. Verify real delivery."
             },
             {
               "id": "R234",
@@ -856,10 +856,10 @@
             {
               "id": "R236",
               "request": "Inspect who reacted to a message, filter by emoji and change or remove my own reaction.",
-              "progress": 91,
+              "progress": 92,
               "quality": "test",
               "priority": 1,
-              "note": "The summary opens synced names, times and emoji filters, with approval for changes. Private and deleted content is excluded. Names and history depend on the linked account."
+              "note": "Synced names, times and emoji filters with local participant search. Long lists render in batches. Changes still require approval. Check a real large group."
             },
             {
               "id": "R237",
@@ -976,10 +976,10 @@
             {
               "id": "R251",
               "request": "Zoom, pan and navigate photos and clips in an open conversation.",
-              "progress": 88,
+              "progress": 91,
               "quality": "test",
               "priority": 2,
-              "note": "The viewer supports pinch, double tap, drag and mirrored photo swipes. Arrow controls and keys open adjacent items only on demand. Hardware gestures, rotation and more video formats need testing."
+              "note": "A pull follows the photo and short pulls return smoothly. Tested cancellation, pinch, horizontal motion, reduced motion, keyboard, focus and no extra media reads. Test hardware gestures, rotation and codecs."
             },
             {
               "id": "R252",
@@ -1076,6 +1076,38 @@
               "quality": "test",
               "priority": 1,
               "note": "Only matching visible HTTP or HTTPS links can open after a tap. Use embedded metadata without fetching remote resources. Older messages may lack metadata until synced again."
+            },
+            {
+              "id": "R265",
+              "request": "Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.",
+              "progress": 72,
+              "quality": "test",
+              "priority": 0,
+              "note": "Synthetic packed client with 200 chats and 80 messages per open. Across five idle checks native text range reads fell from 825 to zero. Repeated taps share a local read and a complete room commits together. Device latency and the 100× stretch target remain unproven."
+            },
+            {
+              "id": "R266",
+              "request": "Bound app memory, storage and background work while keeping useful data ready.",
+              "progress": 67,
+              "quality": "test",
+              "priority": 0,
+              "note": "After visiting five synced chats the inbox retained five small previews in place of 400 posts. The previous room releases after its exit transition. Storage, pressure recovery and long sessions still need hardware validation."
+            },
+            {
+              "id": "R267",
+              "request": "Preload frequently used native elements and avoid flicker, stalls and waste during transitions.",
+              "progress": 44,
+              "quality": "test",
+              "priority": 1,
+              "note": "Existing lists reuse accepted panels. Fresh history now renders into a detached fragment and commits together. Measure native cold start and lifecycle recovery."
+            },
+            {
+              "id": "R268",
+              "request": "Play consecutive incoming voice notes after an explicit play, respecting interruptions and message restrictions.",
+              "progress": 89,
+              "quality": "test",
+              "priority": 1,
+              "note": "The packaged fixture exercised uninterrupted play, interrupted loads, protected and revoked neighbors, and later arrivals. No voice prefetch. Check audio transitions on hardware."
             }
           ]
         }

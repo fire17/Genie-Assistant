@@ -512,7 +512,10 @@ window.waChat=(()=>{
     pairWatch='';
     if(justPaired){await connected();if(id!==attempt)return}
     linked=live=true;
-    glass.setAttribute('data-wa',state.phase);glass.setAttribute('aria-label','Genie Chat · WhatsApp');
+    // Identical attributes still fire MutationObserver and previously
+    // invalidated the entire native history on every idle heartbeat.
+    if(glass.dataset.wa!==state.phase)glass.dataset.wa=state.phase;
+    if(first)glass.setAttribute('aria-label','Genie Chat · WhatsApp');
     portraitsChanged(state.avatarRev);
     await reviewPrivacy(state.privacyRev);
     if(id!==attempt||!live)return;
@@ -573,13 +576,19 @@ window.waChat=(()=>{
     for(const c of data.chats){
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
      Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
-     if(t!==active)t.posts=c.at?[{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}]:[];
+     t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
+     if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
     }
     offset+=data.chats.length;more=!!data.more
    }while(more&&offset<target);
    rows=[...next.values()];query=q;
-   const y=box.scrollTop;makeList();box.scrollTop=y;return true
+   // While reading a thread its inbox is inert. Leave rebuilds it once,
+   // with current sort order and unread counts, before exposing it.
+   if(!active||!glass.classList.contains('thread')){
+    const y=box.scrollTop;makeList();box.scrollTop=y
+   }
+   return true
   }finally{fetching=false;if(live&&search.value.trim()!==query)filterChanged()}
  }
  function filterChanged(){
@@ -658,6 +667,17 @@ window.waChat=(()=>{
   }
   privacyPending=false
  }
+ // A repeated tap while local history is in flight shares that read.
+ // A new room, account or mutation always gets a separate generation.
+ let openingRoom;
+ function openLinked(t){
+  if(openingRoom?.t===t&&openingRoom.generation===opening&&openingRoom.revision===mutation&&openingRoom.account===attempt)return openingRoom.promise;
+  const promise=messages(t,'open');
+  const entry=openingRoom={t,generation:opening,revision:mutation,account:attempt,promise};
+  const release=()=>{if(entry===openingRoom)openingRoom=null};
+  promise.then(release,release);
+  return promise
+ }
  async function messages(t,kind,loaded=null){
   const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
   const result=loaded||await readWindow('thread',{jid:t.jid,before,flag:kind!=='older'});
@@ -667,7 +687,7 @@ window.waChat=(()=>{
   const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
   if(kind==='open'){const unread=t.unread;restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true);catchUp.open(t,unread)}
   else{
-   const existing=new Set(t.posts.map(p=>p.id)),lastAt=t.posts.at(-1)?.at||0;
+   const existing=new Map(t.posts.map((p,i)=>[p.id,i])),lastAt=t.posts.at(-1)?.at||0;
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
    if(kind==='older'){
     t.posts=[...batch.filter(p=>!existing.has(p.id)),...t.posts];t.more=result.more;
@@ -690,14 +710,18 @@ window.waChat=(()=>{
       row.remove()
      }
     }
+    // Index once per window, and only index DOM rows if something changed.
+    let nodes;
+    if(retired.size)t.posts.forEach((p,i)=>existing.set(p.id,i));
     for(const p of batch){
      if(!existing.has(p.id)){t.posts.push(p);addPost(p)}
      else{
-      const index=t.posts.findIndex(m=>m.id===p.id),previous=t.posts[index];
+      const index=existing.get(p.id),previous=t.posts[index];
       if(previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
          JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
-      const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
+      nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
+      const el=nodes.get(p.id);
       t.posts[index]=p;
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
       if(viewerKey===p.id&&(p.kind!==previous.kind||p.thumbRev!==previous.thumbRev))viewer.hidden=true;
@@ -1079,7 +1103,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,quotes,dates,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+ return {start,back,quotes,dates,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});

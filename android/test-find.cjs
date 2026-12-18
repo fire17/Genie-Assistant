@@ -14,13 +14,25 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.originalDraft='  saved\nשורה שנייה  '+'Z'.repeat(110);
    window.requests=[];const at=Date.now(),first={jid:'test@example',name:'מאיה לוי',unread:152,text:'קבענו לשבע?',at},other={jid:'other@example',name:'יונתן',text:'היי',at:at-60000};
    const rows=[{id:'a',text:'קבענו לשבע?',kind:'text',at},{id:'b',text:'מה לגבי הערב?',kind:'text',at:at-60000,mine:true},{id:'c',kind:'video',caption:'ים',text:'ים',at:at-70000,width:600,height:310,seconds:14},{id:'d',text:'Message unavailable',kind:'unavailable',reason:'missing_history',at:at-90000}];
+   const hits=[
+    {id:'first',kind:'text',at,text:'*A.B* axb a.b שלום https://a.b/path'},
+    {id:'second',kind:'text',mine:true,at:at-60000,text:'long '.repeat(420)+'A.b כאן'},
+    {id:'third',kind:'text',at:at-120000,text:'a.b שלישי'}
+   ];
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1};break;
      case 'list':v.chats=[first,other];break;
-     case 'findPosts':v.matches=(r.category==='media'?[rows[2]]:rows.slice(0,2)).map(m=>({...m,jid:first.jid,name:first.name}));break;
-     case 'around':v.messages=rows;v.historical=!window.latestResult;v.draft=originalDraft;break;
+     case 'findPosts':{
+      const query=r.text==='a.b';
+      const results=query?hits.slice(r.offset,r.offset+2):r.category==='media'?[rows[2]]:rows.slice(0,2);
+      v.matches=results.map(m=>({...m,jid:first.jid,name:first.name}));
+      v.more=query&&!r.offset;break
+     }
+     case 'around':
+      v.messages=hits.some(m=>m.id===r.id)?hits.map(m=>m.id===window.blocked?{...m,kind:'masked',text:''}:m):rows;
+      v.historical=!window.latestResult;v.draft=originalDraft;break;
      case 'thread':v.messages=rows;break;
      case 'preview':v.status='expired';break;
      case 'recover':v.requested=true;break;
@@ -28,6 +40,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'pin':first.pinned=r.flag;break;
      case 'revise':rows[1].text=r.text;rows[1].edited=true;break;
      case 'star':rows[0].star=r.flag;break;
+    }
+    if(r.op==='findPosts'&&r.text==='stale'||r.op==='around'&&window.hold===r.id){
+     window.release=()=>{waReply(id,JSON.stringify(v));delete window.release};return
     }
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
    }}
@@ -65,6 +80,48 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await menu('roomMore','חיפוש בשיחה');await found.click();
   await p.locator('.waLatest').waitFor();
   assert.equal(await p.locator('#draft').inputValue(),'להמשיך כאן');
+  const query=p.locator('.waFindTop input'),rail=p.locator('.waFindSteps'),count=rail.locator('[role=status]');
+  const up=rail.locator('.waFindOlder'),down=rail.locator('.waFindNewer'),close=rail.locator('.waFindExit');
+  const hit=id=>p.locator('#history [data-jump][data-wa-id="'+id+'"] .waHit').first();
+  await menu('roomMore','חיפוש בשיחה');
+  await query.fill('stale');await p.waitForFunction(()=>!!window.release);
+  await query.fill('a.b');await found.locator('mark').first().waitFor();
+  await p.evaluate(()=>window.release());
+  assert.deepEqual(await found.locator('mark').allTextContents(),['A.B','a.b','a.b']);
+  await found.click();await hit('first').waitFor();
+  assert.equal(await count.textContent(),'1 / 2+');assert(await down.isDisabled());
+  assert.equal(await p.locator('#history strong .waHit').textContent(),'A.B');
+  assert.equal(await p.locator('#history .waTextLink').textContent(),'https://a.b/path');
+  await up.click();await hit('second').waitFor();
+  await p.waitForFunction(()=>{
+   const mark=document.querySelector('#history .waHit')?.getBoundingClientRect(),box=document.querySelector('#history').getBoundingClientRect();
+   return mark&&mark.top>=box.top&&mark.bottom<=box.bottom
+  });
+  await up.click();await hit('third').waitFor();
+  assert.equal(await count.textContent(),'3 / 3');assert(await up.isDisabled());
+  const page=(await calls('findPosts')).at(-1);
+  assert.equal(page.offset,2);assert.equal(page.jid,'test@example');assert.equal(page.text,'a.b');
+  await down.click();await hit('second').waitFor();
+  assert.equal(await p.locator('#draft').inputValue(),'להמשיך כאן');
+  // A newly restricted target is never rendered or counted after a denied jump.
+  await p.evaluate(()=>window.blocked='third');await up.click();
+  await rail.getByText('2 / 2',{exact:true}).waitFor();
+  assert(await hit('second').isVisible());assert(await up.isDisabled());
+  await p.evaluate(()=>window.hold='first');await down.click();
+  await p.waitForFunction(()=>!!window.release);await close.click();await p.evaluate(()=>window.release());
+  assert.equal(await rail.count(),0);assert.equal(await p.locator('#history .waHit').count(),0);
+  assert.equal(await p.locator('#history [data-jump]').count(),0);
+  assert.equal(await p.locator('#draft').inputValue(),'להמשיך כאן');
+  assert.equal(await p.evaluate(()=>requests.some(r=>['send','sendReadReceipt','seen','earlier','recover'].includes(r.op))),false);
+  // No result state survives a room change. Use a narrow LTR viewport too.
+  await p.evaluate(()=>{window.hold=null;window.blocked=null;document.querySelector('#stage').dir='ltr';deviceInsets(320,740,32,20,0)});
+  await menu('roomMore','חיפוש בשיחה');
+  assert.equal(await query.getAttribute('aria-label'),'Search messages');
+  await query.fill('a.b');await found.locator('mark').first().waitFor();await found.click();await hit('first').waitFor();
+  assert.equal(await up.getAttribute('aria-label'),'Older match');
+  assert(await rail.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await p.locator('#leaveRoom').click();await rail.waitFor({state:'detached'});
+  assert.equal(await p.locator('#history .waHit').count(),0);
   // Cold start, jump directly to the newest window without opening the thread first.
   await p.reload();await p.evaluate(()=>{window.latestResult=true;deviceInsets(390,900,32,24,0)});
   await p.locator('#chatRows .contact').first().waitFor();
@@ -73,6 +130,6 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.locator('#draft').inputValue(),original);
   assert.equal((await calls('saveDraft')).length,0);
   assert.deepEqual(errors,[]);
-  console.log('Local history, sender, date, jump, latest, profile gallery and draft recovery passed');
+  console.log('Local history, filters, profile gallery, RTL/LTR match navigation, paging, restrictions, stale replies and drafts passed');
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

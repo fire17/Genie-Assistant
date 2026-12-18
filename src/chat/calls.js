@@ -24,15 +24,15 @@ let callAudience='all';
 function roomTimeline(contact){
  return contact.posts.concat(callHistory.filter(event=>event.id===contact.id)).sort((a,b)=>a.at-b.at)
 }
-function addCallEvent(entry,selected){
+function addCallEvent(entry,selected,target=stream){
  const date=dayLabel(entry.at),label=callLabels[entry.direction];
- if(stream.lastElementChild?.dataset.date!==date)stream.append(node('div','day',date));
+ if(target.lastElementChild?.dataset.date!==date)target.append(node('div','day',date));
  const marker=btn(null,'callEvent '+entry.direction+(selected?' selected':''),()=>openChatInfo(entry));
  marker.dataset.date=date;marker.dataset.event=entry.index;
  marker.append(iconEl(entry.direction),node('span','',entry.topic?'שיחה · '+entry.topic:label));
  if(entry.secs)marker.append(node('bdi','',callTime(entry.secs)));
  marker.append(node('time','',displayTime(entry.at)));
- stream.append(marker);return marker
+ target.append(marker);return marker
 }
 
 function callRow(entry,person){

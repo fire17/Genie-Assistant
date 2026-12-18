@@ -2,7 +2,23 @@
 // stream at a time. The audio node lives outside the replaceable message row.
 window.waPlayback=(()=>{
  let active,rate=1;
- const positions=new Map();
+ const positions=new Map(),incoming=new WeakMap();
+ // Capture only the IDs of consecutive incoming notes at the user's tap.
+ // Re-read the adjacent row at each handoff in case it changed or was revoked.
+ function following(ui){
+  if(!ui.jid)return;
+  const row=ui.key.closest('.post')?.nextElementSibling;
+  const next=incoming.get(row?.querySelector('.waPlayer'));
+  if(next?.jid===ui.jid)return next
+ }
+ function sequence(ui){
+  const ids=[];
+  for(let next=following(ui);next;next=following(next))ids.push(next.id);
+  return ids.reverse()
+ }
+ function interrupted(key){
+  return voiceNote||call||dictate?.on||key.closest('[hidden],[inert],[data-recording]')
+ }
  const tr=(en,he)=>stage.dir==='ltr'?en:he;
  const clock=s=>{
   const sec=Math.floor(s),pad=n=>String(n).padStart(2,'0');
@@ -65,8 +81,8 @@ window.waPlayback=(()=>{
   const key=btn('','waDownload',e=>{
    e.stopPropagation();
    if(active?.ui===ui&&active.el){
-    if(active.el.paused)play(active);else active.el.pause();
-   }else start(key,{jid:p.jid,id:p.id},ask,recover,null,ui)
+    if(active.el.paused)play(active,sequence(ui));else pause();
+   }else ui.open(sequence(ui))
   });
   const speed=btn('','waRate',e=>{
    e.stopPropagation();
@@ -80,10 +96,17 @@ window.waPlayback=(()=>{
   }
   showRate(speed);
   const ui={id,label,key,track,time,seek,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  ui.open=queue=>start(key,{jid:p.jid,id:p.id},ask,recover,null,ui,queue);
+  if(p.jid&&!p.mine&&!p.fileAudio&&p.kind==='audio'){
+   ui.jid=p.jid;incoming.set(row,ui)
+  }
   const set=target=>{
    ui.pos=Math.max(0,Math.min(ui.duration,target));position(ui);
    if(ui.pos&&ui.pos<ui.duration)positions.set(id,ui.pos);else positions.delete(id);
-   if(active?.ui===ui&&active.el?.readyState)active.el.currentTime=ui.pos
+   if(active?.ui===ui&&active.el?.readyState){
+    if(ui.pos===ui.duration)active.queue=[];
+    active.el.currentTime=ui.pos
+   }
   };
   seek.oninput=()=>{ui.dragging=true;ui.pos=seek.valueAsNumber;position(ui)};
   seek.onchange=()=>{ui.dragging=false;set(seek.valueAsNumber)};
@@ -99,9 +122,10 @@ window.waPlayback=(()=>{
   if(existing)Object.assign(existing,{key,ui,recover});
   position(ui);display(ui,existing)
  }
- function play(clip){
+ function play(clip,queue=clip.queue){
   if(!current(clip))return;
   stopNotePlayback();
+  clip.queue=queue;
   clip.el.playbackRate=rate;
   clip.el.play().catch(()=>{
    if(current(clip))display(clip.ui,clip) // Permit another tap after an autoplay restriction.
@@ -122,18 +146,27 @@ window.waPlayback=(()=>{
    duration();
    if(clip.ui.pos>0&&clip.ui.pos<clip.ui.duration)el.currentTime=clip.ui.pos
   };
-  el.onplay=el.onpause=()=>{if(current(clip))display(clip.ui,clip)};
+  el.onplay=el.onpause=()=>{
+   if(!current(clip))return;
+   if(el.paused&&!el.ended)clip.queue=[];
+   display(clip.ui,clip)
+  };
   el.ontimeupdate=()=>{
    if(!current(clip)||clip.ui.dragging||!el.readyState)return;
    clip.ui.pos=el.currentTime;position(clip.ui)
   };
-  el.onended=()=>{if(current(clip))stop()};
+  el.onended=()=>{
+   if(!current(clip)||!el.ended)return;
+   const next=!clip.ui.dragging&&clip.queue.length&&following(clip.ui);
+   stop();
+   if(next&&next.id===clip.queue.pop())next.open(clip.queue)
+  };
   document.body.append(el);el.src='/genie-audio/'+clip.token;
   display(clip.ui,clip);play(clip)
  }
  function pause(){
   if(active?.ui){
-   if(active.el)active.el.pause();
+   if(active.el){active.queue=[];active.el.pause()}
    else stop()
   }
  }
@@ -156,14 +189,14 @@ window.waPlayback=(()=>{
  }
  function current(clip){
   if(active!==clip)return false;
-  if(document.hidden||!clip.key.isConnected){stop();return false}
+  if(document.hidden||!clip.key.isConnected||clip.ui&&interrupted(clip.key)){stop();return false}
   return true
  }
- async function start(key,params,ask,recover,visual=null,ui=null){
+ async function start(key,params,ask,recover,visual=null,ui=null,queue=[]){
   const cancel=active?.key===key;stop();
-  if(cancel||!key.isConnected||document.hidden)return;
+  if(cancel||!key.isConnected||document.hidden||ui&&interrupted(key))return;
   const progress=node('bdi','','…');
-  const clip=active={key,label:key.getAttribute('aria-label'),ask,visual,ui,recover,progress};
+  const clip=active={key,label:key.getAttribute('aria-label'),ask,visual,ui,recover,progress,queue};
   if(visual){
    key.setAttribute('aria-label','ביטול הורדת מדיה');key.setAttribute('aria-busy','true');
    const badge=clip.badge=node('span','waProgress');
@@ -171,6 +204,7 @@ window.waPlayback=(()=>{
   }else display(ui,clip);
   clip.observer=new MutationObserver(()=>current(clip));
   clip.observer.observe(by('history'),{childList:true,subtree:true});
+  if(ui)for(const el of [by('room'),glass,stage])clip.observer.observe(el,{attributeFilter:['inert','hidden','data-recording','data-open']});
   const {token}=await ask(visual?'openVisual':'openAudio',params);
   if(!current(clip)){
    if(token)ask('closeAudio',{id:token});
