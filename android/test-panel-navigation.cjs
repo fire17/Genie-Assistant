@@ -39,6 +39,12 @@ async function check(browser,html,dir){
    canvas.getContext('2d').fillRect(0,0,20,20);
    img.src=canvas.toDataURL(mime);return img
   };
+  window.mountPortrait=()=>{
+   // Match the fixed-size avatar used by restoration and live updates.
+   const img=inlineImage('image/jpeg');
+   img.className='waPortrait';
+   document.querySelector('#contacts .face').replaceChildren(img)
+  };
  });
  try{
   await p.goto('https://appassets.androidplatform.net/index.html');
@@ -101,7 +107,7 @@ async function check(browser,html,dir){
   await wait('contacts');
   await p.evaluate(()=>{
    document.getElementById('glass').dataset.wa='online';
-   document.querySelector('#contacts .face').replaceChildren(inlineImage('image/jpeg'))
+   mountPortrait()
   });
   await p.waitForFunction(()=>layer('contacts')?.paint.some(item=>/^a\d+$/.test(item.src)&&item.rad>0));
   const recovered=await p.evaluate(()=>{
@@ -114,7 +120,10 @@ async function check(browser,html,dir){
     return rects.call(this)
    };
    try{
-    panelClient.travel();panelClient.travel();
+    // A late decode must not invalidate every row between idle frames.
+    panelClient.travel();
+    document.querySelector('#contacts .face img.waPortrait').dispatchEvent(new Event('load'));
+    panelClient.travel();
     const idle=reads;
     panelClient.trimImages();panelClient.travel();
     const ok=!!avatar()&&avatar()!==before&&window.purged;
@@ -159,7 +168,7 @@ async function check(browser,html,dir){
   await p.evaluate(()=>{
    document.getElementById('glass').dataset.wa='online';
    document.getElementById('stage').removeAttribute('data-wa-screen');
-   document.querySelector('#contacts .face').replaceChildren(inlineImage('image/jpeg'))
+   mountPortrait()
   });
   await p.waitForFunction(()=>layer('contacts')?.paint.some(item=>/^a\d+$/.test(item.src)));
   assert.deepEqual(await p.evaluate(()=>issues),[]);assert.deepEqual(errors,[]);

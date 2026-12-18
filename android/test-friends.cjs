@@ -317,7 +317,13 @@ async function shareExtras(){
  await B.evaluate(()=>friendChanged());
  await B.waitForFunction(()=>document.querySelector('[data-feed=genie] .waSticker img')?.naturalWidth===96);
  assert.equal(b.text.at(-1).media.kind,'sticker');
- await select('contact');await tray.locator('.waShareRow').tap();
+ await select('contact');
+ // The address book and the sheet entrance finish independently. Tap the
+ // intended contact at its final position, then verify the review action.
+ const contact=tray.locator('button.waShareRow').filter({hasText:'Delta'});
+ await contact.waitFor();
+ await tray.locator('.waShareContacts').evaluate(pane=>Promise.all(pane.getAnimations().map(a=>a.finished)).then(()=>{}));
+ await contact.tap();
  await tray.locator('.selPrimary').tap();await tray.waitFor({state:'hidden'});
  assert.equal(b.text.at(-1).text,'Delta\n+15550100003');
  await select('place');await tray.locator('input[name=lat]').fill('1.25, 2.75');
