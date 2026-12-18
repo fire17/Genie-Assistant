@@ -12,6 +12,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    const team={jid:'team@g.us',group:true,name:'קבוצת הטיול',at:Date.now()},other={jid:'new@example',name:'אמיר',at:Date.now()};
+   window.copies=[];
+   Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>copies.push(text)}});
    window.requests=[];window.teamInfo={subject:team.name,topic:'מסלולים ורעיונות לשבת',version:'v1',canAdd:true,admin:true,locked:true,announce:false,members:[
     {name:'אלה',jid:'owner@example',self:false,admin:true,owner:true},
     {name:'נועם',jid:'mine@example',self:true,admin:true,owner:false},
@@ -24,6 +26,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'list':v.chats=[team,other];break;
      case 'thread':v.messages=[];break;
      case 'group':v=teamInfo;break;
+     case 'groupInvite':
+      v=window.showLink?{invite:'https://chat.whatsapp.com/SyntheticInvite_Only-77'}:{error:'cancelled'};
+      if(window.delayLink){window.respond=()=>waReply(id,JSON.stringify(v));return}
+      break;
      case 'groupSubject':teamInfo.subject=team.name=r.text;v.changed=true;break;
      case 'groupPromote':case 'groupAdd':case 'groupRemove':v.error='cancelled';break
     }
@@ -43,6 +49,32 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.locator('.gpMembers .gpMember').count(),3);
   assert.equal(await options.count(),1);
   await shot('group');
+  const invite=()=>click('קישור הזמנה לקבוצה');
+  const code=p.locator('.gpInviteCode');
+  assert.equal((await calls('groupInvite')).length,0);
+  await p.locator('#chatInfo .infoItem').filter({hasText:'קישור הזמנה לקבוצה'}).evaluate(el=>el.click());
+  assert.equal((await calls('groupInvite')).length,0,'programmatic click is not approval');
+  await invite();
+  await p.locator('.gpMembers').waitFor();
+  assert.equal(await code.count(),0);
+  assert.equal((await calls('groupInvite'))[0].phase,undefined);
+  assert.equal((await calls('groupInvite'))[0].before,'v1');
+  await p.evaluate(()=>{window.showLink=true;window.delayLink=true});
+  await invite();await p.waitForFunction(()=>window.respond);
+  await back();await p.evaluate(()=>{window.respond();window.delayLink=false});
+  assert.equal(await code.count(),0,'stale result after back');
+  await invite();await code.waitFor();
+  assert.equal(await p.locator('.gpInvite a').count(),0);
+  assert.equal(await p.evaluate(()=>copies.length),0);
+  await p.evaluate(()=>{window.oldCode=document.querySelector('.gpInviteCode');deviceEvent('pause','');window.dispatchEvent(new Event('waHideInvitation'))});
+  await p.locator('.gpMembers').waitFor();
+  assert.equal(await p.evaluate(()=>oldCode.textContent),'');
+  await invite();await code.waitFor();
+  await click('העתקת הקישור');await p.locator('.gpMembers').waitFor();
+  assert.deepEqual(await p.evaluate(()=>copies),['https://chat.whatsapp.com/SyntheticInvite_Only-77']);
+  assert.equal(await p.evaluate(()=>JSON.stringify([localStorage,sessionStorage,requests]).includes('SyntheticInvite_Only-77')),false);
+  assert.equal(await code.count(),0);
+  assert.equal((await calls('send')).length,0);
   assert.equal(await p.locator('#stage').evaluate(el=>el.scrollTop),0);
   assert.ok((await p.locator('#chatInfo .infoBar').boundingBox()).y >=32);
   await p.getByPlaceholder('חיפוש משתתף').fill('אורי');
@@ -61,6 +93,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.evaluate(()=>Object.assign(teamInfo,{admin:false,canAdd:false}));
   await p.locator('.waGroupOpen').click();await p.locator('.gpMembers').waitFor();
   assert.equal(await options.count(),0);
+  assert.equal((await calls('groupInvite')).length,4);
   assert.equal(await p.locator('#chatInfo .infoItem').count(),0);
   assert.equal((await calls('groupRemove')).length,0);
   assert.deepEqual(errors,[]);

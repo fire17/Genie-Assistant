@@ -996,6 +996,14 @@
               "quality": "test",
               "priority": 2,
               "note": "Extended text chips use only matching group metadata. Names are resolved per page from the local account and remain separate from copying and forwarding. Outgoing tag composition and caption support are open."
+            },
+            {
+              "id": "R254",
+              "request": "Let group admins review and copy an existing WhatsApp invite link on demand.",
+              "progress": 87,
+              "quality": "test",
+              "priority": 2,
+              "note": "The host asks before fetching. The linked account rechecks admin rights, group name and version. No automatic sharing or link rotation. The view clears on background, close or copy. Verify live permissions and clipboard."
             }
           ]
         }

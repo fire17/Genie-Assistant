@@ -102,6 +102,58 @@ function groupProfile(person,group,show,profile,body,item){
    input.oninput=()=>{++ticket;block.replaceChildren();clearTimeout(timer);timer=setTimeout(()=>load(),210)};
    load()
   }
+  // Showing a bearer link is a separate, reviewed read. Keep the value only
+  // in this short-lived panel, never in a chat model, an anchor or storage.
+  async function invitation(event){
+   if(!event.isTrusted||document.hidden||!data.admin||busy||!current(event.currentTarget))return;
+   show('קישור הזמנה לקבוצה',main);
+   const panel=node('section','gpInvite'),status=node('div','gpHint','ממתינים לאישור…');
+   status.setAttribute('role','status');
+   panel.append(status);body.append(panel);
+   let closed=false;
+   const observer=new MutationObserver(()=>{if(!current(panel))dispose()});
+   function dispose(){
+    if(closed)return;
+    closed=true;observer.disconnect();
+    document.removeEventListener('visibilitychange',visibility);
+    window.removeEventListener('pagehide',leave);
+    window.removeEventListener('waHideInvitation',leave);
+    const label=panel.querySelector('.gpInviteCode');
+    if(label)label.textContent='';
+    panel.replaceChildren()
+   }
+   function leave(){dispose();if(current(panel))main()}
+   function visibility(){if(document.hidden)leave()}
+   observer.observe(chatInfo,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
+   document.addEventListener('visibilitychange',visibility);
+   window.addEventListener('pagehide',leave);
+   window.addEventListener('waHideInvitation',leave);
+   const result=await ask('groupInvite',{jid:person.jid,name:data.subject||'',before:data.version});
+   if(closed||document.hidden||!current(panel)){dispose();return}
+   if(result.error||typeof result.invite!=='string'||!/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]+$/.test(result.invite)){
+    leave();
+    if(result.error!=='cancelled')notice(failures[result.error]||'לא ניתן להציג את קישור ההזמנה');
+    return
+   }
+   const code=node('bdi','gpInviteCode',result.invite);
+   delete result.invite;code.dir='ltr';
+   const copy=btn('העתקת הקישור','infoJump',async e=>{
+    if(!e.isTrusted||closed||!current(panel)||document.hidden||copy.disabled)return;
+    copy.disabled=true;
+    try{
+     await navigator.clipboard.writeText(code.textContent);
+     if(!closed&&current(panel)){leave();notice('קישור ההזמנה הועתק')}
+    }catch{
+     if(!closed&&current(panel)){
+      copy.disabled=false;
+      status.textContent='לא ניתן להעתיק אוטומטית. אפשר לסמן את הקישור ולהעתיק ידנית.'
+     }
+    }
+   });
+   copy.prepend(iconEl('selCopy'));
+   status.textContent='מי שיקבל את הקישור יוכל להצטרף לקבוצה או לבקש אישור להצטרף.';
+   panel.replaceChildren(node('strong','',title),code,status,copy)
+  }
   function main(){
    show('פרטי הקבוצה',profile);
    const hero=node('div','gpHero'),block=node('div','infoBlock');
@@ -109,6 +161,7 @@ function groupProfile(person,group,show,profile,body,item){
    body.append(hero,block);
    if(data.admin||!data.locked)block.append(item('write','עריכת שם הקבוצה',null,()=>edit(false)),item('selInfo','עריכת תיאור הקבוצה',null,()=>edit(true)));
    if(data.admin)block.append(toggle('groupAnnounce','שליחת הודעות',data.announce),toggle('groupLock','עריכת פרטי הקבוצה',data.locked));
+   if(data.admin)block.append(item('clip','קישור הזמנה לקבוצה',null,invitation));
    if(data.canAdd)block.append(item('plus','הוספת משתתף',null,add));
    body.append(sectionTitle(members.length+' משתתפים'));
    const input=searchField('חיפוש משתתף'),list=node('div','infoBlock gpMembers');body.append(list);

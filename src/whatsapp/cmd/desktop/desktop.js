@@ -107,7 +107,7 @@
     if(call||(await post({op:'state'})).call)return reply({error:'busy'});
     r.phase='confirmed'
    }
-   const groups={groupAdd:'Add member',groupRemove:'Remove member',groupPromote:'Make group admin',groupDemote:'Remove admin privileges',groupSubject:'Change group name',groupTopic:r.text?'Change description':'Clear description',groupLock:r.flag?'Only admins can edit group info':'Everyone can edit group info',groupAnnounce:r.flag?'Only admins can send messages':'Everyone can send messages'};
+   const groups={groupInvite:'Show the existing group invite link',groupAdd:'Add member',groupRemove:'Remove member',groupPromote:'Make group admin',groupDemote:'Remove admin privileges',groupSubject:'Change group name',groupTopic:r.text?'Change description':'Clear description',groupLock:r.flag?'Only admins can edit group info':'Everyone can edit group info',groupAnnounce:r.flag?'Only admins can send messages':'Everyone can send messages'};
    if(r.op==='createPoll'||r.op==='votePoll'){
     const title=r.op==='createPoll'?'Send poll? '+(r.flag?'Multiple answers':'Single answer'):r.options.length?'Submit vote?':'Withdraw vote?';
     if(!confirm([title,r.jid,r.name,'',r.text,...r.options.map(o=>'• '+o)].join('\n')))return reply({error:'cancelled'});

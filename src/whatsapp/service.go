@@ -52,6 +52,7 @@ const phoneClientType = wa.PairClientChrome
 const phoneClientDisplay = "Chrome (Linux)"
 
 type request struct {
+	Name         string
 	Place        *placeSpec
 	Swipe        *swipeMark
 	Sticker      string
@@ -659,7 +660,7 @@ func (e *Engine) action(r request) (object, error) {
 		return s.groupPeople(ctx, r)
 	case "reviewGroup", "createGroup", "cancelGroup", "describeGroup":
 		return s.createGroup(ctx, r, s.client)
-	case "group", "groupAdd", "groupRemove", "groupPromote", "groupDemote", "groupSubject", "groupTopic", "groupAnnounce", "groupLock":
+	case "group", "groupInvite", "groupAdd", "groupRemove", "groupPromote", "groupDemote", "groupSubject", "groupTopic", "groupAnnounce", "groupLock":
 		return s.groupAction(ctx, r, s.client)
 	case "calls":
 		return s.recentCalls()
@@ -787,7 +788,7 @@ func (e *Engine) action(r request) (object, error) {
 // sanitized so library diagnostics can never publish IDs or message bodies.
 func (e *Engine) Request(data []byte) []byte {
 	var r request
-	if json.Unmarshal(data, &r) != nil || ((r.Op == "forwardMedia" || r.Op == "sendContact" || r.Op == "sendPlace") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
+	if json.Unmarshal(data, &r) != nil || (r.Op == "groupInvite" && !exactInviteApproval(data, r)) || ((r.Op == "forwardMedia" || r.Op == "sendContact" || r.Op == "sendPlace") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
 		return []byte("{\"error\":\"request\"}")
 	}
 	out, err := e.action(r)

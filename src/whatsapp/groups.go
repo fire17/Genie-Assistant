@@ -59,6 +59,11 @@ func groupVersion(g *types.GroupInfo) string {
 }
 
 func (s *session) groupAction(ctx context.Context, r request, client groupProvider) (object, error) {
+	// Do not even refresh membership until the host has confirmed the
+	// administrator's separate, explicit invite request.
+	if r.Op == "groupInvite" && (r.Phase != "confirmed" || r.Before == "" || r.Flag || r.ID != "" || r.Text != "") {
+		return nil, invalid
+	}
 	j, err := types.ParseJID(r.JID)
 	if err != nil || j.Server != types.GroupServer || j.User == "" || j.ToNonAD().String() != r.JID {
 		return nil, invalid
@@ -124,6 +129,12 @@ func (s *session) groupAction(ctx context.Context, r request, client groupProvid
 		return object{"error": "changed"}, nil
 	}
 	switch r.Op {
+	case "groupInvite":
+		reader, ok := client.(groupInviteReader)
+		if !ok || !admin || r.Name != g.Name || ctx.Err() != nil || s.ctx.Err() != nil {
+			return object{"error": "restricted"}, nil
+		}
+		return s.readGroupInvite(ctx, j, reader)
 	case "groupSubject", "groupTopic":
 		if g.IsLocked && !admin {
 			return nil, invalid

@@ -55,7 +55,7 @@ final class WhatsApp {
     private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupInvite","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::noteBytes,this::reply,()->visible&&!destroyed);
@@ -223,6 +223,7 @@ final class WhatsApp {
                     if(prompting){error(id);return;}
                     String groupAction;
                     switch(op){
+                        case "groupInvite":groupAction="Show the existing group invite link";break;
                         case "groupAdd":groupAction="Add member";break;
                         case "groupRemove":groupAction="Remove member";break;
                         case "groupPromote":groupAction="Make group admin";break;
@@ -745,6 +746,7 @@ final class WhatsApp {
             }
             host.runOnUiThread(()->{
                 if(destroyed){if(op.equals("dial")||op.equals("dialGroup")||op.equals("answer"))hangup();return;}
+                if(op.equals("groupInvite")&&!visible){error(id);return;}
                 if(op.equals("state")||op.equals("logout")){
                     try{
                         JSONObject state=new JSONObject(result);
@@ -829,6 +831,7 @@ final class WhatsApp {
     }
     void pause(){
         visible=false;video.pause();ChatNotifications.visible(false);
+        if(!destroyed)web.evaluateJavascript("window.dispatchEvent(new Event('waHideInvitation'))",null);
         if(sound!=null&&video.awaitingPermission(connected)){
             String token=permissionHold=connected;
             stopSound();

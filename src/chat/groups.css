@@ -2,6 +2,12 @@
 .gpHero strong{font-size:23px;font-weight:600}
 .gpHero small,.gpHint{font-size:15px;color:var(--quiet);white-space:pre-wrap;unicode-bidi:plaintext}
 .gpHint{padding:20px;text-align:center}
+#chatInfo .gpInvite{display:grid;gap:16px;margin:20px 4px;text-align:center;min-width:0}
+.gpInvite strong{font-size:21px;overflow-wrap:anywhere}
+.gpInviteCode{border:1px solid #d0fff52b;border-radius:20px;padding:18px 16px;overflow-wrap:anywhere;line-height:1.5;color:var(--ice);background:#0d173a5c;user-select:text;-webkit-user-select:text}
+.gpInvite .gpHint{padding:0 12px}
+#glass .gpInvite .infoJump{display:flex;justify-content:center;align-items:center;gap:9px}
+.gpInvite .infoJump svg{width:20px;height:20px}
 #glass .gpMember{width:100%;display:flex;gap:10px;align-items:center;justify-content:flex-start;text-align:start;padding:11px 14px;border-bottom:1px solid #fff1}
 #glass button.gpMember:hover{background:#fff1}
 #glass .gpMember .gpGlyph{flex:none;background:linear-gradient(125deg,#86e2e436,#b79fee45);color:#c1fff4;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-weight:600}
