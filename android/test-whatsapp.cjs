@@ -14,7 +14,10 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  p.setDefaultTimeout(6500);
  await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
  await p.addInitScript(()=>{
+  window.trail=[];window.timing=false;
   window.GenieHost={
+   story:(kind,name)=>trail.push([kind,name]),
+   storyEnabled:()=>timing,shareStory:value=>window.timing=value,
    pinChat(){},chatTask:()=>true,leaveChatTask:()=>{},overlay:()=>false,selected:()=>false,paired:()=>false,
    overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
    linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){}
@@ -87,6 +90,10 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  // Both credentials must come from one attempt. A QR by itself cannot
  // launch the primary flow or replace the spinner while the code is pending.
  await activate('pending');await shot('qr-pending');
+ assert.deepEqual(await p.evaluate(()=>trail),[
+  ['screen','wa_loading'],['screen','wa_welcome'],['event','wa_start'],
+  ['screen','wa_request'],['event','wa_requested']
+ ]);
  assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op!=='watchPair')),
   [{op:'state'},{op:'number'},{op:'pairQR',phone:'+15550100123',combined:true}]);
  assert.deepEqual(await p.evaluate(()=>ops.at(-1)),{op:'watchPair',phase:'qr',phoneCode:'pending'});
@@ -108,6 +115,9 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.locator('.waCopied').waitFor();
  assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='openQR')),[{op:'openQR'}]);
  await shot('combined');
+ assert.deepEqual(await p.evaluate(()=>trail.slice(-4)),[
+  ['event','wa_ready'],['screen','wa_qr'],['event','wa_copy'],['event','wa_open']
+ ]);
  assert.deepEqual(await p.locator('.waSpinner').boundingBox(),ringStart);
  assert.match(await guide.innerText(),/Android.*scanner.*Link with phone number instead/);
  assert.equal(await p.locator('.waCode,.waNumber').count(),0);
@@ -115,6 +125,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='openQR').length),1);
  await p.evaluate(()=>window.clipError=true);await text('Copy code').click();
  await p.getByText('Couldn’t verify the copy.',{exact:false}).waitFor();
+ assert.deepEqual(await p.evaluate(()=>trail.at(-1)),['event','wa_copy_fail']);
  await p.evaluate(()=>window.clipError=false);
  await text('Copy code').click();await p.locator('.waCopied').waitFor();
  await p.evaluate(()=>transition({phase:'qr',phoneCode:'ready'}));await p.waitForFunction(()=>window.listener);
@@ -133,6 +144,13 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('Continue').click();await p.waitForFunction(()=>window.listener);
  assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pairQR').at(-1)),{op:'pairQR',phone:'+15550100124',combined:true});
  await text('Cancel').click();await more();assert(await preference('Welcome').isChecked());
+ const timingSwitch=p.getByRole('switch',{name:'Screen timing'});
+ assert.equal(await timingSwitch.getAttribute('aria-checked'),'false');
+ await timingSwitch.click();
+ assert.equal(await timingSwitch.getAttribute('aria-checked'),'true');
+ assert.equal(await p.evaluate(()=>timing),true);
+ await timingSwitch.click();
+ assert.equal(await p.evaluate(()=>timing),false);
  await preference('Phone number').check();
  // The optional SIM prefill may not prompt for permission or overwrite edits.
  await p.evaluate(()=>window.deferNumber=true);
@@ -319,6 +337,14 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('Fixture <b>Test</b>').waitFor();
  await p.locator('#inboxMore').click();await text('ניתוק WhatsApp').click();
  await text('Explore demo').click();await text('מאיה לוי').waitFor();
+ const trail=await p.evaluate(()=>window.trail);
+ for(const [kind,label] of trail){
+  assert(['screen','event'].includes(kind));
+  assert.match(label,/^(?:wa_[a-z_]+|inbox|thread|calls)$/);
+ }
+ for(const name of ['wa_error','wa_rejected','wa_linked','wa_connected','inbox','thread','calls','wa_call','wa_unlink'])
+  assert(trail.some(([,label])=>label===name),name);
+ assert(!/Fixture|Diagnostic|TEST-ONLY|55501|@|טקסט/.test(JSON.stringify(trail)));
  assert.deepEqual(errors,[]);console.log('WhatsApp wait for verified code before QR handoff, permission fallback, explicit QR after failed code, phone-only and QR-only routes, rotation, retry, check on resume, configurable Cancel, Back to welcome, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));

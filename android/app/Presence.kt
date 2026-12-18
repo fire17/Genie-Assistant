@@ -9,11 +9,11 @@ import kotlinx.coroutines.sync.Semaphore
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicLong
 
-/** An authenticated presence channel. The only request accepted on it is a four-byte ping. */
+/** An authenticated presence channel. Only fixed status and one-time QA timing requests are valid. */
 internal class Presence(
     private val secret: ByteArray,
     private val owner: String,
-    private val reply: () -> ByteArray
+    private val reply: (Boolean) -> ByteArray
 ) {
     private val protocol = "genie/presence/1".toByteArray()
     private val incoming = Semaphore(4)
@@ -57,11 +57,15 @@ internal class Presence(
                 val recv = stream.recv()
                 val send = stream.send()
                 val ping = byteArrayOf(0,0,0,4,112,105,110,103)
+                val timing = byteArrayOf(0,0,0,4,116,105,109,101)
+                var greeted = false
                 while (currentCoroutineContext().isActive) {
                     val request = withTimeout(55000) { recv.readExact(8u) }
-                    require(request.contentEquals(ping))
-                    val data = reply()
-                    require(data.size in 1..256)
+                    val requested = greeted && request.contentEquals(timing)
+                    require(requested || request.contentEquals(ping))
+                    val data = reply(requested)
+                    greeted = true
+                    require(data.size in 1..16384)
                     withTimeout(7000) {
                         send.writeAll(ByteBuffer.allocate(data.size+4).putInt(data.size).put(data).array())
                     }

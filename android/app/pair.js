@@ -6,12 +6,36 @@ function reportLinkHealth(){
  if(next===lastHealth)return;
  lastHealth=next;GenieHost.linkHealth(state,deviceFault)
 }
+// One control follows the visible settings view, including before pairing.
+// The Android preference is authoritative across both activities.
+const timingOptions=by('storyOptions');
+function renderTiming(parent){
+ if(!GenieHost.storyEnabled||!GenieHost.shareStory)return false;
+ if(timingOptions.parentElement!==parent)parent.insertBefore(timingOptions,parent===by('deviceRows')?by('chooseLine'):null);
+ const paired=GenieHost.paired(),paused=paired&&GenieHost.linkState()==='paused';
+ const on=GenieHost.storyEnabled(),control=by('storySwitch');
+ timingOptions.hidden=false;
+ control.setAttribute('aria-checked',String(on));
+ by('storyState').textContent=on?(paused?'Paused':'On'):'Off';
+ by('storyDetails').textContent=paired?
+  'Your paired computer sees the build version. Share screen names, time spent and actions until turned off. No screenshots, messages or audio.':
+  'Save screen names, time spent and actions here until turned off. Share only with a paired computer. No screenshots, messages or audio.';
+ control.onclick=e=>{
+  if(!e.isTrusted)return;
+  GenieHost.shareStory(!GenieHost.storyEnabled());
+  renderTiming(parent);renderPresence()
+ };
+ return on
+}
+window.deviceStoryOptions=renderTiming;
 function renderPresence(){
  clearTimeout(presenceUpdate);
- if(document.hidden||!['pair','settings'].includes(devicePage)||!GenieHost.paired()||contact)return;
+ if(document.hidden||!['pair','settings'].includes(devicePage)||contact||stage.hasAttribute('data-wa-screen'))return;
+ const timing=renderTiming(devicePage==='settings'?by('deviceRows'):by('savedLink'));
+ if(!GenieHost.paired())return;
  const state=GenieHost.linkState(),paused=state==='paused',sharing=GenieHost.sharingHealth();
  const label=({online:'Connected',paused:'Link paused',legacy:'New code needed',unavailable:'Link unavailable',retry:'Reconnecting…'})[state]||'Waiting for your computer';
- by('pairValue').textContent=label+' · '+(sharing?'Diagnostics on':'Realtime 2.1');
+ by('pairValue').textContent=label+' · '+(timing?(paused?'Timing paused':'Screen timing on'):sharing?'Diagnostics on':'Realtime 2.1');
  if(devicePage==='pair'&&!by('savedLink').hidden){
   by('presenceLight').dataset.state=state;
   by('presenceText').textContent=label;
@@ -19,7 +43,12 @@ function renderPresence(){
   by('pauseLink').textContent=paused?'Resume automatic connection':'Pause automatic connection';
   by('healthLink').hidden=paused||state==='legacy';
   by('healthLink').textContent=sharing?'Stop sharing diagnostics':'Share diagnostics for 15 minutes';
-  by('pauseLink').onclick=()=>{GenieHost.pauseLink(!paused);renderPresence()};
+  by('pauseLink').onclick=()=>{
+   if(!paused)deviceStory('link_pause');
+   GenieHost.pauseLink(!paused);
+   if(paused)deviceStory('link_resume');
+   renderPresence()
+  };
   by('healthLink').onclick=()=>{GenieHost.shareHealth(!sharing);renderPresence()};
  }
  presenceUpdate=setTimeout(renderPresence,2200)
@@ -43,8 +72,9 @@ function clearInviteUI(){
  by('deviceSecondary').hidden=false;
  by('deviceSecondary').disabled=false
 }
-function closePhoneLink(message){
+function closePhoneLink(message,reason='link_cancel'){
  const c=contact;if(!c)return;
+ if(!c.saved)deviceStory(reason);
  contact=null;clearTimeout(c.timeout);clearInterval(c.tick);clearTimeout(c.copied);
  c.code='';c.line='';
  try{c.stream?.close()}catch{}
@@ -58,7 +88,7 @@ function refreshInvite(){
  const c=contact;
  if(!c||c.saved)return;
  const left=Math.ceil((c.expires-Date.now())/1000);
- if(left<=0)return closePhoneLink('This code has expired. Generate a new one to connect.');
+ if(left<=0)return closePhoneLink('This code has expired. Generate a new one to connect.','link_expired');
  by('phoneTimer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
 }
 function exportInvite(share){
@@ -66,9 +96,11 @@ function exportInvite(share){
  refreshInvite();
  if(!c?.line||contact!==c)return;
  if(!GenieHost.exportInvite(c.line,share)){
+  deviceStory('link_error');
   by('pairStatus').textContent=share?'Sharing is unavailable. Try Copy code.':'Couldn’t copy. Try Share instead.';
   return
  }
+ deviceStory(share?'link_share':'link_copy');
  if(!share){
   by('devicePrimary').textContent='✓ Copied';
   by('pairStatus').textContent='Paste the invitation into your private chat with Genie.';
@@ -78,13 +110,14 @@ function exportInvite(share){
 }
 async function listenForOwner(){
  if(contact)return;
+ deviceStory('link_create');
  const alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
  const code=Array.from(crypto.getRandomValues(new Uint8Array(20)),n=>alphabet[n&31]).join('');
  const c=contact={saved:false,expires:Date.now()+600000,code};
  const protocol='genie/phone/2',encoder=new TextEncoder(),decoder=new TextDecoder();
  const say=t=>by('pairStatus').textContent=t;
  const hash=side=>phoneDigest(encoder.encode(protocol+'/'+side+'/'+code));
- const deadline=ms=>{clearTimeout(c.timeout);c.timeout=setTimeout(()=>{if(c===contact)closePhoneLink(c.saved?'Voice access saved. Checking connection…':'Connection timed out. Generate a new code.')},ms)};
+ const deadline=ms=>{clearTimeout(c.timeout);c.timeout=setTimeout(()=>{if(c===contact)closePhoneLink(c.saved?'Voice access saved. Checking connection…':'Connection timed out. Generate a new code.','link_expired')},ms)};
  c.tick=setInterval(refreshInvite,1000);refreshInvite();
  try{
   const key=GenieHost.requestKey();
@@ -99,6 +132,7 @@ async function listenForOwner(){
   c.line='GENIE-ASSISTANT '+print+':'+code;
   by('phoneCode').textContent=code.match(/.{4}/g).join(' ');
   by('devicePrimary').disabled=by('deviceSecondary').disabled=false;
+  deviceStory('link_ready');deviceStory('invite','screen');
   say('Waiting for a connection…');
   while(c===contact){
    const stream=await peer.accept();
@@ -126,6 +160,7 @@ async function listenForOwner(){
   if(await read()!==protocol)throw Error();
   const diagnostics=by('sharePhone').checked;
   c.code='';c.line='';clearInviteUI();
+  deviceStory('verify','screen');
   by('deviceCopy').textContent='Checking this phone’s identity…';
   by('devicePrimary').textContent='Cancel connection';
   by('devicePrimary').onclick=()=>closePhoneLink('Connection cancelled.');
@@ -136,17 +171,19 @@ async function listenForOwner(){
   if(!proof)throw Error();
   await write(proof);
   deadline(300000);
+  deviceStory('approval','screen');
   by('deviceCopy').textContent='Waiting for Genie to approve this phone.';
   say('Phone fingerprint · '+print.slice(0,4).toUpperCase()+' '+print.slice(4,8).toUpperCase());
   const box=await read();
   if(c!==contact||!GenieHost.install(box))throw Error();
   GenieHost.shareHealth(diagnostics);
+  deviceStory('link_ok');
   c.saved=true;clearInterval(c.tick);deviceFault='';deadline(12000);
   await write('stored');
   if(await read()!=='ok')throw Error();
   closePhoneLink('Realtime 2.1 is ready.')
  }catch{
-  if(contact===c)closePhoneLink(c.saved?'Voice access saved. Checking connection…':'Connection closed. Check your internet and generate a new code.')
+  if(contact===c)closePhoneLink(c.saved?'Voice access saved. Checking connection…':'Connection closed. Check your internet and generate a new code.','link_error')
  }
 }
 function phonePair(message='',replace=false){
@@ -155,6 +192,7 @@ function phonePair(message='',replace=false){
  clearInviteUI();
  by('forgetPhone').hidden=!saved||!!contact;
  const newInvite=()=>phonePair('',true);
+ deviceStory(saved&&!replace?'paired':'pair','screen');
  if(saved&&!replace){
   by('deviceCopy').textContent=GenieHost.linkState()==='legacy'?'Create a new link once to enable automatic reconnection.':'Realtime 2.1 works even when your computer is offline. Genie reconnects when it returns.';
   by('savedLink').hidden=false;

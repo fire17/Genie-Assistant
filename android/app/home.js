@@ -19,6 +19,39 @@ opalRibbon();
 const deviceUI=by('deviceUI'),deviceDone='genie.assistant.onboarded';
 const inChatTask=!!GenieHost.chatTask?.();
 let devicePage=inAssistant||inChatTask||localStorage.getItem(deviceDone)?'ready':'welcome',askedRole=false;
+// Observe the same navigation state the UI uses. No text, field values,
+// contact IDs or event targets ever leave the renderer.
+function deviceStory(name,kind='event'){
+ try{GenieHost.story?.(kind,name)}catch{}
+}
+function storyRoute(){
+ // The two setup flows report their own fine-grained screens.
+ if(devicePage==='pair'||stage.hasAttribute('data-wa-screen'))return;
+ if(devicePage!=='ready'){
+  if(['welcome','link','settings','line'].includes(devicePage))deviceStory(devicePage,'screen');
+  return
+ }
+ if(!floatLayer.hidden&&floatPill.hidden){
+  const tool=floatLayer.dataset.tool;
+  if(['settings','actions','agenda','timer','alarm','event','reminder','message','weather','app','calculator'].includes(tool)){
+   deviceStory(tool==='settings'?'preferences':tool,'screen');return
+  }
+ }
+ if(stage.classList.contains('in-chat')){
+  const section=glass.dataset.page;
+  if(['projects','wishes','calls'].includes(section))deviceStory(section,'screen');
+  else deviceStory(glass.classList.contains('thread')?'thread':'inbox','screen')
+ }else if(!inChatTask)deviceStory(inAssistant?'assistant':'ready','screen')
+}
+if(GenieHost.story){
+ const route=new MutationObserver(storyRoute);
+ for(const [element,attributeFilter] of [[stage,['class','data-wa-screen']],[deviceUI,['data-page']],
+   [glass,['class','data-page']],[floatLayer,['hidden','data-tool']],[floatPill,['hidden']]])
+  route.observe(element,{attributes:true,attributeFilter})
+}
+function askRole(){
+ deviceStory('role_open');askedRole=true;GenieHost.select(true)
+}
 function deviceReady(){
  if(!inAssistant)localStorage.setItem(deviceDone,'1');showDevice('ready')
 }
@@ -53,15 +86,15 @@ function showDevice(page){
  by('roleValue').textContent=selected?'Genie is the default':'Choose Genie as the default';
  by('pairValue').textContent=GenieHost.paired()?'Realtime 2.1 · paired':'Copy or share a pairing code';
  if(page==='welcome'&&askedRole&&!selected)by('deviceCopy').textContent='Select Genie as the default digital assistant, confirm and return here.';
- by('chooseRole').onclick=()=>{GenieHost.select(true);askedRole=true};
+ by('chooseRole').onclick=askRole;
  by('devicePrimary').onclick=()=>{
-  if(page==='welcome'&&!selected){askedRole=true;GenieHost.select(true)}
+  if(page==='welcome'&&!selected)askRole();
   else if(page==='welcome')showDevice('link');
   else if(page==='link')showDevice('pair')
  };
  by('deviceSecondary').onclick=()=>{
-  if(page==='welcome')showDevice('link');
-  else deviceReady()
+  if(page==='welcome'){deviceStory('role_skip');showDevice('link')}
+  else{deviceStory('link_skip');deviceReady()}
  };
  if(page==='settings'||page==='line')lineOptions();
  if(page==='pair')phonePair();
@@ -72,8 +105,11 @@ function showDevice(page){
  }
 }
 function roleState(){
- if(devicePage==='welcome'&&askedRole&&GenieHost.selected())showDevice('link');
- else if(devicePage!=='pair')showDevice(devicePage)
+ if(askedRole&&GenieHost.selected()){
+  askedRole=false;deviceStory('role_ok');
+  if(devicePage==='welcome'){showDevice('link');return}
+ }
+ if(devicePage!=='pair')showDevice(devicePage)
 }
 function deviceStatus(){
  reportLinkHealth();
@@ -97,7 +133,7 @@ function tapChoice(){
  const direct=GenieHost.directTap();
  for(const b of by('tapRoutes').children){
   b.setAttribute('aria-pressed',String((b.dataset.tap==='direct')===direct));
-  b.onclick=()=>{GenieHost.setDirectTap(b.dataset.tap==='direct');tapChoice()}
+  b.onclick=()=>{deviceStory('line_route');GenieHost.setDirectTap(b.dataset.tap==='direct');tapChoice()}
  }
  by('tapHint').textContent=direct?'Talk directly from the line. Your Android assistant gesture still works.':'Use the same floating session as your Android assistant gesture.'
 }
@@ -107,7 +143,7 @@ function lineOptions(){
  by('lineValue').textContent=({off:'Off',home:'Home only',all:'All apps'})[mode]+(need?' · Finish setup':'');
  for(const b of by('lineModes').children){
   b.setAttribute('aria-pressed',b.dataset.line===mode);
-  b.onclick=()=>GenieHost.setLineMode(b.dataset.line)
+  b.onclick=()=>{deviceStory('line_mode');GenieHost.setLineMode(b.dataset.line)}
  }
  by('lineInfo').textContent=mode==='off'?'Use the assistant gesture to talk to Genie.':mode==='home'?'Usage access helps Genie recognize your launcher. No app history is saved or shared.':'The line floats over apps while your phone is unlocked. No usage access is needed.';
  const [label,hint]=({
@@ -120,7 +156,12 @@ function lineOptions(){
  by('deviceSecondary').textContent='Back';
  by('deviceSecondary').hidden=!need;
  by('deviceSecondary').onclick=()=>window.deviceBack();
- by('devicePrimary').onclick=()=>!need?deviceReady():need==='assistant'?GenieHost.select(true):GenieHost.linePermission(need==='overlay')
+ by('devicePrimary').onclick=()=>{
+  if(!need)return deviceReady();
+  if(need==='assistant')return askRole();
+  deviceStory(need==='overlay'?'overlay_open':'usage_open');
+  GenieHost.linePermission(need==='overlay')
+ }
 }
 by('chooseLine').onclick=by('lineSetup').onclick=()=>showDevice('line');
 by('roles').onclick=()=>showDevice('settings');

@@ -1590,6 +1590,22 @@
               "quality": "test",
               "priority": 1,
               "note": "Nine automated lab tests cover pinning, bounds, early speech, mic gating, frame deltas and diagnostics. Live health messages detected slow frame rates. Suggestions and CI summaries run during tests. Continuous monitoring outside sessions is not configured."
+            },
+            {
+              "id": "R198",
+              "request": "Restore the trusted debug link on update and show which build is actually running, when Android installed it and when the computer saw it.",
+              "progress": 94,
+              "quality": "test",
+              "note": "The pinned companion now reads the package build and Android update time. A delivery receipt alone never counts as an install. The current owner can pre-authorize one paired QA upgrade without storing keys in an APK. The first physical upgrade report still needs confirmation.",
+              "priority": 0
+            },
+            {
+              "id": "R199",
+              "request": "Keep a private activity history for debugging without recording screen contents, messages, codes, keys or audio.",
+              "progress": 93,
+              "quality": "test",
+              "note": "Only named lifecycle, navigation, permission, voice, failure and linking outcomes may pass. The private timeline merges reconnects and bounds history to 500 rows across up to 13 sessions and seven days. Synthetic tests cover consent, opt-out, data rejection and replacement. Physical handoffs still need testing.",
+              "priority": 0
             }
           ]
         },
@@ -1651,7 +1667,7 @@
               "progress": 100,
               "quality": "good",
               "priority": 1,
-              "note": "Genie Link shows connection status. Presence uses a fixed ping. The diagnostics allowlist excludes private content and each opt-in expires after 15 minutes. Unlink clears the stored credentials."
+              "note": "The optional 15-minute assistant health report still expires independently. QA version reporting and the separate Screen timing setting are tracked under R198–R200. Pause and unlink remain available."
             },
             {
               "id": "R137",
@@ -1883,6 +1899,22 @@
               "progress": 96,
               "quality": "good",
               "note": "The Android 14 fixture found the Genie Chat shortcut after launcher approval. The launcher controls approval. Automatic requests stop after the first offer. Retry from Genie settings or the chat inbox menu. Check the target launcher.",
+              "priority": 1
+            },
+            {
+              "id": "R200",
+              "request": "Trace setup and onboarding screen by screen, including time spent, returns, failures and later chat and widget use.",
+              "progress": 90,
+              "quality": "test",
+              "note": "Fresh QA installs start off. Settings and Chat’s linking options support opt-in before pairing. The local console shows each visit and total foreground time, with separate retries, exits and resume. Automated tests cover overlay restoration, background exclusion, repeated views and clock changes. Check timing on a real phone.",
+              "priority": 1
+            },
+            {
+              "id": "R201",
+              "request": "Prepare opt-in beta journey analysis for setup, onboarding and later product flows across testers.",
+              "progress": 36,
+              "quality": "test",
+              "note": "The reusable event vocabulary, opt-in controls and bounded session summaries work for a private QA pairing. Before beta, validate consent and deletion across devices and add aggregate completion, abandonment and time distributions. No tester collection endpoint is enabled.",
               "priority": 1
             }
           ]

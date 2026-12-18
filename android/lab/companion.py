@@ -1,8 +1,9 @@
 """Owner companion. One phone per private directory, no API key, no command channel."""
-import asyncio, fcntl, json, os, random, secrets, sys, time
+import argparse, asyncio, fcntl, json, os, random, secrets, time
 from pathlib import Path
 import iroh
 from wire import Channel, bind, public
+from story import History, arm_debug, observation, save
 
 ALPN=b'genie/presence/1'
 
@@ -10,15 +11,6 @@ def keys():
     # Neither endpoint ever authenticates a reconnect with the original invitation.
     phone,owner=os.urandom(32),os.urandom(32)
     return dict(secret=phone.hex(),owner=public(owner)),dict(secret=owner.hex(),phone=public(phone))
-
-def save(path,record):
-    path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
-    temp=path.with_name('.'+path.name+'.'+secrets.token_hex(8))
-    with open(os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as f:
-        json.dump(record,f)
-        f.flush()
-        if 'secret' in record:os.fsync(f.fileno())
-    os.replace(temp,path)
 
 def health(data):
     if data.get('state') not in ['idle','connecting','listening','responding','error']:raise ValueError()
@@ -32,16 +24,42 @@ async def connect(ep,phone):
     if not secrets.compare_digest(str(conn.remote_id()),phone):raise ValueError()
     return conn,Channel(await asyncio.wait_for(conn.open_bi(),6))
 
-async def heartbeat(ch):
-    await ch.send(b'ping')
+async def heartbeat(ch, debug=False):
+    await ch.send(b'time' if debug else b'ping')
     reply=await asyncio.wait_for(ch.read(),10)
     if reply==b'online':return {}
-    if len(reply)>256:raise ValueError()
-    return health(json.loads(reply))
+    if len(reply)>16384:raise ValueError()
+    data=json.loads(reply)
+    if not isinstance(data,dict):raise ValueError()
+    if 'build' not in data:
+        if len(reply)>256:raise ValueError()
+        return health(data)
+    info=observation(data)
+    if 'state' in data:info.update(health(data))
+    return info
 
-async def follow(root,record):
-    status=root/'presence.json'
+async def monitor(ch,history,publish):
+    # Negotiate on each authenticated connection. Never probe older phones.
+    eligible=requested=False
+    while True:
+        request=eligible and history.armed()
+        info=await heartbeat(ch,request)
+        requested |= request
+        if publish('online',info) is False:return
+        eligible=not requested and info.get('story')=='eligible'
+        if eligible and history.armed():
+            await asyncio.sleep(1)
+        elif info.get('timeline',{}).get('current') or 'state' in info:
+            await asyncio.sleep(3)
+        else:
+            await asyncio.sleep(8 if 'build' in info else 18)
+
+async def follow(record,history,publish):
     failures=0
+    def observed(phase,info):
+        nonlocal failures
+        failures=0
+        return publish(phase,info)
     while True:
         ep=None
         try:
@@ -49,18 +67,16 @@ async def follow(root,record):
             while True:
                 try:
                     conn,ch=await connect(ep,record['phone'])
-                    while True:
-                        info=await heartbeat(ch)
-                        failures=0
-                        save(status,dict(phase='online',at=int(time.time()),**info))
-                        await asyncio.sleep(3 if info else 18)
+                    await monitor(ch,history,observed)
+                    return
                 except Exception:
                     failures+=1
-                    save(status,dict(phase='reconnecting',at=int(time.time())))
+                    publish('reconnecting')
                     if failures%4==0:break
                     await asyncio.sleep(min(25,2**min(5,failures-1))+random.random())
         except Exception:
             failures+=1
+            publish('reconnecting')
         finally:
             if ep:
                 try:await asyncio.wait_for(ep.close(),4)
@@ -69,21 +85,36 @@ async def follow(root,record):
 
 async def supervise(root):
     path=root/'owner.json'
+    status=root/'presence.json'
     with (root/'monitor.lock').open('a') as lock:
         try:fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:return
         while path.is_file():
             record=json.loads(path.read_text())
-            save(root/'presence.json',dict(phase='reconnecting',at=int(time.time())))
-            task=asyncio.create_task(follow(root,record))
+            history=History(root,record['phone'])
+            def publish(phase,info=None):
+                # A heartbeat may finish after unlink or replacement.
+                if not path.exists() or json.loads(path.read_text())!=record:return False
+                save(status,dict(phase=phase,at=int(time.time()),**history.report(info)))
+            publish('reconnecting')
+            task=asyncio.create_task(follow(record,history,publish))
             try:
                 while not task.done() and path.exists() and json.loads(path.read_text())==record:
                     await asyncio.sleep(2)
+                    if status.exists() and status.stat().st_mtime<time.time()-25:
+                        publish('reconnecting')
             finally:
                 task.cancel()
                 await asyncio.gather(task,return_exceptions=True)
-        (root/'presence.json').unlink(missing_ok=True)
+        for name in ('presence.json','story-history.json','debug-owner.json'):
+            (root/name).unlink(missing_ok=True)
 
 if __name__=='__main__':
     os.umask(0o077)
-    asyncio.run(supervise(Path(sys.argv[1])))
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory',type=Path)
+    parser.add_argument('--arm-debug',action='store_true',
+        help='Opt the existing QA pairing into screen timing on its next eligible update')
+    args=parser.parse_args()
+    if args.arm_debug:arm_debug(args.directory)
+    else:asyncio.run(supervise(args.directory))

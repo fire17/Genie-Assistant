@@ -100,13 +100,26 @@ final class GenieSurface extends ContextWrapper {
     private int epoch;
     private boolean retryMic;
     private boolean loaded, foreground, requesting, destroyed;
+    private final int storyHost=System.identityHashCode(this);
+    private volatile String storyScreen;
+    private volatile long storyGesture;
     private final String asset = "https://appassets.androidplatform.net/index.html";
 
     GenieSurface(Context context,Overlay overlay){
         super(context);
         this.overlay=overlay;
+        storyScreen=overlay!=null?"assistant":context instanceof GenieChat?"wa_loading":"app_start";
         phone=new PhoneLink(context);
-        web=new WebView(context);
+        web=new WebView(context){
+            @Override public boolean dispatchTouchEvent(MotionEvent input){
+                if(input.getActionMasked()==MotionEvent.ACTION_UP)storyGesture=SystemClock.uptimeMillis();
+                return super.dispatchTouchEvent(input);
+            }
+            @Override public boolean dispatchKeyEvent(KeyEvent input){
+                if(input.getAction()==KeyEvent.ACTION_UP)storyGesture=SystemClock.uptimeMillis();
+                return super.dispatchKeyEvent(input);
+            }
+        };
         panels=new NativePanels(context,web);
         whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
         web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
@@ -157,9 +170,10 @@ final class GenieSurface extends ContextWrapper {
         });
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onConsoleMessage(ConsoleMessage msg) {
-                if (msg.messageLevel()==ConsoleMessage.MessageLevel.ERROR)
-                    android.util.Log.w("Genie","script error at line "+msg.lineNumber()+" "+
-                            (msg.message().matches(".*(SyntaxError|TypeError|ReferenceError|SecurityError).*")?msg.message().split(":",2)[0]:"runtime"));
+                if (msg.messageLevel()==ConsoleMessage.MessageLevel.ERROR){
+                    DebugStory.event("script_error");
+                    android.util.Log.w("Genie","script error at line "+msg.lineNumber());
+                }
                 return true;
             }
         });
@@ -199,6 +213,7 @@ final class GenieSurface extends ContextWrapper {
         viewport.stop();
         panels.flushEdit();
         if(loaded)web.evaluateJavascript("window.prepareOverlayHome?.()",null);
+        DebugStory.leave(storyHost);
         foreground=false;
         endLive();
         if(front==this)front=chatVisible==this?null:chatVisible;
@@ -215,6 +230,7 @@ final class GenieSurface extends ContextWrapper {
     void resume(){
         if(foreground||destroyed)return;
         front=this;
+        DebugStory.resume(storyHost,storyScreen);
         if(getBaseContext() instanceof GenieChat)chatVisible=this;
         foreground=true;if(whatsapp!=null)whatsapp.resume();web.onResume();
         if(loaded)ready();
@@ -223,6 +239,7 @@ final class GenieSurface extends ContextWrapper {
         if(!foreground)return;
         if(whatsapp!=null)whatsapp.pause();
         viewport.stop();
+        DebugStory.leave(storyHost);
         foreground=false;endLive();
         if(chatVisible==this){chatVisible=null;Assistant.chatAnchor(-1);}
         if(tools!=null)tools.dismiss();
@@ -242,6 +259,7 @@ final class GenieSurface extends ContextWrapper {
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)return true;
         if(overlay!=null){dispatch("permission","no");return false;}
         requesting=true;
+        DebugStory.event("mic_request");
         ((Activity)getBaseContext()).requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},7);
         return false;
     }
@@ -275,6 +293,7 @@ final class GenieSurface extends ContextWrapper {
         requesting=false;
         if(code==7){
             boolean granted=grants.length>0&&grants[0]==0;
+            DebugStory.event(granted?"mic_allowed":"mic_denied");
             if(granted&&!foreground)retryMic=true;else dispatch("permission",granted?"yes":"no");
         }
     }
@@ -427,17 +446,45 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void cancelKey(){phone.cancel();}
         @JavascriptInterface public String challenge(String box){return phone.challenge(box);}
         @JavascriptInterface public boolean install(String sealed){
+            boolean replacing=phone.paired();
             if(!phone.install(sealed))return false;
+            if(replacing)DebugStory.choose(false);
+            DebugStory.pause(false);
             CompanionLink.share(false);
             CompanionLink.reconnect();
             return true;
+        }
+        @JavascriptInterface public void story(String kind,String name){
+            if("screen".equals(kind)&&StoryClock.SCREENS.contains(name))storyScreen=name;
+            // The native handoff completes even if Android suspends the JS callback.
+            if(whatsapp!=null && ("wa_copy".equals(name)||"wa_open".equals(name)))return;
+            DebugStory.report(storyHost,kind,name);
+        }
+        @JavascriptInterface public boolean storyEnabled(){return DebugStory.enabled();}
+        @JavascriptInterface public void shareStory(boolean value){
+            if(overlay!=null)return;
+            long gesture=storyGesture;
+            storyGesture=0;
+            if(!value || (gesture>0 && SystemClock.uptimeMillis()-gesture<1300)){
+                DebugStory.choose(value);
+            }else runOnUiThread(()->{
+                // Accessibility actions can activate a switch without a touch event.
+                if(!foreground||destroyed||DebugStory.enabled())return;
+                new AlertDialog.Builder(getBaseContext()).setTitle("Enable screen timing?")
+                    .setMessage("Save screen names, time and actions for your paired computer. No screen content, messages or audio.")
+                    .setNegativeButton(android.R.string.cancel,null)
+                    .setPositiveButton("Enable",(d,w)->{
+                        DebugStory.choose(true);
+                        web.evaluateJavascript("document.getElementById('storySwitch')?.setAttribute('aria-checked','true');window.deviceStoryOptions?.(document.getElementById('storyOptions').parentElement)",null);
+                    }).show();
+            });
         }
         @JavascriptInterface public String linkState(){return CompanionLink.status();}
         @JavascriptInterface public void pauseLink(boolean pause){CompanionLink.pause(pause);}
         @JavascriptInterface public void shareHealth(boolean share){CompanionLink.share(share);}
         @JavascriptInterface public boolean sharingHealth(){return CompanionLink.sharing();}
         @JavascriptInterface public void linkHealth(String state,String fault){CompanionLink.update(state,fault);}
-        @JavascriptInterface public void forget(){runOnUiThread(GenieSurface.this::endLive);phone.forget();CompanionLink.reconnect();}
+        @JavascriptInterface public void forget(){runOnUiThread(GenieSurface.this::endLive);DebugStory.choose(false);phone.forget();CompanionLink.reconnect();}
         @JavascriptInterface public void realtime(boolean start,float gain){
             runOnUiThread(()->{if(start)beginLive(gain);else endLive();});
         }

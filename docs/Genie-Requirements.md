@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 113/198 done · 91% complete · 119/194 good or verified
+**Current work** · 113/202 done · 90% complete · 119/198 good or verified
 
 **Future scope** · 18 requests
 
@@ -506,7 +506,7 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 22/45 done · 92% complete · 27/44 good or verified
+Rank 4 · P0 · 22/49 done · 90% complete · 27/48 good or verified
 
 ### Independent build and delivery
 
@@ -532,36 +532,40 @@ Rank 4 · P1 · 1/2 done · 93% complete · 1/2 good or verified
 
 ### Genie Link
 
-Rank 2 · P0 · 1/3 done · 91% complete · 1/3 good or verified
+Rank 2 · P0 · 1/5 done · 92% complete · 1/5 good or verified
 
-- [x] **R127 · P1 · #3 · 100% · Verified** — Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.
+- [x] **R127 · P1 · #5 · 100% · Verified** — Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.
   - Connected from the local site and GitHub Pages to the same Android guest over Iroh. Verified remote touches, Home, a private reconnect, returned sound and removal of the invite fragment.
 - [ ] **R128 · P0 · #1 · 88% · Needs testing** — Stream both audio directions to the guest with measured quality and latency.
   - Android passed 15 simultaneous test frames. A Pages request for a three-minute timer opened it on the device and returned 5.25 seconds of reply PCM. Heartbeat latency varied with traffic. This does not verify physical audio or loss-free operation on all networks.
-- [ ] **R129 · P1 · #2 · 85% · Needs testing** — Detect faults automatically, report useful diagnostics through Genie Link and propose corrective steps.
+- [ ] **R129 · P1 · #4 · 85% · Needs testing** — Detect faults automatically, report useful diagnostics through Genie Link and propose corrective steps.
   - Nine automated lab tests cover pinning, bounds, early speech, mic gating, frame deltas and diagnostics. Live health messages detected slow frame rates. Suggestions and CI summaries run during tests. Continuous monitoring outside sessions is not configured.
+- [ ] **R198 · P0 · #2 · 94% · Needs testing** — Restore the trusted debug link on update and show which build is actually running, when Android installed it and when the computer saw it.
+  - The pinned companion now reads the package build and Android update time. A delivery receipt alone never counts as an install. The current owner can pre-authorize one paired QA upgrade without storing keys in an APK. The first physical upgrade report still needs confirmation.
+- [ ] **R199 · P0 · #3 · 93% · Needs testing** — Keep a private activity history for debugging without recording screen contents, messages, codes, keys or audio.
+  - Only named lifecycle, navigation, permission, voice, failure and linking outcomes may pass. The private timeline merges reconnects and bounds history to 500 rows across up to 13 sessions and seven days. Synthetic tests cover consent, opt-out, data rejection and replacement. Physical handoffs still need testing.
 
 ### Personal phone setup
 
-Rank 1 · P0 · 18/36 done · 91% complete · 22/35 good or verified
+Rank 1 · P0 · 18/38 done · 90% complete · 22/37 good or verified
 
 - [x] **R130 · P0 · #15 · 100% · Verified** — Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.
   - The signed APK has no Home filter or installed-app grid. Fresh Android evidence covers the welcome, system assistant selection, optional Genie Link step and the ready screen after skipping.
-- [x] **R131 · P1 · #30 · 100% · Verified** — Open Genie Link from Android Settings. Let the phone generate an invitation the owner can copy or share with a trusted agent for pairing and optional live troubleshooting.
+- [x] **R131 · P1 · #32 · 100% · Verified** — Open Genie Link from Android Settings. Let the phone generate an invitation the owner can copy or share with a trusted agent for pairing and optional live troubleshooting.
   - Android 14 run 49951991445 rotated the phone code, exercised Copy and Share, returned to the same invitation and verified the Keystore challenge over Iroh. A separate owner pairing also succeeded.
 - [x] **R132 · P0 · #14 · 100% · Looks good** — Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.
   - The approved handset stored a dedicated APIPlan credential in its encrypted bundle. The independent Realtime call path still needs a spoken check from the new overlay.
-- [ ] **R133 · P1 · #26 · 0% · Unrated** — Replace Genie Link provisioning with real account sign-in for Android voice access.
+- [ ] **R133 · P1 · #28 · 0% · Unrated** — Replace Genie Link provisioning with real account sign-in for Android voice access.
   - Deferred. Genie Link remains optional for support after sign-in is available.
 - [x] **R134 · P0 · #16 · 100% · Verified** — Keep a tappable, draggable magic line above the existing Android launcher when Genie is the default assistant.
   - Detected and tapped the real Home overlay on Android 14. The default position overlaps the lower edge of icons on the test launcher. Drag to reposition. Home only needs usage access. All apps skips that permission.
 - [ ] **R135 · P0 · #2 · 95% · Needs testing** — Keep Genie Link paired across app backgrounding, process restarts, sleep and network changes without a new invitation.
   - A physical phone completed pairing and returned repeated authenticated heartbeats. The local JVM peer recovered after a process restart. Android sleep and network handoff remain to be assessed.
-- [x] **R136 · P1 · #29 · 100% · Looks good** — Show connection health, allow pausing or resuming the link, and keep diagnostic sharing optional and time limited.
-  - Genie Link shows connection status. Presence uses a fixed ping. The diagnostics allowlist excludes private content and each opt-in expires after 15 minutes. Unlink clears the stored credentials.
+- [x] **R136 · P1 · #31 · 100% · Looks good** — Show connection health, allow pausing or resuming the link, and keep diagnostic sharing optional and time limited.
+  - The optional 15-minute assistant health report still expires independently. QA version reporting and the separate Screen timing setting are tracked under R198–R200. Pause and unlink remain available.
 - [x] **R137 · P0 · #17 · 100% · Verified** — Make Android’s assistant callback host an in-place voice conversation. Keep the current screen visible and never open the setup app for a tap or system gesture.
   - Run 49951991445 verified a windowless voice callback, the shared overlay, unchanged launcher and gesture invocation. System gestures without overlay access retain a transparent system window.
-- [x] **R138 · P1 · #31 · 100% · Verified** — Choose Android assistant by default or a direct overlay when tapping the line. Preserve the system gesture in both modes.
+- [x] **R138 · P1 · #33 · 100% · Verified** — Choose Android assistant by default or a direct overlay when tapping the line. Preserve the system gesture in both modes.
   - Run 49951991445 verified assistant activation, direct activation, direct dismissal and Android’s system gesture while Direct was selected.
 - [x] **R139 · P0 · #18 · 100% · Verified** — Show waves first and reveal only requested widgets and their follow-up interactions over the current task.
   - On Android 14 the launcher remained visible during duplex synthetic audio and under a three-minute timer. The packaged UI test folded the card and dismissed the session. Other widgets share this renderer.
@@ -569,11 +573,11 @@ Rank 1 · P0 · 18/36 done · 91% complete · 22/35 good or verified
   - Build 14 cleared the navigation strip. Build 17 also anchors activation to the same screen pixel. In Android 14 run 50002217518 both ends of the painted line were centered at y = 977 on Home, Android Assist, Direct and return. Three browser sizes passed the dragged-height check.
 - [x] **R141 · P0 · #20 · 100% · Verified** — Draw every Android assistant surface to both screen edges. Leave system gestures available and keep interactive controls clear of the status area and camera cutout.
   - Android 14 run 49955911446 measured the entire 540 × 1170 display for the timer and chat. Direct and assistant listening kept the original navigation area unchanged. The activity and permission fallback share the same edge handling.
-- [x] **R142 · P1 · #32 · 100% · Verified** — Match the website’s frosted chat backdrop across the inbox, conversations, contact views and all dock tabs. No sharp launcher icons or labels should show through.
+- [x] **R142 · P1 · #34 · 100% · Verified** — Match the website’s frosted chat backdrop across the inbox, conversations, contact views and all dock tabs. No sharp launcher icons or labels should show through.
   - Compared the site and packaged chat at the same dimensions. Both use the web artwork, 31 px blur, saturation and glass gradients. The Android 14 inbox showed no launcher labels. Outside chat the launcher stays visible around floating widgets.
 - [x] **R143 · P0 · #21 · 100% · Verified** — Move the composer and magic line together with the keyboard. Keep avatars, text, images and controls at their original proportions, let message history scroll, then restore the layout.
   - Android 14 run 50172106099 restored the native keyboard layout. History contracted from 632 to 400 CSS pixels, retained its bottom anchor and left the composer visible. Mean pixel difference dropped from 44.55 on build 32 to 2.18 on build 33. Original visual thresholds passed.
-- [x] **R144 · P1 · #33 · 100% · Verified** — Apply the same keyboard and safe-area rules to widgets, search, dock pages, alerts, settings and the Compose sheet. Keep inputs reachable and let long content scroll.
+- [x] **R144 · P1 · #35 · 100% · Verified** — Apply the same keyboard and safe-area rules to widgets, search, dock pages, alerts, settings and the Compose sheet. Keep inputs reachable and let long content scroll.
   - The packaged UI checks covered search, Compose and ten expanded widget types on three portrait sizes. A tall keyboard clipped Save on a 360 × 760 timer. Build 16 constrains the inner editor scroll area, and the repeated test passes. Device-specific keyboard layouts still need hands-on review.
 - [ ] **R145 · P0 · #3 · 92% · Needs testing** — Keep the line continuously visible through activation, cancellation and return to Home. Preserve deliberate drag positioning.
   - The call strip stays at its own physical coordinates during paired panel changes. Matching fades transfer to idle on cancellation. Check for a brightness pulse on a handset.
@@ -583,7 +587,7 @@ Rank 1 · P0 · 18/36 done · 91% complete · 22/35 good or verified
   - The microphone stays live during output. Run 50002218335 verified the paired bridge with simultaneous meters, cancellation, a new turn and overlapping demo voices. The Android 14 audio probe confirmed playback stopped while capture continued. Test a spoken interruption at normal volume on the physical phone.
 - [x] **R148 · P0 · #5 · 100% · Needs testing** — Start Smart Dictation inside a paired Android conversation from the chat menu or a voice handoff. Stream, revise and read the draft, preserve manual changes and finish without sending.
   - Build 18 restores the missing editor connection. Packaged UI tests passed the former timeout, marked previews, readback, a typing race, Finish and restart. Four live synthetic APIPlan cases passed through the Android turn adapter in Hebrew and English. An end-to-end check with the physical phone is pending.
-- [x] **R149 · P1 · #34 · 100% · Verified** — Run one portable Magic Line core on Android and the web, including the compact Composer on desktop.
+- [x] **R149 · P1 · #36 · 100% · Verified** — Run one portable Magic Line core on Android and the web, including the compact Composer on desktop.
   - Build 26 includes four Android ABIs. Android 14 exercised the packaged renderer. Native C and WebAssembly agreed within 0.001 across 33 line frames and 459 picker samples. Web and desktop Composer were rebuilt from this module.
 - [ ] **R150 · P0 · #6 · 95% · Needs testing** — Start a paired Android conversation directly in a native overlay, without booting a browser or opening the app.
   - A paired call starts on the C renderer. The shared panel layout prepares after activation, in parallel with the first spoken request. No app activity opens for panel rendering.
@@ -591,7 +595,7 @@ Rank 1 · P0 · 18/36 done · 91% complete · 22/35 good or verified
   - Android 14 lab 50160837208 kept the call surface mounted through the first tool. Native input and output envelopes progressed. A real handset check is still needed under network load.
 - [ ] **R152 · P0 · #8 · 76% · Needs testing** — Make the whole app feel native while preserving pixels, features and interaction behavior across platforms.
   - The native voice strip now owns a separate surface. Android draws the interactive chat and widget layers. Layout, material effects and several transitions still use WebView.
-- [ ] **R153 · P2 · #36 · 15% · Needs testing** — Use the same core in a future native iPhone host.
+- [ ] **R153 · P2 · #38 · 15% · Needs testing** — Use the same core in a future native iPhone host.
   - The core exposes a portable C API. The iPhone host, audio integration and on-device checks remain future work.
 - [ ] **R154 · P0 · #11 · 88% · Looks good** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
   - Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured.
@@ -601,7 +605,7 @@ Rank 1 · P0 · 18/36 done · 91% complete · 22/35 good or verified
   - Android 14 lab 50160837208 compared compact and expanded timers and alarms, inbox, chat and keyboard in build 31. Seven passed tolerance and 0 matched every pixel within the bounds. Largest mean channel difference 5.2706 in timer. More device families still need checks.
 - [x] **R157 · P0 · #23 · 100% · Verified** — Press Home once to fold all open Genie overlays back into the Magic Line at its saved height. Dismiss the keyboard, end live capture and keep unsent text. Back still steps through the UI.
   - Android 14 lab 50160837208 pressed Home during a voice call, an expanded timer and chat with the keyboard open. All 15 visibility samples passed. Each returned frame matched the Home reference within the measured area. Physical high-speed capture remains useful.
-- [ ] **R158 · P1 · #27 · 98% · Looks good** — Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.
+- [ ] **R158 · P1 · #29 · 98% · Looks good** — Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.
   - Quick Home-only hide and return confirmed on a phone. Broader manufacturer and gesture coverage remains open.
 - [ ] **R159 · P0 · #12 · 96% · Looks good** — Capture first words from the initial press through connection setup. Preserve order and discard cancelled touches.
   - A permission-checked, in-memory audio buffer keeps the initial speech until both tap and session are confirmed. Synthetic delays up to 21 seconds retained frame order. Cancelled or expired presses discard the audio. Measure physical microphone startup separately.
@@ -611,12 +615,16 @@ Rank 1 · P0 · 18/36 done · 91% complete · 22/35 good or verified
   - Paired sessions use a fixed call strip and independently placed full panel. A clear-frame barrier guards single-window fallback. Verify on both activation paths.
 - [ ] **R169 · P0 · #10 · 96% · Needs testing** — Keep the Magic Line moving independently while loading chat, thinking, or opening and resizing widgets.
   - Android 14 lab 50160837208 counted 50 independent surface frames between the sample before the tool request and the sample after the card settled. This does not measure frame pacing. Verify on a physical phone under load.
-- [x] **R170 · P1 · #35 · 100% · Verified** — Offer a separate Genie Chat launcher icon and persistent Recents entry within one Android installation.
+- [x] **R170 · P1 · #37 · 100% · Verified** — Offer a separate Genie Chat launcher icon and persistent Recents entry within one Android installation.
   - Android 14 lab 50160837208 opened Genie Chat directly without activating voice. Both launcher icons returned to their own original task IDs. Offline packaged UI tests covered cold chat entry and two levels of Back navigation.
 - [ ] **R172 · P0 · #13 · 98% · Looks good** — Keep Genie Chat dedicated to messaging. Show both compact and expanded tools in a separate transient assistant window and leave no widgets in chat when switching tasks.
   - Android 14 lab 50160837208 opened an independent assistant window from chat, switched tasks, then found chat alone on return. Packaged tests cover draft retention, Smart Dictation, a compact alarm and the agenda. Verify the keyboard and transitions on the owner’s phone.
-- [ ] **R173 · P1 · #28 · 96% · Looks good** — Request placement of Genie Chat on Home automatically, independently of the app drawer icon. Avoid duplicate requests after dismissal and support manual retry.
+- [ ] **R173 · P1 · #30 · 96% · Looks good** — Request placement of Genie Chat on Home automatically, independently of the app drawer icon. Avoid duplicate requests after dismissal and support manual retry.
   - The Android 14 fixture found the Genie Chat shortcut after launcher approval. The launcher controls approval. Automatic requests stop after the first offer. Retry from Genie settings or the chat inbox menu. Check the target launcher.
+- [ ] **R200 · P1 · #26 · 90% · Needs testing** — Trace setup and onboarding screen by screen, including time spent, returns, failures and later chat and widget use.
+  - Fresh QA installs start off. Settings and Chat’s linking options support opt-in before pairing. The local console shows each visit and total foreground time, with separate retries, exits and resume. Automated tests cover overlay restoration, background exclusion, repeated views and clock changes. Check timing on a real phone.
+- [ ] **R201 · P1 · #27 · 36% · Needs testing** — Prepare opt-in beta journey analysis for setup, onboarding and later product flows across testers.
+  - The reusable event vocabulary, opt-in controls and bounded session summaries work for a private QA pairing. Before beta, validate consent and deletion across devices and add aggregate completion, abandonment and time distributions. No tester collection endpoint is enabled.
 
 ## Future ideas and connections
 

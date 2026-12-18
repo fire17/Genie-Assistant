@@ -71,7 +71,17 @@ Android keeps the selected voice interaction service bound. The app starts its n
 
 The private owner service runs `android/lab/phone.py STATUS_PATH` with the invitation, endpoint, session, key-file path and private directory passed via stdin. It waits for explicit approval before reading the key. The owner starts `python3 android/lab/companion.py PRIVATE_DIRECTORY` after pairing and on service startup. The companion uses its own scoped key and reconnects after a lost heartbeat. Use a private directory outside the repository. One phone is active per directory.
 
-The channel accepts only a fixed ping. It normally reports online status. **Share diagnostics** adds assistant selection, call state and limited error codes for up to 15 minutes. Turn it off from Genie Link on the phone. This channel does not carry messages, audio, screens or remote commands. Account sign-in is planned.
+### Debug builds and screen timing
+
+From QA build 44, an authenticated Genie Link heartbeat reports the running Android version code and package update time. The owner companion records first observation separately. The existing package-replaced receiver starts the process on eligible upgrades. Opening the app also starts presence. Until a new heartbeat arrives, a successful APK transfer is only a delivery receipt.
+
+Screen timing starts off on new installations. Turn it on in Settings, Genie Link or Genie Chat’s More linking options. Before pairing it stores observations locally. After pairing only the approved computer receives them. Choose Pause to suspend collection and transmission. Turning timing off clears the local rows and clears the companion timeline at the next successful heartbeat. Forgetting the link on the computer clears its private archive.
+
+For the owner's already paired QA upgrade, run `python3 android/lab/companion.py PRIVATE_DIRECTORY --arm-debug` on the approved computer before updating. This records an opt-in scoped to the existing peer. Only a previously paired install upgrading from before this preference existed can accept the one-time timing request. A clean install, replacement pairing or prior opt-out cannot be enabled this way. The private peer exchanges only fixed ping and timing frames. There is no arbitrary command interface or embedded pairing credential.
+
+The phone uses a monotonic clock for active time and tracks the frontmost Genie surface. A visit ends when the app loses the foreground or another surface covers it. A return starts a separate visit. The timeline contains named screens and actions, durations, timestamps and error categories. It cannot contain phone numbers, codes, screenshots, typed content, audio or exception strings. The separate **Share diagnostics** switch adds current assistant selection, voice state and fault for 15 minutes.
+
+The phone sends up to 96 recent observations per heartbeat, with a bounded app-private cache for short restarts. The private companion merges overlapping sequences, keeps up to 500 observations across 13 sessions and 32 build records for up to seven days. Older events can roll off while offline. Test new identifiers in both the Android and companion allowlists. A public or multi-tester upload service is outside this QA channel.
 
 ## Three separate workflows
 

@@ -123,6 +123,7 @@ final class WhatsApp {
                     }
                 }catch(RuntimeException ignored){}
                 if(!verified){reply(id,"{\"error\":\"clipboard\"}");return;}
+                DebugStory.event("wa_copy");
                 if(onlyCopy)reply(id,"{\"copied\":true}");
                 else launchWhatsApp(id,ticket,target,true);
             },80);
@@ -197,6 +198,7 @@ final class WhatsApp {
                 host.startActivity(new Intent(Intent.ACTION_VIEW,target).setPackage(pkg));
             }catch(RuntimeException unavailable){continue;}
             reply(id,copied?"{\"copied\":true}":"{}");
+            DebugStory.event("wa_open");
             watchApproval(ticket,qr?"qr":"code");
             return;
         }
@@ -207,6 +209,7 @@ final class WhatsApp {
                 host.startActivity(launch);
             }catch(RuntimeException unavailable){continue;}
             reply(id,"{\"copied\":true}");
+            DebugStory.event("wa_open");
             watchApproval(ticket,"code");
             return;
         }
@@ -241,10 +244,13 @@ final class WhatsApp {
     }
     private boolean granted(String s){return host.checkSelfPermission(s)==PackageManager.PERMISSION_GRANTED;}
     private void ask(int id,String permission,int code){
+        DebugStory.event(code==NUMBER?"number_request":"mic_request");
         pending=id;prompting=true;host.requestPermissions(new String[]{permission},code);
     }
     boolean permission(int code){
         if(code!=NUMBER&&code!=MIC)return false;
+        if(code==NUMBER)DebugStory.event(granted(Manifest.permission.READ_PHONE_NUMBERS)?"number_allowed":"number_denied");
+        else DebugStory.event(granted(Manifest.permission.RECORD_AUDIO)?"mic_allowed":"mic_denied");
         prompting=false;
         if(code==NUMBER){
             // A permission result may arrive while the activity is paused.

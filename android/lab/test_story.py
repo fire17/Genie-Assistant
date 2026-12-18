@@ -1,0 +1,185 @@
+"""Synthetic updates and journey traces only. No network, real devices or credentials."""
+import asyncio
+import json
+import re
+import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock, patch
+
+import companion
+from story import DAY, History, arm_debug, observation, save, SCREENS, EVENTS
+
+
+PHONE = '01'*32
+NOW = int(time.time()*1000)
+
+
+def screen(seq, at=NOW):
+    return [seq, at, 'exit', 'wa_request', '', 720]
+
+
+def packet(start=1, count=1, session=1, build=44, story='on', installed=NOW):
+    info = dict(build=build, installed=installed, story=story)
+    if story == 'on':
+        info['timeline'] = dict(session=f'{session:016x}', current='wa_qr', elapsed=110,
+                                rows=[screen(i) for i in range(start, start+count)])
+    return info
+
+
+class Peer:
+    def __init__(self, *frames):
+        self.frames = iter(frames)
+        self.sent = []
+
+    async def send(self, frame):
+        self.sent.append(frame)
+
+    async def read(self):
+        data = next(self.frames)
+        if data is None:
+            raise ConnectionAbortedError()
+        return data if isinstance(data, bytes) else json.dumps(data).encode()
+
+
+class StoryTests(IsolatedAsyncioTestCase):
+    def setUp(self):
+        private = TemporaryDirectory()
+        self.addCleanup(private.cleanup)
+        self.root = Path(private.name)
+        save(self.root/'owner.json', dict(phone=PHONE))
+        self.history = History(self.root, PHONE)
+
+    def test_android_parity(self):
+        clock = Path(__file__).resolve().parents[1]/'app'/'StoryClock.java'
+        for key, names in [('SCREENS', SCREENS), ('EVENTS', EVENTS)]:
+            match = re.search(key+r'\s*=\s*names\("([^"]+)"\)', clock.read_text())
+            self.assertIsNotNone(match)
+            self.assertEqual(set(match[1].split()), names)
+
+    async def monitor(self, *frames):
+        peer = Peer(*frames, None)
+        def publish(phase, info):
+            self.assertEqual(phase, 'online')
+            self.history.report(info)
+        with patch('companion.asyncio.sleep', new_callable=AsyncMock):
+            with self.assertRaises(ConnectionAbortedError):
+                await companion.monitor(peer, self.history, publish)
+        return peer.sent
+
+    async def test_pair_scoped_consent(self):
+        eligible = packet(story='eligible')
+        self.assertEqual(await self.monitor(eligible), [b'ping', b'ping'])
+        arm_debug(self.root)
+        marker = self.root/'debug-owner.json'
+        self.assertNotIn(PHONE, marker.read_text())
+        self.assertEqual(marker.stat().st_mode & 0o777, 0o600)
+        legacy = dict(state='idle', assistant=False, fault='')
+        self.assertEqual(await self.monitor(b'online', legacy), [b'ping']*3)
+        self.assertTrue(marker.exists())
+        self.assertEqual(await self.monitor(eligible), [b'ping', b'time'])
+        self.assertTrue(marker.exists())  # no acknowledgement
+        self.assertEqual(await self.monitor(eligible, eligible), [b'ping', b'time', b'ping'])
+        self.assertEqual(await self.monitor(eligible, packet()), [b'ping', b'time', b'ping'])
+        self.assertFalse(marker.exists())
+        arm_debug(self.root)
+        self.assertEqual(await self.monitor(packet(story='off'), eligible), [b'ping']*3)
+        self.assertFalse(marker.exists())
+
+    async def test_supervisor_repair_and_forget(self):
+        status = self.root/'presence.json'
+        owner = self.root/'owner.json'
+        phases = []
+        async def fake_follow(record, history, publish):
+            start = json.loads(status.read_text())
+            phases.append(start['phase'])
+            if record['phone'] == PHONE:
+                publish('online', packet())
+                first = json.loads(status.read_text())
+                phases.append(first['phase'])
+                self.assertEqual(first['timeline']['rows'], [screen(1)])
+                publish('reconnecting')
+                self.assertEqual(json.loads(status.read_text())['timeline'], first['timeline'])
+                save(owner, dict(phone='02'*32))
+                self.assertIs(publish('online', packet()), False)
+            else:
+                self.assertNotIn('sessions', start)
+                self.assertNotIn('versions', start)
+                owner.unlink()
+        # Yield to the mock connection without delaying for the file watcher.
+        sleep = asyncio.sleep
+        with patch('companion.follow', fake_follow), patch('companion.asyncio.sleep', lambda _n: sleep(0)):
+            await asyncio.wait_for(companion.supervise(self.root), 2)
+        self.assertEqual(phases, ['reconnecting', 'online', 'reconnecting'])
+        self.assertFalse(status.exists())
+        self.assertFalse(self.history.path.exists())
+
+    async def test_no_content(self):
+        msg = packet(count=96)
+        msg.update(text='private', state='idle', assistant=True, fault='')
+        msg['timeline']['body'] = 'private'
+        msg['timeline']['rows'][-1] = [96,NOW,'event','inbox','wa_linked',0]
+        info = await companion.heartbeat(Peer(msg))
+        self.assertEqual(len(info['timeline']['rows']), 96)
+        now = self.history.report(info)
+        self.assertTrue(now['assistant'])
+        self.assertNotIn('private', json.dumps(now))
+        self.assertNotIn('private', self.history.path.read_text())
+        self.assertEqual(self.history.path.stat().st_mode & 0o777, 0o600)
+        held = self.history.report()
+        self.assertNotIn('state', held)
+        self.assertEqual(held['timeline'], now['timeline'])
+        self.assertEqual(held['build'], now['build'])
+        msg['story'] = 'off'
+        result = self.history.report(await companion.heartbeat(Peer(msg)))
+        self.assertNotIn('timeline', result)
+        self.assertNotIn('wa_linked', self.history.path.read_text())
+
+    async def test_invalid_inputs(self):
+        for data in (packet(build=True), packet(build=43), packet(installed=99), packet(count=97),
+                     packet(story='invalid'), b' '*16385, [], b'{'):
+            with self.assertRaises(ValueError):
+                await companion.heartbeat(Peer(data))
+        for change in (dict(session='abc'),dict(current='private'),dict(elapsed=DAY+1),
+                       dict(rows=[screen(1),screen(1)]),dict(rows='hidden')):
+            info = packet()
+            info['timeline'].update(change)
+            with self.assertRaises(ValueError):
+                observation(info)
+        for idx, bad in enumerate((False, 'timestamp', 'fake', 'private', 'wa_linked', -1)):
+            info = packet()
+            info['timeline']['rows'][0][idx] = bad
+            with self.assertRaises(ValueError):
+                observation(info)
+
+    def test_overlap_updates_restart_and_repair(self):
+        for first in range(1, 610, 40):
+            now = self.history.report(packet(first, 96))
+        self.assertEqual(len(now['versions']), 1)
+        rows = now['timeline']['rows']
+        self.assertEqual(len(rows), 500)
+        self.assertEqual(rows, [screen(i) for i in range(first+96-500, first+96)])
+        restored = History(self.root, PHONE)
+        now = restored.report(packet(first, 96))
+        self.assertEqual(now['timeline']['rows'], rows)
+        now = restored.report(packet(session=2, build=45, installed=NOW+100))
+        self.assertEqual([v['build'] for v in now['versions']], [44,45])
+        self.assertEqual(now['sessions'][0]['rows'], rows[1:])
+        self.assertEqual(len(now['timeline']['rows']), 1)
+        arm_debug(self.root)
+        new = History(self.root, '02'*32)
+        self.assertFalse(new.armed())
+        self.assertEqual(new.report(), {})
+        self.assertFalse(new.path.exists())
+
+    def test_time_and_session_limits(self):
+        for i in range(40):
+            now = self.history.report(packet(session=i, build=44+i))
+        self.assertEqual(len(now['sessions']),12)
+        self.assertEqual(len(now['versions']),32)
+        self.assertNotIn(now['timeline']['session'], [s['session'] for s in now['sessions']])
+        with patch('story.time.time', return_value=(NOW+8*DAY)/1000):
+            expired = History(self.root, PHONE)
+            self.assertEqual(expired.report(), {})
+            self.assertNotIn('wa_request', expired.path.read_text())

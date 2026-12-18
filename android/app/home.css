@@ -83,3 +83,19 @@ body main #stage{display:block!important;border-radius:0!important;box-shadow:no
 #tapHint{color:#c1cbe2;font-size:3.75vw;margin-top:2.5vw}
 #deviceUI[data-page=line] #topDevice{padding-bottom:5vw}
 #deviceUI[data-page=line] #deviceBody{margin-bottom:4vw}
+
+#storyOptions{width:100%;margin-top:3vw;text-align:start}
+#deviceRows #storyOptions,#waGate #storyOptions{border-radius:18px;padding:0 16px 14px;background:#c2dbff0a;box-shadow:inset 0 0 0 1px #fff2}
+#deviceRows #storyOptions{margin-top:0}
+#waGate #storyOptions{margin-top:16px}
+@media(min-aspect-ratio:9/20){
+ #stage[data-wa-screen=options] .waPage:has(#storyOptions){padding-block:12px}
+ #stage[data-wa-screen=options] .waPage:has(#storyOptions) .waPhoneIcon{display:none}
+ #stage[data-wa-screen=options] .waPage:has(#storyOptions) .waCopy{margin-block:10px 20px}
+}
+#deviceUI #storyOptions #storySwitch,#waGate #storyOptions #storySwitch{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:46px;padding:0;color:#f6f8ff;background:transparent;box-shadow:none}
+#storyState{margin-inline-start:auto;color:#afbed8;font-size:.87em}
+#storyDetails{display:block;color:#afbed8;font:400 13px/1.45 Heebo,sans-serif}
+#storySwitch::after{content:'';width:42px;height:24px;border-radius:16px;background:radial-gradient(circle at 12px 50%,#d4d9ef 8px,transparent 9px),#adb5d852}
+#storySwitch[aria-checked=true] #storyState{color:#93f6e8}
+#storySwitch[aria-checked=true]::after{background:radial-gradient(circle at 30px 50%,#14223c 8px,transparent 9px),linear-gradient(110deg,#91f4e9,#bad9ff)}

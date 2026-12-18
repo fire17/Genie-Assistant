@@ -47,7 +47,27 @@ window.waChat=(()=>{
  function title(h,sub){
   page.append(node('h1','',h),node('p','waCopy',sub))
  }
- function show(next){
+ // The Android host owns consent, validation and timing. These labels
+ // describe screens and outcomes only. Never pass a host reply as an event.
+ function story(kind,name){
+  try{if(host&&!host.desktop)window.GenieHost?.story?.(kind,name)}catch{}
+ }
+ function event(name){story('event',name)}
+ function failure(issue){
+  event(issue==='limited'?'wa_limited':issue==='rejected'?'wa_rejected':
+   issue==='timeout'?'wa_timeout':issue==='expired'?'wa_expired':'wa_unavailable')
+ }
+ function handoff(result,opening,copying){
+  if(copying){
+   if(!result.error&&result.copied===true)event('wa_copy');
+   else if(result.error==='clipboard'||!result.error)event('wa_copy_fail')
+  }
+  if(opening)event(result.error?'wa_open_fail':'wa_open')
+ }
+ function show(next,announce=true){
+  const label={welcome:'wa_welcome',loading:'wa_loading',options:'wa_options',number:'wa_number',
+   pairing:'wa_request',code:'wa_code',qrRetry:'wa_error',calling:'wa_call'}[next];
+  if(announce&&label)story('screen',label);
   moreLink.hidden=next!=='welcome'||!host||!!host.desktop;
   screen=next;gate.hidden=false;glass.inert=true;stage.setAttribute('data-wa-screen',next);
   page.replaceChildren();page.scrollTop=0;
@@ -102,6 +122,7 @@ window.waChat=(()=>{
   title('Link by phone','Use your WhatsApp number to request a code. You’ll approve the link in WhatsApp.');
   page.append(phoneChoice(true),button('Use QR instead',()=>beginQR(),'waText'));
   cancelPreference();
+  window.deviceStoryOptions?.(page);
   page.append(button('Back',back,'waText'))
  }
  function normalize(raw=''){
@@ -124,6 +145,7 @@ window.waChat=(()=>{
   const next=button('Continue',()=>{
    const phone=normalize(field.value);
    if(!phone){warn('Include your country code, starting with +.');field.focus();return}
+   event('wa_manual');
    if(combined){beginQR(true,phone);return}
    waiting();requestPhone(++attempt,phone)
   });
@@ -133,6 +155,7 @@ window.waChat=(()=>{
   page.append(button('Back',back,'waText'))
  }
  async function beginPhone(combined=false){
+  event(combined?'wa_start':'wa_phone');
   const id=++attempt,started=!!pairWatch||screen==='qrRetry';
   clearTimeout(pollTimer);pairWatch='';phoneMode=!combined;qrWithCode=combined;phoneCode='';autoOpen=false;waiting();
   page.querySelector('.waCopy').textContent='Looking for your number…';
@@ -151,6 +174,7 @@ window.waChat=(()=>{
  async function requestPhone(id,phone){
   attemptPhone=phone;autoOpen=!host.desktop;pairWatch='starting';
   page.querySelector('.waCopy').textContent='Requesting a code for ••• '+phone.slice(-4)+'…';
+  event('wa_requested');
   const result=await pairingOp('pair',{phone});
   if(id!==attempt)return;
   if(result.error){linkFailure();return}
@@ -168,6 +192,7 @@ window.waChat=(()=>{
   const result=await ask(op);
   if(id!==attempt||screen!=='code'||pairWatch!=='code')return;
   if(result.error==='expired'){linkFailure(true);return}
+  handoff(result,op==='openCode',true);
   actions.forEach(b=>b.disabled=false);
   if(result.copied===true&&!result.error)status.classList.add('waCopied');
   status.textContent=result.error==='clipboard'?'Couldn’t copy the code. Enter it in WhatsApp.':
@@ -179,7 +204,7 @@ window.waChat=(()=>{
  async function codeReady(code){
   phoneMode=true;pairWatch='code';
   if(screen==='code')return;
-  show('code');
+  event('wa_ready');show('code');
   title('Approve in WhatsApp',phoneGuide);
   const field=node('div','waCode',code.replace(/-/g,''));
   field.setAttribute('aria-label','Linking code');page.append(field);
@@ -197,8 +222,8 @@ window.waChat=(()=>{
   const bar=node('div','waProgress');bar.setAttribute('role','progressbar');bar.setAttribute('aria-label',label);
   return bar
  }
- function waiting(){
-  show('pairing');
+ function waiting(announce=true){
+  show('pairing',announce);
   const spinner=node('div','waSpinner');spinner.append(iconEl('bubble'));spinner.setAttribute('aria-hidden','true');page.append(spinner);
   if(!host.desktop&&!phoneMode)spinner.classList.add('waPreparing');
   title('Link WhatsApp',phoneMode?'Looking for your number…':'Preparing a secure link…');
@@ -217,6 +242,7 @@ window.waChat=(()=>{
   attemptPhone=phone;phoneMode=false;autoOpen=!host.desktop;pairWatch='starting';
   if(!combined||!page.querySelector('.waQRStatus'))waiting();
   if(combined)page.querySelector('.waCopy').textContent='Requesting a code for ••• '+phone.slice(-4)+'…';
+  event(combined?'wa_requested':'wa_qr_only');
   const params=combined?{combined:true,phone}:{};
   const result=await pairingOp('pairQR',params);
   if(id!==attempt)return;
@@ -232,13 +258,14 @@ window.waChat=(()=>{
   })[issue]||'WhatsApp didn’t issue a code. Check your number or use QR.'
  }
  function linkFailure(expired=false,issue){
+  failure(expired?'expired':issue);
   pairWatch='';autoOpen=false;show('qrRetry');
   if(expired)title('Link expired','Create a fresh link to continue.');
   else if(phoneMode)title('Code unavailable',codeIssue(issue));
   else title('QR link unavailable','Try a new QR link or use a phone code.');
   if(phoneMode){
    page.append(button('Check your number',()=>numberScreen()),button('Use QR instead',()=>beginQR(),'waText'),button('Cancel',cancelPair,'waText'))
-  }else page.append(button('Try again',()=>beginQR(qrWithCode,attemptPhone)),phoneChoice(),button('Back',back,'waText'))
+  }else page.append(button('Try again',()=>{event('wa_retry');beginQR(qrWithCode,attemptPhone)}),phoneChoice(),button('Back',back,'waText'))
  }
  const pasteGuide='Code copied. Long-press the code field in WhatsApp and choose Paste.';
  async function copyQRCode(){
@@ -252,6 +279,7 @@ window.waChat=(()=>{
   if(id!==attempt||pairWatch!=='qr'||!copy.isConnected)return;
   copy.disabled=open.disabled=false;
   if(result.error==='expired'){linkFailure(true);return}
+  handoff(result,false,true);
   const copied=result.copied===true&&!result.error;
   group.classList.toggle('waCopied',copied);
   status.textContent=copied?pasteGuide:'Couldn’t verify the copy. Try Copy code again.'
@@ -264,11 +292,13 @@ window.waChat=(()=>{
   if(copy)copy.disabled=true;
   // A failed code request can still use this session's active QR, but
   // only after the user has explicitly chosen that route.
+  if(qrOnly&&qrWithCode)event('wa_qr_only');
   const result=await ask('openQR',qrOnly?{qrOnly:true}:{});
   if(id!==attempt||pairWatch!=='qr'||!open.isConnected)return;
   open.disabled=false;
   if(copy)copy.disabled=false;
   if(result.error==='expired'){linkFailure(true);return}
+  handoff(result,true,!qrOnly);
   const guide=page.querySelector('.waCopy');
   if(group&&!qrOnly){
    const copied=result.copied===true&&!result.error;
@@ -317,7 +347,7 @@ window.waChat=(()=>{
     guide.textContent='Waiting for your WhatsApp code…';return
    }
    if(phoneCode!=='ready'){
-    autoOpen=false;
+    autoOpen=false;failure(state.phoneIssue);story('screen','wa_error');
     page.querySelector('.waSpinner').classList.remove('waPreparing');
     heading.textContent='Code unavailable';
     guide.textContent=codeIssue(state.phoneIssue);
@@ -325,10 +355,11 @@ window.waChat=(()=>{
     group.append(button('Use QR instead',()=>openQR(true),'waText'),node('small','','Use the current QR link without a phone code.'));
     return
    }
-   guide.textContent=scannerGuide;
+   event('wa_ready');guide.textContent=scannerGuide;
    group.append(button('Copy code',copyQRCode,'waText'),node('small','',autoOpen?'Copying code…':'Code ready. Copy it before pasting in WhatsApp.'))
   }else guide.textContent='WhatsApp shows Android. If it asks to scan again on this phone, use the phone number option below.';
   page.querySelector('.waSpinner').classList.remove('waPreparing');
+  story('screen','wa_qr');
   heading.textContent='Approve in WhatsApp';
   group.before(button('Reopen WhatsApp',()=>openQR(!qrWithCode)));
   if(autoOpen){autoOpen=false;await openQR(!qrWithCode)}
@@ -337,7 +368,8 @@ window.waChat=(()=>{
   attemptPhone='';
   // The same ring finishes its stroke when approval arrives. Keep the old
   // layout underneath until the check is visible, including after a handoff.
-  if(!page.querySelector('.waSpinner'))waiting();
+  if(!page.querySelector('.waSpinner'))waiting(false);
+  event('wa_linked');story('screen','wa_connected');
   screen='connected';stage.setAttribute('data-wa-screen',screen);
   const spinner=page.querySelector('.waSpinner');
   const check=node('div','waTick');
@@ -351,7 +383,7 @@ window.waChat=(()=>{
   await new Promise(resolve=>setTimeout(resolve,780));
   page.classList.remove('waDone');autoOpen=false
  }
- function cancelPair(){stopPair(!host.desktop&&cancelToNumber)}
+ function cancelPair(){event('wa_cancel');stopPair(!host.desktop&&cancelToNumber)}
  function stopPair(toNumber){
   // Invalidate pending callbacks before navigating. Only an explicit new
   // action may start a new attempt. Back always exits to welcome.
@@ -366,6 +398,7 @@ window.waChat=(()=>{
  }
  function demo(){
   if(linked)return;
+  event('wa_demo');
   ++attempt;sessionStorage.setItem('genie.wa.preview','1');dismiss();openMessages();selectChatKind('both');setMode('inbox');schedule(0)
  }
  function start(){
@@ -413,7 +446,7 @@ window.waChat=(()=>{
  }
  async function logout(){
   const result=await ask('logout');
-  if(!result.error)disconnect();else if(result.error!=='cancelled')notice('לא ניתן לנתק כרגע. אפשר לנתק גם ב־WhatsApp')
+  if(!result.error){event('wa_unlink');disconnect()}else if(result.error!=='cancelled')notice('לא ניתן לנתק כרגע. אפשר לנתק גם ב־WhatsApp')
  }
  async function poll(){
   const id=attempt;
@@ -618,6 +651,7 @@ window.waChat=(()=>{
  function back(){
   if(!screen)return false;
   if(screen==='calling'||screen==='connected')return true;
+  event('wa_back');
   if(['pairing','code','qrRetry'].includes(screen))stopPair(false);
   else if(['preview','loading','options','number'].includes(screen)){attempt++;intro()}
   else if(stage.classList.contains('in-chat'))dismiss();

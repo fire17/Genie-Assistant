@@ -15,6 +15,7 @@ import org.json.JSONObject
 class GenieApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        DebugStory.init(this)
         CompanionLink.start(this)
     }
 }
@@ -66,6 +67,7 @@ object CompanionLink {
             var backoff = 1000L
             while (isActive) {
                 try {
+                    val pinnedAlias = settings.getString("alias",null) ?: break
                     val data = PhoneLink(app).credentials().optJSONObject("link")
                     ensureActive()
                     if (data == null) { phase = "legacy"; break }
@@ -77,7 +79,11 @@ object CompanionLink {
                         installed = true
                     }
                     val key = secret.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-                    val peer = Presence(key,owner,::response)
+                    val peer = Presence(key,owner) { requested ->
+                        // Discard late callbacks from a disconnected or replaced peer.
+                        require(isActive && settings.getString("alias",null) == pinnedAlias)
+                        response(requested)
+                    }
                     ensureActive()
                     listener = peer
                     phase = "waiting"
@@ -98,6 +104,7 @@ object CompanionLink {
 
     @JvmStatic fun status() = if (listener?.online()==true) "online" else phase
     @JvmStatic fun pause(value: Boolean) {
+        DebugStory.pause(value)
         settings.edit().putBoolean("paused",value).apply()
         reconnect()
     }
@@ -108,12 +115,27 @@ object CompanionLink {
     @JvmStatic fun update(state:String, fault:String) {
         if (state in setOf("idle","connecting","listening","responding","error") &&
             fault in setOf("","mic","connection","service","pair","auth","model","configuration","unavailable","timeout"))
+        {
+            if (health == (state to fault)) return
             health = state to fault
+            DebugStory.event(when(state) {
+                "connecting" -> "call_connect"
+                "listening" -> "call_listen"
+                "responding" -> "call_speak"
+                "error" -> "call_error"
+                else -> "call_end"
+            })
+            if (fault.isNotEmpty() && fault != "pair") DebugStory.event(fault)
+        }
     }
-    private fun response(): ByteArray {
-        if (!sharing()) return "online".toByteArray()
-        val selected = VoiceInteractionService.isActiveService(app,ComponentName(app,app.packageName+".Assistant"))
-        val (state,fault) = health
-        return JSONObject().put("state",state).put("fault",fault).put("assistant",selected).toString().toByteArray()
+    private fun response(requested: Boolean): ByteArray {
+        val result=JSONObject()
+        if (sharing()) {
+            val selected = VoiceInteractionService.isActiveService(app,ComponentName(app,app.packageName+".Assistant"))
+            val (state,fault) = health
+            result.put("state",state).put("fault",fault).put("assistant",selected)
+        }
+        runCatching { DebugStory.append(result, requested) }
+        return if (result.length()==0) "online".toByteArray() else result.toString().toByteArray()
     }
 }
