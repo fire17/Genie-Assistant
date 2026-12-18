@@ -2390,10 +2390,10 @@
             {
               "id": "R309",
               "request": "Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.",
-              "progress": 82,
-              "quality": "test",
+              "progress": 91,
+              "quality": "good",
               "priority": 0,
-              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. The hosted UI update proof checks activation offline after restart on a compatible older APK. Confirm the rollout on physical devices and add native desktop distribution."
+              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android 14 run 50359275501 downloaded UI 126 automatically on APK 125 and verified healthy activation offline after restart. The pairing test reopens the demo inbox after a cold start before checking Back. Confirm the rollout on physical devices and add native desktop distribution."
             }
           ]
         },

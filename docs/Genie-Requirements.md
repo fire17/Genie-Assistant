@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 125/312 done · 90% complete · 148/308 good or verified
+**Current work** · 125/312 done · 90% complete · 149/308 good or verified
 
 **Future scope** · 18 requests
 
@@ -712,11 +712,11 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 29/56 done · 92% complete · 34/55 good or verified
+Rank 4 · P0 · 29/56 done · 92% complete · 35/55 good or verified
 
 ### Independent build and delivery
 
-Rank 2 · P0 · 4/8 done · 95% complete · 5/8 good or verified
+Rank 2 · P0 · 4/8 done · 96% complete · 6/8 good or verified
 
 - [ ] **R122 · P1 · #4 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
@@ -732,8 +732,8 @@ Rank 2 · P0 · 4/8 done · 95% complete · 5/8 good or verified
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
 - [ ] **R308 · P0 · #1 · 93% · Needs testing** — Enable automatic Android updates by default. Check every minute while active, check in the background, and minimize installation prompts where Android permits.
   - The initial 122 updater checked active Chat. Automatic updates now default on with an opt-out in Settings, minute checks, unmetered background jobs, signed package validation and an Android 12+ self-install request with confirmation fallback. Offline tests covered cancellation and installer outcomes. Verify upgrades and permission behavior on both phones.
-- [ ] **R309 · P0 · #2 · 82% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
-  - The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. The hosted UI update proof checks activation offline after restart on a compatible older APK. Confirm the rollout on physical devices and add native desktop distribution.
+- [ ] **R309 · P0 · #2 · 91% · Looks good** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
+  - The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android 14 run 50359275501 downloaded UI 126 automatically on APK 125 and verified healthy activation offline after restart. The pairing test reopens the demo inbox after a cold start before checking Back. Confirm the rollout on physical devices and add native desktop distribution.
 
 ### Android digital assistant
 

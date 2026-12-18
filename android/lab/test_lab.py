@@ -10,7 +10,7 @@ from peer import gesture, Lab
 from link import recommendation, voice
 from report import suggestions
 from launcher import PACKAGE, launcher_components, launch_args, white_band
-from linkcheck import assistant_page
+from linkcheck import assistant_page, ensure_demo_inbox
 from unittest.mock import Mock, patch
 
 class ChatLauncher(TestCase):
@@ -40,6 +40,19 @@ class ChatLauncher(TestCase):
             with patch('linkcheck.choose') as tap,patch('linkcheck.view',side_effect=screens[1:]):
                 self.assertEqual(assistant_page(screens[0]),details)
                 self.assertEqual([c.args[1] for c in tap.call_args_list],route+['Genie Assistant'])
+
+    def test_link_return_starts_from_demo_after_a_cold_launch(self):
+        def screen(label):
+            return [{'text':label,'enabled':'true','clickable':'true','bounds':'[10,10][40,40]'}]
+        welcome,inbox=screen('Explore demo'),screen('אפשרויות')
+        with patch('linkcheck.choose') as tap,patch('linkcheck.time.sleep'),patch('linkcheck.view',side_effect=[[],inbox]):
+            self.assertEqual(ensure_demo_inbox(inbox),inbox)
+            tap.assert_not_called()
+            self.assertEqual(ensure_demo_inbox(welcome),inbox)
+            tap.assert_called_once_with(welcome,'Explore demo')
+        with patch('linkcheck.choose'),patch('linkcheck.time.sleep'),patch('linkcheck.view',return_value=welcome):
+            with self.assertRaisesRegex(RuntimeError,'Expected demo inbox'):
+                ensure_demo_inbox(welcome)
 
     def test_waits_for_controls_in_animated_settings(self):
         def row(text,clickable='true'):

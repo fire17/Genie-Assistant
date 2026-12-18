@@ -79,7 +79,21 @@ def back_to(label):
         shell('input','keyevent','KEYCODE_BACK')
         time.sleep(.7)
     raise RuntimeError('Back did not restore '+label)
-def settings():
+def ensure_demo_inbox(nodes):
+    # The demo is intentionally temporary. Android can recreate Chat or activate
+    # a staged UI after the preceding proof. Establish the correct origin before
+    # asserting that Back through Genie Link restores the inbox.
+    if present(nodes,'Explore demo') and not present(nodes,'אפשרויות'):
+        choose(nodes,'Explore demo')
+        for _ in range(6):
+            nodes=view()
+            if present(nodes,'אפשרויות'):break
+            time.sleep(.3)
+    if not present(nodes,'אפשרויות'):
+        raise RuntimeError('Expected demo inbox before the Genie Link return check')
+    return nodes
+
+def settings(*,from_demo=False):
     # Reopen independently of the previous overlay, keyboard, or Home transition.
     shell('input','keyevent','KEYCODE_HOME')
     time.sleep(1)
@@ -87,7 +101,7 @@ def settings():
     shell(*launch_args(unified))
     time.sleep(1.5)
     nodes=view()
-    if unified:return assistant_page(nodes)
+    if unified:return assistant_page(ensure_demo_inbox(nodes) if from_demo else nodes)
     if any(match(n,'Magic line') for n in nodes):return nodes
     if any(match(n,'Settings') and n.get('clickable')=='true' for n in nodes):
         choose(nodes,'Settings')
@@ -109,7 +123,7 @@ async def run():
     version=re.search(r'\bversionCode=(\d+)\b',shell('dumpsys','package','io.akeyo.genie.qa'))
     if not version:raise RuntimeError('Cannot identify the installed QA build')
     automatic=int(version[1])>=115
-    choose(settings(),'Genie Link')
+    choose(settings(from_demo=True),'Genie Link')
     original,nodes=current()
     choose(nodes,'New code')
     code,nodes=current()
