@@ -136,7 +136,7 @@ function openChatInfo(entry=null){
   for(const [icon,title,action] of [['bubble','הודעה',()=>{closeChatInfo();draft.focus({preventScroll:true})}],['shareContact','שיתוף',share],['search','חיפוש',searchChat]]){
    const key=btn(title,'',action);key.prepend(iconEl(icon));shortcuts.append(key)
   }
-  if(person.wa&&!person.group){
+  if(person.wa){
    const voice=btn('שיחה','',()=>{closeChatInfo();window.waChat.dial(person)});voice.prepend(iconEl('waPhone'));shortcuts.append(voice)
   }
   const group=node('div','infoBlock');
@@ -152,6 +152,7 @@ function openChatInfo(entry=null){
   body.append(hero,shortcuts,group);
   if(person.wa&&person.group)window.waChat.groupProfile(person,group,show,profile,body,item);
   if(person.wa){
+   if(typeof window.GenieWhatsApp?.videoApp==='function')group.append(item('snap','שיחת וידאו ב־WhatsApp','פתיחת האפליקציה והתחלת השיחה משם',()=>window.GenieWhatsApp.videoApp(person.group?'':person.jid)));
    group.append(item('photo','מדיה, קבצים וקישורים',null,()=>window.waChat.findLibrary(person,'media',profile)),
     item('star','הודעות שסומנו בכוכב',null,()=>window.waChat.findLibrary(person,'star',profile)))
   }

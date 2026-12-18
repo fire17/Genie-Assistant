@@ -417,12 +417,12 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 			if ownReaction != "" {
 				row["ownReaction"] = ownReaction
 			}
+			if len(reactions) > 2 && kind != "unavailable" {
+				row["reactions"] = json.RawMessage(reactions)
+			}
 		}
 		if edited && kind != "deleted" {
 			row["edited"] = true
-		}
-		if len(reactions) > 2 && kind != "deleted" {
-			row["reactions"] = json.RawMessage(reactions)
 		}
 		out = append(out, row)
 	}

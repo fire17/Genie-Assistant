@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 115/236 done · 90% complete · 122/231 good or verified
+**Current work** · 115/239 done · 89% complete · 122/235 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 20/75 done · 85% complete · 17/73 good or verified
+Rank 10 · P0 · 20/78 done · 84% complete · 17/77 good or verified
 
 ### Navigation and lists
 
@@ -147,120 +147,126 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/56 done · 84% complete · 6/54 good or verified
+Rank 1 · P0 · 6/59 done · 82% complete · 6/58 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
-- [x] **R174 · P1 · #50 · 100% · Verified** — Keep a single Continue with WhatsApp button on the welcome screen. Provide both linking methods through More on Android.
+- [x] **R174 · P1 · #53 · 100% · Verified** — Keep a single Continue with WhatsApp button on the welcome screen. Provide both linking methods through More on Android.
   - The main Android action now discloses code copying and starts phone linking. QR remains available in More. The packaged test exercises both choices.
 - [ ] **R175 · P0 · #2 · 87% · Needs testing** — Read actual individual chats, groups, older messages and live updates in the Genie Chat inbox.
   - A linked Android session reached the real inbox with synced individual and group chats. Verify history coverage and group names on more accounts.
-- [ ] **R176 · P1 · #14 · 82% · Needs testing** — Read media and send messages from Genie’s existing thread UI.
+- [ ] **R176 · P1 · #15 · 82% · Needs testing** — Read media and send messages from Genie’s existing thread UI.
   - Shared previews and explicit media actions are tested with controlled fixtures. Large files above 8 MiB still need support. Confirm real delivery and playback on a linked phone.
 - [ ] **R177 · P0 · #3 · 65% · Needs testing** — Make WhatsApp voice calls directly in Genie Chat.
   - Foreground one-to-one audio with a native microphone and speaker bridge, mute and end. Offline audio frame and UI tests pass. Call negotiation and remote audio require a real contact test.
-- [ ] **R178 · P1 · #15 · 84% · Needs testing** — Use the same WhatsApp engine, conversations and interaction design across platforms.
+- [ ] **R178 · P1 · #16 · 84% · Needs testing** — Use the same WhatsApp engine, conversations and interaction design across platforms.
   - Android, Apple Silicon, Windows and Linux builds passed. The desktop archives contain the shared chat page. The Mac local host opened in an isolated browser. Android APK 33 was delivered. The public site is preview-only and the iOS host is pending.
 - [ ] **R179 · P0 · #4 · 80% · Needs testing** — Keep WhatsApp account material on the linked device and separate from the public preview, demo data and automatic assistant actions.
   - Private database outside Android backups, view-once content omitted, unlink removes files. Test account revocation and reconnect on a phone. Chat history is separate from demo sessions.
-- [ ] **R180 · P1 · #16 · 88% · Needs testing** — Use the Genie Calls tab for WhatsApp contacts and calls placed through Genie, keeping demo calls separate.
+- [ ] **R180 · P1 · #17 · 88% · Needs testing** — Use the Genie Calls tab for WhatsApp contacts and calls placed through Genie, keeping demo calls separate.
   - The linked Calls tab now uses the account’s contacts and private local outgoing history. Synthetic recent calls and group exclusion passed. Check actual call durations after linking.
-- [ ] **R181 · P1 · #17 · 86% · Needs testing** — Run the shared chat experience on a computer without sharing the account with the public website.
+- [ ] **R181 · P1 · #18 · 86% · Needs testing** — Run the shared chat experience on a computer without sharing the account with the public website.
   - Loopback access checks and isolated macOS launch passed. A synthetic ten-second ring now keeps the local audio connection alive with silence. Capture reaches the local socket only after connection and is silent while muted. A real desktop test call is still needed.
-- [x] **R182 · P1 · #51 · 100% · Verified** — Show progress during linking and let Cancel stop the attempt. Back always exits to welcome.
+- [x] **R182 · P1 · #54 · 100% · Verified** — Show progress during linking and let Cancel stop the attempt. Back always exits to welcome.
   - Cancel once went to number entry, then to welcome. The selected Android destination now applies to every in-progress link. Tests exercised delayed callbacks, failure, scan, approval and Back.
-- [ ] **R183 · P1 · #18 · 92% · Needs testing** — Listen for WhatsApp approval events and open the inbox after confirmation, without depending on push notifications.
+- [ ] **R183 · P1 · #19 · 92% · Needs testing** — Listen for WhatsApp approval events and open the inbox after confirmation, without depending on push notifications.
   - Link notifications may never arrive. The native QR flow listens to linked-device events while WhatsApp is on top. Approval and cancellation passed with synthetic events. Verify the actual handoff on a phone.
-- [x] **R184 · P1 · #52 · 100% · Verified** — Keep the Genie Chat label fixed across onboarding screens.
+- [x] **R184 · P1 · #55 · 100% · Verified** — Keep the Genie Chat label fixed across onboarding screens.
   - The header is outside the animated content. Browser tests checked the same node, bounds and absence of header animation throughout setup, including keyboard changes.
 - [ ] **R185 · P0 · #5 · 94% · Needs testing** — Open the Android QR approval link after preparing the phone code. Keep a separate QR-only option in More and a scannable QR on desktop.
   - The combined flow holds the QR until the code is ready. The standalone QR and a user-selected fallback after code failure still work independently.
 - [ ] **R186 · P0 · #6 · 88% · Needs testing** — Return immediately to Genie Chat after the user approves in WhatsApp.
   - The Android watcher requests the existing chat task on confirmed approval. If foreground switching is blocked, returning manually resumes the same link. Simulated app pause and return passed. A real device handoff remains to test.
-- [x] **R187 · P1 · #53 · 100% · Verified** — Turn the spinner into a check in place on success, then show the inbox.
+- [x] **R187 · P1 · #56 · 100% · Verified** — Turn the spinner into a check in place on success, then show the inbox.
   - The packaged page showed a check only after confirmation. Tests compared ring bounds during setup, approval and the check, and verified inbox entry after resuming.
 - [ ] **R188 · P1 · #11 · 80% · Needs a fix** — Identify the new linked device as Genie Chat instead of an unnamed device in WhatsApp.
   - Android is confirmed on the QR approval sheet. Its QR field is a device type. Genie supplies Genie Chat during registration. WhatsApp offers renaming from Linked devices after approval. The separate code protocol also requires a browser display label.
 - [ ] **R192 · P0 · #7 · 90% · Needs testing** — Copy and verify the phone code in the foreground immediately before opening WhatsApp. Keep manual copy available.
   - Genie checks its own sensitive clip while focused. A blocked copy keeps Genie open for retry. Physical paste still needs testing on the phone.
-- [ ] **R193 · P1 · #19 · 92% · Needs testing** — Automatically hand off to WhatsApp. Allow explicit reopen and show success after approval.
+- [ ] **R193 · P1 · #20 · 92% · Needs testing** — Automatically hand off to WhatsApp. Allow explicit reopen and show success after approval.
   - The combined Android handoff verifies the code before launching the QR intent. The same session can be reopened. The check waits for approval.
-- [ ] **R194 · P3 · #56 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
+- [ ] **R194 · P3 · #59 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
   - The current handoff opens WhatsApp and prepares the clipboard. WhatsApp controls the choice of linking method, pasting and approval. No supported direct input handoff was found in the integration.
-- [x] **R195 · P1 · #54 · 100% · Verified** — Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.
+- [x] **R195 · P1 · #57 · 100% · Verified** — Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.
   - Packaged tests exercised both choices on More and number entry. The default restores an editable number. Changing the preference keeps edits intact and persists across reload. Late SIM callbacks cannot overwrite edits. Desktop keeps welcome.
 - [ ] **R196 · P0 · #8 · 94% · Needs testing** — Keep the loading screen until the phone code arrives, then copy it as the WhatsApp QR flow opens. Allow pasting at the scanner without returning to Genie.
   - Replaces build 42’s early QR launch. The shared engine requests one code, returns it with the current QR under one lock, and keeps QR refreshes internal. Race tests passed. Live approval still needs phone verification.
 - [ ] **R197 · P0 · #9 · 90% · Needs testing** — A failed WhatsApp code request must not discard the QR or misdiagnose a connection problem. Provide specific, private failure feedback.
   - The earlier browser identity pair is restored for phone-code requests. Separate errors cover timeouts, rate limits and rejections. Synthetic failures preserve an active QR. The cause of the prior live rejection is unknown.
-- [x] **R202 · P1 · #55 · 100% · Verified** — Grow unread badges to fit every digit without shrinking the number or clipping the edge.
+- [x] **R202 · P1 · #58 · 100% · Verified** — Grow unread badges to fit every digit without shrinking the number or clipping the edge.
   - Packaged chat rendered 152 and 10926 with padding beside long previews. Emoji fallback initials retain the full first grapheme.
-- [ ] **R203 · P1 · #20 · 96% · Needs testing** — Show WhatsApp profile photos in Genie Chat wherever the linked account can see them.
+- [ ] **R203 · P1 · #21 · 96% · Needs testing** — Show WhatsApp profile photos in Genie Chat wherever the linked account can see them.
   - The saved inbox renders during reconnect. Visible portraits wait for the online state and restore initials if a picture becomes private. Packaged reconnect and 75-chat tests passed. Verify profile access on a linked account.
-- [ ] **R204 · P1 · #21 · 84% · Needs testing** — Explain and reduce unsupported message placeholders in previews and conversations.
+- [ ] **R204 · P1 · #22 · 84% · Needs testing** — Explain and reduce unsupported message placeholders in previews and conversations.
   - Reopened after linked history still contained unavailable records. More content types have specific labels. Missing historical data is distinguished from unknown formats. Restoration requests are explicit and depend on the original phone.
 - [ ] **R205 · P0 · #10 · 84% · Needs testing** — Show photo and video previews directly in the conversation, with a recognizable video player.
   - Reopened after the embedded-only path failed on a linked phone. Test fixtures cover separate thumbnails, image fallback, expired links and repair after history sync. Android frame extraction still needs a live-device check.
-- [ ] **R206 · P1 · #22 · 94% · Needs testing** — Eliminate flashes, overlapping ink and empty frames when entering, leaving and reopening a conversation.
+- [ ] **R206 · P1 · #23 · 94% · Needs testing** — Eliminate flashes, overlapping ink and empty frames when entering, leaving and reopening a conversation.
   - One slide moves both surfaces. Native frames release at navigation and resume after settling. Synthetic reversal, LTR and RTL pass. Recheck on hardware during live sync.
-- [ ] **R207 · P1 · #23 · 87% · Needs testing** — Restore missing media or messages on demand from the primary phone when available.
+- [ ] **R207 · P1 · #24 · 87% · Needs testing** — Restore missing media or messages on demand from the primary phone when available.
   - The action requests one eligible item. No automatic relinking or recovery of disappearing and view-once media. Verify the response on a real account.
-- [ ] **R208 · P1 · #24 · 96% · Needs testing** — Long press messages, photos and videos without accidental taps or scroll activation.
+- [ ] **R208 · P1 · #25 · 96% · Needs testing** — Long press messages, photos and videos without accidental taps or scroll activation.
   - Native callback and simulated touch holds passed RTL and LTR. Test on physical Android.
-- [ ] **R209 · P1 · #25 · 80% · Needs testing** — Reply with a quote, copy, react, star, forward, edit, inspect and delete from the selected message.
+- [ ] **R209 · P1 · #26 · 80% · Needs testing** — Reply with a quote, copy, react, star, forward, edit, inspect and delete from the selected message.
   - Mocked recipient and message controls passed. Forward currently handles text only. Edits and remote deletion require ownership. Verify WhatsApp sync and older groups with missing sender IDs.
-- [ ] **R210 · P1 · #26 · 86% · Needs testing** — Long press conversations to pin, mute, favorite, archive and mark read or unread.
+- [ ] **R210 · P1 · #27 · 86% · Needs testing** — Long press conversations to pin, mute, favorite, archive and mark read or unread.
   - Native and browser selection tests passed. Verify pin and mute on a linked phone. Favorites, archive and read flags use the local Genie store.
-- [ ] **R211 · P1 · #27 · 95% · Needs testing** — Provide a WhatsApp-style emoji panel in every conversation with search, categories, recents, favorites, skin tones and reactions.
+- [ ] **R211 · P1 · #28 · 95% · Needs testing** — Provide a WhatsApp-style emoji panel in every conversation with search, categories, recents, favorites, skin tones and reactions.
   - Both directions and mixed-tone sequences passed in the packaged picker. Confirm search keyboard and touch ergonomics on Android.
 - [ ] **R212 · P1 · #12 · 75% · Needs a fix** — Match the WhatsApp emoji catalogue and artwork in chat, reactions and the picker.
   - All 3,963 bundled Unicode sequences shape to color glyphs. Licensed Noto artwork differs from WhatsApp designs. Exact WhatsApp coverage has not been compared.
 - [ ] **R213 · P1 · #13 · 69% · Needs a fix** — Track remaining WhatsApp feature parity across the shared clients.
   - Linked voice notes, attachments, status details, selection, search, chat settings, one-to-one audio and group administration are implemented. Video, group and background calling, all attachment formats and sizes, exact emoji artwork and live interoperability remain open.
-- [ ] **R214 · P1 · #28 · 90% · Needs testing** — Swipe on a message to reply without sending, in both layout directions.
+- [ ] **R214 · P1 · #29 · 90% · Needs testing** — Swipe on a message to reply without sending, in both layout directions.
   - A horizontal swipe fills the quote preview. Vertical drags and long presses keep separate gestures. Confirm tactile behavior on a physical phone.
-- [ ] **R215 · P1 · #29 · 95% · Needs testing** — Check a chat or message on long press and immediately select more using a top action bar.
+- [ ] **R215 · P1 · #30 · 95% · Needs testing** — Check a chat or message on long press and immediately select more using a top action bar.
   - Immediate check and header controls in both lists, including Back. Tests cover selection during a reaction sync, ordered forwarding, Android native and touch holds. Pending physical interaction review.
-- [ ] **R216 · P1 · #30 · 93% · Needs testing** — Send images, video and documents with preview, progress, recovery and duplicate protection.
+- [ ] **R216 · P1 · #31 · 93% · Needs testing** — Send images, video and documents with preview, progress, recovery and duplicate protection.
   - Staged file uploads now use a private spool without an app byte cap. Tests cover large files, cancellation, recipient checks and uncertain sends. Photo normalization and provider constraints still apply. Verify on device.
-- [ ] **R217 · P1 · #31 · 93% · Needs testing** — Send and play voice notes of any size or duration, without app-imposed limits.
+- [ ] **R217 · P1 · #32 · 93% · Needs testing** — Send and play voice notes of any size or duration, without app-imposed limits.
   - Recording, staged send and incoming audio have no Genie size or duration cap. Synthetic tests include a 2,500-second WebM over 10 MB, UI timing beyond one hour, and playback and seeking on a 9 MiB recording. Incoming files are verified before playback and require free local storage. Pending live device validation.
-- [ ] **R218 · P1 · #32 · 92% · Needs testing** — Show delivery, reading and playback receipts with times.
+- [ ] **R218 · P1 · #33 · 92% · Needs testing** — Show delivery, reading and playback receipts with times.
   - List, conversation and message details use actual available receipt times. Per-member details show available participants. Sending an individual read receipt requires explicit confirmation and respects account settings. Pending live validation.
-- [ ] **R219 · P1 · #33 · 77% · Needs testing** — Offer opt-in background notifications that respect muted chats and privacy.
+- [ ] **R219 · P1 · #34 · 77% · Needs testing** — Offer opt-in background notifications that respect muted chats and privacy.
   - An optional Android messaging foreground service polls the linked engine. Notification taps use opaque one-time destinations. Message names and text stay private. Needs on-device background validation under battery restrictions.
-- [ ] **R220 · P1 · #34 · 91% · Needs testing** — Search across chat history by text, date, sender and message type, and jump to the original.
+- [ ] **R220 · P1 · #35 · 91% · Needs testing** — Search across chat history by text, date, sender and message type, and jump to the original.
   - Search synchronized history globally or from a conversation. Jump to an older post, return to latest, preserve drafts and avoid read side effects from searching. Local fixtures cover paging, privacy, filters and navigation.
-- [ ] **R221 · P1 · #35 · 87% · Needs testing** — Browse shared media and starred messages from the chat.
+- [ ] **R221 · P1 · #36 · 87% · Needs testing** — Browse shared media and starred messages from the chat.
   - Profile gallery and starred results use the synchronized local database. Thumbnails load on visibility. Missing original media may need recovery from a phone.
-- [ ] **R222 · P1 · #36 · 86% · Needs testing** — Manage WhatsApp group participants, roles and details.
+- [ ] **R222 · P1 · #37 · 86% · Needs testing** — Manage WhatsApp group participants, roles and details.
   - Member search, add, remove, promote, demote, title, description and two permissions. Confirmation required. Group creation has its own flow. Private invites and physical-device validation remain.
-- [ ] **R223 · P1 · #37 · 72% · Needs testing** — Receive, answer, decline and end incoming voice calls.
+- [ ] **R223 · P1 · #38 · 72% · Needs testing** — Receive, answer, decline and end incoming voice calls.
   - Incoming one-to-one audio uses a unique offer, confirmation and microphone permission on answer. Android and desktop fixtures cover decline, stale answers, mute, end and history. Real duplex and background behavior need verification. Active Android calls still end on pause.
-- [ ] **R224 · P1 · #38 · 78% · Needs testing** — Synchronize chat state between linked devices.
+- [ ] **R224 · P1 · #39 · 78% · Needs testing** — Synchronize chat state between linked devices.
   - Pin, star, mute and archive changes use app state. Tests cover stale replay, timed mute expiry and history ordering. Local read toggles remain private by default. Favorites remain local.
-- [ ] **R225 · P1 · #39 · 89% · Needs testing** — Handle temporary network errors and offer undo for local removal.
+- [ ] **R225 · P1 · #40 · 89% · Needs testing** — Handle temporary network errors and offer undo for local removal.
   - Stale reads are discarded after edits. Local undo restores single and bulk selections with the latest locally synced records, supports partial retry and respects revocation. A send with an uncertain result is never retried automatically.
-- [ ] **R226 · P1 · #40 · 89% · Needs testing** — Preview and save linked documents on Android and desktop.
+- [ ] **R226 · P1 · #41 · 89% · Needs testing** — Preview and save linked documents on Android and desktop.
   - Save supported files without a Genie size cap, with progress and cancellation. Only small plain-text and CSV files preview inline. Synthetic large downloads and picker tests pass. Device verification and more formats remain.
-- [ ] **R227 · P1 · #41 · 87% · Needs testing** — Create a linked group from the inbox and review the name and exact participants before submitting.
+- [ ] **R227 · P1 · #42 · 87% · Needs testing** — Create a linked group from the inbox and review the name and exact participants before submitting.
   - Search existing direct conversations. The host displays the participant list before submission and reports partial additions without inviting anyone automatically. Large groups use paginated review. The linked library requires new names up to 25 characters. Verify against a real account.
-- [ ] **R228 · P1 · #42 · 86% · Needs testing** — Open a linked conversation with a saved contact, a new WhatsApp number or yourself.
+- [ ] **R228 · P1 · #43 · 86% · Needs testing** — Open a linked conversation with a saved contact, a new WhatsApp number or yourself.
   - The new-chat screen includes synced contacts and self. New numbers require an explicit tap before lookup. Simulated and offline tests check isolation, cancellation and no automatic send. Real account lookup needs verification.
-- [ ] **R229 · P1 · #43 · 89% · Needs testing** — React from the selection header and remove an existing reaction.
+- [ ] **R229 · P1 · #44 · 89% · Needs testing** — React from the selection header and remove an existing reaction.
   - The smile button opens reactions within the toolbar and respects the selected skin tone. Canonical emoji are matched even for variant input. No floating menu on hold.
-- [ ] **R230 · P1 · #44 · 80% · Needs testing** — Keep an unsent draft with the correct linked thread when searching and changing chats.
+- [ ] **R230 · P1 · #45 · 80% · Needs testing** — Keep an unsent draft with the correct linked thread when searching and changing chats.
   - Drafts are held in memory for this link, including when a chat falls out of filtered results. No cross-thread reuse. Persistence after restart remains open.
-- [ ] **R231 · P1 · #45 · 74% · Needs testing** — Make group audio calls from a linked group.
+- [ ] **R231 · P1 · #46 · 74% · Needs testing** — Make group audio calls from a linked group.
   - Select the specific members in the linked group and review in the host. The pinned library supports 2 to 31 remote participants. Synthetic tests cover confirmation, membership change, cancellation and call controls. Live group interoperability needs testing.
-- [ ] **R232 · P1 · #49 · 0% · Unrated** — Offer one-to-one video calling.
-  - Requires tested video negotiation, camera and microphone permissions, local preview and rendering.
-- [ ] **R233 · P1 · #46 · 72% · Needs testing** — Use stickers from chat, favorites and the picker.
+- [ ] **R232 · P1 · #14 · 23% · Needs a fix** — Offer one-to-one video calling.
+  - Explicit Android handoff to installed WhatsApp can target supported phone-number chats. Other cases require choosing the conversation there. In-app camera calls and negotiation are outstanding.
+- [ ] **R233 · P1 · #47 · 72% · Needs testing** — Use stickers from chat, favorites and the picker.
   - The picker surfaces recent synced WebP stickers and local favorites. Reply, draft continuity and explicit host approval are covered. Test live delivery. Sticker packs, Lottie and creating stickers remain.
-- [ ] **R234 · P1 · #47 · 78% · Needs testing** — Continue active calls in the background on Android with clear controls.
+- [ ] **R234 · P1 · #48 · 78% · Needs testing** — Continue active calls in the background on Android with clear controls.
   - The foreground service holds confirmed connected audio while controls are allowed. Revocation and stale controls are guarded by per-call tokens. Verify interruption, screen lock and reconnection on physical hardware.
-- [ ] **R235 · P1 · #48 · 86% · Needs testing** — Open and seek large shared media and show previews wherever possible.
+- [ ] **R235 · P1 · #49 · 86% · Needs testing** — Open and seek large shared media and show previews wherever possible.
   - Verified full-size photos, videos and WebP stickers use a local stream. Tested large synthetic photos and video seek, fallback previews, cancellation and private content. Available storage and supported codecs still apply. Older incomplete media may need the original phone.
+- [ ] **R236 · P1 · #50 · 91% · Needs testing** — Inspect who reacted to a message, filter by emoji and change or remove my own reaction.
+  - The summary opens synced names, times and emoji filters, with approval for changes. Private and deleted content is excluded. Names and history depend on the linked account.
+- [ ] **R237 · P1 · #51 · 10% · Needs testing** — Create, vote on, revise and withdraw votes in WhatsApp polls.
+  - The linked client has poll support. Building shared cards, confirmation and vote history.
+- [ ] **R238 · P1 · #52 · 15% · Needs testing** — Jump from a reply to its original message and return to the same scroll position.
+  - Quote previews are available. Navigation still needs implementation.
 
 ## Floating actions and phone utilities
 

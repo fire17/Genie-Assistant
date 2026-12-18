@@ -335,13 +335,13 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  assert(await p.locator('.waPortrait').evaluateAll(images=>images.every(img=>img.offsetHeight===img.offsetWidth)));
  await p.waitForFunction(()=>document.querySelectorAll('.waPreview .waThumb').length===2);
  assert.equal(await p.locator('.waLength').textContent(),'1:33');
- assert.equal(await p.locator('.waReactions').textContent(),'🤩 3');
+ assert.equal(await p.locator('.waReactions').textContent(),'🤩3');
  assert.equal(await p.locator('.waVisual .caption').textContent(),'Sunset');
  assert(!await p.evaluate(()=>ops.some(o=>o.op==='media')));
  await p.locator('[data-wa-id="film"] button').click();
  await p.locator('#picture video').waitFor();
  await p.locator('#closePicture').click();await p.locator('#picture video').waitFor({state:'detached'});
- await p.locator('[data-wa-id="photo"] button').click();await p.locator('#picture img').waitFor();
+ await p.locator('[data-wa-id="photo"] button.waPreview').click();await p.locator('#picture img').waitFor();
  await p.locator('#closePicture').click();
  assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='avatar'&&o.jid.startsWith('client@')).length),1);
  await p.locator('#draft').fill('טקסט 🎵');await p.locator('#send').click();

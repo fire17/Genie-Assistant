@@ -824,10 +824,10 @@
             {
               "id": "R232",
               "request": "Offer one-to-one video calling.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 23,
+              "quality": "issue",
               "priority": 1,
-              "note": "Requires tested video negotiation, camera and microphone permissions, local preview and rendering."
+              "note": "Explicit Android handoff to installed WhatsApp can target supported phone-number chats. Other cases require choosing the conversation there. In-app camera calls and negotiation are outstanding."
             },
             {
               "id": "R233",
@@ -852,6 +852,30 @@
               "quality": "test",
               "priority": 1,
               "note": "Verified full-size photos, videos and WebP stickers use a local stream. Tested large synthetic photos and video seek, fallback previews, cancellation and private content. Available storage and supported codecs still apply. Older incomplete media may need the original phone."
+            },
+            {
+              "id": "R236",
+              "request": "Inspect who reacted to a message, filter by emoji and change or remove my own reaction.",
+              "progress": 91,
+              "quality": "test",
+              "priority": 1,
+              "note": "The summary opens synced names, times and emoji filters, with approval for changes. Private and deleted content is excluded. Names and history depend on the linked account."
+            },
+            {
+              "id": "R237",
+              "request": "Create, vote on, revise and withdraw votes in WhatsApp polls.",
+              "progress": 10,
+              "quality": "test",
+              "priority": 1,
+              "note": "The linked client has poll support. Building shared cards, confirmation and vote history."
+            },
+            {
+              "id": "R238",
+              "request": "Jump from a reply to its original message and return to the same scroll position.",
+              "progress": 15,
+              "quality": "test",
+              "priority": 1,
+              "note": "Quote previews are available. Navigation still needs implementation."
             }
           ]
         }

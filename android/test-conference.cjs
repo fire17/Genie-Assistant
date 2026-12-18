@@ -11,13 +11,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
-   const team={jid:'team@g.us',group:true,name:'קבוצת הטיול',at:Date.now()},other={jid:'new@example',name:'אמיר',at:Date.now()};
+   const team={jid:'team@g.us',group:true,name:'קבוצת הטיול',at:Date.now()},other={jid:'10000000001@s.whatsapp.net',name:'אמיר',at:Date.now()};
    window.requests=[];window.teamInfo={subject:team.name,topic:'מסלולים ורעיונות לשבת',version:'v1',canAdd:true,admin:true,locked:true,announce:false,members:[
     {name:'אלה',jid:'111@lid',self:false,admin:true,owner:true},
     {name:'נועם',jid:'333@lid',self:true,admin:true,owner:false},
     {name:'אורי',jid:'222@lid',self:false,admin:false,owner:false}
    ]};
-   window.GenieWhatsApp={request(id,raw){
+   window.videoOpens=[];window.GenieWhatsApp={videoApp(id){window.videoOpens.push(id)},request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1,call:window.current};break;
@@ -36,7 +36,20 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   const shot=async name=>{if(process.env.SHOTS){await p.waitForTimeout(250);await p.screenshot({path:path.join(process.env.SHOTS,name+'.png')})}};
   const calls=op=>p.evaluate(op=>requests.filter(r=>r.op===op),op);
-  await p.locator('#chatRows .contact').first().click();
+  await p.locator('#chatRows .contact').filter({hasText:'קבוצת הטיול'}).click();
+  const handoff=async()=>{
+   await p.locator('#who').click();
+   await p.getByText('שיחת וידאו ב־WhatsApp',{exact:true}).click();
+   await p.locator('#chatInfo .infoBack').click();
+  };
+  await handoff();
+  await p.locator('#leaveRoom').click();
+  await p.locator('#chatRows .contact').filter({hasText:'אמיר'}).click();
+  await handoff();
+  assert.deepEqual(await p.evaluate(()=>window.videoOpens),['','10000000001@s.whatsapp.net']);
+  assert.equal((await calls('dialGroup')).length,0);
+  await p.locator('#leaveRoom').click();
+  await p.locator('#chatRows .contact').filter({hasText:'קבוצת הטיול'}).click();
   await p.locator('#waGroupDial').click();
   const members=p.locator('.waConference .ngRow');
   await members.first().waitFor();

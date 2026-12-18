@@ -2481,6 +2481,24 @@ html:has(#library[open]){overflow:hidden}
 #glass .waDocInfo:not(:empty){display:block;font-size:13px;margin-top:6px}
 #glass .waDocText{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;max-height:224px;line-height:1.45;padding:10px;border-radius:15px;background:#0001;font-size:14px;text-align:start;user-select:text}
 #glass .waDocImage{width:100%;height:113px;min-height:0;margin-bottom:6px;pointer-events:none}
+#glass button.waReactions{padding:0;border:0;border-radius:16px;text-align:start;width:fit-content;max-width:100%;background:transparent}
+#glass button.waReactions span{display:inline-flex;align-items:center;gap:4px;line-height:23px;font-size:14px}
+#glass button.waReactions .myReaction{box-shadow:inset 0 0 0 1.5px #9ffbf4;background:#253b5cea}
+#glass button.waReactions bdi,.reactionIcon{font-family:var(--glyphs);font-variant-emoji:emoji;font-weight:400;letter-spacing:0}
+#glass button.waReactions bdi{font-size:17px}
+#glass .reactionFilter{display:flex;align-items:center;gap:5px;overflow:auto;touch-action:pan-x;scrollbar-width:none;padding:3px 2px 9px}
+#glass .selPane .reactionFilter button{display:flex;min-height:37px;flex:none;gap:6px;width:auto;background:#e1faff0f;padding:0 12px;border-radius:19px}
+#glass .selPane .reactionFilter button[aria-pressed=true]{background:#95fff529;color:#adfff5;box-shadow:inset 0 0 0 1px #a4fff160}
+#glass .reactionPerson,.reactionRoster{display:flex}
+#glass .reactionRoster{flex-direction:column;max-height:280px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#glass .reactionPerson{gap:12px;align-items:center;min-height:55px;flex:none;line-height:1.4;padding:8px 12px}
+#glass .reactionPerson>div{flex:1;min-width:0;font-size:16px}
+#glass .reactionPerson>div>*{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#glass .reactionPerson small{color:#a4fff7;font-size:13px}
+#glass .reactionPerson .reactionAt{font-size:12px;color:#cbdaef}
+#glass .reactionFilter .reactionIcon{font-size:19px}
+#glass .reactionPerson .reactionIcon{font-size:24px}
+#glass .reactionRoster button.reactionPerson{background:#c9fbff0d}
 #glass .contact,#glass .post .bubble{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #glass .held{background-color:#a9edff23}
 #glass .selPinMark{display:grid;place-items:center;color:#abfdf2}
@@ -4630,8 +4648,22 @@ function addPost(post,target=stream,replacing=false){
  if(post.wa||post.reactions?.length||post.edited){
   if(post.edited)stamp.prepend(node('small','','נערכה'));
   if(post.reactions?.length){
-   const reactions=node('div','waReactions');
-   for(const r of post.reactions)reactions.append(node('span','',r.emoji+(r.count>1?' '+r.count:'')));
+   const reactions=btn('','waReactions',e=>{
+    e.stopPropagation();window.chatSelection.reactionDetails(bubble)
+   });
+   reactions.setAttribute('aria-label',stage.dir==='ltr'?'See reactions':'הצגת תגובות');
+   reactions.setAttribute('aria-haspopup','dialog');
+   const grouped=new Map();
+   for(const r of post.reactions){
+    const emoji=window.genieEmoji.canonical(r.emoji)||r.emoji;
+    grouped.set(emoji,(grouped.get(emoji)||0)+r.count)
+   }
+   for(const [emoji,count] of grouped){
+    const item=node('span',emoji===(window.genieEmoji.canonical(post.ownReaction)||post.ownReaction)?'myReaction':'');
+    item.append(node('bdi','',emoji));
+    if(count>1)item.append(String(count));
+    reactions.append(item)
+   }
    bubble.append(reactions)
   }
   if(post.wa){row.append(bubble);target.append(row);return row}
@@ -7087,6 +7119,68 @@ window.chatSelection=(()=>{
   };
   field.oninput()
  }
+ // A tap on a reaction badge opens a read-only breakdown. Changing or
+// removing a reaction uses exactly the same approval flow as the toolbar.
+async function reactionDetails(bubble){
+ const s=find(bubble);
+ if(!s?.post||!valid(s)||protectedPost(s.post)||!bar.hidden)return;
+ const p=s.post;
+ const l=(he,en)=>stage.dir==='ltr'?en:he;
+ selected=s;
+ const {list}=frame(s,l('תגובות','Reactions'),s.chat.name);
+ const loading=node('div','selText',l('טוען…','Loading…'));list.append(loading);
+ const rows=[];
+ if(s.chat.wa){
+  const res=await window.waChat.action(s.chat,'reactionPeople',{id:p.id});
+  if(!list.isConnected||selected!==s)return;
+  if(!valid(s)||res.error||!Array.isArray(res.people)){
+   loading.textContent=l('התגובות אינן זמינות כעת','Reactions are unavailable');return
+  }
+  for(const person of res.people)rows.push(person)
+ }else if(p.ownReaction)rows.push({mine:true,emoji:p.ownReaction});
+ loading.remove();
+ const tabs=node('div','reactionFilter'),roster=node('div','reactionRoster');
+ tabs.setAttribute('role','group');tabs.setAttribute('aria-label',l('סינון לפי תגובה','Filter by reaction'));
+ const grouped=new Map();
+ for(const person of rows){
+  const label=window.genieEmoji.canonical(person.emoji)||person.emoji;
+  person.glyph=label;grouped.set(label,(grouped.get(label)||0)+1)
+ }
+ const format=new Intl.DateTimeFormat(stage.dir==='ltr'?'en':'he-IL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ function show(glyph){
+  for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.choice===glyph);
+  const batch=document.createDocumentFragment();
+  for(const person of rows){
+   if(glyph&&person.glyph!==glyph)continue;
+   const mine=person.mine,desc=node('div');
+   const label=mine?l('אני','You'):person.label||(s.chat.group?l('חבר/ת קבוצה','Group member'):s.chat.name);
+   desc.append(node('bdi','',label));
+   const canRemove=mine&&person.emoji===p.ownReaction&&p.hasPeer!==false;
+   if(canRemove)desc.append(node('small','',l('לחיצה להסרת התגובה','Tap to remove')));
+   const row=canRemove?btn('','reactionPerson',()=>{
+    if(valid(s)&&s.post.ownReaction===person.emoji)reaction(s,person.emoji);
+    else{close();notice(l('התגובה השתנתה','This reaction changed'))}
+   }):node('div','reactionPerson');
+   if(canRemove)row.dataset.act='removeReaction';
+   row.append(node('bdi','reactionIcon',person.glyph),desc);
+   if(person.at)row.append(node('bdi','reactionAt',format.format(person.at)));
+   batch.append(row)
+  }
+  roster.replaceChildren(batch);roster.scrollTop=0
+ }
+ function tab(glyph,count){
+  const key=btn('','',()=>show(glyph));key.dataset.choice=glyph;
+  key.append(node('bdi',glyph?'reactionIcon':'',glyph||l('הכול','All')),node('small','',String(count)));
+  tabs.append(key)
+ }
+ if(rows.length){tab('',rows.length);for(const [g,n] of grouped)tab(g,n);list.append(tabs,roster);show('')}
+ else list.append(node('div','selText',l('אין תגובות כרגע','No reactions yet')));
+ if(p.hasPeer!==false)list.append(action('changeReaction',p.ownReaction?l('החלפת תגובה','Change reaction'):l('הוספת תגובה','Add reaction'),'smile',()=>{
+  close();window.genieEmoji.open(e=>reaction(s,e))
+ }));
+ list.querySelector('button')?.focus({preventScroll:true})
+}
+
  function info(s){
   const p=s.post;
   const {list}=frame(s,'פרטי הודעה',s.chat.name,true);
@@ -7414,7 +7508,7 @@ window.chatSelection=(()=>{
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPress()});
- return {close(){close();roomGeneration++;clearUndo()},back,swipe}
+ return {close(){close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 
 
@@ -8113,7 +8207,7 @@ function openChatInfo(entry=null){
   for(const [icon,title,action] of [['bubble','הודעה',()=>{closeChatInfo();draft.focus({preventScroll:true})}],['shareContact','שיתוף',share],['search','חיפוש',searchChat]]){
    const key=btn(title,'',action);key.prepend(iconEl(icon));shortcuts.append(key)
   }
-  if(person.wa&&!person.group){
+  if(person.wa){
    const voice=btn('שיחה','',()=>{closeChatInfo();window.waChat.dial(person)});voice.prepend(iconEl('waPhone'));shortcuts.append(voice)
   }
   const group=node('div','infoBlock');
@@ -8129,6 +8223,7 @@ function openChatInfo(entry=null){
   body.append(hero,shortcuts,group);
   if(person.wa&&person.group)window.waChat.groupProfile(person,group,show,profile,body,item);
   if(person.wa){
+   if(typeof window.GenieWhatsApp?.videoApp==='function')group.append(item('snap','שיחת וידאו ב־WhatsApp','פתיחת האפליקציה והתחלת השיחה משם',()=>window.GenieWhatsApp.videoApp(person.group?'':person.jid)));
    group.append(item('photo','מדיה, קבצים וקישורים',null,()=>window.waChat.findLibrary(person,'media',profile)),
     item('star','הודעות שסומנו בכוכב',null,()=>window.waChat.findLibrary(person,'star',profile)))
   }
@@ -15212,9 +15307,9 @@ function openGroupCreator(){
  if(preview&&!host||host?.desktop)queueMicrotask(start);
  return {start,back,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
-   if(!live||!t?.wa||!['receiptPeople','sendReadReceipt','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});
-   if(op==='receiptPeople'||op==='sendReadReceipt'||op==='uploadPart'||op==='uploadCancel')return r;
+   if(op==='reactionPeople'||op==='receiptPeople'||op==='sendReadReceipt'||op==='uploadPart'||op==='uploadCancel')return r;
    if(!r.error&&op==='hide'){
     t.hiddenHere??=new Set();
     if(params.flag)t.hiddenHere.add(params.id);else t.hiddenHere.delete(params.id)

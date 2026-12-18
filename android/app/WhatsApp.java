@@ -52,7 +52,7 @@ final class WhatsApp {
     private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "openAudio","openVisual","pollAudio","closeAudio","receiptPeople","sendReadReceipt","stickers","favoriteSticker","sendSticker","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","sendSticker","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::noteBytes,this::reply,()->visible&&!destroyed);
@@ -313,6 +313,44 @@ final class WhatsApp {
                 if(qr&&qrOnly)launchWhatsApp(id,ticket,target,false);
                 else copyLinkCode(id,ticket,pendingCode,target,onlyCopy,24);
             });
+        });
+    }
+    // A local, package-pinned Android conversation intent only. No URL
+    // fallback, contacts lookup, message body, call action or account data.
+    @JavascriptInterface public void videoApp(String jid){
+        host.runOnUiThread(()->{
+            if(destroyed||!visible||prompting||dialing||ChatCallService.owns(connected))return;
+            String phone=jid!=null&&jid.matches("[1-9][0-9]{6,14}@s[.]whatsapp[.]net")?"+"+jid.substring(0,jid.indexOf('@')):"";
+            ArrayList<Intent> apps=new ArrayList<>();
+            ArrayList<String> labels=new ArrayList<>();
+            PackageManager manager=host.getPackageManager();
+            for(String pkg:PACKAGES){
+                Intent app=null;
+                if(!phone.isEmpty()){
+                    Intent target=new Intent(Intent.ACTION_SENDTO,Uri.fromParts("smsto",phone,null)).setPackage(pkg);
+                    android.content.ComponentName receiver=target.resolveActivity(manager);
+                    if(receiver!=null&&pkg.equals(receiver.getPackageName()))app=target.setComponent(receiver);
+                }
+                boolean direct=app!=null;
+                if(!direct)app=manager.getLaunchIntentForPackage(pkg);
+                if(app==null||app.getComponent()==null||!pkg.equals(app.getComponent().getPackageName()))continue;
+                apps.add(app);
+                String name=pkg.equals("com.whatsapp")?"WhatsApp":"WhatsApp Business";
+                labels.add(name+(direct?" · "+phone:" · choose chat in app"));
+            }
+            if(apps.isEmpty()){
+                android.widget.Toast.makeText(host,"WhatsApp is not installed",android.widget.Toast.LENGTH_SHORT).show();return;
+            }
+            prompting=true;
+            new AlertDialog.Builder(host).setTitle("Open WhatsApp, then tap Video call in the chat")
+                .setItems(labels.toArray(new String[0]),(dialog,index)->{
+                    if(!visible||destroyed||dialing||ChatCallService.owns(connected))return;
+                    try{host.startActivity(apps.get(index));}
+                    catch(RuntimeException unavailable){
+                        android.widget.Toast.makeText(host,"Unable to open WhatsApp",android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                }).setOnDismissListener(d->prompting=false)
+                .setNegativeButton(android.R.string.cancel,null).show();
         });
     }
     private void launchWhatsApp(int id,int ticket,Uri target,boolean copied){

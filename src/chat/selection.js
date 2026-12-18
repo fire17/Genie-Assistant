@@ -160,6 +160,7 @@ window.chatSelection=(()=>{
   };
   field.oninput()
  }
+ REACTION_ROSTER
  function info(s){
   const p=s.post;
   const {list}=frame(s,'פרטי הודעה',s.chat.name,true);
@@ -487,6 +488,6 @@ window.chatSelection=(()=>{
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPress()});
- return {close(){close();roomGeneration++;clearUndo()},back,swipe}
+ return {close(){close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 

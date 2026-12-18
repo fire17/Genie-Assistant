@@ -374,8 +374,22 @@ function addPost(post,target=stream,replacing=false){
  if(post.wa||post.reactions?.length||post.edited){
   if(post.edited)stamp.prepend(node('small','','נערכה'));
   if(post.reactions?.length){
-   const reactions=node('div','waReactions');
-   for(const r of post.reactions)reactions.append(node('span','',r.emoji+(r.count>1?' '+r.count:'')));
+   const reactions=btn('','waReactions',e=>{
+    e.stopPropagation();window.chatSelection.reactionDetails(bubble)
+   });
+   reactions.setAttribute('aria-label',stage.dir==='ltr'?'See reactions':'הצגת תגובות');
+   reactions.setAttribute('aria-haspopup','dialog');
+   const grouped=new Map();
+   for(const r of post.reactions){
+    const emoji=window.genieEmoji.canonical(r.emoji)||r.emoji;
+    grouped.set(emoji,(grouped.get(emoji)||0)+r.count)
+   }
+   for(const [emoji,count] of grouped){
+    const item=node('span',emoji===(window.genieEmoji.canonical(post.ownReaction)||post.ownReaction)?'myReaction':'');
+    item.append(node('bdi','',emoji));
+    if(count>1)item.append(String(count));
+    reactions.append(item)
+   }
    bubble.append(reactions)
   }
   if(post.wa){row.append(bubble);target.append(row);return row}

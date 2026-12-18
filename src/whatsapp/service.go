@@ -631,6 +631,8 @@ func (e *Engine) action(r request) (object, error) {
 		return s.around(ctx, r)
 	case "thread":
 		return s.thread(r)
+	case "reactionPeople":
+		return s.reactionPeople(ctx, r)
 	case "receiptPeople", "sendReadReceipt":
 		return s.receiptAction(ctx, r, s.client)
 	case "stickers", "favoriteSticker", "sendSticker":
