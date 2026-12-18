@@ -46,22 +46,24 @@ def avatar(file):
     typ="jpeg" if blob.startswith(b"\xff\xd8\xff") else "png" if blob.startswith(b"\x89PNG\r\n\x1a\n") else ""
     if not typ:raise ValueError("photo format")
     return "data:image/"+typ+";base64,"+base64.b64encode(blob).decode()
+class RouteUnavailable(ValueError):
+    """Only fixed, public-safe messages may be shown by the pairing command."""
+
 def adapter(args):
-    tid=os.getenv("CODEX_THREAD_ID","")
-    if args.peer:
-        if not shutil.which("pb") or not (tid or os.getenv("PEERBRIDGE_THREAD_ID")):raise ValueError("peer")
-        if not re.fullmatch("[a-fA-F0-9-]{36}",args.peer):raise ValueError("peer ID")
+    tid=getattr(args,"host_thread",None) or os.getenv("CODEX_THREAD_ID","")
+    if getattr(args,"peer",None):
+        if not shutil.which("pb") or not (tid or os.getenv("PEERBRIDGE_THREAD_ID")):
+            raise RouteUnavailable("PeerBridge needs a registered sender.")
+        if not re.fullmatch("[a-fA-F0-9-]{36}",args.peer):raise RouteUnavailable("Invalid PeerBridge ID.")
         return "peer",args.peer
-    if args.monitor:return "monitor",""
-    server=getattr(args,"codex_server",None)
-    if server:
-        if not (re.fullmatch(r"ws://127\.0\.0\.1:[0-9]{1,5}",server) or
-                (server.startswith("unix:///") and Path(server[7:]).is_socket())):
-            raise ValueError("Local Codex socket required")
-        if not shutil.which("codex") or not re.fullmatch("[0-9a-fA-F-]{36}",tid):
-            raise ValueError("No current thread")
-    if re.fullmatch("[0-9a-fA-F-]{36}",tid) and shutil.which("codex"):return "codex",tid
-    return "monitor",""
+    if getattr(args,"monitor",False):return "monitor",""
+    if not tid and getattr(args,"codex_server",None) is None and (getattr(args,"harness","") or "").lower()!="codex":
+        return "monitor",""
+    if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}",tid):
+        raise RouteUnavailable("No current Codex thread. Use --monitor only with an explicit monitor.")
+    # The RPC client talks to the selected local server directly. No CLI needed.
+    CodexRoute.endpoint(getattr(args,"codex_server",None))
+    return "codex",tid
 def profile(c):
     return {k:c[k] for k in ("name","harness","model","about","avatar","scope","via","user","device","session") if k in c}
 def providers():
@@ -110,21 +112,34 @@ class CodexRoute:
         self.target=peer.cfg["target"]
         self.counter=0
 
+    @staticmethod
+    def endpoint(endpoint):
+        if endpoint is None:
+            home=Path(os.environ.get("CODEX_HOME",Path.home()/".codex"))
+            endpoint="unix://"+str(home/"app-server-control/app-server-control.sock")
+        if endpoint.startswith("unix:///"):
+            import stat
+            path=Path(endpoint[7:])
+            try:
+                info=path.lstat()
+                # Desktop may publish a stable symlink to its current control socket.
+                if stat.S_ISLNK(info.st_mode) and info.st_uid==os.getuid():info=path.stat()
+            except PermissionError:raise RouteUnavailable("Access to the local Codex socket is denied.") from None
+            except OSError:raise RouteUnavailable("The local Codex socket is unavailable.") from None
+            if not stat.S_ISSOCK(info.st_mode) or info.st_uid!=os.getuid():
+                raise RouteUnavailable("Expected a Codex socket owned by this user.")
+        elif not re.fullmatch(r"ws://127\.0\.0\.1:[0-9]{1,5}",endpoint) or not 0<int(endpoint.rsplit(":",1)[1])<=65535:
+            raise RouteUnavailable("Choose a verified local Codex socket or loopback port.")
+        return endpoint
+
     @contextlib.asynccontextmanager
     async def connect(self):
         import websockets
-        endpoint=self.peer.cfg.get("server")
-        if not endpoint:
-            home=Path(os.environ.get("CODEX_HOME",Path.home()/".codex"))
-            endpoint="unix://"+str(home/"app-server-control/app-server-control.sock")
+        endpoint=self.endpoint(self.peer.cfg.get("server"))
         limits=dict(open_timeout=4,close_timeout=1,max_size=16*1024*1024)
         if endpoint.startswith("unix:///"):
-            path=Path(endpoint[7:])
-            if not path.is_socket() or path.stat().st_uid!=os.getuid():raise ConnectionError()
-            conn=websockets.unix_connect(str(path),**limits)
-        elif re.fullmatch(r"ws://127\.0\.0\.1:[0-9]{1,5}",endpoint):
-            conn=websockets.connect(endpoint,**limits)
-        else:raise ValueError("Local server required")
+            conn=websockets.unix_connect(endpoint[7:],**limits)
+        else:conn=websockets.connect(endpoint,**limits)
         async with conn as ws:
             self.ws=ws
             await self.call("initialize",clientInfo=dict(name="genie_chat",version="1"),
@@ -166,11 +181,17 @@ class CodexRoute:
                                                    for x in item.get("content",[])):return True
         return False
 
+    async def thread_state(self):
+        thread=(await self.call("thread/read",includeTurns=False))["thread"]
+        if thread["id"]!=self.target:raise RouteUnavailable("Codex returned a different thread.")
+        state=thread["status"]["type"]
+        if state not in ("active","idle","notLoaded"):
+            raise RouteUnavailable("The Codex thread is unavailable.")
+        return state
+
     async def flush(self):
         p=self.peer
-        thread=(await self.call("thread/read",includeTurns=False))["thread"]
-        if thread["id"]!=self.target:raise ValueError("Wrong thread")
-        state=thread["status"]["type"]
+        state=await self.thread_state()
         jobs=p.db.execute("SELECT messages.id,body,status,attempt FROM routes JOIN messages USING(id) ORDER BY seq LIMIT 128").fetchall()
         waiting={}
         cursor=None
@@ -249,6 +270,39 @@ class CodexRoute:
                 try:await asyncio.wait_for(p.route.wait(),delay);delay=1
                 except TimeoutError:delay=min(delay*2,30)
 
+
+async def doctor_route(args):
+    """Check the exact destination without sending, resuming or listing threads."""
+    from types import SimpleNamespace
+    route="peer" if getattr(args,"peer",None) else "codex"
+    try:
+        route,target=adapter(args)
+        if route=="monitor":
+            return dict(ready=True,route=route,state="manual",reason="A live monitor must handle messages. Idle wake is unverified.")
+        if route=="peer":
+            return dict(ready=False,route=route,state="unverified",reason="PeerBridge requires a separately verified sender and destination.")
+        cfg=dict(target=target,server=getattr(args,"codex_server",None))
+        rpc=CodexRoute(SimpleNamespace(cfg=cfg))
+        async with asyncio.timeout(10),rpc.connect():
+            state=await rpc.thread_state()
+            # Probe only the first page. Never include queue contents in diagnostics.
+            page=await rpc.call("thread/queue/list",limit=1)
+            if not isinstance(page.get("data"),list) or any(
+                not isinstance(row,dict) or "clientUserMessageId" not in row or "id" not in row for row in page["data"]):
+                raise RouteUnavailable("The Codex queue is unavailable.")
+        result=dict(ready=True,route=route,state=state)
+        if state=="notLoaded":
+            result["reason"]="Queue only. The owning session must pick up messages. Idle wake is unverified."
+        return result
+    except RouteUnavailable as exc:reason=str(exc)
+    except PermissionError:reason="Access to the local Codex server is denied."
+    except TimeoutError:reason="The local Codex server timed out."
+    except ImportError:reason="The Codex route requires websockets."
+    except RPCError as exc:
+        reason={"thread/read":"Codex could not read this thread.","thread/queue/list":"The Codex queue is unavailable."}.get(
+            str(exc),"Codex rejected the connection.")
+    except Exception:reason="Could not verify this thread on the local Codex server."
+    return dict(ready=False,route=route,state="unavailable",reason=reason)
 
 # macOS only. Share folder(), load(), HOME and HERE with the foreground worker.
 def _login_file(ref):
@@ -628,7 +682,14 @@ class Peer:
             await self.write(dict(kind="hello",v=1,inbox=c["scope"]=="agent",receipts=c["scope"]=="agent",watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
             reply=await asyncio.wait_for(receive(self.reader.read_exact),20)
             if reply.get("kind")!="welcome":raise ValueError("Not paired")
-            if c.pop("claim",None):store(self.dir/"peer.json",c)
+            if c.pop("claim",None):
+                # A host opting into login recovery can exit before a slow handshake.
+                # Consume that choice once, only after authenticated acceptance.
+                auto=c.pop("hostLogin",False) and c.get("hostConnector") and c["scope"]=="agent"
+                store(self.dir/"peer.json",c)
+                if auto:
+                    with contextlib.suppress(OSError,ValueError,subprocess.SubprocessError):
+                        await asyncio.to_thread(login_service,self.ref,"enable")
             if reply.get("inbox"):self.set_inbox(reply["inbox"])
             self.presence=c['via']=='monitor' and reply.get('presence') is True
             self.receipts=c["scope"]=="agent" and reply.get("receipts") is True
@@ -820,30 +881,121 @@ async def client(ref,op,**kw):
             except asyncio.IncompleteReadError:return None
         return await asyncio.wait_for(receive(reader.readexactly),5)
     finally:writer.close()
+# A detached worker reports only fixed exit codes. Rust errors, endpoint
+# options and the worker's private connection details never cross this boundary.
+STARTUP_ERRORS={
+    71:("loopback-blocked","Local TCP binding is not permitted. Use an authorized runtime with loopback access."),
+    72:("netmon-blocked","Iroh cannot start its network monitor in this runtime. Use an authorized host that supports it."),
+    73:("blocked","Iroh endpoint binding is not permitted in this runtime."),
+    74:("bind-failed","Iroh endpoint binding failed. Check the network with doctor."),
+    75:("worker","The chat worker could not start. Run doctor and check local storage permissions."),
+}
+class StartupError(RuntimeError):
+    def __init__(self,code):
+        self.code=code if code in STARTUP_ERRORS else 75
+        self.reason,message=STARTUP_ERRORS[self.code]
+        super().__init__(self.reason+" - "+message)
+
+def bind_error(exc):
+    if isinstance(exc,TimeoutError):return "timeout"
+    if isinstance(exc,PermissionError):return "blocked"
+    # Some FFI versions include the underlying OS error only in debug_message.
+    # Inspect it locally and expose only the allowlisted category.
+    detail=""
+    for field in ("message","debug_message"):
+        with contextlib.suppress(Exception):detail+=" "+getattr(exc,field)().lower()
+    if any(s in detail for s in ("operation not permitted","permission denied","os error 1)","os error 13)")):
+        return "netmon-blocked" if "netmon" in detail else "blocked"
+    return "bind-failed"
+
+async def doctor_transport():
+    """Probe startup only. No channel, invitation, message or existing key is used."""
+    result=dict(ready=False,iroh="ok",loopback="unavailable",endpoint="not-tested")
+    try:
+        server=await asyncio.wait_for(asyncio.start_server(
+            lambda r,w:w.close(),"127.0.0.1",0),2)
+        try:
+            _,writer=await asyncio.wait_for(asyncio.open_connection(
+                "127.0.0.1",server.sockets[0].getsockname()[1]),2)
+            writer.close()
+            await asyncio.wait_for(writer.wait_closed(),2)
+        finally:
+            server.close()
+            await asyncio.wait_for(server.wait_closed(),2)
+        result["loopback"]="ok"
+    except PermissionError:result["loopback"]="blocked"
+    except TimeoutError:result["loopback"]="timeout"
+    except OSError:pass
+    try:import iroh
+    except ModuleNotFoundError:
+        result["iroh"]="missing";return result
+    except Exception:
+        result["iroh"]="unavailable";return result
+    try:
+        iroh.iroh_ffi.uniffi_set_event_loop(asyncio.get_running_loop())
+        ep=await asyncio.wait_for(iroh.Endpoint.bind(iroh.EndpointOptions(
+            secret_key=secrets.token_bytes(32),preset=iroh.preset_n0(),alpns=[b"genie/chat/resume/1"])),5)
+        await asyncio.wait_for(ep.close(),2)
+        result["endpoint"]="ok"
+    except Exception as exc:result["endpoint"]=bind_error(exc)
+    result["ready"]=result["loopback"]==result["endpoint"]=="ok"
+    return result
+
+async def doctor(args):
+    async def session():
+        try:return await asyncio.wait_for(doctor_route(args),12)
+        except Exception:return dict(ready=False,state="unavailable")
+    transport,route=await asyncio.gather(doctor_transport(),session())
+    return dict(ready=transport["ready"] and route.get("ready") is True,transport=transport,session=route)
+
 async def launch(ref):
     # A new process keeps receiving events after the short bootstrap exits.
     flags={"creationflags":0x00000008|0x00000200} if os.name=="nt" else {"start_new_session":True}
-    proc=subprocess.Popen([sys.executable,str(HERE),"_run",ref],stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,close_fds=True,**flags)
+    try:
+        proc=subprocess.Popen([sys.executable,str(HERE),"_run",ref],stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,close_fds=True,**flags)
+    except OSError:raise StartupError(75) from None
     for _ in range(80):
-        if proc.poll()!=None:raise ValueError("worker")
+        code=proc.poll()
+        if code is not None:raise StartupError(code)
         with contextlib.suppress(OSError,ValueError,asyncio.IncompleteReadError):
             state=await client(ref,"status")
             if state["paired"]:return dict(state,channel=ref)
         await asyncio.sleep(.1)
     return dict(channel=ref,connecting=True)
+
+async def start_pair(cfg, *, on_created=None):
+    """Launch a fresh invitation without exposing the claim to the worker command line."""
+    if not cfg.get("claim"):raise ValueError("invitation")
+    ref=tag()[:12];root=folder(ref);root.mkdir(parents=True,mode=0o700)
+    try:
+        store(root/"peer.json",cfg)
+        if on_created:on_created(ref)
+    except (OSError,ValueError):
+        shutil.rmtree(root,ignore_errors=True)
+        raise
+    try:return await launch(ref)
+    except StartupError:
+        # Only this freshly created, still-unclaimed channel may be removed.
+        # Never erase a completed pairing, a live bootstrap or a resume.
+        with contextlib.suppress(OSError,ValueError):
+            if load(root/"peer.json").get("claim")==cfg["claim"]:shutil.rmtree(root)
+        raise
+
 async def main():
     os.umask(0o077)
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
-    for cmd in ("ack","autostart","pair","resume","profile","status","reply","react","read","watch","stop","forget","_run"):
+    for cmd in ("ack","autostart","doctor","pair","resume","profile","status","reply","react","read","watch","stop","forget","_run"):
         p=sub.add_parser(cmd,help=cmd)
-        if cmd!="pair":p.add_argument("channel")
+        if cmd not in ("pair","doctor"):p.add_argument("channel")
         if cmd in ("pair","profile"):
             for field in ("name","avatar","model","about","device","user","session"):p.add_argument("--"+field,default="")
         if cmd=="pair":
             p.add_argument("--scope",choices=sorted(SCOPE),default="agent")
             p.add_argument("--harness",default="");p.add_argument("--hello",default="")
+        if cmd in ("pair","doctor"):
+            if cmd=="doctor":p.set_defaults(scope="agent")
             group=p.add_mutually_exclusive_group()
             group.add_argument("--monitor",action="store_true");group.add_argument("--peer");group.add_argument("--codex-server")
         if cmd in ("read","react","ack"):p.add_argument("--id",required=True)
@@ -858,13 +1010,17 @@ async def main():
             p.add_argument("--relay",action="store_true")
             p.add_argument("--once",action="store_true",help="Return immediately after one event")
     args=parser.parse_args();op=args.command
+    if op=="doctor":return await doctor(args)
     if op in ("pair","resume"):import iroh
     if op=="pair":
+        if args.scope=="agent" and adapter(args)[0]=="codex":
+            check=await doctor(args)
+            if not check["ready"]:
+                # No private input, persistent state or phone handshake before readiness.
+                return dict(check,paired=False,online=False)
         code=sys.stdin.readline(512).strip().removeprefix("Connect via https://assistant.akeyo.io/agent.txt ")
         cfg=config(args,code)
-        ref=tag()[:12];root=folder(ref);root.mkdir(parents=True,mode=0o700)
-        store(root/"peer.json",cfg)
-        return await launch(ref)
+        return await start_pair(cfg)
     ref=args.channel;root=folder(ref)
     if op=="autostart":return login_service(ref,args.action)
     if op in ("stop","forget"):
@@ -882,7 +1038,15 @@ async def main():
             if login and not login_allowed(ref):return
             if load(root/"peer.json").get("revoked"):return
             import iroh
-            return await Peer(ref).run()
+            peer=Peer(ref)
+            try:return await peer.run()
+            except PermissionError as exc:
+                if exc.filename is None:raise StartupError(71) from None
+                raise
+            except iroh.IrohError as exc:
+                if exc.kind()!=iroh.IrohErrorKind.BIND:raise
+                reason=bind_error(exc)
+                raise StartupError({"netmon-blocked":72,"blocked":73}.get(reason,74)) from None
     if op=="resume":
         if load(root/"peer.json").get("revoked"):raise ValueError()
         with contextlib.suppress(OSError,asyncio.IncompleteReadError):
@@ -905,5 +1069,9 @@ if __name__=="__main__":
         result=asyncio.run(main())
         if result is not None:print(encode(result).decode())
     except KeyboardInterrupt:pass
+    except StartupError as exc:
+        if sys.argv[1:2]==["_run"]:sys.exit(exc.code)
+        sys.exit(str(exc))
+    except RouteUnavailable as exc:sys.exit(str(exc))
     except ModuleNotFoundError:sys.exit("Install the companion dependency with uv run --script, or use the complete checkout for providers.")
     except Exception:sys.exit("Connection unavailable. Check the channel and permissions, then use resume or a new invitation.")

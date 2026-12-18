@@ -10,6 +10,16 @@ The public Pages build is a static preview of the Hebrew-first phone interface. 
 
 [Set up Genie on your phone](android/README.md#set-up-your-phone). Choose Genie under **Default digital assistant app** and keep your existing launcher. Pair with **Settings → Genie Link** to enable direct Realtime voice. Copy or share the code from your phone. Approve the matching fingerprint on the local computer under **More → Genie Link · Android**. The trusted pair reconnects automatically. Tap the line to speak over your launcher. In **Settings → Magic line**, choose **Android assistant** (default) or **Direct overlay**. Both use the same floating widgets.
 
+## Codex connector
+
+In Genie Chat, choose **New conversation → Connect with my agent**. Paste the single invitation line as its own message in the intended Codex thread. Keep the invitation private. If the host already exposes `genie_connect`, the agent can pair without sending the code as a tool argument.
+
+For one-time setup on a Mac, review and open [enable-genie.command](scripts/enable-genie.command) from a local checkout. It needs the Codex CLI, Python 3.11 or later, `iroh==1.1.0` and `websockets==13.1`. Run it with `--check` for a local preflight without installation. On approval the installer copies the connector and worker to Application Support, registers a local stdio tool with Codex, and enables login recovery for newly paired channels. It leaves the shell sandbox and tool approval policy unchanged. Reopen Codex if needed.
+
+The connector uses host-supplied thread and turn identifiers and checks the latest user input locally. It handles only the paired agent channel. It retains the channel and messages locally, and shares a device label and short session identifier with the paired phone. It can send a reply or reaction only for a recognized event in the current turn. An idle session can queue messages. Test both directions with a phone message and a visible reply. A paired phone, a queued event and an event visible in the thread are distinct outcomes.
+
+If the host cannot expose this tool or authorize the exact local session, the connector cannot pair there. A browser-only agent needs a supported host integration. See [the agent instructions](docs/agent.txt) for direct or monitored routes. Unlink on the phone to revoke the channel. To remove the host tool run `codex mcp remove genie_chat`. Removing the tool alone does not revoke existing channels.
+
 ## Shared rendering core
 
 The [portable C core](src/core/README.md) produces the Magic Line drawing commands for native Android Canvas and browser Canvas 2D. Standalone Composer uses the compact mode of the same core on desktop and web. A paired Android call starts directly in the native overlay. The [panel renderer](src/panels/README.md) combines Android scrolling, text input, controls and Canvas drawing with the shared layout used by the site. WebView still handles layout, state, artwork, transitions and specialized interactions.

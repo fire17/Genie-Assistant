@@ -587,7 +587,7 @@
               "progress": 87,
               "quality": "test",
               "priority": 0,
-              "note": "Packaged tests cover a rejected code, a fresh request only after confirmation, chooser cancellation and preserving phone-only mode. The original device rejection needs a physical retest."
+              "note": "Build 115 passed packaged tests for a rejected code, a fresh request only after confirmation, chooser cancellation and preserving phone-only mode. The original device rejection needs a physical retest."
             },
             {
               "id": "R295",
@@ -1300,6 +1300,30 @@
               "quality": "test",
               "priority": 0,
               "note": "Build 114 passed Android emulator checks. A physical upgrade retained the pairing, registered the private native inbox and cleared the pending reply queue while chat was active. Real Iroh test endpoints handed off to the background, acknowledged a reply, returned without duplicate delivery and unlinked. Receiving during actual phone suspension still needs verification."
+            },
+            {
+              "id": "R291",
+              "request": "Check loopback, Iroh and the exact agent session before reading a direct Codex invitation. Explain transport and queue limitations.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Preflight tests isolate bind, connect, missing runtime, network monitor and route failures. The local Codex process can queue to the owning server but cannot assume instant wake."
+            },
+            {
+              "id": "R292",
+              "request": "Pair a restricted Codex session using a single user invitation through a registered host connector, without granting broad shell access.",
+              "progress": 92,
+              "quality": "test",
+              "priority": 0,
+              "note": "Isolated Codex tests with real loopback Iroh endpoints passed for split and single servers. Approval denial left no pairing. The install is optional and requires the owner to enable the tool. Retest in an actual restricted session."
+            },
+            {
+              "id": "R293",
+              "request": "Support connecting from a chat-only host when it provides an authorized messaging integration. Explain when the environment cannot receive phone messages.",
+              "progress": 48,
+              "quality": "issue",
+              "priority": 1,
+              "note": "The guide detects host tools first. A web reader without a connector, session route or approved runtime cannot act as a receiver. Verify tool availability in the intended chat-only client."
             }
           ]
         }
@@ -2249,15 +2273,15 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The phone reported running build 78. Build 82 superseded the build 81 transfer. The delivery command now serializes phone offers while parallel builds and verification continue. Installation remains a phone-side action."
+              "note": "Build 114 reported on the primary phone. Build 115 was sent after validation and is awaiting device confirmation. Delivery and installation are tracked separately for each phone."
             },
             {
               "id": "R297",
               "request": "Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.",
-              "progress": 85,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Use the same signed ARM64 artifact for both paths. Verify installation separately for each paired device."
+              "note": "Build 115 used one certificate-checked ARM64 APK. The phone transfer was confirmed and the WhatsApp sender returned a send receipt. Both paths used the same temporary file. This does not confirm installation."
             },
             {
               "id": "R189",
@@ -2403,7 +2427,7 @@
               "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Tests cover paired defaults, unpaired installs, stored choices and filtered event names. Confirm background recovery and a fresh install on physical Android."
+              "note": "Paired defaults, unpaired installs, opt-outs and filtered event names passed. Signed build 115 passed the Android check suite. Verify the new foreground services and fresh pairing on hardware."
             },
             {
               "id": "R136",
