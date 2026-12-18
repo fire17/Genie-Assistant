@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 20/66 done · 86% complete · 17/65 good or verified
+Rank 10 · P0 · 20/66 done · 87% complete · 17/65 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/47 done · 85% complete · 6/46 good or verified
+Rank 1 · P0 · 6/47 done · 86% complete · 6/46 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -215,18 +215,18 @@ Rank 1 · P0 · 6/47 done · 85% complete · 6/46 good or verified
   - Both directions and mixed-tone sequences passed in the packaged picker. Confirm search keyboard and touch ergonomics on Android.
 - [ ] **R212 · P1 · #12 · 75% · Needs a fix** — Match the WhatsApp emoji catalogue and artwork in chat, reactions and the picker.
   - All 3,963 bundled Unicode sequences shape to color glyphs. Licensed Noto artwork differs from WhatsApp designs. Exact WhatsApp coverage has not been compared.
-- [ ] **R213 · P1 · #13 · 55% · Needs a fix** — Track remaining WhatsApp feature parity across the shared clients.
-  - Priorities include attachment and voice-note sending, delivery receipts, full media playback, multi-select, synchronized conversation settings, groups, calls and per-device verification.
+- [ ] **R213 · P1 · #13 · 69% · Needs a fix** — Track remaining WhatsApp feature parity across the shared clients.
+  - Linked voice notes, attachments, status details, selection, search, chat settings, one-to-one audio and group administration are implemented. Video, group and background calling, all attachment formats and sizes, exact emoji artwork and live interoperability remain open.
 - [ ] **R214 · P1 · #28 · 90% · Needs testing** — Swipe on a message to reply without sending, in both layout directions.
   - A horizontal swipe fills the quote preview. Vertical drags and long presses keep separate gestures. Confirm tactile behavior on a physical phone.
-- [ ] **R215 · P1 · #29 · 94% · Needs testing** — Check a chat or message on long press and immediately select more using a top action bar.
-  - Replaces the original action dialog for both lists. Tap more items to select or unselect, use the top actions or Back to cancel. Tests cover two chats, ordered message forwarding and native + touch holds. Review physical device ergonomics.
+- [ ] **R215 · P1 · #29 · 95% · Needs testing** — Check a chat or message on long press and immediately select more using a top action bar.
+  - Immediate check and header controls in both lists, including Back. Tests cover selection during a reaction sync, ordered forwarding, Android native and touch holds. Pending physical interaction review.
 - [ ] **R216 · P1 · #30 · 83% · Needs testing** — Send images, video and documents with preview, progress, recovery and duplicate protection.
   - Linked send includes a camera or file picker, staged uploads up to 8 MiB, recipient confirmation, cancellation and explicit retry. Unknown send results do not trigger retries. Verify actual recipients on device.
 - [ ] **R217 · P1 · #31 · 93% · Needs testing** — Send and play voice notes of any size or duration, without app-imposed limits.
   - Recording, staged send and incoming audio have no Genie size or duration cap. Synthetic tests include a 2,500-second WebM over 10 MB, UI timing beyond one hour, and playback and seeking on a 9 MiB recording. Incoming files are verified before playback and require free local storage. Pending live device validation.
-- [ ] **R218 · P1 · #32 · 90% · Needs testing** — Show delivery, reading and playback receipts with times.
-  - Status updates in the list, thread and message info. Synthetic live and historical receipts verified. Partial group receipts show counts. No assumed receipt times or outgoing read requests.
+- [ ] **R218 · P1 · #32 · 92% · Needs testing** — Show delivery, reading and playback receipts with times.
+  - List, conversation and message details use actual available receipt times. Per-member details show available participants. Sending an individual read receipt requires explicit confirmation and respects account settings. Pending live validation.
 - [ ] **R219 · P1 · #33 · 77% · Needs testing** — Offer opt-in background notifications that respect muted chats and privacy.
   - An optional Android messaging foreground service polls the linked engine. Notification taps use opaque one-time destinations. Message names and text stay private. Needs on-device background validation under battery restrictions.
 - [ ] **R220 · P1 · #34 · 91% · Needs testing** — Search across chat history by text, date, sender and message type, and jump to the original.
@@ -239,8 +239,8 @@ Rank 1 · P0 · 6/47 done · 85% complete · 6/46 good or verified
   - Incoming one-to-one audio uses a unique offer, confirmation and microphone permission on answer. Android and desktop fixtures cover decline, stale answers, mute, end and history. Real duplex and background behavior need verification. Active Android calls still end on pause.
 - [ ] **R224 · P1 · #38 · 78% · Needs testing** — Synchronize chat state between linked devices.
   - Pin, star, mute and archive changes use app state. Tests cover stale replay, timed mute expiry and history ordering. Local read toggles remain private by default. Favorites remain local.
-- [ ] **R225 · P1 · #39 · 52% · Needs testing** — Reply safely to a temporary network failure and offer undo for local removal.
-  - Prevent stale thread fetches from resurrecting hidden rows. Distinguish an ambiguous upload from a cancellation. Local undo still pending.
+- [ ] **R225 · P1 · #39 · 89% · Needs testing** — Handle temporary network errors and offer undo for local removal.
+  - Stale reads are discarded after edits. Local undo restores single and bulk selections with the latest locally synced records, supports partial retry and respects revocation. A send with an uncertain result is never retried automatically.
 - [ ] **R226 · P1 · #40 · 76% · Needs testing** — Preview and save linked documents on Android and desktop.
   - Save supported documents via the device picker or browser. Plain text previews stay inert. Other formats, large documents beyond the existing media budget and device confirmation remain.
 

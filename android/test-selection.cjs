@@ -16,15 +16,25 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
-     case 'state':v={phase:'online',linked:true,rev:1};break;
+     case 'state':v={phase:'online',linked:true,rev:window.fakeRevision||1};break;
      case 'list':v.chats=[first,other];break;
      case 'thread':v.messages=rows;break;
      case 'preview':v.status='expired';break;
      case 'recover':v.requested=true;break;
      case 'send':v={cached:true,id:'new',at:Date.now()};break;
      case 'pin':first.pinned=r.flag;break;
+     case 'react':rows[0].ownReaction=r.text;rows[0].reactions=r.text?[{emoji:r.text,count:1}]:[];break;
      case 'revise':rows[1].text=r.text;rows[1].edited=true;break;
      case 'star':rows[0].star=r.flag;break;
+     case 'hide':
+      if(!r.flag){
+       if(window.failUndo){window.failUndo=false;v={error:'network'};break}
+       const m=rows.find(m=>m.id===r.id);
+       if(r.id==='a')m.text='עדכון בזמן ההסרה';
+       if(r.id==='b'){m.text='Message deleted';m.kind='deleted'}
+       v={restored:m}
+      }
+      break;
     }
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
    }}
@@ -58,6 +68,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal((await calls('send'))[0].id,'a');assert.equal(await post('new').locator('.snippet').textContent(),'קבענו לשבע?');
   await hold(post('a'));await action('more').click();await action('react').click();await p.locator('.selReact button').first().click();
   await post('a').locator('.waReactions').waitFor();assert.equal((await calls('react'))[0].text,'👍');
+  const count=(await calls('thread')).length;
+  await hold(post('a'));
+  await p.evaluate(()=>{window.fakeRevision=2;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.waitForFunction(n=>requests.filter(r=>r.op==='thread').length>n,count);
+  await p.waitForTimeout(50);
+  assert.equal(await p.locator('.post.picked .waReactions').count(),1,'keep the checked reaction through sync');
+  await action('cancel').click();
   await hold(post('a'));await action('star').click();await post('a').locator('.messageStar').waitFor();
   await hold(post('b'));await action('more').click();await action('edit').click();await p.locator('.selEdit').fill('קפה בערב?');await action('save').click();
   await p.waitForFunction(()=>document.querySelector('[data-wa-id=b] .caption').textContent==='קפה בערב?');
@@ -67,6 +84,40 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await action('hide').click();await post('a').waitFor({state:'detached'});
   await p.waitForTimeout(620);assert.equal(await post('a').count(),0,'stale sync must not resurrect a hidden row');
   assert.equal((await calls('hide'))[0].id,'a');assert.deepEqual(errors,[]);
-  console.log('Linked chat options, quote, star, reaction, edit, forward cancellation, local hide, expired media and history recovery passed')
+  const undo=p.locator('.selUndo [data-act=undoHide]');
+  await undo.waitFor();await shot('local-undo');
+  await p.locator('#draft').fill('לשמור טיוטה');
+  await undo.click();await post('a').waitFor();
+  assert.equal(await post('a').locator('.caption').innerText(),'עדכון בזמן ההסרה');
+  assert.equal(await p.locator('#draft').inputValue(),'לשמור טיוטה');
+  assert.deepEqual(await p.locator('#history .post').evaluateAll(rows=>rows.map(el=>el.dataset.waId)),['d','c','b','a','new']);
+  await hold(post('b'));await post('a').tap();await action('delete').click();await action('confirmHide').click();
+  await undo.waitFor();assert.equal(await post('b').count(),0);assert.equal(await post('a').count(),0);
+  await p.evaluate(()=>window.failUndo=true);await undo.click();
+  await post('b').waitFor();assert.equal(await post('b').locator('.caption').innerText(),'Message deleted');
+  await p.getByText('לנסות שוב',{exact:true}).waitFor();await undo.click();
+  await post('a').waitFor();await p.waitForTimeout(540);
+  assert.equal(await post('b').count(),1);assert.equal(await post('a').count(),1);
+  assert.equal((await calls('hide')).filter(r=>!r.flag).length,4);
+  assert.equal((await calls('send')).length,1);assert.equal((await calls('revoke')).length,0);
+  await hold(post('a'));await action('delete').click();await action('hide').click();await undo.waitFor();
+  await p.locator('#leaveRoom').click();await contact.click();await post('b').waitFor();
+  assert(await undo.isHidden());assert.equal(await post('a').count(),0);assert.deepEqual(errors,[]);
+  // Local/demo posts retain their position relative to one another and to calls.
+  const local=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
+  local.on('pageerror',e=>errors.push(e.message));local.setDefaultTimeout(3900);
+  await local.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:require('../src/chat/build.cjs')()}):r.abort());
+  await local.goto('https://fixture.invalid/?messages=maya');
+  const timeline=local.locator('#history > :is(.post,.callEvent,.day)');
+  const messages=local.locator('#history .post .bubble');
+  await messages.last().waitFor();await local.waitForTimeout(450);
+  const before=await timeline.allTextContents();
+  await messages.last().dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
+  await messages.nth(1).tap();await local.locator('[data-act=delete]').click();
+  await local.locator('[data-act=confirmHide]').click();
+  await local.locator('[data-act=undoHide]').click();
+  assert.deepEqual(await timeline.allTextContents(),before);
+  assert.deepEqual(errors,[]);await local.close();
+  console.log('Linked chat options, quote, star, reaction, edit, forward cancellation, local hide and undo, expired media and history recovery passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

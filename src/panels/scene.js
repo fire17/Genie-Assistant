@@ -275,7 +275,7 @@ function geniePanels(host){
    if(moving)setTimeout(schedule,48)
   }
   const gated=stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
-   !hidden('menu')||!hidden('picture')||!hidden('pickBar')||!hidden('waUpload')||!hidden('chatActions')||!hidden('emojis')||!hidden('chatInfo')||!hidden('notice')||!hidden('gcLayer');
+   !hidden('menu')||!hidden('picture')||!hidden('pickBar')||!hidden('localHideUndo')||!hidden('waUpload')||!hidden('chatActions')||!hidden('emojis')||!hidden('chatInfo')||!hidden('notice')||!hidden('gcLayer');
   if(!gated&&performance.now()>=settling){
    if(!hidden('floatLayer')&&!floatLayer.hasAttribute('data-motion')){
     // Preserve the animated opal material, shaded grips and privileged controls.
@@ -404,7 +404,7 @@ function geniePanels(host){
    if(m.target===glass&&m.attributeName==='class'&&m.oldValue?.split(/\s+/).includes('thread')!==glass.classList.contains('thread')){settle(250);return}
    if((m.target===glass&&m.attributeName==='data-page')||
       (m.target===stage&&m.attributeName==='data-wa-screen')||
-      (m.attributeName==='hidden'&&!m.target.hidden&&m.target.matches('#pickBar,#picture,#chatActions,#emojis,#waUpload'))){settle(0);return}
+      (m.attributeName==='hidden'&&!m.target.hidden&&m.target.matches('#pickBar,#localHideUndo,#picture,#chatActions,#emojis,#waUpload'))){settle(0);return}
    if(m.target===by('opalFace')&&m.attributeName==='style'||m.target.closest?.('.awDigit'))continue;
    dirty=true
   }

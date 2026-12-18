@@ -65,6 +65,10 @@
    const prompt={react:(r.text?'React with '+r.text:'Remove reaction')+' on WhatsApp?\n'+r.name,revise:'Edit WhatsApp message?\n'+r.name+'\n\n'+r.text,revoke:'Delete for everyone on WhatsApp?\n'+r.name,dial:'Call '+target+' on WhatsApp?\n'+r.name,send:'Send to '+target+' on WhatsApp?\n'+r.name+'\n\n'+r.text,logout:'Unlink and remove your synced chats from this computer?'};
    prompt.upload=(r.flag?'Send a one-time voice note':'Send this attachment')+' to '+target+' on WhatsApp?\n'+r.name+'\n'+r.filename+' · '+r.size+' bytes\n'+(r.text||'');
    const groups={groupAdd:'Add member',groupRemove:'Remove member',groupPromote:'Make group admin',groupDemote:'Remove admin privileges',groupSubject:'Change group name',groupTopic:r.text?'Change description':'Clear description',groupLock:r.flag?'Only admins can edit group info':'Everyone can edit group info',groupAnnounce:r.flag?'Only admins can send messages':'Everyone can send messages'};
+   if(r.op==='sendReadReceipt'){
+    if(!r.id||!confirm('Send a WhatsApp read receipt for this message only? Your account privacy settings still apply.\n'+target+'\n'+r.name))return reply({error:'cancelled'});
+    r.phase='confirmed'
+   }
    if(Object.hasOwn(groups,r.op)){
     const member=String(r.id||'').split('@')[0].replace(/[^0-9-]/g,'');
     if(!confirm(groups[r.op]+' on WhatsApp?\n'+target+'\n'+r.name+'\n\n'+(member?'Member '+member+'\n':'')+(r.text||'')))return reply({error:'cancelled'});

@@ -100,7 +100,7 @@
 #glass #emojis button{width:11.5%;height:38px;font-size:23px}
 #quoteBox span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#d7deff;font-size:14px;padding-inline-start:7px}
 .scrim,#picture{position:absolute;inset:0;background:#04091b3a;z-index:3}
-#menu{z-index:4;position:absolute;left:17px;top:103px;width:214px;border-radius:20px;padding:6px;background:#26334ce8;backdrop-filter:blur(25px);box-shadow:inset 0 0 0 1px #e7f2ff33,0 10px 35px #080e3190}
+#menu{max-height:calc(100% - 126px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;z-index:4;position:absolute;left:17px;top:103px;width:214px;border-radius:20px;padding:6px;background:#26334ce8;backdrop-filter:blur(25px);box-shadow:inset 0 0 0 1px #e7f2ff33,0 10px 35px #080e3190}
 #glass #menu button{width:100%;font-size:15px;gap:12px;justify-content:flex-start;padding:14px 11px;border-radius:13px}
 #menu svg{color:#d9e7ff;width:19px;height:19px}
 #picture{z-index:6;display:grid;align-content:center;background:#090e1bd9;backdrop-filter:blur(18px)}

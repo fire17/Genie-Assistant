@@ -4,6 +4,9 @@ window.waChat=(()=>{
  const host=window.GenieWhatsApp,preview=new URLSearchParams(location.search).get('view')==='whatsapp';
  const pending=new Map();
  let serial=0,screen='',live=false,linked=false,rows=[],more=false,version=-1,query='',busy=null,opening=0;
+ // A read started before a local write must never roll that write back.
+ let mutation=0;
+ function changed(){mutation++;version=-1;schedule(200)}
  let pollTimer,refreshTimer,lastCall=null,attempt=0,sending=false,fetching=false,enabled=false;
  const gate=node('section','waGate');gate.id='waGate';gate.dir='ltr';gate.lang='en';gate.hidden=true;
  gate.setAttribute('aria-label','Genie Chat · WhatsApp');stage.append(gate);
@@ -502,7 +505,8 @@ window.waChat=(()=>{
      }
     }
     if(first||version!==state.rev){
-     if(await refresh())version=state.rev;
+     const before=mutation;
+     if(await refresh()&&before===mutation)version=state.rev;
      if(active?.wa&&!active.historical)await messages(active,'sync')
     }
    }else if(linked)disconnect();
@@ -524,7 +528,7 @@ window.waChat=(()=>{
  document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
  async function refresh(append=false){
   if(!live||fetching)return false;
-  const id=attempt;
+  const id=attempt,revision=mutation;
   fetching=true;
   try{
    const q=search.value.trim();let offset=append?rows.length:0;
@@ -532,7 +536,7 @@ window.waChat=(()=>{
    const target=append?offset+1:q!==query?1:rows.length;
    do{
     const data=await ask('list',{offset,text:q});
-    if(!live||id!==attempt||q!==search.value.trim()||data.error)return false;
+    if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error)return false;
     for(const c of data.chats){
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid};
      Object.assign(t,{name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
@@ -559,9 +563,10 @@ window.waChat=(()=>{
   if(more&&chatKind!=='agents')chatRows.append(button('שיחות נוספות',()=>refresh(true),'waLoad'))
  }
  async function messages(t,kind){
-  const ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
+  const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
   const result=await ask('thread',{jid:t.jid,before,flag:kind!=='older'});
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
+  if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
   const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
   if(kind==='open'){t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true)}
@@ -618,6 +623,7 @@ window.waChat=(()=>{
   try{
    const r=await ask('send',{jid:t.jid,name:t.name,text,...(reply?.id?{id:reply.id}:{})});
    if(r.error){if(r.error!=='cancelled')notice('ההודעה לא נשלחה. הטיוטה נשמרה');return}
+   changed();
    if(active===t&&draft.value.trim()===text){
     if(!by('dictationBar').hidden)endDictation();
     draft.value='';t.draft='';clearAttachment();hideEmojis();updateDraft()
@@ -912,15 +918,15 @@ window.waChat=(()=>{
  if(preview&&!host||host?.desktop)queueMicrotask(start);
  return {start,back,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
-   if(!live||!t?.wa||!['upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   if(!live||!t?.wa||!['receiptPeople','sendReadReceipt','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});
-   if(op==='uploadPart'||op==='uploadCancel')return r;
+   if(op==='receiptPeople'||op==='sendReadReceipt'||op==='uploadPart'||op==='uploadCancel')return r;
    if(!r.error&&op==='hide'){
     t.hiddenHere??=new Set();
     if(params.flag)t.hiddenHere.add(params.id);else t.hiddenHere.delete(params.id)
    }
-   if(!r.error&&live){version=-1;schedule(200)}
+   if(!r.error&&live)changed()
    return r
   },
-  change(t,op,flag){if(t?.wa)ask(op,{jid:t.jid,flag}).then(()=>{version=-1})}}
+  change(t,op,flag){if(t?.wa)ask(op,{jid:t.jid,flag}).then(changed)}}
 })();

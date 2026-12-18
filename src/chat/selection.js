@@ -118,8 +118,7 @@ window.chatSelection=(()=>{
  function remove(s){
   const {list}=frame(s,'מחיקת הודעה',summary(s.post),true);
   list.append(action('hide','הסרה אצלי בג׳יני','selDelete',async()=>{
-   close();if(!await apply(s,'hide',{flag:true}))return;
-   hideRow(s);notice('ההודעה הוסרה מג׳יני')
+   close();await processBatch([s],'hide',true)
   },'selDanger'));
   if(s.chat.wa&&s.post.mine&&!['deleted','once','masked','ephemeral','unavailable'].includes(s.post.kind)){
    list.append(action('revoke','מחיקה אצל כולם','selDelete',async()=>{
@@ -169,6 +168,7 @@ window.chatSelection=(()=>{
   if(p.star)details.push('מסומנת בכוכב');
   if(p.reactions?.length)details.push(p.reactions.map(r=>r.emoji+' × '+r.count).join('   '));
   list.append(node('div','selText',details.join('\n')));window.waReceipts.describe(list,p,!!s.chat.group);
+  if(!protectedPost(p))window.waReceipts.options(list,s,valid,action);
   list.append(action('return','חזרה',null,()=>main(s)))
  }
  // The normal header stays in layout. Selection only replaces its contents visually.
@@ -287,25 +287,112 @@ window.chatSelection=(()=>{
   drawBatch()
  });
  for(const list of [stream,chatRows])track.observe(list,{childList:true});
+ // Local-only hides. Keep linked IDs, never snapshots of hidden WhatsApp text
+ // or media. A restore comes directly from the account's current thread.
+ const undoBar=node('div','selUndo'),undoText=node('span');
+ const undoButton=btn('ביטול','',restoreHidden);
+ undoButton.dataset.act='undoHide';undoButton.setAttribute('aria-label','ביטול ההסרה');
+ undoBar.id='localHideUndo';undoBar.hidden=true;undoText.setAttribute('role','status');
+ undoBar.append(undoText,undoButton,action('dismissUndo','סגירה','x',clearUndo,'selClose'));
+ by('composeArea').append(undoBar);
+ let undo=null,undoTimer,roomGeneration=0;
+ function clearUndo(){
+  clearTimeout(undoTimer);undo=null;undoBar.hidden=true
+ }
+ function expireUndo(){
+  clearTimeout(undoTimer);
+  if(undo&&!undo.pending&&!undoBar.contains(document.activeElement))undoTimer=setTimeout(clearUndo,8000)
+ }
+ undoBar.onfocusin=()=>clearTimeout(undoTimer);
+ undoBar.onfocusout=()=>queueMicrotask(expireUndo);
+ function offerUndo(chat,rows,total,failed=false){
+  if(!rows.length||active!==chat)return;
+  const partial=total!==rows.length;
+  if(undo?.chat===chat&&!undo.pending)rows=undo.rows.concat(rows);
+  undo={chat,rows};
+  undoText.textContent=failed?'השחזור לא הושלם':partial?'הוסרו חלק מההודעות בג׳יני':rows.length===1?'ההודעה הוסרה מג׳יני':rows.length+' הודעות הוסרו מג׳יני';
+  undoButton.textContent=failed?'לנסות שוב':'ביטול';
+  undoButton.disabled=undoBar.lastElementChild.disabled=false;undoBar.hidden=false;expireUndo()
+ }
+ function restoreRow(chat,post,index){
+  const list=chat.posts;
+  if(list.some(p=>token(p)===token(post)))return;
+  if(chat.wa){
+   // SQL orders by (timestamp, id), including multiple rows in one second.
+   index=list.findIndex(p=>p.at>post.at||p.at===post.at&&p.id>post.id);
+   if(index<0)index=list.length
+  }
+  list.splice(index,0,post);
+  const after=chat.wa?list:roomTimeline(chat);
+  const next=after[after.indexOf(post)+1];
+  const anchor=next&&[...stream.children].find(el=>next.callEvent?el.dataset.event===String(next.index):el.chatPost===next);
+  const row=addPost(post,document.createDocumentFragment(),true);
+  const divider=anchor?.previousElementSibling;
+  if(divider?.classList.contains('day')&&row.dataset.date!==anchor.dataset.date)stream.insertBefore(row,divider);
+  else stream.insertBefore(row,anchor||null);
+  const prev=row.previousElementSibling;
+  if(!prev?.classList.contains('day')&&prev?.dataset.date!==row.dataset.date)row.before(node('div','day',row.dataset.date))
+ }
+ async function restoreHidden(){
+  const job=undo;if(!job||job.pending||active!==job.chat)return;
+  job.pending=true;clearTimeout(undoTimer);undoButton.disabled=undoBar.lastElementChild.disabled=true;
+  undoText.textContent='השחזור מתבצע…';
+  const {chat,rows}=job;
+  const failed=[];
+  // Local positions were captured as each item was removed, so invert the
+  // order. Never leave this thread to reopen it and lose a live draft.
+  for(const item of rows.slice().reverse()){
+   if(job!==undo||active!==chat)break;
+   let post=item.post;
+   if(chat.wa){
+    if(!window.waChat.live||!chat.hiddenHere?.has(item.id))continue;
+    const r=await window.waChat.action(chat,'hide',{id:item.id,flag:false});
+    if(job!==undo||active!==chat)return;
+    if(r.error||r.restored?.id!==item.id){failed.unshift(item);continue}
+    post={...r.restored,wa:true,jid:chat.jid}
+   }
+   const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<24;
+   restoreRow(chat,post,item.index);
+   if(pinned)stream.scrollTop=stream.scrollHeight
+  }
+  if(job!==undo)return;
+  clearUndo();
+  if(!chat.wa)saveChat();
+  if(failed.length)offerUndo(chat,failed,rows.length,true)
+ }
  async function processBatch(items,op,flag){
   resetBatch();
+  if(op==='hide'&&undo?.pending){notice('יש להמתין לסיום השחזור');return}
+  const generation=roomGeneration,chat=items[0].chat,removed=[];
   let done=0;
   for(const s of items){
-   if(!valid(s)||!await apply(s,op,{flag}))break;
+   if(generation!==roomGeneration||!valid(s)||!await apply(s,op,{flag}))break;
    done++;
-   if(!valid(s))continue;
-   if(op==='star'){s.post.star=flag;repaint(s)}
-   else hideRow(s)
+   if(op==='star'){
+    if(valid(s)){s.post.star=flag;repaint(s)}
+   }else{
+    removed.push(chat.wa?{id:s.post.id}:{post:s.post,index:chat.posts.indexOf(s.post)});
+    hideRow(s)
+   }
   }
-  notice(done===items.length?(op==='star'?(flag?'סומנו בכוכב':'הכוכבים הוסרו'):'ההודעות הוסרו מג׳יני'):'עודכנו '+done+' מתוך '+items.length)
+  if(generation!==roomGeneration)return;
+  if(op==='hide'){
+   if(!chat.wa)saveChat();
+   offerUndo(chat,removed,items.length);return
+  }
+  notice(done===items.length?(flag?'סומנו בכוכב':'הכוכבים הוסרו'):'עודכנו '+done+' מתוך '+items.length)
  }
  function hideRow(s){
   const {chat,post,element}=s;
   chat.posts=chat.posts.filter(m=>token(m)!==token(post));
-  const row=element.isConnected?element.closest('.post'):active===chat?[...stream.querySelectorAll('.post')].find(r=>r.chatPost&&token(r.chatPost)===token(post)):null;
+  if(active!==chat)return;
+  if(replyTarget&&token(replyTarget)===token(post))setReply();
+  if(post.note)stopNotePlayback();
+  const row=element.isConnected?element.closest('.post'):[...stream.querySelectorAll('.post')].find(r=>r.chatPost&&token(r.chatPost)===token(post));
   const day=row?.previousElementSibling;
-  if(day?.classList.contains('day')&&!row.nextElementSibling?.classList.contains('post'))day.remove();
-  row?.remove();if(!chat.wa)saveChat()
+  if(day?.classList.contains('day')&&row.nextElementSibling?.dataset.date!==row.dataset.date)day.remove();
+  row?.querySelectorAll('audio,video').forEach(m=>m.pause());
+  row?.remove()
  }
  function protectedPost(p){return ['deleted','once','ephemeral','unavailable','masked'].includes(p.kind)}
  function replyTo(s){
@@ -395,6 +482,6 @@ window.chatSelection=(()=>{
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPress()});
- return {close,back,swipe}
+ return {close(){close();roomGeneration++;clearUndo()},back,swipe}
 })();
 

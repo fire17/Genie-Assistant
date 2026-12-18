@@ -10,3 +10,11 @@
 #glass .waMilestone small{font-variant-numeric:tabular-nums;font-size:13px;color:#c6d6ed;text-align:end}
 #glass .waMilestone.waUnconfirmed{opacity:.68}
 #glass .waUnconfirmed .waReceipt{color:inherit}
+#glass .waPeople{margin:8px 12px;text-align:start}
+#glass .waPeople :is(small,.waMoment){color:#c6d6ed;font-size:13px;font-variant-numeric:tabular-nums}
+#glass .waPeople summary{display:flex;align-items:center;gap:10px;padding-block:14px;cursor:pointer;border-bottom:1px solid #d6f8ff1f}
+#glass .waPeople summary bdi{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#glass .waPeople summary::after{content:"";width:6px;height:6px;border-inline-end:2px solid #c6d6ed;border-bottom:2px solid #c6d6ed;transform:rotate(45deg)}
+#glass .waPeople summary:dir(rtl)::after{transform:rotate(-45deg)}
+#glass .waPeople details[open] summary::after{scale:1 -1}
+#glass .waMoment{display:flex;align-items:center;justify-content:space-between;padding-block:6px}

@@ -373,7 +373,7 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 #glass #emojis button{width:11.5%;height:38px;font-size:23px}
 #quoteBox span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#d7deff;font-size:14px;padding-inline-start:7px}
 .scrim,#picture{position:absolute;inset:0;background:#04091b3a;z-index:3}
-#menu{z-index:4;position:absolute;left:17px;top:103px;width:214px;border-radius:20px;padding:6px;background:#26334ce8;backdrop-filter:blur(25px);box-shadow:inset 0 0 0 1px #e7f2ff33,0 10px 35px #080e3190}
+#menu{max-height:calc(100% - 126px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;z-index:4;position:absolute;left:17px;top:103px;width:214px;border-radius:20px;padding:6px;background:#26334ce8;backdrop-filter:blur(25px);box-shadow:inset 0 0 0 1px #e7f2ff33,0 10px 35px #080e3190}
 #glass #menu button{width:100%;font-size:15px;gap:12px;justify-content:flex-start;padding:14px 11px;border-radius:13px}
 #menu svg{color:#d9e7ff;width:19px;height:19px}
 #picture{z-index:6;display:grid;align-content:center;background:#090e1bd9;backdrop-filter:blur(18px)}
@@ -2486,6 +2486,15 @@ html:has(#library[open]){overflow:hidden}
 #history .bubble{touch-action:pan-y}
 #history .bubble.dragQuote{outline:2px solid #83ffec;outline-offset:2px}
 @media(prefers-reduced-motion:no-preference){#history .bubble:not([style*="translate"]){transition:translate .19s ease-out,filter .12s}}
+
+#glass .selUndo{position:absolute;bottom:100%;inset-inline:13px;display:flex;align-items:center;gap:6px;padding:4px 7px;padding-inline-start:16px;min-height:50px;z-index:4;isolation:isolate;border-radius:19px;background:linear-gradient(118deg,#233953fa,#242a48fc);box-shadow:inset 0 0 0 1px #cff8ff38,0 7px 25px #03091f52;color:#f4faff;animation:selIn .18s ease-out}
+#glass .selUndo[hidden]{display:none}
+#glass .selUndo>[role=status]{flex:1;font-size:15px;line-height:1.25}
+#glass .selUndo button{display:grid;place-items:center;min-height:41px;min-width:41px;padding:0 13px;font-size:16px;font-weight:650;color:#9efaf1;background:#95f6ed16;border-radius:14px}
+#glass .selUndo button:active{background:#95f6ed35}
+#glass .selUndo .selClose{padding:0;background:none;color:#c7d2ed}
+#glass .selUndo .selClose svg{width:16px;height:16px}
+@media(prefers-reduced-motion:reduce){#glass .selUndo{animation:none}}
 #glass .waReceipt{display:inline-flex;flex:none;align-items:center;color:#d8def1;line-height:1}
 #glass .waReceipt svg{display:block;width:17px;height:15px;color:inherit}
 #glass .stamp .waReceipt{color:#455d78}
@@ -2498,6 +2507,14 @@ html:has(#library[open]){overflow:hidden}
 #glass .waMilestone small{font-variant-numeric:tabular-nums;font-size:13px;color:#c6d6ed;text-align:end}
 #glass .waMilestone.waUnconfirmed{opacity:.68}
 #glass .waUnconfirmed .waReceipt{color:inherit}
+#glass .waPeople{margin:8px 12px;text-align:start}
+#glass .waPeople :is(small,.waMoment){color:#c6d6ed;font-size:13px;font-variant-numeric:tabular-nums}
+#glass .waPeople summary{display:flex;align-items:center;gap:10px;padding-block:14px;cursor:pointer;border-bottom:1px solid #d6f8ff1f}
+#glass .waPeople summary bdi{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#glass .waPeople summary::after{content:"";width:6px;height:6px;border-inline-end:2px solid #c6d6ed;border-bottom:2px solid #c6d6ed;transform:rotate(45deg)}
+#glass .waPeople summary:dir(rtl)::after{transform:rotate(-45deg)}
+#glass .waPeople details[open] summary::after{scale:1 -1}
+#glass .waMoment{display:flex;align-items:center;justify-content:space-between;padding-block:6px}
 /* Noto Color Emoji has the same origin as Android's default emoji artwork.
    Keep the original Unicode message, selection offsets and accessibility tree. */
 @font-face{
@@ -4432,7 +4449,7 @@ function popMenu(trigger,actions){
  for(const [symbol,text,action] of actions){
   const n=btn(text,'',()=>{hideMenu();action()});n.prepend(iconEl(symbol));menu.append(n)
  }
- menu.hidden=veil.hidden=false
+ menu.hidden=veil.hidden=false;menu.scrollTop=0
 }
 veil.onclick=hideMenu;
 by('compose').onclick=()=>setMode('new');
@@ -6911,8 +6928,7 @@ window.chatSelection=(()=>{
  function remove(s){
   const {list}=frame(s,'מחיקת הודעה',summary(s.post),true);
   list.append(action('hide','הסרה אצלי בג׳יני','selDelete',async()=>{
-   close();if(!await apply(s,'hide',{flag:true}))return;
-   hideRow(s);notice('ההודעה הוסרה מג׳יני')
+   close();await processBatch([s],'hide',true)
   },'selDanger'));
   if(s.chat.wa&&s.post.mine&&!['deleted','once','masked','ephemeral','unavailable'].includes(s.post.kind)){
    list.append(action('revoke','מחיקה אצל כולם','selDelete',async()=>{
@@ -6962,6 +6978,7 @@ window.chatSelection=(()=>{
   if(p.star)details.push('מסומנת בכוכב');
   if(p.reactions?.length)details.push(p.reactions.map(r=>r.emoji+' × '+r.count).join('   '));
   list.append(node('div','selText',details.join('\n')));window.waReceipts.describe(list,p,!!s.chat.group);
+  if(!protectedPost(p))window.waReceipts.options(list,s,valid,action);
   list.append(action('return','חזרה',null,()=>main(s)))
  }
  // The normal header stays in layout. Selection only replaces its contents visually.
@@ -7080,25 +7097,112 @@ window.chatSelection=(()=>{
   drawBatch()
  });
  for(const list of [stream,chatRows])track.observe(list,{childList:true});
+ // Local-only hides. Keep linked IDs, never snapshots of hidden WhatsApp text
+ // or media. A restore comes directly from the account's current thread.
+ const undoBar=node('div','selUndo'),undoText=node('span');
+ const undoButton=btn('ביטול','',restoreHidden);
+ undoButton.dataset.act='undoHide';undoButton.setAttribute('aria-label','ביטול ההסרה');
+ undoBar.id='localHideUndo';undoBar.hidden=true;undoText.setAttribute('role','status');
+ undoBar.append(undoText,undoButton,action('dismissUndo','סגירה','x',clearUndo,'selClose'));
+ by('composeArea').append(undoBar);
+ let undo=null,undoTimer,roomGeneration=0;
+ function clearUndo(){
+  clearTimeout(undoTimer);undo=null;undoBar.hidden=true
+ }
+ function expireUndo(){
+  clearTimeout(undoTimer);
+  if(undo&&!undo.pending&&!undoBar.contains(document.activeElement))undoTimer=setTimeout(clearUndo,8000)
+ }
+ undoBar.onfocusin=()=>clearTimeout(undoTimer);
+ undoBar.onfocusout=()=>queueMicrotask(expireUndo);
+ function offerUndo(chat,rows,total,failed=false){
+  if(!rows.length||active!==chat)return;
+  const partial=total!==rows.length;
+  if(undo?.chat===chat&&!undo.pending)rows=undo.rows.concat(rows);
+  undo={chat,rows};
+  undoText.textContent=failed?'השחזור לא הושלם':partial?'הוסרו חלק מההודעות בג׳יני':rows.length===1?'ההודעה הוסרה מג׳יני':rows.length+' הודעות הוסרו מג׳יני';
+  undoButton.textContent=failed?'לנסות שוב':'ביטול';
+  undoButton.disabled=undoBar.lastElementChild.disabled=false;undoBar.hidden=false;expireUndo()
+ }
+ function restoreRow(chat,post,index){
+  const list=chat.posts;
+  if(list.some(p=>token(p)===token(post)))return;
+  if(chat.wa){
+   // SQL orders by (timestamp, id), including multiple rows in one second.
+   index=list.findIndex(p=>p.at>post.at||p.at===post.at&&p.id>post.id);
+   if(index<0)index=list.length
+  }
+  list.splice(index,0,post);
+  const after=chat.wa?list:roomTimeline(chat);
+  const next=after[after.indexOf(post)+1];
+  const anchor=next&&[...stream.children].find(el=>next.callEvent?el.dataset.event===String(next.index):el.chatPost===next);
+  const row=addPost(post,document.createDocumentFragment(),true);
+  const divider=anchor?.previousElementSibling;
+  if(divider?.classList.contains('day')&&row.dataset.date!==anchor.dataset.date)stream.insertBefore(row,divider);
+  else stream.insertBefore(row,anchor||null);
+  const prev=row.previousElementSibling;
+  if(!prev?.classList.contains('day')&&prev?.dataset.date!==row.dataset.date)row.before(node('div','day',row.dataset.date))
+ }
+ async function restoreHidden(){
+  const job=undo;if(!job||job.pending||active!==job.chat)return;
+  job.pending=true;clearTimeout(undoTimer);undoButton.disabled=undoBar.lastElementChild.disabled=true;
+  undoText.textContent='השחזור מתבצע…';
+  const {chat,rows}=job;
+  const failed=[];
+  // Local positions were captured as each item was removed, so invert the
+  // order. Never leave this thread to reopen it and lose a live draft.
+  for(const item of rows.slice().reverse()){
+   if(job!==undo||active!==chat)break;
+   let post=item.post;
+   if(chat.wa){
+    if(!window.waChat.live||!chat.hiddenHere?.has(item.id))continue;
+    const r=await window.waChat.action(chat,'hide',{id:item.id,flag:false});
+    if(job!==undo||active!==chat)return;
+    if(r.error||r.restored?.id!==item.id){failed.unshift(item);continue}
+    post={...r.restored,wa:true,jid:chat.jid}
+   }
+   const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<24;
+   restoreRow(chat,post,item.index);
+   if(pinned)stream.scrollTop=stream.scrollHeight
+  }
+  if(job!==undo)return;
+  clearUndo();
+  if(!chat.wa)saveChat();
+  if(failed.length)offerUndo(chat,failed,rows.length,true)
+ }
  async function processBatch(items,op,flag){
   resetBatch();
+  if(op==='hide'&&undo?.pending){notice('יש להמתין לסיום השחזור');return}
+  const generation=roomGeneration,chat=items[0].chat,removed=[];
   let done=0;
   for(const s of items){
-   if(!valid(s)||!await apply(s,op,{flag}))break;
+   if(generation!==roomGeneration||!valid(s)||!await apply(s,op,{flag}))break;
    done++;
-   if(!valid(s))continue;
-   if(op==='star'){s.post.star=flag;repaint(s)}
-   else hideRow(s)
+   if(op==='star'){
+    if(valid(s)){s.post.star=flag;repaint(s)}
+   }else{
+    removed.push(chat.wa?{id:s.post.id}:{post:s.post,index:chat.posts.indexOf(s.post)});
+    hideRow(s)
+   }
   }
-  notice(done===items.length?(op==='star'?(flag?'סומנו בכוכב':'הכוכבים הוסרו'):'ההודעות הוסרו מג׳יני'):'עודכנו '+done+' מתוך '+items.length)
+  if(generation!==roomGeneration)return;
+  if(op==='hide'){
+   if(!chat.wa)saveChat();
+   offerUndo(chat,removed,items.length);return
+  }
+  notice(done===items.length?(flag?'סומנו בכוכב':'הכוכבים הוסרו'):'עודכנו '+done+' מתוך '+items.length)
  }
  function hideRow(s){
   const {chat,post,element}=s;
   chat.posts=chat.posts.filter(m=>token(m)!==token(post));
-  const row=element.isConnected?element.closest('.post'):active===chat?[...stream.querySelectorAll('.post')].find(r=>r.chatPost&&token(r.chatPost)===token(post)):null;
+  if(active!==chat)return;
+  if(replyTarget&&token(replyTarget)===token(post))setReply();
+  if(post.note)stopNotePlayback();
+  const row=element.isConnected?element.closest('.post'):[...stream.querySelectorAll('.post')].find(r=>r.chatPost&&token(r.chatPost)===token(post));
   const day=row?.previousElementSibling;
-  if(day?.classList.contains('day')&&!row.nextElementSibling?.classList.contains('post'))day.remove();
-  row?.remove();if(!chat.wa)saveChat()
+  if(day?.classList.contains('day')&&row.nextElementSibling?.dataset.date!==row.dataset.date)day.remove();
+  row?.querySelectorAll('audio,video').forEach(m=>m.pause());
+  row?.remove()
  }
  function protectedPost(p){return ['deleted','once','ephemeral','unavailable','masked'].includes(p.kind)}
  function replyTo(s){
@@ -7188,7 +7292,7 @@ window.chatSelection=(()=>{
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPress()});
- return {close,back,swipe}
+ return {close(){close();roomGeneration++;clearUndo()},back,swipe}
 })();
 
 
@@ -13247,7 +13351,47 @@ window.waReceipts=(()=>{
   }
   list.append(timeline)
  }
- return {mark,describe}
+ function options(list,s,valid,action){
+  const p=s.post;
+  if(!p.wa||!p.id||!p.mine&&p.hasPeer===false)return;
+  const group=!!s.chat.group;
+  if(p.mine&&(!group||!p.receipt?.delivered))return;
+  const op=p.mine?'receiptPeople':'sendReadReceipt';
+  const caption=p.mine?'מי קיבל את ההודעה?':'שליחת אישור קריאה להודעה זו';
+  const key=action(op,caption,'seen',async()=>{
+   if(!valid(s)||key.disabled)return;
+   key.disabled=true;key.setAttribute('aria-busy','true');
+   const result=await window.waChat.action(s.chat,op,{id:p.id});
+   if(!key.isConnected||!valid(s))return;
+   key.removeAttribute('aria-busy');key.disabled=false;
+   if(result.error){
+    if(result.error!=='cancelled')notice(result.error==='privacy'?'אישורי קריאה כבויים או שהגדרות הפרטיות לא זמינות':
+     result.error==='offline'?'אין כרגע חיבור ל־WhatsApp':'הפעולה אינה זמינה כעת');
+    return
+   }
+   if(!p.mine){
+    if(result.submitted)key.replaceWith(node('div','selText','אישור הקריאה נשלח ל־WhatsApp'));
+    return
+   }
+   if(!result.people?.length){notice('אין פירוט של אישורים אישיים');return}
+   const people=node('div','waPeople');
+   people.append(node('small','','רק אישורים שהתקבלו ב־WhatsApp'));
+   for(const person of result.people){
+    const row=node('details'),summary=node('summary');
+    const name=node('bdi','',person.label||'חבר/ת קבוצה');
+    summary.append(mark({receipt:person}),name,node('small','',labels[person.status]));row.append(summary);
+    for(const [status,k] of [[3,'deliveredAt'],[4,'readAt'],[5,'playedAt']]){
+     if(!person[k])continue;
+     const stamp=node('div','waMoment');
+     stamp.append(node('span','',labels[status]),node('bdi','',fmt.format(person[k])));row.append(stamp)
+    }
+    people.append(row)
+   }
+   key.replaceWith(people);people.querySelector('summary')?.focus({preventScroll:true})
+  });
+  list.append(key)
+ }
+ return {mark,describe,options}
 })();
 
 // Only the host reads the authenticated file. Native controls seek on a
@@ -13330,6 +13474,9 @@ window.waChat=(()=>{
  const host=window.GenieWhatsApp,preview=new URLSearchParams(location.search).get('view')==='whatsapp';
  const pending=new Map();
  let serial=0,screen='',live=false,linked=false,rows=[],more=false,version=-1,query='',busy=null,opening=0;
+ // A read started before a local write must never roll that write back.
+ let mutation=0;
+ function changed(){mutation++;version=-1;schedule(200)}
  let pollTimer,refreshTimer,lastCall=null,attempt=0,sending=false,fetching=false,enabled=false;
  const gate=node('section','waGate');gate.id='waGate';gate.dir='ltr';gate.lang='en';gate.hidden=true;
  gate.setAttribute('aria-label','Genie Chat · WhatsApp');stage.append(gate);
@@ -13854,7 +14001,8 @@ window.waChat=(()=>{
      }
     }
     if(first||version!==state.rev){
-     if(await refresh())version=state.rev;
+     const before=mutation;
+     if(await refresh()&&before===mutation)version=state.rev;
      if(active?.wa&&!active.historical)await messages(active,'sync')
     }
    }else if(linked)disconnect();
@@ -13876,7 +14024,7 @@ window.waChat=(()=>{
  document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
  async function refresh(append=false){
   if(!live||fetching)return false;
-  const id=attempt;
+  const id=attempt,revision=mutation;
   fetching=true;
   try{
    const q=search.value.trim();let offset=append?rows.length:0;
@@ -13884,7 +14032,7 @@ window.waChat=(()=>{
    const target=append?offset+1:q!==query?1:rows.length;
    do{
     const data=await ask('list',{offset,text:q});
-    if(!live||id!==attempt||q!==search.value.trim()||data.error)return false;
+    if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error)return false;
     for(const c of data.chats){
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid};
      Object.assign(t,{name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
@@ -13911,9 +14059,10 @@ window.waChat=(()=>{
   if(more&&chatKind!=='agents')chatRows.append(button('שיחות נוספות',()=>refresh(true),'waLoad'))
  }
  async function messages(t,kind){
-  const ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
+  const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
   const result=await ask('thread',{jid:t.jid,before,flag:kind!=='older'});
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
+  if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
   const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
   if(kind==='open'){t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true)}
@@ -13970,6 +14119,7 @@ window.waChat=(()=>{
   try{
    const r=await ask('send',{jid:t.jid,name:t.name,text,...(reply?.id?{id:reply.id}:{})});
    if(r.error){if(r.error!=='cancelled')notice('ההודעה לא נשלחה. הטיוטה נשמרה');return}
+   changed();
    if(active===t&&draft.value.trim()===text){
     if(!by('dictationBar').hidden)endDictation();
     draft.value='';t.draft='';clearAttachment();hideEmojis();updateDraft()
@@ -14505,17 +14655,17 @@ function groupProfile(person,group,show,profile,body,item){
  if(preview&&!host||host?.desktop)queueMicrotask(start);
  return {start,back,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
-   if(!live||!t?.wa||!['upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   if(!live||!t?.wa||!['receiptPeople','sendReadReceipt','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});
-   if(op==='uploadPart'||op==='uploadCancel')return r;
+   if(op==='receiptPeople'||op==='sendReadReceipt'||op==='uploadPart'||op==='uploadCancel')return r;
    if(!r.error&&op==='hide'){
     t.hiddenHere??=new Set();
     if(params.flag)t.hiddenHere.add(params.id);else t.hiddenHere.delete(params.id)
    }
-   if(!r.error&&live){version=-1;schedule(200)}
+   if(!r.error&&live)changed()
    return r
   },
-  change(t,op,flag){if(t?.wa)ask(op,{jid:t.jid,flag}).then(()=>{version=-1})}}
+  change(t,op,flag){if(t?.wa)ask(op,{jid:t.jid,flag}).then(changed)}}
 })();
 
 // Linked files stay in memory until explicitly sent or dismissed. The bridge

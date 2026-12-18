@@ -281,7 +281,7 @@ function popMenu(trigger,actions){
  for(const [symbol,text,action] of actions){
   const n=btn(text,'',()=>{hideMenu();action()});n.prepend(iconEl(symbol));menu.append(n)
  }
- menu.hidden=veil.hidden=false
+ menu.hidden=veil.hidden=false;menu.scrollTop=0
 }
 veil.onclick=hideMenu;
 by('compose').onclick=()=>setMode('new');

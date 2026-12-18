@@ -30,5 +30,45 @@ window.waReceipts=(()=>{
   }
   list.append(timeline)
  }
- return {mark,describe}
+ function options(list,s,valid,action){
+  const p=s.post;
+  if(!p.wa||!p.id||!p.mine&&p.hasPeer===false)return;
+  const group=!!s.chat.group;
+  if(p.mine&&(!group||!p.receipt?.delivered))return;
+  const op=p.mine?'receiptPeople':'sendReadReceipt';
+  const caption=p.mine?'מי קיבל את ההודעה?':'שליחת אישור קריאה להודעה זו';
+  const key=action(op,caption,'seen',async()=>{
+   if(!valid(s)||key.disabled)return;
+   key.disabled=true;key.setAttribute('aria-busy','true');
+   const result=await window.waChat.action(s.chat,op,{id:p.id});
+   if(!key.isConnected||!valid(s))return;
+   key.removeAttribute('aria-busy');key.disabled=false;
+   if(result.error){
+    if(result.error!=='cancelled')notice(result.error==='privacy'?'אישורי קריאה כבויים או שהגדרות הפרטיות לא זמינות':
+     result.error==='offline'?'אין כרגע חיבור ל־WhatsApp':'הפעולה אינה זמינה כעת');
+    return
+   }
+   if(!p.mine){
+    if(result.submitted)key.replaceWith(node('div','selText','אישור הקריאה נשלח ל־WhatsApp'));
+    return
+   }
+   if(!result.people?.length){notice('אין פירוט של אישורים אישיים');return}
+   const people=node('div','waPeople');
+   people.append(node('small','','רק אישורים שהתקבלו ב־WhatsApp'));
+   for(const person of result.people){
+    const row=node('details'),summary=node('summary');
+    const name=node('bdi','',person.label||'חבר/ת קבוצה');
+    summary.append(mark({receipt:person}),name,node('small','',labels[person.status]));row.append(summary);
+    for(const [status,k] of [[3,'deliveredAt'],[4,'readAt'],[5,'playedAt']]){
+     if(!person[k])continue;
+     const stamp=node('div','waMoment');
+     stamp.append(node('span','',labels[status]),node('bdi','',fmt.format(person[k])));row.append(stamp)
+    }
+    people.append(row)
+   }
+   key.replaceWith(people);people.querySelector('summary')?.focus({preventScroll:true})
+  });
+  list.append(key)
+ }
+ return {mark,describe,options}
 })();

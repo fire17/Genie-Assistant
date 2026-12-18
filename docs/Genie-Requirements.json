@@ -672,9 +672,9 @@
             {
               "id": "R213",
               "request": "Track remaining WhatsApp feature parity across the shared clients.",
-              "progress": 55,
+              "progress": 69,
               "quality": "issue",
-              "note": "Priorities include attachment and voice-note sending, delivery receipts, full media playback, multi-select, synchronized conversation settings, groups, calls and per-device verification.",
+              "note": "Linked voice notes, attachments, status details, selection, search, chat settings, one-to-one audio and group administration are implemented. Video, group and background calling, all attachment formats and sizes, exact emoji artwork and live interoperability remain open.",
               "priority": 1
             },
             {
@@ -688,10 +688,10 @@
             {
               "id": "R215",
               "request": "Check a chat or message on long press and immediately select more using a top action bar.",
-              "progress": 94,
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Replaces the original action dialog for both lists. Tap more items to select or unselect, use the top actions or Back to cancel. Tests cover two chats, ordered message forwarding and native + touch holds. Review physical device ergonomics."
+              "note": "Immediate check and header controls in both lists, including Back. Tests cover selection during a reaction sync, ordered forwarding, Android native and touch holds. Pending physical interaction review."
             },
             {
               "id": "R216",
@@ -712,10 +712,10 @@
             {
               "id": "R218",
               "request": "Show delivery, reading and playback receipts with times.",
-              "progress": 90,
+              "progress": 92,
               "quality": "test",
               "priority": 1,
-              "note": "Status updates in the list, thread and message info. Synthetic live and historical receipts verified. Partial group receipts show counts. No assumed receipt times or outgoing read requests."
+              "note": "List, conversation and message details use actual available receipt times. Per-member details show available participants. Sending an individual read receipt requires explicit confirmation and respects account settings. Pending live validation."
             },
             {
               "id": "R219",
@@ -767,11 +767,11 @@
             },
             {
               "id": "R225",
-              "request": "Reply safely to a temporary network failure and offer undo for local removal.",
-              "progress": 52,
+              "request": "Handle temporary network errors and offer undo for local removal.",
+              "progress": 89,
               "quality": "test",
               "priority": 1,
-              "note": "Prevent stale thread fetches from resurrecting hidden rows. Distinguish an ambiguous upload from a cancellation. Local undo still pending."
+              "note": "Stale reads are discarded after edits. Local undo restores single and bulk selections with the latest locally synced records, supports partial retry and respects revocation. A send with an uncertain result is never retried automatically."
             },
             {
               "id": "R226",

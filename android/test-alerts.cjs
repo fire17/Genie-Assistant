@@ -32,7 +32,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await change.innerText(),'הפעלת התראות ברקע');
   await change.click();await p.waitForTimeout(80);
   await key.click();assert.equal(await change.innerText(),'כיבוי התראות ברקע');
-  await p.locator('#veil').click({position:{x:110,y:540}});
+  // Dismiss beside the menu even when actions are added or wrap in Hebrew.
+  const panel=await p.locator('#menu').boundingBox(),veil=await p.locator('#veil').boundingBox();
+  const x=panel.x-veil.x>veil.width/2?12:veil.width-12;
+  await p.locator('#veil').click({position:{x,y:veil.height/2}});
+  await p.locator('#menu').waitFor({state:'hidden'});
   await p.locator('#chatRows .contact').first().click();
   await p.locator('#history [data-wa-id="1"]').waitFor();
   await p.locator('#draft').fill('טיוטה');

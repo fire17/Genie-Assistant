@@ -74,13 +74,36 @@ func (s *session) selectionAction(ctx context.Context, r request) (object, error
 		return nil, invalid
 	}
 	if r.Op == "hide" {
-		// Only Genie Chat's local view changes. An accidental hide can be undone.
-		_, err = s.db.ExecContext(ctx, `INSERT INTO post_flags(jid,id,hidden) SELECT jid,id,? FROM messages WHERE jid=? AND id=?
-    ON CONFLICT(jid,id) DO UPDATE SET hidden=excluded.hidden`, r.Flag, r.JID, r.ID)
-		if err == nil {
-			s.rev.Add(1)
+		// Local only. Compare the existing state so duplicate, missing or stale
+		// selections cannot claim a successful change or create orphan flags.
+		if r.ID == "" {
+			return nil, invalid
 		}
-		return object{}, err
+		result, e := s.db.ExecContext(ctx, `INSERT INTO post_flags(jid,id,hidden)
+    SELECT m.jid,m.id,?1 FROM messages m LEFT JOIN post_flags p USING(jid,id)
+    WHERE m.jid=?2 AND m.id=?3 AND coalesce(p.hidden,0)<>?1
+    ON CONFLICT(jid,id) DO UPDATE SET hidden=excluded.hidden`, r.Flag, r.JID, r.ID)
+		if e != nil {
+			return nil, e
+		}
+		if n, e := result.RowsAffected(); e != nil || n != 1 {
+			return nil, invalid
+		}
+		s.rev.Add(1)
+		if r.Flag {
+			return object{}, nil
+		}
+		// Read just the affected row through the normal privacy filters. Never
+		// reuse a copy of the hidden body or acknowledge unrelated messages.
+		fresh, e := s.readThread(request{JID: r.JID}, r.ID)
+		if e != nil {
+			return nil, e
+		}
+		rows := fresh["messages"].([]object)
+		if len(rows) != 1 {
+			return nil, invalid
+		}
+		return object{"restored": rows[0]}, nil
 	}
 	if !s.client.IsLoggedIn() {
 		return object{"error": "offline"}, nil

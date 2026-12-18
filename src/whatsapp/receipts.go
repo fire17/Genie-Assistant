@@ -53,8 +53,11 @@ func (s *session) receiptActor(j, sender types.JID) (string, bool) {
 	if sender == s.client.Store.GetJID().ToNonAD() || sender == s.client.Store.GetLID().ToNonAD() {
 		return "", false
 	}
+	return receiptKey(j, sender), true
+}
+func receiptKey(j, sender types.JID) string {
 	digest := sha256.Sum256([]byte(j.String() + "\x00" + sender.String()))
-	return hex.EncodeToString(digest[:16]), true
+	return hex.EncodeToString(digest[:16])
 }
 
 func (s *session) saveReceipt(jid, id, actor string, status int, delivered, read, played int64) bool {

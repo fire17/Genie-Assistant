@@ -341,6 +341,9 @@ func (s *session) list(r request) (object, error) {
 	return object{"chats": out}, rows.Err()
 }
 func (s *session) thread(r request) (object, error) {
+	return s.readThread(r, "")
+}
+func (s *session) readThread(r request, onlyID string) (object, error) {
 	if r.Before == "" && r.Flag {
 		defer s.notifyAlerts()
 		s.db.ExecContext(s.ctx, "UPDATE conversations SET unread=0 WHERE jid=?", r.JID)
@@ -356,6 +359,10 @@ func (s *session) thread(r request) (object, error) {
   coalesce((SELECT emoji FROM reactions WHERE jid=m.jid AND id=m.id AND actor='self'),''),` + receiptColumn + `
   FROM messages m LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id WHERE m.jid=? AND coalesce(p.hidden,0)=0`
 	args := []any{maxEnvelope, r.JID}
+	if onlyID != "" {
+		query += " AND m.id=?"
+		args = append(args, onlyID)
+	}
 	if r.Before != "" {
 		query += " AND (m.ts,m.id)<(SELECT ts,id FROM messages WHERE jid=? AND id=?)"
 		args = append(args, r.JID, r.Before)
