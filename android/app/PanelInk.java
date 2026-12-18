@@ -16,7 +16,10 @@ import java.util.*;
  * screenshot buffers or offscreen WebView drawing in a scrolling list. */
 final class PanelInk {
     private final AssetManager assets;
-    private final SparseArray<Typeface> faces=new SparseArray<>();
+    // Share only packaged typography across surfaces. Typeface is immutable,
+    // LruCache is thread-safe, and a cold miss never holds the lock during IO.
+    private static final LruCache<Integer,Typeface> faces=new LruCache<>(16);
+    private static final java.util.concurrent.atomic.AtomicBoolean warming=new java.util.concurrent.atomic.AtomicBoolean();
     private final Map<String,Bitmap> images=new HashMap<>();
     // Insertion order matches the scene adapter. Keep room for one complete
     // replacement generation while the last accepted list is still visible.
@@ -24,6 +27,16 @@ final class PanelInk {
     private final TextPaint ink=new TextPaint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     PanelInk(Context ctx){assets=ctx.getAssets();}
+    void warmChat(){
+        if(faces.get(400)!=null&&faces.get(605)!=null&&faces.get(430)!=null)return;
+        if(!warming.compareAndSet(false,true))return;
+        new Thread(()->{
+            try{
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                font(400);font(605);font(430);
+            }finally{warming.set(false);}
+        },"Genie-Chat-Fonts").start();
+    }
     Typeface font(int weight){
         weight=Math.max(100,Math.min(900,weight));
         Typeface f=faces.get(weight);

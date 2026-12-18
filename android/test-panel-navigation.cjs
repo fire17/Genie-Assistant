@@ -54,6 +54,25 @@ async function check(browser,html,dir){
    document.querySelector('#contacts .face').replaceChildren(inlineImage('image/jpeg'))
   });
   await p.waitForFunction(()=>layer('contacts')?.paint.some(item=>/^a\d+$/.test(item.src)&&item.rad>0));
+  const recovered=await p.evaluate(()=>{
+   const avatar=()=>layer('contacts').paint.find(item=>/^a\d+$/.test(item.src))?.src;
+   const before=avatar();
+   const rects=Range.prototype.getClientRects;
+   let reads=0;
+   Range.prototype.getClientRects=function(){
+    if(this.startContainer.parentElement?.closest('#contacts'))reads++;
+    return rects.call(this)
+   };
+   try{
+    panelClient.travel();panelClient.travel();
+    const idle=reads;
+    panelClient.trimImages();panelClient.travel();
+    const ok=!!avatar()&&avatar()!==before&&window.purged;
+    window.purged=false;
+    return {idle,ok}
+   }finally{Range.prototype.getClientRects=rects}
+  });
+  assert.deepEqual(recovered,{idle:0,ok:true});
   async function navigate(open){
    const state=await p.evaluate(async open=>{
     if(open)document.querySelector('#contacts .contact').click();

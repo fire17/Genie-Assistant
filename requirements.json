@@ -1080,26 +1080,26 @@
             {
               "id": "R265",
               "request": "Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.",
-              "progress": 72,
+              "progress": 79,
               "quality": "test",
               "priority": 0,
-              "note": "Synthetic packed client with 200 chats and 80 messages per open. Across five idle checks native text range reads fell from 825 to zero. Repeated taps share a local read and a complete room commits together. Device latency and the 100× stretch target remain unproven."
+              "note": "Across five idle checks the packaged client with 200 synthetic chats went from 825 text measurements to zero. Repeated taps share one read, history commits together and unchanged inbox layouts are reused. Physical phone latency and the 100× stretch target remain unproven."
             },
             {
               "id": "R266",
               "request": "Bound app memory, storage and background work while keeping useful data ready.",
-              "progress": 67,
+              "progress": 78,
               "quality": "test",
               "priority": 0,
-              "note": "After visiting five synced chats the inbox retained five small previews in place of 400 posts. The previous room releases after its exit transition. Storage, pressure recovery and long sessions still need hardware validation."
+              "note": "Five closed chats retain five inbox previews in place of 400 full posts. Image queues skip rows passed in a fling and pause in the background. Pressure clears the encoded and native thumbnail caches. Verified new visible bitmap IDs after a trim in both directions. Check memory, storage and sustained use on hardware."
             },
             {
               "id": "R267",
               "request": "Preload frequently used native elements and avoid flicker, stalls and waste during transitions.",
-              "progress": 44,
+              "progress": 73,
               "quality": "test",
               "priority": 1,
-              "note": "Existing lists reuse accepted panels. Fresh history now renders into a detached fragment and commits together. Measure native cold start and lifecycle recovery."
+              "note": "Prewarm three common text weights off the UI thread and reuse up to 16 typefaces. Native buttons survive unrelated row changes. Slot tests cover appends, removals and 1,000 randomized updates. Still check cold starts, live press state and interruptions on device."
             },
             {
               "id": "R268",

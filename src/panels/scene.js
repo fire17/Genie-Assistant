@@ -34,8 +34,8 @@ function geniePanels(host){
  }
  const ids=new WeakMap(),images=new Map(),edits=new WeakMap(),painted=new Map();
  // IDs in a delta refer only to the preceding accepted scene. Hold at
- // most one measured conversation, and discard it as soon as it changes.
- let previous=new Map(),historyCache=null;
+ // most one measured list (history or inbox), and discard it as soon as it changes.
+ let previous=new Map(),listCache=null;
  let reference=false,targets=new Map(),seq=0,version=0,raf=0,disabled=false,settling=0;
  const id=el=>{if(!ids.has(el))ids.set(el,++seq);return ids.get(el)};
  const round=n=>Math.round(n*100)/100;
@@ -46,19 +46,19 @@ function geniePanels(host){
   return (Math.round(255*a)<<24)|(r<<16)|(g<<8)|b
  };
  function schedule(){
-  if(!disabled&&!raf)raf=requestAnimationFrame(()=>{raf=0;try{publish()}catch(e){fallback()}})
+  if(!disabled&&!document.hidden&&!raf)raf=requestAnimationFrame(()=>{raf=0;try{publish()}catch(e){fallback()}})
  }
  function expose(next){
   for(const e of painted.keys())if(!next.has(e)){e.removeAttribute('data-platform-paint');painted.delete(e)}
   for(const [e,v] of next)if(painted.get(e)!==v){if(!reference)e.setAttribute('data-platform-paint',v);painted.set(e,v)}
  }
  function fallback(){
-  disabled=true;expose(new Map());targets.clear();previous.clear();historyCache=null;host.clear()
+  disabled=true;expose(new Map());targets.clear();previous.clear();listCache=null;host.clear()
  }
  // Return ownership in the same mutation turn that starts navigation.
  // Waiting for rAF can leave the previous native list above a moving page.
  function release(){
-  expose(new Map());targets.clear();historyCache=null;
+  expose(new Map());targets.clear();listCache=null;
   if(!previous.size)return;
   const raw=JSON.stringify({rev:version+1,base:version,layers:[]});
   if(host.show(raw)===false){fallback();return}
@@ -160,9 +160,9 @@ function geniePanels(host){
     top:round(s),paint:[],taps:[],edit:[],dials:[]};
    // Typing and selection updates usually leave the scroll surface intact.
    // Do not force style/range measurement for every message on each key.
-   const key=kind==='history'?JSON.stringify([layer.id,bounds,layer.content,stage.dir,innerWidth]):null;
-   if(key&&key===historyCache?.key){
-    measured=historyCache;
+   const key=kind==='history'||kind==='contacts'?JSON.stringify([kind,layer.id,bounds,layer.content,stage.dir,innerWidth]):null;
+   if(key&&key===listCache?.key){
+    measured=listCache;
     for(const [k,el] of measured.targets)nodes.set(k,el);
     const spec=measured.layer;
     layers.push(layer.top===spec.top?spec:{...spec,top:layer.top});
@@ -257,7 +257,7 @@ function geniePanels(host){
     return
    }
    if(full&&scroll&&layer.paint.length===0)return;
-   if(key)measured={key,layer,targets:layer.taps.map(t=>[t.id,nodes.get(t.id)])};
+   if(key&&!layer.edit.length&&!layer.dials.length)measured={key,layer,targets:layer.taps.map(t=>[t.id,nodes.get(t.id)])};
    layers.push(layer);next.set(root,full?'all':'ink');
   }
   const hidden=id=>!by(id)||by(id).hidden;
@@ -326,7 +326,7 @@ function geniePanels(host){
      by('history').querySelector('img[src^="data:"]')&&[...images.values()].some(x=>x===null)){
     layers.length=0;nodes.clear();next.clear()
   }
-  historyCache=next.has(by('history'))?measured:null;
+  listCache=measured;
   if(!layers.length&&!previous.size)return;
   // Reused layers cost one numeric ID. Still transmit order/removals and
   // enforce the original budget on the complete, reconstructed scene.
@@ -398,10 +398,12 @@ function geniePanels(host){
   let dirty=false;
   for(const m of records){
    if(m.attributeName==='data-platform-paint')continue;
-   if(m.target===glass||m.target===by('room')||by('history')?.contains(m.target))historyCache=null;
+   if(m.type==='attributes'&&m.target.getAttribute(m.attributeName)===m.oldValue)continue;
+   if(m.target===glass||m.target===by('room')||m.target===by('inbox')||
+    by('contacts')?.contains(m.target)||by('history')?.contains(m.target))listCache=null;
    if(m.target===stage){
     if(!['class','data-setup','data-wa-screen','data-ime','dir','data-compact'].includes(m.attributeName))continue;
-    historyCache=null;
+    listCache=null;
     if(m.attributeName==='class'&&m.oldValue?.includes('in-chat')!==stage.classList.contains('in-chat')){settle(365);return}
    }
    if(m.target===glass&&m.attributeName==='class'&&m.oldValue?.split(/\s+/).includes('thread')!==glass.classList.contains('thread')){settle(250);return}
@@ -418,29 +420,35 @@ function geniePanels(host){
   if(el)observer.observe(el,{attributes:true,childList:true,characterData:true,subtree:true,attributeOldValue:true,
    attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa']})
  }
- function remeasure(){historyCache=null;schedule()}
+ function remeasure(){listCache=null;schedule()}
  // A keyboard inset can settle after the last animation frame. Commit
  // final thread bounds and the pinned scroll offset together after layout.
  const measuredHistory=by('history');
  const layoutObserver=new ResizeObserver(()=>{
   if(!disabled&&measuredHistory?.isConnected&&painted.has(measuredHistory)){
-   historyCache=null;
+   listCache=null;
    try{publish()}catch{fallback()}
   }
  });
  if(measuredHistory)layoutObserver.observe(measuredHistory);
  stage.addEventListener('deviceviewport',remeasure);
  by('history')?.addEventListener('load',remeasure,true);
- by('contacts')?.addEventListener('load',schedule,true);
+ by('contacts')?.addEventListener('load',remeasure,true);
  document.fonts.addEventListener('loadingdone',remeasure);
  stage.addEventListener('scroll',e=>{if(!['contacts','history'].includes(e.target.id))schedule()},true);
  for(const type of ['input','change','focusin','focusout','transitionend','animationend'])stage.addEventListener(type,e=>{
-  if(by('history')?.contains(e.target))historyCache=null;
+  if(by('history')?.contains(e.target)||by('contacts')?.contains(e.target))listCache=null;
   schedule()
  },true);
- document.addEventListener('visibilitychange',schedule);
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){cancelAnimationFrame(raf);raf=0}else remeasure()
+ });
  document.fonts.ready.then(remeasure);
- return {action,input,fallback,travel(){
+ return {action,input,fallback,trimImages(){
+  // Both sides of the bitmap ID table must forget a key together. The
+  // current drawing owns its visible bitmaps until the next scene commits.
+  avatars.clear();previews.clear();listCache=null;host.asset('purge','')
+ },travel(){
   if(disabled)return;
   try{publish()}catch{fallback()}
  },reference(enabled){

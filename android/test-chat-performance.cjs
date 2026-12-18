@@ -36,8 +36,11 @@ async function run(){
    window.rev=1;
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);let v={};
-    if(r.op==='state'){measure.states++;v={phase:'online',linked:true,rev:window.rev,privacyRev:0}}
+    if(r.op==='state'){measure.states++;v={phase:'online',linked:true,rev:window.rev,privacyRev:0,avatarRev:window.avatarRev}}
     if(r.op==='list')v={chats};
+    if(r.op==='avatar'&&window.avatarQueue){
+     window.avatarQueue.push({id,jid:r.jid});return
+    }
     if(r.op==='thread'){
      measure.thread++;
      const end=r.before?Number(r.before.slice(1))-1:240;
@@ -97,6 +100,22 @@ async function run(){
   assert.deepEqual(reuse,{count:1,visible:80});
   await p.evaluate(()=>document.querySelector('#leaveRoom').click());
   await p.waitForFunction(()=>!document.querySelector('#history .post'));
+  // Occupy the three avatar slots while the inbox is flung to the end.
+  await p.evaluate(async()=>{
+   waChat.trimImages();window.avatarQueue=[];window.avatarRev=1;await tick()
+  });
+  await p.waitForFunction(()=>avatarQueue.length===3);
+  await p.evaluate(async()=>{
+   const list=document.getElementById('contacts');
+   list.scrollTop=list.scrollHeight;
+   for(let i=0;i<4;i++)await new Promise(done=>requestAnimationFrame(done));
+   for(const {id} of avatarQueue.slice())waReply(id,'{}')
+  });
+  await p.waitForFunction(()=>avatarQueue.length>=6);
+  const next=await p.evaluate(()=>avatarQueue.slice(3).map(item=>parseInt(item.jid,10)));
+  assert.equal(new Set(next).size,3);
+  assert(next.every(index=>index>150),'Scrolled-away rows occupied an avatar slot: '+next);
+  assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

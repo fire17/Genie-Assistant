@@ -186,6 +186,7 @@ final class GenieSurface extends ContextWrapper {
             }
         };
         panels=new NativePanels(context,web);
+        if(context instanceof GenieChat)panels.art.warmChat();
         whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
         web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
@@ -349,6 +350,10 @@ final class GenieSurface extends ContextWrapper {
         if(loaded&&!requesting)dispatch("pause","");
         if(recognizer!=null){recognizer.destroy();recognizer=null;}
         web.onPause();
+    }
+    void trimImages(){
+        if(destroyed||!loaded)return;
+        web.evaluateJavascript("window.waChat?.trimImages?.();window.panelClient?.trimImages?.()",null);
     }
     void destroy(){
         pause();destroyed=true;loaded=false;

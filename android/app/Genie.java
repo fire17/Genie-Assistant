@@ -24,6 +24,10 @@ public class Genie extends Activity {
     @Override protected void onPause(){
         surface.pause();Assistant.foreground(false,false);super.onPause();
     }
+    @Override public void onTrimMemory(int level){
+        super.onTrimMemory(level);
+        if(surface!=null&&level>=TRIM_MEMORY_RUNNING_LOW)surface.trimImages();
+    }
     @Override protected void onDestroy(){surface.destroy();super.onDestroy();}
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);

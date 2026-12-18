@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 116/269 done · 89% complete · 123/265 good or verified
+**Current work** · 116/269 done · 90% complete · 123/265 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 20/107 done · 86% complete · 17/106 good or verified
+Rank 10 · P0 · 20/107 done · 87% complete · 17/106 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/88 done · 85% complete · 6/87 good or verified
+Rank 1 · P0 · 6/88 done · 86% complete · 6/87 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -317,12 +317,12 @@ Rank 1 · P0 · 6/88 done · 85% complete · 6/87 good or verified
   - Build 93 could obscure Earlier messages. The date now yields while the loader is visible. Local checks passed for tapping the loader, returning to history, protected content, drafts and RTL and LTR date jumps. Device scrolling still needs verification.
 - [ ] **R264 · P1 · #73 · 84% · Needs testing** — Show sender-provided link previews alongside the original chat link.
   - Only matching visible HTTP or HTTPS links can open after a tap. Use embedded metadata without fetching remote resources. Older messages may lack metadata until synced again.
-- [ ] **R265 · P0 · #12 · 72% · Needs testing** — Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.
-  - Synthetic packed client with 200 chats and 80 messages per open. Across five idle checks native text range reads fell from 825 to zero. Repeated taps share a local read and a complete room commits together. Device latency and the 100× stretch target remain unproven.
-- [ ] **R266 · P0 · #13 · 67% · Needs testing** — Bound app memory, storage and background work while keeping useful data ready.
-  - After visiting five synced chats the inbox retained five small previews in place of 400 posts. The previous room releases after its exit transition. Storage, pressure recovery and long sessions still need hardware validation.
-- [ ] **R267 · P1 · #74 · 44% · Needs testing** — Preload frequently used native elements and avoid flicker, stalls and waste during transitions.
-  - Existing lists reuse accepted panels. Fresh history now renders into a detached fragment and commits together. Measure native cold start and lifecycle recovery.
+- [ ] **R265 · P0 · #12 · 79% · Needs testing** — Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.
+  - Across five idle checks the packaged client with 200 synthetic chats went from 825 text measurements to zero. Repeated taps share one read, history commits together and unchanged inbox layouts are reused. Physical phone latency and the 100× stretch target remain unproven.
+- [ ] **R266 · P0 · #13 · 78% · Needs testing** — Bound app memory, storage and background work while keeping useful data ready.
+  - Five closed chats retain five inbox previews in place of 400 full posts. Image queues skip rows passed in a fling and pause in the background. Pressure clears the encoded and native thumbnail caches. Verified new visible bitmap IDs after a trim in both directions. Check memory, storage and sustained use on hardware.
+- [ ] **R267 · P1 · #74 · 73% · Needs testing** — Preload frequently used native elements and avoid flicker, stalls and waste during transitions.
+  - Prewarm three common text weights off the UI thread and reuse up to 16 typefaces. Native buttons survive unrelated row changes. Slot tests cover appends, removals and 1,000 randomized updates. Still check cold starts, live press state and interruptions on device.
 - [ ] **R268 · P1 · #75 · 89% · Needs testing** — Play consecutive incoming voice notes after an explicit play, respecting interruptions and message restrictions.
   - The packaged fixture exercised uninterrupted play, interrupted loads, protected and revoked neighbors, and later arrivals. No voice prefetch. Check audio transitions on hardware.
 

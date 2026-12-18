@@ -380,19 +380,34 @@ final class NativePanels extends FrameLayout {
             }
             // A countdown changes the accessible label every second. Keep
             // the same hit surface and ripple throughout a press or drag.
-            boolean rebuild=taps.length()!=buttons.size();
-            for(int j=0;!rebuild&&j<taps.length();j++){
+            // Keep pressed controls, accessibility focus and ripple state on
+            // surviving rows. Never repurpose one message's handler for another.
+            boolean changed=taps.length()!=buttons.size();
+            for(int j=0;!changed&&j<taps.length();j++){
                 View b=buttons.get(j);
                 JSONObject t=taps.getJSONObject(j);
-                rebuild=!b.getTag().equals(t.getInt("id"))||b.isLongClickable()!=t.optBoolean("hold");
+                changed=!b.getTag().equals(t.getInt("id"))||b.isLongClickable()!=t.optBoolean("hold");
             }
-            if(rebuild){
-                for(View v:buttons)content.removeView(v);
-                buttons.clear();
+            if(changed){
+                int[] before=new int[buttons.size()],after=new int[taps.length()];
+                for(int j=0;j<before.length;j++){
+                    View b=buttons.get(j);
+                    before[j]=TapSlots.token((Integer)b.getTag(),b.isLongClickable());
+                }
+                for(int j=0;j<after.length;j++){
+                    JSONObject t=taps.getJSONObject(j);
+                    after[j]=TapSlots.token(t.getInt("id"),t.optBoolean("hold"));
+                }
+                TapSlots plan=new TapSlots(before,after);
+                for(int j=before.length-1;j>=0;j--)if(!plan.retained[j])content.removeViewAt(1+j);
+                ArrayList<View> next=new ArrayList<>(after.length);
+                for(int source:plan.previous)next.add(source<0?null:buttons.get(source));
+                buttons.clear();buttons.addAll(next);
             }
             for(int j=0;j<taps.length();j++){
                 JSONObject t=taps.getJSONObject(j);
-                if(rebuild){
+                View button=buttons.get(j);
+                if(button==null){
                     int id=t.getInt("id");
                     Button b=new Button(getContext(),null,0);
                     b.setMinimumWidth(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setStateListAnimator(null);
@@ -408,9 +423,10 @@ final class NativePanels extends FrameLayout {
                         return true; // consume release, including on a media button
                     });
                     else b.setLongClickable(false);
-                    buttons.add(b);content.addView(b,1+j);
+                    buttons.set(j,b);button=b;content.addView(b,1+j);
+                }else if(changed&&content.getChildAt(1+j)!=button){
+                    content.removeView(button);content.addView(button,1+j);
                 }
-                View button=buttons.get(j);
                 String label=t.optString("label");
                 if(!label.equals(button.getContentDescription()))button.setContentDescription(label);
                 button.setSelected(t.optBoolean("checked",false));

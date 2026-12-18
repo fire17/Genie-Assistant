@@ -834,7 +834,7 @@ window.waChat=(()=>{
   image.alt='';image.decoding='async';image.className=entry.op==='avatar'?'waPortrait':'waThumb';
   image.src=src;
   image.decode().then(()=>{
-   if(lane!==lanes[entry.op]||!live)return;
+   if(lane!==lanes[entry.op]||entry.revoked||!live)return;
    for(const el of entry.targets){
     if(!el.isConnected||jobs.get(el)!==entry)continue;
     const img=image.cloneNode();
@@ -880,7 +880,7 @@ window.waChat=(()=>{
  function pump(op){
   // A restored inbox is readable while connecting. A network portrait
   // lookup at this point would cache a false miss for the visible rows.
-  if(op==='avatar'&&glass.dataset.wa!=='online')return;
+  if(document.hidden||op==='avatar'&&glass.dataset.wa!=='online')return;
   const lane=lanes[op];
   for(const [key,entry] of lane.queue){
    if(lane.busy>=lane.limit)break;
@@ -888,8 +888,10 @@ window.waChat=(()=>{
    if(!live||![...entry.targets].some(el=>el.isConnected)){
     lane.queue.delete(key);continue
    }
+   for(const target of entry.targets)visibleImages.unobserve(target);
    entry.busy=true;lane.busy++;
-   ask(op,entry.params).then(r=>op==='preview'&&r.canFrame&&lane===lanes[op]?framePreview(r,entry.params):r).then(r=>{
+   ask(op,entry.params).then(r=>op==='preview'&&r.canFrame&&!document.hidden&&entry.targets.size&&!entry.revoked&&lane===lanes[op]?framePreview(r,entry.params):r)
+    .catch(()=>({error:'decode'})).then(r=>{
     if(lane!==lanes[op])return;
     lane.busy--;lane.queue.delete(key);
     if(entry.revoked){pump(op);return}
@@ -907,38 +909,65 @@ window.waChat=(()=>{
     if(!r.error&&(src||op==='avatar')){
      cacheImage(lane,key,src,r.ttl||(src?300:30))
     }
-    if(src)fulfill(lane,key,entry,src);
+    if(src&&entry.targets.size)fulfill(lane,key,entry,src);
     pump(op)
    })
   }
  }
+ // Only visible or near-visible rows may enter the queue. Keep observing
+ // queued targets until dispatch so a fling can withdraw work before it starts.
+ function withdraw(el){
+  const job=jobs.get(el);if(!job)return;
+  const lane=lanes[job.op];
+  job.targets.delete(el);
+  if(!job.busy&&!job.targets.size&&lane.queue.get(job.key)===job)lane.queue.delete(job.key)
+ }
  const visibleImages=new IntersectionObserver(entries=>{
   for(const {target:el,isIntersecting} of entries){
-   if(!isIntersecting||!live||!el.isConnected)continue;
-   visibleImages.unobserve(el);
+   if(!live||!el.isConnected)continue;
    const job=jobs.get(el);if(!job)continue;
-   const {op,key}=job,lane=lanes[op],pending=lane.queue.get(key);
-   if(pending){pending.targets.add(el);jobs.set(el,pending);continue}
-   lane.queue.set(key,job);pump(op)
+   const {op,key,params,version}=job,lane=lanes[op];
+   if(!isIntersecting){if(!job.busy)withdraw(el);continue}
+   const cached=lane.cache.get(key);
+   if(cached?.expires>Date.now()){
+    visibleImages.unobserve(el);
+    lane.cache.delete(key);lane.cache.set(key,cached);
+    const entry={op,key,params,version,targets:new Set([el])};
+    jobs.set(el,entry);
+    if(cached.src)fulfill(lane,key,entry,cached.src);
+    continue
+   }
+   if(cached)evict(lane,key);
+   const entry=lane.queue.get(key)||{op,key,params,version,targets:new Set()};
+   entry.targets.add(el);jobs.set(el,entry);
+   if(entry.busy)visibleImages.unobserve(el);
+   else lane.queue.set(key,entry)
   }
+  // Process exits and arrivals together, before occupying a network slot.
+  pump('preview');pump('avatar')
  },{rootMargin:'120px'});
  function lazyImage(el,op,params,version=0){
-  const key=JSON.stringify([params,version]),lane=lanes[op],cached=lane.cache.get(key);
-  const entry={op,key,params,version,targets:new Set([el])};jobs.set(el,entry);
-  if(cached?.expires>Date.now()){
-   lane.cache.delete(key);lane.cache.set(key,cached);
-   if(cached.src)fulfill(lane,key,entry,cached.src)
-  }else{evict(lane,key);visibleImages.observe(el)}
+  // A portrait revision can arrive while the old request is still queued.
+  visibleImages.unobserve(el);withdraw(el);
+  const key=JSON.stringify([params,version]);
+  jobs.set(el,{op,key,params,version,targets:new Set()});
+  visibleImages.observe(el)
+ }
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&live){pump('preview');pump('avatar')}
+ });
+ function trimImages(){
+  for(const lane of Object.values(lanes)){lane.cache.clear();lane.size=0}
  }
  new MutationObserver(changes=>{
   for(const change of changes)for(const removed of change.removedNodes){
    if(removed.nodeType!==1||removed.isConnected)continue;
    const detach=el=>{
     visibleImages.unobserve(el);
-    jobs.get(el)?.targets.delete(el);jobs.delete(el)
+    withdraw(el);jobs.delete(el)
    };
    if(jobs.has(removed))detach(removed);
-   removed.querySelectorAll('.face,.waPreview').forEach(detach)
+   removed.querySelectorAll('.face,.waPreview,.waTile').forEach(detach)
   }
  }).observe(glass,{childList:true,subtree:true});
  function portrait(t,el){
@@ -1103,7 +1132,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,quotes,dates,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});

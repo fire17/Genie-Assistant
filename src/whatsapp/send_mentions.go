@@ -37,6 +37,7 @@ type mentionSnapshot struct {
 type mentionState struct {
 	sync.Mutex
 	ticket   string
+	expiry   *time.Timer
 	until    time.Time
 	draft    request
 	snapshot mentionSnapshot
@@ -44,6 +45,10 @@ type mentionState struct {
 }
 
 func (m *mentionState) clear() {
+	if m.expiry != nil {
+		m.expiry.Stop()
+		m.expiry = nil
+	}
 	m.ticket, m.draft, m.snapshot = "", request{}, mentionSnapshot{}
 }
 func (m *mentionState) cancel(id string) {
@@ -218,15 +223,16 @@ func (s *session) reviewMention(ctx context.Context, r request, c groupProvider)
 	}
 	ticket := rand.Text()
 	const ttl = 5 * time.Minute
+	state.clear()
 	state.ticket, state.draft, state.snapshot, state.until = ticket, request{JID: r.JID, Text: r.Text, Tags: slices.Clone(r.Tags), ID: r.ID}, snap, time.Now().Add(ttl)
-	time.AfterFunc(ttl, func() { state.cancel(ticket) })
+	state.expiry = time.AfterFunc(ttl, func() { state.cancel(ticket) })
 	return object{"id": ticket, "jid": r.JID, "recipient": snap.recipient, "members": snap.people, "text": snap.msg.GetExtendedTextMessage().GetText(), "quote": snap.quoted, "author": snap.msg.GetExtendedTextMessage().GetContextInfo().GetParticipant()}, nil
 }
 
 func (s *session) sendMention(ctx context.Context, r request, c groupProvider, sender contactSender) (object, error) {
 	state := &s.mentionSend
 	state.Lock()
-	if state.busy || r.ID == "" || state.ticket != r.ID || r.Phase != "confirmed" || time.Now().After(state.until) {
+	if state.busy || r.ID == "" || state.ticket != r.ID || r.Phase != "confirmed" || !time.Now().Before(state.until) {
 		state.Unlock()
 		return nil, invalid
 	}
