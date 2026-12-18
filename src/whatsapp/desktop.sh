@@ -6,12 +6,14 @@ dest="${1:-$PWD/build/Genie Chat}"
 mkdir -p "$(dirname "$dest")"
 dest="$(cd "$(dirname "$dest")" && pwd)/$(basename "$dest")"
 target="$dest"
+assets="$target"
 binary=genie-chat
 case "$(go env GOOS)" in
  darwin)
   [[ "$dest" == *.app ]] || dest="$dest.app"
   target="$dest/Contents/MacOS"
-  mkdir -p "$target" "$dest/Contents/Resources"
+  assets="$dest/Contents/Resources"
+  mkdir -p "$target" "$assets"
   cat > "$dest/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -40,10 +42,10 @@ PLIST
 esac
 mkdir -p "$target"
 (cd src/whatsapp && CGO_ENABLED=1 go build -mod=readonly -tags sqlite_omit_load_extension -trimpath -ldflags '-s -w' -o "$target/$binary" ./cmd/desktop)
+mkdir -p "$assets/device"
+cp docs/index.html "$assets/index.html"
+cp docs/device/{irohman_web.js,irohman_web_bg.wasm,LICENSE.txt} "$assets/device/"
 if [[ "$(go env GOOS)" == darwin ]];then
- cp docs/index.html "$dest/Contents/Resources/index.html"
  codesign --force --sign - "$dest"
  codesign --verify --deep --strict "$dest"
-else
- cp docs/index.html "$target/index.html"
 fi

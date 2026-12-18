@@ -573,7 +573,10 @@ window.waChat=(()=>{
    }else if(pairWatch||['expired','error'].includes(state.phase)){
     linkFailure(state.phase==='expired',state.phoneIssue)
    }else if(screen==='loading'){
-    if(sessionStorage.getItem('genie.wa.preview'))demo();else intro()
+    if(sessionStorage.getItem('genie.wa.preview'))demo();
+    else if(localStorage.getItem('genie.chat.hasPeers')){
+     dismiss();openMessages();window.chatFeeds.start();selectChatKind('both');setMode('inbox')
+    }else intro()
    }
   }finally{
    if(busy===id){busy=null;schedule(lastCall?450:!linked?retry:glass.dataset.wa!=='online'&&Date.now()<reconnectUntil?300:1750)}

@@ -35,9 +35,33 @@ import (
 //go:embed desktop.js
 var bridge []byte
 
+const (
+	peerModule = "/device/irohman_web.js"
+	peerWasm   = "/device/irohman_web_bg.wasm"
+)
+
+func desktopPage(page []byte, addr string) []byte {
+	// The desktop also serves private downloads. Only the bundled module is
+	// executable, even if the public preview accepts all same-origin scripts.
+	// Iroh's built-in relay hostnames end in a DNS root dot.
+	for name, sources := range map[string]string{
+		"script-src":  "'unsafe-inline' 'wasm-unsafe-eval' http://" + addr + peerModule,
+		"connect-src": "'self' ws://" + addr + "/audio https://api.open-meteo.com https://geocoding-api.open-meteo.com https://dns.iroh.link/pkarr/ https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link.",
+	} {
+		before, rest, found := bytes.Cut(page, []byte(name+" "))
+		_, after, end := bytes.Cut(rest, []byte(";"))
+		if !found || !end {
+			panic("Missing Genie Chat content policy")
+		}
+		page = bytes.Join([][]byte{before, []byte(name + " " + sources + ";"), after}, nil)
+	}
+	return bytes.Replace(page, []byte("<script>"), append([]byte("<script>"), bridge...), 1)
+}
+
 type host struct {
 	engine      *wa.Engine
 	page        []byte
+	assets      *os.Root
 	addr, token string
 	seen        atomic.Int64
 }
@@ -58,6 +82,28 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" && r.URL.Path == "/" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(h.page)
+		return
+	}
+	// Dynamic imports and the module's WASM fetch cannot send the bridge
+	// capability. Only serve these two public files to the local page.
+	if r.Method == "GET" && (r.URL.Path == peerModule || r.URL.Path == peerWasm) {
+		origin, site := r.Header.Get("Origin"), r.Header.Get("Sec-Fetch-Site")
+		if (origin == "" && site == "") || (origin != "" && origin != "http://"+h.addr) || (site != "" && site != "same-origin") {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		file, err := h.assets.Open(r.URL.Path[1:])
+		if err != nil {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		defer file.Close()
+		if r.URL.Path == peerWasm {
+			w.Header().Set("Content-Type", "application/wasm")
+		} else {
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		}
+		_, _ = io.Copy(w, file)
 		return
 	}
 	// This URL only works after a user opens a verified document transfer.
@@ -175,9 +221,13 @@ func main() {
 	if runtime.GOOS == "darwin" && filepath.Base(assets) == "MacOS" {
 		assets = filepath.Join(filepath.Dir(assets), "Resources")
 	}
-	index := filepath.Join(assets, "index.html")
 	flag.Parse()
-	page, err := os.ReadFile(index)
+	bundle, err := os.OpenRoot(assets)
+	if err != nil {
+		panic("Missing Genie Chat bundle")
+	}
+	defer bundle.Close()
+	page, err := bundle.ReadFile("index.html")
 	if err != nil {
 		panic("Missing Genie Chat page")
 	}
@@ -186,13 +236,12 @@ func main() {
 		panic("Cannot start local Genie Chat")
 	}
 	addr := ln.Addr().String()
-	page = bytes.Replace(page, []byte("connect-src https://api.open-meteo.com"), []byte("connect-src 'self' ws://"+addr+" https://api.open-meteo.com"), 1)
-	page = bytes.Replace(page, []byte("<script>"), append([]byte("<script>"), bridge...), 1)
+	page = desktopPage(page, addr)
 	key := make([]byte, 32)
 	if _, err = rand.Read(key); err != nil {
 		panic("Cannot start session")
 	}
-	h := &host{engine: wa.Open(*data), addr: addr, token: hex.EncodeToString(key), page: page}
+	h := &host{engine: wa.Open(*data), addr: addr, token: hex.EncodeToString(key), page: page, assets: bundle}
 	defer h.engine.Close()
 	h.seen.Store(time.Now().Unix())
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 40 * time.Second, IdleTimeout: 35 * time.Second}

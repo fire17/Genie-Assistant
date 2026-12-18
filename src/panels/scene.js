@@ -329,7 +329,7 @@ function geniePanels(host){
    if(moving)setTimeout(schedule,48)
   }
   const gated=stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
-   !hidden('menu')||!hidden('picture')||!hidden('pickBar')||!hidden('localHideUndo')||!hidden('waUpload')||!hidden('chatActions')||!hidden('emojis')||!hidden('chatInfo')||!hidden('notice')||!hidden('gcLayer');
+   !hidden('menu')||!hidden('picture')||!hidden('pickBar')||!hidden('localHideUndo')||!hidden('waUpload')||!hidden('chatActions')||!hidden('emojis')||!hidden('chatInfo')||!hidden('agentPanel')||!hidden('notice')||!hidden('gcLayer');
   if(!gated&&performance.now()>=settling){
    if(!hidden('floatLayer')&&!floatLayer.hasAttribute('data-motion')){
     // Preserve the animated opal material, shaded grips and privileged controls.

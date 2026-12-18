@@ -48,7 +48,7 @@ patch('function closeMessages(){',`function closeMessages(){
  if(inChatTask){GenieHost.leaveChatTask();return}`);
 patch('</head>',`<script type="text/javascript">if(window.GenieHost?.overlay?.())document.documentElement.setAttribute('data-assistant','')</script></head>`);
 patch('</style>',read('src/panels/native.css')+'\n'+read('android/app/home.css')+read('android/app/overlay.css')+'\n</style>');
-patch("script-src 'unsafe-inline' 'wasm-unsafe-eval'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'");
+
 patch("connect-src https://api.open-meteo.com", "connect-src 'self' wss: https: https://api.open-meteo.com");
 // Use the phone's own settings and pairing route in the expanded settings widget.
 patch("function home(message=''){\n   clear();",`function home(message=''){

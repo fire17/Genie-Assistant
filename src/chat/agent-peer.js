@@ -1,0 +1,276 @@
+// A private room never borrows the active WhatsApp destination or draft.
+window.agentPeer=(()=>{
+ const t=(he,en)=>stage.dir==='ltr'?en:he;
+ const pane=node('section','');pane.id='agentPanel';pane.hidden=true;glass.append(pane);
+ const source=s=>({telegram:'Telegram',gmail:'Gmail'}[s]);
+ const glyph=agentImage('#355fa8','#85ffed','#e6bbff',lineArt.agents?'<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>':'');
+ const link=createChatLink({changed,reading:p=>view==='chat'&&person===p&&!document.hidden,expired:()=>fail(true),failed:()=>fail(false)});
+ let person=null,view='',scope,epoch=0,line='',recording,track,url,revision=0;
+ const drafts=new Map();
+ const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:p.avatar||glyph,posts:p.posts,unread:p.unread,online:link.online(p),agent:true,feedLabels:p.harness});
+ const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row);
+ function icon(name,label,click,cls=''){
+  const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
+ }
+ function show(v,p=null){
+  view=v;person=p;pane.dir=stage.dir||"rtl";pane.hidden=false;stage.dataset.peer=v;
+  document.activeElement?.blur();glass.querySelector('.glass-content').inert=true;
+  const head=node('div','gcHead');
+  head.append(icon('next',t('חזרה','Back'),back,'gcBack'));
+  pane.replaceChildren(head);return head
+ }
+ function close(){
+  epoch++;line='';stop();link.cancel();view='';person=null;pane.hidden=true;
+  delete stage.dataset.peer;glass.querySelector('.glass-content').inert=false;
+  pane.replaceChildren();makeList()
+ }
+ function back(){
+  if(pane.hidden)return false;
+  if(recording||track){stop();return true}
+  if(view==='profile'&&person?.scope==='agent')open(person);
+  else close();
+  return true
+ }
+ function changed(p,event){
+  if(p&&p.scope!=='agent'){
+   if(event==='paired'&&view==='pair'&&scope===p.scope){
+    close();setMode('inbox');selectChatKind('both');
+    notice(t('החיבור הושלם','Connected')+' · '+source(p.scope))
+   }
+   if(['paired','online','offline','removed'].includes(event))window.chatFeeds.changed(p.scope);
+   if(person===p&&view==='profile'&&event!=='removed')profile(p);
+   return
+  }
+  if(event==='paired'&&view==='pair'&&scope==='agent'){
+   epoch++;line='';setMode('inbox');if(chatKind==='people')selectChatKind('both');open(p);return
+  }
+  if(person&&person===p){
+   if(view==='chat'){header();if(event!=='profile')timeline(event==='sending')}
+   else if(view==='profile'&&event!=='removed')profile(p)
+  }else if(!active&&pane.hidden)makeList()
+ }
+ function fail(expired){
+  if(view!=='pair')return;
+  epoch++;line='';link.cancel();
+  const button=pane.querySelector('.gcPrimary');
+  button.disabled=false;button.textContent=t('ניסיון נוסף','Try again');button.onclick=()=>connect(scope);
+  statusText(expired?t('תוקף ההזמנה פג','Invitation expired'):t('החיבור לא זמין כרגע. כדאי לבדוק את הרשת.','Couldn’t reach the relay. Check your network.'))
+ }
+ function statusText(s){const n=pane.querySelector('.gcState');if(n)n.textContent=s}
+ async function connect(id='agent'){
+  scope=id;
+  const existing=link.proof(id);
+  if(id!=='agent'&&existing)return profile(existing);
+  const action=++epoch;
+  line='';
+  const head=show('pair'),agent=id==='agent';
+  head.append(node('strong','',agent?t('שיחה חדשה','New chat'):t('מקורות הודעות','Message sources')));
+  const body=node('div','gcPair'),art=node('div','gcArt'),orbit=node('div','gcOrbit');
+  orbit.append(iconEl('agents'));art.append(orbit);
+  const title=agent?t('חיבור לסוכן שלי','Connect with my agent'):t('חיבור ל־','Connect ')+source(id);
+  body.append(art,node('h2','',title),node('p','gcLead',agent?
+   t('מעתיקים את ההזמנה ומדביקים בשיחה עם הסוכן. כשהוא יתחבר, הצ׳אט ייפתח כאן.','Paste the invitation into your agent’s session. This chat opens as soon as it connects.'):
+   t('אחרי התחברות לחשבון במחשב, מריצים את הפקודה בתיקיית הפרויקט ומדביקים את הקוד במסוף.','Sign in on your computer. Run this in the project folder, then paste the code into the terminal.')));
+  if(!agent){
+   const cmd=node('code','gcCmd',(id==='telegram'?"uv run --with 'Telethon>=1.40,<2>' --script ":'uv run --script ')+'docs/genie-peer.py pair --scope '+id);
+   cmd.dir='ltr';body.append(cmd)
+  }
+  const pass=node('div','gcPass'),badge=node('span','gcPulse'),label=node('strong','',agent?t('הזמנה חד־פעמית','One-time invitation'):t('קוד חיבור אישי','Private pairing code'));
+  const state=node('span','gcState',t('מכינים חיבור מאובטח…','Preparing a private connection…'));state.setAttribute('role','status');
+  const button=btn(t('רק רגע…','Just a moment…'),'gcPrimary',async()=>{
+   const invite=line;if(!invite)return;
+   try{
+    if(window.GenieHost?.exportInvite){if(!GenieHost.exportInvite(invite,false))throw Error()}
+    else await navigator.clipboard.writeText(invite);
+    if(action!==epoch)return;
+    button.replaceChildren(iconEl('seen'),node('span','',t('הועתק · העתקה חוזרת','Copied · Copy again')));
+    statusText(agent?t('ממתינים לסוכן שלך…','Waiting for your agent…'):t('ממתינים לחיבור מהמחשב…','Waiting for your computer…'));
+    art.classList.add('gcWaiting')
+   }catch{
+    if(action!==epoch)return;
+    const box=node('textarea','gcManual');box.readOnly=true;box.value=invite;box.dir='ltr';
+    pass.querySelector('textarea')?.remove();pass.append(box);box.focus();box.select();
+    statusText(t('יש להעתיק את השורה המסומנת','Copy the selected line'))
+   }
+  });
+  button.disabled=true;
+  pass.append(badge,label,state,button);
+  body.append(pass,node('small','gcFine',agent?t('הגישה מוגבלת לשיחה הזאת. הסוכן לא מקבל גישה לשיחות אחרות או למכשיר.','Only this chat is shared. Your other chats and device stay private.'):t('החיבור אישי. אין להעביר את הקוד לסוכן.','For your own computer only. Never give this code to an agent.')));
+  pane.append(body);
+  try{
+   const full=await link.create(id);
+   if(action!==epoch)return;
+   line=agent?full:full.split(' ').at(-1);
+   statusText(t('בתוקף לחמש דקות','Valid for five minutes'));
+   button.textContent=agent?t('העתקת הזמנה','Copy invitation'):t('העתקת קוד','Copy code');
+   button.prepend(iconEl('gcCopy'));button.disabled=false
+  }catch{if(action===epoch)fail(false)}
+ }
+ lineArt.gcCopy='M10 8h8q2 0 2 2v10q0 2-2 2h-8q-2 0-2-2V10q0-2 2-2ZM15 5V4q0-2-2-2H5Q3 2 3 4v10q0 2 2 2';
+ function name(p){return p.scope==='agent'?p.name:source(p.scope)}
+ function state(p){return link.online(p)?t('מחובר','Connected'):t('ממתינים לחיבור מחדש','Waiting to reconnect')}
+ function profile(p){
+  if(!p)return;
+  const head=show('profile',p),body=node('div','gcProfile');
+  head.append(node('strong','',p.scope==='agent'?t('פרטי הסוכן','Agent details'):t('פרטי החיבור','Connection details')));
+  body.append(avatar(row(p)),node('h2','',name(p)),node('span','gcHealth',state(p)));
+  if(p.about)body.append(node('p','gcLead',p.about));
+  const table=node('dl','gcAttributes');
+  const info=(k,v)=>{if(v)table.append(node('dt','',k),node('dd','',v))};
+  if(p.scope==='agent'){
+   info(t('סביבה','Harness'),p.harness);info(t('מודל','Model'),p.model);
+   info(t('ערוץ','Delivery'),({codex:'Codex queue',monitor:'Monitor',peer:'PeerBridge'})[p.via]);
+   info(t('אפשר לשלוח','You can send'),t('טקסט, תגובות, קול וקבצים','Text, reactions, voice and files'))
+  }else body.append(btn(t('רענון הודעות','Refresh messages'),'gcPrimary',()=>{close();window.chatFeeds.changed(p.scope)}));
+  info(t('מזהה חיבור','Connection ID'),p.key.slice(0,8)+'…'+p.key.slice(-6));
+  body.append(table);
+  const remove=btn(t('ניתוק','Disconnect'),'gcRemove',()=>{
+   remove.hidden=true;
+   const warning=node('div','gcWarn');
+   warning.append(node('p','',t('לנתק ולמחוק את השיחה המקומית? הנתונים במחשב יישארו.','Disconnect and clear the local chat? Data on the computer will remain.')),
+    btn(t('ביטול','Cancel'),'gcCancel',()=>{remove.hidden=false;warning.remove()}),
+    btn(t('ניתוק','Disconnect'),'gcRemove',async()=>{
+     try{await link.unlink(p);drafts.delete(p.key);if(person===p)close()}catch{notice(t('לא ניתן היה למחוק את החיבור','Couldn’t clear this connection'))}
+    }));
+   body.append(warning)
+  });
+  body.append(remove);pane.append(body)
+ }
+ function header(){
+  const h=pane.querySelector('.gcWho'),p=person;
+  if(!h)return;
+  const title=node('div','');title.append(node('strong','',p.name),node('small','',''+state(p)+' · '+p.harness));
+  h.replaceChildren(avatar(row(p)),title);
+  const send=pane.querySelector('.gcSend');if(send)send.disabled=!link.online(p)
+ }
+ function timeline(jump=false){
+  const stream=pane.querySelector('.gcStream');
+  if(!stream)return;
+  const near=stream.scrollHeight-stream.clientHeight-stream.scrollTop<55;
+  const labels={sending:t('בשליחה','Sending'),accepted:t('התקבל בגשר','Bridge accepted'),queued:t('בתור של הסוכן','Queued for agent'),stored:t('נשמר במחשב','Saved on computer'),monitor:t('נמסר למאזין','Monitor active'),'no-space':t('אין מקום במחשב','Computer storage full'),unknown:t('המסירה לא אושרה','Delivery unconfirmed')};
+  const items=new Map([...stream.children].map(e=>[e.dataset.id,e]));
+  for(const m of person.posts){
+   let b=items.get(m.id);items.delete(m.id);
+   if(!b){
+    const to=person;
+    b=node('article','gcBubble'+(m.mine?' gcMine':''));b.dataset.id=m.id;
+    const text=node('div','gcText',m.text);text.dir='auto';
+    const stamp=node('small',''),emoji=btn('','gcReact',()=>{
+     const prev=stream.querySelector('.gcReactions'),same=prev?.parentElement===b;
+     prev?.remove();if(same)return;
+     const tray=node('div','gcReactions');
+     for(const symbol of ['👍','❤️','✨','😂','🙏','👎'])tray.append(btn(symbol,'',()=>{
+      tray.remove();send(to,{kind:'reaction',target:m.id,emoji:symbol})
+     }));
+     b.append(tray);b.scrollIntoView({block:'nearest'})
+    });
+    emoji.setAttribute('aria-label',t('תגובה','React'));b.append(text,stamp,emoji);stream.append(b)
+   }
+   b.querySelector('small').textContent=displayTime(m.at)+(m.status?' · '+labels[m.status]:'');
+   const emoji=b.querySelector('.gcReact'),s=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
+   if(s)emoji.textContent=s;else emoji.replaceChildren(iconEl('smile'))
+  }
+  for(const e of items.values())e.remove();
+  if(near||jump)stream.scrollTop=stream.scrollHeight
+ }
+
+ async function send(p,data,file){
+  try{await link.send(p,data,file);return true}
+  catch{if(p===person)notice(t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));return false}
+ }
+ function stop(){
+  revision++;
+  if(recording){
+   const rec=recording;recording=null;
+   if(rec.state!=='inactive')rec.stop();
+   rec.stream.getTracks().forEach(x=>x.stop())
+  }
+  if(url)URL.revokeObjectURL(url);url=null;track=null;
+  pane.querySelector('.gcFile')?.remove();
+  const edit=pane.querySelector('.gcEdit');if(edit)edit.hidden=false
+ }
+ function preview(file,voice=false){
+  const p=person;
+  track=file;
+  const strip=node('div','gcFile');
+  pane.querySelector('.gcEdit').hidden=true;
+  const label=node('bdi','',file.name);
+  strip.append(icon('trash',t('ביטול','Cancel'),stop));
+  if(voice){
+   const player=node('audio','');player.controls=true;
+   player.src=url=URL.createObjectURL(file);strip.append(player)
+  }else strip.append(label);
+  const submit=icon('dispatch',t('שליחה','Send'),'','pearl gcSend');
+  submit.disabled=!link.online(p);submit.onclick=()=>{if(track===file){stop();send(p,{voice},file)}};
+  strip.append(submit);pane.append(strip)
+ }
+ async function record(){
+  const n=++revision,parts=[];
+  let media;
+  try{
+   media=await navigator.mediaDevices.getUserMedia({audio:true});
+   if(n!==revision||view!=='chat'||document.hidden){media.getTracks().forEach(x=>x.stop());return}
+   const rec=recording=new MediaRecorder(media),start=Date.now();
+   const bar=node('div','gcFile'),timer=node('strong','','0:00');
+   rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+   rec.onstop=()=>{
+    clearInterval(rec.clock);
+    if(n!==revision)return;
+    const mime=rec.mimeType||parts[0]?.type||'audio/webm',ext=mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm';
+    stop();
+    if(parts.length)preview(new File(parts,['Voice.'+ext],{type:mime}),true)
+   };
+   rec.onerror=()=>{if(recording===rec)stop()};
+   rec.start(1000);
+   rec.clock=setInterval(()=>{const s=Math.floor((Date.now()-start)/1000);timer.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500);
+   bar.append(icon('trash',t('ביטול','Discard'),stop),timer,btn(t('סיום הקלטה','Stop recording'),'gcFinish',()=>{if(rec.state==='recording')rec.stop()}));
+   pane.querySelector('.gcEdit').hidden=true;pane.append(bar)
+  }catch{media?.getTracks().forEach(x=>x.stop());if(n===revision){stop();notice(t('המיקרופון אינו זמין','Microphone unavailable'))}}
+ }
+ function open(ref){
+  const p=link.peers.get(ref.key);if(p?.scope!=='agent')return;
+  const head=show('chat',p),who=btn('','gcWho',()=>{stop();profile(p)});
+  head.append(who);
+  const stream=node('div','gcStream');stream.setAttribute('role','log');
+  const field=node('textarea',''),edit=node('div','gcEdit'),input=node('input','');
+  input.type='file';input.hidden=true;input.accept='*/*';input.onchange=()=>{
+   const file=input.files?.[0];input.value='';if(file&&person===p&&view==='chat')preview(file)
+  };
+  const attach=icon('clip',t('צירוף קובץ','Attach file'),()=>input.click());
+  field.placeholder=t('הודעה','Message');field.setAttribute('aria-label',field.placeholder);
+  field.rows=1;field.dir='auto';field.value=drafts.get(p.key)||'';
+  const submit=icon('mic','','','pearl gcSend');
+  const update=()=>{
+   const text=field.value.trim();
+   if(field.value)drafts.set(p.key,field.value);else drafts.delete(p.key);
+   submit.replaceChildren(iconEl(text?'dispatch':'mic'));
+   submit.setAttribute('aria-label',text?t('שליחה','Send'):t('הקלטת הודעה','Record voice note'));
+   field.style.height='auto';field.style.height=Math.min(136,field.scrollHeight)+'px'
+  };
+  submit.onclick=async()=>{
+   const text=field.value.trim();
+   if(!text)return record();
+   const value=field.value;field.value='';update();
+   if(!await send(p,{kind:'text',text})&&!drafts.has(p.key)){
+    drafts.set(p.key,value);if(field.isConnected){field.value=value;update()}
+   }
+  };
+  field.oninput=update;
+  field.onkeydown=e=>{
+   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&field.value.trim()){e.preventDefault();submit.click()}
+  };
+  edit.append(attach,field,submit,input);
+  pane.append(stream,node('div','gcRule'),edit);
+  if(p.unread)link.seen(p);header();update();timeline(true)
+ }
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&recording)stop();
+  if(!document.hidden&&view==='chat'&&person.unread)link.seen(person)
+ });
+ new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});
+ window.genieProviders??={};
+ for(const id of ['telegram','gmail'])window.genieProviders[id]??={
+  open:()=>connect(id),paired:()=>!!link.proof(id),request:(op,data)=>link.feed(id,op,data)
+ };
+ return {contacts,connect,open,back}
+})();

@@ -107,6 +107,7 @@ window.chatFeeds=(()=>{
   const status=await ask(id,'state');
   if(!current())return;
   if(status.error==='cancelled')return;
+  state.loaded=!!status.enabled;
   if(!status.enabled){if(status.error&&state.rows.length)unavailable();drop(id);return}
   const list=append?state.rows.slice():[];
   let before=append?state.before:null;
@@ -290,7 +291,7 @@ window.chatFeeds=(()=>{
   if(status.enabled)option(body,null,l('שמות מאנשי הקשר','Phone contact names'),status.contacts?l('הפסקת השימוש בשמות','Stop using contact names'):l('שימוש בשמות מהמכשיר','Use names from this device'),editSMS('contacts'));
   for(const id of ids.slice(1)){
    const adapter=driver(id);
-   option(body,id,labels[id],!adapter?.open?missing:providers.has(id)?l('ניהול החיבור','Manage connection'):l('חיבור חשבון','Connect account'),adapter?.open&&(()=>{
+   option(body,id,labels[id],!adapter?.open?missing:(adapter.paired?.()||providers.get(id)?.loaded)?l('ניהול החיבור','Manage connection'):l('חיבור חשבון','Connect account'),adapter?.open&&(()=>{
     closeChatInfo();adapter.open()
    }))
   }
@@ -377,7 +378,7 @@ window.chatFeeds=(()=>{
   if(sending.has(t.id)||!providers.get(t.feed)?.rows.some(row=>row.id===t.id&&row.canSend))return unavailable();
   const attempt=owner.submission={value:draft.value};
   sending.add(t.id);
-  const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,address:t.address,text});
+  const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,address:t.address,text,confirmed:true});
   sending.delete(t.id);owner.submission=null;
   if(!result.sent||result.error){
    if(owner===room&&result.error!=='cancelled')notice(['partial','uncertain','unknown','connection','send_unconfirmed'].includes(result.error)?
