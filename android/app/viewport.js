@@ -24,7 +24,11 @@ function followKeyboard(f){
  const unit=390/(f.width-f.left-f.right);
  const end=Math.max(31,Math.max(f.ime,f.bottom)*unit+7);
  const delta=travel.initial-end;
- if(travel.native)tray.style.translate='0 '+delta+'px';
+ if(travel.native){
+  tray.style.translate='0 '+delta+'px';
+  const shot=by('recentShot');
+  if(shot&&!shot.hidden)shot.style.translate=tray.style.translate
+ }
  else{
   room.style.height=(previous.height-previous.foot+delta)+'px';
   if(travel.pinned)history.scrollTop=history.scrollHeight
@@ -42,6 +46,7 @@ window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1,tracki
  if(travel){
   stage.imeSliding=null;lastDeviceLayout=null;
   by('composeArea').style.removeProperty('translate');
+  by('recentShot')?.style.removeProperty('translate');
   by('room').style.removeProperty('height');
   for(const el of [by('stripe'),by('voiceStrip')])el.style.removeProperty('--threadShift')
  }

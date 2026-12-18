@@ -362,7 +362,7 @@ function geniePanels(host){
      if(hidden('voiceNote')){
       // Paint only. Transparent form targets still own raw pointer streams
       // including press / hold / drag on Record. No cloned field or action.
-      if(host.tray&&hidden('quoteBox')&&hidden('dictationBar')&&
+      if(host.tray&&hidden('recentShot')&&hidden('quoteBox')&&hidden('dictationBar')&&
          !by('room').hasAttribute('data-recording')&&!by('composeArea').hasAttribute('data-morph'))
        layer(by('sendForm'),'tray',true);
       layer(by('draft'),'draft');

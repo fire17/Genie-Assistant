@@ -908,6 +908,7 @@ window.waChat=(()=>{
   dialKey.hidden=!t?.wa||!!t.group;groupDialKey.hidden=!t?.wa||!t.group;
   latest.hidden=!t?.historical;
   window.chatFeeds?.bind(t);
+  window.waUpload?.watchScreenshots();
   if(t?.wa)older(t);
   else{
    ++opening;

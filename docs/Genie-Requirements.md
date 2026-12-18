@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 24/145 done · 87% complete · 40/144 good or verified
+Rank 10 · P0 · 24/145 done · 88% complete · 40/144 good or verified
 
 ### Navigation and lists
 
@@ -106,12 +106,12 @@ Rank 5 · P2 · 6/6 done · 100% complete · 6/6 good or verified
 
 ### Inside a conversation
 
-Rank 2 · P0 · 1/6 done · 72% complete · 1/6 good or verified
+Rank 2 · P0 · 1/6 done · 85% complete · 1/6 good or verified
 
 - [ ] **R028 · P0 · #1 · 95% · Looks good** — Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.
   - The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones.
-- [ ] **R312 · P1 · #2 · 15% · Needs testing** — Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action.
-  - Reserve space only when a suggestion is available. Keep screenshot access local and respect device permissions. Exercise dismissal, stale results, changing chats and keyboard motion.
+- [ ] **R312 · P1 · #2 · 92% · Needs testing** — Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action.
+  - A WhatsApp thread can show a 90-second, local suggestion with a close control. Optional Android photo permission enables real thumbnails. Without permission, Android 14+ screenshot callbacks offer a photo picker. Synthetic tests covered a one-use handle, cancellation, expiry, chat changes, stable line geometry, draft captions and zero automatic sends. Confirm screenshot names, OEM callbacks and full-resolution file handoff on physical devices.
 - [ ] **R029 · P1 · #3 · 89% · Needs testing** — Open call details from a call event. Open the contact page from the name, and preview a photo from the avatar.
   - Name opens details. The later photo request supersedes the earlier header avatar behavior. Preserves call detail navigation. Test the physical tap targets.
 - [ ] **R030 · P2 · #6 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
@@ -733,9 +733,9 @@ Rank 2 · P0 · 4/8 done · 96% complete · 6/8 good or verified
 - [x] **R260 · P1 · #8 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
 - [ ] **R308 · P0 · #1 · 95% · Needs testing** — Keep automatic Android updates on by default. Check every minute while active and periodically in the background. Never interrupt users with an update banner, permission page or install prompt.
-  - Earlier APK delivery could open Android installation UI. The signed updater now checks for compatible UI first and downloads on unmetered networks. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Offline checks cover verification, cancellation, deferred retries and the absence of automatic prompts. Verify the new behavior on physical devices. Older clients may need a one-time install.
+  - Earlier APK delivery could open Android installation UI. The signed updater now checks for compatible UI first and downloads on unmetered networks. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Offline checks cover verification, cancellation, deferred retries and the absence of automatic prompts. Both QA devices reconnected on 127. Confirm silent native upgrade eligibility on physical devices. Older clients may need a one-time install.
 - [ ] **R309 · P0 · #2 · 91% · Looks good** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
-  - The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android 14 run 50359275501 downloaded UI 126 automatically on APK 125 and verified healthy activation offline after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution.
+  - The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android runs 50359275501 and 50364955236 installed UI 126 on APK 125 and UI 128 on APK 127 automatically, including offline activation after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution.
 
 ### Android digital assistant
 

@@ -142,7 +142,7 @@ function showDevice(page){
  by('roleValue').textContent=selected?'Genie is the default':'Set as assistant';
  by('chooseRole').setAttribute('aria-label',selected?'Digital assistant':'Set as assistant');
  if(page==='hub'){
-  renderUpdatePreference();
+  renderUpdatePreference();renderShotPreference();
   by('assistantSummary').textContent=selected?'Your digital assistant':'Set up voice and the Magic line';
   by('linkEntry').querySelector('small').textContent=GenieHost.paired()?'Manage your paired computer':'Connect to your computer';
   const account=by('chatAccount').querySelector('span:not(.deviceSymbol)');
@@ -167,7 +167,7 @@ function showDevice(page){
  if(ready)deviceStatus()
 }
 function roleState(){
- if(inChatTask&&devicePage==='hub')renderUpdatePreference();
+ if(inChatTask&&devicePage==='hub'){renderUpdatePreference();renderShotPreference()}
  if(askedRole&&GenieHost.selected()){
   askedRole=false;localStorage.removeItem(rolePending);deviceStory('role_ok');
   if(devicePage==='welcome'){showDevice('link');return}
@@ -246,6 +246,30 @@ function lineOptions(){
  }
 }
 by('chooseLine').onclick=by('lineSetup').onclick=()=>showDevice('line');
+function renderShotPreference(){
+ const shots=window.waUpload?.screenshotSuggestions;
+ if(!inChatTask||!GenieHost.watchScreenshots||!shots)return;
+ const row=by('shotEntry'),permission=by('shotAccess'),he=stage.dir==='rtl';
+ const allowed=GenieHost.screenshotAccess(),generic=!!GenieHost.screenshotDetection?.();
+ const enabled=shots.enabled()&&(allowed||generic);
+ row.hidden=false;row.setAttribute('aria-checked',String(enabled));
+ row.querySelector('b').textContent=he?'צילום מסך אחרון':'Recent screenshots';
+ row.querySelector('small').textContent=enabled?
+   (allowed?(he?'תצוגה מקדימה בצ׳אט למשך 90 שניות':'Show a preview in chat for 90 seconds'):
+            (he?'הצעה לבחור תמונה אחרי צילום בצ׳אט':'Suggest choosing a photo after a screenshot in chat')):
+   (generic||allowed?(he?'כבוי':'Off'):(he?'נדרשת גישה לתמונות לתצוגה מקדימה':'Allow photo access for previews'));
+ row.onclick=e=>{
+  if(!e.isTrusted)return;
+  shots.set(!enabled);
+  if(!enabled&&!generic&&!allowed)GenieHost.requestScreenshotAccess();
+  renderShotPreference()
+ };
+ permission.hidden=!enabled||allowed;
+ permission.querySelector('b').textContent=he?'הצגת תמונה ממוזערת':'Show a thumbnail';
+ permission.querySelector('small').textContent=he?'מתן גישה לתמונות כדי לזהות את צילום המסך האחרון במכשיר':'Allow photo access to find the latest screenshot on this device';
+ permission.onclick=e=>{if(e.isTrusted&&!permission.hidden)GenieHost.requestScreenshotAccess()}
+}
+window.addEventListener('genieScreenshotAccess',renderShotPreference);
 function renderUpdatePreference(){
  const row=by('updateEntry');
  if(!inChatTask||!GenieHost.autoUpdates||!GenieHost.setAutoUpdates)return;
@@ -308,7 +332,7 @@ if(inChatTask){
  lineArt.updates='M12 3v12m-5-5 5 5 5-5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3';
  for(const row of deviceUI.querySelectorAll('[data-symbol]')){
   row.prepend(iconEl(row.dataset.symbol,'deviceSymbol'));
-  if(row.id!=='updateEntry')row.append(iconEl('next','deviceChevron'))
+  if(row.getAttribute('role')!=='switch')row.append(iconEl('next','deviceChevron'))
  }
  by('assistantEntry').append(iconEl('next','deviceChevron'));
  by('assistantEntry').onclick=()=>showDevice('settings');

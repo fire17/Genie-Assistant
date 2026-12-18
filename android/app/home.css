@@ -168,9 +168,9 @@ html[data-chat-task] #deviceUI #deviceRows #storyOptions{order:5;margin:18px 0}
 html[data-chat-task] #deviceUI #deviceBody{animation:settingsArrive .19s ease-out}
 @keyframes settingsArrive{from{opacity:.35;transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){html[data-chat-task] #deviceUI #deviceBody{animation:none}}
-html[data-chat-task] #deviceUI #updateEntry{grid-template-columns:38px minmax(0,1fr) 42px}
-#updateEntry b,#systemUpdate b{font-weight:inherit}
-#updateEntry i{display:flex;width:42px;height:24px;align-items:center;padding:3px;box-sizing:border-box;border-radius:14px;background:#66718a;transition:background .18s}
-#updateEntry i::after{content:"";background:#edf1ff;width:18px;height:18px;border-radius:50%;transition:transform .18s}
-#updateEntry[aria-checked=true] i{background:#95f6e4}
-#updateEntry[aria-checked=true] i::after{transform:translateX(18px);background:#15223d}
+html[data-chat-task] #deviceUI :is(#updateEntry,#shotEntry){grid-template-columns:38px minmax(0,1fr) 42px}
+#updateEntry b,#shotEntry b,#shotAccess b,#systemUpdate b{font-weight:inherit}
+:is(#updateEntry,#shotEntry) i{display:flex;width:42px;height:24px;align-items:center;padding:3px;box-sizing:border-box;border-radius:14px;background:#66718a;transition:background .18s}
+:is(#updateEntry,#shotEntry) i::after{content:"";background:#edf1ff;width:18px;height:18px;border-radius:50%;transition:transform .18s}
+:is(#updateEntry,#shotEntry)[aria-checked=true] i{background:#95f6e4}
+:is(#updateEntry,#shotEntry)[aria-checked=true] i::after{transform:translateX(18px);background:#15223d}

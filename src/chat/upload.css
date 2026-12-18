@@ -79,3 +79,18 @@
 #glass #waUpload button.waDrop{width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border-radius:50%}
 #glass #waUpload button.waDrop svg{color:#ffceca}
 #glass #waUpload .waAlbum button:disabled{opacity:.55}
+
+/* One transient, local attachment suggestion above the line. */
+#glass #recentShot:not([hidden]){display:flex;align-items:center;align-self:center;flex:none;max-width:92%;height:40px;margin:3px auto 4px;border-radius:22px;background:linear-gradient(135deg,#27334be8,#182339ed);box-shadow:inset 0 0 0 1px #d6f6ff31,0 4px 12px #070d2145;color:#f4fbff}
+#glass #recentShot[hidden],#glass #recentShot [hidden]{display:none}
+#glass .shotPick,#glass .shotClose{display:flex;align-items:center;justify-content:center;height:100%;border-radius:22px}
+#glass .shotPick{gap:9px;padding-inline:7px 5px;font-size:14px;font-weight:520}
+#glass .shotPick img{width:24px;height:30px;object-fit:contain;border-radius:4px}
+#glass .shotPick svg{width:21px;height:21px;color:var(--ice);margin-inline-start:5px}
+#glass .shotClose{color:#d6dfef;width:36px}
+#glass .shotClose svg{width:16px;height:16px}
+#glass #recentShot button:active{background:#ffffff19}
+@media(prefers-reduced-motion:no-preference){
+ #recentShot:not([hidden]){animation:shotIn .19s ease-out}
+ @keyframes shotIn{from{opacity:0;transform:translateY(5px)}}
+}

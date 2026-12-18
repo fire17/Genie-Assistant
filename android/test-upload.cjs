@@ -1,6 +1,73 @@
 // All bridge replies, files, and WebRTC microphone input are synthetic.
 const {chromium}=require('playwright-core'),{execFileSync}=require('node:child_process');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
+async function checkScreenshots(p,tray,close){
+  const chip=p.locator('#recentShot'),draft=p.locator('#draft'),chat=p.locator('#chatRows .contact');
+  const room=async()=>{
+   await p.waitForFunction(()=>window.shotRoom);
+   const token=await p.evaluate(()=>window.shotRoom);
+   assert.match(token,/^[a-z0-9]{1,64}$/);return token
+  };
+  const thumb=await p.evaluate(()=>{
+   const c=document.createElement('canvas');c.width=32;c.height=64;
+   const ctx=c.getContext('2d');ctx.fillStyle='#005588';ctx.fillRect(0,0,32,64);
+   return c.toDataURL('image/jpeg')
+  });
+  const offer=(key,options={})=>p.evaluate(({id,thumbnail,room=window.shotRoom,ttl=89000})=>{
+   window.dispatchEvent(new CustomEvent('genieScreenshot',{detail:{room,id,thumbnail,expires:Date.now()+ttl}}))
+  },{id:key.repeat(32),thumbnail:thumb,...options});
+  // A delayed callback must not survive either a different recipient or a re-open.
+  const previous=await room();
+  await p.locator('#leaveRoom').tap();
+  await p.evaluate(async()=>{
+   window.genieProviders.gmail={async request(op){
+    if(op==='state')return {enabled:true};
+    if(op==='list')return {chats:[{jid:'mail',address:'mail@example.invalid',name:'Mail only',at:Date.now(),text:'Inbox',canSend:true}]};
+    if(op==='thread')return {messages:[{id:'old',at:Date.now(),text:'One'}]}
+   }};
+   await chatFeeds.changed('gmail')
+  });
+  await chat.filter({hasText:'Mail only'}).tap();
+  await p.locator('#glass[data-feed-route=gmail]').waitFor();
+  assert(!await p.evaluate(()=>window.shotRoom));
+  await offer('a',{room:previous});assert(await chip.isHidden());
+  await p.locator('#leaveRoom').tap();await chat.filter({hasText:'Test'}).tap();
+  assert.notEqual(await room(),previous);
+  await offer('b',{room:previous});assert(await chip.isHidden());
+  await offer('c',{ttl:-1});assert(await chip.isHidden());
+  await offer('d',{ttl:750});await chip.waitFor();await chip.waitFor({state:'hidden'});
+  const input=p.locator('#sendForm'),line=p.locator('#stripe');
+  const before=[await input.boundingBox(),await line.boundingBox()];
+  await offer('e');
+  const image=chip.locator('img');await image.waitFor();
+  await image.evaluate(img=>img.decode());
+  assert.equal(await image.getAttribute('src'),thumb);
+  assert.deepEqual([await input.boundingBox(),await line.boundingBox()],before);
+  await chip.locator('.shotClose').tap();await chip.waitFor({state:'hidden'});
+  assert.equal(await p.evaluate(()=>window.dismissedShot),'e'.repeat(32));
+  // Both a one-use native handle and a generic capture callback require a
+  // deliberate tap and open the same local review before any transfer.
+  await draft.fill('Draft · שלום');
+  for(const generic of [false,true]){
+   await room();
+   const key=generic?'1':'f';
+   await offer(key,{thumbnail:generic?'':thumb});
+   await chip.waitFor();
+   if(generic)assert(await image.isHidden());
+   const [chooser]=await Promise.all([p.waitForEvent('filechooser'),chip.locator('.shotPick').tap()]);
+   assert.equal(chooser.isMultiple(),false);
+   assert.equal(await chooser.element().getAttribute('accept'),generic?'image/*':'application/x-genie-screenshot-'+key.repeat(32));
+   await chooser.setFiles({name:'screen.jpg',mimeType:'image/jpeg',buffer:Buffer.from(thumb.split(',')[1],'base64')});
+   await tray.locator('.selPrimary:enabled').waitFor();
+   assert(await tray.locator('.waFilePreview img').isVisible());
+   assert.equal(await tray.locator('textarea').inputValue(),'Draft · שלום');
+   await tray.locator('textarea').fill('Review only');await close.tap();
+   await tray.waitFor({state:'hidden'});assert(await chip.isHidden());
+   assert.equal(await draft.inputValue(),'Draft · שלום');
+  }
+  assert(!await p.evaluate(()=>requests.some(r=>['send','upload','uploadPart'].includes(r.op))));
+  await draft.fill('')
+}
 (async()=>{
  const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-attachments-')),file=path.join(dir,'index.html');
  const browser=await chromium.launch({channel:'chrome'});
@@ -11,6 +78,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.route(/^https?:/,r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
+   Object.assign(window.GenieHost,{watchScreenshots:room=>window.shotRoom=room,dismissScreenshot:id=>window.dismissedShot=id,screenshotAccess:()=>true});
    const at=Date.now(),chat={jid:'test@example',name:'Test',text:'Hello',at};
    window.requests=[];
    window.GenieWhatsApp={request(id,raw){
@@ -45,6 +113,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const tray=p.locator('#waUpload'),send=tray.locator('.selPrimary'),close=tray.locator('.selClose');
   await p.locator('#chatRows .contact').first().click();
   await p.locator('#record').waitFor();
+  await checkScreenshots(p,tray,close);
   await p.evaluate(()=>{waChat.createPoll=t=>{window.pollFor=t.jid}});
   await p.locator('#photo').click();
   assert.equal(await tray.locator('[data-attach]').count(),8);

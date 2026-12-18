@@ -35,6 +35,7 @@ final class GenieSurface extends ContextWrapper {
     private final Runnable revealChat=this::revealChatFrame;
     private final WhatsApp whatsapp;
     private final ChatSms sms;
+    private final ChatScreenshots screenshots;
     private final ChatGmail gmail;
     final DeviceViewport viewport;
     private final Overlay overlay;
@@ -231,6 +232,8 @@ final class GenieSurface extends ContextWrapper {
             FriendLink.init(((GenieChat)context).getApplication(),()->main.post(GenieSurface::friendsChanged));
         }else web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
+        screenshots=overlay==null&&context instanceof GenieChat?new ChatScreenshots((GenieChat)context,web,
+            ()->foreground&&chatOrigin()&&"thread".equals(storyScreen)):null;
         sms=context instanceof GenieChat?new ChatSms((GenieChat)context,web,
             ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
         gmail=context instanceof GenieChat?new ChatGmail((GenieChat)context,web,
@@ -288,6 +291,7 @@ final class GenieSurface extends ContextWrapper {
                 });
                 if(overlay==null&&whatsapp==null)view.setBackgroundColor(0xff0b1122);
                 loaded = true;
+                if(screenshots!=null)screenshots.update();
                 if(sms!=null){sms.focused();if(foreground)sms.refresh();}
                 if (Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") || Build.PRODUCT.startsWith("sdk_gphone")) {
                     if(lab==null){
@@ -301,11 +305,33 @@ final class GenieSurface extends ContextWrapper {
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> cb,FileChooserParams params){
                 if(!foreground||!chatOrigin()||chooser!=null)return false;
+                String[] types=params.getAcceptTypes();
+                for(String type:types)if(type.startsWith(ChatScreenshots.MIME)){
+                    if(screenshots==null||types.length!=1||params.isCaptureEnabled()||params.getMode()!=FileChooserParams.MODE_OPEN){
+                        cb.onReceiveValue(null);return true;
+                    }
+                    chooser=cb;
+                    screenshots.pick(type.substring(ChatScreenshots.MIME.length()),uri->{
+                        if(chooser!=cb)return;
+                        chooser=null;cb.onReceiveValue(uri==null?null:new Uri[]{uri});
+                    });
+                    return true;
+                }
                 discardCapture();chooser=cb;
                 multipleMedia=!params.isCaptureEnabled()&&params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE;
+                // A capture notification without library access can suggest
+                // a photo, but Android must let the person select it.
+                if(Build.VERSION.SDK_INT>=33&&!params.isCaptureEnabled()&&params.getMode()==FileChooserParams.MODE_OPEN
+                        &&types.length==1&&"image/*".equals(types[0])){
+                    try{
+                        ((Activity)getBaseContext()).startActivityForResult(
+                            new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"),CHOOSE_MEDIA);
+                        return true;
+                    }catch(ActivityNotFoundException|SecurityException unavailable){/* Open Document below. */}
+                }
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
                 if(multipleMedia)intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
-                if(params.getAcceptTypes().length>0)intent.putExtra(Intent.EXTRA_MIME_TYPES,params.getAcceptTypes());
+                if(types.length>0)intent.putExtra(Intent.EXTRA_MIME_TYPES,types);
                 try{
                     if(params.isCaptureEnabled()){
                         if(checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)
@@ -422,6 +448,7 @@ final class GenieSurface extends ContextWrapper {
         foreground=true;if(whatsapp!=null)whatsapp.resume();web.onResume();
         if(overlay==null)GenieLinkService.sync(this);
         if(sms!=null)sms.resume();
+        if(screenshots!=null)screenshots.update();
         if(gmail!=null)gmail.resume();
         if(pendingPhoto)launchPhoto();
         if(loaded)ready();
@@ -430,6 +457,7 @@ final class GenieSurface extends ContextWrapper {
         if(!foreground)return;
         if(launchCover!=null)web.removeCallbacks(revealChat);
         if(sms!=null)sms.pause();
+        if(screenshots!=null)screenshots.pause();
         if(gmail!=null)gmail.pause();
         if(whatsapp!=null)whatsapp.pause();
         viewport.stop();
@@ -454,6 +482,7 @@ final class GenieSurface extends ContextWrapper {
         phone.cancel();
         if(recognizer!=null)recognizer.destroy();
         if(sms!=null)sms.destroy();
+        if(screenshots!=null)screenshots.destroy();
         if(gmail!=null)gmail.destroy();
         if(whatsapp!=null)whatsapp.destroy();
         panels.destroy();web.destroy();
@@ -496,6 +525,10 @@ final class GenieSurface extends ContextWrapper {
         GenieLinkService.choose(this,enable);
     }
     void permission(int code,int[] grants){
+        if(code==ChatScreenshots.PERMISSION&&screenshots!=null){
+            if(chatOrigin())screenshots.permissionChanged();
+            return;
+        }
         if(code==PHOTO_CAMERA){
             if(grants.length==0||grants[0]!=PackageManager.PERMISSION_GRANTED)chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);
             else if(foreground)launchPhoto();else pendingPhoto=true;
@@ -545,6 +578,19 @@ final class GenieSurface extends ContextWrapper {
     // Only the bundled Chat document has this interface, including during initial
     // script evaluation before onPageFinished. Never send a late reply to another URL.
     public final class ChatHost extends Host {
+        @JavascriptInterface public void watchScreenshots(String room){
+            runOnUiThread(()->{
+                if(!destroyed&&asset.equals(web.getUrl()))screenshots.watch(room);
+            });
+        }
+        @JavascriptInterface public void dismissScreenshot(String id){
+            runOnUiThread(()->{if(chatOrigin())screenshots.dismiss(id);});
+        }
+        @JavascriptInterface public boolean screenshotAccess(){return screenshots.access();}
+        @JavascriptInterface public boolean screenshotDetection(){return Build.VERSION.SDK_INT>=34;}
+        @JavascriptInterface public void requestScreenshotAccess(){
+            runOnUiThread(()->{if(chatOrigin()&&inSettings())screenshots.request();});
+        }
         @JavascriptInterface public int manualRevision(){return AppUpdates.manualRevision(GenieSurface.this);}
         @JavascriptInterface public void reviewSystemUpdate(int revision){
             runOnUiThread(()->{
@@ -757,7 +803,10 @@ final class GenieSurface extends ContextWrapper {
             return true;
         }
         @JavascriptInterface public void story(String kind,String name){
-            if("screen".equals(kind)&&StoryClock.SCREENS.contains(name))storyScreen=name;
+            if("screen".equals(kind)&&StoryClock.SCREENS.contains(name)&&!name.equals(storyScreen)){
+                storyScreen=name;
+                if(screenshots!=null)runOnUiThread(screenshots::update);
+            }
             // The native handoff completes even if Android suspends the JS callback.
             if(whatsapp!=null && ("wa_copy".equals(name)||"wa_open".equals(name)))return;
             DebugStory.report(storyHost,kind,name);

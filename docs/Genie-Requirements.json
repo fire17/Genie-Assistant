@@ -293,10 +293,10 @@
             {
               "id": "R312",
               "request": "Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action.",
-              "progress": 15,
+              "progress": 92,
               "quality": "test",
               "priority": 1,
-              "note": "Reserve space only when a suggestion is available. Keep screenshot access local and respect device permissions. Exercise dismissal, stale results, changing chats and keyboard motion."
+              "note": "A WhatsApp thread can show a 90-second, local suggestion with a close control. Optional Android photo permission enables real thumbnails. Without permission, Android 14+ screenshot callbacks offer a photo picker. Synthetic tests covered a one-use handle, cancellation, expiry, chat changes, stable line geometry, draft captions and zero automatic sends. Confirm screenshot names, OEM callbacks and full-resolution file handoff on physical devices."
             },
             {
               "id": "R029",
@@ -2393,7 +2393,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Earlier APK delivery could open Android installation UI. The signed updater now checks for compatible UI first and downloads on unmetered networks. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Offline checks cover verification, cancellation, deferred retries and the absence of automatic prompts. Verify the new behavior on physical devices. Older clients may need a one-time install."
+              "note": "Earlier APK delivery could open Android installation UI. The signed updater now checks for compatible UI first and downloads on unmetered networks. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Offline checks cover verification, cancellation, deferred retries and the absence of automatic prompts. Both QA devices reconnected on 127. Confirm silent native upgrade eligibility on physical devices. Older clients may need a one-time install."
             },
             {
               "id": "R309",
@@ -2401,7 +2401,7 @@
               "progress": 91,
               "quality": "good",
               "priority": 0,
-              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android 14 run 50359275501 downloaded UI 126 automatically on APK 125 and verified healthy activation offline after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution."
+              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android runs 50359275501 and 50364955236 installed UI 126 on APK 125 and UI 128 on APK 127 automatically, including offline activation after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution."
             }
           ]
         },

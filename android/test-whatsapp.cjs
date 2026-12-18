@@ -20,6 +20,8 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
   localStorage.setItem('genie.setup.roleUntil',String(Date.now()+120000));
   window.GenieHost={
    story:(kind,name)=>trail.push([kind,name]),
+   watchScreenshots:room=>window.shotRoom=room,screenshotDetection:()=>true,screenshotAccess:()=>!!window.photosAllowed,
+   requestScreenshotAccess(){window.photoRequests=(window.photoRequests||0)+1},
    manualRevision:()=>window.manual||0,reviewSystemUpdate:v=>window.reviewed=v,
    autoUpdates:()=>window.updates!==false,appRevision:()=>125,uiRevision:()=>127,
    setAutoUpdates(value){window.updates=value;window.dispatchEvent(new Event('genieUpdatePreference'))},
@@ -169,6 +171,19 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const requestCount=await p.evaluate(()=>ops.length);
  await p.locator('#welcomeSettings').click();
  assert.equal(await p.evaluate(()=>window.genieReady),true);
+ const suggestions=p.locator('#shotEntry'),photos=p.locator('#shotAccess');
+ assert.equal(await suggestions.getAttribute('aria-checked'),'true');
+ assert(await photos.isVisible());
+ await suggestions.click();assert(await photos.isHidden());
+ await suggestions.click();assert(await photos.isVisible());
+ await photos.evaluate(el=>el.click());
+ assert(!await p.evaluate(()=>window.photoRequests));
+ await photos.click();assert.equal(await p.evaluate(()=>window.photoRequests),1);
+ await p.evaluate(()=>{window.photosAllowed=true;window.dispatchEvent(new Event('genieScreenshotAccess'))});
+ assert(await photos.isHidden());
+ await suggestions.click();assert.equal(await suggestions.getAttribute('aria-checked'),'false');
+ await suggestions.click();assert.equal(await suggestions.getAttribute('aria-checked'),'true');
+ assert.equal(await p.evaluate(()=>window.photoRequests),1);
  const updates=p.locator('#updateEntry');
  assert.equal(await updates.getAttribute('aria-checked'),'true');
  assert.match(await updates.innerText(),/125.*127/);
