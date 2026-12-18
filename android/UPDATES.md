@@ -18,3 +18,7 @@ The UI bundle carries the same HTML, CSS, scripts and inline assets as the packa
 Run `python3 -B android/test-updates.py`, `python3 -B android/test-ui-updates.py` and `python3 -B android/test-ui-activation.py` with Python 3.11+ and JDK 17. Signer and restart tests use disposable keys and local data. For hardware testing, start with the updater installed. Publish a compatible visual change and check that only the UI revision advances. Then change a native input, verify the installed build advances, and exercise the Android confirmation fallback with source permission off.
 
 This channel is for direct QA distribution. A Play release needs a separate review and [Play update flow](https://developer.android.com/guide/playcore/in-app-updates). The public Composer PWA stages complete offline releases and checks for a fresh page on navigation. Open editors are preserved. Native desktop packages have their own distribution path.
+
+## Repeating the Android check
+
+Run the **Android · UI update proof** workflow on main with the Actions run ID of a previous successful Android build. Choose one with the same native inputs as the current channel and an unexpired universal artifact. The workflow validates the old APK and host, installs it on an empty Android 14 guest and waits for the normal updater to stage the current release. It restarts Chat offline and checks for successful UI initialization with the original APK version. The test reads only the app’s update markers in this disposable guest. No pairing or personal account is used.

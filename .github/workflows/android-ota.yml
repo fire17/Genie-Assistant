@@ -1,0 +1,48 @@
+name: Android · UI update proof
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Earlier successful main APK workflow run ID with a compatible native host
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ota:
+    if: github.repository == 'fire17/Genie-Assistant' && github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require an earlier main release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ inputs.build }}
+        run: |
+          [[ "$BUILD_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID" | jq -e '.head_branch=="main" and .path==".github/workflows/android-build.yml" and .conclusion=="success" and .event=="push"'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Genie-APK
+          path: build
+          run-id: ${{ inputs.build }}
+          github-token: ${{ github.token }}
+      - uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+          key: genie-sdk-34-google-x64-v1
+      - name: Verify host and prepare the disposable emulator
+        run: |
+          python3 -B android/lab/ota.py verify
+          sudo apt-get update -qq >/dev/null
+          sudo apt-get install -y -qq pulseaudio pulseaudio-utils >/dev/null
+      - name: Observe default download, activation and offline restart
+        env:
+          GENIE_OTA_PROOF: '1'
+        run: bash android/lab/boot.sh
+      - if: always()
+        run: '"$ANDROID_HOME/platform-tools/adb" emu kill || true'

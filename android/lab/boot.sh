@@ -46,6 +46,10 @@ adb shell wm density 220
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 adb install -r build/Genie.apk
+if [[ "${GENIE_OTA_PROOF:-}" == 1 ]]; then
+  python3 -Bu android/lab/ota.py observe
+  exit 0
+fi
 pkg=io.akeyo.genie.qa
 # Model the three user permissions on this disposable CI guest only.
 adb shell pm grant "$pkg" android.permission.RECORD_AUDIO

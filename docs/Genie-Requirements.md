@@ -733,7 +733,7 @@ Rank 2 · P0 · 4/8 done · 95% complete · 5/8 good or verified
 - [ ] **R308 · P0 · #1 · 93% · Needs testing** — Enable automatic Android updates by default. Check every minute while active, check in the background, and minimize installation prompts where Android permits.
   - The initial 122 updater checked active Chat. Automatic updates now default on with an opt-out in Settings, minute checks, unmetered background jobs, signed package validation and an Android 12+ self-install request with confirmation fallback. Offline tests covered cancellation and installer outcomes. Verify upgrades and permission behavior on both phones.
 - [ ] **R309 · P0 · #2 · 82% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
-  - The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Verify Android rollout and add native desktop distribution.
+  - The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. The hosted UI update proof checks activation offline after restart on a compatible older APK. Confirm the rollout on physical devices and add native desktop distribution.
 
 ### Android digital assistant
 
