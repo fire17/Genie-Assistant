@@ -49,7 +49,7 @@ final class WhatsApp {
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "openAudio","pollAudio","closeAudio","receiptPeople","sendReadReceipt","state","watchPair","answer","reject","addressBook","startContact","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "openAudio","openVisual","pollAudio","closeAudio","receiptPeople","sendReadReceipt","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::reply,()->visible&&!destroyed);
@@ -111,7 +111,7 @@ final class WhatsApp {
                     handoff++;clearLinkClip();
                 }
                 if(!allowed.contains(op)){error(id);return;}
-                if("createGroup".equals(op)){confirmNewGroup(id,r.optString("id"));return;}
+                if("createGroup".equals(op)||"dialGroup".equals(op)){confirmGroup(id,r.optString("id"),"dialGroup".equals(op));return;}
                 if("document".equals(op)){files.start(id,r);return;}
                 if("logout".equals(op))files.discard();
                 if("answer".equals(op)||"reject".equals(op)){
@@ -437,19 +437,20 @@ final class WhatsApp {
     }
     // Resolve the exact sealed review off the UI thread. Large groups use
     // a scrollable list with recycled rows, never an abbreviated message.
-    private void confirmNewGroup(int id,String ticket){
+    private void confirmGroup(int id,String ticket,boolean conference){
         if(prompting||ticket.isEmpty()){error(id);return;}
         prompting=true;
         tasks.execute(()->{
             try{
-                String query=new JSONObject().put("op","describeGroup").put("id",ticket).toString();
+                String query=new JSONObject().put("op",conference?"describeConference":"describeGroup").put("id",ticket).toString();
                 JSONObject snapshot=new JSONObject(invoke(query));
                 if(!ticket.equals(snapshot.optString("id")))throw new IllegalStateException();
                 String title=snapshot.getString("text");
                 org.json.JSONArray members=snapshot.getJSONArray("members");
                 if(members.length()==0)throw new IllegalStateException();
                 java.util.ArrayList<String> labels=new java.util.ArrayList<>();
-                labels.add(title+"\n\nAdd "+members.length()+" people? They may see each other’s details.");
+                if(conference)labels.add(title+"\n\nCall these "+members.length()+" people? Your microphone will be shared when the call connects.");
+                else labels.add(title+"\n\nAdd "+members.length()+" people? They may see each other’s details.");
                 for(int i=0;i<members.length();i++){
                     JSONObject person=members.getJSONObject(i);
                     String jid=person.getString("jid");
@@ -471,13 +472,17 @@ final class WhatsApp {
                         @Override public boolean isEnabled(int i){return false;}
                         @Override public boolean areAllItemsEnabled(){return false;}
                     });
-                    new AlertDialog.Builder(host).setTitle("Create WhatsApp group?").setView(list)
+                    new AlertDialog.Builder(host).setTitle(conference?"WhatsApp group voice call?":"Create WhatsApp group?").setView(list)
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
-                        .setPositiveButton("Create",(d,w)->{
+                        .setPositiveButton(conference?"Call":"Create",(d,w)->{
                             prompting=false;
                             if(!visible||destroyed){error(id);return;}
-                            try{run(id,new JSONObject().put("op","createGroup").put("id",ticket).put("phase","confirmed"));}
+                            try{
+                                JSONObject confirmed=new JSONObject().put("op",conference?"dialGroup":"createGroup").put("id",ticket).put("phase","confirmed");
+                                if(conference&&!granted(Manifest.permission.RECORD_AUDIO)){call=confirmed;ask(id,Manifest.permission.RECORD_AUDIO,MIC);}
+                                else run(id,confirmed);
+                            }
                             catch(Exception invalid){error(id);}
                         }).show();
                 });
@@ -488,7 +493,7 @@ final class WhatsApp {
     }
     private void run(int id,JSONObject r){
         String op=r.optString("op");
-        if("dial".equals(op)||"answer".equals(op))dialing=true;
+        if("dial".equals(op)||"dialGroup".equals(op)||"answer".equals(op))dialing=true;
         String watchedClip=clipOwner;
         ExecutorService executor="avatar".equals(op)?portraits:"preview".equals(op)?thumbnails:tasks;
         executor.execute(()->{
@@ -500,7 +505,7 @@ final class WhatsApp {
                 return;
             }
             host.runOnUiThread(()->{
-                if(destroyed){if(op.equals("dial")||op.equals("answer"))hangup();return;}
+                if(destroyed){if(op.equals("dial")||op.equals("dialGroup")||op.equals("answer"))hangup();return;}
                 if(op.equals("state")||op.equals("logout")){
                     try{
                         JSONObject state=new JSONObject(result);
@@ -521,7 +526,7 @@ final class WhatsApp {
                         heldId=id;heldApproval=result;return;
                     }}catch(Exception ignored){}
                 }
-                if(op.equals("state")||op.equals("dial")||op.equals("answer")||op.equals("reject")||op.equals("hangup")||op.equals("logout")){
+                if(op.equals("state")||op.equals("dial")||op.equals("dialGroup")||op.equals("answer")||op.equals("reject")||op.equals("hangup")||op.equals("logout")){
                     try{
                         JSONObject response=new JSONObject(result);
                         JSONObject info=response.optJSONObject("call");

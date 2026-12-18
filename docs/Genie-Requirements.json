@@ -816,10 +816,10 @@
             {
               "id": "R231",
               "request": "Make group audio calls from a linked group.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 74,
+              "quality": "test",
               "priority": 1,
-              "note": "Verify selected participants, confirmation and join or hang-up behavior before live use."
+              "note": "Select the specific members in the linked group and review in the host. The pinned library supports 2 to 31 remote participants. Synthetic tests cover confirmation, membership change, cancellation and call controls. Live group interoperability needs testing."
             },
             {
               "id": "R232",
@@ -844,6 +844,14 @@
               "quality": "unrated",
               "priority": 1,
               "note": "Requires foreground call lifecycle and microphone safety tests."
+            },
+            {
+              "id": "R235",
+              "request": "Open and seek large shared media and show previews wherever possible.",
+              "progress": 86,
+              "quality": "test",
+              "priority": 1,
+              "note": "Verified full-size photos, videos and WebP stickers use a local stream. Tested large synthetic photos and video seek, fallback previews, cancellation and private content. Available storage and supported codecs still apply. Older incomplete media may need the original phone."
             }
           ]
         }

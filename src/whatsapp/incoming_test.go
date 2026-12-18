@@ -37,7 +37,7 @@ func (o *offerFixture) Receive(mc.AudioSink)           { o.sinks++ }
 func TestRingingNeedsSpecificOwnerAction(t *testing.T) {
 	e, s := local(t)
 	peer := types.NewJID("123", types.DefaultUserServer)
-	if !s.acceptOffer(mc.IncomingOffer{CallID: "valid", Creator: peer}) || s.acceptOffer(mc.IncomingOffer{CallID: "skip", Creator: peer, Video: true}) || s.acceptOffer(mc.IncomingOffer{CallID: "skip", Creator: peer, Group: true}) {
+	if !s.acceptOffer(mc.IncomingOffer{CallID: "valid", Creator: peer}) || s.acceptOffer(mc.IncomingOffer{CallID: "skip", Creator: peer, Video: true}) || !s.acceptOffer(mc.IncomingOffer{CallID: "group", Creator: peer, Group: true}) {
 		t.Fatal("offer type gate")
 	}
 	if err := s.upsert(peer, "Example", 1, 0, false); err != nil {

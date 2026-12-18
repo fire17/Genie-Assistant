@@ -50,7 +50,7 @@ func (v *voice) attach(c mediaCall, a *audio) {
 }
 
 func (s *session) acceptOffer(o mc.IncomingOffer) bool {
-	if s.ctx.Err() != nil || o.CallID == "" || o.Group || o.Video {
+	if s.ctx.Err() != nil || o.CallID == "" || o.Video {
 		return false
 	}
 	peer := o.Creator
@@ -105,6 +105,14 @@ func (s *session) ring(c mediaCall, peer types.JID, name string, generation uint
 	// A permission or confirmation sheet can outlive an offer. Bind its reply
 	// to a fresh local token and the peer, never to "the current call".
 	id := rand.Text()
+	if group, ok := c.(interface {
+		GroupState() (mc.GroupCallState, bool)
+	}); ok {
+		_, v.groupCall = group.GroupState()
+	}
+	if v.groupCall {
+		name = "Group voice · " + name
+	}
 	v.call, v.peer, v.name, v.mode, v.offerID = c, peer.String(), name, "incoming", id
 	v.logEnd = func(seconds int64) {
 		outcome := "missed"

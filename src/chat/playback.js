@@ -1,18 +1,20 @@
 // Only the host reads the authenticated file. Native controls seek on a
-// private same-origin stream, even for notes too large for a bridge reply.
+// private same-origin stream, even for media too large for a bridge reply.
 window.waPlayback=(()=>{
  let active;
  function stop(){
   const clip=active;
   if(!clip)return;
   active=null;
-  const {token,key,el,ask,parts,label,timer,observer}=clip;
+  const {token,key,el,ask,parts,label,timer,observer,visual,badge}=clip;
   clearTimeout(timer);observer?.disconnect();
   if(el){
    el.onerror=null;el.pause();el.removeAttribute('src');el.load();
    el.replaceWith(key)
   }
-  key.replaceChildren(...parts);key.removeAttribute('aria-busy');key.setAttribute('aria-label',label);
+  if(visual){badge.remove();if(clip.opened)visual.close()}
+  else key.replaceChildren(...parts);
+  key.removeAttribute('aria-busy');key.setAttribute('aria-label',label);
   if(token)ask('closeAudio',{id:token})
  }
  function current(clip){
@@ -20,16 +22,19 @@ window.waPlayback=(()=>{
   if(document.hidden||!(clip.el||clip.key).isConnected){stop();return false}
   return true
  }
- async function start(key,params,ask,recover){
+ async function start(key,params,ask,recover,visual=null){
   const cancel=active?.key===key;stop();
   if(cancel||!key.isConnected||document.hidden)return;
-  const clip=active={key,parts:[...key.childNodes],label:key.getAttribute('aria-label'),ask};
+  const clip=active={key,parts:visual?null:[...key.childNodes],label:key.getAttribute('aria-label'),ask,visual};
   const progress=node('bdi','','…');
-  key.setAttribute('aria-label','ביטול הורדת שמע');key.setAttribute('aria-busy','true');
-  key.replaceChildren(node('span','','ביטול'),progress);
+  key.setAttribute('aria-label',visual?'ביטול הורדת מדיה':'ביטול הורדת שמע');key.setAttribute('aria-busy','true');
+  if(visual){
+   const badge=clip.badge=node('span','waProgress');
+   badge.append(iconEl('x'),progress);key.append(badge)
+  }else key.replaceChildren(node('span','','ביטול'),progress);
   clip.observer=new MutationObserver(()=>current(clip));
   clip.observer.observe(by('history'),{childList:true,subtree:true});
-  const {token}=await ask('openAudio',params);
+  const {token}=await ask(visual?'openVisual':'openAudio',params);
   if(!current(clip)){
    if(token)ask('closeAudio',{id:token});
    return
@@ -38,7 +43,7 @@ window.waPlayback=(()=>{
    if(!current(clip))return;
    stop();
    if(status==='expired'){recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש')}
-   else notice('לא ניתן לנגן כעת. אפשר לנסות שוב או לפתוח ב־WhatsApp')
+   else notice('לא ניתן לפתוח כעת. אפשר לנסות שוב או לפתוח ב־WhatsApp')
   }
   if(!/^[A-Z2-7]{26,64}$/.test(token))return fail();
   clip.token=token;
@@ -55,7 +60,11 @@ window.waPlayback=(()=>{
     return
    }
    if(meta.status!=='ready')return fail(meta.status);
-   if(!clip.el){
+   if(visual&&!clip.opened){
+    clip.opened=true;clip.badge.remove();
+    key.removeAttribute('aria-busy');key.setAttribute('aria-label',clip.label);
+    visual.open('/genie-audio/'+token,()=>fail())
+   }else if(!visual&&!clip.el){
     const el=clip.el=node('audio','waMedia');
     el.controls=true;el.setAttribute('controlslist','nodownload noremoteplayback');
     el.setAttribute('aria-label','השמעת הודעה קולית');
@@ -69,5 +78,5 @@ window.waPlayback=(()=>{
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
- return {start,stop}
+ return {start,stop,closeViewer(){if(active?.visual&&active.opened)stop()}}
 })();

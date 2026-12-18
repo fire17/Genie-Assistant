@@ -2,6 +2,7 @@ package whatsapp
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/binary"
 	"io"
 	"sync"
@@ -52,6 +53,8 @@ func (a *audio) receive(samples []float32) {
 }
 
 type voice struct {
+	groupCall        bool
+	invited          []string
 	lock             sync.Mutex
 	call             mediaCall
 	offerID          string
@@ -70,7 +73,7 @@ func (v *voice) status() any {
 	if v.mode == "" {
 		return nil
 	}
-	return object{"jid": v.peer, "id": v.offerID, "name": v.name, "phase": v.mode, "muted": v.muted, "since": v.since}
+	return object{"group": v.groupCall, "invited": v.invited, "jid": v.peer, "id": v.offerID, "name": v.name, "phase": v.mode, "muted": v.muted, "since": v.since}
 }
 func (v *voice) mute(flag bool) { v.lock.Lock(); v.muted = flag; v.lock.Unlock() }
 func (v *voice) reset() {
@@ -87,6 +90,8 @@ func (v *voice) reset() {
 	}
 	v.call = nil
 	v.offerID = ""
+	v.groupCall = false
+	v.invited = nil
 	v.sound = nil
 	v.mode = ""
 	v.since = 0
@@ -116,6 +121,11 @@ func (s *session) dial(j types.JID, name string) (object, error) {
 	if j.Server != types.DefaultUserServer && j.Server != types.HiddenUserServer {
 		return nil, invalid
 	}
+	return s.placeVoice(j, name, nil, func(ctx context.Context) (*mc.Call, error) {
+		return s.calls.Call(ctx, s.address(j).String())
+	})
+}
+func (s *session) placeVoice(j types.JID, name string, invited []string, place func(context.Context) (*mc.Call, error)) (object, error) {
 	v := &s.voice
 	v.lock.Lock()
 	if v.mode != "" {
@@ -128,10 +138,13 @@ func (s *session) dial(j types.JID, name string) (object, error) {
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
 	a := newAudio()
+	v.offerID = rand.Text()
+	v.groupCall = j.Server == types.GroupServer
+	v.invited = invited
 	v.peer, v.name, v.mode, v.sound, v.cancelCall = j.String(), first(name, j.User), "dialing", a, cancel
 	v.lock.Unlock()
 	go func() {
-		c, err := s.calls.Call(ctx, s.address(j).String())
+		c, err := place(ctx)
 		v.lock.Lock()
 		if v.sound != a {
 			v.lock.Unlock()

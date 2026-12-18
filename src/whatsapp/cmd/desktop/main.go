@@ -60,15 +60,15 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The authenticated command bridge grants one random, temporary handle.
-	// Native audio controls make same-origin requests without custom headers.
+	// Native media controls make same-origin requests without custom headers.
 	if (r.Method == "GET" || r.Method == "HEAD") && strings.HasPrefix(r.URL.Path, "/genie-audio/") {
 		origin, site, dest := r.Header.Get("Origin"), r.Header.Get("Sec-Fetch-Site"), r.Header.Get("Sec-Fetch-Dest")
-		if origin != "" && origin != "http://"+h.addr || site != "" && site != "same-origin" || dest != "" && dest != "audio" || strings.Contains(r.Header.Get("Range"), ",") {
+		if origin != "" && origin != "http://"+h.addr || site != "" && site != "same-origin" || dest != "" && dest != "audio" && dest != "image" && dest != "video" || strings.Contains(r.Header.Get("Range"), ",") {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
 		stream, mime := h.engine.NoteStream(strings.TrimPrefix(r.URL.Path, "/genie-audio/"))
-		if stream == nil {
+		if stream == nil || dest != "" && !strings.HasPrefix(mime, dest+"/") {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}

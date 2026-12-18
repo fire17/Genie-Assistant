@@ -4,7 +4,7 @@ function showIncoming(info){
  show('calling');
  const ring=node('div','waPortrait waRinging',Array.from(info.name||'W')[0]);
  ring.setAttribute('aria-hidden','true');page.append(ring);
- title(info.name||'WhatsApp','Incoming WhatsApp voice call');
+ title(info.name||'WhatsApp',info.group?'Incoming WhatsApp group call':'Incoming WhatsApp voice call');
  page.querySelector('h1').dir='auto';
  const controls=node('div','waControls waIncoming');
  async function respond(op){

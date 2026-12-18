@@ -130,3 +130,7 @@
 
 #glass .waStart .face{color:var(--ice);background:#89f9eb19}
 #glass .waStart[aria-busy]{opacity:.6}
+
+#glass .waProgress{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:6px;background:#10183499;font-size:15px;font-weight:620;font-variant-numeric:tabular-nums}
+#glass .waProgress svg{display:block;width:32px;height:32px;padding:6px;border-radius:50%;background:#25375ebf;box-shadow:inset 0 0 0 1.5px #99f4ef}
+#glass .waPreview[aria-busy=true] :is(.waLength,.waPlay,.waPhoto,.waFallback){visibility:hidden}

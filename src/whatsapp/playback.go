@@ -17,7 +17,7 @@ import (
 )
 
 // DownloadToFile checks the encrypted digest, MAC and plaintext digest before
-// any bytes reach a player. Only one note is staged per linked account.
+// any bytes reach a player. Only one item is staged per linked account.
 type noteProvider interface {
 	DownloadToFile(context.Context, wa.DownloadableMessage, wa.File) error
 }
@@ -26,14 +26,14 @@ type notePlayback struct {
 	now *noteClip
 }
 type noteClip struct {
-	ctx                          context.Context
-	cancel                       context.CancelFunc
-	file                         *os.File
-	token, mime, jid, id, status string
-	digest                       []byte
-	touched                      time.Time
-	size                         int64
-	received                     atomic.Int64
+	ctx                              context.Context
+	cancel                           context.CancelFunc
+	file                             *os.File
+	token, mime, op, jid, id, status string
+	digest                           []byte
+	touched                          time.Time
+	size                             int64
+	received                         atomic.Int64
 }
 
 const audioLease = 2 * time.Minute
@@ -110,11 +110,8 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 	if err != nil {
 		return nil, invalid
 	}
-	a := m.GetAudioMessage()
-	mime := validAudioMIME(a.GetMimetype())
-	// A declared length bounds only this item's encrypted body including
-	// padding and tag. There is no media-size or duration policy for voice.
-	if a == nil || mime == "" || a.GetViewOnce() || len(a.GetMediaKey()) != 32 || len(a.GetFileEncSHA256()) != 32 || len(a.GetFileSHA256()) != 32 || !strings.HasPrefix(a.GetDirectPath(), "/") || a.GetFileLength() > math.MaxInt64-32 {
+	source, mime := playbackSource(m, r.Op)
+	if source == nil || mime == "" || source.GetFileLength() > math.MaxInt64-32 {
 		return nil, invalid
 	}
 	temp, err := newNoteFile(dir)
@@ -122,10 +119,10 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
-	if a.GetFileLength() != 0 {
-		ctx = context.WithValue(ctx, mediaBudget{}, int64(a.GetFileLength())+32)
+	if source.GetFileLength() != 0 {
+		ctx = context.WithValue(ctx, mediaBudget{}, int64(source.GetFileLength())+32)
 	}
-	note := &noteClip{ctx: ctx, cancel: cancel, file: temp, status: "loading", token: rand.Text(), mime: mime, jid: r.JID, id: r.ID, digest: a.GetFileSHA256(), size: int64(a.GetFileLength()), touched: time.Now()}
+	note := &noteClip{ctx: ctx, cancel: cancel, file: temp, status: "loading", token: rand.Text(), mime: mime, jid: r.JID, id: r.ID, op: r.Op, digest: source.GetFileSHA256(), size: int64(source.GetFileLength()), touched: time.Now()}
 	p := &s.playing
 	p.Lock()
 	if ctx.Err() != nil {
@@ -138,8 +135,11 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 	p.now = note
 	p.Unlock()
 	go func() {
-		err := client.DownloadToFile(ctx, a, noteFile{temp, note})
+		err := client.DownloadToFile(ctx, source, noteFile{temp, note})
 		info, statErr := temp.Stat()
+		if err == nil && statErr == nil && r.Op == "openVisual" && !playableVisual(temp, mime, info.Size()) {
+			err = invalid
+		}
 		p.Lock()
 		defer p.Unlock()
 		if p.now != note {
@@ -183,7 +183,8 @@ func (s *session) validNoteLocked(token string) *noteClip {
 		return nil
 	}
 	m, err := s.storedMedia(note.ctx, request{JID: note.jid, ID: note.id})
-	if err != nil || m.GetAudioMessage().GetViewOnce() || !bytes.Equal(note.digest, m.GetAudioMessage().GetFileSHA256()) {
+	source, mime := playbackSource(m, note.op)
+	if err != nil || source == nil || mime != note.mime || !bytes.Equal(note.digest, source.GetFileSHA256()) {
 		p.discardLocked()
 		return nil
 	}
@@ -235,7 +236,7 @@ func (e *Engine) NoteStream(token string) (io.ReadSeeker, string) {
 }
 
 // Native Android fetches fixed-size blocks directly into WebView's InputStream.
-// The JS bridge sees only an opaque player handle, never base64 audio.
+// The JS bridge sees only an opaque player handle, never base64 media.
 func (e *Engine) NoteBytes(input []byte) []byte {
 	var req struct {
 		Token  string

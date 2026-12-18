@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Seekable audio on the bundled chat origin. Never accepts file paths or network addresses. */
+/** Seekable media on the bundled chat origin. Never accepts file paths or network addresses. */
 final class ChatPlayback extends InputStream {
     static final String PREFIX = "https://appassets.androidplatform.net/genie-audio/";
     private static final int BLOCK = 128 * 1024;
@@ -73,7 +73,7 @@ final class ChatPlayback extends InputStream {
             JSONObject meta = new JSONObject(new String(stream.fetch(0), StandardCharsets.UTF_8));
             String mime = meta.getString("mime");
             long size = meta.getLong("size");
-            if (!"ready".equals(meta.getString("status")) || !mime.matches("audio/[a-z0-9]+") || size <= 0)
+            if (!"ready".equals(meta.getString("status")) || !mime.matches("(?:audio/[a-z0-9]+|image/(?:png|jpeg|webp)|video/(?:mp4|webm|3gpp))") || size <= 0)
                 return empty(404, headers);
             headers.put("Accept-Ranges", "bytes");
             long[] bounds = range(range,size);

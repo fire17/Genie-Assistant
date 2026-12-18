@@ -60,6 +60,7 @@ type request struct {
 	Flag, Combined                                     bool
 }
 type session struct {
+	callReviews           callReviews
 	groupReviews          groupReviews
 	playing               notePlayback
 	uploads               uploadBuffer
@@ -605,6 +606,8 @@ func (e *Engine) action(r request) (object, error) {
 		return s.addressBook(ctx)
 	case "startContact":
 		return s.startContact(ctx, r, s.client)
+	case "reviewConference", "cancelConference", "describeConference", "dialGroup":
+		return s.conference(ctx, r, s.client, s.calls.GroupCallWithOptions)
 	case "pickGroupPeople":
 		return s.groupPeople(ctx, r)
 	case "reviewGroup", "createGroup", "cancelGroup", "describeGroup":
@@ -639,7 +642,7 @@ func (e *Engine) action(r request) (object, error) {
 		return s.downloadDocument(ctx, r, s.client)
 	case "preview":
 		return s.preview(ctx, r)
-	case "openAudio":
+	case "openAudio", "openVisual":
 		return s.openNote(e.dir, r, s.client)
 	case "pollAudio":
 		return s.noteStatus(r.ID), nil
@@ -712,7 +715,7 @@ func (e *Engine) action(r request) (object, error) {
 // sanitized so library diagnostics can never publish IDs or message bodies.
 func (e *Engine) Request(data []byte) []byte {
 	var r request
-	if json.Unmarshal(data, &r) != nil || (r.Op == "createGroup" && !exactGroupApproval(data, r)) {
+	if json.Unmarshal(data, &r) != nil || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
 		return []byte("{\"error\":\"request\"}")
 	}
 	out, err := e.action(r)

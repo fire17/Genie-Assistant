@@ -37,6 +37,9 @@ func mediaFields(m *e2e.Message, row object) []byte {
 	var width, height, seconds uint32
 	var caption string
 	var thumb []byte
+	if _, mime := playbackSource(m, "openVisual"); mime != "" {
+		row["streamMedia"] = true
+	}
 	switch {
 	case m.DocumentMessage != nil:
 		d := m.DocumentMessage
@@ -83,6 +86,9 @@ func (s *session) storedMedia(ctx context.Context, r request) (*e2e.Message, err
 	if r.ID == "" || r.JID == "" || s.db.QueryRowContext(ctx, "SELECT media FROM messages m WHERE jid=? AND id=? AND NOT EXISTS(SELECT 1 FROM post_flags p WHERE p.jid=m.jid AND p.id=m.id AND p.hidden=1) AND kind IN ('photo','video','audio','sticker','file') AND length(media) BETWEEN 1 AND ?", r.JID, r.ID, maxEnvelope).Scan(&raw) != nil {
 		return nil, invalid
 	}
+	if r.Op == "openVisual" && r.Before != "" && thumbnailRevision(raw) != r.Before {
+		return nil, invalid
+	}
 	m, _ := decodeMedia(raw)
 	if m == nil {
 		return nil, invalid
@@ -92,8 +98,9 @@ func (s *session) storedMedia(ctx context.Context, r request) (*e2e.Message, err
 
 // Stickers normally carry a WebP, sometimes a separate PNG. Inspect the canvas
 // header only. Native hosts still bound the decoded bitmap independently.
-func webpSize(b []byte) (int, int) {
-	if len(b) < 30 || string(b[:4]) != "RIFF" || string(b[8:12]) != "WEBP" || int(binary.LittleEndian.Uint32(b[4:8])) != len(b)-8 {
+func webpSize(b []byte) (int, int) { return webpCanvas(b, int64(len(b))) }
+func webpCanvas(b []byte, length int64) (int, int) {
+	if len(b) < 30 || string(b[:4]) != "RIFF" || string(b[8:12]) != "WEBP" || int64(binary.LittleEndian.Uint32(b[4:8])) != length-8 {
 		return 0, 0
 	}
 	switch string(b[12:16]) {
@@ -325,8 +332,14 @@ func makePreview(ctx context.Context, c previewProvider, m *e2e.Message) object 
 		}
 	case m.StickerMessage != nil:
 		st := m.StickerMessage
-		if !st.GetIsLottie() && st.GetFileLength() > 0 && st.GetFileLength() <= previewLimit {
-			b, err = c.Download(withMediaLimit(ctx, previewLimit), st)
+		// Some animated stickers carry the original WebP without a PNG thumb.
+		const stickerPreview = 512 << 10
+		if !st.GetIsLottie() && st.GetFileLength() > 0 && st.GetFileLength() <= stickerPreview {
+			b, err = c.Download(withMediaLimit(ctx, stickerPreview), st)
+			if w, h := webpSize(b); err == nil && len(b) > previewLimit && len(b) <= stickerPreview && w > 0 && h > 0 && w <= 512 && h <= 512 {
+				out["bytes"], out["mime"], out["source"] = b, "image/webp", "sticker"
+				return out
+			}
 			if err == nil && set(b, "sticker") {
 				return out
 			}

@@ -58,24 +58,26 @@
  }
  // Browser confirm() can truncate large approvals. Keep both the full list
  // and explicit controls reachable even on a small desktop window.
- function confirmNewGroup(snapshot){
+ function confirmNewGroup(snapshot,conference=false){
+  const heading=conference?'WhatsApp group voice call?':'Create WhatsApp group?',yes=conference?'Call':'Create';
   return new Promise(resolve=>{
    const dialog=document.createElement('dialog'),head=document.createElement('h2'),body=document.createElement('div'),foot=document.createElement('div');
-   dialog.setAttribute('aria-label','Create WhatsApp group?');
+   dialog.setAttribute('aria-label',heading);
    dialog.style.cssText='width:min(440px,88vw);margin:auto;padding:20px;border-radius:20px;border:1px solid #c0deff52;color:#e5f5ff;background:#181e36;box-shadow:0 20px 100px #0009;direction:ltr;text-align:left';
-   head.style.cssText='margin:0 0 14px;font-size:20px';head.textContent='Create WhatsApp group?';
+   head.style.cssText='margin:0 0 14px;font-size:20px';head.textContent=heading;
    body.style.cssText='overflow:auto;max-height:52vh;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5';
    body.tabIndex=0;
    const row=text=>{const label=document.createElement('div');label.dir='auto';label.style.cssText='padding:10px 0;border-top:1px solid #ffffff20';label.textContent=text;body.append(label)};
-   row(snapshot.text+'\n\nAdd '+snapshot.members.length+' people? They may see each other’s details.');
+   if(conference)row(snapshot.text+'\n\nCall these '+snapshot.members.length+' people? Your microphone will be shared when the call connects.');
+   else row(snapshot.text+'\n\nAdd '+snapshot.members.length+' people? They may see each other’s details.');
    for(const p of snapshot.members)row(p.name+'\n'+(p.jid.endsWith('@lid')?'WhatsApp ID · ':'+')+p.jid.split('@')[0]);
    foot.style.cssText='display:flex;gap:10px;justify-content:flex-end;padding-top:13px';
-   for(const action of ['Cancel','Create']){
+   for(const action of ['Cancel',yes]){
     const b=document.createElement('button');b.type='button';b.textContent=action;
-    b.style.cssText='border-radius:16px;padding:12px 20px;color:#13223c;font-weight:600;background:'+(action==='Create'?'#abfff3':'#d2d9e6');
+    b.style.cssText='border-radius:16px;padding:12px 20px;color:#13223c;font-weight:600;background:'+(action===yes?'#abfff3':'#d2d9e6');
     b.onclick=()=>dialog.close(action);foot.append(b)
    }
-   dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue==='Create')};
+   dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue===yes)};
    dialog.append(head,body,foot);document.body.append(dialog);dialog.showModal()
   })
  }
@@ -92,6 +94,13 @@
     if(!r.id||snapshot.id!==r.id||!snapshot.members?.length)return reply({error:'changed'});
     if(!await confirmNewGroup(snapshot))return reply({error:'cancelled'});
     return reply(await post({op:'createGroup',id:r.id,phase:'confirmed'}))
+   }
+   if(r.op==='dialGroup'){
+    const snapshot=await post({op:'describeConference',id:r.id});
+    if(!r.id||snapshot.id!==r.id||!snapshot.members?.length)return reply({error:'changed'});
+    if(!await confirmNewGroup(snapshot,true))return reply({error:'cancelled'});
+    if(call||(await post({op:'state'})).call)return reply({error:'busy'});
+    r.phase='confirmed'
    }
    const groups={groupAdd:'Add member',groupRemove:'Remove member',groupPromote:'Make group admin',groupDemote:'Remove admin privileges',groupSubject:'Change group name',groupTopic:r.text?'Change description':'Clear description',groupLock:r.flag?'Only admins can edit group info':'Everyone can edit group info',groupAnnounce:r.flag?'Only admins can send messages':'Everyone can send messages'};
    if(r.op==='sendReadReceipt'){
@@ -110,10 +119,10 @@
     const current=(await post({op:'state'})).call;
     if(current?.phase!=='incoming'||current.id!==r.id||current.jid!==r.jid)return reply({error:'expired'})
    }
-   if(r.op==='dial'||r.op==='answer')await start();
+   if(r.op==='dial'||r.op==='dialGroup'||r.op==='answer')await start();
    const result=await post(r);
-   if((r.op==='dial'||r.op==='answer')&&call)call.dialed=true;
-   if(r.op==='hangup'||r.op==='logout'||call?.dialed&&(!result.call||result.call.phase==='incoming')&&['state','dial','answer'].includes(r.op))stop();
+   if((r.op==='dial'||r.op==='dialGroup'||r.op==='answer')&&call)call.dialed=true;
+   if(r.op==='hangup'||r.op==='logout'||call?.dialed&&(!result.call||result.call.phase==='incoming')&&['state','dial','dialGroup','answer'].includes(r.op))stop();
    if(call&&result.call)call.active=result.call.phase==='active'&&!result.call.muted;
    reply(result)
   }catch(e){if(call)stop();reply({error:'connection'})}

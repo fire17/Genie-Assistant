@@ -34,7 +34,7 @@ window.waChat=(()=>{
   return new Promise(resolve=>{
    // A confirmed voice upload can run for the entire linked session.
    const voice=op==='upload'&&['audio/webm','audio/ogg'].includes(params.mime);
-   const id=++serial,timer=voice||op==='createGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
+   const id=++serial,timer=voice||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
@@ -70,7 +70,7 @@ window.waChat=(()=>{
   if(opening)event(result.error?'wa_open_fail':'wa_open')
  }
  function show(next,announce=true){
-  creator?.close();
+  creator?.close();conference?.retire();
   const label={welcome:'wa_welcome',loading:'wa_loading',options:'wa_options',number:'wa_number',
    pairing:'wa_request',code:'wa_code',qrRetry:'wa_error',calling:'wa_call'}[next];
   if(announce&&label)story('screen',label);
@@ -79,7 +79,7 @@ window.waChat=(()=>{
   page.replaceChildren();page.scrollTop=0;
  }
  function dismiss(){
-  creator?.close();
+  creator?.close();conference?.retire();
   screen='';gate.hidden=true;page.replaceChildren();stage.removeAttribute('data-wa-screen');
   glass.inert=!stage.classList.contains('in-chat')
  }
@@ -419,6 +419,7 @@ window.waChat=(()=>{
   if(host&&enabled&&!document.hidden&&(linked||screen==='loading'||pairWatch==='pairing'||pairWatch==='qr'||pairWatch==='code'))pollTimer=setTimeout(poll,ms)
  }
  INCOMING_SURFACE
+ CONFERENCE_VIEW
  function syncCall(info){
   if(!info){
    if(lastCall){lastCall=null;dismiss();if(tab==='calls')renderDock();notice('WhatsApp · השיחה הסתיימה')}
@@ -426,21 +427,30 @@ window.waChat=(()=>{
   }
   if(info.phase==='incoming'){showIncoming(info);return}
   if(!lastCall||screen!=='calling'||lastCall.phase==='incoming'||lastCall.id!==info.id){
-   show('calling');page.append(node('div','waPortrait',Array.from(info.name)[0]));
-   title(info.name,'WhatsApp');
-   const controls=node('div','waControls');
+   show('calling');
+   const portrait=node('div','waPortrait');
+   portrait.append(info.group?iconEl('people'):Array.from(info.name||'W')[0]);page.append(portrait);
+   title(info.name,'WhatsApp');page.querySelector('h1').dir='auto';
+   if(info.invited?.length){
+    const people=node('div','waInviteList','Invited · '+info.invited.join(' · '));page.append(people)
+   }
+   const controls=node('div','waControls waLiveControls');
    controls.append(button('Mute',async()=>{const v=await ask('mute',{flag:!lastCall?.muted});if(!v.error)syncCall(v.call)},'waMute'),
     button('End call',hangup,'waEnd'));
+   controls.lastElementChild.prepend(iconEl('waPhone'));
    page.append(controls)
   }
   lastCall=info;
   const muted=page.querySelector('.waMute');
-  muted.textContent=info.muted?'Unmute':'Mute';muted.setAttribute('aria-pressed',info.muted);
-  page.querySelector('.waCopy').textContent='WhatsApp · '+(info.phase==='active'?callTime(Math.max(0,Math.floor((Date.now()-info.since)/1000))):info.phase==='ringing'?'Ringing…':info.phase==='connecting'?'Connecting…':'Calling…')
+  if(muted.getAttribute('aria-pressed')!==String(!!info.muted)){
+   muted.replaceChildren(iconEl('mic'),info.muted?'Unmute':'Mute');muted.setAttribute('aria-pressed',!!info.muted)
+  }
+  page.querySelector('.waCopy').textContent=(info.group?'WhatsApp group call · ':'WhatsApp · ')+(info.phase==='active'?callTime(Math.max(0,Math.floor((Date.now()-info.since)/1000))):info.phase==='ringing'?'Ringing…':info.phase==='connecting'?'Connecting…':'Calling…')
  }
  async function hangup(){await ask('hangup');syncCall(null);schedule(100)}
  async function dial(t){
-  if(!t?.wa||t.group||lastCall||call)return;
+  if(!t?.wa||lastCall||call)return;
+  if(t.group||t.jid?.endsWith('@g.us'))return selectGroupCall(t);
   const v=await ask('dial',{jid:t.jid,name:t.name});
   if(!v.error)syncCall(v.call);
   else if(v.error!=='cancelled')notice(v.error==='microphone'?'נדרשת הרשאה למיקרופון':'לא ניתן להתחיל שיחת WhatsApp');
@@ -611,7 +621,7 @@ window.waChat=(()=>{
   host?.alertFocus?.(t?.jid||'');
   glass.toggleAttribute('data-wa-thread',!!t?.wa);
   by('send').setAttribute('aria-label',t?.wa?'שליחה ב־WhatsApp':'שליחה בהדגמה');
-  dialKey.hidden=!t?.wa||!!t.group;
+  dialKey.hidden=!t?.wa||!!t.group;groupDialKey.hidden=!t?.wa||!t.group;
   latest.hidden=!t?.historical;
   if(t?.wa)older(t);
   else{
@@ -661,12 +671,18 @@ window.waChat=(()=>{
     if(!el.isConnected||jobs.get(el)!==entry)continue;
     const img=image.cloneNode();
     if(entry.op==='avatar')el.replaceChildren(img);
-    else{el.querySelector('.waFallback')?.remove();el.prepend(img);el.classList.remove('waNoPreview');el.classList.add('waReady')}
+    else{el.querySelector('.waFallback')?.remove();el.querySelector('.waThumb')?.remove();el.prepend(img);el.classList.remove('waNoPreview');el.classList.add('waReady')}
    }
   }).catch(()=>{evict(lane,key)})
  }
  function evict(lane,key){
   lane.size-=lane.cache.get(key)?.src?.length||0;lane.cache.delete(key)
+ }
+ function cacheImage(lane,key,src,ttl){
+  evict(lane,key);
+  lane.cache.set(key,{src,expires:Date.now()+1000*ttl});
+  lane.size+=src.length;
+  while(lane.cache.size>128||lane.size>4*1024*1024)evict(lane,lane.cache.keys().next().value)
  }
  async function framePreview(result,params){
   if(!result.canFrame||!host?.desktop)return result;
@@ -708,10 +724,10 @@ window.waChat=(()=>{
    ask(op,entry.params).then(r=>op==='preview'&&r.canFrame&&lane===lanes[op]?framePreview(r,entry.params):r).then(r=>{
     if(lane!==lanes[op])return;
     lane.busy--;lane.queue.delete(key);
-    const src=/^image\/(jpeg|png|webp)$/.test(r.mime)&&r.bytes?.length<400000?'data:'+r.mime+';base64,'+r.bytes:'';
+    const src=/^image\/(jpeg|png|webp)$/.test(r.mime)&&r.bytes?.length<(r.source==='sticker'?700000:400000)?'data:'+r.mime+';base64,'+r.bytes:'';
     if(op==='preview'&&!src){
      for(const el of entry.targets){
-      if(!el.isConnected||jobs.get(el)!==entry)continue;
+      if(!el.isConnected||jobs.get(el)!==entry||el.classList.contains('waReady'))continue;
       if(r.status==='offline')el.dataset.waitOnline='';
       if(r.status==='expired'&&el.parentElement&&!el.classList.contains('waTile'))offerRecovery(el.parentElement,entry.params);
       el.classList.add('waNoPreview');
@@ -720,9 +736,7 @@ window.waChat=(()=>{
      }
     }
     if(!r.error&&(src||op==='avatar')){
-     lane.cache.set(key,{src,expires:Date.now()+1000*(r.ttl||(src?300:30))});
-     lane.size+=src.length;
-     while(lane.cache.size>128||lane.size>4*1024*1024)evict(lane,lane.cache.keys().next().value)
+     cacheImage(lane,key,src,r.ttl||(src?300:30))
     }
     if(src)fulfill(lane,key,entry,src);
     pump(op)
@@ -777,10 +791,10 @@ window.waChat=(()=>{
   viewerKey=null;
   const video=viewer.querySelector('video');
   if(video){video.pause();video.removeAttribute('src');video.load();video.remove()}
-  still.hidden=false;still.src=blank;
+  still.onload=still.onerror=null;still.hidden=false;still.src=blank;
   by('closePicture').setAttribute('aria-label','סגירת התמונה')
  }
- new MutationObserver(()=>{if(viewer.hidden)dismissMedia()}).observe(viewer,{attributes:true,attributeFilter:['hidden']});
+ new MutationObserver(()=>{if(viewer.hidden){window.waPlayback.closeViewer();dismissMedia()}}).observe(viewer,{attributes:true,attributeFilter:['hidden']});
  function duration(seconds){
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
  }
@@ -817,29 +831,56 @@ window.waChat=(()=>{
   const label=({photo:'תמונה',video:'סרטון',audio:'הודעה קולית',sticker:'מדבקה'})[p.kind];
   if(!label)return;
   const audio=p.kind==='audio',video=p.kind==='video',params={jid:p.jid,id:p.id};
+  // A legitimate large item may have no embedded thumbnail. Cache a small
+  // frame after the user has explicitly opened it, never the source bytes.
+  function frame(media){
+   const entry=jobs.get(key),lane=lanes.preview;
+   if(!entry||!key.isConnected||key.classList.contains('waReady')||viewerKey!==p.id||!live)return;
+   const w=video?media.videoWidth:media.naturalWidth,h=video?media.videoHeight:media.naturalHeight;
+   if(!w||!h)return;
+   try{
+    const canvas=document.createElement('canvas'),scale=Math.min(1,480/Math.max(w,h));
+    canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+    canvas.getContext('2d').drawImage(media,0,0,canvas.width,canvas.height);
+    const src=canvas.toDataURL(p.kind==='sticker'?'image/webp':'image/jpeg',.82);
+    if(src.length>400000)return;
+    cacheImage(lane,entry.key,src,300);fulfill(lane,entry.key,entry,src)
+   }catch{}
+  }
+  function present(src,fail){
+   dismissMedia();viewerKey=p.id;
+   if(video){
+    const player=node('video','waMedia');
+    player.controls=player.playsInline=true;player.poster=key.querySelector('img')?.src||'';
+    player.onclick=e=>e.stopPropagation();player.onerror=()=>{if(player.isConnected)fail()};
+    player.onloadeddata=()=>frame(player);
+    still.hidden=true;viewer.append(player);player.src=src;player.play().catch(()=>{})
+   }else{
+    still.onload=()=>frame(still);still.onerror=fail;still.src=src
+   }
+   viewer.hidden=false;
+   by('closePicture').setAttribute('aria-label','סגירת '+label);
+   by('closePicture').focus({preventScroll:true})
+  }
   const key=button('',async e=>{
    e.stopPropagation();
-   if(audio)return window.waPlayback.start(key,params,ask,()=>offerRecovery(bubble,params));
+   const recover=()=>offerRecovery(bubble,params);
+   if(audio)return window.waPlayback.start(key,params,ask,recover);
+   if(p.streamMedia)return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
+    open:present,
+    close(){if(viewerKey===p.id){viewer.hidden=true;dismissMedia()}}
+   });
+   // Legacy records without a complete authenticated file descriptor.
    const session=opening;
    key.disabled=true;key.setAttribute('aria-busy','true');
    const r=await ask('media',params);
    key.disabled=false;key.removeAttribute('aria-busy');
    if(session!==opening||!live||!key.isConnected||active?.jid!==p.jid)return;
-   if(r.status==='expired'){offerRecovery(bubble,params);notice('הקישור פג. אפשר לבקש את המדיה מחדש');return}
+   if(r.status==='expired'){recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש');return}
    if(!r.bytes||!(/^(image\/(jpeg|webp|png)|video\/mp4)$/.test(r.mime))){
     notice('המדיה לא זמינה כאן. אפשר לפתוח אותה ב־WhatsApp');return
    }
-   const src='data:'+r.mime+';base64,'+r.bytes;
-   dismissMedia();viewerKey=p.id;
-   if(video){
-    const player=node('video','waMedia');
-    player.controls=player.playsInline=true;player.src=src;player.poster=key.querySelector('img')?.src||'';
-    player.onclick=e=>e.stopPropagation();player.onerror=()=>{if(player.isConnected)notice('לא ניתן לנגן את הסרטון כאן')};
-    still.hidden=true;viewer.append(player);player.play().catch(()=>{})
-   }else still.src=src;
-   viewer.hidden=false;
-   by('closePicture').setAttribute('aria-label','סגירת '+label);
-   by('closePicture').focus({preventScroll:true})
+   present('data:'+r.mime+';base64,'+r.bytes,()=>{viewer.hidden=true;notice('לא ניתן לפתוח את המדיה כאן')})
   },audio?'waDownload':'waPreview');
   key.setAttribute('aria-label','פתיחת '+label);
   if(audio){
@@ -859,11 +900,13 @@ window.waChat=(()=>{
  }
  const dialKey=button('',()=>dial(active),'icon mini');dialKey.id='waDial';dialKey.hidden=true;
  dialKey.setAttribute('aria-label','WhatsApp voice call');dialKey.append(iconEl('waPhone'));by('star').before(dialKey);
+ const groupDialKey=button('',()=>dial(active),'icon mini');groupDialKey.id='waGroupDial';groupDialKey.hidden=true;
+ groupDialKey.setAttribute('aria-label','WhatsApp group voice call');groupDialKey.append(iconEl('waPhone'));by('star').before(groupDialKey);
  async function callsPanel(list){
   const results=await Promise.all([ask('calls'),ask('list',{offset:0,text:''})]);
   if(!list.isConnected||!live)return;
   function item(entry,recent){
-   const person=rows.find(t=>t.jid===entry.jid)||{...entry,wa:true,id:'wa-'+entry.jid,posts:[]};
+   const person=rows.find(t=>t.jid===entry.jid)||{...entry,group:entry.jid.endsWith('@g.us')?'WhatsApp · קבוצה':'',wa:true,id:'wa-'+entry.jid,posts:[]};
    const row=node('div','callRow');
    const direction=['incoming','missed','declined'].includes(entry.direction)?entry.direction:'outgoing';
    const icon=direction==='declined'?'missed':direction;
@@ -885,7 +928,7 @@ window.waChat=(()=>{
   }
   list.append(sectionTitle('שיחה חדשה ב־WhatsApp'));
   function contacts(data,offset){
-   for(const c of data.chats||[])if(!c.group)item(c,false);
+   for(const c of data.chats||[])item(c,false);
    offset+=data.chats?.length||0;
    if(data.more)list.append(button('אנשי קשר נוספים',async e=>{
     const key=e.currentTarget;key.disabled=true;
@@ -912,6 +955,7 @@ window.waChat=(()=>{
  }
  function back(){
   if(!screen)return false;
+  if(screen==='conference'){dismiss();return true}
   if(screen==='newGroup'){creator?.back();return true}
   if(screen==='calling'||screen==='connected')return true;
   event('wa_back');
