@@ -367,6 +367,15 @@ async function standaloneChat(browser,html){
   assert(await page.locator('#room').isVisible());
   await page.evaluate(()=>deviceBack());
   await page.locator('#inbox .contact').first().waitFor();
+  // The navigation inset was subtracted twice on the sources page,
+  // exposing part of an inbox row below the settings.
+  await page.evaluate(()=>window.chatFeeds.sources());
+  for(const inset of [0,24,48]){
+   await page.evaluate(px=>deviceInsets(390,900,32,px,0),inset);
+   await page.waitForFunction(()=>Math.abs(document.querySelector('#chatInfo').getBoundingClientRect().bottom-
+    parseFloat(document.getElementById('stage').style.getPropertyValue('--dock-y')))<1.5,null,{timeout:1500});
+  }
+  await page.click('#chatInfo .infoBar button');
   await page.evaluate(()=>deviceBack());
   assert(await page.evaluate(()=>!!window.exited&&!window.started&&document.querySelector('#stage').dataset.open!=='true'));
   assert.deepEqual(errors,[]);

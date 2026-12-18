@@ -496,6 +496,7 @@ final class WhatsApp {
     // writes, repeat code requests or relaunches on QR rotation.
     private void watchApproval(int ticket,String phase,long token){
         tasks.execute(()->{
+          boolean approved=false;
           try{
             long until=SystemClock.elapsedRealtime()+180000;
             String request="{\"op\":\"watchPair\",\"phase\":\""+phase+"\"}";
@@ -505,16 +506,7 @@ final class WhatsApp {
                     if(ticket!=handoff)return;
                     if(result.optBoolean("linked")){
                         DebugStory.event("wa_approved");
-                        host.runOnUiThread(()->{
-                            if(ticket!=handoff||destroyed)return;
-                            clearLinkClip();
-                            if(visible||host.isFinishing())return;
-                            handoff++;
-                            try{
-                                host.startActivity(new Intent(host,GenieChat.class)
-                                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
-                            }catch(RuntimeException ignored){} // Android may keep WhatsApp in front.
-                        });
+                        approved=true;
                         return;
                     }
                     if(!phase.equals(result.optString("phase"))){
@@ -524,7 +516,20 @@ final class WhatsApp {
                     }
                 }catch(LinkageError|Exception ignored){return;}
             }
-          }finally{PairingService.end(host,token);}
+          }finally{
+            final boolean linked=approved;
+            host.runOnUiThread(()->{
+                if(linked&&ticket==handoff&&!destroyed&&!host.isFinishing()){
+                    clearLinkClip();
+                    if(!visible){
+                        handoff++;
+                        PairingService.approved(host,token);
+                        return;
+                    }
+                }
+                PairingService.end(host,token);
+            });
+          }
         });
     }
     private boolean granted(String s){return host.checkSelfPermission(s)==PackageManager.PERMISSION_GRANTED;}
@@ -900,6 +905,7 @@ final class WhatsApp {
     private void stopSound(){if(sound!=null){sound.running=false;sound=null;}}
     private void hangup(){dialing=false;stopSound();if(ChatCallService.owns(connected))return;tasks.execute(()->invoke("{\"op\":\"hangup\"}"));}
     void resume(){
+        PairingService.resumed(host);
         permissionHold=null;visible=true;video.resume();ChatNotifications.visible(true);
         // Open the existing private store concurrently with the bundled page.
         // The page still reads current account state and owns all UI decisions.

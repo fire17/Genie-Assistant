@@ -37,7 +37,10 @@ html[data-assistant] #stage:not([data-anchored]) :is(#voiceStrip,#stripe){visibi
 #stage #glass .glass-content,#stage #glass #inbox{height:var(--inbox-height)}
 #stage #glass.thread[data-page=chat] .glass-content,#stage #gcLayer{height:var(--view-height)}
 #stage #glass :is(.sheet,#inbox,#room,#chatInfo){padding-top:var(--content-top)}
-#stage #glass #chatInfo{bottom:var(--safe-end)}
+/* Inbox panels already end above the dock, which includes the navigation
+   inset. Only full-height threads need to subtract the inset again. */
+#stage #glass.thread #chatInfo{bottom:var(--safe-end)}
+#stage #glass:not(.thread) .glass-content:has(#chatInfo:not([hidden])){height:calc(var(--view-height) - var(--dock-space))}
 #stage #glass #picture img{max-height:calc(var(--usable) - 80px)}
 #stage #appDock{height:calc(var(--dock-space)*var(--ratio))}
 #stage #appDock .dockTabs{bottom:calc((var(--safe-end) + 8px)*var(--ratio));height:94px}

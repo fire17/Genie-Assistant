@@ -512,9 +512,9 @@
             {
               "id": "R186",
               "request": "Return immediately to Genie Chat after the user approves in WhatsApp.",
-              "progress": 95,
-              "quality": "good",
-              "note": "Build 118 received approval while in the background, resumed and entered the inbox. The app requests focus on approval. Timing alone cannot distinguish automatic foregrounding from a manual return.",
+              "progress": 90,
+              "quality": "test",
+              "note": "Build 118 needed a manual return after approval. Check for real activity resume and offer a private one-tap notification on silent or explicit denial when notifications are allowed. Lifecycle tests cover cancellation, locked screens and stale callbacks. Retest on hardware.",
               "priority": 0
             },
             {
@@ -592,18 +592,18 @@
             {
               "id": "R295",
               "request": "Keep the approval session alive after leaving Genie. Identify failure during the final handshake without collecting codes or WhatsApp content.",
-              "progress": 94,
+              "progress": 95,
               "quality": "good",
               "priority": 0,
-              "note": "Confirmed background approval on a physical phone. The Issues filter now includes background hold and final handshake failures. The temporary hold ends after 145 seconds. Late approval after that point still needs a separate test."
+              "note": "Background approval succeeded on a physical phone. Extend the temporary hold to 165 seconds and check for foreground return before ending it. Verify a late approval near the timeout on hardware."
             },
             {
               "id": "R298",
               "request": "Connect to WhatsApp from the first tap. Recover from an interrupted connection before code dispatch without another tap, duplicate codes or a second number prompt.",
-              "progress": 96,
+              "progress": 97,
               "quality": "good",
               "priority": 0,
-              "note": "The interrupted transport change is in build 118. A hardware run completed the first request through approval and the inbox without a retry. Packaged tests cover one pre-dispatch retry and a second interruption. Recheck recovery after an Android process restart."
+              "note": "First attempt succeeded on the second phone on build 118. Packaged tests cover one pre-dispatch retry and a second interruption. Recheck recovery after an Android process restart."
             },
             {
               "id": "R202",
@@ -1332,6 +1332,38 @@
               "quality": "issue",
               "priority": 1,
               "note": "The guide detects host tools first. A web reader without a connector, session route or approved runtime cannot act as a receiver. Verify tool availability in the intended chat-only client."
+            },
+            {
+              "id": "R301",
+              "request": "Cover the full inbox above the dock when viewing Message sources, including on phones with three-button navigation.",
+              "progress": 95,
+              "quality": "test",
+              "priority": 1,
+              "note": "Avoid subtracting the system navigation inset twice. Measure the panel edge against the actual dock location on the packaged page. Confirm on hardware."
+            },
+            {
+              "id": "R302",
+              "request": "Recognize friends using Genie in existing private WhatsApp chats and let both sides agree to a direct connection.",
+              "progress": 10,
+              "quality": "test",
+              "priority": 0,
+              "note": "Use a private invitation in the existing conversation. Never publish phone numbers or probe contacts in bulk."
+            },
+            {
+              "id": "R303",
+              "request": "Deliver direct Genie messages between friends over P2P in the same contact timeline, with an acknowledgement from the recipient device.",
+              "progress": 10,
+              "quality": "test",
+              "priority": 0,
+              "note": "Share the contact view, keep the transports separate and test delivery, deduplication, offline failure and revocation."
+            },
+            {
+              "id": "R304",
+              "request": "Choose Genie or WhatsApp per friend. Keep routing visible and defer simultaneous sending to both until a separate decision.",
+              "progress": 10,
+              "quality": "test",
+              "priority": 1,
+              "note": "WhatsApp remains the starting route. Sending to both providers is deferred."
             }
           ]
         }
