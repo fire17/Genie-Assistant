@@ -150,6 +150,20 @@ jobs:
           node android/test-create-group.cjs
           node android/test-receipt-details.cjs
           node android/test-find.cjs
+          node android/test-receipts.cjs
+          node android/test-groups.cjs
+          node android/test-emoji.cjs
+  chat-media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise media capture and playback with isolated fixtures
+        run: |
+          npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
+          export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node android/test-documents.cjs
           node android/test-playback.cjs
           node android/test-alerts.cjs
@@ -157,6 +171,3 @@ jobs:
           node src/chat/test-notes.cjs
           node android/test-camera.cjs
           node android/test-upload.cjs
-          node android/test-receipts.cjs
-          node android/test-groups.cjs
-          node android/test-emoji.cjs
