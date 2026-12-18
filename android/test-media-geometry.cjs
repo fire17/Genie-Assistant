@@ -30,6 +30,7 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
     return layers.find(l=>l.kind==='history')?.paint.find(o=>o.k==='image'&&art.get(o.src)===img.src.split(',')[1])
    };
    window.painted=()=>layers.find(l=>l.kind==='history')?.paint.filter(o=>o.k==='image'&&art.has(o.src)).length;
+   window.paintedText=()=>layers.find(l=>l.kind==='history')?.paint.filter(o=>o.k==='text').map(o=>o.value).join(' ')||'';
    function sample(w,h){
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
     const c=canvas.getContext('2d');
@@ -40,6 +41,7 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
    }
    const tiny={portrait:sample(36,64),landscape:sample(320,180),screen:sample(36,80),scan:sample(120,192),page:sample(240,160)};
    const at=Date.now(),chats=[{name:'Photos',jid:'a@example',at},{name:'Screens',jid:'b@example',at:at-1000},{name:'Files',jid:'c@example',at:at-2000}];
+   chats.push({name:'Recordings',jid:'d@example',at:at-3000});
    const row=(id,kind,width,height,n)=>({id,kind,width,height,at:at-n*1000,text:'',thumbRev:'rev-'+id});
    const deleted={id:'screen',kind:'deleted',text:'Message deleted',at};
    window.ops=[];window.removed=false;
@@ -47,8 +49,12 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
     const r=JSON.parse(raw);ops.push(r);let v={};
     if(r.op==='state')v={phase:'online',linked:true,rev:removed?2:1,privacyRev:+removed};
     if(r.op==='list')v={chats};
+    if(r.op==='openVisual')v={token:'V'.repeat(26)};
+    if(r.op==='pollAudio')v={status:'loading',size:6081741,received:3040871};
     if(r.op==='thread'){
      if(r.checkIDs)v.blocked=removed?[deleted]:[];
+     else if(r.jid===chats[3].jid)v.messages=[
+      {...row('recording','video',1080,2340,0),streamMedia:true,size:6081741,seconds:33}];
      else if(r.jid===chats[2].jid)v.messages=[
       {...row('scan','file',0,0,0),docThumb:true,mime:'image/png',canSave:true,filename:'screen.png',size:92000},
       {...row('page','file',240,160,1),docThumb:true,mime:'application/pdf',canSave:true,filename:'overview.pdf',size:88000}];
@@ -56,6 +62,10 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
       [removed?deleted:row('screen','photo',1080,2400,0),row('expired','ephemeral',1,1,1),row('protected','once',1,1,2)]
     }
     if(r.op==='preview'){
+     if(r.id==='recording'){
+      window.showPoster=()=>waReply(id,JSON.stringify({mime:'image/jpeg',source:'embedded',bytes:sample(36,78)}));
+      return
+     }
      if(r.phase){
       window.pendingUpgrade=()=>{delete window.pendingUpgrade;waReply(id,JSON.stringify({mime:'image/jpeg',source:'photo',
        bytes:r.id==='portrait'?portrait:sample(288,640)}))};
@@ -107,6 +117,37 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
    await css.evaluate(el=>el.remove())
   }
   await p.evaluate(()=>document.querySelector('#leaveRoom').click());
+  // A tall phone recording must keep its frame while waiting, decoding,
+  // downloading or cancelling. The native display list must track the badge.
+  await open('d@example');
+  const recording=p.locator('[data-wa-id=recording] .waPreview');
+  await p.waitForFunction(()=>!!window.showPoster);
+  const reserved=await recording.boundingBox();
+  await p.evaluate(()=>showPoster());
+  const poster=await geometry('recording',9/19.5,36);
+  assert(poster.h>=340&&poster.h<=355,'recording should fit the phone in portrait');
+  assert.deepEqual(await recording.boundingBox(),reserved,'poster shifted the recording');
+  assert.equal(await recording.getAttribute('data-media-state'),'preview');
+  const download=recording.locator('.waFetch');
+  assert.match(await download.innerText(),/5\.8\s*MB/);
+  assert(await recording.locator('.waLength').isHidden());
+  await p.waitForFunction(()=>/5\.8\s*MB/.test(paintedText())&&!/\b0:33\b/.test(paintedText()));
+  const play=await recording.locator('.waPlay').boundingBox();
+  assert(Math.abs(play.x+play.width/2-reserved.x-reserved.width/2)<1);
+  assert(Math.abs(play.y+play.height/2-reserved.y-reserved.height/2)<1);
+  const clock=await p.locator('[data-wa-id=recording] .stamp').boundingBox(),badge=await download.boundingBox();
+  assert(badge.x+badge.width<clock.x&&clock.x+clock.width<=reserved.x+reserved.width+1);
+  for(const item of [clock,badge])assert(item.y>reserved.y+reserved.height-55&&item.y+item.height<=reserved.y+reserved.height+1);
+  assert(!await p.evaluate(()=>ops.some(r=>r.op==='openVisual'||r.op==='media')));
+  // Tap the size badge through the media button as on a touchscreen.
+  await p.touchscreen.tap(badge.x+badge.width/2,badge.y+badge.height/2);
+  await recording.getByText('50%').waitFor();
+  assert.deepEqual(await recording.boundingBox(),reserved,'transfer shifted the recording');
+  await recording.click();
+  await p.waitForFunction(()=>ops.some(r=>r.op==='closeAudio')&&/5\.8\s*MB/.test(paintedText()));
+  assert.equal(await recording.getAttribute('data-media-state'),'preview');
+  assert.deepEqual(await recording.boundingBox(),reserved,'cancelling shifted the recording');
+  await p.evaluate(()=>document.querySelector('#leaveRoom').click());
   await open('b@example');
   await p.waitForFunction(()=>!!window.pendingUpgrade);
   await geometry('screen',1080/2400,36);
@@ -119,7 +160,7 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   const requests=await p.evaluate(()=>ops.filter(r=>r.op==='preview'||r.op==='media'));
   assert.deepEqual(requests.filter(r=>r.phase).map(r=>[r.id,r.phase,r.before]),
    [['portrait','detail','rev-portrait'],['screen','original','rev-screen']]);
-  assert.deepEqual(requests.filter(r=>!r.phase).map(r=>r.id).sort(),['landscape','page','portrait','scan','screen']);
+  assert.deepEqual(requests.filter(r=>!r.phase).map(r=>r.id).sort(),['landscape','page','portrait','recording','scan','screen']);
   assert.deepEqual(errors,[]);
   console.log('Chat media geometry, native drawing, progressive detail and late revocation passed')
  }finally{if(browser)await browser.close();fs.rmSync(tmp,{recursive:true,force:true})}

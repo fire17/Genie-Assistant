@@ -21,7 +21,11 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
       text:'',gif:i===0,animated:i===2,width:320,height:180,seconds:9,thumbRev:'rev-'+id}));
     if(r.op==='preview'){
      const sticker=r.id==='sticker',mime=r.phase?'image/webp':'image/png';
-     v={mime,bytes:sample(mime),source:r.phase?'sticker':'embedded',upgrade:sticker&&!r.phase?'detail':undefined}
+     v={mime,bytes:sample(mime),source:r.phase?'sticker':'embedded',upgrade:sticker&&!r.phase?'detail':undefined};
+     if(r.id==='clip'){
+      window.latePreview=()=>waReply(id,JSON.stringify(v));
+      return
+     }
     }
     if(r.op==='media')v={mime:'video/mp4',bytes:movie};
     queueMicrotask(()=>waReply(id,JSON.stringify(v)))
@@ -32,6 +36,8 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
   await p.locator('#chatRows .contact').first().click();
   const row=id=>p.locator('[data-wa-id='+id+'] .waPreview');
   await row('sticker').locator('.waThumb.waMedia').waitFor();
+  await row('gif').locator('.waThumb.waBlank').waitFor({state:'attached'});
+  assert(await row('gif').locator('.waThumb').isHidden(),'a blank poster should never cover the bubble');
   assert.equal(await row('gif').locator('.waLength').innerText(),'GIF');
   assert.notEqual(await row('clip').locator('.waLength').innerText(),'GIF');
   assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='media').length),0);
@@ -42,6 +48,11 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
    assert.deepEqual(await p.locator('#picture video').evaluate(v=>[v.loop,v.muted,v.controls]),[loop,muted,true]);
    await p.locator('#closePicture').click();
    await p.waitForFunction(id=>document.querySelector('[data-wa-id='+id+'] .waThumb')?.naturalWidth>40,id)
+   if(id==='clip'){
+    const src=await row(id).locator('.waThumb').getAttribute('src');
+    await p.evaluate(async()=>{latePreview();await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))});
+    assert.equal(await row(id).locator('.waThumb').getAttribute('src'),src,'late thumbnail displaced the decoded frame')
+   }
   }
   assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='media').length),3);
   assert.deepEqual(errors,[]);

@@ -4,7 +4,6 @@
 #glass .selPinMark svg,#glass .stamp .messageStar svg{width:14px;height:14px}
 #glass .stamp .messageStar svg{fill:currentColor}
 #glass .waFallback{position:absolute;bottom:10px;left:12px;right:12px;text-align:center;font-size:13px;opacity:.93}
-#glass .waNoPreview .waLength{top:9px;bottom:auto;right:9px;left:auto}
 #glass button.waRecover{height:34px;border-radius:20px;background:#091f3b4a;color:inherit;font-weight:550;padding:0 12px;font-size:14px;margin-block:0 6px}
 #glass #chatActions{position:absolute;z-index:12;inset:0 0 var(--keyboard,0px);padding:46px 18px 32px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;background:linear-gradient(168deg,#080f2454,#0e102760);backdrop-filter:blur(9px);overscroll-behavior:contain;animation:selShade .13s ease-out}
 #glass #chatActions[hidden]{display:none!important}

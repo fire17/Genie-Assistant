@@ -639,10 +639,10 @@
             },
             {
               "id": "R205",
-              "request": "Show a clear in-chat preview for each supported WhatsApp photo, screenshot and video. Respect original proportions, preserve all edges and open full media on tap.",
-              "progress": 95,
+              "request": "Show WhatsApp photos, screenshots and videos in their original proportions with all edges visible. Show a soft thumbnail and available download size before opening, then a sharp preview, measured duration and HD indicator for HD video. Keep the message time readable and the frame stable through playback and cancellation.",
+              "progress": 97,
               "quality": "test",
-              "note": "Build 124 removed forced cropping and added progressive thumbnails. Packaged tests verify portrait, screenshot and landscape dimensions, native draw bounds, stable detail upgrades and revocation. Confirm real WhatsApp previews across devices.",
+              "note": "Packaged tests cover portrait recordings, landscape and photo bounds, native drawing, transfer cancellation, opening, late thumbnails, chat re-entry and revocation. A synthetic recording with a white intro yielded a clear frame during playback. The bounded cache retains posters. Verify matching live WhatsApp media on both phones.",
               "priority": 0
             },
             {

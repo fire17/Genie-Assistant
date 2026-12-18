@@ -626,8 +626,39 @@ final class WhatsApp {
             return new String(exchange(path,0,data.getBytes(StandardCharsets.UTF_8)),StandardCharsets.UTF_8);
         }catch(LinkageError|RuntimeException unavailable){return "{\"error\":\"unavailable\"}";}
     }
+    private static boolean blankPoster(android.graphics.Bitmap frame){
+        int width=frame.getWidth(),height=frame.getHeight();
+        boolean dark=true,light=true;
+        for(int y=1;y<16;y+=2)for(int x=1;x<16;x+=2){
+            int rgb=frame.getPixel(x*width/16,y*height/16);
+            int r=(rgb>>16)&255,g=(rgb>>8)&255,b=rgb&255;
+            dark&=r<=16&&g<=16&&b<=16;
+            light&=r>=239&&g>=239&&b>=239;
+            if(!dark&&!light)return false;
+        }
+        return true;
+    }
+    // The closest keyframe is sometimes a white or black opening slate.
+    // Try one later frame from the same in-memory clip, keeping the first
+    // if the decoder cannot seek precisely or both frames are blank.
+    private static android.graphics.Bitmap poster(MediaMetadataRetriever reader){
+        android.graphics.Bitmap first=reader.getScaledFrameAtTime(200000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,480,480);
+        android.graphics.Bitmap next=null;
+        try{
+            if(first==null||!blankPoster(first))return first;
+            long ms=Long.parseLong(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+            if(ms<=400)return first;
+            next=reader.getScaledFrameAtTime(Math.min(1000,ms/2)*1000,MediaMetadataRetriever.OPTION_CLOSEST,480,480);
+            if(next!=null&&next!=first&&!blankPoster(next)){
+                first.recycle();
+                return next;
+            }
+        }catch(RuntimeException ignored){}
+        if(next!=null&&next!=first)next.recycle();
+        return first;
+    }
     // Only eligible ordinary clips without a WhatsApp thumbnail reach here.
-    // Decode one scaled frame on a worker without writing private bytes to disk.
+    // Decode on a worker without writing private bytes to disk.
     private String preview(JSONObject req){
         String raw=invoke(req.toString());
         if(Build.VERSION.SDK_INT<27||raw.indexOf("\"canFrame\":true")<0)return raw;
@@ -650,7 +681,7 @@ final class WhatsApp {
                     @Override public long getSize(){return movie.length;}
                     @Override public void close(){Arrays.fill(movie,(byte)0);}
                 });
-                bitmap=reader.getScaledFrameAtTime(200000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,480,480);
+                bitmap=poster(reader);
                 java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();
                 if(bitmap==null||!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,81,buffer)||buffer.size()>262144)return raw;
                 return new JSONObject().put("bytes",android.util.Base64.encodeToString(buffer.toByteArray(),android.util.Base64.NO_WRAP))

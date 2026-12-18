@@ -39,6 +39,7 @@ const (
 // can reserve the right space before the visible rows request their previews.
 func mediaFields(m *e2e.Message, row object) []byte {
 	var width, height, seconds uint32
+	var visualSize uint64
 	var caption string
 	var thumb []byte
 	if _, mime := playbackSource(m, "openVisual"); mime != "" {
@@ -53,9 +54,11 @@ func mediaFields(m *e2e.Message, row object) []byte {
 		row["docThumb"] = previewMIME(thumb) != "" || hasRemoteThumbnail(d) || smallImageDocument(d, row)
 	case m.ImageMessage != nil:
 		i := m.ImageMessage
+		visualSize = i.GetFileLength()
 		width, height, caption, thumb = i.GetWidth(), i.GetHeight(), i.GetCaption(), i.GetJPEGThumbnail()
 	case m.VideoMessage != nil:
 		v := m.VideoMessage
+		visualSize = v.GetFileLength()
 		if v.GetGifPlayback() {
 			row["gif"] = true
 		}
@@ -91,6 +94,11 @@ func mediaFields(m *e2e.Message, row object) []byte {
 		if _, w, h := previewInfo(thumb); w > 0 {
 			width, height = uint32(w), uint32(h)
 		}
+	}
+	// Advertise the original, never the poster's byte count. Omit unknown
+	// values and lengths JS cannot represent exactly. This is display-only.
+	if visualSize > 0 && visualSize < 1<<53 {
+		row["size"] = visualSize
 	}
 	row["width"], row["height"], row["seconds"], row["caption"] = width, height, seconds, caption
 	return thumb

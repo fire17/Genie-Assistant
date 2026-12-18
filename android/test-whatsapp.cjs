@@ -77,8 +77,8 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
     case 'thread':
      v.messages=[{id:'a',text:'Diagnostic message',at:Date.now()}];
      if(r.jid===jid)v.messages.push(
-      {id:'film',kind:'video',text:'Video',caption:'',at:Date.now()-1000,width:640,height:360,seconds:93},
-      {id:'photo',kind:'photo',text:'Photo',caption:'Sunset',at:Date.now()-2000,width:600,height:400,edited:true,reactions:[{emoji:'🤩',count:3}]}
+      {id:'film',kind:'video',text:'Video',caption:'',at:Date.now()-1000,width:540,height:960,seconds:93,size:6081741},
+      {id:'photo',kind:'photo',text:'Photo',caption:'Sunset',at:Date.now()-2000,width:720,height:460,size:200000,edited:true,reactions:[{emoji:'🤩',count:3}]}
      );break;
     case 'preview':v={mime:'image/jpeg',bytes:r.id==='film'?poster:sunset};break;
     case 'media':v=r.id==='film'?{mime:'video/mp4',bytes:clip}:{mime:'image/jpeg',bytes:sunset};break;
@@ -456,15 +456,37 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.locator('#who .waPortrait').waitFor();
  assert(await p.locator('.waPortrait').evaluateAll(images=>images.every(img=>img.offsetHeight===img.offsetWidth)));
  await p.waitForFunction(()=>document.querySelectorAll('.waPreview .waThumb').length===2);
- assert.equal(await p.locator('.waLength').textContent(),'1:33');
+ const film=p.locator('[data-wa-id=film] .waPreview'),photo=p.locator('[data-wa-id=photo] .waPreview');
+ const frameSize=el=>el.evaluate(b=>[b.offsetWidth,b.offsetHeight]);
+ const before=await frameSize(film);
+ assert(Math.abs(before[0]/before[1]-9/16)<.01);
+ assert.match(await film.locator('.waFetch').innerText(),/5\.8\s*MB/);
+ assert(await film.locator('.waLength').isHidden());
+ assert.equal(await film.locator('.waLength').textContent(),'1:33');
+ assert(await photo.locator('.waFetch').isVisible());
  assert.equal(await p.locator('.waReactions').textContent(),'🤩3');
  assert.equal(await p.locator('.waVisual .caption').textContent(),'Sunset');
+ assert(await photo.evaluate(el=>el.parentElement.querySelector('.caption').getBoundingClientRect().top>=el.getBoundingClientRect().bottom));
  assert(!await p.evaluate(()=>ops.some(o=>o.op==='media')));
- await p.locator('[data-wa-id="film"] button').click();
- await p.locator('#picture video').waitFor();
+ await film.click();
+ await p.waitForFunction(()=>document.querySelector('#picture video')?.readyState>=2&&
+  document.querySelector('[data-wa-id=film] .waPreview')?.dataset.mediaState==='opened');
+ // The decoded fixture deliberately differs from the sender's metadata.
+ const seconds=await p.locator('#picture video').evaluate(v=>Math.ceil(v.duration));
+ const runtime=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
  await p.locator('#closePicture').click();await p.locator('#picture video').waitFor({state:'detached'});
- await p.locator('[data-wa-id="photo"] button.waPreview').click();await p.locator('#picture img').waitFor();
+ assert.equal(await film.getAttribute('data-media-state'),'opened');
+ assert(await film.locator('.waFetch').isHidden());
+ assert(await film.locator('.waLength').isVisible());
+ assert.equal(await film.locator('.waLength').textContent(),runtime);
+ assert.deepEqual(await frameSize(film),before,'opening the video moved the bubble');
+ await photo.click();await p.waitForFunction(()=>document.querySelector('#picture img')?.naturalWidth===720&&
+  document.querySelector('[data-wa-id=photo] .waPreview')?.dataset.mediaState==='opened');
  await p.locator('#closePicture').click();
+ assert.equal(await photo.getAttribute('data-media-state'),'opened');
+ assert(await photo.locator('.waFetch').isHidden());
+ assert.equal(await p.locator('.waVisual .caption').textContent(),'Sunset');
+ assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='media').map(o=>o.id)),['film','photo']);
  assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='avatar'&&o.jid.startsWith('client@')).length),1);
  await p.locator('#draft').fill('טקסט 🎵');await p.locator('#send').click();
  await text('טקסט 🎵').waitFor();
@@ -473,6 +495,14 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('End call').click();await p.locator('#notice').waitFor({state:'hidden'});
  await p.locator('#leaveRoom').click();
  assert(await p.evaluate(()=>window.preservedRow.isConnected));
+ // Rebuilding the rows from this account's preview cache must not offer
+ // another download, even when the original photo was already full size.
+ await text('Fixture <b>Test</b>').click();await text('Diagnostic message').waitFor();
+ await p.waitForFunction(()=>document.querySelectorAll('#history .waPreview[data-media-state="opened"] .waThumb').length===2);
+ assert.equal(await p.locator('#history .waFetch:visible').count(),0);
+ assert.equal(await film.locator('.waLength').innerText(),runtime);
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='media').length),2);
+ await p.locator('#leaveRoom').click();
  await text('Group').click();await text('Diagnostic message').waitFor();
  assert(await p.locator('#waDial').isHidden());await p.locator('#leaveRoom').click();
  await p.locator('[data-dock="calls"]').click();await text('שיחות אחרונות דרך ג׳יני').waitFor();

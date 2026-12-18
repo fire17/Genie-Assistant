@@ -965,9 +965,49 @@ window.waChat=(()=>{
   if(!(w>0&&h>0))return;
   const ratio=w/h;
   if(!(ratio>0&&isFinite(ratio)))return;
-  const width=Math.max(110,Math.min(278,396*ratio));
+  const visual=el.hasAttribute('data-media-state');
+  const width=Math.max(110,Math.min(visual?256:278,(visual?348:396)*ratio));
   el.style.width=width+'px';
   el.style.aspectRatio=String(ratio)
+ }
+ // Keep the same message and click target through transfer, decode and replay.
+ // An embedded poster is not evidence that the original was opened.
+ function showOriginal(el,info){
+  if(!el.hasAttribute('data-media-state'))return;
+  el.dataset.mediaState='opened';
+  el.querySelector('.waFetch')?.remove();
+  const quality=el.querySelector('.waQuality');
+  if(quality){
+   quality.hidden=!info?.hd;
+   if(info?.seconds)el.querySelector('.waLength').textContent=duration(info.seconds)
+  }
+  if(!el.hasAttribute('aria-busy'))el.setAttribute('aria-label',el.dataset.openLabel)
+ }
+ function markOpened(el,media){
+  if(!el.hasAttribute('data-media-state'))return;
+  const w=media.videoWidth,h=media.videoHeight;
+  const info={hd:Math.min(w,h)>=720&&Math.max(w,h)>=1280,
+   seconds:Number.isFinite(media.duration)&&media.duration>0?Math.ceil(media.duration):0};
+  const cached=lanes.preview.cache.get(jobs.get(el)?.key);
+  if(cached){cached.opened=info;delete cached.upgrade}
+  showOriginal(el,info);
+  return info
+ }
+ // The Android list draws the bitmap itself, so a CSS-only blur would
+ // disappear there. Resample tiny placeholders once, at thumbnail scale.
+ function soften(image){
+  const w=image.naturalWidth,h=image.naturalHeight;
+  const scale=Math.min(0.5,31/Math.max(w,h));
+  const tiny=document.createElement('canvas'),out=document.createElement('canvas');
+  tiny.width=Math.max(1,Math.round(w*scale));tiny.height=Math.max(1,Math.round(h*scale));
+  out.width=w;out.height=h;
+  const small=tiny.getContext('2d');
+  small.imageSmoothingQuality='high';small.drawImage(image,0,0,tiny.width,tiny.height);
+  const ctx=out.getContext('2d');
+  ctx.drawImage(tiny,0,0,w,h);
+  ctx.filter='blur('+Math.max(.8,Math.max(w,h)/62)+'px)';
+  ctx.drawImage(tiny,0,0,w,h);
+  return out.toDataURL('image/jpeg',.86)
  }
  // Prefer the inline thumbnail immediately. Upgrade just the onscreen items
  // in a separate single-file queue so detail never blocks first previews.
@@ -1006,11 +1046,14 @@ window.waChat=(()=>{
     const src='data:'+r.mime+';base64,'+r.bytes;
     if(src===cached.src)continue;
     const img=new Image();img.src=src;await img.decode();
-    if(lane!==lanes.preview||lane.cache.get(key)!==cached||entry.revoked||!live||!visible())continue;
+    if(lane!==lanes.preview||lane.cache.get(key)!==cached||cached.opened||entry.revoked||!live||!visible())continue;
     const old=[...entry.targets].find(onScreen)?.querySelector('.waThumb');
     const motion=old?.closest('[data-animated]')&&r.source==='sticker'&&r.mime==='image/webp';
-    if(old&&!motion&&img.naturalWidth*img.naturalHeight<=old.naturalWidth*old.naturalHeight)continue;
-    cacheImage(lane,key,src,300);fulfill(lane,key,entry,src,img)
+    if(old&&!motion&&!old.classList.contains('waBlank')){
+     if(img.naturalWidth*img.naturalHeight<=old.naturalWidth*old.naturalHeight)continue;
+     if(old.parentElement.querySelector('.waPlay')&&blankVideoFrame(img))continue
+    }
+    cacheImage(lane,key,src,300,r.source==='photo');fulfill(lane,key,entry,src,img)
    }catch{}finally{refining=false}
   }
  }
@@ -1042,14 +1085,29 @@ window.waChat=(()=>{
       fitMedia(el,image.naturalWidth,image.naturalHeight);delete el.dataset.unmeasured;
       if(bottom<10||above)stream.scrollTop+=stream.scrollHeight-old
      }
+     const cached=lane.cache.get(key);
+     if(cached.original||cached.opened)showOriginal(el,cached.opened);
      el.querySelector('.waFallback')?.remove();el.querySelector('.waThumb')?.remove();el.prepend(img);
      el.classList.remove('waNoPreview');el.classList.add('waReady');
      if(lane.cache.get(key)?.upgrade&&entry.version)detailObserver.observe(el)
     }
    }
   };
-  image.decode().then(()=>{
-   if(!portrait){mount();return}
+  image.decode().then(async()=>{
+   if(!portrait){
+    const cached=lane.cache.get(key);
+    if(lane!==lanes.preview||entry.revoked||!live||cached?.src!==src)return;
+    const visual=[...entry.targets].find(el=>el.hasAttribute('data-media-state'));
+    if(visual&&!cached.original&&!stage.imeSliding&&!document.hidden){
+     try{
+      if(visual.querySelector('.waPlay')&&blankVideoFrame(image))image.classList.add('waBlank');
+      else if(Math.max(image.naturalWidth,image.naturalHeight)<180){
+       image.src=soften(image);await image.decode()
+      }
+     }catch{image.src=src}
+    }
+    mount();return
+   }
    if(lane!==lanes.avatar||entry.revoked||!live||lane.cache.get(key)?.src!==src)return;
    if(!portraitsReady.size)requestAnimationFrame(flushPortraits);
    portraitsReady.set(entry,mount)
@@ -1058,11 +1116,27 @@ window.waChat=(()=>{
  function evict(lane,key){
   lane.size-=lane.cache.get(key)?.src?.length||0;lane.cache.delete(key)
  }
- function cacheImage(lane,key,src,ttl){
+ function cacheImage(lane,key,src,ttl,original=false){
   evict(lane,key);
-  lane.cache.set(key,{src,expires:Date.now()+1000*ttl});
+  lane.cache.set(key,{src,original,expires:Date.now()+1000*ttl});
   lane.size+=src.length;
   while(lane.cache.size>128||lane.size>4*1024*1024)evict(lane,lane.cache.keys().next().value)
+ }
+ // A fade or an empty screen at t=0 is a poor replacement for the sender's
+ // thumbnail. Probe only a tiny grid, before encoding the full poster.
+ function blankVideoFrame(player){
+  const sample=document.createElement('canvas');
+  sample.width=sample.height=16;
+  const ctx=sample.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(player,0,0,16,16);
+  const pixels=ctx.getImageData(0,0,16,16).data;
+  let black=0,white=0;
+  for(let i=0;i<pixels.length;i+=4){
+   const sum=pixels[i]+pixels[i+1]+pixels[i+2];
+   if(sum<54)black++;
+   else if(sum>711)white++
+  }
+  return Math.max(black,white)>250
  }
  async function framePreview(result,params){
   if(!result.canFrame||!host?.desktop)return result;
@@ -1073,16 +1147,23 @@ window.waChat=(()=>{
   player.playsInline=player.muted=true;
   try{
    return await new Promise(resolve=>{
-    const end=out=>{clearTimeout(limit);player.onloadeddata=player.onerror=null;resolve(out)};
+    const end=out=>{clearTimeout(limit);player.onloadeddata=player.onseeked=player.onerror=null;resolve(out)};
     const limit=setTimeout(()=>end(result),6000);
     player.onerror=()=>end(result);
-    player.onloadeddata=()=>{
+    let attempts=0;
+    player.onloadeddata=player.onseeked=()=>{
      try{
+      // Only this detached desktop decoder seeks, in its existing data URL.
+      if(blankVideoFrame(player)){
+       if(attempts>=2||!(player.duration>0))return end(result);
+       player.currentTime=attempts++?Math.min(2,player.duration*.7):Math.min(.5,player.duration*.25);
+       return
+      }
       const scale=Math.min(1,480/Math.max(player.videoWidth,player.videoHeight));
       const canvas=document.createElement('canvas');
       canvas.width=Math.max(1,Math.round(player.videoWidth*scale));canvas.height=Math.max(1,Math.round(player.videoHeight*scale));
       canvas.getContext('2d').drawImage(player,0,0,canvas.width,canvas.height);
-      end({mime:'image/jpeg',bytes:canvas.toDataURL('image/jpeg',.8).split(',')[1]})
+      end({source:'frame',mime:'image/jpeg',bytes:canvas.toDataURL('image/jpeg',.8).split(',')[1]})
      }catch{end(result)}
     };
     player.src='data:video/mp4;base64,'+media.bytes
@@ -1140,6 +1221,10 @@ window.waChat=(()=>{
     if(local)lane.reading=false;else lane.busy--;
     entry.busy=false;
     if(entry.revoked||lane.queue.get(key)!==entry){pump(op);return}
+    // A fast tap can decode the full file before the inline preview replies.
+    if(op==='preview'&&lane.cache.get(key)?.original&&lane.cache.get(key)!==cached){
+     lane.queue.delete(key);pump(op);return
+    }
     const src=/^image\/(jpeg|png|webp)$/.test(r.mime)&&r.bytes?.length<(r.source==='sticker'?700000:400000)?'data:'+r.mime+';base64,'+r.bytes:'';
     if(local){
      if(src&&!r.error){
@@ -1160,7 +1245,7 @@ window.waChat=(()=>{
      entry.retryAt=Date.now()+1000*(r.ttl||12);
      for(const el of entry.targets)visibleImages.observe(el)
     }else if(!r.error&&(src||op==='avatar')){
-     cacheImage(lane,key,src,r.ttl||(src?300:30));
+     cacheImage(lane,key,src,r.ttl||(src?300:30),op==='preview'&&r.source==='photo');
      if(op==='preview'&&['detail','original'].includes(r.upgrade))lane.cache.get(key).upgrade=r.upgrade
     }
     else if(op==='preview')entry.failure=r.status||'unknown';
@@ -1322,27 +1407,46 @@ window.waChat=(()=>{
   if(!label)return;
   // Reuse a sharper poster after an explicit open, without another download.
   // Never replace an animated sticker with a flattened frame.
-  function frame(media){
+  function frame(media,retry=0,info){
    const entry=jobs.get(key),lane=lanes.preview;
-   if(!entry||entry.revoked||!key.isConnected||viewerKey!==p.id||!live||p.animated)return;
+   if(!entry||entry.revoked||!media.isConnected||!key.isConnected||viewer.hidden||viewerKey!==p.id||!live)return;
    const w=video?media.videoWidth:media.naturalWidth,h=video?media.videoHeight:media.naturalHeight;
    if(!w||!h)return;
-   const old=key.querySelector('.waThumb'),scale=Math.min(1,640/Math.max(w,h));
-   if(old&&old.naturalWidth*old.naturalHeight>=w*h*scale*scale)return;
+   if(!retry)info=markOpened(key,media);
+   if(p.animated||video&&lane.cache.get(entry.key)?.original)return;
+   const old=key.querySelector('.waThumb'),scale=Math.min(1,768/Math.max(w,h));
+   if(!video&&old&&old.naturalWidth*old.naturalHeight>=w*h*scale*scale)return;
    try{
+    // Sample the viewer as it plays. Never seek it or start another decoder.
+    if(video&&blankVideoFrame(media)){
+     if(retry<5){
+      const next=Math.min(media.duration*.9,.2*2**retry);
+      media.ontimeupdate=()=>{
+       if(media.currentTime<next||media.seeking||media.readyState<2)return;
+       media.ontimeupdate=null;
+       frame(media,retry+1,info)
+      }
+     }
+     return
+    }
     const canvas=document.createElement('canvas');
     canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
     canvas.getContext('2d').drawImage(media,0,0,canvas.width,canvas.height);
-    const src=canvas.toDataURL(p.kind==='sticker'?'image/webp':'image/jpeg',.82);
+    const type=p.kind==='sticker'?'image/webp':'image/jpeg';
+    let src=canvas.toDataURL(type,.86);
+    if(src.length>349560)src=canvas.toDataURL(type,.68);
     if(src.length>349560)return;
-    cacheImage(lane,entry.key,src,300);fulfill(lane,entry.key,entry,src)
+    entry.targets.add(key);delete entry.failure;
+    cacheImage(lane,entry.key,src,300,true);
+    lane.cache.get(entry.key).opened=info;
+    fulfill(lane,entry.key,entry,src)
    }catch{}
   }
   function present(src,fail,transfer){
    dismissMedia();viewerKey=p.id;
    if(video){
     const player=node('video','waMedia');
-    player.controls=player.playsInline=true;player.poster=key.querySelector('img')?.src||'';
+    player.controls=player.playsInline=true;player.poster=key.querySelector('img:not(.waBlank)')?.src||'';
     if(gif){
      player.defaultMuted=player.muted=true;
      player.loop=!matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1378,15 +1482,38 @@ window.waChat=(()=>{
   },'waPreview');
   key.setAttribute('aria-label','פתיחת '+label);
   bubble.classList.add('waVisual');
+  const mediaName=stage.dir==='ltr'?(gif?'GIF':video?'video':'photo'):label;
   if(p.kind==='sticker'){
    key.style.aspectRatio='1';key.classList.add('waSticker');
    if(p.animated&&!matchMedia('(prefers-reduced-motion: reduce)').matches)key.dataset.animated=''
   }
-  else if(p.width>0&&p.height>0)fitMedia(key,p.width,p.height);
-  else{key.style.aspectRatio='1.5';key.dataset.unmeasured=''}
+  else{
+   key.dataset.mediaState='preview';
+   key.dataset.openLabel=(stage.dir==='ltr'?'Open ':'פתיחת ')+mediaName;
+   key.setAttribute('aria-label',key.dataset.openLabel);
+   if(p.width>0&&p.height>0)fitMedia(key,p.width,p.height);
+   else{key.style.aspectRatio='1.5';key.dataset.unmeasured=''}
+  }
   const center=node('span',video?'waPlay':'waPhoto');center.append(iconEl(video?'notePlay':'photo'));
   key.append(center);
-  if(video)key.append(node('span','waLength',gif?'GIF':p.seconds?duration(p.seconds):label));
+  if(p.kind!=='sticker'){
+   const meta=node('span','waMediaMeta');
+   const bytes=Number.isSafeInteger(p.size)&&p.size>0?p.size:0;
+   if(bytes||p.streamMedia){
+    const size=bytes>=1048576?Number((bytes/1048576).toFixed(1))+' MB':bytes?Math.ceil(bytes/1024)+' KB':'';
+    const fetch=node('span','waFetch');
+    fetch.append(iconEl('waSaveVisual'));
+    if(size)fetch.append(size);
+    meta.append(fetch);
+    key.setAttribute('aria-label',(stage.dir==='ltr'?'Download and open ':'הורדה ופתיחה של ')+mediaName+(size?', '+size:''))
+   }
+   if(video){
+    const quality=node('span','waQuality','HD');quality.hidden=true;
+    if(!gif)meta.append(quality);
+    meta.append(node('span','waLength',gif?'GIF':p.seconds?duration(p.seconds):label))
+   }
+   key.append(meta)
+  }
   lazyImage(key,'preview',params,p.thumbRev)
   bubble.append(key)
  }

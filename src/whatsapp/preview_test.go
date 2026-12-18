@@ -97,6 +97,35 @@ func TestPreviewFallbacks(t *testing.T) {
 	}
 }
 
+func TestVisualOriginalSize(t *testing.T) {
+	_, s := local(t)
+	j := types.NewJID("123", types.DefaultUserServer)
+	thumb := syntheticAvatar(t, 48)
+	fixtures := []struct {
+		id   string
+		msg  *e2e.Message
+		size any
+	}{
+		{"photo", &e2e.Message{ImageMessage: &e2e.ImageMessage{FileLength: proto.Uint64(123456), JPEGThumbnail: thumb}}, uint64(123456)},
+		{"large", &e2e.Message{VideoMessage: &e2e.VideoMessage{FileLength: proto.Uint64(5<<30 + 1), JPEGThumbnail: thumb}}, uint64(5<<30 + 1)},
+		{"unknown", &e2e.Message{VideoMessage: &e2e.VideoMessage{JPEGThumbnail: thumb}}, nil},
+		{"unsafe", &e2e.Message{ImageMessage: &e2e.ImageMessage{FileLength: proto.Uint64(1 << 53)}}, nil},
+		{"once", &e2e.Message{VideoMessage: &e2e.VideoMessage{FileLength: proto.Uint64(45000), ViewOnce: proto.Bool(true)}}, nil},
+		{"ephemeral", &e2e.Message{ImageMessage: &e2e.ImageMessage{FileLength: proto.Uint64(45000), ContextInfo: &e2e.ContextInfo{Expiration: proto.Uint32(60)}}}, nil},
+		{"audio", &e2e.Message{AudioMessage: &e2e.AudioMessage{FileLength: proto.Uint64(45000)}}, nil},
+		{"sticker", &e2e.Message{StickerMessage: &e2e.StickerMessage{FileLength: proto.Uint64(45000)}}, nil},
+	}
+	for i, f := range fixtures {
+		s.handle(sample(j, f.id, int64(i+1), f.msg))
+	}
+	rows := messagesByID(t, s, j)
+	for _, f := range fixtures {
+		if row := rows[f.id]; row == nil || row["size"] != f.size {
+			t.Errorf("%s size = %v, want %v", f.id, row["size"], f.size)
+		}
+	}
+}
+
 func TestBoundMediaRead(t *testing.T) {
 	for _, size := range []int64{-1, 1200} {
 		tr := mediaTransport{avatarTransport(func(r *http.Request) *http.Response {

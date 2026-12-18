@@ -415,7 +415,11 @@ function addPost(post,target=stream,replacing=false){
  }
  const stamp=node('span','stamp',displayTime(post.at));
  if(post.feed||post.wa&&window.chatFeeds?.mixed())stamp.prepend(window.chatFeeds.icon(post.feed||'whatsapp'));
- if(!post.feed&&post.mine&&post.kind!=='deleted')stamp.append(post.wa?window.waReceipts.mark(post):iconEl(post.local?'local':'seen'));bubble.append(stamp);
+ if(!post.feed&&post.mine&&post.kind!=='deleted')stamp.append(post.wa?window.waReceipts.mark(post):iconEl(post.local?'local':'seen'));
+ // Keep captions and their receipts together. Bare photos and videos carry
+ // the same live timestamp, source and receipt over the bottom of the frame.
+ const mediaMeta=post.wa&&!body&&bubble.querySelector('.waMediaMeta');
+ (mediaMeta||bubble).append(stamp);
  if(post.feed){
   row.dataset.feed=post.feed;bubble.removeAttribute('aria-haspopup');bubble.removeAttribute('tabindex');
   row.append(bubble);target.append(row);return row

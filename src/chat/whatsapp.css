@@ -125,6 +125,7 @@
 #glass .waVisual{padding:5px;max-width:100%}
 #glass .waVisual :is(.caption,.stamp,.waSender){margin-inline:7px}
 #glass .waVisual .caption{margin-top:5px}
+#glass .waVisual:has(>.waPreview[data-media-state])>.caption{contain:inline-size}
 #glass .waVisual .waSender{display:block;margin-block:2px 5px}
 #glass .waPreview{position:relative;display:grid;place-items:center;overflow:hidden;width:254px;max-width:100%;padding:0;border:0;border-radius:16px;background:linear-gradient(145deg,#3a6078,#343752 66%,#45395b);color:white}
 #glass .waSticker{width:152px;background:transparent}
@@ -134,7 +135,20 @@
 #glass .waPlay svg,#glass .waPhoto svg{display:block;width:24px;height:24px}
 #glass .waPlay svg{fill:currentColor;margin-left:3px}
 #glass .waReady .waPhoto{display:none}
-#glass .waLength{position:absolute;bottom:8px;inset-inline-end:8px;padding:2px 8px;background:#080e20a8;color:white;font-weight:580;font-size:12px;line-height:17px;border-radius:9px;direction:ltr;font-variant-numeric:tabular-nums}
+#glass .waMediaMeta{position:absolute;inset:auto 0 0;pointer-events:none;display:flex;flex-wrap:wrap;gap:3px 5px;direction:ltr;align-items:center;justify-content:flex-start;padding:23px 7px 6px;border-radius:0 0 16px 16px;background:linear-gradient(179.9deg,rgba(5,10,23,0),rgba(5,10,23,.38) 54%,rgba(5,10,23,.73));font-variant-numeric:tabular-nums;letter-spacing:0;color:white;white-space:nowrap}
+#glass .waMediaMeta:empty{display:none}
+#glass .waMediaMeta .waLength{font-size:13px;font-weight:620;line-height:17px}
+#glass .waMediaMeta .waQuality{padding:1px 3px;border-radius:3px;background:#fff;color:#11182b;font-size:9px;font-weight:800;line-height:11px}
+#glass .waFetch{display:flex;align-items:center;gap:5px;line-height:18px;padding:6px 9px;background:#080e2087;border-radius:18px;font-size:12px;font-weight:500}
+#glass .waFetch span{display:grid;place-items:center}
+#glass .waFetch svg{width:16px;height:16px;stroke-width:2.3}
+#glass .waFetch~.waLength{display:none}
+#stage #glass .waMediaMeta .stamp{align-self:flex-end;margin:0 0 2px auto;padding:0;color:#fff;font-weight:450;font-size:11.8px;line-height:14px}
+#glass .waMediaMeta .stamp :is(.waReceipt,.feedMark){color:#fff}
+#glass .waMediaMeta .stamp .feedMark[data-source=whatsapp]{color:#a6ffe1}
+#glass .waMediaMeta .stamp .waReceipt:is([data-status="4"],[data-status="5"]){color:#88eaff}
+#glass .waMediaMeta .stamp .waReceipt[data-status="0"]{color:#ff9ba4}
+#glass .waThumb.waBlank{visibility:hidden}
 #glass .waPreview[aria-busy=true]{opacity:.75}
 #glass .waDownload{display:flex;align-items:center;gap:9px}
 #glass .waDownload svg{width:18px;height:18px;display:block}
@@ -152,7 +166,7 @@
 
 #glass .waProgress{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:6px;background:#10183499;font-size:15px;font-weight:620;font-variant-numeric:tabular-nums}
 #glass .waProgress svg{display:block;width:32px;height:32px;padding:6px;border-radius:50%;background:#25375ebf;box-shadow:inset 0 0 0 1.5px #99f4ef}
-#glass .waPreview[aria-busy=true] :is(.waLength,.waPlay,.waPhoto,.waFallback){visibility:hidden}
+#glass .waPreview[aria-busy=true] :is(.waMediaMeta,.waPlay,.waPhoto,.waFallback){visibility:hidden}
 
 /* The timeline is always chronological. Play and speed follow the room direction. */
 audio.waMedia[hidden]{display:none!important}
@@ -183,9 +197,10 @@ audio.waMedia[hidden]{display:none!important}
 
 /* Keep every edge of the original in the timeline, even when a rare extreme
    ratio reaches the size limits of a compact bubble. */
-#glass .waVisual>.waPreview:not(.waSticker){height:auto;min-height:68px;max-height:396px;margin-inline:auto;background:#10172b93;isolation:isolate}
+#glass .waVisual>.waPreview:not(.waSticker){height:auto;min-height:94px;max-height:348px;margin-inline:auto;background:#10172b93;isolation:isolate}
 #glass .waVisual .waThumb{object-fit:contain}
 #glass .waVisual>.waPreview:not(.waReady,.waSticker){background:linear-gradient(135deg,#33536b,#343954 56%,#493d5e)}
-#glass .waVisual .waPlay{background:#10172e99;box-shadow:inset 0 0 0 1px #ffffff59;width:49px;height:49px}
+#glass .waVisual .waPlay{background:#0c102564;box-shadow:inset 0 0 0 1px #ffffff3b,0 2px 12px #0a102021;width:50px;height:50px}
+#glass .waVisual .waPlay svg{width:28px;height:28px}
 #glass .waVisual .waPhoto{position:absolute;align-self:center;justify-self:center}
-#glass .waVisual .waFallback{position:absolute;inset-inline:5px;bottom:8px;font-size:12px;text-align:center;text-shadow:0 1px 4px #1117}
+#glass .waVisual .waFallback{position:absolute;inset-inline:5px;top:8px;font-size:12px;text-align:center;text-shadow:0 1px 4px #1117}
