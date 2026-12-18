@@ -35,6 +35,7 @@ final class GenieSurface extends ContextWrapper {
     private final Runnable revealChat=this::revealChatFrame;
     private final WhatsApp whatsapp;
     private final ChatSms sms;
+    private final ChatGmail gmail;
     final DeviceViewport viewport;
     private final Overlay overlay;
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -124,6 +125,9 @@ final class GenieSurface extends ContextWrapper {
     private boolean loaded, foreground, requesting, destroyed;
     private final int storyHost=System.identityHashCode(this);
     private volatile String storyScreen;
+    boolean updateSafe(){
+        return foreground&&loaded&&("inbox".equals(storyScreen)||"settings".equals(storyScreen)||"preferences".equals(storyScreen));
+    }
     private volatile long storyGesture;
     private final String asset = "https://appassets.androidplatform.net/index.html";
 
@@ -177,6 +181,7 @@ final class GenieSurface extends ContextWrapper {
         return picks.isEmpty()?null:picks.toArray(new Uri[0]);
     }
     void chosen(int code,int result,Intent data){
+        if(gmail!=null&&gmail.chosen(code,result,data))return;
         if(code>643&&whatsapp!=null){whatsapp.files.chosen(code,result,data);return;}
         if(code!=CHOOSE_MEDIA||chooser==null)return;
         ValueCallback<Uri[]> pending=chooser;chooser=null;
@@ -224,6 +229,9 @@ final class GenieSurface extends ContextWrapper {
         whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
         sms=context instanceof GenieChat?new ChatSms((GenieChat)context,web,
             ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
+        gmail=context instanceof GenieChat?new ChatGmail((GenieChat)context,web,
+            ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
+        if(whatsapp!=null)new TelegramVault((GenieChat)context,web);
         if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         viewport=new DeviceViewport(web,panels);
         WebSettings s = web.getSettings();
@@ -244,6 +252,7 @@ final class GenieSurface extends ContextWrapper {
                     catch(IOException err){android.util.Log.e("Genie","Missing device UI");}
                 }
                 if(!req.isForMainFrame() && (url.equals("https://appassets.androidplatform.net/irohman_web.js")
+                    ||whatsapp!=null&&url.equals("https://appassets.androidplatform.net/telegram.js")
                     ||url.equals("https://appassets.androidplatform.net/irohman_web_bg.wasm"))){
                     try{return new WebResourceResponse(url.endsWith(".js")?"application/javascript":"application/wasm",null,
                             getAssets().open(req.getUrl().getLastPathSegment()));}
@@ -396,6 +405,7 @@ final class GenieSurface extends ContextWrapper {
         foreground=true;if(whatsapp!=null)whatsapp.resume();web.onResume();
         if(overlay==null)GenieLinkService.sync(this);
         if(sms!=null)sms.resume();
+        if(gmail!=null)gmail.resume();
         if(pendingPhoto)launchPhoto();
         if(loaded)ready();
     }
@@ -403,6 +413,7 @@ final class GenieSurface extends ContextWrapper {
         if(!foreground)return;
         if(launchCover!=null)web.removeCallbacks(revealChat);
         if(sms!=null)sms.pause();
+        if(gmail!=null)gmail.pause();
         if(whatsapp!=null)whatsapp.pause();
         viewport.stop();
         DebugStory.leave(storyHost);
@@ -426,6 +437,7 @@ final class GenieSurface extends ContextWrapper {
         phone.cancel();
         if(recognizer!=null)recognizer.destroy();
         if(sms!=null)sms.destroy();
+        if(gmail!=null)gmail.destroy();
         if(whatsapp!=null)whatsapp.destroy();
         panels.destroy();web.destroy();
     }

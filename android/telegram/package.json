@@ -1,0 +1,10 @@
+{
+  "name": "genie-telegram",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mtcute/web": "0.32.9",
+    "qr": "0.7.2"
+  },
+  "devDependencies": {"esbuild": "0.28.2"}
+}

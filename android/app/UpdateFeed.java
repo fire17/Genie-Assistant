@@ -1,0 +1,106 @@
+package io.akeyo.genie.qa;
+
+import java.io.*;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import javax.net.ssl.HttpsURLConnection;
+
+/** Public QA builds only. The feed supplies numbers and hashes, never URLs or actions. */
+final class UpdateFeed {
+    static final String PACKAGE="io.akeyo.genie.qa";
+    static final String SIGNER="ac08b799b607c33781b48b8945c58d5c6ec29ae02f0bf6853196e4f3ba041739";
+    static final int MAX_BYTES=256*1024*1024;
+    private static final String BASE="https://github.com/fire17/Genie-Assistant/releases/download/genie-qa/";
+    final int version,bytes;
+    final String sha,name;
+
+    private UpdateFeed(int version,boolean arm64,int bytes,String sha){
+        this.version=version;
+        this.bytes=bytes;
+        this.sha=sha;
+        name="Genie-"+version+(arm64?"-arm64":"")+".apk";
+    }
+    static UpdateFeed parse(String data,boolean arm64)throws IOException{
+        String asset=" [1-9][0-9]{0,8} [0-9a-f]{64}";
+        if(!data.matches("qa1 [1-9][0-9]{0,9}"+asset+asset+"\n"))throw new IOException();
+        String[] fields=data.trim().split(" ");
+        long code=Long.parseLong(fields[1]);
+        int arm=Integer.parseInt(fields[2]),all=Integer.parseInt(fields[4]);
+        if(code>Integer.MAX_VALUE||arm>MAX_BYTES||all>MAX_BYTES)throw new IOException();
+        return new UpdateFeed((int)code,arm64,arm64?arm:all,fields[arm64?3:5]);
+    }
+    static boolean downloadAllowed(boolean metered,boolean confirmed){
+        return !metered||confirmed;
+    }
+    boolean accepts(long installed,String packageName,long code,String signer){
+        return version>installed&&version==code&&PACKAGE.equals(packageName)&&SIGNER.equals(signer);
+    }
+    static MessageDigest digest(){
+        try{return MessageDigest.getInstance("SHA-256");}
+        catch(NoSuchAlgorithmException e){throw new AssertionError(e);}
+    }
+    static String hex(byte[] bytes){
+        StringBuilder out=new StringBuilder();
+        for(byte b:bytes)out.append(Character.forDigit((b&255)>>4,16)).append(Character.forDigit(b&15,16));
+        return out.toString();
+    }
+    static boolean trusted(URL url){
+        String host=url.getHost();
+        return "https".equals(url.getProtocol())&&url.getUserInfo()==null&&url.getPort()==-1&&
+            ("github.com".equals(host)||"release-assets.githubusercontent.com".equals(host)||
+             "objects.githubusercontent.com".equals(host));
+    }
+    static void copy(InputStream in,OutputStream out,int limit,String expected)throws IOException{
+        byte[] block=new byte[32768];
+        MessageDigest digest=digest();
+        long start=System.nanoTime();
+        int count=0;
+        for(int n;(n=in.read(block))!=-1;){
+            count+=n;
+            if(count>limit||System.nanoTime()-start>180_000_000_000L)throw new IOException();
+            digest.update(block,0,n);
+            if(out!=null)out.write(block,0,n);
+        }
+        if(expected!=null&&(count!=limit||!expected.equals(hex(digest.digest()))))throw new IOException();
+    }
+    private static void fetch(String file,OutputStream out,int limit,String expected)throws IOException{
+        URL url=new URL(BASE+file);
+        for(int redirects=0;redirects<=3&&trusted(url);redirects++){
+            HttpsURLConnection connection=(HttpsURLConnection)url.openConnection();
+            try{
+                connection.setInstanceFollowRedirects(false);
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(15000);
+                connection.setUseCaches(false);
+                connection.setRequestProperty("Accept-Encoding","identity");
+                connection.setRequestProperty("User-Agent","Genie-QA");
+                int status=connection.getResponseCode();
+                if(status==301||status==302||status==303||status==307||status==308){
+                    String location=connection.getHeaderField("Location");
+                    if(location==null)throw new IOException();
+                    url=new URL(url,location);
+                    continue;
+                }
+                if(status!=200||connection.getContentLengthLong()>limit)throw new IOException();
+                try(InputStream stream=connection.getInputStream()){copy(stream,out,limit,expected);}
+                return;
+            }finally{connection.disconnect();}
+        }
+        throw new IOException();
+    }
+    static UpdateFeed latest(boolean arm64)throws IOException{
+        ByteArrayOutputStream buffer=new ByteArrayOutputStream();
+        fetch("update.txt",buffer,256,null);
+        return parse(new String(buffer.toByteArray(),StandardCharsets.US_ASCII),arm64);
+    }
+    void download(File target)throws IOException{
+        try(OutputStream out=new FileOutputStream(target)){fetch(name,out,bytes,sha);}
+    }
+    void verify(File target)throws IOException{
+        try(InputStream in=new FileInputStream(target)){
+            copy(in,null,bytes,sha);
+        }
+    }
+}

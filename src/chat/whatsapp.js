@@ -614,7 +614,7 @@ window.waChat=(()=>{
     linkFailure(state.phase==='expired',state.phoneIssue)
    }else if(screen==='loading'){
     if(sessionStorage.getItem('genie.wa.preview'))demo();
-    else if(localRead('genie.chat.hasPeers','')||await window.agentPeer?.hasSaved()){
+    else if(localRead('genie.chat.hasPeers','')||window.genieProviders?.telegram?.paired?.()||await window.agentPeer?.hasSaved()||await window.geniePhoneGmail?.hasSaved()){
      dismiss();openMessages();window.chatFeeds.start();selectChatKind('both');setMode('inbox')
     }else intro()
    }

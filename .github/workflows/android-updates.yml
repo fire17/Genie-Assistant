@@ -1,0 +1,50 @@
+name: Android · Public QA updates
+on:
+  workflow_run:
+    workflows: ['Android · Build APK']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: android-qa-updates
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Only standard owner pushes, never a PR, fork, user-specific or manual build.
+    if: >-
+      github.repository == 'fire17/Genie-Assistant' &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.actor.login == github.repository_owner &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.path == '.github/workflows/android-build.yml'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Genie-APK-arm64
+          path: ${{ runner.temp }}/qa/arm64
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Genie-APK
+          path: ${{ runner.temp }}/qa/universal
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Verify public packages and advance the QA channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.event.workflow_run.run_number }}
+        run: python3 android/publish_updates.py "$RUNNER_TEMP/qa" "$VERSION"

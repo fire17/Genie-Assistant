@@ -1176,10 +1176,10 @@
             {
               "id": "R274",
               "request": "Use device SMS and contact names by default on entering the inbox. Request only missing Android permissions once, with no separate Genie setup or disconnect step.",
-              "progress": 92,
-              "quality": "test",
+              "progress": 94,
+              "quality": "good",
               "priority": 0,
-              "note": "Supersedes the in-app opt-in and disconnect screen. Android settings control access. Reads use a bounded SMS index and exact recipient checks. Test permission and inbox behavior on a physical device."
+              "note": "Build 121 replaces manual setup with one request for missing Android read permissions when the inbox opens. Android settings control access. Bounded SMS indexing, contact matching, revocation, carrier and SIM safeguards tested with fixtures. No MMS or RCS. Verify on hardware."
             },
             {
               "id": "R275",
@@ -1200,18 +1200,18 @@
             {
               "id": "R277",
               "request": "Connect Telegram entirely on the phone using QR or a code, and support conversations and replies without a computer.",
-              "progress": 55,
-              "quality": "issue",
+              "progress": 82,
+              "quality": "test",
               "priority": 1,
-              "note": "Corrected an extra closing character in the optional desktop Telethon dependency. Integrating a native phone path with Telegram application credentials and account approval."
+              "note": "Android now has a bundled MTProto client for phone codes, QR sign-in, two-step verification, saved sessions, personal conversations and replies. Setup still needs a Telegram application ID and hash on public builds. Offline tests covered login screens, retries, account isolation and disconnect. Real login is pending. Fixed the optional desktop Telethon command."
             },
             {
               "id": "R278",
               "request": "Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.",
-              "progress": 55,
+              "progress": 80,
               "quality": "test",
               "priority": 1,
-              "note": "Existing computer bridge remains optional. Android account selection and authorization in progress. Gmail API and OAuth project provisioning need verification."
+              "note": "Android opens the Google account picker directly. Read-only by default with optional replies, refresh and local disconnect. Synthetic mailbox and browser tests passed. Verify Google Cloud registration, live authorization and delivery. The computer bridge remains optional."
             },
             {
               "id": "R279",
@@ -1368,26 +1368,26 @@
             {
               "id": "R305",
               "request": "Avoid a transient source error on first access to device messages and report a real unreadable inbox accurately.",
-              "progress": 85,
-              "quality": "test",
+              "progress": 93,
+              "quality": "good",
               "priority": 0,
-              "note": "Retry one transient query, show a local retry action on persistent failure, and keep permission status separate from successful reads."
+              "note": "Build 121 queries the message table instead of the provider summary join. A synthetic first read failure recovered with no warning. Persistent failures offer a local retry. Check against the affected phone."
             },
             {
               "id": "R306",
               "request": "Send WhatsApp text on a single explicit Send action without an additional confirmation dialog.",
-              "progress": 90,
-              "quality": "test",
+              "progress": 93,
+              "quality": "good",
               "priority": 0,
-              "note": "Includes replies and mentions. Native Chat consumes a recent unobscured user action and still validates mention targets. Keep separate protections for destructive actions and other sharing flows."
+              "note": "Delivered in 121 for WhatsApp text, replies and mentions. Chat uses a recent unobscured action once, keeps destination checks, and leaves separate approvals for attachments and sensitive actions. Retest on the phone."
             },
             {
               "id": "R307",
               "request": "Make phone-only connection the default for future message sources, without a terminal or companion computer.",
-              "progress": 30,
-              "quality": "test",
+              "progress": 76,
+              "quality": "good",
               "priority": 1,
-              "note": "Reuse the source registry, local account authorization and scoped provider actions. Retain optional desktop connectors."
+              "note": "Android adapters take precedence for new mobile connections. Existing desktop pairings remain isolated. Use a local account provider, on-device credentials and explicit per-account actions for new integrations."
             }
           ]
         }
@@ -2366,18 +2366,18 @@
             {
               "id": "R308",
               "request": "Check every minute for new Android builds, download the correct signed APK automatically and offer installation in Genie Chat.",
-              "progress": 25,
+              "progress": 83,
               "quality": "test",
               "priority": 1,
-              "note": "Implementing a versioned update channel, automatic foreground checks, package verification and an Android-controlled installer."
+              "note": "QA build checks every minute while Chat is active. Unmetered downloads are automatic. A non-modal banner hands a verified update to the Android installer with user approval. Offline tests cover signing identity, ABI, version, feed, cache and publication. Verify a real upgrade."
             },
             {
               "id": "R309",
               "request": "Research efficient automatic over-the-air updates to shared features across Genie platforms.",
-              "progress": 20,
-              "quality": "test",
+              "progress": 100,
+              "quality": "good",
               "priority": 2,
-              "note": "Compare signed data and asset delivery, native package distribution, staged rollout and rollback."
+              "note": "Research in android/UPDATES.md covers signed configuration and asset rollout, rollback, background hints, Google Play, web and macOS. Executable changes remain in signed packages. Cross-platform OTA delivery is a future phase."
             }
           ]
         },

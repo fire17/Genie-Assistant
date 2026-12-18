@@ -10,6 +10,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/assets" "$tmp/classes"
 bash android/deps.sh
+bash android/telegram/build.sh "$tmp/assets/telegram.js"
 cp docs/device/irohman_web{.js,_bg.wasm} docs/device/LICENSE.txt "$tmp/assets/"
 cp -R android/app/fonts "$tmp/assets/fonts"
 cp src/heebo/LICENSE "$tmp/assets/fonts/LICENSE"

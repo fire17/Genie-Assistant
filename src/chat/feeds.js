@@ -484,7 +484,9 @@ window.chatFeeds=(()=>{
   if(sms){sourcePanel={button,body,status};renderSms()}
   for(const id of ids.slice(1)){
    const adapter=driver(id);
-   option(body,id,labels[id],!adapter?.open?missing:(adapter.paired?.()||providers.get(id)?.loaded)?l('ניהול החיבור','Manage connection'):l('חיבור חשבון','Connect account'),adapter?.open&&(()=>{
+   const setup=id==='gmail'&&window.geniePhoneGmail?l('בחירת חשבון Google · קריאה בלבד','Choose Google account · Read only'):l('חיבור חשבון','Connect account');
+   const connected=adapter?.paired?.()||providers.get(id)?.loaded;
+   option(body,id,labels[id],!adapter?.open?missing:connected?l('ניהול החיבור','Manage connection'):setup,adapter?.open&&(()=>{
     closeChatInfo();adapter.open()
    }))
   }
@@ -620,5 +622,5 @@ window.chatFeeds=(()=>{
   }
   changed(t.feed)
  }
- return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,icon,sources,choose,bind,sync,mixed,external,initialDraft,keepDraft,submit,preferred,setPreferred}
+ return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,drop,icon,sources,choose,bind,sync,mixed,external,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();

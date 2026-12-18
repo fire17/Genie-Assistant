@@ -30,6 +30,7 @@
   <intent><action android:name="android.speech.RecognitionService"/></intent>
  </queries>
  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+ <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
  <application android:name=".GenieApp" android:extractNativeLibs="true" android:label="Genie Chat" android:icon="@drawable/opal_chat" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/GenieTheme">
   <receiver android:name=".GenieLinkService$Restore" android:exported="false">
    <intent-filter>
@@ -65,5 +66,7 @@
   <service android:name=".Recognition" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">
    <intent-filter><action android:name="android.speech.RecognitionService"/></intent-filter>
   </service>
+  <provider android:name=".UpdateProvider" android:authorities="io.akeyo.genie.qa.update"
+      android:exported="false" android:grantUriPermissions="true"/>
  </application>
 </manifest>

@@ -28,6 +28,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/echo"
           javac --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/echo" android/app/ChatSms.java android/tests/ChatSmsTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatSmsTest
+          javac --release 8 -d "$RUNNER_TEMP/echo" android/app/GmailRules.java android/tests/ChatGmailTest.java
+          java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatGmailTest
+          python3 -B android/test-updates.py
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/EchoFilter.java android/tests/EchoFilterTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.EchoFilterTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/EchoFilter.java android/app/OpeningAudio.java android/tests/OpeningAudioTest.java
@@ -107,6 +110,8 @@ jobs:
           node android/test-agent-peer.cjs
           node android/test-chat-link.cjs
           node android/test-feeds.cjs
+          node android/test-gmail.cjs
+          node android/test-telegram.cjs
           node android/test-friends.cjs
           node android/test-avatar-restore.cjs
           node android/test-profile.cjs
