@@ -1,12 +1,15 @@
 package io.akeyo.genie.qa;
 
 import android.content.Context;
+import android.database.ContentObserver;
 import android.graphics.*;
+import android.provider.Settings;
 import android.text.*;
 import android.util.TypedValue;
 import android.view.*;
 import android.view.inputmethod.*;
 import android.widget.EditText;
+import java.util.Locale;
 import org.json.*;
 
 /** Stable IME owner. Outbound selection and text changes are versioned
@@ -16,10 +19,13 @@ final class PanelEdit extends EditText {
     private final NativePanels owner;
     private int version;
     private final boolean search;
+    private final float scale;
+    private boolean uiRtl;
+    private ContentObserver keyboardObserver;
     final int key;
     private final Runnable changed=()->publish(false);
     PanelEdit(Context ctx,NativePanels owner,JSONObject o,float scale)throws JSONException{
-        super(ctx);this.owner=owner;key=o.getInt("id");
+        super(ctx);this.owner=owner;this.scale=scale;key=o.getInt("id");
         setBackground(null);setMinimumHeight(0);setMinimumWidth(0);
         setIncludeFontPadding(false);setSaveEnabled(false);
         setHint(o.optString("hint"));setContentDescription(o.optString("name"));
@@ -38,17 +44,72 @@ final class PanelEdit extends EditText {
         setTypeface(owner.art.font(o.optInt("weight",400)));
         setTextSize(TypedValue.COMPLEX_UNIT_PX,(float)o.getDouble("size")*scale);
         setLetterSpacing((float)(o.optDouble("spacing",0)/o.getDouble("size")));
-        JSONArray pad=o.getJSONArray("pad");
-        setPadding(Math.round((float)pad.getDouble(0)*scale),Math.round((float)pad.getDouble(1)*scale),
-            Math.round((float)pad.getDouble(2)*scale),Math.round((float)pad.getDouble(3)*scale));
+        updatePadding(o.getJSONArray("pad"));
         setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-        setTextAlignment(search?TEXT_ALIGNMENT_VIEW_START:TEXT_ALIGNMENT_TEXT_START);
+        setTextAlignment(search?TEXT_ALIGNMENT_GRAVITY:TEXT_ALIGNMENT_TEXT_START);
         if(search){
+            uiRtl=o.optBoolean("uiRtl",o.optBoolean("rtl"));
             setHorizontallyScrolling(false);
             setMaxLines(1);
+            alignSearch();
         }
-        setOnFocusChangeListener((v,focused)->{if(!focused)owner.event(key,"blur",0);});
+        setOnFocusChangeListener((v,focused)->{
+            if(search)watchKeyboard(focused);
+            if(!focused)owner.event(key,"blur",0);
+        });
         applying=false;
+    }
+    private void updatePadding(JSONArray pad){
+        setPadding(Math.round((float)pad.optDouble(0)*scale),Math.round((float)pad.optDouble(1)*scale),
+            Math.round((float)pad.optDouble(2)*scale),Math.round((float)pad.optDouble(3)*scale));
+    }
+    @SuppressWarnings("deprecation") // Some keyboards only expose the older locale field.
+    private boolean keyboardRtl(){
+        if(!isFocused())return uiRtl;
+        try{
+            InputMethodManager ime=getContext().getSystemService(InputMethodManager.class);
+            InputMethodSubtype subtype=ime==null?null:ime.getCurrentInputMethodSubtype();
+            if(subtype==null)return uiRtl;
+            Locale locale=Locale.forLanguageTag(subtype.getLanguageTag());
+            if(locale.getLanguage().isEmpty()&&locale.getScript().isEmpty())
+                locale=Locale.forLanguageTag(subtype.getLocale().replace('_','-'));
+            if(locale.getLanguage().isEmpty()&&locale.getScript().isEmpty())return uiRtl;
+            return TextUtils.getLayoutDirectionFromLocale(locale)==LAYOUT_DIRECTION_RTL;
+        }catch(SecurityException unavailable){return uiRtl;}
+    }
+    private void alignSearch(){
+        // Android lays out even a transparent hint. Pin the empty cursor
+        // independently of it, then let the query's first strong letter lead.
+        if(length()==0){
+            boolean rtl=keyboardRtl();
+            setGravity(Gravity.CENTER_VERTICAL|(rtl?Gravity.RIGHT:Gravity.LEFT));
+            setTextDirection(rtl?TEXT_DIRECTION_RTL:TEXT_DIRECTION_LTR);
+            if(getScrollX()!=0)scrollTo(0,0);
+        }else{
+            setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            setTextDirection(uiRtl?TEXT_DIRECTION_FIRST_STRONG_RTL:TEXT_DIRECTION_FIRST_STRONG_LTR);
+        }
+    }
+    private void watchKeyboard(boolean focused){
+        if(keyboardObserver!=null){
+            getContext().getContentResolver().unregisterContentObserver(keyboardObserver);
+            keyboardObserver=null;
+        }
+        if(!focused)return;
+        keyboardObserver=new ContentObserver(getHandler()){
+            @Override public void onChange(boolean self){
+                if(isFocused()&&length()==0)alignSearch();
+            }
+        };
+        try{
+            for(String name:new String[]{Settings.Secure.DEFAULT_INPUT_METHOD,Settings.Secure.SELECTED_INPUT_METHOD_SUBTYPE})
+                getContext().getContentResolver().registerContentObserver(Settings.Secure.getUriFor(name),false,keyboardObserver);
+        }catch(SecurityException unavailable){watchKeyboard(false);}
+        alignSearch();
+    }
+    @Override protected void onDetachedFromWindow(){
+        if(search)watchKeyboard(false);
+        super.onDetachedFromWindow();
     }
     private void hide(){getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindowToken(),0);}
     void sync(JSONObject o){
@@ -58,14 +119,14 @@ final class PanelEdit extends EditText {
         setTextColor(o.optInt("color"));setHintTextColor(o.optInt("hintColor"));
         if(!TextUtils.equals(getContentDescription(),o.optString("name")))setContentDescription(o.optString("name"));
         if(!TextUtils.equals(getHint(),o.optString("hint")))setHint(o.optString("hint"));
-        boolean rtl=o.optBoolean("rtl");
+        boolean rtl=o.optBoolean("uiRtl",o.optBoolean("rtl"));
         setLayoutDirection(rtl?LAYOUT_DIRECTION_RTL:LAYOUT_DIRECTION_LTR);
-        // Empty bilingual hints must align to the same edge as the
-        // search icon. A single-line EditText otherwise scrolls a short
-        // RTL hint off its own enormous internal text canvas on focus.
-        if(search&&o.optString("value").isEmpty()){
-            setTextDirection(rtl?TEXT_DIRECTION_RTL:TEXT_DIRECTION_LTR);
-            if(getScrollX()!=0)scrollTo(0,0);
+        if(search){
+            if(uiRtl!=rtl){
+                uiRtl=rtl;
+                updatePadding(o.optJSONArray("pad"));
+                alignSearch();
+            }
         }else setTextDirection(rtl?TEXT_DIRECTION_FIRST_STRONG_RTL:TEXT_DIRECTION_FIRST_STRONG_LTR);
         applying=true;
         version=o.optInt("v");
@@ -88,7 +149,7 @@ final class PanelEdit extends EditText {
         super.onTextChanged(text,start,before,after);
         if(search&&(length()==0||(length()==after&&before==0))){
             setHorizontallyScrolling(length()>0);
-            if(length()==0)scrollTo(0,0);
+            alignSearch();
         }
         if(owner!=null&&!applying){version++;removeCallbacks(changed);post(changed);}
     }

@@ -1,5 +1,21 @@
 // The four destinations share the phone's glass, voice strip and home gesture.
 const dockKeys=[...by('appDock').querySelectorAll('[data-dock]')], page=by('dockPage');
+// A shorter visual viewport while editing a dock page is the mobile web
+// keyboard. Account for viewport panning, and ignore ordinary zoom/resize.
+function syncDockKeyboard(){
+ if(stage.deviceLayout)return;
+ const v=window.visualViewport;
+ const typing=innerWidth<=820&&v&&innerHeight-v.height*v.scale>50&&
+  stage.classList.contains('in-chat')&&!glass.matches('.thread[data-page=chat]')&&
+  document.activeElement?.matches('#glass :is(input,textarea)');
+ if(typing){
+  const r=stage.getBoundingClientRect();
+  stage.style.setProperty('--dock-edge',Math.max(0,Math.min(r.height,v.offsetTop+v.height-r.top))+'px')
+ }else if(stage.hasAttribute('data-dock-ime'))stage.style.removeProperty('--dock-edge');
+ stage.toggleAttribute('data-dock-ime',!!typing)
+}
+glass.addEventListener('focusin',syncDockKeyboard);
+glass.addEventListener('focusout',syncDockKeyboard);
 const pageTitles={chat:'צ׳אט',projects:'פרויקטים',wishes:'משאלות',calls:'שיחות'};
 const opalColors=['#92f3e7','#cdb8ff','#ffccac','#91cfff'];
 Object.assign(lineArt,{

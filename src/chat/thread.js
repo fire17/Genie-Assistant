@@ -1,6 +1,7 @@
 // Measure in the phone's own coordinate space. The visual viewport may pan as well as shrink.
 const composer=by('composeArea'),chatInfo=by('chatInfo');
 function syncThread(){
+ if(!stage.deviceLayout)syncDockKeyboard();
  if(stage.imeSliding||!active||!glass.classList.contains('thread')||tab!=='chat')return;
  const v=window.visualViewport,rect=stage.getBoundingClientRect();
  const device=stage.deviceLayout;

@@ -487,7 +487,7 @@ window.chatFeeds=(()=>{
  }
  async function sources(){
   if(!started&&ids.some(driver)){
-   window.chatFeeds.start();selectChatKind('people');setMode('inbox')
+   window.chatFeeds.start();defaultChatKind('people');setMode('inbox')
   }
   const body=panel(l('מקורות הודעות','Message sources'));
   const wa=window.waChat;

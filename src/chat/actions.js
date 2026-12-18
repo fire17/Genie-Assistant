@@ -167,7 +167,7 @@ async function runQuick(input){
  if(['messages','agents','projects','wishes','calls','apps','library','packing'].includes(k)){
   openMessages();
   if(k==='messages'||k==='agents'){
-   switchDock('chat',true);setMode('inbox');selectChatKind(k==='agents'?'agents':'both')
+   switchDock('chat',true);setMode('inbox');if(k==='agents')selectChatKind('agents',true)
   }else if(['apps','library','packing'].includes(k)){
    switchDock('wishes');changeWishTab(k==='packing'?'apps':k);if(k==='packing')openAsset(creations.find(a=>a.id==='pack'))
   }else switchDock(k,true);

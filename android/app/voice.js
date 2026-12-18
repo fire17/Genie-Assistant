@@ -70,6 +70,7 @@ window.deviceEvent=(type,data)=>{
      viewport:{width:innerWidth,height:innerHeight,typing:!!stage.deviceLayout?.typing,
        clockFace:box('#opalFace[data-kind="alarm"] .opValue'),wheel:box('.awStudio:not([hidden]) .awWheel'),
        menu:box('#inboxMore'),row:box('#contacts .contact'),avatar:box('#who .face'),input:box('#draft'),
+       search:box('#searchBox'),dock:box('#appDock'),inbox:box('#inbox'),
        record:box('#record'),history:box('#history'),line:box('#stripe')}}));
    return
  }

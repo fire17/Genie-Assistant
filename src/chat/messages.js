@@ -176,21 +176,72 @@ function dayLabel(at,today='היום'){
 }
 let active=null,filter='all',mode='inbox',quote=null,previewURL=null,noticeTimer=null,coverTimer=null;
 const menu=by('menu'),veil=by('veil');
-const chatKinds=by('chatKinds'),kindButtons=[...chatKinds.querySelectorAll('button')];
+const chatKinds=by('chatKinds'),kindKeys=['both','people','agents'];
 const kindFor=t=>t.agent?'agents':'people';
-let chatKind='both',kindViews={};
-try{const previous=sessionStorage.getItem('genie.inbox');if(kindButtons.some(b=>b.dataset.kind===previous))chatKind=previous}catch{}
+const savedKind=localRead('genie.inbox',null);
+let preferredKind=kindKeys.includes(savedKind)?savedKind:null;
+let chatKind=preferredKind||'both',kindViews={};
 const inAudience=t=>chatKind==='both'||kindFor(t)===chatKind;
 const chatRows=by('chatRows');
-function selectChatKind(kind){
- if(!kindButtons.some(b=>b.dataset.kind===kind)||chatKind===kind)return;
+// Only a deliberate choice replaces the saved view. Restoring a source or
+// jumping to a conversation may suggest a default for a first-time user.
+function defaultChatKind(kind){
+ if(!preferredKind)selectChatKind(kind)
+}
+function selectChatKind(kind,remember=false){
+ if(!kindKeys.includes(kind))return;
+ if(remember){
+  preferredKind=kind;
+  try{localStorage.setItem('genie.inbox',JSON.stringify(kind))}catch{}
+ }
+ if(chatKind===kind)return;
  kindViews[chatKind]={filter,query:search.value,top:box.scrollTop};
  chatKind=kind;
- try{sessionStorage.setItem('genie.inbox',kind)}catch{}
- const view=kindViews[kind];
- setMode(mode,view)
+ setMode(mode,kindViews[kind])
 }
-for(const button of kindButtons)button.onclick=()=>selectChatKind(button.dataset.kind);
+const kindButtons=kindKeys.map(kind=>{
+ const button=btn(null,'',()=>{hideMenu();selectChatKind(kind,true)});
+ button.dataset.kind=kind;button.tabIndex=-1;
+ button.setAttribute('role','menuitemradio');button.setAttribute('aria-controls','contacts');
+ return button
+});
+function syncKindTitle(button){
+ const count=button.unread;
+ button.title=button.getAttribute('aria-label')+(count?' · '+count+(stage.dir==='ltr'?' unread':' לא נקראו'):'');
+ if(button.dataset.kind===chatKind)chatKinds.title=button.title
+}
+function renderChatKind(){
+ const en=stage.dir==='ltr';
+ const labels=en?{both:'People and agents',people:'People',agents:'Agents'}:{both:'אנשים וסוכנים',people:'אנשים',agents:'סוכנים'};
+ const group=en?'Chats with':'שיחות עם';
+ if(menu.classList.contains('kindOptions'))menu.setAttribute('aria-label',group);
+ for(const button of [...kindButtons,chatKinds]){
+  const trigger=button===chatKinds,kind=trigger?chatKind:button.dataset.kind;
+  if(trigger)button.dataset.kind=kind;
+  else button.setAttribute('aria-checked',kind===chatKind);
+  button.setAttribute('aria-label',(trigger?group+' ':'')+labels[kind]);
+  if(!trigger)syncKindTitle(button);
+  button.replaceChildren(...(kind==='both'?[iconEl('people'),iconEl('agents')]:[iconEl(kind),labels[kind]]))
+ }
+}
+chatKinds.onclick=()=>{
+ if(!menu.hidden)return hideMenu();
+ menu.replaceChildren(...kindButtons);
+ menu.classList.add('kindOptions');menu.setAttribute('role','menu');
+ menu.setAttribute('aria-label',stage.dir==='ltr'?'Chats with':'שיחות עם');
+ chatKinds.setAttribute('aria-expanded',true);menu.hidden=veil.hidden=false;
+ kindButtons[kindKeys.indexOf(chatKind)].focus({preventScroll:true})
+};
+chatKinds.onkeydown=e=>{
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();chatKinds.click()}
+};
+menu.addEventListener('keydown',e=>{
+ if(!menu.classList.contains('kindOptions'))return;
+ if(e.key==='Tab')return hideMenu();
+ const index=kindButtons.indexOf(e.target),n=kindButtons.length;
+ const next={ArrowDown:(index+1)%n,ArrowUp:(index+n-1)%n,Home:0,End:n-1}[e.key];
+ if(Number.isInteger(next)){e.preventDefault();kindButtons[next].focus()}
+});
 function notice(text){
  const el=by('notice');clearTimeout(noticeTimer);el.textContent=text;el.hidden=false;noticeTimer=setTimeout(()=>el.hidden=true,1850)
 }
@@ -198,9 +249,8 @@ function makeList(){
  const wa=window.waChat,feeds=window.chatFeeds,peers=window.agentPeer?.contacts()||[];
  const source=[...(feeds?.rows(wa)|| (wa?.live?wa.rows:[])),...chats.filter(t=>t.agent||!wa?.live&&!feeds?.standalone),...peers];
  for(const button of kindButtons){
-  const unread=source.reduce((n,t)=>n+((button.dataset.kind==='both'||kindFor(t)===button.dataset.kind)&&!t.archived?t.unread:0),0);
-  button.title=(button.dataset.kind==='both'?'אנשים וסוכנים':button.textContent)+(unread?' · '+unread+' לא נקראו':'');
-  button.setAttribute('aria-pressed',button.dataset.kind===chatKind)
+  button.unread=source.reduce((n,t)=>n+((button.dataset.kind==='both'||kindFor(t)===button.dataset.kind)&&!t.archived?t.unread:0),0);
+  syncKindTitle(button)
  }
  const normalized=t=>(t??'').trim().toLocaleLowerCase().replace(/[׳’']/g,'');
  const query=normalized(search.value);
@@ -278,18 +328,42 @@ function makeList(){
   add.append(iconEl('agents','face'),copy,iconEl('next','gcForward'));chatRows.querySelector('.empty')?.remove();chatRows.prepend(add)
  }
 }
+function syncInboxSearch(){
+ const label=(he,en)=>stage.dir==='ltr'?en:he;
+ if(mode==='new'){
+  search.placeholder=chatKind==='agents'?label('חיפוש לפי שם הסוכן או תחום','Search by agent name or specialty'):
+   window.chatFeeds?.standalone?label('שם איש קשר או מספר','Contact name or number'):
+   window.waChat?.live?label('שם או מספר עם קידומת מדינה','Name or number with country code'):
+   label('שם איש קשר או שם חדש','Contact name or new name')
+ }else{
+  search.placeholder=label(chatKind==='agents'?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים','Search')
+ }
+ search.setAttribute('aria-label',search.placeholder)
+}
+function syncInboxTitle(){
+ const main=mode==='inbox',english=stage.dir==='ltr';
+ by('boxTitle').textContent=main?(english?'Genie':'ג׳יני'):mode==='new'?'שיחה חדשה':'ארכיון';
+ by('exitChat').hidden=main;
+ by('exitChat').setAttribute('aria-label',english?'Back to chats':'חזרה לשיחות')
+}
+function focusInbox(){
+ by(mode==='inbox'?'boxTitle':'exitChat').focus({preventScroll:true})
+}
+// Direction can be restored after startup or changed in Settings. Leave the
+// current search, selection, scroll position and keyboard alone when it changes.
+new MutationObserver(()=>{
+ syncInboxTitle();syncInboxSearch();renderChatKind()
+}).observe(stage,{attributes:true,attributeFilter:['dir']});
 function setMode(next,view){
  window.chatSelection?.resetSwipe();
  if(mode!==next)kindViews={};
  hideMenu();mode=next;filter=view?.filter||'all';search.value=view?.query||'';
  const agents=chatKind==='agents';
- chatKinds.dataset.kind=chatKind;
+ renderChatKind();
  by('inbox').querySelector('[data-filter=groups]').hidden=agents;
- by('boxTitle').textContent=mode==='new'?'שיחה חדשה':mode==='archive'?'ארכיון':'הודעות';
- by('exitChat').setAttribute('aria-label',mode==='inbox'?'חזרה למסך הבית':'חזרה לשיחות');
+ syncInboxTitle();
  by('compose').hidden=by('inboxMore').hidden=by('inbox').querySelector('.filters').hidden=mode!=='inbox';
- search.placeholder=mode==='new'?(agents?'חיפוש לפי שם הסוכן או תחום':window.chatFeeds?.standalone?'שם איש קשר או מספר':window.waChat?.live?'שם או מספר עם קידומת מדינה':'שם איש קשר או שם חדש'):(agents?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים');search.maxLength=mode==='new'?48:140;
- search.setAttribute('aria-label',search.placeholder);
+ syncInboxSearch();search.maxLength=mode==='new'?48:140;
  for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b.dataset.filter===filter);
  makeList();box.scrollTop=view?.top||0;
  if(mode==='new')search.focus({preventScroll:true})
@@ -302,6 +376,10 @@ for(const f of document.querySelectorAll('[data-filter]'))f.onclick=()=>{
  makeList();box.scrollTop=0
 };
 function hideMenu(){
+ if(menu.classList.contains('kindOptions')){
+  menu.classList.remove('kindOptions');menu.removeAttribute('role');menu.removeAttribute('aria-label');menu.replaceChildren();
+  chatKinds.setAttribute('aria-expanded',false);chatKinds.focus({preventScroll:true})
+ }
  menu.hidden=veil.hidden=true;by('inboxMore').setAttribute('aria-expanded',false);by('roomMore').setAttribute('aria-expanded',false);
 }
 function popMenu(trigger,actions){
@@ -470,7 +548,7 @@ function openRoom(t,match=null,loaded=false){
  if(t.peer)return window.agentPeer.open(t);
  if(t.wa&&!loaded)return window.waChat.open(t);
  if(active&&active!==t)leaveRoom();
- if(!inAudience(t))selectChatKind(kindFor(t));
+ if(!inAudience(t))defaultChatKind(kindFor(t));
  clearTimeout(retireHistory);hideMenu();active=t;if(!t.feed&&!t.wa)t.unread=0;
  who.replaceChildren(avatar(t));const name=node('div');
  const subtitle=t.feed?t.feedLabels:t.wa?t.group||'WhatsApp':t.agent?agentProfiles[t.id].role+' · הדגמה':t.group||(t.online?t.id==='daniel'?'מחובר כעת':'מחוברת כעת':'הודעה פרטית');
@@ -511,7 +589,7 @@ function leaveRoom(){
  active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
  by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
  const y=box.scrollTop;makeList();box.scrollTop=y;if(!linkedRoom)saveChat();
- if(!glass.inert)by('exitChat').focus({preventScroll:true})
+ if(!glass.inert)focusInbox()
 }
 // The textarea owns wrapping. The thread's ResizeObserver already preserves
 // a pinned bottom edge when the composer changes height.
@@ -693,7 +771,7 @@ function openMessages(){
  focusPhone();
  stage.classList.add('in-chat');
  syncPhone(true);switchDock('chat',true);
- by('exitChat').focus({preventScroll:true})
+ focusInbox()
 }
 function closeMessages(){
  window.chatSelection?.close();

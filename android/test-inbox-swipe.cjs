@@ -5,6 +5,55 @@ const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright-core');
 
+// The header is a native target, but the open menu must own all three choices.
+async function checkPicker(page,native,dir){
+ const picker=page.locator('#chatKinds'),menu=page.locator('#menu');
+ const option=k=>menu.locator('[data-kind='+k+']');
+ async function open(){
+  if(native){
+   await page.waitForFunction(()=>!!hit('header','#chatKinds'));
+   await page.evaluate(()=>panelClient.action(hit('header','#chatKinds').id,'tap',0));
+   await page.waitForFunction(()=>!layer('header')&&!layer('contacts'))
+  }else await picker.tap();
+  await menu.waitFor();
+  assert.equal(await picker.getAttribute('aria-expanded'),'true');
+  assert.equal(await menu.getByRole('menuitemradio').count(),3);
+  assert.equal(await menu.locator('[aria-checked=true]').getAttribute('data-kind'),await picker.getAttribute('data-kind'));
+  assert.equal(await option('both').textContent(),'');
+  assert.equal(await option('both').locator('svg.people,svg.agents').count(),2)
+ }
+ async function choose(kind){
+  await open();await option(kind).tap();await menu.waitFor({state:'hidden'});
+  assert.equal(await picker.getAttribute('aria-expanded'),'false');
+  assert.equal(await picker.getAttribute('data-kind'),kind)
+ }
+ assert.equal(await picker.textContent(),dir==='rtl'?'אנשים':'People');
+ await page.locator('[data-filter=unread]').tap();
+ await choose('both');assert.equal(await picker.textContent(),'');
+ assert.equal(await picker.locator('svg.people,svg.agents').count(),2);
+ await choose('agents');assert.equal(await picker.textContent(),dir==='rtl'?'סוכנים':'Agents');
+ assert.equal(await page.locator('#chatRows .contact:not(.agentRow)').count(),0);
+ assert(await page.locator('[data-filter=groups]').isHidden());
+ await choose('people');
+ assert.equal(await page.locator('[data-filter=unread]').getAttribute('aria-pressed'),'true');
+ await page.locator('[data-filter=all]').tap();
+ await open();await page.evaluate(()=>deviceBack());
+ await menu.waitFor({state:'hidden'});assert.equal(await picker.getAttribute('data-kind'),'people');
+ await open();await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
+ assert.equal(await picker.getAttribute('data-kind'),'agents');
+ // A cold page with a newly restored linked inbox must keep the explicit choice.
+ await page.evaluate(dir=>{localStorage.setItem('genie.ui.direction',JSON.stringify(dir));sessionStorage.clear()},dir);
+ await page.reload();await page.evaluate(()=>deviceInsets(390,900,32,24,0));
+ await page.waitForFunction(()=>operations.includes('list')&&!document.querySelector('#stage').hasAttribute('data-wa-screen'));
+ await page.locator('#chatRows .agentRow').first().waitFor();
+ assert.equal(await picker.getAttribute('data-kind'),'agents');
+ await page.locator('#compose').tap();await page.locator('#exitChat').waitFor();
+ assert.equal(await picker.getAttribute('data-kind'),'agents');
+ await choose('agents');await page.locator('#exitChat').tap();
+ assert.equal(await picker.getAttribute('data-kind'),'agents');
+ await choose('people');
+ await page.locator('#chatRows .contact .count').first().waitFor()
+}
 async function check(browser,html,native,dir){
  const page=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
  const errors=[];
@@ -100,6 +149,7 @@ async function check(browser,html,native,dir){
   await page.goto('https://appassets.androidplatform.net/index.html');
   await page.evaluate(dir=>{deviceInsets(390,900,32,24,0);document.querySelector('#stage').dir=dir},dir);
   await first.waitFor();await first.locator('.count').waitFor();
+  await checkPicker(page,native,dir);
   if(!native){
    await move(32);
    await move(95,0,true);
@@ -151,7 +201,7 @@ async function check(browser,html,native,dir){
   assert(await undo.isHidden());
   assert.deepEqual(await page.evaluate(()=>operations.filter(op=>!['avatar','state','list','archive','seen'].includes(op))),[]);
   assert.deepEqual(errors,[]);
-  console.log('Inbox swipe reveal, guarded read, archive, undo, cancellation and offline errors passed',native?'native':'touch',dir)
+  console.log('Inbox picker persistence, swipe reveal, guarded read, archive, undo, cancellation and offline errors passed',native?'native':'touch',dir)
  }finally{await page.close()}
 }
 (async()=>{

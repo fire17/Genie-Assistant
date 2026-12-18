@@ -344,6 +344,20 @@ try:
         compare(s,'inbox',(0,65,w,int(h*.77)))
         inbox=viewport(s)
         report['nativeInbox']=inbox['panels']
+        stage='inboxKeyboard'
+        tap_box(inbox,'search')
+        searching=settled(s,'contacts',True,lambda v:not v['dock'][2])
+        line=searching['line']
+        report['inboxLineGap']=round(line[1]+line[3]/2-sum(searching['inbox'][1::2]),1)
+        report['inboxKeyboard']=bool(searching['typing'] and not searching['dock'][2]
+            and not searching['panels'].get('dock') and abs(report['inboxLineGap'])<=2
+            and 'mInputShown=true' in adb('dumpsys','input_method'))
+        if not report['inboxKeyboard']:raise AssertionError('Search keyboard did not replace the dock at the Magic Line')
+        capture('inbox-search')
+        adb('input','keyevent','KEYCODE_BACK')
+        inbox=settled(s,'contacts',False,lambda v:v['dock'][2]>0)
+        if inbox['typing'] or not inbox['dock'][2]:raise AssertionError('Dock did not return after search')
+        stage='chatKeyboard'
         tap_box(inbox,'row')
         time.sleep(.85)
         normal=report['chat']=settled(s,'history',False)

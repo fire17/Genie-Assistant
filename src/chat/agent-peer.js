@@ -43,7 +43,7 @@ window.agentPeer=(()=>{
  function changed(p,event){
   if(p&&p.scope!=='agent'){
    if(event==='paired'&&view==='pair'&&scope===p.scope){
-    close();setMode('inbox');selectChatKind('both');
+    close();setMode('inbox');defaultChatKind('both');
     notice(t('החיבור הושלם','Connected')+' · '+source(p.scope))
    }
    if(event==='refresh')refresh(p);
@@ -52,7 +52,7 @@ window.agentPeer=(()=>{
    return
   }
   if(event==='paired'&&view==='pair'&&scope==='agent'){
-   epoch++;line='';setMode('inbox');if(chatKind==='people')selectChatKind('both');open(p);return
+   epoch++;line='';setMode('inbox');if(chatKind==='people')defaultChatKind('both');open(p);return
   }
   if(person&&person===p){
    if(view==='chat'){header();if(event!=='profile'&&event!=='presence')timeline(event==='sending')}

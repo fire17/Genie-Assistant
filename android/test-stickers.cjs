@@ -20,7 +20,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     const item=items.find(i=>i.id===r.id);
     let v=r.op==='state'?{phase:'online',linked:true,rev:1}:
      r.op==='list'?{chats:[first]}:
-     r.op==='thread'?{messages:[out]}:
+     r.op==='thread'?{messages:[out,
+      {id:'s1',kind:'sticker',sender:'Sender',mine:false,at:at+1},
+      {id:'s2',kind:'sticker',mine:true,receipt:{status:4},at:at+2}]}:
      r.op==='stickers'?{items:items.filter(i=>!r.flag||i.favorite)}:
      r.op==='favoriteSticker'?{favorite:item.favorite=r.flag}:
      r.op==='sendSticker'?choice?{error:choice}:{id:'new',cached:true}:{};
@@ -36,6 +38,19 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   await p.locator('#chatRows').getByText('צוות').first().click();
   const q=s=>p.locator(s);
+  await q('#history .waSticker.waReady').last().waitFor();
+  const stickers=q('#history .waSticker');
+  assert.equal(await stickers.count(),2);
+  for(const sticker of await stickers.all()){
+   assert.deepEqual(await sticker.evaluate(key=>{
+    const b=key.closest('.bubble'),style=getComputedStyle(b);
+    return [style.backgroundColor,style.backgroundImage,style.boxShadow,
+      getComputedStyle(key).backgroundColor,!!b.querySelector('.stamp time'),key.disabled]
+   }),['rgba(0, 0, 0, 0)','none','none','rgba(0, 0, 0, 0)',true,false])
+  }
+  assert.equal(await q('#history .waSender').textContent(),'Sender');
+  assert.equal(await q('#history .waSticker~.stamp .waReceipt').getAttribute('data-status'),'4');
+  assert.notEqual(await q('[data-wa-id="1"] .bubble').evaluate(b=>getComputedStyle(b).backgroundImage),'none');
   await q('#draft').fill('draft');
   await q('#happy').tap();await q('#stickerSwitch').tap();
   const star=q('.waStickerTile .waTileStar').first();

@@ -230,6 +230,7 @@ function geniePanels(host){
      if(e.matches('input:not([type]),input:is([type=text],[type=search],[type=tel],[type=number]),textarea')&&!e.disabled&&!e.readOnly&&rect.width){
       const state=edits.get(e)||{v:0};
       layer.edit.push({id:bind(e),b,...face,hint:e.placeholder,search:e.id==='searchBox'||undefined,value:e.value,name:e.getAttribute('aria-label')||e.placeholder,
+       uiRtl:e.id==='searchBox'?stage.dir==='rtl':undefined,
        hintColor:0,v:state.v,max:e.maxLength,number:e.type==='number',lines:e.tagName==='TEXTAREA',
        start:e.selectionStart,end:e.selectionEnd,focus:e===document.activeElement,
        pad:[c.paddingLeft,c.paddingTop,c.paddingRight,c.paddingBottom].map(px)})

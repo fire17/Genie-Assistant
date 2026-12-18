@@ -238,11 +238,27 @@
             },
             {
               "id": "R023",
-              "request": "Distinguish conversations with people and agents. Offer a small three-way picker beside the menu. Both means one list ordered by most recent activity.",
+              "request": "Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Replaced the always-visible selector. Hebrew and English tests cover native and touch input, keyboard controls, per-view filters and restoring a saved view after the linked inbox reloads."
+            },
+            {
+              "id": "R316",
+              "request": "Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.",
+              "progress": 100,
+              "quality": "good",
+              "priority": 1,
+              "note": "The packaged navigation test checks the main title, New Chat, the return path and both directions. The heading receives focus on return without opening the keyboard."
+            },
+            {
+              "id": "R317",
+              "request": "Use the inbox chevron for Back in Wishes and Projects.",
               "progress": 100,
               "quality": "good",
               "priority": 2,
-              "note": "The compact picker routes both kinds through the same time-sorted inbox."
+              "note": "Navigation tests compare path, 27px icon box and mirrored direction with the New Chat chevron, then return to Chat from both tabs."
             },
             {
               "id": "R024",
@@ -886,6 +902,14 @@
               "note": "Recent synced WebP stickers and favorites support keyboard navigation and focus recovery. Animated WebP uses the live renderer when motion is enabled. The shared viewer test passed. Verify real stickers and delivery. Lottie rendering remains open."
             },
             {
+              "id": "R320",
+              "request": "Show stickers directly on the conversation background without a message container.",
+              "progress": 100,
+              "quality": "good",
+              "priority": 1,
+              "note": "The WhatsApp and Genie Direct paths share the same sticker renderer. Checked transparent surfaces for incoming and sent WebP, sender, time, read checks, and unchanged text bubble styling."
+            },
+            {
               "id": "R234",
               "request": "Continue active calls in the background on Android with clear controls.",
               "progress": 78,
@@ -1172,6 +1196,14 @@
               "quality": "test",
               "priority": 0,
               "note": "Dock stability confirmed on the phone. The compose icon and search hint retain their shared surface. Android paints the standard message field with the same explicitly aligned hint and SVG art as it moves. Test the input handoff on a physical device."
+            },
+            {
+              "id": "R318",
+              "request": "Use Search in the LTR inbox and the Hebrew hint in RTL. Align the empty Android search caret to the keyboard language, then follow the query text.",
+              "progress": 94,
+              "quality": "good",
+              "priority": 1,
+              "note": "An invisible Hebrew hint could position the caret on the wrong side. Android now uses the reported keyboard locale while focused and falls back to the interface direction. Check OEM keyboards that do not advertise language changes."
             },
             {
               "id": "R271",
@@ -2628,6 +2660,14 @@
               "quality": "verified",
               "priority": 1,
               "note": "The packaged UI checks covered search, Compose and ten expanded widget types on three portrait sizes. A tall keyboard clipped Save on a 360 × 760 timer. Build 16 constrains the inner editor scroll area, and the repeated test passes. Device-specific keyboard layouts still need hands-on review."
+            },
+            {
+              "id": "R319",
+              "request": "Let the keyboard replace the dock, with the Magic Line at its top edge. Restore the dock when typing ends. Keep the open-thread composer intact.",
+              "progress": 96,
+              "quality": "good",
+              "priority": 1,
+              "note": "Packaged viewport and panel tests cover dock removal, touch targets, list height and restoration. The Android proof also opens search and checks the actual keyboard before testing the chat composer."
             },
             {
               "id": "R145",

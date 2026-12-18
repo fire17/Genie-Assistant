@@ -437,7 +437,7 @@ window.waChat=(()=>{
  function demo(){
   if(linked)return;
   event('wa_demo');window.chatFeeds?.reset();
-  ++attempt;sessionStorage.setItem('genie.wa.preview','1');dismiss();openMessages();selectChatKind('both');setMode('inbox');schedule(0)
+  ++attempt;sessionStorage.setItem('genie.wa.preview','1');dismiss();openMessages();defaultChatKind('both');setMode('inbox');schedule(0)
  }
  function start(){
   enabled=true;
@@ -574,7 +574,7 @@ window.waChat=(()=>{
      if(id!==attempt||!live)return;
      if(restored&&before===mutation)version=state.rev;
      sessionStorage.removeItem('genie.wa.preview');
-     dismiss();openMessages();window.chatFeeds?.start();selectChatKind('people');setMode('inbox');
+     dismiss();openMessages();window.chatFeeds?.start();defaultChatKind('people');setMode('inbox');
      for(const seed of lanes.avatar.cache.values())delete seed.ready;
      if(!restored)notice(stage.dir==='ltr'?'Retrying local chat history…':'מנסים שוב לטעון את השיחות…')
     }
@@ -615,7 +615,7 @@ window.waChat=(()=>{
    }else if(screen==='loading'){
     if(sessionStorage.getItem('genie.wa.preview'))demo();
     else if(localRead('genie.chat.hasPeers','')||window.genieProviders?.telegram?.paired?.()||await window.agentPeer?.hasSaved()||await window.geniePhoneGmail?.hasSaved()){
-     dismiss();openMessages();window.chatFeeds.start();selectChatKind('both');setMode('inbox')
+     dismiss();openMessages();window.chatFeeds.start();defaultChatKind('both');setMode('inbox')
     }else intro()
    }
   }finally{

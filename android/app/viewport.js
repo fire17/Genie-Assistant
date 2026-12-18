@@ -80,9 +80,9 @@ function sizeDevice(){
  const free=(edge-top)/ratio;
  const physical=f&&Math.abs(f.width/devicePixelRatio-innerWidth)<1?1/devicePixelRatio:unit;
  const idle=(f?.anchor>=0?f.anchor*physical:top+deviceAnchor*(full-top-bottom))/ratio;
- // Keep the web dock spacing, including the gesture area. On short displays
- // move the line up only far enough to clear the dock or compact card.
- const dock=height-foot-(typing?121:Math.max(118, H-Y-foot));
+ // The keyboard replaces the dock. Its top edge is already in the visible
+ // viewport, including when Android resized the WebView instead of overlaying it.
+ const dock=typing?edge/ratio:height-foot-Math.max(118,H-Y-foot);
  const card=Math.min(Math.max(head+free*.46,idle),height-foot-Math.max(134,H-Y-foot));
  const lineY=inAssistant?card:Math.min(dock,height-foot-134);
  // Resize, visualViewport and the IME callback may all describe the
@@ -96,7 +96,7 @@ function sizeDevice(){
   '--safe-end':foot+'px','--usable':free+'px','--dock-space':(height-dock)+'px',
   '--anchor':idle*ratio+'px','--dock-y':dock*ratio+'px','--widget-y':lineY*ratio+'px',
   '--center-y':(head+free/2)+'px',
-  '--safe-head':head+'px','--inbox-height':(dock-13)+'px'
+  '--safe-head':head+'px','--inbox-height':(typing?dock:dock-13)+'px'
  };
  for(const [key,value] of Object.entries(values))if(stage.style.getPropertyValue(key)!==String(value))stage.style.setProperty(key,value);
  stage.deviceLayout={height,head,foot,typing,dock};

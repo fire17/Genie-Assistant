@@ -130,6 +130,13 @@
 #glass .waVisual .waSender{display:block;margin-block:2px 5px}
 #glass .waPreview{position:relative;display:grid;place-items:center;overflow:hidden;width:254px;max-width:100%;padding:0;border:0;border-radius:16px;background:linear-gradient(145deg,#3a6078,#343752 66%,#45395b);color:white}
 #glass .waSticker{width:152px;background:transparent}
+/* Keep the sender, receipt, tap target and spacing. Only the artwork floats. */
+#glass .waVisual:has(>.waSticker){background:none;box-shadow:none;color:var(--pane)}
+#glass .waSticker~.stamp,#glass .waSticker~.stamp .waReceipt{color:#d6dff2}
+#glass .waSticker~.stamp .waReceipt[data-status="0"]{color:#ffadad}
+#glass .waSticker~.stamp .waReceipt:is([data-status="4"],[data-status="5"]){color:#6fcaff}
+#glass .waSticker~.stamp .feedMark[data-source=whatsapp]{color:#89efc6}
+#glass .waSticker~.stamp .feedMark[data-source=genie]{color:#cdb4ff}
 #glass .waThumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #glass .waSticker .waThumb{object-fit:contain}
 #glass .waPlay,#glass .waPhoto{position:relative;display:grid;place-items:center;width:47px;height:47px;border-radius:50%;color:#fff;background:#0a122e8c;box-shadow:inset 0 0 0 1px #ffffff57,0 3px 14px #11173330;backdrop-filter:blur(10px)}

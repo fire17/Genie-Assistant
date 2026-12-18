@@ -282,7 +282,7 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 #glass .icon:not(:disabled):hover,#glass .icon[aria-expanded=true]{background-color:#ffffff24}
 #glass .icon.pearl:hover{filter:brightness(1.08)}
 #glass .icon.pearl:disabled{opacity:.47;background:#ffffff22;box-shadow:inset 0 0 0 1px #ffffff30;color:#fff}
-#glass .next svg,#glass #exitChat svg{height:27px;width:27px}
+#glass .next svg,#glass #exitChat svg,#glass:is([data-page=projects],[data-page=wishes]) #dockPage .titlebar .next svg{height:27px;width:27px}
 #glass #exitChat{margin-right:-12px;margin-left:-7px}
 .titlebar,.roomHead{display:flex;align-items:center;gap:10px;padding:6px 19px 12px;flex-shrink:0}
 .titlebar h2{font-size:31px;line-height:1.35;font-weight:660;flex:1;letter-spacing:-.03em}
@@ -389,15 +389,6 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 #glass .empty svg{height:32px;width:32px}
 #glass .contact>strong{min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 #messageField:focus-within{background-color:#13233c38}
-#chatKinds{display:grid;grid-template-columns:1fr 1fr;position:relative;isolation:isolate;margin:1px 19px 7px;padding:4px;border-radius:18px;background:#0b122f40;box-shadow:inset 0 0 0 1px #eef8ff20}
-#chatKinds::before{content:'';position:absolute;inset:4px 4px 4px 50%;border-radius:14px;z-index:-1;background:linear-gradient(112deg,#9afaf835,#c3dcff23 72%,#dac6ff31);box-shadow:inset 0 0 0 1px #eaffff22,inset 0 1px 0 #eaffff24,0 3px 6px #090d2425;transition:transform .25s var(--ease)}
-#chatKinds[data-kind=agents]::before{transform:translateX(-100%)}
-#glass #chatKinds button{height:38px;gap:8px;border-radius:14px;font-weight:500;font-size:15.5px;color:#d3dcee}
-#glass #chatKinds [aria-pressed=true]{font-weight:630;color:white}
-#chatKinds [aria-pressed=true] svg{color:var(--ice)}
-#chatKinds svg{width:19px;height:19px}
-#chatKinds small{min-width:18px;height:18px;padding:0 4px;font:630 11.5px/18px Heebo,sans-serif;font-variant-numeric:tabular-nums;border-radius:10px;background:#d3eeff20;color:#f2f8ff}
-#chatKinds [aria-pressed=true] small{background:#97fff028;color:var(--ice)}
 #glass #inbox .filters{padding-block:11px 8px}
 #glass #inbox .filters button{flex:1;padding-inline:11px}
 #glass .bubble .wishLink{border-radius:13px;font-size:14.5px;font-weight:560;gap:7px;padding:9px 11px;margin:9px 0 2px;width:100%;background:linear-gradient(114deg,#b1f9ff16,#d9bcff18);box-shadow:inset 0 0 0 1px #c1f4fa36;color:#c2fff7;justify-content:flex-start;white-space:nowrap}
@@ -489,6 +480,17 @@ main.editing #studio :is(#reportBar,#reportAck,#reportPanel){display:none}
 #glass .refracted{overflow:hidden}
 #glass .refracted:after{content:'';position:absolute;top:var(--pos);bottom:0;left:0;right:0;background:radial-gradient(ellipse at 12% 0%,#3563746e,transparent 57%),radial-gradient(ellipse at 90% -20%,#84538059,transparent 54%),linear-gradient(178deg,#222942,#191d32 65%,#15182b)}
 #appDock{position:absolute;inset:auto 0 0;z-index:2;height:12.85%;pointer-events:none}
+/* On the web the simulated phone can be offset and scaled within the page.
+   Android provides its own stage coordinates and keyboard state. */
+#stage.in-chat[data-dock-ime]{--pos:var(--dock-edge)}
+#stage[data-dock-ime] #voiceStrip{bottom:auto;top:var(--pos);translate:0 -50.612%}
+#stage[data-dock-ime] #glass :is(.glass-content,#inbox){height:calc(var(--dock-edge)/var(--ratio))}
+#stage:is([data-ime],[data-dock-ime]) :is(#appDock,#gesture){display:none}
+#stage:is([data-ime],[data-dock-ime]) #glass #dockPage{padding-bottom:0}
+/* The native strip uses the touch target's center. Drop the inbox's
+   resting offset and keep the floating button clear of that target. */
+#stage.in-chat:is([data-ime],[data-dock-ime]):has(#glass[data-page=chat]:not(.thread)) #stripe{transform:translateY(-50%)}
+#stage:is([data-ime],[data-dock-ime]) #glass #compose{bottom:25px}
 .dockTabs{position:absolute;left:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;isolation:isolate;direction:inherit;width:390px;height:116px;padding:8px 7px 0;transform-origin:bottom left;transform:scale(var(--ratio,1))}
 #appDock button{position:relative;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;gap:5px;height:78px;color:#dee1f4d9;font:500 13.5px/1.25 Heebo,sans-serif;letter-spacing:-.005em;transition:color .15s;border-radius:22px}
 #appDock button:focus-visible{outline-offset:-6px}
@@ -1788,6 +1790,8 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 #glass #inbox{height:737px;padding:44px 0 0}
 #glass:not(.thread)[data-page=chat] .glass-content{height:737px}
 #inbox .titlebar{padding:4px 13px 7px 9px;gap:5px}
+#inbox .titlebar:has(#exitChat[hidden]){padding-inline-start:15px}
+#boxTitle:focus{outline:0}
 #inbox h2{font-size:25px;white-space:nowrap}
 #glass #exitChat{margin-right:-7px;margin-left:-5px;width:33px}
 #glass #inboxMore{width:34px}
@@ -1808,13 +1812,21 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 #glass:not(.thread):has(#chatInfo:not([hidden])) #compose{visibility:hidden}
 #glass #compose svg{width:25px;height:25px}
 #stage.in-chat:has(#glass[data-page=chat]:not(.thread)) #stripe{height:4.8%;transform:translateY(-29%)}
-#glass #chatKinds{display:flex;flex:none;align-items:center;margin:0;padding:3px;border-radius:20px;gap:1px}
-#chatKinds:before{display:none}
-#glass #chatKinds button{height:31px;gap:4px;border-radius:18px;padding:0 9px;font-size:13px;transition:color .18s,background .18s}
-#glass #chatKinds button[aria-pressed=true]{background:linear-gradient(118deg,#9ffbf435,#d2baff26);box-shadow:inset 0 1px #ffffff36,inset 0 0 0 1px #ffffff1a;color:#fcffff}
-#glass #chatKinds svg{width:15px;height:15px}
-#glass #chatKinds button:first-child{min-width:45px}
-#glass #chatKinds button:hover{background-color:#ffffff0d}
+#glass #chatKinds{height:40px;padding:0 15px 0 13px;gap:6px;border-radius:22px;color:#fcffff;font-size:15px;font-weight:560;white-space:nowrap;background:linear-gradient(118deg,#9ffbf42e,#d2baff21);box-shadow:inset 0 1px #ffffff36,inset 0 0 0 1px #eef8ff21;transition:background-color .18s}
+#glass #chatKinds:is(:hover,[aria-expanded=true]){background-color:#e2faff15}
+#chatKinds::after{content:'';width:6px;height:6px;border:solid #dcf4ff;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);margin-inline-start:4px}
+#chatKinds[aria-expanded=true]::after{transform:translateY(1px) rotate(225deg)}
+#glass :is(#chatKinds,#menu.kindOptions) span{display:flex}
+#glass :is(#chatKinds,#menu.kindOptions) svg{height:20px;width:20px;color:var(--ice)}
+#glass :is(#chatKinds,#menu.kindOptions) svg.agents{color:#e5d3ff}
+#stage #glass #menu.kindOptions{top:calc(var(--content-top,44px) + 51px);inset-inline-end:48px;width:157px;transform-origin:24% top}
+#stage[dir=ltr] #glass #menu.kindOptions{transform-origin:76% top}
+#stage #glass:has(#inboxMore[hidden]) #menu.kindOptions{inset-inline-end:12px}
+#glass #menu.kindOptions button{padding:0 13px;height:48px;gap:7px;font-weight:540}
+#glass #menu.kindOptions [aria-checked=true]{background:linear-gradient(118deg,#9ffbf425,#d2baff20);color:white}
+#menu.kindOptions [aria-checked=true]::after{content:'';width:6px;height:12px;border:solid var(--ice);border-width:0 2px 2px 0;margin-inline-start:auto;transform:translateY(-2px) rotate(45deg)}
+@media(prefers-reduced-motion:no-preference){#chatKinds::after{transition:transform .2s var(--ease)}#menu.kindOptions{animation:showChatKinds .18s var(--ease)}}
+@keyframes showChatKinds{from{opacity:0;transform:translateY(-5px) scale(.94)}}
 /* Threads use the entire glass. The line and its touch target share one offset. */
 #glass.thread[data-page=chat] .glass-content{height:903.285px}
 #glass.thread[data-page=chat] #appDock,#glass.thread[data-page=chat] .refracted:after{display:none}
@@ -2402,6 +2414,13 @@ html:has(#library[open]){overflow:hidden}
 #glass .waVisual .waSender{display:block;margin-block:2px 5px}
 #glass .waPreview{position:relative;display:grid;place-items:center;overflow:hidden;width:254px;max-width:100%;padding:0;border:0;border-radius:16px;background:linear-gradient(145deg,#3a6078,#343752 66%,#45395b);color:white}
 #glass .waSticker{width:152px;background:transparent}
+/* Keep the sender, receipt, tap target and spacing. Only the artwork floats. */
+#glass .waVisual:has(>.waSticker){background:none;box-shadow:none;color:var(--pane)}
+#glass .waSticker~.stamp,#glass .waSticker~.stamp .waReceipt{color:#d6dff2}
+#glass .waSticker~.stamp .waReceipt[data-status="0"]{color:#ffadad}
+#glass .waSticker~.stamp .waReceipt:is([data-status="4"],[data-status="5"]){color:#6fcaff}
+#glass .waSticker~.stamp .feedMark[data-source=whatsapp]{color:#89efc6}
+#glass .waSticker~.stamp .feedMark[data-source=genie]{color:#cdb4ff}
 #glass .waThumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #glass .waSticker .waThumb{object-fit:contain}
 #glass .waPlay,#glass .waPhoto{position:relative;display:grid;place-items:center;width:47px;height:47px;border-radius:50%;color:#fff;background:#0a122e8c;box-shadow:inset 0 0 0 1px #ffffff57,0 3px 14px #11173330;backdrop-filter:blur(10px)}
@@ -3648,14 +3667,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
    <div class="glass-content">
     <section id="inbox" class="sheet" aria-label="תיבת ההודעות">
      <div class="titlebar">
-      <button data-i="next" id="exitChat" class="icon" aria-label="חזרה למסך הבית"></button>
-      <h2 id="boxTitle">הודעות</h2>
+      <button data-i="next" id="exitChat" class="icon" aria-label="חזרה לשיחות" hidden></button>
+      <h2 id="boxTitle" tabindex="-1">ג׳יני</h2>
       <button id="dailyKey" hidden data-i="agents" class="icon mini" aria-label="פעולות מהירות עם ג׳יני"></button>
-      <div id="chatKinds" role="group" aria-label="שיחות עם">
-       <button data-kind="both" aria-controls="contacts" title="אנשים וסוכנים">יחד</button>
-       <button data-kind="people" aria-controls="contacts"><span data-i="people"></span>אנשים</button>
-       <button data-kind="agents" aria-controls="contacts"><span data-i="agents"></span>סוכנים</button>
-      </div>
+      <button id="chatKinds" aria-haspopup="menu" aria-controls="menu" aria-expanded="false" aria-label="שיחות עם אנשים וסוכנים"></button>
       <button data-i="more" class="icon" id="inboxMore" aria-label="אפשרויות" aria-expanded="false"></button>
      </div>
      <button data-i="write" class="icon pearl" id="compose" aria-label="שיחה חדשה"></button>
@@ -5184,21 +5199,72 @@ function dayLabel(at,today='היום'){
 }
 let active=null,filter='all',mode='inbox',quote=null,previewURL=null,noticeTimer=null,coverTimer=null;
 const menu=by('menu'),veil=by('veil');
-const chatKinds=by('chatKinds'),kindButtons=[...chatKinds.querySelectorAll('button')];
+const chatKinds=by('chatKinds'),kindKeys=['both','people','agents'];
 const kindFor=t=>t.agent?'agents':'people';
-let chatKind='both',kindViews={};
-try{const previous=sessionStorage.getItem('genie.inbox');if(kindButtons.some(b=>b.dataset.kind===previous))chatKind=previous}catch{}
+const savedKind=localRead('genie.inbox',null);
+let preferredKind=kindKeys.includes(savedKind)?savedKind:null;
+let chatKind=preferredKind||'both',kindViews={};
 const inAudience=t=>chatKind==='both'||kindFor(t)===chatKind;
 const chatRows=by('chatRows');
-function selectChatKind(kind){
- if(!kindButtons.some(b=>b.dataset.kind===kind)||chatKind===kind)return;
+// Only a deliberate choice replaces the saved view. Restoring a source or
+// jumping to a conversation may suggest a default for a first-time user.
+function defaultChatKind(kind){
+ if(!preferredKind)selectChatKind(kind)
+}
+function selectChatKind(kind,remember=false){
+ if(!kindKeys.includes(kind))return;
+ if(remember){
+  preferredKind=kind;
+  try{localStorage.setItem('genie.inbox',JSON.stringify(kind))}catch{}
+ }
+ if(chatKind===kind)return;
  kindViews[chatKind]={filter,query:search.value,top:box.scrollTop};
  chatKind=kind;
- try{sessionStorage.setItem('genie.inbox',kind)}catch{}
- const view=kindViews[kind];
- setMode(mode,view)
+ setMode(mode,kindViews[kind])
 }
-for(const button of kindButtons)button.onclick=()=>selectChatKind(button.dataset.kind);
+const kindButtons=kindKeys.map(kind=>{
+ const button=btn(null,'',()=>{hideMenu();selectChatKind(kind,true)});
+ button.dataset.kind=kind;button.tabIndex=-1;
+ button.setAttribute('role','menuitemradio');button.setAttribute('aria-controls','contacts');
+ return button
+});
+function syncKindTitle(button){
+ const count=button.unread;
+ button.title=button.getAttribute('aria-label')+(count?' · '+count+(stage.dir==='ltr'?' unread':' לא נקראו'):'');
+ if(button.dataset.kind===chatKind)chatKinds.title=button.title
+}
+function renderChatKind(){
+ const en=stage.dir==='ltr';
+ const labels=en?{both:'People and agents',people:'People',agents:'Agents'}:{both:'אנשים וסוכנים',people:'אנשים',agents:'סוכנים'};
+ const group=en?'Chats with':'שיחות עם';
+ if(menu.classList.contains('kindOptions'))menu.setAttribute('aria-label',group);
+ for(const button of [...kindButtons,chatKinds]){
+  const trigger=button===chatKinds,kind=trigger?chatKind:button.dataset.kind;
+  if(trigger)button.dataset.kind=kind;
+  else button.setAttribute('aria-checked',kind===chatKind);
+  button.setAttribute('aria-label',(trigger?group+' ':'')+labels[kind]);
+  if(!trigger)syncKindTitle(button);
+  button.replaceChildren(...(kind==='both'?[iconEl('people'),iconEl('agents')]:[iconEl(kind),labels[kind]]))
+ }
+}
+chatKinds.onclick=()=>{
+ if(!menu.hidden)return hideMenu();
+ menu.replaceChildren(...kindButtons);
+ menu.classList.add('kindOptions');menu.setAttribute('role','menu');
+ menu.setAttribute('aria-label',stage.dir==='ltr'?'Chats with':'שיחות עם');
+ chatKinds.setAttribute('aria-expanded',true);menu.hidden=veil.hidden=false;
+ kindButtons[kindKeys.indexOf(chatKind)].focus({preventScroll:true})
+};
+chatKinds.onkeydown=e=>{
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();chatKinds.click()}
+};
+menu.addEventListener('keydown',e=>{
+ if(!menu.classList.contains('kindOptions'))return;
+ if(e.key==='Tab')return hideMenu();
+ const index=kindButtons.indexOf(e.target),n=kindButtons.length;
+ const next={ArrowDown:(index+1)%n,ArrowUp:(index+n-1)%n,Home:0,End:n-1}[e.key];
+ if(Number.isInteger(next)){e.preventDefault();kindButtons[next].focus()}
+});
 function notice(text){
  const el=by('notice');clearTimeout(noticeTimer);el.textContent=text;el.hidden=false;noticeTimer=setTimeout(()=>el.hidden=true,1850)
 }
@@ -5206,9 +5272,8 @@ function makeList(){
  const wa=window.waChat,feeds=window.chatFeeds,peers=window.agentPeer?.contacts()||[];
  const source=[...(feeds?.rows(wa)|| (wa?.live?wa.rows:[])),...chats.filter(t=>t.agent||!wa?.live&&!feeds?.standalone),...peers];
  for(const button of kindButtons){
-  const unread=source.reduce((n,t)=>n+((button.dataset.kind==='both'||kindFor(t)===button.dataset.kind)&&!t.archived?t.unread:0),0);
-  button.title=(button.dataset.kind==='both'?'אנשים וסוכנים':button.textContent)+(unread?' · '+unread+' לא נקראו':'');
-  button.setAttribute('aria-pressed',button.dataset.kind===chatKind)
+  button.unread=source.reduce((n,t)=>n+((button.dataset.kind==='both'||kindFor(t)===button.dataset.kind)&&!t.archived?t.unread:0),0);
+  syncKindTitle(button)
  }
  const normalized=t=>(t??'').trim().toLocaleLowerCase().replace(/[׳’']/g,'');
  const query=normalized(search.value);
@@ -5286,18 +5351,42 @@ function makeList(){
   add.append(iconEl('agents','face'),copy,iconEl('next','gcForward'));chatRows.querySelector('.empty')?.remove();chatRows.prepend(add)
  }
 }
+function syncInboxSearch(){
+ const label=(he,en)=>stage.dir==='ltr'?en:he;
+ if(mode==='new'){
+  search.placeholder=chatKind==='agents'?label('חיפוש לפי שם הסוכן או תחום','Search by agent name or specialty'):
+   window.chatFeeds?.standalone?label('שם איש קשר או מספר','Contact name or number'):
+   window.waChat?.live?label('שם או מספר עם קידומת מדינה','Name or number with country code'):
+   label('שם איש קשר או שם חדש','Contact name or new name')
+ }else{
+  search.placeholder=label(chatKind==='agents'?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים','Search')
+ }
+ search.setAttribute('aria-label',search.placeholder)
+}
+function syncInboxTitle(){
+ const main=mode==='inbox',english=stage.dir==='ltr';
+ by('boxTitle').textContent=main?(english?'Genie':'ג׳יני'):mode==='new'?'שיחה חדשה':'ארכיון';
+ by('exitChat').hidden=main;
+ by('exitChat').setAttribute('aria-label',english?'Back to chats':'חזרה לשיחות')
+}
+function focusInbox(){
+ by(mode==='inbox'?'boxTitle':'exitChat').focus({preventScroll:true})
+}
+// Direction can be restored after startup or changed in Settings. Leave the
+// current search, selection, scroll position and keyboard alone when it changes.
+new MutationObserver(()=>{
+ syncInboxTitle();syncInboxSearch();renderChatKind()
+}).observe(stage,{attributes:true,attributeFilter:['dir']});
 function setMode(next,view){
  window.chatSelection?.resetSwipe();
  if(mode!==next)kindViews={};
  hideMenu();mode=next;filter=view?.filter||'all';search.value=view?.query||'';
  const agents=chatKind==='agents';
- chatKinds.dataset.kind=chatKind;
+ renderChatKind();
  by('inbox').querySelector('[data-filter=groups]').hidden=agents;
- by('boxTitle').textContent=mode==='new'?'שיחה חדשה':mode==='archive'?'ארכיון':'הודעות';
- by('exitChat').setAttribute('aria-label',mode==='inbox'?'חזרה למסך הבית':'חזרה לשיחות');
+ syncInboxTitle();
  by('compose').hidden=by('inboxMore').hidden=by('inbox').querySelector('.filters').hidden=mode!=='inbox';
- search.placeholder=mode==='new'?(agents?'חיפוש לפי שם הסוכן או תחום':window.chatFeeds?.standalone?'שם איש קשר או מספר':window.waChat?.live?'שם או מספר עם קידומת מדינה':'שם איש קשר או שם חדש'):(agents?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים');search.maxLength=mode==='new'?48:140;
- search.setAttribute('aria-label',search.placeholder);
+ syncInboxSearch();search.maxLength=mode==='new'?48:140;
  for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b.dataset.filter===filter);
  makeList();box.scrollTop=view?.top||0;
  if(mode==='new')search.focus({preventScroll:true})
@@ -5310,6 +5399,10 @@ for(const f of document.querySelectorAll('[data-filter]'))f.onclick=()=>{
  makeList();box.scrollTop=0
 };
 function hideMenu(){
+ if(menu.classList.contains('kindOptions')){
+  menu.classList.remove('kindOptions');menu.removeAttribute('role');menu.removeAttribute('aria-label');menu.replaceChildren();
+  chatKinds.setAttribute('aria-expanded',false);chatKinds.focus({preventScroll:true})
+ }
  menu.hidden=veil.hidden=true;by('inboxMore').setAttribute('aria-expanded',false);by('roomMore').setAttribute('aria-expanded',false);
 }
 function popMenu(trigger,actions){
@@ -5568,7 +5661,7 @@ function openRoom(t,match=null,loaded=false){
  if(t.peer)return window.agentPeer.open(t);
  if(t.wa&&!loaded)return window.waChat.open(t);
  if(active&&active!==t)leaveRoom();
- if(!inAudience(t))selectChatKind(kindFor(t));
+ if(!inAudience(t))defaultChatKind(kindFor(t));
  clearTimeout(retireHistory);hideMenu();active=t;if(!t.feed&&!t.wa)t.unread=0;
  who.replaceChildren(avatar(t));const name=node('div');
  const subtitle=t.feed?t.feedLabels:t.wa?t.group||'WhatsApp':t.agent?agentProfiles[t.id].role+' · הדגמה':t.group||(t.online?t.id==='daniel'?'מחובר כעת':'מחוברת כעת':'הודעה פרטית');
@@ -5609,7 +5702,7 @@ function leaveRoom(){
  active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
  by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
  const y=box.scrollTop;makeList();box.scrollTop=y;if(!linkedRoom)saveChat();
- if(!glass.inert)by('exitChat').focus({preventScroll:true})
+ if(!glass.inert)focusInbox()
 }
 // The textarea owns wrapping. The thread's ResizeObserver already preserves
 // a pinned bottom edge when the composer changes height.
@@ -8858,6 +8951,22 @@ const quickReactions=(()=>{
 
 // The four destinations share the phone's glass, voice strip and home gesture.
 const dockKeys=[...by('appDock').querySelectorAll('[data-dock]')], page=by('dockPage');
+// A shorter visual viewport while editing a dock page is the mobile web
+// keyboard. Account for viewport panning, and ignore ordinary zoom/resize.
+function syncDockKeyboard(){
+ if(stage.deviceLayout)return;
+ const v=window.visualViewport;
+ const typing=innerWidth<=820&&v&&innerHeight-v.height*v.scale>50&&
+  stage.classList.contains('in-chat')&&!glass.matches('.thread[data-page=chat]')&&
+  document.activeElement?.matches('#glass :is(input,textarea)');
+ if(typing){
+  const r=stage.getBoundingClientRect();
+  stage.style.setProperty('--dock-edge',Math.max(0,Math.min(r.height,v.offsetTop+v.height-r.top))+'px')
+ }else if(stage.hasAttribute('data-dock-ime'))stage.style.removeProperty('--dock-edge');
+ stage.toggleAttribute('data-dock-ime',!!typing)
+}
+glass.addEventListener('focusin',syncDockKeyboard);
+glass.addEventListener('focusout',syncDockKeyboard);
 const pageTitles={chat:'צ׳אט',projects:'פרויקטים',wishes:'משאלות',calls:'שיחות'};
 const opalColors=['#92f3e7','#cdb8ff','#ffccac','#91cfff'];
 Object.assign(lineArt,{
@@ -9416,6 +9525,7 @@ function showRecordings(){}
 // Measure in the phone's own coordinate space. The visual viewport may pan as well as shrink.
 const composer=by('composeArea'),chatInfo=by('chatInfo');
 function syncThread(){
+ if(!stage.deviceLayout)syncDockKeyboard();
  if(stage.imeSliding||!active||!glass.classList.contains('thread')||tab!=='chat')return;
  const v=window.visualViewport,rect=stage.getBoundingClientRect();
  const device=stage.deviceLayout;
@@ -10104,7 +10214,7 @@ function openMessages(){
  focusPhone();
  stage.classList.add('in-chat');
  syncPhone(true);switchDock('chat',true);
- by('exitChat').focus({preventScroll:true})
+ focusInbox()
 }
 function closeMessages(){
  window.chatSelection?.close();
@@ -12756,7 +12866,7 @@ async function runQuick(input){
  if(['messages','agents','projects','wishes','calls','apps','library','packing'].includes(k)){
   openMessages();
   if(k==='messages'||k==='agents'){
-   switchDock('chat',true);setMode('inbox');selectChatKind(k==='agents'?'agents':'both')
+   switchDock('chat',true);setMode('inbox');if(k==='agents')selectChatKind('agents',true)
   }else if(['apps','library','packing'].includes(k)){
    switchDock('wishes');changeWishTab(k==='packing'?'apps':k);if(k==='packing')openAsset(creations.find(a=>a.id==='pack'))
   }else switchDock(k,true);
@@ -15900,7 +16010,7 @@ window.chatFeeds=(()=>{
  }
  async function sources(){
   if(!started&&ids.some(driver)){
-   window.chatFeeds.start();selectChatKind('people');setMode('inbox')
+   window.chatFeeds.start();defaultChatKind('people');setMode('inbox')
   }
   const body=panel(l('מקורות הודעות','Message sources'));
   const wa=window.waChat;
@@ -16745,7 +16855,7 @@ window.agentPeer=(()=>{
  function changed(p,event){
   if(p&&p.scope!=='agent'){
    if(event==='paired'&&view==='pair'&&scope===p.scope){
-    close();setMode('inbox');selectChatKind('both');
+    close();setMode('inbox');defaultChatKind('both');
     notice(t('החיבור הושלם','Connected')+' · '+source(p.scope))
    }
    if(event==='refresh')refresh(p);
@@ -16754,7 +16864,7 @@ window.agentPeer=(()=>{
    return
   }
   if(event==='paired'&&view==='pair'&&scope==='agent'){
-   epoch++;line='';setMode('inbox');if(chatKind==='people')selectChatKind('both');open(p);return
+   epoch++;line='';setMode('inbox');if(chatKind==='people')defaultChatKind('both');open(p);return
   }
   if(person&&person===p){
    if(view==='chat'){header();if(event!=='profile'&&event!=='presence')timeline(event==='sending')}
@@ -17590,7 +17700,7 @@ window.waChat=(()=>{
  function demo(){
   if(linked)return;
   event('wa_demo');window.chatFeeds?.reset();
-  ++attempt;sessionStorage.setItem('genie.wa.preview','1');dismiss();openMessages();selectChatKind('both');setMode('inbox');schedule(0)
+  ++attempt;sessionStorage.setItem('genie.wa.preview','1');dismiss();openMessages();defaultChatKind('both');setMode('inbox');schedule(0)
  }
  function start(){
   enabled=true;
@@ -18401,7 +18511,7 @@ window.genieFriends=(()=>{
      if(id!==attempt||!live)return;
      if(restored&&before===mutation)version=state.rev;
      sessionStorage.removeItem('genie.wa.preview');
-     dismiss();openMessages();window.chatFeeds?.start();selectChatKind('people');setMode('inbox');
+     dismiss();openMessages();window.chatFeeds?.start();defaultChatKind('people');setMode('inbox');
      for(const seed of lanes.avatar.cache.values())delete seed.ready;
      if(!restored)notice(stage.dir==='ltr'?'Retrying local chat history…':'מנסים שוב לטעון את השיחות…')
     }
@@ -18442,7 +18552,7 @@ window.genieFriends=(()=>{
    }else if(screen==='loading'){
     if(sessionStorage.getItem('genie.wa.preview'))demo();
     else if(localRead('genie.chat.hasPeers','')||window.genieProviders?.telegram?.paired?.()||await window.agentPeer?.hasSaved()||await window.geniePhoneGmail?.hasSaved()){
-     dismiss();openMessages();window.chatFeeds.start();selectChatKind('both');setMode('inbox')
+     dismiss();openMessages();window.chatFeeds.start();defaultChatKind('both');setMode('inbox')
     }else intro()
    }
   }finally{

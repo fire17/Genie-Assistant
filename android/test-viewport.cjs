@@ -6,6 +6,56 @@ const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 
+// A mobile browser pans and shortens only its visual viewport. Exercise
+// the published simulation without Android's host or any network access.
+async function webDock(browser){
+ const html=fs.readFileSync(path.join(root,'docs/index.html'),'utf8');
+ const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ const errors=[];
+ p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(4500);
+ await p.route('**/*',r=>{
+  if(r.request().resourceType()==='document')return r.fulfill({contentType:'text/html',body:html});
+  errors.push('unexpected network request');return r.abort()
+ });
+ const resize=(height,offsetTop=0,scale=1)=>p.evaluate(([height,offsetTop,scale])=>{
+  for(const [key,value] of Object.entries({height,offsetTop,scale}))
+   Object.defineProperty(visualViewport,key,{value,configurable:true});
+  visualViewport.dispatchEvent(new Event('resize'))
+ },[height,offsetTop,scale]);
+ try{
+  await p.goto('https://example.invalid/?phone&messages');
+  const dock=p.locator('#appDock');
+  await dock.waitFor();
+  for(const dir of ['rtl','ltr']){
+   await p.evaluate(d=>document.getElementById('stage').dir=d,dir);
+   await p.focus('#searchBox');
+   const stage=await p.locator('#stage').boundingBox();
+   await resize(422,0,2);
+   assert(await dock.isVisible(),'Zoom alone hid the dock');
+   for(const list of ['#contacts','#dockPage .pageList']){
+    if(list!=='#contacts'){
+     await p.click('[data-dock=projects]');
+     await p.focus('#dockPage .newEntry input')
+    }
+    const before=await p.locator(list).boundingBox();
+    await resize(520,12);
+    assert(await dock.isHidden());
+    assert.deepEqual(await p.locator('#stage').boundingBox(),stage);
+    const rows=await p.locator(list).boundingBox(),line=await p.locator('#stripe').boundingBox();
+    const canvas=await p.locator('#voiceStrip').boundingBox();
+    for(const y of [rows.y+rows.height,line.y+line.height/2,canvas.y+canvas.height*.50612])
+     assert(Math.abs(y-532)<1,dir+' keyboard edge '+y);
+    await resize(844);
+    assert(await dock.isVisible());
+    assert.deepEqual(await p.locator(list).boundingBox(),before)
+   }
+   await p.click('[data-dock=chat]')
+  }
+  assert.deepEqual(errors,[]);
+  console.log('Mobile web keyboard, viewport pan, zoom, and restoration passed in both directions')
+ }finally{await p.close()}
+}
+
 async function setupReturn(browser,html){
  const p=await browser.newPage({viewport:{width:360,height:765},isMobile:true,hasTouch:true});
  const errors=[];
@@ -135,11 +185,30 @@ async function check(browser,html,width,height,keyboard,native=false){
  const close=(a,b)=>assert(Math.abs(a-b)<1.5,a+' ≠ '+b);
  await setKeyboard(0);
  await event('J','{"type":"open_messages"}');
- await p.focus('#searchBox');
- await setKeyboard(keyboard);
- const tabs=await box('#appDock .dockTabs');
- assert(tabs.y+tabs.height<=height-keyboard);
- await setKeyboard(0);
+ async function checkDock(field,list){
+  const tabs=await box('#appDock .dockTabs'),initial=await box(list);
+  await p.focus(field);
+  for(const inset of [keyboard/2,keyboard,keyboard/3]){
+   await setKeyboard(inset);
+   assert(await p.locator('#appDock').isHidden());
+   const edge=height-inset,rows=await box(list),canvas=await box('#voiceStrip'),line=await box('#stripe');
+   close(rows.y,initial.y);close(rows.y+rows.height,edge);
+   close(canvas.y+canvas.height*.50612,edge);close(line.y+line.height/2,edge);
+   if(list==='#contacts'){
+    const compose=await box('#compose');
+    assert(compose.y+compose.height<=line.y,'Magic Line must not steal New chat taps')
+   }
+  }
+  // Android Back can dismiss the IME without blurring the search field.
+  await setKeyboard(0);
+  assert(await p.locator(field).evaluate(el=>document.activeElement===el));
+  assert.deepEqual(await box('#appDock .dockTabs'),tabs);
+  assert.deepEqual(await box(list),initial)
+ }
+ await checkDock('#searchBox','#contacts');
+ await p.click('[data-dock=projects]');
+ await checkDock('#dockPage .newEntry input','#dockPage .pageList');
+ await p.click('[data-dock=chat]');
  await p.locator('#contacts .contact').first().click();
  await p.waitForTimeout(400);
  const face=await box('#who .face'),record=await box('#record'),history=await box('#history');
@@ -332,6 +401,15 @@ async function standaloneChat(browser,html){
   await page.waitForFunction(()=>window.readyFrames===1);
   assert(await page.locator('#deviceUI').isHidden());
   assert(!await page.evaluate(()=>window.pin));
+  // Older WebViews already shrink to the keyboard before reporting insets.
+  await page.focus('#searchBox');
+  await page.setViewportSize({width:390,height:580});
+  await page.evaluate(()=>deviceInsets(390,900,32,48,320));
+  assert(await page.locator('#appDock').isHidden());
+  assert(Math.abs(await page.locator('#contacts').evaluate(el=>el.getBoundingClientRect().bottom)-580)<1);
+  await page.setViewportSize({width:390,height:900});
+  await page.evaluate(()=>deviceInsets(390,900,32,24,0));
+  assert(await page.locator('#appDock').isVisible());
   await page.locator('#inboxMore').click();
   assert.equal(await page.getByText('הוספת Genie Chat למסך הבית',{exact:true}).count(),0);
   await page.getByText('הגדרות ג׳יני',{exact:true}).filter({visible:true}).first().click();
@@ -365,6 +443,17 @@ async function standaloneChat(browser,html){
   await page.evaluate(()=>{deviceEvent('chatCover','1');deviceEvent('home');deviceEvent('chatCover','0')});
   assert.equal(await page.locator('#draft').inputValue(),'Local draft');
   assert(await page.locator('#room').isVisible());
+  // A route can open another page over an existing thread. Keep that
+  // conversation mounted while the project editor owns the keyboard.
+  await page.locator('[data-dock=projects]').evaluate(button=>button.click());
+  await page.focus('#dockPage .newEntry input');
+  await page.evaluate(()=>deviceInsets(390,900,32,24,315));
+  assert(await page.locator('#appDock').isHidden());
+  assert(Math.abs(await page.locator('#dockPage .pageList').evaluate(el=>el.getBoundingClientRect().bottom)-585)<1);
+  await page.evaluate(()=>deviceInsets(390,900,32,24,0));
+  await page.click('[data-dock=chat]');
+  assert(await page.locator('#appDock').isHidden());
+  assert.equal(await page.locator('#draft').inputValue(),'Local draft');
   await page.evaluate(()=>deviceBack());
   await page.locator('#inbox .contact').first().waitFor();
   // The navigation inset was subtracted twice on the sources page,
@@ -491,6 +580,7 @@ async function cards(browser,html){
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
   const html=fs.readFileSync(file,'utf8');
   browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--mute-audio']});
+  await webDock(browser);
   await setupReturn(browser,html);
   await standaloneChat(browser,html);
   await cards(browser,html);

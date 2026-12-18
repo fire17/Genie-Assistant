@@ -142,6 +142,33 @@ async function check(browser,html,width,height,dir){
    assert.equal(data.native[2],data.native[3]);assert.equal(data.native[4],'1')
   }
   await stableHint('search','#searchBox');
+  // UI direction controls the hint and icon padding. The query keeps its
+  // own direction, including during a live direction change and after clear.
+  const checkSearch=async(direction,value,textDir)=>{
+   await p.waitForFunction(([d,q])=>{
+    const f=ui('search')?.edit[0];
+    return f?.value===q&&f.uiRtl===(d==='rtl')
+   },[direction,value]);
+   const f=await p.evaluate(()=>ui('search').edit[0]);
+   assert.equal(f.rtl,textDir==='rtl');
+   assert.equal(f.name,f.hint);
+   if(direction==='ltr')assert.equal(f.hint,'Search');
+   else assert.match(f.hint,/^חיפוש/);
+   assert.deepEqual([f.pad[0],f.pad[2]],direction==='rtl'?[13,41]:[41,13])
+  };
+  const other=dir==='rtl'?'ltr':'rtl';
+  await checkSearch(dir,'',dir);
+  await p.evaluate(()=>panelClient.input(ui('search').edit[0].id,'Hello שלום',1,2,4));
+  await checkSearch(dir,'Hello שלום','ltr');
+  await p.evaluate(d=>document.querySelector('#stage').dir=d,other);
+  await checkSearch(other,'Hello שלום','ltr');
+  assert.deepEqual(await p.evaluate(()=>[ui('search').edit[0].start,ui('search').edit[0].end]),[2,4]);
+  await p.evaluate(()=>panelClient.input(ui('search').edit[0].id,'שלום Hello',2,2,2));
+  await checkSearch(other,'שלום Hello','rtl');
+  await p.evaluate(()=>panelClient.input(ui('search').edit[0].id,'',3,0,0));
+  await checkSearch(other,'',other);
+  await p.evaluate(d=>document.querySelector('#stage').dir=d,dir);
+  await checkSearch(dir,'',dir);
   assert(await p.evaluate(()=>ui('contacts').paint.some(t=>t.k==='image')));
   assert(await p.evaluate(()=>{
    const field=ui('search').edit[0],bar=document.querySelector('#searchBox').parentElement;
@@ -151,13 +178,27 @@ async function check(browser,html,width,height,dir){
     key.dataset.platformPaint==='controls'&&getComputedStyle(key).opacity==='1'&&
     ui('dock').taps.length===4&&Math.abs(bar.getBoundingClientRect().height*390/innerWidth-field.b[3])<1
   }),'Search must use the full bar and chrome labels must never switch painters');
+  // Native edits keep focus outside the DOM. Insets alone must remove
+  // dock hit targets and expand the painted list to the moving edge.
+  const searchId=await p.evaluate(()=>ui('search').edit[0].id);
+  for(const inset of [150,305,75,0]){
+   await p.evaluate(([w,h,k])=>deviceInsets(w,h,32,24,k),[width,height,inset]);
+   await p.waitForFunction(k=>{
+    const b=ui('contacts')?.b;
+    return b&&(!k?ui('dock')?.taps.length===4:
+     !ui('dock')&&Math.abs((b[1]+b[3])*innerWidth/390-(innerHeight-k))<1)
+   },inset);
+   await match('contacts','#contacts');await match('compose','#compose');
+   assert.equal(await p.evaluate(()=>ui('search').edit[0].id),searchId)
+  }
   await tap('compose');await p.waitForFunction(()=>!ui('compose')&&document.getElementById('compose').hidden);
   await stableHint('search','#searchBox');
-  await tap('header','חזרה לשיחות');await match('compose','#compose');
+  if(dir==='ltr')assert.match(await p.locator('#searchBox').getAttribute('placeholder'),/^[A-Z]/);
+  await tap('header',dir==='ltr'?'Back to chats':'חזרה לשיחות');await match('compose','#compose');
   await p.evaluate(()=>{
-   const key=ui('search').edit[0].id;panelClient.input(key,'מאיה',1,4,4,false)
+   const key=ui('search').edit[0].id;panelClient.input(key,'מאיה',4,4,4,false)
   });
-  await p.waitForFunction(()=>ui('search')?.edit[0]?.v===1&&ui('contacts')?.taps.some(t=>t.label.includes('מאיה'))&&document.querySelectorAll('.contact').length===1);
+  await p.waitForFunction(()=>ui('search')?.edit[0]?.v===4&&ui('contacts')?.taps.some(t=>t.label.includes('מאיה'))&&document.querySelectorAll('.contact').length===1);
   await tap('contacts','מאיה');await match('history','#history');await match('draft','#draft');
   await stableHint('draft','#draft');
   const seen=await p.evaluate(async()=>{

@@ -12,14 +12,10 @@
    <div class="glass-content">
     <section id="inbox" class="sheet" aria-label="תיבת ההודעות">
      <div class="titlebar">
-      <button data-i="next" id="exitChat" class="icon" aria-label="חזרה למסך הבית"></button>
-      <h2 id="boxTitle">הודעות</h2>
+      <button data-i="next" id="exitChat" class="icon" aria-label="חזרה לשיחות" hidden></button>
+      <h2 id="boxTitle" tabindex="-1">ג׳יני</h2>
       <button id="dailyKey" hidden data-i="agents" class="icon mini" aria-label="פעולות מהירות עם ג׳יני"></button>
-      <div id="chatKinds" role="group" aria-label="שיחות עם">
-       <button data-kind="both" aria-controls="contacts" title="אנשים וסוכנים">יחד</button>
-       <button data-kind="people" aria-controls="contacts"><span data-i="people"></span>אנשים</button>
-       <button data-kind="agents" aria-controls="contacts"><span data-i="agents"></span>סוכנים</button>
-      </div>
+      <button id="chatKinds" aria-haspopup="menu" aria-controls="menu" aria-expanded="false" aria-label="שיחות עם אנשים וסוכנים"></button>
       <button data-i="more" class="icon" id="inboxMore" aria-label="אפשרויות" aria-expanded="false"></button>
      </div>
      <button data-i="write" class="icon pearl" id="compose" aria-label="שיחה חדשה"></button>

@@ -49,6 +49,27 @@ async function check(browser,html,dir){
   },dir);
   const wait=kind=>p.waitForFunction(k=>!!layer(k),kind);
   await wait('contacts');
+  const nav=await p.evaluate(()=>{
+   const root=()=>[document.getElementById('boxTitle').textContent,document.getElementById('exitChat').getClientRects().length];
+   const arrow=svg=>[svg.querySelector('path').getAttribute('d'),getComputedStyle(svg).width,getComputedStyle(svg).scale];
+   const initial=root();
+   document.getElementById('compose').click();
+   const back=document.getElementById('exitChat'),reference=arrow(back.querySelector('svg'));
+   if(!back.getClientRects().length)throw Error('Missing Back in New Chat');
+   back.click();
+   const pages=['projects','wishes'].map(tab=>{
+    document.querySelector('[data-dock="'+tab+'"]').click();
+    const button=document.querySelector('#dockPage .titlebar button.next');
+    const icon=arrow(button.querySelector('svg'));button.click();
+    return [icon,document.getElementById('glass').dataset.page]
+   });
+   return {initial,reference,pages,returned:root()}
+  });
+  assert.deepEqual(nav.initial,[dir==='ltr'?'Genie':'ג׳יני',0]);
+  assert.deepEqual(nav.returned,nav.initial);
+  assert.equal(nav.reference[1],'27px');
+  for(const [icon,page] of nav.pages){assert.deepEqual(icon,nav.reference);assert.equal(page,'chat')}
+  await wait('contacts');
   await p.evaluate(()=>{
    document.getElementById('glass').dataset.wa='online';
    document.querySelector('#contacts .face').replaceChildren(inlineImage('image/jpeg'))
