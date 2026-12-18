@@ -367,8 +367,8 @@ Rank 1 · P0 · 6/110 done · 86% complete · 12/109 good or verified
   - Reproduced a secondary surface consuming a pending message before release. Blocked alternate owners. Synthetic tests cover late stream closure, healthy probes, stalled attempts and immediate retry. Physical resume remains to verify.
 - [ ] **R289 · P0 · #30 · 94% · Verified** — Release events immediately even when a host waits for command completion. Allow rapid follow-ups without two routes submitting the same event.
   - The one-event subscription exits on delivery. A bounded handoff waits for an explicit acknowledgement, then allows the host to rearm. Burst and timeout recovery covered in isolated tests. No model polling.
-- [ ] **R290 · P0 · #26 · 92% · Needs testing** — Receive replies, reactions and receipt upgrades when the Android chat view sleeps. Persist only for previously paired agents and merge without duplicates on return.
-  - App-private native inbox. Fixed Kotlin binding of mixed SQLite parameters. Real Iroh test endpoints switched from chat to background, acknowledged the reply, restored the foreground without replay and unlinked. The phone needs one chat open after update. Physical background verification remains.
+- [ ] **R290 · P0 · #26 · 95% · Needs testing** — Receive replies, reactions and receipt upgrades when the Android chat view sleeps. Persist only for previously paired agents and merge without duplicates on return.
+  - Build 114 passed Android emulator checks. A physical upgrade retained the pairing, registered the private native inbox and cleared the pending reply queue while chat was active. Real Iroh test endpoints handed off to the background, acknowledged a reply, returned without duplicate delivery and unlinked. Receiving during actual phone suspension still needs verification.
 
 ## Floating actions and phone utilities
 
