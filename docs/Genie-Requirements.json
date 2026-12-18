@@ -2848,10 +2848,10 @@
             {
               "id": "R319",
               "request": "Hide the dock during inbox search. Keep the whole Magic Line wave and touch area above the keyboard, with the usual list fade above it. Restore the dock after Back without moving the chat composer.",
-              "progress": 95,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "The wave needs 32 design units of clearance and 21 between list and line, superseding exact edge placement. Lab 50410204776 measured a 430 ms mismatch. Search now sends both dock changes before the next frame. Android applies touch-only changes immediately. Three viewport checks pass. Repeat the lab and physical checks."
+              "note": "Wave clearance supersedes exact edge placement. Android 14 lab 50410204776 caught 430 ms of stale dock targets. Build 144 lab 50411528206 saw no mismatched samples on open or Back, with 32 units of wave clearance and 21 to the list. Three viewport tests passed. Check animation smoothness on physical devices."
             },
             {
               "id": "R145",
