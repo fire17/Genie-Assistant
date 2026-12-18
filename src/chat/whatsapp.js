@@ -657,9 +657,9 @@ window.waChat=(()=>{
   }
   privacyPending=false
  }
- async function messages(t,kind){
+ async function messages(t,kind,loaded=null){
   const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
-  const result=await readWindow('thread',{jid:t.jid,before,flag:kind!=='older'});
+  const result=loaded||await readWindow('thread',{jid:t.jid,before,flag:kind!=='older'});
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
   if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
@@ -709,9 +709,47 @@ window.waChat=(()=>{
    if(kind==='older')stream.scrollTop=pos+stream.scrollHeight-old;
    else if(pinned)stream.scrollTop=stream.scrollHeight
   }
+  if(kind==='older')return batch.length
  }
  function older(t){
-  if(t.more&&!stream.querySelector('.waLoad'))stream.prepend(button('הודעות קודמות',()=>messages(t,'older'),'waLoad'))
+  if(!t.posts.length||stream.querySelector('.waLoad'))return;
+  const en=stage.dir==='ltr',oldest=t.posts[0].id;
+  if(t.more){
+   const load=button(en?'Earlier messages':'הודעות קודמות',async()=>{
+    load.disabled=true;await messages(t,'older');load.disabled=false
+   },'waLoad');
+   stream.prepend(load);return
+  }
+  const label=en?'Request older messages from phone':'בקשת הודעות קודמות מהטלפון';
+  const key=button(label,async e=>{
+   if(!e.isTrusted||!current()||key.disabled)return;
+   key.disabled=true;
+   const r=await ask('earlier',{jid:t.jid,id:oldest,name:t.name});
+   if(!current())return;
+   if(r.status==='changed'){await messages(t,'older');key.disabled=false;return}
+   if(!r.requested){
+    key.disabled=false;
+    if(r.status==='offline'||r.status==='retry')notice(en?'Phone unavailable. Try again later':'הטלפון לא זמין. כדאי לנסות שוב מאוחר יותר');
+    return
+   }
+   key.textContent=en?'Waiting for phone…':'בהמתנה לטלפון…';
+   // Only local reads while waiting. A slow reply remains accessible on the
+   // next local lookup. Never resubmit a peer request without a fresh tap.
+   for(const wait of [600,1200,2400,4000,6000,9000]){
+    await new Promise(done=>setTimeout(done,wait));
+    if(!current())return;
+    if(document.hidden)continue;
+    const page=await readWindow('thread',{jid:t.jid,before:oldest,flag:false});
+    if(!current())return;
+    if(page.messages?.length){await messages(t,'older',page);return}
+   }
+   if(current()){
+    key.textContent=label;key.disabled=false;
+    notice(en?'No older messages received yet':'עדיין לא התקבלו הודעות קודמות')
+   }
+  },'waLoad waEarlier');
+  const current=()=>live&&active===t&&key.isConnected&&t.posts[0]?.id===oldest;
+  stream.prepend(key)
  }
  function bind(t){
   catchUp.reset();

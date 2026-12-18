@@ -62,7 +62,7 @@ func exactForwardApproval(data []byte, r request) bool {
 func (s *session) reviewedSource(ctx context.Context, review *mediaReview, initial bool) (*forwardSource, error) {
 	var raw []byte
 	var kind, name string
-	err := s.db.QueryRowContext(ctx, "SELECT CASE WHEN kind='text' THEN m.body ELSE m.media END,kind,c.name FROM messages m JOIN conversations c ON c.jid=? WHERE m.jid=? AND m.id=? AND ((kind='text' AND media IS NULL AND length(cast(m.body AS blob)) BETWEEN 1 AND 65536) OR (kind IN ('photo','video','audio','file','sticker') AND length(media) BETWEEN 1 AND ?)) AND NOT EXISTS(SELECT 1 FROM post_flags f WHERE f.jid=m.jid AND f.id=m.id AND f.hidden=1)", review.to.String(), review.from, review.id, maxEnvelope).Scan(&raw, &kind, &name)
+	err := s.db.QueryRowContext(ctx, "SELECT CASE WHEN kind='text' THEN m.body ELSE m.media END,kind,c.name FROM messages m JOIN conversations c ON c.jid=? WHERE m.jid=? AND m.id=? AND ((kind='text' AND length(cast(m.body AS blob)) BETWEEN 1 AND 65536) OR (kind IN ('photo','video','audio','file','sticker') AND length(media) BETWEEN 1 AND ?)) AND NOT EXISTS(SELECT 1 FROM post_flags f WHERE f.jid=m.jid AND f.id=m.id AND f.hidden=1)", review.to.String(), review.from, review.id, maxEnvelope).Scan(&raw, &kind, &name)
 	if err != nil || thumbnailRevision(raw) != review.revision {
 		return nil, invalid
 	}

@@ -55,7 +55,7 @@ final class WhatsApp {
     private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupInvite","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "earlier","saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupInvite","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::noteBytes,this::reply,()->visible&&!destroyed);
@@ -198,6 +198,21 @@ final class WhatsApp {
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
                         .setPositiveButton("Send",(d,w)->{
+                            prompting=false;
+                            if(!visible||destroyed){error(id);return;}
+                            try{r.put("phase","confirmed");run(id,r);}catch(Exception invalid){error(id);}
+                        }).show();
+                    return;
+                }
+                if("earlier".equals(op)){
+                    if(!visible||prompting||r.optString("id").isEmpty()){error(id);return;}
+                    String peer=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
+                    prompting=true;
+                    new AlertDialog.Builder(host).setTitle("Request older WhatsApp messages?")
+                        .setMessage(peer+"\n"+r.optString("name")+"\n\nAsk your primary phone for earlier messages in this chat. They will be saved on this device.")
+                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
+                        .setOnCancelListener(d->{prompting=false;error(id);})
+                        .setPositiveButton("Request",(d,w)->{
                             prompting=false;
                             if(!visible||destroyed){error(id);return;}
                             try{r.put("phase","confirmed");run(id,r);}catch(Exception invalid){error(id);}

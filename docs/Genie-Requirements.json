@@ -1028,6 +1028,14 @@
               "quality": "test",
               "priority": 2,
               "note": "Linked threads place a divider at the oldest loaded unread message. A floating counter tracks incoming messages while scrolling back and returns to the latest. Check device gesture behavior, long unread histories and accessibility."
+            },
+            {
+              "id": "R258",
+              "request": "Ask the primary phone for earlier conversation history at the oldest synced message.",
+              "progress": 84,
+              "quality": "test",
+              "priority": 1,
+              "note": "After confirmation request one page using the current oldest visible record. Wait with local reads only. Fixtures cover stale and cross-chat cursors, cancellation, offline, original sender and draft safety. Older messages depend on the primary phone."
             }
           ]
         }

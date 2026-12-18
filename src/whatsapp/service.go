@@ -697,6 +697,8 @@ func (e *Engine) action(r request) (object, error) {
 		return s.pollAction(ctx, r, s.client)
 	case "stickers", "favoriteSticker", "sendSticker", "sendMadeSticker":
 		return s.stickerAction(ctx, r, s.client)
+	case "earlier":
+		return s.earlier(ctx, r, s.client)
 	case "recover":
 		return s.recoverMessage(ctx, r)
 	case "archive", "pin", "chatmute", "star", "hide", "react", "revise", "revoke":
@@ -794,7 +796,7 @@ func (e *Engine) action(r request) (object, error) {
 // sanitized so library diagnostics can never publish IDs or message bodies.
 func (e *Engine) Request(data []byte) []byte {
 	var r request
-	if json.Unmarshal(data, &r) != nil || (r.Op == "groupInvite" && !exactInviteApproval(data, r)) || ((r.Op == "forwardMedia" || r.Op == "sendContact" || r.Op == "sendPlace") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
+	if json.Unmarshal(data, &r) != nil || (r.Op == "earlier" && !approvedEarlier(data, r)) || (r.Op == "groupInvite" && !exactInviteApproval(data, r)) || ((r.Op == "forwardMedia" || r.Op == "sendContact" || r.Op == "sendPlace") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
 		return []byte("{\"error\":\"request\"}")
 	}
 	out, err := e.action(r)

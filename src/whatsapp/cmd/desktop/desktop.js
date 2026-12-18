@@ -157,6 +157,10 @@
     if(!r.id||!r.before||!confirm('Send a WhatsApp sticker?\n'+target+'\n'+r.name))return reply({error:'cancelled'});
     r.phase='confirmed'
    }
+   if(r.op==='earlier'){
+    if(!r.id||!confirm('Request older WhatsApp messages from your phone and save them on this device?\n'+target+'\n'+r.name))return reply({error:'cancelled'});
+    r.phase='confirmed'
+   }
    if(r.op==='sendReadReceipt'){
     if(!r.id||!confirm('Send a WhatsApp read receipt for this message only? Your account privacy settings still apply.\n'+target+'\n'+r.name))return reply({error:'cancelled'});
     r.phase='confirmed'
