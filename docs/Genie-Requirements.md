@@ -195,8 +195,8 @@ Rank 1 · P0 · 6/27 done · 87% complete · 6/26 good or verified
   - The earlier browser identity pair is restored for phone-code requests. Separate errors cover timeouts, rate limits and rejections. Synthetic failures preserve an active QR. The cause of the prior live rejection is unknown.
 - [x] **R202 · P1 · #26 · 100% · Verified** — Grow unread badges to fit every digit without shrinking the number or clipping the edge.
   - Packaged chat rendered 152 and 10926 with padding beside long previews. Emoji fallback initials retain the full first grapheme.
-- [ ] **R203 · P1 · #17 · 94% · Needs testing** — Show WhatsApp profile photos in Genie Chat wherever the linked account can see them.
-  - Contacts and groups request visible portraits with privacy fallback and bounded session caches. Mock portrait appears in both the inbox and header. Check against live photo permissions.
+- [ ] **R203 · P1 · #17 · 96% · Needs testing** — Show WhatsApp profile photos in Genie Chat wherever the linked account can see them.
+  - The saved inbox renders during reconnect. Visible portraits wait for the online state and restore initials if a picture becomes private. Packaged reconnect and 75-chat tests passed. Verify profile access on a linked account.
 - [ ] **R204 · P1 · #18 · 90% · Needs testing** — Explain and reduce unsupported message placeholders in previews and conversations.
   - The shared engine recognizes wrapped content and applies edits, reactions and deletions to their targets. Legacy placeholders require fresh history to restore missing content. Race tests cover duplicate and out-of-order events.
 - [ ] **R205 · P1 · #19 · 94% · Needs testing** — Show photo and video previews directly in the conversation, with a recognizable video player.

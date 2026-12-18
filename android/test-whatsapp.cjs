@@ -64,7 +64,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
      {jid:'group@g.us',group:true,name:'Group',at:historyTime},
      {jid:'other@g.us',group:true,name:'🧑‍🚀 Space',text:'Long summary '.repeat(12),unread:10926,at:historyTime-1000}
     ];break;
-    case 'avatar':if(r.jid===jid)v={bytes:face,mime:'image/jpeg',ttl:300};break;
+    case 'avatar':if(!window.privatePortrait&&r.jid===jid)v={bytes:face,mime:'image/jpeg',ttl:300};break;
     case 'thread':
      v.messages=[{id:'a',text:'Diagnostic message',at:Date.now()}];
      if(r.jid===jid)v.messages.push(
@@ -372,6 +372,13 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.locator('.waDone .waTick').waitFor();await stable();await shot('check');
  assert.deepEqual(await p.locator('.waSpinner').boundingBox(),ring);
  await text('Fixture <b>Test</b>').waitFor();
+ await p.locator('#chatRows .count').first().waitFor();
+ // Restoring a session can display cached conversations before the socket connects.
+ assert.equal(await p.evaluate(()=>ops.slice(ops.findLastIndex(o=>o.op==='logout')).filter(o=>o.op==='avatar').length),0);
+ await p.evaluate(()=>{transition({phase:'online',avatarRev:1});document.dispatchEvent(new Event('visibilitychange'))});
+ await p.locator('#chatRows img.waPortrait').waitFor();
+ await p.evaluate(()=>{window.privatePortrait=true;transition({avatarRev:2});document.dispatchEvent(new Event('visibilitychange'))});
+ await p.waitForFunction(()=>document.querySelector('#chatRows .face').textContent==='F');
  await p.locator('#inboxMore').click();await text('ניתוק WhatsApp').click();
  await text('Explore demo').click();await text('מאיה לוי').waitFor();
  const trail=await p.evaluate(()=>window.trail);

@@ -592,9 +592,9 @@
             {
               "id": "R203",
               "request": "Show WhatsApp profile photos in Genie Chat wherever the linked account can see them.",
-              "progress": 94,
+              "progress": 96,
               "quality": "test",
-              "note": "Contacts and groups request visible portraits with privacy fallback and bounded session caches. Mock portrait appears in both the inbox and header. Check against live photo permissions.",
+              "note": "The saved inbox renders during reconnect. Visible portraits wait for the online state and restore initials if a picture becomes private. Packaged reconnect and 75-chat tests passed. Verify profile access on a linked account.",
               "priority": 1
             },
             {

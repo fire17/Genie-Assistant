@@ -440,6 +440,7 @@ window.waChat=(()=>{
  function disconnect(){
   if(active?.wa)leaveRoom();
   if(!by('chatInfo').hidden)closeChatInfo();
+  if(glass.hasAttribute('data-wa'))who.replaceChildren();
   visibleImages.disconnect();resetLane('avatar');resetLane('preview');dismissMedia();avatarRev=undefined;
   ++opening;++attempt;rows=[];query='';live=linked=more=false;lastCall=null;version=-1;
   glass.removeAttribute('data-wa');glass.setAttribute('aria-label','הודעות לדוגמה');
@@ -472,8 +473,10 @@ window.waChat=(()=>{
     const first=!linked,justPaired=first&&!!pairWatch;
     pairWatch='';
     if(justPaired){await connected();if(id!==attempt)return}
-    linked=live=true;portraitsChanged(state.avatarRev);
+    linked=live=true;
     glass.setAttribute('data-wa',state.phase);glass.setAttribute('aria-label','Genie Chat · WhatsApp');
+    portraitsChanged(state.avatarRev);
+    if(state.phase==='online')pump('avatar');
     if(first){
      sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();selectChatKind('people');setMode('inbox')
     }
@@ -632,6 +635,9 @@ window.waChat=(()=>{
   lane.size-=lane.cache.get(key)?.src?.length||0;lane.cache.delete(key)
  }
  function pump(op){
+  // A restored inbox is readable while connecting. A network portrait
+  // lookup at this point would cache a false miss for the visible rows.
+  if(op==='avatar'&&glass.dataset.wa!=='online')return;
   const lane=lanes[op];
   for(const [key,entry] of lane.queue){
    if(lane.busy>=lane.limit)break;
@@ -684,7 +690,7 @@ window.waChat=(()=>{
   }
  }).observe(glass,{childList:true,subtree:true});
  function portrait(t,el){
-  if(live&&t.jid)lazyImage(el,'avatar',{jid:t.jid})
+  if(live&&t.jid){el.initial=el.textContent;lazyImage(el,'avatar',{jid:t.jid})}
  }
  function portraitsChanged(revision){
   if(revision===avatarRev)return;
@@ -692,7 +698,7 @@ window.waChat=(()=>{
   glass.querySelectorAll('.face').forEach(el=>{
    const entry=jobs.get(el);
    if(entry?.op!=='avatar')return;
-   el.querySelector('img')?.remove();
+   el.textContent=el.initial;
    lazyImage(el,'avatar',entry.params)
   })
  }

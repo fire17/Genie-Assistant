@@ -43,7 +43,7 @@
 #glass .unseen small{color:white;font-weight:465}
 .summary .seen{width:18px;color:#9eeaf8}
 .summary svg,.stamp svg{display:block;flex:none;width:16px;height:16px}
-.summary .count{flex:none;width:max-content;white-space:nowrap;direction:ltr;font-variant-numeric:tabular-nums;font-size:12px;line-height:21px;min-width:21px;padding:0 6px;text-align:center;background:var(--ice);font-weight:670;color:#102f3d;border-radius:20px;margin-inline-start:auto}
+.summary .count{flex:none;width:max-content;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:12px;line-height:21px;min-width:21px;padding:0 6px;text-align:center;background:var(--ice);font-weight:670;color:#102f3d;border-radius:20px;margin-inline-start:auto}
 .summary .marker{margin-inline-start:auto;opacity:.69}
 .marker svg{width:14px;height:14px}
 .empty{display:grid;place-content:center;justify-items:center;text-align:center;min-height:260px;color:#f7fcff;gap:12px;font-size:17px}
