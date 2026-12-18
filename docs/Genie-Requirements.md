@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 126/310 done · 90% complete · 148/306 good or verified
+**Current work** · 126/310 done · 90% complete · 149/306 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 24/142 done · 87% complete · 37/141 good or verified
+Rank 10 · P0 · 24/142 done · 88% complete · 37/141 good or verified
 
 ### Navigation and lists
 
@@ -347,10 +347,10 @@ Rank 1 · P0 · 12/123 done · 87% complete · 27/122 good or verified
   - Exact international phone numbers match loaded WhatsApp and SMS rows. Other addresses require explicit linking. Synthetic mixed conversation checks cover order and revocation. Review off-page identities and persistence.
 - [ ] **R276 · P0 · #20 · 87% · Needs testing** — Reply through the latest inbound platform or more recent explicit choice. Hold Send to pick another destination. Support additional providers without duplicating the inbox.
   - Hold Send retains the raw touch stream in a mixed thread. Synthetic checks for platform choice, destination review, cancellation and revocation. On Android recheck the SMS recipient and SIM after approval.
-- [ ] **R277 · P1 · #101 · 82% · Needs testing** — Connect Telegram entirely on the phone using QR or a code, and support conversations and replies without a computer.
-  - Android now has a bundled MTProto client for phone codes, QR sign-in, two-step verification, saved sessions, personal conversations and replies. Setup still needs a Telegram application ID and hash on public builds. Offline tests covered login screens, retries, account isolation and disconnect. Real login is pending. Fixed the optional desktop Telethon command.
-- [ ] **R278 · P1 · #102 · 80% · Needs testing** — Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.
-  - Android opens the Google account picker directly. Read-only by default with optional replies, refresh and local disconnect. Synthetic mailbox and browser tests passed. Verify Google Cloud registration, live authorization and delivery. The computer bridge remains optional.
+- [ ] **R277 · P1 · #101 · 85% · Needs testing** — Connect Telegram entirely on the phone using QR or a code, and support conversations and replies without a computer.
+  - Shipped in Android 122. Bundled Telegram client supports phone codes, QR sign-in, two-step verification, saved sessions, personal conversations and replies. Public builds still need a Telegram app ID and hash entered on the phone. Offline tests covered code retries, account isolation and disconnect. Live sign-in is pending. Corrected the optional desktop Telethon command.
+- [ ] **R278 · P1 · #102 · 83% · Needs testing** — Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.
+  - Android 122 starts with the Google account picker. Read-only by default with optional replies, refresh and local disconnect. Synthetic mailbox and packaged UI tests passed. Signed app identifiers are documented. Google Cloud registration, live authorization and delivery still need verification.
 - [ ] **R279 · P0 · #28 · 96% · Looks good** — New chat → Connect with my agent. Copy one short invitation, connect the exact Codex session first and open a live agent conversation with name, picture and greeting.
   - A physical Android update retained the paired agent and delivered another message into the current Codex session without a new code. Profile layouts tested separately in Chrome.
 - [ ] **R280 · P0 · #1 · 88% · Needs a fix** — Deliver the actual message to the intended live session with an event-driven peer or monitor, including mid-turn messages in Codex. Check compatibility with Claude and other harnesses.
@@ -393,8 +393,8 @@ Rank 1 · P0 · 12/123 done · 87% complete · 27/122 good or verified
   - Build 121 queries the message table instead of the provider summary join. A synthetic first read failure recovered with no warning. Persistent failures offer a local retry. Check against the affected phone.
 - [ ] **R306 · P0 · #33 · 93% · Looks good** — Send WhatsApp text on a single explicit Send action without an additional confirmation dialog.
   - Delivered in 121 for WhatsApp text, replies and mentions. Chat uses a recent unobscured action once, keeps destination checks, and leaves separate approvals for attachments and sensitive actions. Retest on the phone.
-- [ ] **R307 · P1 · #105 · 76% · Looks good** — Make phone-only connection the default for future message sources, without a terminal or companion computer.
-  - Android adapters take precedence for new mobile connections. Existing desktop pairings remain isolated. Use a local account provider, on-device credentials and explicit per-account actions for new integrations.
+- [ ] **R307 · P1 · #105 · 82% · Looks good** — Make phone-only connection the default for future message sources, without a terminal or companion computer.
+  - Build 122 uses Android adapters for new mobile connections. Existing desktop pairings remain isolated. Follow the same local authorization and per-account routing design when adding more providers.
 
 ## Floating actions and phone utilities
 
@@ -708,13 +708,13 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/56 done · 92% complete · 35/55 good or verified
+Rank 4 · P0 · 30/56 done · 92% complete · 36/55 good or verified
 
 ### Independent build and delivery
 
-Rank 3 · P1 · 5/8 done · 96% complete · 6/8 good or verified
+Rank 3 · P1 · 5/8 done · 97% complete · 7/8 good or verified
 
-- [ ] **R122 · P1 · #3 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
+- [ ] **R122 · P1 · #2 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
 - [x] **R123 · P1 · #4 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
   - Independent Android checks and Pages checks passed in parallel with build 49934541901. The next CI build can ship without waiting for test results.
@@ -726,8 +726,8 @@ Rank 3 · P1 · 5/8 done · 96% complete · 6/8 good or verified
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
 - [x] **R260 · P1 · #7 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
-- [ ] **R308 · P1 · #2 · 83% · Needs testing** — Check every minute for new Android builds, download the correct signed APK automatically and offer installation in Genie Chat.
-  - QA build checks every minute while Chat is active. Unmetered downloads are automatic. A non-modal banner hands a verified update to the Android installer with user approval. Offline tests cover signing identity, ABI, version, feed, cache and publication. Verify a real upgrade.
+- [ ] **R308 · P1 · #3 · 94% · Looks good** — Check every minute for new Android builds, download the correct signed APK automatically and offer installation in Genie Chat.
+  - Build 122 is the first version with the updater. The real feed reader verified the published ARM64 and universal release sizes and hashes. Eight policy checks passed. Checks run every minute in active Chat. Unmetered downloads are automatic. Android controls installation. Test a full upgrade from 122 when a newer build is available.
 - [x] **R309 · P2 · #8 · 100% · Looks good** — Research efficient automatic over-the-air updates to shared features across Genie platforms.
   - Research in android/UPDATES.md covers signed configuration and asset rollout, rollback, background hints, Google Play, web and macOS. Executable changes remain in signed packages. Cross-platform OTA delivery is a future phase.
 

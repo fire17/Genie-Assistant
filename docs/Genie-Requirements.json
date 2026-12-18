@@ -1200,18 +1200,18 @@
             {
               "id": "R277",
               "request": "Connect Telegram entirely on the phone using QR or a code, and support conversations and replies without a computer.",
-              "progress": 82,
+              "progress": 85,
               "quality": "test",
               "priority": 1,
-              "note": "Android now has a bundled MTProto client for phone codes, QR sign-in, two-step verification, saved sessions, personal conversations and replies. Setup still needs a Telegram application ID and hash on public builds. Offline tests covered login screens, retries, account isolation and disconnect. Real login is pending. Fixed the optional desktop Telethon command."
+              "note": "Shipped in Android 122. Bundled Telegram client supports phone codes, QR sign-in, two-step verification, saved sessions, personal conversations and replies. Public builds still need a Telegram app ID and hash entered on the phone. Offline tests covered code retries, account isolation and disconnect. Live sign-in is pending. Corrected the optional desktop Telethon command."
             },
             {
               "id": "R278",
               "request": "Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.",
-              "progress": 80,
+              "progress": 83,
               "quality": "test",
               "priority": 1,
-              "note": "Android opens the Google account picker directly. Read-only by default with optional replies, refresh and local disconnect. Synthetic mailbox and browser tests passed. Verify Google Cloud registration, live authorization and delivery. The computer bridge remains optional."
+              "note": "Android 122 starts with the Google account picker. Read-only by default with optional replies, refresh and local disconnect. Synthetic mailbox and packaged UI tests passed. Signed app identifiers are documented. Google Cloud registration, live authorization and delivery still need verification."
             },
             {
               "id": "R279",
@@ -1384,10 +1384,10 @@
             {
               "id": "R307",
               "request": "Make phone-only connection the default for future message sources, without a terminal or companion computer.",
-              "progress": 76,
+              "progress": 82,
               "quality": "good",
               "priority": 1,
-              "note": "Android adapters take precedence for new mobile connections. Existing desktop pairings remain isolated. Use a local account provider, on-device credentials and explicit per-account actions for new integrations."
+              "note": "Build 122 uses Android adapters for new mobile connections. Existing desktop pairings remain isolated. Follow the same local authorization and per-account routing design when adding more providers."
             }
           ]
         }
@@ -2366,10 +2366,10 @@
             {
               "id": "R308",
               "request": "Check every minute for new Android builds, download the correct signed APK automatically and offer installation in Genie Chat.",
-              "progress": 83,
-              "quality": "test",
+              "progress": 94,
+              "quality": "good",
               "priority": 1,
-              "note": "QA build checks every minute while Chat is active. Unmetered downloads are automatic. A non-modal banner hands a verified update to the Android installer with user approval. Offline tests cover signing identity, ABI, version, feed, cache and publication. Verify a real upgrade."
+              "note": "Build 122 is the first version with the updater. The real feed reader verified the published ARM64 and universal release sizes and hashes. Eight policy checks passed. Checks run every minute in active Chat. Unmetered downloads are automatic. Android controls installation. Test a full upgrade from 122 when a newer build is available."
             },
             {
               "id": "R309",

@@ -1,6 +1,8 @@
 # Genie on Android
 
-The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant and a system-bound voice interaction session. It leaves the Home role to your existing launcher. The magic line, widgets and chat renderer load from bundled assets on an isolated origin. The chat history is demonstration data and the widgets use the same local storage as the preview.
+The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant and a system-bound voice interaction session. It leaves the Home role to your existing launcher. The magic line, widgets and chat renderer load from bundled assets on an isolated origin. The demo uses synthetic chats. Connected accounts show real messages.
+
+Get the [current signed QA release](https://github.com/fire17/Genie-Assistant/releases/tag/genie-qa) or read [how updates work](UPDATES.md).
 
 ## Set up your phone
 
@@ -10,6 +12,28 @@ The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant 
 4. For Realtime voice, open **Settings → Genie Link**. Choose **Copy code** or **Share**. Send the invitation privately to your trusted owner, then return to Genie. The code expires after ten minutes. Android speech recognition handles unpaired commands where available.
 5. On the owner computer, open **More → Genie Link · Android** on the local Genie site. Paste the invitation, compare the eight fingerprint characters and approve the phone. The complete invitation pins the phone’s public key. Always compare both screens when typing the shorter code manually.
 6. Tap the line or invoke the system assistant. Accept Android’s microphone prompt on first use. The waves should appear over the current screen. Ask for a timer or forecast to reveal a card. Pull it up to expand, tap outside to fold it, and tap the line to end the conversation.
+
+### Message sources
+
+Open **⋮ → Message sources** in the inbox or **Other message sources** on the welcome screen.
+
+- **SMS** and contact names follow Android permissions. Genie asks for missing permissions once when starting the inbox. Reading SMS includes verification codes. Manage access in Android app settings. Contact names are optional. Replying by SMS may incur carrier charges.
+- **WhatsApp** text, replies and mentions use the Send action. Check the selected channel above your draft. In a private chat, **⋮ → Genie Direct** lets you invite someone who also uses Genie. After acceptance, the joined timeline supports online direct text between the two devices.
+- **Telegram** supports a phone code, two-step verification and QR sign-in. The public build needs one-time [Telegram application setup](telegram/README.md) on the phone.
+- **Gmail** opens the Android Google account picker. Access starts read-only. Google grants mailbox-wide read access even though Genie displays Inbox threads. Use **Manage connection** to enable reviewed replies, refresh or disconnect locally. To revoke the underlying grant, use [Google account connections](https://myaccount.google.com/connections).
+
+### Provision Gmail for Android QA
+
+The project owner [registers the Android client](https://developer.android.com/identity/authorization) once. Enable the Gmail API, configure the consent screen and add the intended test accounts in the selected Google Cloud project. Register these **public identifiers** for the signed QA build.
+
+| Field | Value |
+| --- | --- |
+| Package | `io.akeyo.genie.qa` |
+| Signing certificate SHA-1 | `FD:1D:5A:C1:59:87:75:4A:BC:8A:D0:BD:26:AA:CC:72:4C:2C:65:7A` |
+| Read access | `https://www.googleapis.com/auth/gmail.readonly` |
+| Optional replies | `https://www.googleapis.com/auth/gmail.send` |
+
+Review Google's [scope requirements](https://developers.google.com/workspace/gmail/api/auth/scopes) before distributing beyond the test audience. Use a test account to check selection, cancellation, Inbox loading and a reviewed reply to a test recipient. A successful account picker alone does not prove access.
 
 ### Genie Chat on Home
 
