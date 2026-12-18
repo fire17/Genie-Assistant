@@ -20,11 +20,12 @@ import (
 )
 
 const (
-	avatarMaxBytes = 128 << 10
-	avatarBudget   = 2 << 20
-	avatarTTL      = 10 * time.Minute
-	avatarMissTTL  = 90 * time.Second
-	avatarRetry    = 12 * time.Second
+	avatarMaxBytes  = 128 << 10
+	avatarBudget    = 2 << 20
+	avatarTTL       = 10 * time.Minute
+	avatarRetention = 7 * 24 * time.Hour
+	avatarMissTTL   = 90 * time.Second
+	avatarRetry     = 12 * time.Second
 )
 
 // Only linked conversations can request pictures. A page can never pass a
@@ -85,7 +86,12 @@ func readAvatar(ctx context.Context, raw string, transport http.RoundTripper) ([
 		return nil, invalid
 	}
 	defer res.Body.Close()
-	if res.StatusCode == http.StatusTooManyRequests {
+	switch res.StatusCode {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return nil, wa.ErrProfilePictureUnauthorized
+	case http.StatusNotFound, http.StatusGone:
+		return nil, wa.ErrProfilePictureNotSet
+	case http.StatusTooManyRequests:
 		return nil, wa.ErrIQRateOverLimit
 	}
 	if res.StatusCode != http.StatusOK || res.ContentLength > avatarMaxBytes {
@@ -115,8 +121,23 @@ func readAvatar(ctx context.Context, raw string, transport http.RoundTripper) ([
 type avatarEntry struct {
 	pending chan struct{}
 	image   []byte
-	until   time.Time
+	until   time.Time // fresh through this time; never moved by failed refreshes
+	retry   time.Time
+	missing bool
 }
+
+func (entry *avatarEntry) expires() time.Time {
+	if len(entry.image) > 0 {
+		return entry.until.Add(avatarRetention - avatarTTL)
+	}
+	return entry.until
+}
+
+type avatarChange struct {
+	rev uint64
+	ids []string
+}
+
 type avatarCache struct {
 	db          *sql.DB
 	owner       string
@@ -127,6 +148,9 @@ type avatarCache struct {
 	next        time.Time
 	backoff     time.Time
 	revision    atomic.Uint64
+	delta       atomic.Pointer[avatarChange]
+	blocked     map[types.JID]bool
+	alias       func(types.JID) types.JID
 }
 
 func (s *session) markCommunities(groups []*types.GroupInfo) {
@@ -142,31 +166,69 @@ func (s *session) markCommunities(groups []*types.GroupInfo) {
 	for j := range a.entries {
 		if parents[j] != a.communities[j] {
 			a.forget(j)
-			a.revision.Add(1)
+			a.invalidate(j.String())
 		}
 	}
 	a.communities = parents
 }
 
+// Writers hold mu. The polling path reads the delta without waiting for
+// SQLite, and only attaches it to the revision that produced it.
+func (a *avatarCache) invalidate(ids ...string) {
+	rev := a.revision.Add(1)
+	if len(ids) == 0 {
+		a.delta.Store(nil)
+		return
+	}
+	a.delta.Store(&avatarChange{rev, ids})
+}
+func (s *session) pictureAlias(j types.JID) types.JID {
+	if s.client == nil || s.client.Store.LIDs == nil {
+		return j
+	}
+	if j.Server == types.DefaultUserServer {
+		if lid, err := s.client.Store.LIDs.GetLIDForPN(s.ctx, j); err == nil && !lid.IsEmpty() {
+			return lid.ToNonAD()
+		}
+	}
+	return s.address(j)
+}
+func (a *avatarCache) aliases(j types.JID) []types.JID {
+	j = j.ToNonAD()
+	if a.alias != nil {
+		if alias := a.alias(j); alias != j && supported(alias) {
+			return []types.JID{j, alias}
+		}
+	}
+	return []types.JID{j}
+}
+func (a *avatarCache) removePicture(j types.JID, notify bool) {
+	var ids []string
+	for _, id := range a.aliases(j) {
+		if e := a.entries[id]; e != nil && len(e.image) > 0 {
+			notify = true
+		}
+		a.forget(id)
+		ids = append(ids, id.String())
+	}
+	if notify {
+		a.invalidate(ids...)
+	}
+}
 func (s *session) pictureChanged(v *events.Picture) {
 	if !supported(v.JID) {
 		return
 	}
-	j := s.address(v.JID)
-	if v.JID.Server == types.DefaultUserServer && s.client != nil && s.client.Store.LIDs != nil {
-		if lid, err := s.client.Store.LIDs.GetLIDForPN(s.ctx, j); err == nil && !lid.IsEmpty() {
-			j = lid.ToNonAD()
-		}
-	}
 	a := &s.pictures
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.forget(v.JID.ToNonAD())
-	if j != v.JID.ToNonAD() {
-		a.forget(j)
-	}
-	a.revision.Add(1)
+	a.removePicture(v.JID, true)
 	s.rev.Add(1)
+}
+
+func avatarDenied(err error) bool {
+	return errors.Is(err, wa.ErrProfilePictureUnauthorized) || errors.Is(err, wa.ErrProfilePictureNotSet) ||
+		errors.Is(err, wa.ErrIQForbidden) || errors.Is(err, wa.ErrIQNotAuthorized) || errors.Is(err, wa.ErrIQNotFound) || errors.Is(err, wa.ErrIQGone)
 }
 
 // Only positive thumbnails can outlive a session. At most three requests
@@ -177,6 +239,13 @@ func (a *avatarCache) get(ctx context.Context, j types.JID, fetch func(context.C
 		a.entries = make(map[types.JID]*avatarEntry)
 	}
 	entry := a.entries[j]
+	if a.blocked[j] {
+		a.mu.Unlock()
+		if fetch == nil {
+			return object{"error": "miss"}
+		}
+		return object{"missing": true, "ttl": int(avatarMissTTL / time.Second)}
+	}
 	if fetch == nil {
 		defer a.mu.Unlock()
 		if entry != nil && len(entry.image) > 0 {
@@ -201,11 +270,21 @@ func (a *avatarCache) get(ctx context.Context, j types.JID, fetch func(context.C
 		defer a.mu.Unlock()
 		return a.result(ctx, j, entry)
 	}
-	if entry != nil && time.Now().Before(entry.until) {
+	now := time.Now()
+	if entry != nil && (!now.Before(entry.expires()) || entry.until.After(now.Add(avatarTTL))) {
+		a.forget(j)
+		entry = nil
+	}
+	if entry != nil && (now.Before(entry.until) || now.Before(entry.retry)) {
 		defer a.mu.Unlock()
 		return a.result(ctx, j, entry)
 	}
-	if time.Now().Before(a.backoff) {
+	if now.Before(a.backoff) {
+		if entry != nil {
+			entry.retry = a.backoff
+			defer a.mu.Unlock()
+			return a.result(ctx, j, entry)
+		}
 		a.mu.Unlock()
 		return object{"ttl": 90}
 	}
@@ -215,12 +294,20 @@ func (a *avatarCache) get(ctx context.Context, j types.JID, fetch func(context.C
 	}
 	// Bounds queue length as well as query rate.
 	if time.Until(start) > 3*time.Second {
+		if entry != nil {
+			entry.retry = now.Add(4 * time.Second)
+			defer a.mu.Unlock()
+			return a.result(ctx, j, entry)
+		}
 		a.mu.Unlock()
 		return object{"ttl": 4}
 	}
 	a.next = start.Add(160 * time.Millisecond)
-	entry = &avatarEntry{pending: make(chan struct{})}
-	a.entries[j] = entry
+	if entry == nil {
+		entry = &avatarEntry{}
+		a.entries[j] = entry
+	}
+	entry.pending = make(chan struct{})
 	community := a.communities[j]
 	a.mu.Unlock()
 
@@ -232,26 +319,39 @@ func (a *avatarCache) get(ctx context.Context, j types.JID, fetch func(context.C
 	if a.entries[j] != entry {
 		return object{}
 	}
-	if ctx.Err() != nil {
-		delete(a.entries, j)
+	now = time.Now()
+	denied := avatarDenied(err) || err == nil && len(data) == 0
+	// An explicit denial wins even if a request deadline just elapsed.
+	if denied {
+		a.removePicture(j, false)
+		entry.missing = true
+		entry.image = nil
+		entry.until = now.Add(avatarMissTTL)
+		entry.retry = time.Time{}
+		a.entries[j] = entry
+	} else if ctx.Err() != nil {
+		if len(entry.image) == 0 {
+			delete(a.entries, j)
+		}
 		return object{}
-	}
-	ttl := avatarTTL
-	switch {
-	case errors.Is(err, wa.ErrIQRateOverLimit):
-		ttl = avatarMissTTL
-		a.backoff = time.Now().Add(ttl)
-	case errors.Is(err, wa.ErrProfilePictureUnauthorized), errors.Is(err, wa.ErrProfilePictureNotSet), err == nil && len(data) == 0:
-		a.deleteStored(j)
-		ttl = avatarMissTTL
-	case err != nil:
-		ttl = avatarRetry
-	default:
+	} else if err != nil {
+		retry := now.Add(avatarRetry)
+		if errors.Is(err, wa.ErrIQRateOverLimit) {
+			retry = now.Add(avatarMissTTL)
+			a.backoff = retry
+		}
+		if len(entry.image) > 0 {
+			entry.retry = retry
+		} else {
+			entry.until = retry
+		}
+	} else {
 		entry.image = data
+		entry.until = now.Add(avatarTTL)
+		entry.retry = time.Time{}
 	}
-	entry.until = time.Now().Add(ttl)
 	a.prune()
-	if a.entries[j] == entry && len(entry.image) > 0 {
+	if err == nil && !denied && a.entries[j] == entry {
 		a.persist(ctx, j, entry)
 	}
 	return a.result(ctx, j, entry)
@@ -279,10 +379,23 @@ func (a *avatarCache) run(ctx context.Context, start time.Time, fn func() ([]byt
 }
 
 func (a *avatarCache) result(ctx context.Context, j types.JID, entry *avatarEntry) object {
-	if ctx.Err() != nil || a.entries[j] != entry || time.Now().After(entry.until) {
+	now := time.Now()
+	if ctx.Err() != nil || a.blocked[j] || a.entries[j] != entry || !now.Before(entry.expires()) || entry.until.After(now.Add(avatarTTL)) {
 		return object{}
 	}
-	out := object{"ttl": 1 + int(time.Until(entry.until)/time.Second)}
+	until := entry.until
+	out := object{}
+	if entry.missing {
+		out["missing"] = true
+	}
+	if len(entry.image) > 0 && !now.Before(until) {
+		out["stale"] = true
+		until = entry.expires()
+		if now.Before(entry.retry) && entry.retry.Before(until) {
+			until = entry.retry
+		}
+	}
+	out["ttl"] = min(int(avatarTTL/time.Second), 1+int(until.Sub(now)/time.Second))
 	if len(entry.image) > 0 {
 		out["mime"], out["bytes"] = "image/jpeg", entry.image
 	}
@@ -296,14 +409,15 @@ func (a *avatarCache) prune() {
 		var size int
 		for jid, entry := range a.entries {
 			if entry.pending != nil {
+				size += len(entry.image)
 				continue
 			}
-			if time.Now().After(entry.until) {
+			if time.Now().After(entry.expires()) {
 				delete(a.entries, jid)
 				continue
 			}
 			size += len(entry.image)
-			if oldest == nil || entry.until.Before(oldest.until) {
+			if oldest == nil || entry.expires().Before(oldest.expires()) {
 				oldest = entry
 				key = jid
 			}

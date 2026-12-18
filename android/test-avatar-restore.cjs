@@ -1,0 +1,85 @@
+// All bridge operations terminate in this fixture. No account or network.
+const {chromium}=require('playwright-core'),{execFileSync}=require('node:child_process');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
+(async()=>{
+ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-restore-')),file=path.join(dir,'index.html');
+ const browser=await chromium.launch({channel:'chrome'});
+ try{
+  execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
+  const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
+  const errors=[];p.on('pageerror',err=>errors.push(err.message));p.setDefaultTimeout(3900);
+  await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
+  await p.addInitScript(()=>{
+   window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
+   const at=Date.now();
+   const photo=color=>{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=12;
+    const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,12,12);
+    return {mime:'image/jpeg',bytes:canvas.toDataURL('image/jpeg').split(',')[1],ttl:100}
+   };
+   const old=photo('red'),fresh=photo('blue'),other=photo('green');
+   const chats=['Ada','Bob','Cal','Dan'].map((name,i)=>({name,jid:name+'@example',at:at-i*1000,text:'Hi'}));
+   window.state={phase:'connecting',linked:true,rev:1,avatarRev:1};
+   window.requests=[];window.waiting=[];window.current=fresh.bytes;
+   window.photoAt=i=>document.querySelectorAll('#chatRows .contact .face')[i]?.querySelector('img');
+   window.pulse=patch=>{Object.assign(state,patch);document.dispatchEvent(new Event('visibilitychange'))};
+   window.GenieWhatsApp={request(id,raw){
+    const r=JSON.parse(raw);requests.push(r);
+    const answer=v=>waReply(id,JSON.stringify(v));
+    if(r.op==='state')return answer(state);
+    if(r.op==='list'){
+     if(r.phase!=='cached')return answer({chats});
+     window.boot=()=>{
+      answer({hasAvatars:true,chats:[{...chats[0],avatar:{...old,stale:true}},{...chats[1],avatar:other},...chats.slice(2)]});
+      requestAnimationFrame(function frame(){
+       if(!document.querySelector('#stage.in-chat'))return requestAnimationFrame(frame);
+       window.first=[0,1].map(i=>photoAt(i)?.complete&&photoAt(i).naturalWidth);
+       window.untouched=photoAt(1)
+      })
+     };
+     return
+    }
+    if(r.op==='avatar'){
+     if(window.denied)return answer({missing:true,ttl:60});
+     if(r.phase==='cached')return answer(r.jid==='Cal@example'?other:{error:'miss'});
+     waiting.push({jid:r.jid,release:()=>answer(fresh)});return
+    }
+    answer({})
+   }}
+  });
+  await p.goto('https://appassets.androidplatform.net/index.html');
+  await p.waitForFunction(()=>window.boot);
+  await p.evaluate(()=>{deviceInsets(390,900,32,24,0);boot()});
+  await p.waitForFunction(()=>window.first&&photoAt(2)?.naturalWidth);
+  assert.deepEqual(await p.evaluate(()=>first),[12,12],'first visible inbox frame must contain both decoded photos');
+  assert.deepEqual(await p.evaluate(()=>requests.filter(r=>r.op==='avatar').map(r=>[r.jid,r.phase]).sort()),
+   [['Cal@example','cached'],['Dan@example','cached']]);
+  await p.evaluate(()=>{window.previous=photoAt(0);pulse({phase:'online'})});
+  await p.waitForFunction(()=>waiting.length>=2);
+  assert.deepEqual(await p.evaluate(()=>waiting.map(x=>x.jid).sort()),['Ada@example','Dan@example']);
+  assert(await p.evaluate(()=>previous===photoAt(0)&&untouched===photoAt(1)));
+  await p.evaluate(()=>waiting.find(x=>x.jid==='Ada@example').release());
+  await p.waitForFunction(()=>photoAt(0)?.src.endsWith(current));
+  await p.evaluate(()=>pulse({avatarRev:2,avatarChanged:['Ada@example']}));
+  await p.waitForFunction(()=>waiting.length>=3);
+  assert(await p.evaluate(()=>!photoAt(0)&&photoAt(1)===untouched&&!!photoAt(2)));
+  // A second change invalidates a still-running lookup. Its late answer
+  // must not delete or fulfill the replacement job for that same contact.
+  await p.evaluate(()=>pulse({avatarRev:3,avatarChanged:['Ada@example']}));
+  await p.waitForFunction(()=>waiting.length>=4);
+  await p.evaluate(async()=>{
+   waiting[2].release();
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+  });
+  assert(await p.evaluate(()=>!photoAt(0)&&photoAt(1)===untouched));
+  await p.evaluate(()=>waiting[3].release());
+  await p.waitForFunction(()=>photoAt(0)?.src.endsWith(current));
+  await p.evaluate(()=>{window.denied=true;pulse({avatarRev:5,avatarChanged:['Dan@example']})});
+  await p.waitForFunction(()=>!document.querySelector('#chatRows .waPortrait'));
+  await p.evaluate(()=>waiting[1].release());
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  assert.equal(await p.locator('#chatRows .waPortrait').count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('First-frame photos, offline cache, refresh, scoped changes, skipped revisions and late replies passed');
+ }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1});

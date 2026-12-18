@@ -505,7 +505,9 @@ function geniePanels(host){
  if(measuredHistory)layoutObserver.observe(measuredHistory);
  stage.addEventListener('deviceviewport',schedule);
  by('history')?.addEventListener('load',remeasure,true);
- by('contacts')?.addEventListener('load',remeasure,true);
+ // A portrait fills an already measured square. Its insertion changed the
+ // scene once, and decoding the same pixels cannot change list geometry.
+ by('contacts')?.addEventListener('load',e=>{if(!e.target.matches('.face img.waPortrait'))remeasure()},true);
  document.fonts.addEventListener('loadingdone',remeasure);
  stage.addEventListener('scroll',e=>{if(!['contacts','history'].includes(e.target.id))schedule()},true);
  for(const type of ['input','change','focusin','focusout','transitionend','animationend'])stage.addEventListener(type,e=>{

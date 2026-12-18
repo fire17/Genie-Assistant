@@ -195,8 +195,8 @@ Rank 2 · P0 · 6/93 done · 86% complete · 6/92 good or verified
   - The earlier browser identity pair is restored for phone-code requests. Separate errors cover timeouts, rate limits and rejections. Synthetic failures preserve an active QR. The cause of the prior live rejection is unknown.
 - [x] **R202 · P1 · #86 · 100% · Verified** — Grow unread badges to fit every digit without shrinking the number or clipping the edge.
   - Packaged chat rendered 152 and 10926 with padding beside long previews. Emoji fallback initials retain the full first grapheme.
-- [ ] **R203 · P0 · #10 · 83% · Needs testing** — Reuse visible WhatsApp profile photos across launches and APK updates, with bounded private storage and invalidation.
-  - Private account thumbnails survive restarts and updates inside their ten-minute privacy window. Cache caps at 128 entries or 2 MiB. Up to 16 photos accompany the first local page. Tested expiry, invalidation, isolation, restart and initial rendering. Verify speed on device.
+- [ ] **R203 · P0 · #10 · 93% · Needs testing** — Show saved profile photos in their correct rows on the first inbox frame after launch or an APK update, even before reconnecting. Keep private storage bounded and respect revocations.
+  - A ten-minute expiry made photos disappear after updates. Existing previews now stay in the private account cache for up to seven days with a ten-minute refresh interval, limited to 128 photos or 2 MiB. The first page carries up to 32 actual hits. Offline migration, privacy revocation, blocking and targeted updates passed. Previously deleted images need a fresh download. Check a real upgrade on hardware.
 - [ ] **R204 · P1 · #29 · 88% · Needs testing** — Explain and reduce unsupported message placeholders in previews and conversations.
   - Replayed history retires metadata placeholders and recognizes call and group events, business templates and nested messages. Explicit retrieval depends on the original phone. Unknown formats and missing data may still show gaps.
 - [ ] **R205 · P0 · #11 · 89% · Needs testing** — Show photo and video previews directly in the conversation, with a recognizable video player.
@@ -325,8 +325,8 @@ Rank 2 · P0 · 6/93 done · 86% complete · 6/92 good or verified
   - Prewarm three common text weights off the UI thread and reuse up to 16 typefaces. Native buttons survive unrelated row changes. Slot tests cover appends, removals and 1,000 randomized updates. Still check cold starts, live press state and interruptions on device.
 - [ ] **R268 · P1 · #79 · 90% · Needs testing** — Play consecutive incoming voice notes after an explicit play, respecting interruptions and message restrictions.
   - Checked interruptions, protected and revoked neighbors, later arrivals and cancellation. No prefetch. Resume timestamps are bounded and reset on unlink. Tested 150 seeks with 24-hour duration metadata. Check real audio transitions on hardware.
-- [ ] **R269 · P0 · #16 · 85% · Needs testing** — Open linked chat directly into its populated inbox without extra titles, intermediate screens or a false empty state.
-  - The first local list now arrives before revealing the inbox. A delayed first-page fixture verifies the gate, suppressed header and cached portrait without a separate portrait request. Verify startup on the device.
+- [ ] **R269 · P0 · #16 · 90% · Needs testing** — Open linked chat directly into its populated inbox without extra titles, intermediate screens or a false empty state.
+  - The linked store starts alongside the chat page. Preparing the first local photos before revealing the inbox and looking up remaining visible rows offline passed the packaged first-frame test, including delayed and out-of-order network replies. Confirm startup on hardware.
 - [ ] **R270 · P0 · #17 · 88% · Needs testing** — Keep message positions, the new-chat button, dock and every input hint steady in both directions, including search and the draft.
   - Dock stability confirmed on the phone. The compose icon and search hint retain their shared surface. Android paints the standard message field with the same explicitly aligned hint and SVG art as it moves. Test the input handoff on a physical device.
 - [ ] **R271 · P1 · #80 · 88% · Needs testing** — Tap an inbox avatar or thread portrait to preview the photo without entering the chat or reading messages.

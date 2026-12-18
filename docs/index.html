@@ -15656,7 +15656,7 @@ async function selectGroupCall(t){
   if(active?.wa)leaveRoom();
   if(!by('chatInfo').hidden)closeChatInfo();
   if(glass.hasAttribute('data-wa'))who.replaceChildren();
-  window.waPlayback.clearAccount();visibleImages.disconnect();resetLane('avatar');resetLane('preview');dismissMedia();avatarRev=undefined;
+  window.waPlayback.clearAccount();visibleImages.disconnect();resetLane('avatar');resetLane('preview');dismissMedia();avatarRev=undefined;hasAvatars=false;
   ++opening;++attempt;rows=[];query='';live=linked=more=false;lastCall=null;version=-1;
   glass.removeAttribute('data-wa');glass.setAttribute('aria-label','הודעות לדוגמה');
   switchDock('chat',true);by('dockPage').replaceChildren();stream.replaceChildren();draft.value='';search.value='';sessionStorage.removeItem('genie.wa.preview');makeList();intro()
@@ -15695,7 +15695,8 @@ async function selectGroupCall(t){
     // invalidated the entire native history on every idle heartbeat.
     if(glass.dataset.wa!==state.phase)glass.dataset.wa=state.phase;
     if(first)glass.setAttribute('aria-label','Genie Chat · WhatsApp');
-    portraitsChanged(state.avatarRev);
+    if(first)reconnectUntil=Date.now()+5000;
+    portraitsChanged(state.avatarRev,state.avatarChanged);
     await reviewPrivacy(state.privacyRev);
     if(id!==attempt||!live)return;
     if(statusScreen&&state.statusRev!=null&&state.statusRev!==statusScreen.revision)statusScreen.refresh();
@@ -15716,6 +15717,7 @@ async function selectGroupCall(t){
      if(restored&&before===mutation)version=state.rev;
      sessionStorage.removeItem('genie.wa.preview');
      dismiss();openMessages();selectChatKind('people');setMode('inbox');
+     for(const seed of lanes.avatar.cache.values())delete seed.ready;
      if(!restored)notice(stage.dir==='ltr'?'Retrying local chat history…':'מנסים שוב לטעון את השיחות…')
     }
     syncCall(state.call);
@@ -15746,7 +15748,7 @@ async function selectGroupCall(t){
     if(sessionStorage.getItem('genie.wa.preview'))demo();else intro()
    }
   }finally{
-   if(busy===id){busy=null;schedule(lastCall?450:linked?1750:retry)}
+   if(busy===id){busy=null;schedule(lastCall?450:!linked?retry:glass.dataset.wa!=='online'&&Date.now()<reconnectUntil?300:1750)}
   }
  }
  document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
@@ -15761,17 +15763,36 @@ async function selectGroupCall(t){
    do{
     const data=await ask('list',{offset,text:q,...(restore&&offset===0&&!q?{phase:'cached'}:{})});
     if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error||!Array.isArray(data.chats))return false;
+    if(restore&&!offset)hasAvatars=data.hasAvatars===true;
+    const decoding=[];
     for(const c of data.chats){
-     if(restore&&c.avatar?.mime==='image/jpeg'&&c.avatar.bytes?.length<174760&&c.avatar.ttl>0){
+     if(restore&&c.avatar?.mime==='image/jpeg'&&c.avatar.bytes?.length>0&&c.avatar.bytes.length<=174764&&c.avatar.ttl>0){
       const key=JSON.stringify([{jid:c.jid},0]);
       cacheImage(lanes.avatar,key,'data:image/jpeg;base64,'+c.avatar.bytes,Math.min(600,c.avatar.ttl));
-      lanes.avatar.cache.get(key).initial=true
+      const seed=lanes.avatar.cache.get(key);
+      seed.stale=!!c.avatar.stale;
+      // Start only the first screen's decodes, while the restoration gate
+      // is still up. Mount these very same nodes without a second decode.
+      if(decoding.length<14){
+       const img=seed.ready=new Image();
+       img.alt='';img.className='waPortrait';img.decoding='sync';img.src=seed.src;
+       decoding.push(img.decode().catch(()=>{
+        if(lanes.avatar.cache.get(key)===seed)evict(lanes.avatar,key)
+       }))
+      }
      }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
      Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
      t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
+    }
+    if(decoding.length){
+     // Never hold the inbox indefinitely for a slow image decoder.
+     let timer;
+     await Promise.race([Promise.all(decoding),new Promise(done=>timer=setTimeout(done,45))]);
+     clearTimeout(timer);
+     if(!live||id!==attempt||revision!==mutation||q!==search.value.trim())return false
     }
     offset+=data.chats.length;more=!!data.more
    }while(more&&offset<target);
@@ -16048,27 +16069,44 @@ async function selectGroupCall(t){
  // images, independently of foreground thread loads, sending and calls.
  const lanes={avatar:{limit:3},preview:{limit:2}};
  const jobs=new WeakMap();
- let avatarRev,viewerKey;
+ let avatarRev,viewerKey,reconnectUntil=0,hasAvatars=false;
  function resetLane(op){
   lanes[op]={limit:lanes[op].limit,queue:new Map(),busy:0,cache:new Map(),size:0}
  }
  for(const op of Object.keys(lanes))resetLane(op);
+ // A burst of independent decodes should only invalidate the native
+ // list once per frame. Recheck account and job identity at commit time.
+ const portraitsReady=new Map();
+ function flushPortraits(){
+  const ready=[...portraitsReady.values()];portraitsReady.clear();
+  for(const mount of ready)mount()
+ }
  function fulfill(lane,key,entry,src){
+  const portrait=entry.op==='avatar';
+  if(portrait&&[...entry.targets].every(el=>el.firstElementChild?.src===src))return;
   const image=new Image();
   image.alt='';image.decoding='async';image.className=entry.op==='avatar'?'waPortrait':'waThumb';
   image.src=src;
-  image.decode().then(()=>{
+  const mount=()=>{
    if(lane!==lanes[entry.op]||entry.revoked||!live)return;
+   if(portrait&&lane.cache.get(key)?.src!==src)return;
    for(const el of entry.targets){
     if(!el.isConnected||jobs.get(el)!==entry)continue;
     // The keyboard can start while the decoder is running. Return the
     // target to visibility tracking, without retaining decoded bitmaps.
     if(stage.imeSliding||document.hidden){visibleImages.observe(el);continue}
-    const img=image.cloneNode();
-    if(entry.op==='avatar')el.replaceChildren(img);
+    if(portrait&&el.firstElementChild?.src===src)continue;
+    const img=portrait&&!image.parentElement?image:image.cloneNode();
+    if(portrait)el.replaceChildren(img);
     else{el.querySelector('.waFallback')?.remove();el.querySelector('.waThumb')?.remove();el.prepend(img);el.classList.remove('waNoPreview');el.classList.add('waReady')}
    }
-  }).catch(()=>{evict(lane,key)})
+  };
+  image.decode().then(()=>{
+   if(!portrait){mount();return}
+   if(lane!==lanes.avatar||entry.revoked||!live||lane.cache.get(key)?.src!==src)return;
+   if(!portraitsReady.size)requestAnimationFrame(flushPortraits);
+   portraitsReady.set(entry,mount)
+  }).catch(()=>{if(lane.cache.get(key)?.src===src)evict(lane,key)})
  }
  function evict(lane,key){
   lane.size-=lane.cache.get(key)?.src?.length||0;lane.cache.delete(key)
@@ -16125,7 +16163,7 @@ async function selectGroupCall(t){
     lane.queue.delete(key);continue
    }
    const cached=lane.cache.get(key);
-   if(cached?.expires>Date.now()||entry.failure){
+   if(cached?.expires>Date.now()&&!cached.stale||entry.failure){
     lane.queue.delete(key);
     for(const el of entry.targets)visibleImages.unobserve(el);
     if(entry.failure)previewFallback(entry,entry.failure);
@@ -16135,18 +16173,40 @@ async function selectGroupCall(t){
     }
     continue
    }
-   if(cached)evict(lane,key);
-   // Never turn a reconnect into a negative portrait cache entry.
-   if(lane.busy>=lane.limit||op==='avatar'&&glass.dataset.wa!=='online')continue;
-   for(const target of entry.targets)visibleImages.unobserve(target);
+   if(lane.busy>=lane.limit||entry.retryAt>Date.now())continue;
+   // Look beyond the bounded first page without waiting on the socket.
+   // A local miss never counts as an authoritative negative result.
+   const offline=op==='avatar'&&glass.dataset.wa!=='online';
+   const local=op==='avatar'&&!entry.probed&&!cached?.src&&(offline||hasAvatars);
+   if(offline&&!local)continue;
+   if(local)entry.probed=true;
+   else for(const target of entry.targets)visibleImages.unobserve(target);
    entry.busy=true;lane.busy++;
-   ask(op,entry.params).then(r=>op==='preview'&&r.canFrame&&!document.hidden&&entry.targets.size&&!entry.revoked&&lane===lanes[op]?framePreview(r,entry.params):r)
+   ask(op,local?{...entry.params,phase:'cached'}:entry.params).then(r=>op==='preview'&&r.canFrame&&!document.hidden&&entry.targets.size&&!entry.revoked&&lane===lanes[op]?framePreview(r,entry.params):r)
     .catch(()=>({error:'decode'})).then(r=>{
     if(lane!==lanes[op])return;
     lane.busy--;entry.busy=false;
-    if(entry.revoked){lane.queue.delete(key);pump(op);return}
+    if(entry.revoked||lane.queue.get(key)!==entry){pump(op);return}
     const src=/^image\/(jpeg|png|webp)$/.test(r.mime)&&r.bytes?.length<(r.source==='sticker'?700000:400000)?'data:'+r.mime+';base64,'+r.bytes:'';
-    if(!r.error&&(src||op==='avatar'))cacheImage(lane,key,src,r.ttl||(src?300:30));
+    if(local){
+     if(src&&!r.error){
+      cacheImage(lane,key,src,r.ttl||300);
+      if(r.stale){
+       lane.cache.get(key).stale=true;
+       fulfill(lane,key,entry,src)
+      }
+     }
+    }else if(op==='avatar'&&r.missing){
+     cacheImage(lane,key,'',r.ttl||90);
+     for(const el of glass.querySelectorAll('.face')){
+      if(jobs.get(el)?.key===key&&el.firstElementChild)el.textContent=el.initial
+     }
+    }else if(op==='avatar'&&!src&&cached?.src){
+     // Keep an authorized photo on transient failure. The heartbeat only
+     // retries visible rows, with the native backoff and no per-row timer.
+     entry.retryAt=Date.now()+1000*(r.ttl||12);
+     for(const el of entry.targets)visibleImages.observe(el)
+    }else if(!r.error&&(src||op==='avatar'))cacheImage(lane,key,src,r.ttl||(src?300:30));
     else if(op==='preview')entry.failure=r.status||'unknown';
     else lane.queue.delete(key);
     if(stage.imeSliding||document.hidden){
@@ -16169,7 +16229,7 @@ async function selectGroupCall(t){
    if(!live||!el.isConnected)continue;
    const job=jobs.get(el);if(!job)continue;
    const {op,key,params,version}=job,lane=lanes[op];
-   if(!isIntersecting){if(!job.busy)withdraw(el);continue}
+   if(!isIntersecting){withdraw(el);continue}
    const entry=lane.queue.get(key)||{op,key,params,version,targets:new Set()};
    entry.targets.add(el);jobs.set(el,entry);
    if(entry.busy)visibleImages.unobserve(el);
@@ -16183,17 +16243,19 @@ async function selectGroupCall(t){
   visibleImages.unobserve(el);withdraw(el);
   const key=JSON.stringify([params,version]);
   jobs.set(el,{op,key,params,version,targets:new Set()});
-  // The small private first-page batch can be mounted before first paint.
-  // Every later lookup keeps the viewport-limited scheduler.
+  // An authorized local photo need not wait for intersection or transport.
+  // Stale photos remain in place while visible rows revalidate.
   const seed=op==='avatar'&&lanes.avatar.cache.get(key);
-  if(!stage.imeSliding&&seed?.initial&&seed.expires>Date.now()){
-   const img=new Image();img.alt='';img.className='waPortrait';
+  if(!stage.imeSliding&&seed?.src&&seed.expires>Date.now()){
+   const img=seed.ready||new Image();delete seed.ready;
+   img.alt='';img.className='waPortrait';
    img.onerror=()=>{
     if(img.parentElement!==el)return;
     if(lanes.avatar.cache.get(key)===seed)evict(lanes.avatar,key);
     el.textContent=el.initial;visibleImages.observe(el)
    };
-   img.src=seed.src;el.replaceChildren(img);return
+   if(!img.src)img.src=seed.src;
+   el.replaceChildren(img);if(!seed.stale)return
   }
   visibleImages.observe(el)
  }
@@ -16223,13 +16285,23 @@ async function selectGroupCall(t){
  function portrait(t,el){
   if(live&&t.jid){el.initial=el.textContent;lazyImage(el,'avatar',{jid:t.jid})}
  }
- function portraitsChanged(revision){
+ function portraitsChanged(revision,changed){
   if(revision===avatarRev)return;
-  resetLane('avatar');avatarRev=revision;
+  // Only a contiguous, scoped change is safe to apply selectively. Privacy,
+  // account changes and missed revisions still invalidate everything.
+  const affected=revision===avatarRev+1&&Array.isArray(changed)&&changed.length&&
+   changed.every(jid=>typeof jid==='string'&&jid)?new Set(changed):null;
+  avatarRev=revision;
+  if(!affected)resetLane('avatar');
+  else for(const jid of affected){
+   const lane=lanes.avatar,key=JSON.stringify([{jid},0]),job=lane.queue.get(key);
+   if(job){job.revoked=true;lane.queue.delete(key)}
+   evict(lane,key)
+  }
   glass.querySelectorAll('.face').forEach(el=>{
    const entry=jobs.get(el);
-   if(entry?.op!=='avatar')return;
-   el.textContent=el.initial;
+   if(entry?.op!=='avatar'||affected&&!affected.has(entry.params.jid))return;
+   entry.revoked=true;el.textContent=el.initial;
    lazyImage(el,'avatar',entry.params)
   })
  }

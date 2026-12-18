@@ -103,7 +103,7 @@ func TestAvatarInboxAndInvalidation(t *testing.T) {
 	s.handle(&events.Blocklist{})
 	empty()
 	seed()
-	if _, err := s.db.Exec("UPDATE chat_avatars SET expires=?", time.Now().Add(-time.Second).UnixMilli()); err != nil {
+	if _, err := s.db.Exec("UPDATE chat_avatars SET expires=?", time.Now().Add(avatarTTL-avatarRetention-time.Second).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
 	s.pictures.bind(t.Context(), s.db, owner)
@@ -163,5 +163,173 @@ func TestAvatarPersistentLimits(t *testing.T) {
 		if loaded != min(inboxAvatarCount, inboxAvatarBudget/len(img)) {
 			t.Fatal("inbox batch", loaded)
 		}
+	}
+}
+
+func TestAvatarUpgradeAndRefresh(t *testing.T) {
+	e, s := local(t)
+	owner := types.NewJID("100", types.DefaultUserServer)
+	j := types.NewJID("101", types.DefaultUserServer)
+	s.handle(&events.PairSuccess{ID: owner})
+	// Sixteen chats ahead of this one have no pictures.
+	for i := range 17 {
+		id := types.NewJID(strconv.Itoa(101+i), types.DefaultUserServer)
+		if err := s.upsert(id, "Synthetic", int64(i+1), 0, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oldPhoto, newPhoto := syntheticAvatar(t, 32), syntheticAvatar(t, 64)
+	// Open a legacy database with the old 10-minute freshness timestamp.
+	stamp := time.Now().Add(-2 * time.Hour).UnixMilli()
+	if _, err := s.db.Exec("DROP TABLE chat_avatar_blocks"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec("INSERT INTO chat_avatars VALUES(?,?,?,?,?)", j.String(), owner.String(), false, stamp, oldPhoto); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.prepareMessages(); err != nil {
+		t.Fatal(err)
+	}
+	a := &s.pictures
+	a.bind(t.Context(), s.db, owner)
+	cached := func() object {
+		t.Helper()
+		out, err := e.action(request{Op: "avatar", JID: j.String(), Phase: "cached"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	check := func(out object, expected []byte, stale bool) {
+		t.Helper()
+		img, _ := out["bytes"].([]byte)
+		if !bytes.Equal(img, expected) || (out["stale"] == true) != stale || out["ttl"].(int) < 1 || out["ttl"].(int) > 600 {
+			t.Fatal("expected local thumbnail, stale =", stale)
+		}
+	}
+	out, err := e.action(request{Op: "list", Phase: "cached"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["hasAvatars"] != true || !a.inbox(t.Context(), nil) {
+		t.Fatal("no cache hint beyond first page")
+	}
+	check(out["chats"].([]object)[16]["avatar"].(object), oldPhoto, true)
+	check(cached(), oldPhoto, true)
+	if !a.next.IsZero() {
+		t.Fatal("local read scheduled a fetch")
+	}
+	result := a.get(t.Context(), j, func(context.Context, types.JID, bool) ([]byte, error) {
+		check(cached(), oldPhoto, true)
+		return nil, context.DeadlineExceeded
+	})
+	check(result, oldPhoto, true)
+	var after int64
+	if err := s.db.QueryRow("SELECT expires FROM chat_avatars WHERE jid=?", j.String()).Scan(&after); err != nil || after != stamp {
+		t.Fatal("failed refresh renewed old thumbnail")
+	}
+	if result["ttl"].(int) > int(avatarRetry/time.Second) {
+		t.Fatal("retry not bounded")
+	}
+	a.bind(t.Context(), s.db, owner)
+	check(a.get(t.Context(), j, func(context.Context, types.JID, bool) ([]byte, error) { return newPhoto, nil }), newPhoto, false)
+	a.bind(t.Context(), s.db, owner)
+	check(cached(), newPhoto, false)
+}
+
+func TestAvatarRevalidationDenialAndRace(t *testing.T) {
+	_, s := local(t)
+	owner := types.NewJID("100", types.DefaultUserServer)
+	j := types.NewJID("101", types.DefaultUserServer)
+	s.handle(&events.PairSuccess{ID: owner})
+	if err := s.upsert(j, "Chat", 1, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	a := &s.pictures
+	photo := syntheticAvatar(t, 32)
+	seed := func() {
+		t.Helper()
+		a.persist(t.Context(), j, &avatarEntry{image: photo, until: time.Now().Add(-time.Hour)})
+		a.bind(t.Context(), s.db, owner)
+		if r := a.get(t.Context(), j, nil); r["stale"] != true {
+			t.Fatal("old photo absent")
+		}
+	}
+	empty := func() {
+		t.Helper()
+		a.bind(t.Context(), s.db, owner)
+		if r := a.get(t.Context(), j, nil); r["bytes"] != nil {
+			t.Fatal("revoked picture returned after restart")
+		}
+	}
+	for _, err := range []error{wa.ErrProfilePictureUnauthorized, wa.ErrProfilePictureNotSet, wa.ErrIQForbidden, nil} {
+		seed()
+		before := a.revision.Load()
+		got := a.get(t.Context(), j, func(context.Context, types.JID, bool) ([]byte, error) { return nil, err })
+		if got["bytes"] != nil || got["missing"] != true || a.revision.Load() != before+1 {
+			t.Fatal("denial did not invalidate displayed photo")
+		}
+		empty()
+	}
+	seed()
+	got := a.get(t.Context(), j, func(context.Context, types.JID, bool) ([]byte, error) {
+		s.handle(&events.Picture{JID: j, Remove: true})
+		return photo, nil
+	})
+	if got["bytes"] != nil {
+		t.Fatal("late network result restored a revoked thumbnail")
+	}
+	empty()
+}
+
+func TestAvatarChangedAliasesAndBlocks(t *testing.T) {
+	_, s := local(t)
+	owner := types.NewJID("100", types.DefaultUserServer)
+	j := types.NewJID("101", types.DefaultUserServer)
+	alias := types.NewJID("111", types.HiddenUserServer)
+	other := types.NewJID("201", types.DefaultUserServer)
+	s.handle(&events.PairSuccess{ID: owner})
+	a := &s.pictures
+	a.alias = func(id types.JID) types.JID {
+		if id == alias {
+			return j
+		}
+		if id == j {
+			return alias
+		}
+		return id
+	}
+	for _, id := range []types.JID{j, alias, other} {
+		if err := s.upsert(id, "Synthetic", 1, 0, false); err != nil {
+			t.Fatal(err)
+		}
+		a.persist(t.Context(), id, &avatarEntry{image: syntheticAvatar(t, 32), until: time.Now().Add(-time.Hour)})
+	}
+	a.bind(t.Context(), s.db, owner)
+	s.handle(&events.Picture{JID: alias, Remove: true})
+	ids, _ := s.state()["avatarChanged"].([]string)
+	if len(ids) != 2 || ids[0] != alias.String() || ids[1] != j.String() {
+		t.Fatal("missing alias invalidation")
+	}
+	if len(a.entries) != 1 || a.entries[other] == nil {
+		t.Fatal("unrelated photo changed")
+	}
+	s.handle(&events.Blocklist{Changes: []events.BlocklistChange{{JID: j, Action: events.BlocklistChangeActionBlock}}})
+	if s.state()["avatarChanged"] != nil {
+		t.Fatal("partial delta after global change")
+	}
+	a.bind(t.Context(), s.db, owner)
+	for _, id := range []types.JID{j, alias} {
+		if out := a.get(t.Context(), id, func(context.Context, types.JID, bool) ([]byte, error) {
+			t.Fatal("queried a blocked profile")
+			return nil, nil
+		}); out["missing"] != true {
+			t.Fatal("known block ignored")
+		}
+	}
+	s.handle(&events.Blocklist{Changes: []events.BlocklistChange{{JID: alias, Action: events.BlocklistChangeActionUnblock}}})
+	a.bind(t.Context(), s.db, owner)
+	if len(a.blocked) != 0 || len(a.entries) != 0 || a.inbox(t.Context(), nil) {
+		t.Fatal("unblocking should require a fresh lookup")
 	}
 }

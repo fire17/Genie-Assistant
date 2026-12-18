@@ -143,6 +143,7 @@ func (e *Engine) start() (*session, error) {
 		return nil, err
 	}
 	s.client = wa.NewClient(device, nil)
+	s.pictures.alias = s.pictureAlias
 	s.client.SetMediaHTTPClient(previewHTTPClient())
 	s.client.InitialAutoReconnect = true
 	s.client.EmitAppStateEventsOnFullSync = true
@@ -285,7 +286,11 @@ func (s *session) handle(event any) {
 			s.clearPictures()
 		}
 	case *events.Blocklist:
-		s.clearPictures()
+		s.clearPictures(v.Changes...)
+	case *events.GroupInfo:
+		if v.Delete != nil || v.Suspended || s.leftGroup(v.Leave) {
+			s.pictureChanged(&events.Picture{JID: v.JID, Remove: true})
+		}
 	case *events.LoggedOut:
 		s.mu.Lock()
 		s.transitionLocked("revoked", "", false)
@@ -556,7 +561,11 @@ func (s *session) state() object {
 	if s.linked {
 		out["privacyRev"] = s.privacyRev.Load()
 		out["statusRev"] = s.broadcasts.rev.Load()
-		out["avatarRev"] = s.pictures.revision.Load()
+		rev := s.pictures.revision.Load()
+		out["avatarRev"] = rev
+		if change := s.pictures.delta.Load(); change != nil && change.rev == rev {
+			out["avatarChanged"] = change.ids
+		}
 	}
 	if s.phase == "code" {
 		out["code"] = s.code
@@ -690,7 +699,7 @@ func (e *Engine) action(r request) (object, error) {
 	case "list":
 		out, err := s.list(r)
 		if err == nil && r.Phase == "cached" && r.Offset == 0 && r.Text == "" {
-			s.pictures.inbox(ctx, out["chats"].([]object))
+			out["hasAvatars"] = s.pictures.inbox(ctx, out["chats"].([]object))
 		}
 		return out, err
 	case "uploadPart", "uploadCancel", "upload":

@@ -376,7 +376,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('Fixture <b>Test</b>').waitFor();
  await p.locator('#chatRows .count').first().waitFor();
  // Restoring a session can display cached conversations before the socket connects.
- assert.equal(await p.evaluate(()=>ops.slice(ops.findLastIndex(o=>o.op==='logout')).filter(o=>o.op==='avatar').length),0);
+ assert.equal(await p.evaluate(()=>ops.slice(ops.findLastIndex(o=>o.op==='logout')).filter(o=>o.op==='avatar'&&o.phase!=='cached').length),0);
  await p.evaluate(()=>{transition({phase:'online',avatarRev:1});document.dispatchEvent(new Event('visibilitychange'))});
  await p.locator('#chatRows img.waPortrait').waitFor();
  await p.evaluate(()=>{window.privatePortrait=true;transition({avatarRev:2});document.dispatchEvent(new Event('visibilitychange'))});

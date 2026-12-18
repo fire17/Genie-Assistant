@@ -591,10 +591,10 @@
             },
             {
               "id": "R203",
-              "request": "Reuse visible WhatsApp profile photos across launches and APK updates, with bounded private storage and invalidation.",
-              "progress": 83,
+              "request": "Show saved profile photos in their correct rows on the first inbox frame after launch or an APK update, even before reconnecting. Keep private storage bounded and respect revocations.",
+              "progress": 93,
               "quality": "test",
-              "note": "Private account thumbnails survive restarts and updates inside their ten-minute privacy window. Cache caps at 128 entries or 2 MiB. Up to 16 photos accompany the first local page. Tested expiry, invalidation, isolation, restart and initial rendering. Verify speed on device.",
+              "note": "A ten-minute expiry made photos disappear after updates. Existing previews now stay in the private account cache for up to seven days with a ten-minute refresh interval, limited to 128 photos or 2 MiB. The first page carries up to 32 actual hits. Offline migration, privacy revocation, blocking and targeted updates passed. Previously deleted images need a fresh download. Check a real upgrade on hardware.",
               "priority": 0
             },
             {
@@ -1112,10 +1112,10 @@
             {
               "id": "R269",
               "request": "Open linked chat directly into its populated inbox without extra titles, intermediate screens or a false empty state.",
-              "progress": 85,
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "The first local list now arrives before revealing the inbox. A delayed first-page fixture verifies the gate, suppressed header and cached portrait without a separate portrait request. Verify startup on the device."
+              "note": "The linked store starts alongside the chat page. Preparing the first local photos before revealing the inbox and looking up remaining visible rows offline passed the packaged first-frame test, including delayed and out-of-order network replies. Confirm startup on hardware."
             },
             {
               "id": "R270",

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/polymorfa/hypermeow/types"
+	"github.com/polymorfa/hypermeow/types/events"
 )
 
 // This table lives in the linked device's private chat.db. The conversation
@@ -17,11 +18,15 @@ CREATE TABLE IF NOT EXISTS chat_avatars(
  jid TEXT PRIMARY KEY REFERENCES conversations(jid) ON DELETE CASCADE,
  owner TEXT NOT NULL, parent INTEGER NOT NULL, expires INTEGER NOT NULL,
  image BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chat_avatar_blocks(
+ jid TEXT PRIMARY KEY REFERENCES conversations(jid) ON DELETE CASCADE,
+ owner TEXT NOT NULL
 );`
 
 const (
 	avatarCount       = 128
-	inboxAvatarCount  = 16
+	inboxAvatarCount  = 32
 	inboxAvatarBudget = 192 << 10
 )
 
@@ -31,15 +36,42 @@ func (a *avatarCache) bind(ctx context.Context, db *sql.DB, owner types.JID) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.db = nil
+	a.owner = ""
 	a.entries = make(map[types.JID]*avatarEntry)
 	a.communities = nil
+	a.blocked = make(map[types.JID]bool)
+	a.next, a.backoff = time.Time{}, time.Time{}
+	a.delta.Store(nil)
 	if owner.IsEmpty() {
 		return
 	}
 	a.owner = owner.String()
+	if _, err := db.ExecContext(ctx, "DELETE FROM chat_avatar_blocks WHERE owner<>?", a.owner); err != nil {
+		return
+	}
+	blocks, err := db.QueryContext(ctx, "SELECT jid FROM chat_avatar_blocks WHERE owner=?", a.owner)
+	if err != nil {
+		return
+	}
+	for blocks.Next() {
+		var raw string
+		if blocks.Scan(&raw) != nil {
+			blocks.Close()
+			return
+		}
+		if j, err := types.ParseJID(raw); err == nil {
+			a.blocked[j] = true
+		}
+	}
+	blocks.Close()
+	if blocks.Err() != nil {
+		return
+	}
 	now := time.Now()
-	_, err := db.ExecContext(ctx, `DELETE FROM chat_avatars WHERE owner<>? OR expires<=? OR expires>? OR length(image) NOT BETWEEN 1 AND ?`,
-		a.owner, now.UnixMilli(), now.Add(avatarTTL).UnixMilli(), avatarMaxBytes)
+	// Legacy builds already wrote expires = last successful fetch + 10 min.
+	// Keep this freshness timestamp unchanged; migration never renews a photo.
+	_, err = db.ExecContext(ctx, `DELETE FROM chat_avatars WHERE owner<>? OR expires<=? OR expires>? OR length(image) NOT BETWEEN 1 AND ? OR jid IN (SELECT jid FROM chat_avatar_blocks)`,
+		a.owner, now.Add(avatarTTL-avatarRetention).UnixMilli(), now.Add(avatarTTL).UnixMilli(), avatarMaxBytes)
 	if err != nil {
 		return
 	}
@@ -85,7 +117,7 @@ func (a *avatarCache) bind(ctx context.Context, db *sql.DB, owner types.JID) {
 // Called under the cache lock, after checking the request is still current.
 // Keep the disk limits independent of memory eviction and interrupted writes.
 func (a *avatarCache) persist(ctx context.Context, j types.JID, entry *avatarEntry) {
-	if a.db == nil || len(entry.image) == 0 || len(entry.image) > avatarMaxBytes {
+	if a.db == nil || a.blocked[j] || len(entry.image) == 0 || len(entry.image) > avatarMaxBytes {
 		return
 	}
 	tx, err := a.db.BeginTx(ctx, nil)
@@ -100,7 +132,7 @@ func (a *avatarCache) persist(ctx context.Context, j types.JID, entry *avatarEnt
 	if _, err = tx.ExecContext(ctx, `DELETE FROM chat_avatars WHERE expires<=? OR rowid IN (
 		SELECT rowid FROM (SELECT rowid, row_number() OVER recent AS n, sum(length(image)) OVER recent AS bytes
 		FROM chat_avatars WINDOW recent AS (ORDER BY expires DESC,rowid DESC))
-		WHERE n>? OR bytes>?)`, time.Now().UnixMilli(), avatarCount, avatarBudget); err == nil {
+		WHERE n>? OR bytes>?)`, time.Now().Add(avatarTTL-avatarRetention).UnixMilli(), avatarCount, avatarBudget); err == nil {
 		_ = tx.Commit()
 	}
 }
@@ -116,7 +148,17 @@ func (a *avatarCache) deleteStored(j types.JID) {
 	}
 }
 
-func (s *session) clearPictures() {
+func (s *session) leftGroup(members []types.JID) bool {
+	for _, jid := range members {
+		j := jid.ToNonAD()
+		if !j.IsEmpty() && (j == s.client.Store.GetJID().ToNonAD() || j == s.client.Store.GetLID().ToNonAD()) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *session) clearPictures(changes ...events.BlocklistChange) {
 	a := &s.pictures
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -124,13 +166,37 @@ func (s *session) clearPictures() {
 	if a.db != nil {
 		_, _ = a.db.Exec("DELETE FROM chat_avatars")
 	}
-	a.revision.Add(1)
+	// The service can still return a picture for someone the owner
+	// blocked. Remember explicit block/unblock events across app restarts.
+	for _, change := range changes {
+		if !supported(change.JID) {
+			continue
+		}
+		for _, jid := range a.aliases(change.JID) {
+			switch change.Action {
+			case events.BlocklistChangeActionBlock:
+				if a.blocked == nil {
+					a.blocked = make(map[types.JID]bool)
+				}
+				a.blocked[jid] = true
+				if a.db != nil {
+					_, _ = a.db.Exec("INSERT OR REPLACE INTO chat_avatar_blocks(jid,owner) SELECT jid,? FROM conversations WHERE jid=?", a.owner, jid.String())
+				}
+			case events.BlocklistChangeActionUnblock:
+				delete(a.blocked, jid)
+				if a.db != nil {
+					_, _ = a.db.Exec("DELETE FROM chat_avatar_blocks WHERE jid=?", jid.String())
+				}
+			}
+		}
+	}
+	a.invalidate()
 	s.rev.Add(1)
 }
 
 // Opt-in only on the first inbox page. Never start a network request or
 // wait for a pending avatar while the inbox is being assembled.
-func (a *avatarCache) inbox(ctx context.Context, chats []object) {
+func (a *avatarCache) inbox(ctx context.Context, chats []object) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	left, n := inboxAvatarBudget, 0
@@ -141,7 +207,6 @@ func (a *avatarCache) inbox(ctx context.Context, chats []object) {
 		if n >= inboxAvatarCount || ctx.Err() != nil {
 			break
 		}
-		n++
 		j, err := types.ParseJID(c["jid"].(string))
 		entry := a.entries[j]
 		if err != nil || entry == nil || len(entry.image) == 0 || len(entry.image) > left {
@@ -150,6 +215,19 @@ func (a *avatarCache) inbox(ctx context.Context, chats []object) {
 		if out := a.result(ctx, j, entry); out["bytes"] != nil {
 			c["avatar"] = out
 			left -= len(entry.image)
+			n++
 		}
 	}
+	// Advertise only that local images exist, never names or keys for
+	// conversations outside this page. This scan is bounded by avatarCount.
+	if n > 0 {
+		return true
+	}
+	now := time.Now()
+	for j, entry := range a.entries {
+		if !a.blocked[j] && len(entry.image) > 0 && now.Before(entry.expires()) && !entry.until.After(now.Add(avatarTTL)) {
+			return true
+		}
+	}
+	return false
 }

@@ -37,7 +37,8 @@ final class WhatsApp {
     final ChatExport files;
     private final WebView web;
     private final String path;
-    private boolean destroyed,visible,prompting,dialing,resumeNumber;
+    private volatile boolean destroyed;
+    private boolean visible,prompting,dialing,resumeNumber,started;
     private int pending;
     private volatile int handoff;
     private static final String CLIP_OWNER="io.akeyo.genie.link";
@@ -800,7 +801,7 @@ final class WhatsApp {
         executor.execute(()->{
             String rawResult="preview".equals(op)?preview(r):invoke(r.toString());
             String result="state".equals(op)?ChatNotifications.decorate(host,rawResult):rawResult;
-            if(executor!=tasks||"media".equals(op)){
+            if(executor!=tasks||"media".equals(op)||"list".equals(op)){
                 String callback="window.waReply?.("+id+","+JSONObject.quote(result)+")";
                 host.runOnUiThread(()->{if(!destroyed)web.evaluateJavascript(callback,null);});
                 return;
@@ -867,6 +868,14 @@ final class WhatsApp {
     private void hangup(){dialing=false;stopSound();if(ChatCallService.owns(connected))return;tasks.execute(()->invoke("{\"op\":\"hangup\"}"));}
     void resume(){
         permissionHold=null;visible=true;video.resume();ChatNotifications.visible(true);
+        // Open the existing private store concurrently with the bundled page.
+        // The page still reads current account state and owns all UI decisions.
+        if(!started){
+            started=true;
+            tasks.execute(()->{
+                if(new File(path,"chat.db").isFile()&&!destroyed)invoke("{\"op\":\"state\"}");
+            });
+        }
         if(clipOwner!=null&&SystemClock.elapsedRealtime()>=clipUntil)web.postDelayed(this::clearExpiredClip,250);
         if(heldApproval!=null){reply(heldId,heldApproval);heldApproval=null;}
         if(resumeNumber){resumeNumber=false;number(pending);}
