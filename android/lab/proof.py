@@ -2,6 +2,7 @@
 import hashlib, json, math, re, socket, struct, subprocess, time
 from pathlib import Path
 from PIL import Image,ImageChops,ImageStat
+from launcher import LAUNCH, launch_args
 
 def adb(*args):
     return subprocess.check_output(['adb','shell',*args], text=True).strip()
@@ -22,6 +23,10 @@ report=dict(api=adb('getprop','ro.build.version.sdk'),package=pkg,
     apkSha256=hashlib.sha256(Path('build/Genie.apk').read_bytes()).hexdigest(),
     installed=adb('pm','path',pkg).startswith('package:'),assistant=role,
     voiceService=service,assistantSelected=role.startswith(pkg+'/') and service.startswith(pkg+'/'),homePreserved=bool(home) and home==Path('proof/original-home').read_text() and pkg+'/' not in home,magicLineY=line)
+report.update(json.loads(LAUNCH.read_text()))
+unified=report['unifiedLauncher']
+if unified:
+    report['chatFirst']=Path('proof/assistant-settings.png').exists()
 def receive(sock):
     def take(length):
         body=bytearray()
@@ -383,7 +388,7 @@ try:
         wait_for(s,b'E')
         report['assistantReturn']=check_return('assistant',center)
         # Choose the direct route through the same controls as the owner.
-        from linkcheck import settings,choose,view
+        from linkcheck import settings,choose,view,assistant_page,back_to
         choose(settings(),'Magic line')
         choose(view(),'Direct overlay')
         choose(view(),'Done')
@@ -427,20 +432,26 @@ try:
         choose(settings(),'Magic line')
         choose(view(),'Android assistant')
         choose(view(),'Done')
-        # Two exported icons in the same package, each with a distinct task.
+        # New builds have one launcher and one task. Keep testing archived
+        # builds against their original two-task contract.
         def launcher(name):
-            adb('am','start','-W','-n',pkg+'/.'+name,'-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER')
+            adb(*launch_args(name=='GenieChat'))
             time.sleep(1)
-        launcher('GenieChat')
-        choose(view(),'Explore demo')
+        if unified:
+            back_to('אפשרויות')
+        else:
+            launcher('GenieChat')
+            choose(view(),'Explore demo')
         send(s,b'L')
         chat=settled(s,'contacts',ready=lambda v:bool(v.get('row')))
-        report['chatShortcut']=bool(chat['panels'].get('contacts') and not chat['active'])
+        report['chatLauncher' if unified else 'chatShortcut']=bool(chat['panels'].get('contacts') and not chat['active'])
         capture('chat-launcher')
         shortcuts=adb('dumpsys','shortcut')
         report['homeShortcut']='genie-chat' in shortcuts and 'GenieChat' in shortcuts
-        print('Genie Chat launcher shortcut present',report['homeShortcut'],flush=True)
-        if not report['homeShortcut']:print('::warning::The launcher did not confirm the chat shortcut')
+        if unified:
+            report['noDuplicateShortcut']=not report['homeShortcut']
+        elif not report['homeShortcut']:
+            print('::warning::The launcher did not confirm the chat shortcut')
         # A Dialog title belongs to its decor. Compare actual window tokens
         # and types instead of assuming the OEM exposes that title to WMS.
         def tool_windows():
@@ -452,7 +463,10 @@ try:
         original_windows=tool_windows()
         tap_box(chat,'menu')
         time.sleep(.6)
-        choose(view(),'הגדרות ג׳יני')
+        if unified:
+            choose(assistant_page(view()),'Quick actions')
+        else:
+            choose(view(),'הגדרות ג׳יני')
         time.sleep(1.4)
         target=viewport(s)
         attached=tool_windows()-original_windows
@@ -463,20 +477,28 @@ try:
         def tasks():
             return {key:int(n) for key,n in re.findall(re.escape(pkg)+r'/\.(GenieChat|Genie) t(\d+)',adb('dumpsys','activity','activities'))}
         first=tasks()
-        launcher('Genie')
+        if unified:
+            adb('input','keyevent','KEYCODE_HOME')
+            time.sleep(1)
+        else:
+            launcher('Genie')
         launcher('GenieChat')
         second=tasks()
         resumed=settled(s,'contacts',ready=lambda v:bool(v.get('row')))
         report['chatOnly']=bool(resumed['panels'].get('contacts') and not resumed['panels'].get('card') and not resumed['panels'].get('widget') and attached.isdisjoint(tool_windows()))
-        report['separateTasks']=('GenieChat' in first and first==second and len(set(second.values()))==2)
+        if unified:
+            report['unifiedTask']=set(first)=={'GenieChat'} and first==second
+        else:
+            report['separateTasks']=('GenieChat' in first and first==second and len(set(second.values()))==2)
         print('Launcher tasks',first,second,'slide frames',report['slideFrames'],flush=True)
         send(s,b'D')
-        launcher('Genie')
+        if not unified:launcher('Genie')
 except Exception as err:
     import traceback
     traceback.print_exc()
     report['audioError']=type(err).__name__
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
+launcher_checks=('chatFirst','chatLauncher','unifiedTask','noDuplicateShortcut','noWhiteBand') if unified else ('separateTasks','chatShortcut')
 assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
-    'separateTasks','chatShortcut','toolWindow','chatOnly','independentLine','homeVoice','homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeWheel','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
+    *launcher_checks,'toolWindow','chatOnly','independentLine','homeVoice','homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeWheel','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'

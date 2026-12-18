@@ -4,21 +4,22 @@ The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant 
 
 ## Set up your phone
 
-1. Install the signed APK, open Genie and tap **Set as assistant**. In the Android dialog choose **Genie** and confirm. If Android skips the dialog, open **Settings → Android defaults** in Genie and select Genie under **Digital assistant app**.
-2. Open **Settings → Magic line**. Select **Home only** to float the line above your existing launcher. Follow the Android prompts for display over apps and usage access where needed. Genie checks the resumed launcher locally. It does not save or share app history. **All apps** needs only the overlay permission. Drag the line vertically to place it above your dock. **Off** hides it.
-3. Tap **Show my code** during setup or open **Settings → Genie Link** later. Choose **Copy code** or **Share**. Send the invitation privately to your trusted owner, then return to Genie. The code expires after ten minutes. Android speech recognition handles unpaired commands where available.
-4. On the owner computer, open **More → Genie Link · Android** on the local Genie site. Paste the invitation, compare the eight fingerprint characters and approve the phone. The complete invitation pins the phone’s public key. Always compare both screens when typing the shorter code manually.
-5. Tap the line or invoke the system assistant. Accept Android’s microphone prompt on first use. The waves should appear over the current screen. Ask for a timer or forecast to reveal a card. Pull it up to expand, tap outside to fold it, and tap the line to end the conversation.
+1. Install the signed APK and open **Genie Chat**. Continue with WhatsApp, choose another message source or explore the demo. The gear on the welcome screen and **⋮ → Settings** in the inbox open the same settings page. You can set up the assistant before connecting an account.
+2. Open **Settings → Genie Assistant** and tap **Digital assistant**. Choose Genie in Android and confirm. If Android skips the dialog, use **Android defaults** on the same page and select Genie under **Digital assistant app**.
+3. Open **Magic line** in Genie Assistant. Select **Home only** to float the line above your existing launcher. Follow the Android prompts for display over apps and usage access where needed. Genie checks the resumed launcher locally. It does not save or share app history. **All apps** needs only the overlay permission. Drag the line vertically to place it above your dock. **Off** hides it.
+4. For Realtime voice, open **Settings → Genie Link**. Choose **Copy code** or **Share**. Send the invitation privately to your trusted owner, then return to Genie. The code expires after ten minutes. Android speech recognition handles unpaired commands where available.
+5. On the owner computer, open **More → Genie Link · Android** on the local Genie site. Paste the invitation, compare the eight fingerprint characters and approve the phone. The complete invitation pins the phone’s public key. Always compare both screens when typing the shorter code manually.
+6. Tap the line or invoke the system assistant. Accept Android’s microphone prompt on first use. The waves should appear over the current screen. Ask for a timer or forecast to reveal a card. Pull it up to expand, tap outside to fold it, and tap the line to end the conversation.
 
 ### Genie Chat on Home
 
-One APK installs two launcher entries. **Genie Chat** has its own recent task. The Messages button and a request to show messages bring it forward. Asking for a widget while in that chat opens a temporary assistant window. Leaving the task releases the window. The chat keeps its draft. Direct dictation into a named conversation stays with the live writing session.
+Genie Chat is the only launcher entry. Existing Genie Chat pins target the same activity. If the old Genie icon disappears after updating, drag Genie Chat from the app drawer to Home. There is no additional shortcut prompt.
 
-On the first foreground opening after setup or an update that adds the shortcut, Genie asks the launcher to pin **Genie Chat**. Accept the system prompt if one appears. After dismissal you can retry in **Genie → Settings → Genie Chat** or in the chat inbox menu. On launchers without a pin API, drag the chat icon from the app drawer.
+Messages and requests to show messages bring the Chat task forward. A widget opens in a temporary assistant window. Leaving the task releases the window and preserves the draft. Direct dictation stays with the live writing session.
 
 ### How the line activates
 
-**Settings → Magic line → When you tap the line** offers two routes. Keep Genie selected as the default digital assistant so Android keeps the idle line service available. Both routes use the same voice transport. After pairing, the overlay starts the microphone, speaker and animated line natively. A plain conversation can run entirely within that overlay.
+**Settings → Genie Assistant → Magic line → When you tap the line** offers two routes. Keep Genie selected as the default digital assistant so Android keeps the idle line service available. Both routes use the same voice transport. After pairing, the overlay starts the microphone, speaker and animated line natively. A plain conversation can run entirely within that overlay.
 
 On a paired, unlocked phone with microphone permission, pressing the line starts local capture. The opening audio waits in memory for a confirmed tap and validated connection. Dragging or cancelling discards it. The buffer has a 25-second ceiling. A failed connection ends the call.
 
@@ -37,11 +38,9 @@ Genie stores the Android schedule privately on the device. The next deadline use
 
 When a Genie panel is active it handles the custom sound and snooze controls. With the panel closed, audible alerts use a seven-second device alarm tone. Silent alerts remain silent. Check your alarm volume, scheduling permissions and behavior on a locked phone before relying on these alerts.
 
-### Chat launcher
+### Startup and task reuse
 
-One installation adds **Genie** and **Genie Chat**. Android keeps their tasks separate in Recents. The chat icon opens the inbox on cold start and resumes the existing task on subsequent launches. It never starts voice capture or reads intent extras. The system assistant callback and the Magic Line still use overlays.
-
-The voice strip draws the shared C frames on a dedicated display thread. The lab counts frames through the first card and checks that the two icons resolve to distinct, reusable task IDs. Check a high-refresh handset for perceptual stutter as well.
+The launcher opens Chat without starting voice capture. The system assistant callback and the Magic line still use overlays. The lab checks for a single reusable task, samples cold launch frames for a white top band and counts independent voice strip frames while opening a card. Also check the transition on a physical phone because sampling can miss a single frame.
 
 ### Returning home
 

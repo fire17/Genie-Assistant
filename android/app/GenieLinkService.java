@@ -66,7 +66,8 @@ public final class GenieLinkService extends Service {
             NotificationManager manager=getSystemService(NotificationManager.class);
             manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Genie Link",NotificationManager.IMPORTANCE_LOW));
             PendingIntent stop=PendingIntent.getService(this,ID,new Intent(this,GenieLinkService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE);
-            PendingIntent open=PendingIntent.getActivity(this,ID,new Intent(this,Genie.class),PendingIntent.FLAG_IMMUTABLE);
+            Intent settings=ChatShortcut.intent(this).setAction("io.akeyo.genie.qa.LINK_SETTINGS");
+            PendingIntent open=PendingIntent.getActivity(this,ID,settings,PendingIntent.FLAG_IMMUTABLE);
             Notification n=new Notification.Builder(this,CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle("Genie Link")
                 .setContentText("Keeping the link to your computer available")

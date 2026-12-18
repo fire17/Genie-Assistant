@@ -319,7 +319,8 @@ async function standaloneChat(browser,html){
  await page.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
  await page.addInitScript(()=>{
   window.GenieHost={
-   pinChat(manual){window.pin=manual},showTool(id,data){window.forwarded=JSON.parse(data);deviceEvent('toolResult',id+'\n{"status":"shown"}')},
+   pinChat(){window.pin=true},chatReady(){window.readyFrames=(window.readyFrames||0)+1},
+   showTool(id,data){window.forwarded=JSON.parse(data);deviceEvent('toolResult',id+'\n{"status":"shown"}')},
    chatTask:()=>true,leaveChatTask:()=>window.exited=true,overlay:()=>false,selected:()=>false,paired:()=>false,
    overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
    linkHealth(){},shareHealth(){},send(){},listen(){window.started=true},realtime(){window.started=true}
@@ -328,13 +329,22 @@ async function standaloneChat(browser,html){
  try{
   await page.goto('https://appassets.androidplatform.net/index.html');
   await page.evaluate(()=>deviceInsets(390,900,32,24,0));
-  await page.waitForFunction(()=>window.pin===false);
+  await page.waitForFunction(()=>window.readyFrames===1);
+  assert(await page.locator('#deviceUI').isHidden());
+  assert(!await page.evaluate(()=>window.pin));
   await page.locator('#inboxMore').click();
-  await page.getByText('הוספת Genie Chat למסך הבית',{exact:true}).click();
-  assert.equal(await page.evaluate(()=>window.pin),true);
-  await page.locator('#inboxMore').click();
+  assert.equal(await page.getByText('הוספת Genie Chat למסך הבית',{exact:true}).count(),0);
   await page.getByText('הגדרות ג׳יני',{exact:true}).filter({visible:true}).first().click();
+  await page.locator('#deviceUI[data-page=hub] #assistantEntry').click();
+  await page.locator('#deviceUI[data-page=settings] #chooseLine').click();
+  await page.locator('#deviceUI[data-page=line] #lineModes').waitFor();
+  await page.evaluate(()=>deviceBack());
+  await page.locator('#chooseMore').click();
   assert.equal(await page.evaluate(()=>window.forwarded.args.kind),'settings');
+  await page.locator('#assistantTools').click();
+  assert.equal(await page.evaluate(()=>window.forwarded.args.kind),'actions');
+  await page.evaluate(()=>{deviceBack();deviceBack()});
+  assert.equal(await page.evaluate(()=>window.readyFrames),1);
   assert(await page.locator('#floatLayer').isHidden());
   await page.locator('#stage.in-chat #contacts .contact').first().click();
   await page.locator('#draft').fill('Local draft');

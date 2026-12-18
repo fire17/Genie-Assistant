@@ -2383,11 +2383,11 @@
           "items": [
             {
               "id": "R130",
-              "request": "Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.",
-              "progress": 95,
-              "quality": "test",
+              "request": "Keep the existing Chat welcome and WhatsApp onboarding first. Make assistant activation and pairing optional in Settings. Preserve Android Home.",
+              "progress": 98,
+              "quality": "good",
               "priority": 0,
-              "note": "Android can recreate onboarding during assistant selection. A device run returned to Welcome after selecting Genie. A packaged test reproduced this and now resumes the optional link step exactly once, including after a process restart. Confirm on the next device run."
+              "note": "Replaces the assistant-first welcome. The packaged phone test starts at Continue with WhatsApp and visits settings and Genie Link without starting account linking. Check the system picker on Android."
             },
             {
               "id": "R131",
@@ -2655,10 +2655,10 @@
             },
             {
               "id": "R170",
-              "request": "Offer a separate Genie Chat launcher icon and persistent Recents entry within one Android installation.",
+              "request": "Open a single Genie Chat app and reuse its Recents task for Chat and assistant setup.",
               "progress": 100,
-              "quality": "verified",
-              "note": "Android 14 lab 50160837208 opened Genie Chat directly without activating voice. Both launcher icons returned to their own original task IDs. Offline packaged UI tests covered cold chat entry and two levels of Back navigation.",
+              "quality": "good",
+              "note": "The earlier two launcher entries are superseded. The manifest keeps the same GenieChat component and task affinity. The packaged test opens the inbox with no microphone start. Check task reuse in the Android lab.",
               "priority": 1
             },
             {
@@ -2666,15 +2666,15 @@
               "request": "Keep Genie Chat dedicated to messaging. Show both compact and expanded tools in a separate transient assistant window and leave no widgets in chat when switching tasks.",
               "progress": 98,
               "quality": "good",
-              "note": "Android 14 lab 50160837208 opened an independent assistant window from chat, switched tasks, then found chat alone on return. Packaged tests cover draft retention, Smart Dictation, a compact alarm and the agenda. Verify the keyboard and transitions on the owner’s phone.",
+              "note": "The Chat settings page opens Quick actions and Genie preferences through the existing temporary tool host. Packaged tests verify both routes and draft retention. Recheck window dismissal on Android.",
               "priority": 0
             },
             {
               "id": "R173",
-              "request": "Request placement of Genie Chat on Home automatically, independently of the app drawer icon. Avoid duplicate requests after dismissal and support manual retry.",
-              "progress": 96,
+              "request": "Keep existing Genie Chat pins usable and retire the separate shortcut request and retry menu.",
+              "progress": 100,
               "quality": "good",
-              "note": "The Android 14 fixture found the Genie Chat shortcut after launcher approval. The launcher controls approval. Automatic requests stop after the first offer. Retry from Genie settings or the chat inbox menu. Check the target launcher.",
+              "note": "The earlier automatic placement prompt is superseded. Old Chat pins target the retained activity. The packaged test checks that the inbox offers no extra pin command. Home screen placement depends on the launcher.",
               "priority": 1
             },
             {
@@ -2692,6 +2692,22 @@
               "quality": "test",
               "note": "Supersedes a separate opt-in for paired test phones. Local reporting remains limited to a trusted computer. Cross-tester aggregates, retention review and deletion checks remain.",
               "priority": 1
+            },
+            {
+              "id": "R299",
+              "request": "Put the previous Genie controls in Settings → Genie Assistant, reachable before and after linking. Retain Genie Link, Magic line, voice, widgets, background services and Android defaults.",
+              "progress": 98,
+              "quality": "good",
+              "priority": 0,
+              "note": "Checked both settings entry points, Back, timing controls, paired status, the Magic line page and temporary tool requests on the packaged UI. Android service and system picker checks remain separate."
+            },
+            {
+              "id": "R300",
+              "request": "Prevent a white band or the wrong page appearing during the first frames of Chat startup.",
+              "progress": 95,
+              "quality": "test",
+              "priority": 0,
+              "note": "A dark launch theme, matching system bars and native cover wait for the Chat layout and a committed WebView frame. Packaged tests check the first ready page. Android lab samples the top of the screen during cold start. Confirm on the affected handset."
             }
           ]
         }

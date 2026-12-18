@@ -1,0 +1,7 @@
+<resources>
+ <style name="GenieChatTheme" parent="@style/GenieChatBase">
+  <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+  <item name="android:windowSplashScreenBackground">@color/chat_canvas</item>
+  <item name="android:windowSplashScreenAnimatedIcon">@drawable/chat_splash</item>
+ </style>
+</resources>

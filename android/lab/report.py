@@ -7,6 +7,10 @@ def suggestions(check):
     if not check.get('installed'):
         return ['Check KVM, the AVD boot log and the selected main build artifact.']
     steps=[]
+    if check.get('noWhiteBand') is False:
+        steps.append('Inspect launch-flash.png and the Chat splash, status bar and WebView background.')
+    if check.get('unifiedLauncher') and not all(check.get(k) for k in ('chatFirst','chatLauncher','unifiedTask','noDuplicateShortcut')):
+        steps.append('Check the Chat onboarding route, assistant settings and return to the same inbox task.')
     if not check.get('assistantSelected') or not check.get('homePreserved'):
         steps.append('Inspect Android role holders, the system chooser and the voice interaction service.')
     if not check.get('magicLineY'):

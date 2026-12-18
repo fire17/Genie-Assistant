@@ -1,0 +1,3 @@
+<!-- Android masks the outer third of a standalone splash icon. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+ android:drawable="@drawable/opal_chat" android:inset="18%"/>

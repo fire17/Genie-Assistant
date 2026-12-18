@@ -100,3 +100,61 @@ body main #stage{display:block!important;border-radius:0!important;box-shadow:no
 #storySwitch::after{content:'';width:42px;height:24px;border-radius:16px;background:radial-gradient(circle at 12px 50%,#d4d9ef 8px,transparent 9px),#adb5d852}
 #storySwitch[aria-checked=true] #storyState{color:#93f6e8}
 #storySwitch[aria-checked=true]::after{background:radial-gradient(circle at 30px 50%,#14223c 8px,transparent 9px),linear-gradient(110deg,#91f4e9,#bad9ff)}
+
+/* The launch canvas and system bars share the same color as Chat. */
+html[data-chat-task],html[data-chat-task] body,html[data-chat-task] body main #stage{background:#111629;color-scheme:dark}
+#deviceUI:not([data-page]){display:none}
+html[data-chat-task] #stage[data-wa-screen] #waGate .waBrand{animation:none}
+#waGate #welcomeSettings{display:none;right:18px}
+#waGate #welcomeSettings svg{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+#stage[data-wa-screen=welcome] #waGate #welcomeSettings{display:flex}
+#waGate #welcomeSettings~.waMore{left:18px;right:auto}
+html[data-chat-task] #deviceUI{
+ z-index:215;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;
+ padding:calc(var(--safe-head,22px)*var(--ratio,1) + 10px) max(18px,var(--device-left,0px)) calc(var(--safe-end,20px)*var(--ratio,1) + 24px);
+ background:radial-gradient(ellipse 100% 50% at 0 0,#205777a8,transparent),radial-gradient(ellipse 85% 58% at 106% 28%,#493875a8,transparent),linear-gradient(174deg,#111629,#121934 58%,#0a1023);
+ font-size:clamp(14px,4vw,17px)
+}
+html[data-chat-task] #deviceUI :is(#topDevice,#deviceBody,#deviceBottom){position:static;padding:0;max-width:510px;margin:0 auto;text-align:start}
+html[data-chat-task] #deviceUI #topDevice{padding:0 0 18px}
+html[data-chat-task] #deviceUI #deviceReturn{width:44px;height:44px}
+html[data-chat-task] #deviceUI #deviceReturn svg{width:21px}
+html[data-chat-task] #deviceUI #deviceHeadline{font-size:clamp(28px,8.4vw,39px);font-weight:620;letter-spacing:-.04em;margin:0 0 20px 2px}
+html[data-chat-task] #deviceUI #deviceCopy:empty{display:none}
+html[data-chat-task] #deviceUI #deviceCopy:not(:empty){margin:0 0 18px 2px;font-size:clamp(14px,3.98vw,17px);line-height:1.46}
+html[data-chat-task] #deviceUI #deviceBottom{margin-top:22px}
+#chatSettings{display:grid;gap:18px}
+#deviceUI #assistantEntry,#deviceUI #assistantTalk{
+ position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;
+ width:100%;border-radius:26px;overflow:hidden;isolation:isolate;background:
+ radial-gradient(ellipse at 5% -40%,#62ede74d,transparent 68%),radial-gradient(ellipse at 90% 16%,#ae8fff4d,transparent 72%),linear-gradient(150deg,#1b364e,#212340 60%,#2b284b);
+ box-shadow:inset 0 0 0 1px #ddf6ff33,inset 0 1px 0 #fff2,0 9px 26px #060e2526;
+ min-height:clamp(155px,45vw,207px);padding:16px 21px 19px;
+ text-align:start;font-size:22px;font-weight:610;letter-spacing:-.035em;line-height:1.3
+}
+#deviceUI #assistantEntry small{display:block;color:#cad8ee;letter-spacing:0;font-size:14px;font-weight:420;margin-top:4px;padding-right:20px}
+#deviceUI #assistantEntry .deviceChevron{position:absolute;bottom:30px;right:18px;color:#eef7ff}
+#deviceUI #assistantLaunch{display:flex;gap:10px;flex-direction:column;margin-bottom:13px}
+#deviceUI #assistantTalk{min-height:clamp(126px,36vw,168px);align-items:center;font-size:16px;letter-spacing:0;color:#cfffff;padding:12px}
+#deviceUI :is(#assistantEntry,#assistantTalk) #opalArt{position:absolute;top:3%;left:0;transform:none;display:flex;align-items:center;width:100%;height:54%;z-index:-1}
+#deviceUI #assistantTalk #opalArt{height:65%}
+#deviceUI :is(#assistantEntry,#assistantTalk) #opalArt svg{flex:none;max-width:none;width:100%;height:100%}
+#deviceUI #assistantTools{min-height:47px;border-radius:18px;gap:10px;color:#c7eeff;justify-content:center;background:#c7edff0f;font:520 16px/1.4 Heebo,sans-serif}
+#assistantTools svg,.deviceSymbol svg{width:21px;height:21px}
+html[data-chat-task] #deviceUI :is(.deviceGroup,#deviceRows){position:relative;display:grid;gap:0;margin-top:0;align-content:start}
+html[data-chat-task] #deviceUI button[data-symbol]{
+ width:100%;display:grid;grid-template-columns:38px minmax(0,1fr) 18px;
+ align-items:center;column-gap:14px;padding:14px;box-shadow:inset 0 -1px #e7eaff12;border-radius:0;
+ font:530 16px/1.35 Heebo,system-ui,sans-serif;text-align:start;background:#deeaff0c;min-height:72px
+}
+#deviceUI button[data-symbol] small{display:block;font:400 13.5px/1.4 Heebo,sans-serif;color:#bbc9e0;margin-top:2px}
+html[data-chat-task] #deviceUI :is(#chatAccount,#chooseRole){border-radius:22px 22px 0 0}
+html[data-chat-task] #deviceUI :is(#appearanceEntry,#openDefaults){border-radius:0 0 22px 22px;box-shadow:none}
+#deviceUI .deviceSymbol{width:38px;height:38px;display:grid;place-items:center;border-radius:13px;background:#99ecff15;color:#9de9fe}
+#deviceUI :is(#linkEntry,#chooseLink,#chooseMore) .deviceSymbol{color:#cbbaff;background:#c7a1ff1c}
+#deviceUI :is(#chooseRole,#chatAccount) .deviceSymbol{color:#95fae6;background:#8effdc18}
+.deviceChevron svg{width:17px;height:17px;color:#c5d0e6ad}
+html[data-chat-task] #deviceUI #deviceRows #storyOptions{order:5;margin:18px 4px}
+html[data-chat-task] #deviceUI #deviceBody{animation:settingsArrive .19s ease-out}
+@keyframes settingsArrive{from{opacity:.35;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){html[data-chat-task] #deviceUI #deviceBody{animation:none}}

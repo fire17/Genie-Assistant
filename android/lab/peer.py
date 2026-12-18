@@ -2,6 +2,7 @@
 import asyncio, json, os, time, struct, io, contextlib, math
 from PIL import Image, ImageChops
 from stream import ScreenStream
+from launcher import is_unified, launch_args
 from wire import Channel, bind, frame, packet, identity, until_one
 
 def gesture(data):
@@ -166,7 +167,7 @@ class Lab:
         while True:
             args=await self.events.get()
             try:
-                if args==['genie']:await adb('shell','am','start','-n','io.akeyo.genie.qa/.Genie')
+                if args==['genie']:await adb('shell',*launch_args(is_unified()))
                 else:await adb('shell','input',*args)
             except OSError:self.errors+=1
 

@@ -7,7 +7,7 @@ function reportLinkHealth(){
  lastHealth=next;GenieHost.linkHealth(state,deviceFault)
 }
 // One control follows the visible settings view, including before pairing.
-// The Android preference is authoritative across both activities.
+// The same Android preference drives onboarding and settings.
 const timingOptions=by('storyOptions');
 function renderTiming(parent){
  if(!GenieHost.storyEnabled||!GenieHost.shareStory)return false;
@@ -30,7 +30,7 @@ function renderTiming(parent){
 window.deviceStoryOptions=renderTiming;
 function renderPresence(){
  clearTimeout(presenceUpdate);
- if(document.hidden||!['pair','settings'].includes(devicePage)||contact||stage.hasAttribute('data-wa-screen'))return;
+ if(document.hidden||!['pair','settings'].includes(devicePage)||contact)return;
  const timing=renderTiming(devicePage==='settings'?by('deviceRows'):by('savedLink'));
  if(!GenieHost.paired())return;
  const state=GenieHost.linkState(),paused=state==='paused',sharing=GenieHost.sharingHealth();
@@ -208,7 +208,7 @@ function phonePair(message='',replace=false){
   by('savedLink').hidden=false;
   renderPresence();
   by('pairStatus').textContent=message;
-  primary.textContent='Done';primary.onclick=deviceReady;
+  primary.textContent='Done';primary.onclick=()=>inChatTask?window.deviceBack():deviceReady();
   secondary.textContent='Create a new link';
   secondary.onclick=newInvite;
   return

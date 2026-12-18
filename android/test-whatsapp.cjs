@@ -19,7 +19,8 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
   window.GenieHost={
    story:(kind,name)=>trail.push([kind,name]),
    storyEnabled:()=>timing,shareStory:value=>window.timing=value,
-   pinChat(){},chatTask:()=>true,leaveChatTask:()=>{},overlay:()=>false,selected:()=>false,paired:()=>false,
+   chatReady(){window.firstScreen=document.querySelector('#stage').dataset.waScreen},
+   chatTask:()=>true,leaveChatTask:()=>{},overlay:()=>false,selected:()=>false,paired:()=>!!window.testPaired,
    overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
    linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){}
   };
@@ -88,6 +89,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.goto('https://appassets.androidplatform.net/index.html');
  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
  await text('Continue with WhatsApp').waitFor();await shot('welcome');
+ await p.waitForFunction(()=>window.firstScreen==='welcome');
  assert.deepEqual(await p.evaluate(()=>ops.map(o=>o.op)),['state']);
  // A cancelled phone link keeps only the last number in memory. Changing
  // the destination should neither pair nor discard a partially edited field.
@@ -157,7 +159,18 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  assert(!await p.evaluate(()=>JSON.stringify(localStorage).includes('5550100123')));
  await text('Continue').click();await p.waitForFunction(()=>window.listener);
  assert.deepEqual(await p.evaluate(()=>ops.filter(o=>o.op==='pairQR').at(-1)),{op:'pairQR',phone:'+15550100124',combined:true});
- await text('Cancel').click();await more();assert(await preference('Welcome').isChecked());
+ await text('Cancel').click();
+ const requestCount=await p.evaluate(()=>ops.length);
+ await p.locator('#welcomeSettings').click();
+ await p.locator('#assistantEntry').click();
+ await p.locator('#deviceRows #storySwitch').waitFor();
+ await p.evaluate(()=>window.testPaired=true);
+ await p.locator('#chooseLink').click();
+ await p.locator('#savedLink #presenceText').waitFor();
+ await p.evaluate(()=>{deviceBack();deviceBack();deviceBack();window.testPaired=false});
+ await text('Continue with WhatsApp').waitFor();
+ assert.equal(await p.evaluate(()=>ops.length),requestCount);
+ await more();assert(await preference('Welcome').isChecked());
  const timingSwitch=p.getByRole('switch',{name:'Screen timing'});
  assert.equal(await timingSwitch.getAttribute('aria-checked'),'false');
  await timingSwitch.click();
@@ -444,9 +457,9 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const trail=await p.evaluate(()=>window.trail);
  for(const [kind,label] of trail){
   assert(['screen','event'].includes(kind));
-  assert.match(label,/^(?:wa_[a-z_]+|inbox|thread|calls)$/);
+  assert.match(label,/^(?:wa_[a-z_]+|inbox|thread|calls|preferences|settings|paired)$/);
  }
- for(const name of ['wa_error','wa_rejected','wa_linked','wa_connected','inbox','thread','calls','wa_call','wa_unlink'])
+ for(const name of ['wa_error','wa_rejected','wa_linked','wa_connected','inbox','thread','calls','wa_call','wa_unlink','preferences','settings','paired'])
   assert(trail.some(([,label])=>label===name),name);
  assert(!/Fixture|Diagnostic|TEST-ONLY|55501|@|טקסט/.test(JSON.stringify(trail)));
  assert.deepEqual(errors,[]);console.log('WhatsApp wait for verified code before QR handoff, permission fallback, explicit QR after failed code, phone-only and QR-only routes, rotation, retry, check on resume, configurable Cancel, Back to welcome, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');

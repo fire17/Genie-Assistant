@@ -2,6 +2,7 @@
 import asyncio, json, re, subprocess, time
 from pathlib import Path
 from hierarchy import hierarchy
+from launcher import is_unified, launch_args
 from phone import ALPN, dial, identity, parse_invite
 from wire import bind
 
@@ -13,23 +14,52 @@ def tap(x,y):
     shell('input','tap',x,y)
     time.sleep(1)
 def labels(node):
-    return [' '.join(node.get(key,'').split()) for key in ('text','content-desc')]
+    return [' '.join(re.sub(r'[\u200e\u200f\u202a-\u202e\u2066-\u2069]','',node.get(key,'')).split())
+            for key in ('text','content-desc')]
 def match(node,label):
-    return any(v==label or (label in ('Genie Link','Magic line') and v.startswith(label+' ')) for v in labels(node))
+    cards=('Genie Link','Magic line','Genie Assistant','Quick actions','Set as assistant','Digital assistant')
+    return any(v==label or (label in cards and v.startswith(label+' ')) for v in labels(node))
+def present(nodes,label):
+    return any(match(n,label) and n.get('enabled')=='true' for n in nodes)
 def choose(nodes,label):
-    for node in nodes:
+    # Some WebViews expose both a heading and a control with the same name.
+    for node in sorted(nodes,key=lambda n:n.get('clickable')!='true'):
         if match(node,label) and node.get('enabled')=='true':
             x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
+            if x>=r or y>=b:continue
             tap((x+r)//2,(y+b)//2)
             return
     raise RuntimeError('Button unavailable: '+label+' in '+nodes[0].get('package','unknown'))
+def assistant_page(nodes):
+    # Reach the very same page via onboarding, the inbox menu, or an
+    # already-open Settings screen. Do not open a second Android activity.
+    for _ in range(4):
+        if present(nodes,'Magic line') and present(nodes,'Genie Link'):
+            return nodes
+        for label in ('Genie Assistant','הגדרות ג׳יני','Settings','אפשרויות','More options'):
+            if present(nodes,label):
+                choose(nodes,label)
+                break
+        else:
+            raise RuntimeError('No route from Genie Chat to assistant settings')
+        nodes=view()
+    raise RuntimeError('Assistant controls missing from Chat settings')
+def back_to(label):
+    for _ in range(5):
+        nodes=view()
+        if present(nodes,label):return nodes
+        shell('input','keyevent','KEYCODE_BACK')
+        time.sleep(.7)
+    raise RuntimeError('Back did not restore '+label)
 def settings():
     # Reopen independently of the previous overlay, keyboard, or Home transition.
     shell('input','keyevent','KEYCODE_HOME')
     time.sleep(1)
-    shell('am','start','-W','-n','io.akeyo.genie.qa/.Genie','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER')
+    unified=is_unified()
+    shell(*launch_args(unified))
     time.sleep(1.5)
     nodes=view()
+    if unified:return assistant_page(nodes)
     if any(match(n,'Magic line') for n in nodes):return nodes
     if any(match(n,'Settings') and n.get('clickable')=='true' for n in nodes):
         choose(nodes,'Settings')
@@ -40,7 +70,6 @@ def current():
         nodes=view()
         for n in nodes:
             for label in labels(n):
-                label=re.sub(r'[\u200e\u200f\u202a-\u202e\u2066-\u2069]','',label)
                 found=re.search(r'(?<![A-Z0-9])(?:[2-9A-HJ-NP-Z]{4} ?){4}[2-9A-HJ-NP-Z]{4}(?![A-Z0-9])',label)
                 if found:return parse_invite(found.group())[0],nodes
         time.sleep(1)
@@ -81,5 +110,8 @@ async def run():
             Path('proof/link.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
     finally:
         await ep.close()
-    for _ in range(2):tap(61,96)
+    if is_unified():
+        back_to('אפשרויות')
+    else:
+        for _ in range(2):tap(61,96)
 if __name__=='__main__':asyncio.run(run())

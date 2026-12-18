@@ -51,7 +51,8 @@ pkg=io.akeyo.genie.qa
 adb shell pm grant "$pkg" android.permission.RECORD_AUDIO
 adb shell appops set "$pkg" SYSTEM_ALERT_WINDOW allow
 adb shell appops set "$pkg" GET_USAGE_STATS allow
-adb shell am start -W -n "$pkg/.Genie" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
+mkdir -p proof
+python3 android/lab/launcher.py
 adb forward tcp:37111 localabstract:genie.qa.v1
 adb shell getprop ro.hardware
 adb shell dumpsys webviewupdate |grep 'Current WebView' || true
@@ -61,7 +62,6 @@ for i in {1..30}; do
   sleep 1
 done
 sleep 5
-mkdir -p proof
 trap 'adb logcat -d -s Genie:I AndroidRuntime:E RoleManagerService:I RoleControllerService:I VoiceInteractionManagerService:I VoiceInteractionServiceInfo:I | tail -25' EXIT
 python3 android/lab/choose.py
 adb shell dumpsys role > "$RUNNER_TEMP/roles"

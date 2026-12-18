@@ -32,8 +32,7 @@ const backdrop=html.match(/<img id="upper".*?<img id="lower"[^>]+>/)[0];
 patch(backdrop,read('android/app/home.html'));
 patch('<div class="refracted"', '<div class="glassSource" aria-hidden="true">'+
  backdrop.replace(/ id="(upper|lower)"/g,'')+'</div><div class="refracted"');
-// Android alone has a dedicated launcher task. Keep the shared action parser,
-// scheduling logic and widget renderer identical to the other hosts.
+// Chat is the launcher. Voice commands still use the floating tool window.
 patch(" if(k==='message')return composeTo(args);",` if(k==='messages'&&!inChatTask&&GenieHost.openChat){
   if(visibleTool)hideUtilities();
   if(stage.classList.contains('in-chat'))closeMessages();
@@ -42,11 +41,11 @@ patch(" if(k==='message')return composeTo(args);",` if(k==='messages'&&!inChatTa
  }
  if(inChatTask&&Object.hasOwn(dailyLabels,k)&&k!=='message')return sendChatTool(args);
  if(k==='message')return composeTo(args);`);
-patch(" ['phone','חזרה למסך הבית',closeMessages]",` ...(GenieHost.pinChat?[['phone','הוספת Genie Chat למסך הבית',()=>GenieHost.pinChat(true)]]:[]),
- ['phone','חזרה למסך הבית',closeMessages]`);
+patch(" ['settings','הגדרות ג׳יני',()=>runQuick({kind:'settings'})],",
+ " ['settings',stage.dir==='ltr'?'Settings':'הגדרות ג׳יני',()=>inChatTask?openChatSettings():runQuick({kind:'settings'})],");
 patch('function closeMessages(){',`function closeMessages(){
  if(inChatTask){GenieHost.leaveChatTask();return}`);
-patch('</head>',`<script type="text/javascript">if(window.GenieHost?.overlay?.())document.documentElement.setAttribute('data-assistant','')</script></head>`);
+patch('</head>',`<script type="text/javascript">if(window.GenieHost?.overlay?.())document.documentElement.setAttribute('data-assistant','');else if(window.GenieHost?.chatTask?.())document.documentElement.setAttribute('data-chat-task','')</script></head>`);
 patch('</style>',read('src/panels/native.css')+'\n'+read('android/app/home.css')+read('android/app/overlay.css')+'\n</style>');
 
 patch("connect-src https://api.open-meteo.com", "connect-src 'self' wss: https: https://api.open-meteo.com");

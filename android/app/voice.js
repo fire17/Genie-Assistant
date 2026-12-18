@@ -43,7 +43,8 @@ window.deviceEvent=(type,data)=>{
  if(type==='clockTick'||type==='clockResume'||type==='pause')deviceClockEvent(type);
  if(type==='clockTick'||type==='clockResume')return;
  if(type==='lineChanged'){if(devicePage==='line')lineOptions();return}
- if(type==='resume'){if(inChatTask)window.agentPeer?.resume?.();refreshInvite();return roleState()}
+ if(type==='chatRoute')return routeChatLaunch();
+ if(type==='resume'){if(inChatTask){window.agentPeer?.resume?.();routeChatLaunch()}refreshInvite();return roleState()}
  if(type==='pause'){if(inAssistant)endOverlay();else if(s)stop();return}
  if(type==='shareUnavailable'){by('pairStatus').textContent='Sharing is unavailable. Try Copy code.';return}
  if(type==='defaultsUnavailable'){by('deviceCopy').textContent='Open Android Settings → Apps → Default apps → Digital assistant app.';return}

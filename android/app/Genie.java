@@ -4,18 +4,14 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 
-/** Explicit app icon only. Voice invocation stays in the Android assistant window. */
-public class Genie extends Activity {
-    private GenieSurface surface;
+/** Lifecycle for the Chat activity. Voice invocation stays in the Android assistant window. */
+public abstract class Genie extends Activity {
+    GenieSurface surface;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         DeviceViewport.edge(getWindow());
         surface=new GenieSurface(this,null);
         setContentView(surface.panels);
-    }
-    @Override protected void onNewIntent(Intent intent){
-        super.onNewIntent(intent);
-        if(!(this instanceof GenieChat))surface.home();
     }
     @Override public void onBackPressed(){surface.back(()->moveTaskToBack(true));}
     @Override protected void onResume(){

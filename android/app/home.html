@@ -21,13 +21,24 @@
  <div id="deviceBody">
   <h2 id="deviceHeadline">Welcome to Genie</h2>
   <p id="deviceCopy">Make Genie your digital assistant to talk from any app. Your home screen stays the same.</p>
+  <div id="chatSettings" hidden>
+   <button id="assistantEntry" aria-label="Genie Assistant"><span>Genie Assistant<small id="assistantSummary"></small></span></button>
+   <div class="deviceGroup">
+    <button id="chatAccount" data-symbol="bubble"><span>WhatsApp<small>Linking options</small></span></button>
+    <button id="linkEntry" data-symbol="gpLock" aria-label="Genie Link"><span>Genie Link<small></small></span></button>
+    <button id="appearanceEntry" data-symbol="settings"><span>Genie preferences<small>Voice, appearance and controls</small></span></button>
+   </div>
+  </div>
   <div id="deviceRows" hidden>
-   <button id="chooseRole"><span>Digital assistant<small id="roleValue"></small></span>›</button>
-   <button id="chooseLink"><span>Genie Link<small id="pairValue"></small></span>›</button>
-   <button id="chooseLine"><span>Magic line<small id="lineValue"></small></span>›</button>
-   <button id="pinChat"><span>Genie Chat<small>Add shortcut to Home screen</small></span>›</button>
-   <button id="openDefaults"><span>Android defaults<small>Manage default apps</small></span>›</button>
-   <button id="chooseMore"><span>Genie preferences<small>Voice, appearance and controls</small></span>›</button>
+   <div id="assistantLaunch" hidden>
+    <button id="assistantTalk"><span id="talkLabel">Tap the light to talk</span></button>
+    <button id="assistantTools">Quick actions</button>
+   </div>
+   <button id="chooseRole" data-symbol="agents"><span>Digital assistant<small id="roleValue"></small></span></button>
+   <button id="chooseLink" data-symbol="gpLock" aria-label="Genie Link"><span>Genie Link<small id="pairValue"></small></span></button>
+   <button id="chooseLine" data-symbol="wave" aria-label="Magic line"><span>Magic line<small id="lineValue"></small></span></button>
+   <button id="chooseMore" data-symbol="settings"><span>Genie preferences<small>Voice, appearance and controls</small></span></button>
+   <button id="openDefaults" data-symbol="phone"><span>Android defaults<small>Manage default apps</small></span></button>
   </div>
   <div id="lineForm" hidden>
    <div class="lightSample"></div>

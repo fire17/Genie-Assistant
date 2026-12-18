@@ -83,6 +83,8 @@ jobs:
           name: Genie-proof
           path: |
             proof/welcome.png
+            proof/assistant-settings.png
+            proof/launch-flash.png
             proof/picker.png
             proof/selection.png
             proof/optional.png

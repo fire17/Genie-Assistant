@@ -1,7 +1,19 @@
 package io.akeyo.genie.qa;
 
-/** Distinct launcher task. No incoming intent can choose a recipient or start audio. */
+/** Single launcher. No incoming intent can choose a recipient or start audio. */
 public final class GenieChat extends Genie {
+    boolean restoring;
+    private final java.util.concurrent.atomic.AtomicBoolean linkSettings=new java.util.concurrent.atomic.AtomicBoolean();
+    private final java.util.concurrent.atomic.AtomicBoolean chatLaunch=new java.util.concurrent.atomic.AtomicBoolean();
+    private void route(android.content.Intent intent){
+        ChatNotifications.accept(intent);
+        boolean link="io.akeyo.genie.qa.LINK_SETTINGS".equals(intent.getAction());
+        linkSettings.set(link);
+        chatLaunch.set(!link&&android.content.Intent.ACTION_MAIN.equals(intent.getAction()));
+        surface.dispatch("chatRoute","");
+    }
+    boolean takeLinkSettings(){return linkSettings.getAndSet(false);}
+    boolean takeChatLaunch(){return chatLaunch.getAndSet(false);}
     // Observe actual activity dispatch, including controls painted by the
     // native panel. A script-generated click never refreshes this timestamp.
     private long released;
@@ -27,11 +39,15 @@ public final class GenieChat extends Genie {
     }
     @Override public void onPause(){released=0;super.onPause();}
     @Override public void onCreate(android.os.Bundle state){
+        restoring=state!=null;
         super.onCreate(state);
-        if(state==null)ChatNotifications.accept(getIntent());
+        if(state==null){
+            if(android.content.Intent.ACTION_MAIN.equals(getIntent().getAction()))ChatNotifications.accept(getIntent());
+            else route(getIntent());
+        }
     }
     @Override protected void onNewIntent(android.content.Intent intent){
         super.onNewIntent(intent);
-        ChatNotifications.accept(intent);
+        route(intent);
     }
 }

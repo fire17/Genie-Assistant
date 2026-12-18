@@ -16,7 +16,7 @@ import org.json.*;
 import java.io.*;
 import java.util.*;
 
-/** Shared renderer and voice transport. Only the setup activity owns onboarding. */
+/** Shared renderer and voice transport. Chat owns onboarding and assistant setup. */
 final class GenieSurface extends ContextWrapper {
     interface Overlay {
         void dismiss();
@@ -29,6 +29,10 @@ final class GenieSurface extends ContextWrapper {
     }
     final WebView web;
     final NativePanels panels;
+    private static final int CHAT_CANVAS=0xff111629;
+    private View launchCover;
+    private boolean firstChatReady;
+    private final Runnable revealChat=this::revealChatFrame;
     private final WhatsApp whatsapp;
     private final ChatSms sms;
     final DeviceViewport viewport;
@@ -196,14 +200,22 @@ final class GenieSurface extends ContextWrapper {
             }
         };
         panels=new NativePanels(context,web);
-        if(context instanceof GenieChat){
+        if(overlay==null&&context instanceof GenieChat){
+            // Keep Chromium attached and drawing behind one opaque surface.
+            // An invisible WebView would suspend the very frames we wait for.
+            web.setBackgroundColor(CHAT_CANVAS);
+            launchCover=new View(context);
+            launchCover.setBackgroundColor(CHAT_CANVAS);
+            launchCover.setClickable(true);
+            launchCover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            launchCover.setTranslationZ(1);
+            panels.addView(launchCover,-1,-1);
             panels.art.warmChat();
             GenieAppKt.onAgentInbound(GenieSurface::inboxReady);
-        }
+        }else web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
         sms=context instanceof GenieChat?new ChatSms((GenieChat)context,web,
             ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
-        web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         viewport=new DeviceViewport(web,panels);
         WebSettings s = web.getSettings();
@@ -240,7 +252,7 @@ final class GenieSurface extends ContextWrapper {
                 if (destroyed || !asset.equals(url) || loaded) return;
                 android.util.Log.i("Genie","Loaded, hardware="+Build.HARDWARE);
                 view.evaluateJavascript("typeof window.deviceEvent", r -> android.util.Log.i("Genie","Device adapter "+r));
-                if(overlay==null)view.setBackgroundColor(0xff0b1122);
+                if(overlay==null&&whatsapp==null)view.setBackgroundColor(0xff0b1122);
                 loaded = true;
                 if (Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") || Build.PRODUCT.startsWith("sdk_gphone")) {
                     if(lab==null){
@@ -305,6 +317,23 @@ final class GenieSurface extends ContextWrapper {
             if (loaded && (foreground||type.equals("pause"))) web.evaluateJavascript("window.deviceEvent("+JSONObject.quote(type)+","+JSONObject.quote(data)+")",null);
         });
     }
+    private void revealChatFrame(){
+        if(launchCover==null||!loaded||!foreground||destroyed)return;
+        web.removeCallbacks(revealChat);
+        if(!web.isLaidOut()||web.getWidth()==0||web.getHeight()==0){
+            web.postOnAnimation(revealChat);
+            return;
+        }
+        // onPageFinished alone can precede the first frame with real insets.
+        // Wait for the renderer to commit the queued layout before unveiling it.
+        web.postVisualStateCallback(-1,new WebView.VisualStateCallback(){
+            @Override public void onComplete(long id){
+                if(launchCover==null||!foreground||destroyed)return;
+                panels.removeView(launchCover);
+                launchCover=null;
+            }
+        });
+    }
     private void ready(){
         viewport.ready();
         dispatch("clockResume","");
@@ -314,6 +343,12 @@ final class GenieSurface extends ContextWrapper {
             if(this==chatVisible)chatCovered(Assistant.overlayActive());
             dispatch("resume","");
             if(retryMic){retryMic=false;dispatch("permission","yes");}
+            if(launchCover!=null){
+                if(firstChatReady)web.postOnAnimation(revealChat);
+                // Give slow inbox restores their own loading indicator.
+                // Never block first use on a network response.
+                else web.postDelayed(revealChat,700);
+            }
         }else{
             float anchor=getSharedPreferences("magic.line",0).getFloat("height",.83f);
             dispatch("assist",Float.toString(anchor));
@@ -357,6 +392,7 @@ final class GenieSurface extends ContextWrapper {
     }
     void pause(){
         if(!foreground)return;
+        if(launchCover!=null)web.removeCallbacks(revealChat);
         if(sms!=null)sms.pause();
         if(whatsapp!=null)whatsapp.pause();
         viewport.stop();
@@ -518,10 +554,10 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void chatAnchor(float center){
             if(chatTask())runOnUiThread(()->{if(foreground&&center>=0)panels.chatAnchor(center);});
         }
-        @JavascriptInterface public void pinChat(boolean manual){
-            if(overlay==null&&getBaseContext() instanceof Genie)runOnUiThread(()->{
-                if(foreground&&tools==null&&(manual||!Assistant.overlayActive()))
-                    ChatShortcut.request((Genie)getBaseContext(),manual);
+        @JavascriptInterface public void chatReady(){
+            if(chatTask())runOnUiThread(()->{
+                firstChatReady=true;
+                revealChatFrame();
             });
         }
         @JavascriptInterface public void openChat(){
@@ -554,6 +590,15 @@ final class GenieSurface extends ContextWrapper {
                 runOnUiThread(()->((ToolWindow)overlay).result(id,result));
         }
         @JavascriptInterface public boolean chatTask(){return getBaseContext() instanceof GenieChat;}
+        @JavascriptInterface public boolean restoringChat(){
+            return chatTask()&&((GenieChat)getBaseContext()).restoring;
+        }
+        @JavascriptInterface public boolean takeLinkSettings(){
+            return chatTask()&&((GenieChat)getBaseContext()).takeLinkSettings()&&phone.paired();
+        }
+        @JavascriptInterface public boolean takeChatLaunch(){
+            return chatTask()&&((GenieChat)getBaseContext()).takeChatLaunch();
+        }
         // Only the isolated chat task owns peer authorization. No control link,
         // private transport key or provider account is exposed to this bridge.
         @JavascriptInterface public String agentAllow(String peer){

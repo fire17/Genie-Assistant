@@ -15,12 +15,13 @@ function opalRibbon(){
   }
  }
 }
-opalRibbon();
 const deviceUI=by('deviceUI'),deviceDone='genie.assistant.onboarded';
 const inChatTask=!!GenieHost.chatTask?.();
+let pairParent='settings',settingsOrigin=null,savedChatInert=false;
+if(!inChatTask&&!inAssistant)opalRibbon();
 let devicePage=inAssistant||inChatTask||localStorage.getItem(deviceDone)?'ready':'welcome',askedRole=false;
 // Changing Android's assistant can recreate the activity while Settings is on
-// top. Keep just the pending step. A chat or overlay must never consume it.
+// top. Restore that step only for a recreated task, never on fresh entry.
 const rolePending='genie.setup.roleUntil';
 if(devicePage==='welcome'){
  const remaining=Number(localStorage.getItem(rolePending))-Date.now();
@@ -34,11 +35,13 @@ function deviceStory(name,kind='event'){
 }
 function storyRoute(){
  // The two setup flows report their own fine-grained screens.
- if(devicePage==='pair'||stage.hasAttribute('data-wa-screen'))return;
+ if(devicePage==='pair')return;
  if(devicePage!=='ready'){
-  if(['welcome','link','settings','line'].includes(devicePage))deviceStory(devicePage,'screen');
+  if(devicePage==='hub')deviceStory('preferences','screen');
+  else if(['welcome','link','settings','line'].includes(devicePage))deviceStory(devicePage,'screen');
   return
  }
+ if(stage.hasAttribute('data-wa-screen'))return;
  if(!floatLayer.hidden&&floatPill.hidden){
   const tool=floatLayer.dataset.tool;
   if(['settings','actions','agenda','timer','alarm','event','reminder','message','weather','app','calculator'].includes(tool)){
@@ -58,13 +61,55 @@ if(GenieHost.story){
   route.observe(element,{attributes:true,attributeFilter})
 }
 function askRole(){
- if(devicePage==='welcome')localStorage.setItem(rolePending,String(Date.now()+600000));
+ if(devicePage==='welcome'||inChatTask)localStorage.setItem(rolePending,String(Date.now()+600000));
  deviceStory('role_open');askedRole=true;GenieHost.select(true)
 }
 function deviceReady(){
+ if(inChatTask){showDevice('ready');return}
  if(!inAssistant)localStorage.setItem(deviceDone,'1');showDevice('ready')
 }
+function openChatSettings(){
+ if(!inChatTask||call||voiceNote||contact)return;
+ if(devicePage==='ready')settingsOrigin=by('waGate')?.hidden===false?by('welcomeSettings'):by('inboxMore');
+ showDevice('hub')
+}
+function routeChatLaunch(){
+ if(!inChatTask)return;
+ const link=GenieHost.takeLinkSettings?.(),launch=GenieHost.takeChatLaunch?.();
+ if(call||voiceNote||contact||!link&&!launch)return;
+ if(link&&GenieHost.paired()){
+  if(stage.hasAttribute('data-wa-screen')&&!['loading','welcome'].includes(stage.dataset.waScreen))return;
+  if(devicePage!=='pair'){pairParent='hub';showDevice('pair')}
+ }else if(launch&&devicePage!=='ready')deviceReady()
+}
 function showDevice(page){
+ if(inChatTask){
+  const gate=by('waGate'),fromChat=devicePage==='ready';
+  if(page!=='ready'&&fromChat){
+   savedChatInert=glass.inert;
+   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+   glass.inert=true;
+   if(gate)gate.inert=true
+  }else if(page==='ready'&&!fromChat){
+   glass.inert=gate?.hidden&&stage.classList.contains('in-chat')?false:savedChatInert;
+   if(gate)gate.inert=false;
+   if(stage.dataset.waScreen==='welcome')deviceStory('wa_welcome','screen');
+   if(settingsOrigin?.isConnected)settingsOrigin.focus({preventScroll:true});
+   settingsOrigin=null
+  }
+  if(page==='pair'&&devicePage!=='ready')pairParent=devicePage;
+  if(page==='settings'||page==='hub'){
+   const art=by('opalArt');
+   if(!by('deviceSilk').childElementCount){
+    art.querySelector('svg').setAttribute('viewBox','0 50 360 200');
+    art.querySelector('svg').setAttribute('preserveAspectRatio','none');
+    opalRibbon()
+   }
+   by(page==='hub'?'assistantEntry':'assistantTalk').prepend(art)
+  }
+  by('chatSettings').hidden=page!=='hub';
+  by('assistantLaunch').hidden=page!=='settings'
+ }
  if(page!=='welcome'&&devicePage==='welcome')localStorage.removeItem(rolePending);
  if(contact&&page!=='pair')closePhoneLink();
  if(page!=='ready'&&call)stop();
@@ -72,7 +117,7 @@ function showDevice(page){
  devicePage=page;
  deviceUI.dataset.page=page;
  deviceUI.scrollTop=0;
- const ready=page==='ready',detail=page==='settings'||page==='pair'||page==='line',selected=GenieHost.selected();
+ const ready=page==='ready',detail=page==='settings'||page==='pair'||page==='line'||page==='hub',selected=GenieHost.selected();
  stage.toggleAttribute('data-setup',!ready);
  by('wordmark').hidden=detail;
  by('deviceReturn').hidden=!detail;
@@ -81,19 +126,28 @@ function showDevice(page){
  by('lineForm').hidden=page!=='line';
  by('lineSetup').hidden=true;
  by('pairForm').hidden=page!=='pair';
- by('opalArt').hidden=detail;
- by('quickTalk').hidden=by('deviceShortcuts').hidden=!ready;
- by('deviceBottom').hidden=ready||page==='settings';
+ by('opalArt').hidden=inChatTask?!['hub','settings'].includes(page):detail;
+ by('quickTalk').hidden=by('deviceShortcuts').hidden=!ready||inChatTask;
+ by('deviceBottom').hidden=ready||page==='settings'||page==='hub';
  const content={
   welcome:['Welcome to Genie','Choose Genie under Digital assistant app in Android settings. Your home screen stays the same.',selected?'Continue':'Set as assistant','Maybe later'],
   link:['Genie Link','Share a private code with Genie to enable Realtime voice. You can also do this later in Settings.','Show my code','Skip for now'],
-  settings:['Settings',''],
+  hub:['Settings',''],
+  settings:[inChatTask?'Genie Assistant':'Settings',''],
   line:['Magic line','Tap to talk. Drag the light up or down to place it above your dock.'],
   pair:['Genie Link',''],
   ready:['What’s on your mind?',selected?'Your default digital assistant':'Genie is ready']
  }[page];
  for(const [i,id] of ['deviceHeadline','deviceCopy','devicePrimary','deviceSecondary'].entries())by(id).textContent=content[i]||'';
- by('roleValue').textContent=selected?'Genie is the default':'Choose Genie as the default';
+ by('roleValue').textContent=selected?'Genie is the default':'Set as assistant';
+ by('chooseRole').setAttribute('aria-label',selected?'Digital assistant':'Set as assistant');
+ if(page==='hub'){
+  by('assistantSummary').textContent=selected?'Your digital assistant':'Set up voice and the Magic line';
+  by('linkEntry').querySelector('small').textContent=GenieHost.paired()?'Manage your paired computer':'Connect to your computer';
+  const account=by('chatAccount').querySelector('span:not(.deviceSymbol)');
+  account.replaceChildren(stage.dataset.waScreen==='welcome'?'WhatsApp':'Message sources',
+   node('small','',stage.dataset.waScreen==='welcome'?'Linking options':'Manage connected accounts'))
+ }
  by('pairValue').textContent=GenieHost.paired()?'Realtime 2.1 · paired':'Copy or share a pairing code';
  if(page==='welcome'&&askedRole&&!selected)by('deviceCopy').textContent='Select Genie as the default digital assistant, confirm and return here.';
  by('chooseRole').onclick=askRole;
@@ -108,29 +162,45 @@ function showDevice(page){
  };
  if(page==='settings'||page==='line')lineOptions();
  if(page==='pair')phonePair();
- if(page==='settings')renderPresence();
- if(ready){
-  deviceStatus();
-  if(!inAssistant)requestAnimationFrame(()=>{if(devicePage==='ready'&&!call)GenieHost.pinChat?.(false)})
- }
+ if(page==='settings'){renderPresence();if(inChatTask)deviceStatus()}
+ if(ready)deviceStatus()
 }
 function roleState(){
  if(askedRole&&GenieHost.selected()){
   askedRole=false;localStorage.removeItem(rolePending);deviceStory('role_ok');
   if(devicePage==='welcome'){showDevice('link');return}
  }
+ if(inChatTask){
+  if(askedRole){askedRole=false;localStorage.removeItem(rolePending)}
+  if(devicePage==='settings'){
+   by('roleValue').textContent=GenieHost.selected()?'Genie is the default':'Set as assistant';
+   by('chooseRole').setAttribute('aria-label',GenieHost.selected()?'Digital assistant':'Set as assistant')
+  }
+  if(['settings','line'].includes(devicePage))lineOptions();
+  if(['settings','pair'].includes(devicePage))renderPresence();
+  return
+ }
  if(devicePage!=='pair')showDevice(devicePage)
 }
 function deviceStatus(){
  reportLinkHealth();
+ const errors={mic:'Allow microphone access in Android settings.',pair:'Pair again in Settings → Genie Link.',auth:'Voice access expired. Pair again in Settings → Genie Link.',unavailable:'Speech recognition is unavailable. Pair in Settings → Genie Link.'};
+ const fault=deviceFault?(errors[deviceFault]||'Voice connection failed. Tap the light to retry.'):'';
+ if(inChatTask){
+  if(devicePage==='settings'){
+   deviceUI.toggleAttribute('data-live',!!call);
+   by('deviceCopy').textContent=fault;
+   by('talkLabel').textContent=call?(call.ready?(call.generating?'Speaking…':'Listening…'):'Connecting…'):'Tap the light to talk'
+  }
+  return
+ }
  if(devicePage!=='ready')return;
  if(inAssistant){syncOverlay();return}
  deviceUI.toggleAttribute('data-live',!!call);
  by('lineSetup').hidden=!!call||!linePermissionNeeded();
  by('quickTalk').textContent=call?'Tap the light to end':'Tap the light to talk';
  by('deviceHeadline').textContent=call?(call.ready?(call.generating?'Speaking…':'Listening…'):'Connecting…'):'What’s on your mind?';
- const errors={mic:'Allow microphone access in Android settings.',pair:'Pair again in Settings → Genie Link.',auth:'Voice access expired. Pair again in Settings → Genie Link.',unavailable:'Speech recognition is unavailable. Pair in Settings → Genie Link.'};
- by('deviceCopy').textContent=deviceFault?(errors[deviceFault]||'Voice connection failed. Tap the light to retry.'):GenieHost.sharingHealth()?'Sharing diagnostics · Settings to stop':GenieHost.paired()?'Realtime 2.1 · APIPlan':deviceLinked?'Connected to Android Lab':'Android voice · Settings for Realtime';
+ by('deviceCopy').textContent=fault||(GenieHost.sharingHealth()?'Sharing diagnostics · Settings to stop':GenieHost.paired()?'Realtime 2.1 · APIPlan':deviceLinked?'Connected to Android Lab':'Android voice · Settings for Realtime');
 }
 function linePermissionNeeded(){
  const mode=GenieHost.lineMode();
@@ -140,7 +210,7 @@ function linePermissionNeeded(){
  return mode==='home'&&!GenieHost.homeAccess()?'usage':''
 }
 function tapChoice(){
- const direct=GenieHost.directTap();
+ const direct=GenieHost.directTap?.();
  for(const b of by('tapRoutes').children){
   b.setAttribute('aria-pressed',String((b.dataset.tap==='direct')===direct));
   b.onclick=()=>{deviceStory('line_route');GenieHost.setDirectTap(b.dataset.tap==='direct');tapChoice()}
@@ -167,7 +237,7 @@ function lineOptions(){
  by('deviceSecondary').hidden=!need;
  by('deviceSecondary').onclick=()=>window.deviceBack();
  by('devicePrimary').onclick=()=>{
-  if(!need)return deviceReady();
+  if(!need)return inChatTask?showDevice('settings'):deviceReady();
   if(need==='assistant')return askRole();
   deviceStory(need==='overlay'?'overlay_open':'usage_open');
   GenieHost.linePermission(need==='overlay')
@@ -176,14 +246,21 @@ function lineOptions(){
 by('chooseLine').onclick=by('lineSetup').onclick=()=>showDevice('line');
 by('roles').onclick=()=>showDevice('settings');
 by('chooseLink').onclick=()=>showDevice('pair');
-by('chooseMore').onclick=()=>{deviceReady();by('appPreferences').click()};
+by('chooseMore').onclick=()=>{if(!inChatTask)deviceReady();by('appPreferences').click()};
 by('openDefaults').onclick=()=>GenieHost.select(false);
 by('deviceReturn').onclick=()=>window.deviceBack();
 by('quickTalk').onclick=()=>toggle('live');
 by('deviceChat').onclick=()=>GenieHost.openChat?GenieHost.openChat():by('appChat').click();
-by('pinChat').onclick=()=>GenieHost.pinChat?.(true);
 by('deviceActions').onclick=()=>by('dailyStudio').click();
 window.deviceBack=()=>{
+ if(inChatTask&&devicePage!=='ready'){
+  if(call)stop();
+  else if(devicePage==='line')showDevice('settings');
+  else if(devicePage==='pair')showDevice(pairParent);
+  else if(devicePage==='settings')showDevice('hub');
+  else deviceReady();
+  return true
+ }
  if(inChatTask&&window.waChat.back())return true;
  if(inAssistant)return overlayBack();
  if(call)stop();
@@ -200,7 +277,39 @@ window.deviceBack=()=>{
 new MutationObserver(deviceStatus).observe(stage,{attributes:true,attributeFilter:['data-open']});
 if(askedRole&&GenieHost.selected())roleState();else showDevice(devicePage);
 if(inChatTask){
- document.documentElement.setAttribute('data-chat-task','');
+ stage.append(deviceUI);
+ const gear=btn('','waMore',openChatSettings);
+ gear.id='welcomeSettings';gear.setAttribute('aria-label','Settings');
+ gear.append(by('roles').querySelector('svg').cloneNode(true));
+ by('waGate')?.querySelector('.waShell')?.prepend(gear);
+ lineArt.wave='M2 12c5 0 4-8 9-8s5 16 9 16l2-1M2 13c4 0 4 5 8 5s5-11 9-11l3 3';
+ for(const row of deviceUI.querySelectorAll('[data-symbol]')){
+  row.prepend(iconEl(row.dataset.symbol,'deviceSymbol'));
+  row.append(iconEl('next','deviceChevron'))
+ }
+ by('assistantEntry').append(iconEl('next','deviceChevron'));
+ by('assistantEntry').onclick=()=>showDevice('settings');
+ by('linkEntry').onclick=()=>showDevice('pair');
+ by('appearanceEntry').onclick=by('chooseMore').onclick;
+ by('assistantTools').prepend(iconEl('agents'));
+ by('assistantTools').onclick=()=>runQuick({kind:'actions'});
+ by('assistantTalk').onclick=()=>toggle('live');
+ by('chatAccount').onclick=()=>{
+  const welcome=stage.dataset.waScreen==='welcome';
+  deviceReady();
+  if(welcome)by('waGate').querySelector('button[aria-label="More linking options"]')?.click();
+  else window.chatFeeds?.sources()
+ };
+ // Keep Chat mounted behind settings. An incoming call takes precedence.
+ const watchGate=new MutationObserver(()=>{
+  if(stage.dataset.waScreen==='calling'&&devicePage!=='ready')deviceReady()
+ });
+ watchGate.observe(stage,{attributes:true,attributeFilter:['data-wa-screen']});
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&devicePage!=='ready'){
+   e.preventDefault();e.stopImmediatePropagation();window.deviceBack()
+  }
+ },true);
  if(GenieHost.chatAnchor){
   let ticket=0;
   const align=()=>{
@@ -217,5 +326,20 @@ if(inChatTask){
   stage.addEventListener('deviceviewport',align);
   line.addEventListener('transitionrun',align)
  }
- if(window.GenieWhatsApp)window.waChat.start();else openMessages()
+ // Release the native launch cover after the real destination has layout.
+ // Avoid a frame of assistant setup or the demo list before restoring an inbox.
+ const opened=new MutationObserver(firstPage);
+ function firstPage(){
+  if(stage.dataset.waScreen==='loading'||(!stage.hasAttribute('data-wa-screen')&&!stage.classList.contains('in-chat')))return;
+  opened.disconnect();
+  const until=Number(localStorage.getItem(rolePending));
+  if(until)localStorage.removeItem(rolePending);
+  if(until>Date.now()&&GenieHost.restoringChat?.()&&devicePage==='ready'){
+   askedRole=true;showDevice('settings');roleState()
+  }
+  requestAnimationFrame(()=>document.fonts.ready.then(()=>requestAnimationFrame(()=>GenieHost.chatReady?.())))
+ }
+ opened.observe(stage,{attributes:true,attributeFilter:['class','data-wa-screen']});
+ if(window.GenieWhatsApp)window.waChat.start();else openMessages();
+ firstPage()
 }

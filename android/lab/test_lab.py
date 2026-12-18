@@ -6,7 +6,37 @@ from wire import identity, public, frame, packet, MAX
 from peer import gesture, Lab
 from link import recommendation, voice
 from report import suggestions
+from launcher import PACKAGE, launcher_components, launch_args, white_band
+from linkcheck import assistant_page
 from unittest.mock import patch
+
+class ChatLauncher(TestCase):
+    def test_legacy_and_unified_components(self):
+        current=f'{PACKAGE}/.GenieChat'
+        old=f'{PACKAGE}/{PACKAGE}.Genie'
+        self.assertEqual(launcher_components(current), ['GenieChat'])
+        self.assertEqual(launcher_components(old+'\n'+current), ['Genie','GenieChat'])
+        self.assertIn(current,launch_args(True))
+        self.assertIn(PACKAGE+'/.Genie',launch_args(False))
+
+    def test_top_band_ignores_status_icons_and_lower_content(self):
+        from PIL import Image
+        im=Image.new('RGB',(540,1170),'#101521')
+        im.paste('white',(0,450,540,500))
+        im.paste('white',(420,8,511,34))
+        self.assertFalse(white_band(im))
+        im.paste('#fafafa',(0,2,540,7))
+        self.assertTrue(white_band(im))
+
+    def test_both_settings_paths(self):
+        def page(*labels):
+            return [{'content-desc':v,'enabled':'true'} for v in labels]
+        details=page('Magic line','Genie Link','Set as assistant')
+        for route in (['Settings'], ['אפשרויות','הגדרות ג׳יני']):
+            screens=[page(v) for v in route]+[page('Genie Assistant','Genie Link'),details]
+            with patch('linkcheck.choose') as tap,patch('linkcheck.view',side_effect=screens[1:]):
+                self.assertEqual(assistant_page(screens[0]),details)
+                self.assertEqual([c.args[1] for c in tap.call_args_list],route+['Genie Assistant'])
 
 class Protocol(TestCase):
     def test_each_run_has_a_different_server(self):

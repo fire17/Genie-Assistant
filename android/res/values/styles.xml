@@ -5,6 +5,20 @@
   <item name="android:navigationBarColor">#090e1d</item>
   <item name="android:colorAccent">#9deffd</item>
  </style>
+ <!-- A cold chat launch must never show the assistant's welcome artwork.
+      Keep the system starting window and its bar areas on the chat canvas. -->
+ <color name="chat_canvas">#111629</color>
+ <style name="GenieChatBase" parent="@style/GenieTheme">
+  <item name="android:windowBackground">@color/chat_canvas</item>
+  <item name="android:colorBackground">@color/chat_canvas</item>
+  <item name="android:statusBarColor">@color/chat_canvas</item>
+  <item name="android:navigationBarColor">@color/chat_canvas</item>
+  <item name="android:windowLightStatusBar">false</item>
+  <item name="android:windowLightNavigationBar">false</item>
+  <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+  <item name="android:forceDarkAllowed">false</item>
+ </style>
+ <style name="GenieChatTheme" parent="@style/GenieChatBase"/>
  <style name="PermissionTheme" parent="@android:style/Theme.Translucent.NoTitleBar">
   <item name="android:windowAnimationStyle">@null</item>
   <item name="android:windowDisablePreview">true</item>
