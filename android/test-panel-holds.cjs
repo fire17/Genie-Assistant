@@ -55,7 +55,7 @@ async function check(browser,html,native,dir){
   }
  },native);
  const chat='#chatRows .contact',bubble='[data-wa-id=msg] .bubble',media='[data-wa-id=clip] .waPreview';
- const menu=page.locator('#chatActions'),cancel=menu.locator('[data-act=cancel]');
+ const menu=page.locator('#pickBar'),cancel=menu.locator('[data-act=cancel]');
  const cdp=await page.context().newCDPSession(page);
  const touch=(type,point)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
  const center=async selector=>{
@@ -81,6 +81,7 @@ async function check(browser,html,native,dir){
    await touch('touchStart',await center(selector));
    try{await action.waitFor()}finally{await touch('touchEnd')}
   }
+  assert(await page.locator('#chatActions').isHidden());
   assert(await action.isVisible(),'A hold must not trigger a tap on release');
   await cancel.click();await menu.waitFor({state:'hidden'})
  }

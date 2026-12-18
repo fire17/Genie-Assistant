@@ -687,11 +687,11 @@
             },
             {
               "id": "R215",
-              "request": "Select multiple messages to copy, forward text, star or remove locally.",
-              "progress": 85,
+              "request": "Check a chat or message on long press and immediately select more using a top action bar.",
+              "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Selected text stays chronological and is forwarded as one message with recipient review. Selection rechecks the target after synchronization. Media forwarding remains separate."
+              "note": "Replaces the original action dialog for both lists. Tap more items to select or unselect, use the top actions or Back to cancel. Tests cover two chats, ordered message forwarding and native + touch holds. Review physical device ergonomics."
             },
             {
               "id": "R216",
@@ -703,11 +703,11 @@
             },
             {
               "id": "R217",
-              "request": "Send playable voice notes in a linked conversation.",
-              "progress": 84,
-              "quality": "test",
+              "request": "Send playable voice notes in a linked conversation, without app-imposed size or duration limits.",
+              "progress": 66,
+              "quality": "issue",
               "priority": 1,
-              "note": "Preview and approve a normal or listen-once voice message. Chrome Opus samples were remuxed to playable Ogg. Check on a physical device and a second account."
+              "note": "Preview and approval work. Remove the original recording and size limits from sending and playback, including large recordings."
             },
             {
               "id": "R218",
@@ -760,10 +760,10 @@
             {
               "id": "R224",
               "request": "Synchronize chat state between linked devices.",
-              "progress": 35,
+              "progress": 78,
               "quality": "test",
               "priority": 1,
-              "note": "Pin, star and mute have outgoing support. Verify incoming changes, read status, archive and favorites."
+              "note": "Pin, star, mute and archive changes use app state. Tests cover stale replay, timed mute expiry and history ordering. Local read toggles remain private by default. Favorites remain local."
             },
             {
               "id": "R225",

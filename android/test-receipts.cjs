@@ -35,6 +35,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    await check(status)
   }
   await p.locator('[data-wa-id="1"] .bubble').dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
+  await p.locator('#pickBar [data-act=more]').click();
   await p.locator('[data-act="info"]').click();
   const text=await p.locator('.waTimeline').innerText();
   assert(text.includes('נמסרה')&&text.includes('נקראה')&&!text.includes('אין אישור'));

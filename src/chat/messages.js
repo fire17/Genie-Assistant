@@ -294,7 +294,15 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
 by('roomMore').onclick=()=>popMenu(by('roomMore'),[
  ['agents','כתיבה קולית חכמה',()=>startDictation(active,'',true)],
  ['bubble','סימון כלא נקרא',()=>{active.unread=1;window.waChat.change(active,'seen',true);leaveRoom()}],
- ['archive',active.archived?'הוצאה מהארכיון':'העברה לארכיון',()=>{active.archived=!active.archived;window.waChat.change(active,'archive',active.archived);leaveRoom()}]
+ ['archive',(active.archived?'הוצאה מהארכיון':'העברה לארכיון')+(active.wa?' ב־WhatsApp':''),async()=>{
+  const t=active,flag=!t.archived;
+  if(t.wa){
+   const r=await window.waChat.action(t,'archive',{flag});
+   if(r.error){notice('הארכיון לא עודכן ב־WhatsApp');return}
+   if(flag)t.pinned=false
+  }
+  t.archived=flag;if(active===t)leaveRoom()
+ }]
 ]);
 function updateFav(){
  by('star').innerHTML=graphic('star');by('star').setAttribute('aria-pressed',!!active.fav);

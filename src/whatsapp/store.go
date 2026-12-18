@@ -20,7 +20,7 @@ type object = map[string]any
 
 var invalid = errors.New("invalid request")
 
-const schema = incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
+const schema = settingSchema + incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS conversations(jid TEXT PRIMARY KEY,name TEXT NOT NULL DEFAULT '',ts INTEGER DEFAULT 0,unread INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,fav INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS messages(jid TEXT,id TEXT,ts INTEGER,mine INTEGER,sender TEXT,body TEXT,kind TEXT,media BLOB,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS reactions(jid TEXT,id TEXT,actor TEXT,emoji TEXT,stamp INTEGER,PRIMARY KEY(jid,id,actor));" +
@@ -111,7 +111,12 @@ func (s *session) upsert(j types.JID, name string, ts int64, unread int, archive
 	if !supported(j) {
 		return invalid
 	}
-	_, err := s.db.ExecContext(s.ctx, "INSERT INTO conversations(jid,name,ts,unread,archived) VALUES(?,?,?,?,?) ON CONFLICT(jid) DO UPDATE SET name=ifnull(nullif(excluded.name,''),name),ts=max(ts,excluded.ts),unread=CASE WHEN excluded.ts>ts THEN excluded.unread ELSE unread END,archived=CASE WHEN excluded.ts>ts THEN excluded.archived ELSE archived END", j.String(), name, ts, unread, archived)
+	_, err := s.db.ExecContext(s.ctx, `INSERT INTO conversations(jid,name,ts,unread,archived) VALUES(?1,?2,?3,
+    coalesce((SELECT CASE WHEN flag THEN 0 ELSE max(1,?4) END FROM chat_setting WHERE jid=?1 AND kind='read' AND id='' AND until>=?3*1000),?4),
+    coalesce((SELECT flag FROM chat_setting WHERE jid=?1 AND kind='archive' AND id=''),?5))
+    ON CONFLICT(jid) DO UPDATE SET name=ifnull(nullif(excluded.name,''),name),ts=max(ts,excluded.ts),
+    unread=CASE WHEN excluded.ts>ts THEN excluded.unread ELSE unread END,
+    archived=CASE WHEN excluded.ts>ts THEN excluded.archived ELSE archived END`, j.String(), name, ts, unread, archived)
 	return err
 }
 func (s *session) history(h *events.HistorySync) {
@@ -130,8 +135,11 @@ func (s *session) history(h *events.HistorySync) {
 		if s.upsert(j, s.name(j, first(c.GetDisplayName(), c.GetName())), int64(c.GetConversationTimestamp()), int(c.GetUnreadCount()), c.GetArchived()) != nil {
 			continue
 		}
-		if c.GetPinned() > 0 || c.GetMuteEndTime() > 0 {
-			s.db.ExecContext(s.ctx, "INSERT OR IGNORE INTO chat_flags(jid,pinned,muted) VALUES(?,?,?)", j.String(), c.GetPinned() > 0, c.GetMuteEndTime() > uint64(time.Now().Unix()))
+		if c.GetPinned() > 0 {
+			_ = s.applySetting(j, time.Time{}, setting{kind: "pin", flag: true})
+		}
+		if c.GetMuteEndTime() > 0 {
+			s.muteUntil(j, time.Time{}, true, int64(c.GetMuteEndTime()))
 		}
 		for _, entry := range c.GetMessages() {
 			if entry.GetMessage() == nil {
@@ -160,6 +168,7 @@ func (s *session) groups() {
 	s.rev.Add(1)
 }
 func (s *session) incoming(m *events.Message) {
+	s.expireMutes()
 	j := s.address(m.Info.Chat)
 	if !supported(j) {
 		return

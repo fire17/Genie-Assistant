@@ -75,6 +75,8 @@ type session struct {
 	pictures              avatarCache
 	alerts                alertState
 	voice
+	stateSend sync.Mutex
+	muteDue   atomic.Int64
 }
 type Engine struct {
 	dir     string
@@ -118,12 +120,14 @@ func (e *Engine) start() (*session, error) {
 	s.client = wa.NewClient(device, nil)
 	s.client.SetMediaHTTPClient(previewHTTPClient())
 	s.client.InitialAutoReconnect = true
+	s.client.EmitAppStateEventsOnFullSync = true
+	s.nextMuteCheck(1)
 	s.calls = mc.NewClient(s.client, mc.WithOfferGate(s.acceptOffer))
 	s.calls.OnIncomingCall(s.offered)
 	s.client.AddEventHandler(s.handle)
 	s.linked = device.ID != nil
 	if !s.linked {
-		if _, err = db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
+		if _, err = db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
 			return nil, err
 		}
 	} else {
@@ -215,6 +219,20 @@ func (s *session) handle(event any) {
 		go s.groups()
 	case *events.HistorySync:
 		s.history(v)
+	case *events.Pin:
+		if v.Action != nil && v.Action.Pinned != nil {
+			_ = s.applySetting(v.JID, v.Timestamp, setting{kind: "pin", flag: v.Action.GetPinned()})
+		}
+	case *events.Star:
+		if v.Action != nil && v.Action.Starred != nil {
+			_ = s.applySetting(v.ChatJID, v.Timestamp, setting{kind: "star", id: v.MessageID, flag: v.Action.GetStarred()})
+		}
+	case *events.Archive:
+		if v.Action != nil && v.Action.Archived != nil {
+			_ = s.applySetting(v.JID, v.Timestamp, setting{kind: "archive", flag: v.Action.GetArchived()})
+		}
+	case *events.MarkChatAsRead:
+		s.peerChatRead(v)
 	case *events.Mute:
 		s.peerMute(v)
 	case *events.Receipt:
@@ -235,7 +253,7 @@ func (s *session) handle(event any) {
 		s.mu.Unlock()
 		s.end()
 		s.cancel()
-		s.db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
+		s.db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
 	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
 		s.mu.Lock()
 		if s.linked {
@@ -481,6 +499,7 @@ func (e *Engine) Close() {
 	}
 }
 func (s *session) state() object {
+	s.expireMutes()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := object{"phase": s.phase, "linked": s.linked, "rev": s.rev.Load(), "call": s.status()}
@@ -583,7 +602,7 @@ func (e *Engine) action(r request) (object, error) {
 		return s.thread(r)
 	case "recover":
 		return s.recoverMessage(ctx, r)
-	case "pin", "chatmute", "star", "hide", "react", "revise", "revoke":
+	case "archive", "pin", "chatmute", "star", "hide", "react", "revise", "revoke":
 		defer s.notifyAlerts()
 		return s.selectionAction(ctx, r)
 	case "avatar":
@@ -606,9 +625,9 @@ func (e *Engine) action(r request) (object, error) {
 			go s.connect()
 		}
 		return s.state(), nil
-	case "fav", "archive", "seen":
+	case "fav", "seen":
 		defer s.notifyAlerts()
-		col := map[string]string{"fav": "fav", "archive": "archived", "seen": "unread"}[r.Op]
+		col := map[string]string{"fav": "fav", "seen": "unread"}[r.Op]
 		_, err := s.db.ExecContext(ctx, "UPDATE conversations SET "+col+"=? WHERE jid=?", r.Flag, r.JID)
 		s.rev.Add(1)
 		return object{}, err

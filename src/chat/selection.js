@@ -23,7 +23,7 @@ window.chatSelection=(()=>{
   if(old?.element.isConnected)old.element.focus({preventScroll:true})
  }
  function back(){
-  if(!bar.hidden){resetBatch();return true}
+  if(!bar.hidden){if(section){section='';drawBatch()}else resetBatch();return true}
   if(shade.hidden)return false;
   if(page&&valid(selected))main(selected);else close();
   return true
@@ -80,11 +80,6 @@ window.chatSelection=(()=>{
   }
   if(result.cached===false)notice('הפעולה הושלמה. העדכון המקומי ממתין לסנכרון');
   return true
- }
- async function toggle(s,op,prop,value){
-  close();
-  if(!await apply(s,op,{flag:!!value}))return;
-  (s.post||s.chat)[prop]=value;repaint(s)
  }
  async function reaction(s,emoji){
   close();if(!emoji||!valid(s))return;
@@ -176,102 +171,122 @@ window.chatSelection=(()=>{
   list.append(node('div','selText',details.join('\n')));window.waReceipts.describe(list,p,!!s.chat.group);
   list.append(action('return','חזרה',null,()=>main(s)))
  }
- function main(s){
-  const {chat:t,post:p}=s;
-  const {list,header}=frame(s,p?(p.mine?'אני':p.sender||t.name):t.name,p?summary(p):t.group||t.posts.at(-1)?.text||'שיחה');
-  const item=(...args)=>list.append(action(...args));
+ // The normal header stays in layout. Selection only replaces its contents visually.
+ const bar=node('div');bar.id='pickBar';bar.hidden=true;bar.setAttribute('role','toolbar');
+ const chosen=new Map();
+ const token=p=>p.wa?p.id:p;
+ const keyOf=s=>s.post?token(s.post):s.chat;
+ let head=null,section='';
+ const mark=(s,on)=>{
+  const el=s.post?s.element.closest('.post'):s.element;
+  el?.classList.toggle('picked',on);
+  if(on)s.element.setAttribute('aria-pressed','true');
+  else s.element.removeAttribute('aria-pressed')
+ };
+ function resetBatch(){
+  for(const s of chosen.values())mark(s,false);
+  chosen.clear();bar.hidden=true;bar.replaceChildren();section='';
+  head?.classList.remove('picking');head=null;
+  glass.removeAttribute('data-picking')
+ }
+ function main(s){close();if(s&&valid(s))pick(s)}
+ function ensure(items){
+  if(items.length&&items.length===chosen.size&&items.every(valid))return true;
+  resetBatch();notice('הבחירה השתנתה');return false
+ }
+ function drawBatch(){
+  if(!chosen.size){resetBatch();return}
+  const items=active?active.posts.filter(p=>chosen.has(token(p))).map(p=>chosen.get(token(p))):[...chosen.values()];
+  if(!ensure(items))return;
+  const s=items[0],single=items.length===1,p=s.post,values=items.map(s=>s.post);
+  const next=glass.querySelector(p?'#room .roomHead':'#inbox .titlebar');
+  if(head!==next){head?.classList.remove('picking');head=next;head.append(bar)}
+  bar.hidden=false;head.classList.add('picking');glass.dataset.picking=p?'posts':'chats';
+  const count=node('strong','',String(chosen.size));count.setAttribute('aria-live','polite');
+  count.setAttribute('aria-label',chosen.size+(p?' הודעות נבחרו':' שיחות נבחרו'));
+  bar.setAttribute('aria-label',p?'פעולות על הודעות':'פעולות על שיחות');
+  function tool(op,title,icon,fn,checked=false){
+   const b=action(op,title,icon,()=>{if(ensure(items))fn()},'selClose');
+   b.title=title;if(checked)b.setAttribute('aria-pressed','true');bar.append(b)
+  }
+  bar.replaceChildren(action('cancel','ביטול בחירה','x',resetBatch,'selClose'),count);
   if(!p){
-   item('pin',t.pinned?'ביטול הצמדה':'הצמדת שיחה','selPin',()=>toggle(s,'pin','pinned',!t.pinned));
-   item('seen',t.unread?'סימון כנקרא':'סימון כלא נקרא','seen',()=>toggle(s,'seen','unread',t.unread?0:1));
-   item('fav',t.fav?'הסרה מהמועדפים':'הוספה למועדפים','star',()=>toggle(s,'fav','fav',!t.fav));
-   item('mute',t.muted?'ביטול השתקה':'השתקת התראות','selMute',()=>toggle(s,'chatmute','muted',!t.muted));
-   item('archive',t.archived?'הוצאה מהארכיון':'העברה לארכיון','archive',()=>toggle(s,'archive','archived',!t.archived));
-   item('open','פתיחת שיחה','bubble',()=>{close();openRoom(t)});
+   const batch=(op,title,undo,icon,cmd,prop)=>{
+    const on=items.every(x=>!!x.chat[prop]);
+    tool(op,(on?undo:title)+(cmd==='archive'&&items.some(x=>x.chat.wa)?' ב־WhatsApp':''),icon,()=>changeChats(items,cmd,prop,!on),on)
+   };
+   batch('pin','הצמדה','ביטול הצמדה','selPin','pin','pinned');
+   batch('mute','השתקה','ביטול השתקה','selMute','chatmute','muted');
+   batch('archive','העברה לארכיון','הוצאה מהארכיון','archive','archive','archived');
+   batch('seen','סימון כלא נקרא','סימון כנקרא','seen','seen','unread');
+   batch('fav','הוספה למועדפים','הסרה מהמועדפים','star','fav','fav');
    return
   }
-  const protectedItem=protectedPost(p);
-  const canAddress=!protectedItem&&p.hasPeer!==false;
-  if(canAddress){
+  const canReact=single&&!protectedPost(p)&&p.hasPeer!==false;
+  const canText=values.every(x=>content(x)&&!protectedPost(x));
+  const combined=canText?values.map(content).join('\n'):'';
+  function enter(fn){resetBatch();selected=s;fn()}
+  if(single&&section==='react'){
    const strip=node('div','selReact');
    for(const emoji of ['👍','❤️','😂','😮','😢','🙏']){
     const b=btn(emoji,'',()=>reaction(s,emoji));b.setAttribute('aria-pressed',emoji===p.ownReaction);strip.append(b)
    }
-   if(window.genieEmoji)strip.append(action('more','כל האימוג׳ים','plus',()=>{close();window.genieEmoji.open(e=>reaction(s,e))},'selClose'));
-   header.after(strip);
-   item('reply','תשובה','selReply',()=>{
-    close();if(!valid(s))return;
-    setReply(summary(p),p);draft.focus({preventScroll:true})
-   })
+   strip.append(action('moreEmoji','כל האימוג׳ים','plus',()=>{close();window.genieEmoji.open(e=>reaction(s,e))},'selClose'));
+   bar.append(strip);return
   }
-  if(!protectedItem&&content(p)){
-   item('copy','העתקה','selCopy',()=>copy(s));
-   item('forward','העברת טקסט','selForward',()=>forward(s))
+  if(single&&section==='more'){
+   if(canReact)tool('react','תגובה באימוג׳י','smile',()=>{section='react';drawBatch()});
+   if(p.mine&&canText&&(!p.wa||p.kind==='text'&&Date.now()-p.at<900000))
+    tool('edit','עריכה','write',()=>enter(()=>edit(s)));
+   tool('info','פרטי הודעה','selInfo',()=>enter(()=>info(s)));
+   tool('less','חזרה לפעולות','next',()=>{section='';drawBatch()});return
   }
-  if(canAddress)item('star',p.star?'הסרת כוכב':'סימון בכוכב','star',()=>toggle(s,'star','star',!p.star));
-  if(p.mine&&!protectedItem&&content(p)&&(!p.wa||p.kind==='text'&&Date.now()-p.at<900000))item('edit','עריכה','write',()=>edit(s));
-  item('select','בחירה מרובה','seen',()=>pick(s));
-  item('info','פרטים','selInfo',()=>info(s));
-  item('delete','מחיקה','selDelete',()=>remove(s),'selDanger')
- }
- // Batch selection keeps stable message identities, even when a sync replaces rows.
- const bar=node('div');bar.id='pickBar';bar.hidden=true;bar.setAttribute('role','toolbar');
- const head=by('room').querySelector('.roomHead');head.append(bar);
- const chosen=new Map();
- const token=p=>p.wa?p.id:p;
- function resetBatch(){
-  chosen.clear();bar.hidden=true;bar.replaceChildren();head.classList.remove('picking');
-  stream.querySelectorAll('.picked').forEach(row=>row.classList.remove('picked'))
- }
- const ordered=()=>active?.posts.filter(p=>chosen.has(token(p))).map(p=>chosen.get(token(p)))||[];
- function ensure(items){
-  if(items.length&&items.length===chosen.size&&items.every(valid))return true;
-  resetBatch();notice('ההודעות השתנו. יש לבחור מחדש');return false
- }
- function drawBatch(){
-  if(!chosen.size){resetBatch();return}
-  const items=ordered();if(!ensure(items))return;
-  const values=items.map(s=>s.post);
-  bar.hidden=false;head.classList.add('picking');
-  const count=node('strong','',String(chosen.size));count.setAttribute('aria-live','polite');
-  count.setAttribute('aria-label',chosen.size+' הודעות נבחרו');
-  function tool(op,title,icon,fn){
-   const b=action(op,title,icon,()=>{if(ensure(items))fn()},'selClose');
-   b.title=title;bar.append(b)
+  if(canReact)tool('reply','תשובה','selReply',()=>{resetBatch();replyTo(s)});
+  if(values.every(x=>!protectedPost(x)&&x.hasPeer!==false)){
+   const star=values.every(x=>x.star);
+   tool('star',star?'הסרת כוכב':'סימון בכוכב','star',()=>processBatch(items,'star',!star),star)
   }
-  bar.replaceChildren(action('cancel','ביטול בחירה','x',resetBatch,'selClose'),count);
-  if(values.every(p=>content(p)&&!protectedPost(p))){
-   const combined=values.map(content).join('\n');
-   tool('copy','העתקת הטקסטים','selCopy',()=>{resetBatch();copy(items[0],combined)});
-   tool('forward','העברה כהודעה אחת','selForward',()=>{
-    resetBatch();selected=items[0];forward(items[0],combined,items)
-   })
-  }
-  if(values.every(p=>!protectedPost(p)&&p.hasPeer!==false)){
-   const mark=!values.every(p=>p.star);
-   tool('star',mark?'סימון בכוכב':'הסרת כוכב','star',()=>processBatch(items,'star',mark))
-  }
-  tool('hide','הסרה אצלי בג׳יני','selDelete',()=>{
-   resetBatch();selected=items[0];
-   const {list}=frame(items[0],'הסרה אצלי בג׳יני',items.length+' הודעות יוסרו רק מהתצוגה שלך');
+  tool('delete','מחיקה','selDelete',()=>enter(()=>{
+   if(single)return remove(s);
+   const {list}=frame(s,'הסרה אצלי בג׳יני',items.length+' הודעות יוסרו רק מהתצוגה שלך');
    list.append(action('confirmHide','הסרה אצלי','selDelete',()=>{close();processBatch(items,'hide',true)},'selDanger'),
     action('cancelHide','ביטול','x',close))
-  })
+  }));
+  if(canText){
+   tool('copy','העתקה','selCopy',()=>{resetBatch();copy(s,combined)});
+   tool('forward',single?'העברת טקסט':'העברה כהודעה אחת','selForward',()=>enter(()=>forward(s,combined,items)))
+  }
+  if(single)tool('more','פעולות נוספות','more',()=>{section='more';drawBatch()})
+ }
+ async function changeChats(items,op,prop,flag){
+  resetBatch();
+  let done=0;
+  for(const s of items){
+   if(!valid(s)||!await apply(s,op,{flag}))break;
+   s.chat[prop]=prop==='unread'?Number(flag):flag;
+   if(op==='archive'&&flag&&s.chat.wa)s.chat.pinned=false;
+   done++
+  }
+  if(!items[0].chat.wa||items.some(x=>!x.chat.wa))saveChat();
+  makeList();
+  if(done!==items.length)notice('עודכנו '+done+' מתוך '+items.length)
  }
  function pick(s){
-  if(!s.post||!valid(s))return;
-  if(shade.hidden===false)close();
-  const key=token(s.post);
+  if(!valid(s))return;
+  section='';
+  const key=keyOf(s);
   if(chosen.has(key))chosen.delete(key);else chosen.set(key,s);
-  s.element.closest('.post').classList.toggle('picked',chosen.has(key));
-  drawBatch()
+  mark(s,chosen.has(key));drawBatch()
  }
- new MutationObserver(()=>{
+ const track=new MutationObserver(()=>{
   if(!chosen.size)return;
-  for(const row of stream.querySelectorAll('.post')){
-   if(row.chatPost)row.classList.toggle('picked',chosen.has(token(row.chatPost)))
+  for(const [k,s] of chosen){
+   if(!valid(s)){mark(s,false);chosen.delete(k)}
+   else mark(s,true)
   }
   drawBatch()
- }).observe(stream,{childList:true});
+ });
+ for(const list of [stream,chatRows])track.observe(list,{childList:true});
  async function processBatch(items,op,flag){
   resetBatch();
   let done=0;
@@ -336,18 +351,18 @@ window.chatSelection=(()=>{
  }
  function show(s){
   if(!valid(s)||!shade.hidden)return;
-  finishDrag(false);if(!bar.hidden)return pick(s);
+  finishDrag(false);
   stopPress();hideMenu();hideEmojis();document.activeElement?.blur();
-  selected=s;s.element.classList.add('held');main(s);
-  shade.querySelector('button').focus({preventScroll:true})
+  pick(s)
  }
  glass.addEventListener('contextmenu',e=>{
   const s=find(e.target);
   if(!s&&shade.hidden)return;
-  e.preventDefault();e.stopPropagation();if(s){suppress=s.element;show(s)}
+  e.preventDefault();e.stopPropagation();if(s&&suppress!==s.element){suppress=s.element;show(s)}
  },true);
  glass.addEventListener('pointerdown',e=>{
   stopPress();suppress=null;
+  if(!bar.hidden&&!bar.contains(e.target)&&!stream.contains(e.target)&&!chatRows.contains(e.target))resetBatch();
   const s=find(e.target);if(!s||e.button!==0||!e.isPrimary)return;
   press={...s,x:e.clientX,y:e.clientY,id:e.pointerId,timer:setTimeout(()=>{
    suppress=s.element;show(s)
@@ -358,8 +373,8 @@ window.chatSelection=(()=>{
  },true);
  for(const type of ['pointerup','pointercancel','scroll','lostpointercapture'])document.addEventListener(type,stopPress,true);
  glass.addEventListener('click',e=>{
-  if(!bar.hidden&&stream.contains(e.target)){
-   const s=find(e.target);e.preventDefault();e.stopImmediatePropagation();if(s&&!suppress)pick(s);suppress=null;return
+  if(!bar.hidden&&(stream.contains(e.target)||chatRows.contains(e.target))){
+   const s=find(e.target);e.preventDefault();e.stopImmediatePropagation();if(s&&(!suppress||!e.detail))pick(s);suppress=null;return
   }
   if((suppress&&e.detail)||(!shade.hidden&&!shade.contains(e.target))){
    e.preventDefault();e.stopImmediatePropagation();suppress=null
@@ -367,7 +382,7 @@ window.chatSelection=(()=>{
  },true);
  shade.onclick=e=>{if(e.target===shade)close()};
  document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!bar.hidden){resetBatch();e.stopImmediatePropagation();return}
+  if(e.key==='Escape'&&!bar.hidden){back();e.stopImmediatePropagation();return}
   if(!shade.hidden){
    if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();back()}
    else if(e.key==='Tab'){

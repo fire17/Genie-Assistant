@@ -79,14 +79,10 @@ func TestAlertPrivacyAndDedup(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot(0)
-	if _, err := e.action(request{Op: "archive", JID: j.String(), Flag: true}); err != nil {
-		t.Fatal(err)
-	}
+	s.handle(&events.Archive{JID: j, Action: &waSyncAction.ArchiveChatAction{Archived: proto.Bool(true)}})
 	write("6", false, true)
 	snapshot(0)
-	if _, err := e.action(request{Op: "archive", JID: j.String(), Flag: false}); err != nil {
-		t.Fatal(err)
-	}
+	s.handle(&events.Archive{JID: j, Action: &waSyncAction.ArchiveChatAction{Archived: proto.Bool(false)}})
 	write("7", false, true)
 	snapshot(1)
 	e.alertCommand("disable")

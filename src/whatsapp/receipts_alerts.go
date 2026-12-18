@@ -50,19 +50,6 @@ func (s *session) queueAlert(tx *sql.Tx, jid, id string) {
  ON CONFLICT(jid) DO UPDATE SET version=excluded.version,id=excluded.id`, id, jid)
 }
 
-func (s *session) peerMute(r *events.Mute) {
-	if r.Action == nil || !supported(r.JID) {
-		return
-	}
-	until := r.Action.GetMuteEndTimestamp()
-	muted := r.Action.GetMuted() && (until <= 0 || receiptMillis(until) > time.Now().UnixMilli())
-	_, err := s.db.ExecContext(s.ctx, `INSERT INTO chat_flags(jid,muted) VALUES(?,?)
- ON CONFLICT(jid) DO UPDATE SET muted=excluded.muted WHERE muted!=excluded.muted`, s.address(r.JID).String(), muted)
-	if err == nil {
-		s.rev.Add(1)
-		s.notifyAlerts()
-	}
-}
 func (s *session) peerRead(r *events.Receipt) {
 	if !supported(r.Chat) || len(r.MessageIDs) == 0 {
 		return

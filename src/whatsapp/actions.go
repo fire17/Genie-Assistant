@@ -85,19 +85,17 @@ func (s *session) selectionAction(ctx context.Context, r request) (object, error
 	if !s.client.IsLoggedIn() {
 		return object{"error": "offline"}, nil
 	}
-	if r.Op == "pin" || r.Op == "chatmute" {
-		column := "pinned"
-		patch := appstate.BuildPin(j, r.Flag)
-		if r.Op == "chatmute" {
-			column = "muted"
-			patch = appstate.BuildMute(j, r.Flag, 0)
+	switch r.Op {
+	case "pin":
+		return s.sendSetting(ctx, j, setting{kind: "pin", flag: r.Flag}, appstate.BuildPin(j, r.Flag))
+	case "chatmute":
+		return s.sendSetting(ctx, j, setting{kind: "mute", flag: r.Flag}, appstate.BuildMute(j, r.Flag, 0))
+	case "archive":
+		patch, e := s.archivePatch(ctx, j, r.Flag)
+		if e != nil {
+			return nil, e
 		}
-		if err = s.client.SendAppState(ctx, patch); err != nil {
-			return nil, err
-		}
-		_, err = s.db.ExecContext(s.ctx, "INSERT INTO chat_flags(jid,"+column+") VALUES(?,?) ON CONFLICT(jid) DO UPDATE SET "+column+"=excluded."+column, r.JID, r.Flag)
-		s.rev.Add(1)
-		return object{"cached": err == nil}, nil
+		return s.sendSetting(ctx, j, setting{kind: "archive", flag: r.Flag}, patch)
 	}
 	x, err := s.selected(ctx, j, r.ID)
 	if err != nil || (!x.mine && x.sender.IsEmpty()) {
@@ -108,12 +106,7 @@ func (s *session) selectionAction(ctx context.Context, r request) (object, error
 		if x.mine {
 			sender = j
 		}
-		if err = s.client.SendAppState(ctx, appstate.BuildStar(j, sender, r.ID, x.mine, r.Flag)); err != nil {
-			return nil, err
-		}
-		_, err = s.db.ExecContext(s.ctx, "INSERT INTO post_flags(jid,id,star) VALUES(?,?,?) ON CONFLICT(jid,id) DO UPDATE SET star=excluded.star", r.JID, r.ID, r.Flag)
-		s.rev.Add(1)
-		return object{"cached": err == nil}, nil
+		return s.sendSetting(ctx, j, setting{kind: "star", id: r.ID, flag: r.Flag}, appstate.BuildStar(j, sender, r.ID, x.mine, r.Flag))
 	}
 	var msg *e2e.Message
 	switch r.Op {
