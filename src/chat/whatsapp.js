@@ -987,7 +987,7 @@ window.waChat=(()=>{
     cacheImage(lane,entry.key,src,300);fulfill(lane,entry.key,entry,src)
    }catch{}
   }
-  function present(src,fail){
+  function present(src,fail,transfer){
    dismissMedia();viewerKey=p.id;
    if(video){
     const player=node('video','waMedia');
@@ -998,7 +998,7 @@ window.waChat=(()=>{
    }else{
     still.onload=()=>frame(still);still.onerror=fail;still.src=src
    }
-   viewer.hidden=false;gallery.open(key,video);
+   viewer.hidden=false;gallery.open(key,video,transfer&&p.thumbRev&&p.kind!=='sticker'?{...params,before:p.thumbRev,transfer}:null);
    by('closePicture').setAttribute('aria-label','סגירת '+label);
    by('closePicture').focus({preventScroll:true})
   }

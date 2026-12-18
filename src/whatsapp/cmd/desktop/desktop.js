@@ -185,6 +185,27 @@
    reply(result)
   }catch(e){if(call)stop();reply({error:'connection'})}
  }};
+ // Called only for a user-selected destination. The host rechecks each
+ // block. A truncated stream must abort, never commit a partial file.
+ window.GenieWhatsApp.saveVisual=async(filename,handle,size,current)=>{
+  if(!/^[A-Z2-7]{26,64}$/.test(handle)||!current())return false;
+  const file=await window.showSaveFilePicker({suggestedName:filename});
+  if(!current())return false;
+  const response=await fetch('/genie-document/'+handle,{cache:'no-store',redirect:'error',mode:'same-origin'});
+  if(!response.ok||!response.body||Number(response.headers.get('Content-Length'))!==size)throw Error();
+  if(!current()){await response.body.cancel();return false}
+  let remaining=size;
+  const checked=new TransformStream({
+   transform(block,controller){
+    remaining-=block.byteLength;
+    if(remaining<0)throw Error();
+    controller.enqueue(block)
+   },
+   flush(){if(remaining!==0)throw Error()}
+  });
+  await response.body.pipeThrough(checked).pipeTo(await file.createWritable());
+  return true
+ };
  window.addEventListener('pagehide',stop);
  setInterval(()=>post({op:'state'}).catch(()=>{}),120000)
 })();

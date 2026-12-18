@@ -9,7 +9,20 @@
    nav.append(b);return b
   }
   const prev=key('‹',()=>step(-1)),counter=node('bdi','waViewCount');nav.append(counter);
-  const next=key('›',()=>step(1)),zoom=key('+',()=>toggle(0,0));
+  const next=key('›',()=>step(1));
+  let source=null;
+  lineArt.waSaveVisual='M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3';
+  const save=button('',async e=>{
+   e.stopPropagation();
+   const params=source,target=current;
+   const isOpen=()=>source===params&&current===target&&!viewer.hidden&&viewerKey===params.id;
+   if(!e.isTrusted||!params||!isOpen()||save.disabled)return;
+   save.disabled=true;save.setAttribute('aria-busy','true');
+   try{await window.waDocument.saveVisual(target,params,ask,isOpen)}
+   finally{save.disabled=false;save.removeAttribute('aria-busy')}
+  },'waViewKey waViewerSave');
+  save.append(iconEl('waSaveVisual'));nav.append(save);
+  const zoom=key('+',()=>toggle(0,0));
   viewer.append(nav);nav.hidden=true;
   nav.onclick=e=>e.stopPropagation();
   const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker)')).filter(b=>!b.disabled);
@@ -79,7 +92,10 @@
    }
   });
   return {
-   open(button,video){
+   open(button,video,params){
+    source=params;save.hidden=!source;
+    save.title=en()?(video?'Save video':'Save photo'):(video?'שמירת סרטון':'שמירת תמונה');
+    save.setAttribute('aria-label',save.title);
     current=button;viewer.classList.add('waViewing');
     const all=items(),index=all.indexOf(button);
     nav.hidden=false;nav.dir=stage.dir;zoom.hidden=video;
@@ -92,7 +108,7 @@
     if(!video)paint()
    },
    reset(){
-    current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();
+    source=current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();
     still.style.transform='';nav.hidden=true;viewer.classList.remove('waViewing')
    }
   }

@@ -4,12 +4,47 @@ window.waDocument=(()=>{
  let pending;
  function current(token){
   const job=pending;
-  return !!(job&&job.token===token&&job.button.isConnected&&active?.jid===job.jid&&window.waChat.live&&!document.hidden)
+  return !!(job&&job.token===token&&job.button.isConnected&&(!job.isOpen||job.isOpen())&&active?.jid===job.jid&&window.waChat.live&&!document.hidden)
  }
  function saveDesktop(filename,handle){
   const a=node('a');a.href='/genie-document/'+handle;a.download=filename;a.rel='noopener';
   a.hidden=true;glass.append(a);
   try{a.click()}finally{a.remove()}
+ }
+ // Save only the verified original currently open in this chat. The
+ // temporary document lease can survive the Android system picker.
+ async function saveVisual(button,params,ask,isOpen){
+  const tr=(en,he)=>stage.dir==='ltr'?en:he;
+  if(pending)return notice(tr('Another file is being saved','כבר מתבצעת שמירה'));
+  const token=crypto.randomUUID(),job=pending={button,jid:params.jid,token,isOpen};
+  try{
+   if(!current(token))return;
+   const result=await ask('document',{...params,phase:'visual'});
+   if(result.status==='busy')return notice(tr('Another file is being saved','כבר מתבצעת שמירה'));
+   const {token:handle,filename,size}=result;
+   if(!/^[A-Z2-7]{26,64}$/.test(handle))throw Error();
+   job.handle=handle;
+   if(!current(token))return;
+   if(!filename||!Number.isSafeInteger(size)||size<1)throw Error();
+   if(window.GenieWhatsApp?.desktop){
+    if(!window.showSaveFilePicker){
+     if(!confirm(tr('Download this file?','להוריד את הקובץ?')+'\n'+filename)||!current(token))return;
+     saveDesktop(filename,handle);job.handle=null;
+     return notice(tr('Handed off to browser downloads','ההורדה הועברה לדפדפן'))
+    }
+    if(!await window.GenieWhatsApp.saveVisual(filename,handle,size,()=>current(token)))return
+   }else{
+    const r=await ask('documentSave',{id:handle,transfer:token});
+    if(r.error==='cancelled')return;
+    if(!r.saved)throw Error()
+   }
+   if(window.waChat.live&&active?.jid===job.jid)notice(tr('Saved','הקובץ נשמר'))
+  }catch(e){
+   if(e?.name!=='AbortError'&&window.waChat.live&&active?.jid===job.jid)notice(tr('Could not save this file','לא ניתן לשמור את הקובץ'))
+  }finally{
+   if(job.handle)ask('closeDocument',{id:job.handle});
+   pending=null
+  }
  }
  function render(p,bubble,ask,lazyImage,offerRecovery){
   const params={jid:p.jid,id:p.id,before:p.thumbRev};
@@ -100,5 +135,5 @@ window.waDocument=(()=>{
    }
   }
  }
- return {render,current}
+ return {render,current,saveVisual}
 })();

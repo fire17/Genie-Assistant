@@ -31,7 +31,12 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.ops=[];window.ready=false;
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);ops.push(r);
-    const v=r.op==='state'?{phase:'online',linked:true,rev:2}:
+    if(r.op==='documentSave'){
+     window.destination=()=>{window.eligible=window.waDocument.current(r.transfer);waReply(id,JSON.stringify(window.cancelSave?{error:'cancelled'}:{saved:true}));delete window.destination};
+     return
+    }
+    const v=r.op==='document'?{token:'D'.repeat(26),size:10000000,filename:'Genie-test.jpg'}:
+     r.op==='state'?{phase:'online',linked:true,rev:2}:
      r.op==='list'?{chats:[{...clip,jid:'test@example',name:'אור'}]}:
      r.op==='thread'?{messages:[clip,{...clip,id:'P',kind:'photo',at:at-2000}]}:
      r.op==='preview'?{status:'too_large'}:
@@ -51,9 +56,27 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.waitForFunction(()=>document.querySelector('#picture video')?.duration>0);
   await p.evaluate(()=>{const video=document.querySelector('#picture video');video.pause();video.currentTime=video.duration*.8});
   await p.waitForFunction(()=>{const v=document.querySelector('#picture video');return v.currentTime>v.duration*.75&&!v.seeking});
+  const save=p.locator('.waViewerSave');
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='document').length),0);
+  await save.evaluate(el=>el.click());
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='document').length),0);
+  await save.click();await p.waitForFunction(()=>!!window.destination);
+  assert(await save.isDisabled());
+  await p.evaluate(()=>{window.cancelSave=true;window.destination()});
+  assert(await p.evaluate(()=>window.eligible));
+  await p.waitForFunction(()=>ops.some(r=>r.op==='closeDocument'));
+  const first=await p.evaluate(()=>ops.find(r=>r.op==='document'));
+  assert.equal(first.phase,'visual');assert.equal(first.transfer,'V'.repeat(26));
+  assert.equal(first.id,'V');assert.equal(first.before,'r1');
   await p.locator('#closePicture').click();await clip.locator('.waThumb').waitFor();
   await photoButton.click();await p.waitForFunction(()=>document.querySelector('#picture img')?.naturalWidth>100);
   const image=p.locator('#picture img'),nav=p.locator('.waViewNav');
+  await save.click();await p.waitForFunction(()=>!!window.destination);
+  await p.evaluate(()=>{window.cancelSave=false;window.destination()});
+  assert(await p.evaluate(()=>window.eligible));
+  await p.waitForFunction(()=>ops.filter(r=>r.op==='closeDocument').length===2);
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='document').at(-1).transfer),'P'.repeat(26));
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='documentSave').length),2);
   await image.dblclick();
   assert(await image.evaluate(el=>el.style.transform.includes('scale(2.5)')));
   await nav.locator('button').last().click();

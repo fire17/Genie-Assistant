@@ -26,6 +26,8 @@ type notePlayback struct {
 	now *noteClip
 }
 type noteClip struct {
+	refs                                                 *atomic.Int32
+	claimed                                              bool
 	ctx                                                  context.Context
 	cancel                                               context.CancelFunc
 	file                                                 *os.File
@@ -43,7 +45,9 @@ func (p *notePlayback) discardLocked() {
 	if old := p.now; old != nil {
 		p.now = nil
 		old.cancel()
-		old.file.Close()
+		if old.refs.Add(-1) == 0 {
+			old.file.Close()
+		}
 	}
 }
 func (p *notePlayback) stop(token string) {
@@ -148,6 +152,8 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 		temp.Close()
 		return object{"status": "busy"}, nil
 	}
+	note.refs = new(atomic.Int32)
+	note.refs.Store(1)
 	p.discardLocked()
 	p.now = note
 	p.Unlock()
@@ -177,6 +183,11 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 			temp.Close()
 		}
 	}()
+	p.expire(note)
+	return object{"token": note.token}, nil
+}
+
+func (p *notePlayback) expire(note *noteClip) {
 	// The player renews while loading, playing or paused. The lease only
 	// reclaims an orphaned player after navigation, a crash or a lost bridge.
 	go func() {
@@ -184,7 +195,7 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 		defer ticker.Stop()
 		for {
 			select {
-			case <-ctx.Done():
+			case <-note.ctx.Done():
 				return
 			case now := <-ticker.C:
 				p.Lock()
@@ -195,7 +206,6 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 			}
 		}
 	}()
-	return object{"token": note.token}, nil
 }
 
 // Recheck the live message before metadata and range reads. A hidden,
@@ -204,6 +214,14 @@ func (s *session) validNoteLocked(p *notePlayback, token string) *noteClip {
 	note := p.now
 	if note == nil || token == "" || token != note.token || note.ctx.Err() != nil {
 		return nil
+	}
+	if note.op == "saveVisual" {
+		if !s.exportAllowed(note) {
+			p.discardLocked()
+			return nil
+		}
+		note.touched = time.Now()
+		return note
 	}
 	if note.op == "document" {
 		d, _, err := s.checkedDocument(note.ctx, request{JID: note.jid, ID: note.id, Before: note.revision})
@@ -282,9 +300,10 @@ func (e *Engine) DocumentStream(token string) (io.Reader, string, int64, func())
 	p.Lock()
 	defer p.Unlock()
 	n := s.validNoteLocked(p, token)
-	if n == nil || n.status != "ready" {
+	if n == nil || n.status != "ready" || n.claimed {
 		return nil, "", 0, nil
 	}
+	n.claimed = true
 	return io.NewSectionReader(noteReader{s, p, token}, 0, n.size), n.filename, n.size, func() { p.stop(token) }
 }
 

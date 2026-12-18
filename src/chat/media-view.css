@@ -6,3 +6,6 @@
 .waViewKey:active{background:#b9fff135}
 .waViewKey:disabled{opacity:.32}
 .waViewCount{direction:ltr;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.waViewerSave span{display:grid;place-items:center}
+.waViewerSave svg{width:21px;height:21px}
+.waViewerSave[aria-busy=true]{opacity:.78;color:var(--ice,#a1fff5)}

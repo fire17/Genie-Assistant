@@ -707,6 +707,9 @@ func (e *Engine) action(r request) (object, error) {
 	case "avatar":
 		return s.avatar(ctx, r)
 	case "document":
+		if r.Phase == "visual" {
+			return s.exportVisual(r)
+		}
 		return s.openNote(e.dir, r, s.client)
 	case "pollDocument":
 		return s.mediaStatus(&s.documents, r.ID), nil

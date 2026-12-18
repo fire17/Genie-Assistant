@@ -2908,6 +2908,9 @@ audio.waMedia[hidden]{display:none!important}
 .waViewKey:active{background:#b9fff135}
 .waViewKey:disabled{opacity:.32}
 .waViewCount{direction:ltr;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.waViewerSave span{display:grid;place-items:center}
+.waViewerSave svg{width:21px;height:21px}
+.waViewerSave[aria-busy=true]{opacity:.78;color:var(--ice,#a1fff5)}
 #glass .waCatchUp{position:absolute;inset-inline-end:14px;bottom:calc(100% + 11px);display:grid;place-items:center;background:linear-gradient(135deg,#9ff9f4,#cbcfff 75%,#ffddcb);color:#122343;box-shadow:0 4px 20px #01061862;border-radius:50%;width:43px;height:43px;font-size:23px;line-height:1;z-index:3}
 #glass .waPending{position:absolute;top:-8px;inset-inline-start:-4px;border-radius:16px;min-width:23px;line-height:20px;padding-inline:5px;background:#182446;color:#cefff9;border:1px solid #a0fff2aa;font-size:13px;font-weight:700}
 #glass .waCatchUp[hidden],#glass .waPending[hidden],#glass[data-picking] .waCatchUp,#room[data-recording] .waCatchUp,#composeArea:has(#waQuoteBack:not([hidden]),.selUndo:not([hidden])) .waCatchUp{display:none}
@@ -14560,7 +14563,7 @@ window.waPlayback=(()=>{
    if(visual&&!clip.opened){
     clip.opened=true;clip.badge.remove();
     key.removeAttribute('aria-busy');key.setAttribute('aria-label',clip.label);
-    visual.open('/genie-audio/'+token,()=>fail())
+    visual.open('/genie-audio/'+token,()=>fail(),token)
    }else if(!visual&&!clip.el)attach(clip,fail);
    if(current(clip))clip.timer=setTimeout(poll,30000)
   }
@@ -15651,7 +15654,20 @@ async function selectGroupCall(t){
    nav.append(b);return b
   }
   const prev=key('‹',()=>step(-1)),counter=node('bdi','waViewCount');nav.append(counter);
-  const next=key('›',()=>step(1)),zoom=key('+',()=>toggle(0,0));
+  const next=key('›',()=>step(1));
+  let source=null;
+  lineArt.waSaveVisual='M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3';
+  const save=button('',async e=>{
+   e.stopPropagation();
+   const params=source,target=current;
+   const isOpen=()=>source===params&&current===target&&!viewer.hidden&&viewerKey===params.id;
+   if(!e.isTrusted||!params||!isOpen()||save.disabled)return;
+   save.disabled=true;save.setAttribute('aria-busy','true');
+   try{await window.waDocument.saveVisual(target,params,ask,isOpen)}
+   finally{save.disabled=false;save.removeAttribute('aria-busy')}
+  },'waViewKey waViewerSave');
+  save.append(iconEl('waSaveVisual'));nav.append(save);
+  const zoom=key('+',()=>toggle(0,0));
   viewer.append(nav);nav.hidden=true;
   nav.onclick=e=>e.stopPropagation();
   const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker)')).filter(b=>!b.disabled);
@@ -15721,7 +15737,10 @@ async function selectGroupCall(t){
    }
   });
   return {
-   open(button,video){
+   open(button,video,params){
+    source=params;save.hidden=!source;
+    save.title=en()?(video?'Save video':'Save photo'):(video?'שמירת סרטון':'שמירת תמונה');
+    save.setAttribute('aria-label',save.title);
     current=button;viewer.classList.add('waViewing');
     const all=items(),index=all.indexOf(button);
     nav.hidden=false;nav.dir=stage.dir;zoom.hidden=video;
@@ -15734,7 +15753,7 @@ async function selectGroupCall(t){
     if(!video)paint()
    },
    reset(){
-    current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();
+    source=current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();
     still.style.transform='';nav.hidden=true;viewer.classList.remove('waViewing')
    }
   }
@@ -15804,7 +15823,7 @@ async function selectGroupCall(t){
     cacheImage(lane,entry.key,src,300);fulfill(lane,entry.key,entry,src)
    }catch{}
   }
-  function present(src,fail){
+  function present(src,fail,transfer){
    dismissMedia();viewerKey=p.id;
    if(video){
     const player=node('video','waMedia');
@@ -15815,7 +15834,7 @@ async function selectGroupCall(t){
    }else{
     still.onload=()=>frame(still);still.onerror=fail;still.src=src
    }
-   viewer.hidden=false;gallery.open(key,video);
+   viewer.hidden=false;gallery.open(key,video,transfer&&p.thumbRev&&p.kind!=='sticker'?{...params,before:p.thumbRev,transfer}:null);
    by('closePicture').setAttribute('aria-label','סגירת '+label);
    by('closePicture').focus({preventScroll:true})
   }
@@ -17832,12 +17851,47 @@ window.waDocument=(()=>{
  let pending;
  function current(token){
   const job=pending;
-  return !!(job&&job.token===token&&job.button.isConnected&&active?.jid===job.jid&&window.waChat.live&&!document.hidden)
+  return !!(job&&job.token===token&&job.button.isConnected&&(!job.isOpen||job.isOpen())&&active?.jid===job.jid&&window.waChat.live&&!document.hidden)
  }
  function saveDesktop(filename,handle){
   const a=node('a');a.href='/genie-document/'+handle;a.download=filename;a.rel='noopener';
   a.hidden=true;glass.append(a);
   try{a.click()}finally{a.remove()}
+ }
+ // Save only the verified original currently open in this chat. The
+ // temporary document lease can survive the Android system picker.
+ async function saveVisual(button,params,ask,isOpen){
+  const tr=(en,he)=>stage.dir==='ltr'?en:he;
+  if(pending)return notice(tr('Another file is being saved','כבר מתבצעת שמירה'));
+  const token=crypto.randomUUID(),job=pending={button,jid:params.jid,token,isOpen};
+  try{
+   if(!current(token))return;
+   const result=await ask('document',{...params,phase:'visual'});
+   if(result.status==='busy')return notice(tr('Another file is being saved','כבר מתבצעת שמירה'));
+   const {token:handle,filename,size}=result;
+   if(!/^[A-Z2-7]{26,64}$/.test(handle))throw Error();
+   job.handle=handle;
+   if(!current(token))return;
+   if(!filename||!Number.isSafeInteger(size)||size<1)throw Error();
+   if(window.GenieWhatsApp?.desktop){
+    if(!window.showSaveFilePicker){
+     if(!confirm(tr('Download this file?','להוריד את הקובץ?')+'\n'+filename)||!current(token))return;
+     saveDesktop(filename,handle);job.handle=null;
+     return notice(tr('Handed off to browser downloads','ההורדה הועברה לדפדפן'))
+    }
+    if(!await window.GenieWhatsApp.saveVisual(filename,handle,size,()=>current(token)))return
+   }else{
+    const r=await ask('documentSave',{id:handle,transfer:token});
+    if(r.error==='cancelled')return;
+    if(!r.saved)throw Error()
+   }
+   if(window.waChat.live&&active?.jid===job.jid)notice(tr('Saved','הקובץ נשמר'))
+  }catch(e){
+   if(e?.name!=='AbortError'&&window.waChat.live&&active?.jid===job.jid)notice(tr('Could not save this file','לא ניתן לשמור את הקובץ'))
+  }finally{
+   if(job.handle)ask('closeDocument',{id:job.handle});
+   pending=null
+  }
  }
  function render(p,bubble,ask,lazyImage,offerRecovery){
   const params={jid:p.jid,id:p.id,before:p.thumbRev};
@@ -17928,7 +17982,7 @@ window.waDocument=(()=>{
    }
   }
  }
- return {render,current}
+ return {render,current,saveVisual}
 })();
 
 })();

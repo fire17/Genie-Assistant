@@ -1036,6 +1036,14 @@
               "quality": "test",
               "priority": 1,
               "note": "After confirmation request one page using the current oldest visible record. Wait with local reads only. Fixtures cover stale and cross-chat cursors, cancellation, offline, original sender and draft safety. Older messages depend on the primary phone."
+            },
+            {
+              "id": "R259",
+              "request": "Save an open photo or video to a chosen file from Genie Chat.",
+              "progress": 87,
+              "quality": "test",
+              "priority": 1,
+              "note": "The viewer reuses the verified media stream and rechecks the source as the export proceeds. The device or browser confirms file selection. No save for restricted media or Status. Tests cover cancellation and stale data. Real storage providers need verification."
             }
           ]
         }

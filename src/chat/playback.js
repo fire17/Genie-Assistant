@@ -200,7 +200,7 @@ window.waPlayback=(()=>{
    if(visual&&!clip.opened){
     clip.opened=true;clip.badge.remove();
     key.removeAttribute('aria-busy');key.setAttribute('aria-label',clip.label);
-    visual.open('/genie-audio/'+token,()=>fail())
+    visual.open('/genie-audio/'+token,()=>fail(),token)
    }else if(!visual&&!clip.el)attach(clip,fail);
    if(current(clip))clip.timer=setTimeout(poll,30000)
   }
