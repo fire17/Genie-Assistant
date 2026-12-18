@@ -54,7 +54,7 @@ function direct(s,q){
  return {ok:true}
 }
 async function launch(browser,html,s){
- const p=s.page=await browser.newPage({viewport:{width:360,height:780},isMobile:true,hasTouch:true});
+ const p=s.page=await browser.newPage({viewport:{width:s===a?360:320,height:780},isMobile:true,hasTouch:true});
  p.setDefaultTimeout(7100);
  p.on('pageerror',e=>errors.push(e.message));
  await p.route('**/*',r=>r.request().url()===url?r.fulfill({contentType:'text/html',body:html}):r.abort());
@@ -74,6 +74,38 @@ async function launch(browser,html,s){
  if(s===b)await p.evaluate(()=>document.querySelector('#stage').dir='ltr')
 }
 const room=s=>s.page.locator('#chatRows .contact').filter({hasText:s.other.name}).tap();
+async function checkRoute(p){
+ const route=p.locator('.roomHead .feedRoute');
+ const measure=async ime=>{
+  const {rect,head,overlaps,gaps,center,hit}=await route.evaluate((button,inset)=>{
+   if(inset!=null)deviceInsets(innerWidth,innerHeight,32,24,inset);
+   const box=s=>document.querySelector(s).getBoundingClientRect();
+   const r=button.getBoundingClientRect(),h=box('.roomHead'),line=box('#stripe');
+   const y=line.top+line.height/2,scale=innerWidth/390;
+   const overlaps=['#who .face','#who','#waDial','#star','#roomMore','#leaveRoom'].filter(s=>{
+    const b=box(s);
+    return b.left<r.right&&b.right>r.left&&b.top<r.bottom-.5&&b.bottom>r.top+.5
+   });
+   return {rect:r.toJSON(),head:h.toJSON(),overlaps,center:y,
+    gaps:[(y-box('#history').bottom)/scale,(box('#sendForm').top-y)/scale],
+    hit:button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}
+  },ime);
+  assert(hit&&rect.left>=head.left&&rect.right<=head.right&&rect.top>=head.top&&rect.bottom<=head.bottom);
+  assert.deepEqual(overlaps,[]);
+  for(const gap of gaps)assert(Math.abs(gap-21)<1.5,'Magic Line gap '+gap);
+  return {center,rect}
+ };
+ const start=await measure(304);
+ const closed=await measure(0);
+ assert.deepEqual(start.rect,closed.rect);
+ assert(Math.abs(closed.center-start.center-280)<1);
+ for(const id of ['genie','whatsapp']){
+  await route.tap();
+  await p.locator('.feedItem[data-route='+id+']').tap();
+  assert.equal(await p.locator('#glass').getAttribute('data-feed-route'),id);
+  assert.equal((await measure()).center,closed.center);
+ }
+}
 async function panel(p){
  await p.locator('#roomMore').tap();
  await p.locator('#menu button').filter({hasText:/Genie Direct|ג׳יני ישיר/}).tap()
@@ -135,7 +167,9 @@ const save=async(s,name)=>{
    assert.equal(await card.evaluate(k=>k.closest('.post').dataset.waId),original);
    assert.match(await card.innerText(),p===A?/מחוברים בג׳יני/:/Connected on Genie/);
    assert.equal(await p.locator('#history .post:visible').count(),2)
+   await checkRoute(p)
   }
+  assert.equal(await A.locator('#draft').inputValue(),'unsent');
   await A.locator('#draft').fill('');
   await A.locator('#history .friendCard').tap();await A.locator('.friendChoice[data-route=genie]').tap();
   await A.locator('#chatInfo .infoBar button').tap();

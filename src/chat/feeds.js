@@ -374,11 +374,13 @@ window.chatFeeds=(()=>{
   }
  }
  const send=by('send'),badge=btn('','feedRoute',choose);
- badge.hidden=true;badge.setAttribute('aria-live','polite');by('sendForm').before(badge);
+ badge.hidden=true;badge.setAttribute('aria-live','polite');
+ badge.setAttribute('aria-haspopup','dialog');badge.setAttribute('aria-controls','chatInfo');
+ who.after(badge);
  function bind(t,rebind=false){
   glass.toggleAttribute('data-friend',!!pair(t));
   if(t===room?.t){sync(t,t.posts,true);return}
-  room=null;badge.hidden=true;badge.replaceChildren();badge.removeAttribute('aria-busy');glass.removeAttribute('data-feed-route');
+  room=null;badge.hidden=true;badge.replaceChildren();badge.removeAttribute('aria-busy');badge.removeAttribute('aria-label');badge.removeAttribute('title');glass.removeAttribute('data-feed-route');
   send.removeAttribute('aria-busy');
   by('star').hidden=!!t?.feed;
   if(!t||!t.feed&&!t.wa||!providers.size&&!pair(t))return;
@@ -421,9 +423,13 @@ window.chatFeeds=(()=>{
    badge.setAttribute('aria-busy',String(busy));
    send.setAttribute('aria-busy',String(busy))
   }
-  if(badge.textContent!==label){
-   badge.replaceChildren(...(id?[icon(id)]:[]),node('bdi','',label),iconEl('findDown'));
-   badge.title=l('בחירת מקור לשליחה','Choose sending platform');
+  // Keep the address in the chooser and the accessible name. Changing
+  // networks must never resize the message field or move the Magic Line.
+  const hint=l('בחירת ערוץ שליחה','Choose sending platform')+' · '+label;
+  if(badge.getAttribute('aria-label')!==hint){
+   const short=!target||target.pending?label:labels[id];
+   badge.replaceChildren(...(id?[icon(id)]:[]),node('bdi','',short),iconEl('findDown'));
+   badge.setAttribute('aria-label',hint);badge.title=hint;
   }
   const sendLabel=l('שליחה','Send')+' · '+label;
   if(send.getAttribute('aria-label')!==sendLabel)send.setAttribute('aria-label',sendLabel);
@@ -534,7 +540,7 @@ window.chatFeeds=(()=>{
   if(!room||room.submission||voiceNote||dictate?.on)return;
   if(dictate)endDictation();
   const owner=room,body=panel(l('בחירת יעד','Choose destination')),peer=pair(room.t);
-  room.picker=body;
+  room.picker=body;chatInfo.restoreTo=badge;
   body.append(node('p','',peer?
    l('הבחירה בין WhatsApp לג׳יני תישמר לאיש הקשר הזה.','Your choice between WhatsApp and Genie is saved for this contact.'):
    l('התשובה תישלח דרך המקור שנבחר או המקור שממנו התקבלה הודעה, לפי המאוחר מביניהם.','Replies use your latest choice or the last incoming message, whichever is newer.')));

@@ -17,9 +17,21 @@
 @keyframes genieReceipt{to{transform:rotate(1turn)}}
 .mine .feedMark[data-source=gmail]{color:#8c3535}
 .mine .feedMark[data-source=telegram]{color:#166071}
-#glass .feedRoute{gap:7px;font-size:13px;margin:0 auto 4px;padding:5px 11px;min-height:31px;border-radius:18px;max-width:94%;background:#a8ccff12}
+/* A fixed-height second line under the name keeps the call and profile
+   actions in place as the conversation switches between sources. */
+.roomIdentity{position:relative;display:flex;align-items:center;flex:1;min-width:0}
+#glass[data-feed-route] .roomIdentity{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:22px 22px;padding-inline-start:53px}
+#glass[data-feed-route] #who{align-self:stretch}
+#glass[data-feed-route] #who .face{position:absolute;inset-inline-start:0;top:0}
+#glass[data-feed-route] #who small:not([data-activity]){display:none}
+#glass[data-feed-route] #who small[data-activity]{position:absolute;inset-inline:103px 0;bottom:1px;line-height:20px}
+#glass .feedRoute:not([hidden]){display:inline-flex;align-items:center;justify-self:start;gap:4px;min-width:0;max-width:100%;height:22px;padding:0 7px;border-radius:13px;color:#e2f9ff;background:#11294054;box-shadow:inset 0 0 0 1px #d6f7ff24;font-size:12.5px;font-weight:550;line-height:1.1}
+#glass .feedRoute:active{background:#85e8f437}
 #glass .feedRoute bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#glass .feedRoute svg{display:block;width:14px;height:14px}
+#glass .feedRoute svg{display:block;flex:none;width:13px;height:13px}
+#glass .feedRoute>svg{width:12px;opacity:.8}
+#glass .roomIdentity:has([data-activity]) .feedRoute bdi{display:none}
+#room[data-recording] .feedRoute{pointer-events:none}
 #glass .feedEarlier{display:flex;margin:6px auto;padding:7px 12px;font-size:13px;color:var(--ice)}
 #glass .feedItem{width:100%;padding:14px;gap:13px;justify-content:flex-start;text-align:start;border-radius:18px;background:#ceecff0d;margin-top:9px}
 #glass .feedItem[aria-pressed=true]{box-shadow:inset 0 0 0 1px #89efc6;background:#89efc61a}

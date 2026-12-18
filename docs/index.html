@@ -3148,9 +3148,21 @@ audio.waMedia[hidden]{display:none!important}
 @keyframes genieReceipt{to{transform:rotate(1turn)}}
 .mine .feedMark[data-source=gmail]{color:#8c3535}
 .mine .feedMark[data-source=telegram]{color:#166071}
-#glass .feedRoute{gap:7px;font-size:13px;margin:0 auto 4px;padding:5px 11px;min-height:31px;border-radius:18px;max-width:94%;background:#a8ccff12}
+/* A fixed-height second line under the name keeps the call and profile
+   actions in place as the conversation switches between sources. */
+.roomIdentity{position:relative;display:flex;align-items:center;flex:1;min-width:0}
+#glass[data-feed-route] .roomIdentity{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:22px 22px;padding-inline-start:53px}
+#glass[data-feed-route] #who{align-self:stretch}
+#glass[data-feed-route] #who .face{position:absolute;inset-inline-start:0;top:0}
+#glass[data-feed-route] #who small:not([data-activity]){display:none}
+#glass[data-feed-route] #who small[data-activity]{position:absolute;inset-inline:103px 0;bottom:1px;line-height:20px}
+#glass .feedRoute:not([hidden]){display:inline-flex;align-items:center;justify-self:start;gap:4px;min-width:0;max-width:100%;height:22px;padding:0 7px;border-radius:13px;color:#e2f9ff;background:#11294054;box-shadow:inset 0 0 0 1px #d6f7ff24;font-size:12.5px;font-weight:550;line-height:1.1}
+#glass .feedRoute:active{background:#85e8f437}
 #glass .feedRoute bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#glass .feedRoute svg{display:block;width:14px;height:14px}
+#glass .feedRoute svg{display:block;flex:none;width:13px;height:13px}
+#glass .feedRoute>svg{width:12px;opacity:.8}
+#glass .roomIdentity:has([data-activity]) .feedRoute bdi{display:none}
+#room[data-recording] .feedRoute{pointer-events:none}
 #glass .feedEarlier{display:flex;margin:6px auto;padding:7px 12px;font-size:13px;color:var(--ice)}
 #glass .feedItem{width:100%;padding:14px;gap:13px;justify-content:flex-start;text-align:start;border-radius:18px;background:#ceecff0d;margin-top:9px}
 #glass .feedItem[aria-pressed=true]{box-shadow:inset 0 0 0 1px #89efc6;background:#89efc61a}
@@ -3172,8 +3184,6 @@ audio.waMedia[hidden]{display:none!important}
 #glass .friendCard{display:flex;align-items:center;gap:12px;min-height:55px;text-align:start;max-width:100%;padding:2px}
 .friendCard>span:nth-child(2),.friendChoice>span:nth-child(2){display:grid;gap:2px;flex:1;min-width:0}
 #glass .friendCard svg{display:block;width:20px;height:20px}
-#glass.thread[data-feed-route] #notice{bottom:calc(var(--keyboard,0px) + var(--safeBase,31px) + 142px)}
-#glass.thread[data-friend] #who small:not([data-activity])::after{content:' · Genie';color:var(--ice)}
 .friendCard .friendCheck{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#94f6da;color:#124b42}
 .mine .friendCard .friendCheck{background:#116456;color:#dcfff8}
 #glass .friendCheck svg{stroke-width:2.6}
@@ -3615,7 +3625,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <section id="room" class="sheet" aria-label="שיחה" inert>
      <div class="roomHead">
       <button class="icon next" id="leaveRoom" data-i="next" aria-label="חזרה לשיחות"></button>
-      <button id="who"></button>
+      <div class="roomIdentity"><button id="who"></button></div>
       <button class="icon mini" id="star" aria-label="מועדפים"></button>
       <button class="icon mini" id="roomMore" data-i="more" aria-label="אפשרויות לשיחה" aria-expanded="false"></button>
      </div>
@@ -15634,11 +15644,13 @@ window.chatFeeds=(()=>{
   }
  }
  const send=by('send'),badge=btn('','feedRoute',choose);
- badge.hidden=true;badge.setAttribute('aria-live','polite');by('sendForm').before(badge);
+ badge.hidden=true;badge.setAttribute('aria-live','polite');
+ badge.setAttribute('aria-haspopup','dialog');badge.setAttribute('aria-controls','chatInfo');
+ who.after(badge);
  function bind(t,rebind=false){
   glass.toggleAttribute('data-friend',!!pair(t));
   if(t===room?.t){sync(t,t.posts,true);return}
-  room=null;badge.hidden=true;badge.replaceChildren();badge.removeAttribute('aria-busy');glass.removeAttribute('data-feed-route');
+  room=null;badge.hidden=true;badge.replaceChildren();badge.removeAttribute('aria-busy');badge.removeAttribute('aria-label');badge.removeAttribute('title');glass.removeAttribute('data-feed-route');
   send.removeAttribute('aria-busy');
   by('star').hidden=!!t?.feed;
   if(!t||!t.feed&&!t.wa||!providers.size&&!pair(t))return;
@@ -15681,9 +15693,13 @@ window.chatFeeds=(()=>{
    badge.setAttribute('aria-busy',String(busy));
    send.setAttribute('aria-busy',String(busy))
   }
-  if(badge.textContent!==label){
-   badge.replaceChildren(...(id?[icon(id)]:[]),node('bdi','',label),iconEl('findDown'));
-   badge.title=l('בחירת מקור לשליחה','Choose sending platform');
+  // Keep the address in the chooser and the accessible name. Changing
+  // networks must never resize the message field or move the Magic Line.
+  const hint=l('בחירת ערוץ שליחה','Choose sending platform')+' · '+label;
+  if(badge.getAttribute('aria-label')!==hint){
+   const short=!target||target.pending?label:labels[id];
+   badge.replaceChildren(...(id?[icon(id)]:[]),node('bdi','',short),iconEl('findDown'));
+   badge.setAttribute('aria-label',hint);badge.title=hint;
   }
   const sendLabel=l('שליחה','Send')+' · '+label;
   if(send.getAttribute('aria-label')!==sendLabel)send.setAttribute('aria-label',sendLabel);
@@ -15794,7 +15810,7 @@ window.chatFeeds=(()=>{
   if(!room||room.submission||voiceNote||dictate?.on)return;
   if(dictate)endDictation();
   const owner=room,body=panel(l('בחירת יעד','Choose destination')),peer=pair(room.t);
-  room.picker=body;
+  room.picker=body;chatInfo.restoreTo=badge;
   body.append(node('p','',peer?
    l('הבחירה בין WhatsApp לג׳יני תישמר לאיש הקשר הזה.','Your choice between WhatsApp and Genie is saved for this contact.'):
    l('התשובה תישלח דרך המקור שנבחר או המקור שממנו התקבלה הודעה, לפי המאוחר מביניהם.','Replies use your latest choice or the last incoming message, whichever is newer.')));

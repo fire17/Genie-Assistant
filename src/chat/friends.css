@@ -3,8 +3,6 @@
 #glass .friendCard{display:flex;align-items:center;gap:12px;min-height:55px;text-align:start;max-width:100%;padding:2px}
 .friendCard>span:nth-child(2),.friendChoice>span:nth-child(2){display:grid;gap:2px;flex:1;min-width:0}
 #glass .friendCard svg{display:block;width:20px;height:20px}
-#glass.thread[data-feed-route] #notice{bottom:calc(var(--keyboard,0px) + var(--safeBase,31px) + 142px)}
-#glass.thread[data-friend] #who small:not([data-activity])::after{content:' · Genie';color:var(--ice)}
 .friendCard .friendCheck{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#94f6da;color:#124b42}
 .mine .friendCard .friendCheck{background:#116456;color:#dcfff8}
 #glass .friendCheck svg{stroke-width:2.6}

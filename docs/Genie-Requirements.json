@@ -284,11 +284,19 @@
           "items": [
             {
               "id": "R028",
-              "request": "Hide the dock. Position the line just above the message composer. Lift both with the real mobile keyboard.",
-              "progress": 90,
-              "quality": "test",
+              "request": "Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.",
+              "progress": 95,
+              "quality": "good",
               "priority": 0,
-              "note": "The first and last gesture inset previously let the tray move the wrong way by up to 23 logical pixels. Twelve combinations of phone widths and bottom insets now have zero measured reversal. Check focus and fast direction changes on hardware."
+              "note": "The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones."
+            },
+            {
+              "id": "R312",
+              "request": "Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action.",
+              "progress": 15,
+              "quality": "test",
+              "priority": 1,
+              "note": "Reserve space only when a suggestion is available. Keep screenshot access local and respect device permissions. Exercise dismissal, stale results, changing chats and keyboard motion."
             },
             {
               "id": "R029",
@@ -1191,11 +1199,11 @@
             },
             {
               "id": "R276",
-              "request": "Reply through the latest inbound platform or more recent explicit choice. Hold Send to pick another destination. Support additional providers without duplicating the inbox.",
-              "progress": 87,
-              "quality": "test",
+              "request": "Show a compact sending platform switcher below the contact name in the thread header. Reply via the latest inbound platform or newer manual choice, keep hold-to-choose on Send and support new providers in one inbox.",
+              "progress": 93,
+              "quality": "good",
               "priority": 0,
-              "note": "Hold Send retains the raw touch stream in a mixed thread. Synthetic checks for platform choice, destination review, cancellation and revocation. On Android recheck the SMS recipient and SIM after approval."
+              "note": "The selector shows the current service in the header. Exact destinations remain in its accessible label and chooser. Synthetic tests exercised switching, mixed WhatsApp and SMS threads, address review, drafts, cancellation and revocation. Confirm physical SIM routing."
             },
             {
               "id": "R277",
