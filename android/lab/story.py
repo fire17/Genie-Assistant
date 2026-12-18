@@ -103,6 +103,8 @@ def observation(data):
         timeline['current'] = allowed(current, SCREENS) if current != '' else ''
         timeline['elapsed'] = bounded(item.get('elapsed'), 0, DAY)
         result['timeline'] = timeline
+        if 'chatUi' in data and current:
+            result['chatUi'] = bounded(data['chatUi'], result['build'], 2_100_000_000)
     return result
 
 
@@ -215,7 +217,7 @@ class History:
             self.versions = self.versions.copy()
             self.sessions = self.sessions.copy()
             self.merge(info, now)
-            result = {k: info[k] for k in ('state', 'assistant', 'fault') if k in info}
+            result = {k: info[k] for k in ('state', 'assistant', 'fault', 'chatUi') if k in info}
         self.trim()
         if self.archive() != before:
             save(self.path, self.archive())

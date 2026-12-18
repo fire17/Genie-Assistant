@@ -127,6 +127,8 @@ final class GenieSurface extends ContextWrapper {
     private final int storyHost=System.identityHashCode(this);
     private volatile String storyScreen;
     private volatile int pageVersion;
+    // The loaded page can differ from both the APK and a newer staged download.
+    private int healthyPage=-1;
     boolean inSettings(){return foreground&&loaded&&"preferences".equals(storyScreen);}
     boolean idleInbox(){return loaded&&!destroyed&&"inbox".equals(storyScreen)&&chooser==null&&!requesting&&noteMic==null;}
     int currentPage(){return pageVersion;}
@@ -295,8 +297,11 @@ final class GenieSurface extends ContextWrapper {
                 android.util.Log.i("Genie","Loaded, hardware="+Build.HARDWARE);
                 int revision=pageVersion;
                 view.evaluateJavascript("window.genieReady===true && typeof window.deviceEvent==='function'", r -> {
-                    if(destroyed||revision==0||revision!=pageVersion)return;
+                    if(destroyed||revision!=pageVersion)return;
                     boolean healthy="true".equals(r);
+                    healthyPage=healthy?revision:-1;
+                    if(foreground&&chatVisible==GenieSurface.this)DebugStory.chatPage(storyHost,healthyPage);
+                    if(revision==0)return;
                     UiUpdates.finished(GenieSurface.this,revision,healthy);
                     if(!healthy){
                         loaded=false;
@@ -466,7 +471,10 @@ final class GenieSurface extends ContextWrapper {
         if(foreground||destroyed)return;
         front=this;
         DebugStory.resume(storyHost,storyScreen);
-        if(getBaseContext() instanceof GenieChat)chatVisible=this;
+        if(getBaseContext() instanceof GenieChat){
+            chatVisible=this;
+            DebugStory.chatPage(storyHost,healthyPage);
+        }
         foreground=true;if(whatsapp!=null)whatsapp.resume();web.onResume();
         if(overlay==null)GenieLinkService.sync(this);
         if(sms!=null)sms.resume();

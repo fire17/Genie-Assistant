@@ -181,3 +181,74 @@ func TestNotificationRevision(t *testing.T) {
 		t.Fatal("read revision")
 	}
 }
+
+func TestAlertCorrectedPreview(t *testing.T) {
+	e, s := local(t)
+	s.handle(&events.PairSuccess{})
+	e.alertCommand("start")
+	j := types.NewJID("410", types.DefaultUserServer)
+	jid := j.String()
+	if err := s.upsert(j, "Test", 0, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	save := func(id, body, kind string) {
+		t.Helper()
+		if err := s.save(jid, id, time.Now().Unix(), false, "", body, kind, nil, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	snapshot := func() object {
+		t.Helper()
+		rows := e.alertCommand("start")["alerts"].([]object)
+		if len(rows) != 1 {
+			t.Fatal(rows)
+		}
+		return rows[0]
+	}
+	action := func(row object, verb string) object {
+		raw, _ := json.Marshal(notificationAction{Ticket: row["ticket"].(string), Version: row["version"].(string), Action: verb})
+		return e.alertCommand(string(raw))
+	}
+	save("first", "before", "text")
+	first := snapshot()
+	if err := s.edit(jid, "first", time.Now().Unix(), 1, false, "", "corrected", "text", nil); err != nil {
+		t.Fatal(err)
+	}
+	edited := snapshot()
+	if first["ticket"] != edited["ticket"] || first["version"] == edited["version"] || first["event"] == nil || first["event"] != edited["event"] {
+		t.Fatal("edit failed to rotate only the action revision")
+	}
+	if len(action(first, "preview")) != 0 || len(action(first, "read")) != 0 || action(edited, "preview")["text"] != "corrected" {
+		t.Fatal("invalid preview or old read still active")
+	}
+	save("second", "another", "text")
+	second := snapshot()
+	if second["event"] == edited["event"] || second["ticket"] != edited["ticket"] {
+		t.Fatal("new arrival should ring on same tag")
+	}
+	save("second", "private", "ephemeral")
+	if len(e.alertCommand("start")["alerts"].([]object)) > 0 || len(action(second, "preview")) > 0 || len(action(second, "read")) > 0 {
+		t.Fatal("restricted message is still actionable")
+	}
+}
+func TestAlertHiddenCannotOpen(t *testing.T) {
+	e, s := local(t)
+	s.handle(&events.PairSuccess{})
+	e.alertCommand("start")
+	j := types.NewJID("411", types.DefaultUserServer)
+	if err := s.upsert(j, "Test", 0, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.save(j.String(), "x", time.Now().Unix(), false, "", "body", "text", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	key := e.alertCommand("start")["alerts"].([]object)[0]["ticket"].(string)
+	for _, hide := range []bool{true, false} {
+		if _, err := s.selectionAction(s.ctx, request{Op: "hide", JID: j.String(), ID: "x", Flag: hide}); err != nil {
+			t.Fatal(err)
+		}
+		if e.alertCommand(key)["expired"] != true || len(e.alertCommand("start")["alerts"].([]object)) != 0 {
+			t.Fatal("stale alert after hide or restore", hide)
+		}
+	}
+}

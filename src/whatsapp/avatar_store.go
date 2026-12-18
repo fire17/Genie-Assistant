@@ -5,10 +5,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	wa "github.com/polymorfa/hypermeow"
 	"image/jpeg"
 	"time"
 
+	wa "github.com/polymorfa/hypermeow"
 	"github.com/polymorfa/hypermeow/types"
 	"github.com/polymorfa/hypermeow/types/events"
 )
@@ -131,9 +131,20 @@ func (a *avatarCache) persist(ctx context.Context, j types.JID, entry *avatarEnt
 		return
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO chat_avatars(jid,owner,parent,expires,image) VALUES(?,?,?,?,?)`,
-		j.String(), a.owner, a.communities[j], entry.until.UnixMilli(), entry.image); err != nil {
+	// REPLACE deletes the old parent and cascades to the detail. Only do
+	// that when the owner, community or the miniature actually changed.
+	result, err := tx.ExecContext(ctx, `UPDATE chat_avatars SET expires=? WHERE jid=? AND owner=? AND parent=? AND image=?`,
+		entry.until.UnixMilli(), j.String(), a.owner, a.communities[j], entry.image)
+	if err != nil {
 		return
+	}
+	if n, err := result.RowsAffected(); err != nil {
+		return
+	} else if n == 0 {
+		if _, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO chat_avatars(jid,owner,parent,expires,image) VALUES(?,?,?,?,?)`,
+			j.String(), a.owner, a.communities[j], entry.until.UnixMilli(), entry.image); err != nil {
+			return
+		}
 	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM chat_avatars WHERE expires<=? OR rowid IN (
 		SELECT rowid FROM (SELECT rowid, row_number() OVER recent AS n, sum(length(image)) OVER recent AS bytes
@@ -261,7 +272,7 @@ func (a *avatarCache) detail(ctx context.Context, j types.JID, fetch func(contex
 	}
 	if a.db != nil {
 		var data []byte
-		if a.db.QueryRowContext(ctx, "SELECT image FROM chat_portraits WHERE jid=? AND length(image) BETWEEN 1 AND ?", j.String(), avatarMaxBytes).Scan(&data) == nil {
+		if a.db.QueryRowContext(ctx, "SELECT p.image FROM chat_portraits p JOIN chat_avatars a ON a.jid=p.jid WHERE p.jid=? AND a.owner=? AND a.expires=? AND length(p.image) BETWEEN 1 AND ?", j.String(), a.owner, entry.until.UnixMilli(), avatarMaxBytes).Scan(&data) == nil {
 			if cfg, err := jpeg.DecodeConfig(bytes.NewReader(data)); err == nil && cfg.Width <= 512 && cfg.Height <= 512 {
 				defer a.mu.Unlock()
 				return result(data)
@@ -269,7 +280,7 @@ func (a *avatarCache) detail(ctx context.Context, j types.JID, fetch func(contex
 		}
 	}
 	now := time.Now()
-	if !now.Before(entry.until) || now.Before(a.backoff) || a.next.Sub(now) > time.Second {
+	if fetch == nil || !now.Before(entry.until) || now.Before(a.backoff) || a.next.Sub(now) > time.Second {
 		a.mu.Unlock()
 		return object{}
 	}
@@ -290,8 +301,8 @@ func (a *avatarCache) detail(ctx context.Context, j types.JID, fetch func(contex
 	if a.entries[j] != entry || entry.until != stamp {
 		return object{}
 	}
-	if avatarDenied(err) {
-		a.removePicture(j, true)
+	if avatarDenied(err) || err == nil && len(data) == 0 {
+		a.denyPicture(j, entry, time.Now())
 		return object{"missing": true, "ttl": int(avatarMissTTL / time.Second)}
 	}
 	if errors.Is(err, wa.ErrIQRateOverLimit) {

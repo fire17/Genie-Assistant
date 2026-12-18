@@ -2,9 +2,9 @@ package whatsapp
 
 import (
 	"context"
-	"github.com/polymorfa/hypermeow/appstate"
 	"time"
 
+	"github.com/polymorfa/hypermeow/appstate"
 	"github.com/polymorfa/hypermeow/proto/waSyncAction"
 	"github.com/polymorfa/hypermeow/types"
 )
@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS synced_calls(
 );
 CREATE INDEX IF NOT EXISTS synced_call_time ON synced_calls(started DESC,id);
 CREATE INDEX IF NOT EXISTS synced_call_peer ON synced_calls(jid,started);
+CREATE INDEX IF NOT EXISTS synced_call_lids ON synced_calls(jid) WHERE jid GLOB '*@lid';
 CREATE TABLE IF NOT EXISTS synced_status(
  jid TEXT NOT NULL,id TEXT NOT NULL,created INTEGER NOT NULL,mine INTEGER NOT NULL,
  kind TEXT NOT NULL,body TEXT NOT NULL,media BLOB,PRIMARY KEY(jid,id)
@@ -80,9 +81,45 @@ func (s *session) syncCall(v *waSyncAction.CallLogRecord, stamp int64) {
 	}
 }
 
+// Calls may precede both a phone mapping and its conversation. Repair just
+// the affected identities, preserving timestamps and newer live outcomes.
+// Close the cursor before asking the mapping store on the same connection.
+func (s *session) restoreCallPeers() {
+	if s.client.Store.LIDs == nil {
+		return
+	}
+	rows, err := s.db.QueryContext(s.ctx, `SELECT DISTINCT jid FROM synced_calls WHERE jid GLOB '*@lid'`)
+	if err != nil {
+		return
+	}
+	var peers []types.JID
+	for rows.Next() {
+		var raw string
+		if rows.Scan(&raw) == nil {
+			if lid, err := types.ParseJID(raw); err == nil {
+				peers = append(peers, lid)
+			}
+		}
+	}
+	rows.Close()
+	for _, lid := range peers {
+		pn := s.address(lid)
+		if pn.Server != types.DefaultUserServer || pn.IsEmpty() {
+			continue
+		}
+		res, err := s.db.ExecContext(s.ctx, `UPDATE synced_calls SET jid=?1 WHERE jid=?2 AND EXISTS(SELECT 1 FROM conversations WHERE jid=?1)`, pn.String(), lid.String())
+		if err == nil {
+			if n, _ := res.RowsAffected(); n > 0 {
+				s.rev.Add(1)
+			}
+		}
+	}
+}
+
 // A pin can arrive under a LID before the mapping to the phone-number chat.
 // Reconcile the small set of flags after history and on an existing link.
-func (s *session) restorePins() {
+func (s *session) restoreLinkedHistory() {
+	s.restoreCallPeers()
 	rows, err := s.db.QueryContext(s.ctx, `SELECT jid,stamp,flag,until FROM chat_setting WHERE kind='pin' AND jid LIKE '%@lid'`)
 	if err != nil {
 		return
@@ -111,10 +148,10 @@ func (s *session) restorePins() {
 // Fetch any missing regular-low changes on reconnect as well as at link time.
 // Keep the existing patch cursor. A missing cursor will request a snapshot.
 func (s *session) syncPins() {
-	s.restorePins()
+	s.restoreLinkedHistory()
 	ctx, cancel := context.WithTimeout(s.ctx, 25*time.Second)
 	defer cancel()
 	if s.client.FetchAppState(ctx, appstate.WAPatchRegularLow, false, false) == nil {
-		s.restorePins()
+		s.restoreLinkedHistory()
 	}
 }

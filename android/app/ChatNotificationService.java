@@ -200,6 +200,9 @@ public final class ChatNotificationService extends Service {
         if(action)act(intent);
         return START_STICKY;
     }
+    private ChatAlertDelivery delivery(JSONObject row,String previous){
+        return new ChatAlertDelivery(previous,row.optString("version"),Math.max(1,row.optInt("count")),row.optString("event"));
+    }
     private void watch(){
         String op="start";
         Handler main=new Handler(Looper.getMainLooper());
@@ -218,7 +221,7 @@ public final class ChatNotificationService extends Service {
                         for(int i=0;i<rows.length()&&running;i++){
                             JSONObject e=rows.getJSONObject(i);
                             String tag=e.getString("ticket"),version=e.getString("version");
-                            if((version+":"+e.optInt("count")).equals(delivered.getString(tag,"")))continue;
+                            if(!delivery(e,delivered.getString(tag,"")).changed)continue;
                             String request=new JSONObject().put("action","preview").put("ticket",tag).put("version",version).toString();
                             e.put("preview",new JSONObject(WhatsApp.alerts(this,request)));
                         }
@@ -254,16 +257,14 @@ public final class ChatNotificationService extends Service {
             if(!tag.matches("[0-9a-f]{32}")||!version.matches("[0-9a-f]{32}"))continue;
             obsolete.remove(tag);
             int count=Math.max(1,entry.optInt("count"));
-            String previous=delivered.getString(tag,""),current=version+":"+count;
-            boolean fresh=!previous.equals(version)&&!previous.startsWith(version+":");
+            ChatAlertDelivery change=delivery(entry,delivered.getString(tag,""));
             if(ChatNotifications.reading(entry.optString("jid"))){
                 manager.cancel(tag,CHAT_ID);
-            }else if(fresh||(!current.equals(previous)&&showing(tag))){
-                // A partial read on another device may change the badge
-                // without a new message. Never ring or revive dismissed alerts.
-                manager.notify(tag,CHAT_ID,message(tag,version,count,fresh,entry));
+            }else if(change.post(()->showing(tag))){
+                // Correct edited previews and partial read counts silently.
+                manager.notify(tag,CHAT_ID,message(tag,version,count,change.fresh,entry));
             }
-            if(!current.equals(previous))changes.putString(tag,current);
+            if(change.changed)changes.putString(tag,change.marker);
         }
         for(String tag:obsolete){manager.cancel(tag,CHAT_ID);changes.remove(tag);}
         changes.apply();

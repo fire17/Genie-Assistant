@@ -17,6 +17,22 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,12,12);
     return {mime:'image/jpeg',bytes:canvas.toDataURL('image/jpeg').split(',')[1],ttl:100}
    };
+   if(location.search==='?localSharp'){
+    const mini={...photo('red'),upgrade:'portrait'},sharp=photo('blue');
+    window.requests=[];window.offline=true;window.sharp=sharp.bytes;
+    window.GenieWhatsApp={request(id,raw){
+     const r=JSON.parse(raw),send=v=>waReply(id,JSON.stringify(v));
+     if(r.op==='state')return send({linked:true,phase:offline?'connecting':'online',avatarRev:1,rev:1});
+     if(r.op==='list')return send({hasAvatars:true,chats:[0,1].map(i=>({name:'Test '+i,jid:i+'@example',at:at-i*1000,text:'Hi',avatar:{...mini,stale:i===0}}))});
+     if(r.op==='avatar'){
+      requests.push([r.jid,r.phase,r.flag]);
+      if(r.phase==='cached'&&r.flag)return send(r.jid==='0@example'?{...sharp,stale:true}:{});
+      return send(r.phase==='detail'?sharp:mini)
+     }
+     send({})
+    }};
+    return
+   }
    if(location.search==='?sharp'){
     window.GenieWhatsApp={request(id,raw){
      const r=JSON.parse(raw),send=v=>waReply(id,JSON.stringify(v));
@@ -143,6 +159,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    return imgs.length===2&&imgs[0].src!==imgs[1].src&&imgs[0].clientWidth===imgs[1].clientWidth&&imgs[0].clientHeight===imgs[1].clientHeight
   }));
   await p.waitForFunction(()=>document.querySelectorAll('#chatRows .waPortrait').length===1);
+  await p.goto('https://appassets.androidplatform.net/index.html?localSharp');
+  await p.waitForFunction(()=>requests.length>=2&&document.querySelector('#chatRows .waPortrait')?.src.endsWith(sharp)&&!document.querySelector('.waFading'));
+  assert.deepEqual(await p.evaluate(()=>requests.slice().sort()),[['0@example','cached',true],['1@example','cached',true]]);
+  await p.evaluate(()=>{window.restored=document.querySelector('#chatRows .waPortrait');window.offline=false;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.waitForFunction(()=>[...document.querySelectorAll('#chatRows .waPortrait')].filter(el=>el.src.endsWith(sharp)).length===2&&!document.querySelector('.waFading'));
+  assert(await p.evaluate(()=>restored===document.querySelector('#chatRows .waPortrait')),'same photo must not flash on reconnect');
+  assert.deepEqual(await p.evaluate(()=>requests.slice(2).map(([jid,phase])=>[jid,phase||'mini']).sort()),[['0@example','mini'],['1@example','detail']]);
   assert.deepEqual(errors,[]);
   console.log('First-frame photos, offline cache, refresh, scoped changes, skipped revisions and late replies passed');
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

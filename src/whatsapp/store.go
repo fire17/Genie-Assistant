@@ -182,7 +182,7 @@ func (s *session) history(h *events.HistorySync) {
 		s.reconcileHistoryReads(j.String())
 		s.rev.Add(1)
 	}
-	s.restorePins()
+	s.restoreLinkedHistory()
 }
 func (s *session) groups() {
 	ctx, cancel := context.WithTimeout(s.ctx, 35*time.Second)

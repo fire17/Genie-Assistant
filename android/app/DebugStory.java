@@ -25,6 +25,7 @@ final class DebugStory {
     private static SharedPreferences settings;
     private static String session="", policy="off";
     private static long build, installed;
+    private static int chatHost, chatPage=-1;
     private static boolean qa, paused, upgraded, scheduled;
     private static long wall(){return System.currentTimeMillis();}
     private static long now(){return SystemClock.elapsedRealtime();}
@@ -101,7 +102,12 @@ final class DebugStory {
     static synchronized void resume(int host,String screen){
         clock.resume(host,screen,wall(),now());saveSoon();
     }
+    static synchronized void chatPage(int host,int revision){
+        chatHost=host;
+        chatPage=revision;
+    }
     static synchronized void leave(int host){
+        if(host==chatHost)chatPage=-1;
         clock.pause(host,wall(),now());saveSoon();
     }
     static synchronized void report(int host,String kind,String name){
@@ -165,6 +171,8 @@ final class DebugStory {
         if(requested && "eligible".equals(policy))choose(true);
         reply.put("build",build).put("installed",installed).put("story",policy);
         if(enabled()){
+            // Zero identifies a healthy bundled page. Omit paused or unverified pages.
+            if(chatPage>=0)reply.put("chatUi",chatPage==0?build:chatPage);
             // Older companions reject unknown row names. Keep their heartbeat
             // readable while sending newer handoff events as an optional extension.
             JSONObject value=timeline();

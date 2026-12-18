@@ -3182,6 +3182,8 @@ audio.waMedia[hidden]{display:none!important}
 #glass .mediaAlbum:not([data-expanded])>.post:nth-of-type(n+5){display:none}
 #glass .mediaAlbum .post:nth-child(4),#glass .mediaAlbum .albumMore{grid-area:2/2}
 #glass .mediaAlbum .albumMore{z-index:3;background:#101625ad;color:white;font-size:30px;border:0;border-radius:6px;direction:ltr}
+/* Keep selection local to a tile, even when its neighbour is fully opaque. */
+#glass #history .mediaAlbum .post.picked:before{inset:0;clip-path:none;box-shadow:inset 0 0 0 3px #96fff0;border-radius:6px;z-index:2;background:#43c9b752}
 
 #glass .waReceipt{display:inline-flex;flex:none;align-items:center;color:#d8def1;line-height:1}
 #glass .waReceipt svg{display:block;width:18px;height:18px;color:inherit}
@@ -6005,6 +6007,7 @@ function openRoom(t,match=null,loaded=false){
  syncThread();
  draft.value=window.chatFeeds?.initialDraft(t)??t.draft??'';clearAttachment();
  if(scrollTo){
+  window.revealAlbumItem(scrollTo);
   scrollTo.dataset.jump='';
   stream.scrollTop=scrollTo.offsetTop-stream.clientHeight*.38
  }
@@ -8065,12 +8068,27 @@ window.genieEmoji=(()=>{
  const del='M8 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-6-7ZM11 9l6 6m0-6-6 6';
  const close='M6 6l12 12M18 6 6 18';
  let choices,searchTerms,category=1,recipient=null,held=null,blockClick=false,storage;
+ let counts=new Map();
  let presets=null,choosingPreset=false,drawer=false,editingSlot=-1;
  const defaults=node('div','reactionDefaults'),handle=node('div','reactionGrip');
  defaults.hidden=handle.hidden=true;panel.prepend(handle,defaults);
  function frequent(){
   initialize();load();
-  return [...new Set([...recent,...favorites])].slice(0,32)
+  // Stable ties follow the most recent confirmed reaction. Existing accounts
+  // retain their previous picker choices until they react here.
+  return counts.size?[...counts].sort((a,b)=>b[1]-a[1]).slice(0,32).map(x=>x[0]):recent.slice(0,32)
+ }
+ function recordReaction(char){
+  initialize();load();
+  if(!choices.has(char))return;
+  const count=(counts.get(char)||0)+1;
+  counts.delete(char);
+  counts=new Map([[char,count],...[...counts].slice(0,63)]);
+  // Decay old preferences without keeping event history, recipients or times.
+  if(count>=32)for(const [glyph,n] of counts){
+   if(n>1)counts.set(glyph,n>>1);else counts.delete(glyph)
+  }
+  save()
  }
  function drawDefaults(){
   const heading=node('div','reactionHeading'),slots=node('div','reactionSlots');
@@ -8124,6 +8142,10 @@ window.genieEmoji=(()=>{
   try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
   const valid=list=>Array.isArray(list)?list.filter(c=>choices.has(c)).slice(0,64):[];
   recent=valid(saved?.recent);favorites=valid(saved?.favorites);tones={};
+  counts=new Map();
+  if(Array.isArray(saved?.counts))for(const pair of saved.counts.slice(0,64)){
+   if(Array.isArray(pair)&&choices.has(pair[0])&&Number.isInteger(pair[1])&&pair[1]>0&&pair[1]<32)counts.set(pair[0],pair[1])
+  }
   const slots=saved?.presets;
   presets=Array.isArray(slots)&&slots.length===6&&new Set(slots).size===6&&slots.every(c=>choices.has(c))?slots.slice():null;
   for(const [root,variant] of Object.entries(saved?.tones||{})){
@@ -8132,11 +8154,11 @@ window.genieEmoji=(()=>{
  }
  function save(){
   // Local picks only. Neither conversation IDs nor search strings are persisted.
-  try{localStorage.setItem(storage,JSON.stringify({recent,favorites,tones,presets}))}catch{}
+  try{localStorage.setItem(storage,JSON.stringify({recent,favorites,tones,presets,counts:counts.size?[...counts]:undefined}))}catch{}
  }
  function clearAccount(){
   try{localStorage.removeItem('genie.emoji.v1.wa')}catch{}
-  if(storage==='genie.emoji.v1.wa'){hide();storage=null;recent=[];favorites=[];tones={};presets=null}
+  if(storage==='genie.emoji.v1.wa'){hide();storage=null;counts.clear();recent=[];favorites=[];tones={};presets=null}
  }
  function insert(char){
   const {selectionStart:start,selectionEnd:end,value,maxLength}=draft;
@@ -8383,7 +8405,7 @@ window.genieEmoji=(()=>{
   }
   return n
  }
- return {open,hide,back,clearAccount,emojiCount,canonical,quick,frequent,setQuick,resetQuick}
+ return {open,hide,back,clearAccount,emojiCount,canonical,quick,frequent,recordReaction,setQuick,resetQuick}
 })();
 
 
@@ -8466,6 +8488,7 @@ window.chatSelection=(()=>{
   const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<8;
   const row=s.element.closest('.post');
   if(row)row.replaceWith(addPost(s.post,document.createDocumentFragment(),true));
+  if(s.post.album)window.groupAlbums(stream);
   if(pinned)stream.scrollTop=stream.scrollHeight
  }
  async function apply(s,op,params={}){
@@ -8483,6 +8506,7 @@ window.chatSelection=(()=>{
   close();if(!emoji||!valid(s))return;
   const p=s.post,old=p.ownReaction,next=old===emoji||emoji===window.genieEmoji.canonical(old)?'':emoji;
   if(!await apply(s,'react',{text:next}))return;
+  if(next&&active===s.chat&&(!s.chat.wa||window.waChat.live))window.genieEmoji.recordReaction(next);
   const reactions=(p.reactions||[]).map(r=>({...r}));
   const before=reactions.find(r=>r.emoji===old);if(before)before.count--;
   if(next){
@@ -9159,7 +9183,7 @@ const quickReactions=(()=>{
  for(const event of ['pointercancel','scroll'])stream.addEventListener(event,()=>finishDrag(false));
  stream.addEventListener('lostpointercapture',e=>{if(e.target===drag?.element)finishDrag(false)});
 
- function hit(e){return find(e.target===stream?besideBubble(e.clientY)||stream:e.target)}
+ function hit(e){return find(e.target===stream?besideBubble(e.clientX,e.clientY)||stream:e.target)}
  function find(target){
   if(!shade.hidden||!stage.classList.contains('in-chat'))return;
   const element=target.matches?.('#history .post')?target.querySelector('.bubble'):target.closest?.('#chatRows .contact[data-contact],#history .post .bubble');
@@ -9334,14 +9358,24 @@ const quickReactions=(()=>{
  }
  // Holds, horizontal drags and selection taps also target the surrounding row.
  // Use viewport coordinates so scaling, RTL and a scrolled thread agree.
- function besideBubble(y){
+ function besideBubble(x,y){
   const rows=stream.children;
   let lo=0,hi=rows.length;
   while(lo<hi){
    const i=(lo+hi)>>1,row=rows[i],rect=row.getBoundingClientRect();
    if(y<rect.top)hi=i;
    else if(y>=rect.bottom)lo=i+1;
-   else return row.querySelector('.bubble')
+   else if(row.matches('.mediaAlbum')){
+    // The gutter follows the closest exposed tile on this line.
+    let nearest,dist=Infinity;
+    for(const tile of row.children){
+     const r=tile.getBoundingClientRect();
+     if(!r.height||y<r.top||y>=r.bottom)continue;
+     const d=Math.max(r.left-x,x-r.right,0);
+     if(d<=dist){nearest=tile.querySelector('.bubble');dist=d}
+    }
+    return nearest
+   }else return row.querySelector('.bubble')
   }
  }
  glass.addEventListener('contextmenu',e=>{
@@ -9364,7 +9398,7 @@ const quickReactions=(()=>{
  for(const type of ['pointerup','pointercancel','scroll','lostpointercapture'])document.addEventListener(type,stopPress,true);
  glass.addEventListener('click',e=>{
   if(!bar.hidden&&(stream.contains(e.target)||chatRows.contains(e.target))){
-   const target=e.target===stream&&e.detail?besideBubble(e.clientY):e.target;
+   const target=e.target===stream&&e.detail?besideBubble(e.clientX,e.clientY):e.target;
    const s=target&&find(target);
    e.preventDefault();e.stopImmediatePropagation();if(s&&(!suppress||!e.detail))pick(s);suppress=null;return
   }
@@ -10128,10 +10162,11 @@ function openChatInfo(entry=null){
  function goTo(el){
   closeChatInfo();
   if(!el)return;
+  window.revealAlbumItem(el);
   stream.scrollTo({top:el.offsetTop-(stream.clientHeight-el.offsetHeight)/2,behavior:reduced.matches?'instant':'smooth'});
   if(!reduced.matches)el.animate([{filter:'brightness(1)'},{filter:'brightness(1.55)'},{filter:'brightness(1)'}],{duration:980})
  }
- function jumpPost(post){goTo(posts[person.posts.indexOf(post)])}
+ function jumpPost(post){goTo(posts.find(el=>el.chatPost===post))}
  function item(icon,text,meta,act){
   const el=btn(null,'infoItem',act),copy=node('span','infoText');
   copy.append(node('b','',text));if(meta)copy.append(node('small','',meta));
@@ -15662,6 +15697,14 @@ const composePanel=(()=>{
 })();
 
 // Keep original post nodes so selection, download and playback retain their targets.
+window.revealAlbumItem=function(item,focus=false){
+ const box=item?.closest('.mediaAlbum');
+ const button=box?.querySelector('.albumMore');
+ if(!button||!focus&&[...box.children].indexOf(item)<3)return;
+ box.dataset.expanded='1';button.remove();
+ if(focus)item.querySelector('.waPreview')?.focus({preventScroll:true});
+ box.dispatchEvent(new Event('albumexpand',{bubbles:true}))
+};
 window.groupAlbums=function(root){
  const key=row=>{
   const p=row.chatPost;
@@ -15686,26 +15729,31 @@ window.groupAlbums=function(root){
   if(rows.every(r=>Number.isInteger(r.chatPost.albumIndex)))rows.sort((a,b)=>a.chatPost.albumIndex-b.chatPost.albumIndex);
   const box=old?.matches('.mediaAlbum')?old:document.createElement('div');
   if(box!==old)first.before(box);
-  box.className='mediaAlbum '+(rows[0].chatPost.mine?'mine':'received');
-  box.dataset.date=rows[0].dataset.date;
-  box.dataset.album=layout(rows);
+  const cls='mediaAlbum '+(rows[0].chatPost.mine?'mine':'received'),shape=layout(rows);
+  if(box.className!==cls)box.className=cls;
+  if(box.dataset.date!==rows[0].dataset.date)box.dataset.date=rows[0].dataset.date;
+  if(box.dataset.album!==shape)box.dataset.album=shape;
   if(rows.some((row,i)=>box.children[i]!==row)||box.querySelectorAll('.post').length!==rows.length)box.append(...rows);
   let more=box.querySelector('.albumMore');
   if(rows.length<=4||box.dataset.expanded){more?.remove();return}
   if(!more){
    more=document.createElement('button');more.className='albumMore';
-   more.onclick=()=>{box.dataset.expanded='1';more.remove();box.querySelectorAll('.waPreview')[3]?.focus({preventScroll:true})};
+   more.onclick=()=>window.revealAlbumItem(box.children[3],true);
    box.append(more)
   }
   if(box.lastElementChild!==more)box.append(more);
-  more.textContent='+'+(rows.length-3);
-  more.setAttribute('aria-label',(stage.dir==='ltr'?'Show all ':'הצגת כל ')+rows.length)
+  const label=(stage.dir==='ltr'?'Show all ':'הצגת כל ')+rows.length;
+  if(more.getAttribute('aria-label')!==label){
+   more.textContent='+'+(rows.length-3);
+   more.setAttribute('aria-label',label)
+  }
  }
  const list=[];
  for(const el of [...root.children]){
   if(el.matches('.mediaAlbum')){
    const members=[...el.querySelectorAll('.post')];
-   if(members.length<2||!key(members[0])||members.some(m=>key(m)!==key(members[0])))el.replaceWith(...members);
+   const id=members.length>1&&key(members[0]);
+   if(!id||members.some(m=>key(m)!==id))el.replaceWith(...members);
    list.push(...members)
   }
   else list.push(el)
@@ -16422,7 +16470,7 @@ window.chatFeeds=(()=>{
   return target.feed==='genie'&&target.canSend&&pair(t)?.id===target.id?target.address:null
  }
  function firstVisible(){
-  const rows=stream.querySelectorAll('.post'),top=stream.getBoundingClientRect().top;
+  const rows=stream.querySelectorAll(':scope > .post,:scope > .mediaAlbum'),top=stream.getBoundingClientRect().top;
   let low=0,high=rows.length;
   while(low<high){
    const mid=(low+high)>>>1;
@@ -19330,12 +19378,14 @@ window.genieFriends=(()=>{
   else{
    const existing=new Map(t.posts.map((p,i)=>[p.id,i])),lastAt=t.posts.at(-1)?.at||0;
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
+   // Skip album walks on heartbeats, text updates and ordinary receipts.
+   let regroup=false;
    if(kind==='older'){
     const added=batch.filter(p=>!existing.has(p.id));
     t.posts=[...added,...t.posts];t.more=result.more;
     stream.querySelector('.waLoad')?.remove();
     const history=document.createDocumentFragment();
-    for(const p of added)addPost(p,history);
+    for(const p of added){addPost(p,history);if(p.album)regroup=true}
     if(history.lastElementChild?.dataset.date===stream.firstElementChild?.textContent&&stream.firstElementChild?.matches('.day'))stream.firstElementChild.remove();
     stream.prepend(history)
    }else{
@@ -19345,6 +19395,7 @@ window.genieFriends=(()=>{
     const retired=new Set(t.posts.filter(p=>p.kind==='unavailable'&&!present.has(p.id)&&
       (!floor&&!result.more||p.at>batch[0]?.at)).map(p=>p.id));
     if(retired.size){
+     regroup=true;
      t.posts=t.posts.filter(p=>!retired.has(p.id));
      for(const row of stream.querySelectorAll('.post'))if(retired.has(row.dataset.waId)){
       const previous=row.previousElementSibling;
@@ -19356,7 +19407,7 @@ window.genieFriends=(()=>{
     let nodes;
     if(retired.size)t.posts.forEach((p,i)=>existing.set(p.id,i));
     for(const p of batch){
-     if(!existing.has(p.id)){t.posts.push(p);addPost(p)}
+     if(!existing.has(p.id)){t.posts.push(p);addPost(p);if(p.album)regroup=true}
      else{
       const index=existing.get(p.id),previous=t.posts[index];
       previous.readEdge=p.readEdge;
@@ -19365,6 +19416,7 @@ window.genieFriends=(()=>{
          JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
       const el=nodes.get(p.id);
+      if(previous.album||p.album)regroup=true;
       t.posts[index]=p;
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
       if(viewerKey===p.id&&(p.kind!==previous.kind||p.thumbRev!==previous.thumbRev))viewer.hidden=true;
@@ -19373,7 +19425,7 @@ window.genieFriends=(()=>{
     }
    }
    if(window.chatFeeds?.mixed())window.chatFeeds.sync(t,batch,kind==='older'||batch.some(p=>!existing.has(p.id)));
-   if(batch.some(p=>p.album)||stream.querySelector('.mediaAlbum'))window.groupAlbums(stream);
+   if(regroup)window.groupAlbums(stream);
    if(kind==='sync')catchUp.append(t,batch,existing,pinned,lastAt);
    if(kind==='older'){
     older(t);
@@ -19733,10 +19785,13 @@ window.genieFriends=(()=>{
  }
  // Spend one of the existing three portrait slots on detail, only for
  // near-visible rows. Revision and cache identity guard every late result.
- async function sharpen(lane,key,entry,cached){
-  lane.sharpening=true;lane.busy++;cached.upgrade=false;
+ async function sharpen(lane,key,entry,cached,local){
+  lane.sharpening=true;lane.busy++;
+  if(local){entry.busy=true;entry.probedDetail=true}
+  else cached.upgrade=false;
   try{
-   const r=await ask('avatar',{...entry.params,phase:'detail'});
+   const r=await ask('avatar',{...entry.params,...(local?{phase:'cached',flag:true}:{phase:'detail'})});
+   if(local&&r.upgrade==='portrait')return; // Hosts without cached detail return the mini.
    if(!live||lane!==lanes.avatar||entry.revoked||lane.cache.get(key)!==cached)return;
    if(r.missing){
     cacheImage(lane,key,'',r.ttl||90);
@@ -19746,7 +19801,9 @@ window.genieFriends=(()=>{
    if(r.mime!=='image/jpeg'||!r.bytes||r.bytes.length>174764||!r.ttl)return;
    const src='data:image/jpeg;base64,'+r.bytes;
    cacheImage(lane,key,src,r.ttl);
-   lane.cache.get(key).sharp=true;
+   const sharp=lane.cache.get(key);
+   sharp.sharp=true;sharp.stale=!!r.stale;
+   if(local&&sharp.stale)entry.sharpMini=cached.src;
    const targets=new Set();
    for(const el of glass.querySelectorAll('.face')){
     const job=jobs.get(el);
@@ -19754,6 +19811,7 @@ window.genieFriends=(()=>{
    }
    for(const target of targets)fulfill(lane,key,target,src)
   }catch{}finally{
+   if(local)entry.busy=false;
    lane.sharpening=false;lane.busy--;if(lane===lanes.avatar)pump('avatar')
   }
  }
@@ -19768,17 +19826,21 @@ window.genieFriends=(()=>{
     lane.queue.delete(key);continue
    }
    const cached=lane.cache.get(key);
-   if(op==='avatar'&&cached?.upgrade&&!cached.stale&&cached.expires>Date.now()){
+   const offline=op==='avatar'&&glass.dataset.wa!=='online';
+   if(op==='avatar'&&cached?.upgrade&&(!cached.stale||offline)&&cached.expires>Date.now()){
     if(!entry.mini){
      entry.mini=true;
      fulfill(lane,key,entry,cached.src);
      for(const el of entry.targets)visibleImages.observe(el)
     }
     if(![...entry.targets].some(el=>el.firstElementChild?.src===cached.src))continue;
-    if(lane.sharpening||lane.busy>=lane.limit||glass.dataset.wa!=='online')continue;
-    lane.queue.delete(key);
-    for(const el of entry.targets)visibleImages.unobserve(el);
-    sharpen(lane,key,entry,cached);
+    if(lane.sharpening||lane.busy>=lane.limit||offline&&entry.probedDetail)continue;
+    // An offline miss leaves the visible mini queued for reconnect.
+    if(!offline){
+     lane.queue.delete(key);
+     for(const el of entry.targets)visibleImages.unobserve(el)
+    }
+    sharpen(lane,key,entry,cached,offline);
     continue
    }
    if(cached?.expires>Date.now()&&!cached.stale||entry.failure){
@@ -19794,7 +19856,6 @@ window.genieFriends=(()=>{
    if(entry.retryAt>Date.now())continue;
    // Look beyond the bounded first page without waiting on the socket.
    // A local miss never counts as an authoritative negative result.
-   const offline=op==='avatar'&&glass.dataset.wa!=='online';
    const local=op==='avatar'&&!entry.probed&&!cached?.src&&(offline||hasAvatars);
    // One independent local read can pass three slow downloads, even
    // while scrolling. No new worker or per-row timer is needed.
@@ -19830,14 +19891,19 @@ window.genieFriends=(()=>{
      for(const el of glass.querySelectorAll('.face')){
       if(jobs.get(el)?.key===key&&el.firstElementChild)el.textContent=el.initial
      }
-    }else if(op==='avatar'&&!src&&cached?.src){
+    }else if(op==='avatar'&&cached?.src&&(!src||r.stale)){
      // Keep an authorized photo on transient failure. The heartbeat only
      // retries visible rows, with the native backoff and no per-row timer.
      entry.retryAt=Date.now()+1000*(r.ttl||12);
      for(const el of entry.targets)visibleImages.observe(el)
     }else if(!r.error&&(src||op==='avatar')){
-     cacheImage(lane,key,src,r.ttl||(src?300:30),op==='preview'&&r.source==='photo');
-     if(op==='avatar'&&src)lane.cache.get(key).upgrade=r.upgrade==='portrait';
+     if(op==='avatar'&&cached?.sharp&&src&&entry.sharpMini===src){
+      // Revalidation of the same mini should never flash a softer image.
+      cached.expires=Date.now()+1000*r.ttl;cached.stale=false
+     }else{
+      cacheImage(lane,key,src,r.ttl||(src?300:30),op==='preview'&&r.source==='photo');
+      if(op==='avatar'&&src){entry.mini=false;lane.cache.get(key).upgrade=r.upgrade==='portrait'}
+     }
      if(op==='preview'&&['detail','original'].includes(r.upgrade))lane.cache.get(key).upgrade=r.upgrade
     }
     else if(op==='preview')entry.failure=r.status||'unknown';
@@ -20513,17 +20579,23 @@ async function callsPanel(){
    let latest;
    for(let i=lo-1;i>=0;i--){
     const row=rows[i],rect=row.getBoundingClientRect();
-    if(rect.bottom<=top)break;
-    const member=row.matches('.mediaAlbum')&&rect.bottom<=bottom?
-     [...row.querySelectorAll('.post')].find(el=>el.chatPost.readEdge)||row.querySelector('.post:last-of-type'):row;
-    const p=member?.chatPost;
-    if(!p?.wa||!p.id||p.jid!==owner.jid||!member.dataset.waId||p.kind==='notice')continue;
-    if(latest&&p.at!==latest.at)break;
-    const y1=Math.max(top,rect.top),y2=Math.min(bottom,rect.bottom);
-    if(y2-y1<Math.min(22*scale,rect.height/2))continue;
-    if(!row.contains(document.elementFromPoint(rect.left+rect.width/2,(y1+y2)/2)))continue;
-    if(p.readEdge)return p;
-    latest??=p
+    if(rect.bottom<=top||latest&&row.chatPost?.at<latest.at)break;
+    // Treat the overflow button and the media behind it as covered. A tall
+    // expanded album can have visible tiles while its bottom is offscreen.
+    const album=row.matches('.mediaAlbum');
+    const cells=album?row.children:null;
+    let end=album?cells.length:1;
+    if(album&&row.lastElementChild?.matches('.albumMore'))end=3;
+    for(let j=end-1;j>=0;j--){
+     const member=album?cells[j]:row,p=member.chatPost;
+     if(!p?.wa||!p.id||p.jid!==owner.jid||!member.dataset.waId||p.kind==='notice')continue;
+     const box=album?member.getBoundingClientRect():rect;
+     const y1=Math.max(top,box.top),y2=Math.min(bottom,box.bottom);
+     if(!box.height||y2-y1<Math.min(22*scale,box.height/2))continue;
+     if(!member.contains(document.elementFromPoint(box.left+box.width/2,(y1+y2)/2)))continue;
+     if(p.readEdge&&(!latest||p.at>=latest.at))return p;
+     if(!latest||latest.at<p.at)latest=p
+    }
    }
    return latest
   }
@@ -20618,6 +20690,7 @@ async function callsPanel(){
    }
    schedule()
   }
+  stream.addEventListener('albumexpand',schedule);
   stream.addEventListener('scroll',schedule,{passive:true});
   new ResizeObserver(schedule).observe(stream);
   return {open,append,reset}
@@ -21667,6 +21740,7 @@ const stickers=(()=>{
   row.querySelector('.caption')?.normalize()
  }
  function focusFind(row,q){
+  window.revealAlbumItem(row);
   row.dataset.jump='';
   markFind(row.querySelector('.caption'),q,64);
   requestAnimationFrame(()=>{
@@ -21691,7 +21765,7 @@ const stickers=(()=>{
   // Nearby matches often share a window. Reuse the validated row without
   // reconstructing every bubble, restarting thumbnails or rebinding the room.
   if(previous){
-   const existing=[...stream.children].find(el=>el.chatPost?.id===anchor.id);
+   const existing=[...stream.querySelectorAll('.post')].find(el=>el.chatPost?.id===anchor.id);
    if(existing&&JSON.stringify(existing.chatPost)===JSON.stringify(anchor)){
     clearFind(previous);return existing
    }
@@ -21710,7 +21784,7 @@ const stickers=(()=>{
    const item=addPost(post,history);
    if(post===anchor)row=item
   }
-  stream.replaceChildren(history);bind(t);
+  window.groupAlbums(history);stream.replaceChildren(history);bind(t);
   return row
  }
  // Only IDs and current filters survive the result sheet. Discard them when
@@ -21988,6 +22062,7 @@ const dates=(()=>{
   // Neither move counts as a request to reveal the date.
   if(t?.wa)frame=requestAnimationFrame(()=>{frame=0;armed=active===t})
  }
+ const postAt=row=>row?.chatPost||row?.querySelector('.post')?.chatPost;
  function position(){
   const rows=stream.children,y=stream.scrollTop+15;
   let first=0,last=rows.length;
@@ -21995,7 +22070,7 @@ const dates=(()=>{
    const mid=(first+last)>>1,row=rows[mid];
    if(row.offsetTop+row.offsetHeight<y)first=mid+1;else last=mid
   }
-  while(first<rows.length&&!rows[first].chatPost)first++;
+  while(first<rows.length&&!postAt(rows[first]))first++;
   return first
  }
  function eligible(){
@@ -22009,7 +22084,7 @@ const dates=(()=>{
   // list. Yield until it has fully scrolled out, including during momentum.
   const first=stream.firstElementChild;
   if(first?.classList.contains('waLoad')&&first.getBoundingClientRect().bottom>stream.getBoundingClientRect().top)return hide();
-  const post=stream.children[position()]?.chatPost;
+  const post=postAt(stream.children[position()]);
   if(!Number.isFinite(post?.at))return hide();
   const at=day(post.at);
   if(stamp!==at){
@@ -22030,15 +22105,15 @@ const dates=(()=>{
   const rows=stream.children,index=position();
   for(let i=0;i<rows.length;i++){
    const a=rows[index+i],b=rows[index-i-1];
-   const row=usable(a?.chatPost)?a:usable(b?.chatPost)?b:null;
-   if(row)return {id:row.chatPost.id,top:row.offsetTop-stream.scrollTop,calendar:true}
+   const row=usable(postAt(a))?a:usable(postAt(b))?b:null;
+   if(row)return {id:postAt(row).id,top:row.offsetTop-stream.scrollTop,calendar:true}
   }
   return null
  }
  function open(){
   if(!eligible())return;
   const t=active,previous=origin(),now=new Date(),today=day(now);
-  const pivot=chip.hidden?stream.children[position()]?.chatPost?.at:stamp;
+  const pivot=chip.hidden?postAt(stream.children[position()])?.at:stamp;
   const focus=Math.min(day(pivot||now),today),cursor=new Date(focus);cursor.setDate(1);
   hide();hideMenu();hideEmojis();stopNotePlayback();
   const title=l('מעבר לתאריך','Jump to date');

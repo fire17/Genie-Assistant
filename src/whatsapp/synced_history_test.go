@@ -49,3 +49,24 @@ func TestSyncedCallsAndPins(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestCallHistoryBeforeContactMapping(t *testing.T) {
+	_, s := local(t)
+	lid := types.NewJID("777", types.HiddenUserServer)
+	pn := types.NewJID("12345", types.DefaultUserServer)
+	log := &waSyncAction.CallLogRecord{CallID: proto.String("call-test"), CallCreatorJID: proto.String(lid.String()), StartTime: proto.Int64(1760000000), IsIncoming: proto.Bool(true), CallResult: waSyncAction.CallLogRecord_MISSED.Enum()}
+	s.syncCall(log, 100)
+	// Mapping arrives on a later history page, without replaying the call.
+	s.client.Store.LIDs = &linkedTestMapping{lid: lid, pn: pn}
+	h := &events.HistorySync{Data: &waHistorySync.HistorySync{Conversations: []*waHistorySync.Conversation{{ID: proto.String(pn.String()), DisplayName: proto.String("Caller")}}}}
+	s.history(h)
+	s.history(h)
+	page, err := s.callPage(request{JID: pn.String()})
+	if err != nil || len(page["calls"].([]object)) != 1 {
+		t.Fatal("missing linked call", page, err)
+	}
+	c := page["calls"].([]object)[0]
+	if c["known"] != true || c["name"] != "Caller" || c["direction"] != "missed" {
+		t.Fatal(c)
+	}
+}

@@ -33,17 +33,23 @@
    let latest;
    for(let i=lo-1;i>=0;i--){
     const row=rows[i],rect=row.getBoundingClientRect();
-    if(rect.bottom<=top)break;
-    const member=row.matches('.mediaAlbum')&&rect.bottom<=bottom?
-     [...row.querySelectorAll('.post')].find(el=>el.chatPost.readEdge)||row.querySelector('.post:last-of-type'):row;
-    const p=member?.chatPost;
-    if(!p?.wa||!p.id||p.jid!==owner.jid||!member.dataset.waId||p.kind==='notice')continue;
-    if(latest&&p.at!==latest.at)break;
-    const y1=Math.max(top,rect.top),y2=Math.min(bottom,rect.bottom);
-    if(y2-y1<Math.min(22*scale,rect.height/2))continue;
-    if(!row.contains(document.elementFromPoint(rect.left+rect.width/2,(y1+y2)/2)))continue;
-    if(p.readEdge)return p;
-    latest??=p
+    if(rect.bottom<=top||latest&&row.chatPost?.at<latest.at)break;
+    // Treat the overflow button and the media behind it as covered. A tall
+    // expanded album can have visible tiles while its bottom is offscreen.
+    const album=row.matches('.mediaAlbum');
+    const cells=album?row.children:null;
+    let end=album?cells.length:1;
+    if(album&&row.lastElementChild?.matches('.albumMore'))end=3;
+    for(let j=end-1;j>=0;j--){
+     const member=album?cells[j]:row,p=member.chatPost;
+     if(!p?.wa||!p.id||p.jid!==owner.jid||!member.dataset.waId||p.kind==='notice')continue;
+     const box=album?member.getBoundingClientRect():rect;
+     const y1=Math.max(top,box.top),y2=Math.min(bottom,box.bottom);
+     if(!box.height||y2-y1<Math.min(22*scale,box.height/2))continue;
+     if(!member.contains(document.elementFromPoint(box.left+box.width/2,(y1+y2)/2)))continue;
+     if(p.readEdge&&(!latest||p.at>=latest.at))return p;
+     if(!latest||latest.at<p.at)latest=p
+    }
    }
    return latest
   }
@@ -138,6 +144,7 @@
    }
    schedule()
   }
+  stream.addEventListener('albumexpand',schedule);
   stream.addEventListener('scroll',schedule,{passive:true});
   new ResizeObserver(schedule).observe(stream);
   return {open,append,reset}

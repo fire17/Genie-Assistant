@@ -43,6 +43,9 @@ func (s *session) avatar(ctx context.Context, r request) (object, error) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	if r.Phase == "cached" {
+		if r.Flag {
+			return s.pictures.detail(ctx, j, nil), nil
+		}
 		return s.pictures.get(ctx, j, nil), nil
 	}
 	if r.Phase == "detail" {
@@ -261,6 +264,18 @@ func (s *session) pictureChanged(v *events.Picture) {
 	s.rev.Add(1)
 }
 
+// Both lookup sizes share a negative result. Otherwise the revision sent to
+// clear a denied portrait can immediately requeue its successful miniature.
+func (a *avatarCache) denyPicture(j types.JID, entry *avatarEntry, now time.Time) {
+	a.removePicture(j, false)
+	// Leave a racing refresh's channel intact. Its completion checks identity.
+	if entry.pending != nil {
+		entry = &avatarEntry{}
+	}
+	*entry = avatarEntry{missing: true, until: now.Add(avatarMissTTL)}
+	a.entries[j] = entry
+}
+
 func avatarDenied(err error) bool {
 	return errors.Is(err, wa.ErrProfilePictureUnauthorized) || errors.Is(err, wa.ErrProfilePictureNotSet) ||
 		errors.Is(err, wa.ErrIQForbidden) || errors.Is(err, wa.ErrIQNotAuthorized) || errors.Is(err, wa.ErrIQNotFound) || errors.Is(err, wa.ErrIQGone)
@@ -358,12 +373,7 @@ func (a *avatarCache) get(ctx context.Context, j types.JID, fetch func(context.C
 	denied := avatarDenied(err) || err == nil && len(data) == 0
 	// An explicit denial wins even if a request deadline just elapsed.
 	if denied {
-		a.removePicture(j, false)
-		entry.missing = true
-		entry.image = nil
-		entry.until = now.Add(avatarMissTTL)
-		entry.retry = time.Time{}
-		a.entries[j] = entry
+		a.denyPicture(j, entry, now)
 	} else if ctx.Err() != nil {
 		if len(entry.image) == 0 {
 			delete(a.entries, j)

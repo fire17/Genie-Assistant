@@ -791,12 +791,14 @@ window.waChat=(()=>{
   else{
    const existing=new Map(t.posts.map((p,i)=>[p.id,i])),lastAt=t.posts.at(-1)?.at||0;
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
+   // Skip album walks on heartbeats, text updates and ordinary receipts.
+   let regroup=false;
    if(kind==='older'){
     const added=batch.filter(p=>!existing.has(p.id));
     t.posts=[...added,...t.posts];t.more=result.more;
     stream.querySelector('.waLoad')?.remove();
     const history=document.createDocumentFragment();
-    for(const p of added)addPost(p,history);
+    for(const p of added){addPost(p,history);if(p.album)regroup=true}
     if(history.lastElementChild?.dataset.date===stream.firstElementChild?.textContent&&stream.firstElementChild?.matches('.day'))stream.firstElementChild.remove();
     stream.prepend(history)
    }else{
@@ -806,6 +808,7 @@ window.waChat=(()=>{
     const retired=new Set(t.posts.filter(p=>p.kind==='unavailable'&&!present.has(p.id)&&
       (!floor&&!result.more||p.at>batch[0]?.at)).map(p=>p.id));
     if(retired.size){
+     regroup=true;
      t.posts=t.posts.filter(p=>!retired.has(p.id));
      for(const row of stream.querySelectorAll('.post'))if(retired.has(row.dataset.waId)){
       const previous=row.previousElementSibling;
@@ -817,7 +820,7 @@ window.waChat=(()=>{
     let nodes;
     if(retired.size)t.posts.forEach((p,i)=>existing.set(p.id,i));
     for(const p of batch){
-     if(!existing.has(p.id)){t.posts.push(p);addPost(p)}
+     if(!existing.has(p.id)){t.posts.push(p);addPost(p);if(p.album)regroup=true}
      else{
       const index=existing.get(p.id),previous=t.posts[index];
       previous.readEdge=p.readEdge;
@@ -826,6 +829,7 @@ window.waChat=(()=>{
          JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
       const el=nodes.get(p.id);
+      if(previous.album||p.album)regroup=true;
       t.posts[index]=p;
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
       if(viewerKey===p.id&&(p.kind!==previous.kind||p.thumbRev!==previous.thumbRev))viewer.hidden=true;
@@ -834,7 +838,7 @@ window.waChat=(()=>{
     }
    }
    if(window.chatFeeds?.mixed())window.chatFeeds.sync(t,batch,kind==='older'||batch.some(p=>!existing.has(p.id)));
-   if(batch.some(p=>p.album)||stream.querySelector('.mediaAlbum'))window.groupAlbums(stream);
+   if(regroup)window.groupAlbums(stream);
    if(kind==='sync')catchUp.append(t,batch,existing,pinned,lastAt);
    if(kind==='older'){
     older(t);
@@ -1194,10 +1198,13 @@ window.waChat=(()=>{
  }
  // Spend one of the existing three portrait slots on detail, only for
  // near-visible rows. Revision and cache identity guard every late result.
- async function sharpen(lane,key,entry,cached){
-  lane.sharpening=true;lane.busy++;cached.upgrade=false;
+ async function sharpen(lane,key,entry,cached,local){
+  lane.sharpening=true;lane.busy++;
+  if(local){entry.busy=true;entry.probedDetail=true}
+  else cached.upgrade=false;
   try{
-   const r=await ask('avatar',{...entry.params,phase:'detail'});
+   const r=await ask('avatar',{...entry.params,...(local?{phase:'cached',flag:true}:{phase:'detail'})});
+   if(local&&r.upgrade==='portrait')return; // Hosts without cached detail return the mini.
    if(!live||lane!==lanes.avatar||entry.revoked||lane.cache.get(key)!==cached)return;
    if(r.missing){
     cacheImage(lane,key,'',r.ttl||90);
@@ -1207,7 +1214,9 @@ window.waChat=(()=>{
    if(r.mime!=='image/jpeg'||!r.bytes||r.bytes.length>174764||!r.ttl)return;
    const src='data:image/jpeg;base64,'+r.bytes;
    cacheImage(lane,key,src,r.ttl);
-   lane.cache.get(key).sharp=true;
+   const sharp=lane.cache.get(key);
+   sharp.sharp=true;sharp.stale=!!r.stale;
+   if(local&&sharp.stale)entry.sharpMini=cached.src;
    const targets=new Set();
    for(const el of glass.querySelectorAll('.face')){
     const job=jobs.get(el);
@@ -1215,6 +1224,7 @@ window.waChat=(()=>{
    }
    for(const target of targets)fulfill(lane,key,target,src)
   }catch{}finally{
+   if(local)entry.busy=false;
    lane.sharpening=false;lane.busy--;if(lane===lanes.avatar)pump('avatar')
   }
  }
@@ -1229,17 +1239,21 @@ window.waChat=(()=>{
     lane.queue.delete(key);continue
    }
    const cached=lane.cache.get(key);
-   if(op==='avatar'&&cached?.upgrade&&!cached.stale&&cached.expires>Date.now()){
+   const offline=op==='avatar'&&glass.dataset.wa!=='online';
+   if(op==='avatar'&&cached?.upgrade&&(!cached.stale||offline)&&cached.expires>Date.now()){
     if(!entry.mini){
      entry.mini=true;
      fulfill(lane,key,entry,cached.src);
      for(const el of entry.targets)visibleImages.observe(el)
     }
     if(![...entry.targets].some(el=>el.firstElementChild?.src===cached.src))continue;
-    if(lane.sharpening||lane.busy>=lane.limit||glass.dataset.wa!=='online')continue;
-    lane.queue.delete(key);
-    for(const el of entry.targets)visibleImages.unobserve(el);
-    sharpen(lane,key,entry,cached);
+    if(lane.sharpening||lane.busy>=lane.limit||offline&&entry.probedDetail)continue;
+    // An offline miss leaves the visible mini queued for reconnect.
+    if(!offline){
+     lane.queue.delete(key);
+     for(const el of entry.targets)visibleImages.unobserve(el)
+    }
+    sharpen(lane,key,entry,cached,offline);
     continue
    }
    if(cached?.expires>Date.now()&&!cached.stale||entry.failure){
@@ -1255,7 +1269,6 @@ window.waChat=(()=>{
    if(entry.retryAt>Date.now())continue;
    // Look beyond the bounded first page without waiting on the socket.
    // A local miss never counts as an authoritative negative result.
-   const offline=op==='avatar'&&glass.dataset.wa!=='online';
    const local=op==='avatar'&&!entry.probed&&!cached?.src&&(offline||hasAvatars);
    // One independent local read can pass three slow downloads, even
    // while scrolling. No new worker or per-row timer is needed.
@@ -1291,14 +1304,19 @@ window.waChat=(()=>{
      for(const el of glass.querySelectorAll('.face')){
       if(jobs.get(el)?.key===key&&el.firstElementChild)el.textContent=el.initial
      }
-    }else if(op==='avatar'&&!src&&cached?.src){
+    }else if(op==='avatar'&&cached?.src&&(!src||r.stale)){
      // Keep an authorized photo on transient failure. The heartbeat only
      // retries visible rows, with the native backoff and no per-row timer.
      entry.retryAt=Date.now()+1000*(r.ttl||12);
      for(const el of entry.targets)visibleImages.observe(el)
     }else if(!r.error&&(src||op==='avatar')){
-     cacheImage(lane,key,src,r.ttl||(src?300:30),op==='preview'&&r.source==='photo');
-     if(op==='avatar'&&src)lane.cache.get(key).upgrade=r.upgrade==='portrait';
+     if(op==='avatar'&&cached?.sharp&&src&&entry.sharpMini===src){
+      // Revalidation of the same mini should never flash a softer image.
+      cached.expires=Date.now()+1000*r.ttl;cached.stale=false
+     }else{
+      cacheImage(lane,key,src,r.ttl||(src?300:30),op==='preview'&&r.source==='photo');
+      if(op==='avatar'&&src){entry.mini=false;lane.cache.get(key).upgrade=r.upgrade==='portrait'}
+     }
      if(op==='preview'&&['detail','original'].includes(r.upgrade))lane.cache.get(key).upgrade=r.upgrade
     }
     else if(op==='preview')entry.failure=r.status||'unknown';

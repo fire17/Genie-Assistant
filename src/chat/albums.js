@@ -1,4 +1,12 @@
 // Keep original post nodes so selection, download and playback retain their targets.
+window.revealAlbumItem=function(item,focus=false){
+ const box=item?.closest('.mediaAlbum');
+ const button=box?.querySelector('.albumMore');
+ if(!button||!focus&&[...box.children].indexOf(item)<3)return;
+ box.dataset.expanded='1';button.remove();
+ if(focus)item.querySelector('.waPreview')?.focus({preventScroll:true});
+ box.dispatchEvent(new Event('albumexpand',{bubbles:true}))
+};
 window.groupAlbums=function(root){
  const key=row=>{
   const p=row.chatPost;
@@ -23,26 +31,31 @@ window.groupAlbums=function(root){
   if(rows.every(r=>Number.isInteger(r.chatPost.albumIndex)))rows.sort((a,b)=>a.chatPost.albumIndex-b.chatPost.albumIndex);
   const box=old?.matches('.mediaAlbum')?old:document.createElement('div');
   if(box!==old)first.before(box);
-  box.className='mediaAlbum '+(rows[0].chatPost.mine?'mine':'received');
-  box.dataset.date=rows[0].dataset.date;
-  box.dataset.album=layout(rows);
+  const cls='mediaAlbum '+(rows[0].chatPost.mine?'mine':'received'),shape=layout(rows);
+  if(box.className!==cls)box.className=cls;
+  if(box.dataset.date!==rows[0].dataset.date)box.dataset.date=rows[0].dataset.date;
+  if(box.dataset.album!==shape)box.dataset.album=shape;
   if(rows.some((row,i)=>box.children[i]!==row)||box.querySelectorAll('.post').length!==rows.length)box.append(...rows);
   let more=box.querySelector('.albumMore');
   if(rows.length<=4||box.dataset.expanded){more?.remove();return}
   if(!more){
    more=document.createElement('button');more.className='albumMore';
-   more.onclick=()=>{box.dataset.expanded='1';more.remove();box.querySelectorAll('.waPreview')[3]?.focus({preventScroll:true})};
+   more.onclick=()=>window.revealAlbumItem(box.children[3],true);
    box.append(more)
   }
   if(box.lastElementChild!==more)box.append(more);
-  more.textContent='+'+(rows.length-3);
-  more.setAttribute('aria-label',(stage.dir==='ltr'?'Show all ':'הצגת כל ')+rows.length)
+  const label=(stage.dir==='ltr'?'Show all ':'הצגת כל ')+rows.length;
+  if(more.getAttribute('aria-label')!==label){
+   more.textContent='+'+(rows.length-3);
+   more.setAttribute('aria-label',label)
+  }
  }
  const list=[];
  for(const el of [...root.children]){
   if(el.matches('.mediaAlbum')){
    const members=[...el.querySelectorAll('.post')];
-   if(members.length<2||!key(members[0])||members.some(m=>key(m)!==key(members[0])))el.replaceWith(...members);
+   const id=members.length>1&&key(members[0]);
+   if(!id||members.some(m=>key(m)!==id))el.replaceWith(...members);
    list.push(...members)
   }
   else list.push(el)

@@ -33,6 +33,7 @@
   row.querySelector('.caption')?.normalize()
  }
  function focusFind(row,q){
+  window.revealAlbumItem(row);
   row.dataset.jump='';
   markFind(row.querySelector('.caption'),q,64);
   requestAnimationFrame(()=>{
@@ -57,7 +58,7 @@
   // Nearby matches often share a window. Reuse the validated row without
   // reconstructing every bubble, restarting thumbnails or rebinding the room.
   if(previous){
-   const existing=[...stream.children].find(el=>el.chatPost?.id===anchor.id);
+   const existing=[...stream.querySelectorAll('.post')].find(el=>el.chatPost?.id===anchor.id);
    if(existing&&JSON.stringify(existing.chatPost)===JSON.stringify(anchor)){
     clearFind(previous);return existing
    }
@@ -76,7 +77,7 @@
    const item=addPost(post,history);
    if(post===anchor)row=item
   }
-  stream.replaceChildren(history);bind(t);
+  window.groupAlbums(history);stream.replaceChildren(history);bind(t);
   return row
  }
  // Only IDs and current filters survive the result sheet. Discard them when

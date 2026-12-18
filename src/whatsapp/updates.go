@@ -146,8 +146,24 @@ func (s *session) statusMessage(m *events.Message) {
 	}
 	s.keepStatus(entry, true)
 }
+
+// A newly linked account may receive the same status under a LID and
+// later a phone JID. Only the account's verified mapping binds the two.
+func (s *session) statusAlias(k updateKey) updateKey {
+	if k.author.Server == types.HiddenUserServer {
+		if pn := s.address(k.author); pn != k.author {
+			return updateKey{pn, k.id}
+		}
+	} else if mappings := s.client.Store.LIDs; mappings != nil && k.author.Server == types.DefaultUserServer {
+		if lid, err := mappings.GetLIDForPN(s.ctx, k.author); err == nil && lid.Server == types.HiddenUserServer && !lid.IsEmpty() {
+			return updateKey{lid.ToNonAD(), k.id}
+		}
+	}
+	return updateKey{}
+}
 func (s *session) keepStatus(entry *statusEntry, save bool) {
 	k, masked := entry.key, entry.token == ""
+	alias := s.statusAlias(k)
 	c := &s.broadcasts
 	c.Lock()
 	defer c.Unlock()
@@ -158,7 +174,24 @@ func (s *session) keepStatus(entry *statusEntry, save bool) {
 		c.byKey = make(map[updateKey]*statusEntry)
 		c.byToken = make(map[string]*statusEntry)
 	}
-	// Keep a tombstone on revocation, even if the original has not synced yet.
+	// A revocation wins regardless of import order. Repair older persisted
+	// rows if their tombstone and payload arrived under different addresses.
+	other := c.byKey[alias]
+	if !masked && other != nil {
+		if other.token == "" {
+			s.keepStatusLocked(&statusEntry{key: k, created: other.created, until: other.until, mine: other.mine}, true)
+		}
+		return
+	}
+	if masked && alias != (updateKey{}) && (save || other != nil) {
+		s.keepStatusLocked(&statusEntry{key: alias, created: entry.created, until: entry.until, mine: entry.mine}, true)
+	}
+	s.keepStatusLocked(entry, save)
+}
+
+func (s *session) keepStatusLocked(entry *statusEntry, save bool) {
+	c := &s.broadcasts
+	k, masked := entry.key, entry.token == ""
 	if old := c.byKey[k]; old != nil {
 		if old.token == "" || !masked {
 			return

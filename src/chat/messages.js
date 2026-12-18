@@ -690,6 +690,7 @@ function openRoom(t,match=null,loaded=false){
  syncThread();
  draft.value=window.chatFeeds?.initialDraft(t)??t.draft??'';clearAttachment();
  if(scrollTo){
+  window.revealAlbumItem(scrollTo);
   scrollTo.dataset.jump='';
   stream.scrollTop=scrollTo.offsetTop-stream.clientHeight*.38
  }

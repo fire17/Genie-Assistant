@@ -20,7 +20,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'state':v={phase:'online',linked:true,rev:window.rev+(window.remoteRead?100:0)};break;
      case 'list':v.chats=r.text?[]:[{...alice,unread:window.remoteRead?0:17,at:Date.now()},{...team,unread:1}];break;
      case 'thread':
-      if(r.jid===team.jid){
+      if(r.jid===team.jid&&window.album){
+       v.messages=Array.from({length:8},(_,i)=>({id:'tile'+i,kind:'photo',sender:'Group member',
+        width:720,height:1280,text:'Photo',caption:'',album:'trip',albumIndex:i,at:team.at+i*1000,readEdge:i===7})).reverse()
+      }else if(r.jid===team.jid){
        v.messages=[{id:'Z',kind:'text',text:'Earlier',at:team.at},{id:'A',kind:'text',text:'Sent last',mine:true,at:team.at,readEdge:true}];
        v.more=true
       }else v.messages=Array.from({length:39+window.rev},(_,i)=>({id:'item'+i,kind:'text',at:100000+i*1000,text:'Message '+i+' and some sample text'})).reverse();
@@ -91,6 +94,21 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await read('A');
   assert.deepEqual((await reads()).filter(r=>r.jid==='100@g.us'),[{op:'readThrough',jid:'100@g.us',id:'A'}],
    'read through the latest persisted same-second row, even when outgoing');
+  // An overflow label is not the last tile. Read only the exposed part
+  // of an album, then acknowledge the rest after it is opened and scrolled.
+  await p.locator('#leaveRoom').click();
+  await p.evaluate(()=>{window.album=true;window.rev++;deviceInsets(390,900,32,24,390)});
+  await p.locator('#chatRows .contact').filter({hasText:'הטיול שלנו'}).click();
+  await p.locator('.albumMore').waitFor();
+  await p.locator('#history').evaluate(h=>h.scrollTop=h.scrollHeight);
+  await p.waitForTimeout(350);
+  const tileReads=async()=> (await reads()).filter(r=>r.id.startsWith('tile')).map(r=>r.id);
+  assert(!(await tileReads()).includes('tile7'),'covered overflow items must not be acknowledged');
+  await read('tile2');
+  await p.locator('.albumMore').tap();
+  await p.locator('#history').evaluate(h=>h.scrollTop=h.scrollHeight);
+  await read('tile7');
+  assert.equal((await tileReads()).at(-1),'tile7');
   assert(await p.evaluate(()=>!requests.some(r=>r.op==='thread'&&r.flag)));
   assert.deepEqual(errors,[]);
   console.log('Visible private and group reads, unread divider, offscreen arrivals, covered and background rooms, live tail and dedup passed')

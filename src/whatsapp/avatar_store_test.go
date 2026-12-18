@@ -378,3 +378,54 @@ func TestAvatarProgressive(t *testing.T) {
 		t.Fatal("portrait survived removal", err)
 	}
 }
+
+func TestAvatarDetailRefreshAndDenial(t *testing.T) {
+	e, s := local(t)
+	owner := types.NewJID("100", types.DefaultUserServer)
+	j := types.NewJID("101", types.DefaultUserServer)
+	if err := s.upsert(j, "Visible", 1, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	s.handle(&events.PairSuccess{ID: owner})
+	a, ctx := &s.pictures, t.Context()
+	mini, sharp := syntheticAvatar(t, 60), syntheticAvatar(t, 480)
+	fetch := func(context.Context, types.JID, bool) ([]byte, error) { return mini, nil }
+	a.get(ctx, j, fetch)
+	a.detail(ctx, j, func(context.Context, types.JID, bool) ([]byte, error) { return sharp, nil })
+	offline := func(want []byte) {
+		t.Helper()
+		out, err := e.action(request{Op: "avatar", JID: j.String(), Phase: "cached", Flag: true})
+		img, _ := out["bytes"].([]byte)
+		if err != nil || !bytes.Equal(img, want) {
+			t.Error("wrong offline detail", err, len(img), len(want))
+		}
+	}
+	expire := func() {
+		t.Helper()
+		if _, err := s.db.Exec("UPDATE chat_avatars SET expires=?", time.Now().Add(-time.Hour).UnixMilli()); err != nil {
+			t.Fatal(err)
+		}
+		a.bind(ctx, s.db, owner)
+	}
+	expire()
+	offline(sharp)
+	a.get(ctx, j, fetch)
+	if out := a.detail(ctx, j, func(context.Context, types.JID, bool) ([]byte, error) {
+		t.Error("unchanged miniature caused redownload")
+		return sharp, nil
+	}); !bytes.Equal(out["bytes"].([]byte), sharp) {
+		t.Fatal("lost portrait")
+	}
+	expire()
+	mini = syntheticAvatar(t, 64)
+	a.get(ctx, j, fetch)
+	offline(nil)
+	before := a.revision.Load()
+	if out := a.detail(ctx, j, func(context.Context, types.JID, bool) ([]byte, error) { return nil, wa.ErrProfilePictureUnauthorized }); out["missing"] != true || a.revision.Load() != before+1 {
+		t.Fatal("denial not broadcast")
+	}
+	if got := a.get(ctx, j, fetch); got["missing"] != true || got["bytes"] != nil {
+		t.Error("revoked portrait immediately restored")
+	}
+	offline(nil)
+}

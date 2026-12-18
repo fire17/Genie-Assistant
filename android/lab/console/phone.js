@@ -160,7 +160,8 @@ function dashboard(s){
  const online=s.phase!=='reconnecting',current=s.story==='on'&&s.timeline?.current;
  text('status',online?'Connected':'Reconnecting');
  el('status').classList.toggle('offline',!online);
- text('running',s.build?'#'+s.build:'Unreported');
+ const ui=online&&current&&s.chatUi?s.chatUi:null;
+ text('running',s.build?'#'+s.build+(ui?' · UI #'+ui:''):'Unreported');
  text('installed',s.installed?'Installed '+when.format(s.installed):'Awaiting confirmation');
  text('where',online?'Current screen':'Last reported screen');
  text('current',screens[current]||(s.story==='on'?'Background':s.build?'Timing off':'Unavailable'));

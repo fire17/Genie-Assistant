@@ -146,10 +146,11 @@ function openChatInfo(entry=null){
  function goTo(el){
   closeChatInfo();
   if(!el)return;
+  window.revealAlbumItem(el);
   stream.scrollTo({top:el.offsetTop-(stream.clientHeight-el.offsetHeight)/2,behavior:reduced.matches?'instant':'smooth'});
   if(!reduced.matches)el.animate([{filter:'brightness(1)'},{filter:'brightness(1.55)'},{filter:'brightness(1)'}],{duration:980})
  }
- function jumpPost(post){goTo(posts[person.posts.indexOf(post)])}
+ function jumpPost(post){goTo(posts.find(el=>el.chatPost===post))}
  function item(icon,text,meta,act){
   const el=btn(null,'infoItem',act),copy=node('span','infoText');
   copy.append(node('b','',text));if(meta)copy.append(node('small','',meta));

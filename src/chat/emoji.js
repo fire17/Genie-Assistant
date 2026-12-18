@@ -22,12 +22,27 @@ window.genieEmoji=(()=>{
  const del='M8 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-6-7ZM11 9l6 6m0-6-6 6';
  const close='M6 6l12 12M18 6 6 18';
  let choices,searchTerms,category=1,recipient=null,held=null,blockClick=false,storage;
+ let counts=new Map();
  let presets=null,choosingPreset=false,drawer=false,editingSlot=-1;
  const defaults=node('div','reactionDefaults'),handle=node('div','reactionGrip');
  defaults.hidden=handle.hidden=true;panel.prepend(handle,defaults);
  function frequent(){
   initialize();load();
-  return [...new Set([...recent,...favorites])].slice(0,32)
+  // Stable ties follow the most recent confirmed reaction. Existing accounts
+  // retain their previous picker choices until they react here.
+  return counts.size?[...counts].sort((a,b)=>b[1]-a[1]).slice(0,32).map(x=>x[0]):recent.slice(0,32)
+ }
+ function recordReaction(char){
+  initialize();load();
+  if(!choices.has(char))return;
+  const count=(counts.get(char)||0)+1;
+  counts.delete(char);
+  counts=new Map([[char,count],...[...counts].slice(0,63)]);
+  // Decay old preferences without keeping event history, recipients or times.
+  if(count>=32)for(const [glyph,n] of counts){
+   if(n>1)counts.set(glyph,n>>1);else counts.delete(glyph)
+  }
+  save()
  }
  function drawDefaults(){
   const heading=node('div','reactionHeading'),slots=node('div','reactionSlots');
@@ -81,6 +96,10 @@ window.genieEmoji=(()=>{
   try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
   const valid=list=>Array.isArray(list)?list.filter(c=>choices.has(c)).slice(0,64):[];
   recent=valid(saved?.recent);favorites=valid(saved?.favorites);tones={};
+  counts=new Map();
+  if(Array.isArray(saved?.counts))for(const pair of saved.counts.slice(0,64)){
+   if(Array.isArray(pair)&&choices.has(pair[0])&&Number.isInteger(pair[1])&&pair[1]>0&&pair[1]<32)counts.set(pair[0],pair[1])
+  }
   const slots=saved?.presets;
   presets=Array.isArray(slots)&&slots.length===6&&new Set(slots).size===6&&slots.every(c=>choices.has(c))?slots.slice():null;
   for(const [root,variant] of Object.entries(saved?.tones||{})){
@@ -89,11 +108,11 @@ window.genieEmoji=(()=>{
  }
  function save(){
   // Local picks only. Neither conversation IDs nor search strings are persisted.
-  try{localStorage.setItem(storage,JSON.stringify({recent,favorites,tones,presets}))}catch{}
+  try{localStorage.setItem(storage,JSON.stringify({recent,favorites,tones,presets,counts:counts.size?[...counts]:undefined}))}catch{}
  }
  function clearAccount(){
   try{localStorage.removeItem('genie.emoji.v1.wa')}catch{}
-  if(storage==='genie.emoji.v1.wa'){hide();storage=null;recent=[];favorites=[];tones={};presets=null}
+  if(storage==='genie.emoji.v1.wa'){hide();storage=null;counts.clear();recent=[];favorites=[];tones={};presets=null}
  }
  function insert(char){
   const {selectionStart:start,selectionEnd:end,value,maxLength}=draft;
@@ -340,6 +359,6 @@ window.genieEmoji=(()=>{
   }
   return n
  }
- return {open,hide,back,clearAccount,emojiCount,canonical,quick,frequent,setQuick,resetQuick}
+ return {open,hide,back,clearAccount,emojiCount,canonical,quick,frequent,recordReaction,setQuick,resetQuick}
 })();
 

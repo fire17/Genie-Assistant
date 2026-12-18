@@ -322,7 +322,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Miniature then detail with a 780 ms fade and 4 MiB bounded detail storage. Restore and expiry tested offline."
+              "note": "Packaged test covers the 780 ms fade and offline detail restore. Go tests cover unchanged thumbnail refresh, denial cooldown, eviction and persistence under a 4 MiB detail limit. Check real-device upgrades."
             },
             {
               "id": "R342",
@@ -330,7 +330,7 @@
               "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "Published signed UI 140 for compatible 139 hosts. Native changes require package installation. Device activation still to confirm."
+              "note": "Builds 139 and 140 had matching host fingerprints and distinct UI packages. Verified signed staging offline. Paired QA can now distinguish active Chat UI from the APK. Confirm a live UI-only upgrade."
             },
             {
               "id": "R343",
@@ -416,7 +416,7 @@
               "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "Packaged geometry covers eight layouts and expansion. Group only adjacent captionless media with a known parent. Older missing IDs need replay."
+              "note": "Grid tests cover eight arrangements, sender splits, index order, overflow, jumps, and unchanged renders. Hidden tiles are excluded from viewport read targets. Captioned or annotated items remain separate. Missing album IDs need a replay."
             },
             {
               "id": "R334",
@@ -424,15 +424,15 @@
               "progress": 100,
               "quality": "good",
               "priority": 1,
-              "note": "Touch and Android panel tests cover both directions and the expanded rail. Album tiles have independent hit regions."
+              "note": "Touch and panel tests cover both directions and the expanded rail. Album selection highlights one tile and the gutter targets the closest tile on that line."
             },
             {
               "id": "R335",
               "request": "Open a reaction drawer with search, categories, default and frequent emoji and editable saved defaults.",
-              "progress": 90,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Saved defaults, reset and reaction dispatch tested. Frequent section currently combines recent and favorite choices."
+              "note": "Both directions tested for editing, reset and persistence. Successful reactions are ranked with bounded local counts, including quick taps. Removals and edits do not increment them."
             }
           ]
         },
@@ -1627,15 +1627,15 @@
               "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "Pagination tested over 101 records. History is limited to records delivered to the linked client."
+              "note": "Tested 101 records and delayed phone mappings joining early calls to the correct chat. Only history supplied to the linked client is available."
             },
             {
               "id": "R338",
               "request": "Restore available WhatsApp updates and refresh their content after reconnecting.",
-              "progress": 85,
+              "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "Status persistence, expiry and revocation tested. Live account coverage remains to verify."
+              "note": "Tested expiry and revocation across linked sender identities, restart, historical splits and stale replay. Verify coverage of live Status updates with the linked account."
             },
             {
               "id": "R340",
@@ -1643,7 +1643,7 @@
               "progress": 75,
               "quality": "test",
               "priority": 1,
-              "note": "WhatsApp channel sounds, private counts, previews, reply and read actions implemented. Other providers and device checks remain."
+              "note": "WhatsApp previews, channel controls, inline replies and read actions. Regression tests cover silent edit refresh, stale buttons and hidden messages. Other providers and physical checks remain."
             },
             {
               "id": "R341",
@@ -2699,8 +2699,8 @@
               "id": "R198",
               "request": "Restore the trusted debug link on update and show which build is actually running, when Android installed it and when the computer saw it.",
               "progress": 100,
-              "quality": "verified",
-              "note": "A real QA upgrade reconnected with the existing approved link. The private companion independently confirmed the running version and Android install time after file delivery. No new invitation or embedded credential was needed.",
+              "quality": "good",
+              "note": "A real upgrade reconnected. The paired QA console now shows the active, healthy Chat UI separately from the installed APK while timing is enabled. Synthetic tests cover paused and disconnected clients. Verify on the next companion launch.",
               "priority": 0
             },
             {

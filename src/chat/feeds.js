@@ -299,7 +299,7 @@ window.chatFeeds=(()=>{
   return target.feed==='genie'&&target.canSend&&pair(t)?.id===target.id?target.address:null
  }
  function firstVisible(){
-  const rows=stream.querySelectorAll('.post'),top=stream.getBoundingClientRect().top;
+  const rows=stream.querySelectorAll(':scope > .post,:scope > .mediaAlbum'),top=stream.getBoundingClientRect().top;
   let low=0,high=rows.length;
   while(low<high){
    const mid=(low+high)>>>1;

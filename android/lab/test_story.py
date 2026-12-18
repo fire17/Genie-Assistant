@@ -58,6 +58,22 @@ class StoryTests(IsolatedAsyncioTestCase):
             self.assertIsNotNone(match)
             self.assertEqual(set(match[1].split()), names)
 
+    async def test_chat_ui_is_live_only(self):
+        for version in (44, 45):
+            report = await companion.heartbeat(Peer(dict(packet(), chatUi=version)))
+            self.assertEqual(self.history.report(report)['chatUi'], version)
+            self.assertNotIn('chatUi', self.history.report())
+            self.assertNotIn('chatUi', self.history.path.read_text())
+        self.assertEqual(len(self.history.versions), 1)
+        background = packet()
+        background['timeline']['current'] = ''
+        for value in (packet(story='off'), packet(story='eligible'), background):
+            self.assertNotIn('chatUi', observation(dict(value, chatUi=45)))
+        for invalid in ('45', 43, True, 2_100_000_001):
+            with self.assertRaises(ValueError):
+                observation(dict(packet(), chatUi=invalid))
+        self.assertNotIn('chatUi', observation(packet()))
+
     def test_pairing_extension(self):
         info = packet()
         info['timeline']['pairingRows'] = [[2, NOW, 'event', 'app_start', 'wa_finish', 0]]

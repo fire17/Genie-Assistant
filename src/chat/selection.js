@@ -77,6 +77,7 @@ window.chatSelection=(()=>{
   const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<8;
   const row=s.element.closest('.post');
   if(row)row.replaceWith(addPost(s.post,document.createDocumentFragment(),true));
+  if(s.post.album)window.groupAlbums(stream);
   if(pinned)stream.scrollTop=stream.scrollHeight
  }
  async function apply(s,op,params={}){
@@ -94,6 +95,7 @@ window.chatSelection=(()=>{
   close();if(!emoji||!valid(s))return;
   const p=s.post,old=p.ownReaction,next=old===emoji||emoji===window.genieEmoji.canonical(old)?'':emoji;
   if(!await apply(s,'react',{text:next}))return;
+  if(next&&active===s.chat&&(!s.chat.wa||window.waChat.live))window.genieEmoji.recordReaction(next);
   const reactions=(p.reactions||[]).map(r=>({...r}));
   const before=reactions.find(r=>r.emoji===old);if(before)before.count--;
   if(next){
@@ -534,7 +536,7 @@ window.chatSelection=(()=>{
  for(const event of ['pointercancel','scroll'])stream.addEventListener(event,()=>finishDrag(false));
  stream.addEventListener('lostpointercapture',e=>{if(e.target===drag?.element)finishDrag(false)});
 
- function hit(e){return find(e.target===stream?besideBubble(e.clientY)||stream:e.target)}
+ function hit(e){return find(e.target===stream?besideBubble(e.clientX,e.clientY)||stream:e.target)}
  function find(target){
   if(!shade.hidden||!stage.classList.contains('in-chat'))return;
   const element=target.matches?.('#history .post')?target.querySelector('.bubble'):target.closest?.('#chatRows .contact[data-contact],#history .post .bubble');
@@ -556,14 +558,24 @@ window.chatSelection=(()=>{
  }
  // Holds, horizontal drags and selection taps also target the surrounding row.
  // Use viewport coordinates so scaling, RTL and a scrolled thread agree.
- function besideBubble(y){
+ function besideBubble(x,y){
   const rows=stream.children;
   let lo=0,hi=rows.length;
   while(lo<hi){
    const i=(lo+hi)>>1,row=rows[i],rect=row.getBoundingClientRect();
    if(y<rect.top)hi=i;
    else if(y>=rect.bottom)lo=i+1;
-   else return row.querySelector('.bubble')
+   else if(row.matches('.mediaAlbum')){
+    // The gutter follows the closest exposed tile on this line.
+    let nearest,dist=Infinity;
+    for(const tile of row.children){
+     const r=tile.getBoundingClientRect();
+     if(!r.height||y<r.top||y>=r.bottom)continue;
+     const d=Math.max(r.left-x,x-r.right,0);
+     if(d<=dist){nearest=tile.querySelector('.bubble');dist=d}
+    }
+    return nearest
+   }else return row.querySelector('.bubble')
   }
  }
  glass.addEventListener('contextmenu',e=>{
@@ -586,7 +598,7 @@ window.chatSelection=(()=>{
  for(const type of ['pointerup','pointercancel','scroll','lostpointercapture'])document.addEventListener(type,stopPress,true);
  glass.addEventListener('click',e=>{
   if(!bar.hidden&&(stream.contains(e.target)||chatRows.contains(e.target))){
-   const target=e.target===stream&&e.detail?besideBubble(e.clientY):e.target;
+   const target=e.target===stream&&e.detail?besideBubble(e.clientX,e.clientY):e.target;
    const s=target&&find(target);
    e.preventDefault();e.stopImmediatePropagation();if(s&&(!suppress||!e.detail))pick(s);suppress=null;return
   }

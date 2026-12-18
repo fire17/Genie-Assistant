@@ -1,7 +1,9 @@
 package whatsapp
 
 import (
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"sync/atomic"
 	"time"
@@ -24,7 +26,17 @@ const alertsSchema = `
  CREATE TRIGGER IF NOT EXISTS alert_muted_initial AFTER INSERT ON chat_flags
  WHEN NEW.muted=1 BEGIN DELETE FROM chat_alerts WHERE jid=NEW.jid; END;
  CREATE TRIGGER IF NOT EXISTS alert_revoked AFTER UPDATE OF kind ON messages
- WHEN NEW.kind='deleted' BEGIN DELETE FROM chat_alerts WHERE jid=NEW.jid AND id=NEW.id; END;`
+ WHEN NEW.kind='deleted' BEGIN DELETE FROM chat_alerts WHERE jid=NEW.jid AND id=NEW.id; END;
+ CREATE TRIGGER IF NOT EXISTS alert_restricted AFTER UPDATE OF kind ON messages
+ WHEN NEW.kind IN ('masked','once','ephemeral') BEGIN DELETE FROM chat_alerts WHERE jid=NEW.jid AND id=NEW.id; END;
+ CREATE TRIGGER IF NOT EXISTS alert_hidden AFTER UPDATE OF hidden ON post_flags
+ WHEN NEW.hidden=1 BEGIN DELETE FROM chat_alerts WHERE jid=NEW.jid AND id=NEW.id; END;
+ CREATE TRIGGER IF NOT EXISTS alert_hidden_initial AFTER INSERT ON post_flags
+ WHEN NEW.hidden=1 BEGIN DELETE FROM chat_alerts WHERE jid=NEW.jid AND id=NEW.id; END;
+ CREATE TRIGGER IF NOT EXISTS alert_corrected AFTER UPDATE OF body,kind ON messages
+ WHEN (NEW.kind IS NOT OLD.kind OR NEW.body IS NOT OLD.body)
+ AND NEW.kind NOT IN ('deleted','masked','once','ephemeral')
+ BEGIN UPDATE chat_alerts SET version=lower(hex(randomblob(16))) WHERE jid=NEW.jid AND id=NEW.id; END;`
 
 type alertState struct {
 	enabled atomic.Bool
@@ -88,7 +100,9 @@ func (e *Engine) alertCommand(op string) object {
 		return s.notificationAction(op)
 	} else if len(op) == 32 && s.alerts.enabled.Load() {
 		var name, jid string
-		if err := s.db.QueryRowContext(s.ctx, `SELECT c.jid,c.name FROM chat_alerts a JOIN conversations c USING(jid) WHERE a.ticket=? AND c.unread>0 AND c.archived=0`, op).Scan(&jid, &name); err != nil {
+		if err := s.db.QueryRowContext(s.ctx, `SELECT c.jid,c.name FROM chat_alerts a JOIN conversations c USING(jid)
+ LEFT JOIN post_flags p ON p.jid=a.jid AND p.id=a.id
+ WHERE a.ticket=? AND c.unread>0 AND c.archived=0 AND coalesce(p.hidden,0)=0`, op).Scan(&jid, &name); err != nil {
 			return object{"expired": err == sql.ErrNoRows}
 		}
 		j, err := types.ParseJID(jid)
@@ -102,7 +116,7 @@ func (e *Engine) alertCommand(op string) object {
 	if !s.alerts.enabled.Load() {
 		return object{}
 	}
-	rows, err := s.db.QueryContext(s.ctx, `SELECT a.ticket,a.version,c.unread,c.jid FROM chat_alerts a
+	rows, err := s.db.QueryContext(s.ctx, `SELECT a.ticket,a.version,c.unread,c.jid,a.id FROM chat_alerts a
  JOIN conversations c USING(jid) LEFT JOIN chat_flags f USING(jid) LEFT JOIN post_flags p ON a.jid=p.jid AND a.id=p.id
  WHERE c.unread>0 AND c.archived=0 AND coalesce(f.muted,0)=0 AND coalesce(p.hidden,0)=0 ORDER BY c.ts DESC LIMIT 40`)
 	if err != nil {
@@ -111,12 +125,15 @@ func (e *Engine) alertCommand(op string) object {
 	defer rows.Close()
 	entries := []object{}
 	for rows.Next() {
-		var ticket, version, jid string
+		var ticket, version, jid, id string
 		var count int64
-		if rows.Scan(&ticket, &version, &count, &jid) != nil {
+		if rows.Scan(&ticket, &version, &count, &jid, &id) != nil {
 			return object{"retry": true}
 		}
-		entries = append(entries, object{"ticket": ticket, "version": version, "count": count, "jid": jid})
+		// Keep an opaque event key stable across edits. Android refreshes
+		// a visible preview silently, without reviving a dismissed one.
+		event := sha256.Sum256([]byte(ticket + id))
+		entries = append(entries, object{"ticket": ticket, "version": version, "event": hex.EncodeToString(event[:16]), "count": count, "jid": jid})
 	}
 	if rows.Err() != nil {
 		return object{"retry": true}

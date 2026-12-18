@@ -43,8 +43,9 @@ jobs:
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.VoiceTurnsTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/StoryClock.java android/tests/StoryClockTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.StoryClockTest
-          javac --release 8 -d "$RUNNER_TEMP/echo" android/app/ChatCallTap.java android/tests/ChatCallTapTest.java
+          javac --release 8 -d "$RUNNER_TEMP/echo" android/app/ChatCallTap.java android/tests/ChatCallTapTest.java android/app/ChatAlertDelivery.java android/tests/ChatAlertDeliveryTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatCallTapTest
+          java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatAlertDeliveryTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/PairingReturn.java android/tests/PairingReturnTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.PairingReturnTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/VideoFrames.java android/tests/VideoFramesTest.java

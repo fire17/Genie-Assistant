@@ -178,10 +178,36 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
    const boxes=[...document.querySelectorAll('.mediaAlbum')];
    const rects=boxes.map(box=>[...box.querySelectorAll('.waPreview')].map(k=>k.getBoundingClientRect()));
    const more=document.querySelector('.albumMore'),label=more.textContent;
+   const h=document.querySelector('#history');
+   const mutation=new MutationObserver(()=>{});
+   mutation.observe(h,{childList:true,attributes:true,subtree:true});
+   window.groupAlbums(h);
+   const writes=mutation.takeRecords().length;mutation.disconnect();
+   if(writes)throw Error('Unchanged albums caused '+writes+' extra DOM writes');
+   const cell=boxes[0].querySelector('.waPreview');
+   if(!cell.offsetWidth||cell.offsetHeight<=cell.offsetWidth)throw Error('portrait tiles lost their shape');
    more.click();
    return [boxes.map(b=>b.dataset.album),rects[0][0].x!==rects[0][1].x,rects[1][0].y!==rects[1][1].y,label,boxes.at(-1).querySelectorAll('.waPreview')[5].offsetWidth>0]
   });
   assert.deepEqual(result,[['pair','stack','start','end','top','bottom','grid','grid'],true,true,'+3',true]);
+  const interactions=await p.evaluate(()=>{
+   const history=document.querySelector('#history'),last=history.querySelector('.mediaAlbum:last-of-type');
+   delete last.dataset.expanded;
+   window.groupAlbums(history);
+   const tiles=[...last.querySelectorAll('.post')];
+   const hidden=tiles.at(-1);
+   const collapsed=hidden.offsetHeight===0;
+   window.revealAlbumItem(hidden);
+   const expanded=hidden.offsetHeight>0&&!last.querySelector('.albumMore');
+   tiles[0].chatPost.albumSender='different-author';
+   window.groupAlbums(history);
+   const split=tiles[0].parentElement===history&&tiles[1].closest('.mediaAlbum')!==null;
+   tiles[0].chatPost.albumSender='';
+   tiles.forEach((tile,i)=>tile.chatPost.albumIndex=tiles.length-i);
+   window.groupAlbums(history);
+   return [collapsed,expanded,split,hidden.closest('.mediaAlbum').firstElementChild===hidden]
+  });
+  assert.deepEqual(interactions,[true,true,true,true]);
   assert.deepEqual(errors,[]);
   console.log('Chat media geometry, native drawing, progressive detail and late revocation passed')
  }finally{if(browser)await browser.close();fs.rmSync(tmp,{recursive:true,force:true})}

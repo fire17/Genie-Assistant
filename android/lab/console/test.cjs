@@ -20,7 +20,7 @@ const d=__dirname;
    [1,base-100000,'enter','welcome','',0],[2,base-95000,'exit','welcome','',5000],
    [3,base-94000,'event','wa_qr','wa_hold_failed',0],[4,base-93000,'event','wa_qr','wa_finish',0]
  ],build:43};
- const state={phase:'online',at:Math.floor(now/1000),story:'on',build:44,installed:now-70830,lastSeen:now,versions:[{build:43,installed:now-2200000,seen:now-2131232},{build:44,installed:now-70830,seen:now-65000}], timeline:{session:'123afc0000000002',rows,current:'inbox',elapsed:8000}, sessions:[old]};
+ const state={phase:'online',at:Math.floor(now/1000),story:'on',build:44,chatUi:45,installed:now-70830,lastSeen:now,versions:[{build:43,installed:now-2200000,seen:now-2131232},{build:44,installed:now-70830,seen:now-65000}], timeline:{session:'123afc0000000002',rows,current:'inbox',elapsed:8000}, sessions:[old]};
  let fake=state;
  const requests=[];
  await p.route('**/*',route=>{
@@ -32,6 +32,7 @@ const d=__dirname;
  });
  await p.goto('http://fixture.test/phone-link');
  await p.locator('#story').waitFor({state:'visible'});
+ assert.equal(await p.locator('#running').textContent(),'#44 · UI #45');
  assert.equal(await p.locator('#total').textContent(),'28.7s active');
  assert.equal(await p.locator('#issues').textContent(),' · 1 issue');
  assert.equal(await p.locator('#summary').textContent(),'6 screens · 1 retry');
@@ -57,6 +58,7 @@ const d=__dirname;
  assert.equal(await p.locator('#total').textContent(),'33.4s active');
  fake={...state,phase:'reconnecting'};
  await p.evaluate(()=>request('state'));assert.equal(await p.locator('#status').textContent(),'Reconnecting');
+ assert.equal(await p.locator('#running').textContent(),'#44');
  fake={...state,story:'off'}; await p.evaluate(()=>request('state'));assert.equal(await p.locator('#events li').count(),0);assert(!await p.locator('#story').isVisible());
  fake={phase:'online',at:Math.floor(now/1000)};await p.evaluate(()=>request('state'));assert(await p.locator('#pending').isVisible());
  fake={phase:'online',state:'listening',assistant:true,at:Math.floor(now/1000)};await p.evaluate(()=>request('state'));assert.equal(await p.locator('#health').textContent(),'Listening');

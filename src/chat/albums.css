@@ -17,3 +17,5 @@
 #glass .mediaAlbum:not([data-expanded])>.post:nth-of-type(n+5){display:none}
 #glass .mediaAlbum .post:nth-child(4),#glass .mediaAlbum .albumMore{grid-area:2/2}
 #glass .mediaAlbum .albumMore{z-index:3;background:#101625ad;color:white;font-size:30px;border:0;border-radius:6px;direction:ltr}
+/* Keep selection local to a tile, even when its neighbour is fully opaque. */
+#glass #history .mediaAlbum .post.picked:before{inset:0;clip-path:none;box-shadow:inset 0 0 0 3px #96fff0;border-radius:6px;z-index:2;background:#43c9b752}

@@ -93,6 +93,16 @@ async function check(browser,dir,width,height){
   assert.equal((await saved()).presets[3],'✨');
   await q('.reactionHeading button').tap();await q('.reactionSlots button').nth(3).tap();
   await q('#history .post .waReactions').last().waitFor();
+  // A preset edit is not a use, and a removal must not increment the count.
+  const react=async i=>{
+   await last.dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
+   await q('.reactionRail button').nth(i).tap();
+   await q('.reactionFloat').waitFor({state:'hidden'})
+  };
+  await react(0);await react(3);await react(1);await react(1);
+  assert.deepEqual(await page.evaluate(()=>genieEmoji.frequent().slice(0,3)),['✨','❤️','👍']);
+  await page.reload();await q('#draft').waitFor();
+  assert.deepEqual(await page.evaluate(()=>genieEmoji.frequent().slice(0,3)),['✨','❤️','👍']);
   assert.deepEqual(errors,[]);
   console.log('Quick reactions',dir,width,'hold, edit, multi-select exit, swap, persistence, reset and own reaction passed')
  }finally{await page.close()}

@@ -19,6 +19,7 @@ const dates=(()=>{
   // Neither move counts as a request to reveal the date.
   if(t?.wa)frame=requestAnimationFrame(()=>{frame=0;armed=active===t})
  }
+ const postAt=row=>row?.chatPost||row?.querySelector('.post')?.chatPost;
  function position(){
   const rows=stream.children,y=stream.scrollTop+15;
   let first=0,last=rows.length;
@@ -26,7 +27,7 @@ const dates=(()=>{
    const mid=(first+last)>>1,row=rows[mid];
    if(row.offsetTop+row.offsetHeight<y)first=mid+1;else last=mid
   }
-  while(first<rows.length&&!rows[first].chatPost)first++;
+  while(first<rows.length&&!postAt(rows[first]))first++;
   return first
  }
  function eligible(){
@@ -40,7 +41,7 @@ const dates=(()=>{
   // list. Yield until it has fully scrolled out, including during momentum.
   const first=stream.firstElementChild;
   if(first?.classList.contains('waLoad')&&first.getBoundingClientRect().bottom>stream.getBoundingClientRect().top)return hide();
-  const post=stream.children[position()]?.chatPost;
+  const post=postAt(stream.children[position()]);
   if(!Number.isFinite(post?.at))return hide();
   const at=day(post.at);
   if(stamp!==at){
@@ -61,15 +62,15 @@ const dates=(()=>{
   const rows=stream.children,index=position();
   for(let i=0;i<rows.length;i++){
    const a=rows[index+i],b=rows[index-i-1];
-   const row=usable(a?.chatPost)?a:usable(b?.chatPost)?b:null;
-   if(row)return {id:row.chatPost.id,top:row.offsetTop-stream.scrollTop,calendar:true}
+   const row=usable(postAt(a))?a:usable(postAt(b))?b:null;
+   if(row)return {id:postAt(row).id,top:row.offsetTop-stream.scrollTop,calendar:true}
   }
   return null
  }
  function open(){
   if(!eligible())return;
   const t=active,previous=origin(),now=new Date(),today=day(now);
-  const pivot=chip.hidden?stream.children[position()]?.chatPost?.at:stamp;
+  const pivot=chip.hidden?postAt(stream.children[position()])?.at:stamp;
   const focus=Math.min(day(pivot||now),today),cursor=new Date(focus);cursor.setDate(1);
   hide();hideMenu();hideEmojis();stopNotePlayback();
   const title=l('מעבר לתאריך','Jump to date');
