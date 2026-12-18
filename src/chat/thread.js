@@ -54,7 +54,7 @@ function openChatInfo(entry=null){
  const media=person.posts.filter(p=>photos[p.photo]||localPhotos.has(p.upload)||recordings.has(p.note)).reverse();
  const posts=[...stream.querySelectorAll('.post')];
  const backTarget=document.activeElement;
- const subtitle=who.querySelector('small').textContent;
+ const subtitle=person.wa?person.group||'WhatsApp':who.querySelector('small').textContent;
  const bar=node('div','infoBar'),heading=node('h2'),body=node('div','infoBody scroll');
  const back=dockBtn('next','חזרה לשיחה',()=>closeChatInfo(),'infoBack');
  bar.append(back,heading);

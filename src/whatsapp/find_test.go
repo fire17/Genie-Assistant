@@ -41,9 +41,16 @@ func TestFindHistoryAndJump(t *testing.T) {
 	find(request{findOptions: findOptions{FromMS: 100000, UntilMS: 105000, Author: "@me"}}, 2, false)
 	find(request{findOptions: findOptions{FromMS: 100000, UntilMS: 105000, Author: "othe"}}, 1, false)
 	find(request{Text: "%_'"}, 0, false)
+	const draft = "  body\nשורה נוספת  "
+	if _, err := s.saveDraft(s.ctx, request{JID: j.String(), Text: draft}); err != nil {
+		t.Fatal(err)
+	}
+	if page, err := s.thread(request{JID: j.String(), Before: "94"}); err != nil || page["draft"] != nil {
+		t.Fatal("ordinary pagination should omit drafts", err)
+	}
 	for _, id := range []string{"00", "50", "94"} {
 		res, err := s.around(s.ctx, request{ID: id, JID: j.String(), Flag: true})
-		if err != nil || res["historical"] != (id != "94") {
+		if err != nil || res["historical"] != (id != "94") || res["draft"] != draft {
 			t.Fatalf("around %v %v", id, err)
 		}
 	}

@@ -66,6 +66,7 @@ type request struct {
 	Flag, Combined                                     bool
 }
 type session struct {
+	activity              threadActivity
 	placeShare            placeReview
 	contactShare          contactReview
 	forward               forwardState
@@ -198,6 +199,9 @@ func (s *session) transitionLocked(phase, code string, linked bool) {
 		s.phoneCode, s.phoneIssue = "", ""
 		s.qrLink = ""
 	}
+	if phase != "online" || !linked {
+		s.activity = threadActivity{}
+	}
 	s.phase, s.code, s.linked = phase, code, linked
 	s.notifyPairLocked()
 }
@@ -260,7 +264,10 @@ func (s *session) handle(event any) {
 		} else {
 			s.receipt(v)
 		}
+	case *events.ChatPresence:
+		s.activityEvent(v, time.Now())
 	case *events.Message:
+		s.activityEvent(&events.ChatPresence{MessageSource: v.Info.MessageSource, State: types.ChatPresencePaused}, time.Now())
 		s.incoming(v)
 	case *events.MediaRetry:
 		s.mediaRenewed(v)
@@ -569,6 +576,11 @@ func (e *Engine) action(r request) (object, error) {
 		return s.watchPair(r.Phase, r.PhoneCode), nil
 	case "state":
 		e.mu.Unlock()
+		if r.Phase == "chat" {
+			if a := s.activityFor(r.JID, time.Now()); a != nil {
+				state["activity"] = a
+			}
+		}
 		return state, nil
 	case "pair", "pairQR", "cancel", "logout":
 		defer e.mu.Unlock()

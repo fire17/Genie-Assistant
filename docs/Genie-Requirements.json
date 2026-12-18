@@ -600,9 +600,9 @@
             {
               "id": "R204",
               "request": "Explain and reduce unsupported message placeholders in previews and conversations.",
-              "progress": 84,
+              "progress": 88,
               "quality": "test",
-              "note": "Reopened after linked history still contained unavailable records. More content types have specific labels. Missing historical data is distinguished from unknown formats. Restoration requests are explicit and depend on the original phone.",
+              "note": "Replayed history retires metadata placeholders and recognizes call and group events, business templates and nested messages. Explicit retrieval depends on the original phone. Unknown formats and missing data may still show gaps.",
               "priority": 1
             },
             {
@@ -807,11 +807,11 @@
             },
             {
               "id": "R230",
-              "request": "Keep an unsent draft with the correct linked thread during search, chat changes and restart.",
-              "progress": 89,
+              "request": "Keep unsent text with the right linked chat across search, slow sends, chat changes and restart.",
+              "progress": 93,
               "quality": "test",
               "priority": 1,
-              "note": "Linked drafts use a local per-account table. Writes are serialized per conversation, previews are separate from message history, and logout clears them. Test abrupt process exits on a device. Attachments are not persisted."
+              "note": "Search jumps now hydrate drafts, including older results. A delayed successful send clears only the matching unchanged draft. Revisions protect later edits. Tests cover switching, cancellation, logout and stale updates. Abrupt exits remain to test."
             },
             {
               "id": "R231",
@@ -960,10 +960,10 @@
             {
               "id": "R249",
               "request": "Swipe a chat to reveal read and archive actions in either layout direction.",
-              "progress": 87,
+              "progress": 89,
               "quality": "test",
               "priority": 2,
-              "note": "Actions require a tap after the swipe. Read markers are local and undo checks for newer messages. Linked archive uses account sync. Verify native gestures on a phone, including undo of a pinned archive."
+              "note": "Android CI caught a test swiping before selection closed. Delayed cancellation and four gesture modes passed locally with explicit exit checks. Read markers stay local. Check synchronized archive and pin restoration on-device."
             },
             {
               "id": "R250",
@@ -980,6 +980,14 @@
               "quality": "test",
               "priority": 2,
               "note": "The viewer supports pinch, double tap, drag and mirrored photo swipes. Arrow controls and keys open adjacent items only on demand. Hardware gestures, rotation and more video formats need testing."
+            },
+            {
+              "id": "R252",
+              "request": "Show live typing and voice recording activity in the open chat.",
+              "progress": 83,
+              "quality": "test",
+              "priority": 1,
+              "note": "Only received events are used. Indicators expire after six seconds or clear on pause, message, disconnect or account change. Linked sessions that receive no presence events will show no indicator."
             }
           ]
         }
@@ -1929,7 +1937,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The paired phone verified the signed ARM64 APK for build 37. The installer was requested. Phone-side installation still needs confirmation."
+              "note": "The phone reported running build 78. Build 82 superseded the build 81 transfer. The delivery command now serializes phone offers while parallel builds and verification continue. Installation remains a phone-side action."
             },
             {
               "id": "R189",

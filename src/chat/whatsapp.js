@@ -7,7 +7,7 @@ window.waChat=(()=>{
  // A read started before a local write must never roll that write back.
  let mutation=0;
  function changed(){mutation++;version=-1;schedule(200)}
- let pollTimer,refreshTimer,lastCall=null,attempt=0,sending=false,fetching=false,enabled=false;
+ let pollTimer,refreshTimer,lastCall=null,attempt=0,sending=null,fetching=false,enabled=false;
  const gate=node('section','waGate');gate.id='waGate';gate.dir='ltr';gate.lang='en';gate.hidden=true;
  gate.setAttribute('aria-label','Genie Chat · WhatsApp');stage.append(gate);
  const shell=node('div','waShell'),brand=node('div','waBrand','Genie Chat'),page=node('div','waPage');
@@ -413,6 +413,7 @@ window.waChat=(()=>{
   show('loading');title('Opening Genie Chat…','');
   poll()
  }
+ THREAD_ACTIVITY
  function schedule(ms){
   clearTimeout(pollTimer);
   if(host&&enabled&&!document.hidden&&(linked||screen==='loading'||pairWatch==='pairing'||pairWatch==='qr'||pairWatch==='code'))pollTimer=setTimeout(poll,ms)
@@ -469,6 +470,7 @@ window.waChat=(()=>{
   schedule(200)
  }
  function disconnect(){
+  chatActivity.bind(null);
   live=false;forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa)leaveRoom();
@@ -491,8 +493,10 @@ window.waChat=(()=>{
   try{
    const watch={phase:pairWatch};
    if(pairWatch==='qr'&&qrWithCode&&phoneCode==='pending')watch.phoneCode=phoneCode;
-   const state=pairWatch?await ask('watchPair',watch):await ask('state');
+   const activity=chatActivity.watch();
+   const state=pairWatch?await ask('watchPair',watch):await ask('state',activity.params);
    if(id!==attempt)return;
+   chatActivity.update(activity,state);
    if(pairWatch&&document.hidden)return;
    if(state.error){
     if(pairWatch){
@@ -595,7 +599,7 @@ window.waChat=(()=>{
   if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
   const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
-  if(kind==='open'){t.draft=drafts.get(t.jid)??result.draft??t.draft??'';if(t.draft)drafts.set(t.jid,t.draft);t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true)}
+  if(kind==='open'){restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true)}
   else{
    const existing=new Set(t.posts.map(p=>p.id));
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
@@ -607,6 +611,19 @@ window.waChat=(()=>{
     if(history.lastElementChild?.dataset.date===stream.firstElementChild?.textContent&&stream.firstElementChild?.matches('.day'))stream.firstElementChild.remove();
     stream.prepend(history)
    }else{
+    // A later history replay can identify a placeholder as metadata. Drop
+    // only gaps known to be inside the refreshed time window.
+    const present=new Set(batch.map(p=>p.id));
+    const retired=new Set(t.posts.filter(p=>p.kind==='unavailable'&&!present.has(p.id)&&
+      (!result.more||p.at>batch[0]?.at)).map(p=>p.id));
+    if(retired.size){
+     t.posts=t.posts.filter(p=>!retired.has(p.id));
+     for(const row of stream.querySelectorAll('.post'))if(retired.has(row.dataset.waId)){
+      const previous=row.previousElementSibling;
+      if(previous?.classList.contains('day')&&row.nextElementSibling?.dataset.date!==row.dataset.date)previous.remove();
+      row.remove()
+     }
+    }
     for(const p of batch){
      if(!existing.has(p.id)){t.posts.push(p);addPost(p)}
      else{
@@ -616,7 +633,7 @@ window.waChat=(()=>{
          JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
       t.posts[index]=p;
-      if(['deleted','once','ephemeral','masked','unavailable'].includes(p.kind))quotes.invalidate(t,p.id);
+      if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
       if(viewerKey===p.id&&(p.kind!==previous.kind||p.thumbRev!==previous.thumbRev))viewer.hidden=true;
       if(el)el.replaceWith(addPost(p,document.createDocumentFragment(),true))
      }
@@ -631,6 +648,7 @@ window.waChat=(()=>{
   if(t.more&&!stream.querySelector('.waLoad'))stream.prepend(button('הודעות קודמות',()=>messages(t,'older'),'waLoad'))
  }
  function bind(t){
+  chatActivity.bind(t);
   quotes.reset();
   window.waPlayback.stop();
   host?.alertFocus?.(t?.jid||'');
@@ -646,16 +664,14 @@ window.waChat=(()=>{
   }
  }
  async function send(t,text,reply){
-  if(sending||!text||dictate?.on||!live)return;
-  sending=true;
+  if(sending||!text||dictate?.on||!live||active!==t||draft.value.trim()!==text)return;
+  const submission=sending={jid:t.jid,original:draft.value,edited:false};
   try{
    const r=await ask('send',{jid:t.jid,name:t.name,text,...(reply?.id?{id:reply.id}:{})});
+   if(!live||sending!==submission)return;
    if(r.error){if(r.error!=='cancelled')notice('ההודעה לא נשלחה. הטיוטה נשמרה');return}
    changed();
-   if(active===t&&draft.value.trim()===text){
-    if(!by('dictationBar').hidden)endDictation();
-    draft.value='';t.draft='';rememberDraft(t,true);clearAttachment();hideEmojis();updateDraft()
-   }
+   clearSentDraft(t,submission,reply);
    if(active===t){
     if(!t.posts.some(p=>p.id===r.id)){
      const p={wa:true,jid:t.jid,id:r.id,text,at:r.at,mine:true,kind:'text',reply:reply?.text,replyId:reply?.id,replyMine:reply?.mine,replyAuthor:reply?.sender};t.posts.push(p);addPost(p)
@@ -665,7 +681,7 @@ window.waChat=(()=>{
    if(active===t&&t.historical&&r.cached)messages(t,'open');
    if(!r.cached)notice('נשלח. העותק המקומי לא נשמר');
    version=-1;schedule(100)
-  }finally{sending=false}
+  }finally{if(sending===submission)sending=null}
  }
  // Keep raw history out of the view. Only the visible window asks for small
  // images, independently of foreground thread loads, sending and calls.

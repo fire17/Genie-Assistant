@@ -16,6 +16,7 @@ jobs:
           persist-credentials: false
       - name: Validate app integration and QA scripts
         run: |
+          python3 android/test-ship.py
           bash -n android/core.sh
           node src/core/test.cjs
           bash -n android/build.sh
@@ -95,6 +96,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node android/test-selection.cjs
+          node android/test-activity.cjs
+          node android/test-history-events.cjs
           node android/test-place.cjs
           node android/test-inbox-swipe.cjs
           node android/test-drafts.cjs

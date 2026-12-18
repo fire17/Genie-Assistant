@@ -25,7 +25,7 @@ func (s *session) findPosts(ctx context.Context, r request) (object, error) {
 	query := `SELECT m.jid,m.id,m.ts,m.mine,m.sender,substr(m.body,1,640),m.kind,c.name,coalesce(p.star,0)
  FROM messages m JOIN conversations c ON c.jid=m.jid
  LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id
- WHERE coalesce(p.hidden,0)=0 AND m.kind NOT IN ('once','ephemeral','masked','deleted','unavailable')`
+ WHERE coalesce(p.hidden,0)=0 AND m.kind NOT IN ('once','ephemeral','masked','deleted','unavailable','notice')`
 	var args []any
 	if r.JID != "" {
 		query += " AND m.jid=?"
@@ -107,7 +107,7 @@ func (s *session) around(ctx context.Context, r request) (object, error) {
 	if err != nil && err != sql.ErrNoRows {
 		return nil, err
 	}
-	result, err := s.thread(r)
+	result, err := s.threadWindow(r, true)
 	if err != nil {
 		return nil, err
 	}

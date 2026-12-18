@@ -111,6 +111,11 @@ async function check(browser,html,native,dir){
    const p=await center();await touch('touchStart',p);await page.locator('#pickBar').waitFor();await touch('touchEnd');
    await move(108);assert(await action.isHidden());
    await page.locator('#pickBar [data-act=cancel]').tap();
+   // A touchend can be acknowledged before the browser dispatches its
+   // synthesized click. Swipes must remain disabled until selection exits.
+   await page.locator('#pickBar').waitFor({state:'hidden'});
+   assert.equal(await page.locator('#glass').getAttribute('data-picking'),null);
+   assert.equal(await first.getAttribute('aria-pressed'),null);
   }
   assert.equal(await writes(),0);
   await reveal(archive);assert(await action.evaluate(b=>b.classList.contains('quickArchive')));

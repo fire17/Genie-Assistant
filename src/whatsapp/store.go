@@ -4,6 +4,7 @@ package whatsapp
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -153,7 +154,7 @@ func (s *session) history(h *events.HistorySync) {
 			s.muteUntil(j, time.Time{}, true, int64(c.GetMuteEndTime()))
 		}
 		for _, entry := range c.GetMessages() {
-			if entry.GetMessage() == nil {
+			if entry.GetMessage() == nil || s.historyStub(j, entry.GetMessage()) {
 				continue
 			}
 			if m, e := s.client.ParseWebMessage(j, entry.GetMessage()); e == nil && m != nil {
@@ -218,16 +219,32 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 		env.private = "ephemeral"
 	}
 	jid, id := j.String(), i.ID
+	if !live && env.private == "" && env.edit != nil && env.msg != nil {
+		// ParseWebMessage sometimes replaces the event ID with its edit
+		// target. Only use the outer history key to discard that event.
+		if outer := m.SourceWebMsg.GetKey().GetID(); outer != "" && outer != env.edit.GetKey().GetID() {
+			s.clearPlaceholder(jid, outer)
+		}
+	}
 	if env.private == "" {
 		if p := env.msg.GetProtocolMessage(); p != nil && p.GetType() == e2e.ProtocolMessage_REVOKE {
+			if !live && id != p.GetKey().GetID() {
+				s.clearPlaceholder(jid, id)
+			}
 			s.revoke(jid, p.GetKey().GetID(), i.Timestamp.Unix())
 			return
 		}
 		if env.msg.GetPollUpdateMessage() != nil {
+			if !live && id != env.msg.GetPollUpdateMessage().GetPollCreationMessageKey().GetID() {
+				s.clearPlaceholder(jid, id)
+			}
 			s.incomingBallot(j, m, env.msg)
 			return
 		}
 		if s.processReaction(j, m, env.msg) {
+			if !live && id != env.msg.GetReactionMessage().GetKey().GetID() && id != env.msg.GetEncReactionMessage().GetTargetMessageKey().GetID() {
+				s.clearPlaceholder(jid, id)
+			}
 			return
 		}
 	}
@@ -241,9 +258,12 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 		text, kind = privateLabel(env.private), env.private
 	case text == "":
 		// A repeated sync can identify an old generic bubble as metadata.
-		if !live {
-			s.db.ExecContext(s.ctx, "DELETE FROM messages WHERE jid=? AND id=? AND kind='unavailable'", jid, id)
+		if !live && kind == "" && !env.edited && env.msg != nil && proto.Size(env.msg) > 0 {
+			s.clearPlaceholder(jid, id)
 		}
+		return
+	case kind == "notice":
+		s.save(jid, id, i.Timestamp.Unix(), false, "", text, kind, nil, false)
 		return
 	case raw != nil:
 		kind = "poll"
@@ -370,14 +390,24 @@ func (s *session) list(r request) (object, error) {
 	return object{"chats": out}, rows.Err()
 }
 func (s *session) thread(r request) (object, error) {
+	return s.threadWindow(r, r.Before == "")
+}
+
+// A search result can open a composer even when its window begins in history.
+// Ordinary pagination reuses the open composer and needs no copy of the draft.
+func (s *session) threadWindow(r request, withDraft bool) (object, error) {
 	result, err := s.readThread(r, "")
-	if err == nil && r.Before == "" {
-		var text string
-		if err := s.db.QueryRowContext(s.ctx, "SELECT body FROM chat_drafts WHERE jid=?", r.JID).Scan(&text); err == nil {
-			result["draft"] = text
-		}
+	if err != nil || !withDraft {
+		return result, err
 	}
-	return result, err
+	var text string
+	err = s.db.QueryRowContext(s.ctx, "SELECT body FROM chat_drafts WHERE jid=?", r.JID).Scan(&text)
+	if err == nil {
+		result["draft"] = text
+	} else if err != sql.ErrNoRows {
+		return nil, err
+	}
+	return result, nil
 }
 func (s *session) readThread(r request, onlyID string) (object, error) {
 	if r.Before == "" && r.Flag {
@@ -390,7 +420,8 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		(SELECT json_group_array(json_object('emoji',emoji,'count',n)) FROM
 			(SELECT emoji,count(*) n FROM reactions WHERE jid=m.jid AND id=m.id AND emoji!=''
 			 GROUP BY emoji ORDER BY n DESC,emoji LIMIT 8))
-		,coalesce(p.star,0),coalesce(p.reply,''),
+		,coalesce(p.star,0),CASE WHEN p.reply<>'' AND EXISTS(SELECT 1 FROM changes c WHERE c.jid=orig.jid AND c.id=orig.id)
+  THEN substr(orig.body,1,240) ELSE coalesce(p.reply,'') END,
   coalesce(q.target,''),coalesce(orig.mine,0),coalesce(orig.sender,''),coalesce(orig.kind,''),coalesce(qf.hidden,0),
   EXISTS(SELECT 1 FROM message_peers WHERE jid=m.jid AND id=m.id),
   coalesce((SELECT emoji FROM reactions WHERE jid=m.jid AND id=m.id AND actor='self'),''),` + receiptColumn + `
@@ -430,6 +461,11 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 			return object{"messages": out, "more": true}, nil
 		}
 		row := object{"id": id, "at": ts * 1000, "text": text, "sender": sender, "mine": mine, "kind": kind}
+		if kind == "notice" {
+			row["hasPeer"] = false
+			out = append(out, row)
+			continue
+		}
 		if len(receipt) > 0 {
 			row["receipt"] = json.RawMessage(receipt)
 		}
@@ -475,7 +511,7 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 				switch {
 				case originID == "":
 					row["reply"] = reply // legacy snippet with no verified destination
-				case originHidden || originKind == "" || originKind == "deleted" || originKind == "once" || originKind == "masked" || originKind == "ephemeral" || originKind == "unavailable":
+				case originHidden || originKind == "" || originKind == "deleted" || originKind == "once" || originKind == "masked" || originKind == "ephemeral" || originKind == "unavailable" || originKind == "notice":
 					row["replyBlocked"] = true
 				default:
 					row["reply"], row["replyId"] = reply, originID

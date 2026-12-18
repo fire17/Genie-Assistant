@@ -54,6 +54,7 @@
    const batch=(r.messages||[]).filter(m=>!t.hiddenHere?.has(m.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
    const anchor=batch.find(m=>m.id===p.id);
    if(!anchor){notice('ההודעה כבר אינה זמינה');refresh();return}
+   restoreDraft(t,r);
    t.posts=batch;t.more=!!r.more;t.historical=!!r.historical;
    closeChatInfo();openRoom(t,anchor,true);
    const el=stream.querySelector('[data-jump]');

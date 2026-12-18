@@ -15,7 +15,8 @@ def gh(*args):
 def wait_for_build(run,artifact=None):
     """Deliver the phone artifact while the universal upload is still running."""
     path='repos/{owner}/{repo}/actions/runs/'+run
-    for _ in range(90):
+    deadline=time.monotonic()+1200
+    while time.monotonic()<deadline:
         row=json.loads(gh('api',path))
         if row['path']!='.github/workflows/android-build.yml' or row['head_branch']!='main' or row['event'] not in ('push','workflow_dispatch'):
             raise SystemExit('Unexpected workflow or ref')
@@ -28,6 +29,26 @@ def wait_for_build(run,artifact=None):
             if any(f['name']==artifact and not f['expired'] for f in files):return row
         time.sleep(3)
     raise SystemExit('Build timed out')
+
+def send_to_phone(apk):
+    # The paired-device relay has one pending offer slot. Parallel builds
+    # can download and verify independently, but must wait for its verdict.
+    with (apk.parent.parent/'.phone-transfer.lock').open('a+b') as handle:
+        if os.name == 'nt':
+            import errno, msvcrt
+            deadline=time.monotonic()+1200
+            while True:
+                try:
+                    msvcrt.locking(handle.fileno(),msvcrt.LK_NBLCK,1)
+                    break
+                except OSError as exc:
+                    if exc.errno not in (errno.EACCES,errno.EAGAIN) or time.monotonic()>=deadline:
+                        raise
+                    time.sleep(.5)
+        else:
+            import fcntl
+            fcntl.flock(handle,fcntl.LOCK_EX)
+        subprocess.run(['apk2phone',apk,'--timeout','180'],check=True)
 
 def main():
     p=argparse.ArgumentParser()
@@ -70,7 +91,7 @@ def main():
         raise SystemExit('Expected only ARM64 native libraries')
     digest=hashlib.sha256(apk.read_bytes()).hexdigest()
     print(f'Build {run}   {digest}   {apk}',flush=True)
-    if args.phone:subprocess.run(['apk2phone',apk,'--timeout','180'],check=True)
+    if args.phone:send_to_phone(apk)
     if args.proof:
         if row['status']!='completed':wait_for_build(run)
         gh('workflow','run','android-lab.yml','--ref','main','-f','build='+run)

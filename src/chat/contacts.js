@@ -3,7 +3,7 @@
  const drafts=new Map();
  const draftWrites=new Map();
  function forgetContacts(){
-  book=null;drafts.clear();
+  book=null;sending=null;drafts.clear();
   for(const state of draftWrites.values())clearTimeout(state.timer);
   draftWrites.clear()
  }
@@ -24,9 +24,33 @@
   }
   draftWrites.delete(jid)
  }
+ function restoreDraft(t,result){
+  t.draft=drafts.get(t.jid)??result.draft??t.draft??'';
+  if(t.draft)drafts.set(t.jid,t.draft)
+ }
+ // Editing and then typing the same text again is a new draft. A delayed
+ // confirmation can clear only the exact revision submitted in this session.
+ draft.addEventListener('input',()=>{
+  if(sending&&active?.wa&&sending.jid===active.jid)sending.edited=true
+ });
+ function clearSentDraft(t,submission,reply){
+  const {jid,original,edited}=submission;
+  const current=active?.wa&&active.jid===jid?active:null;
+  if(edited||drafts.get(jid)!==original||(current&&draft.value!==original))return;
+  t.draft='';rememberDraft(t,true);
+  const listed=rows.find(row=>row.jid===jid);
+  if(listed)listed.draft=listed.draftPreview='';
+  if(current){
+   if(!by('dictationBar').hidden)endDictation();
+   current.draft=current.draftPreview=draft.value='';
+   if(replyTarget===reply)clearAttachment();
+   hideEmojis();updateDraft()
+  }else if(!active)makeList()
+ }
  function rememberDraft(t,now=false){
   if(!t?.wa||!live)return;
   const jid=t.jid,text=t.draft||'';
+  if(sending&&sending.jid===jid&&text!==sending.original)sending.edited=true;
   const changed=(drafts.get(jid)??'')!==text;
   t.draftPreview=text;
   if(!changed&&!draftWrites.has(jid))return;

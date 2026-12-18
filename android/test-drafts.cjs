@@ -18,8 +18,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1};break;
-     case 'list':v.chats=r.text?[]:[{...alice,at:Date.now()}];break;
-     case 'thread':v.messages=[];v.draft='restored text';break;
+     case 'list':v.chats=r.text?[]:[{...alice,at:Date.now()},{...ben,at:Date.now()-1000}];break;
+     case 'thread':v.messages=[];v.draft=r.jid===alice.jid?'restored text':'other draft';break;
+     case 'send':
+      window.completeSend=ok=>{delete window.completeSend;waReply(id,JSON.stringify(ok?{cached:true,id:'sent-'+id,at:Date.now()}:{error:'cancelled'}))};
+      return;
      case 'saveDraft':setTimeout(()=>waReply(id,JSON.stringify({ok:true})),450);return;
      case 'sendContact':v=window.approve?{cached:true,id:'card',at:Date.now()}:{error:'cancelled'};break;
      case 'addressBook':if(window.cards){
@@ -33,7 +36,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   });
   await p.goto('https://appassets.androidplatform.net/index.html');
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
-  await p.locator('#chatRows .contact').first().tap();
+  await p.locator('#chatRows .contact').filter({hasText:'אלה'}).tap();
   await p.locator('#draft').waitFor();
   assert.equal(await p.locator('#draft').inputValue(),'restored text');
   await p.locator('#draft').fill('edited');
@@ -42,12 +45,38 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#draft').fill('');
   await p.locator('#leaveRoom').tap();
   await p.waitForFunction(()=>requests.some(r=>r.op==='saveDraft'&&r.text===''));
-  await p.locator('#chatRows .contact').first().tap();
+  await p.locator('#chatRows .contact').filter({hasText:'אלה'}).tap();
   await p.locator('#draft').waitFor();
   assert.equal(await p.locator('#draft').inputValue(),'');
   const writes=await p.evaluate(()=>requests.filter(r=>r.op==='saveDraft').map(r=>[r.jid,r.text]));
   assert.deepEqual(writes,[['111@s.whatsapp.net','edited'],['111@s.whatsapp.net','']]);
+  const editor=p.locator('#draft'), original='  hello! 🔆\nשלום  ';
+  const submit=async()=>{
+   await p.locator('#send').tap();
+   await p.waitForFunction(()=>!!window.completeSend);
+   assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='send').at(-1).text),original.trim())
+  };
+  const leave=()=>p.locator('#leaveRoom').tap();
+  const open=async name=>{await p.locator('#chatRows .contact').filter({hasText:name}).tap();await editor.waitFor()};
+  const complete=ok=>p.evaluate(ok=>window.completeSend(ok),ok);
+  await editor.fill(original);await submit();await complete(false);
+  assert.equal(await editor.inputValue(),original);
+  await leave();await open('אלה');assert.equal(await editor.inputValue(),original);
+  // The same string typed afresh after submission is a new revision.
+  await submit();await editor.fill('temporary revision');await editor.fill(original);
+  await complete(true);
+  assert.equal(await editor.inputValue(),original);
+  // A delayed confirmation clears the origin only, even if its write was
+  // still queued and a different conversation is now active.
+  await submit();await leave();await open('בן');await editor.fill('  other changes  ');
+  await complete(true);
+  assert.equal(await editor.inputValue(),'  other changes  ');
+  await p.waitForFunction(()=>requests.filter(r=>r.op==='saveDraft'&&r.jid==='111@s.whatsapp.net').at(-1)?.text==='');
+  await leave();await open('אלה');assert.equal(await editor.inputValue(),'');
+  await leave();await open('בן');assert.equal(await editor.inputValue(),'  other changes  ');
+  const byChat=await p.evaluate(()=>requests.filter(r=>r.op==='saveDraft'&&r.jid==='111@s.whatsapp.net').map(r=>r.text));
+  assert.deepEqual(byChat.slice(-2),[original,'']);
   assert.deepEqual(errors,[]);
-  console.log('Local draft recovery, delayed writes and explicit clearing passed')
+  console.log('Draft recovery, ordered persistence, cancellation, edits and delayed confirmation across chats passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -340,6 +340,12 @@ function addPost(post,target=stream,replacing=false){
  if(!replacing&&date!==previous)target.append(node('div','day',date));
  const row=node('div','post '+(post.mine?'mine':'received'));row.dataset.date=date;
  row.chatPost=post;
+ if(post.wa&&post.kind==='notice'){
+  row.className='post waHistoryNotice';row.dataset.waId=post.id;
+  const label=node('span','',post.text);label.dir='auto';
+  row.append(label,node('time','',displayTime(post.at)));
+  target.append(row);return row
+ }
  const bubble=node('div','bubble');bubble.tabIndex=0;bubble.setAttribute('aria-haspopup','dialog');
  if(post.wa){row.dataset.waId=post.id;window.waChat.media(post,bubble)}
  if(post.wa&&(post.reply||post.replyBlocked))window.waChat.quotes.render(post,bubble);

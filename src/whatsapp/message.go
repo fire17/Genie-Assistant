@@ -24,7 +24,12 @@ type envelope struct {
 // disappearing/view-once boundaries even for older locally stored envelopes.
 func unwrap(m *e2e.Message) envelope {
 	var e envelope
+	task := false
 	for depth := 0; m != nil && depth < 12; depth++ {
+		task = task || m.BotTaskMessage != nil
+		if task && (m.GetMessageContextInfo().GetLimitSharing().GetSharingLimited() || m.GetMessageContextInfo().GetLimitSharingV2().GetSharingLimited()) {
+			return envelope{private: "masked"}
+		}
 		switch {
 		case m.ViewOnceMessage != nil || m.ViewOnceMessageV2 != nil || m.ViewOnceMessageV2Extension != nil ||
 			m.GetImageMessage().GetViewOnce() || m.GetAudioMessage().GetViewOnce() || m.GetVideoMessage().GetViewOnce() ||
@@ -37,6 +42,8 @@ func unwrap(m *e2e.Message) envelope {
 			return envelope{private: "ephemeral"}
 		case m.DeviceSentMessage != nil:
 			m = m.DeviceSentMessage.GetMessage()
+		case m.BotTaskMessage != nil:
+			m = m.BotTaskMessage.GetMessage()
 		case m.BotInvokeMessage != nil:
 			m = m.BotInvokeMessage.GetMessage()
 		case m.BotForwardedMessage != nil:
@@ -158,7 +165,7 @@ func content(m *e2e.Message) (string, string) {
 	case m.ScheduledCallCreationMessage != nil:
 		return first(m.ScheduledCallCreationMessage.GetTitle(), "Scheduled call"), "text"
 	case m.CallLogMesssage != nil:
-		return "WhatsApp call", "text"
+		return callLogLabel(m.CallLogMesssage), "notice"
 	case m.PollCreationMessage != nil || m.PollCreationMessageV2 != nil || m.PollCreationMessageV3 != nil || m.PollCreationMessageV5 != nil || m.PollCreationMessageV6 != nil:
 		return first(m.PollCreationMessage.GetName(), m.PollCreationMessageV2.GetName(), m.PollCreationMessageV3.GetName(), m.PollCreationMessageV5.GetName(), m.PollCreationMessageV6.GetName(), "Poll"), "text"
 	case m.RequestPhoneNumberMessage != nil:
@@ -192,9 +199,24 @@ func content(m *e2e.Message) (string, string) {
 	case m.MusicMessage != nil:
 		return "Music · Open in WhatsApp", "text"
 	case m.HighlyStructuredMessage != nil:
-		return "Business message · Open in WhatsApp", "text"
+		// Only the rendered text is user-facing. Never concatenate raw template parameters.
+		t := m.HighlyStructuredMessage.GetHydratedHsm()
+		if t.GetContextInfo().GetExpiration() > 0 || t.GetContextInfo().GetAfterReadDuration() > 0 {
+			return privateLabel("ephemeral"), "ephemeral"
+		}
+		return first(t.GetHydratedTemplate().GetHydratedContentText(), t.GetHydratedFourRowTemplate().GetHydratedContentText(), t.GetInteractiveMessageTemplate().GetBody().GetText(), "Business message · Open in WhatsApp"), "text"
 	case m.RichResponseMessage != nil:
 		return "Assistant message · Open in WhatsApp", "text"
+	case m.EncCommentMessage != nil:
+		return "Encrypted comment · Open in WhatsApp", "masked"
+	case m.SecretEncryptedMessage != nil:
+		switch m.SecretEncryptedMessage.GetSecretEncType() {
+		case e2e.SecretEncryptedMessage_EVENT_EDIT, e2e.SecretEncryptedMessage_MESSAGE_EDIT, e2e.SecretEncryptedMessage_POLL_EDIT, e2e.SecretEncryptedMessage_POLL_ADD_OPTION:
+			return "", ""
+		}
+		return privateLabel("masked"), "masked"
+	case m.NewsletterAdminProfileMessage != nil || m.NewsletterAdminProfileMessageV2 != nil || m.NewsletterAdminProfileStatusMessage != nil:
+		return "", ""
 	case m.EventCoverImage != nil || m.PollCreationOptionImageMessage != nil || m.PollAddOptionMessage != nil ||
 		m.Chat != nil || m.StatusLinkPreviewMetadata != nil || m.StatusStickerInteractionMessage != nil || m.BotPlatformRegistrationSuccessMessage != nil ||
 		m.ProtocolMessage != nil || m.ReactionMessage != nil || m.EncReactionMessage != nil ||
@@ -305,7 +327,8 @@ func (s *session) recoveryRequest(ctx context.Context, r request) (*e2e.Message,
 	err = s.db.QueryRowContext(ctx, `SELECT m.mine,coalesce(p.peer,'') FROM messages m
  JOIN conversations c USING(jid)
  LEFT JOIN message_peers p USING(jid,id) LEFT JOIN post_flags f USING(jid,id)
- WHERE m.jid=? AND m.id=? AND coalesce(f.hidden,0)=0 AND (m.kind='unavailable' OR (m.kind='file' AND m.media IS NULL))`, r.JID, r.ID).Scan(&mine, &peer)
+ WHERE m.jid=? AND m.id=? AND coalesce(f.hidden,0)=0 AND ((m.kind='unavailable' AND m.body=?) OR (m.kind='file' AND m.media IS NULL))
+ AND NOT EXISTS(SELECT 1 FROM changes c WHERE c.jid=m.jid AND c.id=m.id)`, r.JID, r.ID, unavailable).Scan(&mine, &peer)
 	if err != nil {
 		return nil, invalid
 	}

@@ -25,7 +25,7 @@ func (s *session) selected(ctx context.Context, j types.JID, id string) (selecti
 	err := s.db.QueryRowContext(ctx, `SELECT m.mine,m.body,m.kind,m.ts,COALESCE(p.peer,'')
  FROM messages m LEFT JOIN message_peers p USING(jid,id) WHERE m.jid=? AND m.id=?
  AND NOT EXISTS (SELECT 1 FROM post_flags f WHERE f.jid=m.jid AND f.id=m.id AND f.hidden=1)`, j.String(), id).Scan(&x.mine, &x.body, &x.kind, &x.at, &peer)
-	if err != nil || id == "" || x.kind == "deleted" || x.kind == "masked" || x.kind == "once" || x.kind == "ephemeral" || x.kind == "unavailable" {
+	if err != nil || id == "" || x.kind == "deleted" || x.kind == "masked" || x.kind == "once" || x.kind == "ephemeral" || x.kind == "unavailable" || x.kind == "notice" {
 		return x, invalid
 	}
 	if !x.mine {
