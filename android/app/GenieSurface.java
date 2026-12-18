@@ -110,6 +110,25 @@ final class GenieSurface extends ContextWrapper {
     private static final int CHOOSE_MEDIA=641,NOTE_MIC=642;
     private ValueCallback<Uri[]> chooser;
     private Uri capture;
+    private static final int PHOTO_CAMERA=643;
+    private boolean pendingPhoto;
+
+    // Declaring CAMERA for calls also changes the Android image-capture
+    // contract. Keep the existing external photo chooser working separately.
+    private void launchPhoto(){
+        pendingPhoto=false;
+        if(chooser==null)return;
+        try{
+            if(!foreground||!chatOrigin()||checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+                chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);return;
+            }
+            capture=ChatCapture.create(this);
+            Intent intent=new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT,capture)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            intent.setClipData(ClipData.newRawUri("photo",capture));
+            ((Activity)getBaseContext()).startActivityForResult(intent,CHOOSE_MEDIA);
+        }catch(IOException|RuntimeException e){chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);}
+    }
     private PermissionRequest noteMic;
     private boolean chatOrigin(){
         return whatsapp!=null&&!destroyed&&loaded&&asset.equals(web.getUrl());
@@ -207,13 +226,13 @@ final class GenieSurface extends ContextWrapper {
                 if(params.getAcceptTypes().length>0)intent.putExtra(Intent.EXTRA_MIME_TYPES,params.getAcceptTypes());
                 try{
                     if(params.isCaptureEnabled()){
-                        capture=ChatCapture.create(GenieSurface.this);
-                        intent=new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT,capture)
-                           .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                        intent.setClipData(ClipData.newRawUri("photo",capture));
+                        if(checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)
+                            ((Activity)getBaseContext()).requestPermissions(new String[]{android.Manifest.permission.CAMERA},PHOTO_CAMERA);
+                        else launchPhoto();
+                        return true;
                     }
                     ((Activity)getBaseContext()).startActivityForResult(intent,CHOOSE_MEDIA);
-                }catch(IOException|RuntimeException e){chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);}
+                }catch(RuntimeException e){chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);}
                 return true;
             }
             @Override public void onPermissionRequest(PermissionRequest request){
@@ -296,6 +315,7 @@ final class GenieSurface extends ContextWrapper {
         DebugStory.resume(storyHost,storyScreen);
         if(getBaseContext() instanceof GenieChat)chatVisible=this;
         foreground=true;if(whatsapp!=null)whatsapp.resume();web.onResume();
+        if(pendingPhoto)launchPhoto();
         if(loaded)ready();
     }
     void pause(){
@@ -355,6 +375,11 @@ final class GenieSurface extends ContextWrapper {
         recognizer.startListening(i);
     }
     void permission(int code,int[] grants){
+        if(code==PHOTO_CAMERA){
+            if(grants.length==0||grants[0]!=PackageManager.PERMISSION_GRANTED)chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);
+            else if(foreground)launchPhoto();else pendingPhoto=true;
+            return;
+        }
         if(code==NOTE_MIC){
             requesting=false;
             if(noteMic==null)return;

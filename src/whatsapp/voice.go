@@ -53,6 +53,7 @@ func (a *audio) receive(samples []float32) {
 }
 
 type voice struct {
+	video            *videoSession
 	groupCall        bool
 	invited          []string
 	lock             sync.Mutex
@@ -73,7 +74,7 @@ func (v *voice) status() any {
 	if v.mode == "" {
 		return nil
 	}
-	return object{"group": v.groupCall, "invited": v.invited, "jid": v.peer, "id": v.offerID, "name": v.name, "phase": v.mode, "muted": v.muted, "since": v.since}
+	return object{"videoAvailable": v.video != nil, "videoRequest": v.video != nil && v.video.request != "", "group": v.groupCall, "invited": v.invited, "jid": v.peer, "id": v.offerID, "name": v.name, "phase": v.mode, "muted": v.muted, "since": v.since}
 }
 func (v *voice) mute(flag bool) { v.lock.Lock(); v.muteLocked(flag); v.lock.Unlock() }
 func (v *voice) muteLocked(flag bool) {
@@ -100,6 +101,10 @@ func (v *voice) reset() {
 	}
 	if v.cancelCall != nil {
 		v.cancelCall()
+	}
+	if v.video != nil {
+		v.video.clear()
+		v.video = nil
 	}
 	v.call = nil
 	v.offerID = ""

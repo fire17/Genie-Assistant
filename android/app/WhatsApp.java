@@ -47,6 +47,9 @@ final class WhatsApp {
     private static final String[] PACKAGES={"com.whatsapp","com.whatsapp.w4b"};
     private JSONObject call;
     private Sound sound;
+    private String permissionHold;
+    private long soundGeneration;
+    private final ChatVideo video;
     private String connected="";
     private boolean resumeCall;
     private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
@@ -57,6 +60,7 @@ final class WhatsApp {
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::noteBytes,this::reply,()->visible&&!destroyed);
         path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
+        video=new ChatVideo(host,tasks,(channel,input)->exchange(path,channel,input));
         web.addJavascriptInterface(this,"GenieWhatsApp");
     }
     private void reply(int id,String result){
@@ -499,7 +503,14 @@ final class WhatsApp {
         if(r!=null&&visible&&!destroyed&&granted(Manifest.permission.RECORD_AUDIO))run(pending,r);
         else reply(pending,"{\"error\":\"microphone\"}");
     }
+    @JavascriptInterface public boolean canUpgradeVideo(){return video.supported();}
+    @JavascriptInterface public void videoUpgrade(String id){
+        host.runOnUiThread(()->{
+            if(visible&&!destroyed&&!prompting&&connected.equals(id))video.request(id);
+        });
+    }
     boolean permission(int code){
+        if(video.permission(code))return true;
         if(code==ChatNotifications.PERMISSION){
             prompting=false;
             ChatNotifications.setEnabled(host,ChatNotifications.allowed(host));
@@ -763,11 +774,13 @@ final class WhatsApp {
                             connected=info.optString("id");
                             if(sound!=null&&!connected.equals(sound.token))stopSound();
                             if(ChatCallService.owns(connected))stopSound();
+                            else if(!visible&&connected.equals(permissionHold))stopSound();
                             else if(!visible||connected.isEmpty())hangup();
                             else if(sound==null&&!ChatCallService.acquire(host,info)){
                                 String idToken=connected;
+                                long generation=++soundGeneration;
                                 sound=new Sound(host.getApplicationContext(),idToken,()->{
-                                    if(sound!=null&&idToken.equals(sound.token))hangup();
+                                    if(soundGeneration==generation&&sound!=null&&idToken.equals(sound.token))hangup();
                                 });
                                 sound.start();
                             }
@@ -781,7 +794,7 @@ final class WhatsApp {
     private void stopSound(){if(sound!=null){sound.running=false;sound=null;}}
     private void hangup(){dialing=false;stopSound();if(ChatCallService.owns(connected))return;tasks.execute(()->invoke("{\"op\":\"hangup\"}"));}
     void resume(){
-        visible=true;ChatNotifications.visible(true);
+        permissionHold=null;visible=true;video.resume();ChatNotifications.visible(true);
         if(clipOwner!=null&&SystemClock.elapsedRealtime()>=clipUntil)web.postDelayed(this::clearExpiredClip,250);
         if(heldApproval!=null){reply(heldId,heldApproval);heldApproval=null;}
         if(resumeNumber){resumeNumber=false;number(pending);}
@@ -790,8 +803,30 @@ final class WhatsApp {
     private void clearExpiredClip(){
         if(!destroyed&&clipOwner!=null&&SystemClock.elapsedRealtime()>=clipUntil)clearLinkClip();
     }
-    void pause(){visible=false;ChatNotifications.visible(false);if(dialing||sound!=null)hangup();}
-    void destroy(){files.discard();destroyed=true;handoff++;heldApproval=null;call=null;if(dialing||sound!=null)hangup();web.removeJavascriptInterface("GenieWhatsApp");}
+    // The OS camera sheet pauses the Activity. Without a notification
+    // service stop capture immediately, but keep the audio session available
+    // briefly for the foreground state poll. Never leave a background mic.
+    private void endPermissionHold(){
+        String token=permissionHold;
+        permissionHold=null;
+        if(token==null||ChatCallService.owns(token))return;
+        dialing=false;
+        tasks.execute(()->{
+            try{
+                byte[] packet=new JSONObject().put("op","hangup").put("id",token).toString().getBytes(StandardCharsets.UTF_8);
+                callControl(host,packet);
+            }catch(Exception|LinkageError ignored){}
+        });
+    }
+    void pause(){
+        visible=false;video.pause();ChatNotifications.visible(false);
+        if(sound!=null&&video.awaitingPermission(connected)){
+            String token=permissionHold=connected;
+            stopSound();
+            web.postDelayed(()->{if(!visible&&permissionHold==token)endPermissionHold();},30000);
+        }else if(dialing||sound!=null)hangup();
+    }
+    void destroy(){endPermissionHold();video.pause();files.discard();destroyed=true;handoff++;heldApproval=null;call=null;if(dialing||sound!=null)hangup();web.removeJavascriptInterface("GenieWhatsApp");}
 
     static byte[] callControl(android.content.Context c,byte[] packet){
         String path=new File(c.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();

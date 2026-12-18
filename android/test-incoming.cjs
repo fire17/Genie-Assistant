@@ -13,14 +13,15 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    window.requests=[];
    window.current={jid:'peer@example',name:'אורי',id:'offer-a',phase:'incoming'};
-   window.GenieWhatsApp={request(id,raw){
+   window.reviews=[];
+   window.GenieWhatsApp={canUpgradeVideo:()=>true,videoUpgrade:id=>reviews.push(id),request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1,call:current};break;
      case 'list':v.chats=[];break;
      case 'answer':
       if(!window.accept){v.error='cancelled';break}
-      v.call=window.current={...current,phase:'active',since:Date.now()};break;
+      v.call=window.current={...current,phase:'active',videoAvailable:true,since:Date.now()};break;
      case 'hangup':case 'reject':window.current=null;break;
      case 'mute':current.muted=r.flag;v.call=current;break
     }
@@ -41,7 +42,22 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal((await ops('answer'))[0].phase,undefined);
   assert(await p.locator('.waAnswer').isVisible());
   await p.evaluate(()=>window.accept=true);
-  await click('Answer');await click('Mute');await click('Unmute');await click('End call');
+  assert.equal(await p.locator('.waCameraUpgrade').count(),0);
+  await click('Answer');
+  await p.locator('.waCameraUpgrade').waitFor();
+  assert.deepEqual(await p.evaluate(()=>reviews),[]);
+  await click('Request video');
+  assert.deepEqual(await p.evaluate(()=>reviews),['offer-a']);
+  await p.evaluate(()=>current.videoRequest=true);
+  await click('Mute');
+  await p.getByRole('button',{name:'Review video request'}).waitFor();
+  assert.deepEqual(await p.evaluate(()=>reviews),['offer-a']);
+  await click('Review video request');
+  assert.deepEqual(await p.evaluate(()=>reviews),['offer-a','offer-a']);
+  await p.evaluate(()=>current.group=true);
+  await click('Unmute');
+  await p.locator('.waCameraUpgrade').waitFor({state:'detached'});
+  await click('End call');
   await p.locator('#waGate').waitFor({state:'hidden'});
   await p.evaluate(()=>window.current={jid:'two@example',name:'נועה',id:'offer-b',phase:'incoming'});
   await click('Decline');

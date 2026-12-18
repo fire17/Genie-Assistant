@@ -38,6 +38,7 @@ func (v *voice) attach(c mediaCall, a *audio) {
 		}
 	}
 	c.OnEnd(func(string) { v.onEnded(c) })
+	v.attachVideo(c)
 	c.OnReady(ready)
 	c.Play(a)
 	c.Receive(mc.SinkFunc(a.receive))

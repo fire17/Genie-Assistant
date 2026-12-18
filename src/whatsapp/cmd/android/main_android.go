@@ -24,6 +24,10 @@ func GenieWA(path *C.char, channel C.int, data unsafe.Pointer, size C.int, out *
 		result = engine.Request(input)
 	case 1:
 		result = engine.PCM(input)
+	case 11:
+		result = engine.VideoControl(input)
+	case 12:
+		result = engine.VideoFrame(input)
 	case 9:
 		result = engine.CallControl(input)
 	case 10:

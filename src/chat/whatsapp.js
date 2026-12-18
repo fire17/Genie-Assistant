@@ -440,6 +440,19 @@ window.waChat=(()=>{
    page.append(controls)
   }
   lastCall=info;
+  let upgrade=page.querySelector('.waCameraUpgrade');
+  if(info.phase==='active'&&info.videoAvailable&&!info.group&&info.id&&typeof host?.videoUpgrade==='function'&&host.canUpgradeVideo?.()){
+   if(!upgrade){
+    upgrade=button('',()=>{
+     if(lastCall?.phase==='active'&&!lastCall.group&&lastCall.id===info.id)host.videoUpgrade(info.id)
+    },'waCameraUpgrade');
+    upgrade.setAttribute('aria-live','polite');
+    page.querySelector('.waLiveControls').before(upgrade)
+   }
+   const label=info.videoRequest?'Review video request':'Request video';
+   if(upgrade.textContent!==label)upgrade.replaceChildren(iconEl('snap'),label);
+   upgrade.classList.toggle('requested',!!info.videoRequest)
+  }else upgrade?.remove();
   const muted=page.querySelector('.waMute');
   if(muted.getAttribute('aria-pressed')!==String(!!info.muted)){
    muted.replaceChildren(iconEl('mic'),info.muted?'Unmute':'Mute');muted.setAttribute('aria-pressed',!!info.muted)

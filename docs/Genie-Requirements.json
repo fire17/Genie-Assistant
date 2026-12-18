@@ -824,10 +824,10 @@
             {
               "id": "R232",
               "request": "Offer one-to-one video calling.",
-              "progress": 23,
-              "quality": "issue",
+              "progress": 52,
+              "quality": "test",
               "priority": 1,
-              "note": "Explicit Android handoff to installed WhatsApp can target supported phone-number chats. Other cases require choosing the conversation there. In-app camera calls and negotiation are outstanding."
+              "note": "Android supports an experimental foreground camera upgrade during a linked audio call. Separate one-use approval, peer acceptance, permission and AVC frame handling have offline tests. Real relay and device compatibility are unverified. Direct incoming video, group video and desktop camera support remain open."
             },
             {
               "id": "R233",
