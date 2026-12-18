@@ -56,6 +56,8 @@ async function check(browser,dir,width,height){
   assert.deepEqual(await row(),custom);
   await act('editQuick').click();await page.keyboard.press('Escape');
   await act('editQuick').waitFor();assert.deepEqual(await row(),custom);
+  await act('editQuick').click();await q('#happy').tap();
+  await act('editQuick').waitFor();assert(await q('#emojis').isHidden());
   await act('editQuick').click();await act('stopQuick').click();
   assert(await q('#emojis').isHidden());assert.deepEqual(await row(),custom);
   await act('editQuick').click();

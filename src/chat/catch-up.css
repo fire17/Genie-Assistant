@@ -1,0 +1,5 @@
+#glass .waCatchUp{position:absolute;inset-inline-end:14px;bottom:calc(100% + 11px);display:grid;place-items:center;background:linear-gradient(135deg,#9ff9f4,#cbcfff 75%,#ffddcb);color:#122343;box-shadow:0 4px 20px #01061862;border-radius:50%;width:43px;height:43px;font-size:23px;line-height:1;z-index:3}
+#glass .waPending{position:absolute;top:-8px;inset-inline-start:-4px;border-radius:16px;min-width:23px;line-height:20px;padding-inline:5px;background:#182446;color:#cefff9;border:1px solid #a0fff2aa;font-size:13px;font-weight:700}
+#glass .waCatchUp[hidden],#glass .waPending[hidden],#glass[data-picking] .waCatchUp,#room[data-recording] .waCatchUp,#composeArea:has(#waQuoteBack:not([hidden]),.selUndo:not([hidden])) .waCatchUp{display:none}
+#glass #history .day.waUnread{margin-block:14px;background:#162343d6;border:1px solid #8cfbeb4f;color:#b1fff2;font-weight:600}
+@media(prefers-reduced-motion:no-preference){.waCatchUp{animation:selIn .15s ease-out}}

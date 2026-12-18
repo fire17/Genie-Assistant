@@ -2908,6 +2908,11 @@ audio.waMedia[hidden]{display:none!important}
 .waViewKey:active{background:#b9fff135}
 .waViewKey:disabled{opacity:.32}
 .waViewCount{direction:ltr;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#glass .waCatchUp{position:absolute;inset-inline-end:14px;bottom:calc(100% + 11px);display:grid;place-items:center;background:linear-gradient(135deg,#9ff9f4,#cbcfff 75%,#ffddcb);color:#122343;box-shadow:0 4px 20px #01061862;border-radius:50%;width:43px;height:43px;font-size:23px;line-height:1;z-index:3}
+#glass .waPending{position:absolute;top:-8px;inset-inline-start:-4px;border-radius:16px;min-width:23px;line-height:20px;padding-inline:5px;background:#182446;color:#cefff9;border:1px solid #a0fff2aa;font-size:13px;font-weight:700}
+#glass .waCatchUp[hidden],#glass .waPending[hidden],#glass[data-picking] .waCatchUp,#room[data-recording] .waCatchUp,#composeArea:has(#waQuoteBack:not([hidden]),.selUndo:not([hidden])) .waCatchUp{display:none}
+#glass #history .day.waUnread{margin-block:14px;background:#162343d6;border:1px solid #8cfbeb4f;color:#b1fff2;font-weight:600}
+@media(prefers-reduced-motion:no-preference){.waCatchUp{animation:selIn .15s ease-out}}
 .waFormatted{overflow-wrap:anywhere;word-break:normal}
 .waFormatted strong{font-weight:750}
 .waFormatted code{font: .91em/1.4 ui-monospace,monospace;padding:1px 4px;background:#06122f22;border-radius:5px;white-space:pre-wrap}
@@ -15376,9 +15381,9 @@ async function selectGroupCall(t){
   if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
   const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
-  if(kind==='open'){restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true)}
+  if(kind==='open'){const unread=t.unread;restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true);catchUp.open(t,unread)}
   else{
-   const existing=new Set(t.posts.map(p=>p.id));
+   const existing=new Set(t.posts.map(p=>p.id)),lastAt=t.posts.at(-1)?.at||0;
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
    if(kind==='older'){
     t.posts=[...batch.filter(p=>!existing.has(p.id)),...t.posts];t.more=result.more;
@@ -15416,6 +15421,7 @@ async function selectGroupCall(t){
      }
     }
    }
+   if(kind==='sync')catchUp.append(t,batch,existing,pinned,lastAt);
    if(kind==='older')older(t);
    if(kind==='older')stream.scrollTop=pos+stream.scrollHeight-old;
    else if(pinned)stream.scrollTop=stream.scrollHeight
@@ -15425,6 +15431,7 @@ async function selectGroupCall(t){
   if(t.more&&!stream.querySelector('.waLoad'))stream.prepend(button('הודעות קודמות',()=>messages(t,'older'),'waLoad'))
  }
  function bind(t){
+  catchUp.reset();
   chatActivity.bind(t);
   quotes.reset();
   window.waPlayback.stop();
@@ -15845,6 +15852,65 @@ async function selectGroupCall(t){
   }
   contacts(results[1],0)
  }
+ // Local navigation only. Neither counting nor scrolling emits a read receipt.
+ const catchUp=(()=>{
+  const unread=new Set(),jump=button('',end,'waCatchUp');
+  const count=node('bdi','waPending');
+  jump.append(count,node('span','waDown','↓'));jump.hidden=true;
+  by('composeArea').append(jump);
+  const incoming=p=>!p.mine&&!['deleted','notice'].includes(p.kind);
+  const label=n=>stage.dir==='ltr'?(n===1?'1 unread message':n+' unread messages'):(n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו');
+  let owner=null,frame=0;
+  function reset(){
+   owner=null;unread.clear();jump.hidden=true;
+   cancelAnimationFrame(frame);frame=0
+  }
+  function update(){
+   frame=0;
+   if(!owner||active!==owner||active.historical){jump.hidden=true;return}
+   const gap=stream.scrollHeight-stream.clientHeight-stream.scrollTop;
+   if(gap<36)unread.clear();
+   const n=unread.size,hidden=gap<36||(!n&&gap<Math.min(stream.clientHeight*.6,210));
+   if(jump.hidden!==hidden)jump.hidden=hidden;
+   if(hidden)return;
+   const text=n?String(n):'';
+   if(count.textContent!==text)count.textContent=text;
+   count.hidden=!n;
+   jump.setAttribute('aria-label',n?label(n):stage.dir==='ltr'?'Jump to latest':'להודעות האחרונות')
+  }
+  function schedule(){if(owner&&!frame)frame=requestAnimationFrame(update)}
+  function end(){
+   if(active===owner&&!active.historical){
+    stream.scrollTo({top:stream.scrollHeight,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+   }
+  }
+  function open(t,n){
+   reset();owner=t;
+   if(n>0){
+    const rows=Array.from(stream.querySelectorAll('.post')).filter(el=>el.chatPost?.wa&&incoming(el.chatPost)).slice(-n);
+    if(rows.length){
+     const text=n>rows.length&&t.more?(stage.dir==='ltr'?'Unread messages':'הודעות שלא נקראו'):label(rows.length);
+     const line=node('div','day waUnread',text);
+     rows[0].before(line);
+     const r=stream.getBoundingClientRect();
+     if(r.height)stream.scrollTop+=(line.getBoundingClientRect().top-r.top)*stream.clientHeight/r.height-22;
+    }
+   }
+   schedule()
+  }
+  function append(t,batch,before,pinned,lastAt){
+   if(owner!==t)return;
+   for(const p of batch){
+    if(!incoming(p)){unread.delete(p.id);continue}
+    if(!pinned&&!before.has(p.id)&&p.at>=lastAt)unread.add(p.id)
+   }
+   schedule()
+  }
+  stream.addEventListener('scroll',schedule,{passive:true});
+  new ResizeObserver(schedule).observe(stream);
+  return {open,append,reset}
+ })();
+
  // Never load a remote map preview, or look up a shared number before a tap.
  function sharedItems(p,bubble){
   const card=node('div','waShared'),en=stage.dir==='ltr';

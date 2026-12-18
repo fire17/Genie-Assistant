@@ -664,9 +664,9 @@ window.waChat=(()=>{
   if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
   const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
-  if(kind==='open'){restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true)}
+  if(kind==='open'){const unread=t.unread;restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true);catchUp.open(t,unread)}
   else{
-   const existing=new Set(t.posts.map(p=>p.id));
+   const existing=new Set(t.posts.map(p=>p.id)),lastAt=t.posts.at(-1)?.at||0;
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
    if(kind==='older'){
     t.posts=[...batch.filter(p=>!existing.has(p.id)),...t.posts];t.more=result.more;
@@ -704,6 +704,7 @@ window.waChat=(()=>{
      }
     }
    }
+   if(kind==='sync')catchUp.append(t,batch,existing,pinned,lastAt);
    if(kind==='older')older(t);
    if(kind==='older')stream.scrollTop=pos+stream.scrollHeight-old;
    else if(pinned)stream.scrollTop=stream.scrollHeight
@@ -713,6 +714,7 @@ window.waChat=(()=>{
   if(t.more&&!stream.querySelector('.waLoad'))stream.prepend(button('הודעות קודמות',()=>messages(t,'older'),'waLoad'))
  }
  function bind(t){
+  catchUp.reset();
   chatActivity.bind(t);
   quotes.reset();
   window.waPlayback.stop();
@@ -1033,6 +1035,7 @@ window.waChat=(()=>{
   }
   contacts(results[1],0)
  }
+ CATCH_UP
  SHARED_ITEMS
  POLL_SURFACE
  STATUS_VIEW

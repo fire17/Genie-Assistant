@@ -1020,6 +1020,14 @@
               "quality": "test",
               "priority": 2,
               "note": "Hold a shortcut or choose the edit button. Replacements can swap positions or reset to defaults. Tests cover draft isolation, removal and narrow mirrored layouts. Physical keyboard and touch verification pending."
+            },
+            {
+              "id": "R257",
+              "request": "Show the unread boundary and jump to new arrivals without losing the current reading position.",
+              "progress": 86,
+              "quality": "test",
+              "priority": 2,
+              "note": "Linked threads place a divider at the oldest loaded unread message. A floating counter tracks incoming messages while scrolling back and returns to the latest. Check device gesture behavior, long unread histories and accessibility."
             }
           ]
         }
