@@ -40,7 +40,8 @@ function socket(key){
   close(){this.closed=true;input.push(null)}
  }
 }
-function phone(records=new Map()){
+function phone(records=new Map(),GenieHost){
+ let now=0;
  const incoming=queue(),timers=new Map(),handlers={};
  const window={addEventListener:(event,fn)=>handlers[event]=fn};
  const document={...window,hidden:false};
@@ -49,6 +50,7 @@ function phone(records=new Map()){
   for(const [fn,delay] of [...timers])if(delay===ms&&timers.delete(fn))fn()
  };
  const advance=ms=>{
+  now+=ms;
   for(const [fn,delay] of [...timers]){
    if(delay>ms)timers.set(fn,delay-ms);
    else if(timers.delete(fn))fn()
@@ -69,7 +71,7 @@ function phone(records=new Map()){
  }};
  const endpoint={nodeId:()=>'e'.repeat(64),accept:()=>incoming.take(),close:()=>incoming.push(null)};
  const create=vm.runInNewContext(source+'\ncreateChatLink',{
-  TextEncoder,TextDecoder,btoa,crypto:webcrypto,
+  TextEncoder,TextDecoder,btoa,crypto:webcrypto,GenieHost,Date:{now:()=>now},
   mockImport:async()=>({default:async()=>{},IrohLink:{bind:async()=>endpoint}}),
   indexedDB:{open(){const r={result:db};queueMicrotask(()=>r.onsuccess());return r}},
   localStorage:{getItem:()=>records.get('contacts')?.length,setItem(){},removeItem(){}},location:{hostname:'appassets.androidplatform.net'},
@@ -352,4 +354,51 @@ test('a full timeline preserves pending messages and can receive the reply that 
  assert.deepEqual(next.frames[2],{kind:'received',id});
  assert.equal(next.frames[3].id,peer.posts[1].id);
  assert.equal(records.get('p:'+agent).outbox.length,249)
+});
+
+test('only the chat task opens the shared Android storage and owns its outbox',async()=>{
+ const app=phone(new Map(),{chatTask:()=>true});
+ const {peer}=await app.pair(agent,'agent');
+ await app.link.send(peer,{kind:'text',text:'pending'});
+ const overlay=phone(app.records,{chatTask:()=>false});
+ overlay.link.resume();overlay.handlers.online();overlay.handlers.pageshow();
+ const stray=overlay.connect(agent);stray.hello('agent');await turn();
+ assert.equal(overlay.link.peers.size,0);assert.deepEqual(stray.frames,[]);
+ await assert.rejects(overlay.link.create('agent'),/chat task/);
+ assert.equal(app.records.get('p:'+agent).outbox.length,1)
+});
+
+test('a hung dial times out, online skips backoff, and the late stream cannot replace the new one',async()=>{
+ const {link,pair,endpoint,fire,handlers}=phone(),{peer,io}=await pair(agent,'agent');
+ const late=socket(agent),fresh=socket(agent);
+ let finish,dials=0;
+ endpoint.connect=async()=>{
+  if(++dials===1)return new Promise(resolve=>finish=resolve);
+  fresh.hello('agent');return fresh
+ };
+ io.close();await turn();
+ link.resume();fire(0);await turn();
+ handlers.online();fire(0);assert.equal(dials,1);
+ fire(15000);await turn();
+ handlers.online();fire(0);await turn();
+ assert.equal(dials,2);assert.ok(link.online(peer));
+ finish(late);await turn();
+ assert.ok(late.closed);assert.deepEqual(late.frames,[]);assert.ok(!fresh.closed)
+});
+
+test('native resume probes stale sessions and replays only on an unresponsive connection',async()=>{
+ const {link,pair,advance,hidden,connect}=phone(new Map(),{chatTask:()=>true});
+ const {peer,io}=await pair(agent,'agent');
+ link.resume();await turn();assert.equal(io.frames.length,1);
+ hidden(true);advance(31000);link.resume();hidden(false);await turn();
+ assert.deepEqual(io.frames.slice(1),[{kind:'ping'}]);
+ io.receive({kind:'pong'});await turn();advance(5000);await turn();
+ assert.ok(link.online(peer));
+ advance(26000);link.resume();await turn();
+ assert.equal(io.frames.length,3);
+ await link.send(peer,{kind:'text',text:'pending'});
+ advance(5000);await turn();
+ assert.ok(io.closed);assert.equal(link.online(peer),false);
+ const fresh=connect(agent);fresh.hello('agent');await turn();
+ assert.deepEqual(fresh.frames[1],io.frames.at(-1))
 });

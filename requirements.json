@@ -1240,10 +1240,10 @@
             {
               "id": "R285",
               "request": "Keep a paired chat connected until either side disconnects. Reconnect across temporary outages and restarts without duplicating a message.",
-              "progress": 90,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Phone persists pending texts and reactions across reload. Desktop retains identity, messages and receipt upgrades. Mac login recovery is controllable per channel. Unlink blocks further authentication. Android process suspension and offline revocation on the remote side require further device testing."
+              "note": "Phone persists texts and reactions across reload. Mac login recovery enabled for an existing pairing. Dedicated chat ownership, network and foreground retry, receipt replay and stale stream tests pass. Background suspension and offline device revocation still need device checks."
             },
             {
               "id": "R286",
@@ -1260,6 +1260,14 @@
               "quality": "verified",
               "priority": 1,
               "note": "Embedded marks for five recognized harnesses work offline. Unknown agents use a generic portrait. Tested both directions and custom picture precedence in Chrome."
+            },
+            {
+              "id": "R288",
+              "request": "Only the Android chat task owns the agent connection. Recover immediately on return or network changes without competing with the overlay or setup windows.",
+              "progress": 96,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Reproduced a secondary surface consuming a pending message before release. Blocked alternate owners. Synthetic tests cover late stream closure, healthy probes, stalled attempts and immediate retry. Physical resume remains to verify."
             }
           ]
         }

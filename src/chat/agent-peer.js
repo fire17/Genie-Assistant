@@ -329,7 +329,7 @@ window.agentPeer=(()=>{
  for(const id of ['telegram','gmail'])window.genieProviders[id]??={
   open:()=>connect(id),paired:()=>!!link.proof(id),request:(op,data)=>link.feed(id,op,data)
  };
- return {contacts,connect,open,back,async hasSaved(){
+ return {contacts,connect,open,back,resume:link.resume,async hasSaved(){
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
  }}
 })();

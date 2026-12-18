@@ -48,6 +48,12 @@ const markup=require('../src/chat/build.cjs')();
   const sent=()=>p.evaluate(()=>sent);
   await rows.filter({hasText:'SMS preview'}).waitFor();await rows.filter({hasText:'Inbox'}).waitFor();
   assert.equal(await rows.count(),6);
+  // Sending a reply may already have replaced the SMS snippet when we
+  // come back. Reopen the same merged identity regardless of its preview.
+  const alexID=await rows.filter({hasText:'SMS preview'}).getAttribute('data-contact');
+  assert.ok(alexID);
+  const alex=p.locator('#chatRows .contact[data-contact='+JSON.stringify(alexID)+']');
+  const reopenAlex=async()=>{await alex.tap();await route.waitFor()};
   await open('SMS preview');
   await p.locator('[data-feed=sms]').first().waitFor();
   const texts=()=>p.locator('#history .post .caption').allTextContents();
@@ -65,7 +71,7 @@ const markup=require('../src/chat/build.cjs')();
   assert(!await p.evaluate(()=>JSON.stringify(reads).includes('sms draft')));
   await choice('whatsapp').tap();await draft.fill('WA draft');await send.tap();
   assert.equal((await sent())[1].jid,'15550100001@s.whatsapp.net');
-  await leave();await open('SMS preview');
+  await leave();await reopenAlex();
   assert.match(await route.textContent(),/WhatsApp/);
   await p.evaluate(()=>{smsAt=Date.now()+100;smsChanged(true,false)});
   await p.waitForFunction(()=>document.querySelector('.feedRoute').textContent.includes('SMS'));
@@ -78,10 +84,10 @@ const markup=require('../src/chat/build.cjs')();
   // choice and an explicit link confirmation before it joins any timeline.
   await route.tap();await p.locator('.feedItem:not([data-provider])').first().tap();
   await choice('whatsapp').filter({hasText:'15550100001'}).tap();
-  await p.locator('.feedItem').tap();await open('SMS preview');
+  await p.locator('.feedItem').tap();await reopenAlex();
   await p.getByText('Example mail',{exact:true}).waitFor();
   await route.tap();await p.locator('.feedItem:not([data-provider])').first().tap();
-  await p.locator('.feedItem').tap();await open('SMS preview');
+  await p.locator('.feedItem').tap();await reopenAlex();
   await p.locator('[data-feed=sms]').first().waitFor();
   assert.equal(await p.locator('[data-feed=gmail]').count(),0);
   await p.evaluate(()=>smsChanged(false,false));

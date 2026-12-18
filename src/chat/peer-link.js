@@ -1,6 +1,9 @@
 // Chat transport has no access to Genie Link credentials, device controls or
 // any inbox. Only the pairing window can authorize a new endpoint and scope.
 function createChatLink(events){
+ // Android renders setup and assistant windows at the same origin. Only
+ // the dedicated chat task may use the shared identity and write its outbox.
+ const host=globalThis.GenieHost,ownsChat=!host||host.chatTask?.()===true;
  const ALPN='genie/chat/1',MAX=2*1024*1024,peers=new Map(),sessions=new Map(),requests=new Map();
  const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
  const hex=b=>Array.from(b,n=>n.toString(16).padStart(2,'0')).join('');
@@ -21,6 +24,14 @@ function createChatLink(events){
   let timer;
   return Promise.race([promise,new Promise((_,fail)=>timer=setTimeout(()=>fail(Error('timeout')),ms))]).finally(()=>clearTimeout(timer))
  };
+ async function opening(promise,ms){
+  try{return await deadline(promise,ms)}
+  catch(e){
+   // WASM may resolve after a timeout. Do not leave an orphan stream or
+   // a second endpoint advertising the same node identity.
+   promise.then(late=>late.close()).catch(()=>{});throw e
+  }
+ }
  async function read(io){
   const b=await io.readExact(4);
   const n=new DataView(b.buffer,b.byteOffset,4).getUint32(0);
@@ -74,6 +85,7 @@ function createChatLink(events){
   if(!peers.size)shutdown()
  }
  async function create(scope){
+  if(!ownsChat)throw Error('chat task');
   const ticket=++generation;
   await load();
   if(ticket!==generation)throw Error('cancelled');
@@ -93,7 +105,7 @@ function createChatLink(events){
  }
  function release(peer,conn){
   if(sessions.get(peer.key)!==conn)return;
-  sessions.delete(peer.key);clearTimeout(conn.resend);
+  sessions.delete(peer.key);clearTimeout(conn.resend);clearTimeout(conn.probe);
   let dirty=false;
   for(const [mid,timer] of conn.pending){
    clearTimeout(timer);
@@ -107,8 +119,7 @@ function createChatLink(events){
  }
  function shutdown(){
   serial++;clearTimeout(retry);binding=null;
-  for(const timer of attempts.values())clearTimeout(timer);
-  attempts.clear();
+  for(const p of attempts.keys())cancelDial(p);
   if(endpoint){endpoint.close();endpoint=null}
   for(const [key,conn] of sessions){conn.io.close();release(peers.get(key),conn)}
  }
@@ -140,7 +151,7 @@ function createChatLink(events){
    const platform=location.hostname==='appassets.androidplatform.net';
    const mod=await import(platform?'./irohman_web.js':'./device/irohman_web.js');
    await mod.default();
-   const ep=await deadline(mod.IrohLink.bind(key,JSON.stringify({alpns:[ALPN],publish:true})),30000);
+   const ep=await opening(mod.IrohLink.bind(key,JSON.stringify({alpns:[ALPN],publish:true})),30000);
    if(serial!==epoch){ep.close();throw Error('closed')}
    endpoint=ep;
    // On reload the old QUIC path can take a while to time out. A known
@@ -152,29 +163,34 @@ function createChatLink(events){
   })().finally(()=>{if(epoch===serial)binding=null})
  }
  const attempts=new Map();
+ function cancelDial(p){
+  clearTimeout(attempts.get(p)?.timer);attempts.delete(p)
+ }
  function reconnect(p,delay=0){
   const ep=endpoint;
   if(!ep?.connect||peers.get(p.key)!==p||sessions.has(p.key)||attempts.has(p))return;
-  const timer=setTimeout(async()=>{
+  const attempt={};
+  attempts.set(p,attempt);
+  attempt.timer=setTimeout(async()=>{
+   delete attempt.timer;
    let io;
    try{
     if(endpoint!==ep||peers.get(p.key)!==p||sessions.has(p.key))return;
-    io=await ep.connect(p.key,'genie/chat/resume/1');
+    io=await opening(ep.connect(p.key,'genie/chat/resume/1'),15000);
     if(io.remoteId()!==p.key||endpoint!==ep||peers.get(p.key)!==p||sessions.has(p.key))return;
     await deadline(packet(io,{kind:'resume',v:1}),5000);
     await serve(io,ep)
    }catch{}finally{
     io?.close();
-    if(attempts.get(p)===timer){
+    if(attempts.get(p)===attempt){
      attempts.delete(p);
      reconnect(p,Math.min(30000,delay*2||2000))
     }
    }
-  },delay);
-  attempts.set(p,timer)
+  },delay)
  }
  function wake(){
-  if(!suspended&&glass.isConnected)load().then(()=>{
+  if(ownsChat&&!suspended&&glass.isConnected)load().then(()=>{
    if(!suspended&&(peers.size||invite))return bind()
   }).catch(()=>{if(peers.size&&!suspended){clearTimeout(retry);retry=setTimeout(wake,15000)}})
  }
@@ -239,17 +255,19 @@ function createChatLink(events){
    })
   }};
   const prev=sessions.get(key);if(prev){prev.io.close();release(peer,prev)}
-  clearTimeout(attempts.get(peer));attempts.delete(peer);
+  cancelDial(peer);
   sessions.set(key,conn);
   try{
    await conn.write({kind:'welcome',v:1,...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{})});
    if(sessions.get(key)!==conn)return;
-   conn.ready=true;await edit(peer,()=>flush(peer));
+   conn.last=Date.now();conn.ready=true;await edit(peer,()=>flush(peer));
    if(conn.watch&&foreground())await conn.write({kind:'foreground',enabled:true});
    events.changed(peer,first?'paired':'online');
    while(sessions.get(key)===conn){
     const m=await deadline(read(io),60000);
     if(sessions.get(key)!==conn)break;
+    conn.last=Date.now();clearTimeout(conn.probe);conn.probe=null;
+    if(m.kind==='pong')continue;
     if(m.kind==='ping'){await conn.write({kind:'pong'});continue}
     if(m.kind==='presence'&&presence){
      conn.listening=m.listening===true;events.changed(peer,'presence');continue
@@ -407,7 +425,7 @@ function createChatLink(events){
  }
  async function unlink(p){
   if(peers.get(p.key)!==p)return;
-  clearTimeout(attempts.get(p));attempts.delete(p);
+  cancelDial(p);
   const conn=sessions.get(p.key);
   peers.delete(p.key);
   if(conn)release(p,conn);
@@ -418,7 +436,27 @@ function createChatLink(events){
   events.changed(p,'removed')
  }
  const foreground=()=>!document.hidden&&stage.classList.contains('in-chat');
- const resume=()=>{try{if(peers.size||invite||globalThis.geniePeerStorage||localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}};
+ function resume(){
+  if(!ownsChat||suspended)return;
+  if(!endpoint){
+   try{if(host||peers.size||invite||globalThis.geniePeerStorage||localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}
+   return
+  }
+  for(const p of peers.values()){
+   const c=sessions.get(p.key);
+   if(!c){
+    // Skip backoff when the network returns, but never race a live dial.
+    if(attempts.get(p)?.timer!=null)cancelDial(p);
+    reconnect(p)
+   }else if(c.ready&&!c.probe&&Date.now()-c.last>=30000){
+    const lost=()=>{
+     if(sessions.get(p.key)===c){c.io.close();release(p,c)}
+    };
+    c.probe=setTimeout(lost,5000);
+    c.write({kind:'ping'}).catch(lost)
+   }
+  }
+ }
  if(typeof window!=='undefined'){
   window.addEventListener('pagehide',()=>{suspended=true;shutdown()});
   window.addEventListener('pageshow',()=>{suspended=false;resume()});
@@ -440,5 +478,5 @@ function createChatLink(events){
  new MutationObserver(visibility).observe(stage,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',visibility);
  resume();
- return {create,cancel,peers,proof,feed,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;edit(p,()=>save(p)).catch(()=>{})}}
+ return {create,cancel,resume(){suspended=false;resume()},peers,proof,feed,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;edit(p,()=>save(p)).catch(()=>{})}}
 }
