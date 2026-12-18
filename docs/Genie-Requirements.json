@@ -1011,7 +1011,7 @@
               "progress": 91,
               "quality": "test",
               "priority": 0,
-              "note": "Loaded IDs are checked in batches on privacy changes. Fixtures verify invalidating a selected item and a quoted item, gallery dismissal, draft continuity and scroll anchoring. Live network timing remains unverified."
+              "note": "Loaded IDs are checked in batches. Fixtures cover selection, quotes, gallery dismissal and draft continuity. Hosted runs showed intermittent scroll drift. The test now settles initial layout before positioning and measures both selection and removal with the original two-pixel tolerance. Verify under live sync."
             },
             {
               "id": "R256",

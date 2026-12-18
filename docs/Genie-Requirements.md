@@ -300,7 +300,7 @@ Rank 1 · P0 · 6/110 done · 86% complete · 12/109 good or verified
 - [ ] **R254 · P2 · #106 · 87% · Needs testing** — Let group admins review and copy an existing WhatsApp invite link on demand.
   - The host asks before fetching. The linked account rechecks admin rights, group name and version. No automatic sharing or link rotation. The view clears on background, close or copy. Verify live permissions and clipboard.
 - [ ] **R255 · P0 · #14 · 91% · Needs testing** — Remove deleted and restricted messages from open history, search jumps, quotes and galleries after sync.
-  - Loaded IDs are checked in batches on privacy changes. Fixtures verify invalidating a selected item and a quoted item, gallery dismissal, draft continuity and scroll anchoring. Live network timing remains unverified.
+  - Loaded IDs are checked in batches. Fixtures cover selection, quotes, gallery dismissal and draft continuity. Hosted runs showed intermittent scroll drift. The test now settles initial layout before positioning and measures both selection and removal with the original two-pixel tolerance. Verify under live sync.
 - [ ] **R256 · P2 · #107 · 91% · Needs testing** — Personalize six reaction shortcuts without leaving message selection.
   - Hold a shortcut or choose the edit button. Replacements can swap positions or reset to defaults. Tests cover draft isolation, removal and narrow mirrored layouts. Physical keyboard and touch verification pending.
 - [ ] **R257 · P2 · #108 · 86% · Needs testing** — Show the unread boundary and jump to new arrivals without losing the current reading position.

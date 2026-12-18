@@ -62,7 +62,15 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='thread'&&r.before).length),1);
   assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='earlier').length),0);
   await p.locator('#draft').fill(text);
-  await row(35).evaluate(el=>el.scrollIntoView({block:'center'}));
+  // Finish the initial font swap, multiline draft measurement and room
+  // transition before positioning the reader. No waiting after redaction.
+  await row(35).evaluate(async el=>{
+   const room=el.closest('#room');
+   await document.fonts.ready;
+   await Promise.allSettled(room.getAnimations().map(a=>a.finished));
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+   el.scrollIntoView({block:'center',behavior:'instant'});
+  });
   const top=()=>row(35).evaluate(el=>el.getBoundingClientRect().top-el.closest('#history').getBoundingClientRect().top);
   const before=await top();
   await row(36).locator('.waQuote').waitFor();
@@ -70,12 +78,16 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#pickBar [data-act=forward]').click();
   await p.locator('#chatActions .selPerson').first().click();
   await p.locator('#chatActions [data-act=submit]').waitFor();
+  const selectedTop=await top();
   await revoke(3,37,'original');
   await row(3).getByText('Message deleted').waitFor();
   await p.locator('#chatActions').waitFor({state:'hidden'});
   assert.equal(await row(36).locator('.waQuote').count(),0);
   assert.equal(await p.locator('#draft').inputValue(),text);
-  assert(Math.abs((await top())-before)<2,'anchor must survive a tall message disappearing above it');
+  const after=await top();
+  const offsets=JSON.stringify({before,selectedTop,after});
+  assert(Math.abs(selectedTop-before)<2,'selecting messages moved the reader '+offsets);
+  assert(Math.abs(after-before)<2,'anchor must survive a tall message disappearing above it '+offsets);
   assert.equal(await row(160).count(),1,'latest window retained');
   assert.equal(await row(1).count(),1,'older pages retained');
   await select(34);await p.locator('#pickBar').waitFor();
