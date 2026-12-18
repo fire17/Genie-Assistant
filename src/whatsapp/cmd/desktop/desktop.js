@@ -113,6 +113,20 @@
     if(!confirm([title,r.jid,r.name,'',r.text,...r.options.map(o=>'• '+o)].join('\n')))return reply({error:'cancelled'});
     r.phase='confirmed'
    }
+   if(r.op==='sendPlace'){
+    const review=await post({op:'reviewPlace',jid:r.jid,place:r.place});
+    if(!review.id||!review.jid||!review.coordinates)return reply({error:review.error||'changed'});
+    if(!await confirmList('Share location on WhatsApp?','Share',row=>{
+     row('To\n'+review.jid+'\n'+review.recipient);
+     row('Static location\n'+review.coordinates);
+     if(review.name)row(review.name);
+     if(review.address)row(review.address)
+    })){
+     await post({op:'cancelPlace',id:review.id}).catch(()=>{});
+     return reply({error:'cancelled'})
+    }
+    return reply(await post({op:'sendPlace',id:review.id,phase:'confirmed'}))
+   }
    if(r.op==='sendContact'){
     const review=await post({op:'reviewContact',jid:r.jid,id:r.id,text:r.text});
     if(!review.id||!review.jid||!review.name||!review.phone)return reply({error:review.error||'changed'});

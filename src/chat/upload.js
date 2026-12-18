@@ -145,6 +145,7 @@ window.waUpload=(()=>{
  const l=(he,en)=>stage.dir==='ltr'?en:he;
  const audioMime=f=>Object.hasOwn(audioFormats,f.name.split('.').at(-1).toLowerCase())?audioFormats[f.name.split('.').at(-1).toLowerCase()]:'';
  Object.assign(lineArt,{
+  waPlacePin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   waFile:'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5M9 12h6m-6 4h4',
   waMusic:'M9 17V6l11-2v11M9 9l11-2M9 17a3 2.6 0 1 1-6 0 3 2.6 0 1 1 6 0Zm11-2a3 2.6 0 1 1-6 0 3 2.6 0 1 1 6 0Z',
   waSurvey:'M4 5v12a2 2 0 0 0 2 2h14M9 14V9m5 5V5m5 9v-3'
@@ -183,7 +184,8 @@ window.waUpload=(()=>{
    window.genieEmoji.open();by('stickerSwitch').click()
   });
   if(typeof window.waChat?.createPoll==='function')item('poll',l('סקר','Poll'),'waSurvey',()=>window.waChat?.createPoll?.(active));
-  item('contact',l('שיתוף איש קשר','Share contact'),'people',()=>showContacts(t));
+  item('contact',l('איש קשר','Contact'),'people',()=>showContacts(t));
+  item('place',l('מיקום','Location'),'waPlacePin',()=>showPlace(t));
   pane.append(head,grid);shade.replaceChildren(pane);
   shade.setAttribute('aria-label',l('צירוף לשיחה','Attach to chat'));
   by('photo').setAttribute('aria-expanded','true');by('room').inert=true;
@@ -191,6 +193,7 @@ window.waUpload=(()=>{
   grid.firstChild.focus({preventScroll:true})
  }
  let sharing=false;
+ PLACE_PICKER
  async function showContacts(t){
   if(sharing)return notice(l('שיתוף כבר מתבצע','Sharing in progress'));
   const pane=node('div','selPane waShareContacts'),head=node('div','selHead'),info=node('div','selDescription');

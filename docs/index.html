@@ -2542,8 +2542,8 @@ audio.waMedia[hidden]{display:none!important}
 #glass #waUpload[data-tray] .selPane{padding-top:9px;animation:waTrayIn .24s cubic-bezier(.18,.81,.23,1)}
 #glass #waUpload[data-tray] .selPane:before{content:"";width:39px;height:4px;background:#c3e1ff50;border-radius:4px;margin:0 auto}
 #glass #waUpload[data-tray] .selHead{padding:11px 18px 14px}
-#waUpload .waAttachGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:13px 12px 19px;overflow:auto;gap:7px}
-#glass #waUpload .waAttachGrid button{min-width:0;min-height:86px;padding:8px 2px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px;font-size:14px;color:#f1f6ff}
+#waUpload .waAttachGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:13px 12px 19px;overflow:auto;gap:7px}
+#glass #waUpload .waAttachGrid button{grid-column:span 2;min-width:0;min-height:86px;padding:8px 2px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px;font-size:14px;color:#f1f6ff}
 #glass #waUpload .waAttachGrid button>span:first-child{color:var(--ink);display:grid;place-items:center;width:49px;height:49px;background:linear-gradient(140deg,color-mix(in srgb,var(--ink) 28%,transparent),color-mix(in srgb,var(--ink) 8%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 27%,transparent);border-radius:18px}
 #glass #waUpload .waAttachGrid button svg{width:25px;height:25px;color:inherit}
 #waUpload [data-attach=gallery]{--ink:#bcbaff}
@@ -2555,9 +2555,9 @@ audio.waMedia[hidden]{display:none!important}
 @keyframes waTrayIn{from{opacity:.3;transform:translateY(60px)}}
 @media(prefers-reduced-motion:reduce){#glass #waUpload[data-tray] .selPane{animation:none}}
 
-#glass #waUpload .waAttachGrid [data-attach=contact]{--ink:#a5f7dd;grid-column:1/-1;flex-direction:row;min-height:54px;background:#adfff20a;gap:12px}
-#glass #waUpload .waAttachGrid [data-attach=contact]>span:first-child{width:36px;height:36px;border-radius:14px}
-#glass #waUpload .waAttachGrid [data-attach=contact] svg{width:21px;height:21px}
+#glass #waUpload .waAttachGrid :is([data-attach=contact],[data-attach=place]){--ink:#a5f7dd;grid-column:span 3;flex-direction:row;min-height:54px;background:#adfff20a;gap:12px}
+#glass #waUpload .waAttachGrid :is([data-attach=contact],[data-attach=place])>span:first-child{width:36px;height:36px;border-radius:14px}
+#glass #waUpload .waAttachGrid :is([data-attach=contact],[data-attach=place]) svg{width:21px;height:21px}
 #waUpload .waShareContacts{height:min(360px,100%)}
 #waUpload .waShareContacts .waShareIcon svg{width:23px;height:23px}
 #waUpload .waShareContacts .waShareIcon,#waUpload .waShareInitial{display:grid;place-items:center;width:39px;height:39px;flex:none;border-radius:50%;background:linear-gradient(140deg,#9cfff427,#bcbbff24);color:#b2fff4;box-shadow:inset 0 0 0 1px #b4fff421}
@@ -2569,6 +2569,21 @@ audio.waMedia[hidden]{display:none!important}
 #stage[dir=ltr] #waUpload .waShareRow :is(strong,bdi){text-align:left}
 #waUpload .waShareRow bdi{font-size:14px;color:#c4d4eb}
 #waUpload .waCardStatus{padding:11px 14px 15px;color:#b3eae4;font-size:14px;text-align:center;border-top:1px solid #d6f8ff19}
+#glass #waUpload .waAttachGrid [data-attach=place]:last-child{--ink:#f6add6}
+#glass #waUpload .waPlace .selList{padding:12px 17px 0}
+#waUpload .waPlacePreview{padding:14px;border-radius:20px;display:grid;justify-items:center;gap:4px;overflow-wrap:anywhere;text-align:center;background:radial-gradient(ellipse at top,#68edff28,transparent 60%),linear-gradient(120deg,#83fdff14,#8862fc1c 57%,#ffbdcf1f);box-shadow:inset 0 0 0 1px #c6ebff20}
+#waUpload .waMarker{display:grid;place-items:center;width:42px;height:42px;background:linear-gradient(125deg,#95fff0,#bfe1ff,#ffd7ea);color:#1c3050;border-radius:50%;box-shadow:0 0 0 5px #baeeff0f,0 0 0 11px #baeeff09;margin:4px 0 8px}
+#waUpload .waMarker svg{width:23px;height:23px}
+#waUpload .waPlacePreview :is(strong,bdi,span){max-width:100%}
+#waUpload .waPlacePreview bdi{color:#a7fff2;font-size:14px;font-variant-numeric:tabular-nums}
+#waUpload .waPlacePreview span:not(.waMarker){font-size:14px;color:#cfdbed}
+#waUpload .waCoords{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#waUpload .waPlace label{display:block;min-width:0;font-size:14px;color:#c8d8ed;margin-top:8px}
+#glass #waUpload .waPlace input{margin:4px 0 0;font-size:16px;padding:10px 12px;border-radius:15px;border-color:#def5ff25}
+#waUpload .waPlace input::placeholder{color:#afbeda}
+#glass #waUpload button.waLocate{margin-top:8px;color:#a2fff3;justify-content:center;font-size:14px;background:#85ecff0a;min-height:41px}
+#waUpload .waPlaceStatus{padding:10px 16px;text-align:center;color:#c2cfea;font-size:13px}
+#glass #waUpload .waPlace button.selPrimary{align-self:center;width:calc(100% - 32px);margin:0 0 15px;flex-shrink:0}
 #glass .waDoc{width:223px;max-width:100%;margin-bottom:6px}
 #glass .waDocHead{display:flex;align-items:center;gap:10px;padding:5px 0 9px;text-align:start}
 #glass .waDocType{display:grid;place-items:center;height:45px;min-width:39px;padding-inline:4px;flex:none;font:700 10px/1 system-ui;border-radius:7px 12px 7px 7px;background:linear-gradient(135deg,#a3f6f0,#d0d7ff,#eed0eb);color:#1b2d47}
@@ -14418,7 +14433,7 @@ window.waChat=(()=>{
   if(!host)return Promise.resolve({error:'unavailable'});
   return new Promise(resolve=>{
    // A confirmed media upload can run for the entire linked session.
-   const id=++serial,timer=op==='upload'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
+   const id=++serial,timer=op==='upload'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
@@ -16741,6 +16756,12 @@ function openGroupCreator(){
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
  return {start,back,quotes,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+  async sharePlace(t,place){
+   if(!live||t!==active||!t.wa)return {error:'changed'};
+   const result=await ask('sendPlace',{jid:t.jid,place});
+   if(!result.error&&live)changed();
+   return result
+  },
   async shareCard(t,person){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    if(!person)return ask('addressBook');
@@ -16919,6 +16940,7 @@ window.waUpload=(()=>{
  const l=(he,en)=>stage.dir==='ltr'?en:he;
  const audioMime=f=>Object.hasOwn(audioFormats,f.name.split('.').at(-1).toLowerCase())?audioFormats[f.name.split('.').at(-1).toLowerCase()]:'';
  Object.assign(lineArt,{
+  waPlacePin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   waFile:'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5M9 12h6m-6 4h4',
   waMusic:'M9 17V6l11-2v11M9 9l11-2M9 17a3 2.6 0 1 1-6 0 3 2.6 0 1 1 6 0Zm11-2a3 2.6 0 1 1-6 0 3 2.6 0 1 1 6 0Z',
   waSurvey:'M4 5v12a2 2 0 0 0 2 2h14M9 14V9m5 5V5m5 9v-3'
@@ -16957,7 +16979,8 @@ window.waUpload=(()=>{
    window.genieEmoji.open();by('stickerSwitch').click()
   });
   if(typeof window.waChat?.createPoll==='function')item('poll',l('סקר','Poll'),'waSurvey',()=>window.waChat?.createPoll?.(active));
-  item('contact',l('שיתוף איש קשר','Share contact'),'people',()=>showContacts(t));
+  item('contact',l('איש קשר','Contact'),'people',()=>showContacts(t));
+  item('place',l('מיקום','Location'),'waPlacePin',()=>showPlace(t));
   pane.append(head,grid);shade.replaceChildren(pane);
   shade.setAttribute('aria-label',l('צירוף לשיחה','Attach to chat'));
   by('photo').setAttribute('aria-expanded','true');by('room').inert=true;
@@ -16965,6 +16988,103 @@ window.waUpload=(()=>{
   grid.firstChild.focus({preventScroll:true})
  }
  let sharing=false;
+ // Static coordinates only. The map-like marker is drawn locally. Nothing is
+// fetched, and a browser fix can only be requested by pressing its own key.
+function showPlace(t){
+ if(sharing)return notice(l('שיתוף כבר מתבצע','Sharing in progress'));
+ const pane=node('div','selPane waPlace'),head=node('div','selHead'),info=node('div','selDescription');
+ const title=l('שיתוף מיקום','Share location');
+ const recipient=node('small');recipient.append(l('אל ','To '),node('bdi','',t.name));
+ info.append(node('strong','',title),recipient);
+ const close=btn('','selClose',back);close.setAttribute('aria-label',l('סגירה','Close'));close.append(iconEl('x'));
+ head.append(avatar(t),info,close);
+ const form=node('form','selList'),preview=node('div','waPlacePreview'),name=node('strong'),address=node('span'),coords=node('bdi');
+ const marker=iconEl('waPlacePin','waMarker');
+ name.dir=address.dir='auto';coords.dir='ltr';
+ preview.append(marker,name,address,coords);form.append(preview);
+ const pair=node('div','waCoords');
+ function field(parent,key,label,placeholder,required){
+  const wrap=node('label','',label),input=node('input');
+  input.name=key;input.dir=required?'ltr':'auto';input.required=required;
+  input.autocomplete='off';input.spellcheck=false;
+  input.placeholder=placeholder;input.maxLength=required?64:1024;
+  wrap.append(input);parent.append(wrap);return input
+ }
+ const lat=field(pair,'lat',l('קו רוחב','Latitude'),'−90 … 90',true);
+ const lon=field(pair,'lon',l('קו אורך','Longitude'),'−180 … 180',true);
+ const status=node('div','waPlaceStatus');
+ status.setAttribute('role','status');
+ const heading=l('מיקום קבוע','Static location'),hint=l('אפשר להדביק צמד קואורדינטות בשדה אחד','Paste a coordinate pair into either field');
+ const send=btn(l('בדיקה ושיתוף','Review and share'),'selPrimary',submit);
+ let serial=0,fix;
+ const present=()=>pane.isConnected&&active===t&&window.waChat.live;
+ if(window.GenieWhatsApp?.desktop&&window.isSecureContext&&navigator.geolocation?.getCurrentPosition){
+  fix=btn(l('שימוש חד־פעמי במיקום הנוכחי','Use current location once'),'waLocate',e=>{
+   if(!e.isTrusted||!present()||sharing||fix.disabled)return;
+   const token=++serial;
+   fix.disabled=true;status.textContent=l('מאתר מיקום…','Locating…');
+   const finish=position=>{
+    if(!present()||serial!==token)return;
+    fix.disabled=false;
+    if(!position){status.textContent=l('המיקום לא זמין. אפשר להזין קואורדינטות','Location unavailable. Enter coordinates instead.');return}
+    lat.value=String(position.coords.latitude);lon.value=String(position.coords.longitude);refresh()
+   };
+   try{navigator.geolocation.getCurrentPosition(finish,()=>finish(null),{maximumAge:0,timeout:15000})}catch{finish(null)}
+  });
+  form.append(fix)
+ }
+ form.append(pair);
+ const place=field(form,'title',l('שם המקום','Place name'),l('לא חובה','Optional'));
+ const street=field(form,'address',l('כתובת','Address'),l('לא חובה','Optional'));
+ function coordinate(input,max){
+  const s=input.value.trim().replace('−','-');
+  if(!s||!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(s))return null;
+  const n=Number(s);
+  return Number.isFinite(n)&&Math.abs(n)<=max?n:null
+ }
+ function refresh(event){
+  if([lat,lon].includes(event?.target)){
+   serial++;if(fix)fix.disabled=false;
+   const values=event.target.value.trim().split(/\s*[,;]\s*/);
+   if(values.length===2&&values.every(Boolean))[lat.value,lon.value]=values
+  }
+  const a=coordinate(lat,90),b=coordinate(lon,180);
+  const good=a!==null&&b!==null,bad=!!(lat.value&&a===null||lon.value&&b===null);
+  const title=place.value.trim(),line=street.value.trim();
+  name.textContent=title||heading;address.textContent=line;address.hidden=!line;
+  coords.textContent=good?a+', '+b:'— , —';
+  send.disabled=!good||sharing;
+  status.textContent=bad?l('יש לבדוק את טווח הקואורדינטות','Check the coordinate ranges'):good?
+   l('יישלח מיקום קבוע ללא מעקב','One static pin. No live tracking.'):hint;
+  return good?{lat:a,lon:b,name:title,address:line}:null
+ }
+ async function submit(e){
+  e.preventDefault();
+  if(!present()||sharing)return;
+  const value=refresh();
+  if(!value)return;
+  sharing=true;serial++;form.inert=true;send.disabled=true;
+  status.textContent=l('ממתין לאישור…','Waiting for confirmation…');
+  let result;
+  try{result=await window.waChat.sharePlace(t,value)}
+  finally{sharing=false}
+  if(!present())return;
+  if(result.error==='cancelled'){
+   form.inert=false;if(fix)fix.disabled=false;
+   refresh();send.focus({preventScroll:true});return
+  }
+  hideTray();
+  if(!result.error)return notice(result.cached===false?l('נשלח, העותק המקומי לא נשמר','Sent without a local copy'):l('המיקום נשלח','Location shared'));
+  if(['uncertain','connection','timeout'].includes(result.error))return notice(l('מצב השליחה לא ידוע. יש לבדוק את השיחה לפני ניסיון נוסף','Delivery uncertain. Check the chat before trying again.'));
+  notice(l('לא ניתן לשתף מיקום כעת','Unable to share this location'))
+ }
+ form.oninput=refresh;form.onsubmit=submit;
+ pane.append(head,form,status,send);shade.replaceChildren(pane);
+ shade.setAttribute('aria-label',title);shade.dataset.tray='place';shade.hidden=false;
+ by('room').inert=true;by('photo').setAttribute('aria-expanded','true');
+ refresh();close.focus({preventScroll:true})
+}
+
  async function showContacts(t){
   if(sharing)return notice(l('שיתוף כבר מתבצע','Sharing in progress'));
   const pane=node('div','selPane waShareContacts'),head=node('div','selHead'),info=node('div','selDescription');

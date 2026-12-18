@@ -52,6 +52,7 @@ const phoneClientType = wa.PairClientChrome
 const phoneClientDisplay = "Chrome (Linux)"
 
 type request struct {
+	Place        *placeSpec
 	Swipe        *swipeMark
 	Sticker      string
 	ForwardItems []forwardRef
@@ -65,6 +66,7 @@ type request struct {
 	Flag, Combined                                     bool
 }
 type session struct {
+	placeShare            placeReview
 	contactShare          contactReview
 	forward               forwardState
 	broadcasts            statusCache
@@ -620,6 +622,13 @@ func (e *Engine) action(r request) (object, error) {
 	switch r.Op {
 	case "statusUpdates":
 		return s.statusList(), nil
+	case "reviewPlace":
+		return s.reviewPlace(ctx, r)
+	case "cancelPlace":
+		s.placeShare.cancel(r.ID)
+		return object{}, nil
+	case "sendPlace":
+		return s.sendPlace(ctx, r, s.client)
 	case "reviewContact":
 		return s.reviewContact(ctx, r)
 	case "sendContact":
@@ -766,7 +775,7 @@ func (e *Engine) action(r request) (object, error) {
 // sanitized so library diagnostics can never publish IDs or message bodies.
 func (e *Engine) Request(data []byte) []byte {
 	var r request
-	if json.Unmarshal(data, &r) != nil || ((r.Op == "forwardMedia" || r.Op == "sendContact") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
+	if json.Unmarshal(data, &r) != nil || ((r.Op == "forwardMedia" || r.Op == "sendContact" || r.Op == "sendPlace") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
 		return []byte("{\"error\":\"request\"}")
 	}
 	out, err := e.action(r)

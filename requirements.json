@@ -672,9 +672,9 @@
             {
               "id": "R213",
               "request": "Track remaining WhatsApp feature parity across the shared clients.",
-              "progress": 74,
+              "progress": 77,
               "quality": "issue",
-              "note": "APK 70 covers chat selection, audio, documents, reactions, sticker reuse, polls and quoting. Tests use fixtures. Media forwarding, in-app video, closed-client calling, Status, Channels, exact emoji artwork, history completeness and live interoperability remain open.",
+              "note": "Progress estimates cover tracked features only. Android has notification call controls, draft recovery and an experimental in-call video upgrade. Shared changes cover forwarding, stickers, contacts, places, read-only Status and followed Channels. Live interoperability, unrecoverable history, artwork, publishing, full calling and cross-platform coverage remain open.",
               "priority": 1
             },
             {
@@ -964,6 +964,14 @@
               "quality": "test",
               "priority": 2,
               "note": "Actions require a tap after the swipe. Read markers are local and undo checks for newer messages. Linked archive uses account sync. Verify native gestures on a phone, including undo of a pinned archive."
+            },
+            {
+              "id": "R250",
+              "request": "Send a static place from the attachment tray with explicit recipient and coordinate review.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "Enter coordinates or paste a pair and label the location. Supported secure desktop hosts allow one manual location fix. No Android GPS permission added. Confirm recipient display and device support. No live tracking."
             }
           ]
         }

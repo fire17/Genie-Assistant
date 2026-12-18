@@ -55,7 +55,7 @@ final class WhatsApp {
     private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendContact","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::noteBytes,this::reply,()->visible&&!destroyed);
@@ -129,7 +129,7 @@ final class WhatsApp {
                 }
                 if(!allowed.contains(op)){error(id);return;}
                 if("createGroup".equals(op)||"dialGroup".equals(op)){confirmGroup(id,r.optString("id"),"dialGroup".equals(op));return;}
-                if("sendContact".equals(op)){confirmContact(id,r);return;}
+                if("sendContact".equals(op)||"sendPlace".equals(op)){confirmShare(id,r,"sendPlace".equals(op));return;}
                 if("forwardMedia".equals(op)){confirmForward(id,r);return;}
                 if("documentSave".equals(op)){files.start(id,r);return;}
                 if("logout".equals(op))files.discard();
@@ -648,27 +648,36 @@ final class WhatsApp {
             }
         });
     }
-    private void confirmContact(int id,JSONObject r){
+    private void confirmShare(int id,JSONObject r,boolean place){
         if(prompting){error(id);return;}
         prompting=true;
         tasks.execute(()->{
             try{
-                JSONObject query=new JSONObject().put("op","reviewContact");
-                for(String field:new String[]{"jid","id","text"})query.put(field,r.getString(field));
+                JSONObject query=new JSONObject().put("op",place?"reviewPlace":"reviewContact").put("jid",r.getString("jid"));
+                if(place)query.put("place",r.getJSONObject("place"));
+                else query.put("id",r.getString("id")).put("text",r.getString("text"));
                 JSONObject review=new JSONObject(invoke(query.toString()));
                 String ticket=review.getString("id");
-                String details="To\n"+review.getString("jid")+"\n"+review.getString("recipient")+
-                    "\n\nContact to share\n"+review.getString("name")+"\n"+review.getString("phone");
+                String recipient="To\n"+review.getString("jid")+"\n"+review.getString("recipient");
+                String details=place?recipient+"\n\nStatic location\n"+review.getString("coordinates")+"\n"+
+                    review.getString("name")+"\n"+review.getString("address"):
+                    recipient+"\n\nContact to share\n"+review.getString("name")+"\n"+review.getString("phone");
+                String discard=new JSONObject().put("op","cancelPlace").put("id",ticket).toString();
+                Runnable cancel=()->{
+                    prompting=false;
+                    if(place)tasks.execute(()->invoke(discard));
+                    error(id);
+                };
                 host.runOnUiThread(()->{
-                    if(!visible||destroyed){prompting=false;error(id);return;}
-                    new AlertDialog.Builder(host).setTitle("Share contact on WhatsApp?").setMessage(details)
-                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
-                        .setOnCancelListener(d->{prompting=false;error(id);})
+                    if(!visible||destroyed){cancel.run();return;}
+                    new AlertDialog.Builder(host).setTitle(place?"Share location on WhatsApp?":"Share contact on WhatsApp?").setMessage(details)
+                        .setNegativeButton(android.R.string.cancel,(d,w)->cancel.run())
+                        .setOnCancelListener(d->cancel.run())
                         .setPositiveButton("Share",(d,w)->{
                             prompting=false;
-                            if(!visible||destroyed){error(id);return;}
-                            try{run(id,new JSONObject().put("op","sendContact").put("phase","confirmed").put("id",ticket));}
-                            catch(Exception invalid){error(id);}
+                            if(!visible||destroyed){cancel.run();return;}
+                            try{run(id,new JSONObject().put("op",place?"sendPlace":"sendContact").put("phase","confirmed").put("id",ticket));}
+                            catch(Exception invalid){cancel.run();}
                         }).show();
                 });
             }catch(Exception stale){

@@ -101,16 +101,19 @@ func (s *session) sendContact(ctx context.Context, r request, c contactSender) (
 	if err != nil || current != choice {
 		return object{"error": "changed"}, nil
 	}
-	m := contactPayload(choice)
-	raw := sharePayload(m, "contact")
+	return s.sendShared(ctx, c, choice.to, contactPayload(choice))
+}
+func (s *session) sendShared(ctx context.Context, c contactSender, to types.JID, m *e2e.Message) (object, error) {
+	body, kind := content(m)
+	raw := sharePayload(m, kind)
 	if len(raw) == 0 {
 		return nil, invalid
 	}
-	sent, err := c.SendMessage(ctx, choice.to, m)
+	sent, err := c.SendMessage(ctx, to, m)
 	if err != nil {
 		return object{"error": "uncertain"}, nil
 	}
-	err = s.save(choice.to.String(), sent.ID, sent.Timestamp.Unix(), true, "", choice.name, "contact", raw, false)
+	err = s.save(to.String(), sent.ID, sent.Timestamp.Unix(), true, "", body, kind, raw, false)
 	s.rev.Add(1)
 	return object{"cached": err == nil, "id": sent.ID, "at": sent.Timestamp.UnixMilli()}, nil
 }
