@@ -1,0 +1,37 @@
+/* A WA introduction is actionable in Genie. Keep its controls separate
+   from ordinary replies, selection and receipts. */
+#glass .friendCard{display:flex;align-items:center;gap:12px;min-height:55px;text-align:start;max-width:100%;padding:2px}
+.friendCard>span:nth-child(2),.friendChoice>span:nth-child(2){display:grid;gap:2px;flex:1;min-width:0}
+#glass .friendCard svg{display:block;width:20px;height:20px}
+#glass.thread[data-feed-route] #notice{bottom:calc(var(--keyboard,0px) + var(--safeBase,31px) + 142px)}
+#glass.thread[data-friend] #who small:not([data-activity])::after{content:' · Genie';color:var(--ice)}
+.friendCard b{font-size:15px;font-weight:620}
+.friendCard small{font-size:13px;opacity:.82}
+.friendCard>span:last-child{opacity:.68;transform:scaleX(-1)}
+#stage[dir=ltr] .friendCard>span:last-child{transform:none}
+#chatInfo .friendPanel{text-align:center;padding:clamp(14px,5vh,53px) 22px 58px;overflow:auto;overscroll-behavior:contain;flex:1}
+.friendPanel h2{margin:20px 0 0;font-size:26px;line-height:1.2;font-weight:630;overflow-wrap:anywhere}
+.friendArt{position:relative;display:flex;align-items:center;justify-content:center;isolation:isolate;min-height:104px}
+.friendArt:before{position:absolute;content:'';inset:-30% 0;z-index:-1;background:radial-gradient(ellipse closest-side at 37% 45%,#87fff934,transparent),radial-gradient(ellipse closest-side at 67% 55%,#cdb3ff47,transparent)}
+.friendArt .face,.friendArt .friendStar{width:92px;height:92px;display:grid;place-items:center;border-radius:50%;box-shadow:0 0 0 2px #273653,0 0 0 3px #a8eaff80,0 10px 32px #080b2726;font-size:33px}
+.friendArt .friendStar{margin-inline-start:-12px;z-index:1;background:linear-gradient(143deg,#a0fff9 2%,#b8d7ff 47%,#dbbeff 69%,#ffdbca);color:#223459}
+#chatInfo .friendStar svg{height:46px;width:46px}
+.friendStatus{font-size:15px;font-weight:560;color:var(--ice);margin:5px 0 19px}
+.friendArea p{max-width:310px;margin:0 auto 26px;line-height:1.55;color:#dce6fb;font-size:16px;text-wrap:pretty}
+#glass .friendPrimary,#glass .friendQuiet{display:flex;width:100%;min-height:53px;align-items:center;justify-content:center;border-radius:19px;font-size:17px;font-weight:600;padding:10px 14px}
+#glass .friendPrimary{background:var(--silica);color:#19253f;box-shadow:inset 0 1px 0 #fff8,0 6px 20px #09112b38}
+#glass .friendQuiet{color:var(--quiet);font-size:15px;margin-top:10px;font-weight:480}
+#glass .friendDanger{background:#ffbfcc;color:#46203b}
+.friendNote{font-size:13px;color:#b7c3e0;display:block;padding:15px;line-height:1.6}
+.friendRoutes{display:grid;gap:9px}
+#glass .friendChoice{display:flex;align-items:center;gap:13px;text-align:start;min-height:68px;border:1px solid #dcf5ff26;border-radius:19px;padding:11px 15px;background:#eaf6ff0a;color:#f3f6ff}
+.friendChoice b{font-size:16px;font-weight:580}
+.friendChoice small{color:#c3cee4;font-size:13px;line-height:1.45}
+.friendChoice>span:last-child{opacity:0}
+#glass .friendChoice[aria-pressed=true]{border-color:#96f8eb80;background:linear-gradient(115deg,#92e8ef22,#aeacff1b)}
+.friendChoice[aria-pressed=true]>span:is(:first-child,:last-child){opacity:1;color:var(--ice)}
+.friendArea button:disabled{opacity:.55}
+@media(prefers-reduced-motion:no-preference){
+ .friendArt{animation:profileEnter .22s ease-out}
+ .friendChoice,.friendChoice>span:last-child{transition:opacity .15s,border-color .15s}
+}

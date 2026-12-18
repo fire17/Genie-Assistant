@@ -622,6 +622,12 @@ func (s *session) state() object {
 	defer s.mu.Unlock()
 	out := object{"phase": s.phase, "linked": s.linked, "rev": s.rev.Load(), "call": s.status()}
 	if s.linked {
+		if account, lid := s.friendAccount(); account != "" {
+			out["account"] = account
+			if lid != "" {
+				out["accountLid"] = lid
+			}
+		}
 		out["privacyRev"] = s.privacyRev.Load()
 		out["statusRev"] = s.broadcasts.rev.Load()
 		rev := s.pictures.revision.Load()
@@ -642,6 +648,10 @@ func (s *session) state() object {
 	return out
 }
 func (e *Engine) action(r request) (object, error) {
+	// This local lookup must never start a client, expire mutes or mark a thread read.
+	if r.Op == "friendSignals" {
+		return e.friendSignals(r)
+	}
 	e.mu.Lock()
 	s := e.current.Load()
 	if s == nil || s.ctx.Err() != nil {

@@ -94,6 +94,120 @@ const markup=require('../src/chat/build.cjs')();
   await p.locator('#inbox:not([inert])').waitFor();
   assert.equal(await p.locator('[data-feed=sms]').count(),0);
   assert(!await p.evaluate(()=>JSON.stringify(sessionStorage).includes('SMS middle')));
+  // Attach only to the exact private WhatsApp JID while the conversation is
+  // open. The same digits + same display name on another JID must not match.
+  const installGenie=async(slow=false)=>{
+   const jid='15550100001@lid',address='a'.repeat(64),at=Date.now()-500;
+   window.peerRequests=[];window.peerLinked=true;
+   window.peerMessages=[{id:'a',at,text:'Genie private message',mine:false}];
+   window.privateThread=()=>waChat.rows.find(t=>t.jid===jid);
+   window.genieProviders.genie={
+    lookup:id=>peerLinked&&id===jid?{address,account:'b'.repeat(64)}:null,
+    async request(op,q){
+    peerRequests.push({op,...q});
+    if(op==='state')return {enabled:true,account:'b'.repeat(64)};
+    if(op==='list'&&slow){slow=false;await new Promise(resolve=>window.releaseList=resolve)}
+    if(op==='list')return {chats:peerLinked?[
+     {jid,address,name:'Alex',canSend:true,unread:1,...peerMessages.at(-1)},
+     {jid:'15550100002@lid',address:'c'.repeat(64),name:'Alex',text:'unmatched',canSend:true,at}]:[]};
+    if(q.jid!==jid||q.address!==address)return {error:'wrong target'};
+    if(op==='thread'){
+     if(window.pauseThread)await new Promise(resolve=>window.releaseThread=resolve);
+     return {messages:peerMessages}
+    }
+    if(op==='read')return {};
+    if(op==='send'){
+     if(window.failPeer)return new Promise(resolve=>window.failSend=()=>resolve({error:'send_unconfirmed'}));
+     peerMessages.push({id:'out',at:Date.now(),mine:true,text:q.text});
+     return {sent:true}
+    }
+   }};
+   if(slow)chatFeeds.changed('genie');
+   else await chatFeeds.changed('genie')
+  };
+  const thread=p.locator('#history .post[data-feed=genie]');
+  const inboxSize=await rows.count();
+  await rows.filter({hasText:'Private ID'}).tap();
+  await draft.fill('WhatsApp pending');
+  await p.evaluate(()=>window.mountedWA=document.querySelector('#history .post[data-wa-id]'));
+  await p.evaluate(installGenie);
+  await thread.first().waitFor();
+  assert.match(await route.textContent(),/WhatsApp/);
+  assert.equal(await draft.inputValue(),'WhatsApp pending');
+  assert(await p.evaluate(()=>mountedWA.isConnected&&peerRequests.some(q=>q.op==='read')));
+  await draft.fill('');await leave();
+  assert.equal(await rows.count(),inboxSize);
+  assert.equal(await rows.filter({hasText:'unmatched'}).count(),0);
+  await open('Genie private message');
+  await route.tap();
+  assert(!await p.locator('#chatInfo').textContent().then(v=>v.includes('a'.repeat(64))));
+  await choice('genie').tap();
+  assert.match(await route.textContent(),/Genie/);
+  await draft.fill('Only to Genie');await send.tap();
+  await thread.filter({hasText:'Only to Genie'}).waitFor();
+  assert.deepEqual(await p.evaluate(()=>peerRequests.filter(q=>q.op==='send')),
+   [{op:'send',jid:'15550100001@lid',address:'a'.repeat(64),text:'Only to Genie',confirmed:true}]);
+  assert(!await p.evaluate(()=>JSON.stringify(reads).includes('Only to Genie')));
+  await p.reload();await p.evaluate(()=>waChat.start());
+  await rows.filter({hasText:'Private ID'}).waitFor();
+  await p.evaluate(installGenie,true);
+  await open('Private ID');
+  assert.match(await route.textContent(),/Genie.*(Unavailable|לא זמין)/);
+  await draft.fill('Waiting for startup');await send.tap();
+  assert.equal((await sent()).length,0);
+  assert(!await p.evaluate(()=>JSON.stringify(reads).includes('Waiting for startup')));
+  await p.evaluate(()=>releaseList());
+  await thread.first().waitFor();
+  assert.equal(await draft.inputValue(),'Waiting for startup');
+  await draft.fill('');
+  assert.match(await route.textContent(),/Genie/);
+  assert.equal(await p.evaluate(()=>chatFeeds.preferred(privateThread())),'genie');
+  assert.equal(await p.evaluate(()=>chatFeeds.setPreferred(waChat.rows.find(t=>t.jid.endsWith('.net')),'genie')),false);
+  await p.evaluate(()=>{chatFeeds.setPreferred(privateThread(),'whatsapp');chatFeeds.setPreferred(privateThread(),'auto')});
+  assert.equal(await p.evaluate(()=>chatFeeds.preferred(privateThread())),'auto');
+  await p.evaluate(async()=>{
+   peerMessages.push({id:'c',at:Date.now()+1000,text:'Live update',mine:false});
+   await chatFeeds.changed('genie')
+  });
+  await thread.filter({hasText:'Live update'}).waitFor();
+  assert.match(await route.textContent(),/Genie/);
+  // An older insert must keep the same bubble on screen, including when the
+  // selected anchor belongs to the overlay feed instead of WhatsApp.
+  await p.evaluate(async()=>{
+   for(let i=0;i<35;i++)peerMessages.push({id:'old'+i,at:Date.now()-90000+i,text:'Older '+i,mine:false});
+   await chatFeeds.changed('genie')
+  });
+  const anchor=thread.filter({hasText:'Older 16'});
+  await anchor.evaluate(row=>row.scrollIntoView({block:'center',behavior:'instant'}));
+  const beforeY=(await anchor.boundingBox()).y;
+  await p.evaluate(async()=>{
+   peerMessages.unshift({id:'earlier',at:Date.now()-120000,text:'Earlier',mine:false});
+   await chatFeeds.changed('genie')
+  });
+  await thread.filter({hasText:'Earlier'}).waitFor();
+  assert(Math.abs((await anchor.boundingBox()).y-beforeY)<=1);
+  await p.evaluate(()=>{window.failPeer=true});
+  await draft.fill('Do not fall back');await send.tap();
+  await p.locator('.feedRoute[aria-busy=true]').waitFor();
+  await send.tap();
+  assert.equal(await p.evaluate(()=>peerRequests.filter(q=>q.op==='send').length),1);
+  await p.evaluate(()=>failSend());
+  await p.locator('#notice').filter({hasText:/אישור מסירה|confirm receipt/}).waitFor();
+  assert.equal(await route.getAttribute('aria-busy'),'false');
+  assert.equal(await draft.inputValue(),'Do not fall back');
+  await p.evaluate(async()=>{
+   window.pauseThread=true;
+   await chatFeeds.changed('genie');
+   window.peerLinked=false;
+   await chatFeeds.changed('genie');
+   releaseThread()
+  });
+  assert.equal(await thread.count(),0);
+  assert.equal(await draft.inputValue(),'Do not fall back');
+  await send.tap();await choice('whatsapp').waitFor();
+  assert.equal(await choice('genie').count(),0);
+  assert.equal((await sent()).length,0);
+  assert(!await p.evaluate(()=>JSON.stringify(reads).includes('Do not fall back')));
   await p.reload();
   await p.evaluate(()=>{
    window.GenieWhatsApp.request=(id,q)=>waReply(id,JSON.stringify({linked:false,phase:'idle'}));
@@ -106,6 +220,6 @@ const markup=require('../src/chat/build.cjs')();
   assert.equal(await p.locator('#appDock').isVisible(),false);
   await open('SMS preview');assert.match(await route.textContent(),/SMS/);
   assert.deepEqual(errors,[]);
-  console.log('Distinct identities, mixed timeline, reply choice, read-only, review and revocation passed')
+  console.log('Distinct identities, mixed timeline, reply choice, Genie pairing, persisted routing, scroll anchoring and revocation passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

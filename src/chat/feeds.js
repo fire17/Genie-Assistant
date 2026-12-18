@@ -3,7 +3,7 @@
 // Telegram address to a phone, and those links last for this session only.
 window.chatFeeds=(()=>{
  const l=(he,en)=>stage.dir==='ltr'?en:he;
- const labels={whatsapp:'WhatsApp',sms:'SMS',telegram:'Telegram',gmail:'Gmail'};
+ const labels={whatsapp:'WhatsApp',genie:'Genie',sms:'SMS',telegram:'Telegram',gmail:'Gmail'};
  const ids=['sms','telegram','gmail'],providers=new Map(),pending=new Map();
  const choices=new Map(),links=new Map(),drafts=new Map(),sending=new Set();
  const sms=window.GenieSms;
@@ -28,15 +28,61 @@ window.chatFeeds=(()=>{
  const unavailable=()=>notice(l('המקור אינו זמין. יש לבדוק את החיבור.','Source unavailable. Check the connection.'));
  const phone=value=>/^\+[1-9]\d{6,14}$/.test(value)?value:'';
  const number=t=>t.wa&&!t.group&&/^[1-9]\d{6,14}@s\.whatsapp\.net$/.test(t.jid)?'+'+t.jid.split('@')[0]:t.feed==='sms'?phone(t.address):links.get(t.id);
- const destination=t=>t.wa?number(t)||t.name:t.address||t.name;
+ const destination=t=>t.wa?number(t)||t.name:t.feed==='genie'?t.name||'Genie':t.address||t.name;
  const channel=t=>t.wa?'whatsapp':t.feed;
  const inbound=t=>t.lastInbound||0;
  const post=t=>t.wa?t.posts.at(-1):t.preview;
- function normalize(id,c){
+ // A Genie pair belongs to one exact WhatsApp thread. Its opaque pair ID
+ // scopes the pin across launches, without persisting a name or phone number.
+ const pinKey=t=>'genie.chat.route.v1.'+t.account+'.'+t.address;
+ const waiting=new Map();
+ function restorePin(peer){
+  try{peer.pin=localStorage.getItem(pinKey(peer))}catch{}
+  if(!['auto','genie'].includes(peer.pin))peer.pin='whatsapp';
+  return peer
+ }
+ function pair(t){
+  if(!t?.wa||t.group||!window.waChat?.live)return;
+  const current=providers.get('genie')?.pairs?.get(t.jid);
+  const adapter=driver('genie');
+  if(!adapter?.lookup||current===null)return current;
+  // Pair metadata is available before native history. A saved Genie route
+  // must remain visibly unavailable rather than silently becoming WhatsApp.
+  const link=adapter.lookup(t.jid);
+  if(!link){waiting.delete(t.jid);return}
+  const cached=current||waiting.get(t.jid);
+  if(cached&&cached.account===link.account&&cached.address===link.address)return cached;
+  const row=normalize('genie',{jid:t.jid,address:link.address},link.account);
+  if(!row)return;
+  row.pending=true;
+  waiting.set(t.jid,restorePin(row));
+  return row
+ }
+ function preferred(t){return pair(t)?.pin||'whatsapp'}
+ function setPreferred(t,id){
+  const peer=pair(t);
+  if(!peer||!['whatsapp','genie','auto'].includes(id))return false;
+  peer.pin=id;
+  try{localStorage.setItem(pinKey(peer),id)}catch{
+   notice(l('הבחירה נשמרה להפעלה זו בלבד','Choice saved for this session only'))
+  }
+  const key=number(t)||t.id,opened=room?.t.wa&&room.t.jid===t.jid;
+  if(id!=='auto'){
+   const at=Math.max(Date.now(),...(opened?room.members:[t,peer]).map(inbound));
+   choices.set(key,{id:id==='genie'?peer.id:t.id,feed:id,at})
+  }
+  if(opened){
+   room.needsChoice=false;
+   route()
+  }
+  return true
+ }
+ function normalize(id,c,account){
   const address=id==='sms'?c.phone:c.address;
   if(!c.jid||typeof address!=='string'||!address&&c.canSend)return;
-  const key=JSON.stringify([id,c.jid,address]);
-  return {id:key,feed:id,sourceID:c.jid,name:c.name||address,address,unread:c.unread||0,canSend:c.canSend===true,
+  if(id==='genie'&&(!/^[a-f0-9]{64}$/.test(address)||typeof c.jid!=='string'||!/@(?:lid|s\.whatsapp\.net)$/.test(c.jid)))return;
+  const key=JSON.stringify(id==='genie'?[id,account,c.jid,address]:[id,c.jid,address]);
+  return {id:key,feed:id,sourceID:c.jid,name:id==='genie'?'':c.name||address,address,account,pending:false,unread:c.unread||0,canSend:c.canSend===true,
    lastInbound:c.lastInbound??(!c.mine?c.at:0),posts:[],feedLabels:labels[id],
    preview:{text:c.text,at:c.at,mine:c.mine,feed:id}}
  }
@@ -52,6 +98,11 @@ window.chatFeeds=(()=>{
     if(key&&!group)index.set(key,one)
    }
   }
+  // Never index Genie by phone or allow it to form a standalone inbox row.
+  for(const group of groups){
+   const peer=pair(group[0]);
+   if(peer){peer.name=group[0].name;group.push(peer)}
+  }
   return groups
  }
  function rows(wa){
@@ -61,7 +112,7 @@ window.chatFeeds=(()=>{
    const t=group[0];
    if(group.length===1&&t.wa)return t;
    const latest=group.reduce((p,r)=>post(r)?.at>(p?.at||0)?post(r):p,null);
-   return {...t,root:t,posts:latest?[latest]:[],unread:group.reduce((n,r)=>n+(r.unread||0),0),
+   return {...t,root:t,friend:group.some(r=>r.feed==='genie'),posts:latest?[latest]:[],unread:group.reduce((n,r)=>n+(r.unread||0),0),
     feedLabels:group.map(r=>labels[channel(r)]).join(' · '),
     feedTerms:group.flatMap(r=>[r.name,destination(r),post(r)?.text])}
   })
@@ -73,24 +124,26 @@ window.chatFeeds=(()=>{
   }
  }
  function icon(id){
-  const mark=iconEl(({sms:'bubble',whatsapp:'waPhone',telegram:'send',gmail:'feedMail'})[id],'feedMark');
+  const mark=iconEl(({sms:'bubble',whatsapp:'waPhone',genie:'agents',telegram:'send',gmail:'feedMail'})[id],'feedMark');
   mark.dataset.source=id;mark.title=labels[id];mark.setAttribute('role','img');mark.setAttribute('aria-label',labels[id]);return mark
  }
  lineArt.feedMail='M3 5h18v14H3ZM3 5l9 8 9-8';
  function reset(){
   glass.removeAttribute('data-standalone');
-  providers.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null)
+  providers.clear();waiting.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null)
  }
  function start(){
   glass.toggleAttribute('data-standalone',!window.waChat.live);
   started=true;
+  if(window.waChat.live&&driver('genie'))changed('genie');
   for(const id of ids)if(driver(id))changed(id)
  }
  function drop(id){
   const state=providers.get(id);
   if(!state)return;
   providers.delete(id);
-  if(room?.members.some(t=>t.feed===id)){closeChatInfo();leaveRoom();stream.replaceChildren();draft.value=''}
+  if(id==='genie')refreshPair();
+  else if(room?.members.some(t=>t.feed===id)){closeChatInfo();leaveRoom();stream.replaceChildren();draft.value=''}
   for(const t of state.rows){links.delete(t.id);drafts.delete(t.id)}
   for(const [key,c] of choices)if(c.feed===id)choices.delete(key);
   if(!active&&state.rows.length)makeList()
@@ -100,7 +153,8 @@ window.chatFeeds=(()=>{
   if(enabled!==false)changed('sms')
  };
  async function changed(id,append=false){
-  if(!started||!ids.includes(id)||!driver(id))return;
+  if(!started||(id==='genie'?!window.waChat.live:!ids.includes(id)))return;
+  if(!driver(id)){if(id==='genie')drop(id);return}
   const previous=providers.get(id),state={...previous,rows:previous?.rows||[]};
   providers.set(id,state);
   const current=()=>providers.get(id)===state;
@@ -116,19 +170,78 @@ window.chatFeeds=(()=>{
    if(!current())return;
    if(data.error==='cancelled')return;
    if(!Array.isArray(data.chats)){drop(id);unavailable();return}
-   for(const c of data.chats){const t=normalize(id,c);if(t)list.push(t)}
+   for(const c of data.chats){const t=normalize(id,c,status.account);if(t)list.push(t)}
    if(before===data.before||!data.chats.length){before=null;break}
    before=data.before
   }while(before&&list.length<state.rows.length);
   Object.assign(state,{before,contacts:status.contacts,rows:[...new Map(list.map(t=>[t.id,t])).values()]});
+  if(id==='genie'){
+   state.pairs=new Map();
+   for(const row of state.rows){
+    // Reject ambiguous routes rather than guessing between distinct pairings.
+    const old=previous?.pairs?.get(row.sourceID)||waiting.get(row.sourceID);
+    if(old?.id===row.id)row.pin=old.pin;
+    else restorePin(row);
+    waiting.delete(row.sourceID);
+    state.pairs.set(row.sourceID,state.pairs.has(row.sourceID)?null:row)
+   }
+   for(const row of previous?.rows||[])if(state.pairs.get(row.sourceID)?.id!==row.id&&driver('genie')?.lookup?.(row.sourceID)?.address!==row.address){
+    drafts.delete(row.id);
+    try{localStorage.removeItem(pinKey(row))}catch{}
+   }
+   for(const [key,c] of choices)if(c.feed==='genie'&&!state.rows.some(t=>t.id===c.id))choices.delete(key);
+   refreshPair()
+  }
   if(!active)makeList();
+  else if(id==='genie')return;
   else if(room?.members.some(t=>t.feed===id)){
    const item=room.members.find(t=>t.feed===id),next=state.rows.find(t=>t.id===item.id);
    if(!next){leaveRoom();unavailable();return}
    Object.assign(item,next);
    if(active===item)who.querySelector('strong').textContent=item.name;
    route();load(item)
-  }else if(!room&&active.wa&&state.rows.some(t=>number(t)&&number(t)===number(active)))bind(active)
+  }else if(active.wa&&number(active)){
+   const item=state.rows.find(t=>number(t)===number(active));
+   if(!item)return;
+   if(!room)bind(active,true);
+   else{room.members.push(item);route();load(item)}
+  }
+ }
+ function unmix(){
+  bind(null);
+  send.setAttribute('aria-label',l('שליחה ב־WhatsApp','Send via WhatsApp'));
+  stream.querySelectorAll('.stamp .feedMark').forEach(el=>el.remove())
+ }
+ function refreshPair(){
+  if(!active?.wa)return;
+  const next=pair(active);
+  if(!room){if(next)bind(active,true);return}
+  const old=room.members.find(t=>t.feed==='genie');
+  if(!next&&!old)return;
+  if(next)next.name=active.name;
+  if(old&&old.id===next?.id){
+   const changedAccess=old.canSend!==next.canSend||old.pending!==next.pending;
+   // A late list snapshot can predate messages already painted in this room.
+   // Keep the newer inbound timestamp until the pair itself is replaced.
+   next.lastInbound=Math.max(inbound(old),inbound(next));
+   Object.assign(old,next);
+   route();if(changedAccess&&room.picker?.isConnected)choose();
+   load(old);return
+  }
+  if(old){
+   if(choices.get(room.key)?.id===old.id)choices.delete(room.key);
+   // Never reroute an open Genie composer to WhatsApp on disconnect.
+   if(room.route===old||room.review||room.submission)room.needsChoice=true;
+   room.pages.delete(old);
+   room.members=room.members.filter(t=>t!==old);
+   if(room.picker?.isConnected)closeChatInfo()
+  }
+  if(next)room.members.push(next);
+  if(old)merge();
+  if(room.members.length===1&&!room.needsChoice)return unmix();
+  route();
+  if(room.picker?.isConnected)choose();
+  if(next)load(next)
  }
 
  // Keep provider IDs and content out of WhatsApp actions, quote references,
@@ -136,9 +249,21 @@ window.chatFeeds=(()=>{
  // only, preserving mounted media and the reader's scroll anchor.
  function mixed(){return !!room?.t.wa}
  function external(){return !!active?.feed||!!room&&!room.route?.wa}
+ function firstVisible(){
+  const rows=stream.querySelectorAll('.post'),top=stream.getBoundingClientRect().top;
+  let low=0,high=rows.length;
+  while(low<high){
+   const mid=(low+high)>>>1;
+   if(rows[mid].getBoundingClientRect().bottom>top)high=mid;else low=mid+1
+  }
+  return rows[low]
+ }
  function merge(){
   if(!room||room.t.historical)return;
   const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<36;
+  const anchor=pinned?null:firstVisible();
+  const offset=()=>anchor.getBoundingClientRect().top-stream.getBoundingClientRect().top;
+  const top=anchor&&offset();
   const wa=[...stream.querySelectorAll('.post[data-wa-id]')];
   const extra=[...room.pages.values()].flatMap(page=>page.items);
   const items=extra.sort((a,b)=>a.at-b.at);
@@ -172,38 +297,59 @@ window.chatFeeds=(()=>{
    const more=btn(title,'feedEarlier',()=>{more.disabled=true;load(t,!page.error)});
    const control=stream.querySelector('.waLoad');if(control)control.after(more);else stream.prepend(more)
   }
-  if(pinned)stream.scrollTop=stream.scrollHeight
+  if(pinned)stream.scrollTop=stream.scrollHeight;
+  else if(anchor?.isConnected){
+   // The desktop phone preview is scaled. Convert the remaining pixel shift
+   // after native scroll anchoring back into the scroller's layout units.
+   const height=stream.getBoundingClientRect().height;
+   if(height)stream.scrollTop+=(offset()-top)*stream.clientHeight/height
+  }
  }
  async function load(t,older=false){
   const owner=room,page=owner.pages.get(t)||{items:[]},ticket=++serial;
   page.ticket=ticket;owner.pages.set(t,page);
+  if(t.pending)return;
   let before=older?page.before:null;
   let items=older?page.items:[];
+  const request={jid:t.sourceID,...(t.feed==='genie'?{address:t.address}:{})};
+  const cached=new Map(page.items.map(p=>[p.key,p]));
   do{
-   const r=await ask(t.feed,'thread',{jid:t.sourceID,...(before?{before}:{})});
-   if(room!==owner||page.ticket!==ticket)return;
+   const r=await ask(t.feed,'thread',{...request,...(before?{before}:{})});
+   if(room!==owner||owner.pages.get(t)!==page||page.ticket!==ticket)return;
    if(!Array.isArray(r.messages)){page.error=true;merge();unavailable();return}
-   const block=r.messages.map(p=>({at:p.at,text:p.text,mine:p.mine,feed:t.feed,key:p.id}));
+   const block=r.messages.map(p=>{
+    const old=cached.get(p.id);
+    return old&&old.at===p.at&&old.text===p.text&&old.mine===p.mine?old:{at:p.at,text:p.text,mine:p.mine,feed:t.feed,key:p.id}
+   });
    items=block.concat(items);
    if(before===r.before||!block.length){before=null;break}
    before=r.before
   }while(before&&items.length<page.items.length);
-  page.error=false;page.before=before;page.items=[...new Map(items.map(p=>[p.key,p])).values()];
+  const unique=[...new Map(items.map(p=>[p.key,p])).values()];
+  const repaint=page.error||page.before!==before||unique.length!==page.items.length||unique.some((p,i)=>p!==page.items[i]);
+  page.error=false;page.before=before;page.items=unique;
   for(const p of page.items)if(!p.mine)t.lastInbound=Math.max(inbound(t),p.at);
-  route();merge()
+  route();if(repaint)merge();
+  if(t.feed==='genie'&&t.unread>0&&!document.hidden&&!glass.inert&&!owner.t.historical&&chatInfo.hidden&&page.items.length){
+   const result=await ask('genie','read',request);
+   const peer=pair(owner.t);
+   if(!result.error&&page.ticket===ticket&&peer?.id===t.id)peer.unread=t.unread=0
+  }
  }
  const send=by('send'),badge=btn('','feedRoute',choose);
  badge.hidden=true;badge.setAttribute('aria-live','polite');by('sendForm').before(badge);
- function bind(t){
+ function bind(t,rebind=false){
+  glass.toggleAttribute('data-friend',!!pair(t));
   if(t===room?.t){sync(t,t.posts,true);return}
-  room=null;badge.hidden=true;badge.replaceChildren();glass.removeAttribute('data-feed-route');
+  room=null;badge.hidden=true;badge.replaceChildren();badge.removeAttribute('aria-busy');glass.removeAttribute('data-feed-route');
+  send.removeAttribute('aria-busy');
   by('star').hidden=!!t?.feed;
-  if(!t||!t.feed&&!t.wa||!providers.size)return;
+  if(!t||!t.feed&&!t.wa||!providers.size&&!pair(t))return;
   const members=groups(t.wa?[t]:[]).find(g=>g.some(r=>r.id===t.id));
   if(!members||members.length===1&&t.wa)return;
   if(t.feed)members[members.findIndex(r=>r.id===t.id)]=t;
   const key=number(t)||t.id;
-  room={t,key,members,pages:new Map(),rendered:new WeakMap()};
+  room={t,key,members,pages:new Map(),rendered:new WeakMap(),route:rebind?t:null};
   sync(t,t.posts);
   for(const item of members)if(item.feed)load(item)
  }
@@ -216,7 +362,13 @@ window.chatFeeds=(()=>{
  function route(){
   const {members,key}=room,choice=choices.get(key);
   const latest=members.reduce((a,b)=>inbound(a)>=inbound(b)?a:b);
-  const target=choice&&choice.at>=inbound(latest)?members.find(t=>t.id===choice.id):latest;
+  let target=choice&&choice.at>=inbound(latest)?members.find(t=>t.id===choice.id):latest;
+  const peer=pair(room.t);
+  glass.toggleAttribute('data-friend',!!peer);
+  if(peer&&peer.pin!=='auto'&&(target?.wa||target?.feed==='genie')){
+   target=peer.pin==='whatsapp'?room.t:members.find(t=>t.id===peer.id)
+  }
+  if(room.needsChoice)target=null;
   if(room.route&&room.route!==target){
    if(draft.value)room.review=true;
    if(!target?.wa&&dictate)endDictation()
@@ -225,13 +377,21 @@ window.chatFeeds=(()=>{
   badge.hidden=false;
   if(!target?.wa&&room.t.compose)delete room.t.compose;
   const id=target?channel(target):'';
-  const label=target?labels[id]+' · '+destination(target):l('בחירת יעד','Choose destination');
+  const busy=!!peer&&sending.has(peer.id);
+  const detail=target?.pending?l('החיבור לא זמין','Unavailable'):busy&&id==='genie'?l('ממתינים לאישור מסירה…','Waiting for receipt…'):target&&destination(target);
+  const label=target?labels[id]+' · '+detail:l('בחירת יעד','Choose destination');
+  if(badge.getAttribute('aria-busy')!==String(busy)){
+   badge.setAttribute('aria-busy',String(busy));
+   send.setAttribute('aria-busy',String(busy))
+  }
   if(badge.textContent!==label){
    badge.replaceChildren(...(id?[icon(id)]:[]),node('bdi','',label),iconEl('findDown'));
    badge.title=l('בחירת מקור לשליחה','Choose sending platform');
-   send.setAttribute('aria-label',l('שליחה','Send')+' · '+label)
   }
+  const sendLabel=l('שליחה','Send')+' · '+label;
+  if(send.getAttribute('aria-label')!==sendLabel)send.setAttribute('aria-label',sendLabel);
   if(glass.dataset.feedRoute!==id)glass.dataset.feedRoute=id;
+  if(room.picker?.isConnected)markChoice();
   if(target&&!target.wa&&replyTarget)room.review=true
  }
  function initialDraft(t){
@@ -276,6 +436,8 @@ window.chatFeeds=(()=>{
   option(body,'whatsapp','WhatsApp',wa.live?l('מחובר','Connected'):l('המשך עם WhatsApp','Continue with WhatsApp'),wa.live?null:()=>{
    closeChatInfo();wa.menuItems()[0]?.[2]()
   });
+  if(driver('genie'))option(body,'genie',l('ג׳יני ישיר','Genie Direct'),
+   l('בשיחה פרטית ב־WhatsApp, בחרו ⋮ ואז ג׳יני ישיר.','Open a private WhatsApp chat → ⋮ → Genie Direct.'));
   const missing=l('לא זמין במכשיר זה','Unavailable on this device');
   const status=sms?await ask('sms','state'):{};
   if(!body.isConnected)return;
@@ -315,23 +477,47 @@ window.chatFeeds=(()=>{
   for(const [t] of contacts)option(body,channel(t),t.name,number(t),()=>changeLink(item,number(t)));
   if(!contacts.length)body.append(node('p','',l('אין שיחות טלפון מתאימות','No eligible phone chats')))
  }
+ function markChoice(){
+  const id=room.route&&channel(room.route);
+  const selected=(id==='genie'||id==='whatsapp')&&preferred(room.t)==='auto'?'auto':id;
+  for(const key of room.picker.querySelectorAll('[data-route]')){
+   const pressed=String(key.dataset.route===selected);
+   if(key.getAttribute('aria-pressed')!==pressed)key.setAttribute('aria-pressed',pressed)
+  }
+ }
  function choose(){
-  if(!room||voiceNote||dictate?.on)return;
+  if(!room||room.submission||voiceNote||dictate?.on)return;
   if(dictate)endDictation();
-  const owner=room,body=panel(l('בחירת יעד','Choose destination'));
-  body.append(node('p','',l('התשובה תישלח דרך המקור שנבחר או המקור שממנו התקבלה הודעה, לפי המאוחר מביניהם.','Replies use your latest choice or the last incoming message, whichever is newer.')));
+  const owner=room,body=panel(l('בחירת יעד','Choose destination')),peer=pair(room.t);
+  room.picker=body;
+  body.append(node('p','',peer?
+   l('הבחירה בין WhatsApp לג׳יני תישמר לאיש הקשר הזה.','Your choice between WhatsApp and Genie is saved for this contact.'):
+   l('התשובה תישלח דרך המקור שנבחר או המקור שממנו התקבלה הודעה, לפי המאוחר מביניהם.','Replies use your latest choice or the last incoming message, whichever is newer.')));
+  function apply(){
+   closeChatInfo();room.needsChoice=false;route();room.review=false;
+   if(!draft.value)draft.value=initialDraft(room.t);
+   if(room.t.wa&&room.members.length===1)unmix();
+   updateDraft();draft.focus({preventScroll:true})
+  }
   for(const t of room.members){
    const id=channel(t),blocked=t.feed&&!t.canSend||replyTarget&&!t.wa;
    const key=option(body,id,labels[id],destination(t)+(blocked?' · '+l('קריאה בלבד','Read only'):''),!blocked&&(()=>{
-    if(room!==owner||!t.wa&&!t.canSend)return;
-    choices.set(room.key,{id:t.id,at:Math.max(Date.now(),...room.members.map(inbound)),feed:id});
-    closeChatInfo();route();room.review=false;
-    if(!draft.value)draft.value=initialDraft(room.t);
-    updateDraft();draft.focus({preventScroll:true})
+    if(room!==owner||!room.members.includes(t)||!t.wa&&!t.canSend)return;
+    if(peer&&(t.wa||t.feed==='genie'))setPreferred(room.t,id);
+    else choices.set(room.key,{id:t.id,at:Math.max(Date.now(),...room.members.map(inbound)),feed:id});
+    apply()
    }));
-   key.setAttribute('aria-pressed',room.route===t)
+   key.dataset.route=id
   }
-  for(const t of room.members)if(t.feed&&t.feed!=='sms'&&t.address){
+  if(peer){
+   const auto=option(body,null,l('אוטומטי','Automatic'),
+    l('לפי ההודעה הנכנסת או הבחירה האחרונה','Use your latest choice or incoming message'),()=>{
+     if(room===owner&&setPreferred(room.t,'auto'))apply()
+    });
+   auto.dataset.route='auto'
+  }
+  markChoice();
+  for(const t of room.members)if(t.feed&&t.feed!=='sms'&&t.feed!=='genie'&&t.address){
    const linked=links.has(t.id);
    option(body,null,linked?l('הפרדת השיחה','Separate chat'):l('קישור לאיש קשר','Link to contact'),labels[t.feed]+' · '+t.address,()=>linked?changeLink(t,null):chooseLink(t))
   }
@@ -358,8 +544,14 @@ window.chatFeeds=(()=>{
   const target=room.route;
   if(!target||room.review||reply&&!target.wa){choose();return true}
   if(target.wa)return false;
+  if(target.pending){unavailable();return true}
   if(!target.canSend){notice(l('יעד לקריאה בלבד','Read-only destination'));return true}
   if(!text||dictate?.on||previewURL)return true;
+  if(target.feed==='genie'){
+   if(pair(t)?.id!==target.id)unavailable();
+   else dispatch(room,target,text);
+   return true
+  }
   if(target.feed==='sms'){
    if(text.length>1600)notice(l('ניתן לשלוח עד 1,600 תווים','SMS supports up to 1,600 characters'));
    else dispatch(room,target,text);
@@ -378,9 +570,15 @@ window.chatFeeds=(()=>{
   if(sending.has(t.id)||!providers.get(t.feed)?.rows.some(row=>row.id===t.id&&row.canSend))return unavailable();
   const attempt=owner.submission={value:draft.value};
   sending.add(t.id);
+  if(t.feed==='genie')route();
   const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,address:t.address,text,confirmed:true});
   sending.delete(t.id);owner.submission=null;
+  if(t.feed==='genie'&&room?.members.some(row=>row.id===t.id))route();
   if(!result.sent||result.error){
+   if(t.feed==='genie'&&result.error==='send_unconfirmed'){
+    if(owner===room)notice(l('לא התקבל אישור מסירה. אפשר לנסות שוב כששניכם מחוברים.','Could not confirm receipt. Retry when you’re both online.'));
+    return
+   }
    if(owner===room&&result.error!=='cancelled')notice(['partial','uncertain','unknown','connection','send_unconfirmed'].includes(result.error)?
     l('לא ברור אם ההודעה נשלחה. יש לבדוק לפני ניסיון נוסף.','Delivery uncertain. Check before retrying.'):
     l('ההודעה לא נשלחה. הטיוטה נשמרה.','Message not sent. Draft kept.'));
@@ -391,5 +589,5 @@ window.chatFeeds=(()=>{
   }
   changed(t.feed)
  }
- return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,icon,sources,choose,bind,sync,mixed,external,initialDraft,keepDraft,submit}
+ return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,icon,sources,choose,bind,sync,mixed,external,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();

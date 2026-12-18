@@ -70,6 +70,12 @@ final class GenieSurface extends ContextWrapper {
             chat.web.evaluateJavascript("window.agentPeer?.resume?.()",null);
         }
     }
+    private static void friendsChanged(){
+        GenieSurface chat=chatVisible;
+        if(chat!=null&&chat.foreground&&chat.chatOrigin()){
+            chat.web.evaluateJavascript("window.friendChanged?.()",null);
+        }
+    }
     private ToolWindow tools;
     static void chatCovered(boolean covered){
         if(chatVisible!=null){
@@ -212,6 +218,7 @@ final class GenieSurface extends ContextWrapper {
             panels.addView(launchCover,-1,-1);
             panels.art.warmChat();
             GenieAppKt.onAgentInbound(GenieSurface::inboxReady);
+            FriendLink.init(((GenieChat)context).getApplication(),()->main.post(GenieSurface::friendsChanged));
         }else web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
         sms=context instanceof GenieChat?new ChatSms((GenieChat)context,web,
@@ -224,7 +231,7 @@ final class GenieSurface extends ContextWrapper {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
-        web.addJavascriptInterface(new Host(), "GenieHost");
+        web.addJavascriptInterface(overlay==null&&whatsapp!=null?new ChatHost():new Host(), "GenieHost");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
@@ -504,7 +511,23 @@ final class GenieSurface extends ContextWrapper {
     // A floating WebView is destroyed with its window. Keep only unsent
     // draft text in this process, never in the phone link or diagnostics.
     private static volatile String pendingDrafts="[]";
-    public final class Host {
+    // Only the bundled Chat document has this interface, including during initial
+    // script evaluation before onPageFinished. Never send a late reply to another URL.
+    public final class ChatHost extends Host {
+        @JavascriptInterface public void friendRequest(int ticket,String json){
+            if(ticket<1||json==null)return;
+            runOnUiThread(()->{
+                if(destroyed||!asset.equals(web.getUrl()))return;
+                FriendLink.request(json,reply->{
+                    String script="window.friendReply?.("+ticket+","+JSONObject.quote(reply)+")";
+                    main.post(()->{
+                        if(!destroyed&&asset.equals(web.getUrl()))web.evaluateJavascript(script,null);
+                    });
+                });
+            });
+        }
+    }
+    public class Host {
         @JavascriptInterface public String clockData(){return DeviceClocks.load(GenieSurface.this);}
         @JavascriptInterface public boolean exactClocks(){return DeviceClocks.exact(GenieSurface.this);}
         @JavascriptInterface public String saveClocks(String json){

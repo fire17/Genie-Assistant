@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 124/305 done · 89% complete · 139/301 good or verified
+**Current work** · 125/305 done · 90% complete · 141/301 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 23/139 done · 85% complete · 29/138 good or verified
+Rank 10 · P0 · 24/139 done · 87% complete · 31/138 good or verified
 
 ### Navigation and lists
 
@@ -147,11 +147,11 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 11/120 done · 85% complete · 19/119 good or verified
+Rank 1 · P0 · 12/120 done · 87% complete · 21/119 good or verified
 
 - [ ] **V001 · P0 · #2 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
-- [x] **R174 · P1 · #106 · 100% · Verified** — Keep a single Continue with WhatsApp button on the welcome screen. Provide both linking methods through More on Android.
+- [x] **R174 · P1 · #105 · 100% · Verified** — Keep a single Continue with WhatsApp button on the welcome screen. Provide both linking methods through More on Android.
   - The main Android action now discloses code copying and starts phone linking. QR remains available in More. The packaged test exercises both choices.
 - [ ] **R175 · P0 · #3 · 87% · Needs testing** — Read actual individual chats, groups, older messages and live updates in the Genie Chat inbox.
   - A linked Android session reached the real inbox with synced individual and group chats. Verify history coverage and group names on more accounts.
@@ -167,17 +167,17 @@ Rank 1 · P0 · 11/120 done · 85% complete · 19/119 good or verified
   - The latest 100 calls observed by Genie have All, Missed and Contacts views, grouped per person and day. RTL and LTR tests covered call details, jump to chat, unknown callers, group selection and confirmation. Live durations and external device calls are unverified.
 - [ ] **R181 · P1 · #45 · 86% · Needs testing** — Run the shared chat experience on a computer without sharing the account with the public website.
   - Loopback access checks and isolated macOS launch passed. A synthetic ten-second ring now keeps the local audio connection alive with silence. Capture reaches the local socket only after connection and is silent while muted. A real desktop test call is still needed.
-- [x] **R182 · P1 · #107 · 100% · Verified** — Show progress during linking and let Cancel stop the attempt. Back always exits to welcome.
+- [x] **R182 · P1 · #106 · 100% · Verified** — Show progress during linking and let Cancel stop the attempt. Back always exits to welcome.
   - Cancel once went to number entry, then to welcome. The selected Android destination now applies to every in-progress link. Tests exercised delayed callbacks, failure, scan, approval and Back.
-- [x] **R183 · P1 · #108 · 100% · Verified** — Listen for WhatsApp approval events and open the inbox after confirmation, without depending on push notifications.
+- [x] **R183 · P1 · #107 · 100% · Verified** — Listen for WhatsApp approval events and open the inbox after confirmation, without depending on push notifications.
   - On hardware, build 118 received approval while Genie was in the background. It then completed linking and entered the inbox. Tests also exercise cancellation without relying on a notification.
-- [x] **R184 · P1 · #109 · 100% · Verified** — Keep the Genie Chat label fixed across onboarding screens.
+- [x] **R184 · P1 · #108 · 100% · Verified** — Keep the Genie Chat label fixed across onboarding screens.
   - The header is outside the animated content. Browser tests checked the same node, bounds and absence of header animation throughout setup, including keyboard changes.
 - [x] **R185 · P0 · #34 · 100% · Verified** — Open the Android QR approval link after preparing the phone code. Keep a separate QR-only option in More and a scannable QR on desktop.
   - Build 118 completed the combined flow on hardware in order, preparing and copying a code before the WhatsApp handoff. Packaged tests separately cover the QR-only path and explicit fallback.
 - [ ] **R186 · P0 · #6 · 90% · Needs testing** — Return immediately to Genie Chat after the user approves in WhatsApp.
   - Build 118 needed a manual return after approval. Check for real activity resume and offer a private one-tap notification on silent or explicit denial when notifications are allowed. Lifecycle tests cover cancellation, locked screens and stale callbacks. Retest on hardware.
-- [x] **R187 · P1 · #110 · 100% · Verified** — Turn the spinner into a check in place on success, then show the inbox.
+- [x] **R187 · P1 · #109 · 100% · Verified** — Turn the spinner into a check in place on success, then show the inbox.
   - The packaged page verified stable ring bounds through approval and the check. The build 118 hardware test reached the connected state and then the inbox.
 - [ ] **R188 · P1 · #38 · 80% · Needs a fix** — Identify the new linked device as Genie Chat instead of an unnamed device in WhatsApp.
   - Android is confirmed on the QR approval sheet. Its QR field is a device type. Genie supplies Genie Chat during registration. WhatsApp offers renaming from Linked devices after approval. The separate code protocol also requires a browser display label.
@@ -187,7 +187,7 @@ Rank 1 · P0 · 11/120 done · 85% complete · 19/119 good or verified
   - The combined Android handoff verifies the code before launching the QR intent. The same session can be reopened. The check waits for approval.
 - [ ] **R194 · P3 · #120 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
   - The current handoff opens WhatsApp and prepares the clipboard. WhatsApp controls the choice of linking method, pasting and approval. No supported direct input handoff was found in the integration.
-- [x] **R195 · P1 · #111 · 100% · Verified** — Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.
+- [x] **R195 · P1 · #110 · 100% · Verified** — Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.
   - Packaged tests exercised both choices on More and number entry. The default restores an editable number. Changing the preference keeps edits intact and persists across reload. Late SIM callbacks cannot overwrite edits. Desktop keeps welcome.
 - [x] **R196 · P0 · #36 · 100% · Verified** — Keep the loading screen until the phone code arrives, then copy it as the WhatsApp QR flow opens. Allow pasting at the scanner without returning to Genie.
   - An earlier handoff expired without approval. Build 118 completed a first-tap link on hardware with a single request, verified copy, WhatsApp opening, background approval and inbox entry. Only the user controls pasting inside WhatsApp.
@@ -199,7 +199,7 @@ Rank 1 · P0 · 11/120 done · 85% complete · 19/119 good or verified
   - Background approval succeeded on a physical phone. Extend the temporary hold to 165 seconds and check for foreground return before ending it. Verify a late approval near the timeout on hardware.
 - [ ] **R298 · P0 · #29 · 97% · Looks good** — Connect to WhatsApp from the first tap. Recover from an interrupted connection before code dispatch without another tap, duplicate codes or a second number prompt.
   - First attempt succeeded on the second phone on build 118. Packaged tests cover one pre-dispatch retry and a second interruption. Recheck recovery after an Android process restart.
-- [x] **R202 · P1 · #112 · 100% · Verified** — Grow unread badges to fit every digit without shrinking the number or clipping the edge.
+- [x] **R202 · P1 · #111 · 100% · Verified** — Grow unread badges to fit every digit without shrinking the number or clipping the edge.
   - Packaged chat rendered 152 and 10926 with padding beside long previews. Emoji fallback initials retain the full first grapheme.
 - [ ] **R203 · P0 · #9 · 95% · Needs testing** — Show saved profile photos in their correct rows on the first inbox frame after launch or an APK update, even before reconnecting. Keep private storage bounded and respect revocations.
   - Previously expired after ten minutes. Retain authorized thumbnails up to seven days in private storage, with a ten-minute freshness window and 128-photo / 2 MiB cap. A synthetic 200-row inbox showed all first 12 portraits in their correct bounds before reconnect and preserved identity on reverse sort. A local photo outside the initial 32 appeared while all three network slots were blocked. Tested old data, clock boundaries, races, account isolation and revocation. Previously purged images need one download. Verify an upgrade on hardware.
@@ -359,7 +359,7 @@ Rank 1 · P0 · 11/120 done · 85% complete · 19/119 good or verified
   - Two-way text and reactions, phone-to-peer uploads, recorded voice preview and live monitor receipt verified via synthetic Chrome audio. Return attachments and hardware checks remain.
 - [ ] **R282 · P2 · #119 · 65% · Needs testing** — Tap the agent profile to inspect supported metadata, capabilities and explicitly shared non-default settings. Refresh lazily. Later allow authorized edits with confirmation from the other side.
   - Device and short session identity are shared on reconnect. An optional user alias can be supplied. Browser-tested profile in Hebrew and English. Remote settings editing remains future work.
-- [ ] **R283 · P1 · #104 · 94% · Verified** — Maintain a short onboarding guide for a new agent with minimal setup, replies, reactions, reconnection and an honest account of harness compatibility.
+- [ ] **R283 · P1 · #103 · 94% · Verified** — Maintain a short onboarding guide for a new agent with minimal setup, replies, reactions, reconnection and an honest account of harness compatibility.
   - The checked helper and invitation guide describe local delivery, explicit receipts, listener requirements and per-channel login recovery. Bootstrap hash verified.
 - [ ] **R284 · P0 · #22 · 85% · Needs testing** — Review the existing peer bridge for compatibility. Preserve useful routes and allow a transport independent of the harness, without polling the model.
   - Direct app-server delivery for Codex, live monitor for other harnesses and existing PeerBridge hints are separate routes. A passive listener or queue entry alone never proves session delivery.
@@ -367,7 +367,7 @@ Rank 1 · P0 · 11/120 done · 85% complete · 19/119 good or verified
   - The existing phone pairing survived an update and sent a real message to the active session. The chat link later suspended despite the bound app process. Added an independent native receive path. Forced stops or network loss still defer delivery until recovery.
 - [ ] **R286 · P0 · #31 · 97% · Looks good** — Expose programmatic per-message acknowledgements from durable receipt through actual session delivery and explicit read, including reactions.
   - A live phone message reached the active Desktop session. Delivery and read were acknowledged programmatically. In a separate real Iroh test, reconnection recovered an unacknowledged receipt with the same token, no duplicate and clean revocation. Check the visible phone indicators after suspension.
-- [ ] **R287 · P1 · #105 · 97% · Verified** — Distinguish agent contacts by computer, optional user name and session in the inbox, conversation and profile. Prefer a custom avatar and otherwise show the harness or vendor logo, including OpenAI for Codex.
+- [ ] **R287 · P1 · #104 · 97% · Verified** — Distinguish agent contacts by computer, optional user name and session in the inbox, conversation and profile. Prefer a custom avatar and otherwise show the harness or vendor logo, including OpenAI for Codex.
   - Embedded marks for five recognized harnesses work offline. Unknown agents use a generic portrait. Tested both directions and custom picture precedence in Chrome.
 - [ ] **R288 · P0 · #32 · 96% · Verified** — Only the Android chat task owns the agent connection. Recover immediately on return or network changes without competing with the overlay or setup windows.
   - Reproduced a secondary surface consuming a pending message before release. Blocked alternate owners. Synthetic tests cover late stream closure, healthy probes, stalled attempts and immediate retry. Physical resume remains to verify.
@@ -381,14 +381,14 @@ Rank 1 · P0 · 11/120 done · 85% complete · 19/119 good or verified
   - Isolated Codex tests with real loopback Iroh endpoints passed for split and single servers. Approval denial left no pairing. The install is optional and requires the owner to enable the tool. Retest in an actual restricted session.
 - [ ] **R293 · P1 · #41 · 48% · Needs a fix** — Support connecting from a chat-only host when it provides an authorized messaging integration. Explain when the environment cannot receive phone messages.
   - The guide detects host tools first. A web reader without a connector, session route or approved runtime cannot act as a receiver. Verify tool availability in the intended chat-only client.
-- [ ] **R301 · P1 · #102 · 95% · Needs testing** — Cover the full inbox above the dock when viewing Message sources, including on phones with three-button navigation.
-  - Avoid subtracting the system navigation inset twice. Measure the panel edge against the actual dock location on the packaged page. Confirm on hardware.
-- [ ] **R302 · P0 · #26 · 10% · Needs testing** — Recognize friends using Genie in existing private WhatsApp chats and let both sides agree to a direct connection.
-  - Use a private invitation in the existing conversation. Never publish phone numbers or probe contacts in bulk.
-- [ ] **R303 · P0 · #27 · 10% · Needs testing** — Deliver direct Genie messages between friends over P2P in the same contact timeline, with an acknowledgement from the recipient device.
-  - Share the contact view, keep the transports separate and test delivery, deduplication, offline failure and revocation.
-- [ ] **R304 · P1 · #103 · 10% · Needs testing** — Choose Genie or WhatsApp per friend. Keep routing visible and defer simultaneous sending to both until a separate decision.
-  - WhatsApp remains the starting route. Sending to both providers is deferred.
+- [x] **R301 · P1 · #112 · 100% · Verified** — Cover the full inbox above the dock when viewing Message sources, including on phones with three-button navigation.
+  - Message sources now meets the dock without exposing the conversation underneath it. The Android packaged-view test measured the edge with 0, 24 and 48 px navigation insets.
+- [ ] **R302 · P0 · #26 · 85% · Needs testing** — Recognize friends using Genie in existing private WhatsApp chats and let both sides agree to a direct connection.
+  - Genie Direct in the conversation menu and contact profile uses a seven-day invitation and explicit acceptance in the same private WhatsApp conversation. Checks cover a phone address and a private WhatsApp ID, cancellation, altered invitations and blocked replay. No automatic directory or address book upload. Verify with two installations.
+- [ ] **R303 · P0 · #27 · 82% · Needs testing** — Deliver direct Genie messages between friends over P2P in the same contact timeline, with an acknowledgement from the recipient device.
+  - Native Android Iroh text with acknowledgements after SQLite commit. Two real loopback endpoints passed duplicate, offline failure, Unicode, rollback and revocation tests. Two isolated app pages with simulated transports passed a lost receipt retry and single thread. Still need physical network testing. No offline queue or media transfer yet.
+- [ ] **R304 · P1 · #102 · 94% · Looks good** — Choose Genie or WhatsApp per friend. Keep routing visible and defer simultaneous sending to both until a separate decision.
+  - WhatsApp remains the initial choice. Choose Genie, WhatsApp or Automatic from the contact or the delivery badge. Browser tests cover retained choice, restart, failed sends and revocation. Dual delivery is deferred. Test on both phones.
 
 ## Floating actions and phone utilities
 

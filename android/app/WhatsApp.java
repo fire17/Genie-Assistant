@@ -58,6 +58,7 @@ final class WhatsApp {
     private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
+        "friendSignals",
         "earlier","saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","sendMention","mentionRoster","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupInvite","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
@@ -838,6 +839,13 @@ final class WhatsApp {
         ExecutorService executor=fetchPortrait?portraits:"preview".equals(op)?thumbnails:tasks;
         executor.execute(()->{
             String rawResult="preview".equals(op)?preview(r):invoke(r.toString());
+            if("state".equals(op)||"logout".equals(op)){
+                try{
+                    JSONObject state=new JSONObject(rawResult);
+                    if(!state.has("error")&&(state.has("linked")||"logout".equals(op)))
+                        FriendLink.accountChanged(state.optString("account",""));
+                }catch(org.json.JSONException ignored){}
+            }
             String result="state".equals(op)?ChatNotifications.decorate(host,rawResult):rawResult;
             if(executor!=tasks||"media".equals(op)||"list".equals(op)||"avatar".equals(op)){
                 String callback="window.waReply?.("+id+","+JSONObject.quote(result)+")";

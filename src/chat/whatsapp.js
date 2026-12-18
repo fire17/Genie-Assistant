@@ -502,7 +502,9 @@ window.waChat=(()=>{
   else if(v.error!=='cancelled')notice(v.error==='microphone'?'נדרשת הרשאה למיקרופון':'לא ניתן להתחיל שיחת WhatsApp');
   schedule(200)
  }
+ FRIEND_CHAT
  function disconnect(){
+  window.genieFriends?.stop();
   callFilter='all';scrollPlaces.calls=0;
   chatActivity.bind(null);
   live=false;privacyRev=undefined;privacyPending=false;forgetContacts();
@@ -546,6 +548,7 @@ window.waChat=(()=>{
     pairWatch='';
     if(justPaired){await connected();if(id!==attempt)return}
     linked=live=true;
+    window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously
     // invalidated the entire native history on every idle heartbeat.
     if(glass.dataset.wa!==state.phase)glass.dataset.wa=state.phase;
@@ -665,6 +668,7 @@ window.waChat=(()=>{
     offset+=data.chats.length;more=!!data.more
    }while(more&&offset<target);
    rows=[...next.values()];query=q;
+   window.genieFriends?.check(rows);
    // While reading a thread its inbox is inert. Leave rebuilds it once,
    // with current sort order and unread counts, before exposing it.
    if(!restore&&(!active||!glass.classList.contains('thread'))){
@@ -774,6 +778,8 @@ window.waChat=(()=>{
   const edge=floor?result.messages.findIndex(p=>p.id===floor.id):-1;
   const rows=edge<0?result.messages:result.messages.slice(0,edge+1);
   const batch=rows.filter(p=>!t.hiddenHere?.has(p.id)&&(!floor||p.at>=floor.at)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
+  if(window.genieFriends&&batch.some(p=>!p.mine&&p.text?.startsWith('✦ Genie Chat · Accept\nGCF1.A.')))
+   window.genieFriends.check([t]);
   if(kind==='open'){
    t.lastInbound=result.lastInbound||0;
    const unread=t.unread;restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;

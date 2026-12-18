@@ -1336,34 +1336,34 @@
             {
               "id": "R301",
               "request": "Cover the full inbox above the dock when viewing Message sources, including on phones with three-button navigation.",
-              "progress": 95,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Avoid subtracting the system navigation inset twice. Measure the panel edge against the actual dock location on the packaged page. Confirm on hardware."
+              "note": "Message sources now meets the dock without exposing the conversation underneath it. The Android packaged-view test measured the edge with 0, 24 and 48 px navigation insets."
             },
             {
               "id": "R302",
               "request": "Recognize friends using Genie in existing private WhatsApp chats and let both sides agree to a direct connection.",
-              "progress": 10,
+              "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "Use a private invitation in the existing conversation. Never publish phone numbers or probe contacts in bulk."
+              "note": "Genie Direct in the conversation menu and contact profile uses a seven-day invitation and explicit acceptance in the same private WhatsApp conversation. Checks cover a phone address and a private WhatsApp ID, cancellation, altered invitations and blocked replay. No automatic directory or address book upload. Verify with two installations."
             },
             {
               "id": "R303",
               "request": "Deliver direct Genie messages between friends over P2P in the same contact timeline, with an acknowledgement from the recipient device.",
-              "progress": 10,
+              "progress": 82,
               "quality": "test",
               "priority": 0,
-              "note": "Share the contact view, keep the transports separate and test delivery, deduplication, offline failure and revocation."
+              "note": "Native Android Iroh text with acknowledgements after SQLite commit. Two real loopback endpoints passed duplicate, offline failure, Unicode, rollback and revocation tests. Two isolated app pages with simulated transports passed a lost receipt retry and single thread. Still need physical network testing. No offline queue or media transfer yet."
             },
             {
               "id": "R304",
               "request": "Choose Genie or WhatsApp per friend. Keep routing visible and defer simultaneous sending to both until a separate decision.",
-              "progress": 10,
-              "quality": "test",
+              "progress": 94,
+              "quality": "good",
               "priority": 1,
-              "note": "WhatsApp remains the starting route. Sending to both providers is deferred."
+              "note": "WhatsApp remains the initial choice. Choose Genie, WhatsApp or Automatic from the contact or the delivery badge. Browser tests cover retained choice, restart, failed sends and revocation. Dual delivery is deferred. Test on both phones."
             }
           ]
         }
