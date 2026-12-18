@@ -776,10 +776,10 @@
             {
               "id": "R226",
               "request": "Preview and save linked documents on Android and desktop.",
-              "progress": 76,
+              "progress": 89,
               "quality": "test",
               "priority": 1,
-              "note": "Save supported documents via the device picker or browser. Plain text previews stay inert. Other formats, large documents beyond the existing media budget and device confirmation remain."
+              "note": "Save supported files without a Genie size cap, with progress and cancellation. Only small plain-text and CSV files preview inline. Synthetic large downloads and picker tests pass. Device verification and more formats remain."
             },
             {
               "id": "R227",

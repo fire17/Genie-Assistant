@@ -13634,7 +13634,7 @@ window.waChat=(()=>{
   if(!host)return Promise.resolve({error:'unavailable'});
   return new Promise(resolve=>{
    // A confirmed media upload can run for the entire linked session.
-   const id=++serial,timer=op==='upload'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
+   const id=++serial,timer=op==='upload'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
@@ -15447,16 +15447,10 @@ window.waDocument=(()=>{
   const job=pending;
   return !!(job&&job.token===token&&job.button.isConnected&&active?.jid===job.jid&&window.waChat.live&&!document.hidden)
  }
- function save(result){
-  if(!result.filename||!result.bytes||result.bytes.length>11184812)throw Error();
-  const decoded=atob(result.bytes);
-  if(!decoded.length||decoded.length!==result.size||decoded.length>8388608)throw Error();
-  const data=new Uint8Array(decoded.length);
-  for(let i=0;i<decoded.length;i++)data[i]=decoded.charCodeAt(i);
-  const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
-  const a=node('a');a.href=url;a.download=result.filename;a.rel='noopener';
+ function saveDesktop(filename,handle){
+  const a=node('a');a.href='/genie-document/'+handle;a.download=filename;a.rel='noopener';
   a.hidden=true;glass.append(a);
-  try{a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+  try{a.click()}finally{a.remove()}
  }
  function render(p,bubble,ask,lazyImage,offerRecovery){
   const params={jid:p.jid,id:p.id,before:p.thumbRev};
@@ -15475,7 +15469,7 @@ window.waDocument=(()=>{
   }
   box.append(title);bubble.append(box);
   if(!p.canSave){
-   box.append(node('small','waDocInfo',p.docStatus==='too_large'?'מעל 8 מ״ב · פתיחה ב־WhatsApp':'הקובץ חסר בהיסטוריה'));
+   box.append(node('small','waDocInfo','הקובץ חסר בהיסטוריה'));
    if(p.docStatus==='missing'&&p.hasPeer!==false)offerRecovery(bubble,params);
    return
   }
@@ -15483,7 +15477,14 @@ window.waDocument=(()=>{
   const read=btn('קריאה','',e=>run(e,true)),download=btn('שמירה','',e=>run(e,false));
   status.setAttribute('role','status');
   if(p.canRead)actions.append(read);
-  actions.append(download);box.append(actions,status);
+  const cancel=btn('ביטול','',e=>{
+   e.stopPropagation();
+   if(pending?.button===download&&pending.handle){
+    const handle=pending.handle;pending.handle=null;cancel.disabled=true;
+    ask('closeDocument',{id:handle})
+   }
+  });
+  cancel.hidden=true;actions.append(download,cancel);box.append(actions,status);
   let text;
   async function run(e,peek){
    e.stopPropagation();
@@ -15492,9 +15493,35 @@ window.waDocument=(()=>{
    read.disabled=download.disabled=true;
    status.textContent='הכנת הקובץ…';
    const token=crypto.randomUUID();
-   pending={token,button:download,jid:p.jid};
+   const job=pending={token,button:download,jid:p.jid};
    try{
-    const r=await ask(peek?'documentText':'document',{...params,transfer:token});
+    let r=await ask(peek?'documentText':'document',params);
+    if(!peek&&r.token){
+     const handle=r.token;
+     if(!/^[A-Z2-7]{26,64}$/.test(handle))throw Error();
+     job.handle=handle;
+     cancel.disabled=cancel.hidden=false;download.hidden=true;
+     let percent=0;
+     while(current(token)&&job.handle){
+      r=await ask('pollDocument',{id:handle});
+      if(!current(token)||!job.handle||r.status!=='loading')break;
+      if(r.size&&r.received>0)percent=Math.min(99,Math.max(percent,Math.floor(100*r.received/r.size)));
+      status.textContent='הכנת הקובץ · '+percent+'%';
+      await new Promise(resolve=>setTimeout(resolve,350))
+     }
+     if(!current(token)||!job.handle){status.textContent='';return}
+     cancel.hidden=true;download.hidden=false;
+     if(r.status==='ready'){
+      if(!r.filename||!r.size)throw Error();
+      if(window.GenieWhatsApp?.desktop){
+       saveDesktop(r.filename,handle);
+       job.handle=null; // desktop releases the lease after the response ends
+       status.textContent='ההורדה הועברה לדפדפן';return
+      }
+      status.textContent='בחירת מקום לשמירה…';
+      r=await ask('documentSave',{id:handle,transfer:token})
+     }
+    }
     if(!current(token)){status.textContent='';return}
     if(r.status==='expired'){
      status.textContent='הקישור פג';
@@ -15505,10 +15532,13 @@ window.waDocument=(()=>{
      text=node('pre','waDocText',r.text);text.dir='auto';text.tabIndex=0;
      actions.before(text);read.textContent='סגירה';status.textContent=''
     }else if(r.saved)status.textContent='הקובץ נשמר';
-    else if(!peek&&window.GenieWhatsApp?.desktop){save(r);status.textContent='ההורדה הועברה לדפדפן'}
+    else if(r.status==='busy')status.textContent='יש להמתין לסיום ההורדה הקודמת'
     else throw Error()
    }catch{status.textContent='הקובץ לא זמין כרגע. אפשר לנסות שוב.'}
-   finally{pending=null;read.disabled=download.disabled=false}
+   finally{
+    if(job.handle)ask('closeDocument',{id:job.handle});
+    pending=null;read.disabled=download.disabled=download.hidden=false;cancel.hidden=true
+   }
   }
  }
  return {render,current}

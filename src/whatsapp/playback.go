@@ -17,7 +17,7 @@ import (
 )
 
 // DownloadToFile checks the encrypted digest, MAC and plaintext digest before
-// any bytes reach a player. Only one item is staged per linked account.
+// any bytes reach a player. Keep one playback and a separate document save.
 type noteProvider interface {
 	DownloadToFile(context.Context, wa.DownloadableMessage, wa.File) error
 }
@@ -26,14 +26,14 @@ type notePlayback struct {
 	now *noteClip
 }
 type noteClip struct {
-	ctx                              context.Context
-	cancel                           context.CancelFunc
-	file                             *os.File
-	token, mime, op, jid, id, status string
-	digest                           []byte
-	touched                          time.Time
-	size                             int64
-	received                         atomic.Int64
+	ctx                                                  context.Context
+	cancel                                               context.CancelFunc
+	file                                                 *os.File
+	token, mime, op, jid, id, status, filename, revision string
+	digest                                               []byte
+	touched                                              time.Time
+	size                                                 int64
+	received                                             atomic.Int64
 }
 
 const audioLease = 2 * time.Minute
@@ -106,11 +106,23 @@ func validAudioMIME(raw string) string {
 	return ""
 }
 func (s *session) openNote(dir string, r request, client noteProvider) (object, error) {
-	m, err := s.storedMedia(s.ctx, r)
-	if err != nil {
-		return nil, invalid
+	var source playbackMedia
+	var mime, filename string
+	p := &s.playing
+	if r.Op == "document" {
+		d, metadata, err := s.checkedDocument(s.ctx, r)
+		if err != nil {
+			return nil, invalid
+		}
+		p = &s.documents
+		source, mime, filename = d, metadata["mime"].(string), metadata["filename"].(string)
+	} else {
+		m, err := s.storedMedia(s.ctx, r)
+		if err != nil {
+			return nil, invalid
+		}
+		source, mime = playbackSource(m, r.Op)
 	}
-	source, mime := playbackSource(m, r.Op)
 	if source == nil || mime == "" || source.GetFileLength() > math.MaxInt64-32 {
 		return nil, invalid
 	}
@@ -122,14 +134,19 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 	if source.GetFileLength() != 0 {
 		ctx = context.WithValue(ctx, mediaBudget{}, int64(source.GetFileLength())+32)
 	}
-	note := &noteClip{ctx: ctx, cancel: cancel, file: temp, status: "loading", token: rand.Text(), mime: mime, jid: r.JID, id: r.ID, op: r.Op, digest: source.GetFileSHA256(), size: int64(source.GetFileLength()), touched: time.Now()}
-	p := &s.playing
+	note := &noteClip{filename: filename, revision: r.Before, ctx: ctx, cancel: cancel, file: temp, status: "loading", token: rand.Text(), mime: mime, jid: r.JID, id: r.ID, op: r.Op, digest: source.GetFileSHA256(), size: int64(source.GetFileLength()), touched: time.Now()}
 	p.Lock()
 	if ctx.Err() != nil {
 		p.Unlock()
 		cancel()
 		temp.Close()
 		return nil, invalid
+	}
+	if r.Op == "document" && p.now != nil {
+		p.Unlock()
+		cancel()
+		temp.Close()
+		return object{"status": "busy"}, nil
 	}
 	p.discardLocked()
 	p.now = note
@@ -139,6 +156,13 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 		info, statErr := temp.Stat()
 		if err == nil && statErr == nil && r.Op == "openVisual" && !playableVisual(temp, mime, info.Size()) {
 			err = invalid
+		}
+		if err == nil && statErr == nil && r.Op == "document" {
+			req := request{uploadSpec: uploadSpec{Filename: filename, MIME: mime}}
+			kind, e := readerKind(ctx, req, io.NewSectionReader(temp, 0, info.Size()))
+			if e != nil || kind != wa.MediaDocument {
+				err = invalid
+			}
 		}
 		p.Lock()
 		defer p.Unlock()
@@ -176,11 +200,19 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 
 // Recheck the live message before metadata and range reads. A hidden,
 // revoked, replaced or newly private message immediately loses access.
-func (s *session) validNoteLocked(token string) *noteClip {
-	p := &s.playing
+func (s *session) validNoteLocked(p *notePlayback, token string) *noteClip {
 	note := p.now
 	if note == nil || token == "" || token != note.token || note.ctx.Err() != nil {
 		return nil
+	}
+	if note.op == "document" {
+		d, _, err := s.checkedDocument(note.ctx, request{JID: note.jid, ID: note.id, Before: note.revision})
+		if err != nil || !bytes.Equal(note.digest, d.GetFileSHA256()) {
+			p.discardLocked()
+			return nil
+		}
+		note.touched = time.Now()
+		return note
 	}
 	m, err := s.storedMedia(note.ctx, request{JID: note.jid, ID: note.id})
 	source, mime := playbackSource(m, note.op)
@@ -192,17 +224,21 @@ func (s *session) validNoteLocked(token string) *noteClip {
 	return note
 }
 func (s *session) noteStatus(token string) object {
-	s.playing.Lock()
-	defer s.playing.Unlock()
-	n := s.validNoteLocked(token)
+	return s.mediaStatus(&s.playing, token)
+}
+func (s *session) mediaStatus(p *notePlayback, token string) object {
+	p.Lock()
+	defer p.Unlock()
+	n := s.validNoteLocked(p, token)
 	if n == nil {
 		return object{"status": "missing"}
 	}
-	return object{"status": n.status, "size": n.size, "mime": n.mime, "received": n.received.Load()}
+	return object{"filename": n.filename, "status": n.status, "size": n.size, "mime": n.mime, "received": n.received.Load()}
 }
 
 type noteReader struct {
 	s     *session
+	p     *notePlayback
 	token string
 }
 
@@ -210,9 +246,9 @@ func (r noteReader) ReadAt(b []byte, offset int64) (int, error) {
 	if offset < 0 || len(b) > audioChunk {
 		return 0, invalid
 	}
-	r.s.playing.Lock()
-	defer r.s.playing.Unlock()
-	n := r.s.validNoteLocked(r.token)
+	r.p.Lock()
+	defer r.p.Unlock()
+	n := r.s.validNoteLocked(r.p, r.token)
 	if n == nil || n.status != "ready" {
 		return 0, invalid
 	}
@@ -228,31 +264,53 @@ func (e *Engine) NoteStream(token string) (io.ReadSeeker, string) {
 	}
 	s.playing.Lock()
 	defer s.playing.Unlock()
-	n := s.validNoteLocked(token)
+	n := s.validNoteLocked(&s.playing, token)
 	if n == nil || n.status != "ready" {
 		return nil, ""
 	}
-	return io.NewSectionReader(noteReader{s, token}, 0, n.size), n.mime
+	return io.NewSectionReader(noteReader{s, &s.playing, token}, 0, n.size), n.mime
+}
+
+// The desktop exposes only a download response for this separate, short-lived
+// handle. No document bytes are ever served by the inline media endpoint.
+func (e *Engine) DocumentStream(token string) (io.Reader, string, int64, func()) {
+	s := e.current.Load()
+	if s == nil {
+		return nil, "", 0, nil
+	}
+	p := &s.documents
+	p.Lock()
+	defer p.Unlock()
+	n := s.validNoteLocked(p, token)
+	if n == nil || n.status != "ready" {
+		return nil, "", 0, nil
+	}
+	return io.NewSectionReader(noteReader{s, p, token}, 0, n.size), n.filename, n.size, func() { p.stop(token) }
 }
 
 // Native Android fetches fixed-size blocks directly into WebView's InputStream.
 // The JS bridge sees only an opaque player handle, never base64 media.
 func (e *Engine) NoteBytes(input []byte) []byte {
 	var req struct {
-		Token  string
-		Offset int64
-		Count  int
+		Token    string
+		Document bool
+		Offset   int64
+		Count    int
 	}
 	s := e.current.Load()
 	if s == nil || json.Unmarshal(input, &req) != nil || req.Token == "" || req.Count < 0 || req.Count > audioChunk {
 		return nil
 	}
+	p := &s.playing
+	if req.Document {
+		p = &s.documents
+	}
 	if req.Count == 0 {
-		b, _ := json.Marshal(s.noteStatus(req.Token))
+		b, _ := json.Marshal(s.mediaStatus(p, req.Token))
 		return b
 	}
 	b := make([]byte, req.Count)
-	n, err := (noteReader{s, req.Token}).ReadAt(b, req.Offset)
+	n, err := (noteReader{s, p, req.Token}).ReadAt(b, req.Offset)
 	if err != nil && err != io.EOF {
 		return nil
 	}

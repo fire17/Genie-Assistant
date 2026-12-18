@@ -15,6 +15,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"os"
@@ -57,6 +58,28 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" && r.URL.Path == "/" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(h.page)
+		return
+	}
+	// This URL only works after a user opens a verified document transfer.
+	// Force a local file download even for text, never an inline document.
+	if r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/genie-document/") {
+		origin, site := r.Header.Get("Origin"), r.Header.Get("Sec-Fetch-Site")
+		if origin != "" && origin != "http://"+h.addr || site != "" && site != "same-origin" || r.Header.Get("Range") != "" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		stream, filename, size, closeStream := h.engine.DocumentStream(strings.TrimPrefix(r.URL.Path, "/genie-document/"))
+		if stream == nil {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		defer closeStream()
+		h.seen.Store(time.Now().Unix())
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+		w.Header().Set("Content-Length", fmt.Sprint(size))
+		_, _ = io.CopyN(w, stream, size)
 		return
 	}
 	// The authenticated command bridge grants one random, temporary handle.

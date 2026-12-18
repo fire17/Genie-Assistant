@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"math"
 	"path"
 	"strings"
 
@@ -37,7 +38,7 @@ func documentFields(d *e2e.DocumentMessage, row object) bool {
 	}
 	row["filename"], row["mime"], row["size"] = name, mime, d.GetFileLength()
 	ref := d.GetDirectPath()
-	if d.GetFileLength() > fullMediaLimit {
+	if d.GetFileLength() > math.MaxInt64-32 {
 		row["docStatus"] = "too_large"
 		return false
 	}
@@ -75,10 +76,7 @@ func (s *session) downloadDocument(ctx context.Context, r request, c documentCli
 	if err != nil {
 		return nil, err
 	}
-	if r.Op == "documentValid" {
-		return object{"valid": true}, nil
-	}
-	if r.Op == "documentText" && info["canRead"] != true {
+	if r.Op != "documentText" || info["canRead"] != true {
 		return nil, invalid
 	}
 	data, err := c.Download(withMediaLimit(ctx, int(d.GetFileLength())), d)
@@ -97,9 +95,5 @@ func (s *session) downloadDocument(ctx context.Context, r request, c documentCli
 	if _, _, err = s.checkedDocument(ctx, r); err != nil {
 		return nil, err
 	}
-	if r.Op == "documentText" {
-		return object{"text": string(data)}, nil
-	}
-	info["bytes"] = data
-	return info, nil
+	return object{"text": string(data)}, nil
 }

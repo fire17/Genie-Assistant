@@ -241,8 +241,8 @@ Rank 1 · P0 · 6/56 done · 84% complete · 6/54 good or verified
   - Pin, star, mute and archive changes use app state. Tests cover stale replay, timed mute expiry and history ordering. Local read toggles remain private by default. Favorites remain local.
 - [ ] **R225 · P1 · #39 · 89% · Needs testing** — Handle temporary network errors and offer undo for local removal.
   - Stale reads are discarded after edits. Local undo restores single and bulk selections with the latest locally synced records, supports partial retry and respects revocation. A send with an uncertain result is never retried automatically.
-- [ ] **R226 · P1 · #40 · 76% · Needs testing** — Preview and save linked documents on Android and desktop.
-  - Save supported documents via the device picker or browser. Plain text previews stay inert. Other formats, large documents beyond the existing media budget and device confirmation remain.
+- [ ] **R226 · P1 · #40 · 89% · Needs testing** — Preview and save linked documents on Android and desktop.
+  - Save supported files without a Genie size cap, with progress and cancellation. Only small plain-text and CSV files preview inline. Synthetic large downloads and picker tests pass. Device verification and more formats remain.
 - [ ] **R227 · P1 · #41 · 87% · Needs testing** — Create a linked group from the inbox and review the name and exact participants before submitting.
   - Search existing direct conversations. The host displays the participant list before submission and reports partial additions without inviting anyone automatically. Large groups use paginated review. The linked library requires new names up to 25 characters. Verify against a real account.
 - [ ] **R228 · P1 · #42 · 86% · Needs testing** — Open a linked conversation with a saved contact, a new WhatsApp number or yourself.

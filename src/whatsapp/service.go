@@ -62,7 +62,7 @@ type request struct {
 type session struct {
 	callReviews           callReviews
 	groupReviews          groupReviews
-	playing               notePlayback
+	playing, documents    notePlayback
 	uploads               uploadBuffer
 	ctx                   context.Context
 	cancel                context.CancelFunc
@@ -260,6 +260,7 @@ func (s *session) handle(event any) {
 		s.end()
 		s.cancel()
 		s.playing.stop("")
+		s.documents.stop("")
 		s.db.Exec("DELETE FROM sticker_favorites; DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
 	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
 		s.mu.Lock()
@@ -485,6 +486,7 @@ func (e *Engine) close(s *session, wipe bool) error {
 	s.end()
 	s.cancel()
 	s.playing.stop("")
+	s.documents.stop("")
 	s.uploads.mu.Lock()
 	s.uploads.discard()
 	s.uploads.mu.Unlock()
@@ -640,7 +642,17 @@ func (e *Engine) action(r request) (object, error) {
 		return s.selectionAction(ctx, r)
 	case "avatar":
 		return s.avatar(ctx, r)
-	case "document", "documentText", "documentValid":
+	case "document":
+		return s.openNote(e.dir, r, s.client)
+	case "pollDocument":
+		return s.mediaStatus(&s.documents, r.ID), nil
+	case "closeDocument":
+		if r.ID == "" {
+			return nil, invalid
+		}
+		s.documents.stop(r.ID)
+		return object{}, nil
+	case "documentText":
 		return s.downloadDocument(ctx, r, s.client)
 	case "preview":
 		return s.preview(ctx, r)

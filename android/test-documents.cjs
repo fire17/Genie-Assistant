@@ -1,14 +1,24 @@
-// Fake host and in-memory files only. Network navigation is denied.
+// Fake host and in-memory files only. Only local loopback traffic for a synthetic browser download.
 const {chromium}=require('playwright-core'),{execFileSync}=require('node:child_process');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 (async()=>{
  const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-documents-')),file=path.join(dir,'index.html');
+ const server=require('node:http').createServer();
  const browser=await chromium.launch({channel:'chrome'});
  try{
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
   const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true,acceptDownloads:true});
   const errors=[];p.on('pageerror',err=>errors.push(err.message));p.setDefaultTimeout(5000);
-  await p.route(/^https?:/,r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
+  const bytes=Buffer.alloc((9<<20)+13,65);
+  server.on('request',(req,res)=>{
+   if(req.url==='/genie-document/'+'T'.repeat(26)){
+    res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':bytes.length,'Content-Disposition':'attachment; filename="large.txt"'}).end(bytes)
+   }else if(req.url==='/')res.writeHead(200,{'Content-Type':'text/html'}).end(fs.readFileSync(file));
+   else res.writeHead(404).end()
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const origin='http://127.0.0.1:'+server.address().port;
+  await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    const at=Date.now(),chat={jid:'demo@example',name:'Test',text:'sample.txt',at};
@@ -20,23 +30,26 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1};break;
      case 'list':v.chats=[chat];break;
-     case 'thread':v.messages=[file,{...file,id:'large',at:at-1000,size:18700000,canRead:false,canSave:false,docStatus:'too_large'}];break;
+     case 'thread':v.messages=[file,{...file,id:'large',at:at-1000,size:9437197,canRead:false,canSave:true,filename:'large.txt'}];break;
      case 'documentText':v={text:'<img src=x onerror="alert(1)">'};break;
-     case 'document':
+     case 'document':v={token:'T'.repeat(26)};break;
+     case 'pollDocument':
       if(window.expire)v={status:'expired'};
-      else if(this.desktop)v={filename:'sample.txt',size:5,bytes:btoa('hello')};
-      else v={saved:window.waDocument.current(r.transfer)};
+      else if(window.hold)v={status:'loading',size:9437197,received:4720000};
+      else v={status:'ready',filename:'large.txt',size:9437197};
       break;
+     case 'documentSave':v={saved:window.waDocument.current(r.transfer)};break;
     }
     setTimeout(()=>waReply(id,JSON.stringify(v)),6)
    }};
   });
-  await p.goto('https://appassets.androidplatform.net/index.html');
+  await p.goto(origin);
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   await p.locator('#chatRows .contact').first().click();
   const card=p.locator('[data-wa-id=text] .waDoc'),save=card.getByText('שמירה',{exact:true});
   await card.waitFor();
-  assert.equal(await p.locator('[data-wa-id=large] .waDoc button').count(),0);
+  const large=p.locator('[data-wa-id=large] .waDoc');
+  assert.equal(await large.getByText('קריאה',{exact:true}).count(),0);
   await card.getByText('קריאה',{exact:true}).click();await card.locator('pre').waitFor();
   assert.equal(await card.locator('pre img').count(),0);
   assert.match(await card.locator('pre').textContent(),/<img/);
@@ -44,13 +57,19 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await card.getByText('סגירה',{exact:true}).click();
   await save.click();await card.getByText('הקובץ נשמר',{exact:true}).waitFor();
   await p.evaluate(()=>GenieWhatsApp.desktop=true);
-  const wait=p.waitForEvent('download');await save.click();
-  const download=await wait;assert.equal(download.suggestedFilename(),'sample.txt');
-  assert.equal(fs.readFileSync(await download.path(),'utf8'),'hello');await download.delete();
+  await p.evaluate(()=>window.hold=true);
+  await large.getByText('שמירה',{exact:true}).click();
+  await large.getByText('הכנת הקובץ · 50%').waitFor();
+  await large.getByText('ביטול',{exact:true}).click();
+  await large.getByText('שמירה',{exact:true}).waitFor();
+  await p.evaluate(()=>window.hold=false);
+  const wait=p.waitForEvent('download');await large.getByText('שמירה',{exact:true}).click();
+  const download=await wait;assert.equal(download.suggestedFilename(),'large.txt');
+  assert(fs.readFileSync(await download.path()).equals(bytes));await download.delete();
   await p.evaluate(()=>window.expire=true);
   await save.click();await p.locator('.waRecover').waitFor();
-  assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='document').every(r=>r.before==='rev1'&&r.id==='text')),true);
+  assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='document').every(r=>r.before==='rev1'&&['text','large'].includes(r.id))),true);
   assert.deepEqual(errors,[]);
-  console.log('Document previews as inert text, explicit Android/desktop save, oversized and expired handling passed.')
- }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
+  console.log('Document previews as inert text, explicit Android/desktop save, large file streaming, cancellation and expired handling passed.')
+ }finally{await browser.close();server.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

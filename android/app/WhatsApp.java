@@ -52,10 +52,10 @@ final class WhatsApp {
     private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "openAudio","openVisual","pollAudio","closeAudio","receiptPeople","sendReadReceipt","stickers","favoriteSticker","sendSticker","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "openAudio","openVisual","pollAudio","closeAudio","receiptPeople","sendReadReceipt","stickers","favoriteSticker","sendSticker","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
-        files=new ChatExport(host,web,tasks,this::invoke,this::reply,()->visible&&!destroyed);
+        files=new ChatExport(host,web,tasks,this::invoke,this::noteBytes,this::reply,()->visible&&!destroyed);
         path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
         web.addJavascriptInterface(this,"GenieWhatsApp");
     }
@@ -115,7 +115,7 @@ final class WhatsApp {
                 }
                 if(!allowed.contains(op)){error(id);return;}
                 if("createGroup".equals(op)||"dialGroup".equals(op)){confirmGroup(id,r.optString("id"),"dialGroup".equals(op));return;}
-                if("document".equals(op)){files.start(id,r);return;}
+                if("documentSave".equals(op)){files.start(id,r);return;}
                 if("logout".equals(op))files.discard();
                 if("answer".equals(op)||"reject".equals(op)){
                     if(prompting||r.optString("id").isEmpty()){error(id);return;}
