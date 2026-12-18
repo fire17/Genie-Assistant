@@ -12,7 +12,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    window.requests=[];const at=Date.now(),first={jid:'test@example',name:'מאיה לוי',unread:152,text:'קבענו לשבע?',at},other={jid:'other@example',name:'יונתן',text:'היי',at:at-60000};
-   const rows=[{id:'a',text:'קבענו לשבע?',kind:'text',at},{id:'b',text:'מה לגבי הערב?',kind:'text',at:at-60000,mine:true},{id:'c',kind:'video',thumbRev:'v1',caption:'ים',text:'ים',at:at-70000,width:600,height:310,seconds:14},{id:'d',text:'Message unavailable',kind:'unavailable',reason:'missing_history',at:at-90000}];
+   const rows=[{id:'a',textRev:'a1',text:'קבענו לשבע?',kind:'text',at},{id:'b',textRev:'b1',text:'מה לגבי הערב?',kind:'text',at:at-60000,mine:true},{id:'c',kind:'video',thumbRev:'v1',caption:'ים',text:'ים',at:at-70000,width:600,height:310,seconds:14},{id:'d',text:'Message unavailable',kind:'unavailable',reason:'missing_history',at:at-90000}];
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
@@ -20,7 +20,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'list':v.chats=[first,other];break;
      case 'thread':v.messages=rows;break;
      case 'preview':v.status='expired';break;
-     case 'forwardMedia':v=window.confirmMedia?{id:'ok',cached:true}:{error:'cancelled'};break;
+     case 'forwardMedia':v=r.forwardItems?{error:'uncertain',sent:1,failed:2}:window.confirmMedia?{id:'ok',cached:true}:{error:'cancelled'};break;
      case 'recover':v.requested=true;break;
      case 'send':v={cached:true,id:'new',at:Date.now()};break;
      case 'pin':first.pinned=r.flag;break;
@@ -72,6 +72,16 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   }
   assert.equal((await calls('forwardMedia')).length,2);
   assert.equal((await calls('send')).length,0);
+  // Select in reverse order. An uncertain second send stops the batch.
+  await hold(post('a'));await post('b').tap();await post('c').tap();
+  await action('forward').click();await p.locator('.selPerson').last().click();
+  await action('submit').click();await action('done').waitFor();
+  const attempt=(await calls('forwardMedia')).at(-1);
+  assert.deepEqual(attempt.forwardItems,[{id:'c',revision:'v1'},{id:'b',revision:'b1'},{id:'a',revision:'a1'}]);
+  assert(!('phase' in attempt)&&!('text' in attempt));
+  assert.deepEqual(await p.locator('[data-forward-state]').evaluateAll(xs=>xs.map(x=>x.dataset.forwardState)),['sent','uncertain','skipped']);
+  await action('done').click();
+  assert.equal((await calls('forwardMedia')).length,3);assert.equal((await calls('send')).length,0);
   await hold(post('a'));assert(await p.locator('#chatActions').isHidden());
   assert.equal(await action('quick').count(),1);assert.equal(await p.locator('.selReact').count(),0);
   await post('b').tap();assert.equal(await p.locator('#pickBar strong').innerText(),'2');await shot('bulk');

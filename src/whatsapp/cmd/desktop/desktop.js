@@ -60,6 +60,13 @@
  // and explicit controls reachable even on a small desktop window.
  function confirmNewGroup(snapshot,conference=false){
   const heading=conference?'WhatsApp group voice call?':'Create WhatsApp group?',yes=conference?'Call':'Create';
+  return confirmList(heading,yes,row=>{
+   if(conference)row(snapshot.text+'\n\nCall these '+snapshot.members.length+' people? Your microphone will be shared when the call connects.');
+   else row(snapshot.text+'\n\nAdd '+snapshot.members.length+' people? They may see each other’s details.');
+   for(const p of snapshot.members)row(p.name+'\n'+(p.jid.endsWith('@lid')?'WhatsApp ID · ':'+')+p.jid.split('@')[0])
+  })
+ }
+ function confirmList(heading,yes,populate){
   return new Promise(resolve=>{
    const dialog=document.createElement('dialog'),head=document.createElement('h2'),body=document.createElement('div'),foot=document.createElement('div');
    dialog.setAttribute('aria-label',heading);
@@ -68,9 +75,7 @@
    body.style.cssText='overflow:auto;max-height:52vh;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5';
    body.tabIndex=0;
    const row=text=>{const label=document.createElement('div');label.dir='auto';label.style.cssText='padding:10px 0;border-top:1px solid #ffffff20';label.textContent=text;body.append(label)};
-   if(conference)row(snapshot.text+'\n\nCall these '+snapshot.members.length+' people? Your microphone will be shared when the call connects.');
-   else row(snapshot.text+'\n\nAdd '+snapshot.members.length+' people? They may see each other’s details.');
-   for(const p of snapshot.members)row(p.name+'\n'+(p.jid.endsWith('@lid')?'WhatsApp ID · ':'+')+p.jid.split('@')[0]);
+   populate(row);
    foot.style.cssText='display:flex;gap:10px;justify-content:flex-end;padding-top:13px';
    for(const action of ['Cancel',yes]){
     const b=document.createElement('button');b.type='button';b.textContent=action;
@@ -109,9 +114,16 @@
     r.phase='confirmed'
    }
    if(r.op==='forwardMedia'){
-    const review=await post({op:'reviewForward',jid:r.jid,before:r.before,id:r.id,revision:r.revision});
-    if(!review.id||!review.jid)return reply({error:review.error||'changed'});
-    if(!confirm(['Forward on WhatsApp?',review.jid,review.name,'',review.item,review.caption].join('\n')))return reply({error:'cancelled'});
+    const review=await post({op:'reviewForward',jid:r.jid,before:r.before,id:r.id,revision:r.revision,forwardItems:r.forwardItems});
+    if(!review.id||!review.jid)return reply({error:review.error||'changed',failed:review.failed,sent:review.sent});
+    if(r.forwardItems){
+     if(!review.items?.length||review.items.length!==r.forwardItems.length)return reply({error:'changed'});
+     const ok=await confirmList('Forward '+review.items.length+' messages?','Forward',row=>{
+      row(review.jid+'\n'+review.name);
+      review.items.forEach(({item,caption},i)=>row((i+1)+'. '+item+(caption?'\n'+caption:'')))
+     });
+     if(!ok)return reply({error:'cancelled'})
+    }else if(!confirm(['Forward on WhatsApp?',review.jid,review.name,'',review.item,review.caption].join('\n')))return reply({error:'cancelled'});
     return reply(await post({op:'forwardMedia',id:review.id,phase:'confirmed'}))
    }
    if(r.op==='sendSticker'){

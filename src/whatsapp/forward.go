@@ -24,15 +24,20 @@ import (
 
 // The host reviews a local snapshot. The confirmed request can only consume
 // that one ticket. No caller-supplied filename, caption, key or URL is used.
+type forwardRef struct{ ID, Revision string }
 type mediaReview struct {
-	ticket, from, id, name, kind, revision string
-	to                                     types.JID
-	digest                                 [32]byte
-	expires                                time.Time
+	from, id, name, kind, revision string
+	to                             types.JID
+	digest                         [32]byte
+}
+type forwardBatch struct {
+	ticket  string
+	expires time.Time
+	items   []mediaReview
 }
 type forwardState struct {
 	sync.Mutex
-	pending *mediaReview
+	pending *forwardBatch
 	busy    bool
 }
 type forwardClient interface {
@@ -57,7 +62,7 @@ func exactForwardApproval(data []byte, r request) bool {
 func (s *session) reviewedSource(ctx context.Context, review *mediaReview, initial bool) (*forwardSource, error) {
 	var raw []byte
 	var kind, name string
-	err := s.db.QueryRowContext(ctx, "SELECT media,kind,c.name FROM messages m JOIN conversations c ON c.jid=? WHERE m.jid=? AND m.id=? AND length(media) BETWEEN 1 AND ? AND NOT EXISTS(SELECT 1 FROM post_flags f WHERE f.jid=m.jid AND f.id=m.id AND f.hidden=1)", review.to.String(), review.from, review.id, maxEnvelope).Scan(&raw, &kind, &name)
+	err := s.db.QueryRowContext(ctx, "SELECT CASE WHEN kind='text' THEN m.body ELSE m.media END,kind,c.name FROM messages m JOIN conversations c ON c.jid=? WHERE m.jid=? AND m.id=? AND ((kind='text' AND media IS NULL AND length(cast(m.body AS blob)) BETWEEN 1 AND 65536) OR (kind IN ('photo','video','audio','file','sticker') AND length(media) BETWEEN 1 AND ?)) AND NOT EXISTS(SELECT 1 FROM post_flags f WHERE f.jid=m.jid AND f.id=m.id AND f.hidden=1)", review.to.String(), review.from, review.id, maxEnvelope).Scan(&raw, &kind, &name)
 	if err != nil || thumbnailRevision(raw) != review.revision {
 		return nil, invalid
 	}
@@ -66,6 +71,12 @@ func (s *session) reviewedSource(ctx context.Context, review *mediaReview, initi
 		review.name, review.kind, review.digest = name, kind, digest
 	} else if review.name != name || review.kind != kind || review.digest != digest {
 		return nil, invalid
+	}
+	if kind == "text" {
+		if strings.TrimSpace(string(raw)) == "" {
+			return nil, invalid
+		}
+		return &forwardSource{meta: request{Text: string(raw)}}, nil
 	}
 	m, _ := decodeMedia(raw)
 	if m == nil {
@@ -163,34 +174,67 @@ func cleanForwardThumbnail(b []byte) []byte {
 
 func (s *session) reviewForward(ctx context.Context, r request) (object, error) {
 	j, err := types.ParseJID(r.JID)
-	if err != nil || !supported(j) || j.ToNonAD().String() != r.JID || !forwardJID.MatchString(r.JID) || !forwardJID.MatchString(r.Before) || r.ID == "" || r.Revision == "" {
+	if err != nil || !supported(j) || j.ToNonAD().String() != r.JID || !forwardJID.MatchString(r.JID) || !forwardJID.MatchString(r.Before) {
 		return nil, invalid
 	}
-	review := &mediaReview{to: j, from: r.Before, id: r.ID, revision: r.Revision, ticket: rand.Text(), expires: time.Now().Add(5 * time.Minute)}
-	f, err := s.reviewedSource(ctx, review, true)
-	if err != nil {
+	refs := r.ForwardItems
+	if refs == nil {
+		refs = []forwardRef{{r.ID, r.Revision}}
+	} else if len(refs) < 2 || r.ID != "" || r.Revision != "" {
 		return nil, invalid
+	}
+	batch := &forwardBatch{ticket: rand.Text(), expires: time.Now().Add(5 * time.Minute)}
+	seen := map[string]bool{}
+	items := make([]object, 0, len(refs))
+	var total int
+	for i, ref := range refs {
+		if ref.ID == "" || ref.Revision == "" || seen[ref.ID] {
+			return nil, invalid
+		}
+		seen[ref.ID] = true
+		review := mediaReview{to: j, from: r.Before, id: ref.ID, revision: ref.Revision}
+		f, err := s.reviewedSource(ctx, &review, true)
+		if err != nil || i > 0 && review.name != batch.items[0].name {
+			if len(refs) > 1 {
+				return object{"error": "changed", "failed": i + 1, "sent": 0}, nil
+			}
+			return nil, invalid
+		}
+		batch.items = append(batch.items, review)
+		label := review.kind
+		if f.ptt {
+			label = "voice message"
+		}
+		if f.meta.Filename != "" {
+			label = f.meta.Filename
+		}
+		total += len(label) + len(f.meta.Text)
+		// Prevent a single review from allocating an unbounded native dialog.
+		// This bounds the approval text only, never the forwarded media.
+		if total > 1<<20 {
+			return object{"error": "reviewSize"}, nil
+		}
+		items = append(items, object{"item": label, "caption": f.meta.Text})
 	}
 	s.forward.Lock()
 	defer s.forward.Unlock()
 	if s.forward.busy {
 		return object{"error": "busy"}, nil
 	}
-	s.forward.pending = review
-	label := review.kind
-	if f.ptt {
-		label = "voice message"
-	}
-	if f.meta.Filename != "" {
-		label = f.meta.Filename
-	}
+	s.forward.pending = batch
 	name := strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Zl, r) || unicode.Is(unicode.Zp, r) {
 			return -1
 		}
 		return r
-	}, review.name)
-	return object{"id": review.ticket, "jid": j.String(), "name": name, "item": label, "caption": f.meta.Text}, nil
+	}, batch.items[0].name)
+	snapshot := object{"id": batch.ticket, "jid": j.String(), "name": name}
+	if len(items) > 1 {
+		snapshot["items"] = items
+	} else {
+		snapshot["item"], snapshot["caption"] = items[0]["item"], items[0]["caption"]
+	}
+	return snapshot, nil
 }
 
 // Check containers against their claimed format after authenticated download.
@@ -271,60 +315,98 @@ func (s *session) forwardMedia(ctx context.Context, r request, c forwardClient) 
 	}
 	state := &s.forward
 	state.Lock()
-	review := state.pending
-	if review == nil || review.ticket != r.ID || time.Now().After(review.expires) || state.busy {
+	batch := state.pending
+	if batch == nil || batch.ticket != r.ID || time.Now().After(batch.expires) || state.busy {
 		state.Unlock()
 		return nil, invalid
 	}
 	state.pending, state.busy = nil, true
 	state.Unlock()
 	defer func() { state.Lock(); state.busy = false; state.Unlock() }()
+	if len(batch.items) == 1 {
+		return s.forwardItem(ctx, &batch.items[0], c), nil
+	}
+	// Validate the entire approved selection before any send. Revalidate each
+	// item again at its turn to catch hides, edits and revocations mid-flight.
+	for i := range batch.items {
+		if _, err := s.reviewedSource(ctx, &batch.items[i], false); err != nil {
+			return object{"error": "changed", "sent": 0, "failed": i + 1}, nil
+		}
+	}
+	cached := true
+	for i := range batch.items {
+		result := s.forwardItem(ctx, &batch.items[i], c)
+		if result["error"] != nil {
+			result["sent"], result["failed"], result["cached"] = i, i+1, cached
+			return result, nil
+		}
+		cached = cached && result["cached"] == true
+	}
+	return object{"sent": len(batch.items), "cached": cached}, nil
+}
+
+// Each step releases its own spool before starting the next one. A failed
+// or ambiguous send terminates the consumed ticket without any retry.
+func (s *session) forwardItem(ctx context.Context, review *mediaReview, c forwardClient) object {
 	if !c.IsLoggedIn() {
-		return object{"error": "offline"}, nil
+		return object{"error": "offline"}
 	}
 	f, err := s.reviewedSource(ctx, review, false)
 	if err != nil {
-		return object{"error": "changed"}, nil
+		return object{"error": "changed"}
+	}
+	if review.kind == "text" {
+		m, _, err := s.outgoing(ctx, review.to, request{Flag: true, Text: f.meta.Text})
+		if err != nil {
+			return object{"error": "changed"}
+		}
+		return s.sendReviewed(ctx, c, review.to, m)
 	}
 	failed := object{"error": "transfer"}
 	plain, err := newUploadFile(s.uploads.dir)
 	if err != nil {
-		return failed, nil
+		return failed
 	}
 	defer plain.Close()
 	size := int64(f.GetFileLength())
 	download := context.WithValue(ctx, mediaBudget{}, size+32)
 	if err = c.DownloadToFile(download, f.playbackMedia, noteFile{plain, &noteClip{ctx: download}}); err != nil {
-		return object{"error": previewStatus(err)}, nil
+		return object{"error": previewStatus(err)}
 	}
 	if !f.valid(ctx, plain, review.kind) {
-		return object{"error": "format"}, nil
+		return object{"error": "format"}
 	}
 	if _, err = s.reviewedSource(ctx, review, false); err != nil {
-		return object{"error": "changed"}, nil
+		return object{"error": "changed"}
 	}
 	encrypted, err := newUploadFile(s.uploads.dir)
 	if err != nil {
-		return failed, nil
+		return failed
 	}
 	defer encrypted.Close()
 	u, err := c.UploadReader(ctx, io.NewSectionReader(plain, 0, size), encrypted, f.typ)
 	if err != nil || u.FileLength != f.GetFileLength() || !bytes.Equal(u.FileSHA256, f.GetFileSHA256()) || len(u.MediaKey) != 32 || bytes.Equal(u.MediaKey, f.GetMediaKey()) || len(u.FileEncSHA256) != 32 {
-		return failed, nil
+		return failed
 	}
 	if _, err = s.reviewedSource(ctx, review, false); err != nil {
-		return object{"error": "changed"}, nil
+		return object{"error": "changed"}
 	}
 	m := f.message(review.kind, u)
-	res, err := c.SendMessage(ctx, review.to, m)
+	return s.sendReviewed(ctx, c, review.to, m)
+}
+func (s *session) sendReviewed(ctx context.Context, c forwardClient, to types.JID, m *e2e.Message) object {
+	res, err := c.SendMessage(ctx, to, m)
 	if err != nil {
-		return object{"error": "uncertain"}, nil
+		return object{"error": "uncertain"}
 	}
-	raw, err := proto.Marshal(m)
+	body, k := content(m)
+	var raw []byte
+	if k != "text" {
+		raw, err = proto.Marshal(m)
+	}
 	if err == nil {
-		body, k := content(m)
-		err = s.save(review.to.String(), res.ID, res.Timestamp.Unix(), true, "", body, k, raw, false)
+		err = s.save(to.String(), res.ID, res.Timestamp.Unix(), true, "", body, k, raw, false)
 	}
 	s.rev.Add(1)
-	return object{"id": res.ID, "at": res.Timestamp.UnixMilli(), "cached": err == nil}, nil
+	return object{"id": res.ID, "at": res.Timestamp.UnixMilli(), "cached": err == nil}
 }

@@ -424,6 +424,9 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		if len(receipt) > 0 {
 			row["receipt"] = json.RawMessage(receipt)
 		}
+		if kind == "text" {
+			row["textRev"] = thumbnailRevision([]byte(text))
+		}
 		row["star"] = star
 		row["hasPeer"] = mine || hasPeer || !strings.HasSuffix(r.JID, "@"+types.GroupServer)
 		if kind == "poll" {

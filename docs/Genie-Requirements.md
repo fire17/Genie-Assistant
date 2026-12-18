@@ -277,8 +277,8 @@ Rank 1 · P0 · 6/65 done · 85% complete · 6/64 good or verified
   - In-memory text, photo, video and audio viewer for synced Status. Synthetic tests cover grouped updates, expiration, revocation, media revalidation and no message receipts. No publishing yet. Live account and device compatibility remain unverified.
 - [ ] **R243 · P1 · #57 · 77% · Needs testing** — Browse followed WhatsApp Channels and the posts available to the linked device.
   - Search followed channels and read recent and older available posts with supplied thumbnails, reaction counts and views. Recheck membership at each page. Read-only, with no automatic subscription or view calls. Live account behavior remains to be checked.
-- [ ] **R244 · P1 · #58 · 83% · Needs testing** — Forward eligible media from message selection with the correct destination and caption.
-  - Single-item forwarding rechecks eligible messages and requires one-time confirmation of the recipient. Tests cover stale, revoked, hidden and protected files, voice notes and uncertain sends. Live delivery and multi-item support remain.
+- [ ] **R244 · P1 · #58 · 88% · Needs testing** — Forward eligible messages and media from selection with the correct destination, order and captions.
+  - Mixed batches send in thread order after host review. Go and bridge fixtures check changed content, private sources and stopping after an uncertain result. Confirm delivery with a linked recipient.
 
 ## Floating actions and phone utilities
 

@@ -598,7 +598,7 @@ window.waChat=(()=>{
      if(!existing.has(p.id)){t.posts.push(p);addPost(p)}
      else{
       const index=t.posts.findIndex(m=>m.id===p.id),previous=t.posts[index];
-      if(previous.kind===p.kind&&previous.text===p.text&&previous.edited===p.edited&&previous.caption===p.caption&&
+      if(previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
          JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
@@ -971,6 +971,13 @@ window.waChat=(()=>{
  return {start,back,quotes,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
    if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','forwardMedia','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   if(op==='forwardMedia'&&params.forwardItems){
+    const wire=JSON.stringify({op,...params,jid:t.jid});
+    if(new TextEncoder().encode(wire).length>100000)return {error:'reviewSize'};
+    const result=await ask(op,{...params,jid:t.jid});
+    if(live&&(result.sent||!result.error))changed();
+    return result
+   }
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});
    if(op==='reactionPeople'||op==='receiptPeople'||op==='sendReadReceipt'||op==='uploadPart'||op==='uploadCancel')return r;
    if(!r.error&&(op==='revoke'||op==='hide'&&params.flag))quotes.invalidate(t,params.id);

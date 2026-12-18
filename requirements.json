@@ -919,11 +919,11 @@
             },
             {
               "id": "R244",
-              "request": "Forward eligible media from message selection with the correct destination and caption.",
-              "progress": 83,
+              "request": "Forward eligible messages and media from selection with the correct destination, order and captions.",
+              "progress": 88,
               "quality": "test",
               "priority": 1,
-              "note": "Single-item forwarding rechecks eligible messages and requires one-time confirmation of the recipient. Tests cover stale, revoked, hidden and protected files, voice notes and uncertain sends. Live delivery and multi-item support remain."
+              "note": "Mixed batches send in thread order after host review. Go and bridge fixtures check changed content, private sources and stopping after an uncertain result. Confirm delivery with a linked recipient."
             }
           ]
         }

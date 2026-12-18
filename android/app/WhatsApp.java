@@ -626,15 +626,31 @@ final class WhatsApp {
         tasks.execute(()->{
             try{
                 JSONObject query=new JSONObject().put("op","reviewForward");
-                for(String field:new String[]{"jid","before","id","revision"})query.put(field,r.getString(field));
+                for(String field:new String[]{"jid","before"})query.put(field,r.getString(field));
+                if(r.has("forwardItems"))query.put("forwardItems",r.getJSONArray("forwardItems"));
+                else query.put("id",r.getString("id")).put("revision",r.getString("revision"));
                 JSONObject review=new JSONObject(invoke(query.toString()));
+                if(review.has("error")){
+                    host.runOnUiThread(()->{prompting=false;reply(id,review.toString());});
+                    return;
+                }
                 String ticket=review.getString("id");
-                String details=review.getString("jid")+"\n"+review.getString("name")+"\n\n"+review.getString("item");
-                String caption=review.optString("caption");
-                String message=caption.isEmpty()?details:details+"\n\n"+caption;
+                StringBuilder details=new StringBuilder(review.getString("jid")).append("\n").append(review.getString("name"));
+                org.json.JSONArray items=review.optJSONArray("items");
+                if(r.has("forwardItems")&&(items==null||items.length()!=r.getJSONArray("forwardItems").length()))throw new IllegalStateException();
+                int count=items==null?1:items.length();
+                for(int i=0;i<count;i++){
+                    JSONObject item=items==null?review:items.getJSONObject(i);
+                    details.append("\n\n");
+                    if(count>1)details.append(i+1).append(". ");
+                    details.append(item.getString("item"));
+                    String caption=item.optString("caption");
+                    if(!caption.isEmpty())details.append("\n").append(caption);
+                }
+                String message=details.toString();
                 host.runOnUiThread(()->{
                     if(!visible||destroyed){prompting=false;error(id);return;}
-                    new AlertDialog.Builder(host).setTitle("Forward on WhatsApp?").setMessage(message)
+                    new AlertDialog.Builder(host).setTitle(count==1?"Forward on WhatsApp?":"Forward "+count+" messages?").setMessage(message)
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
                         .setPositiveButton("Forward",(d,w)->{

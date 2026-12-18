@@ -52,9 +52,10 @@ const phoneClientType = wa.PairClientChrome
 const phoneClientDisplay = "Chrome (Linux)"
 
 type request struct {
-	Revision string
-	Options  []string
-	Members  []groupContact
+	ForwardItems []forwardRef
+	Revision     string
+	Options      []string
+	Members      []groupContact
 	findOptions
 	uploadSpec
 	Op, Phone, JID, Text, Before, ID, Phase, PhoneCode string
