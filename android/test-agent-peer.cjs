@@ -1,0 +1,119 @@
+// Exercise the shared phone UI and real pairing protocol in disposable browser
+// contexts. The endpoint and clipboard are in memory. No accounts or messages.
+const assert=require('node:assert/strict'),{chromium}=require('playwright-core');
+const markup=require('../src/chat/build.cjs')();
+const transport=`
+ export default async function(){}
+ export const IrohLink={async bind(){
+  let accept;
+  window.greet=()=>{
+   const raw=atob(window.copied.split('GC1-')[1].replace(/-/g,'+').replace(/_/g,'/'));
+   const claim=Array.from(raw.slice(32),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+   const hello={kind:'hello',v:1,id:'1'.repeat(32),claim,greeting:'Sample greeting',
+    profile:{name:'Sample agent',scope:'agent',harness:'Sample editor',model:'Sample model',via:'monitor'}};
+   const frame=data=>{
+    const body=new TextEncoder().encode(JSON.stringify(data)),size=new Uint8Array(4);
+    new DataView(size.buffer).setUint32(0,body.length);return [size,body]
+   };
+   const [size,body]=frame({kind:'profile',id:'2'.repeat(32),profile:{...hello.profile,name:'Updated agent'}});
+   const frames=[...frame(hello),new Promise(resolve=>window.rename=()=>resolve(size)),body,
+    new Promise(resolve=>window.drop=()=>resolve(new Uint8Array(4)))];
+   accept({remoteId:()=>'a'.repeat(64),readExact:()=>frames.shift(),close(){},
+    write(bytes){window.writes.push(JSON.parse(new TextDecoder().decode(bytes.slice(4))).kind)}})
+  };
+  return {nodeId:()=>'e'.repeat(64),accept:()=>new Promise(resolve=>accept=resolve),close(){accept?.(null)}}
+ }}
+`;
+
+async function run(browser,dir){
+ const rtl=dir==='rtl',label=(he,en)=>rtl?he:en;
+ const p=await browser.newPage({viewport:{width:rtl?360:410,height:rtl?740:920},isMobile:true,hasTouch:true});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(4200);
+ await p.route('**/*',r=>{
+  if(r.request().resourceType()==='document')return r.fulfill({contentType:'text/html',body:markup});
+  if(r.request().url().endsWith('/irohman_web.js'))return r.fulfill({contentType:'text/javascript',body:transport});
+  return r.abort()
+ });
+ await p.addInitScript(()=>{
+  window.writes=[];
+  window.WebSocket=class{constructor(){throw Error('unexpected connection')}};
+  Object.defineProperty(navigator,'clipboard',{value:{async writeText(text){window.copied=text}}})
+ });
+ await p.goto('https://example.invalid/?phone&messages');
+ const q=s=>p.locator(s),tap=s=>q(s).tap(),text=s=>q(s).textContent();
+ await q('#stage.in-chat').waitFor();
+ await q('#stage').evaluate((e,d)=>e.dir=d,dir);
+ const checkPanel=async view=>{
+  await q('#stage[data-peer='+view+'] #agentPanel').waitFor();
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('.glass-content')).opacity==='0');
+  assert(await q('#inbox').evaluate(e=>e.closest('.glass-content').inert));
+  assert.equal(await q('#appDock').isVisible(),false);
+  assert.equal(await q('#agentPanel').evaluate(e=>getComputedStyle(e).direction),dir);
+  const head=await q('.gcHead').boundingBox(),back=await q('.gcBack').boundingBox();
+  assert.equal(back.x+back.width/2>head.x+head.width/2,rtl);
+  assert.equal(await q('.gcBack svg').evaluate(e=>new DOMMatrix(getComputedStyle(e).transform==='none'?'':getComputedStyle(e).transform).a),rtl?1:-1);
+  assert.equal(await q('.gcBack').getAttribute('aria-label'),label('חזרה','Back'))
+ };
+ const ready=async()=>{
+  await checkPanel('pair');
+  await q('.gcPrimary:enabled').waitFor();
+  assert.equal(await text('.gcState'),label('בתוקף לחמש דקות','Valid for five minutes'))
+ };
+ const connect=()=>tap('#chatRows .feedConnect');
+ await tap('#compose');await connect();await ready();
+ assert.equal(await text('.gcHead strong'),label('שיחה חדשה','New chat'));
+ assert.equal(await q('.gcCmd').count(),0);
+ await tap('.gcPrimary');
+ assert(await p.evaluate(()=>/^Connect via https:\/\/assistant\.akeyo\.io\/agent\.txt GC1-[\w-]{64}$/.test(window.copied)));
+ assert.equal(await text('.gcState'),label('ממתינים לסוכן שלך…','Waiting for your agent…'));
+ // If clipboard access is denied, the selected fallback must disappear on Back.
+ await p.evaluate(()=>{window.GenieHost={exportInvite:()=>false}});
+ await tap('.gcPrimary');
+ assert(await q('.gcManual').evaluate(e=>e.readOnly&&e.dir==='ltr'&&e.value===window.copied&&e.selectionStart===0&&e.selectionEnd===e.value.length));
+ await tap('.gcBack');await q('.glass-content:not([inert]) #inbox').waitFor();
+ assert.equal(await q('.gcManual').count(),0);
+ await p.evaluate(()=>{delete window.GenieHost;window.previous=window.copied});
+ await connect();await ready();await tap('.gcPrimary');
+ assert(await p.evaluate(()=>window.copied!==window.previous));
+ await p.evaluate(()=>window.greet());await checkPanel('chat');
+ assert.equal(await text('.gcWho strong'),'Sample agent');
+ assert.equal(await text('.gcWho small'),label('מחובר','Connected')+' · Sample editor');
+ assert.equal(await text('.gcText'),'Sample greeting');
+ await q('.gcEdit textarea').fill('Local draft');
+ await tap('.gcWho');await checkPanel('profile');
+ assert.equal(await text('.gcHead strong'),label('פרטי הסוכן','Agent details'));
+ assert.equal(await text('.gcProfile h2'),'Sample agent');
+ assert.match(await text('.gcAttributes'),/Sample editor.*Sample model.*Monitor/);
+ await p.evaluate(()=>window.rename());await q('.gcProfile h2').getByText('Updated agent').waitFor();
+ await tap('.gcRemove');await tap('.gcCancel');
+ await p.keyboard.press('Escape');await checkPanel('chat');
+ assert.equal(await text('.gcWho strong'),'Updated agent');
+ assert.equal(await q('.gcEdit textarea').inputValue(),'Local draft');
+ await p.evaluate(()=>window.drop());await q('.gcSend:disabled').waitFor();
+ assert.equal(await text('.gcWho small'),label('ממתינים לחיבור מחדש','Waiting to reconnect')+' · Sample editor');
+ await tap('.gcBack');await q('.glass-content:not([inert]) #inbox').waitFor();
+ await tap('.agentRow[data-contact^=agent-]');await checkPanel('chat');
+ await tap('.gcWho');await tap('.gcRemove');await tap('.gcWarn .gcRemove');
+ await q('.glass-content:not([inert]) #inbox').waitFor();
+ assert.equal(await q('.agentRow[data-contact^=agent-]').count(),0);
+ await tap('#inboxMore');
+ await q('#menu').getByText(label('מקורות הודעות','Message sources')).tap();
+ const provider=rtl?'telegram':'gmail';
+ await tap('.feedItem[data-provider='+provider+']');await ready();
+ assert.match(await text('.gcCmd'),new RegExp('pair --scope '+provider+'$'));
+ assert.equal(await q('.gcCmd').evaluate(e=>getComputedStyle(e).direction),'ltr');
+ await tap('.gcPrimary');
+ assert(await p.evaluate(()=>/^GC1-[\w-]{64}$/.test(window.copied)));
+ assert.equal(await text('.gcState'),label('ממתינים לחיבור מהמחשב…','Waiting for your computer…'));
+ await p.keyboard.press('Escape');await q('.glass-content:not([inert]) #inbox').waitFor();
+ assert.deepEqual(await p.evaluate(()=>window.writes),['welcome','received']);
+ assert.deepEqual(errors,[]);
+ await p.context().close()
+}
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome'});
+ try{
+  for(const dir of ['ltr','rtl'])await run(browser,dir);
+  console.log('Agent pairing, profile updates, revocation, reconnect status, private provider codes and back navigation passed in both directions')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

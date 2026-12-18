@@ -101,6 +101,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node android/test-selection.cjs
+          node android/test-agent-peer.cjs
           node android/test-chat-link.cjs
           node android/test-feeds.cjs
           node android/test-avatar-restore.cjs

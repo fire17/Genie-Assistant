@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 18/124 done · 85% complete · 16/123 good or verified
+Rank 10 · P0 · 18/124 done · 86% complete · 16/123 good or verified
 
 ### Navigation and lists
 
@@ -341,24 +341,24 @@ Rank 2 · P0 · 6/105 done · 85% complete · 6/104 good or verified
   - Exact international phone numbers match loaded WhatsApp and SMS rows. Other addresses require explicit linking. Synthetic mixed conversation checks cover order and revocation. Review off-page identities and persistence.
 - [ ] **R276 · P0 · #22 · 87% · Needs testing** — Reply through the latest inbound platform or more recent explicit choice. Hold Send to pick another destination. Support additional providers without duplicating the inbox.
   - Hold Send retains the raw touch stream in a mixed thread. Synthetic checks for platform choice, destination review, cancellation and revocation. On Android recheck the SMS recipient and SIM after approval.
-- [ ] **R277 · P1 · #87 · 60% · Needs testing** — Add Telegram as an optional personal message source after SMS, including contact links and replies.
-  - Separate computer pairing with Telethon for direct chats and reviewed text replies. Requires personal credentials. Check live sign-in, notification latency, pagination and replies on a device.
-- [ ] **R278 · P1 · #88 · 60% · Needs testing** — Investigate and implement Gmail sign-in, inbox conversations, contact links and explicit replies as an optional source.
-  - Computer OAuth client with PKCE, inbox threads and optional replies. Verified with synthetic accounts, including revocation. Real consent, continuous updates and release credentials remain open.
-- [ ] **R279 · P0 · #23 · 81% · Needs testing** — New chat → Connect with my agent. Copy one short invitation, connect the exact Codex session first and open a live agent conversation with name, picture and greeting.
-  - One-time scoped invitation. Real browser and Python peer passed first connection, greeting, file transfer, reply, reaction and reload with test data. Verify on Android and in the target sessions.
-- [ ] **R280 · P0 · #24 · 61% · Needs testing** — Deliver messages to the intended live session with an event-driven peer or monitor. Check compatibility with Codex, Claude and other harnesses. Show accurate status in both apps.
-  - Pinned Iroh streams with reconnect, Codex queue or PeerBridge event hints and blocking watch. A private host needs a live subscription. Verify real Codex and Claude session receipt and visibility separately. No promise of ChatGPT mirroring.
-- [ ] **R281 · P1 · #89 · 63% · Needs testing** — Allow paired sessions to exchange reactions, voice notes, files and other supported message types without a manual polling job.
-  - Two-way text and reactions, phone to peer uploads and voice preview. Peer to phone attachments and real capture checks remain.
+- [ ] **R277 · P1 · #87 · 69% · Needs testing** — Add Telegram as an optional personal message source after SMS, including contact links and replies.
+  - Computer pairing with Telethon, private conversations, foreground new and edited message hints, reviewed text replies. Requires a personal API application. Live consent and delivery need device checks.
+- [ ] **R278 · P1 · #88 · 68% · Needs testing** — Investigate and implement Gmail sign-in, inbox conversations, contact links and explicit replies as an optional source.
+  - Computer OAuth with PKCE, inbox threads, foreground history hints with backoff and optional replies. Pin and revoke tests passed with synthetic accounts. Live provider consent and delivery pending.
+- [ ] **R279 · P0 · #23 · 88% · Needs testing** — New chat → Connect with my agent. Copy one short invitation, connect the exact Codex session first and open a live agent conversation with name, picture and greeting.
+  - Real Chrome, Python and isolated Codex app server. Target thread received the event hint and a separate thread stayed empty. RTL and LTR navigation and clipboard fallback checked. Verify on the paired Android and an active model.
+- [ ] **R280 · P0 · #24 · 75% · Needs testing** — Deliver messages to the intended live session with an event-driven peer or monitor. Check compatibility with Codex, Claude and other harnesses. Show accurate status in both apps.
+  - Pinned Iroh streams. Codex queue tested against a local isolated server. Monitor attachment, detachment and cursor recovery verified. Check private desktop hosts, registered PeerBridge and Claude live sessions. No ChatGPT mirroring.
+- [ ] **R281 · P1 · #89 · 72% · Needs testing** — Allow paired sessions to exchange reactions, voice notes, files and other supported message types without a manual polling job.
+  - Two-way text and reactions, phone-to-peer uploads, recorded voice preview and live monitor receipt verified via synthetic Chrome audio. Return attachments and hardware checks remain.
 - [ ] **R282 · P2 · #104 · 56% · Needs testing** — Tap the agent profile to inspect supported metadata, capabilities and explicitly shared non-default settings. Refresh lazily. Later allow authorized edits with confirmation from the other side.
   - Live profile, author-selected name, avatar, about, harness, model and connection details. Editing from the phone pending. Hidden prompts and other sessions are excluded.
-- [ ] **R283 · P1 · #90 · 78% · Needs testing** — Maintain a short onboarding guide for a new agent with minimal setup, replies, reactions, reconnection and an honest account of harness compatibility.
-  - One-line agent guide with helper checksum, stdin pairing and commands. Test a clean install and native push across each supported host.
+- [ ] **R283 · P1 · #90 · 86% · Needs testing** — Maintain a short onboarding guide for a new agent with minimal setup, replies, reactions, reconnection and an honest account of harness compatibility.
+  - Help and verified helper are available in More and via the invitation. CI checks the published SHA-256. Test more clean installs and platform-specific delivery.
 - [ ] **R284 · P0 · #25 · 72% · Needs testing** — Review the existing peer bridge for compatibility. Preserve useful routes and allow a transport independent of the harness, without polling the model.
   - Keep the installed bridge optional for registered sessions. The independent channel uses Iroh. Review private desktop servers and test actual session wakeup.
-- [ ] **R285 · P1 · #91 · 73% · Needs testing** — Keep a linked contact available after closing a conversation or restarting Genie Chat. Reconnect efficiently without duplicating a message.
-  - IndexedDB identity and bounded chat window. Reverse connection on reload verified with a synthetic peer. Check native app restart, desktop origin continuity and extended background periods.
+- [ ] **R285 · P1 · #91 · 85% · Needs testing** — Keep a linked contact available after closing a conversation or restarting Genie Chat. Reconnect efficiently without duplicating a message.
+  - Bounded mobile history, verified browser reconnect and authenticated desktop storage independent of launch port. Exercise native restarts and long background intervals on device.
 
 ## Floating actions and phone utilities
 

@@ -1176,42 +1176,42 @@
             {
               "id": "R277",
               "request": "Add Telegram as an optional personal message source after SMS, including contact links and replies.",
-              "progress": 60,
+              "progress": 69,
               "quality": "test",
               "priority": 1,
-              "note": "Separate computer pairing with Telethon for direct chats and reviewed text replies. Requires personal credentials. Check live sign-in, notification latency, pagination and replies on a device."
+              "note": "Computer pairing with Telethon, private conversations, foreground new and edited message hints, reviewed text replies. Requires a personal API application. Live consent and delivery need device checks."
             },
             {
               "id": "R278",
               "request": "Investigate and implement Gmail sign-in, inbox conversations, contact links and explicit replies as an optional source.",
-              "progress": 60,
+              "progress": 68,
               "quality": "test",
               "priority": 1,
-              "note": "Computer OAuth client with PKCE, inbox threads and optional replies. Verified with synthetic accounts, including revocation. Real consent, continuous updates and release credentials remain open."
+              "note": "Computer OAuth with PKCE, inbox threads, foreground history hints with backoff and optional replies. Pin and revoke tests passed with synthetic accounts. Live provider consent and delivery pending."
             },
             {
               "id": "R279",
               "request": "New chat → Connect with my agent. Copy one short invitation, connect the exact Codex session first and open a live agent conversation with name, picture and greeting.",
-              "progress": 81,
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "One-time scoped invitation. Real browser and Python peer passed first connection, greeting, file transfer, reply, reaction and reload with test data. Verify on Android and in the target sessions."
+              "note": "Real Chrome, Python and isolated Codex app server. Target thread received the event hint and a separate thread stayed empty. RTL and LTR navigation and clipboard fallback checked. Verify on the paired Android and an active model."
             },
             {
               "id": "R280",
               "request": "Deliver messages to the intended live session with an event-driven peer or monitor. Check compatibility with Codex, Claude and other harnesses. Show accurate status in both apps.",
-              "progress": 61,
+              "progress": 75,
               "quality": "test",
               "priority": 0,
-              "note": "Pinned Iroh streams with reconnect, Codex queue or PeerBridge event hints and blocking watch. A private host needs a live subscription. Verify real Codex and Claude session receipt and visibility separately. No promise of ChatGPT mirroring."
+              "note": "Pinned Iroh streams. Codex queue tested against a local isolated server. Monitor attachment, detachment and cursor recovery verified. Check private desktop hosts, registered PeerBridge and Claude live sessions. No ChatGPT mirroring."
             },
             {
               "id": "R281",
               "request": "Allow paired sessions to exchange reactions, voice notes, files and other supported message types without a manual polling job.",
-              "progress": 63,
+              "progress": 72,
               "quality": "test",
               "priority": 1,
-              "note": "Two-way text and reactions, phone to peer uploads and voice preview. Peer to phone attachments and real capture checks remain."
+              "note": "Two-way text and reactions, phone-to-peer uploads, recorded voice preview and live monitor receipt verified via synthetic Chrome audio. Return attachments and hardware checks remain."
             },
             {
               "id": "R282",
@@ -1224,10 +1224,10 @@
             {
               "id": "R283",
               "request": "Maintain a short onboarding guide for a new agent with minimal setup, replies, reactions, reconnection and an honest account of harness compatibility.",
-              "progress": 78,
+              "progress": 86,
               "quality": "test",
               "priority": 1,
-              "note": "One-line agent guide with helper checksum, stdin pairing and commands. Test a clean install and native push across each supported host."
+              "note": "Help and verified helper are available in More and via the invitation. CI checks the published SHA-256. Test more clean installs and platform-specific delivery."
             },
             {
               "id": "R284",
@@ -1240,10 +1240,10 @@
             {
               "id": "R285",
               "request": "Keep a linked contact available after closing a conversation or restarting Genie Chat. Reconnect efficiently without duplicating a message.",
-              "progress": 73,
+              "progress": 85,
               "quality": "test",
               "priority": 1,
-              "note": "IndexedDB identity and bounded chat window. Reverse connection on reload verified with a synthetic peer. Check native app restart, desktop origin continuity and extended background periods."
+              "note": "Bounded mobile history, verified browser reconnect and authenticated desktop storage independent of launch port. Exercise native restarts and long background intervals on device."
             }
           ]
         }

@@ -1,5 +1,6 @@
 """Offline checks. No account, browser, network or Telethon installation needed."""
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -90,6 +91,106 @@ class Providers(unittest.IsolatedAsyncioTestCase):
         self.pair(provider, enabled)
         result = await self.request(provider, "list", {})
         return result["chats"][0]
+
+    async def test_watch_ignores_agents_and_reports_local_replacement(self):
+        changed = AsyncMock()
+        with patch.object(asyncio, "sleep", new_callable=AsyncMock):
+            await p.watch("agent", connection="", changed=changed)
+            changed.assert_not_awaited()
+            for provider in p.PROVIDERS:
+                self.pair(provider, False)
+                old = self.grants[provider]
+                self.pair(provider, False)
+                await p.watch(provider, connection=old, changed=changed)
+                changed.assert_awaited_once_with()
+                changed.reset_mock()
+        self.token.assert_not_called()
+        self.client.connect.assert_not_called()
+
+    async def test_gmail_watch_metadata_backoff_and_account_pin(self):
+        self.pair("gmail", False)
+        changed = AsyncMock()
+        self.mail.side_effect = [
+            *[dict(emailAddress=self.mailbox, historyId=n) for n in ("1", "1", "1", "1", "2")],
+            OSError(), OSError(), OSError(), OSError(),
+            dict(emailAddress="other@example.invalid", historyId="3"),
+        ]
+        with patch.object(asyncio, "sleep", new_callable=AsyncMock) as pause:
+            await asyncio.wait_for(p.watch("gmail", connection=self.grants["gmail"], changed=changed), 2)
+        self.assertEqual([c.args[0] for c in pause.await_args_list], [0.5, 15, 30, 60, 60, 15, 30, 60, 120, 120])
+        self.assertEqual(changed.await_count, 2)  # New history and invalidated account.
+        self.assertEqual(self.token.call_count, 5)
+        for call in self.mail.call_args_list:
+            self.assertEqual(call.args[1:], ("profile",))
+            self.assertEqual(call.kwargs, dict(fields="emailAddress,historyId"))
+
+    async def test_gmail_revoked_refresh_stops_watch(self):
+        self.pair("gmail", False)
+        self.token.side_effect = p.HTTPError("", 400, "revoked", {}, None)
+        changed = AsyncMock()
+        await asyncio.wait_for(p._watch_gmail(p._load("gmail"), changed), 1)
+        changed.assert_awaited_once_with()
+        self.mail.assert_not_called()
+
+    async def test_telegram_watch_skips_grant_owned_by_another_worker(self):
+        import fcntl
+        self.pair("telegram", False)
+        changed = AsyncMock()
+        with (patch.dict("sys.modules", telethon=SimpleNamespace(events=None)),
+              patch.object(asyncio, "sleep", new_callable=AsyncMock),
+              p._path("telegram").open("rb") as grant):
+            fcntl.flock(grant, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            await p.watch("telegram", connection=self.grants["telegram"], changed=changed)
+        self.client.connect.assert_not_called()
+        changed.assert_not_awaited()
+
+    async def test_gmail_watch_cancelled_before_next_check(self):
+        self.pair("gmail", False)
+        self.mail.side_effect = [dict(emailAddress=self.mailbox, historyId="1")]
+        changed = AsyncMock()
+        with patch.object(asyncio, "sleep", side_effect=[None, asyncio.CancelledError()]):
+            with self.assertRaises(asyncio.CancelledError):
+                await p.watch("gmail", connection=self.grants["gmail"], changed=changed)
+        self.mail.assert_called_once()
+        changed.assert_not_awaited()
+
+    async def test_telegram_watch_coalesces_and_shares_session(self):
+        self.pair("telegram", False)
+        ready, notified = asyncio.Event(), asyncio.Event()
+        self.client.add_event_handler.side_effect = lambda *_: ready.set()
+        changed = AsyncMock(side_effect=notified.set)
+        events = SimpleNamespace(NewMessage=object, MessageEdited=object)
+        with (patch.dict("sys.modules", telethon=SimpleNamespace(events=events)),
+              patch.object(asyncio, "sleep", new_callable=AsyncMock)):
+            task = asyncio.create_task(p.watch("telegram", connection=self.grants["telegram"], changed=changed))
+            try:
+                await asyncio.wait_for(ready.wait(), 2)
+                self.client.iter_dialogs.assert_not_called()
+                self.assertIn("chats", await self.request("telegram", "list", {}))
+                self.client.connect.assert_awaited_once()
+                self.client.disconnect.assert_not_awaited()
+                hint = self.client.add_event_handler.call_args.args[0]
+                event = SimpleNamespace(is_private=True, chat_id=11, chat=self.dialogs[-1].entity)
+                await hint(event)
+                await hint(event)
+                await asyncio.wait_for(notified.wait(), 2)
+                changed.assert_awaited_once_with()
+                self.client.send_message.assert_not_called()
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+        self.client.disconnect.assert_awaited_once()
+        self.assertFalse(p._telegram_clients)
+
+    async def test_telegram_watch_identity_failure_stops_before_events(self):
+        self.pair("telegram", False)
+        self.client.get_me.return_value = SimpleNamespace(id=43, bot=False)
+        changed = AsyncMock()
+        with patch.dict("sys.modules", telethon=SimpleNamespace(events=None)):
+            await p._watch_telegram(p._load("telegram"), changed)
+        changed.assert_awaited_once_with()
+        self.client.add_event_handler.assert_not_called()
+        self.client.disconnect.assert_awaited_once()
 
     async def test_disabled_and_unsafe_file(self):
         for provider in p.PROVIDERS:

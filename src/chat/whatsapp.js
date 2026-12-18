@@ -574,7 +574,7 @@ window.waChat=(()=>{
     linkFailure(state.phase==='expired',state.phoneIssue)
    }else if(screen==='loading'){
     if(sessionStorage.getItem('genie.wa.preview'))demo();
-    else if(localStorage.getItem('genie.chat.hasPeers')){
+    else if(localRead('genie.chat.hasPeers','')||await window.agentPeer?.hasSaved()){
      dismiss();openMessages();window.chatFeeds.start();selectChatKind('both');setMode('inbox')
     }else intro()
    }

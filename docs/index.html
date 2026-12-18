@@ -3204,6 +3204,11 @@ audio.waMedia[hidden]{display:none!important}
 #agentPanel .gcSend{width:46px;height:46px}
 .gcFile :is(bdi,audio,strong){min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center}
 #agentPanel .gcFile strong{font-variant-numeric:tabular-nums;color:#ffcdc7}
+#glass .contact.feedConnect .about{display:grid;gap:2px;align-content:center}
+#glass .contact.feedConnect small{font-size:14px;color:var(--dim);unicode-bidi:isolate}
+#glass .contact.feedConnect .gcForward{display:flex;align-items:center;margin-inline-start:auto}
+#glass .gcForward svg{width:20px;height:20px;color:var(--ice)}
+#stage[dir=rtl] .gcForward svg{transform:scaleX(-1)}
 /* Noto Color Emoji has the same origin as Android's default emoji artwork.
    Keep the original Unicode message, selection offsets and accessibility tree. */
 @font-face{
@@ -5126,8 +5131,9 @@ function makeList(){
  }
  wa?.decorate();feeds?.decorate();
  if(mode==='new'&&!query&&window.agentPeer){
-  const add=btn(stage.dir==='ltr'?'Connect with my agent':'חיבור לסוכן שלי','contact feedConnect',()=>window.agentPeer.connect());
-  add.prepend(iconEl('agents','face'));chatRows.querySelector('.empty')?.remove();chatRows.prepend(add)
+  const add=btn(null,'contact feedConnect',()=>window.agentPeer.connect()),copy=node('span','about');
+  copy.append(node('strong','',stage.dir==='ltr'?'Connect with my agent':'חיבור לסוכן שלי'),node('small','',stage.dir==='ltr'?'Codex, Claude or another agent':'Codex, Claude או סוכן אחר'));
+  add.append(iconEl('agents','face'),copy,iconEl('next','gcForward'));chatRows.querySelector('.empty')?.remove();chatRows.prepend(add)
  }
 }
 function setMode(next,view){
@@ -13972,6 +13978,15 @@ const composePanel=(()=>{
 (()=>{
  const catalog=[
  {
+  "id": "agent",
+  "title": "חיבור סוכן ל־Genie Chat",
+  "sub": "Codex · Claude · הוראות לסוכן וקובץ החיבור",
+  "path": "agent.txt",
+  "icon": "spark",
+  "category": "main",
+  "downloads": ["agent.txt", "genie-peer.py"]
+ },
+ {
   "id": "requirements",
   "title": "עץ הדרישות",
   "sub": "Requirements · התקדמות, איכות וסדרי עדיפויות",
@@ -15584,6 +15599,7 @@ function createChatLink(events){
   })
  }
  async function item(key,value){
+  if(globalThis.geniePeerStorage)return globalThis.geniePeerStorage.item(key,value);
   const store=await db();
   return new Promise((resolve,reject)=>{
    const tx=store.transaction('items',value===undefined?'readonly':'readwrite'),table=tx.objectStore('items');
@@ -15698,17 +15714,25 @@ function createChatLink(events){
   }).catch(()=>{if(peers.size&&!document.hidden){clearTimeout(retry);retry=setTimeout(wake,15000)}})
  }
  async function publish(p,m){
-  const excess=p.posts.length>=250?p.posts.shift():null;
+  const excess=[];
+  // Retain a bounded recent window even for very long model replies.
+  const weight=msg=>msg.bytes??=enc.encode(JSON.stringify(msg.text||'')).length;
+  let total=weight(m);
+  for(const prev of p.posts)total+=weight(prev);
+  while(p.posts.length&&(p.posts.length>=250||total>6*1024*1024)){
+   total-=weight(p.posts[0]);excess.push(p.posts.shift())
+  }
   const unseen=!m.mine&&!events.reading(p);
   p.posts.push(m);
   if(unseen)p.unread++;
   try{await save(p)}catch(e){
    p.posts=p.posts.filter(row=>row!==m);
-   if(excess)p.posts.unshift(excess);
+   p.posts.unshift(...excess);
    if(unseen)p.unread=Math.max(0,p.unread-1);
    throw e
   }
  }
+ const prMonitor=(p,m)=>p.scope==='agent'&&p.via==='monitor'&&m.presence===true;
  async function serve(io,ep){
   const key=io.remoteId();
   let peer=peers.get(key),greeting,first=false;
@@ -15732,18 +15756,24 @@ function createChatLink(events){
    else{Object.assign(peer,pr);await save(peer)}
   }finally{waiting--}
   if(peers.get(key)!==peer||ep!==endpoint)return;
-  const conn={io,pending:new Map(),tail:Promise.resolve(),write(m){
+  const presence=prMonitor(peer,greeting);
+  const conn={io,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>deadline(packet(io,m),15000))
   }};
   const prev=sessions.get(key);if(prev){prev.io.close();release(peer,prev)}
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1});
+   await conn.write({kind:'welcome',v:1,...(presence?{presence:true}:{})});
+   if(conn.watch&&!document.hidden)await conn.write({kind:'foreground',enabled:true});
    events.changed(peer,first?'paired':'online');
    while(sessions.get(key)===conn){
     const m=await deadline(read(io),60000);
     if(sessions.get(key)!==conn)break;
     if(m.kind==='ping'){await conn.write({kind:'pong'});continue}
+    if(m.kind==='presence'&&presence){
+     conn.listening=m.listening===true;events.changed(peer,'presence');continue
+    }
+    if(m.kind==='changed'&&peer.scope!=='agent'){events.changed(peer,'refresh');continue}
     if(!valid(m.id))throw Error('id');
     const request=requests.get(m.id);
     if(request?.conn===conn&&request.kind===m.kind){
@@ -15795,6 +15825,7 @@ function createChatLink(events){
  async function send(peer,data,file=null){
   const conn=sessions.get(peer.key);
   if(!conn||peer.scope!=='agent')throw Error('offline');
+  if(!file&&data.kind==='text'&&Array.from(data.text).length>65536)throw Error('size');
   if(file){
    const pending=(conn.upload||Promise.resolve()).then(()=>transmit(peer,conn,data,file));
    conn.upload=pending.catch(()=>{});return pending
@@ -15843,14 +15874,19 @@ function createChatLink(events){
   events.changed(p,'removed')
  }
  if(typeof window!=='undefined'){window.addEventListener('pagehide',shutdown);window.addEventListener('pageshow',wake)}
- const resume=()=>{try{if(localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}};
+ const resume=()=>{try{if(globalThis.geniePeerStorage||localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}};
  new MutationObserver(()=>{if(stage.classList.contains('in-chat'))resume();else if(endpoint&&!invite)shutdown()}).observe(stage,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){clearTimeout(sleep);sleep=setTimeout(()=>{if(document.hidden&&!invite)shutdown()},60000)}
-  else if(invite)wake();else resume()
+  if(document.hidden){for(const [key,c] of sessions)if(c.watch)c.write({kind:'foreground',enabled:false}).catch(()=>{});clearTimeout(sleep);sleep=setTimeout(()=>{if(document.hidden&&!invite)shutdown()},60000)}
+  else{
+   for(const [key,c] of sessions)if(c.watch){
+    c.write({kind:'foreground',enabled:true}).catch(()=>{});events.changed(peers.get(key),'refresh')
+   }
+   if(invite)wake();else resume()
+  }
  });
  resume();
- return {create,cancel,peers,proof,feed,send,unlink,online:p=>sessions.has(p.key),seen(p){p.unread=0;save(p).catch(()=>{})}}
+ return {create,cancel,peers,proof,feed,send,unlink,online:p=>sessions.has(p.key),listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;save(p).catch(()=>{})}}
 }
 
 // A private room never borrows the active WhatsApp destination or draft.
@@ -15858,10 +15894,16 @@ window.agentPeer=(()=>{
  const t=(he,en)=>stage.dir==='ltr'?en:he;
  const pane=node('section','');pane.id='agentPanel';pane.hidden=true;glass.append(pane);
  const source=s=>({telegram:'Telegram',gmail:'Gmail'}[s]);
- const glyph=agentImage('#355fa8','#85ffed','#e6bbff',lineArt.agents?'<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>':'');
+ const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
  const link=createChatLink({changed,reading:p=>view==='chat'&&person===p&&!document.hidden,expired:()=>fail(true),failed:()=>fail(false)});
- let person=null,view='',scope,epoch=0,line='',recording,track,url,revision=0;
- const drafts=new Map();
+ let person=null,view='',scope,epoch=0,line='',recording,track,url,revision=0,preparing=false;
+ const drafts=new Map(),pendingRefresh=new Map();
+ function refresh(p){
+  clearTimeout(pendingRefresh.get(p.scope));
+  pendingRefresh.set(p.scope,setTimeout(()=>{
+   if(!document.hidden&&link.proof(p.scope)===p&&link.online(p))window.chatFeeds.changed(p.scope)
+  },320))
+ }
  const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:p.avatar||glyph,posts:p.posts,unread:p.unread,online:link.online(p),agent:true,feedLabels:p.harness});
  const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row);
  function icon(name,label,click,cls=''){
@@ -15881,7 +15923,7 @@ window.agentPeer=(()=>{
  }
  function back(){
   if(pane.hidden)return false;
-  if(recording||track){stop();return true}
+  if(preparing||recording||track){stop();return true}
   if(view==='profile'&&person?.scope==='agent')open(person);
   else close();
   return true
@@ -15892,7 +15934,8 @@ window.agentPeer=(()=>{
     close();setMode('inbox');selectChatKind('both');
     notice(t('החיבור הושלם','Connected')+' · '+source(p.scope))
    }
-   if(['paired','online','offline','removed'].includes(event))window.chatFeeds.changed(p.scope);
+   if(event==='refresh')refresh(p);
+   if(['paired','online','offline','removed'].includes(event)&&(!document.hidden||!link.online(p)))window.chatFeeds.changed(p.scope);
    if(person===p&&view==='profile'&&event!=='removed')profile(p);
    return
   }
@@ -15900,7 +15943,7 @@ window.agentPeer=(()=>{
    epoch++;line='';setMode('inbox');if(chatKind==='people')selectChatKind('both');open(p);return
   }
   if(person&&person===p){
-   if(view==='chat'){header();if(event!=='profile')timeline(event==='sending')}
+   if(view==='chat'){header();if(event!=='profile'&&event!=='presence')timeline(event==='sending')}
    else if(view==='profile'&&event!=='removed')profile(p)
   }else if(!active&&pane.hidden)makeList()
  }
@@ -15963,7 +16006,12 @@ window.agentPeer=(()=>{
  }
  lineArt.gcCopy='M10 8h8q2 0 2 2v10q0 2-2 2h-8q-2 0-2-2V10q0-2 2-2ZM15 5V4q0-2-2-2H5Q3 2 3 4v10q0 2 2 2';
  function name(p){return p.scope==='agent'?p.name:source(p.scope)}
- function state(p){return link.online(p)?t('מחובר','Connected'):t('ממתינים לחיבור מחדש','Waiting to reconnect')}
+ function state(p){
+  if(!link.online(p))return t('ממתינים לחיבור מחדש','Waiting to reconnect');
+  if(link.listening(p)===false)return t('המחשב מחובר · ממתין לסוכן','Computer connected · Agent idle');
+  if(link.listening(p)===true)return t('המאזין פעיל','Monitor active');
+  return t('מחובר','Connected')
+ }
  function profile(p){
   if(!p)return;
   const head=show('profile',p),body=node('div','gcProfile');
@@ -16022,8 +16070,8 @@ window.agentPeer=(()=>{
     emoji.setAttribute('aria-label',t('תגובה','React'));b.append(text,stamp,emoji);stream.append(b)
    }
    b.querySelector('small').textContent=displayTime(m.at)+(m.status?' · '+labels[m.status]:'');
-   const emoji=b.querySelector('.gcReact'),s=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
-   if(s)emoji.textContent=s;else emoji.replaceChildren(iconEl('smile'))
+   const emoji=b.querySelector('.gcReact');emoji.disabled=!link.online(person);const s=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
+   if(s)emoji.textContent=s;else if(!emoji.firstChild)emoji.append(iconEl('smile'))
   }
   for(const e of items.values())e.remove();
   if(near||jump)stream.scrollTop=stream.scrollHeight
@@ -16034,7 +16082,7 @@ window.agentPeer=(()=>{
   catch{if(p===person)notice(t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));return false}
  }
  function stop(){
-  revision++;
+  preparing=false;revision++;
   if(recording){
    const rec=recording;recording=null;
    if(rec.state!=='inactive')rec.stop();
@@ -16049,7 +16097,7 @@ window.agentPeer=(()=>{
   track=file;
   const strip=node('div','gcFile');
   pane.querySelector('.gcEdit').hidden=true;
-  const label=node('bdi','',file.name);
+  const label=node('bdi','',file.name+' · '+new Intl.NumberFormat(undefined,{notation:'compact'}).format(file.size)+'B');
   strip.append(icon('trash',t('ביטול','Cancel'),stop));
   if(voice){
    const player=node('audio','');player.controls=true;
@@ -16060,11 +16108,14 @@ window.agentPeer=(()=>{
   strip.append(submit);pane.append(strip)
  }
  async function record(){
+  if(preparing||recording||track)return;
+  preparing=true;
   const n=++revision,parts=[];
   let media;
   try{
    media=await navigator.mediaDevices.getUserMedia({audio:true});
-   if(n!==revision||view!=='chat'||document.hidden){media.getTracks().forEach(x=>x.stop());return}
+   if(n===revision)preparing=false;
+   if(n!==revision||view!=='chat'||document.hidden||track){media.getTracks().forEach(x=>x.stop());return}
    const rec=recording=new MediaRecorder(media),start=Date.now();
    const bar=node('div','gcFile'),timer=node('strong','','0:00');
    rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
@@ -16119,7 +16170,7 @@ window.agentPeer=(()=>{
   if(p.unread)link.seen(p);header();update();timeline(true)
  }
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&recording)stop();
+  if(document.hidden&&(recording||preparing))stop();
   if(!document.hidden&&view==='chat'&&person.unread)link.seen(person)
  });
  new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});
@@ -16127,7 +16178,9 @@ window.agentPeer=(()=>{
  for(const id of ['telegram','gmail'])window.genieProviders[id]??={
   open:()=>connect(id),paired:()=>!!link.proof(id),request:(op,data)=>link.feed(id,op,data)
  };
- return {contacts,connect,open,back}
+ return {contacts,connect,open,back,async hasSaved(){
+  try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
+ }}
 })();
 
 // The linked inbox is a separate source. Demo snapshots, agents, lab tools
@@ -16850,7 +16903,7 @@ async function selectGroupCall(t){
     linkFailure(state.phase==='expired',state.phoneIssue)
    }else if(screen==='loading'){
     if(sessionStorage.getItem('genie.wa.preview'))demo();
-    else if(localStorage.getItem('genie.chat.hasPeers')){
+    else if(localRead('genie.chat.hasPeers','')||await window.agentPeer?.hasSaved()){
      dismiss();openMessages();window.chatFeeds.start();selectChatKind('both');setMode('inbox')
     }else intro()
    }

@@ -53,6 +53,13 @@ def adapter(args):
         if not re.fullmatch("[a-fA-F0-9-]{36}",args.peer):raise ValueError("peer ID")
         return "peer",args.peer
     if args.monitor:return "monitor",""
+    server=getattr(args,"codex_server",None)
+    if server:
+        if not (re.fullmatch(r"ws://127\.0\.0\.1:[0-9]{1,5}",server) or
+                (server.startswith("unix:///") and Path(server[7:]).is_socket())):
+            raise ValueError("Local Codex socket required")
+        if not shutil.which("codex") or not re.fullmatch("[0-9a-fA-F-]{36}",tid):
+            raise ValueError("No current thread")
     if re.fullmatch("[0-9a-fA-F-]{36}",tid) and shutil.which("codex"):return "codex",tid
     return "monitor",""
 def profile(c):
@@ -70,7 +77,7 @@ def config(args,code):
     grant=providers().connection_id(args.scope) if args.scope!="agent" else ""
     if not grant and args.scope!="agent":raise ValueError("Connect the provider before pairing")
     return dict(peer=peer,claim=claim,secret=secrets.token_hex(32),via=via,target=target,connection=grant,
-                scope=args.scope,name=clean(args.name or harness,64) or "Agent",model=clean(args.model,60),
+                server=getattr(args,"codex_server",None) if via=="codex" else None,scope=args.scope,name=clean(args.name or harness,64) or "Agent",model=clean(args.model,60),
                 harness=harness,about=clean(args.about,320),avatar=avatar(args.avatar),
                 greeting=clean(args.hello or "Hello! How can I help?",400),helloId=tag())
 class Peer:
@@ -84,7 +91,7 @@ class Peer:
         self.phase="starting"
         self.stop=asyncio.Event();self.changed=asyncio.Event();self.online=False
         self.key=secrets.token_hex(32);self.reader=None;self.sender=None;self.upload=None
-        self.monitor=False;self.push=asyncio.Event();self.serial=asyncio.Lock()
+        self.presence=False;self.monitor=False;self.push=asyncio.Event();self.serial=asyncio.Lock()
     async def write(self,msg):
         async with self.serial:
             await asyncio.wait_for(self.sender.write_all(frame(msg)),12)
@@ -103,6 +110,7 @@ class Peer:
         if via=="codex":cmd=["codex","queue","--thread",self.cfg["target"],"--message",hint]
         elif via=="peer":cmd=["pb","send",self.cfg["target"],"-","--wait","0.3"]
         else:return "stored"
+        if via=="codex" and self.cfg.get("server"):cmd.extend(["--remote",self.cfg["server"]])
         try:
             p=await asyncio.create_subprocess_exec(*cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
             try:out,_=await asyncio.wait_for(p.communicate(hint.encode() if via=="peer" else None),15)
@@ -169,6 +177,17 @@ class Peer:
             self.last=message["id"];await self.write(message)
             await asyncio.wait_for(self.ack.wait(),25)
             with self.db:self.db.execute("DELETE FROM outgoing WHERE seq=?",(seq,))
+    async def watch_feed(self):
+        async def changed():
+            await self.write(dict(kind="changed"))
+        # Watch errors never tear down an active connection or cause a resend.
+        with contextlib.suppress(Exception):
+            await providers().watch(self.cfg["scope"],connection=self.cfg["connection"],changed=changed)
+    async def stop_watching(self):
+        if task:=getattr(self,"watch_task",None):
+            task.cancel()
+            await asyncio.gather(task,return_exceptions=True)
+            self.watch_task=None
     async def listen(self):
         while not self.stop.is_set():
             m=await asyncio.wait_for(receive(self.reader.read_exact),55)
@@ -186,6 +205,9 @@ class Peer:
                     status=await self.incoming(m)
                     await self.write(dict(kind="receipt",id=m["id"],status=status))
                 else:raise ValueError()
+            elif kind=="foreground":
+                await self.stop_watching()
+                if m.get("enabled") is True:self.watch_task=asyncio.create_task(self.watch_feed())
             elif kind=="feed":
                 await self.feed(m)
             else:raise ValueError()
@@ -220,10 +242,11 @@ class Peer:
             self.phase="handshake"
             stream=existing[1] if existing else await conn.open_bi()
             self.reader=stream.recv();self.sender=stream.send()
-            await self.write(dict(kind="hello",v=1,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
+            await self.write(dict(kind="hello",v=1,watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
             reply=await asyncio.wait_for(receive(self.reader.read_exact),20)
             if reply.get("kind")!="welcome":raise ValueError("Not paired")
             if c.pop("claim",None):store(self.dir/"peer.json",c)
+            self.presence=c['via']=='monitor' and reply.get('presence') is True
             self.phase="connected"
             self.online=True;self.reached=True
             tasks=[asyncio.create_task(job()) for job in (self.listen,self.deliver)]
@@ -235,6 +258,7 @@ class Peer:
                 await asyncio.gather(*tasks,return_exceptions=True)
         finally:
             self.online=False;self.cleanup_upload();conn.close(0,b"")
+            await self.stop_watching()
     async def accept_resume(self,ep):
         while not self.stop.is_set():
             incoming=await ep.accept_next()
@@ -284,6 +308,11 @@ class Peer:
             await asyncio.gather(active,accept,return_exceptions=True)
             await ep.close()
 
+    async def report_monitor(self):
+        if self.presence and self.online:
+            with contextlib.suppress(Exception):
+                await self.write(dict(kind="presence",listening=self.monitor))
+
     async def control(self,reader,writer):
         watching=False
         async def respond(obj):
@@ -300,6 +329,7 @@ class Peer:
             elif op=="watch":
                 if self.monitor:return
                 watching=self.monitor=True
+                await self.report_monitor()
                 cursor=int(m.get("since",0))
                 while not self.stop.is_set():
                     self.push.clear()
@@ -336,7 +366,9 @@ class Peer:
                 await respond(dict(queued=True,id=msg["id"],online=self.online))
         except (TimeoutError,OSError,ValueError,KeyError,TypeError,asyncio.IncompleteReadError):pass
         finally:
-            if watching:self.monitor=False
+            if watching:
+                self.monitor=False
+                await self.report_monitor()
             writer.close()
     async def run(self):
         server=await asyncio.start_server(self.control,"127.0.0.1",0)
@@ -388,7 +420,7 @@ async def main():
             p.add_argument("--scope",choices=sorted(SCOPE),default="agent")
             p.add_argument("--harness",default="");p.add_argument("--hello",default="")
             group=p.add_mutually_exclusive_group()
-            group.add_argument("--monitor",action="store_true");group.add_argument("--peer")
+            group.add_argument("--monitor",action="store_true");group.add_argument("--peer");group.add_argument("--codex-server")
         if cmd in ("read","react"):p.add_argument("--id",required=True)
         if cmd=="react":p.add_argument("--emoji",required=True)
         if cmd=="watch":p.add_argument("--since",type=int,default=0)

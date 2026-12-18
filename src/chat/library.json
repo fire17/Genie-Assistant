@@ -1,5 +1,14 @@
 [
  {
+  "id": "agent",
+  "title": "חיבור סוכן ל־Genie Chat",
+  "sub": "Codex · Claude · הוראות לסוכן וקובץ החיבור",
+  "path": "agent.txt",
+  "icon": "spark",
+  "category": "main",
+  "downloads": ["agent.txt", "genie-peer.py"]
+ },
+ {
   "id": "requirements",
   "title": "עץ הדרישות",
   "sub": "Requirements · התקדמות, איכות וסדרי עדיפויות",

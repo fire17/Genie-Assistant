@@ -65,3 +65,8 @@
 #agentPanel .gcSend{width:46px;height:46px}
 .gcFile :is(bdi,audio,strong){min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center}
 #agentPanel .gcFile strong{font-variant-numeric:tabular-nums;color:#ffcdc7}
+#glass .contact.feedConnect .about{display:grid;gap:2px;align-content:center}
+#glass .contact.feedConnect small{font-size:14px;color:var(--dim);unicode-bidi:isolate}
+#glass .contact.feedConnect .gcForward{display:flex;align-items:center;margin-inline-start:auto}
+#glass .gcForward svg{width:20px;height:20px;color:var(--ice)}
+#stage[dir=rtl] .gcForward svg{transform:scaleX(-1)}

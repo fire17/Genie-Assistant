@@ -37,6 +37,7 @@ function createChatLink(events){
   })
  }
  async function item(key,value){
+  if(globalThis.geniePeerStorage)return globalThis.geniePeerStorage.item(key,value);
   const store=await db();
   return new Promise((resolve,reject)=>{
    const tx=store.transaction('items',value===undefined?'readonly':'readwrite'),table=tx.objectStore('items');
@@ -151,17 +152,25 @@ function createChatLink(events){
   }).catch(()=>{if(peers.size&&!document.hidden){clearTimeout(retry);retry=setTimeout(wake,15000)}})
  }
  async function publish(p,m){
-  const excess=p.posts.length>=250?p.posts.shift():null;
+  const excess=[];
+  // Retain a bounded recent window even for very long model replies.
+  const weight=msg=>msg.bytes??=enc.encode(JSON.stringify(msg.text||'')).length;
+  let total=weight(m);
+  for(const prev of p.posts)total+=weight(prev);
+  while(p.posts.length&&(p.posts.length>=250||total>6*1024*1024)){
+   total-=weight(p.posts[0]);excess.push(p.posts.shift())
+  }
   const unseen=!m.mine&&!events.reading(p);
   p.posts.push(m);
   if(unseen)p.unread++;
   try{await save(p)}catch(e){
    p.posts=p.posts.filter(row=>row!==m);
-   if(excess)p.posts.unshift(excess);
+   p.posts.unshift(...excess);
    if(unseen)p.unread=Math.max(0,p.unread-1);
    throw e
   }
  }
+ const prMonitor=(p,m)=>p.scope==='agent'&&p.via==='monitor'&&m.presence===true;
  async function serve(io,ep){
   const key=io.remoteId();
   let peer=peers.get(key),greeting,first=false;
@@ -185,18 +194,24 @@ function createChatLink(events){
    else{Object.assign(peer,pr);await save(peer)}
   }finally{waiting--}
   if(peers.get(key)!==peer||ep!==endpoint)return;
-  const conn={io,pending:new Map(),tail:Promise.resolve(),write(m){
+  const presence=prMonitor(peer,greeting);
+  const conn={io,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>deadline(packet(io,m),15000))
   }};
   const prev=sessions.get(key);if(prev){prev.io.close();release(peer,prev)}
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1});
+   await conn.write({kind:'welcome',v:1,...(presence?{presence:true}:{})});
+   if(conn.watch&&!document.hidden)await conn.write({kind:'foreground',enabled:true});
    events.changed(peer,first?'paired':'online');
    while(sessions.get(key)===conn){
     const m=await deadline(read(io),60000);
     if(sessions.get(key)!==conn)break;
     if(m.kind==='ping'){await conn.write({kind:'pong'});continue}
+    if(m.kind==='presence'&&presence){
+     conn.listening=m.listening===true;events.changed(peer,'presence');continue
+    }
+    if(m.kind==='changed'&&peer.scope!=='agent'){events.changed(peer,'refresh');continue}
     if(!valid(m.id))throw Error('id');
     const request=requests.get(m.id);
     if(request?.conn===conn&&request.kind===m.kind){
@@ -248,6 +263,7 @@ function createChatLink(events){
  async function send(peer,data,file=null){
   const conn=sessions.get(peer.key);
   if(!conn||peer.scope!=='agent')throw Error('offline');
+  if(!file&&data.kind==='text'&&Array.from(data.text).length>65536)throw Error('size');
   if(file){
    const pending=(conn.upload||Promise.resolve()).then(()=>transmit(peer,conn,data,file));
    conn.upload=pending.catch(()=>{});return pending
@@ -296,12 +312,17 @@ function createChatLink(events){
   events.changed(p,'removed')
  }
  if(typeof window!=='undefined'){window.addEventListener('pagehide',shutdown);window.addEventListener('pageshow',wake)}
- const resume=()=>{try{if(localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}};
+ const resume=()=>{try{if(globalThis.geniePeerStorage||localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}};
  new MutationObserver(()=>{if(stage.classList.contains('in-chat'))resume();else if(endpoint&&!invite)shutdown()}).observe(stage,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){clearTimeout(sleep);sleep=setTimeout(()=>{if(document.hidden&&!invite)shutdown()},60000)}
-  else if(invite)wake();else resume()
+  if(document.hidden){for(const [key,c] of sessions)if(c.watch)c.write({kind:'foreground',enabled:false}).catch(()=>{});clearTimeout(sleep);sleep=setTimeout(()=>{if(document.hidden&&!invite)shutdown()},60000)}
+  else{
+   for(const [key,c] of sessions)if(c.watch){
+    c.write({kind:'foreground',enabled:true}).catch(()=>{});events.changed(peers.get(key),'refresh')
+   }
+   if(invite)wake();else resume()
+  }
  });
  resume();
- return {create,cancel,peers,proof,feed,send,unlink,online:p=>sessions.has(p.key),seen(p){p.unread=0;save(p).catch(()=>{})}}
+ return {create,cancel,peers,proof,feed,send,unlink,online:p=>sessions.has(p.key),listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;save(p).catch(()=>{})}}
 }

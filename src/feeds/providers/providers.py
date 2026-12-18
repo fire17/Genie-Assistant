@@ -15,11 +15,13 @@ import stat
 import tempfile
 import time
 import webbrowser
+from contextlib import AsyncExitStack, asynccontextmanager
 from email import policy
 from email.message import EmailMessage
 from getpass import getpass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -111,14 +113,76 @@ def connection_id(provider):
     return _binding(provider, _load(provider))
 
 
+def _paired(scope, connection):
+    config = _load(scope)
+    if (isinstance(connection, str) and re.fullmatch("[0-9a-f]{64}", connection)
+            and hmac.compare_digest(connection, _binding(scope, config))):
+        return config
+
+
+async def watch(scope, *, connection, changed):
+    """Optional foreground hints only. The phone must request any actual data."""
+    if scope not in PROVIDERS:
+        return
+    # Avoid opening a session for a short-lived handshake.
+    await asyncio.sleep(0.5)
+    config = _paired(scope, connection)
+    if not config:
+        return await changed()
+    try:
+        if scope == "gmail":
+            await _watch_gmail(config, changed)
+        else:
+            await _watch_telegram(config, changed)
+    except BlockingIOError:
+        # Another local peer already owns this Telegram session.
+        return
+
+
+async def _watch_gmail(config, changed):
+    previous = token = None
+    delay = 15
+    while _load("gmail") == config:
+        try:
+            if not token or time.monotonic() >= expiry:
+                token = None
+                auth = await asyncio.to_thread(_token, config, refresh_token=config["refresh_token"],
+                                               grant_type="refresh_token")
+                token = auth["access_token"]
+                expiry = time.monotonic() + max(0, min(3600, int(auth.get("expires_in", 3600))) - 60)
+                if _load("gmail") != config:
+                    break
+            profile = await asyncio.to_thread(_mail, token, "profile", fields="emailAddress,historyId")
+            if (_account(profile["emailAddress"].strip().casefold()) != config["account"]
+                    or _load("gmail") != config):
+                break
+            current = profile["historyId"]
+        except Exception as exc:
+            # Failed refresh credentials need fresh consent. A stale access
+            # token is retried with a new one after backoff.
+            if isinstance(exc, HTTPError) and exc.code in (400, 401) and not token:
+                break
+            token = None
+            delay = min(120, delay * 2)
+        else:
+            if previous is None or current != previous:
+                if previous is not None:
+                    await changed()
+                delay = 15
+            else:
+                delay = min(60, delay * 2)
+            previous = current
+        await asyncio.sleep(delay)
+    await changed()  # Local grant removed/replaced or provider identity changed.
+
+
 async def request(id, op, params, *, connection=None):
     """Handle an authenticated peer request. Never expose provider exceptions."""
     if id not in PROVIDERS or op not in ("state", "list", "thread", "send"):
         return {"error": "unsupported"}
     try:
-        config = _load(id)
-        if (not isinstance(connection, str) or not re.fullmatch("[0-9a-f]{64}", connection)
-                or not hmac.compare_digest(connection, _binding(id, config))):
+        config = _paired(id, connection)
+        if not config:
             return {"enabled": False} if op == "state" else {"error": "disabled"}
         if op == "state":
             return {"enabled": bool(config)}
@@ -143,7 +207,7 @@ async def request(id, op, params, *, connection=None):
         return {"error": "send_unconfirmed" if op == "send" else "provider_unavailable"}
 
 
-def _client(config):
+def _client(config, *, updates=False):
     from telethon import TelegramClient
     from telethon.sessions import StringSession
     logger = logging.getLogger("genie.private.telegram")
@@ -151,7 +215,7 @@ def _client(config):
     if not logger.handlers:
         logger.addHandler(logging.NullHandler())
     return TelegramClient(StringSession(config.get("session")), config["api_id"], config["api_hash"],
-                          device_model="Genie Chat", receive_updates=False, base_logger=logger,
+                          device_model="Genie Chat", receive_updates=updates, base_logger=logger,
                           flood_sleep_threshold=0, connection_retries=1,
                           request_retries=0 if "session" in config else 2)
 
@@ -182,12 +246,86 @@ def _telegram_message(message):
                 at=int(message.date.timestamp() * 1000), mine=bool(message.out))
 
 
-async def _telegram(config, op, params):
-    client = _client(config)
+# One foreground peer owns the session. Share its transport with requests in
+# this worker and refuse to open the same local grant in another worker.
+_telegram_lock = asyncio.Lock()
+_telegram_clients = {}
+
+
+@asynccontextmanager
+async def _telegram_session(config, *, updates=False):
+    import fcntl
+    key = _binding("telegram", config)
+    with _path("telegram").open("rb") as grant:
+        fcntl.flock(grant, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if _load("telegram") != config:
+            raise PermissionError()
+        client = _client(config, updates=updates)
+        try:
+            async with asyncio.timeout(15):
+                await client.connect()
+            _telegram_clients[key] = client
+            yield client
+        finally:
+            _telegram_clients.pop(key, None)
+            await client.disconnect()
+
+
+async def _telegram_identity(client, config):
+    user = await client.get_me()
+    return user and not user.bot and _account(user.id) == config["account"]
+
+
+async def _watch_telegram(config, changed):
+    from telethon import events
+    pending = asyncio.Event()
+
+    async def hint(event):
+        if (event.is_private and event.chat_id not in (777000, 42777)
+                and not getattr(event.chat, "bot", False)
+                and not getattr(event.chat, "is_self", False)):
+            pending.set()
+
+    stack = AsyncExitStack()
     try:
-        await client.connect()
-        user = await client.get_me()
-        if not user or user.bot or _account(user.id) != config["account"]:
+        async with _telegram_lock:
+            client = await stack.enter_async_context(_telegram_session(config, updates=True))
+            async with asyncio.timeout(15):
+                valid = await _telegram_identity(client, config)
+        if not valid:
+            return await changed()
+        client.add_event_handler(hint, events.NewMessage())
+        client.add_event_handler(hint, events.MessageEdited())
+        while _load("telegram") == config and client.is_connected():
+            try:
+                await asyncio.wait_for(pending.wait(), 15)
+            except TimeoutError:
+                continue  # Check local revocation even when no messages arrive.
+            await asyncio.sleep(0.4)
+            pending.clear()
+            if _load("telegram") != config:
+                break
+            await changed()
+    finally:
+        async with _telegram_lock:
+            await stack.aclose()
+    await changed()
+
+
+@asynccontextmanager
+async def _telegram_access(config):
+    async with _telegram_lock:
+        client = _telegram_clients.get(_binding("telegram", config))
+        if client:
+            yield client
+        else:
+            async with _telegram_session(config) as client:
+                yield client
+
+
+async def _telegram(config, op, params):
+    async with _telegram_access(config) as client:
+        if not await _telegram_identity(client, config):
             return {"error": "reconnect"}
         cursor = int(params.get("before") or 0)
         if not 0 <= cursor < 2**31:
@@ -229,8 +367,6 @@ async def _telegram(config, op, params):
                     result["before"] = str(recent[PAGE - 1].id)
                 return result
         return {"chats": chats} if op == "list" else {"error": "not_found"}
-    finally:
-        await client.disconnect()
 
 
 class _NoRedirect(HTTPRedirectHandler):

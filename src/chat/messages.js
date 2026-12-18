@@ -269,8 +269,9 @@ function makeList(){
  }
  wa?.decorate();feeds?.decorate();
  if(mode==='new'&&!query&&window.agentPeer){
-  const add=btn(stage.dir==='ltr'?'Connect with my agent':'חיבור לסוכן שלי','contact feedConnect',()=>window.agentPeer.connect());
-  add.prepend(iconEl('agents','face'));chatRows.querySelector('.empty')?.remove();chatRows.prepend(add)
+  const add=btn(null,'contact feedConnect',()=>window.agentPeer.connect()),copy=node('span','about');
+  copy.append(node('strong','',stage.dir==='ltr'?'Connect with my agent':'חיבור לסוכן שלי'),node('small','',stage.dir==='ltr'?'Codex, Claude or another agent':'Codex, Claude או סוכן אחר'));
+  add.append(iconEl('agents','face'),copy,iconEl('next','gcForward'));chatRows.querySelector('.empty')?.remove();chatRows.prepend(add)
  }
 }
 function setMode(next,view){

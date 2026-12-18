@@ -62,6 +62,7 @@ type host struct {
 	engine      *wa.Engine
 	page        []byte
 	assets      *os.Root
+	peers       *os.Root
 	addr, token string
 	seen        atomic.Int64
 }
@@ -154,8 +155,17 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.audio(w, r)
 		return
 	}
-	if r.Method != "POST" || r.URL.Path != "/request" || !h.accepts(r.Header.Get("X-Genie-Session")) {
+	if r.Method != "POST" || !h.accepts(r.Header.Get("X-Genie-Session")) {
 		w.WriteHeader(403)
+		return
+	}
+	switch r.URL.Path {
+	case "/peer-storage":
+		h.peerStorage(w, r)
+		return
+	case "/request":
+	default:
+		w.WriteHeader(http.StatusForbidden)
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 100000))
@@ -243,6 +253,10 @@ func main() {
 	}
 	h := &host{engine: wa.Open(*data), addr: addr, token: hex.EncodeToString(key), page: page, assets: bundle}
 	defer h.engine.Close()
+	h.peers, err = openPeerStorage(*data)
+	if err == nil {
+		defer h.peers.Close()
+	}
 	h.seen.Store(time.Now().Unix())
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 40 * time.Second, IdleTimeout: 35 * time.Second}
 	go srv.Serve(ln)

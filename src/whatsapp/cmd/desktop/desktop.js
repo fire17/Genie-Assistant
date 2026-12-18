@@ -7,11 +7,20 @@
  const style=document.createElement('style');
  style.textContent='body main,body main.editing{display:block;max-width:100%;width:min(100vw,calc((100svh - 30px)*.431757));padding:0;margin:15px auto}#studio,body footer{display:none!important}#stage{margin:0!important}';
  document.head.append(style);
- const post=async data=>{
-  const response=await fetch('/request',{method:'POST',headers:{'X-Genie-Session':key,'Content-Type':'application/json'},body:JSON.stringify(data)});
+ const sendJSON=async(path,body)=>{
+  const response=await fetch(path,{method:'POST',headers:{'X-Genie-Session':key,'Content-Type':'application/json'},body});
   if(!response.ok)throw Error('Unavailable');
   return response.json()
  };
+ const post=data=>sendJSON('/request',JSON.stringify(data));
+ // Snapshot now and serialize operations so a pending save cannot undo an unlink.
+ let pending=Promise.resolve();
+ window.geniePeerStorage=Object.freeze({async item(key,value){
+  const body=JSON.stringify({key,value});
+  const result=pending.then(()=>sendJSON('/peer-storage',body));
+  pending=result.then(()=>{},()=>{});
+  return result
+ }});
  let call=null;
  function stop(){
   const c=call;call=null;

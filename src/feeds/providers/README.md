@@ -60,6 +60,8 @@ uv run --script docs/genie-peer.py status CHANNEL
 
 The connection indicator alone cannot verify provider access. On an authorized test account, reopen **Message sources**, select the feed and tap **Refresh messages**. Open a known conversation and compare its latest message with the provider app. Try **More chats** and **Earlier messages** when available. Verify that read-only conversations have no send permission for that feed.
 
+While the paired phone is connected in the foreground, the peer can send a change hint without any message data. Gmail checks the signed-in address and [mailbox history ID](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users/getProfile) every 15 to 60 seconds, backing off to two minutes on errors. This can detect changes outside the Inbox. Telegram uses [new and edited message events](https://docs.telethon.dev/en/stable/modules/events.html) on the same session used for requests. Run one Telegram peer per grant. A second worker cannot open an active session. The phone requests fresh messages separately, with the same account and conversation checks as a manual refresh.
+
 With replies enabled, hold **Send** and choose the test feed. Tap **Send** to open **Review message**. Check the service, address and exact text. Close the review first and verify that nothing was sent. Only with permission, confirm one test reply to a consenting recipient and check the provider and recipient for a single copy. If delivery is uncertain, check before retrying. A changed destination needs another review.
 
 ## Disconnect or change accounts
