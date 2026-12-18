@@ -70,8 +70,16 @@ function phone(){
   const peer=link.peers.get(key);assert.ok(link.online(peer));
   return {io,peer}
  }
- return {link,records,connect,pair}
+ return {link,records,connect,pair,rejectHandshake:()=>incoming.push(Promise.reject(Error('lost stream')))}
 }
+
+test('a failed incoming handshake does not close an established room or stop the listener',async()=>{
+ const {link,pair,rejectHandshake}=phone(),{peer}=await pair(agent,'agent');
+ rejectHandshake();await turn();assert.equal(link.online(peer),true);
+ const other=await pair(provider,'gmail');
+ assert.equal(link.online(other.peer),true);
+ assert.equal(link.online(peer),true)
+});
 
 test('disconnect marks only unacknowledged posts unknown, including in storage',async()=>{
  const {link,pair,records,connect}=phone(),{peer,io}=await pair(agent,'agent');

@@ -15670,8 +15670,17 @@ function createChatLink(events){
   for(const [key,conn] of sessions){conn.io.close();release(peers.get(key),conn)}
  }
  async function listen(ep){
+  let failures=0;
   while(endpoint===ep){
-   const io=await ep.accept();
+   let io;
+   try{io=await ep.accept();failures=0}
+   catch{
+    // A remote stream can lose a simultaneous reconnect before its first
+    // frame. Only an empty accept means the whole endpoint has closed.
+    if(endpoint!==ep)return;
+    if(++failures>1)await new Promise(resolve=>setTimeout(resolve,Math.min(2000,50*failures)));
+    continue
+   }
    if(!io)throw Error('closed');
    if(endpoint!==ep||waiting>=5){io.close();continue}
    serve(io,ep).catch(()=>{}).finally(()=>io.close())

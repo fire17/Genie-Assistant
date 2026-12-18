@@ -357,8 +357,8 @@ Rank 2 · P0 · 6/105 done · 85% complete · 6/104 good or verified
   - Help and verified helper are available in More and via the invitation. CI checks the published SHA-256. Test more clean installs and platform-specific delivery.
 - [ ] **R284 · P0 · #25 · 72% · Needs testing** — Review the existing peer bridge for compatibility. Preserve useful routes and allow a transport independent of the harness, without polling the model.
   - Keep the installed bridge optional for registered sessions. The independent channel uses Iroh. Review private desktop servers and test actual session wakeup.
-- [ ] **R285 · P1 · #91 · 85% · Needs testing** — Keep a linked contact available after closing a conversation or restarting Genie Chat. Reconnect efficiently without duplicating a message.
-  - Bounded mobile history, verified browser reconnect and authenticated desktop storage independent of launch port. Exercise native restarts and long background intervals on device.
+- [ ] **R285 · P1 · #91 · 89% · Needs testing** — Keep a linked contact available after closing a conversation or restarting Genie Chat. Reconnect efficiently without duplicating a message.
+  - Individual handshake errors no longer close the shared listener. Five consecutive real browser reloads with a new message after each passed on the test peer. Also tested isolated desktop persistence across launch ports. Verify long background intervals and native restarts.
 
 ## Floating actions and phone utilities
 

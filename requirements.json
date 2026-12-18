@@ -1240,10 +1240,10 @@
             {
               "id": "R285",
               "request": "Keep a linked contact available after closing a conversation or restarting Genie Chat. Reconnect efficiently without duplicating a message.",
-              "progress": 85,
+              "progress": 89,
               "quality": "test",
               "priority": 1,
-              "note": "Bounded mobile history, verified browser reconnect and authenticated desktop storage independent of launch port. Exercise native restarts and long background intervals on device."
+              "note": "Individual handshake errors no longer close the shared listener. Five consecutive real browser reloads with a new message after each passed on the test peer. Also tested isolated desktop persistence across launch ports. Verify long background intervals and native restarts."
             }
           ]
         }
