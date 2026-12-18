@@ -1,0 +1,19 @@
+#emojis[data-stickers] :is(#emojiTabs,#emojiGrid,#emojiFavorite,#emojiLookup,#emojiErase){display:none!important}
+#emojis[data-stickers] #emojiFooter{justify-content:center}
+#glass #emojis #stickerSwitch[aria-expanded=true]{color:var(--ice);background:#aefbf412}
+#emojis .waShelf{display:flex;flex-direction:column;min-height:0;flex:1}
+#emojis .waShelfHead{display:flex;gap:6px;padding:6px 10px;border-bottom:1px solid #e8f1ff14}
+#glass #emojis .waShelfHead button{flex:1;min-height:34px;border-radius:20px;font-weight:550}
+#glass #emojis .waShelfHead button[aria-pressed=true]{background:#88ffe519}
+#emojis .waTiles{display:grid;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;scrollbar-width:none;padding:6px;gap:5px;touch-action:pan-y}
+#emojis .waTiles .emojiEmpty{grid-column:1/-1;text-align:center;align-self:center;padding:30px 12px;color:#cdddef;text-wrap:balance}
+#emojis .waStickerTile{position:relative;aspect-ratio:1}
+#glass #emojis .waStickerTile .waSticker{position:absolute;inset:0;width:100%;height:100%;border-radius:14px;overflow:hidden;background:#ddf4ff08}
+#glass #emojis .waStickerTile .waThumb{object-fit:contain;padding:5px}
+#glass #emojis .waStickerTile .waReady>span{display:none}
+#glass #emojis .waStickerTile .waTileStar{position:absolute;bottom:-3px;inset-inline-end:-3px;width:35px;height:35px;border-radius:50%;z-index:1}
+#glass #emojis .waTileStar span{display:grid;place-items:center;background:#1e2647d9;box-shadow:inset 0 0 0 1px #edeaff25;border-radius:50%;width:24px;height:24px}
+#glass #emojis .waTileStar svg{width:14px;height:14px}
+#glass #emojis .waTileStar[aria-pressed=true] svg{fill:#ffe8a7;color:#ffe8a7}
+#glass #emojis .waStickerTile button[aria-busy=true]{opacity:.56}
+#glass #emojis .waStickerTile .waFallback{font-size:11px;line-height:1.1}

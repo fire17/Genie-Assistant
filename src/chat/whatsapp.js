@@ -939,6 +939,7 @@ window.waChat=(()=>{
   contacts(results[1],0)
  }
  CONTACTS_SURFACE
+ STICKER_SHELF
  FIND_SURFACE
  GROUP_SURFACE
  NEW_GROUP_VIEW
@@ -965,7 +966,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+ return {start,back,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
    if(!live||!t?.wa||!['receiptPeople','sendReadReceipt','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});

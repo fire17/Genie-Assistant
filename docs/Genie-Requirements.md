@@ -255,8 +255,8 @@ Rank 1 · P0 · 6/56 done · 82% complete · 6/53 good or verified
   - Select the specific members in the linked group and review in the host. The pinned library supports 2 to 31 remote participants. Synthetic tests cover confirmation, membership change, cancellation and call controls. Live group interoperability needs testing.
 - [ ] **R232 · P1 · #48 · 0% · Unrated** — Offer one-to-one video calling.
   - Requires tested video negotiation, camera and microphone permissions, local preview and rendering.
-- [ ] **R233 · P1 · #46 · 24% · Needs testing** — Use stickers from chat, favorites and the picker.
-  - Incoming WebP previews available. Sticker picker and sending remain.
+- [ ] **R233 · P1 · #46 · 72% · Needs testing** — Use stickers from chat, favorites and the picker.
+  - The picker surfaces recent synced WebP stickers and local favorites. Reply, draft continuity and explicit host approval are covered. Test live delivery. Sticker packs, Lottie and creating stickers remain.
 - [ ] **R234 · P1 · #49 · 0% · Unrated** — Continue active calls in the background on Android with clear controls.
   - Requires foreground call lifecycle and microphone safety tests.
 - [ ] **R235 · P1 · #47 · 86% · Needs testing** — Open and seek large shared media and show previews wherever possible.

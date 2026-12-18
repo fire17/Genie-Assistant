@@ -103,6 +103,10 @@
     r.phase='confirmed'
    }
    const groups={groupAdd:'Add member',groupRemove:'Remove member',groupPromote:'Make group admin',groupDemote:'Remove admin privileges',groupSubject:'Change group name',groupTopic:r.text?'Change description':'Clear description',groupLock:r.flag?'Only admins can edit group info':'Everyone can edit group info',groupAnnounce:r.flag?'Only admins can send messages':'Everyone can send messages'};
+   if(r.op==='sendSticker'){
+    if(!r.id||!r.before||!confirm('Send a WhatsApp sticker?\n'+target+'\n'+r.name))return reply({error:'cancelled'});
+    r.phase='confirmed'
+   }
    if(r.op==='sendReadReceipt'){
     if(!r.id||!confirm('Send a WhatsApp read receipt for this message only? Your account privacy settings still apply.\n'+target+'\n'+r.name))return reply({error:'cancelled'});
     r.phase='confirmed'

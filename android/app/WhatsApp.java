@@ -49,7 +49,7 @@ final class WhatsApp {
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "openAudio","openVisual","pollAudio","closeAudio","receiptPeople","sendReadReceipt","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "openAudio","openVisual","pollAudio","closeAudio","receiptPeople","sendReadReceipt","stickers","favoriteSticker","sendSticker","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::reply,()->visible&&!destroyed);
@@ -130,6 +130,21 @@ final class WhatsApp {
                             try{r.put("phase","confirmed");}catch(Exception invalid){error(id);return;}
                             if(answer&&!granted(Manifest.permission.RECORD_AUDIO)){call=r;ask(id,Manifest.permission.RECORD_AUDIO,MIC);}
                             else run(id,r);
+                        }).show();
+                    return;
+                }
+                if("sendSticker".equals(op)){
+                    if(prompting||r.optString("id").isEmpty()||r.optString("before").isEmpty()){error(id);return;}
+                    String peer=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
+                    prompting=true;
+                    new AlertDialog.Builder(host).setTitle("Send a WhatsApp sticker?")
+                        .setMessage(peer+"\n"+r.optString("name"))
+                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
+                        .setOnCancelListener(d->{prompting=false;error(id);})
+                        .setPositiveButton("Send",(d,w)->{
+                            prompting=false;
+                            if(!visible||destroyed){error(id);return;}
+                            try{r.put("phase","confirmed");run(id,r);}catch(Exception invalid){error(id);}
                         }).show();
                     return;
                 }

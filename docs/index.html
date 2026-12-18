@@ -2584,6 +2584,25 @@ html:has(#library[open]){overflow:hidden}
 #glass .waPeople summary:dir(rtl)::after{transform:rotate(-45deg)}
 #glass .waPeople details[open] summary::after{scale:1 -1}
 #glass .waMoment{display:flex;align-items:center;justify-content:space-between;padding-block:6px}
+#emojis[data-stickers] :is(#emojiTabs,#emojiGrid,#emojiFavorite,#emojiLookup,#emojiErase){display:none!important}
+#emojis[data-stickers] #emojiFooter{justify-content:center}
+#glass #emojis #stickerSwitch[aria-expanded=true]{color:var(--ice);background:#aefbf412}
+#emojis .waShelf{display:flex;flex-direction:column;min-height:0;flex:1}
+#emojis .waShelfHead{display:flex;gap:6px;padding:6px 10px;border-bottom:1px solid #e8f1ff14}
+#glass #emojis .waShelfHead button{flex:1;min-height:34px;border-radius:20px;font-weight:550}
+#glass #emojis .waShelfHead button[aria-pressed=true]{background:#88ffe519}
+#emojis .waTiles{display:grid;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;scrollbar-width:none;padding:6px;gap:5px;touch-action:pan-y}
+#emojis .waTiles .emojiEmpty{grid-column:1/-1;text-align:center;align-self:center;padding:30px 12px;color:#cdddef;text-wrap:balance}
+#emojis .waStickerTile{position:relative;aspect-ratio:1}
+#glass #emojis .waStickerTile .waSticker{position:absolute;inset:0;width:100%;height:100%;border-radius:14px;overflow:hidden;background:#ddf4ff08}
+#glass #emojis .waStickerTile .waThumb{object-fit:contain;padding:5px}
+#glass #emojis .waStickerTile .waReady>span{display:none}
+#glass #emojis .waStickerTile .waTileStar{position:absolute;bottom:-3px;inset-inline-end:-3px;width:35px;height:35px;border-radius:50%;z-index:1}
+#glass #emojis .waTileStar span{display:grid;place-items:center;background:#1e2647d9;box-shadow:inset 0 0 0 1px #edeaff25;border-radius:50%;width:24px;height:24px}
+#glass #emojis .waTileStar svg{width:14px;height:14px}
+#glass #emojis .waTileStar[aria-pressed=true] svg{fill:#ffe8a7;color:#ffe8a7}
+#glass #emojis .waStickerTile button[aria-busy=true]{opacity:.56}
+#glass #emojis .waStickerTile .waFallback{font-size:11px;line-height:1.1}
 /* Noto Color Emoji has the same origin as Android's default emoji artwork.
    Keep the original Unicode message, selection offsets and accessibility tree. */
 @font-face{
@@ -6824,7 +6843,7 @@ window.genieEmoji=(()=>{
  erase.onclick=eraseLast;star.onclick=()=>select(9);
  function hide(char=null){
   if(panel.hidden)return;
-  const fn=recipient;recipient=null;
+  const fn=recipient;recipient=null;window.waChat?.stickers?.close();
   stopHolding();dismissOptions();input.blur();panel.hidden=true;
   grid.replaceChildren();input.value=query='';blockClick=false;
   toggle.setAttribute('aria-expanded','false');toggle.innerHTML=graphic('smile');
@@ -6833,6 +6852,7 @@ window.genieEmoji=(()=>{
  }
  function back(){
   if(panel.hidden)return false;
+  if(window.waChat?.stickers?.close())return true;
   if(!options.hidden)dismissOptions();
   else if(query){input.value=query='';render()}
   else hide();
@@ -6842,7 +6862,7 @@ window.genieEmoji=(()=>{
   if(!active||!glass.classList.contains('thread')){callback?.(null);return}
   hide();initialize();load();
   rtl=stage.dir!=='ltr';recipient=callback||null;
-  dismissChatMenus();
+  dismissChatMenus();window.waChat?.stickers?.prepare(!recipient);
   panel.hidden=false;toggle.setAttribute('aria-expanded','true');
   const mode=recipient?l('Choose a reaction','בחירת תגובה'):l('Emoji','אימוג׳י');
   label(panel,mode);label(tabs,l('Categories','קטגוריות'));icon(star,categories[9][2],title(9));
@@ -14678,6 +14698,99 @@ async function selectGroupCall(t){
   chatRows.prepend(newItems)
  }
 
+ // Synced stickers stay in the linked inbox. The tray holds references to
+// visible messages and uses the existing bounded, lazy preview queue.
+const stickers=(()=>{
+ const panel=by('emojis'),footer=by('emojiFooter'),switcher=button('',switchMode,'');
+ const shelf=node('section','waShelf'),head=node('div','waShelfHead'),tiles=node('div','waTiles');
+ const recent=button('',()=>load(false),''),favorites=button('',()=>load(true),'');
+ const l=(he,en)=>stage.dir==='ltr'?en:he;
+ lineArt.waStickerTab='M14 21H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v6l-7 7Zm0-.5V17a3 3 0 0 1 3-3h3.5M8 9h.1m6 0h.1M8 13q1.5 2 4 1';
+ let generation=0,busy=false;
+ shelf.hidden=switcher.hidden=true;switcher.id='stickerSwitch';
+ switcher.setAttribute('aria-controls','stickerShelf');shelf.id='stickerShelf';
+ head.append(recent,favorites);shelf.append(head,tiles);panel.insertBefore(shelf,footer);footer.insertBefore(switcher,by('emojiErase'));
+ function prepare(enabled){
+  close();switcher.hidden=!enabled||!active?.wa||!live;
+  recent.textContent=l('אחרונות','Recent');favorites.textContent=l('מועדפות','Favorites')
+ }
+ function close(){
+  const open=!shelf.hidden;
+  ++generation;shelf.hidden=true;tiles.replaceChildren();panel.removeAttribute('data-stickers');
+  switcher.replaceChildren(iconEl('waStickerTab'));switcher.setAttribute('aria-label',l('מדבקות','Stickers'));
+  switcher.setAttribute('aria-expanded','false');
+  return open
+ }
+ function switchMode(){
+  if(!shelf.hidden){close();return}
+  if(!active?.wa||!live||switcher.hidden)return;
+  by('emojiSearch').blur();panel.dataset.stickers='';shelf.hidden=false;
+  switcher.replaceChildren(iconEl('smile'));switcher.setAttribute('aria-label',l('אימוג׳י','Emoji'));switcher.setAttribute('aria-expanded','true');
+  load(false)
+ }
+ function info(msg){tiles.replaceChildren(node('div','emojiEmpty',msg))}
+ async function load(onlyStars){
+  const gen=++generation,t=active;
+  recent.setAttribute('aria-pressed',!onlyStars);favorites.setAttribute('aria-pressed',onlyStars);
+  info(l('טוען מדבקות…','Loading stickers…'));
+  const result=await ask('stickers',{flag:onlyStars});
+  if(gen!==generation||t!==active||!live)return;
+  if(result.error){info(l('לא ניתן לטעון מדבקות','Stickers unavailable'));return}
+  if(!result.items?.length){
+   info(onlyStars?l('לחיצה על הכוכב ליד מדבקה תשמור אותה כאן','Tap a star next to a sticker to save it here'):
+    l('מדבקות מהשיחות שסונכרנו יופיעו כאן','Stickers from synced conversations will appear here'));return
+  }
+  const batch=document.createDocumentFragment();
+  for(const item of result.items){
+   const tile=node('div','waStickerTile'),key=button('',send,'waSticker waTile'),star=button('',favorite,'waTileStar');
+   function refresh(){
+    star.setAttribute('aria-pressed',!!item.favorite);
+    star.setAttribute('aria-label',item.favorite?l('הסרה ממדבקות מועדפות','Remove from favorite stickers'):l('הוספה למדבקות מועדפות','Save to favorite stickers'))
+   }
+   key.setAttribute('aria-label',l('שליחת מדבקה','Send sticker'));key.append(iconEl('waStickerTab'));
+   star.append(iconEl('star'));tile.append(key,star);refresh();batch.append(tile);
+   lazyImage(key,'preview',{jid:item.jid,id:item.id},item.thumbRev);
+   async function favorite(){
+    star.disabled=true;
+    const result=await ask('favoriteSticker',{jid:item.jid,id:item.id,flag:!item.favorite});
+    if(gen!==generation||!live||active!==t)return;
+    star.disabled=false;
+    if(result.error){notice(l('שינוי המועדפים נכשל','Could not update favorites'));return}
+    item.favorite=result.favorite;refresh();
+    if(onlyStars&&!item.favorite){
+     tile.remove();
+     if(!tiles.childElementCount)load(true)
+    }
+   }
+   async function send(){
+    if(gen!==generation||!live||t!==active||busy||sending)return;
+    if(!key.classList.contains('waReady')){notice(l('התצוגה המקדימה עדיין לא זמינה','Preview unavailable'));return}
+    busy=true;key.setAttribute('aria-busy','true');
+    const reply=replyTarget;
+    try{
+     const res=await ask('sendSticker',{jid:t.jid,name:String(t.name).slice(0,250),id:item.id,before:item.jid,text:reply?.id||''});
+     if(!live)return;
+     if(res.error){
+      if(t!==active||res.error==='cancelled')return;
+      notice(res.error==='uncertain'?l('אין אישור שליחה. כדאי לבדוק לפני ניסיון נוסף','Send unconfirmed. Check the chat before retrying'):
+       res.error==='expired'?l('פג תוקף המדבקה','Sticker expired'):l('המדבקה לא נשלחה','Sticker was not sent'));
+      return
+     }
+     if(t===active){
+      if(reply===replyTarget&&reply?.id)setReply();
+      if(gen===generation)hideEmojis();
+      if(t.historical&&res.cached)messages(t,'open');
+      if(!res.cached)notice(l('נשלח. שמירת העותק המקומי נכשלה','Sent. Local copy unavailable'))
+     }
+     version=-1;schedule(50)
+    }finally{busy=false;key.removeAttribute('aria-busy')}
+   }
+  }
+  tiles.replaceChildren(batch);tiles.scrollTop=0
+ }
+ return {prepare,close}
+})();
+
  // Local history search shares the profile surface and the thread renderer.
  lineArt.findDate='M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM7 3v4M17 3v4M3 10h18M8 15h2M14 15h2';
  const latest=button('להודעות האחרונות',()=>{
@@ -15097,7 +15210,7 @@ function openGroupCreator(){
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+ return {start,back,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
    if(!live||!t?.wa||!['receiptPeople','sendReadReceipt','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});

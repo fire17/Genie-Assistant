@@ -133,7 +133,7 @@ func (e *Engine) start() (*session, error) {
 	s.client.AddEventHandler(s.handle)
 	s.linked = device.ID != nil
 	if !s.linked {
-		if _, err = db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
+		if _, err = db.Exec("DELETE FROM sticker_favorites; DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
 			return nil, err
 		}
 	} else {
@@ -260,7 +260,7 @@ func (s *session) handle(event any) {
 		s.end()
 		s.cancel()
 		s.playing.stop("")
-		s.db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
+		s.db.Exec("DELETE FROM sticker_favorites; DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
 	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
 		s.mu.Lock()
 		if s.linked {
@@ -631,6 +631,8 @@ func (e *Engine) action(r request) (object, error) {
 		return s.thread(r)
 	case "receiptPeople", "sendReadReceipt":
 		return s.receiptAction(ctx, r, s.client)
+	case "stickers", "favoriteSticker", "sendSticker":
+		return s.stickerAction(ctx, r, s.client)
 	case "recover":
 		return s.recoverMessage(ctx, r)
 	case "archive", "pin", "chatmute", "star", "hide", "react", "revise", "revoke":
@@ -715,7 +717,7 @@ func (e *Engine) action(r request) (object, error) {
 // sanitized so library diagnostics can never publish IDs or message bodies.
 func (e *Engine) Request(data []byte) []byte {
 	var r request
-	if json.Unmarshal(data, &r) != nil || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
+	if json.Unmarshal(data, &r) != nil || (r.Op == "sendSticker" && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
 		return []byte("{\"error\":\"request\"}")
 	}
 	out, err := e.action(r)

@@ -203,7 +203,7 @@ window.genieEmoji=(()=>{
  erase.onclick=eraseLast;star.onclick=()=>select(9);
  function hide(char=null){
   if(panel.hidden)return;
-  const fn=recipient;recipient=null;
+  const fn=recipient;recipient=null;window.waChat?.stickers?.close();
   stopHolding();dismissOptions();input.blur();panel.hidden=true;
   grid.replaceChildren();input.value=query='';blockClick=false;
   toggle.setAttribute('aria-expanded','false');toggle.innerHTML=graphic('smile');
@@ -212,6 +212,7 @@ window.genieEmoji=(()=>{
  }
  function back(){
   if(panel.hidden)return false;
+  if(window.waChat?.stickers?.close())return true;
   if(!options.hidden)dismissOptions();
   else if(query){input.value=query='';render()}
   else hide();
@@ -221,7 +222,7 @@ window.genieEmoji=(()=>{
   if(!active||!glass.classList.contains('thread')){callback?.(null);return}
   hide();initialize();load();
   rtl=stage.dir!=='ltr';recipient=callback||null;
-  dismissChatMenus();
+  dismissChatMenus();window.waChat?.stickers?.prepare(!recipient);
   panel.hidden=false;toggle.setAttribute('aria-expanded','true');
   const mode=recipient?l('Choose a reaction','בחירת תגובה'):l('Emoji','אימוג׳י');
   label(panel,mode);label(tabs,l('Categories','קטגוריות'));icon(star,categories[9][2],title(9));

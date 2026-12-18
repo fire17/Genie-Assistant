@@ -832,10 +832,10 @@
             {
               "id": "R233",
               "request": "Use stickers from chat, favorites and the picker.",
-              "progress": 24,
+              "progress": 72,
               "quality": "test",
               "priority": 1,
-              "note": "Incoming WebP previews available. Sticker picker and sending remain."
+              "note": "The picker surfaces recent synced WebP stickers and local favorites. Reply, draft continuity and explicit host approval are covered. Test live delivery. Sticker packs, Lottie and creating stickers remain."
             },
             {
               "id": "R234",
