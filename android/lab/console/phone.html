@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Genie Link · Android</title>
+<style>
+:root{color-scheme:dark;--sky:#93f1e6;--lilac:#c2b8ff;--fg:#f5f7ff;--muted:#a7b6cf;--line:#a9c1fa24;--fill:#eff5ff0a;--warn:#ffbdac;--opal:linear-gradient(108deg,#97f9ef,#a7dfff 38%,#d7c5ff 72%,#ffdad0)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--fg);background:radial-gradient(ellipse at 13% -8%,#183848,transparent 49%),radial-gradient(ellipse at 88% 23%,#241f41,transparent 53%),#080e1c;min-height:100svh;font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{width:min(1040px,92%);margin:auto;padding:25px 0 35px}
+nav,.row,summary,.between,.status,time,.label{display:flex;align-items:center;gap:10px}
+nav,.between,.visit{justify-content:space-between}
+nav,.label{color:var(--muted);font-size:13px;font-weight:500}
+a{display:inline-flex;align-items:center;gap:6px;color:#d5dff1;text-decoration:none;min-height:38px}
+a:hover,button:hover,summary:hover{color:var(--sky)}
+svg{display:block;flex:none}
+:focus-visible{outline:2px solid var(--sky);outline-offset:4px}
+button,select,input{color:inherit;background:var(--fill);border:1px solid var(--line);border-radius:13px;font:inherit}
+button,select,summary{cursor:pointer}
+button{padding:12px 21px;min-height:44px;font-weight:600}
+button:disabled{opacity:.6;cursor:wait}
+select{min-height:40px;font-size:14px;padding:8px 11px;max-width:100%;background:#171e32}
+summary{list-style:none;min-height:36px;font-size:14px;font-weight:500}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'';width:6px;height:6px;border-bottom:1.5px solid;border-right:1.5px solid;transform:rotate(45deg);margin:0 3px 3px 0}
+details[open]>summary:after{transform:rotate(225deg);margin-bottom:-3px}
+h1,h2,h3,p,ol{margin:0;padding:0}
+h1{font-size:clamp(33px,5vw,43px);font-weight:650;letter-spacing:-.053em;line-height:1.16}
+h2{font-size:20px;letter-spacing:-.032em;font-weight:600}
+p{color:#c4cee2}
+small{display:block;font-size:13px;color:var(--muted)}
+.status{padding:6px 13px;background:var(--fill);border-radius:24px;color:var(--sky)}
+.status:before,.current:before{content:'';display:block;width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 11px currentColor}
+.status.offline{color:var(--warn)}
+header{display:flex;align-items:center;gap:15px;margin:28px 0 24px}
+header svg{width:54px;filter:drop-shadow(0 0 12px #95e0ff40)}
+.panel{border-radius:24px;background:linear-gradient(116deg,#28415463,#23244670),#111728;border:1px solid var(--line);box-shadow:0 10px 40px #0002}
+#device{display:grid;grid-template-columns:1fr 1.12fr 1fr;margin:0;overflow:hidden}
+.stat{padding:21px 24px;min-width:0}
+.stat+.stat{border-left:1px solid var(--line)}
+.label{gap:6px}
+.metric{display:block;font-size:clamp(22px,2.5vw,27px);letter-spacing:-.035em;font-weight:600;margin:7px 0 2px;line-height:1.22;overflow-wrap:anywhere}
+#running{color:var(--sky)}
+#recent,#total,#refresh,#elapsed,li,td{font-variant-numeric:tabular-nums}
+#builds{border-top:1px solid var(--line);padding:6px 24px 7px;grid-column:1/-1}
+#builds summary{justify-content:space-between;color:#cfdaed;font-size:13px}
+table{width:100%;text-align:left;border-collapse:collapse;margin:8px 0 12px;font-size:13px}
+td,th{padding:8px 10px 8px 0;border-top:1px solid var(--line);font-weight:500}
+th{color:var(--muted);font-size:12px}
+#deviceNote{margin-top:12px}
+#sessions{margin:27px 0 14px;flex-wrap:wrap}
+#sessions .label{font-size:14px;color:#ccd8ec}
+#session{font-weight:520}
+#activity{display:grid;grid-template-columns:1.15fr 1fr;gap:16px}
+#activity section{min-width:0;background:#11192be8;overflow:hidden}
+.sectionTop{padding:21px 21px 16px;min-height:78px}
+#filter{font-size:13px;min-height:36px;background:var(--fill);border-radius:22px}
+#filter option{background:#141c31}
+#events,#visits{list-style:none;max-height:394px;overflow:auto;scrollbar-color:#9bb6e962 transparent;scrollbar-width:thin;overscroll-behavior:contain}
+#events{padding:0 20px 12px;overflow-anchor:none}
+#events li{display:grid;align-items:center;grid-template-columns:64px 14px minmax(0,1fr) auto;gap:8px;min-height:43px;font-size:14px}
+time,.detail{font-size:12px;color:var(--muted)}
+#events .tick{position:relative;display:grid;place-items:center;align-self:stretch;color:var(--lilac)}
+.tick:before{content:'';position:absolute;background:#a9c1fa31;width:1px;inset:0 auto}
+li:first-child .tick:before{top:50%}
+li:last-child .tick:before{bottom:50%}
+.tick:after{content:'';position:relative;width:6px;height:6px;border:1px solid currentColor;border-radius:50%;background:#11192b}
+#events .enter .tick,#events .exit .tick,#events .ok .tick{color:var(--sky)}
+#events .enter .tick:after,#events .ok .tick:after,#events .issue .tick:after{background:currentColor}
+#events .issue .tick,#events .issue .eventName,#issues{color:var(--warn)}
+#events .ok .eventName,.current{color:var(--sky)}
+#events .exit .eventName{color:#b9c6de}
+.eventName{padding:8px 0;line-height:1.33}
+.detail{white-space:nowrap}
+.current{display:flex;align-items:center;gap:6px}
+#visits{padding:0 22px 16px}
+#visits li{padding:4px 0 15px;font-size:14px}
+.visit{display:flex;align-items:baseline;gap:8px}
+.visit span{font-size:13px;color:#d7e1f3}
+.track{margin-top:8px;background:#26314a;border-radius:8px;height:5px}
+.track i{display:block;height:100%;min-width:3px;border-radius:8px;background:var(--opal);transition:width .3s ease}
+#sessionSummary{color:#c6d4eb;font-size:13px;text-align:right}
+#issues{font-weight:520}
+.empty{padding:22px;color:var(--muted);font-size:14px}
+#pending{margin:24px 0 8px;padding:24px}
+#pending p{margin-top:7px;max-width:64ch}
+#privacy{display:flex;align-items:flex-start;gap:8px;color:var(--muted);font-size:13px;max-width:80ch;margin:21px 0}
+#privacy svg{margin-top:2px}
+footer{border-top:1px solid var(--line);margin:22px 0 0;padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+footer summary{width:max-content}
+#controls{max-width:530px}
+#controls small{margin-top:12px}
+#actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+#cancel{color:var(--warn)}
+#phone{max-width:500px}
+main:not(.monitor){max-width:520px}
+main:not(.monitor) header{margin-top:clamp(50px,13vh,140px)}
+main:not(.monitor) #action{background:var(--opal);color:#10162e}
+main:not(.monitor) footer,main:not(.monitor) #controls{border:0;margin:0;padding:0;display:block}
+#pairInvite{display:block;width:100%;font:16px ui-monospace,monospace;border-radius:14px;padding:15px;margin-top:18px}
+#code{display:block;color:var(--sky);font:600 clamp(20px,5vw,29px) ui-monospace,monospace;padding:16px 0;letter-spacing:.035em}
+#note{margin-top:12px}
+#notice{font-size:14px;color:var(--warn);margin:8px 0}
+@media(max-width:810px){
+ .stat{padding:17px 15px}
+ #activity{grid-template-columns:1fr}
+ #events,#visits{max-height:342px}
+ #sessions{margin:22px 0 12px}
+}
+@media(max-width:630px){
+ main{width:calc(100% - 32px);padding-top:12px}
+ header{margin:19px 0}
+ .stat:nth-child(2){min-height:132px}
+ header svg{width:43px}
+ #device{grid-template-columns:.9fr 1.1fr}
+ .stat:nth-child(3){display:flex;align-items:center;gap:10px;flex-wrap:wrap;grid-column:1/-1;border:0;border-top:1px solid var(--line);padding:11px 15px}
+ .stat:nth-child(3) .metric{font-size:16px;margin:0 0 0 auto}
+ .stat:nth-child(3) small{flex-basis:100%}
+ .stat .label,.stat small{font-size:12px}
+ .stat .label svg{display:none}
+ #builds{padding:5px 15px}
+ .sectionTop{min-height:66px;padding:14px 16px 11px}
+ #events{padding:0 13px 10px}
+ #events li{grid-template-columns:55px 12px minmax(0,1fr) auto;font-size:13px;gap:5px}
+ time{font-size:11px}
+ #visits{padding:0 16px 10px}
+ #sessions .row{width:100%;justify-content:space-between}
+ #session{min-width:0}
+ #sessionSummary{width:100%;text-align:left}
+ #pending{padding:17px}
+ h2{font-size:18px}
+ #actions button{flex:1 0 auto}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="/"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Back to Genie</a><span class="status" id="status" role="status" hidden></span></nav>
+<header>
+<svg viewBox="0 0 40 26" stroke-linecap="round" stroke-width="2.4" fill="none" aria-hidden="true"><path stroke="#97f9ff" d="M1 13C10 13 9 2 15 2S22 24 28 24 32 13 39 13"/><path stroke="#e9beff" d="M1 13C10 13 10 20 15 20S23 6 28 6 32 13 39 13"/></svg>
+<h1 id="title">Genie Link</h1>
+</header>
+<div id="phone">
+<p id="copy">Connecting to the local Genie service…</p>
+<input id="pairInvite" type="password" aria-label="Code from your phone" maxlength="160" autocomplete="off" spellcheck="false" placeholder="Paste the code from your phone" hidden>
+<strong id="code" hidden></strong><p id="note"></p>
+</div>
+<p id="notice" role="alert" hidden></p>
+<div id="dashboard" hidden>
+<div class="panel" id="device">
+<div class="stat"><div class="label"><svg width="15" height="17" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="1" width="14" height="22" rx="3"/><path d="M8 19h4"/></svg>Android build</div>
+<strong class="metric" id="running"></strong><small id="installed"></small></div>
+<div class="stat"><div class="label" id="where">Current screen</div><strong class="metric" id="current"></strong><small id="elapsed"></small></div>
+<div class="stat"><div class="label">Assistant status</div><strong class="metric" id="health"></strong><small id="voice"></small></div>
+<details id="builds" hidden><summary>Build history</summary>
+<table><thead><tr><th>Build</th><th>Installed</th><th>First seen</th></tr></thead><tbody id="versions"></tbody></table></details>
+</div>
+<p id="deviceNote" hidden></p>
+<section id="pending" class="panel" hidden><h2 id="pendingTitle"></h2><p id="pendingText"></p></section>
+<div id="story" hidden>
+<div id="sessions" class="between">
+<label for="session" class="row"><span class="label">Session</span><select id="session"></select></label>
+<div id="sessionSummary"><span id="summary"></span><span id="issues"></span></div>
+</div>
+<div id="activity">
+<section class="panel"><div class="between sectionTop"><h2>Activity</h2><select id="filter" aria-label="Filter activity"><option value="all">All events</option><option value="event">Actions only</option><option value="issue">Issues only</option></select></div>
+<ol id="events" aria-label="Session activity" tabindex="0"></ol><p id="emptyEvents" class="empty" hidden></p>
+</section>
+<section class="panel"><div class="between sectionTop"><h2>Screen time</h2><small id="total"></small></div>
+<ol id="visits" aria-label="Time spent per screen" tabindex="0"></ol><p id="emptyTimes" class="empty" hidden>Waiting for the first screen.</p>
+</section>
+</div></div>
+<p id="privacy"><svg width="15" height="16" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="8" width="14" height="10" rx="2.6"/><path d="M5 8V6a4 4 0 0 1 8 0v2M9 12v2"/></svg><span id="scope"></span></p>
+</div>
+<footer>
+<details id="controls" open>
+<summary id="manage" hidden>Manage link</summary>
+<div id="actions"><button id="action" hidden>Connect</button><button id="cancel" hidden>Cancel</button></div>
+<small>Only approve a phone you recognize. If you lose your phone, revoke its app key in APIPlan.</small>
+</details>
+<small id="refresh" hidden></small>
+</footer>
+</main>
+<script src="/phone-link/app.js"></script>
+</body></html>

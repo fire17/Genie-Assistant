@@ -1594,17 +1594,17 @@
             {
               "id": "R198",
               "request": "Restore the trusted debug link on update and show which build is actually running, when Android installed it and when the computer saw it.",
-              "progress": 94,
-              "quality": "test",
-              "note": "The pinned companion now reads the package build and Android update time. A delivery receipt alone never counts as an install. The current owner can pre-authorize one paired QA upgrade without storing keys in an APK. The first physical upgrade report still needs confirmation.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "A real QA upgrade reconnected with the existing approved link. The private companion independently confirmed the running version and Android install time after file delivery. No new invitation or embedded credential was needed.",
               "priority": 0
             },
             {
               "id": "R199",
               "request": "Keep a private activity history for debugging without recording screen contents, messages, codes, keys or audio.",
-              "progress": 93,
-              "quality": "test",
-              "note": "Only named lifecycle, navigation, permission, voice, failure and linking outcomes may pass. The private timeline merges reconnects and bounds history to 500 rows across up to 13 sessions and seven days. Synthetic tests cover consent, opt-out, data rejection and replacement. Physical handoffs still need testing.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "A physical handset reported upgrade, app focus and screen transitions. The private receiver validates named actions and failures only. Tests cover duplicate reports, reconnects, timing opt-out, re-pair and the 500-row, seven-day limit. Uninstrumented behavior has no content capture fallback.",
               "priority": 0
             }
           ]
@@ -1904,9 +1904,9 @@
             {
               "id": "R200",
               "request": "Trace setup and onboarding screen by screen, including time spent, returns, failures and later chat and widget use.",
-              "progress": 90,
-              "quality": "test",
-              "note": "Foreground visits exclude time in other apps. An interrupted assistant selection now restores the onboarding step and records one successful return. Synthetic checks cover decline, recreation, Back and overlay restoration. Physical timing still needs confirmation.",
+              "progress": 96,
+              "quality": "good",
+              "note": "Live foreground visits and repeat navigation were observed. An isolated Android timing check excluded 19 seconds outside the app. Packaged tests cover onboarding, consent and interrupted assistant selection. Full setup timing on a new beta device remains to verify.",
               "priority": 1
             },
             {

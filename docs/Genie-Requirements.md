@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 112/202 done · 90% complete · 118/198 good or verified
+**Current work** · 114/202 done · 91% complete · 121/198 good or verified
 
 **Future scope** · 18 requests
 
@@ -506,7 +506,7 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 21/49 done · 90% complete · 26/48 good or verified
+Rank 4 · P0 · 23/49 done · 91% complete · 29/48 good or verified
 
 ### Independent build and delivery
 
@@ -532,7 +532,7 @@ Rank 4 · P1 · 1/2 done · 93% complete · 1/2 good or verified
 
 ### Genie Link
 
-Rank 2 · P0 · 1/5 done · 92% complete · 1/5 good or verified
+Rank 2 · P0 · 3/5 done · 95% complete · 3/5 good or verified
 
 - [x] **R127 · P1 · #5 · 100% · Verified** — Switch from the local or Pages phone preview to interactive Android through an authenticated P2P connection.
   - Connected from the local site and GitHub Pages to the same Android guest over Iroh. Verified remote touches, Home, a private reconnect, returned sound and removal of the invite fragment.
@@ -540,14 +540,14 @@ Rank 2 · P0 · 1/5 done · 92% complete · 1/5 good or verified
   - Android passed 15 simultaneous test frames. A Pages request for a three-minute timer opened it on the device and returned 5.25 seconds of reply PCM. Heartbeat latency varied with traffic. This does not verify physical audio or loss-free operation on all networks.
 - [ ] **R129 · P1 · #4 · 85% · Needs testing** — Detect faults automatically, report useful diagnostics through Genie Link and propose corrective steps.
   - Nine automated lab tests cover pinning, bounds, early speech, mic gating, frame deltas and diagnostics. Live health messages detected slow frame rates. Suggestions and CI summaries run during tests. Continuous monitoring outside sessions is not configured.
-- [ ] **R198 · P0 · #2 · 94% · Needs testing** — Restore the trusted debug link on update and show which build is actually running, when Android installed it and when the computer saw it.
-  - The pinned companion now reads the package build and Android update time. A delivery receipt alone never counts as an install. The current owner can pre-authorize one paired QA upgrade without storing keys in an APK. The first physical upgrade report still needs confirmation.
-- [ ] **R199 · P0 · #3 · 93% · Needs testing** — Keep a private activity history for debugging without recording screen contents, messages, codes, keys or audio.
-  - Only named lifecycle, navigation, permission, voice, failure and linking outcomes may pass. The private timeline merges reconnects and bounds history to 500 rows across up to 13 sessions and seven days. Synthetic tests cover consent, opt-out, data rejection and replacement. Physical handoffs still need testing.
+- [x] **R198 · P0 · #2 · 100% · Verified** — Restore the trusted debug link on update and show which build is actually running, when Android installed it and when the computer saw it.
+  - A real QA upgrade reconnected with the existing approved link. The private companion independently confirmed the running version and Android install time after file delivery. No new invitation or embedded credential was needed.
+- [x] **R199 · P0 · #3 · 100% · Verified** — Keep a private activity history for debugging without recording screen contents, messages, codes, keys or audio.
+  - A physical handset reported upgrade, app focus and screen transitions. The private receiver validates named actions and failures only. Tests cover duplicate reports, reconnects, timing opt-out, re-pair and the 500-row, seven-day limit. Uninstrumented behavior has no content capture fallback.
 
 ### Personal phone setup
 
-Rank 1 · P0 · 17/38 done · 89% complete · 21/37 good or verified
+Rank 1 · P0 · 17/38 done · 90% complete · 22/37 good or verified
 
 - [ ] **R130 · P0 · #2 · 95% · Needs testing** — Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.
   - Android can recreate onboarding during assistant selection. A device run returned to Welcome after selecting Genie. A packaged test reproduced this and now resumes the optional link step exactly once, including after a process restart. Confirm on the next device run.
@@ -555,7 +555,7 @@ Rank 1 · P0 · 17/38 done · 89% complete · 21/37 good or verified
   - Android 14 run 49951991445 rotated the phone code, exercised Copy and Share, returned to the same invitation and verified the Keystore challenge over Iroh. A separate owner pairing also succeeded.
 - [x] **R132 · P0 · #15 · 100% · Looks good** — Provision a dedicated APIPlan app key over Genie Link for independent Realtime 2.1 voice on Android.
   - The approved handset stored a dedicated APIPlan credential in its encrypted bundle. The independent Realtime call path still needs a spoken check from the new overlay.
-- [ ] **R133 · P1 · #28 · 0% · Unrated** — Replace Genie Link provisioning with real account sign-in for Android voice access.
+- [ ] **R133 · P1 · #27 · 0% · Unrated** — Replace Genie Link provisioning with real account sign-in for Android voice access.
   - Deferred. Genie Link remains optional for support after sign-in is available.
 - [x] **R134 · P0 · #16 · 100% · Verified** — Keep a tappable, draggable magic line above the existing Android launcher when Genie is the default assistant.
   - Detected and tapped the real Home overlay on Android 14. The default position overlaps the lower edge of icons on the test launcher. Drag to reposition. Home only needs usage access. All apps skips that permission.
@@ -605,7 +605,7 @@ Rank 1 · P0 · 17/38 done · 89% complete · 21/37 good or verified
   - Android 14 lab 50160837208 compared compact and expanded timers and alarms, inbox, chat and keyboard in build 31. Seven passed tolerance and 0 matched every pixel within the bounds. Largest mean channel difference 5.2706 in timer. More device families still need checks.
 - [x] **R157 · P0 · #23 · 100% · Verified** — Press Home once to fold all open Genie overlays back into the Magic Line at its saved height. Dismiss the keyboard, end live capture and keep unsent text. Back still steps through the UI.
   - Android 14 lab 50160837208 pressed Home during a voice call, an expanded timer and chat with the keyboard open. All 15 visibility samples passed. Each returned frame matched the Home reference within the measured area. Physical high-speed capture remains useful.
-- [ ] **R158 · P1 · #29 · 98% · Looks good** — Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.
+- [ ] **R158 · P1 · #28 · 98% · Looks good** — Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.
   - Quick Home-only hide and return confirmed on a phone. Broader manufacturer and gesture coverage remains open.
 - [ ] **R159 · P0 · #13 · 96% · Looks good** — Capture first words from the initial press through connection setup. Preserve order and discard cancelled touches.
   - A permission-checked, in-memory audio buffer keeps the initial speech until both tap and session are confirmed. Synthetic delays up to 21 seconds retained frame order. Cancelled or expired presses discard the audio. Measure physical microphone startup separately.
@@ -619,11 +619,11 @@ Rank 1 · P0 · 17/38 done · 89% complete · 21/37 good or verified
   - Android 14 lab 50160837208 opened Genie Chat directly without activating voice. Both launcher icons returned to their own original task IDs. Offline packaged UI tests covered cold chat entry and two levels of Back navigation.
 - [ ] **R172 · P0 · #14 · 98% · Looks good** — Keep Genie Chat dedicated to messaging. Show both compact and expanded tools in a separate transient assistant window and leave no widgets in chat when switching tasks.
   - Android 14 lab 50160837208 opened an independent assistant window from chat, switched tasks, then found chat alone on return. Packaged tests cover draft retention, Smart Dictation, a compact alarm and the agenda. Verify the keyboard and transitions on the owner’s phone.
-- [ ] **R173 · P1 · #30 · 96% · Looks good** — Request placement of Genie Chat on Home automatically, independently of the app drawer icon. Avoid duplicate requests after dismissal and support manual retry.
+- [ ] **R173 · P1 · #29 · 96% · Looks good** — Request placement of Genie Chat on Home automatically, independently of the app drawer icon. Avoid duplicate requests after dismissal and support manual retry.
   - The Android 14 fixture found the Genie Chat shortcut after launcher approval. The launcher controls approval. Automatic requests stop after the first offer. Retry from Genie settings or the chat inbox menu. Check the target launcher.
-- [ ] **R200 · P1 · #26 · 90% · Needs testing** — Trace setup and onboarding screen by screen, including time spent, returns, failures and later chat and widget use.
-  - Foreground visits exclude time in other apps. An interrupted assistant selection now restores the onboarding step and records one successful return. Synthetic checks cover decline, recreation, Back and overlay restoration. Physical timing still needs confirmation.
-- [ ] **R201 · P1 · #27 · 36% · Needs testing** — Prepare opt-in beta journey analysis for setup, onboarding and later product flows across testers.
+- [ ] **R200 · P1 · #30 · 96% · Looks good** — Trace setup and onboarding screen by screen, including time spent, returns, failures and later chat and widget use.
+  - Live foreground visits and repeat navigation were observed. An isolated Android timing check excluded 19 seconds outside the app. Packaged tests cover onboarding, consent and interrupted assistant selection. Full setup timing on a new beta device remains to verify.
+- [ ] **R201 · P1 · #26 · 36% · Needs testing** — Prepare opt-in beta journey analysis for setup, onboarding and later product flows across testers.
   - The reusable event vocabulary, opt-in controls and bounded session summaries work for a private QA pairing. Before beta, validate consent and deletion across devices and add aggregate completion, abandonment and time distributions. No tester collection endpoint is enabled.
 
 ## Future ideas and connections

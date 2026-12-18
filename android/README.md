@@ -73,6 +73,8 @@ The private owner service runs `android/lab/phone.py STATUS_PATH` with the invit
 
 ### Debug builds and screen timing
 
+The local owner console uses [the dashboard assets](lab/console/phone.html) at `/phone-link` and `/phone-link/app.js`. Its same-origin state route reads only the current companion report. Keep the service on loopback, outside the public preview. The browser test in `android/lab/console/test.cjs` uses a synthetic report and intercepts every request.
+
 From QA build 44, an authenticated Genie Link heartbeat reports the running Android version code and package update time. The owner companion records first observation separately. The existing package-replaced receiver starts the process on eligible upgrades. Opening the app also starts presence. Until a new heartbeat arrives, a successful APK transfer is only a delivery receipt.
 
 Screen timing starts off on new installations. Turn it on in Settings, Genie Link or Genie Chat’s More linking options. Before pairing it stores observations locally. After pairing only the approved computer receives them. Choose Pause to suspend collection and transmission. Turning timing off clears the local rows and clears the companion timeline at the next successful heartbeat. Forgetting the link on the computer clears its private archive.

@@ -71,6 +71,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node scripts/line-parity.cjs
+          node android/lab/console/test.cjs
           node android/test-whatsapp.cjs
           node android/test-viewport.cjs
           node android/test-panels.cjs
