@@ -127,3 +127,6 @@
 #glass .stamp small{font-size:inherit;margin-inline-end:3px}
 #glass #picture video.waMedia{margin:auto;width:100%;max-width:100%;max-height:700px;object-fit:contain;border-radius:0}
 #glass #picture #closePicture{z-index:1}
+
+#glass .waStart .face{color:var(--ice);background:#89f9eb19}
+#glass .waStart[aria-busy]{opacity:.6}

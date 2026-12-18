@@ -2320,6 +2320,9 @@ html:has(#library[open]){overflow:hidden}
 #glass .stamp small{font-size:inherit;margin-inline-end:3px}
 #glass #picture video.waMedia{margin:auto;width:100%;max-width:100%;max-height:700px;object-fit:contain;border-radius:0}
 #glass #picture #closePicture{z-index:1}
+
+#glass .waStart .face{color:var(--ice);background:#89f9eb19}
+#glass .waStart[aria-busy]{opacity:.6}
 .waIncoming button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:55px;border-radius:32px;font-weight:600}
 .waIncoming .waAnswer{color:#17203c;background:var(--silica)}
 .waIncoming svg{width:22px;height:22px}
@@ -2505,8 +2508,9 @@ html:has(#library[open]){overflow:hidden}
 #glass .caption.onlyEmoji1{font-size:51px}
 #glass .caption.onlyEmoji2{font-size:40px}
 #glass .caption.onlyEmoji3{font-size:33px}
-
-
+#glass .caption:is(.onlyEmoji1,.onlyEmoji2,.onlyEmoji3){
+ font-family:var(--glyphs);font-variant-emoji:emoji;letter-spacing:0;line-height:1.31
+}
 #glass :is(.roomHead,.titlebar){position:relative}
 #glass .picking>:not(#pickBar){visibility:hidden}
 #glass #pickBar:not([hidden]){position:absolute;inset:0 9px 3px;display:flex;align-items:center;gap:1px;color:#effeff;z-index:1;animation:selShade .13s ease-out;direction:inherit}
@@ -4473,7 +4477,7 @@ function setMode(next,view){
  by('boxTitle').textContent=mode==='new'?'שיחה חדשה':mode==='archive'?'ארכיון':'הודעות';
  by('exitChat').setAttribute('aria-label',mode==='inbox'?'חזרה למסך הבית':'חזרה לשיחות');
  by('compose').hidden=by('inboxMore').hidden=by('inbox').querySelector('.filters').hidden=mode!=='inbox';
- search.placeholder=mode==='new'?(agents?'חיפוש לפי שם הסוכן או תחום':'שם איש קשר או שם חדש'):(agents?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים');search.maxLength=mode==='new'?48:140;
+ search.placeholder=mode==='new'?(agents?'חיפוש לפי שם הסוכן או תחום':window.waChat?.live?'שם או מספר עם קידומת מדינה':'שם איש קשר או שם חדש'):(agents?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים');search.maxLength=mode==='new'?48:140;
  search.setAttribute('aria-label',search.placeholder);
  for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b.dataset.filter===filter);
  makeList();box.scrollTop=view?.top||0;
@@ -4626,7 +4630,7 @@ function leaveRoom(){
  window.chatSelection?.close();dismissChatExtras();
  if(!by("dictationBar").hidden)endDictation();
  if(!active)return;
- active.draft=draft.value;active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
+ active.draft=draft.value;window.waChat?.rememberDraft(active);active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
  by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
  const y=box.scrollTop;makeList();box.scrollTop=y;saveChat();
  if(!glass.inert)by('exitChat').focus({preventScroll:true})
@@ -4639,7 +4643,7 @@ function updateDraft(){
  by('record').disabled=!!dictate?.on;
  draft.style.height='auto';draft.style.height=Math.min(115,draft.scrollHeight)+'px';
  if(pinned)stream.scrollTop=stream.scrollHeight;
- if(active)active.draft=draft.value
+ if(active){active.draft=draft.value;window.waChat?.rememberDraft(active)}
 }
 draft.oninput=updateDraft;
 draft.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!by('send').disabled)by('sendForm').requestSubmit()}};
@@ -6840,17 +6844,45 @@ window.genieEmoji=(()=>{
  document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!panel.hidden){e.preventDefault();e.stopPropagation();back()}
  },true);
- function emojiCount(text){
-  if(!initials||text.length>100||!/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(text))return 0;
+ // WhatsApp history may omit the optional emoji presentation selector.
+ // Keep the original data and send only canonical picker values.
+ const variantsByText=new Map();
+ function canonical(text){
+  if(!text||text.length>100)return '';
   initialize();
+  if(choices.has(text))return text;
+  if(!variantsByText.size)for(const g of choices.keys())variantsByText.set(g.replaceAll('\ufe0f',''),g);
+  return variantsByText.get(text.replaceAll('\ufe0f',''))||''
+ }
+ function quick(own){
+  initialize();load();
+  const row=['👍','❤️','😂','😮','😢','🙏'].map(g=>tones[g]||g);
+  const mine=canonical(own);
+  if(mine&&!row.includes(mine))row[row.length-1]=mine;
+  return row
+ }
+ function emojiCount(text){
+  if(text.length>100||!(/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(text)))return 0;
   let n=0;
-  for(const {segment} of initials.segment(text)){
-   if(!segment.trim())continue;
-   if(!choices.has(segment)||++n>3)return 0
+  if(initials){
+   for(const {segment} of initials.segment(text)){
+    if(!segment.trim())continue;
+    if(!canonical(segment)||++n>3)return 0
+   }
+   return n
+  }
+  // Older WebViews without Intl.Segmenter still support joined families,
+  // mixed-tone handshakes, flag pairs and keycaps as whole emoji.
+  for(let rest=text.trim();rest;){
+   if(++n>3)return 0;
+   let i=rest.length;
+   while(i&&!canonical(rest.slice(0,i)))i--;
+   if(!i)return 0;
+   rest=rest.slice(i).trimStart()
   }
   return n
  }
- return {open,hide,back,clearAccount,emojiCount}
+ return {open,hide,back,clearAccount,emojiCount,canonical,quick}
 })();
 
 
@@ -6939,7 +6971,7 @@ window.chatSelection=(()=>{
  }
  async function reaction(s,emoji){
   close();if(!emoji||!valid(s))return;
-  const p=s.post,old=p.ownReaction,next=old===emoji?'':emoji;
+  const p=s.post,old=p.ownReaction,next=old===emoji||emoji===window.genieEmoji.canonical(old)?'':emoji;
   if(!await apply(s,'react',{text:next}))return;
   const reactions=(p.reactions||[]).map(r=>({...r}));
   const before=reactions.find(r=>r.emoji===old);if(before)before.count--;
@@ -7082,13 +7114,17 @@ window.chatSelection=(()=>{
   const canText=values.every(x=>content(x)&&!protectedPost(x));
   const combined=canText?values.map(content).join('\n'):'';
   function enter(fn){resetBatch();selected=s;fn()}
-  if(single&&section==='react'){
+  if(canReact&&section==='react'){
    const strip=node('div','selReact');
-   for(const emoji of ['👍','❤️','😂','😮','😢','🙏']){
-    const b=btn(emoji,'',()=>reaction(s,emoji));b.setAttribute('aria-pressed',emoji===p.ownReaction);strip.append(b)
+   strip.setAttribute('role','group');strip.setAttribute('aria-label','תגובה מהירה');
+   for(const emoji of window.genieEmoji.quick(p.ownReaction)){
+    const b=btn(emoji,'',()=>reaction(s,emoji));
+    const mine=emoji===window.genieEmoji.canonical(p.ownReaction);
+    b.setAttribute('aria-pressed',mine);b.setAttribute('aria-label',(mine?'הסרת תגובה ':'תגובה ')+emoji);strip.append(b)
    }
    strip.append(action('moreEmoji','כל האימוג׳ים','plus',()=>{close();window.genieEmoji.open(e=>reaction(s,e))},'selClose'));
-   bar.append(strip);return
+   bar.append(strip);
+   return
   }
   if(single&&section==='more'){
    if(canReact)tool('react','תגובה באימוג׳י','smile',()=>{section='react';drawBatch()});
@@ -7097,6 +7133,7 @@ window.chatSelection=(()=>{
    tool('info','פרטי הודעה','selInfo',()=>enter(()=>info(s)));
    tool('less','חזרה לפעולות','next',()=>{section='';drawBatch()});return
   }
+  if(canReact)tool('quick','תגובה מהירה','smile',()=>{section='react';drawBatch()});
   if(canReact)tool('reply','תשובה','selReply',()=>{resetBatch();replyTo(s)});
   if(values.every(x=>!protectedPost(x)&&x.hasPeer!==false)){
    const star=values.every(x=>x.star);
@@ -13989,6 +14026,7 @@ window.waChat=(()=>{
   schedule(200)
  }
  function disconnect(){
+  forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa)leaveRoom();
   if(!by('chatInfo').hidden)closeChatInfo();
@@ -14082,7 +14120,7 @@ window.waChat=(()=>{
     const data=await ask('list',{offset,text:q});
     if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error)return false;
     for(const c of data.chats){
-     const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid};
+     const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
      Object.assign(t,{name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
      if(t!==active)t.posts=c.at?[{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}]:[];
      next.set(c.jid,t)
@@ -14100,7 +14138,7 @@ window.waChat=(()=>{
  }
  function decorate(){
   if(!live)return;
-  filterChanged();
+  filterChanged();populateContacts();
   if(!rows.length&&!query&&!search.value&&mode==='inbox'&&chatKind!=='agents'){
    const status=node('div','waSync',glass.dataset.wa==='online'?'WhatsApp · ממתינים לסנכרון השיחות':'WhatsApp · מתחברים מחדש…');chatRows.prepend(status)
   }
@@ -14170,7 +14208,7 @@ window.waChat=(()=>{
    changed();
    if(active===t&&draft.value.trim()===text){
     if(!by('dictationBar').hidden)endDictation();
-    draft.value='';t.draft='';clearAttachment();hideEmojis();updateDraft()
+    draft.value='';t.draft='';rememberDraft(t);clearAttachment();hideEmojis();updateDraft()
    }
    if(active===t){
     if(!t.posts.some(p=>p.id===r.id)){
@@ -14437,6 +14475,65 @@ window.waChat=(()=>{
   }
   contacts(results[1],0)
  }
+ // Only the linked account's New Chat screen holds the synced address book.
+ let book=null;
+ const drafts=new Map();
+ function forgetContacts(){book=null;drafts.clear()}
+ function rememberDraft(t){
+  if(!t?.wa||!live)return;
+  if(t.draft)drafts.set(t.jid,t.draft);else drafts.delete(t.jid)
+ }
+ async function selectContact(row,params){
+  const generation=book,q=search.value,ticket=++opening;
+  row.disabled=true;row.setAttribute('aria-busy','true');
+  const r=await ask('startContact',params);
+  row.disabled=false;row.removeAttribute('aria-busy');
+  if(!live||generation!==book||mode!=='new'||ticket!==opening||q!==search.value)return;
+  if(r.error||!r.jid){
+   notice(({missing:'המספר לא נמצא ב־WhatsApp',changed:'איש הקשר השתנה. יש לבחור אותו שוב',mismatch:'המספר לא תואם. יש לבדוק את קידומת המדינה'})[r.error]||'לא ניתן לפתוח שיחה כרגע. נסו שוב');
+   return
+  }
+  const t=rows.find(t=>t.jid===r.jid)||{wa:true,id:'wa-'+r.jid,jid:r.jid,name:r.name,posts:[],draft:drafts.get(r.jid)};
+  messages(t,'open')
+ }
+ function populateContacts(){
+  if(mode!=='new'||!live||chatKind==='agents'){book=null;return}
+  if(!book){
+   const slot=book={entries:[],limit:50};
+   ask('addressBook').then(r=>{
+    if(!live||slot!==book||mode!=='new')return;
+    slot.entries=(r.contacts||[]).sort((a,b)=>a.name.localeCompare(b.name,'he'));
+    slot.self=r.self;slot.error=r.error;
+    const y=box.scrollTop;makeList();box.scrollTop=y
+   })
+  }
+  const q=search.value.trim(),fold=s=>s.toLocaleLowerCase().replace(/[׳’']/g,'');
+  if(q!==book.query){book.query=q;book.limit=50}
+  const digits=q.replace(/[\s().\-]/g,''),match=fold(q);
+  const people=new Set([...chatRows.children].map(b=>b.chatPerson?.jid));
+  const newItems=document.createDocumentFragment();
+  function entry(title,note,icon,run){
+   const row=button('',()=>run(row),'contact waStart');
+   const info=node('div','about'),name=node('div','meta'),desc=node('div','summary');
+   const label=node('strong','',title);label.dir='auto';name.append(label);
+   const detail=node('small','',note);detail.dir='auto';desc.append(detail);info.append(name,desc);
+   row.append(icon?iconEl(icon,'face'):node('span','face',Array.from(title)[0]),info);newItems.append(row)
+  }
+  if(!q){
+   entry('קבוצה חדשה','בחירת משתתפים','people',()=>{search.blur();setMode('inbox');openGroupCreator()});
+   if(book.self)entry('הודעות לעצמי','שמירה ב־WhatsApp','write',row=>selectContact(row,{jid:book.self}))
+  }else if(/^\+?[1-9]\d{6,14}$/.test(digits)){
+   const phone='+'+digits.replace(/^\+/,'');
+   if(!people.has(phone.slice(1)+'@s.whatsapp.net'))entry(phone,'פתיחת שיחה ב־WhatsApp','bubble',row=>selectContact(row,{phone}))
+  }
+  const matches=book.entries.filter(c=>!people.has(c.jid)&&(!q||fold(c.name).includes(match)||/^\+?\d+$/.test(digits)&&('+'+c.jid.split('@')[0]).includes(digits)));
+  for(const c of matches.slice(0,book.limit))entry(c.name,'+'+c.jid.split('@')[0],null,row=>selectContact(row,{jid:c.jid}));
+  if(matches.length>book.limit)newItems.append(button('אנשי קשר נוספים',()=>{book.limit+=50;makeList()},'waLoad'));
+  if(book.error)newItems.append(button('טעינה חוזרת של אנשי הקשר',()=>{book=null;makeList()},'waLoad'));
+  if(newItems.childNodes.length)chatRows.querySelector('.empty')?.remove();
+  chatRows.prepend(newItems)
+ }
+
  // Local history search shares the profile surface and the thread renderer.
  lineArt.findDate='M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM7 3v4M17 3v4M3 10h18M8 15h2M14 15h2';
  const latest=button('להודעות האחרונות',()=>{
@@ -14855,7 +14952,7 @@ function openGroupCreator(){
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+ return {start,back,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
    if(!live||!t?.wa||!['receiptPeople','sendReadReceipt','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});

@@ -242,16 +242,44 @@ window.genieEmoji=(()=>{
  document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!panel.hidden){e.preventDefault();e.stopPropagation();back()}
  },true);
- function emojiCount(text){
-  if(!initials||text.length>100||!/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(text))return 0;
+ // WhatsApp history may omit the optional emoji presentation selector.
+ // Keep the original data and send only canonical picker values.
+ const variantsByText=new Map();
+ function canonical(text){
+  if(!text||text.length>100)return '';
   initialize();
+  if(choices.has(text))return text;
+  if(!variantsByText.size)for(const g of choices.keys())variantsByText.set(g.replaceAll('\ufe0f',''),g);
+  return variantsByText.get(text.replaceAll('\ufe0f',''))||''
+ }
+ function quick(own){
+  initialize();load();
+  const row=['👍','❤️','😂','😮','😢','🙏'].map(g=>tones[g]||g);
+  const mine=canonical(own);
+  if(mine&&!row.includes(mine))row[row.length-1]=mine;
+  return row
+ }
+ function emojiCount(text){
+  if(text.length>100||!(/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(text)))return 0;
   let n=0;
-  for(const {segment} of initials.segment(text)){
-   if(!segment.trim())continue;
-   if(!choices.has(segment)||++n>3)return 0
+  if(initials){
+   for(const {segment} of initials.segment(text)){
+    if(!segment.trim())continue;
+    if(!canonical(segment)||++n>3)return 0
+   }
+   return n
+  }
+  // Older WebViews without Intl.Segmenter still support joined families,
+  // mixed-tone handshakes, flag pairs and keycaps as whole emoji.
+  for(let rest=text.trim();rest;){
+   if(++n>3)return 0;
+   let i=rest.length;
+   while(i&&!canonical(rest.slice(0,i)))i--;
+   if(!i)return 0;
+   rest=rest.slice(i).trimStart()
   }
   return n
  }
- return {open,hide,back,clearAccount,emojiCount}
+ return {open,hide,back,clearAccount,emojiCount,canonical,quick}
 })();
 

@@ -447,6 +447,7 @@ window.waChat=(()=>{
   schedule(200)
  }
  function disconnect(){
+  forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa)leaveRoom();
   if(!by('chatInfo').hidden)closeChatInfo();
@@ -540,7 +541,7 @@ window.waChat=(()=>{
     const data=await ask('list',{offset,text:q});
     if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error)return false;
     for(const c of data.chats){
-     const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid};
+     const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
      Object.assign(t,{name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
      if(t!==active)t.posts=c.at?[{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}]:[];
      next.set(c.jid,t)
@@ -558,7 +559,7 @@ window.waChat=(()=>{
  }
  function decorate(){
   if(!live)return;
-  filterChanged();
+  filterChanged();populateContacts();
   if(!rows.length&&!query&&!search.value&&mode==='inbox'&&chatKind!=='agents'){
    const status=node('div','waSync',glass.dataset.wa==='online'?'WhatsApp · ממתינים לסנכרון השיחות':'WhatsApp · מתחברים מחדש…');chatRows.prepend(status)
   }
@@ -628,7 +629,7 @@ window.waChat=(()=>{
    changed();
    if(active===t&&draft.value.trim()===text){
     if(!by('dictationBar').hidden)endDictation();
-    draft.value='';t.draft='';clearAttachment();hideEmojis();updateDraft()
+    draft.value='';t.draft='';rememberDraft(t);clearAttachment();hideEmojis();updateDraft()
    }
    if(active===t){
     if(!t.posts.some(p=>p.id===r.id)){
@@ -895,6 +896,7 @@ window.waChat=(()=>{
   }
   contacts(results[1],0)
  }
+ CONTACTS_SURFACE
  FIND_SURFACE
  GROUP_SURFACE
  NEW_GROUP_VIEW
@@ -920,7 +922,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+ return {start,back,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
    if(!live||!t?.wa||!['receiptPeople','sendReadReceipt','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});

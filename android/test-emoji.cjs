@@ -34,6 +34,8 @@ async function check(browser,dir,width,height){
   [...document.fonts].some(f=>f.family==='GenieEmoji'&&f.status==='loaded')));
  assert(await q('#history .caption').first().evaluate(e=>getComputedStyle(e).fontFamily.includes('GenieEmoji')));
  assert(await q('#emojiGrid').evaluate(e=>e.clientHeight>100&&e.scrollWidth===e.clientWidth&&e.scrollHeight>e.clientHeight));
+ assert.deepEqual(await page.evaluate(()=>['❤','1⃣🇮🇱','🫱🏻‍🫲🏾 👨‍👩‍👧‍👦 ❤️‍🔥','😮🙂🙂🙂','י🙂','❤︎'].map(x=>genieEmoji.emojiCount(x))),[1,2,3,0,0,0]);
+ assert.deepEqual(await page.evaluate(glyphs=>glyphs.filter(g=>genieEmoji.emojiCount(g)!==1).slice(0,5),names),[]);
  await shot('picker');
  const groups=await page.evaluate(()=>[...document.querySelectorAll('#emojiTabs button')].slice(1).map(b=>{
   b.click();return document.querySelectorAll('#emojiGrid button').length

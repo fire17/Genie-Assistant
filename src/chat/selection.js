@@ -83,7 +83,7 @@ window.chatSelection=(()=>{
  }
  async function reaction(s,emoji){
   close();if(!emoji||!valid(s))return;
-  const p=s.post,old=p.ownReaction,next=old===emoji?'':emoji;
+  const p=s.post,old=p.ownReaction,next=old===emoji||emoji===window.genieEmoji.canonical(old)?'':emoji;
   if(!await apply(s,'react',{text:next}))return;
   const reactions=(p.reactions||[]).map(r=>({...r}));
   const before=reactions.find(r=>r.emoji===old);if(before)before.count--;
@@ -226,13 +226,17 @@ window.chatSelection=(()=>{
   const canText=values.every(x=>content(x)&&!protectedPost(x));
   const combined=canText?values.map(content).join('\n'):'';
   function enter(fn){resetBatch();selected=s;fn()}
-  if(single&&section==='react'){
+  if(canReact&&section==='react'){
    const strip=node('div','selReact');
-   for(const emoji of ['👍','❤️','😂','😮','😢','🙏']){
-    const b=btn(emoji,'',()=>reaction(s,emoji));b.setAttribute('aria-pressed',emoji===p.ownReaction);strip.append(b)
+   strip.setAttribute('role','group');strip.setAttribute('aria-label','תגובה מהירה');
+   for(const emoji of window.genieEmoji.quick(p.ownReaction)){
+    const b=btn(emoji,'',()=>reaction(s,emoji));
+    const mine=emoji===window.genieEmoji.canonical(p.ownReaction);
+    b.setAttribute('aria-pressed',mine);b.setAttribute('aria-label',(mine?'הסרת תגובה ':'תגובה ')+emoji);strip.append(b)
    }
    strip.append(action('moreEmoji','כל האימוג׳ים','plus',()=>{close();window.genieEmoji.open(e=>reaction(s,e))},'selClose'));
-   bar.append(strip);return
+   bar.append(strip);
+   return
   }
   if(single&&section==='more'){
    if(canReact)tool('react','תגובה באימוג׳י','smile',()=>{section='react';drawBatch()});
@@ -241,6 +245,7 @@ window.chatSelection=(()=>{
    tool('info','פרטי הודעה','selInfo',()=>enter(()=>info(s)));
    tool('less','חזרה לפעולות','next',()=>{section='';drawBatch()});return
   }
+  if(canReact)tool('quick','תגובה מהירה','smile',()=>{section='react';drawBatch()});
   if(canReact)tool('reply','תשובה','selReply',()=>{resetBatch();replyTo(s)});
   if(values.every(x=>!protectedPost(x)&&x.hasPeer!==false)){
    const star=values.every(x=>x.star);

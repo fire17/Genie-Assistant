@@ -259,7 +259,7 @@ function setMode(next,view){
  by('boxTitle').textContent=mode==='new'?'שיחה חדשה':mode==='archive'?'ארכיון':'הודעות';
  by('exitChat').setAttribute('aria-label',mode==='inbox'?'חזרה למסך הבית':'חזרה לשיחות');
  by('compose').hidden=by('inboxMore').hidden=by('inbox').querySelector('.filters').hidden=mode!=='inbox';
- search.placeholder=mode==='new'?(agents?'חיפוש לפי שם הסוכן או תחום':'שם איש קשר או שם חדש'):(agents?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים');search.maxLength=mode==='new'?48:140;
+ search.placeholder=mode==='new'?(agents?'חיפוש לפי שם הסוכן או תחום':window.waChat?.live?'שם או מספר עם קידומת מדינה':'שם איש קשר או שם חדש'):(agents?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים');search.maxLength=mode==='new'?48:140;
  search.setAttribute('aria-label',search.placeholder);
  for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b.dataset.filter===filter);
  makeList();box.scrollTop=view?.top||0;
@@ -412,7 +412,7 @@ function leaveRoom(){
  window.chatSelection?.close();dismissChatExtras();
  if(!by("dictationBar").hidden)endDictation();
  if(!active)return;
- active.draft=draft.value;active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
+ active.draft=draft.value;window.waChat?.rememberDraft(active);active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
  by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
  const y=box.scrollTop;makeList();box.scrollTop=y;saveChat();
  if(!glass.inert)by('exitChat').focus({preventScroll:true})
@@ -425,7 +425,7 @@ function updateDraft(){
  by('record').disabled=!!dictate?.on;
  draft.style.height='auto';draft.style.height=Math.min(115,draft.scrollHeight)+'px';
  if(pinned)stream.scrollTop=stream.scrollHeight;
- if(active)active.draft=draft.value
+ if(active){active.draft=draft.value;window.waChat?.rememberDraft(active)}
 }
 draft.oninput=updateDraft;
 draft.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!by('send').disabled)by('sendForm').requestSubmit()}};

@@ -601,6 +601,10 @@ func (e *Engine) action(r request) (object, error) {
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
 	switch r.Op {
+	case "addressBook":
+		return s.addressBook(ctx)
+	case "startContact":
+		return s.startContact(ctx, r, s.client)
 	case "pickGroupPeople":
 		return s.groupPeople(ctx, r)
 	case "reviewGroup", "createGroup", "cancelGroup", "describeGroup":

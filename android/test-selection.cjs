@@ -58,7 +58,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await post('c').locator('.waRecover').click();await post('d').locator('.waRecover').click();
   assert.deepEqual((await calls('recover')).map(r=>r.id),['c','d']);
   await hold(post('a'));assert(await p.locator('#chatActions').isHidden());
+  assert.equal(await action('quick').count(),1);assert.equal(await p.locator('.selReact').count(),0);
   await post('b').tap();assert.equal(await p.locator('#pickBar strong').innerText(),'2');await shot('bulk');
+  assert.equal(await action('quick').count(),0);
   await p.locator('#pickBar [data-act=forward]').click();await p.locator('.selPerson').last().click();
   assert.equal(await p.locator('.selText').innerText(),'מה לגבי הערב?\nקבענו לשבע?');
   await action('cancel').click();assert.equal((await calls('send')).length,0);
@@ -66,7 +68,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await action('reply').click();assert.equal(await p.locator('#quoteBox span').textContent(),'קבענו לשבע?');
   await p.locator('#draft').fill('כן');await p.locator('#send').click();await post('new').waitFor();
   assert.equal((await calls('send'))[0].id,'a');assert.equal(await post('new').locator('.snippet').textContent(),'קבענו לשבע?');
-  await hold(post('a'));await action('more').click();await action('react').click();await p.locator('.selReact button').first().click();
+  await hold(post('a'));await action('quick').click();assert.equal(await p.locator('#pickBar .selReact button').count(),7);await p.locator('.selReact button').first().click();
   await post('a').locator('.waReactions').waitFor();assert.equal((await calls('react'))[0].text,'👍');
   const count=(await calls('thread')).length;
   await hold(post('a'));

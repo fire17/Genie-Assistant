@@ -44,8 +44,9 @@
 #glass .caption.onlyEmoji1{font-size:51px}
 #glass .caption.onlyEmoji2{font-size:40px}
 #glass .caption.onlyEmoji3{font-size:33px}
-
-
+#glass .caption:is(.onlyEmoji1,.onlyEmoji2,.onlyEmoji3){
+ font-family:var(--glyphs);font-variant-emoji:emoji;letter-spacing:0;line-height:1.31
+}
 #glass :is(.roomHead,.titlebar){position:relative}
 #glass .picking>:not(#pickBar){visibility:hidden}
 #glass #pickBar:not([hidden]){position:absolute;inset:0 9px 3px;display:flex;align-items:center;gap:1px;color:#effeff;z-index:1;animation:selShade .13s ease-out;direction:inherit}
