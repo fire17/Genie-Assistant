@@ -340,7 +340,8 @@ function addPost(post,target=stream,replacing=false){
  row.chatPost=post;
  const bubble=node('div','bubble');bubble.tabIndex=0;bubble.setAttribute('aria-haspopup','dialog');
  if(post.wa){row.dataset.waId=post.id;window.waChat.media(post,bubble)}
- if(post.reply)bubble.append(node('div','snippet',post.reply));
+ if(post.wa&&(post.reply||post.replyBlocked))window.waChat.quotes.render(post,bubble);
+ else if(post.reply)bubble.append(node('div','snippet',post.reply));
  const url=photos[post.photo]||localPhotos.get(post.upload);
  if(url){
   const imgBtn=btn(null,'picture',e=>{
@@ -487,6 +488,7 @@ function goBack(){
  if(!menu.hidden)return hideMenu();
  if(!by('emojis').hidden)return hideEmojis();
  if(dockBack())return;
+ if(active&&window.waChat?.quotes.restore())return;
  if(active)return leaveRoom();
  if(mode!=='inbox')return setMode('inbox');
  closeMessages()

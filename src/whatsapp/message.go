@@ -219,42 +219,6 @@ func content(m *e2e.Message) (string, string) {
 	return "New message format · Open in WhatsApp", "unavailable"
 }
 
-// Only the visible text of the direct quote belongs in a reply. Never walk
-// quote chains, persist quotes from disappearing items, or copy media bytes.
-func quotedText(m *e2e.Message) string {
-	if m == nil {
-		return ""
-	}
-	var text string
-	m.ProtoReflect().Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
-		if fd.Kind() != protoreflect.MessageKind || fd.IsList() || fd.IsMap() {
-			return true
-		}
-		x, ok := v.Message().Interface().(interface{ GetContextInfo() *e2e.ContextInfo })
-		if !ok {
-			return true
-		}
-		q := unwrap(x.GetContextInfo().GetQuotedMessage())
-		if q.msg == nil || q.private != "" {
-			return true
-		}
-		if value, k := content(q.msg); k != "" && k != "unavailable" {
-			text = strings.TrimSpace(value)
-			// Count runes while slicing to avoid allocating a copy of a huge quote.
-			n := 0
-			for i := range text {
-				if n == 240 {
-					text = text[:i] + "…"
-					break
-				}
-				n++
-			}
-		}
-		return text == ""
-	})
-	return text
-}
-
 func (s *session) reaction(j types.JID, id, actor string, mine bool, emoji string, stamp int64) {
 	if id == "" || len(emoji) > 128 {
 		return

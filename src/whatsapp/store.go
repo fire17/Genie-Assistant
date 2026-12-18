@@ -29,7 +29,7 @@ const schema = settingSchema + incomingSchema + receiptSchema + "CREATE TABLE IF
 	"CREATE TABLE IF NOT EXISTS message_peers(jid TEXT,id TEXT,peer TEXT,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS chat_flags(jid TEXT PRIMARY KEY,pinned INTEGER DEFAULT 0,muted INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS post_flags(jid TEXT,id TEXT,star INTEGER DEFAULT 0,hidden INTEGER DEFAULT 0,reply TEXT DEFAULT '',PRIMARY KEY(jid,id));" +
-	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);" + alertsSchema + stickerSchema + pollSchema
+	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);" + alertsSchema + stickerSchema + quoteSchema + pollSchema
 
 // Old builds checked wrapper flags but could miss restrictions set directly
 // on a media item. Scrub positively identified private content once, before
@@ -261,9 +261,12 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 	if j.Server == types.GroupServer && !i.IsFromMe && supported(i.Sender) && i.Sender.Server != types.GroupServer {
 		s.db.ExecContext(s.ctx, "INSERT OR IGNORE INTO message_peers VALUES(?,?,?)", jid, id, i.Sender.ToNonAD().String())
 	}
-	reply := quotedText(env.msg)
+	reply, target := directQuote(env.msg, jid, id)
 	if env.private != "" {
 		reply = ""
+	}
+	if reply != "" && target != "" {
+		s.db.ExecContext(s.ctx, recordQuote, target, jid, id)
 	}
 	if reply != "" || m.SourceWebMsg.GetStarred() {
 		s.db.ExecContext(s.ctx, `INSERT INTO post_flags(jid,id,star,reply)
@@ -364,9 +367,14 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 			(SELECT emoji,count(*) n FROM reactions WHERE jid=m.jid AND id=m.id AND emoji!=''
 			 GROUP BY emoji ORDER BY n DESC,emoji LIMIT 8))
 		,coalesce(p.star,0),coalesce(p.reply,''),
+  coalesce(q.target,''),coalesce(orig.mine,0),coalesce(orig.sender,''),coalesce(orig.kind,''),coalesce(qf.hidden,0),
   EXISTS(SELECT 1 FROM message_peers WHERE jid=m.jid AND id=m.id),
   coalesce((SELECT emoji FROM reactions WHERE jid=m.jid AND id=m.id AND actor='self'),''),` + receiptColumn + `
-  FROM messages m LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id WHERE m.jid=? AND coalesce(p.hidden,0)=0`
+  FROM messages m LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id
+  LEFT JOIN quote_targets q ON q.jid=m.jid AND q.id=m.id
+  LEFT JOIN messages orig ON orig.jid=q.jid AND orig.id=q.target
+  LEFT JOIN post_flags qf ON qf.jid=q.jid AND qf.id=q.target
+  WHERE m.jid=? AND coalesce(p.hidden,0)=0`
 	args := []any{maxEnvelope, r.JID}
 	if onlyID != "" {
 		query += " AND m.id=?"
@@ -386,9 +394,10 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		var id, sender, text, kind string
 		var ts int64
 		var mine, edited, star, hasPeer bool
-		var reply, ownReaction string
+		var reply, ownReaction, originID, originAuthor, originKind string
+		var originMine, originHidden bool
 		var media, reactions, receipt []byte
-		if e = rows.Scan(&id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &hasPeer, &ownReaction, &receipt); e != nil {
+		if e = rows.Scan(&id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &originID, &originMine, &originAuthor, &originKind, &originHidden, &hasPeer, &ownReaction, &receipt); e != nil {
 			return nil, e
 		}
 		if len(out) == 80 {
@@ -429,7 +438,15 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		}
 		if row["kind"] != "deleted" && row["kind"] != "once" && row["kind"] != "ephemeral" && row["kind"] != "masked" {
 			if reply != "" {
-				row["reply"] = reply
+				switch {
+				case originID == "":
+					row["reply"] = reply // legacy snippet with no verified destination
+				case originHidden || originKind == "" || originKind == "deleted" || originKind == "once" || originKind == "masked" || originKind == "ephemeral" || originKind == "unavailable":
+					row["replyBlocked"] = true
+				default:
+					row["reply"], row["replyId"] = reply, originID
+					row["replyMine"], row["replyAuthor"] = originMine, originAuthor
+				}
 			}
 			if ownReaction != "" {
 				row["ownReaction"] = ownReaction

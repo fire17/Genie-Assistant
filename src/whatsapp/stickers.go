@@ -201,7 +201,7 @@ func (s *session) stickerAction(ctx context.Context, r request, c stickerClient)
 	body, kind := content(m)
 	err = s.save(r.JID, res.ID, res.Timestamp.Unix(), true, "", body, kind, raw, false)
 	if err == nil && quoted != "" {
-		_, err = s.db.ExecContext(s.ctx, "INSERT INTO post_flags(jid,id,reply) VALUES(?,?,?) ON CONFLICT(jid,id) DO UPDATE SET reply=excluded.reply", r.JID, res.ID, quoted)
+		err = s.saveSentQuote(r.JID, res.ID, r.Text, quoted)
 	}
 	s.rev.Add(1)
 	return object{"id": res.ID, "at": res.Timestamp.UnixMilli(), "cached": err == nil}, nil

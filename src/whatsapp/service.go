@@ -116,6 +116,9 @@ func (e *Engine) start() (*session, error) {
 	if err = s.prepareMessages(); err != nil {
 		return nil, err
 	}
+	if err = s.restoreQuoteTargets(); err != nil {
+		return nil, err
+	}
 	store := sqlstore.NewWithDB(db, "sqlite3", nil)
 	if err = store.Upgrade(ctx); err != nil {
 		return nil, err
@@ -628,6 +631,8 @@ func (e *Engine) action(r request) (object, error) {
 		return s.uploadAction(ctx, r)
 	case "findPosts":
 		return s.findPosts(ctx, r)
+	case "quoteWindow":
+		return s.quoteWindow(ctx, r)
 	case "around":
 		return s.around(ctx, r)
 	case "thread":
@@ -722,7 +727,7 @@ func (e *Engine) action(r request) (object, error) {
 		// An acknowledged send must never be retried because of a local write error.
 		err = s.save(r.JID, res.ID, res.Timestamp.Unix(), true, "", r.Text, "text", nil, false)
 		if err == nil && quoted != "" {
-			_, err = s.db.ExecContext(s.ctx, "INSERT INTO post_flags(jid,id,reply) VALUES(?,?,?) ON CONFLICT(jid,id) DO UPDATE SET reply=excluded.reply", r.JID, res.ID, quoted)
+			err = s.saveSentQuote(r.JID, res.ID, r.ID, quoted)
 		}
 		s.rev.Add(1)
 		return object{"id": res.ID, "at": res.Timestamp.UnixMilli(), "cached": err == nil}, nil

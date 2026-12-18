@@ -1,0 +1,27 @@
+#glass .bubble button.waQuote{
+ display:block;max-width:100%;width:100%;padding:7px 11px;margin-bottom:7px;text-align:start;line-height:1.3;
+ border-inline-start:3px solid #9cffee;border-radius:10px;color:inherit;background:#111d364a;font-size:14px
+}
+#glass .mine .bubble button.waQuote{background:#20315819;border-color:#147987}
+#glass button.waQuote bdi{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px;font-weight:650;color:#9cffee}
+#glass .mine button.waQuote bdi{color:#095b66}
+#glass .waQuote .snippet{padding:0;margin:0;background:none;opacity:.94}
+#glass button.waQuote:active{filter:brightness(1.24)}
+#glass button.waQuote[aria-busy=true]{opacity:.7}
+#glass .post[data-quote-focus] .bubble{
+ outline:2px solid #a3faf6;outline-offset:3px;box-shadow:0 0 24px #73e9fa44,0 0 0 7px #9ef9ea22
+}
+#glass #waQuoteBack{
+ position:absolute;bottom:calc(100% + 10px);inset-inline-end:14px;z-index:3;
+ display:flex;align-items:center;gap:7px;min-height:40px;border-radius:25px;
+ background:linear-gradient(115deg,#aaf9f1,#c9dcff 68%,#ead4fd);padding:6px 15px;
+ box-shadow:0 4px 18px #0510275e;color:#17223d;font-weight:650;font-size:14px
+}
+#glass #waQuoteBack::after{content:"↓";line-height:1;font-size:18px}
+#glass #waQuoteBack[hidden],#glass #composeArea:has(.selUndo:not([hidden])) #waQuoteBack,
+#glass[data-picking] #waQuoteBack,#room[data-recording] #waQuoteBack{display:none}
+@media(prefers-reduced-motion:no-preference){
+ #glass #waQuoteBack{animation:selIn .2s ease-out}
+ #glass .post[data-quote-focus]{animation:quoteFlash 2.25s ease-out}
+ @keyframes quoteFlash{from{filter:brightness(1.17)}to{filter:none}}
+}

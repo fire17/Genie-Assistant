@@ -1,0 +1,89 @@
+// Keep only message identifiers and visible offsets in this thread's return
+// stack. The host checks both ends of each jump against current local data.
+const quotes=(()=>{
+ const stack=[],back=button('',()=>restore(),'waQuoteBack');
+ let serial=0,clear,focusToken=0;
+ const l=(he,en)=>stage.dir==='ltr'?en:he;
+ const unavailable=()=>l('ההודעה המקורית אינה זמינה','Original message unavailable');
+ back.hidden=true;back.id='waQuoteBack';by('composeArea').append(back);
+ const find=id=>[...stream.querySelectorAll('.post')].find(el=>el.chatPost?.id===id);
+ function offset(el){
+  const box=stream.getBoundingClientRect();
+  return box.height?(el.getBoundingClientRect().top-box.top)*stream.clientHeight/box.height:0
+ }
+ function update(){
+  back.hidden=!stack.length;
+  back.textContent=l('חזרה לתגובה','Back to reply')
+ }
+ function reset(){
+  serial++;focusToken++;stack.length=0;clearTimeout(clear);update();
+  stream.querySelector('[data-quote-focus]')?.removeAttribute('data-quote-focus')
+ }
+ function unavailableRow(p,bubble){
+  const el=bubble?.querySelector('.waQuote');
+  if(el)el.replaceWith(node('div','snippet',unavailable()));
+  p.reply='';p.replyBlocked=true;delete p.replyId;delete p.replyAuthor;delete p.replyMine
+ }
+ function invalidate(t,id){
+  if(t!==active)return;
+  for(const p of t.posts)if(p.replyId===id)unavailableRow(p,find(p.id))
+ }
+ function render(p,bubble){
+  if(p.replyBlocked){bubble.append(node('div','snippet',unavailable()));return}
+  if(!p.replyId){bubble.append(node('div','snippet',p.reply));return}
+  const name=p.replyMine?l('אני','You'):p.replyAuthor||(!active.group&&active.name)||l('הודעה קודמת','Previous message');
+  const el=button('',e=>{e.stopPropagation();navigate(p,false,el)},'waQuote');
+  const who=node('bdi','',name),text=node('span','snippet',p.reply);
+  el.setAttribute('aria-label',l('מעבר להודעה המקורית של ','Go to the original message from ')+name);
+  el.append(who,text);bubble.append(el)
+ }
+ function highlight(row,top,switched){
+  clearTimeout(clear);
+  stream.querySelector('[data-quote-focus]')?.removeAttribute('data-quote-focus');
+  const token=++focusToken;
+  row.dataset.quoteFocus='';
+  const dy=offset(row)-top;
+  // A new history window can change viewport height. Position before
+  // ResizeObserver runs so its normal pinned-to-bottom rule cannot cancel
+  // this jump. Keep nearby moves in the same window smooth.
+  const smooth=!switched&&Math.abs(dy)<stream.clientHeight*1.4&&!reduced.matches;
+  stream.scrollTo({top:stream.scrollTop+dy,behavior:smooth?'smooth':'instant'});
+  if(document.activeElement!==draft)row.querySelector('.bubble')?.focus({preventScroll:true});
+  clear=setTimeout(()=>{if(token===focusToken)row.removeAttribute('data-quote-focus')},2300)
+ }
+ function restore(){
+  if(!stack.length||!active?.wa)return false;
+  navigate(stack.at(-1),true,back);return true
+ }
+ async function navigate(p,returning,key){
+  if(!live||!active?.wa||key.hasAttribute('aria-busy'))return;
+  const t=active,origin=returning?p:{id:p.id,top:offset(key.closest('.post'))};
+  const target=returning?p.id:p.replyId;
+  const ticket=++serial,room=opening;
+  key.setAttribute('aria-busy','true');
+  const result=await ask('quoteWindow',{jid:t.jid,id:p.id,before:target,flag:returning});
+  key.removeAttribute('aria-busy');
+  if(!live||active!==t||ticket!==serial||room!==opening||!key.isConnected)return;
+  const batch=(result.messages||[]).filter(v=>!t.hiddenHere?.has(v.id)).reverse().map(v=>({...v,wa:true,jid:t.jid}));
+  const anchor=batch.find(v=>v.id===target&&v.id===result.anchor);
+  if(!anchor||['deleted','ephemeral','masked','once','unavailable'].includes(anchor.kind)){
+   if(returning){stack.pop();update()}
+   else if(result.error==='quoteWindow'||anchor)unavailableRow(p,key.parentElement);
+   notice(unavailable());return
+  }
+  let row=find(target),switched=false;
+  if(!row||row.chatPost?.kind!==anchor.kind||row.chatPost?.text!==anchor.text){
+   switched=true;++opening;window.waPlayback.stop();
+   t.posts=batch;t.more=!!result.more;t.historical=!!result.historical;
+   const fragment=document.createDocumentFragment();
+   for(const item of batch)addPost(item,fragment);
+   stream.replaceChildren(fragment);
+   latest.hidden=!t.historical;older(t);row=find(target)
+  }
+  if(!row)return;
+  if(returning)stack.pop();else{stack.push(origin);if(stack.length>16)stack.shift()}
+  update();
+  highlight(row,returning?origin.top:Math.max(12,(stream.clientHeight-row.offsetHeight)*.36),switched)
+ }
+ return {render,reset,restore,invalidate}
+})();

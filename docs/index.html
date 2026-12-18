@@ -2518,6 +2518,33 @@ html:has(#library[open]){overflow:hidden}
 #glass .reactionFilter .reactionIcon{font-size:19px}
 #glass .reactionPerson .reactionIcon{font-size:24px}
 #glass .reactionRoster button.reactionPerson{background:#c9fbff0d}
+#glass .bubble button.waQuote{
+ display:block;max-width:100%;width:100%;padding:7px 11px;margin-bottom:7px;text-align:start;line-height:1.3;
+ border-inline-start:3px solid #9cffee;border-radius:10px;color:inherit;background:#111d364a;font-size:14px
+}
+#glass .mine .bubble button.waQuote{background:#20315819;border-color:#147987}
+#glass button.waQuote bdi{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px;font-weight:650;color:#9cffee}
+#glass .mine button.waQuote bdi{color:#095b66}
+#glass .waQuote .snippet{padding:0;margin:0;background:none;opacity:.94}
+#glass button.waQuote:active{filter:brightness(1.24)}
+#glass button.waQuote[aria-busy=true]{opacity:.7}
+#glass .post[data-quote-focus] .bubble{
+ outline:2px solid #a3faf6;outline-offset:3px;box-shadow:0 0 24px #73e9fa44,0 0 0 7px #9ef9ea22
+}
+#glass #waQuoteBack{
+ position:absolute;bottom:calc(100% + 10px);inset-inline-end:14px;z-index:3;
+ display:flex;align-items:center;gap:7px;min-height:40px;border-radius:25px;
+ background:linear-gradient(115deg,#aaf9f1,#c9dcff 68%,#ead4fd);padding:6px 15px;
+ box-shadow:0 4px 18px #0510275e;color:#17223d;font-weight:650;font-size:14px
+}
+#glass #waQuoteBack::after{content:"↓";line-height:1;font-size:18px}
+#glass #waQuoteBack[hidden],#glass #composeArea:has(.selUndo:not([hidden])) #waQuoteBack,
+#glass[data-picking] #waQuoteBack,#room[data-recording] #waQuoteBack{display:none}
+@media(prefers-reduced-motion:no-preference){
+ #glass #waQuoteBack{animation:selIn .2s ease-out}
+ #glass .post[data-quote-focus]{animation:quoteFlash 2.25s ease-out}
+ @keyframes quoteFlash{from{filter:brightness(1.17)}to{filter:none}}
+}
 #glass .contact,#glass .post .bubble{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #glass .held{background-color:#a9edff23}
 #glass .selPinMark{display:grid;place-items:center;color:#abfdf2}
@@ -4665,7 +4692,8 @@ function addPost(post,target=stream,replacing=false){
  row.chatPost=post;
  const bubble=node('div','bubble');bubble.tabIndex=0;bubble.setAttribute('aria-haspopup','dialog');
  if(post.wa){row.dataset.waId=post.id;window.waChat.media(post,bubble)}
- if(post.reply)bubble.append(node('div','snippet',post.reply));
+ if(post.wa&&(post.reply||post.replyBlocked))window.waChat.quotes.render(post,bubble);
+ else if(post.reply)bubble.append(node('div','snippet',post.reply));
  const url=photos[post.photo]||localPhotos.get(post.upload);
  if(url){
   const imgBtn=btn(null,'picture',e=>{
@@ -8610,6 +8638,7 @@ function goBack(){
  if(!menu.hidden)return hideMenu();
  if(!by('emojis').hidden)return hideEmojis();
  if(dockBack())return;
+ if(active&&window.waChat?.quotes.restore())return;
  if(active)return leaveRoom();
  if(mode!=='inbox')return setMode('inbox');
  closeMessages()
@@ -14447,10 +14476,11 @@ async function selectGroupCall(t){
      else{
       const index=t.posts.findIndex(m=>m.id===p.id),previous=t.posts[index];
       if(previous.kind===p.kind&&previous.text===p.text&&previous.edited===p.edited&&previous.caption===p.caption&&
-         previous.reply===p.reply&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
+         previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
          JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
       t.posts[index]=p;
+      if(['deleted','once','ephemeral','masked','unavailable'].includes(p.kind))quotes.invalidate(t,p.id);
       if(p.kind==='deleted'&&viewerKey===p.id)viewer.hidden=true;
       if(el)el.replaceWith(addPost(p,document.createDocumentFragment(),true))
      }
@@ -14465,6 +14495,7 @@ async function selectGroupCall(t){
   if(t.more&&!stream.querySelector('.waLoad'))stream.prepend(button('הודעות קודמות',()=>messages(t,'older'),'waLoad'))
  }
  function bind(t){
+  quotes.reset();
   window.waPlayback.stop();
   host?.alertFocus?.(t?.jid||'');
   glass.toggleAttribute('data-wa-thread',!!t?.wa);
@@ -14491,7 +14522,7 @@ async function selectGroupCall(t){
    }
    if(active===t){
     if(!t.posts.some(p=>p.id===r.id)){
-     const p={wa:true,jid:t.jid,id:r.id,text,at:r.at,mine:true,kind:'text',reply:reply?.text};t.posts.push(p);addPost(p)
+     const p={wa:true,jid:t.jid,id:r.id,text,at:r.at,mine:true,kind:'text',reply:reply?.text,replyId:reply?.id,replyMine:reply?.mine,replyAuthor:reply?.sender};t.posts.push(p);addPost(p)
     }
     stream.scrollTop=stream.scrollHeight
    }
@@ -15161,6 +15192,96 @@ const stickers=(()=>{
   if(category==='all')text.focus({preventScroll:true});
  }
 
+ // Keep only message identifiers and visible offsets in this thread's return
+// stack. The host checks both ends of each jump against current local data.
+const quotes=(()=>{
+ const stack=[],back=button('',()=>restore(),'waQuoteBack');
+ let serial=0,clear,focusToken=0;
+ const l=(he,en)=>stage.dir==='ltr'?en:he;
+ const unavailable=()=>l('ההודעה המקורית אינה זמינה','Original message unavailable');
+ back.hidden=true;back.id='waQuoteBack';by('composeArea').append(back);
+ const find=id=>[...stream.querySelectorAll('.post')].find(el=>el.chatPost?.id===id);
+ function offset(el){
+  const box=stream.getBoundingClientRect();
+  return box.height?(el.getBoundingClientRect().top-box.top)*stream.clientHeight/box.height:0
+ }
+ function update(){
+  back.hidden=!stack.length;
+  back.textContent=l('חזרה לתגובה','Back to reply')
+ }
+ function reset(){
+  serial++;focusToken++;stack.length=0;clearTimeout(clear);update();
+  stream.querySelector('[data-quote-focus]')?.removeAttribute('data-quote-focus')
+ }
+ function unavailableRow(p,bubble){
+  const el=bubble?.querySelector('.waQuote');
+  if(el)el.replaceWith(node('div','snippet',unavailable()));
+  p.reply='';p.replyBlocked=true;delete p.replyId;delete p.replyAuthor;delete p.replyMine
+ }
+ function invalidate(t,id){
+  if(t!==active)return;
+  for(const p of t.posts)if(p.replyId===id)unavailableRow(p,find(p.id))
+ }
+ function render(p,bubble){
+  if(p.replyBlocked){bubble.append(node('div','snippet',unavailable()));return}
+  if(!p.replyId){bubble.append(node('div','snippet',p.reply));return}
+  const name=p.replyMine?l('אני','You'):p.replyAuthor||(!active.group&&active.name)||l('הודעה קודמת','Previous message');
+  const el=button('',e=>{e.stopPropagation();navigate(p,false,el)},'waQuote');
+  const who=node('bdi','',name),text=node('span','snippet',p.reply);
+  el.setAttribute('aria-label',l('מעבר להודעה המקורית של ','Go to the original message from ')+name);
+  el.append(who,text);bubble.append(el)
+ }
+ function highlight(row,top,switched){
+  clearTimeout(clear);
+  stream.querySelector('[data-quote-focus]')?.removeAttribute('data-quote-focus');
+  const token=++focusToken;
+  row.dataset.quoteFocus='';
+  const dy=offset(row)-top;
+  // A new history window can change viewport height. Position before
+  // ResizeObserver runs so its normal pinned-to-bottom rule cannot cancel
+  // this jump. Keep nearby moves in the same window smooth.
+  const smooth=!switched&&Math.abs(dy)<stream.clientHeight*1.4&&!reduced.matches;
+  stream.scrollTo({top:stream.scrollTop+dy,behavior:smooth?'smooth':'instant'});
+  if(document.activeElement!==draft)row.querySelector('.bubble')?.focus({preventScroll:true});
+  clear=setTimeout(()=>{if(token===focusToken)row.removeAttribute('data-quote-focus')},2300)
+ }
+ function restore(){
+  if(!stack.length||!active?.wa)return false;
+  navigate(stack.at(-1),true,back);return true
+ }
+ async function navigate(p,returning,key){
+  if(!live||!active?.wa||key.hasAttribute('aria-busy'))return;
+  const t=active,origin=returning?p:{id:p.id,top:offset(key.closest('.post'))};
+  const target=returning?p.id:p.replyId;
+  const ticket=++serial,room=opening;
+  key.setAttribute('aria-busy','true');
+  const result=await ask('quoteWindow',{jid:t.jid,id:p.id,before:target,flag:returning});
+  key.removeAttribute('aria-busy');
+  if(!live||active!==t||ticket!==serial||room!==opening||!key.isConnected)return;
+  const batch=(result.messages||[]).filter(v=>!t.hiddenHere?.has(v.id)).reverse().map(v=>({...v,wa:true,jid:t.jid}));
+  const anchor=batch.find(v=>v.id===target&&v.id===result.anchor);
+  if(!anchor||['deleted','ephemeral','masked','once','unavailable'].includes(anchor.kind)){
+   if(returning){stack.pop();update()}
+   else if(result.error==='quoteWindow'||anchor)unavailableRow(p,key.parentElement);
+   notice(unavailable());return
+  }
+  let row=find(target),switched=false;
+  if(!row||row.chatPost?.kind!==anchor.kind||row.chatPost?.text!==anchor.text){
+   switched=true;++opening;window.waPlayback.stop();
+   t.posts=batch;t.more=!!result.more;t.historical=!!result.historical;
+   const fragment=document.createDocumentFragment();
+   for(const item of batch)addPost(item,fragment);
+   stream.replaceChildren(fragment);
+   latest.hidden=!t.historical;older(t);row=find(target)
+  }
+  if(!row)return;
+  if(returning)stack.pop();else{stack.push(origin);if(stack.length>16)stack.shift()}
+  update();
+  highlight(row,returning?origin.top:Math.max(12,(stream.clientHeight-row.offsetHeight)*.36),switched)
+ }
+ return {render,reset,restore,invalidate}
+})();
+
  // Shared linked-group details. Every mutation uses the same reviewed version
 // and goes through the host's separate confirmation before reaching WhatsApp.
 function groupProfile(person,group,show,profile,body,item){
@@ -15470,11 +15591,12 @@ function openGroupCreator(){
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+ return {start,back,quotes,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
    if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});
    if(op==='reactionPeople'||op==='receiptPeople'||op==='sendReadReceipt'||op==='uploadPart'||op==='uploadCancel')return r;
+   if(!r.error&&(op==='revoke'||op==='hide'&&params.flag))quotes.invalidate(t,params.id);
    if(!r.error&&op==='hide'){
     t.hiddenHere??=new Set();
     if(params.flag)t.hiddenHere.add(params.id);else t.hiddenHere.delete(params.id)

@@ -672,9 +672,9 @@
             {
               "id": "R213",
               "request": "Track remaining WhatsApp feature parity across the shared clients.",
-              "progress": 69,
+              "progress": 74,
               "quality": "issue",
-              "note": "Linked voice notes, attachments, status details, selection, search, chat settings, one-to-one audio and group administration are implemented. Video, group and background calling, all attachment formats and sizes, exact emoji artwork and live interoperability remain open.",
+              "note": "Linked chat now includes large attachments, voice notes, group audio, connected background audio on Android, polls, reactions, stickers and quoted-message jumps. Live interoperability, native video, calls to a closed app, exact emoji artwork, complete history and other WhatsApp features remain open.",
               "priority": 1
             },
             {
@@ -872,10 +872,10 @@
             {
               "id": "R238",
               "request": "Jump from a reply to its original message and return to the same scroll position.",
-              "progress": 15,
+              "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "Quote previews are available. Navigation still needs implementation."
+              "note": "An exact same-chat reference opens older history and highlights the original. Back restores the prior view and draft. Removed or hidden targets stay protected. Legacy text-only quotes with no ID remain static."
             },
             {
               "id": "R239",
@@ -884,6 +884,22 @@
               "quality": "test",
               "priority": 1,
               "note": "Gallery, camera, documents, MP3, WAV, M4A, AAC and linked stickers stay in reach. Preview and explicit host confirmation precede sending. Physical sharing and codec testing remain."
+            },
+            {
+              "id": "R240",
+              "request": "Read formatted WhatsApp messages and open web links explicitly from chat.",
+              "progress": 10,
+              "quality": "test",
+              "priority": 1,
+              "note": "Building inert text rendering and user-initiated external link handling."
+            },
+            {
+              "id": "R241",
+              "request": "Scrub through synced voice notes, choose a playback speed and retain position during updates.",
+              "progress": 28,
+              "quality": "test",
+              "priority": 1,
+              "note": "The host streams audio with seek support. Playback speed, waveforms and position continuity are being tested."
             }
           ]
         }
