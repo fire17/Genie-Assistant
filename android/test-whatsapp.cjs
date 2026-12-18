@@ -505,7 +505,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.locator('#leaveRoom').click();
  await text('Group').click();await text('Diagnostic message').waitFor();
  assert(await p.locator('#waDial').isHidden());await p.locator('#leaveRoom').click();
- await p.locator('[data-dock="calls"]').click();await text('שיחות אחרונות דרך ג׳יני').waitFor();
+ await p.locator('[data-dock="calls"]').click();await p.locator('#dockPage .callRow .callToChat').nth(3).waitFor();await text('שיחות WhatsApp').waitFor();
  // One recent call, one contact and both eligible groups.
  assert.deepEqual(await p.locator('#dockPage .callRow .callToChat').evaluateAll(keys=>keys.map(k=>k.getAttribute('aria-label'))),
   ['WhatsApp · Fixture <b>Test</b>','WhatsApp · Fixture <b>Test</b>','WhatsApp · Group','WhatsApp · 🧑‍🚀 Space']);
