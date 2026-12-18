@@ -1,20 +1,29 @@
-#glass .waDoc{width:255px;max-width:100%;white-space:normal}
+#glass .post:has(>.bubble>.waDoc){min-width:min(281px,83%)}
+#glass .bubble:has(>.waDoc:first-child){padding-top:0}
+/* Only the file header spans the bubble. Keep sender, quote and body insets. */
+#glass .waDoc{margin-inline:-13px;white-space:normal}
+#glass .waDoc :is(.waDocInfo,.waDocText){margin-inline:13px}
 #glass .waDoc:has(~.caption){margin-bottom:8px}
-#glass .waDocPanel{display:flex;align-items:center;background:#0a13273d;border-radius:15px;overflow:hidden}
+#glass .waDocPanel{display:flex;align-items:stretch;background:#0a132747;overflow:hidden}
+#glass .waDoc:first-child>:is(.waDocPanel,.waDocImage):first-child{border-radius:21px 21px 0 0}
 #glass .mine .waDocPanel{background:#29386814}
-#glass .waDocHead{min-width:0;flex:1;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:10px;padding-inline-end:0;text-align:start;color:inherit;background:none}
-#glass .waDocType{display:grid;place-items:end center;padding-bottom:6px;height:36px;width:29px;flex:none;font:800 9px/1 system-ui;border-radius:4px;background:#bce7f2;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);color:#202f49}
-#glass .mine .waDocType{background:linear-gradient(45deg,#90a7ca 49%,transparent 50%) top right/10px 10px no-repeat,#354b73;color:#eefcff}
+#glass .waDocHead{min-width:0;flex:1;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:11px 13px;padding-inline-end:0;text-align:start;color:inherit;background:none}
+#glass .waDocType{display:grid;place-items:end center;height:36px;width:29px;flex:none;font:800 9px/1 system-ui;color:#202f49}
+#glass .waDocType svg{grid-area:1/1;width:29px;height:36px;color:#bce7f2}
+#glass .waDocType span{grid-area:1/1;padding-bottom:6px}
+#glass .mine .waDocType{color:#eefcff}
+#glass .mine .waDocType svg{color:#354b73}
 #glass .waDocLabel{min-width:0;flex:1;display:grid;gap:4px}
 #glass .waDocLabel bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit;font-size:15px;font-weight:560;line-height:1.35;letter-spacing:0;text-align:match-parent}
 #glass .waDocLabel .waDocMeta{font-size:12.5px;font-weight:450;opacity:.78;font-variant-numeric:tabular-nums}
-#glass .waDocPanel :is(.waDocSave,.waDocCancel){width:42px;height:50px;flex:none;display:grid;place-items:center;color:inherit;opacity:.85;border-radius:12px;background:none}
+#glass .waDocPanel :is(.waDocSave,.waDocCancel){width:46px;min-height:50px;flex:none;display:grid;place-items:center;color:inherit;opacity:.85;background:none}
 #glass .waDocPanel :is(.waDocSave,.waDocCancel) svg{width:19px;height:19px}
 #glass .waDocPanel button:active{background:#8ed9e327}
 #glass .waDocPanel button:focus-visible{outline:2px solid currentColor;outline-offset:-3px;border-radius:10px}
+#glass .waDocInfo:empty{display:none}
 #glass .waDocInfo:not(:empty){display:block;font-size:13px;margin-top:6px}
 #glass .waDocText{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;max-height:224px;line-height:1.45;padding:10px;border-radius:15px;background:#0001;font-size:14px;text-align:start;user-select:text}
-#glass .waDoc .waDocImage{width:100%;height:auto;min-height:68px;max-height:396px;margin:0 auto 5px;background:#10172b80}
+#glass .waDoc .waDocImage{width:100%;height:auto;min-height:68px;max-height:396px;margin:0 auto;border-radius:0;background:#10172b80}
 #glass .waDocImage .waThumb{object-fit:contain}
 #glass .waDoc .waDocImage.waNoPreview{height:52px!important;min-height:0;width:100%!important;font-size:13px}
 #glass .waDoc .waDocImage:focus-visible{outline:2px solid currentColor;outline-offset:-2px}

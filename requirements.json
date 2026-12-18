@@ -230,11 +230,19 @@
           "items": [
             {
               "id": "R022",
-              "request": "Use a four-tab dock for Chat, Projects, Wishes and Calls. Replace the Android dock at the same height. Keep a single line without a delayed duplicate during transitions.",
+              "request": "Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.",
               "progress": 100,
               "quality": "good",
               "priority": 2,
-              "note": "The chat shell has one four-tab dock and a shared strip. Check transitions on lower-end hardware."
+              "note": "Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal."
+            },
+            {
+              "id": "R321",
+              "request": "Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The light and its touch target share an anchor. Measured the same center in inbox and chat at 528 × 1312 with a 39 px bottom inset. Packaged viewport tests also cover compact screens and keyboard transitions."
             },
             {
               "id": "R023",
@@ -750,6 +758,14 @@
               "note": "Messages now use only a full-width highlight. The selection header and conversation checkmarks remain. Covered two simultaneous selections, cancel, Back and long press."
             },
             {
+              "id": "R323",
+              "request": "Select the whole file message on hold, including the download area and caption. Repeat after Back without opening or fetching the attachment.",
+              "progress": 100,
+              "quality": "good",
+              "priority": 1,
+              "note": "Android bridge and browser touch tests cover both directions, selecting at either edge, multi-selection, a repeat hold and an ordinary tap. Verify long presses on hardware."
+            },
+            {
               "id": "R216",
               "request": "Send images, video and documents with preview, progress, recovery and duplicate protection.",
               "progress": 93,
@@ -772,6 +788,14 @@
               "quality": "good",
               "priority": 0,
               "note": "Browser and Go tests cover separate delivery, read and playback events. Group checks use a complete send-time audience or an aggregate confirmation. Missing participants stay unconfirmed. Verify live group and voice receipts on phones. Hebrew and English tests cover the WhatsApp mark, mirrored message stamps, captions and the right-hand stamp on uncaptioned media."
+            },
+            {
+              "id": "R324",
+              "request": "Show Android-style file and media icons beside inbox previews and align the delivery checks. Keep the existing WhatsApp route icon.",
+              "progress": 100,
+              "quality": "good",
+              "priority": 2,
+              "note": "The linked inbox carries only the attachment type with the preview. Tested filename versus plain text, caption preservation, read checks and hidden messages. Exact visual parity still needs a side-by-side phone review."
             },
             {
               "id": "R314",
@@ -844,6 +868,14 @@
               "quality": "test",
               "priority": 0,
               "note": "Tests cover a captioned 21 MiB APK, Android handoff, no viewer, saving, cancellation, expired links and desktop downloads. Previews for images sent as files and PDF thumbnails now preserve the full frame in both renderers. Missing keys and expired originals may require the primary phone. Verify real messages on hardware."
+            },
+            {
+              "id": "R322",
+              "request": "Run the file header to both sides and the top of a message. Keep its caption below, with the original text inset.",
+              "progress": 100,
+              "quality": "good",
+              "priority": 1,
+              "note": "Measured zero gap at each of the three edges on a captioned APK. The open, save and cancel controls retain separate actions. Sender, quoted message and thumbnail can still precede the header."
             },
             {
               "id": "R227",

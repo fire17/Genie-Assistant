@@ -18,7 +18,15 @@ const lineArt={
  write:'M13 4H6.5C4 4 3 5.3 3 7.5v10C3 20 4 21 6.5 21h10c2.2 0 3.5-1 3.5-3.5V11M19 2.8a1.8 1.8 0 0 1 2.4 2.5L12 14.8l-3.8 1L9.3 12z',
  more:'M5 12h.01M12 12h.01M19 12h.01',
  star:'M11 3.3q1-1.8 2 0l2.4 5 5.2.7q2.1.3.5 2l-3.8 3.7.9 5.2q.35 2-1.5 1l-4.7-2.5-4.7 2.5q-1.85 1-1.5-1l.9-5.2L3 11q-1.6-1.7.5-2l5.1-.7Z',
- seen:'m1.5 12 4.8 5.2 10.3-11M10.5 15.2l2.1 2L23 6.3',local:'m4 12 5 5 11-11',
+ seen:'m1.5 12.6 4.7 4.8L16.4 6.6m-6.2 8.6 2.2 2.2L22.6 6.6',local:'m4.5 12.6 4.7 4.8L19.4 6.6',
+ previewFile:'M6 2h7l6 6v12q0 2-2 2H6q-2 0-2-2V4q0-2 2-2Zm6 1.8V9h5.2ZM7 12v1.6h9V12Zm0 4v1.6h7V16Z',
+ previewPhoto:'M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Zm8 2a4.7 4.7 0 1 0 0 9.4A4.7 4.7 0 1 0 12 8Zm0 2a2.7 2.7 0 1 1 0 5.4A2.7 2.7 0 1 1 12 10Z',
+ previewVideo:'M3 5h11q2 0 2 2v3l6-4v12l-6-4v3q0 2-2 2H3q-2 0-2-2V7q0-2 2-2Z',
+ previewVoice:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0Zm-4 6h2v1a5 5 0 0 0 10 0v-1h2v1a7 7 0 0 1-6 7v3h-2v-3a7 7 0 0 1-6-7Z',
+ previewMusic:'M11 3h9v4h-7v10a4.5 4.5 0 1 1-2-3.8Z',
+ previewSticker:'M7 3h10q4 0 4 4v6h-4q-4 0-4 4v4H7q-4 0-4-4V7q0-4 4-4Zm8 17v-3q0-2 2-2h3Z',
+ previewLocation:'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Zm0-16a3 3 0 1 0 0 6 3 3 0 1 0 0-6Z',
+ previewContact:'M12 3a4 4 0 1 1 0 8 4 4 0 1 1 0-8ZM4 20v-2c0-6 16-6 16 0v2Z',
  archive:'M3.2 8h17.6v10q0 2-2 2H5.2q-2 0-2-2zM2 4h20v4H2Zm8 8h4',
  photo:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3Zm-3 13 5-5 6 6 2-2 5 5M16 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3Z',
  send:'M4 11.2 20 3q1.9-1 1.3.9l-2.9 16.3q-.3 1.4-1.5.5L3.8 13q-1.2-.85.2-1.8ZM4 12h9',
@@ -29,7 +37,7 @@ const lineArt={
  plus:'M12 4v16M4 12h16',draftBack:'M4 10h10a6 6 0 0 1 6 6v2M10 4l-6 6 6 6',restore:'M5 6.5A9 9 0 1 1 3.5 15M5 2v5H1'
 };
 function graphic(name){
- const weight=name==='more'?3.45:name==='seen'?2.25:1.8;
+ const weight=name==='more'?3.45:name==='seen'||name==='local'?2:1.8;
  return '<svg class="'+(name==='bubble'?'msg-icon':name)+'" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="'+weight+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+lineArt[name]+'"/></svg>'
 }
 for(const target of document.querySelectorAll('[data-i]'))if(lineArt[target.dataset.i])target.innerHTML=graphic(target.dataset.i);
@@ -128,6 +136,21 @@ function btn(text,cls,click){
 }
 function iconEl(name,cls=''){
  const n=node('span',cls);n.innerHTML=graphic(name);return n
+}
+// Inbox rows need only the type and label, never the underlying attachment.
+const previewIcons=new Map([['file','previewFile'],['photo','previewPhoto'],['video','previewVideo'],
+ ['audio','previewVoice'],['sticker','previewSticker'],['location','previewLocation'],['contact','previewContact']]);
+function previewLabel(summary,last){
+ const icon=(last.wa||last.feed==='genie')&&previewIcons.get(last.kind);
+ if(icon){
+  summary.append(iconEl(last.kind==='audio'&&last.text==='🎵 Audio'?'previewMusic':icon,'previewKind'));
+  const text=last.text||'';
+  if(last.wa&&((last.kind==='photo'&&text==='📷 Photo')||(last.kind==='video'&&text==='🎥 Video')||
+   (last.kind==='audio'&&(text==='🎙 Voice message'||text==='🎵 Audio'))||
+   (last.kind==='location'&&(text==='📍 Location'||text==='📍 Live location'))))return text.slice(text.indexOf(' ')+1)
+ }else if(last.note)summary.append(iconEl('mic'));
+ else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
+ return last.text
 }
 // Each miniature illustration carries its own gradients, even when reused in the call log.
 function agentImage(ink,light,edge,art){
@@ -274,7 +297,7 @@ function makeList(){
   const last=match||t.posts.at(-1),old=current.get(t.id);
   const reuseTime=t.wa&&old?.person===(t.root||t)&&old.timeAt===last?.at&&old.timeDay===today&&old.timeZoneRev===zoneRevision;
   const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,displayTime(last.at)));
-  const key=t.wa&&JSON.stringify([stage.dir,mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
+  const key=t.wa&&JSON.stringify([stage.dir,mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.kind,last?.at,last?.mine,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
   const reuseRow=t.wa&&old?.person===(t.root||t)&&key===old.signature;
   if(reuseRow){
    old.timeDay=today;old.timeZoneRev=zoneRevision;place(old);continue
@@ -293,10 +316,8 @@ function makeList(){
    else if(last){
     if(last.feed||last.wa&&t.feedLabels)summary.append(feeds.icon(last.feed||'whatsapp'));
     if(last.mine&&!last.feed&&!t.peer&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
-    if(last.note)summary.append(iconEl('mic'));
-    else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
     const friend=last.wa&&window.genieFriends?.eligible(t)&&window.genieFriends.preview(last.text);
-    const item=node('small','',friend||last.text||(last.wa?'WhatsApp':last.note?'הודעה קולית':'תמונה'));item.dir='auto';summary.append(item)
+    const item=node('small','',friend||previewLabel(summary,last)||(last.wa?'WhatsApp':last.note?'הודעה קולית':'תמונה'));item.dir='auto';summary.append(item)
    }else summary.append(node('small','','שיחה חדשה'));
    if(t.unread)summary.append(node('span','count',t.unread));
    else if(t.fav)summary.append(iconEl('star','marker'))
@@ -581,7 +602,7 @@ function leaveRoom(){
   // Retain a lightweight inbox preview, never a gallery, reply tree or
   // search window. The next open reads the authorized local database.
   const last=active.historical?active.inboxPreview:active.posts.at(-1);
-  active.inboxPreview=last&&{text:last.text,at:last.at,mine:last.mine,receipt:last.receipt,wa:true};
+  active.inboxPreview=last&&{text:last.text,kind:last.kind,at:last.at,mine:last.mine,receipt:last.receipt,wa:true};
   active.posts=active.inboxPreview?[active.inboxPreview]:[];
   active.historical=false;
   retireHistory=setTimeout(()=>{if(!active){stream.replaceChildren();who.replaceChildren()}},360)

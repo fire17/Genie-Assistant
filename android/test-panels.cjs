@@ -178,6 +178,12 @@ async function check(browser,html,width,height,dir){
     key.dataset.platformPaint==='controls'&&getComputedStyle(key).opacity==='1'&&
     ui('dock').taps.length===4&&Math.abs(bar.getBoundingClientRect().height*390/innerWidth-field.b[3])<1
   }),'Search must use the full bar and chrome labels must never switch painters');
+  await match('dock','.dockTabs');
+  assert(await p.evaluate(()=>{
+   const dock=ui('dock'),line=document.querySelector('#stripe').getBoundingClientRect();
+   return dock.b[1]*innerWidth/390>=line.bottom&&dock.taps.every(({b})=>
+    b[1]>=0&&b[1]+b[3]<=dock.b[3]+.1&&b[3]>=47.9&&(dock.b[1]+b[1]+b[3])*innerWidth/390<=innerHeight-24)
+  }),'All native dock targets must clear the line and navigation inset');
   // Native edits keep focus outside the DOM. Insets alone must remove
   // dock hit targets and expand the painted list to the moving edge.
   const searchId=await p.evaluate(()=>ui('search').edit[0].id);

@@ -4,35 +4,36 @@
 #stage .system{z-index:5}
 #lower{object-fit:fill}
 #glass{--pane:#9ffff2;--wash:#9ffff21c;--ink:#0c2036}
-#glass .glass-content{height:723px}
+#glass .glass-content,#glass #inbox{height:var(--inbox-height)}
 #glass .sheet{padding-bottom:6px}
 #glass #picture img{max-height:615px}
 #stage.in-chat #stripe{height:6.3%}
+#stage.in-chat:where(:not([data-ringing],:has(#floatLayer:not([hidden])))){--pos:var(--dock-y)}
+#stage.in-chat #voiceStrip{bottom:auto;top:var(--pos);translate:0 -50.612%}
+/* Center the target on the light and keep it between list and tabs even on tall phones. */
+#stage.in-chat:not([data-ringing],:has(#floatLayer:not([hidden]))) #stripe{height:calc(40px * var(--ratio))}
 #stage.in-chat #gesture:after{background:#f0f2faeb;box-shadow:none}
 #stage.in-chat #gesture{height:3%}
 #glass .refracted{overflow:hidden}
 #glass .refracted:after{content:'';position:absolute;top:var(--pos);bottom:0;left:0;right:0;background:radial-gradient(ellipse at 12% 0%,#3563746e,transparent 57%),radial-gradient(ellipse at 90% -20%,#84538059,transparent 54%),linear-gradient(178deg,#222942,#191d32 65%,#15182b)}
-#appDock{position:absolute;inset:auto 0 0;z-index:2;height:12.85%;pointer-events:none}
+#appDock{position:absolute;inset:auto 0 0;z-index:2;height:calc(var(--dock-space)*var(--ratio));pointer-events:none}
 /* On the web the simulated phone can be offset and scaled within the page.
    Android provides its own stage coordinates and keyboard state. */
 #stage.in-chat[data-dock-ime]{--pos:var(--dock-edge)}
-#stage[data-dock-ime] #voiceStrip{bottom:auto;top:var(--pos);translate:0 -50.612%}
 #stage[data-dock-ime] #glass :is(.glass-content,#inbox){height:calc(var(--dock-edge)/var(--ratio))}
 #stage:is([data-ime],[data-dock-ime]) :is(#appDock,#gesture){display:none}
 #stage:is([data-ime],[data-dock-ime]) #glass #dockPage{padding-bottom:0}
-/* The native strip uses the touch target's center. Drop the inbox's
-   resting offset and keep the floating button clear of that target. */
-#stage.in-chat:is([data-ime],[data-dock-ime]):has(#glass[data-page=chat]:not(.thread)) #stripe{transform:translateY(-50%)}
 #stage:is([data-ime],[data-dock-ime]) #glass #compose{bottom:25px}
-.dockTabs{position:absolute;left:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;isolation:isolate;direction:inherit;width:390px;height:116px;padding:8px 7px 0;transform-origin:bottom left;transform:scale(var(--ratio,1))}
-#appDock button{position:relative;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;gap:5px;height:78px;color:#dee1f4d9;font:500 13.5px/1.25 Heebo,sans-serif;letter-spacing:-.005em;transition:color .15s;border-radius:22px}
+.dockTabs{position:absolute;left:0;top:calc(22px * var(--ratio));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;isolation:isolate;direction:inherit;width:390px;height:48px;padding:0 7px;transform-origin:top left;transform:scale(var(--ratio,1))}
+#appDock button{position:relative;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;gap:1px;height:48px;color:#dee1f4d9;font:500 12px/1.2 Heebo,sans-serif;letter-spacing:-.005em;transition:color .15s;border-radius:16px}
 #appDock button:focus-visible{outline-offset:-6px}
 #appDock button:hover{color:#fff}
 #appDock svg,.dockSymbol{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9;width:27px;height:27px;overflow:visible}
+#appDock svg{width:22px;height:22px}
 #appDock button[aria-current=page]{font-weight:650;color:var(--pane)}
 #appDock button[aria-current=page] svg{stroke-width:2.1;filter:drop-shadow(0 0 9px color-mix(in srgb,var(--pane) 40%,transparent))}
 #appDock button[aria-current=page] svg path:first-child{fill:var(--wash)}
-#appDock .dockLens{position:absolute;top:10px;right:13px;height:74px;width:82px;border-radius:26px;z-index:-1;pointer-events:none;background:linear-gradient(156deg,#ffffff0d,#ffffff02),var(--wash);box-shadow:inset 0 1px 0 #fcfdff26,inset 0 0 0 1px #fafbff0c,0 4px 10px #0a102324;transform:translateX(calc(-94px * var(--dock-slot,0)));transition:transform .32s cubic-bezier(.22,.92,.28,1),background .22s}
+#appDock .dockLens{position:absolute;top:1px;right:13px;height:46px;width:82px;border-radius:16px;z-index:-1;pointer-events:none;background:linear-gradient(156deg,#ffffff0d,#ffffff02),var(--wash);box-shadow:inset 0 1px 0 #fcfdff26,inset 0 0 0 1px #fafbff0c,0 4px 10px #0a102324;transform:translateX(calc(-94px * var(--dock-slot,0)));transition:transform .32s cubic-bezier(.22,.92,.28,1),background .22s}
 #glass[data-page=projects]{--pane:#a9e3ff;--wash:#82cfff22}
 #glass[data-page=wishes]{--pane:#ffd2c0;--wash:#ffba9721}
 #glass[data-page=calls]{--pane:#d8caff;--wash:#cfb3ff24}

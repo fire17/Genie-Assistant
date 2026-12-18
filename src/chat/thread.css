@@ -1,6 +1,5 @@
 /* Compact inbox. The filters belong to the scroll surface. */
-#glass #inbox{height:737px;padding:44px 0 0}
-#glass:not(.thread)[data-page=chat] .glass-content{height:737px}
+#glass #inbox{padding:44px 0 0}
 #inbox .titlebar{padding:4px 13px 7px 9px;gap:5px}
 #inbox .titlebar:has(#exitChat[hidden]){padding-inline-start:15px}
 #boxTitle:focus{outline:0}
@@ -23,7 +22,6 @@
 #glass #compose{position:absolute;z-index:1;left:15px;bottom:12px;height:53px;width:53px;border-radius:19px;box-shadow:inset 0 1px 2px #fff9,0 4px 22px #080c23a6}
 #glass:not(.thread):has(#chatInfo:not([hidden])) #compose{visibility:hidden}
 #glass #compose svg{width:25px;height:25px}
-#stage.in-chat:has(#glass[data-page=chat]:not(.thread)) #stripe{height:4.8%;transform:translateY(-29%)}
 #glass #chatKinds{height:40px;padding:0 15px 0 13px;gap:6px;border-radius:22px;color:#fcffff;font-size:15px;font-weight:560;white-space:nowrap;background:linear-gradient(118deg,#9ffbf42e,#d2baff21);box-shadow:inset 0 1px #ffffff36,inset 0 0 0 1px #eef8ff21;transition:background-color .18s}
 #glass #chatKinds:is(:hover,[aria-expanded=true]){background-color:#e2faff15}
 #chatKinds::after{content:'';width:6px;height:6px;border:solid #dcf4ff;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);margin-inline-start:4px}

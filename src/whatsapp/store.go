@@ -381,7 +381,7 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 	return e
 }
 func (s *session) list(r request) (object, error) {
-	rows, e := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.mine,0),coalesce(cf.pinned,0),coalesce(cf.muted,0),coalesce(substr(d.body,1,96),''),`+receiptColumn+`
+	rows, e := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.kind,''),coalesce(m.mine,0),coalesce(cf.pinned,0),coalesce(cf.muted,0),coalesce(substr(d.body,1,96),''),`+receiptColumn+`
   FROM conversations c LEFT JOIN chat_drafts d ON d.jid=c.jid LEFT JOIN chat_flags cf ON cf.jid=c.jid
   LEFT JOIN messages m ON m.rowid=(
     SELECT v.rowid FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
@@ -396,11 +396,11 @@ func (s *session) list(r request) (object, error) {
 	defer rows.Close()
 	out := []object{}
 	for rows.Next() {
-		var jid, name, body, draft string
+		var jid, name, body, kind, draft string
 		var receipt []byte
 		var ts, unread int64
 		var archived, fav, mine, pinned, muted bool
-		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &mine, &pinned, &muted, &draft, &receipt); e != nil {
+		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &kind, &mine, &pinned, &muted, &draft, &receipt); e != nil {
 			return nil, e
 		}
 		if len(out) == 200 {
@@ -411,7 +411,7 @@ func (s *session) list(r request) (object, error) {
 		if j.Server == types.DefaultUserServer {
 			fallback = "+" + fallback
 		}
-		out = append(out, object{"draftPreview": draft, "receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "muted": muted, "text": body, "mine": mine})
+		out = append(out, object{"draftPreview": draft, "receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "muted": muted, "text": body, "kind": kind, "mine": mine})
 	}
 	return object{"chats": out}, rows.Err()
 }

@@ -316,6 +316,8 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 #glass .unseen small{color:white;font-weight:465}
 .summary .seen{width:18px;color:#9eeaf8}
 .summary svg,.stamp svg{display:block;flex:none;width:16px;height:16px}
+.summary .previewKind{display:flex;flex:none;color:inherit;opacity:.88}
+.summary .previewKind svg{fill:currentColor;stroke:none;width:17px;height:17px}
 .summary .count{flex:none;width:max-content;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:12px;line-height:21px;min-width:21px;padding:0 6px;text-align:center;background:var(--ice);font-weight:670;color:#102f3d;border-radius:20px;margin-inline-start:auto}
 .summary .marker{margin-inline-start:auto;opacity:.69}
 .marker svg{width:14px;height:14px}
@@ -471,35 +473,36 @@ main.editing #studio :is(#reportBar,#reportAck,#reportPanel){display:none}
 #stage .system{z-index:5}
 #lower{object-fit:fill}
 #glass{--pane:#9ffff2;--wash:#9ffff21c;--ink:#0c2036}
-#glass .glass-content{height:723px}
+#glass .glass-content,#glass #inbox{height:var(--inbox-height)}
 #glass .sheet{padding-bottom:6px}
 #glass #picture img{max-height:615px}
 #stage.in-chat #stripe{height:6.3%}
+#stage.in-chat:where(:not([data-ringing],:has(#floatLayer:not([hidden])))){--pos:var(--dock-y)}
+#stage.in-chat #voiceStrip{bottom:auto;top:var(--pos);translate:0 -50.612%}
+/* Center the target on the light and keep it between list and tabs even on tall phones. */
+#stage.in-chat:not([data-ringing],:has(#floatLayer:not([hidden]))) #stripe{height:calc(40px * var(--ratio))}
 #stage.in-chat #gesture:after{background:#f0f2faeb;box-shadow:none}
 #stage.in-chat #gesture{height:3%}
 #glass .refracted{overflow:hidden}
 #glass .refracted:after{content:'';position:absolute;top:var(--pos);bottom:0;left:0;right:0;background:radial-gradient(ellipse at 12% 0%,#3563746e,transparent 57%),radial-gradient(ellipse at 90% -20%,#84538059,transparent 54%),linear-gradient(178deg,#222942,#191d32 65%,#15182b)}
-#appDock{position:absolute;inset:auto 0 0;z-index:2;height:12.85%;pointer-events:none}
+#appDock{position:absolute;inset:auto 0 0;z-index:2;height:calc(var(--dock-space)*var(--ratio));pointer-events:none}
 /* On the web the simulated phone can be offset and scaled within the page.
    Android provides its own stage coordinates and keyboard state. */
 #stage.in-chat[data-dock-ime]{--pos:var(--dock-edge)}
-#stage[data-dock-ime] #voiceStrip{bottom:auto;top:var(--pos);translate:0 -50.612%}
 #stage[data-dock-ime] #glass :is(.glass-content,#inbox){height:calc(var(--dock-edge)/var(--ratio))}
 #stage:is([data-ime],[data-dock-ime]) :is(#appDock,#gesture){display:none}
 #stage:is([data-ime],[data-dock-ime]) #glass #dockPage{padding-bottom:0}
-/* The native strip uses the touch target's center. Drop the inbox's
-   resting offset and keep the floating button clear of that target. */
-#stage.in-chat:is([data-ime],[data-dock-ime]):has(#glass[data-page=chat]:not(.thread)) #stripe{transform:translateY(-50%)}
 #stage:is([data-ime],[data-dock-ime]) #glass #compose{bottom:25px}
-.dockTabs{position:absolute;left:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;isolation:isolate;direction:inherit;width:390px;height:116px;padding:8px 7px 0;transform-origin:bottom left;transform:scale(var(--ratio,1))}
-#appDock button{position:relative;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;gap:5px;height:78px;color:#dee1f4d9;font:500 13.5px/1.25 Heebo,sans-serif;letter-spacing:-.005em;transition:color .15s;border-radius:22px}
+.dockTabs{position:absolute;left:0;top:calc(22px * var(--ratio));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;isolation:isolate;direction:inherit;width:390px;height:48px;padding:0 7px;transform-origin:top left;transform:scale(var(--ratio,1))}
+#appDock button{position:relative;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;gap:1px;height:48px;color:#dee1f4d9;font:500 12px/1.2 Heebo,sans-serif;letter-spacing:-.005em;transition:color .15s;border-radius:16px}
 #appDock button:focus-visible{outline-offset:-6px}
 #appDock button:hover{color:#fff}
 #appDock svg,.dockSymbol{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9;width:27px;height:27px;overflow:visible}
+#appDock svg{width:22px;height:22px}
 #appDock button[aria-current=page]{font-weight:650;color:var(--pane)}
 #appDock button[aria-current=page] svg{stroke-width:2.1;filter:drop-shadow(0 0 9px color-mix(in srgb,var(--pane) 40%,transparent))}
 #appDock button[aria-current=page] svg path:first-child{fill:var(--wash)}
-#appDock .dockLens{position:absolute;top:10px;right:13px;height:74px;width:82px;border-radius:26px;z-index:-1;pointer-events:none;background:linear-gradient(156deg,#ffffff0d,#ffffff02),var(--wash);box-shadow:inset 0 1px 0 #fcfdff26,inset 0 0 0 1px #fafbff0c,0 4px 10px #0a102324;transform:translateX(calc(-94px * var(--dock-slot,0)));transition:transform .32s cubic-bezier(.22,.92,.28,1),background .22s}
+#appDock .dockLens{position:absolute;top:1px;right:13px;height:46px;width:82px;border-radius:16px;z-index:-1;pointer-events:none;background:linear-gradient(156deg,#ffffff0d,#ffffff02),var(--wash);box-shadow:inset 0 1px 0 #fcfdff26,inset 0 0 0 1px #fafbff0c,0 4px 10px #0a102324;transform:translateX(calc(-94px * var(--dock-slot,0)));transition:transform .32s cubic-bezier(.22,.92,.28,1),background .22s}
 #glass[data-page=projects]{--pane:#a9e3ff;--wash:#82cfff22}
 #glass[data-page=wishes]{--pane:#ffd2c0;--wash:#ffba9721}
 #glass[data-page=calls]{--pane:#d8caff;--wash:#cfb3ff24}
@@ -1787,8 +1790,7 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 #stage button,#stage [role=button]{-webkit-tap-highlight-color:transparent}
 #stage:not([data-key-nav]) :is(button,[role=button],#stripe):focus{outline:none!important}
 /* Compact inbox. The filters belong to the scroll surface. */
-#glass #inbox{height:737px;padding:44px 0 0}
-#glass:not(.thread)[data-page=chat] .glass-content{height:737px}
+#glass #inbox{padding:44px 0 0}
 #inbox .titlebar{padding:4px 13px 7px 9px;gap:5px}
 #inbox .titlebar:has(#exitChat[hidden]){padding-inline-start:15px}
 #boxTitle:focus{outline:0}
@@ -1811,7 +1813,6 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 #glass #compose{position:absolute;z-index:1;left:15px;bottom:12px;height:53px;width:53px;border-radius:19px;box-shadow:inset 0 1px 2px #fff9,0 4px 22px #080c23a6}
 #glass:not(.thread):has(#chatInfo:not([hidden])) #compose{visibility:hidden}
 #glass #compose svg{width:25px;height:25px}
-#stage.in-chat:has(#glass[data-page=chat]:not(.thread)) #stripe{height:4.8%;transform:translateY(-29%)}
 #glass #chatKinds{height:40px;padding:0 15px 0 13px;gap:6px;border-radius:22px;color:#fcffff;font-size:15px;font-weight:560;white-space:nowrap;background:linear-gradient(118deg,#9ffbf42e,#d2baff21);box-shadow:inset 0 1px #ffffff36,inset 0 0 0 1px #eef8ff21;transition:background-color .18s}
 #glass #chatKinds:is(:hover,[aria-expanded=true]){background-color:#e2faff15}
 #chatKinds::after{content:'';width:6px;height:6px;border:solid #dcf4ff;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);margin-inline-start:4px}
@@ -2789,23 +2790,32 @@ audio.waMedia[hidden]{display:none!important}
  #recentShot:not([hidden]){animation:shotIn .19s ease-out}
  @keyframes shotIn{from{opacity:0;transform:translateY(5px)}}
 }
-#glass .waDoc{width:255px;max-width:100%;white-space:normal}
+#glass .post:has(>.bubble>.waDoc){min-width:min(281px,83%)}
+#glass .bubble:has(>.waDoc:first-child){padding-top:0}
+/* Only the file header spans the bubble. Keep sender, quote and body insets. */
+#glass .waDoc{margin-inline:-13px;white-space:normal}
+#glass .waDoc :is(.waDocInfo,.waDocText){margin-inline:13px}
 #glass .waDoc:has(~.caption){margin-bottom:8px}
-#glass .waDocPanel{display:flex;align-items:center;background:#0a13273d;border-radius:15px;overflow:hidden}
+#glass .waDocPanel{display:flex;align-items:stretch;background:#0a132747;overflow:hidden}
+#glass .waDoc:first-child>:is(.waDocPanel,.waDocImage):first-child{border-radius:21px 21px 0 0}
 #glass .mine .waDocPanel{background:#29386814}
-#glass .waDocHead{min-width:0;flex:1;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:10px;padding-inline-end:0;text-align:start;color:inherit;background:none}
-#glass .waDocType{display:grid;place-items:end center;padding-bottom:6px;height:36px;width:29px;flex:none;font:800 9px/1 system-ui;border-radius:4px;background:#bce7f2;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);color:#202f49}
-#glass .mine .waDocType{background:linear-gradient(45deg,#90a7ca 49%,transparent 50%) top right/10px 10px no-repeat,#354b73;color:#eefcff}
+#glass .waDocHead{min-width:0;flex:1;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:11px 13px;padding-inline-end:0;text-align:start;color:inherit;background:none}
+#glass .waDocType{display:grid;place-items:end center;height:36px;width:29px;flex:none;font:800 9px/1 system-ui;color:#202f49}
+#glass .waDocType svg{grid-area:1/1;width:29px;height:36px;color:#bce7f2}
+#glass .waDocType span{grid-area:1/1;padding-bottom:6px}
+#glass .mine .waDocType{color:#eefcff}
+#glass .mine .waDocType svg{color:#354b73}
 #glass .waDocLabel{min-width:0;flex:1;display:grid;gap:4px}
 #glass .waDocLabel bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit;font-size:15px;font-weight:560;line-height:1.35;letter-spacing:0;text-align:match-parent}
 #glass .waDocLabel .waDocMeta{font-size:12.5px;font-weight:450;opacity:.78;font-variant-numeric:tabular-nums}
-#glass .waDocPanel :is(.waDocSave,.waDocCancel){width:42px;height:50px;flex:none;display:grid;place-items:center;color:inherit;opacity:.85;border-radius:12px;background:none}
+#glass .waDocPanel :is(.waDocSave,.waDocCancel){width:46px;min-height:50px;flex:none;display:grid;place-items:center;color:inherit;opacity:.85;background:none}
 #glass .waDocPanel :is(.waDocSave,.waDocCancel) svg{width:19px;height:19px}
 #glass .waDocPanel button:active{background:#8ed9e327}
 #glass .waDocPanel button:focus-visible{outline:2px solid currentColor;outline-offset:-3px;border-radius:10px}
+#glass .waDocInfo:empty{display:none}
 #glass .waDocInfo:not(:empty){display:block;font-size:13px;margin-top:6px}
 #glass .waDocText{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;max-height:224px;line-height:1.45;padding:10px;border-radius:15px;background:#0001;font-size:14px;text-align:start;user-select:text}
-#glass .waDoc .waDocImage{width:100%;height:auto;min-height:68px;max-height:396px;margin:0 auto 5px;background:#10172b80}
+#glass .waDoc .waDocImage{width:100%;height:auto;min-height:68px;max-height:396px;margin:0 auto;border-radius:0;background:#10172b80}
 #glass .waDocImage .waThumb{object-fit:contain}
 #glass .waDoc .waDocImage.waNoPreview{height:52px!important;min-height:0;width:100%!important;font-size:13px}
 #glass .waDoc .waDocImage:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
@@ -2966,6 +2976,13 @@ audio.waMedia[hidden]{display:none!important}
 #history :is(.mine:has(+.mine),.received:has(+.received)).picked:before{bottom:-3px}
 #glass #history .post.picked .bubble{outline:none}
 #history .post.picked:has(.bubble:focus-visible):before{color:#72dedb54}
+/* A document can have an opaque preview, file buttons and a caption.
+   Tint them together with the full band, including while still pressed. */
+#history .post.picked:has(.waDoc):before{z-index:1}
+#glass #history .post.picked .waDocPanel{background-color:#083d5494}
+#glass #history .mine.picked .waDocPanel{background-color:#18798745}
+#glass #history .picked .waDocPanel button:active{background:transparent;opacity:1}
+#history .post[data-wa-id] .waDoc button:disabled{pointer-events:none}
 #history .bubble{touch-action:pan-y}
 #history .quoteCue{position:absolute;top:50%;margin-top:-16px;display:grid;place-items:center;background:#13263fbf;color:#d8edff;width:32px;height:32px;border-radius:50%;pointer-events:none}
 #history .quoteCue.ready{background:var(--ice);color:#162b42}
@@ -3007,9 +3024,9 @@ audio.waMedia[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#glass #chatRows .contact.chatRevealed{transition:none}}
 #glass #inbox:has(#quickChatAction:not([hidden])) #compose{visibility:hidden}
 #glass .waReceipt{display:inline-flex;flex:none;align-items:center;color:#d8def1;line-height:1}
-#glass .waReceipt svg{display:block;width:17px;height:15px;color:inherit}
+#glass .waReceipt svg{display:block;width:18px;height:18px;color:inherit}
 #glass .stamp .waReceipt{color:#455d78}
-#glass .stamp .waReceipt svg{height:13px}
+#glass .stamp .waReceipt svg{width:16px;height:16px}
 #glass .waReceipt:is([data-status="4"],[data-status="5"]){color:#6fcaff}
 #glass .stamp .waReceipt:is([data-status="4"],[data-status="5"]){color:#0066c0}
 #glass .waPlayer:has(.waPlayedMic) .waListenTime{grid-column:2}
@@ -3770,19 +3787,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
    </svg>
    <span>צ׳אט</span>
   </button>
-  <button type="button" data-dock="projects" aria-controls="dockPage">
-   <svg viewBox="0 0 28 28" aria-hidden="true">
-    <path d="M3 9.7V7.5a3 3 0 0 1 3-3h4.2c1 0 1.6.3 2.3 1L14.8 8H22a3 3 0 0 1 3 3v8.7a3.4 3.4 0 0 1-3.4 3.4H6.4A3.4 3.4 0 0 1 3 19.7Z"/>
-    <path d="M3 11.6h22M7.3 18.7H13" />
-   </svg>
-   <span>פרויקטים</span>
-  </button>
   <button type="button" data-dock="wishes" aria-controls="dockPage">
    <svg viewBox="0 0 28 28" aria-hidden="true">
     <path d="M12.1 4.5c.3 0 .5.3.6.6 1.2 6.8 3.2 8.6 9.4 9.7.9.2.9 1.1 0 1.2-6.4 1.2-8.2 3-9.4 9.4-.1.8-1 .8-1.2 0-1.1-6.5-3.1-8.2-9.3-9.4-.9-.1-.9-1 0-1.2 6.4-1.1 8.2-3.2 9.3-9.7.1-.4.3-.6.6-.6Z"/>
     <path d="M21.7 1.8c.5 3 1.4 4 4.3 4.5-2.9.6-3.8 1.4-4.3 4.3-.6-2.9-1.4-3.7-4.3-4.3 2.9-.5 3.7-1.5 4.3-4.5Z"/>
    </svg>
    <span>משאלות</span>
+  </button>
+  <button type="button" data-dock="projects" aria-controls="dockPage">
+   <svg viewBox="0 0 28 28" aria-hidden="true">
+    <path d="M3 9.7V7.5a3 3 0 0 1 3-3h4.2c1 0 1.6.3 2.3 1L14.8 8H22a3 3 0 0 1 3 3v8.7a3.4 3.4 0 0 1-3.4 3.4H6.4A3.4 3.4 0 0 1 3 19.7Z"/>
+    <path d="M3 11.6h22M7.3 18.7H13" />
+   </svg>
+   <span>פרויקטים</span>
   </button>
   <button type="button" data-dock="calls" aria-controls="dockPage">
    <svg viewBox="0 0 28 28" aria-hidden="true">
@@ -5041,7 +5058,15 @@ const lineArt={
  write:'M13 4H6.5C4 4 3 5.3 3 7.5v10C3 20 4 21 6.5 21h10c2.2 0 3.5-1 3.5-3.5V11M19 2.8a1.8 1.8 0 0 1 2.4 2.5L12 14.8l-3.8 1L9.3 12z',
  more:'M5 12h.01M12 12h.01M19 12h.01',
  star:'M11 3.3q1-1.8 2 0l2.4 5 5.2.7q2.1.3.5 2l-3.8 3.7.9 5.2q.35 2-1.5 1l-4.7-2.5-4.7 2.5q-1.85 1-1.5-1l.9-5.2L3 11q-1.6-1.7.5-2l5.1-.7Z',
- seen:'m1.5 12 4.8 5.2 10.3-11M10.5 15.2l2.1 2L23 6.3',local:'m4 12 5 5 11-11',
+ seen:'m1.5 12.6 4.7 4.8L16.4 6.6m-6.2 8.6 2.2 2.2L22.6 6.6',local:'m4.5 12.6 4.7 4.8L19.4 6.6',
+ previewFile:'M6 2h7l6 6v12q0 2-2 2H6q-2 0-2-2V4q0-2 2-2Zm6 1.8V9h5.2ZM7 12v1.6h9V12Zm0 4v1.6h7V16Z',
+ previewPhoto:'M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Zm8 2a4.7 4.7 0 1 0 0 9.4A4.7 4.7 0 1 0 12 8Zm0 2a2.7 2.7 0 1 1 0 5.4A2.7 2.7 0 1 1 12 10Z',
+ previewVideo:'M3 5h11q2 0 2 2v3l6-4v12l-6-4v3q0 2-2 2H3q-2 0-2-2V7q0-2 2-2Z',
+ previewVoice:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0Zm-4 6h2v1a5 5 0 0 0 10 0v-1h2v1a7 7 0 0 1-6 7v3h-2v-3a7 7 0 0 1-6-7Z',
+ previewMusic:'M11 3h9v4h-7v10a4.5 4.5 0 1 1-2-3.8Z',
+ previewSticker:'M7 3h10q4 0 4 4v6h-4q-4 0-4 4v4H7q-4 0-4-4V7q0-4 4-4Zm8 17v-3q0-2 2-2h3Z',
+ previewLocation:'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Zm0-16a3 3 0 1 0 0 6 3 3 0 1 0 0-6Z',
+ previewContact:'M12 3a4 4 0 1 1 0 8 4 4 0 1 1 0-8ZM4 20v-2c0-6 16-6 16 0v2Z',
  archive:'M3.2 8h17.6v10q0 2-2 2H5.2q-2 0-2-2zM2 4h20v4H2Zm8 8h4',
  photo:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3Zm-3 13 5-5 6 6 2-2 5 5M16 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3Z',
  send:'M4 11.2 20 3q1.9-1 1.3.9l-2.9 16.3q-.3 1.4-1.5.5L3.8 13q-1.2-.85.2-1.8ZM4 12h9',
@@ -5052,7 +5077,7 @@ const lineArt={
  plus:'M12 4v16M4 12h16',draftBack:'M4 10h10a6 6 0 0 1 6 6v2M10 4l-6 6 6 6',restore:'M5 6.5A9 9 0 1 1 3.5 15M5 2v5H1'
 };
 function graphic(name){
- const weight=name==='more'?3.45:name==='seen'?2.25:1.8;
+ const weight=name==='more'?3.45:name==='seen'||name==='local'?2:1.8;
  return '<svg class="'+(name==='bubble'?'msg-icon':name)+'" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="'+weight+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+lineArt[name]+'"/></svg>'
 }
 for(const target of document.querySelectorAll('[data-i]'))if(lineArt[target.dataset.i])target.innerHTML=graphic(target.dataset.i);
@@ -5151,6 +5176,21 @@ function btn(text,cls,click){
 }
 function iconEl(name,cls=''){
  const n=node('span',cls);n.innerHTML=graphic(name);return n
+}
+// Inbox rows need only the type and label, never the underlying attachment.
+const previewIcons=new Map([['file','previewFile'],['photo','previewPhoto'],['video','previewVideo'],
+ ['audio','previewVoice'],['sticker','previewSticker'],['location','previewLocation'],['contact','previewContact']]);
+function previewLabel(summary,last){
+ const icon=(last.wa||last.feed==='genie')&&previewIcons.get(last.kind);
+ if(icon){
+  summary.append(iconEl(last.kind==='audio'&&last.text==='🎵 Audio'?'previewMusic':icon,'previewKind'));
+  const text=last.text||'';
+  if(last.wa&&((last.kind==='photo'&&text==='📷 Photo')||(last.kind==='video'&&text==='🎥 Video')||
+   (last.kind==='audio'&&(text==='🎙 Voice message'||text==='🎵 Audio'))||
+   (last.kind==='location'&&(text==='📍 Location'||text==='📍 Live location'))))return text.slice(text.indexOf(' ')+1)
+ }else if(last.note)summary.append(iconEl('mic'));
+ else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
+ return last.text
 }
 // Each miniature illustration carries its own gradients, even when reused in the call log.
 function agentImage(ink,light,edge,art){
@@ -5297,7 +5337,7 @@ function makeList(){
   const last=match||t.posts.at(-1),old=current.get(t.id);
   const reuseTime=t.wa&&old?.person===(t.root||t)&&old.timeAt===last?.at&&old.timeDay===today&&old.timeZoneRev===zoneRevision;
   const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,displayTime(last.at)));
-  const key=t.wa&&JSON.stringify([stage.dir,mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
+  const key=t.wa&&JSON.stringify([stage.dir,mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.kind,last?.at,last?.mine,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
   const reuseRow=t.wa&&old?.person===(t.root||t)&&key===old.signature;
   if(reuseRow){
    old.timeDay=today;old.timeZoneRev=zoneRevision;place(old);continue
@@ -5316,10 +5356,8 @@ function makeList(){
    else if(last){
     if(last.feed||last.wa&&t.feedLabels)summary.append(feeds.icon(last.feed||'whatsapp'));
     if(last.mine&&!last.feed&&!t.peer&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
-    if(last.note)summary.append(iconEl('mic'));
-    else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
     const friend=last.wa&&window.genieFriends?.eligible(t)&&window.genieFriends.preview(last.text);
-    const item=node('small','',friend||last.text||(last.wa?'WhatsApp':last.note?'הודעה קולית':'תמונה'));item.dir='auto';summary.append(item)
+    const item=node('small','',friend||previewLabel(summary,last)||(last.wa?'WhatsApp':last.note?'הודעה קולית':'תמונה'));item.dir='auto';summary.append(item)
    }else summary.append(node('small','','שיחה חדשה'));
    if(t.unread)summary.append(node('span','count',t.unread));
    else if(t.fav)summary.append(iconEl('star','marker'))
@@ -5694,7 +5732,7 @@ function leaveRoom(){
   // Retain a lightweight inbox preview, never a gallery, reply tree or
   // search window. The next open reads the authorized local database.
   const last=active.historical?active.inboxPreview:active.posts.at(-1);
-  active.inboxPreview=last&&{text:last.text,at:last.at,mine:last.mine,receipt:last.receipt,wa:true};
+  active.inboxPreview=last&&{text:last.text,kind:last.kind,at:last.at,mine:last.mine,receipt:last.receipt,wa:true};
   active.posts=active.inboxPreview?[active.inboxPreview]:[];
   active.historical=false;
   retireHistory=setTimeout(()=>{if(!active){stream.replaceChildren();who.replaceChildren()}},360)
@@ -8903,6 +8941,21 @@ const quickReactions=(()=>{
   stopPress();hideMenu();hideEmojis();document.activeElement?.blur();
   pick(s)
  }
+ function nativeHold(target){
+  const s=find(target);if(s&&bar.hidden)show(s)
+ }
+ // A blank tap beside a bubble belongs to that row only during selection.
+ // Use viewport coordinates so scaling, RTL and a scrolled thread agree.
+ function besideBubble(y){
+  const rows=stream.children;
+  let lo=0,hi=rows.length;
+  while(lo<hi){
+   const i=(lo+hi)>>1,row=rows[i],rect=row.getBoundingClientRect();
+   if(y<rect.top)hi=i;
+   else if(y>=rect.bottom)lo=i+1;
+   else return row.querySelector('.bubble')
+  }
+ }
  glass.addEventListener('contextmenu',e=>{
   const s=find(e.target);
   if(!s&&shade.hidden)return;
@@ -8923,7 +8976,9 @@ const quickReactions=(()=>{
  for(const type of ['pointerup','pointercancel','scroll','lostpointercapture'])document.addEventListener(type,stopPress,true);
  glass.addEventListener('click',e=>{
   if(!bar.hidden&&(stream.contains(e.target)||chatRows.contains(e.target))){
-   const s=find(e.target);e.preventDefault();e.stopImmediatePropagation();if(s&&(!suppress||!e.detail))pick(s);suppress=null;return
+   const target=e.target===stream&&e.detail?besideBubble(e.clientY):e.target;
+   const s=target&&find(target);
+   e.preventDefault();e.stopImmediatePropagation();if(s&&(!suppress||!e.detail))pick(s);suppress=null;return
   }
   if((suppress&&e.detail)||(!shade.hidden&&!shade.contains(e.target))){
    e.preventDefault();e.stopImmediatePropagation();suppress=null
@@ -8945,7 +9000,7 @@ const quickReactions=(()=>{
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPress();finishDrag(false)}});
- return {invalidate,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
+ return {invalidate,nativeHold,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 
 
@@ -8967,7 +9022,7 @@ function syncDockKeyboard(){
 }
 glass.addEventListener('focusin',syncDockKeyboard);
 glass.addEventListener('focusout',syncDockKeyboard);
-const pageTitles={chat:'צ׳אט',projects:'פרויקטים',wishes:'משאלות',calls:'שיחות'};
+const pageTitles={chat:'צ׳אט',wishes:'משאלות',projects:'פרויקטים',calls:'שיחות'};
 const opalColors=['#92f3e7','#cdb8ff','#ffccac','#91cfff'];
 Object.assign(lineArt,{
  incoming:'M19 5 5 19m0-10v10h10',
@@ -9051,11 +9106,11 @@ function renderProjects(){
  }
  pageTitle('פרויקטים');
  entryInput('שם הפרויקט החדש','projects',title=>{desk.projects.unshift({title,items:[]});detail=0});
- const list=pageList();
+ const list=pageList(),folder=by('appDock').querySelector('[data-dock=projects] svg');
  desk.projects.forEach((p,i)=>{
    const item=btn(null,'projectBox',()=>{detail=i;renderDock()});item.style.setProperty('--accent',opalColors[i%4]);
    const label=node('div','projectLabel'),file=node('span','projectSymbol');
-   const svg=dockKeys[1].querySelector('svg').cloneNode(true);svg.classList.add('dockSymbol');file.append(svg);
+   const svg=folder.cloneNode(true);svg.classList.add('dockSymbol');file.append(svg);
    const left=iconEl('next','projectArrow');left.style.transform='scaleX(-1)';
    const title=node('strong','',p.title);title.dir='auto';
    label.append(file,title,left);item.append(label,progressFor(p));list.append(item)
@@ -9524,6 +9579,14 @@ function showRecordings(){}
 
 // Measure in the phone's own coordinate space. The visual viewport may pan as well as shrink.
 const composer=by('composeArea'),chatInfo=by('chatInfo');
+// At rest the line is centered in the 42-unit gap above the 46-unit
+// message row. The tabs replace that row and share its navigation clearance.
+const threadGap=21,threadBottom=foot=>Math.max(31,foot+7);
+const emptyThreadLine=(height,foot)=>height-threadBottom(foot)-46-threadGap;
+const webDock=emptyThreadLine(H,0);
+stage.style.setProperty('--dock-y',100*webDock/H+'%');
+stage.style.setProperty('--dock-space',(H-webDock)+'px');
+stage.style.setProperty('--inbox-height',(webDock-threadGap)+'px');
 function syncThread(){
  if(!stage.deviceLayout)syncDockKeyboard();
  if(stage.imeSliding||!active||!glass.classList.contains('thread')||tab!=='chat')return;
@@ -9534,14 +9597,14 @@ function syncThread(){
  const bottom=v?v.offsetTop+v.height:innerHeight;
  const keyboard=innerWidth<=820&&v&&(draft===document.activeElement||by('emojiSearch')===document.activeElement||glass.classList.contains('typing'))&&rect.bottom-bottom>50;
  const inset=device?device.foot:keyboard?Math.min(H-285,Math.max(0,(rect.bottom-bottom)/scale)):0;
- const base=device?Math.max(7,31-device.foot):inset?7:31;
+ const base=device?threadBottom(inset)-inset:inset?7:31;
  const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
  glass.classList.toggle('typing',device?device.typing:!!inset);
  glass.style.setProperty('--keyboard',inset+'px');
  glass.style.setProperty('--safeBase',base+'px');
  const height=composer.hasAttribute('data-morph')?parseFloat(getComputedStyle(composer).height):composer.offsetHeight;
- const center=(device?.height??H)-inset-base-height+21;
- stage.style.setProperty('--threadShift',(center-(device?.dock??Y))*(device?scale:parseFloat(getComputedStyle(stage).width)/W)+'px');
+ const center=(device?.height??H)-inset-base-height+threadGap;
+ stage.style.setProperty('--threadShift',(center-(device?.dock??webDock))*(device?scale:parseFloat(getComputedStyle(stage).width)/W)+'px');
  if(pinned)stream.scrollTop=stream.scrollHeight
 }
 // Preserve the bottom edge when an accessory, recording tray or widget changes the available height.
@@ -18591,7 +18654,7 @@ window.genieFriends=(()=>{
      }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
      Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:c.unread});
-     t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
+     t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,kind:c.kind,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
     }
@@ -22836,7 +22899,10 @@ window.waDocument=(()=>{
   const title=btn('','waDocHead',e=>run(e,p.canRead?'peek':'open'));
   title.setAttribute('aria-label',(p.canRead?tr('Read ','קריאה '):tr('Open ','פתיחה '))+filename);
   title.title=filename;
-  const badge=node('span','waDocType',ext.length<=4?ext:'FILE');
+  // The same folded page is rasterized by Android and painted on the web.
+  const badge=node('span','waDocType');
+  badge.innerHTML='<svg viewBox="0 0 29 36" fill="currentColor"><path d="M4 0h15l10 10v22q0 4-4 4H4q-4 0-4-4V4q0-4 4-4Z"/><path fill="#829fbc" d="M19 0v7q0 3 3 3h7Z"/></svg>';
+  badge.append(node('span','',ext.length<=4?ext:'FILE'));
   badge.setAttribute('aria-hidden','true');
   title.append(badge,label);
   const status=node('small','waDocInfo');status.setAttribute('role','status');

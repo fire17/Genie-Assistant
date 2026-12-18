@@ -546,6 +546,21 @@ window.chatSelection=(()=>{
   stopPress();hideMenu();hideEmojis();document.activeElement?.blur();
   pick(s)
  }
+ function nativeHold(target){
+  const s=find(target);if(s&&bar.hidden)show(s)
+ }
+ // A blank tap beside a bubble belongs to that row only during selection.
+ // Use viewport coordinates so scaling, RTL and a scrolled thread agree.
+ function besideBubble(y){
+  const rows=stream.children;
+  let lo=0,hi=rows.length;
+  while(lo<hi){
+   const i=(lo+hi)>>1,row=rows[i],rect=row.getBoundingClientRect();
+   if(y<rect.top)hi=i;
+   else if(y>=rect.bottom)lo=i+1;
+   else return row.querySelector('.bubble')
+  }
+ }
  glass.addEventListener('contextmenu',e=>{
   const s=find(e.target);
   if(!s&&shade.hidden)return;
@@ -566,7 +581,9 @@ window.chatSelection=(()=>{
  for(const type of ['pointerup','pointercancel','scroll','lostpointercapture'])document.addEventListener(type,stopPress,true);
  glass.addEventListener('click',e=>{
   if(!bar.hidden&&(stream.contains(e.target)||chatRows.contains(e.target))){
-   const s=find(e.target);e.preventDefault();e.stopImmediatePropagation();if(s&&(!suppress||!e.detail))pick(s);suppress=null;return
+   const target=e.target===stream&&e.detail?besideBubble(e.clientY):e.target;
+   const s=target&&find(target);
+   e.preventDefault();e.stopImmediatePropagation();if(s&&(!suppress||!e.detail))pick(s);suppress=null;return
   }
   if((suppress&&e.detail)||(!shade.hidden&&!shade.contains(e.target))){
    e.preventDefault();e.stopImmediatePropagation();suppress=null
@@ -588,6 +605,6 @@ window.chatSelection=(()=>{
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPress();finishDrag(false)}});
- return {invalidate,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
+ return {invalidate,nativeHold,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 

@@ -16,7 +16,7 @@ function syncDockKeyboard(){
 }
 glass.addEventListener('focusin',syncDockKeyboard);
 glass.addEventListener('focusout',syncDockKeyboard);
-const pageTitles={chat:'צ׳אט',projects:'פרויקטים',wishes:'משאלות',calls:'שיחות'};
+const pageTitles={chat:'צ׳אט',wishes:'משאלות',projects:'פרויקטים',calls:'שיחות'};
 const opalColors=['#92f3e7','#cdb8ff','#ffccac','#91cfff'];
 Object.assign(lineArt,{
  incoming:'M19 5 5 19m0-10v10h10',
@@ -100,11 +100,11 @@ function renderProjects(){
  }
  pageTitle('פרויקטים');
  entryInput('שם הפרויקט החדש','projects',title=>{desk.projects.unshift({title,items:[]});detail=0});
- const list=pageList();
+ const list=pageList(),folder=by('appDock').querySelector('[data-dock=projects] svg');
  desk.projects.forEach((p,i)=>{
    const item=btn(null,'projectBox',()=>{detail=i;renderDock()});item.style.setProperty('--accent',opalColors[i%4]);
    const label=node('div','projectLabel'),file=node('span','projectSymbol');
-   const svg=dockKeys[1].querySelector('svg').cloneNode(true);svg.classList.add('dockSymbol');file.append(svg);
+   const svg=folder.cloneNode(true);svg.classList.add('dockSymbol');file.append(svg);
    const left=iconEl('next','projectArrow');left.style.transform='scaleX(-1)';
    const title=node('strong','',p.title);title.dir='auto';
    label.append(file,title,left);item.append(label,progressFor(p));list.append(item)

@@ -1,5 +1,13 @@
 // Measure in the phone's own coordinate space. The visual viewport may pan as well as shrink.
 const composer=by('composeArea'),chatInfo=by('chatInfo');
+// At rest the line is centered in the 42-unit gap above the 46-unit
+// message row. The tabs replace that row and share its navigation clearance.
+const threadGap=21,threadBottom=foot=>Math.max(31,foot+7);
+const emptyThreadLine=(height,foot)=>height-threadBottom(foot)-46-threadGap;
+const webDock=emptyThreadLine(H,0);
+stage.style.setProperty('--dock-y',100*webDock/H+'%');
+stage.style.setProperty('--dock-space',(H-webDock)+'px');
+stage.style.setProperty('--inbox-height',(webDock-threadGap)+'px');
 function syncThread(){
  if(!stage.deviceLayout)syncDockKeyboard();
  if(stage.imeSliding||!active||!glass.classList.contains('thread')||tab!=='chat')return;
@@ -10,14 +18,14 @@ function syncThread(){
  const bottom=v?v.offsetTop+v.height:innerHeight;
  const keyboard=innerWidth<=820&&v&&(draft===document.activeElement||by('emojiSearch')===document.activeElement||glass.classList.contains('typing'))&&rect.bottom-bottom>50;
  const inset=device?device.foot:keyboard?Math.min(H-285,Math.max(0,(rect.bottom-bottom)/scale)):0;
- const base=device?Math.max(7,31-device.foot):inset?7:31;
+ const base=device?threadBottom(inset)-inset:inset?7:31;
  const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
  glass.classList.toggle('typing',device?device.typing:!!inset);
  glass.style.setProperty('--keyboard',inset+'px');
  glass.style.setProperty('--safeBase',base+'px');
  const height=composer.hasAttribute('data-morph')?parseFloat(getComputedStyle(composer).height):composer.offsetHeight;
- const center=(device?.height??H)-inset-base-height+21;
- stage.style.setProperty('--threadShift',(center-(device?.dock??Y))*(device?scale:parseFloat(getComputedStyle(stage).width)/W)+'px');
+ const center=(device?.height??H)-inset-base-height+threadGap;
+ stage.style.setProperty('--threadShift',(center-(device?.dock??webDock))*(device?scale:parseFloat(getComputedStyle(stage).width)/W)+'px');
  if(pinned)stream.scrollTop=stream.scrollHeight
 }
 // Preserve the bottom edge when an accessory, recording tray or widget changes the available height.

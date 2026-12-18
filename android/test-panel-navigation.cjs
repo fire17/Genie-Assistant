@@ -57,18 +57,47 @@ async function check(browser,html,dir){
    const back=document.getElementById('exitChat'),reference=arrow(back.querySelector('svg'));
    if(!back.getClientRects().length)throw Error('Missing Back in New Chat');
    back.click();
-   const pages=['projects','wishes'].map(tab=>{
-    document.querySelector('[data-dock="'+tab+'"]').click();
-    const button=document.querySelector('#dockPage .titlebar button.next');
-    const icon=arrow(button.querySelector('svg'));button.click();
-    return [icon,document.getElementById('glass').dataset.page]
-   });
-   return {initial,reference,pages,returned:root()}
+   return {initial,reference,returned:root()}
   });
   assert.deepEqual(nav.initial,[dir==='ltr'?'Genie':'ג׳יני',0]);
   assert.deepEqual(nav.returned,nav.initial);
   assert.equal(nav.reference[1],'27px');
-  for(const [icon,page] of nav.pages){assert.deepEqual(icon,nav.reference);assert.equal(page,'chat')}
+  const tabs=['chat','wishes','projects','calls'];
+  await wait('dock');
+  const order=await p.evaluate(()=>{
+   const buttons=[...document.querySelectorAll('#appDock [data-dock]')];
+   const dock=layer('dock');
+   return {
+    keys:buttons.map(b=>b.dataset.dock),labels:buttons.map(b=>b.innerText),
+    native:dock.taps.map(t=>t.label),x:dock.taps.map(t=>t.b[0]),
+    aligned:buttons.every((b,i)=>Math.abs(b.getBoundingClientRect().x-dock.b[0]-dock.taps[i].b[0])<1)
+   }
+  });
+  assert.deepEqual(order.keys,tabs);assert.deepEqual(order.native,order.labels);assert(order.aligned);
+  assert.deepEqual(order.x,[...order.x].sort((a,b)=>dir==='rtl'?b-a:a-b));
+  await p.focus('[data-dock=chat]');
+  for(const key of tabs.slice(1)){
+   await p.keyboard.press('Tab');
+   assert.equal(await p.evaluate(()=>document.activeElement.dataset.dock),key)
+  }
+  for(const [index,key] of tabs.entries()){
+   await wait('dock');
+   await p.evaluate(i=>panelClient.action(layer('dock').taps[i].id,'tap',0),index);
+   assert.equal(await p.getAttribute('#glass','data-page'),key);
+   assert.equal(await p.getAttribute('#appDock [aria-current=page]','data-dock'),key);
+   await p.waitForFunction(()=>{
+    const center=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return r.x+r.width/2};
+    return Math.abs(center('.dockLens')-center('#appDock [aria-current=page]'))<1
+   });
+   if(key==='chat')continue;
+   if(key==='projects')assert(await p.evaluate(()=>document.querySelector('.projectSymbol svg').innerHTML===
+    document.querySelector('[data-dock=projects] svg').innerHTML));
+   const back=p.locator('#dockPage .titlebar button.next');
+   if(key!=='calls')assert.deepEqual(await back.locator('svg').evaluate(svg=>
+    [svg.querySelector('path').getAttribute('d'),getComputedStyle(svg).width,getComputedStyle(svg).scale]),nav.reference);
+   await back.click();
+   assert.equal(await p.getAttribute('#glass','data-page'),'chat')
+  }
   await wait('contacts');
   await p.evaluate(()=>{
    document.getElementById('glass').dataset.wa='online';

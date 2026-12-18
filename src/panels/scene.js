@@ -448,11 +448,9 @@ function geniePanels(host){
   }
   else if(type==='chatSwipe'&&canHold(el))window.chatSelection?.revealChat(el,value);
   else if(type==='quote'&&canHold(el))window.chatSelection?.swipe(el);
-  else if(type==='hold'&&canHold(el)&&!el.closest('button:disabled')){
-   const b=el.getBoundingClientRect();
-   el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,
-    clientX:b.left+b.width/2,clientY:b.top+b.height/2}))
-  }
+  // Android consumes the release. It does not send a fresh DOM pointerdown
+  // that would reset the browser's context-menu deduplication on the next hold.
+  else if(type==='hold'&&canHold(el)&&!el.closest('button:disabled'))window.chatSelection?.nativeHold(el);
   else if(type==='tap'&&el.matches('button,a[href],[role=button],.bubble,[role=switch],'+alarmTime+','+portraitTap)&&!el.closest('button:disabled'))el.click();
   else if(type==='blur')el.dispatchEvent(new Event('change',{bubbles:true}));
   schedule()

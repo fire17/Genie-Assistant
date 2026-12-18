@@ -6,11 +6,12 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright-core');
 
 async function check(browser,html,native,dir){
+ const mixed=!native&&dir==='ltr';
  const page=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(5500);
  await page.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
- await page.addInitScript(native=>{
+ await page.addInitScript(({native,mixed})=>{
   window.scene={layers:[]};window.operations=[];window.probes=[];
   window.GenieHost={
    pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,selected:()=>false,paired:()=>false,
@@ -31,16 +32,26 @@ async function check(browser,html,native,dir){
    }
   });
   const now=Date.now();
+  if(mixed)window.GenieSms={request(id,raw){
+   const result=({state:{enabled:true,contacts:true},
+    list:{chats:[{jid:'fixture@sms',phone:'+15550100001',name:'Example 0',at:now-400,text:'Other source',canSend:true}]},
+    thread:{messages:[{id:'file',at:now-400,text:'Other source'}]}})[JSON.parse(raw).op]||{};
+   queueMicrotask(()=>smsReply(id,JSON.stringify(result)))
+  }};
   window.GenieWhatsApp={request(id,raw){
    const req=JSON.parse(raw);operations.push(req.op);
    let result={};
    switch(req.op){
     case 'state':result={phase:'online',linked:true,rev:1};break;
-    case 'list':result.chats=Array.from({length:12},(_,i)=>({jid:'test'+i+'@s.whatsapp.net',name:'Example '+i,text:'Fixture',at:now-i*1000}));break;
+    case 'list':result.chats=Array.from({length:12},(_,i)=>({jid:(i?'test'+i:'15550100001')+'@s.whatsapp.net',name:'Example '+i,text:'Fixture',at:now-i*1000}));break;
     case 'thread':result.messages=[
      {id:'msg',text:'Example text 🧑🏽‍🚀 🧑🏽‍🚀',kind:'text',at:now},
+     {id:'file',kind:'file',at:now-200,mine:document.getElementById('stage').dir==='ltr',filename:'Sample.apk',text:'Sample.apk',caption:'One caption\nwith two lines',size:2048,canSave:true,thumbRev:'fixture'},
      {id:'clip',kind:'video',text:'Video',caption:'',at:now-1000,width:640,height:360,seconds:8}
     ];break;
+    case 'document':result.token='T'.repeat(26);break;
+    case 'pollDocument':result={status:'ready',filename:'Sample.apk',size:2048};break;
+    case 'documentOpen':result.opened=true;break;
     case 'preview':case 'avatar':break;
    }
    setTimeout(()=>waReply(id,JSON.stringify(result)),8)
@@ -53,7 +64,7 @@ async function check(browser,html,native,dir){
    return layer.taps.find(({b})=>Math.abs(b[0]+layer.b[0]-left)<1&&Math.abs(b[1]+layer.b[1]-layer.top-top)<1&&
     Math.abs(b[2]-width)<1&&Math.abs(b[3]-height)<1)
   }
- },native);
+ },{native,mixed});
  const chat='#chatRows .contact',bubble='[data-wa-id=msg] .bubble',media='[data-wa-id=clip] .waPreview';
  const menu=page.locator('#pickBar'),cancel=menu.locator('[data-act=cancel]');
  const cdp=await page.context().newCDPSession(page);
@@ -84,6 +95,63 @@ async function check(browser,html,native,dir){
   assert(await page.locator('#chatActions').isHidden());
   assert(await action.isVisible(),'A hold must not trigger a tap on release');
   await cancel.click();await menu.waitFor({state:'hidden'})
+ }
+ async function fileHolds(){
+  const row='[data-wa-id=file]',head=row+' .waDocHead',save=row+' .waDocSave',caption=row+' .caption';
+  const count=()=>menu.locator('strong').innerText();
+  const tint=()=>page.locator(row+' .waDocPanel').evaluate(el=>getComputedStyle(el).backgroundColor);
+  const normal=await tint();
+  if(mixed)await page.locator('.post[data-feed=sms]').waitFor();
+  for(const part of [head,save,caption]){
+   const point=await center(part);
+   if(part!==caption){
+    const {x,width}=await page.locator(row+' .bubble').boundingBox();
+    point.x=x+((part===head)===(dir==='ltr')?2:width-2);
+    assert(await page.evaluate(({x,y,part})=>!!document.elementFromPoint(x,y)?.closest(part),{...point,part}),
+     'The file and download buttons reach the outer edges of the message')
+   }
+   // Android has a hit box for each button and one for the whole bubble.
+   // Returning with Back does not send a pointerdown to the shared renderer.
+   if(native){
+    const id=await nativeAction('history',part===caption?row+' .bubble':part,'hold');
+    await page.evaluate(id=>panelClient.action(id,'tap',0),id)
+   }else await touch('touchStart',point);
+   try{
+    await menu.locator('[data-act=copy]').waitFor();
+    assert.equal(await count(),'1');
+    assert.notEqual(await tint(),normal,'The file strip must show the selected state before release');
+    assert(await page.locator(row+'.picked .bubble[aria-pressed=true]').evaluate(el=>{
+     const row=el.closest('.post'),band=getComputedStyle(row,'::before'),history=row.parentElement;
+     return band.content==='""'&&band.boxShadow!=='none'&&Number(band.zIndex)>0&&
+      parseFloat(band.height)>=row.offsetHeight&&history.scrollWidth===history.clientWidth&&
+      el.contains(row.querySelector('.waDocPanel'))&&el.contains(row.querySelector('.caption'))
+    }),'One full-width band covers the file and caption');
+   }finally{if(!native)await touch('touchEnd')}
+   assert.equal(await count(),'1');
+   if(part===caption){
+    await page.locator(bubble).tap();
+    assert.equal(await count(),'2');
+    if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,'selected-'+dir+'.png')});
+    if(mixed){
+     await page.locator('.post[data-feed=sms] .bubble').tap();
+     assert.equal(await count(),'2','An unrelated provider row cannot join a WhatsApp action')
+    }
+    for(const selector of [save,head,caption]){
+     await page.locator(selector).tap();
+     assert.equal(await count(),'1');
+     assert.equal(await tint(),normal);
+     const {x,y,width,height}=await page.locator(row).boundingBox();
+     await page.touchscreen.tap(x>40?24:x+width+24,y+height/2);
+     assert.equal(await count(),'2','The empty part of the row can toggle the same message')
+    }
+   }
+   assert(await page.evaluate(()=>chatSelection.back()));
+   await menu.waitFor({state:'hidden'})
+  }
+  assert.deepEqual(await page.evaluate(()=>operations.filter(op=>/document/i.test(op))),[]);
+  if(native)await nativeAction('history',head,'tap');else await page.locator(head).tap();
+  await page.waitForFunction(()=>operations.includes('documentOpen'));
+  assert.deepEqual(await page.evaluate(()=>operations.filter(op=>/document/i.test(op))),['document','pollDocument','documentOpen'])
  }
  try{
   await page.goto('https://appassets.androidplatform.net/index.html');
@@ -176,6 +244,7 @@ async function check(browser,html,native,dir){
    assert.deepEqual(await page.evaluate(()=>probes.filter(c=>c==='🧑🏽‍🚀'||c==='🫨')),['🧑🏽‍🚀','🫨'])
   }
   assert.deepEqual(await page.evaluate(()=>operations.filter(op=>!['avatar','preview','state','list','thread','readThrough'].includes(op))),[]);
+  await fileHolds();
   assert(await page.locator('#picture').isHidden());assert.deepEqual(errors,[]);
   console.log('Passed conversation, message and media holds without activation',native?'Android bridge':'touch',dir)
  }finally{await page.close()}
@@ -188,6 +257,6 @@ async function check(browser,html,native,dir){
   const html=fs.readFileSync(file,'utf8');
   browser=await chromium.launch({channel:'chrome',args:['--mute-audio']});
   for(const direction of ['rtl','ltr'])await check(browser,html,true,direction);
-  await check(browser,html,false,'rtl')
+  for(const direction of ['rtl','ltr'])await check(browser,html,false,direction)
  }finally{await browser?.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -6,6 +6,43 @@ const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 
+// The painted line and Android's touch center stay at the empty composer's
+// position while the tabs replace the message row. Check actual hit testing.
+async function stationaryDock(p){
+ const line=async()=>p.evaluate(()=>{
+  const rect=s=>document.querySelector(s).getBoundingClientRect();
+  const target=rect('#stripe'),canvas=rect('#voiceStrip'),center=target.y+target.height/2;
+  if(Math.abs(canvas.y+canvas.height*.50612-center)>.5)throw Error('Detached Magic Line');
+  if(document.querySelector('#glass').matches('.thread[data-page=chat]')){
+   if(rect('#appDock').height)throw Error('Dock visible while writing');
+   return center
+  }
+  const tabs=rect('.dockTabs'),lens=rect('.dockLens'),gesture=rect('#gesture');
+  const inset=parseFloat(getComputedStyle(document.querySelector('#stage')).getPropertyValue('--safe-end'))||0;
+  const limit=gesture.height?gesture.top:innerHeight-inset*tabs.width/390;
+  if(rect('.glass-content').bottom>target.top+.1||tabs.top<target.bottom||tabs.bottom>limit||
+    lens.top<tabs.top||lens.bottom>tabs.bottom)throw Error('Overlapping dock, line or navigation');
+  for(const button of document.querySelectorAll('[data-dock]')){
+   const r=button.getBoundingClientRect(),icon=button.querySelector('svg').getBoundingClientRect();
+   const label=button.querySelector('span').getBoundingClientRect();
+   if(icon.top<lens.top||icon.bottom>label.top||label.bottom>lens.bottom)throw Error('Clipped dock label or icon');
+   for(const y of [r.top+2,r.bottom-2])
+    if(!button.contains(document.elementFromPoint(r.x+r.width/2,y)))throw Error('Blocked tab tap')
+  }
+  return center
+ });
+ const inbox=await line();
+ for(const key of ['projects','wishes','calls','chat']){
+  await p.click('[data-dock='+key+']');
+  assert(Math.abs(await line()-inbox)<.5,key+' moved the Magic Line')
+ }
+ await p.locator('#contacts .contact').first().click();
+ assert(Math.abs(await line()-inbox)<.5,'Opening a chat moved the Magic Line');
+ await p.click('#leaveRoom');
+ assert(Math.abs(await line()-inbox)<.5,'Returning to the inbox moved the Magic Line');
+ return inbox
+}
+
 // A mobile browser pans and shortens only its visual viewport. Exercise
 // the published simulation without Android's host or any network access.
 async function webDock(browser){
@@ -26,6 +63,7 @@ async function webDock(browser){
   await p.goto('https://example.invalid/?phone&messages');
   const dock=p.locator('#appDock');
   await dock.waitFor();
+  await stationaryDock(p);
   for(const dir of ['rtl','ltr']){
    await p.evaluate(d=>document.getElementById('stage').dir=d,dir);
    await p.focus('#searchBox');
@@ -401,6 +439,12 @@ async function standaloneChat(browser,html){
   await page.waitForFunction(()=>window.readyFrames===1);
   assert(await page.locator('#deviceUI').isHidden());
   assert(!await page.evaluate(()=>window.pin));
+  for(const [width,height,inset] of [[528,1312,39],[320,640,48],[390,900,0],[390,900,24]]){
+   await page.setViewportSize({width,height});
+   await page.evaluate(([w,h,b])=>deviceInsets(w,h,32,b,0),[width,height,inset]);
+   const center=await stationaryDock(page);
+   if(width===528)assert(Math.abs(center-1173)<1,'Tall phone composer moved')
+  }
   // Older WebViews already shrink to the keyboard before reporting insets.
   await page.focus('#searchBox');
   await page.setViewportSize({width:390,height:580});
@@ -447,6 +491,8 @@ async function standaloneChat(browser,html){
   // conversation mounted while the project editor owns the keyboard.
   await page.locator('[data-dock=projects]').evaluate(button=>button.click());
   await page.focus('#dockPage .newEntry input');
+  await page.evaluate(()=>deviceInsets(390,900,32,24,160,0,0,-1,true));
+  assert(await page.locator('#appDock').isHidden(),'Mounted thread intercepted dock IME animation');
   await page.evaluate(()=>deviceInsets(390,900,32,24,315));
   assert(await page.locator('#appDock').isHidden());
   assert(Math.abs(await page.locator('#dockPage .pageList').evaluate(el=>el.getBoundingClientRect().bottom)-585)<1);

@@ -1,7 +1,7 @@
 #glass .waReceipt{display:inline-flex;flex:none;align-items:center;color:#d8def1;line-height:1}
-#glass .waReceipt svg{display:block;width:17px;height:15px;color:inherit}
+#glass .waReceipt svg{display:block;width:18px;height:18px;color:inherit}
 #glass .stamp .waReceipt{color:#455d78}
-#glass .stamp .waReceipt svg{height:13px}
+#glass .stamp .waReceipt svg{width:16px;height:16px}
 #glass .waReceipt:is([data-status="4"],[data-status="5"]){color:#6fcaff}
 #glass .stamp .waReceipt:is([data-status="4"],[data-status="5"]){color:#0066c0}
 #glass .waPlayer:has(.waPlayedMic) .waListenTime{grid-column:2}

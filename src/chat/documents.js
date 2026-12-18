@@ -58,7 +58,10 @@ window.waDocument=(()=>{
   const title=btn('','waDocHead',e=>run(e,p.canRead?'peek':'open'));
   title.setAttribute('aria-label',(p.canRead?tr('Read ','קריאה '):tr('Open ','פתיחה '))+filename);
   title.title=filename;
-  const badge=node('span','waDocType',ext.length<=4?ext:'FILE');
+  // The same folded page is rasterized by Android and painted on the web.
+  const badge=node('span','waDocType');
+  badge.innerHTML='<svg viewBox="0 0 29 36" fill="currentColor"><path d="M4 0h15l10 10v22q0 4-4 4H4q-4 0-4-4V4q0-4 4-4Z"/><path fill="#829fbc" d="M19 0v7q0 3 3 3h7Z"/></svg>';
+  badge.append(node('span','',ext.length<=4?ext:'FILE'));
   badge.setAttribute('aria-hidden','true');
   title.append(badge,label);
   const status=node('small','waDocInfo');status.setAttribute('role','status');

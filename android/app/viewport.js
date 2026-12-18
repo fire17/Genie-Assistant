@@ -9,20 +9,20 @@ function followKeyboard(f){
  const previous=stage.deviceLayout;
  const history=by('history'),room=by('room'),tray=by('composeArea');
  if(!previous||!deviceFrame||!history||!room||!tray||
-    !by('glass').classList.contains('thread')||!by('chatInfo').hidden||
+    !by('glass').matches('.thread[data-page=chat]')||!by('chatInfo').hidden||
     f.width!==deviceFrame.width||f.height!==deviceFrame.height||
     f.left!==deviceFrame.left||f.right!==deviceFrame.right)return false;
  if(!stage.imeSliding){
   const native=history.getAttribute('data-platform-paint')==='all';
   stage.imeSliding={native,pinned:history.scrollHeight-history.clientHeight-history.scrollTop<4,
-   initial:Math.max(31,previous.foot+7),
+   initial:threadBottom(previous.foot),
    shift:parseFloat(stage.style.getPropertyValue('--threadShift'))||0,
    ratio:parseFloat(stage.style.getPropertyValue('--ratio'))||1};
   for(const el of [by('stripe'),by('voiceStrip')])el.style.transition='none'
  }
  const travel=stage.imeSliding;
  const unit=390/(f.width-f.left-f.right);
- const end=Math.max(31,Math.max(f.ime,f.bottom)*unit+7);
+ const end=threadBottom(Math.max(f.ime,f.bottom)*unit);
  const delta=travel.initial-end;
  if(travel.native){
   tray.style.translate='0 '+delta+'px';
@@ -82,9 +82,10 @@ function sizeDevice(){
  const idle=(f?.anchor>=0?f.anchor*physical:top+deviceAnchor*(full-top-bottom))/ratio;
  // The keyboard replaces the dock. Its top edge is already in the visible
  // viewport, including when Android resized the WebView instead of overlaying it.
- const dock=typing?edge/ratio:height-foot-Math.max(118,H-Y-foot);
+ const dock=typing?edge/ratio:emptyThreadLine(height,foot);
+ const home=typing?dock:height-foot-Math.max(118,H-Y-foot);
  const card=Math.min(Math.max(head+free*.46,idle),height-foot-Math.max(134,H-Y-foot));
- const lineY=inAssistant?card:Math.min(dock,height-foot-134);
+ const lineY=inAssistant?card:Math.min(home,height-foot-134);
  // Resize, visualViewport and the IME callback may all describe the
  // same frame. Publish each distinct geometry exactly once.
  const signature=[ratio,left,height,head,foot,free,dock,idle,lineY,typing].join('/');
@@ -94,9 +95,10 @@ function sizeDevice(){
   '--ratio':ratio,'--device-left':left+'px','--device-right':right+'px','--device-width':width+'px',
   '--view-height':height+'px','--content-top':Math.max(44,head+7)+'px',
   '--safe-end':foot+'px','--usable':free+'px','--dock-space':(height-dock)+'px',
-  '--anchor':idle*ratio+'px','--dock-y':dock*ratio+'px','--widget-y':lineY*ratio+'px',
+  '--anchor':idle*ratio+'px','--home-y':home*ratio+'px',
+  '--dock-y':dock*ratio+'px','--widget-y':lineY*ratio+'px',
   '--center-y':(head+free/2)+'px',
-  '--safe-head':head+'px','--inbox-height':(typing?dock:dock-13)+'px'
+  '--safe-head':head+'px','--inbox-height':(typing?dock:dock-threadGap)+'px'
  };
  for(const [key,value] of Object.entries(values))if(stage.style.getPropertyValue(key)!==String(value))stage.style.setProperty(key,value);
  stage.deviceLayout={height,head,foot,typing,dock};

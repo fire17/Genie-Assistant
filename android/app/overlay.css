@@ -17,7 +17,7 @@ html[data-assistant] #deviceUI:is([data-page=pair],[data-page=settings],[data-pa
 #deviceBottom{bottom:max(3%,calc(var(--safe-end)*var(--ratio) + 5px))}
 
 /* One canvas origin and one touch target, even when the display isn't 968:2242. */
-body main #stage{--pos:var(--dock-y,83.05085%)}
+body main #stage{--pos:var(--home-y,83.05085%)}
 html[data-assistant] #stage:not(.in-chat){--pos:var(--anchor,83.05%)}
 body main #stage:is([data-ringing],:has(#floatLayer:not([hidden]))){--pos:var(--widget-y)}
 body main #stage #voiceStrip{bottom:auto;top:var(--pos);translate:0 -50.612%}
@@ -34,7 +34,6 @@ html[data-assistant] #stage:not([data-anchored]) :is(#voiceStrip,#stripe){visibi
 .glassSource img{position:absolute;inset:auto 0 0;width:100%;height:100%;display:block}
 .glassSource img+img{height:34.32%}
 @supports not (filter:blur(1px)){.glassSource{display:none}}
-#stage #glass .glass-content,#stage #glass #inbox{height:var(--inbox-height)}
 #stage #glass.thread[data-page=chat] .glass-content,#stage #gcLayer{height:var(--view-height)}
 #stage #glass :is(.sheet,#inbox,#room,#chatInfo){padding-top:var(--content-top)}
 /* Inbox panels already end above the dock, which includes the navigation
@@ -42,8 +41,6 @@ html[data-assistant] #stage:not([data-anchored]) :is(#voiceStrip,#stripe){visibi
 #stage #glass.thread #chatInfo{bottom:var(--safe-end)}
 #stage #glass:not(.thread) .glass-content:has(#chatInfo:not([hidden])){height:calc(var(--view-height) - var(--dock-space))}
 #stage #glass #picture img{max-height:calc(var(--usable) - 80px)}
-#stage #appDock{height:calc(var(--dock-space)*var(--ratio))}
-#stage #appDock .dockTabs{bottom:calc((var(--safe-end) + 8px)*var(--ratio));height:94px}
 #stage #phoneToast{top:clamp(calc((var(--safe-head) + 8px)*var(--ratio)),calc(var(--pos) - 18%),70%);height:auto}
 html[data-assistant] #phoneToast{background:#111a32eb;color:#f5fbff;box-shadow:inset 0 0 0 1px #b4faff40,0 8px 24px #03091e44}
 

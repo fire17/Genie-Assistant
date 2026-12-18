@@ -204,7 +204,7 @@ func TestHistoryToBridge(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := list["chats"].([]object)[0]
-	if first["pinned"] != true || first["muted"] != true || first["unread"] != int64(1) {
+	if first["pinned"] != true || first["muted"] != true || first["unread"] != int64(1) || first["kind"] != "video" {
 		t.Fatal(first)
 	}
 	if _, err = s.db.Exec("UPDATE post_flags SET hidden=1 WHERE jid=?", j.String()); err != nil {
@@ -219,7 +219,7 @@ func TestHistoryToBridge(t *testing.T) {
 	if list, err = s.list(request{Text: "Clip"}); err != nil || len(list["chats"].([]object)) != 0 {
 		t.Fatal("hidden in search")
 	}
-	if list, err = s.list(request{}); err != nil || list["chats"].([]object)[0]["text"] != "" {
+	if list, err = s.list(request{}); err != nil || list["chats"].([]object)[0]["text"] != "" || list["chats"].([]object)[0]["kind"] != "" {
 		t.Fatal("hidden in list")
 	}
 }

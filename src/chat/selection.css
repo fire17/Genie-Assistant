@@ -71,6 +71,13 @@
 #history :is(.mine:has(+.mine),.received:has(+.received)).picked:before{bottom:-3px}
 #glass #history .post.picked .bubble{outline:none}
 #history .post.picked:has(.bubble:focus-visible):before{color:#72dedb54}
+/* A document can have an opaque preview, file buttons and a caption.
+   Tint them together with the full band, including while still pressed. */
+#history .post.picked:has(.waDoc):before{z-index:1}
+#glass #history .post.picked .waDocPanel{background-color:#083d5494}
+#glass #history .mine.picked .waDocPanel{background-color:#18798745}
+#glass #history .picked .waDocPanel button:active{background:transparent;opacity:1}
+#history .post[data-wa-id] .waDoc button:disabled{pointer-events:none}
 #history .bubble{touch-action:pan-y}
 #history .quoteCue{position:absolute;top:50%;margin-top:-16px;display:grid;place-items:center;background:#13263fbf;color:#d8edff;width:32px;height:32px;border-radius:50%;pointer-events:none}
 #history .quoteCue.ready{background:var(--ice);color:#162b42}

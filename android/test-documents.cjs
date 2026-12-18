@@ -21,7 +21,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
-   const at=Date.now(),chat={jid:'demo@example',name:'Test',text:'sample.txt',at};
+   const at=Date.now(),chat={jid:'demo@example',name:'Test',text:'sample.txt',kind:'file',mine:true,receipt:{status:4},at};
    const file={id:'text',at,text:'sample.txt',caption:'',kind:'file',filename:'sample.txt',mime:'text/plain',size:5,canRead:true,canSave:true,thumbRev:'rev1'};
    window.requests=[];
    window.GenieWhatsApp={request(id,raw){
@@ -29,7 +29,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     let v={};
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1};break;
-     case 'list':v.chats=[chat];break;
+     case 'list':v.chats=[chat,{...chat,jid:'video@example',kind:'video',text:'🎥 Video'},
+      {...chat,jid:'text@example',kind:'text',text:'sample.txt'},{...chat,jid:'photo@example',kind:'photo',text:'📷 A caption'}];break;
      case 'thread':v.messages=[{...file,id:'apk',at:at+1000,size:21*1048576,filename:'Genie-120-arm64.apk',canRead:false,caption:'New build, ready to install.',mime:'application/vnd.android.package-archive',canForward:false},file,{...file,id:'large',at:at-1000,size:9437197,canRead:false,canSave:true,filename:'large.txt'}];break;
      case 'documentText':v={text:'<img src=x onerror="alert(1)">'};break;
      case 'document':window.doc=r.id;v={token:'T'.repeat(26)};break;
@@ -46,6 +47,12 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   });
   await p.goto(origin);
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+  const rows=p.locator('#chatRows .contact .summary');
+  await rows.nth(3).waitFor();
+  await rows.first().locator('.waReceipt[data-status="4"] + .previewKind .previewFile').waitFor();
+  assert.deepEqual(await rows.locator('small').allTextContents(),['sample.txt','Video','sample.txt','📷 A caption']);
+  assert.equal(await rows.nth(2).locator('.previewKind').count(),0);
+  assert.equal(await p.evaluate(()=>requests.some(r=>['document','preview','media'].includes(r.op))),false);
   await p.locator('#chatRows .contact').first().click();
   const card=p.locator('[data-wa-id=text] .waDoc'),save=card.locator('.waDocSave');
   await card.waitFor();
@@ -53,6 +60,12 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await apk.getByText('Genie-120-arm64.apk',{exact:true}).waitFor();
   assert.equal(await apk.locator('.waDocMeta').innerText(),'21 MB · APK');
   assert.equal(await p.locator('[data-wa-id=apk] .caption').innerText(),'New build, ready to install.');
+  const bounds=await apk.evaluate(doc=>{
+   const rect=e=>e.getBoundingClientRect(),bubble=doc.closest('.bubble');
+   const b=rect(bubble),head=rect(doc.querySelector('.waDocPanel')),caption=rect(bubble.querySelector('.caption'));
+   return {edges:['left','top','right'].map(edge=>Math.abs(b[edge]-head[edge])),gap:caption.top-head.bottom}
+  });
+  assert(bounds.edges.every(delta=>delta<1)&&bounds.gap>=0&&bounds.gap<=12,JSON.stringify(bounds));
   assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='document').length),0);
   await apk.locator('.waDocHead').tap();
   await p.waitForFunction(()=>requests.some(r=>r.op==='documentOpen'));
