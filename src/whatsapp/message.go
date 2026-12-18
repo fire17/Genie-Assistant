@@ -294,7 +294,10 @@ func (s *session) edit(jid, id string, ts, stamp int64, mine bool, sender, text,
 			return err
 		}
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err == nil {
+		s.noteRestriction(kind)
+	}
+	return err
 }
 
 func (s *session) revoke(jid, id string, ts int64) {
@@ -312,7 +315,9 @@ func (s *session) revoke(jid, id string, ts int64) {
 	if _, err = tx.Exec("DELETE FROM reactions WHERE jid=? AND id=?", jid, id); err != nil {
 		return
 	}
-	tx.Commit()
+	if tx.Commit() == nil {
+		s.noteRestriction("deleted")
+	}
 }
 
 // A missing legacy item can only be restored from the primary device. Resolve

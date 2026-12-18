@@ -48,7 +48,7 @@
   by('room').inert=by('inbox').inert=true;
   async function jump(p){
    const ticket=++opening,id=++seq;
-   const r=await ask('around',{jid:p.jid,id:p.id});
+   const r=await readWindow('around',{jid:p.jid,id:p.id});
    if(!valid()||ticket!==opening||seq!==id)return;
    const t=person||rows.find(t=>t.jid===p.jid)||{id:'wa-'+p.jid,jid:p.jid,wa:true,name:p.name,group:p.group?'WhatsApp · קבוצה':''};
    const batch=(r.messages||[]).filter(m=>!t.hiddenHere?.has(m.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
@@ -105,6 +105,7 @@
    body.replaceChildren(node('p','waFindState','מחפש…'));body.scrollTop=0;
    wait=setTimeout(()=>load(id),delay)
   }
+  body.addEventListener('restrictions',()=>refresh());
   refresh();
   if(category==='all')text.focus({preventScroll:true});
  }

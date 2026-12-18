@@ -9,6 +9,9 @@
   label.setAttribute('role','status');dismiss.append(iconEl('x'));
   box.append(button);toast.append(label,undo,dismiss);by('inbox').append(toast);
   let drag=null,open=null,restore=null,timer,busy=false,epoch=0;
+  afterSwipeTap(button,()=>commit(open),()=>open);
+  afterSwipeTap(undo,()=>commit(restore,true),()=>restore);
+  afterSwipeTap(dismiss,forget,()=>restore);
   const canSwipe=()=>!active&&!busy&&mode!=='new'&&glass.dataset.page==='chat'&&stage.classList.contains('in-chat')&&
    bar.hidden&&shade.hidden&&by('chatInfo').hidden&&menu.hidden&&!document.hidden;
   const stamp=t=>t.posts.at(-1)?.at||0;

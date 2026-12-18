@@ -354,7 +354,10 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 			return e
 		}
 	}
-	return tx.Commit()
+	if e = tx.Commit(); e == nil {
+		s.noteRestriction(kind)
+	}
+	return e
 }
 func (s *session) list(r request) (object, error) {
 	rows, e := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.mine,0),coalesce(cf.pinned,0),coalesce(cf.muted,0),coalesce(substr(d.body,1,96),''),`+receiptColumn+`

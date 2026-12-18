@@ -134,6 +134,7 @@ async function check(browser,html,native,dir){
   await shot('archive');
   await page.keyboard.press('Escape');assert(await action.isHidden());
   await reveal(-archive);assert(await action.evaluate(b=>b.classList.contains('quickRead')));
+  await action.evaluate(el=>el.addEventListener('click',e=>e.stopImmediatePropagation(),{capture:true,once:true}));
   assert.equal(await writes(),0);await action.tap();await undo.waitFor();
   assert.equal(await first.locator('.count').count(),0);
   await shot('undo');

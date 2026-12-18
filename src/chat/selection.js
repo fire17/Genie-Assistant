@@ -13,14 +13,21 @@ window.chatSelection=(()=>{
  const shade=node('div');shade.id='chatActions';shade.hidden=true;
  shade.setAttribute('role','dialog');shade.setAttribute('aria-modal','true');
  glass.querySelector('.glass-content').append(shade);
- let selected=null,press=null,suppress=null,page=0;
+ let selected=null,dialogItems=null,press=null,suppress=null,page=0;
  function stopPress(){if(press)clearTimeout(press.timer);press=null}
  function close(){
   resetBatch();finishDrag(false);
   stopPress();if(shade.hidden)return;
-  const old=selected;selected=null;page=0;shade.hidden=true;shade.replaceChildren();
+  const old=selected;selected=dialogItems=null;page=0;shade.hidden=true;shade.replaceChildren();
   old?.element.classList.remove('held');
   if(old?.element.isConnected)old.element.focus({preventScroll:true})
+ }
+ // Forward/delete dialogs can contain secondary selections after the bar closes.
+ function invalidate(chat,ids){
+  const affected=s=>s?.chat===chat&&s.post&&ids.has(s.post.id);
+  if(affected(selected)||dialogItems?.some(affected)||[...chosen.values()].some(affected))close();
+  if(affected(press))stopPress();
+  if(affected(drag))finishDrag(false)
  }
  function back(){
   if(inboxSwipe.clear())return true;
@@ -241,6 +248,26 @@ window.chatSelection=(()=>{
   if(on)s.element.setAttribute('aria-pressed','true');
   else s.element.removeAttribute('aria-pressed')
  };
+ // A fast horizontal swipe can suppress Chrome's next compatibility
+ // click. Claim only a separate stationary tap on the same control and
+ // same action. Keyboard and mouse activation keep their native handlers.
+ function afterSwipeTap(button,activate,token=()=>button){
+  let start=null;
+  button.addEventListener('touchstart',e=>{
+   start=e.touches.length===1&&!button.disabled?{point:e.touches[0],token:token()}:null
+  },{passive:true});
+  button.addEventListener('touchcancel',()=>{start=null});
+  const moved=(a,b)=>!b||a.identifier!==b.identifier||Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)>10;
+  button.addEventListener('touchmove',e=>{
+   if(start&&(e.touches.length!==1||moved(start.point,e.touches[0])))start=null
+  },{passive:true});
+  button.addEventListener('touchend',e=>{
+   const a=start,b=e.changedTouches[0];start=null;
+   if(!e.cancelable||!a||e.touches.length||!button.isConnected||button.disabled||moved(a.point,b))return;
+   e.preventDefault();
+   if(a.token===token()&&button.contains(document.elementFromPoint(b.clientX,b.clientY)))activate()
+  },{passive:false})
+ }
  function resetBatch(){
   for(const s of chosen.values())mark(s,false);
   chosen.clear();bar.hidden=true;bar.replaceChildren();section='';
@@ -268,19 +295,7 @@ window.chatSelection=(()=>{
    b.title=title;if(checked)b.setAttribute('aria-pressed','true');bar.append(b)
   }
   const cancel=action('cancel','ביטול בחירה','x',resetBatch,'selClose');
-  // Chromium can suppress the compatibility click immediately after a
-  // fling. Handle the actual tap on Cancel and keep mouse/keyboard clicks.
-  let finger=null;
-  cancel.addEventListener('touchstart',e=>{finger=e.touches.length===1?e.touches[0]:null},{passive:true});
-  cancel.addEventListener('touchcancel',()=>{finger=null});
-  cancel.addEventListener('touchend',e=>{
-   const a=finger,b=e.changedTouches[0];finger=null;
-   if(!a||!b||e.touches.length||!cancel.isConnected||a.identifier!==b.identifier)return;
-   if(Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)>10)return;
-   const hit=document.elementFromPoint(b.clientX,b.clientY);
-   if(!cancel.contains(hit))return;
-   e.preventDefault();resetBatch()
-  },{passive:false});
+  afterSwipeTap(cancel,resetBatch);
   bar.replaceChildren(cancel,count);
   if(!p){
    const batch=(op,title,undo,icon,cmd,prop)=>{
@@ -297,7 +312,7 @@ window.chatSelection=(()=>{
   const canReact=single&&!protectedPost(p)&&p.hasPeer!==false;
   const canText=values.every(x=>content(x)&&!protectedPost(x));
   const combined=canText?values.map(content).join('\n'):'';
-  function enter(fn){resetBatch();selected=s;fn()}
+  function enter(fn){resetBatch();selected=s;dialogItems=items;fn()}
   if(canReact&&section==='react'){
    const strip=node('div','selReact');
    strip.setAttribute('role','group');strip.setAttribute('aria-label','תגובה מהירה');
@@ -560,6 +575,6 @@ window.chatSelection=(()=>{
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPress()});
- return {revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
+ return {invalidate,revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 

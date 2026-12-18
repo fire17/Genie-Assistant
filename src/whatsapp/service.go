@@ -59,6 +59,7 @@ type request struct {
 	ForwardItems []forwardRef
 	Revision     string
 	Options      []string
+	CheckIDs     []string
 	Members      []groupContact
 	findOptions
 	uploadSpec
@@ -89,6 +90,7 @@ type session struct {
 	linked                bool
 	pairChanged           chan struct{}
 	rev                   atomic.Uint64
+	privacyRev            atomic.Uint64
 	pictures              avatarCache
 	alerts                alertState
 	voice
@@ -541,6 +543,7 @@ func (s *session) state() object {
 	defer s.mu.Unlock()
 	out := object{"phase": s.phase, "linked": s.linked, "rev": s.rev.Load(), "call": s.status()}
 	if s.linked {
+		out["privacyRev"] = s.privacyRev.Load()
 		out["statusRev"] = s.broadcasts.rev.Load()
 		out["avatarRev"] = s.pictures.revision.Load()
 	}
@@ -682,6 +685,9 @@ func (e *Engine) action(r request) (object, error) {
 	case "saveDraft":
 		return s.saveDraft(ctx, r)
 	case "thread":
+		if r.CheckIDs != nil {
+			return s.restrictions(ctx, r)
+		}
 		return s.thread(r)
 	case "reactionPeople":
 		return s.reactionPeople(ctx, r)

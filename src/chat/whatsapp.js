@@ -471,7 +471,7 @@ window.waChat=(()=>{
  }
  function disconnect(){
   chatActivity.bind(null);
-  live=false;forgetContacts();
+  live=false;privacyRev=undefined;privacyPending=false;forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa)leaveRoom();
   if(!by('chatInfo').hidden)closeChatInfo();
@@ -513,6 +513,8 @@ window.waChat=(()=>{
     linked=live=true;
     glass.setAttribute('data-wa',state.phase);glass.setAttribute('aria-label','Genie Chat · WhatsApp');
     portraitsChanged(state.avatarRev);
+    await reviewPrivacy(state.privacyRev);
+    if(id!==attempt||!live)return;
     if(statusScreen&&state.statusRev!=null&&state.statusRev!==statusScreen.revision)statusScreen.refresh();
     if(state.phase==='online'){
      pump('avatar');
@@ -592,9 +594,72 @@ window.waChat=(()=>{
   }
   if(more&&chatKind!=='agents')chatRows.append(button('שיחות נוספות',()=>refresh(true),'waLoad'))
  }
+ // A separate epoch advances only for a committed deletion or restriction.
+ // Recheck identifiers in the loaded history, never download its media again.
+ let privacyRev,privacyPending=false;
+ async function readWindow(op,params){
+  const account=attempt;
+  for(;;){
+   const rev=privacyRev,result=await ask(op,params);
+   if(!live||account!==attempt)return {error:'changed'};
+   if(result.error||rev===privacyRev)return result
+  }
+ }
+ function redact(t,blocked){
+  const updates=new Map(blocked.map(p=>[p.id,p]));
+  if(!updates.size)return;
+  const nodes=new Map([...stream.querySelectorAll('[data-wa-id]')].map(el=>[el.dataset.waId,el]));
+  const rect=stream.getBoundingClientRect(),pinned=stream.scrollHeight-stream.clientHeight-stream.scrollTop<8;
+  const anchor=!pinned&&[...nodes.values()].find(el=>!updates.has(el.dataset.waId)&&el.getBoundingClientRect().bottom>rect.top);
+  const offset=()=>anchor.getBoundingClientRect().top-stream.getBoundingClientRect().top;
+  const top=anchor&&offset();
+  window.chatSelection?.invalidate(t,updates);
+  if(updates.has(viewerKey)){viewer.hidden=true;window.waPlayback.closeViewer();dismissMedia()}
+  if(updates.has(replyTarget?.id))setReply();
+  const lane=lanes.preview;
+  for(const key of lane.cache.keys()){
+   const [params]=JSON.parse(key);
+   if(params.jid===t.jid&&updates.has(params.id))evict(lane,key)
+  }
+  for(const job of lane.queue.values())if(job.params.jid===t.jid&&updates.has(job.params.id))job.revoked=true;
+  for(const id of updates.keys())quotes.invalidate(t,id);
+  for(const [i,p] of t.posts.entries()){
+   const next=updates.get(p.id);
+   if(!next||next.kind===p.kind)continue;
+   const post={wa:true,jid:t.jid,id:p.id,mine:p.mine,at:p.at,sender:p.sender,kind:next.kind,text:next.text};
+   t.posts[i]=post;
+   nodes.get(p.id)?.replaceWith(addPost(post,document.createDocumentFragment(),true))
+  }
+  // Correct only the residual shift after the browser's native scroll anchoring.
+  if(pinned)stream.scrollTop=stream.scrollHeight;
+  else if(anchor&&rect.height)stream.scrollTop+=(offset()-top)*stream.clientHeight/rect.height
+ }
+ async function reviewPrivacy(rev){
+  if(rev==null)return;
+  if(privacyRev!==rev){
+   privacyRev=rev;privacyPending=!!active?.wa;
+   chatInfo.querySelector('.waResults')?.dispatchEvent(new Event('restrictions'))
+  }
+  const t=active;
+  if(!privacyPending||!t?.wa)return;
+  const account=attempt,ids=new Set();
+  if(viewerKey)ids.add(viewerKey);
+  if(replyTarget?.id)ids.add(replyTarget.id);
+  for(const p of t.posts){
+   if(p.replyId)ids.add(p.replyId);
+   if(p.id&&p.kind!=='deleted')ids.add(p.id)
+  }
+  const list=[...ids];
+  for(let i=0;i<list.length;i+=128){
+   const r=await ask('thread',{jid:t.jid,checkIDs:list.slice(i,i+128)});
+   if(!live||account!==attempt||active!==t||!Array.isArray(r.blocked))return;
+   redact(t,r.blocked)
+  }
+  privacyPending=false
+ }
  async function messages(t,kind){
   const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
-  const result=await ask('thread',{jid:t.jid,before,flag:kind!=='older'});
+  const result=await readWindow('thread',{jid:t.jid,before,flag:kind!=='older'});
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
   if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
@@ -755,6 +820,7 @@ window.waChat=(()=>{
    ask(op,entry.params).then(r=>op==='preview'&&r.canFrame&&lane===lanes[op]?framePreview(r,entry.params):r).then(r=>{
     if(lane!==lanes[op])return;
     lane.busy--;lane.queue.delete(key);
+    if(entry.revoked){pump(op);return}
     const src=/^image\/(jpeg|png|webp)$/.test(r.mime)&&r.bytes?.length<(r.source==='sticker'?700000:400000)?'data:'+r.mime+';base64,'+r.bytes:'';
     if(op==='preview'&&!src){
      for(const el of entry.targets){

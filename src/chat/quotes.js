@@ -61,7 +61,7 @@ const quotes=(()=>{
   const target=returning?p.id:p.replyId;
   const ticket=++serial,room=opening;
   key.setAttribute('aria-busy','true');
-  const result=await ask('quoteWindow',{jid:t.jid,id:p.id,before:target,flag:returning});
+  const result=await readWindow('quoteWindow',{jid:t.jid,id:p.id,before:target,flag:returning});
   key.removeAttribute('aria-busy');
   if(!live||active!==t||ticket!==serial||room!==opening||!key.isConnected)return;
   const batch=(result.messages||[]).filter(v=>!t.hiddenHere?.has(v.id)).reverse().map(v=>({...v,wa:true,jid:t.jid}));

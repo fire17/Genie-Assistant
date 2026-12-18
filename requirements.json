@@ -963,7 +963,7 @@
               "progress": 89,
               "quality": "test",
               "priority": 2,
-              "note": "Android CI caught a test swiping before selection closed. Delayed cancellation and four gesture modes passed locally with explicit exit checks. Read markers stay local. Check synchronized archive and pin restoration on-device."
+              "note": "Swipe, Cancel and Undo receive a separate stationary touch on the same target, including when the compatibility click is absent. Explicit mouse and keyboard activation remain. Check the full sequence in CI and on a handset."
             },
             {
               "id": "R250",
@@ -1004,6 +1004,14 @@
               "quality": "test",
               "priority": 2,
               "note": "The host asks before fetching. The linked account rechecks admin rights, group name and version. No automatic sharing or link rotation. The view clears on background, close or copy. Verify live permissions and clipboard."
+            },
+            {
+              "id": "R255",
+              "request": "Remove deleted and restricted messages from open history, search jumps, quotes and galleries after sync.",
+              "progress": 91,
+              "quality": "test",
+              "priority": 0,
+              "note": "Loaded IDs are checked in batches on privacy changes. Fixtures verify invalidating a selected item and a quoted item, gallery dismissal, draft continuity and scroll anchoring. Live network timing remains unverified."
             }
           ]
         }
