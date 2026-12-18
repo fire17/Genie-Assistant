@@ -7,6 +7,8 @@ import android.content.pm.*;
 import android.provider.Settings;
 import android.service.voice.VoiceInteractionService;
 import android.os.*;
+import android.net.Uri;
+import android.provider.MediaStore;
 import android.speech.*;
 import android.view.*;
 import android.webkit.*;
@@ -105,6 +107,32 @@ final class GenieSurface extends ContextWrapper {
     private volatile long storyGesture;
     private final String asset = "https://appassets.androidplatform.net/index.html";
 
+    private static final int CHOOSE_MEDIA=641,NOTE_MIC=642;
+    private ValueCallback<Uri[]> chooser;
+    private Uri capture;
+    private PermissionRequest noteMic;
+    private boolean chatOrigin(){
+        return whatsapp!=null&&!destroyed&&loaded&&asset.equals(web.getUrl());
+    }
+    private void discardCapture(){
+        if(capture==null)return;
+        revokeUriPermission(capture,Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        ChatCapture.file(this,capture).delete();capture=null;
+    }
+    void chosen(int code,int result,Intent data){
+        if(code!=CHOOSE_MEDIA||chooser==null)return;
+        ValueCallback<Uri[]> pending=chooser;chooser=null;
+        Uri uri=null;
+        if(result==Activity.RESULT_OK&&chatOrigin()){
+            if(capture!=null){
+                revokeUriPermission(capture,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                if(ChatCapture.file(this,capture).length()>0)uri=capture;
+            }else if(data!=null&&data.getData()!=null&&"content".equals(data.getData().getScheme())&&
+                !ChatCapture.AUTH.equals(data.getData().getAuthority()))uri=data.getData();
+        }
+        if(uri==null)discardCapture();
+        pending.onReceiveValue(uri==null?null:new Uri[]{uri});
+    }
     GenieSurface(Context context,Overlay overlay){
         super(context);
         this.overlay=overlay;
@@ -169,6 +197,38 @@ final class GenieSurface extends ContextWrapper {
             }
         });
         web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> cb,FileChooserParams params){
+                if(!foreground||!chatOrigin()||chooser!=null)return false;
+                discardCapture();chooser=cb;
+                Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+                if(params.getAcceptTypes().length>0)intent.putExtra(Intent.EXTRA_MIME_TYPES,params.getAcceptTypes());
+                try{
+                    if(params.isCaptureEnabled()){
+                        capture=ChatCapture.create(GenieSurface.this);
+                        intent=new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT,capture)
+                           .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                        intent.setClipData(ClipData.newRawUri("photo",capture));
+                    }
+                    ((Activity)getBaseContext()).startActivityForResult(intent,CHOOSE_MEDIA);
+                }catch(IOException|RuntimeException e){chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);}
+                return true;
+            }
+            @Override public void onPermissionRequest(PermissionRequest request){
+                Uri origin=request.getOrigin();
+                if(!foreground||!chatOrigin()||live!=null||noteMic!=null||request.getResources().length!=1||
+                    !"https".equals(origin.getScheme())||!"appassets.androidplatform.net".equals(origin.getAuthority())||
+                    !PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(request.getResources()[0])){
+                    request.deny();return;
+                }
+                if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){
+                    request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});return;
+                }
+                noteMic=request;requesting=true;
+                ((Activity)getBaseContext()).requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},NOTE_MIC);
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request){
+                if(noteMic==request){noteMic=null;requesting=false;}
+            }
             @Override public boolean onConsoleMessage(ConsoleMessage msg) {
                 if (msg.messageLevel()==ConsoleMessage.MessageLevel.ERROR){
                     DebugStory.event("script_error");
@@ -250,6 +310,9 @@ final class GenieSurface extends ContextWrapper {
     }
     void destroy(){
         pause();destroyed=true;loaded=false;
+        if(chooser!=null)chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);
+        discardCapture();
+        if(noteMic!=null){noteMic.deny();noteMic=null;}
         phone.cancel();
         if(recognizer!=null)recognizer.destroy();
         if(whatsapp!=null)whatsapp.destroy();
@@ -289,6 +352,15 @@ final class GenieSurface extends ContextWrapper {
         recognizer.startListening(i);
     }
     void permission(int code,int[] grants){
+        if(code==NOTE_MIC){
+            requesting=false;
+            if(noteMic==null)return;
+            PermissionRequest req=noteMic;noteMic=null;
+            if(grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED&&chatOrigin()&&live==null)
+                req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else req.deny();
+            return;
+        }
         if(whatsapp!=null&&whatsapp.permission(code))return;
         requesting=false;
         if(code==7){

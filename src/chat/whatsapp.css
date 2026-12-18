@@ -5,7 +5,6 @@
  radial-gradient(ellipse 75% 38% at 38% 95%,#2b375f,transparent),#111629;
 }
 #waGate[hidden],#waDial[hidden],#stage[data-wa-screen] :is(#stripe,#voiceStrip),
-#glass[data-wa-thread] :is(#camera,#photo,#record){display:none!important}
 .waShell{
  position:absolute;top:0;left:var(--device-left,0);display:flex;flex-direction:column;align-items:center;
  width:390px;height:calc(var(--view-height,903.285px) - var(--safe-end,0px));padding-top:calc(var(--safe-head,22px) + 32px);
@@ -83,8 +82,6 @@
 .waPortrait{width:118px;height:118px;display:grid;place-items:center;margin-bottom:24px;background:var(--silica);border-radius:50%;color:#262c55;font-size:55px}
 #glass[data-wa] .face:empty,#glass[data-wa] .face:not(:has(img,svg)){background:linear-gradient(147deg,#738bc4,#46476a);color:#fff;display:grid;place-items:center}
 #glass #waDial{color:#abfff3}
-#glass[data-wa-thread] #sendForm:not(:has(#send:not([hidden]))){grid-template-columns:1fr}
-#glass[data-wa-thread] #send[hidden]{display:flex!important;opacity:.46}
 #glass[data-wa] #boxTitle:after{content:'';display:inline-block;border-radius:50%;width:7px;height:7px;vertical-align:middle;margin-inline-start:5px;background:#ffc18b}
 #glass[data-wa=online] #boxTitle:after{background:#99ffde;box-shadow:0 0 12px #75ffe8a1}
 #glass .waLoad,#glass .waDownload,.waSync{padding:9px 17px;width:fit-content;margin:10px auto;display:block;font-size:14px;font-weight:550;text-align:center;color:#c2fff7;background:#14203d88;border-radius:18px}

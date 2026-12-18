@@ -1,0 +1,183 @@
+package whatsapp
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"image"
+	"image/jpeg"
+	"testing"
+	"time"
+
+	wa "github.com/polymorfa/hypermeow"
+	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
+	"github.com/polymorfa/hypermeow/types"
+)
+
+type fakeUpload struct {
+	uploadError, sendError bool
+	kind                   wa.MediaType
+	data                   []byte
+	message                *e2e.Message
+}
+
+func (*fakeUpload) IsLoggedIn() bool { return true }
+func (c *fakeUpload) Upload(_ context.Context, data []byte, kind wa.MediaType) (wa.UploadResponse, error) {
+	c.kind = kind
+	c.data = bytes.Clone(data)
+	if c.uploadError {
+		return wa.UploadResponse{}, errors.New("transfer")
+	}
+	return wa.UploadResponse{URL: "fixture", DirectPath: "/sample", FileLength: uint64(len(data)), MediaKey: make([]byte, 32)}, nil
+}
+func (c *fakeUpload) SendMessage(_ context.Context, j types.JID, m *e2e.Message, _ ...wa.SendRequestExtra) (wa.SendResponse, error) {
+	c.message = m
+	if c.sendError {
+		return wa.SendResponse{}, errors.New("unknown")
+	}
+	return wa.SendResponse{ID: "ack", Timestamp: time.Unix(40, 0)}, nil
+}
+
+func stageTestFile(t *testing.T, s *session, f *fakeUpload, data []byte) request {
+	t.Helper()
+	j := types.NewJID("222", types.DefaultUserServer)
+	if err := s.upsert(j, "Fixture", 1, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	var r request
+	if err := json.Unmarshal([]byte("{\"op\":\"uploadPart\",\"transfer\":\"00000000-0000-0000-0000-000000000000\",\"mime\":\"text/plain\",\"filename\":\"a.txt\"}"), &r); err != nil {
+		t.Fatal(err)
+	}
+	r.JID = j.String()
+	r.Size = len(data)
+	for r.Offset = 0; r.Offset < r.Size; r.Offset += uploadPartBytes {
+		r.Text = base64.StdEncoding.EncodeToString(data[r.Offset:min(r.Offset+uploadPartBytes, r.Size)])
+		if _, err := s.uploadWith(s.ctx, r, f); err != nil {
+			t.Fatal(err)
+		}
+		if f.kind != "" || f.message != nil {
+			t.Fatal("network invoked before final request")
+		}
+	}
+	r.Op = "upload"
+	r.Text = ""
+	return r
+}
+func TestConfirmedDocumentUpload(t *testing.T) {
+	_, s := local(t)
+	file := bytes.Repeat([]byte("a"), 2*uploadPartBytes+1)
+	f := &fakeUpload{}
+	r := stageTestFile(t, s, f, file)
+	wrong := r
+	wrong.JID = "333@s.whatsapp.net"
+	if _, err := s.uploadWith(s.ctx, wrong, f); err == nil {
+		t.Fatal("recipient changed mid-transfer")
+	}
+	if err := s.save(r.JID, "source", 1, false, "", "hello", "text", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	r.ID = "source"
+	r.Text = "שלום"
+	result, err := s.uploadWith(s.ctx, r, f)
+	m := f.message.GetDocumentMessage()
+	if err != nil || result["cached"] != true || f.kind != wa.MediaDocument || !bytes.Equal(file, f.data) || m.GetFileName() != "a.txt" || m.GetCaption() != r.Text || m.GetContextInfo().GetStanzaID() != "source" {
+		t.Fatal("document upload or quote", result, err)
+	}
+	if _, err = s.uploadWith(s.ctx, r, f); err == nil {
+		t.Fatal("replayed transfer accepted")
+	}
+}
+
+func TestAbortAndTransferErrors(t *testing.T) {
+	_, s := local(t)
+	f := &fakeUpload{}
+	r := stageTestFile(t, s, f, []byte("text"))
+	r.Op = "uploadCancel"
+	if _, err := s.uploadWith(s.ctx, r, f); err != nil {
+		t.Fatal(err)
+	}
+	r.Op = "upload"
+	if _, err := s.uploadWith(s.ctx, r, f); err == nil || f.kind != "" || f.message != nil {
+		t.Fatal("canceled upload sent")
+	}
+	r.Op = "uploadPart"
+	r.Offset = 0
+	r.Size = fullMediaLimit + 1
+	if _, err := s.uploadWith(s.ctx, r, f); err == nil {
+		t.Fatal("oversized transfer")
+	}
+	for _, issue := range []string{"format", "transfer", "uncertain"} {
+		f = &fakeUpload{uploadError: issue == "transfer", sendError: issue == "uncertain"}
+		r = stageTestFile(t, s, f, []byte("sample"))
+		if issue == "format" {
+			r.Filename = "../a.txt"
+		}
+		v, err := s.uploadWith(s.ctx, r, f)
+		if err != nil || v["error"] != issue || (f.message != nil) != (issue == "uncertain") {
+			t.Fatal(v, err)
+		}
+	}
+	var n int
+	if err := s.db.QueryRow("SELECT count(*) FROM messages").Scan(&n); err != nil || n != 0 {
+		t.Fatal("failed upload cached")
+	}
+}
+
+func TestPhotoVideoUpload(t *testing.T) {
+	for _, photo := range []bool{true, false} {
+		_, s := local(t)
+		f := &fakeUpload{}
+		var small bytes.Buffer
+		if err := jpeg.Encode(&small, image.NewRGBA(image.Rect(0, 0, 5, 4)), nil); err != nil {
+			t.Fatal(err)
+		}
+		data := []byte("\x00\x00\x00\x18ftypmp42fixture")
+		if photo {
+			data = small.Bytes()
+		}
+		r := stageTestFile(t, s, f, data)
+		r.Thumbnail = small.Bytes()
+		r.Width, r.Height = 5, 4
+		r.Filename, r.MIME = "video.mp4", "video/mp4"
+		r.Seconds = 17
+		if photo {
+			r.Filename, r.MIME = "photo.jpg", "image/jpeg"
+		}
+		v, err := s.uploadWith(s.ctx, r, f)
+		if err != nil || v["cached"] != true {
+			t.Fatal(v, err)
+		}
+		preview, err := s.storedMedia(s.ctx, request{JID: r.JID, ID: "ack"})
+		if err != nil || !bytes.Equal(mediaFields(preview, object{}), small.Bytes()) {
+			t.Fatal("missing local preview", err)
+		}
+		if photo && f.kind != wa.MediaImage || !photo && (f.kind != wa.MediaVideo || f.message.GetVideoMessage().GetSeconds() != 17) {
+			t.Fatal("bad media type")
+		}
+	}
+}
+
+func TestOpusVoiceNote(t *testing.T) {
+	// One synthetic mono Opus silence frame in a minimal MediaRecorder stream.
+	webm := []byte("\x1a\x45\xdf\xa3\x80\x18\x53\x80\x67\xff\x86\x86A_OPUS\x63\xa2\x93OpusHead\x01\x01\x38\x01\x80\xbb\x00\x00\x00\x00\x00\x1f\x43\xb6\x75\xff\xa3\x87\x81\x00\x00\x80\xf8\xff\xfe")
+	for _, b := range [][]byte{nil, webm[:len(webm)-1], append(bytes.Clone(webm), 0)} {
+		if _, err := voiceOgg(b, "audio/webm"); err == nil {
+			t.Fatal("accepted invalid audio")
+		}
+	}
+	_, s := local(t)
+	f := &fakeUpload{}
+	r := stageTestFile(t, s, f, webm)
+	r.MIME, r.Filename, r.Seconds, r.Flag = "audio/webm", "voice-note.ogg", 1, true
+	result, err := s.uploadWith(s.ctx, r, f)
+	a := f.message.GetViewOnceMessageV2Extension().GetMessage().GetAudioMessage()
+	if err != nil || result["cached"] != true || !a.GetPTT() || !a.GetViewOnce() || a.GetSeconds() != 1 || !bytes.HasPrefix(f.data, []byte("OggS")) || !bytes.HasSuffix(f.data, []byte("\xf8\xff\xfe")) {
+		t.Fatal(result, err)
+	}
+	var n int
+	if err = s.db.QueryRow("SELECT count(*) FROM messages WHERE kind='once' AND media IS NULL").Scan(&n); err != nil || n != 1 {
+		t.Fatal("listen-once audio must not be persisted")
+	}
+}

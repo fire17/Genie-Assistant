@@ -452,6 +452,7 @@ EMOJI_PICKER
 SELECTION_ACTIONS
 DOCK_LOGIC
 function goBack(){
+ if(window.waUpload?.back())return;
  if(window.chatSelection?.back()||window.genieEmoji?.back())return;
  if(!by('picture').hidden){by('picture').hidden=true;return}
  if(!chatInfo.hidden)return chatInfo.back();

@@ -696,18 +696,18 @@
             {
               "id": "R216",
               "request": "Send images, video and documents with preview, progress, recovery and duplicate protection.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 83,
+              "quality": "test",
               "priority": 1,
-              "note": "Verify recipient, permissions and explicit send across hosts before enabling."
+              "note": "Linked send includes a camera or file picker, staged uploads up to 8 MiB, recipient confirmation, cancellation and explicit retry. Unknown send results do not trigger retries. Verify actual recipients on device."
             },
             {
               "id": "R217",
               "request": "Send playable voice notes in a linked conversation.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 84,
+              "quality": "test",
               "priority": 1,
-              "note": "Check recording controls, supported encoding and the outgoing voice note."
+              "note": "Preview and approve a normal or listen-once voice message. Chrome Opus samples were remuxed to playable Ogg. Check on a physical device and a second account."
             },
             {
               "id": "R218",
@@ -768,10 +768,10 @@
             {
               "id": "R225",
               "request": "Reply safely to a temporary network failure and offer undo for local removal.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 52,
+              "quality": "test",
               "priority": 1,
-              "note": "Check for changes before retry and avoid sending a duplicate."
+              "note": "Prevent stale thread fetches from resurrecting hidden rows. Distinguish an ambiguous upload from a cancellation. Local undo still pending."
             }
           ]
         }

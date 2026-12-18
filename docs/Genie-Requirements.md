@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 115/226 done · 87% complete · 122/217 good or verified
+**Current work** · 115/226 done · 88% complete · 122/220 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 20/65 done · 77% complete · 17/59 good or verified
+Rank 10 · P0 · 20/65 done · 81% complete · 17/62 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/46 done · 72% complete · 6/40 good or verified
+Rank 1 · P0 · 6/46 done · 77% complete · 6/43 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -221,26 +221,26 @@ Rank 1 · P0 · 6/46 done · 72% complete · 6/40 good or verified
   - A horizontal swipe fills the quote preview. Vertical drags and long presses keep separate gestures. Confirm tactile behavior on a physical phone.
 - [ ] **R215 · P1 · #29 · 85% · Needs testing** — Select multiple messages to copy, forward text, star or remove locally.
   - Selected text stays chronological and is forwarded as one message with recipient review. Selection rechecks the target after synchronization. Media forwarding remains separate.
-- [ ] **R216 · P1 · #35 · 0% · Unrated** — Send images, video and documents with preview, progress, recovery and duplicate protection.
-  - Verify recipient, permissions and explicit send across hosts before enabling.
-- [ ] **R217 · P1 · #36 · 0% · Unrated** — Send playable voice notes in a linked conversation.
-  - Check recording controls, supported encoding and the outgoing voice note.
-- [ ] **R218 · P1 · #30 · 90% · Needs testing** — Show delivery, reading and playback receipts with times.
+- [ ] **R216 · P1 · #30 · 83% · Needs testing** — Send images, video and documents with preview, progress, recovery and duplicate protection.
+  - Linked send includes a camera or file picker, staged uploads up to 8 MiB, recipient confirmation, cancellation and explicit retry. Unknown send results do not trigger retries. Verify actual recipients on device.
+- [ ] **R217 · P1 · #31 · 84% · Needs testing** — Send playable voice notes in a linked conversation.
+  - Preview and approve a normal or listen-once voice message. Chrome Opus samples were remuxed to playable Ogg. Check on a physical device and a second account.
+- [ ] **R218 · P1 · #32 · 90% · Needs testing** — Show delivery, reading and playback receipts with times.
   - Status updates in the list, thread and message info. Synthetic live and historical receipts verified. Partial group receipts show counts. No assumed receipt times or outgoing read requests.
-- [ ] **R219 · P1 · #37 · 0% · Unrated** — Offer opt-in background notifications that respect muted chats and privacy.
+- [ ] **R219 · P1 · #38 · 0% · Unrated** — Offer opt-in background notifications that respect muted chats and privacy.
   - Check deduplication, permission denial and opening the intended conversation.
-- [ ] **R220 · P1 · #31 · 15% · Needs testing** — Search across chat history by text, date, sender and message type, and jump to the original.
+- [ ] **R220 · P1 · #33 · 15% · Needs testing** — Search across chat history by text, date, sender and message type, and jump to the original.
   - Current search is limited to loaded text.
-- [ ] **R221 · P1 · #32 · 15% · Needs testing** — Browse shared media and starred messages from the chat.
+- [ ] **R221 · P1 · #34 · 15% · Needs testing** — Browse shared media and starred messages from the chat.
   - Expand existing profile previews and allow access to older media.
-- [ ] **R222 · P1 · #33 · 82% · Needs testing** — Manage WhatsApp group participants, roles and details.
+- [ ] **R222 · P1 · #35 · 82% · Needs testing** — Manage WhatsApp group participants, roles and details.
   - Member search, add, remove, promote, demote, title, description and two permissions. The host asks before edits. Scripted role checks passed. Invites and real account validation remain.
-- [ ] **R223 · P1 · #38 · 0% · Unrated** — Receive, answer, decline and end incoming voice calls.
+- [ ] **R223 · P1 · #39 · 0% · Unrated** — Receive, answer, decline and end incoming voice calls.
   - Only enable a microphone after accepting the call. Test audio and routing on two devices.
-- [ ] **R224 · P1 · #34 · 35% · Needs testing** — Synchronize chat state between linked devices.
+- [ ] **R224 · P1 · #36 · 35% · Needs testing** — Synchronize chat state between linked devices.
   - Pin, star and mute have outgoing support. Verify incoming changes, read status, archive and favorites.
-- [ ] **R225 · P1 · #39 · 0% · Unrated** — Reply safely to a temporary network failure and offer undo for local removal.
-  - Check for changes before retry and avoid sending a duplicate.
+- [ ] **R225 · P1 · #37 · 52% · Needs testing** — Reply safely to a temporary network failure and offer undo for local removal.
+  - Prevent stale thread fetches from resurrecting hidden rows. Distinguish an ambiguous upload from a cancellation. Local undo still pending.
 
 ## Floating actions and phone utilities
 

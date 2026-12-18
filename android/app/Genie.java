@@ -25,6 +25,10 @@ public class Genie extends Activity {
         surface.pause();Assistant.foreground(false,false);super.onPause();
     }
     @Override protected void onDestroy(){surface.destroy();super.onDestroy();}
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(surface!=null)surface.chosen(code,result,data);
+    }
     @Override public void onRequestPermissionsResult(int code,String[] names,int[] grants){
         super.onRequestPermissionsResult(code,names,grants);
         surface.permission(code,grants);

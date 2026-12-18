@@ -1,4 +1,4 @@
-// Voice notes use a local MediaRecorder. Audio blobs stay in this page.
+// Voice notes use MediaRecorder. Linked notes require a preview and host confirmation.
 let voiceNote=null,notePlayback=null;
 const recordings=new Map(),noteTray=by('voiceNote'),recordKey=by('record');
 const noteClock=seconds=>callTime(Math.max(0,Math.floor(seconds)));
@@ -28,7 +28,8 @@ function drawNote(s){
   s.analyser.getByteTimeDomainData(s.data);
   let rms=0;
   for(const n of s.data)rms+=(n-128)**2;
-  s.heights.unshift(Math.min(60,5+Math.sqrt(rms/s.data.length)*3.8));
+  const level=Math.min(60,5+Math.sqrt(rms/s.data.length)*3.8);
+  s.heights.unshift(level);if(s.samples)s.samples.push(level)
   if(s.heights.length>42)s.heights.pop()
  }
  const ctx=noteTray.querySelector('canvas').getContext('2d');
@@ -107,13 +108,14 @@ function finishNote(send){
  noteForm.hidden=false;
  by('room').removeAttribute('data-recording');
  by('quoteBox').hidden=!quote&&!previewURL;
- if(s.post){s.seconds=Math.max(1,Math.round(ms/1000));setReply()}
+ if(s.post){s.seconds=Math.max(1,Math.round(ms/1000));if(!s.contact.wa)setReply()}
  moveNoteTray(false)
 }
 function deliverNote(s){
  if(!s.post||!s.chunks.length)return;
  const blob=new Blob(s.chunks,{type:s.rec.mimeType||s.chunks[0].type});
  if(!blob.size)return;
+ if(s.contact.wa)return window.waUpload.note(s,blob);
  const t=s.contact,msg={text:'',note:crypto.randomUUID(),seconds:s.seconds,once:s.once,at:Date.now(),mine:true,local:true,reply:s.reply};
  recordings.set(msg.note,URL.createObjectURL(blob));
  t.posts.push(msg);t.archived=false;chats.splice(chats.indexOf(t),1);chats.unshift(t);
@@ -139,7 +141,7 @@ async function beginNote(e){
  const oldHeight=composer.offsetHeight;
  if(dictate)endDictation();
  stopNotePlayback();hideEmojis();draft.blur();
- const s=voiceNote={contact:active,reply:quote,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
+ const s=voiceNote={contact:active,reply:quote,target:replyTarget,samples:active.wa?[]:null,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
   pointer:e?{id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}:null};
  if(e)composer.setPointerCapture(e.pointerId);
  by('quoteBox').hidden=true;
@@ -152,7 +154,9 @@ async function beginNote(e){
   s.media=media;
   s.source=s.audio.createMediaStreamSource(media);
   s.analyser=s.audio.createAnalyser();s.analyser.fftSize=1024;s.data=new Uint8Array(1024);s.source.connect(s.analyser);
-  s.rec=new MediaRecorder(media);
+  const mimeType=active.wa&&['audio/ogg;codecs=opus','audio/webm;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
+  if(active.wa&&!mimeType){finishNote(false);notice('הקלטת Opus אינה זמינה במכשיר הזה');return}
+  s.rec=new MediaRecorder(media,mimeType?{mimeType,audioBitsPerSecond:48000}:{});
   s.rec.ondataavailable=ev=>{if(ev.data.size)s.chunks.push(ev.data)};
   s.rec.onstop=()=>{if(voiceNote===s)finishNote(false);else deliverNote(s)};
   s.rec.onerror=()=>{s.post=false;if(voiceNote===s){finishNote(false);notice('ההקלטה נקטעה')}};

@@ -61,6 +61,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal((await calls('send')).length,1);
   await hold(post('a'));await action('delete').click();assert.equal(await action('revoke').count(),0);
   await action('hide').click();await post('a').waitFor({state:'detached'});
+  await p.waitForTimeout(620);assert.equal(await post('a').count(),0,'stale sync must not resurrect a hidden row');
   assert.equal((await calls('hide'))[0].id,'a');assert.deepEqual(errors,[]);
   console.log('Linked chat options, quote, star, reaction, edit, forward cancellation, local hide, expired media and history recovery passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

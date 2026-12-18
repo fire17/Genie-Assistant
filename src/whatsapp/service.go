@@ -52,11 +52,13 @@ const phoneClientType = wa.PairClientChrome
 const phoneClientDisplay = "Chrome (Linux)"
 
 type request struct {
+	uploadSpec
 	Op, Phone, JID, Text, Before, ID, Phase, PhoneCode string
 	Offset                                             int
 	Flag, Combined                                     bool
 }
 type session struct {
+	uploads               uploadBuffer
 	ctx                   context.Context
 	cancel                context.CancelFunc
 	db                    *sql.DB
@@ -445,6 +447,9 @@ func (s *session) pair(phone string, combined bool) {
 func (e *Engine) close(s *session, wipe bool) error {
 	s.end()
 	s.cancel()
+	s.uploads.mu.Lock()
+	s.uploads.discard()
+	s.uploads.mu.Unlock()
 	s.client.Disconnect()
 	s.client.RemoveEventHandlers()
 	e.current.Store(nil)
@@ -564,6 +569,8 @@ func (e *Engine) action(r request) (object, error) {
 		return s.recentCalls()
 	case "list":
 		return s.list(r)
+	case "uploadPart", "uploadCancel", "upload":
+		return s.uploadAction(ctx, r)
 	case "thread":
 		return s.thread(r)
 	case "recover":

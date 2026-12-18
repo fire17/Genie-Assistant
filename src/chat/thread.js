@@ -33,6 +33,7 @@ for(const target of [window,window.visualViewport])for(const event of ['resize',
 stage.addEventListener('deviceviewport',syncThread);
 draft.addEventListener('focus',syncThread);draft.addEventListener('blur',()=>requestAnimationFrame(syncThread));
 function dismissChatExtras(){
+ window.waUpload?.cancel();
  historyHeight=0;finishNote(false);if(noteMotion)settleNoteTray(false);stopNotePlayback();closeChatInfo();
  glass.classList.remove('typing');glass.style.removeProperty('--keyboard');glass.style.removeProperty('--safeBase')
 }

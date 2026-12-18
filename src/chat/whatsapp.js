@@ -550,7 +550,7 @@ window.waChat=(()=>{
   const result=await ask('thread',{jid:t.jid,before,flag:kind!=='older'});
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
-  const batch=result.messages.reverse().map(m=>({...m,wa:true,jid:t.jid}));
+  const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
   if(kind==='open'){t.posts=batch;t.more=result.more;openRoom(t,null,true)}
   else{
    const existing=new Set(t.posts.map(p=>p.id));
@@ -886,8 +886,13 @@ window.waChat=(()=>{
  if(preview&&!host||host?.desktop)queueMicrotask(start);
  return {start,back,callsPanel,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
-   if(!live||!t?.wa||!['hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
-   const r=await ask(op,{...params,jid:t.jid,name:t.name});
+   if(!live||!t?.wa||!['upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});
+   if(op==='uploadPart'||op==='uploadCancel')return r;
+   if(!r.error&&op==='hide'){
+    t.hiddenHere??=new Set();
+    if(params.flag)t.hiddenHere.add(params.id);else t.hiddenHere.delete(params.id)
+   }
    if(!r.error&&live){version=-1;schedule(200)}
    return r
   },

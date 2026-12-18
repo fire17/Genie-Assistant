@@ -1,0 +1,269 @@
+package whatsapp
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"image/jpeg"
+	"path"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	wa "github.com/polymorfa/hypermeow"
+	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
+	"github.com/polymorfa/hypermeow/types"
+	"google.golang.org/protobuf/proto"
+)
+
+// The host limits each JSON request to 100 kB. Parts are staged locally,
+// in order, for exactly one recipient and transfer. Only the host-confirmed
+// upload operation can invoke the network. No file names are used as paths.
+const uploadPartBytes = 60 << 10
+
+type uploadSpec struct {
+	Transfer, Filename, MIME string
+	Size                     int
+	Seconds, Width, Height   uint32
+	Thumbnail, Waveform      []byte
+}
+
+type uploadBuffer struct {
+	mu     sync.Mutex
+	active *pendingFile
+}
+
+type pendingFile struct {
+	token, jid string
+	data       []byte
+	expiry     *time.Timer
+}
+
+func (u *uploadBuffer) discard() {
+	if u.active != nil {
+		u.active.expiry.Stop()
+		clear(u.active.data)
+		u.active = nil
+	}
+}
+
+func (u *uploadBuffer) stage(r request) ([]byte, error) {
+	if len(r.Transfer) != 36 || r.JID == "" {
+		return nil, invalid
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	f := u.active
+	if r.Op == "uploadPart" && r.Offset == 0 {
+		if r.Size < 1 || r.Size > fullMediaLimit {
+			return nil, invalid
+		}
+		if f != nil && f.token == r.Transfer {
+			return nil, invalid
+		}
+		u.discard()
+		f = &pendingFile{token: r.Transfer, jid: r.JID, data: make([]byte, 0, r.Size)}
+		f.expiry = time.AfterFunc(3*time.Minute, func() {
+			u.mu.Lock()
+			defer u.mu.Unlock()
+			if u.active == f {
+				u.discard()
+			}
+		})
+		u.active = f
+	}
+	if f == nil || f.token != r.Transfer || f.jid != r.JID {
+		return nil, invalid
+	}
+	if r.Op == "uploadCancel" {
+		u.discard()
+		return nil, nil
+	}
+	if cap(f.data) != r.Size {
+		return nil, invalid
+	}
+	if r.Op == "upload" {
+		if len(f.data) != r.Size {
+			return nil, invalid
+		}
+		f.expiry.Stop()
+		u.active = nil
+		return f.data, nil
+	}
+	if r.Op != "uploadPart" || r.Offset != len(f.data) || len(r.Text) > 81920 {
+		return nil, invalid
+	}
+	data, err := base64.StdEncoding.Strict().DecodeString(r.Text)
+	if err != nil || len(data) == 0 || len(data) != min(uploadPartBytes, r.Size-r.Offset) {
+		return nil, invalid
+	}
+	f.data = append(f.data, data...)
+	return nil, nil
+}
+
+func validFilename(name string) bool {
+	return len(name) > 0 && len(name) <= 255 && name == strings.TrimSpace(name) && name != "." && name != ".." &&
+		!strings.ContainsAny(name, "/\\") && strings.IndexFunc(name, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf) }) < 0
+}
+
+func uploadKind(r request, data []byte) (wa.MediaType, error) {
+	if !validFilename(r.Filename) || !utf8.ValidString(r.Text) || len(r.Text) > 8192 || utf8.RuneCountInString(r.Text) > 1024 {
+		return "", invalid
+	}
+	if r.Flag && !strings.HasPrefix(r.MIME, "audio/") {
+		return "", invalid
+	}
+	if len(r.Thumbnail) > 0 {
+		cfg, err := jpeg.DecodeConfig(bytes.NewReader(r.Thumbnail))
+		if len(r.Thumbnail) > 32768 || err != nil || cfg.Width > 320 || cfg.Height > 320 {
+			return "", invalid
+		}
+	}
+	if r.Width > 16384 || r.Height > 16384 {
+		return "", invalid
+	}
+	ext := strings.ToLower(path.Ext(r.Filename))
+	switch r.MIME {
+	case "image/jpeg":
+		cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
+		if err == nil && uint32(cfg.Width) == r.Width && uint32(cfg.Height) == r.Height && int64(cfg.Width)*int64(cfg.Height) <= 16000000 {
+			return wa.MediaImage, nil
+		}
+	case "video/mp4":
+		if len(data) > 12 && string(data[4:8]) == "ftyp" && r.Width > 0 && r.Height > 0 && r.Seconds > 0 && r.Seconds <= 86400 {
+			return wa.MediaVideo, nil
+		}
+	case "audio/webm", "audio/ogg":
+		if r.Text == "" && r.Seconds > 0 && r.Seconds <= 601 && len(r.Waveform) <= 64 && len(r.Thumbnail) == 0 {
+			return wa.MediaAudio, nil
+		}
+	case "application/pdf":
+		if ext == ".pdf" && bytes.HasPrefix(data, []byte("%PDF-")) {
+			return wa.MediaDocument, nil
+		}
+	case "text/plain", "text/csv":
+		if ((r.MIME == "text/plain" && ext == ".txt") || (r.MIME == "text/csv" && ext == ".csv")) && utf8.Valid(data) && bytes.IndexByte(data, 0) < 0 {
+			return wa.MediaDocument, nil
+		}
+	case "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		"application/vnd.openxmlformats-officedocument.presentationml.presentation":
+		suffix := map[string]string{".docx": "wordprocessingml.document", ".xlsx": "spreadsheetml.sheet", ".pptx": "presentationml.presentation"}[ext]
+		if suffix != "" &&
+			strings.HasSuffix(r.MIME, suffix) && bytes.HasPrefix(data, []byte("PK\x03\x04")) {
+			return wa.MediaDocument, nil
+		}
+	}
+	return "", invalid
+}
+
+type mediaSender interface {
+	IsLoggedIn() bool
+	Upload(context.Context, []byte, wa.MediaType) (wa.UploadResponse, error)
+	SendMessage(context.Context, types.JID, *e2e.Message, ...wa.SendRequestExtra) (wa.SendResponse, error)
+}
+
+func uploadedMessage(kind wa.MediaType, r request, u wa.UploadResponse, reply *e2e.ContextInfo) *e2e.Message {
+	stamp := proto.Int64(time.Now().Unix())
+	m := &e2e.Message{}
+	switch kind {
+	case wa.MediaImage:
+		m.ImageMessage = &e2e.ImageMessage{
+			URL: &u.URL, DirectPath: &u.DirectPath, MediaKey: u.MediaKey, FileEncSHA256: u.FileEncSHA256, FileSHA256: u.FileSHA256, FileLength: &u.FileLength,
+			MediaKeyTimestamp: stamp, Mimetype: &r.MIME, Width: &r.Width, Height: &r.Height, Caption: &r.Text, JPEGThumbnail: r.Thumbnail, ContextInfo: reply,
+		}
+	case wa.MediaVideo:
+		m.VideoMessage = &e2e.VideoMessage{
+			URL: &u.URL, DirectPath: &u.DirectPath, MediaKey: u.MediaKey, FileEncSHA256: u.FileEncSHA256, FileSHA256: u.FileSHA256, FileLength: &u.FileLength,
+			MediaKeyTimestamp: stamp, Mimetype: &r.MIME, Width: &r.Width, Height: &r.Height, Caption: &r.Text, JPEGThumbnail: r.Thumbnail, Seconds: &r.Seconds, ContextInfo: reply,
+		}
+	case wa.MediaDocument:
+		m.DocumentMessage = &e2e.DocumentMessage{
+			URL: &u.URL, DirectPath: &u.DirectPath, MediaKey: u.MediaKey, FileEncSHA256: u.FileEncSHA256, FileSHA256: u.FileSHA256, FileLength: &u.FileLength,
+			MediaKeyTimestamp: stamp, Mimetype: &r.MIME, FileName: &r.Filename, Title: &r.Filename, Caption: &r.Text, ContextInfo: reply,
+		}
+	case wa.MediaAudio:
+		m.AudioMessage = &e2e.AudioMessage{
+			URL: &u.URL, DirectPath: &u.DirectPath, MediaKey: u.MediaKey, FileEncSHA256: u.FileEncSHA256, FileSHA256: u.FileSHA256, FileLength: &u.FileLength,
+			MediaKeyTimestamp: stamp, Mimetype: proto.String("audio/ogg; codecs=opus"), Seconds: &r.Seconds, PTT: proto.Bool(true), Waveform: r.Waveform, ContextInfo: reply,
+		}
+		if r.Flag {
+			m.AudioMessage.ViewOnce = proto.Bool(true)
+			return &e2e.Message{ViewOnceMessageV2Extension: &e2e.FutureProofMessage{Message: m}}
+		}
+	}
+	return m
+}
+
+func (s *session) uploadAction(ctx context.Context, r request) (object, error) {
+	return s.uploadWith(ctx, r, s.client)
+}
+
+func (s *session) uploadWith(ctx context.Context, r request, c mediaSender) (object, error) {
+	data, err := s.uploads.stage(r)
+	if err != nil {
+		return nil, err
+	}
+	if r.Op != "upload" {
+		return object{"staged": true}, nil
+	}
+	defer clear(data)
+	if !c.IsLoggedIn() {
+		return object{"error": "offline"}, nil
+	}
+	j, err := types.ParseJID(r.JID)
+	if err != nil || !supported(j) || j.String() != r.JID {
+		return nil, invalid
+	}
+	var exists int
+	if s.db.QueryRowContext(ctx, "SELECT 1 FROM conversations WHERE jid=?", r.JID).Scan(&exists) != nil {
+		return nil, invalid
+	}
+	kind, err := uploadKind(r, data)
+	if err != nil {
+		return object{"error": "format"}, nil
+	}
+	var reply *e2e.ContextInfo
+	var quoted string
+	if r.ID != "" {
+		q, label, e := s.outgoing(ctx, j, r)
+		if e != nil {
+			return object{"error": "quote"}, nil
+		}
+		reply = q.GetExtendedTextMessage().GetContextInfo()
+		quoted = label
+	}
+	if kind == wa.MediaAudio {
+		data, err = voiceOgg(data, r.MIME)
+		if err != nil {
+			return object{"error": "format"}, nil
+		}
+		defer clear(data)
+	}
+	u, err := c.Upload(ctx, data, kind)
+	if err != nil {
+		return object{"error": "transfer"}, nil
+	}
+	m := uploadedMessage(kind, r, u, reply)
+	res, err := c.SendMessage(ctx, j, m)
+	if err != nil {
+		// No automatic retry. The recipient may have received the message before
+		// connectivity was lost. Keep this distinct from an upload-only failure.
+		return object{"error": "uncertain"}, nil
+	}
+	body, k := content(m)
+	var raw []byte
+	if r.Flag {
+		body, k, quoted = privateLabel("once"), "once", ""
+	} else {
+		raw, _ = proto.Marshal(m)
+	}
+	err = s.save(r.JID, res.ID, res.Timestamp.Unix(), true, "", body, k, raw, false)
+	if err == nil && quoted != "" {
+		_, err = s.db.ExecContext(s.ctx, "INSERT INTO post_flags(jid,id,reply) VALUES(?,?,?) ON CONFLICT(jid,id) DO UPDATE SET reply=excluded.reply", r.JID, res.ID, quoted)
+	}
+	s.rev.Add(1)
+	return object{"id": res.ID, "at": res.Timestamp.UnixMilli(), "cached": err == nil}, nil
+}

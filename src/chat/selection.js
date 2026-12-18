@@ -287,7 +287,8 @@ window.chatSelection=(()=>{
  function hideRow(s){
   const {chat,post,element}=s;
   chat.posts=chat.posts.filter(m=>token(m)!==token(post));
-  const row=element.closest('.post'),day=row?.previousElementSibling;
+  const row=element.isConnected?element.closest('.post'):active===chat?[...stream.querySelectorAll('.post')].find(r=>r.chatPost&&token(r.chatPost)===token(post)):null;
+  const day=row?.previousElementSibling;
   if(day?.classList.contains('day')&&!row.nextElementSibling?.classList.contains('post'))day.remove();
   row?.remove();if(!chat.wa)saveChat()
  }

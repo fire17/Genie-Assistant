@@ -44,7 +44,7 @@ final class WhatsApp {
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "state","watchPair","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","thread","media","preview","avatar","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "state","watchPair","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","thread","media","preview","avatar","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
@@ -103,15 +103,16 @@ final class WhatsApp {
                         }).show();
                     return;
                 }
+                boolean upload="upload".equals(op);
                 boolean edit="revise".equals(op),revoke="revoke".equals(op),react="react".equals(op);
-                if("send".equals(op)||"dial".equals(op)||"logout".equals(op)||edit||revoke||react){
+                if(upload||"send".equals(op)||"dial".equals(op)||"logout".equals(op)||edit||revoke||react){
                     if(prompting){error(id);return;}
                     prompting=true;
-                    boolean dial="dial".equals(op),send="send".equals(op)||edit||react;
+                    boolean dial="dial".equals(op),send=upload||"send".equals(op)||edit||react;
                     String target=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
-                    String title=edit?"Edit this WhatsApp message?":revoke?"Delete for everyone on WhatsApp?":react?(r.optString("text").isEmpty()?"Remove your reaction?":"React on WhatsApp?"):dial?"Call on WhatsApp?":send?"Send on WhatsApp?":"Unlink WhatsApp?";
+                    String title=upload?(r.optBoolean("flag")?"Send a one-time voice note?":"Send attachment on WhatsApp?"):edit?"Edit this WhatsApp message?":revoke?"Delete for everyone on WhatsApp?":react?(r.optString("text").isEmpty()?"Remove your reaction?":"React on WhatsApp?"):dial?"Call on WhatsApp?":send?"Send on WhatsApp?":"Unlink WhatsApp?";
                     String body=dial||send||revoke?
-                        target+"\n"+r.optString("name")+(send?"\n\n"+r.optString("text"):""):
+                        target+"\n"+r.optString("name")+(upload?"\n"+r.optString("filename")+" · "+r.optInt("size")+" bytes":"")+(send?"\n\n"+r.optString("text"):""):
                         "Remove this linked device and its synced chats from Genie Chat.";
                     new AlertDialog.Builder(host).setTitle(title).setMessage(body)
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})

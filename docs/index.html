@@ -2198,7 +2198,6 @@ html:has(#library[open]){overflow:hidden}
  radial-gradient(ellipse 75% 38% at 38% 95%,#2b375f,transparent),#111629;
 }
 #waGate[hidden],#waDial[hidden],#stage[data-wa-screen] :is(#stripe,#voiceStrip),
-#glass[data-wa-thread] :is(#camera,#photo,#record){display:none!important}
 .waShell{
  position:absolute;top:0;left:var(--device-left,0);display:flex;flex-direction:column;align-items:center;
  width:390px;height:calc(var(--view-height,903.285px) - var(--safe-end,0px));padding-top:calc(var(--safe-head,22px) + 32px);
@@ -2276,8 +2275,6 @@ html:has(#library[open]){overflow:hidden}
 .waPortrait{width:118px;height:118px;display:grid;place-items:center;margin-bottom:24px;background:var(--silica);border-radius:50%;color:#262c55;font-size:55px}
 #glass[data-wa] .face:empty,#glass[data-wa] .face:not(:has(img,svg)){background:linear-gradient(147deg,#738bc4,#46476a);color:#fff;display:grid;place-items:center}
 #glass #waDial{color:#abfff3}
-#glass[data-wa-thread] #sendForm:not(:has(#send:not([hidden]))){grid-template-columns:1fr}
-#glass[data-wa-thread] #send[hidden]{display:flex!important;opacity:.46}
 #glass[data-wa] #boxTitle:after{content:'';display:inline-block;border-radius:50%;width:7px;height:7px;vertical-align:middle;margin-inline-start:5px;background:#ffc18b}
 #glass[data-wa=online] #boxTitle:after{background:#99ffde;box-shadow:0 0 12px #75ffe8a1}
 #glass .waLoad,#glass .waDownload,.waSync{padding:9px 17px;width:fit-content;margin:10px auto;display:block;font-size:14px;font-weight:550;text-align:center;color:#c2fff7;background:#14203d88;border-radius:18px}
@@ -2338,6 +2335,21 @@ html:has(#library[open]){overflow:hidden}
 #glass textarea.gpEdit{height:145px;resize:vertical}
 #glass .gpEdit:focus{border-color:var(--ice)}
 #chatInfo:has(.gpEdit,.gpMembers,.gpMember){bottom:var(--keyboard,0px)}
+#stage.in-chat:has(#waUpload:not([hidden])) :is(#stripe,#voiceStrip){visibility:hidden}
+#glass #waUpload{position:absolute;z-index:13;inset:0 0 var(--keyboard,0px);padding:46px 15px 24px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;background:linear-gradient(155deg,#08142974,#0b102365);backdrop-filter:blur(11px);overscroll-behavior:contain}
+#glass #waUpload[hidden],#glass #waUpload [hidden]{display:none!important}
+#glass #waUpload .selList{padding:12px}
+#glass #waUpload .waFilePreview{display:grid;place-items:center;line-height:1;overflow:hidden;margin-bottom:12px;border-radius:18px;background:#0002}
+#waUpload .waFilePreview :is(img,video){display:block;width:100%;height:auto;max-height:340px;object-fit:contain}
+#waUpload .waFilePreview audio{width:100%;margin:14px 0}
+#glass #waUpload .waFileIcon{font:680 16px/1 system-ui;letter-spacing:.3px;margin:14px;width:78px;height:92px;display:grid;place-items:center;border-radius:10px 23px 10px 10px;color:#20354b;background:linear-gradient(145deg,#91f0eb,#d2deff,#ffdbdc)}
+#glass #waUpload .waFileQuote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 2px 10px;color:#cae8f0;border-inline-start:3px solid #94f3ec;padding-inline-start:8px}
+#glass #waUpload .waFileStatus:not(:empty){display:block;padding:4px 6px 12px;line-height:1.4;color:#deebff;font-size:14px}
+#glass #waUpload progress{display:block;width:100%;height:7px;accent-color:#9afbf1;margin:2px 0 6px}
+#glass #waUpload textarea{display:block;resize:none}
+#glass #waUpload textarea::placeholder{color:#ccd8e8}
+#glass #waUpload .selPrimary{border-radius:26px;gap:8px}
+#stage[dir=rtl] #waUpload .dispatch{transform:scaleX(-1)}
 #glass .contact,#glass .post .bubble{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #glass .held{background-color:#a9edff23}
 #glass .selPinMark{display:grid;place-items:center;color:#abfdf2}
@@ -6984,7 +6996,8 @@ window.chatSelection=(()=>{
  function hideRow(s){
   const {chat,post,element}=s;
   chat.posts=chat.posts.filter(m=>token(m)!==token(post));
-  const row=element.closest('.post'),day=row?.previousElementSibling;
+  const row=element.isConnected?element.closest('.post'):active===chat?[...stream.querySelectorAll('.post')].find(r=>r.chatPost&&token(r.chatPost)===token(post)):null;
+  const day=row?.previousElementSibling;
   if(day?.classList.contains('day')&&!row.nextElementSibling?.classList.contains('post'))day.remove();
   row?.remove();if(!chat.wa)saveChat()
  }
@@ -7672,6 +7685,7 @@ for(const target of [window,window.visualViewport])for(const event of ['resize',
 stage.addEventListener('deviceviewport',syncThread);
 draft.addEventListener('focus',syncThread);draft.addEventListener('blur',()=>requestAnimationFrame(syncThread));
 function dismissChatExtras(){
+ window.waUpload?.cancel();
  historyHeight=0;finishNote(false);if(noteMotion)settleNoteTray(false);stopNotePlayback();closeChatInfo();
  glass.classList.remove('typing');glass.style.removeProperty('--keyboard');glass.style.removeProperty('--safeBase')
 }
@@ -7817,7 +7831,7 @@ function openChatInfo(entry=null){
  if(!reduced.matches)chatInfo.animate([{transform:'translateX(-25%)',opacity:0},{transform:'none',opacity:1}],{duration:215,easing:'ease-out'})
 }
 
-// Voice notes use a local MediaRecorder. Audio blobs stay in this page.
+// Voice notes use MediaRecorder. Linked notes require a preview and host confirmation.
 let voiceNote=null,notePlayback=null;
 const recordings=new Map(),noteTray=by('voiceNote'),recordKey=by('record');
 const noteClock=seconds=>callTime(Math.max(0,Math.floor(seconds)));
@@ -7847,7 +7861,8 @@ function drawNote(s){
   s.analyser.getByteTimeDomainData(s.data);
   let rms=0;
   for(const n of s.data)rms+=(n-128)**2;
-  s.heights.unshift(Math.min(60,5+Math.sqrt(rms/s.data.length)*3.8));
+  const level=Math.min(60,5+Math.sqrt(rms/s.data.length)*3.8);
+  s.heights.unshift(level);if(s.samples)s.samples.push(level)
   if(s.heights.length>42)s.heights.pop()
  }
  const ctx=noteTray.querySelector('canvas').getContext('2d');
@@ -7926,13 +7941,14 @@ function finishNote(send){
  noteForm.hidden=false;
  by('room').removeAttribute('data-recording');
  by('quoteBox').hidden=!quote&&!previewURL;
- if(s.post){s.seconds=Math.max(1,Math.round(ms/1000));setReply()}
+ if(s.post){s.seconds=Math.max(1,Math.round(ms/1000));if(!s.contact.wa)setReply()}
  moveNoteTray(false)
 }
 function deliverNote(s){
  if(!s.post||!s.chunks.length)return;
  const blob=new Blob(s.chunks,{type:s.rec.mimeType||s.chunks[0].type});
  if(!blob.size)return;
+ if(s.contact.wa)return window.waUpload.note(s,blob);
  const t=s.contact,msg={text:'',note:crypto.randomUUID(),seconds:s.seconds,once:s.once,at:Date.now(),mine:true,local:true,reply:s.reply};
  recordings.set(msg.note,URL.createObjectURL(blob));
  t.posts.push(msg);t.archived=false;chats.splice(chats.indexOf(t),1);chats.unshift(t);
@@ -7958,7 +7974,7 @@ async function beginNote(e){
  const oldHeight=composer.offsetHeight;
  if(dictate)endDictation();
  stopNotePlayback();hideEmojis();draft.blur();
- const s=voiceNote={contact:active,reply:quote,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
+ const s=voiceNote={contact:active,reply:quote,target:replyTarget,samples:active.wa?[]:null,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
   pointer:e?{id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}:null};
  if(e)composer.setPointerCapture(e.pointerId);
  by('quoteBox').hidden=true;
@@ -7971,7 +7987,9 @@ async function beginNote(e){
   s.media=media;
   s.source=s.audio.createMediaStreamSource(media);
   s.analyser=s.audio.createAnalyser();s.analyser.fftSize=1024;s.data=new Uint8Array(1024);s.source.connect(s.analyser);
-  s.rec=new MediaRecorder(media);
+  const mimeType=active.wa&&['audio/ogg;codecs=opus','audio/webm;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
+  if(active.wa&&!mimeType){finishNote(false);notice('הקלטת Opus אינה זמינה במכשיר הזה');return}
+  s.rec=new MediaRecorder(media,mimeType?{mimeType,audioBitsPerSecond:48000}:{});
   s.rec.ondataavailable=ev=>{if(ev.data.size)s.chunks.push(ev.data)};
   s.rec.onstop=()=>{if(voiceNote===s)finishNote(false);else deliverNote(s)};
   s.rec.onerror=()=>{s.post=false;if(voiceNote===s){finishNote(false);notice('ההקלטה נקטעה')}};
@@ -8089,6 +8107,7 @@ function switchDock(next,home=false){
 for(const button of dockKeys)button.onclick=()=>switchDock(button.dataset.dock);
 
 function goBack(){
+ if(window.waUpload?.back())return;
  if(window.chatSelection?.back()||window.genieEmoji?.back())return;
  if(!by('picture').hidden){by('picture').hidden=true;return}
  if(!chatInfo.hidden)return chatInfo.back();
@@ -13664,7 +13683,7 @@ window.waChat=(()=>{
   const result=await ask('thread',{jid:t.jid,before,flag:kind!=='older'});
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
-  const batch=result.messages.reverse().map(m=>({...m,wa:true,jid:t.jid}));
+  const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
   if(kind==='open'){t.posts=batch;t.more=result.more;openRoom(t,null,true)}
   else{
    const existing=new Set(t.posts.map(p=>p.id));
@@ -14132,12 +14151,229 @@ function groupProfile(person,group,show,profile,body,item){
  if(preview&&!host||host?.desktop)queueMicrotask(start);
  return {start,back,callsPanel,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
-   if(!live||!t?.wa||!['hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
-   const r=await ask(op,{...params,jid:t.jid,name:t.name});
+   if(!live||!t?.wa||!['upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});
+   if(op==='uploadPart'||op==='uploadCancel')return r;
+   if(!r.error&&op==='hide'){
+    t.hiddenHere??=new Set();
+    if(params.flag)t.hiddenHere.add(params.id);else t.hiddenHere.delete(params.id)
+   }
    if(!r.error&&live){version=-1;schedule(200)}
    return r
   },
   change(t,op,flag){if(t?.wa)ask(op,{jid:t.jid,flag}).then(()=>{version=-1})}}
+})();
+
+// Linked files stay in memory until explicitly sent or dismissed. The bridge
+// stages bounded pieces locally and confirms the final request in the host.
+window.waUpload=(()=>{
+ const limit=8*1024*1024,part=60*1024;
+ const docs={pdf:'application/pdf',txt:'text/plain',csv:'text/csv',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+ const photos=['image/jpeg','image/png','image/webp'];
+ const shade=node('section');shade.id='waUpload';shade.hidden=true;
+ shade.setAttribute('role','dialog');shade.setAttribute('aria-label','אישור קובץ לשליחה');shade.setAttribute('aria-modal','true');
+ glass.querySelector('.glass-content').append(shade);
+ let pending=null,picker=null;
+ const valid=u=>pending===u&&u.contact===active&&window.waChat.live&&active?.wa;
+ const bytes=n=>n<1048576?Math.ceil(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';
+ function cancel(){
+  picker?.remove();picker=null;
+  const u=pending;if(!u)return;
+  pending=null;
+  u.cancelWait?.();
+  if(u.transfer&&!u.confirming)window.waChat.action(u.contact,'uploadCancel',{transfer:u.transfer});
+  u.media?.pause?.();
+  if(u.url)URL.revokeObjectURL(u.url);
+  shade.replaceChildren();shade.hidden=true;by('room').inert=false;
+  if(u.contact===active)by('photo').focus({preventScroll:true})
+ }
+ function back(){
+  if(!pending)return false;
+  if(!pending.confirming)cancel();
+  return true
+ }
+ const jpeg=(canvas,q)=>new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(),'image/jpeg',q));
+ function scale(media,width,height,edge){
+  const f=Math.min(1,edge/Math.max(width,height));
+  const c=node('canvas');c.width=Math.max(1,Math.round(width*f));c.height=Math.max(1,Math.round(height*f));
+  const ctx=c.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(media,0,0,c.width,c.height);
+  return c
+ }
+ function untilReady(u,el,ready){
+  return new Promise((resolve,reject)=>{
+   const finish=cb=>{clearTimeout(deadline);el[ready]=el.onerror=u.cancelWait=null;cb()};
+   const deadline=setTimeout(()=>finish(reject),12000);
+   u.cancelWait=el.onerror=()=>finish(reject);
+   el[ready]=()=>finish(resolve)
+  })
+ }
+ function showFile(u,file,label){
+  u.blob=file;u.filename=label;u.detail.textContent=label+' · '+bytes(file.size);
+  u.detail.dir='auto'
+ }
+ async function inspect(u,file,note){
+  const meta=u.meta;
+  const type=file.type.split(';')[0].trim().toLowerCase();
+  if(note){
+   if(!['audio/webm','audio/ogg'].includes(type))throw Error('audio');
+   const el=u.media=node('audio');el.controls=true;el.preload='metadata';
+   u.preview.append(el);el.src=u.url=URL.createObjectURL(file);
+   const sample=note.samples;
+   const peaks=Array.from({length:64},(_,i)=>{
+    const from=Math.floor(i*sample.length/64),to=Math.max(from+1,Math.floor((i+1)*sample.length/64));
+    return Math.round(Math.max(0,...sample.slice(from,to)))
+   });
+   Object.assign(meta,{mime:type,seconds:note.seconds,waveform:btoa(String.fromCharCode(...peaks)),flag:note.once});
+   showFile(u,file,'voice-note.ogg');
+   u.detail.textContent=(note.once?'הודעה להאזנה אחת':'הודעה קולית')+' · '+noteClock(note.seconds);
+   return
+  }
+  if(photos.includes(type)||type==='video/mp4'){
+   const video=type==='video/mp4',el=u.media=node(video?'video':'img');
+   if(video){el.playsInline=el.controls=true;el.preload='auto'}
+   else el.alt='תצוגה מקדימה';
+   u.preview.append(el);
+   const ready=untilReady(u,el,video?'onloadeddata':'onload');
+   el.src=u.url=URL.createObjectURL(file);
+   await ready;
+   if(!valid(u))return;
+   const w=video?el.videoWidth:el.naturalWidth,h=video?el.videoHeight:el.naturalHeight;
+   if(!w||!h||w*h>64000000||w>16384||h>16384)throw Error('dimensions');
+   let thumb=scale(el,w,h,180).toDataURL('image/jpeg',.71).split(',')[1];
+   if(thumb&&thumb.length<42000)meta.thumbnail=thumb;
+   if(video){
+    if(!Number.isFinite(el.duration)||el.duration>86400)throw Error('video');
+    Object.assign(meta,{mime:type,seconds:Math.max(1,Math.round(el.duration)),width:w,height:h});
+    showFile(u,file,'video.mp4')
+   }else{
+    // Normalize pixel orientation and strip location-bearing EXIF metadata.
+    const image=scale(el,w,h,2560),blob=await jpeg(image,.9);
+    if(!valid(u))return;
+    Object.assign(meta,{mime:'image/jpeg',width:image.width,height:image.height});
+    showFile(u,blob,'photo.jpg')
+   }
+  }else{
+   const ext=file.name.split('.').at(-1).toLowerCase();
+   if(!Object.hasOwn(docs,ext))throw Error('document');
+   meta.mime=docs[ext];
+   const name=file.name.replace(/[\p{Cc}\p{Cf}\\/]/gu,'').trim();
+   if(!name||new TextEncoder().encode(name).length>255)throw Error('filename');
+   const page=node('div','waFileIcon',ext.toUpperCase());
+   u.preview.append(page);
+   showFile(u,file,name)
+  }
+ }
+ async function open(contact,file,note=null){
+  if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
+  if(!file?.size||file.size>limit){notice('אפשר לשלוח קובץ עד 8 מ״ב');return}
+  hideEmojis();draft.blur();stopNotePlayback();
+  const pane=node('div','selPane'),head=node('div','selHead'),desc=node('div','selDescription'),list=node('div','selList');
+  const close=btn(null,'selClose',back);close.setAttribute('aria-label','סגירה');close.append(iconEl('x'));
+  const detail=node('small'),preview=node('div','waFilePreview');
+  desc.append(node('strong','',contact.name),detail);head.append(avatar(contact),desc,close);
+  const status=node('small','waFileStatus','הכנת תצוגה מקדימה…');status.setAttribute('role','status');
+  const caption=node('textarea');caption.maxLength=1024;caption.rows=2;caption.dir='auto';caption.placeholder='הוספת כיתוב';caption.setAttribute('aria-label',caption.placeholder);
+  const progress=node('progress');progress.max=file.size;progress.hidden=true;progress.setAttribute('aria-label','הכנת קובץ לשליחה');
+  const target=note?note.target:replyTarget;
+  const submit=btn('שליחה ב־WhatsApp','selPrimary',()=>send(u));submit.disabled=true;
+  submit.prepend(iconEl('dispatch'));
+  const u=pending={contact,meta:{},initial:draft.value,target,caption,preview,detail,submit,status,progress,close,note:!!note};
+  list.append(preview);
+  if(target?.id)list.append(node('div','waFileQuote',target.text));
+  if(!note){
+   caption.value=u.initial;list.append(caption);
+   caption.oninput=()=>{submit.disabled=!u.ready||caption.value.length>1024;status.textContent=caption.value.length>1024?'הכיתוב מוגבל ל־1,024 תווים':''}
+  }
+  list.append(progress,status,submit);pane.append(head,list);shade.replaceChildren(pane);
+  by('room').inert=true;shade.hidden=false;close.focus({preventScroll:true});
+  try{
+   await inspect(u,file,note);
+   if(!valid(u))return;
+   if(!u.blob?.size||u.blob.size>limit)throw Error('size');
+   u.ready=true;
+   progress.max=u.blob.size;submit.disabled=false;status.textContent='';
+   caption.oninput?.()
+  }catch{
+   if(!valid(u))return;
+   submit.hidden=true;
+   status.textContent=note?'פורמט ההקלטה אינו נתמך במכשיר הזה':'לא ניתן לפתוח את הקובץ. אפשר לשלוח תמונה, MP4, PDF, מסמך Office או קובץ טקסט עד 8 מ״ב.'
+  }
+ }
+ function choose(camera){
+  if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on)return;
+  const contact=active;
+  picker?.remove();
+  const file=picker=node('input');file.type='file';file.hidden=true;
+  file.accept=camera?photos.join(','):[...photos,'video/mp4',...Object.values(docs)].join(',');
+  if(camera)file.setAttribute('capture','environment');
+  file.oncancel=()=>{if(picker===file)picker=null;file.remove()};
+  file.onchange=()=>{
+   const chosen=file.files?.[0],ok=picker===file;file.oncancel();
+   if(ok&&chosen)open(contact,chosen)
+  };
+  glass.append(file);file.click()
+ }
+ function partData(blob){
+  return new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result.split(',')[1]);
+   reader.onerror=reader.onabort=()=>reject();
+   reader.readAsDataURL(blob)
+  })
+ }
+ async function send(u){
+  if(!valid(u)||!u.ready||u.submit.disabled)return;
+  const {contact,blob,progress,status,submit,caption,close}=u;
+  const transfer=u.transfer=crypto.randomUUID(),size=blob.size;
+  u.ready=false;submit.disabled=caption.disabled=true;progress.value=0;progress.hidden=false;
+  u.media?.pause?.();
+  let error='stage';
+  try{
+   status.textContent='הכנת הקובץ לשליחה…';
+   for(let offset=0;offset<size;offset+=part){
+    const text=await partData(blob.slice(offset,offset+part));
+    if(!valid(u))return;
+    const r=await window.waChat.action(contact,'uploadPart',{transfer,size,text,offset});
+    if(!valid(u))return;
+    if(!r.staged)throw Error('staging');
+    progress.value=Math.min(offset+part,size)
+   }
+   if(document.hidden||!valid(u)){cancel();return}
+   u.confirming=close.disabled=true;progress.removeAttribute('value');status.textContent='ממתינה לאישור השליחה…';
+   error='uncertain';
+   const r=await window.waChat.action(contact,'upload',{...u.meta,transfer,size,text:caption.value.trim(),filename:u.filename,...(u.target?.id?{id:u.target.id}:{})});
+   if(!valid(u))return;
+   if(r.error||!r.id){
+    if(['cancelled','offline','format','quote','transfer'].includes(r.error))error=r.error;
+    throw Error('upload')
+   }
+   u.transfer=null;
+   if(draft.value===u.initial&&!u.note)draft.value='';
+   if(replyTarget===u.target)setReply();
+   cancel();updateDraft();
+   if(!r.cached)notice('נשלח. העותק המקומי לא נשמר');
+   else notice('נשלח ב־WhatsApp')
+  }catch{
+   if(!valid(u))return;
+   if(error!=='uncertain')window.waChat.action(contact,'uploadCancel',{transfer});
+   u.transfer=null;close.disabled=u.confirming=false;
+   progress.hidden=true;
+   const fatal=['uncertain','quote','format'].includes(error);
+   u.ready=!fatal;caption.disabled=submit.disabled=fatal;
+   status.textContent=({cancelled:'השליחה בוטלה',offline:'אין כרגע חיבור ל־WhatsApp',format:'פורמט הקובץ אינו נתמך',quote:'ההודעה המקורית אינה זמינה עוד',uncertain:'לא התקבל אישור מסירה. בדקו ב־WhatsApp לפני שליחה נוספת.'})[error]||'הקובץ לא נשלח. אפשר לנסות שוב.';
+   if(fatal)submit.hidden=true
+  }
+ }
+ for(const id of ['photo','camera'])by(id).addEventListener('click',e=>{
+  if(!active?.wa)return;
+  e.preventDefault();e.stopImmediatePropagation();choose(id==='camera')
+ },true);
+ shade.onclick=e=>{if(e.target===shade)back()};
+ document.addEventListener('keydown',e=>{
+  if(pending&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();back()}
+ },true);
+ window.addEventListener('pagehide',cancel);
+ return {cancel,back,note:(s,file)=>open(s.contact,file,s)}
 })();
 
 })();
