@@ -110,6 +110,7 @@ function dockBack(){
  return true
 }
 function switchDock(next,home=false){
+ window.chatSelection?.resetSwipe();
  if(!pageTitles[next])return;
  if(next!=='chat')dismissChatExtras();
  if(!by('utilities').hidden&&by('floatPill').hidden)leaveWidgetInPlace();

@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 115/249 done · 90% complete · 122/245 good or verified
+**Current work** · 115/250 done · 90% complete · 122/246 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 20/88 done · 87% complete · 17/87 good or verified
+Rank 10 · P0 · 20/89 done · 87% complete · 17/88 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/69 done · 86% complete · 6/68 good or verified
+Rank 1 · P0 · 6/70 done · 86% complete · 6/69 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -185,7 +185,7 @@ Rank 1 · P0 · 6/69 done · 86% complete · 6/68 good or verified
   - Genie checks its own sensitive clip while focused. A blocked copy keeps Genie open for retry. Physical paste still needs testing on the phone.
 - [ ] **R193 · P1 · #19 · 92% · Needs testing** — Automatically hand off to WhatsApp. Allow explicit reopen and show success after approval.
   - The combined Android handoff verifies the code before launching the QR intent. The same session can be reopened. The check waits for approval.
-- [ ] **R194 · P3 · #69 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
+- [ ] **R194 · P3 · #70 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
   - The current handoff opens WhatsApp and prepares the clipboard. WhatsApp controls the choice of linking method, pasting and approval. No supported direct input handoff was found in the integration.
 - [x] **R195 · P1 · #67 · 100% · Verified** — Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.
   - Packaged tests exercised both choices on More and number entry. The default restores an editable number. Changing the preference keeps edits intact and persists across reload. Late SIM callbacks cannot overwrite edits. Desktop keeps welcome.
@@ -287,6 +287,8 @@ Rank 1 · P0 · 6/69 done · 86% complete · 6/68 good or verified
   - Local editor supports padding, three shapes, color removal and reset. Only a static 512 px WebP crosses the bridge. Check detailed photos, transparency, and real recipient delivery. Animated creation remains open.
 - [ ] **R248 · P1 · #62 · 89% · Needs testing** — Share a contact from the attachment tray after reviewing the exact number and recipient.
   - The searchable picker uses only synced WhatsApp contacts. Android and desktop recheck the destination, name and phone before sending a minimal contact card. Real delivery remains unverified.
+- [ ] **R249 · P2 · #69 · 87% · Needs testing** — Swipe a chat to reveal read and archive actions in either layout direction.
+  - Actions require a tap after the swipe. Read markers are local and undo checks for newer messages. Linked archive uses account sync. Verify native gestures on a phone, including undo of a pinned archive.
 
 ## Floating actions and phone utilities
 

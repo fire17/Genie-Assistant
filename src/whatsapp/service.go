@@ -52,6 +52,7 @@ const phoneClientType = wa.PairClientChrome
 const phoneClientDisplay = "Chrome (Linux)"
 
 type request struct {
+	Swipe        *swipeMark
 	Sticker      string
 	ForwardItems []forwardRef
 	Revision     string
@@ -657,9 +658,9 @@ func (e *Engine) action(r request) (object, error) {
 	case "around":
 		return s.around(ctx, r)
 	case "saveDraft":
-  return s.saveDraft(ctx,r)
- case "thread":
-  return s.thread(r)
+		return s.saveDraft(ctx, r)
+	case "thread":
+		return s.thread(r)
 	case "reactionPeople":
 		return s.reactionPeople(ctx, r)
 	case "receiptPeople", "sendReadReceipt":
@@ -717,6 +718,9 @@ func (e *Engine) action(r request) (object, error) {
 		return s.state(), nil
 	case "fav", "seen":
 		defer s.notifyAlerts()
+		if r.Swipe != nil {
+			return s.swipeRead(ctx, r)
+		}
 		col := map[string]string{"fav": "fav", "seen": "unread"}[r.Op]
 		_, err := s.db.ExecContext(ctx, "UPDATE conversations SET "+col+"=? WHERE jid=?", r.Flag, r.JID)
 		s.rev.Add(1)

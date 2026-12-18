@@ -23,6 +23,7 @@ window.chatSelection=(()=>{
   if(old?.element.isConnected)old.element.focus({preventScroll:true})
  }
  function back(){
+  if(inboxSwipe.clear())return true;
   if(!bar.hidden){if(section){section='';drawBatch()}else resetBatch();return true}
   if(shade.hidden)return false;
   if(page&&valid(selected))main(selected);else close();
@@ -497,7 +498,9 @@ window.chatSelection=(()=>{
   const post=element.closest('.post')?.chatPost,chat=post?active:element.chatPerson;
   if(chat)return {element,post,chat}
  }
+ INBOX_SWIPE
  function show(s){
+  inboxSwipe.clear();
   if(!valid(s)||!shade.hidden)return;
   finishDrag(false);
   stopPress();hideMenu();hideEmojis();document.activeElement?.blur();
@@ -543,6 +546,6 @@ window.chatSelection=(()=>{
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPress()});
- return {close(){close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
+ return {revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 

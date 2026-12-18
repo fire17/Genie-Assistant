@@ -252,6 +252,7 @@ function makeList(){
  wa?.decorate()
 }
 function setMode(next,view){
+ window.chatSelection?.resetSwipe();
  if(mode!==next)kindViews={};
  hideMenu();mode=next;filter=view?.filter||'all';search.value=view?.query||'';
  const agents=chatKind==='agents';
@@ -405,6 +406,7 @@ function addPost(post,target=stream,replacing=false){
  row.append(bubble);target.append(row);return row
 }
 function openRoom(t,match=null,loaded=false){
+ window.chatSelection?.resetSwipe();
  if(t.wa&&!loaded)return window.waChat.open(t);
  if(active&&active!==t)leaveRoom();
  if(!inAudience(t))selectChatKind(kindFor(t));

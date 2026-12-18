@@ -311,8 +311,8 @@ function geniePanels(host){
     }else{
      layer(q('#inbox .titlebar'),'header');
      layer(by('searchBox'),'search');
-     layer(by('contacts'),'contacts',true,true);
-     layer(by('compose'),'compose',true);
+     if(hidden('quickChatAction')&&hidden('quickChatUndo'))layer(by('contacts'),'contacts',true,true);
+     if(hidden('quickChatAction'))layer(by('compose'),'compose',true);
      layer(q('#appDock .dockTabs'),'dock')
     }
    }
@@ -369,6 +369,7 @@ function geniePanels(host){
    if(rev<(edits.get(el)?.v||0))return;
    edits.set(el,{v:rev});el.setNativeValue(value)
   }
+  else if(type==='chatSwipe'&&canHold(el))window.chatSelection?.revealChat(el,value);
   else if(type==='quote'&&canHold(el))window.chatSelection?.swipe(el);
   else if(type==='hold'&&canHold(el)&&!el.closest('button:disabled')){
    const b=el.getBoundingClientRect();

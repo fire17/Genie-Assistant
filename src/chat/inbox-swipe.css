@@ -1,0 +1,15 @@
+#glass #chatRows .contact:is(.chatShifting,.chatRevealed){padding-left:calc(16px + max(0px,var(--pull)));padding-right:calc(16px + max(0px,-1 * var(--pull)))}
+#glass #chatRows .contact.chatRevealed{transition:padding .18s cubic-bezier(.19,.82,.22,1)}
+#glass #quickChatAction{position:absolute;width:94px;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:17px;text-align:center;color:#101e38;padding:3px;font-size:13px;font-weight:640;line-height:1.13}
+#quickChatAction.quickRead{background:linear-gradient(140deg,#8cf8e6,#bce4ff)}
+#quickChatAction.quickArchive{background:linear-gradient(140deg,#dac8ff,#ffdfcf)}
+#glass #quickChatAction svg{width:20px;height:20px;display:block}
+#quickChatAction small{font-size:11px;font-weight:520}
+#quickChatAction:disabled{pointer-events:none}
+#quickChatUndo{position:absolute;bottom:74px;left:14px;right:14px;z-index:5;padding:4px 11px;display:flex;align-items:center;gap:6px;box-shadow:0 8px 25px #07122890,inset 0 0 0 1px #bcdfff29;background:#192440fa;border-radius:19px;font-size:14px;line-height:1.3}
+#quickChatUndo>span{flex:1}
+#glass #quickChatUndo button{padding:6px;min-width:36px;min-height:40px;color:#a2ffed;font-weight:620}
+#glass #quickChatUndo button:last-child{color:#daebff}
+#glass #quickChatUndo svg{width:16px;height:16px;display:block}
+@media(prefers-reduced-motion:reduce){#glass #chatRows .contact.chatRevealed{transition:none}}
+#glass #inbox:has(#quickChatAction:not([hidden])) #compose{visibility:hidden}

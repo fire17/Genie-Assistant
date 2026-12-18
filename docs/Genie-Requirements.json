@@ -956,6 +956,14 @@
               "quality": "test",
               "priority": 1,
               "note": "The searchable picker uses only synced WhatsApp contacts. Android and desktop recheck the destination, name and phone before sending a minimal contact card. Real delivery remains unverified."
+            },
+            {
+              "id": "R249",
+              "request": "Swipe a chat to reveal read and archive actions in either layout direction.",
+              "progress": 87,
+              "quality": "test",
+              "priority": 2,
+              "note": "Actions require a tap after the swipe. Read markers are local and undo checks for newer messages. Linked archive uses account sync. Verify native gestures on a phone, including undo of a pinned archive."
             }
           ]
         }
