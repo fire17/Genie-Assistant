@@ -12,21 +12,30 @@ img=Image.open('proof/home.png').convert('RGB')
 w,h=img.size
 def luminous(y,img=img):
     left,right=img.getpixel((w//6,y)),img.getpixel((w*5//6,y))
-    return left[1]>160 and left[2]>155 and right[0]>170 and right[2]>145 and sum(
+    # A white launcher search bar can otherwise pass the brightness test.
+    return left[1]-left[0]>20 and right[0]-right[1]>9 and left[1]>160 and left[2]>155 and right[0]>170 and right[2]>145 and sum(
         max(img.getpixel((x,y)))>175 for x in range(4,w-4,4))>w*.21
 
-line=next((y for y in range(int(.74*h),int(.88*h)) if luminous(y)),None)
+def line_near(image,center):
+    # Look closest to the measured center first, allowing for the glow and
+    # subpixel rounding between WebView coordinates and screen pixels.
+    y=round(center)
+    rows=range(max(0,y-6),min(image.height,y+7))
+    return next((i for i in sorted(rows,key=lambda i:abs(i-center)) if luminous(i,image)),None)
+
 role=adb('settings','get','secure','assistant')
 service=adb('settings','get','secure','voice_interaction_service')
 home=adb('cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN','-c','android.intent.category.HOME')
 report=dict(api=adb('getprop','ro.build.version.sdk'),package=pkg,
     apkSha256=hashlib.sha256(Path('build/Genie.apk').read_bytes()).hexdigest(),
     installed=adb('pm','path',pkg).startswith('package:'),assistant=role,
-    voiceService=service,assistantSelected=role.startswith(pkg+'/') and service.startswith(pkg+'/'),homePreserved=bool(home) and home==Path('proof/original-home').read_text() and pkg+'/' not in home,magicLineY=line)
+    voiceService=service,assistantSelected=role.startswith(pkg+'/') and service.startswith(pkg+'/'),homePreserved=bool(home) and home==Path('proof/original-home').read_text() and pkg+'/' not in home)
 report.update(json.loads(LAUNCH.read_text()))
 unified=report['unifiedLauncher']
 if unified:
     report['chatFirst']=Path('proof/assistant-settings.png').exists()
+else:
+    report['magicLineY']=next((y for y in range(int(.74*h),int(.88*h)) if luminous(y)),None)
 def receive(sock):
     def take(length):
         body=bytearray()
@@ -103,7 +112,7 @@ def capture_thread(name,view):
     for _ in range(12):
         time.sleep(.4)
         image=capture(name)
-        if any(luminous(i,image) for i in range(y-6,y+7)):
+        if line_near(image,y) is not None:
             return True
     return False
 
@@ -361,6 +370,16 @@ try:
         tap_box(inbox,'row')
         time.sleep(.85)
         normal=report['chat']=settled(s,'history',False)
+        if unified:
+            # On the unified launcher home.png is the initial demo inbox.
+            # Test its actual pixels at the empty chat anchor, independently
+            # of the launcher overlay and of the search keyboard.
+            report['inboxAnchor']=anchor_y(inbox)
+            report['chatAnchor']=anchor_y(normal)
+            report['magicLineY']=line_near(img,report['chatAnchor'])
+            report['dockLineDrift']=round(abs(report['inboxAnchor']-report['chatAnchor']),2)
+            if report['dockLineDrift']>2:
+                raise AssertionError('Magic Line moved between the dock and empty chat')
         report['chatPainted']=capture_thread('chat',normal)
         compare(s,'chat',(0,65,w,round((normal['line'][1]-12)*h/normal['height'])))
         tap_box(normal,'input')
