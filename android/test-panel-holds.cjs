@@ -109,15 +109,42 @@ async function check(browser,html,native,dir){
   if(native)assert(await page.evaluate(()=>!layer('header')?.taps.some(t=>t.hold)));
   await hold('history',bubble,'copy');
   await hold('history',media,'reply');
-  if(native)await nativeAction('history',bubble,'quote');
+  if(native){
+   await page.waitForFunction(()=>!!layer('history'));
+   assert(await page.evaluate(([bubble,media])=>{
+    const text=hit('history',bubble),video=hit('history','[data-wa-id=clip] .bubble');
+    return text.bubble===text.id&&hit('history',media).bubble===video.id
+   },[bubble,media]),'Native gesture follows the enclosing message, even on a media button');
+   await nativeAction('history',bubble,'quote')
+  }
   else{
    const p=await center(bubble);
+   const moved=(min,max)=>page.waitForFunction(([selector,origin,min,max])=>{
+    const b=document.querySelector(selector).getBoundingClientRect(),shift=origin-b.x-b.width/2;
+    return shift>min&&shift<max
+   },[bubble,p.x,min,max]);
+   await touch('touchStart',p);
+   for(const x of [12,24,39])await touch('touchMove',{x:p.x-x,y:p.y});
+   await page.locator('.quoteCue').waitFor();
+   await moved(37,41); // Compositor delivery can coalesce the last two moves.
+   await touch('touchCancel');
+   assert(await page.locator('#quoteBox').isHidden());
+   await page.waitForFunction(selector=>!document.querySelector(selector).getAnimations().length,bubble);
    await touch('touchStart',p);
    for(const x of [18,39,60,74])await touch('touchMove',{x:p.x-x,y:p.y});
+   await page.locator('.quoteCue.ready').waitFor();
+   await moved(62,70); // Past the threshold, overdrag has resistance.
    await touch('touchEnd')
   }
   await page.locator('#quoteBox').waitFor();
   assert.match(await page.locator('#quoteBox span').textContent(),/Example text/);
+  await page.evaluate(()=>deviceInsets(390,900,32,24,310));
+  await page.waitForFunction(()=>{
+   const r=id=>document.getElementById(id).getBoundingClientRect();
+   return r('quoteBox').bottom<=r('draft').top&&r('quoteBox').top>=r('history').bottom-1&&r('draft').bottom<=590
+  });
+  assert.equal(await page.locator('.quoteCue,.dragQuote').count(),0);
+  await page.evaluate(()=>deviceInsets(390,900,32,24,0));
   await page.locator('#cancelReply').click();
   if(native){
    // An older OS may lack only one emoji. Keep native controls outside

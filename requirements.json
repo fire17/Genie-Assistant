@@ -285,18 +285,18 @@
             {
               "id": "R028",
               "request": "Hide the dock. Position the line just above the message composer. Lift both with the real mobile keyboard.",
-              "progress": 100,
-              "quality": "test",
-              "priority": 1,
-              "note": "The thread uses viewport-aware layout and hides the dock. Verify keyboard resizing on physical Android and iOS devices."
+              "progress": 73,
+              "quality": "issue",
+              "priority": 0,
+              "note": "Phone feedback showed a delay when the keyboard moves. Row coordinates can now be reused across height changes. Check keyboard tracking and anchored messages across sizes and directions."
             },
             {
               "id": "R029",
-              "request": "Open call details from a call event. Open the contact page from the name or avatar.",
-              "progress": 100,
-              "quality": "good",
-              "priority": 2,
-              "note": "The chat event and header open details, with an action to return to the original conversation."
+              "request": "Open call details from a call event. Open the contact page from the name, and preview a photo from the avatar.",
+              "progress": 89,
+              "quality": "test",
+              "priority": 1,
+              "note": "Name opens details. The later photo request supersedes the earlier header avatar behavior. Preserves call detail navigation. Test the physical tap targets."
             },
             {
               "id": "R030",
@@ -317,10 +317,10 @@
             {
               "id": "R032",
               "request": "Reference details for contact pages include business hours, category, website, shared media counts and previews, storage, starred messages, chat lock, restrictions, disappearing messages, language and translation, common groups, add to list, block and report. Show only genuine available capabilities and verified security claims.",
-              "progress": 30,
+              "progress": 64,
               "quality": "test",
-              "priority": 3,
-              "note": "Basic profile sections exist. Business, moderation, retention and privacy controls still need real backing services."
+              "priority": 1,
+              "note": "Profile enters from above. Added shared content by type, scoped search, jump to date, pin, mute, favorite and group actions. Business, moderation, retention and privacy features still need backing services."
             }
           ]
         },
@@ -591,11 +591,11 @@
             },
             {
               "id": "R203",
-              "request": "Show WhatsApp profile photos in Genie Chat wherever the linked account can see them.",
-              "progress": 96,
+              "request": "Reuse visible WhatsApp profile photos across launches and APK updates, with bounded private storage and invalidation.",
+              "progress": 83,
               "quality": "test",
-              "note": "The saved inbox renders during reconnect. Visible portraits wait for the online state and restore initials if a picture becomes private. Packaged reconnect and 75-chat tests passed. Verify profile access on a linked account.",
-              "priority": 1
+              "note": "Private account thumbnails survive restarts and updates inside their ten-minute privacy window. Cache caps at 128 entries or 2 MiB. Up to 16 photos accompany the first local page. Tested expiry, invalidation, isolation, restart and initial rendering. Verify speed on device.",
+              "priority": 0
             },
             {
               "id": "R204",
@@ -680,18 +680,18 @@
             {
               "id": "R214",
               "request": "Swipe on a message to reply without sending, in both layout directions.",
-              "progress": 90,
+              "progress": 84,
               "quality": "test",
-              "priority": 1,
-              "note": "A horizontal swipe fills the quote preview. Vertical drags and long presses keep separate gestures. Confirm tactile behavior on a physical phone."
+              "priority": 0,
+              "note": "Swipe follows the finger with an elastic return. Reply stays above the draft. Shared and bridge tests cover directions, vertical cancellation and protected rows. Check native feel and keyboard on device."
             },
             {
               "id": "R215",
-              "request": "Check a chat or message on long press and immediately select more using a top action bar.",
-              "progress": 94,
+              "request": "Long press to select, then multi-select with the top toolbar. Highlight selected message rows edge to edge without a tick or box.",
+              "progress": 91,
               "quality": "test",
               "priority": 1,
-              "note": "Touch Cancel handles a stationary finger release directly. The regression fixture suppresses compatibility clicks after swiping. Mouse, Back and keyboard controls are preserved. Verify touch on a device and on the Linux runner."
+              "note": "Messages now use only a full-width highlight. The selection header and conversation checkmarks remain. Covered two simultaneous selections, cancel, Back and long press."
             },
             {
               "id": "R216",
@@ -1080,10 +1080,10 @@
             {
               "id": "R265",
               "request": "Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.",
-              "progress": 81,
-              "quality": "test",
+              "progress": 72,
+              "quality": "issue",
               "priority": 0,
-              "note": "Five paired synthetic runs on a Mac through build 96, 200 chats and 80 posts per open. Median of five syncs fell from 64.3 to 1.5 ms and open from 16.35 to 12.25 ms. Five idle checks went from 825 text measurements to zero. Further changes reuse unchanged row times and avoid redundant composer updates. Check hardware latency and the 100× stretch goal."
+              "note": "Synthetic sync and retention checks improved. Subsequent phone feedback reported visible jumps on entry, back and keyboard transitions. Recheck Android on the real device after restoration and layout changes."
             },
             {
               "id": "R266",
@@ -1108,6 +1108,30 @@
               "quality": "test",
               "priority": 1,
               "note": "Checked interruptions, protected and revoked neighbors, later arrivals and cancellation. No prefetch. Resume timestamps are bounded and reset on unlink. Tested 150 seeks with 24-hour duration metadata. Check real audio transitions on hardware."
+            },
+            {
+              "id": "R269",
+              "request": "Open linked chat directly into its populated inbox without extra titles, intermediate screens or a false empty state.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 0,
+              "note": "The first local list now arrives before revealing the inbox. A delayed first-page fixture verifies the gate, suppressed header and cached portrait without a separate portrait request. Verify startup on the device."
+            },
+            {
+              "id": "R270",
+              "request": "Keep message positions, the inbox search hint and dock labels steady during transitions and after focusing search.",
+              "progress": 40,
+              "quality": "issue",
+              "priority": 0,
+              "note": "Feedback reported visible shifts and a missing hint. Test the native handoff and keep the search hint legible in both directions."
+            },
+            {
+              "id": "R271",
+              "request": "Tap an inbox avatar or thread portrait to preview the photo without entering the chat or reading messages.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "Verified loaded photos, initials, Back, no read on preview, draft preservation and profile actions. The shared view uses the authorized preview resolution. Check the physical native targets."
             }
           ]
         }

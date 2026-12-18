@@ -205,3 +205,34 @@ main #stage[dir=ltr]{direction:ltr}
  background:radial-gradient(ellipse 12% 5px at var(--glint-x) 50%,#fff,#dffaff77 36%,transparent),
             radial-gradient(ellipse 36% 20px at var(--glint-x) 50%,#c9faff70,#afc0ff23 50%,transparent)
 }
+
+/* Keep the profile on the same vertical axis as the thread header. */
+@media(prefers-reduced-motion:no-preference){
+ #chatInfo:has(.infoHero):not(:has(.avatarPreview)),.avatarPreview{animation:profileEnter .18s cubic-bezier(.2,.75,.2,1)}
+ @keyframes profileEnter{from{opacity:.65;transform:translateY(-13px)}to{opacity:1;transform:none}}
+}
+#chatInfo .infoPhoto{border-radius:50%;padding:5px;margin:-5px}
+#chatInfo .infoHero:has(.infoPhoto){padding-block:10px 17px}
+#chatInfo .infoHero strong{max-width:100%}
+#chatInfo .profileShortcuts{gap:8px;margin-bottom:18px}
+#chatInfo .profileShortcuts button{flex:1;min-width:0;max-width:85px}
+#chatInfo .profileShortcuts span{width:100%;border-radius:17px}
+.profileTypes{display:flex;gap:7px;padding:0 14px 12px;border-bottom:1px solid #fff1}
+#chatInfo .profileTypes button{flex:1;min-height:42px;border-radius:15px;background:#eaf6ff0c;color:var(--ice);font-size:14px}
+#chatInfo .profileTypes button:active{background:#a9f3e72a}
+.profileSettings{margin-top:15px}
+.profileSwitch{margin-inline-start:auto;width:36px;flex:none;padding:3px;border-radius:15px;background:#bac8ff36}
+.profileSwitch:after{content:'';display:block;border-radius:50%;width:15px;height:15px;background:#f0f7ff}
+[aria-pressed=true]>.profileSwitch{background:var(--ice)}
+[aria-pressed=true]>.profileSwitch:after{margin-inline-start:auto;background:#193448}
+.profileSettings button:disabled{opacity:.6}
+#stage[dir=ltr] #chatInfo .infoChevron svg{transform:none}
+.avatarPreview{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:44px 16px 40px;background:radial-gradient(ellipse at 50% 40%,#293851,#0d1425 76%);overflow-y:auto;overscroll-behavior:contain}
+.avatarPreview .infoBar{width:100%;flex:none;padding-inline:0;gap:10px}
+.avatarPreview h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avatarPreview .face{margin:auto 0;width:min(100%,340px);height:auto;aspect-ratio:1;font-size:88px;border-radius:22px}
+.avatarPreview .face img{object-fit:contain;background:#10192a;margin:0}
+.avatarPreview .face.online:before{display:none}
+.avatarPreview .avatarMissing{font-size:15px;color:var(--quiet);margin-block:12px}
+.avatarPreview .face:has(img)+.avatarMissing{visibility:hidden}
+.avatarPreview .infoActions{margin-bottom:4px;flex:none}

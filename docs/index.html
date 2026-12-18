@@ -1987,6 +1987,37 @@ main #stage[dir=ltr]{direction:ltr}
  background:radial-gradient(ellipse 12% 5px at var(--glint-x) 50%,#fff,#dffaff77 36%,transparent),
             radial-gradient(ellipse 36% 20px at var(--glint-x) 50%,#c9faff70,#afc0ff23 50%,transparent)
 }
+
+/* Keep the profile on the same vertical axis as the thread header. */
+@media(prefers-reduced-motion:no-preference){
+ #chatInfo:has(.infoHero):not(:has(.avatarPreview)),.avatarPreview{animation:profileEnter .18s cubic-bezier(.2,.75,.2,1)}
+ @keyframes profileEnter{from{opacity:.65;transform:translateY(-13px)}to{opacity:1;transform:none}}
+}
+#chatInfo .infoPhoto{border-radius:50%;padding:5px;margin:-5px}
+#chatInfo .infoHero:has(.infoPhoto){padding-block:10px 17px}
+#chatInfo .infoHero strong{max-width:100%}
+#chatInfo .profileShortcuts{gap:8px;margin-bottom:18px}
+#chatInfo .profileShortcuts button{flex:1;min-width:0;max-width:85px}
+#chatInfo .profileShortcuts span{width:100%;border-radius:17px}
+.profileTypes{display:flex;gap:7px;padding:0 14px 12px;border-bottom:1px solid #fff1}
+#chatInfo .profileTypes button{flex:1;min-height:42px;border-radius:15px;background:#eaf6ff0c;color:var(--ice);font-size:14px}
+#chatInfo .profileTypes button:active{background:#a9f3e72a}
+.profileSettings{margin-top:15px}
+.profileSwitch{margin-inline-start:auto;width:36px;flex:none;padding:3px;border-radius:15px;background:#bac8ff36}
+.profileSwitch:after{content:'';display:block;border-radius:50%;width:15px;height:15px;background:#f0f7ff}
+[aria-pressed=true]>.profileSwitch{background:var(--ice)}
+[aria-pressed=true]>.profileSwitch:after{margin-inline-start:auto;background:#193448}
+.profileSettings button:disabled{opacity:.6}
+#stage[dir=ltr] #chatInfo .infoChevron svg{transform:none}
+.avatarPreview{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:44px 16px 40px;background:radial-gradient(ellipse at 50% 40%,#293851,#0d1425 76%);overflow-y:auto;overscroll-behavior:contain}
+.avatarPreview .infoBar{width:100%;flex:none;padding-inline:0;gap:10px}
+.avatarPreview h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avatarPreview .face{margin:auto 0;width:min(100%,340px);height:auto;aspect-ratio:1;font-size:88px;border-radius:22px}
+.avatarPreview .face img{object-fit:contain;background:#10192a;margin:0}
+.avatarPreview .face.online:before{display:none}
+.avatarPreview .avatarMissing{font-size:15px;color:var(--quiet);margin-block:12px}
+.avatarPreview .face:has(img)+.avatarMissing{visibility:hidden}
+.avatarPreview .infoActions{margin-bottom:4px;flex:none}
 /* The listening card shares the same 390-unit space and light field as the phone. */
 #stage #gcLayer[hidden],#gcLayer [hidden]{display:none!important}
 #stage #gcLayer{position:absolute;z-index:6;left:0;top:0;transform-origin:0 0;transform:scale(var(--ratio,1));width:390px;height:903.285px;isolation:isolate;--gcMint:#93f8e1;--gcEdit:#ffc59f;--gcRepair:#ffacce;--gcAsk:#d6b7ff;--gcInk:#f6fbff;--gcQuiet:#bbcae3;color:var(--gcInk);line-height:1.38}
@@ -2233,7 +2264,19 @@ html:has(#library[open]){overflow:hidden}
  radial-gradient(ellipse 86% 63% at 95% 45%,#544180aa,transparent),
  radial-gradient(ellipse 75% 38% at 38% 95%,#2b375f,transparent),#111629;
 }
-#waGate[hidden],#waDial[hidden],#stage[data-wa-screen] :is(#stripe,#voiceStrip),
+#waGate[hidden],#waDial[hidden],#stage[data-wa-screen] :is(#stripe,#voiceStrip){display:none!important}
+/* A brief restore is only the glass background. Expose progress on a
+   slow open without bouncing a heading through the top inset. */
+#stage[data-wa-screen=loading] #waGate .waBrand{display:none}
+#stage[data-wa-screen=loading] .waPage{justify-content:center;padding:0}
+#stage[data-wa-screen=loading] .waPage:after{
+ content:'';width:86px;height:3px;opacity:0;border-radius:4px;background:var(--silica);
+ box-shadow:0 0 13px #8ef7ff77;animation:restorePulse 1.15s ease-in-out .38s infinite alternate
+}
+@keyframes restorePulse{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ #stage[data-wa-screen=loading] .waPage:after{animation:none;opacity:.65}
+}
 .waShell{
  position:absolute;top:0;left:var(--device-left,0);display:flex;flex-direction:column;align-items:center;
  width:390px;height:calc(var(--view-height,903.285px) - var(--safe-end,0px));padding-top:calc(var(--safe-head,22px) + 32px);
@@ -2827,14 +2870,23 @@ audio.waMedia[hidden]{display:none!important}
 #glass[data-picking=chats] #compose{visibility:hidden}
 #glass .contact.picked{background:linear-gradient(105deg,#85ffef23,#c6bcff18);border-radius:16px}
 #glass .contact.picked .face{outline:2px solid var(--ice);outline-offset:1px;overflow:visible}
-#glass .contact.picked .face:after,#history .post.picked:after{content:'✓';position:absolute;display:grid;place-items:center;top:calc(50% - 11px);inset-inline-end:-30px;background:#a5f9eb;color:#0d2035;width:22px;height:22px;border-radius:50%;font-size:15px;font-weight:700;box-shadow:0 0 0 2px #1c2b42;pointer-events:none;animation:selShade .14s ease-out}
-#glass .contact.picked .face:after{inset:auto -3px -2px auto;z-index:2;width:20px;height:20px}
+#glass .contact.picked .face:after{content:'✓';position:absolute;display:grid;place-items:center;inset:auto -3px -2px auto;z-index:2;background:#a5f9eb;color:#0d2035;width:20px;height:20px;border-radius:50%;font-size:15px;font-weight:700;box-shadow:0 0 0 2px #1c2b42;pointer-events:none;animation:selShade .14s ease-out}
 #glass .contact.picked .face img{border-radius:50%}
-#history .post.picked .bubble{outline:2px solid #88f6ef;outline-offset:2px;box-shadow:0 0 25px #8afef636}
-#history .post.mine.picked:after{inset-inline-start:-30px;inset-inline-end:auto}
+/* Paint across the scrollport without changing message widths, alignment or hit areas. */
+#history .post.picked:before{content:'';position:absolute;pointer-events:none;inset:-6px 0;color:#72dedb36;background:currentColor;box-shadow:0 0 0 100vw currentColor;clip-path:inset(0 -100vw)}
+#history :is(.mine+.mine,.received+.received).picked:before{top:-2px}
+#history :is(.mine:has(+.mine),.received:has(+.received)).picked:before{bottom:-3px}
+#glass #history .post.picked .bubble{outline:none}
+#history .post.picked:has(.bubble:focus-visible):before{color:#72dedb54}
 #history .bubble{touch-action:pan-y}
-#history .bubble.dragQuote{outline:2px solid #83ffec;outline-offset:2px}
-@media(prefers-reduced-motion:no-preference){#history .bubble:not([style*="translate"]){transition:translate .19s ease-out,filter .12s}}
+#history .quoteCue{position:absolute;top:50%;margin-top:-16px;display:grid;place-items:center;background:#13263fbf;color:#d8edff;width:32px;height:32px;border-radius:50%;pointer-events:none}
+#history .quoteCue.ready{background:var(--ice);color:#162b42}
+#history .quoteCue svg{width:19px;height:19px}
+@media(prefers-reduced-motion:no-preference){#history .bubble:not(.dragQuote){transition:translate .28s cubic-bezier(.2,.85,.26,1.18),filter .12s}}
+#glass #composeArea:has(#quoteBox:not([hidden])){flex:none}
+#glass #quoteBox:not([hidden]){border-radius:15px;margin-bottom:4px;padding:2px 4px;gap:8px}
+#glass #quoteBox:not([hidden]):before{content:'';width:3px;flex:none;align-self:stretch;background:var(--ice);border-radius:3px;margin-block:6px;margin-inline-start:6px}
+#glass #quoteBox span{flex:1;min-width:0;padding:0;text-align:start}
 
 #glass .selUndo{position:absolute;bottom:100%;inset-inline:13px;display:flex;align-items:center;gap:6px;padding:4px 7px;padding-inline-start:16px;min-height:50px;z-index:4;isolation:isolate;border-radius:19px;background:linear-gradient(118deg,#233953fa,#242a48fc);box-shadow:inset 0 0 0 1px #cff8ff38,0 7px 25px #03091f52;color:#f4faff;animation:selIn .18s ease-out}
 #glass .selUndo[hidden]{display:none}
@@ -8206,8 +8258,11 @@ const quickReactions=(()=>{
   row?.remove()
  }
  function protectedPost(p){return ['deleted','once','ephemeral','unavailable','masked'].includes(p.kind)}
+ function eligible(s){
+  return !!s?.post&&!protectedPost(s.post)&&s.post.hasPeer!==false&&bar.hidden&&!voiceNote
+ }
  function replyTo(s){
-  if(!s?.post||protectedPost(s.post)||s.post.hasPeer===false||!valid(s)||!bar.hidden)return;
+  if(!eligible(s)||!valid(s))return;
   setReply(summary(s.post),s.post);draft.focus({preventScroll:true})
  }
  function swipe(el){
@@ -8216,27 +8271,41 @@ const quickReactions=(()=>{
  let drag=null;
  function finishDrag(commit){
   const d=drag;drag=null;if(!d?.locked)return;
+  d.cue.remove();
   d.element.style.removeProperty('translate');d.element.classList.remove('dragQuote');
   if(commit&&d.distance>=48)replyTo(d)
  }
  stream.addEventListener('pointerdown',e=>{
   finishDrag(false);
   const s=find(e.target);
-  if(!s?.post||!e.isPrimary||e.button!==0||!bar.hidden||protectedPost(s.post)||s.post.hasPeer===false)return;
-  drag={...s,x:e.clientX,y:e.clientY,id:e.pointerId}
+  if(!eligible(s)||!e.isPrimary||e.button!==0)return;
+  drag={...s,x:e.clientX,y:e.clientY,id:e.pointerId,scale:stream.getBoundingClientRect().width/stream.offsetWidth}
  });
  stream.addEventListener('pointermove',e=>{
   const d=drag;if(!d||d.id!==e.pointerId)return;
-  const dx=e.clientX-d.x,dy=Math.abs(e.clientY-d.y);
+  const dx=(e.clientX-d.x)/d.scale,dy=Math.abs(e.clientY-d.y)/d.scale;
   if(!d.locked){
-   if(dy>9&&dy>=Math.abs(dx))return finishDrag(false);
-   if(Math.abs(dx)<12||Math.abs(dx)<dy*1.5)return;
-   d.locked=true;suppress=d.element;stopPress();d.element.setPointerCapture?.(e.pointerId)
+   if(dy>7&&dy>=Math.abs(dx))return finishDrag(false);
+   if(Math.abs(dx)<7||Math.abs(dx)<dy*1.5)return;
+   if(!d.element.isConnected)return finishDrag(false);
+   d.locked=true;suppress=d.element;stopPress();d.element.setPointerCapture?.(e.pointerId);
+   d.element.classList.add('dragQuote');
+   d.cue=iconEl('selReply','quoteCue');d.cue.setAttribute('aria-hidden','true');
+   d.element.before(d.cue)
   }
-  d.distance=Math.abs(dx);d.element.classList.toggle('dragQuote',d.distance>=48);
-  d.element.style.translate=Math.sign(dx)*Math.min(68,d.distance)*.82+'px 0'
+  // Track the finger exactly up to the trigger, then increase resistance.
+  const x=d.distance=Math.abs(dx),progress=Math.min(1,x/48);
+  const shift=x<=48?x:48+26*(1-Math.exp((48-x)/26));
+  d.element.style.translate=Math.sign(dx)*shift+'px 0';
+  d.cue.style.left=dx>=0?'8px':'calc(100% - 40px)';
+  d.cue.style.opacity=progress;d.cue.style.scale=.55+.45*progress;
+  d.cue.classList.toggle('ready',x>=48)
  });
- stream.addEventListener('pointerup',e=>{if(e.pointerId===drag?.id)finishDrag(true)});
+ stream.addEventListener('pointerup',e=>{
+  if(e.pointerId!==drag?.id)return;
+  drag.distance=Math.abs(e.clientX-drag.x)/drag.scale;
+  finishDrag(true)
+ });
  for(const event of ['pointercancel','scroll'])stream.addEventListener(event,()=>finishDrag(false));
  stream.addEventListener('lostpointercapture',e=>{if(e.target===drag?.element)finishDrag(false)});
 
@@ -8449,8 +8518,8 @@ const quickReactions=(()=>{
    const s=find(e.target);if(s){e.preventDefault();show(s)}
   }
  },true);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPress()});
- return {invalidate,revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPress();finishDrag(false)}});
+ return {invalidate,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 
 
@@ -9056,14 +9125,76 @@ function closeChatInfo(){
  const restore=chatInfo.restoreTo;chatInfo.restoreTo=null;
  (restore?.isConnected&&glass.contains(restore)?restore:active?who:by('inboxMore')).focus({preventScroll:true})
 }
-who.onclick=()=>openChatInfo();
+const profileLabel=(he,en)=>stage.dir==='ltr'?en:he;
+// Share the live portrait loader and its visibility/revision checks with the
+// inbox. A photo preview must never open a thread or acknowledge its messages.
+function openAvatarPreview(person,source){
+ if(!person||voiceNote||glass.dataset.picking||person.wa&&!window.waChat.live)return;
+ const nested=!chatInfo.hidden;
+ if(nested&&!chatInfo.contains(source))return;
+ const l=profileLabel,previous=chatInfo.back,label=chatInfo.getAttribute('aria-label');
+ const pane=node('div','avatarPreview'),name=node('h2','',person.name);
+ const title=l('תמונת פרופיל','Profile photo')+' · '+person.name;
+ name.dir='auto';
+ function close(){
+  if(!pane.isConnected)return;
+  if(!nested)return closeChatInfo();
+  pane.remove();chatInfo.back=previous;chatInfo.setAttribute('aria-label',label);
+  for(const child of chatInfo.children)child.inert=false;
+  source.focus({preventScroll:true})
+ }
+ function shortcut(icon,text,fn){
+  const key=btn(text,'',()=>{
+   if(!pane.isConnected||person.wa&&!window.waChat.live)return;
+   closeChatInfo();fn()
+  });
+  key.prepend(iconEl(icon));return key
+ }
+ hideMenu();hideEmojis();stopNotePlayback();
+ const back=dockBtn('x',l('סגירת התמונה','Close photo'),close,'avatarClose');
+ const top=node('div','infoBar'),photo=avatar(person),actions=node('div','infoActions');
+ top.append(back,name);
+ const blank=node('small','avatarMissing',l('אין תמונה זמינה','No photo available'));
+ actions.append(shortcut('bubble',l('הודעה','Message'),()=>{
+  if(active===person)draft.focus({preventScroll:true});else openRoom(person)
+ }));
+ if(person.wa)actions.append(shortcut('waPhone',l('שיחה','Call'),()=>window.waChat.dial(person)));
+ pane.append(top,photo,blank,actions);
+ if(nested){for(const child of chatInfo.children)child.inert=true}
+ else{
+  chatInfo.restoreTo=source;by('room').inert=by('inbox').inert=true;
+  chatInfo.replaceChildren();chatInfo.hidden=false
+ }
+ chatInfo.append(pane);chatInfo.back=close;chatInfo.setAttribute('aria-label',title);
+ back.focus({preventScroll:true})
+}
+// Selection and swipe suppression run first on #glass. The normal row action
+// stays on the native button, with a keyboard shortcut for the secondary tap.
+chatRows.addEventListener('click',e=>{
+ const row=e.target.closest('.face')?.closest('.contact');
+ if(!row?.chatPerson||row.closest('[inert]'))return;
+ e.preventDefault();e.stopPropagation();openAvatarPreview(row.chatPerson,row)
+},true);
+who.onclick=e=>e.target.closest('.face')?openAvatarPreview(active,who):openChatInfo();
+for(const target of [who,chatRows]){
+ target.addEventListener('focusin',e=>{
+  if(e.target!==who&&!e.target.chatPerson)return;
+  e.target.setAttribute('aria-keyshortcuts','Alt+Enter');
+  e.target.setAttribute('aria-description',profileLabel('תמונת פרופיל · Alt+Enter','Profile photo · Alt+Enter'))
+ });
+ target.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||!e.altKey||e.isComposing)return;
+  const person=e.target===who?active:e.target.chatPerson;
+  if(person){e.preventDefault();openAvatarPreview(person,e.target)}
+ })
+}
 Object.assign(lineArt,{
  shareContact:'M15 5V2l7 7-7 7v-4C9 12 5 15 2 21Q3 6 15 5Z'
 });
 function openChatInfo(entry=null){
  if(!active||voiceNote)return;
  hideMenu();hideEmojis();stopNotePlayback();
- const person=active,events=callHistory.filter(c=>c.id===person.id);
+ const l=profileLabel,person=active,events=callHistory.filter(c=>c.id===person.id);
  const media=person.posts.filter(p=>photos[p.photo]||localPhotos.has(p.upload)||recordings.has(p.note)).reverse();
  const posts=[...stream.querySelectorAll('.post')];
  const backTarget=document.activeElement;
@@ -9078,9 +9209,9 @@ function openChatInfo(entry=null){
   heading.textContent=title;chatInfo.setAttribute('aria-label',title);
   back.onclick=previous||closeChatInfo;
   chatInfo.back=back.onclick;
-  back.setAttribute('aria-label',previous?'חזרה לפרטים':'חזרה לשיחה');
+  back.setAttribute('aria-label',previous?l('חזרה לפרטים','Back to details'):l('חזרה לשיחה','Back to chat'));
   body.replaceChildren();body.scrollTop=0;
-  if(!reduced.matches)body.animate([{opacity:.4,transform:'translateX(-8px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'})
+  if(!reduced.matches&&previous)body.animate([{opacity:.65,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:155,easing:'ease-out'})
  }
  function goTo(el){
   closeChatInfo();
@@ -9142,33 +9273,66 @@ function openChatInfo(entry=null){
   }catch(e){if(e.name!=='AbortError')notice('השיתוף לא זמין בדפדפן הזה')}
  }
  function profile(){
-  show(person.agent?'פרטי הסוכן':person.group?'פרטי הקבוצה':'פרטי איש הקשר');
-  const hero=node('div','infoHero');
-  hero.append(avatar(person),node('strong','',person.name),node('small','',subtitle));
-  const shortcuts=node('div','infoActions');
-  for(const [icon,title,action] of [['bubble','הודעה',()=>{closeChatInfo();draft.focus({preventScroll:true})}],['shareContact','שיתוף',share],['search','חיפוש',searchChat]]){
+  show(person.agent?l('פרטי הסוכן','Agent info'):person.group?l('פרטי הקבוצה','Group info'):l('פרטי איש הקשר','Contact info'));
+  const hero=node('div','infoHero'),name=node('strong','',person.name);
+  const portrait=btn(null,'infoPhoto',()=>openAvatarPreview(person,portrait));
+  portrait.setAttribute('aria-label',l('הצגת תמונת פרופיל','View profile photo'));
+  portrait.append(avatar(person));name.dir='auto';
+  hero.append(portrait,name,node('small','',subtitle));
+  const shortcuts=node('div','infoActions profileShortcuts');
+  function shortcut(icon,title,action){
    const key=btn(title,'',action);key.prepend(iconEl(icon));shortcuts.append(key)
   }
+  shortcut('bubble',l('הודעה','Message'),()=>{closeChatInfo();draft.focus({preventScroll:true})});
+  if(person.wa)shortcut('waPhone',l('שיחה','Call'),()=>{closeChatInfo();window.waChat.dial(person)});
+  shortcut('search',l('חיפוש','Search'),searchChat);
+  shortcut('shareContact',l('שיתוף','Share'),share);
+  const group=node('div','infoBlock'),settings=node('div','infoBlock profileSettings');
+  body.append(hero,shortcuts);
   if(person.wa){
-   const voice=btn('שיחה','',()=>{closeChatInfo();window.waChat.dial(person)});voice.prepend(iconEl('waPhone'));shortcuts.append(voice)
+   if(person.group)window.waChat.groupProfile(person,group,show,profile,body,item);
+   if(typeof window.GenieWhatsApp?.videoApp==='function')group.append(item('snap',l('שיחת וידאו ב־WhatsApp','Video call in WhatsApp'),l('פתיחת האפליקציה והתחלת השיחה משם','Open WhatsApp to start the call'),()=>window.GenieWhatsApp.videoApp(person.group?'':person.jid)));
+   const library=category=>window.waChat.findLibrary(person,category,profile);
+   group.append(item('photo',l('מדיה, קבצים וקישורים','Media, files and links'),null,()=>library('media')));
+   const types=node('div','profileTypes');
+   for(const [category,title] of [['file',l('מסמכים','Documents')],['links',l('קישורים','Links')],['audio',l('שמע','Audio')]]){
+    const key=btn(title,'',()=>library(category));key.dataset.library=category;types.append(key)
+   }
+   group.append(types,item('star',l('הודעות שסומנו בכוכב','Starred messages'),null,()=>library('star')),
+    item('findDate',l('מעבר לתאריך','Jump to date'),null,()=>{closeChatInfo();window.waChat.dates.open()}));
+   body.append(group)
   }
-  const group=node('div','infoBlock');
-  const fav=item('star',person.fav?'הסרה מהמועדפים':'הוספה למועדפים',null,()=>{
-   person.fav=!person.fav;window.waChat.change(person,'fav',person.fav);updateFav();saveChat();refreshFav()
-  });
-  function refreshFav(){
-   fav.setAttribute('aria-pressed',person.fav);
-   fav.querySelector('b').textContent=person.fav?'הסרה מהמועדפים':'הוספה למועדפים'
+  // Only reflect a linked setting after its host action has succeeded.
+  function setting(icon,op,prop,title,undo,meta){
+   const key=item(icon,title,meta,async()=>{
+    if(active!==person||key.disabled)return;
+    const flag=!person[prop];key.disabled=true;
+    const r=person.wa?await window.waChat.action(person,op,{flag}):{};
+    key.disabled=false;
+    if(active!==person||person.wa&&!window.waChat.live)return;
+    if(r.error){
+     if(r.error!=='cancelled')notice(l('השינוי לא נשמר','Change could not be saved'));
+     return
+    }
+    if(r.cached===false){notice(l('ממתינים לסנכרון','Waiting for sync'));return}
+    person[prop]=flag;if(prop==='fav')updateFav();
+    if(!person.wa)saveChat();
+    paint()
+   });
+   function paint(){
+    key.setAttribute('aria-pressed',String(!!person[prop]));
+    key.querySelector('b').textContent=person[prop]?undo:title
+   }
+   key.dataset.setting=op;key.lastElementChild.replaceWith(node('span','profileSwitch'));
+   paint();settings.append(key)
   }
-  refreshFav();group.append(fav);
-  if(person.id==='genie')group.append(item('settings','הגדרות ג׳יני',null,()=>{closeChatInfo();runQuick({kind:'settings'})}));
-  body.append(hero,shortcuts,group);
-  if(person.wa&&person.group)window.waChat.groupProfile(person,group,show,profile,body,item);
   if(person.wa){
-   if(typeof window.GenieWhatsApp?.videoApp==='function')group.append(item('snap','שיחת וידאו ב־WhatsApp','פתיחת האפליקציה והתחלת השיחה משם',()=>window.GenieWhatsApp.videoApp(person.group?'':person.jid)));
-   group.append(item('photo','מדיה, קבצים וקישורים',null,()=>window.waChat.findLibrary(person,'media',profile)),
-    item('star','הודעות שסומנו בכוכב',null,()=>window.waChat.findLibrary(person,'star',profile)))
+   setting('selMute','chatmute','muted',l('השתקת התראות','Mute notifications'),l('ביטול השתקה','Unmute notifications'),'WhatsApp');
+   if(!person.archived)setting('selPin','pin','pinned',l('הצמדת השיחה','Pin chat'),l('ביטול הצמדה','Unpin chat'),'WhatsApp')
   }
+  setting('star','fav','fav',l('הוספה למועדפים','Add to favorites'),l('הסרה מהמועדפים','Remove from favorites'),person.wa?'Genie':null);
+  if(person.id==='genie')settings.append(item('settings','הגדרות ג׳יני',null,()=>{closeChatInfo();runQuick({kind:'settings'})}));
+  body.append(settings);
   if(media.length){
    const reel=node('div','infoMedia');
    body.append(sectionTitle('מדיה משותפת · '+media.length),reel);
@@ -9195,7 +9359,7 @@ function openChatInfo(entry=null){
  }
  if(entry)details(entry);else profile();
  back.focus({preventScroll:true});
- if(!reduced.matches)chatInfo.animate([{transform:'translateX(-25%)',opacity:0},{transform:'none',opacity:1}],{duration:215,easing:'ease-out'})
+
 }
 
 // Voice notes use MediaRecorder. Linked notes require a preview and host confirmation.
@@ -14908,7 +15072,7 @@ window.waChat=(()=>{
    pairing:'wa_request',code:'wa_code',qrRetry:'wa_error',calling:'wa_call'}[next];
   if(announce&&label)story('screen',label);
   moreLink.hidden=next!=='welcome'||!host||!!host.desktop;
-  screen=next;gate.hidden=false;glass.inert=true;stage.setAttribute('data-wa-screen',next);
+  page.removeAttribute('aria-label');screen=next;gate.hidden=false;glass.inert=true;stage.setAttribute('data-wa-screen',next);
   page.replaceChildren();page.scrollTop=0;
  }
  function dismiss(){
@@ -15244,7 +15408,8 @@ window.waChat=(()=>{
  function start(){
   enabled=true;
   if(!host){intro();return}
-  show('loading');title('Opening Genie Chat…','');
+  show('loading');
+  page.setAttribute('aria-label','Opening Genie Chat');
   poll()
  }
   // The WhatsApp state poll is the only transport. No subscription,
@@ -15506,7 +15671,16 @@ async function selectGroupCall(t){
      }
     }
     if(first){
-     sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();selectChatKind('people');setMode('inbox')
+     // Never paint the empty state or the prior source during restoration.
+     // The private, local first page is independent of socket availability.
+     search.value='';
+     const before=mutation;
+     const restored=await refresh(false,true);
+     if(id!==attempt||!live)return;
+     if(restored&&before===mutation)version=state.rev;
+     sessionStorage.removeItem('genie.wa.preview');
+     dismiss();openMessages();selectChatKind('people');setMode('inbox');
+     if(!restored)notice(stage.dir==='ltr'?'Retrying local chat history…':'מנסים שוב לטעון את השיחות…')
     }
     syncCall(state.call);
     if(state.alertChat&&host?.alertsEnabled&&!state.call&&!document.hidden){
@@ -15540,7 +15714,7 @@ async function selectGroupCall(t){
   }
  }
  document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
- async function refresh(append=false){
+ async function refresh(append=false,restore=false){
   if(!live||fetching)return false;
   const id=attempt,revision=mutation;
   fetching=true;
@@ -15549,9 +15723,14 @@ async function selectGroupCall(t){
    const prev=new Map(rows.map(t=>[t.jid,t])),next=append?new Map(prev):new Map();
    const target=append?offset+1:q!==query?1:rows.length;
    do{
-    const data=await ask('list',{offset,text:q});
-    if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error)return false;
+    const data=await ask('list',{offset,text:q,...(restore&&offset===0&&!q?{phase:'cached'}:{})});
+    if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error||!Array.isArray(data.chats))return false;
     for(const c of data.chats){
+     if(restore&&c.avatar?.mime==='image/jpeg'&&c.avatar.bytes?.length<174760&&c.avatar.ttl>0){
+      const key=JSON.stringify([{jid:c.jid},0]);
+      cacheImage(lanes.avatar,key,'data:image/jpeg;base64,'+c.avatar.bytes,Math.min(600,c.avatar.ttl));
+      lanes.avatar.cache.get(key).initial=true
+     }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
      Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
      t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
@@ -15563,7 +15742,7 @@ async function selectGroupCall(t){
    rows=[...next.values()];query=q;
    // While reading a thread its inbox is inert. Leave rebuilds it once,
    // with current sort order and unread counts, before exposing it.
-   if(!active||!glass.classList.contains('thread')){
+   if(!restore&&(!active||!glass.classList.contains('thread'))){
     const y=box.scrollTop;makeList();box.scrollTop=y
    }
    return true
@@ -15929,6 +16108,18 @@ async function selectGroupCall(t){
   visibleImages.unobserve(el);withdraw(el);
   const key=JSON.stringify([params,version]);
   jobs.set(el,{op,key,params,version,targets:new Set()});
+  // The small private first-page batch can be mounted before first paint.
+  // Every later lookup keeps the viewport-limited scheduler.
+  const seed=op==='avatar'&&lanes.avatar.cache.get(key);
+  if(seed?.initial&&seed.expires>Date.now()){
+   const img=new Image();img.alt='';img.className='waPortrait';
+   img.onerror=()=>{
+    if(img.parentElement!==el)return;
+    if(lanes.avatar.cache.get(key)===seed)evict(lanes.avatar,key);
+    el.textContent=el.initial;visibleImages.observe(el)
+   };
+   img.src=seed.src;el.replaceChildren(img);return
+  }
   visibleImages.observe(el)
  }
  document.addEventListener('visibilitychange',()=>{

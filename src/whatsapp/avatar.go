@@ -3,6 +3,7 @@ package whatsapp
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"image/jpeg"
 	"io"
@@ -39,6 +40,9 @@ func (s *session) avatar(ctx context.Context, r request) (object, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
+	if r.Phase == "cached" {
+		return s.pictures.get(ctx, j, nil), nil
+	}
 	return s.pictures.get(ctx, j, s.fetchAvatar), nil
 }
 
@@ -114,6 +118,8 @@ type avatarEntry struct {
 	until   time.Time
 }
 type avatarCache struct {
+	db          *sql.DB
+	owner       string
 	mu          sync.Mutex
 	entries     map[types.JID]*avatarEntry
 	communities map[types.JID]bool
@@ -135,7 +141,7 @@ func (s *session) markCommunities(groups []*types.GroupInfo) {
 	defer a.mu.Unlock()
 	for j := range a.entries {
 		if parents[j] != a.communities[j] {
-			delete(a.entries, j)
+			a.forget(j)
 			a.revision.Add(1)
 		}
 	}
@@ -147,25 +153,42 @@ func (s *session) pictureChanged(v *events.Picture) {
 		return
 	}
 	j := s.address(v.JID)
+	if v.JID.Server == types.DefaultUserServer && s.client != nil && s.client.Store.LIDs != nil {
+		if lid, err := s.client.Store.LIDs.GetLIDForPN(s.ctx, j); err == nil && !lid.IsEmpty() {
+			j = lid.ToNonAD()
+		}
+	}
 	a := &s.pictures
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	for _, jid := range []types.JID{v.JID.ToNonAD(), j} {
-		delete(a.entries, jid)
+	a.forget(v.JID.ToNonAD())
+	if j != v.JID.ToNonAD() {
+		a.forget(j)
 	}
 	a.revision.Add(1)
 	s.rev.Add(1)
 }
 
-// Session-local memory only, including short negative cache entries. At
-// most three requests can use the network, and bursty scrolls are paced.
+// Only positive thumbnails can outlive a session. At most three requests
+// can use the network, and bursty scrolls are paced.
 func (a *avatarCache) get(ctx context.Context, j types.JID, fetch func(context.Context, types.JID, bool) ([]byte, error)) object {
 	a.mu.Lock()
 	if a.entries == nil {
 		a.entries = make(map[types.JID]*avatarEntry)
-		a.slots = make(chan struct{}, 3)
 	}
 	entry := a.entries[j]
+	if fetch == nil {
+		defer a.mu.Unlock()
+		if entry != nil && len(entry.image) > 0 {
+			if out := a.result(ctx, j, entry); out["bytes"] != nil {
+				return out
+			}
+		}
+		return object{"error": "miss"}
+	}
+	if a.slots == nil {
+		a.slots = make(chan struct{}, 3)
+	}
 	if entry != nil && entry.pending != nil {
 		wait := entry.pending
 		a.mu.Unlock()
@@ -219,6 +242,7 @@ func (a *avatarCache) get(ctx context.Context, j types.JID, fetch func(context.C
 		ttl = avatarMissTTL
 		a.backoff = time.Now().Add(ttl)
 	case errors.Is(err, wa.ErrProfilePictureUnauthorized), errors.Is(err, wa.ErrProfilePictureNotSet), err == nil && len(data) == 0:
+		a.deleteStored(j)
 		ttl = avatarMissTTL
 	case err != nil:
 		ttl = avatarRetry
@@ -227,6 +251,9 @@ func (a *avatarCache) get(ctx context.Context, j types.JID, fetch func(context.C
 	}
 	entry.until = time.Now().Add(ttl)
 	a.prune()
+	if a.entries[j] == entry && len(entry.image) > 0 {
+		a.persist(ctx, j, entry)
+	}
 	return a.result(ctx, j, entry)
 }
 
@@ -281,7 +308,7 @@ func (a *avatarCache) prune() {
 				key = jid
 			}
 		}
-		if oldest == nil || len(a.entries) <= 128 && size <= avatarBudget {
+		if oldest == nil || len(a.entries) <= avatarCount && size <= avatarBudget {
 			return
 		}
 		delete(a.entries, key)

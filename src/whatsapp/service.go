@@ -156,6 +156,7 @@ func (e *Engine) start() (*session, error) {
 			return nil, err
 		}
 	} else {
+		s.pictures.bind(ctx, db, device.GetJID())
 		s.phase = "connecting"
 	}
 	ok = true
@@ -237,6 +238,7 @@ func (s *session) handle(event any) {
 	}
 	switch v := event.(type) {
 	case *events.PairSuccess:
+		s.pictures.bind(s.ctx, s.db, v.ID)
 		s.mu.Lock()
 		s.transitionLocked("connecting", "", true)
 		s.mu.Unlock()
@@ -278,10 +280,17 @@ func (s *session) handle(event any) {
 		s.mediaRenewed(v)
 	case *events.Picture:
 		s.pictureChanged(v)
+	case *events.PrivacySettings:
+		if v.ProfileChanged {
+			s.clearPictures()
+		}
+	case *events.Blocklist:
+		s.clearPictures()
 	case *events.LoggedOut:
 		s.mu.Lock()
 		s.transitionLocked("revoked", "", false)
 		s.mu.Unlock()
+		s.clearPictures()
 		s.end()
 		s.cancel()
 		s.broadcasts.clear()
@@ -679,7 +688,11 @@ func (e *Engine) action(r request) (object, error) {
 	case "calls":
 		return s.recentCalls()
 	case "list":
-		return s.list(r)
+		out, err := s.list(r)
+		if err == nil && r.Phase == "cached" && r.Offset == 0 && r.Text == "" {
+			s.pictures.inbox(ctx, out["chats"].([]object))
+		}
+		return out, err
 	case "uploadPart", "uploadCancel", "upload":
 		if r.Op == "upload" {
 			ctx = s.ctx

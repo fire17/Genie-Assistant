@@ -85,6 +85,15 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await hold(post('a'));assert(await p.locator('#chatActions').isHidden());
   assert.equal(await action('quick').count(),1);assert.equal(await p.locator('.selReact').count(),0);
   await post('b').tap();assert.equal(await p.locator('#pickBar strong').innerText(),'2');await shot('bulk');
+  for(const id of ['a','b']){
+   assert(await post(id).evaluate(el=>{
+    const row=el.closest('.post'),band=getComputedStyle(row,'::before');
+    return row.classList.contains('picked')&&el.getAttribute('aria-pressed')==='true'&&
+     getComputedStyle(el).outlineStyle==='none'&&getComputedStyle(row,'::after').content==='none'&&
+     band.content==='""'&&band.pointerEvents==='none'&&band.boxShadow!=='none'&&
+     band.clipPath.startsWith('inset(')&&document.getElementById('history').scrollWidth===document.getElementById('history').clientWidth
+   }),'Selection spans the row without a check mark or bubble outline')
+  }
   assert.equal(await action('quick').count(),0);
   await p.locator('#pickBar [data-act=forward]').click();await p.locator('.selPerson').last().click();
   assert.equal(await p.locator('.selText').innerText(),'מה לגבי הערב?\nקבענו לשבע?');

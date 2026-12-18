@@ -64,14 +64,23 @@
 #glass[data-picking=chats] #compose{visibility:hidden}
 #glass .contact.picked{background:linear-gradient(105deg,#85ffef23,#c6bcff18);border-radius:16px}
 #glass .contact.picked .face{outline:2px solid var(--ice);outline-offset:1px;overflow:visible}
-#glass .contact.picked .face:after,#history .post.picked:after{content:'✓';position:absolute;display:grid;place-items:center;top:calc(50% - 11px);inset-inline-end:-30px;background:#a5f9eb;color:#0d2035;width:22px;height:22px;border-radius:50%;font-size:15px;font-weight:700;box-shadow:0 0 0 2px #1c2b42;pointer-events:none;animation:selShade .14s ease-out}
-#glass .contact.picked .face:after{inset:auto -3px -2px auto;z-index:2;width:20px;height:20px}
+#glass .contact.picked .face:after{content:'✓';position:absolute;display:grid;place-items:center;inset:auto -3px -2px auto;z-index:2;background:#a5f9eb;color:#0d2035;width:20px;height:20px;border-radius:50%;font-size:15px;font-weight:700;box-shadow:0 0 0 2px #1c2b42;pointer-events:none;animation:selShade .14s ease-out}
 #glass .contact.picked .face img{border-radius:50%}
-#history .post.picked .bubble{outline:2px solid #88f6ef;outline-offset:2px;box-shadow:0 0 25px #8afef636}
-#history .post.mine.picked:after{inset-inline-start:-30px;inset-inline-end:auto}
+/* Paint across the scrollport without changing message widths, alignment or hit areas. */
+#history .post.picked:before{content:'';position:absolute;pointer-events:none;inset:-6px 0;color:#72dedb36;background:currentColor;box-shadow:0 0 0 100vw currentColor;clip-path:inset(0 -100vw)}
+#history :is(.mine+.mine,.received+.received).picked:before{top:-2px}
+#history :is(.mine:has(+.mine),.received:has(+.received)).picked:before{bottom:-3px}
+#glass #history .post.picked .bubble{outline:none}
+#history .post.picked:has(.bubble:focus-visible):before{color:#72dedb54}
 #history .bubble{touch-action:pan-y}
-#history .bubble.dragQuote{outline:2px solid #83ffec;outline-offset:2px}
-@media(prefers-reduced-motion:no-preference){#history .bubble:not([style*="translate"]){transition:translate .19s ease-out,filter .12s}}
+#history .quoteCue{position:absolute;top:50%;margin-top:-16px;display:grid;place-items:center;background:#13263fbf;color:#d8edff;width:32px;height:32px;border-radius:50%;pointer-events:none}
+#history .quoteCue.ready{background:var(--ice);color:#162b42}
+#history .quoteCue svg{width:19px;height:19px}
+@media(prefers-reduced-motion:no-preference){#history .bubble:not(.dragQuote){transition:translate .28s cubic-bezier(.2,.85,.26,1.18),filter .12s}}
+#glass #composeArea:has(#quoteBox:not([hidden])){flex:none}
+#glass #quoteBox:not([hidden]){border-radius:15px;margin-bottom:4px;padding:2px 4px;gap:8px}
+#glass #quoteBox:not([hidden]):before{content:'';width:3px;flex:none;align-self:stretch;background:var(--ice);border-radius:3px;margin-block:6px;margin-inline-start:6px}
+#glass #quoteBox span{flex:1;min-width:0;padding:0;text-align:start}
 
 #glass .selUndo{position:absolute;bottom:100%;inset-inline:13px;display:flex;align-items:center;gap:6px;padding:4px 7px;padding-inline-start:16px;min-height:50px;z-index:4;isolation:isolate;border-radius:19px;background:linear-gradient(118deg,#233953fa,#242a48fc);box-shadow:inset 0 0 0 1px #cff8ff38,0 7px 25px #03091f52;color:#f4faff;animation:selIn .18s ease-out}
 #glass .selUndo[hidden]{display:none}

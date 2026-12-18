@@ -75,30 +75,96 @@ final class NativePanels extends FrameLayout {
         if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)finishPointer();
         return consumed;
     }
+    // Replay the existing display list through two complementary clips. Only
+    // the dragged row moves. No bitmaps, layout passes or JS calls per move.
+    private final class HistorySurface extends FrameLayout {
+        private View row;
+        private float shift;
+        private android.animation.ValueAnimator spring;
+        private final Paint cue=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path arrow=new Path();
+        HistorySurface(Context ctx){
+            super(ctx);
+            arrow.moveTo(-1,-6);arrow.lineTo(-8,0);arrow.lineTo(-1,6);arrow.lineTo(-1,2);
+            arrow.quadTo(5,1,9,6);arrow.quadTo(8,-2,-1,-2);arrow.close();
+        }
+        void begin(int id){
+            if(spring!=null)spring.cancel();
+            row=findViewWithTag(Integer.valueOf(id));shift=0;invalidate();
+        }
+        void move(float dx){
+            float x=Math.abs(dx)/scale;
+            shift=Math.copySign(x<=48?x:48+26*(1-(float)Math.exp((48-x)/26)),dx)*scale;
+            invalidate();
+        }
+        void release(){
+            if(shift==0||!android.animation.ValueAnimator.areAnimatorsEnabled()){
+                shift=0;invalidate();return;
+            }
+            spring=android.animation.ValueAnimator.ofFloat(shift,0);
+            spring.setDuration(280);
+            spring.setInterpolator(new android.view.animation.PathInterpolator(.2f,.85f,.26f,1.18f));
+            spring.addUpdateListener(a->{shift=(float)a.getAnimatedValue();invalidate();});
+            spring.start();
+        }
+        @Override protected boolean drawChild(Canvas c,View child,long time){
+            if(shift==0||child!=getChildAt(0)||row==null||row.getParent()!=this)
+                return super.drawChild(c,child,time);
+            int top=row.getTop(),bottom=row.getBottom(),width=getWidth();
+            c.save();c.clipOutRect(0,top,width,bottom);
+            boolean more=super.drawChild(c,child,time);c.restore();
+            c.save();c.clipRect(0,top,width,bottom);
+            float progress=Math.min(1,Math.abs(shift)/(48*scale));
+            if(progress>.08f){
+                c.save();
+                c.translate(shift>0?row.getLeft()+24*scale:row.getRight()-24*scale,(top+bottom)*.5f);
+                float size=scale*(.55f+.45f*progress);
+                c.scale(shift>0?-size:size,size);
+                cue.setColor(progress>=1?0xffa0fff3:0xff13263f);cue.setAlpha(Math.round(255*progress));
+                c.drawCircle(0,0,16,cue);
+                cue.setColor(progress>=1?0xff162b42:0xffd8edff);cue.setAlpha(Math.round(255*progress));
+                c.drawPath(arrow,cue);c.restore();
+            }
+            c.translate(shift,0);
+            more|=super.drawChild(c,child,time);c.restore();
+            return more;
+        }
+    }
     // A swipe owns only horizontal movement. Android still handles vertical
     // list drags, taps, and accessibility long presses.
     private final class HorizontalSwipe implements OnTouchListener {
         final boolean inbox;
-        final int id;
+        final int id,bubble;
+        final HistorySurface history;
         float x,y;
         boolean locked,ignore;
-        HorizontalSwipe(int id,boolean inbox){this.id=id;this.inbox=inbox;}
+        HorizontalSwipe(int id,HistorySurface history,int bubble){
+            this.id=id;this.history=history;this.bubble=bubble;this.inbox=history==null;
+        }
         @Override public boolean onTouch(View v,MotionEvent e){
             int action=e.getActionMasked();
             if(action==MotionEvent.ACTION_DOWN){
                 x=e.getRawX();y=e.getRawY();locked=ignore=false;return false;
             }
             if(ignore)return locked;
-            if(e.getPointerCount()!=1){ignore=true;return locked;}
+            if(e.getPointerCount()!=1||action==MotionEvent.ACTION_CANCEL){
+                if(locked&&!inbox)history.release();
+                ignore=true;return locked;
+            }
             float dx=Math.abs(e.getRawX()-x),dy=Math.abs(e.getRawY()-y);
             if(action==MotionEvent.ACTION_MOVE&&!locked){
                 if(dy>=dx&&dy>9*scale){ignore=true;return false;}
-                if(dx>Math.max(12*scale,dy*1.5f)){
+                if(dx>Math.max((inbox?12:7)*scale,dy*1.5f)){
                     locked=true;
+                    if(!inbox)history.begin(bubble);
                     v.getParent().requestDisallowInterceptTouchEvent(true);
                     MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);
                     v.onTouchEvent(cancel);cancel.recycle();
                 }
+            }
+            if(locked&&!inbox){
+                if(action==MotionEvent.ACTION_MOVE)history.move(e.getRawX()-x);
+                if(action==MotionEvent.ACTION_UP)history.release();
             }
             if(locked&&action==MotionEvent.ACTION_UP&&dx>=(inbox?50:48)*scale&&(!inbox||dx>=dy*1.6f)&&v.isAttachedToWindow()){
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -333,7 +399,8 @@ final class NativePanels extends FrameLayout {
         private int primitives;
         private JSONObject bound;
         Layer(JSONObject spec)throws JSONException{
-            key=spec.getInt("id");content=new FrameLayout(getContext());
+            key=spec.getInt("id");content="history".equals(spec.optString("kind"))?
+                new HistorySurface(getContext()):new FrameLayout(getContext());
             if(spec.getDouble("content")>0){
                 scroll=new ScrollView(getContext());scroll.setVerticalScrollBarEnabled(false);
                 scroll.setDescendantFocusability(FOCUS_BEFORE_DESCENDANTS);
@@ -413,8 +480,9 @@ final class NativePanels extends FrameLayout {
                     b.setMinimumWidth(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setStateListAnimator(null);
                     GradientDrawable mask=new GradientDrawable();mask.setColor(Color.WHITE);mask.setCornerRadius(18*scale);
                     b.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x36aeffff),null,mask));
-                    if(t.optBoolean("hold")&&("history".equals(spec.optString("kind"))||"contacts".equals(spec.optString("kind"))))
-                        b.setOnTouchListener(new HorizontalSwipe(id,"contacts".equals(spec.optString("kind"))));
+                    if(t.optBoolean("hold")&&(t.has("bubble")||"contacts".equals(spec.optString("kind"))))
+                        b.setOnTouchListener(new HorizontalSwipe(id,content instanceof HistorySurface?
+                            (HistorySurface)content:null,t.optInt("bubble")));
                     b.setTag(id);b.setOnClickListener(v->event(id,"tap",0));
                     // Let Android use the system long-press timeout, accessibility
                     // action and touch slop. ScrollView cancels the press on drag.

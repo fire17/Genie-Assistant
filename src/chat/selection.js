@@ -480,8 +480,11 @@ window.chatSelection=(()=>{
   row?.remove()
  }
  function protectedPost(p){return ['deleted','once','ephemeral','unavailable','masked'].includes(p.kind)}
+ function eligible(s){
+  return !!s?.post&&!protectedPost(s.post)&&s.post.hasPeer!==false&&bar.hidden&&!voiceNote
+ }
  function replyTo(s){
-  if(!s?.post||protectedPost(s.post)||s.post.hasPeer===false||!valid(s)||!bar.hidden)return;
+  if(!eligible(s)||!valid(s))return;
   setReply(summary(s.post),s.post);draft.focus({preventScroll:true})
  }
  function swipe(el){
@@ -490,27 +493,41 @@ window.chatSelection=(()=>{
  let drag=null;
  function finishDrag(commit){
   const d=drag;drag=null;if(!d?.locked)return;
+  d.cue.remove();
   d.element.style.removeProperty('translate');d.element.classList.remove('dragQuote');
   if(commit&&d.distance>=48)replyTo(d)
  }
  stream.addEventListener('pointerdown',e=>{
   finishDrag(false);
   const s=find(e.target);
-  if(!s?.post||!e.isPrimary||e.button!==0||!bar.hidden||protectedPost(s.post)||s.post.hasPeer===false)return;
-  drag={...s,x:e.clientX,y:e.clientY,id:e.pointerId}
+  if(!eligible(s)||!e.isPrimary||e.button!==0)return;
+  drag={...s,x:e.clientX,y:e.clientY,id:e.pointerId,scale:stream.getBoundingClientRect().width/stream.offsetWidth}
  });
  stream.addEventListener('pointermove',e=>{
   const d=drag;if(!d||d.id!==e.pointerId)return;
-  const dx=e.clientX-d.x,dy=Math.abs(e.clientY-d.y);
+  const dx=(e.clientX-d.x)/d.scale,dy=Math.abs(e.clientY-d.y)/d.scale;
   if(!d.locked){
-   if(dy>9&&dy>=Math.abs(dx))return finishDrag(false);
-   if(Math.abs(dx)<12||Math.abs(dx)<dy*1.5)return;
-   d.locked=true;suppress=d.element;stopPress();d.element.setPointerCapture?.(e.pointerId)
+   if(dy>7&&dy>=Math.abs(dx))return finishDrag(false);
+   if(Math.abs(dx)<7||Math.abs(dx)<dy*1.5)return;
+   if(!d.element.isConnected)return finishDrag(false);
+   d.locked=true;suppress=d.element;stopPress();d.element.setPointerCapture?.(e.pointerId);
+   d.element.classList.add('dragQuote');
+   d.cue=iconEl('selReply','quoteCue');d.cue.setAttribute('aria-hidden','true');
+   d.element.before(d.cue)
   }
-  d.distance=Math.abs(dx);d.element.classList.toggle('dragQuote',d.distance>=48);
-  d.element.style.translate=Math.sign(dx)*Math.min(68,d.distance)*.82+'px 0'
+  // Track the finger exactly up to the trigger, then increase resistance.
+  const x=d.distance=Math.abs(dx),progress=Math.min(1,x/48);
+  const shift=x<=48?x:48+26*(1-Math.exp((48-x)/26));
+  d.element.style.translate=Math.sign(dx)*shift+'px 0';
+  d.cue.style.left=dx>=0?'8px':'calc(100% - 40px)';
+  d.cue.style.opacity=progress;d.cue.style.scale=.55+.45*progress;
+  d.cue.classList.toggle('ready',x>=48)
  });
- stream.addEventListener('pointerup',e=>{if(e.pointerId===drag?.id)finishDrag(true)});
+ stream.addEventListener('pointerup',e=>{
+  if(e.pointerId!==drag?.id)return;
+  drag.distance=Math.abs(e.clientX-drag.x)/drag.scale;
+  finishDrag(true)
+ });
  for(const event of ['pointercancel','scroll'])stream.addEventListener(event,()=>finishDrag(false));
  stream.addEventListener('lostpointercapture',e=>{if(e.target===drag?.element)finishDrag(false)});
 
@@ -570,7 +587,7 @@ window.chatSelection=(()=>{
    const s=find(e.target);if(s){e.preventDefault();show(s)}
   }
  },true);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPress()});
- return {invalidate,revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPress();finishDrag(false)}});
+ return {invalidate,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 

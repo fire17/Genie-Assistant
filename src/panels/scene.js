@@ -6,6 +6,7 @@ function geniePanels(host){
  const alarmTime='#opalFace[data-kind="alarm"] .opPrimary > .opValue';
  // Nested targets such as a video play button get their own native hit box.
  // A long press on them still belongs to the enclosing message.
+ const portraitTap='#chatRows .contact .face,#who .face';
  const canHold=e=>!!e.closest('#chatRows .contact[data-contact],#history .post .bubble');
  const glyphSupport=new Map();
  const emoji=/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u;
@@ -160,12 +161,15 @@ function geniePanels(host){
     top:round(s),paint:[],taps:[],edit:[],dials:[]};
    // Typing and selection updates usually leave the scroll surface intact.
    // Do not force style/range measurement for every message on each key.
-   const key=kind==='history'||kind==='contacts'?JSON.stringify([kind,layer.id,bounds,layer.content,stage.dir,innerWidth]):null;
+   // List items use coordinates relative to their own scroll surface.
+   // An IME frame changes the viewport, not the size of the rows.
+   const key=kind==='history'||kind==='contacts'?JSON.stringify([kind,layer.id,bounds[2],layer.content,stage.dir,innerWidth]):null;
    if(key&&key===listCache?.key){
     measured=listCache;
     for(const [k,el] of measured.targets)nodes.set(k,el);
     const spec=measured.layer;
-    layers.push(layer.top===spec.top?spec:{...spec,top:layer.top});
+    const unchanged=layer.top===spec.top&&bounds.every((v,i)=>v===spec.b[i]);
+    layers.push(unchanged?spec:{...spec,b:bounds,top:layer.top});
     next.set(root,'all');return
    }
    // Very long media lists stay entirely on one renderer.
@@ -220,10 +224,13 @@ function geniePanels(host){
      const row=box(frame(e.parentElement)),top=Math.max(22,row[1]);
      layer.taps.push({id:bind(e),b:[b[0],top,b[2],Math.max(b[3],row[1]+row[3]-top)],label:'עריכת השעון '+e.textContent})
     }
-    const interactive=e.matches('button,a[href],[role=button],.bubble,[role=switch]')&&
+    const portrait=e.matches(portraitTap);
+    const interactive=(portrait||e.matches('button,a[href],[role=button],.bubble,[role=switch]'))&&
       !e.disabled&&c.pointerEvents!=='none'&&b[2]&&b[3];
     if(interactive){
-     layer.taps.push({id:bind(e),b,hold:canHold(e)||undefined,label:(e.getAttribute('aria-label')||e.innerText||e.title||'').slice(0,220),
+     const bubble=kind==='history'&&canHold(e)&&window.chatSelection?.canSwipe(e)?e.closest('.bubble'):null;
+     layer.taps.push({id:bind(e),b,hold:canHold(e)||undefined,bubble:bubble?bind(bubble):undefined,
+      label:portrait?(stage.dir==='ltr'?'Profile photo':'תמונת פרופיל'):(e.getAttribute('aria-label')||e.innerText||e.title||'').slice(0,220),
       checked:e.getAttribute('aria-pressed')||e.getAttribute('aria-checked')})
     }
     for(const n of e.childNodes){
@@ -378,7 +385,7 @@ function geniePanels(host){
    el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,
     clientX:b.left+b.width/2,clientY:b.top+b.height/2}))
   }
-  else if(type==='tap'&&el.matches('button,a[href],[role=button],.bubble,[role=switch],'+alarmTime)&&!el.closest('button:disabled'))el.click();
+  else if(type==='tap'&&el.matches('button,a[href],[role=button],.bubble,[role=switch],'+alarmTime+','+portraitTap)&&!el.closest('button:disabled'))el.click();
   else if(type==='blur')el.dispatchEvent(new Event('change',{bubbles:true}));
   schedule()
  }
@@ -426,12 +433,11 @@ function geniePanels(host){
  const measuredHistory=by('history');
  const layoutObserver=new ResizeObserver(()=>{
   if(!disabled&&measuredHistory?.isConnected&&painted.has(measuredHistory)){
-   listCache=null;
    try{publish()}catch{fallback()}
   }
  });
  if(measuredHistory)layoutObserver.observe(measuredHistory);
- stage.addEventListener('deviceviewport',remeasure);
+ stage.addEventListener('deviceviewport',schedule);
  by('history')?.addEventListener('load',remeasure,true);
  by('contacts')?.addEventListener('load',remeasure,true);
  document.fonts.addEventListener('loadingdone',remeasure);

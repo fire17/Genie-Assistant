@@ -43,14 +43,76 @@ function closeChatInfo(){
  const restore=chatInfo.restoreTo;chatInfo.restoreTo=null;
  (restore?.isConnected&&glass.contains(restore)?restore:active?who:by('inboxMore')).focus({preventScroll:true})
 }
-who.onclick=()=>openChatInfo();
+const profileLabel=(he,en)=>stage.dir==='ltr'?en:he;
+// Share the live portrait loader and its visibility/revision checks with the
+// inbox. A photo preview must never open a thread or acknowledge its messages.
+function openAvatarPreview(person,source){
+ if(!person||voiceNote||glass.dataset.picking||person.wa&&!window.waChat.live)return;
+ const nested=!chatInfo.hidden;
+ if(nested&&!chatInfo.contains(source))return;
+ const l=profileLabel,previous=chatInfo.back,label=chatInfo.getAttribute('aria-label');
+ const pane=node('div','avatarPreview'),name=node('h2','',person.name);
+ const title=l('תמונת פרופיל','Profile photo')+' · '+person.name;
+ name.dir='auto';
+ function close(){
+  if(!pane.isConnected)return;
+  if(!nested)return closeChatInfo();
+  pane.remove();chatInfo.back=previous;chatInfo.setAttribute('aria-label',label);
+  for(const child of chatInfo.children)child.inert=false;
+  source.focus({preventScroll:true})
+ }
+ function shortcut(icon,text,fn){
+  const key=btn(text,'',()=>{
+   if(!pane.isConnected||person.wa&&!window.waChat.live)return;
+   closeChatInfo();fn()
+  });
+  key.prepend(iconEl(icon));return key
+ }
+ hideMenu();hideEmojis();stopNotePlayback();
+ const back=dockBtn('x',l('סגירת התמונה','Close photo'),close,'avatarClose');
+ const top=node('div','infoBar'),photo=avatar(person),actions=node('div','infoActions');
+ top.append(back,name);
+ const blank=node('small','avatarMissing',l('אין תמונה זמינה','No photo available'));
+ actions.append(shortcut('bubble',l('הודעה','Message'),()=>{
+  if(active===person)draft.focus({preventScroll:true});else openRoom(person)
+ }));
+ if(person.wa)actions.append(shortcut('waPhone',l('שיחה','Call'),()=>window.waChat.dial(person)));
+ pane.append(top,photo,blank,actions);
+ if(nested){for(const child of chatInfo.children)child.inert=true}
+ else{
+  chatInfo.restoreTo=source;by('room').inert=by('inbox').inert=true;
+  chatInfo.replaceChildren();chatInfo.hidden=false
+ }
+ chatInfo.append(pane);chatInfo.back=close;chatInfo.setAttribute('aria-label',title);
+ back.focus({preventScroll:true})
+}
+// Selection and swipe suppression run first on #glass. The normal row action
+// stays on the native button, with a keyboard shortcut for the secondary tap.
+chatRows.addEventListener('click',e=>{
+ const row=e.target.closest('.face')?.closest('.contact');
+ if(!row?.chatPerson||row.closest('[inert]'))return;
+ e.preventDefault();e.stopPropagation();openAvatarPreview(row.chatPerson,row)
+},true);
+who.onclick=e=>e.target.closest('.face')?openAvatarPreview(active,who):openChatInfo();
+for(const target of [who,chatRows]){
+ target.addEventListener('focusin',e=>{
+  if(e.target!==who&&!e.target.chatPerson)return;
+  e.target.setAttribute('aria-keyshortcuts','Alt+Enter');
+  e.target.setAttribute('aria-description',profileLabel('תמונת פרופיל · Alt+Enter','Profile photo · Alt+Enter'))
+ });
+ target.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||!e.altKey||e.isComposing)return;
+  const person=e.target===who?active:e.target.chatPerson;
+  if(person){e.preventDefault();openAvatarPreview(person,e.target)}
+ })
+}
 Object.assign(lineArt,{
  shareContact:'M15 5V2l7 7-7 7v-4C9 12 5 15 2 21Q3 6 15 5Z'
 });
 function openChatInfo(entry=null){
  if(!active||voiceNote)return;
  hideMenu();hideEmojis();stopNotePlayback();
- const person=active,events=callHistory.filter(c=>c.id===person.id);
+ const l=profileLabel,person=active,events=callHistory.filter(c=>c.id===person.id);
  const media=person.posts.filter(p=>photos[p.photo]||localPhotos.has(p.upload)||recordings.has(p.note)).reverse();
  const posts=[...stream.querySelectorAll('.post')];
  const backTarget=document.activeElement;
@@ -65,9 +127,9 @@ function openChatInfo(entry=null){
   heading.textContent=title;chatInfo.setAttribute('aria-label',title);
   back.onclick=previous||closeChatInfo;
   chatInfo.back=back.onclick;
-  back.setAttribute('aria-label',previous?'חזרה לפרטים':'חזרה לשיחה');
+  back.setAttribute('aria-label',previous?l('חזרה לפרטים','Back to details'):l('חזרה לשיחה','Back to chat'));
   body.replaceChildren();body.scrollTop=0;
-  if(!reduced.matches)body.animate([{opacity:.4,transform:'translateX(-8px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'})
+  if(!reduced.matches&&previous)body.animate([{opacity:.65,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:155,easing:'ease-out'})
  }
  function goTo(el){
   closeChatInfo();
@@ -129,33 +191,66 @@ function openChatInfo(entry=null){
   }catch(e){if(e.name!=='AbortError')notice('השיתוף לא זמין בדפדפן הזה')}
  }
  function profile(){
-  show(person.agent?'פרטי הסוכן':person.group?'פרטי הקבוצה':'פרטי איש הקשר');
-  const hero=node('div','infoHero');
-  hero.append(avatar(person),node('strong','',person.name),node('small','',subtitle));
-  const shortcuts=node('div','infoActions');
-  for(const [icon,title,action] of [['bubble','הודעה',()=>{closeChatInfo();draft.focus({preventScroll:true})}],['shareContact','שיתוף',share],['search','חיפוש',searchChat]]){
+  show(person.agent?l('פרטי הסוכן','Agent info'):person.group?l('פרטי הקבוצה','Group info'):l('פרטי איש הקשר','Contact info'));
+  const hero=node('div','infoHero'),name=node('strong','',person.name);
+  const portrait=btn(null,'infoPhoto',()=>openAvatarPreview(person,portrait));
+  portrait.setAttribute('aria-label',l('הצגת תמונת פרופיל','View profile photo'));
+  portrait.append(avatar(person));name.dir='auto';
+  hero.append(portrait,name,node('small','',subtitle));
+  const shortcuts=node('div','infoActions profileShortcuts');
+  function shortcut(icon,title,action){
    const key=btn(title,'',action);key.prepend(iconEl(icon));shortcuts.append(key)
   }
+  shortcut('bubble',l('הודעה','Message'),()=>{closeChatInfo();draft.focus({preventScroll:true})});
+  if(person.wa)shortcut('waPhone',l('שיחה','Call'),()=>{closeChatInfo();window.waChat.dial(person)});
+  shortcut('search',l('חיפוש','Search'),searchChat);
+  shortcut('shareContact',l('שיתוף','Share'),share);
+  const group=node('div','infoBlock'),settings=node('div','infoBlock profileSettings');
+  body.append(hero,shortcuts);
   if(person.wa){
-   const voice=btn('שיחה','',()=>{closeChatInfo();window.waChat.dial(person)});voice.prepend(iconEl('waPhone'));shortcuts.append(voice)
+   if(person.group)window.waChat.groupProfile(person,group,show,profile,body,item);
+   if(typeof window.GenieWhatsApp?.videoApp==='function')group.append(item('snap',l('שיחת וידאו ב־WhatsApp','Video call in WhatsApp'),l('פתיחת האפליקציה והתחלת השיחה משם','Open WhatsApp to start the call'),()=>window.GenieWhatsApp.videoApp(person.group?'':person.jid)));
+   const library=category=>window.waChat.findLibrary(person,category,profile);
+   group.append(item('photo',l('מדיה, קבצים וקישורים','Media, files and links'),null,()=>library('media')));
+   const types=node('div','profileTypes');
+   for(const [category,title] of [['file',l('מסמכים','Documents')],['links',l('קישורים','Links')],['audio',l('שמע','Audio')]]){
+    const key=btn(title,'',()=>library(category));key.dataset.library=category;types.append(key)
+   }
+   group.append(types,item('star',l('הודעות שסומנו בכוכב','Starred messages'),null,()=>library('star')),
+    item('findDate',l('מעבר לתאריך','Jump to date'),null,()=>{closeChatInfo();window.waChat.dates.open()}));
+   body.append(group)
   }
-  const group=node('div','infoBlock');
-  const fav=item('star',person.fav?'הסרה מהמועדפים':'הוספה למועדפים',null,()=>{
-   person.fav=!person.fav;window.waChat.change(person,'fav',person.fav);updateFav();saveChat();refreshFav()
-  });
-  function refreshFav(){
-   fav.setAttribute('aria-pressed',person.fav);
-   fav.querySelector('b').textContent=person.fav?'הסרה מהמועדפים':'הוספה למועדפים'
+  // Only reflect a linked setting after its host action has succeeded.
+  function setting(icon,op,prop,title,undo,meta){
+   const key=item(icon,title,meta,async()=>{
+    if(active!==person||key.disabled)return;
+    const flag=!person[prop];key.disabled=true;
+    const r=person.wa?await window.waChat.action(person,op,{flag}):{};
+    key.disabled=false;
+    if(active!==person||person.wa&&!window.waChat.live)return;
+    if(r.error){
+     if(r.error!=='cancelled')notice(l('השינוי לא נשמר','Change could not be saved'));
+     return
+    }
+    if(r.cached===false){notice(l('ממתינים לסנכרון','Waiting for sync'));return}
+    person[prop]=flag;if(prop==='fav')updateFav();
+    if(!person.wa)saveChat();
+    paint()
+   });
+   function paint(){
+    key.setAttribute('aria-pressed',String(!!person[prop]));
+    key.querySelector('b').textContent=person[prop]?undo:title
+   }
+   key.dataset.setting=op;key.lastElementChild.replaceWith(node('span','profileSwitch'));
+   paint();settings.append(key)
   }
-  refreshFav();group.append(fav);
-  if(person.id==='genie')group.append(item('settings','הגדרות ג׳יני',null,()=>{closeChatInfo();runQuick({kind:'settings'})}));
-  body.append(hero,shortcuts,group);
-  if(person.wa&&person.group)window.waChat.groupProfile(person,group,show,profile,body,item);
   if(person.wa){
-   if(typeof window.GenieWhatsApp?.videoApp==='function')group.append(item('snap','שיחת וידאו ב־WhatsApp','פתיחת האפליקציה והתחלת השיחה משם',()=>window.GenieWhatsApp.videoApp(person.group?'':person.jid)));
-   group.append(item('photo','מדיה, קבצים וקישורים',null,()=>window.waChat.findLibrary(person,'media',profile)),
-    item('star','הודעות שסומנו בכוכב',null,()=>window.waChat.findLibrary(person,'star',profile)))
+   setting('selMute','chatmute','muted',l('השתקת התראות','Mute notifications'),l('ביטול השתקה','Unmute notifications'),'WhatsApp');
+   if(!person.archived)setting('selPin','pin','pinned',l('הצמדת השיחה','Pin chat'),l('ביטול הצמדה','Unpin chat'),'WhatsApp')
   }
+  setting('star','fav','fav',l('הוספה למועדפים','Add to favorites'),l('הסרה מהמועדפים','Remove from favorites'),person.wa?'Genie':null);
+  if(person.id==='genie')settings.append(item('settings','הגדרות ג׳יני',null,()=>{closeChatInfo();runQuick({kind:'settings'})}));
+  body.append(settings);
   if(media.length){
    const reel=node('div','infoMedia');
    body.append(sectionTitle('מדיה משותפת · '+media.length),reel);
@@ -182,5 +277,5 @@ function openChatInfo(entry=null){
  }
  if(entry)details(entry);else profile();
  back.focus({preventScroll:true});
- if(!reduced.matches)chatInfo.animate([{transform:'translateX(-25%)',opacity:0},{transform:'none',opacity:1}],{duration:215,easing:'ease-out'})
+
 }

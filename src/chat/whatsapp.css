@@ -4,7 +4,19 @@
  radial-gradient(ellipse 86% 63% at 95% 45%,#544180aa,transparent),
  radial-gradient(ellipse 75% 38% at 38% 95%,#2b375f,transparent),#111629;
 }
-#waGate[hidden],#waDial[hidden],#stage[data-wa-screen] :is(#stripe,#voiceStrip),
+#waGate[hidden],#waDial[hidden],#stage[data-wa-screen] :is(#stripe,#voiceStrip){display:none!important}
+/* A brief restore is only the glass background. Expose progress on a
+   slow open without bouncing a heading through the top inset. */
+#stage[data-wa-screen=loading] #waGate .waBrand{display:none}
+#stage[data-wa-screen=loading] .waPage{justify-content:center;padding:0}
+#stage[data-wa-screen=loading] .waPage:after{
+ content:'';width:86px;height:3px;opacity:0;border-radius:4px;background:var(--silica);
+ box-shadow:0 0 13px #8ef7ff77;animation:restorePulse 1.15s ease-in-out .38s infinite alternate
+}
+@keyframes restorePulse{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ #stage[data-wa-screen=loading] .waPage:after{animation:none;opacity:.65}
+}
 .waShell{
  position:absolute;top:0;left:var(--device-left,0);display:flex;flex-direction:column;align-items:center;
  width:390px;height:calc(var(--view-height,903.285px) - var(--safe-end,0px));padding-top:calc(var(--safe-head,22px) + 32px);

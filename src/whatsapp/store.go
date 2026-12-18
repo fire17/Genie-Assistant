@@ -30,7 +30,7 @@ const schema = "CREATE TABLE IF NOT EXISTS chat_drafts(jid TEXT PRIMARY KEY, bod
 	"CREATE TABLE IF NOT EXISTS message_peers(jid TEXT,id TEXT,peer TEXT,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS chat_flags(jid TEXT PRIMARY KEY,pinned INTEGER DEFAULT 0,muted INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS post_flags(jid TEXT,id TEXT,star INTEGER DEFAULT 0,hidden INTEGER DEFAULT 0,reply TEXT DEFAULT '',PRIMARY KEY(jid,id));" +
-	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);" + alertsSchema + stickerSchema + quoteSchema + pollSchema
+	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);" + alertsSchema + stickerSchema + quoteSchema + pollSchema + avatarSchema
 
 // Old builds checked wrapper flags but could miss restrictions set directly
 // on a media item. Scrub positively identified private content once, before

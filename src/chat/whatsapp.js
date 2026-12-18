@@ -74,7 +74,7 @@ window.waChat=(()=>{
    pairing:'wa_request',code:'wa_code',qrRetry:'wa_error',calling:'wa_call'}[next];
   if(announce&&label)story('screen',label);
   moreLink.hidden=next!=='welcome'||!host||!!host.desktop;
-  screen=next;gate.hidden=false;glass.inert=true;stage.setAttribute('data-wa-screen',next);
+  page.removeAttribute('aria-label');screen=next;gate.hidden=false;glass.inert=true;stage.setAttribute('data-wa-screen',next);
   page.replaceChildren();page.scrollTop=0;
  }
  function dismiss(){
@@ -410,7 +410,8 @@ window.waChat=(()=>{
  function start(){
   enabled=true;
   if(!host){intro();return}
-  show('loading');title('Opening Genie Chat…','');
+  show('loading');
+  page.setAttribute('aria-label','Opening Genie Chat');
   poll()
  }
  THREAD_ACTIVITY
@@ -528,7 +529,16 @@ window.waChat=(()=>{
      }
     }
     if(first){
-     sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();selectChatKind('people');setMode('inbox')
+     // Never paint the empty state or the prior source during restoration.
+     // The private, local first page is independent of socket availability.
+     search.value='';
+     const before=mutation;
+     const restored=await refresh(false,true);
+     if(id!==attempt||!live)return;
+     if(restored&&before===mutation)version=state.rev;
+     sessionStorage.removeItem('genie.wa.preview');
+     dismiss();openMessages();selectChatKind('people');setMode('inbox');
+     if(!restored)notice(stage.dir==='ltr'?'Retrying local chat history…':'מנסים שוב לטעון את השיחות…')
     }
     syncCall(state.call);
     if(state.alertChat&&host?.alertsEnabled&&!state.call&&!document.hidden){
@@ -562,7 +572,7 @@ window.waChat=(()=>{
   }
  }
  document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
- async function refresh(append=false){
+ async function refresh(append=false,restore=false){
   if(!live||fetching)return false;
   const id=attempt,revision=mutation;
   fetching=true;
@@ -571,9 +581,14 @@ window.waChat=(()=>{
    const prev=new Map(rows.map(t=>[t.jid,t])),next=append?new Map(prev):new Map();
    const target=append?offset+1:q!==query?1:rows.length;
    do{
-    const data=await ask('list',{offset,text:q});
-    if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error)return false;
+    const data=await ask('list',{offset,text:q,...(restore&&offset===0&&!q?{phase:'cached'}:{})});
+    if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error||!Array.isArray(data.chats))return false;
     for(const c of data.chats){
+     if(restore&&c.avatar?.mime==='image/jpeg'&&c.avatar.bytes?.length<174760&&c.avatar.ttl>0){
+      const key=JSON.stringify([{jid:c.jid},0]);
+      cacheImage(lanes.avatar,key,'data:image/jpeg;base64,'+c.avatar.bytes,Math.min(600,c.avatar.ttl));
+      lanes.avatar.cache.get(key).initial=true
+     }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
      Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
      t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
@@ -585,7 +600,7 @@ window.waChat=(()=>{
    rows=[...next.values()];query=q;
    // While reading a thread its inbox is inert. Leave rebuilds it once,
    // with current sort order and unread counts, before exposing it.
-   if(!active||!glass.classList.contains('thread')){
+   if(!restore&&(!active||!glass.classList.contains('thread'))){
     const y=box.scrollTop;makeList();box.scrollTop=y
    }
    return true
@@ -951,6 +966,18 @@ window.waChat=(()=>{
   visibleImages.unobserve(el);withdraw(el);
   const key=JSON.stringify([params,version]);
   jobs.set(el,{op,key,params,version,targets:new Set()});
+  // The small private first-page batch can be mounted before first paint.
+  // Every later lookup keeps the viewport-limited scheduler.
+  const seed=op==='avatar'&&lanes.avatar.cache.get(key);
+  if(seed?.initial&&seed.expires>Date.now()){
+   const img=new Image();img.alt='';img.className='waPortrait';
+   img.onerror=()=>{
+    if(img.parentElement!==el)return;
+    if(lanes.avatar.cache.get(key)===seed)evict(lanes.avatar,key);
+    el.textContent=el.initial;visibleImages.observe(el)
+   };
+   img.src=seed.src;el.replaceChildren(img);return
+  }
   visibleImages.observe(el)
  }
  document.addEventListener('visibilitychange',()=>{
