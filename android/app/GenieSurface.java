@@ -341,6 +341,22 @@ final class GenieSurface extends ContextWrapper {
             if(overlay!=null&&json!=null&&json.length()<=262144)pendingDrafts=json;
         }
         @JavascriptInterface public boolean panels(String scene){return panels.offer(scene);}
+        // A compound emoji is one glyph only if the installed fallback font
+        // can shape the whole sequence. The shared renderer has a newer font.
+        @JavascriptInterface public String panelGlyphs(String json){
+            if(json==null||json.length()>16384)return "";
+            try{
+                JSONArray glyphs=new JSONArray(json);
+                if(glyphs.length()>128)return "";
+                android.graphics.Paint probe=new android.graphics.Paint();
+                StringBuilder bits=new StringBuilder(glyphs.length());
+                for(int i=0;i<glyphs.length();i++){
+                    String glyph=glyphs.getString(i);
+                    bits.append(glyph.length()<=64&&probe.hasGlyph(glyph)?'1':'0');
+                }
+                return bits.toString();
+            }catch(JSONException|IllegalArgumentException badInput){return "";}
+        }
         @JavascriptInterface public String panelStats(){return panels.stats();}
         @JavascriptInterface public void panelArt(String key,String data){panels.asset(key,data);}
         @JavascriptInterface public void clearPanels(){runOnUiThread(panels::abandon);}

@@ -438,6 +438,7 @@ window.waChat=(()=>{
   schedule(200)
  }
  function disconnect(){
+  window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa)leaveRoom();
   if(!by('chatInfo').hidden)closeChatInfo();
   if(glass.hasAttribute('data-wa'))who.replaceChildren();
@@ -476,7 +477,13 @@ window.waChat=(()=>{
     linked=live=true;
     glass.setAttribute('data-wa',state.phase);glass.setAttribute('aria-label','Genie Chat · WhatsApp');
     portraitsChanged(state.avatarRev);
-    if(state.phase==='online')pump('avatar');
+    if(state.phase==='online'){
+     pump('avatar');
+     for(const el of stream.querySelectorAll('[data-wait-online]')){
+      delete el.dataset.waitOnline;
+      const entry=jobs.get(el);if(entry)lazyImage(el,'preview',entry.params,entry.version)
+     }
+    }
     if(first){
      sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();selectChatKind('people');setMode('inbox')
     }
@@ -515,8 +522,8 @@ window.waChat=(()=>{
     if(!live||id!==attempt||q!==search.value.trim()||data.error)return false;
     for(const c of data.chats){
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid};
-     Object.assign(t,{name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',archived:c.archived,unread:active===t?0:c.unread});
-     if(t!==active)t.posts=c.at?[{text:c.text,at:c.at,mine:c.mine,wa:true}]:[];
+     Object.assign(t,{name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
+     if(t!==active)t.posts=c.at?[{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,wa:true}]:[];
      next.set(c.jid,t)
     }
     offset+=data.chats.length;more=!!data.more
@@ -561,6 +568,7 @@ window.waChat=(()=>{
      else{
       const index=t.posts.findIndex(m=>m.id===p.id),previous=t.posts[index];
       if(previous.kind===p.kind&&previous.text===p.text&&previous.edited===p.edited&&previous.caption===p.caption&&
+         previous.reply===p.reply&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
          JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
       t.posts[index]=p;
@@ -588,19 +596,19 @@ window.waChat=(()=>{
    dismissMedia()
   }
  }
- async function send(t,text){
+ async function send(t,text,reply){
   if(sending||!text||dictate?.on||!live)return;
   sending=true;
   try{
-   const r=await ask('send',{jid:t.jid,name:t.name,text});
+   const r=await ask('send',{jid:t.jid,name:t.name,text,...(reply?.id?{id:reply.id}:{})});
    if(r.error){if(r.error!=='cancelled')notice('ההודעה לא נשלחה. הטיוטה נשמרה');return}
    if(active===t&&draft.value.trim()===text){
     if(!by('dictationBar').hidden)endDictation();
-    draft.value='';t.draft='';hideEmojis();updateDraft()
+    draft.value='';t.draft='';clearAttachment();hideEmojis();updateDraft()
    }
    if(active===t){
     if(!t.posts.some(p=>p.id===r.id)){
-     const p={wa:true,jid:t.jid,id:r.id,text,at:r.at,mine:true};t.posts.push(p);addPost(p)
+     const p={wa:true,jid:t.jid,id:r.id,text,at:r.at,mine:true,kind:'text',reply:reply?.text};t.posts.push(p);addPost(p)
     }
     stream.scrollTop=stream.scrollHeight
    }
@@ -627,12 +635,37 @@ window.waChat=(()=>{
     if(!el.isConnected||jobs.get(el)!==entry)continue;
     const img=image.cloneNode();
     if(entry.op==='avatar')el.replaceChildren(img);
-    else{el.prepend(img);el.classList.add('waReady')}
+    else{el.querySelector('.waFallback')?.remove();el.prepend(img);el.classList.remove('waNoPreview');el.classList.add('waReady')}
    }
   }).catch(()=>{evict(lane,key)})
  }
  function evict(lane,key){
   lane.size-=lane.cache.get(key)?.src?.length||0;lane.cache.delete(key)
+ }
+ async function framePreview(result,params){
+  if(!result.canFrame||!host?.desktop)return result;
+  const media=await ask('media',params);
+  if(media.status==='expired')return media;
+  if(media.mime!=='video/mp4'||!media.bytes||media.bytes.length>11200000)return result;
+  const player=document.createElement('video');
+  player.playsInline=player.muted=true;
+  try{
+   return await new Promise(resolve=>{
+    const end=out=>{clearTimeout(limit);player.onloadeddata=player.onerror=null;resolve(out)};
+    const limit=setTimeout(()=>end(result),6000);
+    player.onerror=()=>end(result);
+    player.onloadeddata=()=>{
+     try{
+      const scale=Math.min(1,480/Math.max(player.videoWidth,player.videoHeight));
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(player.videoWidth*scale));canvas.height=Math.max(1,Math.round(player.videoHeight*scale));
+      canvas.getContext('2d').drawImage(player,0,0,canvas.width,canvas.height);
+      end({mime:'image/jpeg',bytes:canvas.toDataURL('image/jpeg',.8).split(',')[1]})
+     }catch{end(result)}
+    };
+    player.src='data:video/mp4;base64,'+media.bytes
+   })
+  }finally{player.removeAttribute('src');player.load()}
  }
  function pump(op){
   // A restored inbox is readable while connecting. A network portrait
@@ -646,11 +679,21 @@ window.waChat=(()=>{
     lane.queue.delete(key);continue
    }
    entry.busy=true;lane.busy++;
-   ask(op,entry.params).then(r=>{
+   ask(op,entry.params).then(r=>op==='preview'&&r.canFrame&&lane===lanes[op]?framePreview(r,entry.params):r).then(r=>{
     if(lane!==lanes[op])return;
     lane.busy--;lane.queue.delete(key);
     const src=/^image\/(jpeg|png|webp)$/.test(r.mime)&&r.bytes?.length<400000?'data:'+r.mime+';base64,'+r.bytes:'';
-    if(!r.error){
+    if(op==='preview'&&!src){
+     for(const el of entry.targets){
+      if(!el.isConnected||jobs.get(el)!==entry)continue;
+      if(r.status==='offline')el.dataset.waitOnline='';
+      if(r.status==='expired'&&el.parentElement)offerRecovery(el.parentElement,entry.params);
+      el.classList.add('waNoPreview');
+      el.querySelector('.waFallback')?.remove();
+      el.append(node('span','waFallback',({offline:'ממתינים לחיבור',expired:'הקובץ פג',too_large:'קובץ גדול',missing:'אין תצוגה מקדימה'})[r.status]||'פתיחה'))
+     }
+    }
+    if(!r.error&&(src||op==='avatar')){
      lane.cache.set(key,{src,expires:Date.now()+1000*(r.ttl||(src?300:30))});
      lane.size+=src.length;
      while(lane.cache.size>128||lane.size>4*1024*1024)evict(lane,lane.cache.keys().next().value)
@@ -670,9 +713,9 @@ window.waChat=(()=>{
    lane.queue.set(key,job);pump(op)
   }
  },{rootMargin:'120px'});
- function lazyImage(el,op,params){
-  const key=JSON.stringify(params),lane=lanes[op],cached=lane.cache.get(key);
-  const entry={op,key,params,targets:new Set([el])};jobs.set(el,entry);
+ function lazyImage(el,op,params,version=0){
+  const key=JSON.stringify([params,version]),lane=lanes[op],cached=lane.cache.get(key);
+  const entry={op,key,params,version,targets:new Set([el])};jobs.set(el,entry);
   if(cached?.expires>Date.now()){
    lane.cache.delete(key);lane.cache.set(key,cached);
    if(cached.src)fulfill(lane,key,entry,cached.src)
@@ -715,9 +758,35 @@ window.waChat=(()=>{
  function duration(seconds){
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
  }
+ function offerRecovery(bubble,params){
+  if(bubble.querySelector('.waRecover'))return;
+  const retry=button('בקשת מדיה מחדש מהטלפון',async e=>{
+   e.stopPropagation();retry.disabled=true;
+   const result=await ask('recover',params);
+   if(!retry.isConnected||active?.jid!==params.jid)return;
+   retry.disabled=!!result.requested;
+   if(result.requested){retry.textContent='בקשת המדיה נשלחה';schedule(250)}
+   else notice(result.status==='offline'?'יש להתחבר ל־WhatsApp':'לא ניתן לחדש את המדיה כרגע')
+  },'waRecover');
+  bubble.append(retry)
+ }
  function media(p,bubble){
   if(p.sender)bubble.append(node('strong','waSender',p.sender));
   if(p.kind==='unavailable'||p.kind==='deleted')bubble.classList.add('waUnavailable');
+  if(p.kind==='unavailable'){
+   const legacy=p.reason==='missing_history';
+   p.caption=legacy?'תוכן ההודעה חסר בהיסטוריה שסונכרנה':'סוג ההודעה עדיין לא נתמך בג׳יני';
+   if(legacy&&p.hasPeer!==false){
+    const retry=button('בקשה מהטלפון',async e=>{
+     e.stopPropagation();retry.disabled=true;
+     const result=await ask('recover',{jid:p.jid,id:p.id});
+     if(!retry.isConnected||active?.jid!==p.jid)return;
+     retry.disabled=!!result.requested;
+     if(result.requested){retry.textContent='הבקשה נשלחה';schedule(250)}
+     else notice(result.status==='offline'?'יש להתחבר ל־WhatsApp':'לא ניתן לשחזר את ההודעה כרגע')
+    },'waRecover');bubble.append(retry)
+   }
+  }
   const label=({photo:'תמונה',video:'סרטון',audio:'הודעה קולית',sticker:'מדבקה'})[p.kind];
   if(!label)return;
   const audio=p.kind==='audio',video=p.kind==='video',params={jid:p.jid,id:p.id};
@@ -728,6 +797,7 @@ window.waChat=(()=>{
    const r=await ask('media',params);
    key.disabled=false;key.removeAttribute('aria-busy');
    if(session!==opening||!live||!key.isConnected||active?.jid!==p.jid)return;
+   if(r.status==='expired'){offerRecovery(bubble,params);notice('הקישור פג. אפשר לבקש את המדיה מחדש');return}
    if(!r.bytes||!(/^(image\/(jpeg|webp|png)|video\/mp4|audio\/(ogg|mp4|mpeg))$/.test(r.mime))){
     notice('המדיה לא זמינה כאן. אפשר לפתוח אותה ב־WhatsApp');return
    }
@@ -759,7 +829,7 @@ window.waChat=(()=>{
    const center=node('span',video?'waPlay':'waPhoto');center.append(iconEl(video?'notePlay':'photo'));
    key.append(center);
    if(video)key.append(node('span','waLength',p.seconds?duration(p.seconds):label));
-   lazyImage(key,'preview',params)
+   lazyImage(key,'preview',params,p.thumbRev)
   }
   bubble.append(key)
  }
@@ -814,5 +884,11 @@ window.waChat=(()=>{
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
  return {start,back,callsPanel,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+  async action(t,op,params={}){
+   if(!live||!t?.wa||!['hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   const r=await ask(op,{...params,jid:t.jid,name:t.name});
+   if(!r.error&&live){version=-1;schedule(200)}
+   return r
+  },
   change(t,op,flag){if(t?.wa)ask(op,{jid:t.jid,flag}).then(()=>{version=-1})}}
 })();

@@ -16,7 +16,7 @@ import (
 
 	wa "github.com/polymorfa/hypermeow"
 	"github.com/polymorfa/hypermeow/proto/waCompanionReg"
-	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
+
 	"github.com/polymorfa/hypermeow/proto/waWa6"
 	"github.com/polymorfa/hypermeow/store"
 	"github.com/polymorfa/hypermeow/store/sqlstore"
@@ -113,12 +113,13 @@ func (e *Engine) start() (*session, error) {
 		return nil, err
 	}
 	s.client = wa.NewClient(device, nil)
+	s.client.SetMediaHTTPClient(previewHTTPClient())
 	s.client.InitialAutoReconnect = true
 	s.calls = mc.NewClient(s.client)
 	s.client.AddEventHandler(s.handle)
 	s.linked = device.ID != nil
 	if !s.linked {
-		if _, err = db.Exec("DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
+		if _, err = db.Exec("DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
 			return nil, err
 		}
 	} else {
@@ -212,6 +213,8 @@ func (s *session) handle(event any) {
 		s.history(v)
 	case *events.Message:
 		s.incoming(v)
+	case *events.MediaRetry:
+		s.mediaRenewed(v)
 	case *events.Picture:
 		s.pictureChanged(v)
 	case *events.LoggedOut:
@@ -220,7 +223,7 @@ func (s *session) handle(event any) {
 		s.mu.Unlock()
 		s.end()
 		s.cancel()
-		s.db.Exec("DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
+		s.db.Exec("DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
 	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
 		s.mu.Lock()
 		if s.linked {
@@ -559,6 +562,10 @@ func (e *Engine) action(r request) (object, error) {
 		return s.list(r)
 	case "thread":
 		return s.thread(r)
+	case "recover":
+		return s.recoverMessage(ctx, r)
+	case "pin", "chatmute", "star", "hide", "react", "revise", "revoke":
+		return s.selectionAction(ctx, r)
 	case "avatar":
 		return s.avatar(ctx, r)
 	case "preview":
@@ -600,12 +607,19 @@ func (e *Engine) action(r request) (object, error) {
 		if strings.TrimSpace(r.Text) == "" || len(r.Text) > 65536 {
 			return nil, invalid
 		}
-		res, err := s.client.SendMessage(ctx, j, &e2e.Message{Conversation: proto.String(r.Text)})
+		outgoing, quoted, err := s.outgoing(ctx, j, r)
+		if err != nil {
+			return nil, err
+		}
+		res, err := s.client.SendMessage(ctx, j, outgoing)
 		if err != nil {
 			return nil, err
 		}
 		// An acknowledged send must never be retried because of a local write error.
 		err = s.save(r.JID, res.ID, res.Timestamp.Unix(), true, "", r.Text, "text", nil, false)
+		if err == nil && quoted != "" {
+			_, err = s.db.ExecContext(s.ctx, "INSERT INTO post_flags(jid,id,reply) VALUES(?,?,?) ON CONFLICT(jid,id) DO UPDATE SET reply=excluded.reply", r.JID, res.ID, quoted)
+		}
 		s.rev.Add(1)
 		return object{"id": res.ID, "at": res.Timestamp.UnixMilli(), "cached": err == nil}, nil
 	}

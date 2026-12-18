@@ -60,12 +60,11 @@
        <div id="dictHint" dir="auto" aria-live="polite"></div>
       </div>
       <div id="quoteBox" hidden><span></span><button class="icon" data-i="x" id="cancelReply" aria-label="ביטול תגובה"></button></div>
-      <div id="emojis" hidden></div>
       <form id="sendForm">
        <input id="attach" type="file" aria-label="צירוף תמונה" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
        <input id="capturePhoto" type="file" accept="image/*" capture="environment" hidden>
        <div id="messageField">
-        <button type="button" class="icon" id="happy" data-i="smile" aria-label="אימוג׳י" aria-expanded="false"></button>
+        <button type="button" class="icon" id="happy" aria-controls="emojis" data-i="smile" aria-label="אימוג׳י" aria-expanded="false"></button>
         <textarea rows="1" name="message" id="draft" dir="auto" placeholder="הודעה" aria-label="הודעה" maxlength="6000"></textarea>
         <button type="button" class="icon" id="photo" data-i="clip" aria-label="צירוף תמונה"></button>
         <button type="button" class="icon" id="camera" data-i="snap" aria-label="צילום תמונה"></button>
@@ -73,6 +72,19 @@
        <button type="submit" class="icon pearl" id="send" data-i="dispatch" aria-label="שליחה בהדגמה" hidden disabled></button>
        <button type="button" class="icon pearl" id="record" data-i="mic" aria-label="הקלטת הודעה קולית" title="לחיצה להקלטה או החזקה ושחרור לשליחה"></button>
       </form>
+      <section id="emojis" aria-label="אימוג׳י" hidden>
+       <div id="emojiTabs" role="group" aria-label="קטגוריות"></div>
+       <div id="emojiGrid" role="group"></div>
+       <div id="emojiFooter">
+        <button type="button" id="emojiFavorite" aria-label="מועדפים" aria-pressed="false"></button>
+        <label id="emojiLookup">
+         <span data-i="search"></span>
+         <input type="search" id="emojiSearch" aria-label="חיפוש אימוג׳י" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"/>
+        </label>
+        <button type="button" id="emojiErase"></button>
+       </div>
+       <div id="emojiOptions" role="dialog" aria-modal="true" hidden></div>
+      </section>
       <div id="voiceNote" hidden>
        <div class="noteMeter"><time dir="ltr">0:00</time><canvas width="420" height="68"></canvas><button class="icon" id="hearOnce" aria-label="האזנה חד־פעמית" aria-pressed="false">
         <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -26,6 +26,9 @@ const schema = "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMAR
 	"CREATE TABLE IF NOT EXISTS reactions(jid TEXT,id TEXT,actor TEXT,emoji TEXT,stamp INTEGER,PRIMARY KEY(jid,id,actor));" +
 	"CREATE TABLE IF NOT EXISTS changes(jid TEXT,id TEXT,changed INTEGER,PRIMARY KEY(jid,id));" +
 	"CREATE INDEX IF NOT EXISTS thread_time ON messages(jid,ts DESC,id DESC);" +
+	"CREATE TABLE IF NOT EXISTS message_peers(jid TEXT,id TEXT,peer TEXT,PRIMARY KEY(jid,id));" +
+	"CREATE TABLE IF NOT EXISTS chat_flags(jid TEXT PRIMARY KEY,pinned INTEGER DEFAULT 0,muted INTEGER DEFAULT 0);" +
+	"CREATE TABLE IF NOT EXISTS post_flags(jid TEXT,id TEXT,star INTEGER DEFAULT 0,hidden INTEGER DEFAULT 0,reply TEXT DEFAULT '',PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);"
 
 // Old builds checked wrapper flags but could miss restrictions set directly
@@ -127,6 +130,9 @@ func (s *session) history(h *events.HistorySync) {
 		if s.upsert(j, s.name(j, first(c.GetDisplayName(), c.GetName())), int64(c.GetConversationTimestamp()), int(c.GetUnreadCount()), c.GetArchived()) != nil {
 			continue
 		}
+		if c.GetPinned() > 0 || c.GetMuteEndTime() > 0 {
+			s.db.ExecContext(s.ctx, "INSERT OR IGNORE INTO chat_flags(jid,pinned,muted) VALUES(?,?,?)", j.String(), c.GetPinned() > 0, c.GetMuteEndTime() > uint64(time.Now().Unix()))
+		}
 		for _, entry := range c.GetMessages() {
 			if entry.GetMessage() == nil {
 				continue
@@ -163,7 +169,7 @@ func (s *session) incoming(m *events.Message) {
 		name = m.Info.PushName
 	}
 	if s.upsert(j, s.name(j, name), 0, 0, false) == nil {
-		s.insert(j, m, true)
+		s.insert(j, m, m.UnavailableRequestID == "")
 		s.rev.Add(1)
 	}
 }
@@ -233,6 +239,18 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 	} else if s.save(jid, id, i.Timestamp.Unix(), i.IsFromMe, sender, text, kind, raw, live) != nil {
 		return
 	}
+	if j.Server == types.GroupServer && !i.IsFromMe && supported(i.Sender) && i.Sender.Server != types.GroupServer {
+		s.db.ExecContext(s.ctx, "INSERT OR IGNORE INTO message_peers VALUES(?,?,?)", jid, id, i.Sender.ToNonAD().String())
+	}
+	reply := quotedText(env.msg)
+	if env.private != "" {
+		reply = ""
+	}
+	if reply != "" || m.SourceWebMsg.GetStarred() {
+		s.db.ExecContext(s.ctx, `INSERT INTO post_flags(jid,id,star,reply)
+  SELECT jid,id,?,? FROM messages WHERE jid=? AND id=? AND kind NOT IN ('deleted','ephemeral','once','masked')
+  ON CONFLICT(jid,id) DO UPDATE SET reply=excluded.reply WHERE post_flags.reply='' AND excluded.reply!=''`, m.SourceWebMsg.GetStarred(), reply, jid, id)
+	}
 	for _, r := range m.SourceWebMsg.GetReactions() {
 		s.reaction(j, id, r.GetKey().GetParticipant(), r.GetKey().GetFromMe(), r.GetText(), r.GetSenderTimestampMS())
 	}
@@ -255,16 +273,32 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 	} else {
 		// Keep unread counts stable on repeated history chunks. Only replace
 		// legacy placeholders and missing data, never overwrite an edit.
+		if len(raw) > 0 {
+			var previous []byte
+			err := tx.QueryRow(`SELECT media FROM messages WHERE jid=? AND id=? AND kind=? AND length(media) BETWEEN 1 AND ?`, jid, id, kind, maxEnvelope).Scan(&previous)
+			if err == nil && !improvesPreview(previous, raw) {
+				return tx.Commit()
+			}
+		}
 		if _, e = tx.Exec(`UPDATE messages SET body=?,kind=?,media=? WHERE jid=? AND id=? AND
-		    (kind='unavailable' OR (kind='sticker' AND media IS NULL AND ?='sticker')
-		    OR (? IN ('once','ephemeral') AND kind!='deleted'))`, text, kind, raw, jid, id, kind, kind); e != nil {
+       ((kind='unavailable' OR (kind=? AND ?))
+        AND NOT EXISTS(SELECT 1 FROM changes WHERE jid=messages.jid AND id=messages.id)
+        OR (? IN ('once','ephemeral','masked') AND kind!='deleted'))`, text, kind, raw, jid, id, kind, len(raw) > 0, kind); e != nil {
 			return e
 		}
 	}
 	return tx.Commit()
 }
 func (s *session) list(r request) (object, error) {
-	rows, e := s.db.QueryContext(s.ctx, "SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.mine,0) FROM conversations c LEFT JOIN messages m ON m.rowid=(SELECT rowid FROM messages WHERE jid=c.jid ORDER BY ts DESC,id DESC LIMIT 1) WHERE (?='' OR instr(lower(c.name||c.jid),lower(?))>0 OR EXISTS(SELECT 1 FROM messages WHERE jid=c.jid AND instr(lower(body),lower(?))>0)) ORDER BY c.ts DESC,c.jid LIMIT 201 OFFSET ?", r.Text, r.Text, r.Text, max(r.Offset, 0))
+	rows, e := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.mine,0),coalesce(cf.pinned,0),coalesce(cf.muted,0)
+  FROM conversations c LEFT JOIN chat_flags cf ON cf.jid=c.jid
+  LEFT JOIN messages m ON m.rowid=(
+    SELECT v.rowid FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
+    WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 ORDER BY v.ts DESC,v.id DESC LIMIT 1)
+  WHERE (?='' OR instr(lower(c.name||c.jid),lower(?))>0 OR EXISTS(
+    SELECT 1 FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
+    WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 AND instr(lower(v.body),lower(?))>0))
+  ORDER BY coalesce(cf.pinned,0) DESC,c.ts DESC,c.jid LIMIT 201 OFFSET ?`, r.Text, r.Text, r.Text, max(r.Offset, 0))
 	if e != nil {
 		return nil, e
 	}
@@ -273,8 +307,8 @@ func (s *session) list(r request) (object, error) {
 	for rows.Next() {
 		var jid, name, body string
 		var ts, unread int64
-		var archived, fav, mine bool
-		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &mine); e != nil {
+		var archived, fav, mine, pinned, muted bool
+		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &mine, &pinned, &muted); e != nil {
 			return nil, e
 		}
 		if len(out) == 200 {
@@ -285,7 +319,7 @@ func (s *session) list(r request) (object, error) {
 		if j.Server == types.DefaultUserServer {
 			fallback = "+" + fallback
 		}
-		out = append(out, object{"jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "text": body, "mine": mine})
+		out = append(out, object{"jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "muted": muted, "text": body, "mine": mine})
 	}
 	return object{"chats": out}, rows.Err()
 }
@@ -299,13 +333,16 @@ func (s *session) thread(r request) (object, error) {
 		(SELECT json_group_array(json_object('emoji',emoji,'count',n)) FROM
 			(SELECT emoji,count(*) n FROM reactions WHERE jid=m.jid AND id=m.id AND emoji!=''
 			 GROUP BY emoji ORDER BY n DESC,emoji LIMIT 8))
-		FROM messages m WHERE m.jid=?`
+		,coalesce(p.star,0),coalesce(p.reply,''),
+  EXISTS(SELECT 1 FROM message_peers WHERE jid=m.jid AND id=m.id),
+  coalesce((SELECT emoji FROM reactions WHERE jid=m.jid AND id=m.id AND actor='self'),'')
+  FROM messages m LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id WHERE m.jid=? AND coalesce(p.hidden,0)=0`
 	args := []any{maxEnvelope, r.JID}
 	if r.Before != "" {
-		query += " AND (ts,id)<(SELECT ts,id FROM messages WHERE jid=? AND id=?)"
+		query += " AND (m.ts,m.id)<(SELECT ts,id FROM messages WHERE jid=? AND id=?)"
 		args = append(args, r.JID, r.Before)
 	}
-	rows, e := s.db.QueryContext(s.ctx, query+" ORDER BY ts DESC,id DESC LIMIT 81", args...)
+	rows, e := s.db.QueryContext(s.ctx, query+" ORDER BY m.ts DESC,m.id DESC LIMIT 81", args...)
 	if e != nil {
 		return nil, e
 	}
@@ -314,23 +351,41 @@ func (s *session) thread(r request) (object, error) {
 	for rows.Next() {
 		var id, sender, text, kind string
 		var ts int64
-		var mine, edited bool
+		var mine, edited, star, hasPeer bool
+		var reply, ownReaction string
 		var media, reactions []byte
-		if e = rows.Scan(&id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions); e != nil {
+		if e = rows.Scan(&id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &hasPeer, &ownReaction); e != nil {
 			return nil, e
 		}
 		if len(out) == 80 {
 			return object{"messages": out, "more": true}, nil
 		}
 		row := object{"id": id, "at": ts * 1000, "text": text, "sender": sender, "mine": mine, "kind": kind}
+		row["star"] = star
+		row["hasPeer"] = mine || hasPeer || !strings.HasSuffix(r.JID, "@"+types.GroupServer)
+		if kind == "unavailable" {
+			row["reason"] = "missing_history"
+			if text != unavailable {
+				row["reason"] = "format"
+			}
+		}
 		if kind == "photo" || kind == "video" || kind == "audio" || kind == "sticker" {
 			m, private := decodeMedia(media)
 			if private != "" {
 				row["text"], row["kind"] = privateLabel(private), private
 			} else if m != nil {
 				mediaFields(m, row)
+				row["thumbRev"] = thumbnailRevision(media)
 			} else {
 				row["caption"] = ""
+			}
+		}
+		if row["kind"] != "deleted" && row["kind"] != "once" && row["kind"] != "ephemeral" && row["kind"] != "masked" {
+			if reply != "" {
+				row["reply"] = reply
+			}
+			if ownReaction != "" {
+				row["ownReaction"] = ownReaction
 			}
 		}
 		if edited && kind != "deleted" {
@@ -348,7 +403,8 @@ func (s *session) media(ctx context.Context, r request) (object, error) {
 	if err != nil {
 		return nil, err
 	}
-	const limit = 8 << 20
+	const limit = fullMediaLimit
+	ctx = withMediaLimit(ctx, limit)
 	var b []byte
 	var mime string
 	switch {
@@ -367,7 +423,10 @@ func (s *session) media(ctx context.Context, r request) (object, error) {
 	default:
 		return nil, invalid
 	}
-	if err != nil || len(b) > limit {
+	if err != nil {
+		return object{"status": previewStatus(err)}, nil
+	}
+	if len(b) > limit {
 		return nil, invalid
 	}
 	return object{"bytes": b, "mime": mime}, nil

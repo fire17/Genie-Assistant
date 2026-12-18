@@ -1,0 +1,257 @@
+// Emoji stay as Unicode in the draft, message, clipboard and transport.
+// This picker has no network hooks and never indexes conversation text.
+function hideEmojis(){window.genieEmoji.hide()}
+window.genieEmoji=(()=>{
+ // [category, glyph, English name, Hebrew name, aliases, tone variants?]
+ const data=EMOJI_CATALOG;
+ const panel=by('emojis'),toggle=by('happy'),tabs=by('emojiTabs'),grid=by('emojiGrid');
+ const input=by('emojiSearch'),star=by('emojiFavorite'),erase=by('emojiErase'),options=by('emojiOptions');
+ const categories=[
+  ['Recent','אחרונים','M3 11a9 9 0 1 1 4 8.5M3 5v6h6m3-4v5l3 2'],
+  ['Smileys and people','פרצופים ואנשים','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 9h.2m7.6 0h.2M7.6 14a5 5 0 0 0 8.8 0'],
+  ['Animals and nature','בעלי חיים וטבע','M3 10a1.9 2.5 0 1 0 3.8 0A1.9 2.5 0 1 0 3 10m4-5a1.9 2.5 0 1 0 3.8 0A1.9 2.5 0 1 0 7 5m6 0a1.9 2.5 0 1 0 3.8 0A1.9 2.5 0 1 0 13 5m4 5a1.9 2.5 0 1 0 3.8 0 1.9 2.5 0 1 0-3.8 0M12 12q-3 0-6 5c-1 3 1 5 4 4q2-1 4 0c3 1 5-1 4-4q-3-5-6-5'],
+  ['Food and drink','אוכל ושתייה','M3 10a9 7 0 0 1 18 0ZM3 15q2-2 4.5 0t4.5 0 4.5 0 4.5 0M4 18v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1M10 6h.1m4 1h.1'],
+  ['Activities','פעילויות','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M5 5l14 14M5 19 19 5M2 10c5-2 10 3 12 12M10 2c1 6 6 11 12 12'],
+  ['Travel and places','נסיעות ומקומות','M3 11l2-6a2 2 0 0 1 2-1.5h10A2 2 0 0 1 19 5l2 6m-18 0h18v7H3ZM6 18v2m12-2v2M6 14.5h2m8 0h2'],
+  ['Objects','חפצים','M9.5 18h5M10 21h4M9 15c0-3-4-3-4-7a7 6 0 1 1 14 0c0 4-4 4-4 7Z'],
+  ['Symbols','סמלים','M12 21 4 13C-2 6 7 0 12 6c5-6 14 0 8 7Z'],
+  ['Flags','דגלים','M5 22V4m0 0c5-5 9 4 15 0v10c-6 4-10-5-15 0'],
+  ['Favorites','מועדפים','M12 2l3 6.4 7 .8-5.2 4.9 1.4 7-6.2-3.4-6.2 3.4 1.4-7L2 9.2l7-.8Z']
+ ];
+ const keyboard='M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8';
+ const del='M8 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-6-7ZM11 9l6 6m0-6-6 6';
+ const close='M6 6l12 12M18 6 6 18';
+ let choices,searchTerms,category=1,recipient=null,held=null,blockClick=false,storage;
+ let recent=[],favorites=[],tones={},startX=null,restore=null,query='',rtl=true;
+ const l=(en,he)=>rtl?he:en;
+ const title=i=>categories[i][rtl?1:0];
+ const fold=s=>s.normalize('NFKD').replace(/[\u0300-\u036f\u0591-\u05c7\ufe0f]/gu,'').toLowerCase().trim();
+ function glyph(path){
+  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85"><path d="'+path+'"/></svg>'
+ }
+ function label(el,s){el.setAttribute('aria-label',s);el.title=s}
+ function icon(el,path,text){el.innerHTML=glyph(path);label(el,text)}
+ function initialize(){
+  if(choices)return;
+  choices=new Map();
+  for(const row of data)for(const char of [row[1],...row[5]||[]])choices.set(char,row);
+  for(let i=0;i<9;i++){
+   const b=btn('', '',()=>select(i));b.dataset.category=i;
+   b.innerHTML=glyph(categories[i][2]);tabs.append(b)
+  }
+ }
+ function load(){
+  const key='genie.emoji.v1.'+(active?.wa?'wa':'local');
+  if(storage===key)return;
+  storage=key;
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
+  const valid=list=>Array.isArray(list)?list.filter(c=>choices.has(c)).slice(0,64):[];
+  recent=valid(saved?.recent);favorites=valid(saved?.favorites);tones={};
+  for(const [root,variant] of Object.entries(saved?.tones||{})){
+   if(choices.get(variant)?.[1]===root)tones[root]=variant
+  }
+ }
+ function save(){
+  // Local picks only. Neither conversation IDs nor search strings are persisted.
+  try{localStorage.setItem(storage,JSON.stringify({recent,favorites,tones}))}catch{}
+ }
+ function clearAccount(){
+  try{localStorage.removeItem('genie.emoji.v1.wa')}catch{}
+  if(storage==='genie.emoji.v1.wa'){hide();storage=null;recent=[];favorites=[];tones={}}
+ }
+ function insert(char){
+  const {selectionStart:start,selectionEnd:end,value,maxLength}=draft;
+  if(maxLength>=0&&value.length-(end-start)+char.length>maxLength){
+   notice(l('Your message is full','ההודעה הגיעה לאורך המרבי'));return false
+  }
+  draft.setRangeText(char,start,end,'end');
+  draft.dispatchEvent(new Event('input',{bubbles:true}));return true
+ }
+ function eraseLast(){
+  if(recipient){hide();return}
+  const {selectionStart:start,selectionEnd:end,value}=draft;
+  if(!end)return;
+  let from=start;
+  if(start===end){
+   if(initials)from=initials.segment(value).containing(end-1).index;
+   else{
+    const before=value.slice(0,end);
+    from=end-Array.from(before).at(-1).length;
+    for(const char of choices.keys())if(before.endsWith(char))from=Math.min(from,end-char.length)
+   }
+  }
+  draft.setRangeText('',from,end,'end');
+  draft.dispatchEvent(new Event('input',{bubbles:true}))
+ }
+ function pick(char){
+  if(!choices.has(char)||panel.hidden)return;
+  if(!recipient&&!insert(char))return;
+  const row=choices.get(char);
+  recent=[char,...recent.filter(c=>c!==char)].slice(0,48);
+  if(row[5])tones[row[1]]=char;
+  save();
+  if(recipient){hide(char);return}
+  if(!options.hidden){dismissOptions();render(true)}
+ }
+ function cell(char,variant=false){
+  const row=choices.get(char),b=btn(char,'emojiGlyph',()=>pick(char));
+  const shades=l(['light','medium light','medium','medium dark','dark'],['בהיר','בינוני בהיר','בינוני','בינוני כהה','כהה']);
+  const names=(char.match(/\p{Emoji_Modifier}/gu)||[]).map(g=>shades[g.codePointAt(0)-0x1f3fb]);
+  label(b,[row[rtl?3:2],...names].join(' · '));
+  b.dataset.glyph=char;
+  if(!variant&&row[5])b.setAttribute('data-tones','');
+  return b
+ }
+ function results(){
+  if(!query){
+   if(category===0)return recent;
+   if(category===9)return favorites;
+   return data.filter(r=>r[0]===category).map(r=>tones[r[1]]||r[1])
+  }
+  const exact=input.value.trim();
+  if(choices.has(exact))return [exact];
+  if(!searchTerms)searchTerms=data.map(r=>[fold(r[2]),fold(r[3]),fold(r[1]+' '+r[4])]);
+  const words=query.split(/\s+/),matches=[];
+  for(let i=0;i<data.length;i++){
+   const terms=searchTerms[i];
+   if(!words.every(w=>terms.some(s=>s.includes(w))))continue;
+   const score=terms.includes(query)?0:terms[0].startsWith(query)||terms[1].startsWith(query)?1:terms[2].split(' ').includes(query)?2:3;
+   const base=data[i][1];
+   matches.push([score,tones[base]||base])
+  }
+  return matches.sort((a,b)=>a[0]-b[0]).map(r=>r[1])
+ }
+ function render(preserve=false){
+  const y=preserve?grid.scrollTop:0;
+  const batch=document.createDocumentFragment(),chars=results();
+  for(const char of chars)batch.append(cell(char));
+  if(!chars.length){
+   const text=query?l('No emoji found','לא נמצאו אימוג׳ים'):category===9?
+    l('Hold an emoji to add it to favorites','לחיצה ארוכה על אימוג׳י תוסיף אותו למועדפים'):
+    l('The emoji you use will appear here','האימוג׳ים שבחרת יופיעו כאן');
+   batch.append(node('div','emojiEmpty',text))
+  }
+  label(grid,query?l('Search results','תוצאות החיפוש'):title(category));
+  grid.replaceChildren(batch);grid.scrollTop=y;
+  [...tabs.children,star].forEach((b,i)=>b.setAttribute('aria-pressed',!query&&i===category))
+ }
+ function select(i){
+  input.blur();input.value=query='';dismissOptions();category=i;render()
+ }
+ function dismissOptions(){
+  options.hidden=true;options.replaceChildren();grid.inert=tabs.inert=by('emojiFooter').inert=false;
+  if(restore?.isConnected)restore.focus({preventScroll:true});
+  restore=null
+ }
+ function variants(button){
+  const char=button.dataset.glyph,row=choices.get(char);
+  if(!row)return;
+  restore=button;options.replaceChildren();
+  const box=node('div','emojiChoice');
+  if(row[5]){
+   const palette=node('div',row[5].length>5?'emojiMixed':'');palette.id='emojiVariants';
+   for(const option of [row[1],...row[5]]){
+    const b=cell(option,true);b.setAttribute('aria-pressed',char===option);palette.append(b)
+   }
+   box.append(palette)
+  }
+  const favorite=favorites.includes(char);
+  const action=btn(favorite?l('Remove from favorites','הסרה מהמועדפים'):l('Add to favorites','הוספה למועדפים'),'emojiStarAction',()=>{
+   favorites=favorite?favorites.filter(c=>c!==char):[char,...favorites].slice(0,64);
+   save();dismissOptions();if(category===9)render(true)
+  });
+  action.prepend(iconEl('star'));box.append(action);
+  options.append(box);options.hidden=false;label(options,row[rtl?3:2]);
+  grid.inert=tabs.inert=by('emojiFooter').inert=true;
+  (options.querySelector('[aria-pressed=true]')||action).focus({preventScroll:true})
+ }
+ function stopHolding(){if(held)clearTimeout(held.timer);held=null}
+ grid.onpointerdown=e=>{
+  stopHolding();blockClick=false;startX=null;
+  if(!e.isPrimary||e.button!==0)return;
+  const b=e.target.closest('[data-glyph]');if(!b)return;
+  startX=e.clientX;
+  held={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+   blockClick=true;startX=null;stopHolding();variants(b)
+  },410)}
+ };
+ grid.onpointermove=e=>{if(held&&Math.hypot(e.clientX-held.x,e.clientY-held.y)>10)stopHolding()};
+ grid.onpointerup=e=>{
+  stopHolding();
+  if(startX!==null&&!query&&Math.abs(e.clientX-startX)>65){
+   const next=category+Math.sign(e.clientX-startX)*(rtl?1:-1);
+   blockClick=true;if(next>=0&&next<=8)select(next)
+  }
+  startX=null
+ };
+ grid.onpointercancel=()=>{startX=null;stopHolding()};
+ grid.addEventListener('click',e=>{if(blockClick){blockClick=false;e.preventDefault();e.stopPropagation()}},true);
+ grid.oncontextmenu=e=>{
+  e.preventDefault();stopHolding();startX=null;
+  const button=e.target.closest('[data-glyph]');
+  if(button&&options.hidden)variants(button)
+ };
+ grid.onkeydown=e=>{
+  if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey){e.preventDefault();variants(e.target);return}
+  const amount={ArrowUp:-8,ArrowDown:8,ArrowLeft:rtl?1:-1,ArrowRight:rtl?-1:1}[e.key];
+  if(amount){e.preventDefault();grid.children[[...grid.children].indexOf(e.target)+amount]?.focus()}
+ };
+ options.onclick=e=>{if(e.target===options)dismissOptions()};
+ input.oninput=()=>{query=fold(input.value);render()};
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}};
+ erase.onclick=eraseLast;star.onclick=()=>select(9);
+ function hide(char=null){
+  if(panel.hidden)return;
+  const fn=recipient;recipient=null;
+  stopHolding();dismissOptions();input.blur();panel.hidden=true;
+  grid.replaceChildren();input.value=query='';blockClick=false;
+  toggle.setAttribute('aria-expanded','false');toggle.innerHTML=graphic('smile');
+  label(toggle,l('Emoji','אימוג׳י'));syncThread();
+  if(fn)fn(typeof char==='string'?char:null)
+ }
+ function back(){
+  if(panel.hidden)return false;
+  if(!options.hidden)dismissOptions();
+  else if(query){input.value=query='';render()}
+  else hide();
+  return true
+ }
+ function open(callback){
+  if(!active||!glass.classList.contains('thread')){callback?.(null);return}
+  hide();initialize();load();
+  rtl=stage.dir!=='ltr';recipient=callback||null;
+  dismissChatMenus();
+  panel.hidden=false;toggle.setAttribute('aria-expanded','true');
+  const mode=recipient?l('Choose a reaction','בחירת תגובה'):l('Emoji','אימוג׳י');
+  label(panel,mode);label(tabs,l('Categories','קטגוריות'));icon(star,categories[9][2],title(9));
+  icon(toggle,recipient?close:keyboard,recipient?l('Cancel','ביטול'):l('Keyboard','מקלדת'));
+  input.placeholder=recipient?mode:l('Search emoji','חיפוש אימוג׳י');label(input,input.placeholder);
+  icon(erase,recipient?close:del,recipient?l('Cancel','ביטול'):l('Backspace','מחיקת תו'));
+  erase.toggleAttribute('data-delete',!recipient);
+  [...tabs.children].forEach((b,i)=>label(b,title(i)));
+  select(recent.length?0:1);syncThread();
+  if(!recipient)stream.scrollTop=stream.scrollHeight
+ }
+ function dismissChatMenus(){hideMenu();draft.blur()}
+ toggle.onclick=()=>{
+  if(panel.hidden){open();return}
+  const editing=!recipient;hide();if(editing)draft.focus({preventScroll:true})
+ };
+ draft.addEventListener('focus',()=>hide());
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!panel.hidden){e.preventDefault();e.stopPropagation();back()}
+ },true);
+ function emojiCount(text){
+  if(!initials||text.length>100||!/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(text))return 0;
+  initialize();
+  let n=0;
+  for(const {segment} of initials.segment(text)){
+   if(!segment.trim())continue;
+   if(!choices.has(segment)||++n>3)return 0
+  }
+  return n
+ }
+ return {open,hide,back,clearAccount,emojiCount}
+})();
+

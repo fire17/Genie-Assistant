@@ -51,7 +51,7 @@ main #stage,main.editing #stage{--pos:83.05085%;position:relative;width:100%;hei
 #stage.in-chat #glass{visibility:visible;clip-path:inset(0 0 0 0 round 1px);transition:clip-path .395s var(--ease),visibility 0s;pointer-events:auto}
 .refracted{background:radial-gradient(103% 43% at 0% 0%,#63dfed56,transparent 76%),radial-gradient(89% 48% at 104% 14%,#c1a8ff50,transparent 80%),radial-gradient(78% 42% at -3% 109%,#ffac984d,transparent 86%),radial-gradient(92% 35% at 100% 104%,#5e9cfd45,transparent 94%),linear-gradient(160deg,#0b1529ac,#111529c4 52%,#101226cb)}#glass{-webkit-backdrop-filter:blur(31px) saturate(164%);backdrop-filter:blur(31px) saturate(164%)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.refracted{background-color:#1c2440}}
-.glass-content{opacity:0;transition:opacity .15s ease;overflow:hidden}
+.glass-content{opacity:0;transition:opacity .15s ease;overflow:hidden;overflow:clip}
 .in-chat .glass-content{opacity:1;transition:opacity .235s .098s ease}
 main.closeup,main.closeup.editing{width:min(100%,1080px);grid-template-columns:minmax(0,600px) minmax(358px,390px);gap:clamp(24px,4vw,45px)}
 main.closeup #stage,main.closeup.editing #stage{--pos:50.61%;aspect-ratio:390/310;border-radius:25px;box-shadow:0 0 0 1px #edefff18,0 12px 42px #03061245}

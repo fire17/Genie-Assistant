@@ -44,7 +44,7 @@ final class WhatsApp {
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "state","watchPair","pair","pairQR","cancel","logout","list","thread","media","preview","avatar","calls","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "state","watchPair","pair","pairQR","cancel","logout","list","thread","media","preview","avatar","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
@@ -75,19 +75,20 @@ final class WhatsApp {
                     handoff++;clearLinkClip();
                 }
                 if(!allowed.contains(op)){error(id);return;}
-                if("send".equals(op)||"dial".equals(op)||"logout".equals(op)){
+                boolean edit="revise".equals(op),revoke="revoke".equals(op),react="react".equals(op);
+                if("send".equals(op)||"dial".equals(op)||"logout".equals(op)||edit||revoke||react){
                     if(prompting){error(id);return;}
                     prompting=true;
-                    boolean dial="dial".equals(op),send="send".equals(op);
+                    boolean dial="dial".equals(op),send="send".equals(op)||edit||react;
                     String target=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
-                    String title=dial?"Call on WhatsApp?":send?"Send on WhatsApp?":"Unlink WhatsApp?";
-                    String body=dial||send?
+                    String title=edit?"Edit this WhatsApp message?":revoke?"Delete for everyone on WhatsApp?":react?(r.optString("text").isEmpty()?"Remove your reaction?":"React on WhatsApp?"):dial?"Call on WhatsApp?":send?"Send on WhatsApp?":"Unlink WhatsApp?";
+                    String body=dial||send||revoke?
                         target+"\n"+r.optString("name")+(send?"\n\n"+r.optString("text"):""):
                         "Remove this linked device and its synced chats from Genie Chat.";
                     new AlertDialog.Builder(host).setTitle(title).setMessage(body)
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
-                        .setPositiveButton(dial?"Call":send?"Send":"Unlink",(d,w)->{
+                        .setPositiveButton(revoke?"Delete":edit?"Save":react?"Confirm":dial?"Call":send?"Send":"Unlink",(d,w)->{
                             prompting=false;
                             if(!visible||destroyed){error(id);return;}
                             if(dial&&!granted(Manifest.permission.RECORD_AUDIO)){call=r;ask(id,Manifest.permission.RECORD_AUDIO,MIC);}
@@ -290,13 +291,49 @@ final class WhatsApp {
             return new String(exchange(path,0,data.getBytes(StandardCharsets.UTF_8)),StandardCharsets.UTF_8);
         }catch(LinkageError|RuntimeException unavailable){return "{\"error\":\"unavailable\"}";}
     }
+    // Only eligible ordinary clips without a WhatsApp thumbnail reach here.
+    // Decode one scaled frame on a worker without writing private bytes to disk.
+    private String preview(JSONObject req){
+        String raw=invoke(req.toString());
+        if(Build.VERSION.SDK_INT<27||raw.indexOf("\"canFrame\":true")<0)return raw;
+        synchronized(thumbnails){
+            MediaMetadataRetriever reader=new MediaMetadataRetriever();
+            android.graphics.Bitmap bitmap=null;
+            try{
+                if(destroyed||!visible)return raw;
+                JSONObject source=new JSONObject(invoke(new JSONObject().put("op","media")
+                    .put("jid",req.getString("jid")).put("id",req.getString("id")).toString()));
+                if(!"video/mp4".equals(source.optString("mime")))return raw;
+                byte[] movie=android.util.Base64.decode(source.getString("bytes"),android.util.Base64.DEFAULT);
+                if(movie.length==0||movie.length>8*1024*1024)return raw;
+                reader.setDataSource(new MediaDataSource(){
+                    @Override public int readAt(long pos,byte[] buf,int offset,int size){
+                        if(pos<0||pos>=movie.length)return -1;
+                        int count=Math.min(size,movie.length-(int)pos);
+                        System.arraycopy(movie,(int)pos,buf,offset,count);return count;
+                    }
+                    @Override public long getSize(){return movie.length;}
+                    @Override public void close(){Arrays.fill(movie,(byte)0);}
+                });
+                bitmap=reader.getScaledFrameAtTime(200000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,480,480);
+                java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();
+                if(bitmap==null||!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,81,buffer)||buffer.size()>262144)return raw;
+                return new JSONObject().put("bytes",android.util.Base64.encodeToString(buffer.toByteArray(),android.util.Base64.NO_WRAP))
+                    .put("mime","image/jpeg").put("source","frame").toString();
+            }catch(Exception unavailable){return raw;}
+            finally{
+                if(bitmap!=null)bitmap.recycle();
+                try{reader.release();}catch(Exception ignored){}
+            }
+        }
+    }
     private void run(int id,JSONObject r){
         String op=r.optString("op");
         if("dial".equals(op))dialing=true;
         String watchedClip=clipOwner;
         ExecutorService executor="avatar".equals(op)?portraits:"preview".equals(op)?thumbnails:tasks;
         executor.execute(()->{
-            String result=invoke(r.toString());
+            String result="preview".equals(op)?preview(r):invoke(r.toString());
             if(executor!=tasks||"media".equals(op)){
                 String callback="window.waReply?.("+id+","+JSONObject.quote(result)+")";
                 host.runOnUiThread(()->{if(!destroyed)web.evaluateJavascript(callback,null);});

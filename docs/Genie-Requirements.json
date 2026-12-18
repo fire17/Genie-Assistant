@@ -432,9 +432,9 @@
             {
               "id": "R176",
               "request": "Read media and send messages from Genie’s existing thread UI.",
-              "progress": 83,
+              "progress": 82,
               "quality": "test",
-              "note": "Synthetic packaged chat showed real image data, a playable video control, duration, captions, edited markers and reactions. Full downloads remain limited to 8 MiB. Check live media availability.",
+              "note": "Shared previews and explicit media actions are tested with controlled fixtures. Large files above 8 MiB still need support. Confirm real delivery and playback on a linked phone.",
               "priority": 1
             },
             {
@@ -600,18 +600,18 @@
             {
               "id": "R204",
               "request": "Explain and reduce unsupported message placeholders in previews and conversations.",
-              "progress": 90,
+              "progress": 84,
               "quality": "test",
-              "note": "The shared engine recognizes wrapped content and applies edits, reactions and deletions to their targets. Legacy placeholders require fresh history to restore missing content. Race tests cover duplicate and out-of-order events.",
+              "note": "Reopened after linked history still contained unavailable records. More content types have specific labels. Missing historical data is distinguished from unknown formats. Restoration requests are explicit and depend on the original phone.",
               "priority": 1
             },
             {
               "id": "R205",
               "request": "Show photo and video previews directly in the conversation, with a recognizable video player.",
-              "progress": 94,
+              "progress": 84,
               "quality": "test",
-              "note": "Thumbnail, duration, play affordance, fullscreen controls and close were exercised in a synthetic chat. Where no thumbnail is supplied, preserve a tappable media tile. Check real device playback.",
-              "priority": 1
+              "note": "Reopened after the embedded-only path failed on a linked phone. Test fixtures cover separate thumbnails, image fallback, expired links and repair after history sync. Android frame extraction still needs a live-device check.",
+              "priority": 0
             },
             {
               "id": "R206",
@@ -619,6 +619,62 @@
               "progress": 94,
               "quality": "test",
               "note": "One slide moves both surfaces. Native frames release at navigation and resume after settling. Synthetic reversal, LTR and RTL pass. Recheck on hardware during live sync.",
+              "priority": 1
+            },
+            {
+              "id": "R207",
+              "request": "Restore missing media or messages on demand from the primary phone when available.",
+              "progress": 87,
+              "quality": "test",
+              "note": "The action requests one eligible item. No automatic relinking or recovery of disappearing and view-once media. Verify the response on a real account.",
+              "priority": 1
+            },
+            {
+              "id": "R208",
+              "request": "Long press messages, photos and videos without accidental taps or scroll activation.",
+              "progress": 96,
+              "quality": "test",
+              "note": "Native callback and simulated touch holds passed RTL and LTR. Test on physical Android.",
+              "priority": 1
+            },
+            {
+              "id": "R209",
+              "request": "Reply with a quote, copy, react, star, forward, edit, inspect and delete from the selected message.",
+              "progress": 80,
+              "quality": "test",
+              "note": "Mocked recipient and message controls passed. Forward currently handles text only. Edits and remote deletion require ownership. Verify WhatsApp sync and older groups with missing sender IDs.",
+              "priority": 1
+            },
+            {
+              "id": "R210",
+              "request": "Long press conversations to pin, mute, favorite, archive and mark read or unread.",
+              "progress": 86,
+              "quality": "test",
+              "note": "Native and browser selection tests passed. Verify pin and mute on a linked phone. Favorites, archive and read flags use the local Genie store.",
+              "priority": 1
+            },
+            {
+              "id": "R211",
+              "request": "Provide a WhatsApp-style emoji panel in every conversation with search, categories, recents, favorites, skin tones and reactions.",
+              "progress": 95,
+              "quality": "test",
+              "note": "Both directions and mixed-tone sequences passed in the packaged picker. Confirm search keyboard and touch ergonomics on Android.",
+              "priority": 1
+            },
+            {
+              "id": "R212",
+              "request": "Match the WhatsApp emoji catalogue and artwork in chat, reactions and the picker.",
+              "progress": 75,
+              "quality": "issue",
+              "note": "All 3,963 bundled Unicode sequences shape to color glyphs. Licensed Noto artwork differs from WhatsApp designs. Exact WhatsApp coverage has not been compared.",
+              "priority": 1
+            },
+            {
+              "id": "R213",
+              "request": "Track remaining WhatsApp feature parity across the shared clients.",
+              "progress": 55,
+              "quality": "issue",
+              "note": "Priorities include attachment and voice-note sending, delivery receipts, full media playback, multi-select, synchronized conversation settings, groups, calls and per-device verification.",
               "priority": 1
             }
           ]

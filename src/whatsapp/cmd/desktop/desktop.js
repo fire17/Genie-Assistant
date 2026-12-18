@@ -62,7 +62,7 @@
    const r=JSON.parse(raw);
    if(r.op==='number')return reply({phone:''});
    const target=String(r.jid||'').split('@')[0].replace(/[^0-9-]/g,'');
-   const prompt={dial:'Call '+target+' on WhatsApp?\n'+r.name,send:'Send to '+target+' on WhatsApp?\n'+r.name+'\n\n'+r.text,logout:'Unlink and remove your synced chats from this computer?'};
+   const prompt={react:(r.text?'React with '+r.text:'Remove reaction')+' on WhatsApp?\n'+r.name,revise:'Edit WhatsApp message?\n'+r.name+'\n\n'+r.text,revoke:'Delete for everyone on WhatsApp?\n'+r.name,dial:'Call '+target+' on WhatsApp?\n'+r.name,send:'Send to '+target+' on WhatsApp?\n'+r.name+'\n\n'+r.text,logout:'Unlink and remove your synced chats from this computer?'};
    if(Object.hasOwn(prompt,r.op)&&!confirm(prompt[r.op]))return reply({error:'cancelled'});
    if(r.op==='dial')await start();
    const result=await post(r);

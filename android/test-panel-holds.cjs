@@ -1,0 +1,139 @@
+// Synthetic linked chats only. Exercise the Android panel callback and the
+// touch path used by the browser or a thread using shared media controls.
+const assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {chromium}=require('playwright-core');
+
+async function check(browser,html,native,dir){
+ const page=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
+ const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(5500);
+ await page.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
+ await page.addInitScript(native=>{
+  window.scene={layers:[]};window.operations=[];window.probes=[];
+  window.GenieHost={
+   pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,selected:()=>false,paired:()=>false,
+   overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
+   linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){}
+  };
+  if(native)Object.assign(GenieHost,{
+   panelArt(){},clearPanels(){throw Error('Unexpected native fallback')},
+   panelGlyphs(raw){
+    const glyphs=JSON.parse(raw);
+    probes.push(...glyphs);
+    return glyphs.map(c=>c==='🫨'?'0':'1').join('')
+   },
+   panels(json){
+    const next=JSON.parse(json);
+    next.layers=next.layers.map(layer=>typeof layer==='number'?scene.layers.find(x=>x.id===layer):layer);
+    window.scene=next;return true
+   }
+  });
+  const now=Date.now();
+  window.GenieWhatsApp={request(id,raw){
+   const req=JSON.parse(raw);operations.push(req.op);
+   let result={};
+   switch(req.op){
+    case 'state':result={phase:'online',linked:true,rev:1};break;
+    case 'list':result.chats=Array.from({length:12},(_,i)=>({jid:'test'+i+'@s.whatsapp.net',name:'Example '+i,text:'Fixture',at:now-i*1000}));break;
+    case 'thread':result.messages=[
+     {id:'msg',text:'Example text 🧑🏽‍🚀 🧑🏽‍🚀',kind:'text',at:now},
+     {id:'clip',kind:'video',text:'Video',caption:'',at:now-1000,width:640,height:360,seconds:8}
+    ];break;
+    case 'preview':case 'avatar':break;
+   }
+   setTimeout(()=>waReply(id,JSON.stringify(result)),8)
+  }};
+  window.layer=name=>scene.layers.find(l=>l.kind===name);
+  window.hit=(name,selector)=>{
+   const layer=window.layer(name),el=document.querySelector(selector);
+   if(!layer||!el)return null;
+   const {left,top,width,height}=el.getBoundingClientRect();
+   return layer.taps.find(({b})=>Math.abs(b[0]+layer.b[0]-left)<1&&Math.abs(b[1]+layer.b[1]-layer.top-top)<1&&
+    Math.abs(b[2]-width)<1&&Math.abs(b[3]-height)<1)
+  }
+ },native);
+ const chat='#chatRows .contact',bubble='[data-wa-id=msg] .bubble',media='[data-wa-id=clip] .waPreview';
+ const menu=page.locator('#chatActions'),cancel=menu.locator('[data-act=cancel]');
+ const cdp=await page.context().newCDPSession(page);
+ const touch=(type,point)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
+ const center=async selector=>{
+  const b=await page.locator(selector).first().boundingBox();
+  return {x:b.x+b.width/2,y:b.y+b.height/2}
+ };
+ async function nativeAction(name,selector,action){
+  await page.waitForFunction(([name,selector])=>!!hit(name,selector),[name,selector]);
+  const control=await page.evaluate(([name,selector])=>hit(name,selector),[name,selector]);
+  assert.equal(control.hold,true,'Android long-click missing on '+selector);
+  await page.evaluate(([id,event])=>panelClient.action(id,event,0),[control.id,action]);
+  return control.id
+ }
+ async function hold(name,selector,item){
+  await page.locator(selector).first().waitFor();
+  const action=menu.locator('[data-act='+item+']');
+  if(native){
+   const stale=await nativeAction(name,selector,'hold');
+   await action.waitFor();
+   assert.equal(await page.evaluate(()=>scene.layers.length),0,'Native layer covers the menu');
+   await page.evaluate(id=>panelClient.action(id,'tap',0),stale)
+  }else{
+   await touch('touchStart',await center(selector));
+   try{await action.waitFor()}finally{await touch('touchEnd')}
+  }
+  assert(await action.isVisible(),'A hold must not trigger a tap on release');
+  await cancel.click();await menu.waitFor({state:'hidden'})
+ }
+ try{
+  await page.goto('https://appassets.androidplatform.net/index.html');
+  await page.evaluate(dir=>{
+   deviceInsets(390,900,32,24,0);
+   document.getElementById('stage').dir=dir
+  },dir);
+  await page.locator(chat).first().waitFor();
+  if(!native){
+   // A slow scroll that outlasts the hold timer must remain a scroll.
+   const point=await center('#chatRows .contact:nth-child(3)');
+   await touch('touchStart',point);
+   await touch('touchMove',{...point,y:point.y-60});
+   await page.waitForTimeout(700);await touch('touchEnd');
+   assert(await menu.isHidden());
+   await page.locator('#contacts').evaluate(el=>el.scrollTop=0)
+  }
+  await hold('contacts',chat,'pin');
+  assert.equal(await page.evaluate(()=>operations.includes('thread')),false);
+  if(native)await nativeAction('contacts',chat,'tap');else await page.locator(chat).first().tap();
+  await page.locator(bubble).waitFor();
+  await page.waitForFunction(()=>document.getElementById('room').getBoundingClientRect().left===0);
+  if(native)assert(await page.evaluate(()=>!layer('header')?.taps.some(t=>t.hold)));
+  await hold('history',bubble,'copy');
+  await hold('history',media,'reply');
+  if(native){
+   // An older OS may lack only one emoji. Keep native controls outside
+   // the affected list and revert cleanly once the unsupported run leaves.
+   await page.waitForFunction(()=>!!layer('history'));
+   const caption=page.locator(bubble+' .caption');
+   const original=await caption.textContent();
+   await caption.evaluate(el=>el.textContent='🫨');
+   await page.waitForFunction(()=>!layer('history')&&!!layer('header')&&
+    !document.querySelector('#history').hasAttribute('data-platform-paint'));
+   await caption.evaluate((el,text)=>el.textContent=text,original);
+   await page.waitForFunction(()=>!!layer('history'));
+   assert.deepEqual(await page.evaluate(()=>probes.filter(c=>c==='🧑🏽‍🚀'||c==='🫨')),['🧑🏽‍🚀','🫨'])
+  }
+  assert.deepEqual(await page.evaluate(()=>operations.filter(op=>!['avatar','preview','state','list','thread'].includes(op))),[]);
+  assert(await page.locator('#picture').isHidden());assert.deepEqual(errors,[]);
+  console.log('Passed conversation, message and media holds without activation',native?'Android bridge':'touch',dir)
+ }finally{await page.close()}
+}
+(async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-holds-'));let browser;
+ try{
+  const file=path.join(dir,'app.html');
+  execFileSync(process.execPath,['android/pack.cjs',file]);
+  const html=fs.readFileSync(file,'utf8');
+  browser=await chromium.launch({channel:'chrome',args:['--mute-audio']});
+  for(const direction of ['rtl','ltr'])await check(browser,html,true,direction);
+  await check(browser,html,false,'rtl')
+ }finally{await browser?.close();fs.rmSync(dir,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1})

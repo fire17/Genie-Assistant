@@ -3,19 +3,32 @@ package whatsapp
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"image"
 	"image/jpeg"
 	"image/png"
+	"io"
+	"net/http"
+	"strings"
 	"time"
 
+	wa "github.com/polymorfa/hypermeow"
 	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
+	"github.com/polymorfa/hypermeow/proto/waMmsRetry"
+	"github.com/polymorfa/hypermeow/types"
+	"github.com/polymorfa/hypermeow/types/events"
 	"google.golang.org/protobuf/proto"
 )
 
 const (
-	previewLimit = 256 << 10
-	previewEdge  = 2048
-	maxEnvelope  = 1 << 20
+	maxPhotoBytes  = 3 << 20
+	fullMediaLimit = 8 << 20
+	previewLimit   = 256 << 10
+	previewEdge    = 2048
+	maxEnvelope    = 1 << 20
 )
 
 // Width and height describe the source, not its tiny inline thumbnail. A thread
@@ -59,7 +72,7 @@ func decodeMedia(raw []byte) (*e2e.Message, string) {
 
 func (s *session) storedMedia(ctx context.Context, r request) (*e2e.Message, error) {
 	var raw []byte
-	if r.ID == "" || r.JID == "" || s.db.QueryRowContext(ctx, "SELECT media FROM messages WHERE jid=? AND id=? AND kind IN ('photo','video','audio','sticker') AND length(media) BETWEEN 1 AND ?", r.JID, r.ID, maxEnvelope).Scan(&raw) != nil {
+	if r.ID == "" || r.JID == "" || s.db.QueryRowContext(ctx, "SELECT media FROM messages m WHERE jid=? AND id=? AND NOT EXISTS(SELECT 1 FROM post_flags p WHERE p.jid=m.jid AND p.id=m.id AND p.hidden=1) AND kind IN ('photo','video','audio','sticker') AND length(media) BETWEEN 1 AND ?", r.JID, r.ID, maxEnvelope).Scan(&raw) != nil {
 		return nil, invalid
 	}
 	m, _ := decodeMedia(raw)
@@ -114,22 +127,307 @@ func previewMIME(b []byte) string {
 	return ""
 }
 
+// A later history chunk can fill in the missing thumbnail or download path
+// for an already-present message. A thinner duplicate cannot remove either.
+func improvesPreview(previous, raw []byte) bool {
+	if bytes.Equal(previous, raw) {
+		return false
+	}
+	a, private := decodeMedia(previous)
+	b, _ := decodeMedia(raw)
+	if private != "" || b == nil {
+		return false
+	}
+	if a == nil {
+		return true
+	}
+	fields := func(m *e2e.Message) int {
+		flags := 0
+		if previewMIME(mediaFields(m, object{})) != "" {
+			flags |= 1
+		}
+		if m.GetImageMessage().GetThumbnailDirectPath() != "" || m.GetVideoMessage().GetThumbnailDirectPath() != "" {
+			flags |= 2
+		}
+		if m.GetImageMessage().GetDirectPath() != "" || m.GetVideoMessage().GetDirectPath() != "" || m.GetStickerMessage().GetDirectPath() != "" || m.GetAudioMessage().GetDirectPath() != "" {
+			flags |= 4
+		}
+		return flags
+	}
+	old, next := fields(a), fields(b)
+	return next != old && next&old == old
+}
+
+func thumbnailRevision(raw []byte) string {
+	hash := sha256.Sum256(raw)
+	return hex.EncodeToString(hash[:8])
+}
+
+// The standard download path validates the encrypted and plaintext digests.
+// Limit the upstream read as well as the decoded result. A peer's declared
+// size alone cannot bound memory use. Leave unrelated sync requests intact.
+type mediaBudget struct{}
+type mediaTransport struct{ base http.RoundTripper }
+
+func withMediaLimit(ctx context.Context, limit int) context.Context {
+	// The library also reads up to a block of padding and the media tag.
+	return context.WithValue(ctx, mediaBudget{}, int64(limit+32))
+}
+func (t mediaTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	res, err := t.base.RoundTrip(req)
+	limit, _ := req.Context().Value(mediaBudget{}).(int64)
+	if err != nil || limit == 0 {
+		return res, err
+	}
+	if res.ContentLength > limit {
+		res.Body.Close()
+		return nil, invalid
+	}
+	res.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.LimitReader(res.Body, limit), res.Body}
+	return res, nil
+}
+func previewHTTPClient() *http.Client {
+	return &http.Client{Transport: mediaTransport{http.DefaultTransport}}
+}
+
+type previewProvider interface {
+	IsLoggedIn() bool
+	Download(context.Context, wa.DownloadableMessage) ([]byte, error)
+	DownloadMediaWithPath(context.Context, string, []byte, []byte, []byte, wa.MediaType, string, bool) ([]byte, error)
+}
+
+// WhatsApp may send image/video thumbnails separately from the original.
+// The pinned client's DownloadThumbnail only recognizes link previews. Use
+// its authenticated media API with each thumbnail's own path and digests.
+func remoteThumbnail(ctx context.Context, c previewProvider, m *e2e.Message) ([]byte, error) {
+	var ref wa.DownloadableThumbnail
+	var keyType wa.MediaType
+	var media string
+	switch {
+	case m.ImageMessage != nil:
+		ref, keyType, media = m.ImageMessage, "WhatsApp Image Thumbnail Keys", "thumbnail-image"
+	case m.VideoMessage != nil:
+		ref, keyType, media = m.VideoMessage, "WhatsApp Video Thumbnail Keys", "thumbnail-video"
+	default:
+		return nil, nil
+	}
+	path := ref.GetThumbnailDirectPath()
+	if !strings.HasPrefix(path, "/") || len(ref.GetThumbnailEncSHA256()) != 32 || len(ref.GetThumbnailSHA256()) != 32 || len(ref.GetMediaKey()) != 32 {
+		return nil, nil
+	}
+	thumb, cancel := context.WithTimeout(withMediaLimit(ctx, previewLimit), 3500*time.Millisecond)
+	defer cancel()
+	return c.DownloadMediaWithPath(thumb, path, ref.GetThumbnailEncSHA256(), ref.GetThumbnailSHA256(), ref.GetMediaKey(), keyType, media, false)
+}
+
+// Downsample an ordinary JPEG in memory when the sender provided only the
+// photo. Cap dimensions, pixel count and transfer bytes before decoding.
+func photoPreview(data []byte) []byte {
+	if len(data) > maxPhotoBytes {
+		return nil
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		if previewMIME(data) != "" {
+			return data
+		}
+		return nil
+	}
+	w, h := cfg.Width, cfg.Height
+	if w < 1 || h < 1 || w > 6000 || h > 6000 || w*h > 9600000 {
+		return nil
+	}
+	if len(data) <= previewLimit && w <= 640 && h <= 640 {
+		return data
+	}
+	src, err := jpeg.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil
+	}
+	edge := max(640, w, h)
+	dst := image.NewRGBA(image.Rect(0, 0, max(1, w*640/edge), max(1, h*640/edge)))
+	for y := 0; y < dst.Rect.Dy(); y++ {
+		for x := 0; x < dst.Rect.Dx(); x++ {
+			dst.Set(x, y, src.At(x*w/dst.Rect.Dx(), y*h/dst.Rect.Dy()))
+		}
+	}
+	var b bytes.Buffer
+	if jpeg.Encode(&b, dst, &jpeg.Options{Quality: 78}) != nil || b.Len() > previewLimit {
+		return nil
+	}
+	return b.Bytes()
+}
+func previewStatus(err error) string {
+	switch {
+	case err == nil:
+		return "missing"
+	case errors.Is(err, wa.ErrMediaDownloadFailedWith403), errors.Is(err, wa.ErrMediaDownloadFailedWith404), errors.Is(err, wa.ErrMediaDownloadFailedWith410):
+		return "expired"
+	default:
+		return "retry"
+	}
+}
+func makePreview(ctx context.Context, c previewProvider, m *e2e.Message) object {
+	out := object{}
+	set := func(b []byte, source string) bool {
+		mime := previewMIME(b)
+		if mime == "" {
+			return false
+		}
+		out["bytes"], out["mime"], out["source"] = b, mime, source
+		return true
+	}
+	if set(mediaFields(m, out), "embedded") {
+		return out
+	}
+	if !c.IsLoggedIn() {
+		out["status"] = "offline"
+		return out
+	}
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	b, err := remoteThumbnail(ctx, c, m)
+	if err == nil && set(b, "thumbnail") {
+		return out
+	}
+	switch {
+	case m.ImageMessage != nil:
+		i := m.ImageMessage
+		if i.GetFileLength() > maxPhotoBytes {
+			out["status"] = "too_large"
+			return out
+		}
+		if i.GetFileLength() > 0 && strings.HasPrefix(i.GetDirectPath(), "/") {
+			b, err = c.Download(withMediaLimit(ctx, maxPhotoBytes), i)
+			if err == nil && set(photoPreview(b), "photo") {
+				return out
+			}
+		}
+	case m.VideoMessage != nil:
+		v := m.VideoMessage
+		if v.GetFileLength() > fullMediaLimit {
+			out["status"] = "too_large"
+			return out
+		}
+		if v.GetFileLength() > 0 && strings.HasPrefix(v.GetDirectPath(), "/") {
+			out["canFrame"] = true
+		}
+	case m.StickerMessage != nil:
+		st := m.StickerMessage
+		if !st.GetIsLottie() && st.GetFileLength() > 0 && st.GetFileLength() <= previewLimit {
+			b, err = c.Download(withMediaLimit(ctx, previewLimit), st)
+			if err == nil && set(b, "sticker") {
+				return out
+			}
+		}
+	}
+	out["status"] = previewStatus(err)
+	return out
+}
 func (s *session) preview(ctx context.Context, r request) (object, error) {
 	m, err := s.storedMedia(ctx, r)
 	if err != nil {
 		return nil, err
 	}
-	out := object{}
-	b := mediaFields(m, out)
-	// Never fetch video/audio for a preview. A small ordinary sticker can be
-	// its own preview when the sender omitted a separate thumbnail.
-	if st := m.StickerMessage; st != nil && len(b) == 0 && !st.GetIsLottie() && st.GetFileLength() > 0 && st.GetFileLength() <= previewLimit && s.client.IsLoggedIn() {
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		b, _ = s.client.Download(ctx, st)
+	return makePreview(ctx, s.client, m), nil
+}
+
+// Only an explicit recovery action asks the linked primary phone for a
+// refreshed media path. Background previews never emit retry receipts.
+func retryRef(m *e2e.Message) ([]byte, **string) {
+	switch {
+	case m.ImageMessage != nil:
+		return m.ImageMessage.GetMediaKey(), &m.ImageMessage.DirectPath
+	case m.VideoMessage != nil:
+		return m.VideoMessage.GetMediaKey(), &m.VideoMessage.DirectPath
+	case m.AudioMessage != nil:
+		return m.AudioMessage.GetMediaKey(), &m.AudioMessage.DirectPath
+	case m.StickerMessage != nil:
+		return m.StickerMessage.GetMediaKey(), &m.StickerMessage.DirectPath
 	}
-	if mime := previewMIME(b); mime != "" {
-		out["mime"], out["bytes"] = mime, b
+	return nil, nil
+}
+func (s *session) recoverMedia(ctx context.Context, r request) (object, error) {
+	missing := object{"status": "missing"}
+	j, err := types.ParseJID(r.JID)
+	if err != nil || !supported(j) || j.ToNonAD().String() != r.JID {
+		return missing, nil
 	}
-	return out, nil
+	m, err := s.storedMedia(ctx, r)
+	if err != nil {
+		return missing, nil
+	}
+	key, _ := retryRef(m)
+	selected, err := s.selected(ctx, j, r.ID)
+	if err != nil || len(key) != 32 {
+		return missing, nil
+	}
+	author := selected.sender
+	if selected.mine && s.client.Store.ID != nil {
+		author = s.client.Store.ID.ToNonAD()
+	}
+	if author.IsEmpty() {
+		return missing, nil
+	}
+	if !s.client.IsLoggedIn() {
+		return object{"status": "offline"}, nil
+	}
+	info := types.MessageInfo{ID: r.ID, MessageSource: types.MessageSource{Chat: j, Sender: author, IsFromMe: selected.mine, IsGroup: j.Server == types.GroupServer}}
+	if err = s.client.SendMediaRetryReceipt(ctx, &info, key); err != nil {
+		return object{"status": "retry"}, nil
+	}
+	return object{"requested": true}, nil
+}
+
+func (s *session) mediaRenewed(evt *events.MediaRetry) {
+	j := s.address(evt.ChatID)
+	if !supported(j) || evt.Error != nil || len(evt.IV) != 12 {
+		return
+	}
+	r := request{JID: j.String(), ID: evt.MessageID}
+	m, err := s.storedMedia(s.ctx, r)
+	if err != nil {
+		return
+	}
+	key, path := retryRef(m)
+	if path == nil || len(key) != 32 {
+		return
+	}
+	data, err := wa.DecryptMediaRetryNotification(evt, key)
+	if err != nil || data.GetResult() != waMmsRetry.MediaRetryNotification_SUCCESS {
+		return
+	}
+	if data.GetStanzaID() != "" && data.GetStanzaID() != r.ID {
+		return
+	}
+	s.replaceMediaPath(r, m, data.GetDirectPath())
+}
+func (s *session) replaceMediaPath(r request, m *e2e.Message, newPath string) {
+	if !strings.HasPrefix(newPath, "/") || strings.HasPrefix(newPath, "//") || len(newPath) > 8192 || strings.ContainsAny(newPath, "\r\n#") {
+		return
+	}
+	_, path := retryRef(m)
+	if path == nil {
+		return
+	}
+	old, err := proto.Marshal(m)
+	if err != nil {
+		return
+	}
+	*path = proto.String(newPath)
+	raw, err := proto.Marshal(m)
+	if err != nil || len(raw) > maxEnvelope {
+		return
+	}
+	// An edit, privacy change or revoke while waiting invalidates the update.
+	res, err := s.db.ExecContext(s.ctx, `UPDATE messages SET media=? WHERE jid=? AND id=? AND media=? AND kind IN ('photo','video','audio','sticker')
+ AND NOT EXISTS(SELECT 1 FROM post_flags f WHERE f.jid=messages.jid AND f.id=messages.id AND f.hidden=1)`, raw, r.JID, r.ID, old)
+	if err == nil {
+		if n, _ := res.RowsAffected(); n == 1 {
+			s.rev.Add(1)
+		}
+	}
 }

@@ -61,7 +61,7 @@ jobs:
       - run: cd src/whatsapp && go test -race -timeout 60s ./...
   viewport:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,4 +76,7 @@ jobs:
           node android/test-viewport.cjs
           node android/test-panels.cjs
           node android/test-panel-navigation.cjs
+          node android/test-panel-holds.cjs
+          node android/test-selection.cjs
+          node android/test-emoji.cjs
           node scripts/home-return.cjs

@@ -1,0 +1,46 @@
+#glass .contact,#glass .post .bubble{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#glass .held{background-color:#a9edff23}
+#glass .selPinMark{display:grid;place-items:center;color:#abfdf2}
+#glass .selPinMark svg,#glass .stamp .messageStar svg{width:14px;height:14px}
+#glass .stamp .messageStar svg{fill:currentColor}
+#glass .waFallback{position:absolute;bottom:10px;left:12px;right:12px;text-align:center;font-size:13px;opacity:.93}
+#glass .waNoPreview .waLength{top:9px;bottom:auto;right:9px;left:auto}
+#glass button.waRecover{height:34px;border-radius:20px;background:#091f3b4a;color:inherit;font-weight:550;padding:0 12px;font-size:14px;margin-block:0 6px}
+#glass #chatActions{position:absolute;z-index:12;inset:0 0 var(--keyboard,0px);padding:46px 18px 32px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;background:linear-gradient(168deg,#080f2454,#0e102760);backdrop-filter:blur(9px);overscroll-behavior:contain;animation:selShade .13s ease-out}
+#glass #chatActions[hidden]{display:none!important}
+.selPane{width:100%;max-height:100%;min-height:0;display:flex;flex-direction:column;border-radius:29px;overflow:hidden;background:radial-gradient(ellipse at top left,#2b4961aa,transparent 65%),linear-gradient(140deg,#26354ff7,#1f243dfc 72%,#302845fa);box-shadow:inset 0 0 0 1px #deffff36,0 22px 62px #030a2366,0 2px 8px #020c141f;color:#f4f7ff;animation:selIn .195s cubic-bezier(.18,.82,.18,1)}
+#glass .selHead{display:flex;align-items:center;gap:12px;padding:16px 17px 15px;border-bottom:1px solid #d6f8ff19}
+#glass .selPane .face{width:42px;height:42px;font-size:18px}
+.selDescription{flex:1;min-width:0;line-height:1.45}
+.selDescription>*{display:block;text-align:start;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.selDescription strong{font-size:17px;font-weight:630}
+.selDescription small{font-size:14px;color:#c4d3ed}
+#glass .selPane button{display:flex;justify-content:flex-start;align-items:center;gap:16px;width:100%;min-height:47px;padding:0 14px;border-radius:15px;font-size:16px;font-weight:500;letter-spacing:-.1px;text-align:start;color:inherit;background:transparent;touch-action:manipulation}
+#glass .selPane button:is(:hover,:focus-visible){background-color:#effdff10}
+#glass .selPane button:active{background-color:#91efef29;transform:scale(.98)}
+#glass .selPane button>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#glass .selPane button>span:has(svg){display:flex;flex:none}
+#glass .selPane button svg{width:21px;height:21px;color:#a9f4f1;flex:none}
+#glass .selPane button.selClose{background:#e7f4ff14;border-radius:50%;width:36px;height:36px;min-height:36px;padding:0;justify-content:center}
+#glass .selPane .selHead .selClose svg{color:#dce5fa;width:17px;height:17px}
+#glass .selPane .selDanger,#glass .selPane .selDanger svg{color:#ffb6bf}
+#glass .selPane .selPrimary{color:#132640;background:linear-gradient(105deg,#94f3ec,#c3dfff 51%,#ead1ff);justify-content:center;font-weight:680}
+#glass .selPane .selPrimary svg{color:inherit}
+#glass .selPane .selPrimary:disabled{opacity:.5}
+#glass .selReact{padding:7px 11px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #d6f8ff19}
+#glass .selReact button{padding:0;width:14%;height:45px;min-height:0;font-size:25px;justify-content:center}
+#glass .selReact button[aria-pressed=true]{background:#8ef2ec35;box-shadow:inset 0 0 0 1px #adfff7a8}
+#glass .selReact .selClose{width:32px;height:32px;min-height:32px}
+#glass .selList{overflow:auto;overscroll-behavior:contain;padding:8px 10px 11px;scrollbar-width:thin}
+.selText{padding:12px 10px 18px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.55}
+#glass .selList :is(input,textarea){background:#09183057;border:1px solid #84e9fa65;border-radius:18px;color:white;padding:11px 13px;font:inherit;font-size:16px;text-align:start;width:100%;margin-bottom:7px}
+#glass .selEdit{min-height:104px;resize:vertical}
+#glass .selChoices .selPerson{min-height:56px}
+#stage[dir=ltr] .selReply,#stage[dir=ltr] .selForward{transform:scaleX(-1)}
+@keyframes selShade{from{opacity:0}}
+@keyframes selIn{from{opacity:.2;transform:translateY(9px) scale(.976)}}
+@media(prefers-reduced-motion:reduce){#glass #chatActions,#glass .selPane{animation:none}}
+.caption:is(.onlyEmoji1,.onlyEmoji2,.onlyEmoji3){line-height:1.25;padding-block:3px}
+#glass .caption.onlyEmoji1{font-size:51px}
+#glass .caption.onlyEmoji2{font-size:40px}
+#glass .caption.onlyEmoji3{font-size:33px}

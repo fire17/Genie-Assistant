@@ -1,6 +1,7 @@
 package whatsapp
 
 import (
+	"context"
 	"strings"
 
 	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
@@ -29,6 +30,9 @@ func unwrap(m *e2e.Message) envelope {
 			m.GetImageMessage().GetViewOnce() || m.GetAudioMessage().GetViewOnce() || m.GetVideoMessage().GetViewOnce() ||
 			m.GetPtvMessage().GetViewOnce() || m.GetExtendedTextMessage().GetViewOnce():
 			return envelope{private: "once"}
+		case m.PlaceholderMessage != nil || m.ConditionalRevealMessage != nil || m.SpoilerMessage != nil || m.LimitSharingMessage != nil:
+			// Never turn a hidden or restricted envelope into a media download.
+			return envelope{private: "masked"}
 		case m.EphemeralMessage != nil:
 			return envelope{private: "ephemeral"}
 		case m.DeviceSentMessage != nil:
@@ -51,6 +55,8 @@ func unwrap(m *e2e.Message) envelope {
 			m = m.PollCreationMessageV4.GetMessage()
 		case m.QuestionMessage != nil:
 			m = m.QuestionMessage.GetMessage()
+		case m.QuestionReplyMessage != nil:
+			m = m.QuestionReplyMessage.GetMessage()
 		case m.EditedMessage != nil:
 			e.edited = true
 			m = m.EditedMessage.GetMessage()
@@ -79,7 +85,7 @@ func expires(m *e2e.Message) bool {
 	m.ProtoReflect().Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
 		if fd.Kind() == protoreflect.MessageKind && !fd.IsList() && !fd.IsMap() {
 			if x, ok := v.Message().Interface().(interface{ GetContextInfo() *e2e.ContextInfo }); ok {
-				expiring = x.GetContextInfo().GetExpiration() > 0
+				expiring = x.GetContextInfo().GetExpiration() > 0 || x.GetContextInfo().GetAfterReadDuration() > 0
 			}
 		}
 		return !expiring
@@ -88,6 +94,9 @@ func expires(m *e2e.Message) bool {
 }
 
 func privateLabel(kind string) string {
+	if kind == "masked" {
+		return "Restricted message · Open in WhatsApp"
+	}
 	if kind == "once" {
 		return "View once · Open in WhatsApp"
 	}
@@ -155,7 +164,37 @@ func content(m *e2e.Message) (string, string) {
 		return first(m.StickerPackMessage.GetName(), "Sticker pack"), "text"
 	case m.OrderMessage != nil:
 		return first(m.OrderMessage.GetMessage(), "Order"), "text"
-	case m.ProtocolMessage != nil || m.ReactionMessage != nil || m.EncReactionMessage != nil ||
+	case m.ScheduledCallEditMessage != nil:
+		return "Scheduled call updated", "text"
+	case m.EventInviteMessage != nil:
+		return first(m.EventInviteMessage.GetEventTitle(), m.EventInviteMessage.GetCaption(), "Event invitation"), "text"
+	case m.NewsletterAdminInviteMessage != nil:
+		return first(m.NewsletterAdminInviteMessage.GetCaption(), m.NewsletterAdminInviteMessage.GetNewsletterName(), "Channel invitation"), "text"
+	case m.NewsletterFollowerInviteMessageV2 != nil:
+		return first(m.NewsletterFollowerInviteMessageV2.GetCaption(), m.NewsletterFollowerInviteMessageV2.GetNewsletterName(), "Channel invitation"), "text"
+	case m.PollResultSnapshotMessage != nil || m.PollResultSnapshotMessageV3 != nil:
+		return first(m.PollResultSnapshotMessage.GetName(), m.PollResultSnapshotMessageV3.GetName(), "Poll results"), "text"
+	case m.QuestionResponseMessage != nil:
+		return first(m.QuestionResponseMessage.GetText(), "Question response"), "text"
+	case m.StatusQuotedMessage != nil:
+		return first(m.StatusQuotedMessage.GetText(), "Status reply"), "text"
+	case m.StatusMentionMessage != nil || m.GroupStatusMentionMessage != nil || m.GroupStatusMessage != nil || m.GroupStatusMessageV2 != nil || m.StatusQuestionAnswerMessage != nil || m.StatusAddYours != nil:
+		return "Status · Open in WhatsApp", "text"
+	case m.BcallMessage != nil:
+		return "WhatsApp call", "text"
+	case m.SendPaymentMessage != nil || m.RequestPaymentMessage != nil || m.DeclinePaymentRequestMessage != nil || m.CancelPaymentRequestMessage != nil || m.PaymentInviteMessage != nil || m.PaymentReminderMessage != nil || m.SplitPaymentMessage != nil || m.SplitPaymentUpdateMessage != nil:
+		return "Payment · Open in WhatsApp", "text"
+	case m.InvoiceMessage != nil:
+		return first(m.InvoiceMessage.GetNote(), "Invoice"), "text"
+	case m.MusicMessage != nil:
+		return "Music · Open in WhatsApp", "text"
+	case m.HighlyStructuredMessage != nil:
+		return "Business message · Open in WhatsApp", "text"
+	case m.RichResponseMessage != nil:
+		return "Assistant message · Open in WhatsApp", "text"
+	case m.EventCoverImage != nil || m.PollCreationOptionImageMessage != nil || m.PollAddOptionMessage != nil ||
+		m.Chat != nil || m.StatusLinkPreviewMetadata != nil || m.StatusStickerInteractionMessage != nil || m.BotPlatformRegistrationSuccessMessage != nil ||
+		m.ProtocolMessage != nil || m.ReactionMessage != nil || m.EncReactionMessage != nil ||
 		m.SenderKeyDistributionMessage != nil || m.FastRatchetKeySenderKeyDistributionMessage != nil ||
 		m.GroupRootKeyShare != nil || m.RootSecretDistributeMessage != nil || m.MessageHistoryBundle != nil ||
 		m.MessageHistoryNotice != nil || m.AlbumMessage != nil || m.PollUpdateMessage != nil ||
@@ -174,7 +213,43 @@ func content(m *e2e.Message) (string, string) {
 			return "", ""
 		}
 	}
-	return unavailable, "unavailable"
+	return "New message format · Open in WhatsApp", "unavailable"
+}
+
+// Only the visible text of the direct quote belongs in a reply. Never walk
+// quote chains, persist quotes from disappearing items, or copy media bytes.
+func quotedText(m *e2e.Message) string {
+	if m == nil {
+		return ""
+	}
+	var text string
+	m.ProtoReflect().Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		if fd.Kind() != protoreflect.MessageKind || fd.IsList() || fd.IsMap() {
+			return true
+		}
+		x, ok := v.Message().Interface().(interface{ GetContextInfo() *e2e.ContextInfo })
+		if !ok {
+			return true
+		}
+		q := unwrap(x.GetContextInfo().GetQuotedMessage())
+		if q.msg == nil || q.private != "" {
+			return true
+		}
+		if value, k := content(q.msg); k != "" && k != "unavailable" {
+			text = strings.TrimSpace(value)
+			// Count runes while slicing to avoid allocating a copy of a huge quote.
+			n := 0
+			for i := range text {
+				if n == 240 {
+					text = text[:i] + "…"
+					break
+				}
+				n++
+			}
+		}
+		return text == ""
+	})
+	return text
 }
 
 func (s *session) reaction(j types.JID, id, actor string, mine bool, emoji string, stamp int64) {
@@ -221,7 +296,7 @@ func (s *session) edit(jid, id string, ts, stamp int64, mine bool, sender, text,
 		return err
 	}
 	defer tx.Rollback()
-	r, err := tx.Exec("INSERT INTO messages VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(jid,id) DO UPDATE SET body=excluded.body,kind=excluded.kind,media=excluded.media WHERE messages.mine=excluded.mine AND messages.kind NOT IN ('deleted','ephemeral','once') AND NOT EXISTS (SELECT 1 FROM changes WHERE jid=? AND id=? AND changed>=?)", jid, id, ts, mine, sender, text, kind, raw, jid, id, stamp)
+	r, err := tx.Exec("INSERT INTO messages VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(jid,id) DO UPDATE SET body=excluded.body,kind=excluded.kind,media=excluded.media WHERE messages.mine=excluded.mine AND messages.kind NOT IN ('deleted','ephemeral','once','masked') AND NOT EXISTS (SELECT 1 FROM changes WHERE jid=? AND id=? AND changed>=?)", jid, id, ts, mine, sender, text, kind, raw, jid, id, stamp)
 	if err != nil {
 		return err
 	}
@@ -249,4 +324,48 @@ func (s *session) revoke(jid, id string, ts int64) {
 		return
 	}
 	tx.Commit()
+}
+
+// A missing legacy item can only be restored from the primary device. Resolve
+// its author locally and never send a peer request for hidden or private media.
+func (s *session) recoveryRequest(ctx context.Context, r request) (*e2e.Message, error) {
+	j, err := types.ParseJID(r.JID)
+	if err != nil || !supported(j) || j.ToNonAD().String() != r.JID || r.ID == "" {
+		return nil, invalid
+	}
+	var mine bool
+	var peer string
+	err = s.db.QueryRowContext(ctx, `SELECT m.mine,coalesce(p.peer,'') FROM messages m
+ JOIN conversations c USING(jid)
+ LEFT JOIN message_peers p USING(jid,id) LEFT JOIN post_flags f USING(jid,id)
+ WHERE m.jid=? AND m.id=? AND coalesce(f.hidden,0)=0 AND m.kind='unavailable'`, r.JID, r.ID).Scan(&mine, &peer)
+	if err != nil {
+		return nil, invalid
+	}
+	sender := types.EmptyJID
+	if !mine {
+		sender = j
+		if j.Server == types.GroupServer {
+			sender, err = types.ParseJID(peer)
+			if err != nil || !supported(sender) || sender.Server == types.GroupServer {
+				return nil, invalid
+			}
+		}
+	}
+	return s.client.BuildUnavailableMessageRequest(j, sender, r.ID), nil
+}
+
+func (s *session) recoverMessage(ctx context.Context, r request) (object, error) {
+	msg, err := s.recoveryRequest(ctx, r)
+	if err != nil {
+		return s.recoverMedia(ctx, r)
+	}
+	if !s.client.IsLoggedIn() {
+		return object{"status": "offline"}, nil
+	}
+	_, err = s.client.SendPeerMessage(ctx, msg)
+	if err != nil {
+		return object{"status": "retry"}, nil
+	}
+	return object{"requested": true}, nil
 }

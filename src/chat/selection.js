@@ -1,0 +1,266 @@
+// One selection surface for native long clicks, touch, mouse and keyboards.
+window.chatSelection=(()=>{
+ Object.assign(lineArt,{
+  selPin:'M15 3l6 6-2 1-4 4-1 5-9-9 5-1 4-4zM9 15l-6 6',
+  selMute:'M3 3l18 18M5 5c-1 2-1 4-1 6l-2 5h14M9 20q3 3 6 0M9 4q10-3 10 7l2 4',
+  selReply:'M10 5l-7 7 7 7v-5q7-1 11 5-1-11-11-10z',
+  selForward:'M14 5l7 7-7 7v-5q-7-1-11 5 1-11 11-10z',
+  selCopy:'M9 8h10q2 0 2 2v10q0 2-2 2H9q-2 0-2-2V10q0-2 2-2ZM4 16q-2 0-2-2V4q0-2 2-2h10q2 0 2 2v1',
+  selDelete:'M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7',
+  selInfo:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M12 11v6m0-10v.5',
+  selSave:'M5 12l5 5L20 6'
+ });
+ const shade=node('div');shade.id='chatActions';shade.hidden=true;
+ shade.setAttribute('role','dialog');shade.setAttribute('aria-modal','true');
+ glass.querySelector('.glass-content').append(shade);
+ let selected=null,press=null,suppress=null,page=0;
+ function stopPress(){if(press)clearTimeout(press.timer);press=null}
+ function close(){
+  stopPress();if(shade.hidden)return;
+  const old=selected;selected=null;page=0;shade.hidden=true;shade.replaceChildren();
+  old?.element.classList.remove('held');
+  if(old?.element.isConnected)old.element.focus({preventScroll:true})
+ }
+ function back(){
+  if(shade.hidden)return false;
+  if(page&&valid(selected))main(selected);else close();
+  return true
+ }
+ function valid(s){
+  if(!s||s.chat.wa&&!window.waChat.live)return false;
+  // A reaction or read-state sync may replace a row while a menu is open.
+  // Rebind only to the same item and author, never to a row at its old index.
+  if(!s.element.isConnected){
+   if(!s.post)s.element=[...chatRows.children].find(row=>row.chatPerson===s.chat)||s.element;
+   else if(active===s.chat&&s.post.wa){
+    const row=[...stream.querySelectorAll('.post')].find(r=>r.chatPost?.id===s.post.id);
+    const current=row?.chatPost;
+    if(!current||current.mine!==s.post.mine||current.kind!==s.post.kind||current.text!==s.post.text)return false;
+    s.post=current;s.element=row.querySelector('.bubble')
+   }
+  }
+  return s.element.isConnected&&(s.post?active===s.chat&&active.posts.includes(s.post):!active)
+ }
+ function action(id,label,icon,fn,cls=''){
+  const el=btn('',cls,fn);el.dataset.act=id;el.setAttribute('aria-label',label);
+  if(icon)el.append(iconEl(icon));if(cls!=='selClose')el.append(node('span','',label));
+  return el
+ }
+ const content=p=>p.caption??p.text??'';
+ const summary=p=>content(p)||p.text||(p.note?'הודעה קולית':'תמונה');
+ function frame(s,title,info,sub=false){
+  page=+sub;
+  const pane=node('div','selPane'),list=node('div','selList'),header=node('div','selHead');
+  shade.setAttribute('aria-label',title);
+  const description=node('div','selDescription');
+  const small=node('small','',info);small.dir='auto';
+  description.append(node('strong','',title),small);
+  header.append(avatar(s.chat),description,action('cancel','סגירה','x',close,'selClose'));
+  pane.append(header,list);shade.replaceChildren(pane);shade.hidden=false;
+  return {pane,list,header}
+ }
+ function repaint(s){
+  if(!s.chat.wa)saveChat();
+  if(!s.post){makeList();return}
+  if(active!==s.chat||!s.element.isConnected)return;
+  const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<8;
+  const row=s.element.closest('.post');
+  if(row)row.replaceWith(addPost(s.post,document.createDocumentFragment(),true));
+  if(pinned)stream.scrollTop=stream.scrollHeight
+ }
+ async function apply(s,op,params={}){
+  if(!valid(s)){notice('הפריט השתנה. יש לבחור אותו שוב');return false}
+  if(!s.chat.wa)return true;
+  const result=await window.waChat.action(s.chat,op,{...params,...(s.post?{id:s.post.id}:{})});
+  if(result.error){
+   if(result.error!=='cancelled')notice(result.error==='offline'?'אין כרגע חיבור ל־WhatsApp':'הפעולה לא הושלמה ב־WhatsApp');
+   return false
+  }
+  if(result.cached===false)notice('הפעולה הושלמה. העדכון המקומי ממתין לסנכרון');
+  return true
+ }
+ async function toggle(s,op,prop,value){
+  close();
+  if(!await apply(s,op,{flag:!!value}))return;
+  (s.post||s.chat)[prop]=value;repaint(s)
+ }
+ async function reaction(s,emoji){
+  close();if(!emoji||!valid(s))return;
+  const p=s.post,old=p.ownReaction,next=old===emoji?'':emoji;
+  if(!await apply(s,'react',{text:next}))return;
+  const reactions=(p.reactions||[]).map(r=>({...r}));
+  const before=reactions.find(r=>r.emoji===old);if(before)before.count--;
+  if(next){
+   const item=reactions.find(r=>r.emoji===next);
+   if(item)item.count++;else reactions.push({emoji:next,count:1})
+  }
+  p.ownReaction=next;p.reactions=reactions.filter(r=>r.count>0);repaint(s)
+ }
+ async function copy(s){
+  const text=content(s.post);close();
+  try{await navigator.clipboard.writeText(text);notice('הטקסט הועתק')}
+  catch{
+   const input=node('textarea');input.value=text;input.style.cssText='position:fixed;opacity:0;top:0';
+   glass.append(input);input.select();let ok=false;try{ok=document.execCommand('copy')}catch{}
+   input.remove();notice(ok?'הטקסט הועתק':'לא ניתן להעתיק כרגע')
+  }
+ }
+ function edit(s){
+  const {list}=frame(s,'עריכת הודעה',s.chat.name,true);
+  const field=node('textarea','selEdit');field.maxLength=draft.maxLength;field.dir='auto';field.value=content(s.post);
+  const save=action('save','שמירה','selSave',async()=>{
+   const text=field.value.trim();if(!text||text===content(s.post)||!valid(s))return;
+   save.disabled=true;
+   if(!await apply(s,'revise',{text})){save.disabled=false;return}
+   if(selected===s)close();s.post.text=text;s.post.edited=true;repaint(s)
+  },'selPrimary');
+  save.disabled=true;
+  field.oninput=()=>save.disabled=!field.value.trim()||field.value.trim()===content(s.post);
+  list.append(field,save);field.focus({preventScroll:true});field.setSelectionRange(field.value.length,field.value.length)
+ }
+ function remove(s){
+  const {list}=frame(s,'מחיקת הודעה',summary(s.post),true);
+  list.append(action('hide','הסרה אצלי בג׳יני','selDelete',async()=>{
+   close();if(!await apply(s,'hide',{flag:true}))return;
+   const {chat,post,element}=s;
+   chat.posts=chat.posts.filter(m=>m!==post);
+   const row=element.closest('.post'),day=row?.previousElementSibling;
+   if(day?.classList.contains('day')&&!row.nextElementSibling?.classList.contains('post'))day.remove();
+   row?.remove();if(!chat.wa)saveChat();notice('ההודעה הוסרה מג׳יני')
+  },'selDanger'));
+  if(s.chat.wa&&s.post.mine&&!['deleted','once','masked','ephemeral','unavailable'].includes(s.post.kind)){
+   list.append(action('revoke','מחיקה אצל כולם','selDelete',async()=>{
+    close();if(!await apply(s,'revoke'))return;
+    Object.assign(s.post,{text:'הודעה זו נמחקה',kind:'deleted',caption:null,edited:false,reactions:[],star:false,reply:''});repaint(s)
+   },'selDanger'))
+  }
+  list.append(action('return','ביטול','x',()=>main(s)))
+ }
+ function forward(s){
+  const {list}=frame(s,'העברת טקסט',summary(s.post),true);
+  const field=node('input','selQuery');field.placeholder='חיפוש שיחה';field.type='search';field.dir='auto';
+  const choices=node('div','selChoices');list.append(field,choices);
+  const source=s.chat.wa?window.waChat.rows:chats;
+  field.oninput=()=>{
+   choices.replaceChildren();
+   for(const recipient of source.filter(t=>t.name.toLowerCase().includes(field.value.trim().toLowerCase()))){
+    const option=btn('','selPerson',()=>{
+     const {list}=frame(s,'העברה אל '+recipient.name,'הטקסט בלבד',true);
+     const preview=node('div','selText',content(s.post));preview.dir='auto';
+     const confirm=action('submit','העברה','selForward',async()=>{
+      if(!valid(s))return close();
+      confirm.disabled=true;const text=content(s.post);
+      if(recipient.wa){
+       const result=await window.waChat.action(recipient,'send',{text,flag:true});
+       if(result.error){confirm.disabled=false;if(result.error!=='cancelled')notice('ההעברה נכשלה');return}
+      }else{
+       const p={text,at:Date.now(),mine:true,local:true};recipient.posts.push(p);
+       if(active===recipient)addPost(p);
+       saveChat()
+      }
+      close();notice('הטקסט הועבר')
+     },'selPrimary');
+     list.append(preview,confirm,action('return','חזרה',null,()=>forward(s)))
+    });
+    option.append(avatar(recipient),node('span','',recipient.name));choices.append(option)
+   }
+   if(!choices.children.length)choices.append(node('div','selText','לא נמצאו שיחות ברשימה'))
+  };
+  field.oninput()
+ }
+ function info(s){
+  const p=s.post;
+  const {list}=frame(s,'פרטי הודעה',s.chat.name,true);
+  const details=[p.mine?'נשלחה על ידך':p.sender||s.chat.name,new Date(p.at).toLocaleString('he-IL')];
+  if(p.edited)details.push('נערכה');
+  if(p.star)details.push('מסומנת בכוכב');
+  if(p.reactions?.length)details.push(p.reactions.map(r=>r.emoji+' × '+r.count).join('   '));
+  list.append(node('div','selText',details.join('\n')),action('return','חזרה',null,()=>main(s)))
+ }
+ function main(s){
+  const {chat:t,post:p}=s;
+  const {list,header}=frame(s,p?(p.mine?'אני':p.sender||t.name):t.name,p?summary(p):t.group||t.posts.at(-1)?.text||'שיחה');
+  const item=(...args)=>list.append(action(...args));
+  if(!p){
+   item('pin',t.pinned?'ביטול הצמדה':'הצמדת שיחה','selPin',()=>toggle(s,'pin','pinned',!t.pinned));
+   item('seen',t.unread?'סימון כנקרא':'סימון כלא נקרא','seen',()=>toggle(s,'seen','unread',t.unread?0:1));
+   item('fav',t.fav?'הסרה מהמועדפים':'הוספה למועדפים','star',()=>toggle(s,'fav','fav',!t.fav));
+   item('mute',t.muted?'ביטול השתקה':'השתקת התראות','selMute',()=>toggle(s,'chatmute','muted',!t.muted));
+   item('archive',t.archived?'הוצאה מהארכיון':'העברה לארכיון','archive',()=>toggle(s,'archive','archived',!t.archived));
+   item('open','פתיחת שיחה','bubble',()=>{close();openRoom(t)});
+   return
+  }
+  const protectedItem=['deleted','once','ephemeral','unavailable','masked'].includes(p.kind);
+  const canAddress=!protectedItem&&p.hasPeer!==false;
+  if(canAddress){
+   const strip=node('div','selReact');
+   for(const emoji of ['👍','❤️','😂','😮','😢','🙏']){
+    const b=btn(emoji,'',()=>reaction(s,emoji));b.setAttribute('aria-pressed',emoji===p.ownReaction);strip.append(b)
+   }
+   if(window.genieEmoji)strip.append(action('more','כל האימוג׳ים','plus',()=>{close();window.genieEmoji.open(e=>reaction(s,e))},'selClose'));
+   header.after(strip);
+   item('reply','תשובה','selReply',()=>{
+    close();if(!valid(s))return;
+    setReply(summary(p),p);draft.focus({preventScroll:true})
+   })
+  }
+  if(!protectedItem&&content(p)){
+   item('copy','העתקה','selCopy',()=>copy(s));
+   item('forward','העברת טקסט','selForward',()=>forward(s))
+  }
+  if(canAddress)item('star',p.star?'הסרת כוכב':'סימון בכוכב','star',()=>toggle(s,'star','star',!p.star));
+  if(p.mine&&!protectedItem&&content(p)&&(!p.wa||p.kind==='text'&&Date.now()-p.at<900000))item('edit','עריכה','write',()=>edit(s));
+  item('info','פרטים','selInfo',()=>info(s));
+  item('delete','מחיקה','selDelete',()=>remove(s),'selDanger')
+ }
+ function find(target){
+  if(!shade.hidden||!stage.classList.contains('in-chat'))return;
+  const element=target.closest?.('#chatRows .contact[data-contact],#history .post .bubble');
+  if(!element||element.closest('[inert]')||target.closest('audio,video,input,textarea'))return;
+  const post=element.closest('.post')?.chatPost,chat=post?active:element.chatPerson;
+  if(chat)return {element,post,chat}
+ }
+ function show(s){
+  if(!valid(s)||!shade.hidden)return;
+  stopPress();hideMenu();hideEmojis();document.activeElement?.blur();
+  selected=s;s.element.classList.add('held');main(s);
+  shade.querySelector('button').focus({preventScroll:true})
+ }
+ glass.addEventListener('contextmenu',e=>{
+  const s=find(e.target);
+  if(!s&&shade.hidden)return;
+  e.preventDefault();e.stopPropagation();if(s){suppress=s.element;show(s)}
+ },true);
+ glass.addEventListener('pointerdown',e=>{
+  stopPress();suppress=null;
+  const s=find(e.target);if(!s||e.button!==0||!e.isPrimary)return;
+  press={...s,x:e.clientX,y:e.clientY,id:e.pointerId,timer:setTimeout(()=>{
+   suppress=s.element;show(s)
+  },435)}
+ },true);
+ glass.addEventListener('pointermove',e=>{
+  if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)stopPress()
+ },true);
+ for(const type of ['pointerup','pointercancel','scroll','lostpointercapture'])document.addEventListener(type,stopPress,true);
+ glass.addEventListener('click',e=>{
+  if((suppress&&e.detail)||(!shade.hidden&&!shade.contains(e.target))){
+   e.preventDefault();e.stopImmediatePropagation();suppress=null
+  }
+ },true);
+ shade.onclick=e=>{if(e.target===shade)close()};
+ document.addEventListener('keydown',e=>{
+  if(!shade.hidden){
+   if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();back()}
+   else if(e.key==='Tab'){
+    const all=[...shade.querySelectorAll('button:enabled,input,textarea')];
+    if(e.shiftKey&&e.target===all[0]){e.preventDefault();all.at(-1).focus()}
+    else if(!e.shiftKey&&e.target===all.at(-1)){e.preventDefault();all[0].focus()}
+   }
+  }else if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey){
+   const s=find(e.target);if(s){e.preventDefault();show(s)}
+  }
+ },true);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPress()});
+ return {close,back}
+})();
+

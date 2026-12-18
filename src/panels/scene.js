@@ -4,6 +4,34 @@ function geniePanels(host){
  // The clock face and the rest of its button have different destinations.
  // Preserve the clicked descendant for the shared delegated handler.
  const alarmTime='#opalFace[data-kind="alarm"] .opPrimary > .opValue';
+ // Nested targets such as a video play button get their own native hit box.
+ // A long press on them still belongs to the enclosing message.
+ const canHold=e=>!!e.closest('#chatRows .contact[data-contact],#history .post .bubble');
+ const glyphSupport=new Map();
+ const emoji=/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u;
+ const clusters=host.glyphs&&typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
+ // Probe only new emoji clusters, together in one call. Keep the affected
+ // list in the shared renderer when Android would show boxes or split a ZWJ.
+ function canPaintText(paint){
+  if(!host.glyphs)return true;
+  const pending=new Set();
+  for(const {k,value} of paint){
+   if(k!=='text'||!emoji.test(value))continue;
+   if(!clusters)return false;
+   for(const {segment} of clusters.segment(value)){
+    if(!emoji.test(segment))continue;
+    if(glyphSupport.get(segment)===false||segment.length>64)return false;
+    if(!glyphSupport.has(segment))pending.add(segment);
+    if(pending.size>128)return false
+   }
+  }
+  if(!pending.size)return true;
+  const query=[...pending],bits=host.glyphs(query);
+  if(!bits||bits.length!==query.length)return false;
+  if(glyphSupport.size+query.length>512)glyphSupport.clear();
+  query.forEach((key,i)=>glyphSupport.set(key,bits[i]==='1'));
+  return !bits.includes('0')
+ }
  const ids=new WeakMap(),images=new Map(),edits=new WeakMap(),painted=new Map();
  // IDs in a delta refer only to the preceding accepted scene. Hold at
  // most one measured conversation, and discard it as soon as it changes.
@@ -195,7 +223,7 @@ function geniePanels(host){
     const interactive=e.matches('button,a[href],[role=button],.bubble,[role=switch]')&&
       !e.disabled&&c.pointerEvents!=='none'&&b[2]&&b[3];
     if(interactive){
-     layer.taps.push({id:bind(e),b,label:(e.getAttribute('aria-label')||e.innerText||e.title||'').slice(0,220),
+     layer.taps.push({id:bind(e),b,hold:canHold(e)||undefined,label:(e.getAttribute('aria-label')||e.innerText||e.title||'').slice(0,220),
       checked:e.getAttribute('aria-pressed')||e.getAttribute('aria-checked')})
     }
     for(const n of e.childNodes){
@@ -223,6 +251,11 @@ function geniePanels(host){
    }
    visit(root);
    if(!ready)return;
+   if((kind==='history'||kind==='contacts')&&!canPaintText(layer.paint)){
+    nodes.delete(layer.id);
+    for(const tap of layer.taps)nodes.delete(tap.id);
+    return
+   }
    if(full&&scroll&&layer.paint.length===0)return;
    if(key)measured={key,layer,targets:layer.taps.map(t=>[t.id,nodes.get(t.id)])};
    layers.push(layer);next.set(root,full?'all':'ink');
@@ -242,7 +275,7 @@ function geniePanels(host){
    if(moving)setTimeout(schedule,48)
   }
   const gated=stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
-   !hidden('menu')||!hidden('picture')||!hidden('chatInfo')||!hidden('notice')||!hidden('gcLayer');
+   !hidden('menu')||!hidden('picture')||!hidden('chatActions')||!hidden('emojis')||!hidden('chatInfo')||!hidden('notice')||!hidden('gcLayer');
   if(!gated&&performance.now()>=settling){
    if(!hidden('floatLayer')&&!floatLayer.hasAttribute('data-motion')){
     // Preserve the animated opal material, shaded grips and privileged controls.
@@ -336,6 +369,11 @@ function geniePanels(host){
    if(rev<(edits.get(el)?.v||0))return;
    edits.set(el,{v:rev});el.setNativeValue(value)
   }
+  else if(type==='hold'&&canHold(el)&&!el.closest('button:disabled')){
+   const b=el.getBoundingClientRect();
+   el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,
+    clientX:b.left+b.width/2,clientY:b.top+b.height/2}))
+  }
   else if(type==='tap'&&el.matches('button,a[href],[role=button],.bubble,[role=switch],'+alarmTime)&&!el.closest('button:disabled'))el.click();
   else if(type==='blur')el.dispatchEvent(new Event('change',{bubbles:true}));
   schedule()
@@ -350,7 +388,7 @@ function geniePanels(host){
   // An unlink may change the page and the session marker in the same turn.
   // Purge before any navigation branch can return early.
   if(!glass.hasAttribute('data-wa')&&records.some(m=>m.target===glass&&m.attributeName==='data-wa'&&m.oldValue!==null)){
-   avatars.clear();previews.clear();settle(0);
+   avatars.clear();previews.clear();glyphSupport.clear();settle(0);
    host.asset('purge','');return
   }
   let dirty=false;
@@ -365,7 +403,7 @@ function geniePanels(host){
    if(m.target===glass&&m.attributeName==='class'&&m.oldValue?.split(/\s+/).includes('thread')!==glass.classList.contains('thread')){settle(250);return}
    if((m.target===glass&&m.attributeName==='data-page')||
       (m.target===stage&&m.attributeName==='data-wa-screen')||
-      (m.target===by('picture')&&m.attributeName==='hidden'&&!m.target.hidden)){settle(0);return}
+      (m.attributeName==='hidden'&&!m.target.hidden&&m.target.matches('#picture,#chatActions,#emojis'))){settle(0);return}
    if(m.target===by('opalFace')&&m.attributeName==='style'||m.target.closest?.('.awDigit'))continue;
    dirty=true
   }

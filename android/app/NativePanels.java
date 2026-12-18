@@ -348,8 +348,11 @@ final class NativePanels extends FrameLayout {
             // A countdown changes the accessible label every second. Keep
             // the same hit surface and ripple throughout a press or drag.
             boolean rebuild=taps.length()!=buttons.size();
-            for(int j=0;!rebuild&&j<taps.length();j++)
-                rebuild=!buttons.get(j).getTag().equals(taps.getJSONObject(j).getInt("id"));
+            for(int j=0;!rebuild&&j<taps.length();j++){
+                View b=buttons.get(j);
+                JSONObject t=taps.getJSONObject(j);
+                rebuild=!b.getTag().equals(t.getInt("id"))||b.isLongClickable()!=t.optBoolean("hold");
+            }
             if(rebuild){
                 for(View v:buttons)content.removeView(v);
                 buttons.clear();
@@ -363,6 +366,13 @@ final class NativePanels extends FrameLayout {
                     GradientDrawable mask=new GradientDrawable();mask.setColor(Color.WHITE);mask.setCornerRadius(18*scale);
                     b.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x36aeffff),null,mask));
                     b.setTag(id);b.setOnClickListener(v->event(id,"tap",0));
+                    // Let Android use the system long-press timeout, accessibility
+                    // action and touch slop. ScrollView cancels the press on drag.
+                    if(t.optBoolean("hold"))b.setOnLongClickListener(v->{
+                        if(active.get(key)==this&&v.isAttachedToWindow())event(id,"hold",0);
+                        return true; // consume release, including on a media button
+                    });
+                    else b.setLongClickable(false);
                     buttons.add(b);content.addView(b,1+j);
                 }
                 View button=buttons.get(j);

@@ -76,6 +76,6 @@ patch("function enableDictation(){phoneToast('הכתבה חיה זמינה בג�
   phoneToast('לכתיבה חכמה יש לחבר את הטלפון דרך Genie Link בהגדרות. הטיוטה נשמרה.');return
  }
  if(testing||voiceNote)`));
-patch('})();\n</script>','\n'+read('android/app/pair.js')+'\n'+read('android/app/overlay.js')+'\n'+read('android/app/viewport.js')+'\n'+read('android/app/home.js')+'\n'+read('src/panels/scene.js')+'\nif(GenieHost.panels)window.panelClient=geniePanels({show:json=>GenieHost.panels(json),clear:()=>GenieHost.clearPanels(),asset:(key,data)=>GenieHost.panelArt(key,data)});'+'\n})();\n</script>');
+patch('})();\n</script>','\n'+read('android/app/pair.js')+'\n'+read('android/app/overlay.js')+'\n'+read('android/app/viewport.js')+'\n'+read('android/app/home.js')+'\n'+read('src/panels/scene.js')+'\nif(GenieHost.panels)window.panelClient=geniePanels({show:json=>GenieHost.panels(json),glyphs:GenieHost.panelGlyphs?items=>GenieHost.panelGlyphs(JSON.stringify(items)):null,clear:()=>GenieHost.clearPanels(),asset:(key,data)=>GenieHost.panelArt(key,data)});'+'\n})();\n</script>');
 new Function(html.split('<script>')[1].split('</script>')[0]);
 fs.writeFileSync(process.argv[2],html);

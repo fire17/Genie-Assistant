@@ -7,7 +7,7 @@ function syncThread(){
  const scale=device?parseFloat(stage.style.getPropertyValue("--ratio")):rect.width/W;
  if(!scale)return;
  const bottom=v?v.offsetTop+v.height:innerHeight;
- const keyboard=innerWidth<=820&&v&&(draft===document.activeElement||glass.classList.contains('typing'))&&rect.bottom-bottom>50;
+ const keyboard=innerWidth<=820&&v&&(draft===document.activeElement||by('emojiSearch')===document.activeElement||glass.classList.contains('typing'))&&rect.bottom-bottom>50;
  const inset=device?device.foot:keyboard?Math.min(H-285,Math.max(0,(rect.bottom-bottom)/scale)):0;
  const base=device?(device.typing?7:Math.max(7,31-device.foot)):inset?7:31;
  const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
