@@ -6,6 +6,46 @@ const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 
+async function setupReturn(browser,html){
+ const p=await browser.newPage({viewport:{width:360,height:765},isMobile:true,hasTouch:true});
+ const errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ const url='https://appassets.androidplatform.net/index.html';
+ await p.route('**/*',r=>r.request().url()===url?r.fulfill({contentType:'text/html',body:html}):r.abort());
+ await p.addInitScript(()=>{
+  window.trail=[];
+  window.GenieHost={
+   overlay:()=>false,chatTask:()=>false,selected:()=>localStorage.getItem('selected')==='yes',
+   select:()=>{},story:(kind,name)=>trail.push([kind,name]),
+   paired:()=>false,linkState:()=>'offline',lineMode:()=>'off',overlayAllowed:()=>false,
+   homeAccess:()=>false,shareHealth(){},linkHealth(){},sharingHealth:()=>false,
+   pinChat(){},send(){},listen(){},realtime(){}
+  }
+ });
+ await p.goto(url);
+ const page=()=>p.locator('#deviceUI').getAttribute('data-page');
+ const click=()=>p.locator('#devicePrimary').click();
+ assert.equal(await page(),'welcome');
+ await click();
+ await p.reload();
+ await p.evaluate(()=>deviceEvent('resume',''));
+ assert.equal(await page(),'welcome','declined role stays on welcome');
+ await click();
+ await p.evaluate(()=>localStorage.setItem('selected','yes'));
+ await p.reload();
+ await p.evaluate(()=>{deviceEvent('resume','');deviceEvent('resume','')});
+ assert.equal(await page(),'link','assistant selection survives process recreation');
+ assert.equal(await p.evaluate(()=>trail.filter(([,n])=>n==='role_ok').length),1);
+ await p.evaluate(()=>window.deviceBack());
+ assert.equal(await page(),'welcome');
+ await p.reload();
+ await p.evaluate(()=>deviceEvent('resume',''));
+ assert.equal(await page(),'welcome','Back does not replay an old chooser');
+ assert.deepEqual(errors,[]);
+ await p.close();
+ console.log('Setup survives role selection, process restart, decline and Back')
+}
+
 async function check(browser,html,width,height,keyboard,native=false){
  const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:native?2.625:1,reducedMotion:native?'no-preference':'reduce'});
  const errors=[];
@@ -418,6 +458,7 @@ async function cards(browser,html){
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
   const html=fs.readFileSync(file,'utf8');
   browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--mute-audio']});
+  await setupReturn(browser,html);
   await standaloneChat(browser,html);
   await cards(browser,html);
   await Promise.all(['separate','handoff','tool'].map(mode=>check(browser,html,390,903,0,mode)));

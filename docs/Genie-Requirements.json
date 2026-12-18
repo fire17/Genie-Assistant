@@ -1616,10 +1616,10 @@
             {
               "id": "R130",
               "request": "Open with an animated welcome, activate the Android assistant, offer optional pairing, and keep Home unchanged.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 95,
+              "quality": "test",
               "priority": 0,
-              "note": "The signed APK has no Home filter or installed-app grid. Fresh Android evidence covers the welcome, system assistant selection, optional Genie Link step and the ready screen after skipping."
+              "note": "Android can recreate onboarding during assistant selection. A device run returned to Welcome after selecting Genie. A packaged test reproduced this and now resumes the optional link step exactly once, including after a process restart. Confirm on the next device run."
             },
             {
               "id": "R131",
@@ -1906,7 +1906,7 @@
               "request": "Trace setup and onboarding screen by screen, including time spent, returns, failures and later chat and widget use.",
               "progress": 90,
               "quality": "test",
-              "note": "Fresh QA installs start off. Settings and Chat’s linking options support opt-in before pairing. The local console shows each visit and total foreground time, with separate retries, exits and resume. Automated tests cover overlay restoration, background exclusion, repeated views and clock changes. Check timing on a real phone.",
+              "note": "Foreground visits exclude time in other apps. An interrupted assistant selection now restores the onboarding step and records one successful return. Synthetic checks cover decline, recreation, Back and overlay restoration. Physical timing still needs confirmation.",
               "priority": 1
             },
             {

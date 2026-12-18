@@ -19,6 +19,14 @@ opalRibbon();
 const deviceUI=by('deviceUI'),deviceDone='genie.assistant.onboarded';
 const inChatTask=!!GenieHost.chatTask?.();
 let devicePage=inAssistant||inChatTask||localStorage.getItem(deviceDone)?'ready':'welcome',askedRole=false;
+// Changing Android's assistant can recreate the activity while Settings is on
+// top. Keep just the pending step. A chat or overlay must never consume it.
+const rolePending='genie.setup.roleUntil';
+if(devicePage==='welcome'){
+ const remaining=Number(localStorage.getItem(rolePending))-Date.now();
+ askedRole=remaining>0&&remaining<=600000;
+ if(!askedRole)localStorage.removeItem(rolePending)
+}
 // Observe the same navigation state the UI uses. No text, field values,
 // contact IDs or event targets ever leave the renderer.
 function deviceStory(name,kind='event'){
@@ -50,12 +58,14 @@ if(GenieHost.story){
   route.observe(element,{attributes:true,attributeFilter})
 }
 function askRole(){
+ if(devicePage==='welcome')localStorage.setItem(rolePending,String(Date.now()+600000));
  deviceStory('role_open');askedRole=true;GenieHost.select(true)
 }
 function deviceReady(){
  if(!inAssistant)localStorage.setItem(deviceDone,'1');showDevice('ready')
 }
 function showDevice(page){
+ if(page!=='welcome'&&devicePage==='welcome')localStorage.removeItem(rolePending);
  if(contact&&page!=='pair')closePhoneLink();
  if(page!=='ready'&&call)stop();
  by('deviceSecondary').hidden=false;by('devicePrimary').disabled=false;
@@ -106,7 +116,7 @@ function showDevice(page){
 }
 function roleState(){
  if(askedRole&&GenieHost.selected()){
-  askedRole=false;deviceStory('role_ok');
+  askedRole=false;localStorage.removeItem(rolePending);deviceStory('role_ok');
   if(devicePage==='welcome'){showDevice('link');return}
  }
  if(devicePage!=='pair')showDevice(devicePage)
@@ -188,7 +198,7 @@ window.deviceBack=()=>{
  return true
 };
 new MutationObserver(deviceStatus).observe(stage,{attributes:true,attributeFilter:['data-open']});
-showDevice(devicePage);
+if(askedRole&&GenieHost.selected())roleState();else showDevice(devicePage);
 if(inChatTask){
  document.documentElement.setAttribute('data-chat-task','');
  if(GenieHost.chatAnchor){
