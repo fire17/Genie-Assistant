@@ -119,6 +119,7 @@ async function run(browser,dir){
   assert.equal(await text(sel+' summary'),(kind==='text'?'':label('תגובה · ','Reaction · '))+expected)
  };
  await sendText('Sample text');
+ assert(await q('.gcEdit textarea').evaluate(el=>el===document.activeElement),'agent Send dropped keyboard focus');
  await confirm('text','stored',label('נשמר במחשב','Saved on computer'));
  await tap(message+' summary');
  assert.match(await text(message+'[open] p'),/אין אישור מסירה|Delivery to the agent is unconfirmed/);

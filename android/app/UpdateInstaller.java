@@ -73,6 +73,10 @@ public final class UpdateInstaller extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context context,Intent result){
+        if(Intent.ACTION_MY_PACKAGE_REPLACED.equals(result.getAction())){
+            AppUpdates.schedule(context);
+            return;
+        }
         int id=result.getIntExtra(PackageInstaller.EXTRA_SESSION_ID,-1);
         SharedPreferences state=AppUpdates.prefs(context);
         if(!ACTION.equals(result.getAction())||id<0||state.getInt(SESSION,-1)!=id)return;

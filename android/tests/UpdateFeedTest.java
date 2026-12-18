@@ -42,9 +42,6 @@ public final class UpdateFeedTest {
         for(String url:new String[]{"http://github.com","https://github.com.evil.invalid",
             "https://user@github.com","https://github.com:99","https://example.org"})
             expect(!UpdateFeed.trusted(new URL(url)));
-        expect(!UpdateFeed.downloadAllowed(true,false));
-        expect(UpdateFeed.downloadAllowed(false,false));
-        expect(UpdateFeed.downloadAllowed(true,true));
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         UpdateFeed.copy(input("abc"),out,3,sha);
         expect("abc".equals(out.toString("US-ASCII")));

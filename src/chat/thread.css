@@ -164,7 +164,6 @@ main #stage[dir=ltr]{direction:ltr}
 #stage[dir=ltr] #glass .face.online:before{left:auto;right:0}
 #stage[dir=ltr] #glass .received .bubble{border-radius:21px 21px 21px 6px}
 #stage[dir=ltr] #glass .mine .bubble{border-radius:21px 21px 6px 21px}
-#stage[dir=ltr] #glass .bubble .stamp{margin-right:0;margin-left:auto}
 #stage[dir=ltr] #history .callEvent:after{transform:rotate(225deg)}
 #stage[dir=ltr] :is(svg.next,svg.shareContact,#quickSend svg,.opForm svg.send){scale:-1 1}
 #stage[dir=ltr] #glass:not(.thread) #room{transform:translateX(100%)}

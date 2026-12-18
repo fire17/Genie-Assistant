@@ -412,6 +412,14 @@ final class NativePanels extends FrameLayout {
         View focused=findFocus();
         if(focused instanceof PanelEdit)((PanelEdit)focused).publish(false);
     }
+    boolean editingAtSend(MotionEvent down){
+        View editor=findFocus();
+        if(!(editor instanceof PanelEdit))return false;
+        Layer draft=active.get(((PanelEdit)editor).key);
+        if(draft==null||draft.sendHit==null)return false;
+        return draft.sendHit.contains((down.getX()-draft.outer.getX())/scale,
+            (down.getY()-draft.outer.getY())/scale);
+    }
     void abandon(){
         synchronized(lock){transaction++;queued=null;accepted.clear();}
         clear();
@@ -523,6 +531,7 @@ final class NativePanels extends FrameLayout {
         private View artwork;
         private int primitives;
         private JSONObject bound;
+        private RectF sendHit;
         Layer(JSONObject spec)throws JSONException{
             key=spec.getInt("id");content="history".equals(spec.optString("kind"))?
                 new HistorySurface(getContext()):new FrameLayout(getContext());
@@ -541,6 +550,7 @@ final class NativePanels extends FrameLayout {
             }else{scroll=null;outer=content;}
         }
         void bind(JSONObject spec)throws JSONException{
+            sendHit=spec.has("sendHit")?PanelInk.rect(spec.getJSONArray("sendHit")):null;
             LayoutParams p=place(PanelInk.rect(spec.getJSONArray("b")));
             LayoutParams old=(LayoutParams)outer.getLayoutParams();
             // A delayed focus echo must not reset the current IME position.

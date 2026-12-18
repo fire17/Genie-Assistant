@@ -4,7 +4,8 @@
 .feedMark[data-source=gmail]{color:#ffbaa9}
 .feedMark[data-source=telegram]{color:#72eafa}
 #glass .feedMark svg{height:15px;width:15px;color:inherit;stroke-width:2.2}
-#glass .stamp .feedMark svg{height:12px;width:12px}
+#glass .feedMark svg.feedWhatsApp{fill:currentColor;stroke:none}
+#glass .stamp .feedMark svg{height:13px;width:13px}
 .mine .feedMark{color:#244474}
 .mine .feedMark[data-source=whatsapp]{color:#16654b}
 .mine .feedMark[data-source=genie]{color:#5b368f}

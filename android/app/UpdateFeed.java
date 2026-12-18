@@ -32,9 +32,6 @@ final class UpdateFeed {
         if(code>Integer.MAX_VALUE||arm>MAX_BYTES||all>MAX_BYTES)throw new IOException();
         return new UpdateFeed((int)code,arm64,arm64?arm:all,fields[arm64?3:5]);
     }
-    static boolean downloadAllowed(boolean metered,boolean confirmed){
-        return !metered||confirmed;
-    }
     boolean newer(long installed,int staged){
         return version>Math.max(installed,staged);
     }

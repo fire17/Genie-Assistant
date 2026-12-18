@@ -72,6 +72,26 @@ const markup=require('../src/chat/build.cjs')();
   await p.locator('[data-feed=sms]').first().waitFor();
   const texts=()=>p.locator('#history .post .caption').allTextContents();
   assert.deepEqual(await texts(),['hello','SMS middle','outgoing','SMS end']);
+  // Direction changes should flip the group without flipping the time or
+  // putting the network badge between the checks and the outside edge.
+  for(const dir of ['rtl','ltr','rtl']){
+   const aligned=await p.evaluate(dir=>{
+    document.getElementById('stage').dir=dir;
+    const box=(n,selector)=>n.querySelector(selector).getBoundingClientRect();
+    return Array.from(document.querySelectorAll('#history .post'),row=>{
+     const source=row.dataset.feed||'whatsapp';
+     const mark=box(row,'.stamp [data-source="'+source+'"] svg'),time=box(row,'.stamp time');
+     const tick=row.querySelector('.waReceipt')?.getBoundingClientRect();
+     const centered=r=>Math.abs((r.top+r.bottom-time.top-time.bottom)/2)<1;
+     return centered(mark)&&(!tick||centered(tick))&&
+      (dir==='rtl'?time.right<mark.left&&(!tick||tick.right<time.left):
+       mark.right<time.left&&(!tick||time.right<tick.left))
+    })
+   },dir);
+   assert.deepEqual(aligned,[true,true,true,true],dir+' message stamp order and vertical alignment');
+  }
+  assert.equal(await p.locator('#history .stamp .feedWhatsApp').count(),2);
+  assert.equal(await p.locator('#history .stamp .waReceipt').count(),1);
   // The compact header keeps the full destination accessible on demand.
   // The composer cannot contain a second route chooser or reserve its row.
   assert.equal(await route.count(),1);
@@ -94,10 +114,12 @@ const markup=require('../src/chat/build.cjs')();
   assert.equal((await sent()).length,1);
   assert(!await p.evaluate(()=>JSON.stringify(reads).includes('sms draft')));
   await choice('whatsapp').tap();
+  assert(await route.locator('.feedWhatsApp').isVisible());
   assert.match(await route.getAttribute('aria-label'),/WhatsApp.*15550100001/);
   assert.equal(await draft.inputValue(),'sms draft');
   await draft.fill('WA draft');await send.tap();
   assert.equal((await sent())[1].jid,'15550100001@s.whatsapp.net');
+  assert(await draft.evaluate(el=>el===document.activeElement),'Send should keep the draft focused');
   await leave();await reopenAlex();
   assert.match(await route.textContent(),/WhatsApp/);
   await p.evaluate(()=>{smsAt=Date.now()+100;smsChanged(true,true)});

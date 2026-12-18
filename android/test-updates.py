@@ -8,6 +8,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 import zipfile
 from unittest.mock import patch
 import publish_updates as updates
@@ -192,10 +193,7 @@ class Channel(unittest.TestCase):
                          'validate(pm,apk,feed,current)', 'validate(pm,part,feed,current)',
                          'UpdateInstaller.canAttempt(app,feed,installSafe(app))']:
             self.assertIn(required, source)
-        self.assertIn('if(!UpdateFeed.downloadAllowed(network.isActiveNetworkMetered(),false))return null;', source)
-        self.assertLess(source.index('UpdateFeed.downloadAllowed('), source.index('UiUpdates.stage('))
-        self.assertLess(source.index('UiUpdates.stage('), source.index('feed.download('))
-        for required in ['JobInfo.NETWORK_TYPE_UNMETERED', 'setPersisted(true)',
+        for required in ['setPersisted(true)',
                          'JobInfo.getMinPeriodMillis()', 'jobs.cancel(ID)', 'running==params']:
             self.assertIn(required, job)
         for required in ['setAppPackageName(UpdateFeed.PACKAGE)', 'USER_ACTION_NOT_REQUIRED',
@@ -205,6 +203,33 @@ class Channel(unittest.TestCase):
                          'putInt(MANUAL,feed.version)', 'STATUS_FAILURE_TIMEOUT', 'STATUS_FAILURE_STORAGE']:
             self.assertIn(required, installer)
         self.assertNotIn('startActivity(', installer + job)
+
+    def test_updates_over_mobile_data(self):
+        app = (ROOT/'app/AppUpdates.java').read_text()
+        paths = app + (ROOT/'app/UpdateFeed.java').read_text() + (ROOT/'app/UiUpdates.java').read_text()
+        for blocker in ['isActiveNetworkMetered', 'NET_CAPABILITY_NOT_METERED', 'TRANSPORT_WIFI', 'downloadAllowed']:
+            self.assertNotIn(blocker, paths)
+        # The same cancellation token follows both paths on any connected network.
+        self.assertLess(app.index('network.getActiveNetwork()==null'), app.index('UpdateFeed.latest('))
+        self.assertLess(app.index('UiUpdates.stage(app,feed,current,active)'), app.index('feed.download(part,active)'))
+        settings = (ROOT/'app/home.js').read_text()
+        self.assertIn('Wi-Fi and mobile data', settings)
+        self.assertIn('גלישה סלולרית', settings)
+
+    def test_migrate_scheduled_updates(self):
+        android = '{http://schemas.android.com/apk/res/android}'
+        app = ET.parse(ROOT/'AndroidManifest.xml').find('application')
+        receiver = next(r for r in app.findall('receiver') if r.get(android+'name') == '.UpdateInstaller')
+        self.assertEqual(receiver.get(android+'exported'), 'false')
+        self.assertIn('android.intent.action.MY_PACKAGE_REPLACED',
+                      [action.get(android+'name') for action in receiver.findall('intent-filter/action')])
+        installer = (ROOT/'app/UpdateInstaller.java').read_text()
+        self.assertIn('Intent.ACTION_MY_PACKAGE_REPLACED', installer)
+        self.assertIn('AppUpdates.schedule(context)', installer)
+        job = (ROOT/'app/UpdateJob.java').read_text()
+        self.assertNotIn('NETWORK_TYPE_UNMETERED', job)
+        self.assertIn('pending.getNetworkType()==JobInfo.NETWORK_TYPE_ANY', job)
+        self.assertIn('setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)', job)
 
     def test_policy(self):
         self.assertIn(updates.QA_CERT, (ROOT/'app/UpdateFeed.java').read_text())

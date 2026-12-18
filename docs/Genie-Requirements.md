@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 125/315 done · 90% complete · 156/311 good or verified
+**Current work** · 125/316 done · 90% complete · 158/312 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 24/147 done · 88% complete · 45/146 good or verified
+Rank 10 · P0 · 24/148 done · 88% complete · 47/147 good or verified
 
 ### Navigation and lists
 
@@ -106,15 +106,17 @@ Rank 5 · P2 · 6/6 done · 100% complete · 6/6 good or verified
 
 ### Inside a conversation
 
-Rank 2 · P0 · 1/6 done · 85% complete · 1/6 good or verified
+Rank 2 · P0 · 1/7 done · 87% complete · 3/7 good or verified
 
 - [ ] **R028 · P0 · #1 · 95% · Looks good** — Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.
   - The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones.
-- [ ] **R312 · P1 · #2 · 92% · Needs testing** — Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action.
-  - A WhatsApp thread can show a 90-second, local suggestion with a close control. Optional Android photo permission enables real thumbnails. Without permission, Android 14+ screenshot callbacks offer a photo picker. Synthetic tests covered a one-use handle, cancellation, expiry, chat changes, stable line geometry, draft captions and zero automatic sends. Confirm screenshot names, OEM callbacks and full-resolution file handoff on physical devices.
+- [ ] **R315 · P0 · #2 · 94% · Looks good** — Keep typing into the same field after tapping Send, without a second tap or keyboard restart.
+  - Touch tests cover consecutive messages, slow replies, failed sends, agent conversations and mixed routes. The Android lab now types a second draft without refocusing. Verify on physical keyboards and phones with live chats.
+- [ ] **R312 · P1 · #6 · 96% · Looks good** — Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action. Center the dismiss icon vertically.
+  - A WhatsApp thread can show a 90-second, local suggestion with a close control. Optional Android photo permission enables real thumbnails. Without permission, Android 14+ screenshot callbacks offer a photo picker. Synthetic tests covered a one-use handle, cancellation, expiry, chat changes, stable line geometry, draft captions and zero automatic sends. Confirm screenshot names, OEM callbacks and full-resolution file handoff on physical devices. Both text directions passed alignment checks for the dismiss control and its icon.
 - [ ] **R029 · P1 · #3 · 89% · Needs testing** — Open call details from a call event. Open the contact page from the name, and preview a photo from the avatar.
   - Name opens details. The later photo request supersedes the earlier header avatar behavior. Preserves call detail navigation. Test the physical tap targets.
-- [ ] **R030 · P2 · #6 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
+- [ ] **R030 · P2 · #7 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
   - Profiles expose identity, search, sharing and shared content. Contact-specific notifications and group metadata are incomplete.
 - [x] **R031 · P1 · #4 · 100% · Needs testing** — Mirror input order, buttons and directional icons in RTL. Allow LTR or RTL in settings. Preserve mixed-script message content.
   - Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices.
@@ -233,8 +235,8 @@ Rank 1 · P0 · 12/127 done · 87% complete · 34/126 good or verified
   - Staged file uploads now use a private spool without an app byte cap. Tests cover large files, cancellation, recipient checks and uncertain sends. Photo normalization and provider constraints still apply. Verify on device.
 - [ ] **R217 · P1 · #61 · 93% · Needs testing** — Send and play voice notes of any size or duration, without app-imposed limits.
   - Recording, staged send and incoming audio have no Genie size or duration cap. Synthetic tests include a 2,500-second WebM over 10 MB, UI timing beyond one hour, and playback and seeking on a 9 MiB recording. Incoming files are verified before playback and require free local storage. Pending live device validation.
-- [ ] **R218 · P0 · #27 · 95% · Looks good** — Show delivery and read times, grey double checks for delivered messages, blue double checks for reads, and a blue microphone for played voice notes.
-  - Browser and Go tests cover separate delivery, read and playback events. Group checks use a complete send-time audience or an aggregate confirmation. Missing participants stay unconfirmed. Verify live group and voice receipts on phones.
+- [ ] **R218 · P0 · #27 · 95% · Looks good** — Show delivery and read times, grey double checks for delivered messages, blue double checks for reads, and a blue microphone for played voice notes. Place checks at the outer edge, followed inward by the time and a centered miniature platform logo.
+  - Browser and Go tests cover separate delivery, read and playback events. Group checks use a complete send-time audience or an aggregate confirmation. Missing participants stay unconfirmed. Verify live group and voice receipts on phones. Hebrew and English tests cover the WhatsApp mark, mirrored message stamps, captions and the right-hand stamp on uncaptioned media.
 - [ ] **R314 · P0 · #28 · 93% · Looks good** — Sync visible reads, unread counts and cleared notifications both ways between Genie and linked WhatsApp clients in direct chats and groups.
   - Two synthetic linked stores exchanged read ranges and playback events. Group alerts dropped from two to one to zero. Tests cover same-second arrivals, background and search views, reconnect retries, privacy and no echo. Live phone confirmation is pending.
 - [ ] **R219 · P1 · #62 · 77% · Needs testing** — Offer opt-in background notifications that respect muted chats and privacy.
@@ -736,8 +738,8 @@ Rank 2 · P0 · 4/8 done · 96% complete · 6/8 good or verified
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
 - [x] **R260 · P1 · #8 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
-- [ ] **R308 · P0 · #1 · 95% · Needs testing** — Keep automatic Android updates on by default. Check every minute while active and periodically in the background. Never interrupt users with an update banner, permission page or install prompt.
-  - Earlier APK delivery could open Android installation UI. The signed updater now checks for compatible UI first and downloads on unmetered networks. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Offline checks cover verification, cancellation, deferred retries and the absence of automatic prompts. Both QA devices reconnected on 127. Confirm silent native upgrade eligibility on physical devices. Older clients may need a one-time install.
+- [ ] **R308 · P0 · #1 · 96% · Needs testing** — Keep automatic Android updates on by default over mobile data and Wi-Fi. Check every minute while active and periodically in the background. Never interrupt users with an update banner, permission page or install prompt.
+  - The signed updater checks for compatible UI first. Both APK and UI downloads allow cellular data. Upgrading replaces the old Wi-Fi-only job. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Tests cover network selection, verification, cancellation, deferred retries and opt-out. Clients through 133 may need one install over Wi-Fi or by hand. Verify cellular delivery and native installer eligibility on physical devices.
 - [ ] **R309 · P0 · #2 · 91% · Looks good** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
   - The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android runs 50359275501 and 50364955236 installed UI 126 on APK 125 and UI 128 on APK 127 automatically, including offline activation after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution.
 

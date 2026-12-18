@@ -13,9 +13,12 @@ public final class UpdateJob extends JobService {
         if(jobs==null)return;
         try{
             if(!enabled){jobs.cancel(ID);return;}
-            if(jobs.getPendingJob(ID)!=null)return;
+            // Replace the legacy unmetered-only job once, using the same ID.
+            // Rescheduling on every resume would keep resetting the interval.
+            JobInfo pending=jobs.getPendingJob(ID);
+            if(pending!=null&&pending.getNetworkType()==JobInfo.NETWORK_TYPE_ANY)return;
             jobs.schedule(new JobInfo.Builder(ID,new ComponentName(app,UpdateJob.class))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
                 .setPeriodic(JobInfo.getMinPeriodMillis())
                 .build());

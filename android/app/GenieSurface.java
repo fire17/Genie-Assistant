@@ -207,9 +207,21 @@ final class GenieSurface extends ContextWrapper {
         storyScreen=overlay!=null?"assistant":context instanceof GenieChat?"wa_loading":"app_start";
         phone=new PhoneLink(context);
         web=new WebView(context){
+            // WebView requests focus on touch before the page can cancel
+            // the button default. Route the real gesture, keeping the live
+            // EditText and input connection attached for the next message.
+            private boolean sendingFromEditor;
+            @Override public boolean requestFocus(int direction,android.graphics.Rect rect){
+                return !sendingFromEditor&&super.requestFocus(direction,rect);
+            }
             @Override public boolean dispatchTouchEvent(MotionEvent input){
-                if(input.getActionMasked()==MotionEvent.ACTION_UP)storyGesture=SystemClock.uptimeMillis();
-                return super.dispatchTouchEvent(input);
+                int action=input.getActionMasked();
+                if(action==MotionEvent.ACTION_DOWN)sendingFromEditor=panels.editingAtSend(input);
+                if(action==MotionEvent.ACTION_UP)storyGesture=SystemClock.uptimeMillis();
+                try{return super.dispatchTouchEvent(input);}
+                finally{
+                    if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)sendingFromEditor=false;
+                }
             }
             @Override public boolean dispatchKeyEvent(KeyEvent input){
                 if(input.getAction()==KeyEvent.ACTION_UP)storyGesture=SystemClock.uptimeMillis();

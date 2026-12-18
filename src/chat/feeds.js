@@ -124,10 +124,12 @@ window.chatFeeds=(()=>{
   }
  }
  function icon(id){
-  const mark=iconEl(({sms:'bubble',whatsapp:'waPhone',genie:'agents',telegram:'send',gmail:'feedMail'})[id],'feedMark');
+  const mark=iconEl(({sms:'bubble',whatsapp:'feedWhatsApp',genie:'agents',telegram:'send',gmail:'feedMail'})[id],'feedMark');
   mark.dataset.source=id;mark.title=labels[id];mark.setAttribute('role','img');mark.setAttribute('aria-label',labels[id]);return mark
  }
  lineArt.feedMail='M3 5h18v14H3ZM3 5l9 8 9-8';
+ // One filled silhouette keeps the handset legible even in a 13px stamp.
+ lineArt.feedWhatsApp='M12 1.2a10.7 10.7 0 1 1-5.1 20.1L1 22.9l1.55-5.7A10.7 10.7 0 0 1 12 1.2Zm0 1.9a8.8 8.8 0 0 0-7.52 13.4l.22.36-.95 3.36 3.47-.91.33.2A8.8 8.8 0 1 0 12 3.1ZM8.1 6.8c-.66.04-1.65 1.1-1.82 2.17-.2 1.32.36 2.43 1.36 3.79 1.77 2.43 4 4 6.57 4.54 1.51.32 2.92-.49 3.22-1.4l.16-.94q.04-.35-.33-.54l-2.41-1.15q-.43-.19-.7.2l-.97 1.17q-.24.29-.62.12a8.1 8.1 0 0 1-3.51-3.08q-.2-.32.05-.6l.74-.94q.22-.3.09-.62L8.96 7.2Q8.8 6.8 8.5 6.8Z';
  function reset(){
   glass.removeAttribute('data-standalone');
   providers.clear();waiting.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null)

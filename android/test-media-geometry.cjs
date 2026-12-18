@@ -58,7 +58,7 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
      else if(r.jid===chats[2].jid)v.messages=[
       {...row('scan','file',0,0,0),docThumb:true,mime:'image/png',canSave:true,filename:'screen.png',size:92000},
       {...row('page','file',240,160,1),docThumb:true,mime:'application/pdf',canSave:true,filename:'overview.pdf',size:88000}];
-     else v.messages=r.jid===chats[0].jid?[row('portrait','photo',720,1280,0),row('landscape','video',0,0,1)]:
+     else v.messages=r.jid===chats[0].jid?[{...row('portrait','photo',720,1280,0),mine:true,receipt:{status:4}},row('landscape','video',0,0,1)]:
       [removed?deleted:row('screen','photo',1080,2400,0),row('expired','ephemeral',1,1,1),row('protected','once',1,1,2)]
     }
     if(r.op==='preview'){
@@ -99,6 +99,12 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   await open('a@example');
   await p.waitForFunction(()=>!!window.pendingUpgrade);
   const before=await geometry('portrait',9/16,36);
+  // A bare photo's metadata sits opposite its download affordance, at
+  // the right edge even when the chat itself runs from right to left.
+  const stamp=p.locator('[data-wa-id=portrait] .waMediaMeta .stamp');
+  const photoTick=await stamp.locator('.waReceipt').boundingBox(),time=await stamp.locator('time').boundingBox();
+  assert(photoTick.x>time.x+time.width&&Math.abs(photoTick.y+photoTick.height/2-time.y-time.height/2)<1);
+  assert(Math.abs(photoTick.x+photoTick.width-before.cmd.b[0]-before.cmd.b[2]+7)<1);
   await geometry('landscape',16/9,320);
   await p.evaluate(()=>pendingUpgrade());
   const after=await geometry('portrait',9/16,720);

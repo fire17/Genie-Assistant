@@ -279,7 +279,7 @@ function renderUpdatePreference(){
  row.hidden=false;
  row.setAttribute('aria-checked',String(enabled));
  by('updateHeading').textContent=he?'עדכונים אוטומטיים':'Automatic updates';
- by('updateDetail').textContent=version+' · '+(enabled?(he?'ברשת ללא הגבלת נתונים':'On unmetered networks'):(he?'כבוי':'Off'));
+ by('updateDetail').textContent=version+' · '+(enabled?(he?'ב־Wi-Fi ובגלישה סלולרית':'Wi-Fi and mobile data'):(he?'כבוי':'Off'));
  row.onclick=()=>GenieHost.setAutoUpdates(!enabled);
  const manual=by('systemUpdate'),revision=enabled&&GenieHost.manualRevision?.();
  manual.hidden=!(revision>app);

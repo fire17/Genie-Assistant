@@ -115,7 +115,7 @@ final class AppUpdates {
         long current=installed.getLongVersionCode();
         File dir=UpdateProvider.directory(app);
         ConnectivityManager network=app.getSystemService(ConnectivityManager.class);
-        if(network.getActiveNetwork()==null)return null;
+        if(network==null||network.getActiveNetwork()==null)return null;
         UpdateFeed feed=UpdateFeed.latest(Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a"),active);
         if(!active.getAsBoolean())return null;
         if(!feed.newer(current,UiUpdates.version(app))){ready=null;clear(dir,null);return null;}
@@ -135,26 +135,14 @@ final class AppUpdates {
                 return feed;
             }catch(IOException invalid){ready=null;if(!apk.delete())throw invalid;}
         }
-        if(!UpdateFeed.downloadAllowed(network.isActiveNetworkMetered(),false))return null;
         if(!active.getAsBoolean())return null;
-        // A foreground transfer may outlive the Wi-Fi connection that authorized it.
-        BooleanSupplier transfer=new BooleanSupplier(){
-            private long nextNetworkCheck;
-            public boolean getAsBoolean(){
-                if(!active.getAsBoolean())return false;
-                long now=SystemClock.elapsedRealtime();
-                if(now<nextNetworkCheck)return true;
-                if(network.isActiveNetworkMetered())return false;
-                nextNetworkCheck=now+500;
-                return true;
-            }
-        };
+        // Both paths use Android's active network, including mobile data.
+        // The opt-out and job cancellation token applies to every transfer.
         File part=new File(dir,"download.apk");
         try{
-            if(UiUpdates.stage(app,feed,current,transfer)||!active.getAsBoolean())return null;
-            if(!UpdateFeed.downloadAllowed(network.isActiveNetworkMetered(),false))return null;
+            if(UiUpdates.stage(app,feed,current,active)||!active.getAsBoolean())return null;
             if(dir.getUsableSpace()<2L*feed.bytes)throw new IOException();
-            feed.download(part,transfer);
+            feed.download(part,active);
             if(!active.getAsBoolean())return null;
             validate(pm,part,feed,current);
             if(!part.renameTo(apk))throw new IOException();

@@ -112,8 +112,15 @@ async function check(browser,html,native,dir){
    await page.waitForFunction(()=>!!layer('send'));
    await page.evaluate(()=>document.querySelector('#glass').dataset.feedRoute='sms');
    await page.waitForFunction(()=>!layer('send')&&!!layer('draft'));
+   await page.waitForFunction(()=>!!layer('draft')?.sendHit);
+   assert(await page.evaluate(()=>{
+    const {b,sendHit:[x,y,w,h]}=layer('draft'),r=document.querySelector('#send').getBoundingClientRect();
+    return Math.abs((b[0]+x+w/2)*innerWidth/390-r.left-r.width/2)<1&&
+     Math.abs((b[1]+y+h/2)*innerWidth/390-r.top-r.height/2)<1
+   }),'Native focus protection must cover exactly the shared Send target');
    await page.evaluate(()=>delete document.querySelector('#glass').dataset.feedRoute);
    await page.waitForFunction(()=>!!layer('send'));
+   assert(!await page.evaluate(()=>layer('draft').sendHit),'Native button must release the shared gesture guard');
    await page.evaluate(()=>{const b=document.querySelector('#send');b.hidden=b.disabled=true;document.querySelector('#record').hidden=false})
   }
   await hold('history',bubble,'copy');

@@ -368,6 +368,23 @@ try:
             and normal['record'][1]-typing['record'][1]>70
             and abs((normal['history'][3]-typing['history'][3])-(normal['record'][1]-typing['record'][1]))<=2
             and abs((normal['line'][1]-typing['line'][1])-(normal['record'][1]-typing['record'][1]))<=2)
+        # Pre-pair demo thread only. The record and send controls occupy
+        # the same slot. Type again without tapping or selecting the editor.
+        stage='typingAfterSend'
+        adb('input','text','x')
+        ready=settled(s,'send',True)
+        if not ready['panels'].get('send'):raise AssertionError('Demo Send did not appear')
+        tap_box(typing,'record')
+        empty=settled(s,'draft',True,lambda v:v['record'][2]>0 and not v['panels'].get('send'))
+        if not empty['typing'] or not empty['record'][2]:raise AssertionError('Send did not clear the draft with the keyboard open')
+        adb('input','text','y')
+        second=settled(s,'send',True)
+        report['typingAfterSend']=bool(second['typing'] and second['panels'].get('send') and
+            'mInputShown=true' in adb('dumpsys','input_method'))
+        if not report['typingAfterSend']:raise AssertionError('Typing after Send required refocusing the editor')
+        adb('input','keyevent','KEYCODE_DEL')
+        settled(s,'draft',True,lambda v:v['record'][2]>0)
+        stage='chatKeyboard'
         if report['imeShown'] or typing['typing']:adb('input','keyevent','KEYCODE_BACK')
         time.sleep(.9)
         report['restored']=settled(s,'history',False)['record']==normal['record']

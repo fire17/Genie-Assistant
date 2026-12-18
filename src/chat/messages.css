@@ -76,7 +76,11 @@
 .bubble:hover{filter:brightness(1.08)}
 .post[data-jump] .bubble{outline:1.5px solid #bdfff6af;outline-offset:2px}
 .mine .bubble{border-radius:21px 21px 21px 6px;background:linear-gradient(120deg,#a9f4f1f2,#c7e7fff7 47%,#dbd4fffa);color:#121b37;box-shadow:inset 0 1px 1px #fff9,0 4px 10px #1011262a}
-.bubble .stamp{display:flex;justify-content:flex-end;align-items:center;gap:3px;font-size:11px;line-height:1.1;letter-spacing:0;color:#d6dff2;padding-top:4px;direction:ltr;width:fit-content;margin-right:auto}
+/* Follow the bubble's inline end. Media overlays already place this row
+   on the right, opposite their download badge, in both writing directions. */
+.bubble .stamp{display:flex;justify-content:flex-end;align-items:center;gap:3px;font-size:11px;line-height:1.1;letter-spacing:0;color:#d6dff2;padding-top:4px;width:fit-content;margin-inline-start:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bubble .stamp :is(small,.messageStar){order:-1}
+.bubble .stamp time{direction:ltr;text-box:trim-both cap alphabetic}
 .mine .stamp{color:#445478}
 .bubble .stamp svg{width:16px;height:12px;color:#107e9e}
 .bubble .stamp .local{color:#455d78}

@@ -172,6 +172,12 @@ function geniePanels(host){
    // The floating compose icon stays with its background and shadow. Android
    // excludes this rounded footprint from the overlying list, retaining taps.
    if(kind==='compose')layer.radius=px(style(root).borderTopLeftRadius);
+   // Mixed-source Send stays on the raw gesture surface for long press.
+   // Its hit area travels with the editor during keyboard animations.
+   if(kind==='draft'&&glass.hasAttribute('data-feed-route')){
+    const send=by('send');
+    if(!send.disabled&&visible(send))layer.sendHit=box(frame(send))
+   }
    let trayKey;
    if(tray){
     const draft=by('draft'),send=by('send'),rec=by('record');

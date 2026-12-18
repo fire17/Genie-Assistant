@@ -71,7 +71,12 @@ final class PanelEdit extends EditText {
         version=o.optInt("v");
         String text=o.optString("value");
         if(!TextUtils.equals(getText(),text)){
-            setText(text);
+            // Clear a submitted draft in the existing editable. Replacing
+            // the input buffer mid-composition can disconnect a live IME.
+            if(text.isEmpty()&&isFocused()){
+                BaseInputConnection.removeComposingSpans(getText());
+                getText().clear();
+            }else setText(text);
             setSelection(Math.min(length(),Math.max(0,o.optInt("start",length()))),
                 Math.min(length(),Math.max(0,o.optInt("end",length()))));
         }

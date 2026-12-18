@@ -291,12 +291,20 @@
               "note": "The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones."
             },
             {
+              "id": "R315",
+              "request": "Keep typing into the same field after tapping Send, without a second tap or keyboard restart.",
+              "progress": 94,
+              "quality": "good",
+              "priority": 0,
+              "note": "Touch tests cover consecutive messages, slow replies, failed sends, agent conversations and mixed routes. The Android lab now types a second draft without refocusing. Verify on physical keyboards and phones with live chats."
+            },
+            {
               "id": "R312",
-              "request": "Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action.",
-              "progress": 92,
-              "quality": "test",
+              "request": "Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action. Center the dismiss icon vertically.",
+              "progress": 96,
+              "quality": "good",
               "priority": 1,
-              "note": "A WhatsApp thread can show a 90-second, local suggestion with a close control. Optional Android photo permission enables real thumbnails. Without permission, Android 14+ screenshot callbacks offer a photo picker. Synthetic tests covered a one-use handle, cancellation, expiry, chat changes, stable line geometry, draft captions and zero automatic sends. Confirm screenshot names, OEM callbacks and full-resolution file handoff on physical devices."
+              "note": "A WhatsApp thread can show a 90-second, local suggestion with a close control. Optional Android photo permission enables real thumbnails. Without permission, Android 14+ screenshot callbacks offer a photo picker. Synthetic tests covered a one-use handle, cancellation, expiry, chat changes, stable line geometry, draft captions and zero automatic sends. Confirm screenshot names, OEM callbacks and full-resolution file handoff on physical devices. Both text directions passed alignment checks for the dismiss control and its icon."
             },
             {
               "id": "R029",
@@ -743,11 +751,11 @@
             },
             {
               "id": "R218",
-              "request": "Show delivery and read times, grey double checks for delivered messages, blue double checks for reads, and a blue microphone for played voice notes.",
+              "request": "Show delivery and read times, grey double checks for delivered messages, blue double checks for reads, and a blue microphone for played voice notes. Place checks at the outer edge, followed inward by the time and a centered miniature platform logo.",
               "progress": 95,
               "quality": "good",
               "priority": 0,
-              "note": "Browser and Go tests cover separate delivery, read and playback events. Group checks use a complete send-time audience or an aggregate confirmation. Missing participants stay unconfirmed. Verify live group and voice receipts on phones."
+              "note": "Browser and Go tests cover separate delivery, read and playback events. Group checks use a complete send-time audience or an aggregate confirmation. Missing participants stay unconfirmed. Verify live group and voice receipts on phones. Hebrew and English tests cover the WhatsApp mark, mirrored message stamps, captions and the right-hand stamp on uncaptioned media."
             },
             {
               "id": "R314",
@@ -2405,11 +2413,11 @@
             },
             {
               "id": "R308",
-              "request": "Keep automatic Android updates on by default. Check every minute while active and periodically in the background. Never interrupt users with an update banner, permission page or install prompt.",
-              "progress": 95,
+              "request": "Keep automatic Android updates on by default over mobile data and Wi-Fi. Check every minute while active and periodically in the background. Never interrupt users with an update banner, permission page or install prompt.",
+              "progress": 96,
               "quality": "test",
               "priority": 0,
-              "note": "Earlier APK delivery could open Android installation UI. The signed updater now checks for compatible UI first and downloads on unmetered networks. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Offline checks cover verification, cancellation, deferred retries and the absence of automatic prompts. Both QA devices reconnected on 127. Confirm silent native upgrade eligibility on physical devices. Older clients may need a one-time install."
+              "note": "The signed updater checks for compatible UI first. Both APK and UI downloads allow cellular data. Upgrading replaces the old Wi-Fi-only job. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Tests cover network selection, verification, cancellation, deferred retries and opt-out. Clients through 133 may need one install over Wi-Fi or by hand. Verify cellular delivery and native installer eligibility on physical devices."
             },
             {
               "id": "R309",

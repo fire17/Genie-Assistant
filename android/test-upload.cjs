@@ -54,6 +54,21 @@ async function checkScreenshots(p,tray,close){
    await offer(key,{thumbnail:generic?'':thumb});
    await chip.waitFor();
    if(generic)assert(await image.isHidden());
+   // Both glyphs sit on the pill's centerline, regardless of text baseline.
+   for(const dir of ['rtl','ltr']){
+    const offsets=await chip.evaluate((chip,dir)=>{
+     const before=chip.dir;
+     chip.dir=dir;
+     const box=chip.getBoundingClientRect();
+     const icon=chip.querySelector('.shotClose svg').getBoundingClientRect();
+     const leading=chip.querySelector('.shotPick img:not([hidden]),.shotPick span:not([hidden]) svg').getBoundingClientRect();
+     const centerY=box.top+box.height/2;
+     const endX=dir==='rtl'?box.left+box.height/2:box.right-box.height/2;
+     if(before)chip.dir=before;else chip.removeAttribute('dir');
+     return [icon.left+icon.width/2-endX,icon.top+icon.height/2-centerY,leading.top+leading.height/2-centerY]
+    },dir);
+    assert(offsets.every(delta=>Math.abs(delta)<.5),`Misaligned screenshot chip in ${dir}: ${offsets}`)
+   }
    const [chooser]=await Promise.all([p.waitForEvent('filechooser'),chip.locator('.shotPick').tap()]);
    assert.equal(chooser.isMultiple(),false);
    assert.equal(await chooser.element().getAttribute('accept'),generic?'image/*':'application/x-genie-screenshot-'+key.repeat(32));

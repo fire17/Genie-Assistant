@@ -297,6 +297,7 @@ window.agentPeer=(()=>{
   field.placeholder=t('הודעה','Message');field.setAttribute('aria-label',field.placeholder);
   field.rows=1;field.dir='auto';field.value=drafts.get(p.key)||'';
   const submit=icon('mic','','','pearl gcSend');
+  keepTypingOnSend(submit,field);
   const update=()=>{
    const text=field.value.trim();
    if(field.value)drafts.set(p.key,field.value);else drafts.delete(p.key);

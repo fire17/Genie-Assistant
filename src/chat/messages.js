@@ -418,7 +418,8 @@ function addPost(post,target=stream,replacing=false){
   });
   wishLinks.set(post,link);refreshWishLink(post);bubble.append(link)
  }
- const stamp=node('span','stamp',displayTime(post.at));
+ const stamp=node('span','stamp');
+ stamp.append(node('time','',displayTime(post.at)));
  if(post.feed||post.wa&&window.chatFeeds?.mixed())stamp.prepend(window.chatFeeds.icon(post.feed||'whatsapp'));
  if(post.feed==='genie'&&post.mine){
   const receipt=window.waReceipts.mark({receipt:{status:3}});
@@ -557,6 +558,15 @@ function updateDraft(){
  storeDraft()
 }
 draft.oninput=updateDraft;
+// Keep the editing session through the Send → microphone swap. Do this
+// during the press, never by stealing focus back after a network reply.
+function keepTypingOnSend(button,field){
+ button.addEventListener('pointerdown',e=>{
+  if(e.isPrimary&&e.button===0&&field.value.trim()&&
+    (document.activeElement===field||field.hasAttribute('data-platform-paint')))e.preventDefault()
+ })
+}
+keepTypingOnSend(by('send'),draft);
 draft.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!by('send').disabled)by('sendForm').requestSubmit()}};
 by('sendForm').onsubmit=e=>{
  e.preventDefault();const text=draft.value.trim();if(!active||(!text&&!previewURL))return;
@@ -571,7 +581,7 @@ by('sendForm').onsubmit=e=>{
  stream.querySelector('[data-jump]')?.removeAttribute('data-jump');
  draft.value='';clearAttachment();hideEmojis();const el=addPost(msg);saveChat();stream.scrollTop=stream.scrollHeight;
  if(!reduced.matches)el.animate([{transform:'translateY(8px)',opacity:.3},{transform:'none',opacity:1}],{duration:155,easing:'ease-out'});
- draft.focus({preventScroll:true});
+ if(!draft.hasAttribute('data-platform-paint'))draft.focus({preventScroll:true});
  // Genie can open the same tools from typed requests. Never interpret dictated drafts or replies to other people.
  if(active.id==='genie'&&text&&!msg.upload&&!msg.reply&&!wasDictated){
   const parsed=geniePrefs.matches(text)?{kind:'settings',text}:parseQuick(text);

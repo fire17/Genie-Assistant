@@ -61,6 +61,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const complete=ok=>p.evaluate(ok=>window.completeSend(ok),ok);
   await editor.fill(original);await submit();await complete(false);
   assert.equal(await editor.inputValue(),original);
+  assert(await editor.evaluate(el=>el===document.activeElement),'failed send dropped the editor');
   await leave();await open('אלה');assert.equal(await editor.inputValue(),original);
   // The same string typed afresh after submission is a new revision.
   await submit();await editor.fill('temporary revision');await editor.fill(original);
@@ -71,11 +72,23 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await submit();await leave();await open('בן');await editor.fill('  other changes  ');
   await complete(true);
   assert.equal(await editor.inputValue(),'  other changes  ');
+  assert(await editor.evaluate(el=>el===document.activeElement),'late receipt changed the active editor');
   await p.waitForFunction(()=>requests.filter(r=>r.op==='saveDraft'&&r.jid==='111@s.whatsapp.net').at(-1)?.text==='');
   await leave();await open('אלה');assert.equal(await editor.inputValue(),'');
   await leave();await open('בן');assert.equal(await editor.inputValue(),'  other changes  ');
   const byChat=await p.evaluate(()=>requests.filter(r=>r.op==='saveDraft'&&r.jid==='111@s.whatsapp.net').map(r=>r.text));
   assert.deepEqual(byChat.slice(-2),[original,'']);
+  // A real keyboard inserts into the currently focused target. Filling
+  // the textarea here would silently refocus it and hide the regression.
+  await editor.fill(original);
+  for(const next of ['second message','גם בעברית']){
+   await p.locator('#send').tap();
+   await p.waitForFunction(()=>!!window.completeSend);
+   await complete(true);
+   await p.waitForFunction(()=>!document.querySelector('#draft').value);
+   await p.keyboard.insertText(next);
+   assert.equal(await editor.inputValue(),next,'tap Send must leave typing ready for the next draft')
+  }
   // Measure real wrapping and undo in the packaged textarea. No keypress
   // should write its height or move the reader through an older conversation.
   const sizing=await p.evaluate(async()=>{
