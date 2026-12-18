@@ -30,14 +30,15 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1};break;
      case 'list':v.chats=[chat];break;
-     case 'thread':v.messages=[file,{...file,id:'large',at:at-1000,size:9437197,canRead:false,canSave:true,filename:'large.txt'}];break;
+     case 'thread':v.messages=[{...file,id:'apk',at:at+1000,size:21*1048576,filename:'Genie-120-arm64.apk',canRead:false,caption:'New build, ready to install.',mime:'application/vnd.android.package-archive',canForward:false},file,{...file,id:'large',at:at-1000,size:9437197,canRead:false,canSave:true,filename:'large.txt'}];break;
      case 'documentText':v={text:'<img src=x onerror="alert(1)">'};break;
-     case 'document':v={token:'T'.repeat(26)};break;
+     case 'document':window.doc=r.id;v={token:'T'.repeat(26)};break;
      case 'pollDocument':
       if(window.expire)v={status:'expired'};
       else if(window.hold)v={status:'loading',size:9437197,received:4720000};
-      else v={status:'ready',filename:'large.txt',size:9437197};
+      else v={status:'ready',filename:doc==='apk'?'Genie-120-arm64.apk':'large.txt',size:doc==='apk'?21*1048576:doc==='text'?5:9437197};
       break;
+     case 'documentOpen':v=window.noViewer?{error:'noViewer'}:{opened:window.waDocument.current(r.transfer)};break;
      case 'documentSave':v={saved:window.waDocument.current(r.transfer)};break;
     }
     setTimeout(()=>waReply(id,JSON.stringify(v)),6)
@@ -46,29 +47,45 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.goto(origin);
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   await p.locator('#chatRows .contact').first().click();
-  const card=p.locator('[data-wa-id=text] .waDoc'),save=card.getByText('שמירה',{exact:true});
+  const card=p.locator('[data-wa-id=text] .waDoc'),save=card.locator('.waDocSave');
   await card.waitFor();
+  const apk=p.locator('[data-wa-id=apk] .waDoc');
+  await apk.getByText('Genie-120-arm64.apk',{exact:true}).waitFor();
+  assert.equal(await apk.locator('.waDocMeta').innerText(),'21 MB · APK');
+  assert.equal(await p.locator('[data-wa-id=apk] .caption').innerText(),'New build, ready to install.');
+  assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='document').length),0);
+  await apk.locator('.waDocHead').tap();
+  await p.waitForFunction(()=>requests.some(r=>r.op==='documentOpen'));
+  await apk.locator('.waDocHead:not([aria-busy])').waitFor();
+  assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='closeDocument').length),0,'viewer owns the lease');
+  assert(await p.evaluate(()=>requests.some(r=>r.id==='apk'&&r.op==='document'&&r.phase==='open')));
+  await p.evaluate(()=>window.noViewer=true);
+  await apk.locator('.waDocHead').tap();
+  await apk.locator('.waDocInfo:not(:empty)').waitFor();
+  assert(await apk.locator('.waDocSave').isEnabled());
+  await p.evaluate(()=>window.noViewer=false);
+  await apk.locator('.waDocSave').click();await apk.getByText('הקובץ נשמר',{exact:true}).waitFor();
   const large=p.locator('[data-wa-id=large] .waDoc');
-  assert.equal(await large.getByText('קריאה',{exact:true}).count(),0);
-  await card.getByText('קריאה',{exact:true}).click();await card.locator('pre').waitFor();
+  assert.equal(await large.locator('[aria-label^="קריאה "]').count(),0);
+  await card.locator('[aria-label^="קריאה "]').click();await card.locator('pre').waitFor();
   assert.equal(await card.locator('pre img').count(),0);
   assert.match(await card.locator('pre').textContent(),/<img/);
   if(process.env.SHOTS){await p.waitForTimeout(360);await p.screenshot({path:path.join(process.env.SHOTS,'document.png')})}
-  await card.getByText('סגירה',{exact:true}).click();
+  await card.locator('[aria-expanded=true]').click();
   await save.click();await card.getByText('הקובץ נשמר',{exact:true}).waitFor();
   await p.evaluate(()=>GenieWhatsApp.desktop=true);
   await p.evaluate(()=>window.hold=true);
-  await large.getByText('שמירה',{exact:true}).click();
+  await large.locator('.waDocSave').click();
   await large.getByText('הכנת הקובץ · 50%').waitFor();
-  await large.getByText('ביטול',{exact:true}).click();
-  await large.getByText('שמירה',{exact:true}).waitFor();
+  await large.locator('.waDocCancel').click();
+  await large.locator('.waDocSave').waitFor();
   await p.evaluate(()=>window.hold=false);
-  const wait=p.waitForEvent('download');await large.getByText('שמירה',{exact:true}).click();
+  const wait=p.waitForEvent('download');await large.locator('.waDocSave').click();
   const download=await wait;assert.equal(download.suggestedFilename(),'large.txt');
   assert(fs.readFileSync(await download.path()).equals(bytes));await download.delete();
   await p.evaluate(()=>window.expire=true);
   await save.click();await p.locator('.waRecover').waitFor();
-  assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='document').every(r=>r.before==='rev1'&&['text','large'].includes(r.id))),true);
+  assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='document').every(r=>r.before==='rev1'&&['text','large','apk'].includes(r.id))),true);
   assert.deepEqual(errors,[]);
   console.log('Document previews as inert text, explicit Android/desktop save, large file streaming, cancellation and expired handling passed.')
  }finally{await browser.close();server.close();fs.rmSync(dir,{recursive:true,force:true})}

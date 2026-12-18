@@ -139,7 +139,7 @@ window.chatSelection=(()=>{
  }
  function mediaLabel(p){
   if(!p.wa||!p.thumbRev||protectedPost(p))return '';
-  return ({photo:'תמונה',video:'סרטון',audio:p.fileAudio?'קובץ שמע':'הודעה קולית',sticker:'מדבקה',file:p.canSave?'מסמך':''})[p.kind]||''
+  return ({photo:'תמונה',video:'סרטון',audio:p.fileAudio?'קובץ שמע':'הודעה קולית',sticker:'מדבקה',file:p.canSave&&p.canForward!==false?'מסמך':''})[p.kind]||''
  }
  let forwardPending=false;
  function mixedItems(values){

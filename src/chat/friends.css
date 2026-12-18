@@ -5,6 +5,9 @@
 #glass .friendCard svg{display:block;width:20px;height:20px}
 #glass.thread[data-feed-route] #notice{bottom:calc(var(--keyboard,0px) + var(--safeBase,31px) + 142px)}
 #glass.thread[data-friend] #who small:not([data-activity])::after{content:' · Genie';color:var(--ice)}
+.friendCard .friendCheck{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#94f6da;color:#124b42}
+.mine .friendCard .friendCheck{background:#116456;color:#dcfff8}
+#glass .friendCheck svg{stroke-width:2.6}
 .friendCard b{font-size:15px;font-weight:620}
 .friendCard small{font-size:13px;opacity:.82}
 .friendCard>span:last-child{opacity:.68;transform:scaleX(-1)}

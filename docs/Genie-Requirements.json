@@ -799,11 +799,11 @@
             },
             {
               "id": "R226",
-              "request": "Preview and save linked documents on Android and desktop.",
-              "progress": 89,
+              "request": "Show linked attachments with their filename, type and size above the caption, including received APKs. Tap to open or save the original on Android, or download on desktop.",
+              "progress": 94,
               "quality": "test",
-              "priority": 1,
-              "note": "Save supported files without a Genie size cap, with progress and cancellation. Only small plain-text and CSV files preview inline. Synthetic large downloads and picker tests pass. Device verification and more formats remain."
+              "priority": 0,
+              "note": "Incoming files previously used the outgoing format filter. Tests now cover a captioned 21 MiB APK, an explicit Android handoff, no viewer, save, cancel, expired links and desktop downloads. Verify the system viewer with real messages. Missing keys or expired originals may require recovery from the primary phone."
             },
             {
               "id": "R227",
@@ -1214,6 +1214,14 @@
               "note": "Build 122 opens the Google account picker and requests read-only access first. Optional reviewed replies, refresh and disconnect are available. A dedicated Genie Chat Cloud project is active with the Gmail API enabled. The Android signing certificate was verified. Google consent setup, client registration and a live test are still required. Synthetic mailbox and packaged UI checks passed."
             },
             {
+              "id": "R311",
+              "request": "Compare the Google Workspace capabilities of ChatGPT and Claude, and support the corresponding tasks through phone-based Google sign-in.",
+              "progress": 15,
+              "quality": "test",
+              "priority": 1,
+              "note": "Gmail Inbox search added to the Android account provider with scoped query tests. Calendar, Drive, coverage comparison and live Google sign-in remain in progress."
+            },
+            {
               "id": "R279",
               "request": "New chat → Connect with my agent. Copy one short invitation, connect the exact Codex session first and open a live agent conversation with name, picture and greeting.",
               "progress": 96,
@@ -1348,6 +1356,14 @@
               "quality": "good",
               "priority": 0,
               "note": "Build 120 recognizes friends through a seven-day invitation and explicit acceptance in a private WhatsApp conversation. A Genie badge identifies connected friends. Two packaged chat views with simulated WhatsApp tested phone and private ID matching, cancellation and altered invitations. There is no address book upload or automatic directory. Verify with two physical installations."
+            },
+            {
+              "id": "R310",
+              "request": "Show one Genie Direct invitation per exchange. Update the original card with a check when connected and keep its connection details accessible.",
+              "progress": 96,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Paired synthetic chats cover crossed invitations, reload, Hebrew and English, older grants, unrelated peers and disconnect. Confirm on two handsets."
             },
             {
               "id": "R303",

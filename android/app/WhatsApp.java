@@ -25,6 +25,10 @@ import org.json.JSONArray;
 /** Only installed on the bundled, navigation-locked Genie Chat page. */
 final class WhatsApp {
     private static native byte[] exchange(String path,int channel,byte[] input);
+    static byte[] documentBytes(android.content.Context context,byte[] input){
+        try {return exchange(new File(context.getNoBackupFilesDir(),"whatsapp").getAbsolutePath(),8,input);}
+        catch(LinkageError|RuntimeException unavailable){return null;}
+    }
     byte[] noteBytes(byte[] input) {
         try { return exchange(path, 8, input); }
         catch (LinkageError | RuntimeException e) { return null; }
@@ -59,7 +63,7 @@ final class WhatsApp {
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
         "friendSignals",
-        "earlier","saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","sendMention","mentionRoster","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupInvite","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "earlier","saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","sendMention","mentionRoster","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupInvite","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentOpen","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::noteBytes,this::reply,()->visible&&!destroyed);
@@ -142,7 +146,12 @@ final class WhatsApp {
                 }
                 if("sendContact".equals(op)||"sendPlace".equals(op)){confirmShare(id,r,"sendPlace".equals(op));return;}
                 if("forwardMedia".equals(op)){confirmForward(id,r);return;}
-                if("documentSave".equals(op)){files.start(id,r);return;}
+                if("document".equals(op)){
+                    boolean open="open".equals(r.optString("phase"));
+                    if(open&&!host.consumeSmsGesture()){error(id);return;}
+                    files.prepare(id,r,open);return;
+                }
+                if("documentSave".equals(op)||"documentOpen".equals(op)){files.start(id,r);return;}
                 if("logout".equals(op))files.discard();
                 if("answer".equals(op)||"reject".equals(op)){
                     if(prompting||r.optString("id").isEmpty()){error(id);return;}

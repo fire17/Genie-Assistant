@@ -163,12 +163,8 @@ func (s *session) openNote(dir string, r request, client noteProvider) (object, 
 		if err == nil && statErr == nil && r.Op == "openVisual" && !playableVisual(temp, mime, info.Size()) {
 			err = invalid
 		}
-		if err == nil && statErr == nil && r.Op == "document" {
-			req := request{uploadSpec: uploadSpec{Filename: filename, MIME: mime}}
-			kind, e := readerKind(ctx, req, io.NewSectionReader(temp, 0, info.Size()))
-			if e != nil || kind != wa.MediaDocument {
-				err = invalid
-			}
+		if err == nil && statErr == nil && r.Op == "document" && !validDocumentDownload(ctx, filename, mime, temp, info.Size()) {
+			err = invalid
 		}
 		p.Lock()
 		defer p.Unlock()

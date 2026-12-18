@@ -11,6 +11,11 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Narrow reply surface shared by the inbox and the final post-approval check. */
 final class GmailRules {
+    static boolean query(String value){
+        if(value==null||value.length()>512||value.trim().isEmpty())return false;
+        for(int i=0;i<value.length();i++)if(Character.isISOControl(value.charAt(i)))return false;
+        return true;
+    }
     static boolean key(String s){return s!=null&&s.matches("[a-f0-9]{1,32}");}
     static String jid(String grant,String thread){
         if(grant.isEmpty()||!key(thread))throw new IllegalArgumentException();

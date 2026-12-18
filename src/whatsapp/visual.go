@@ -56,8 +56,7 @@ func playbackSource(m *e2e.Message, op string) (playbackMedia, string) {
 	if source == nil || mime == "" || len(source.GetMediaKey()) != 32 || len(source.GetFileEncSHA256()) != 32 || len(source.GetFileSHA256()) != 32 {
 		return nil, ""
 	}
-	path := source.GetDirectPath()
-	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || len(path) > 8192 || strings.ContainsAny(path, "\r\n#") {
+	if !validMediaPath(source.GetDirectPath()) {
 		return nil, ""
 	}
 	return source, mime

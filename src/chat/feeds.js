@@ -140,6 +140,7 @@ window.chatFeeds=(()=>{
   for(const id of ids)if(driver(id))changed(id)
  }
  function drop(id){
+  if(id==='gmail'&&chatInfo.querySelector('[data-gmail-search]'))closeChatInfo();
   const state=providers.get(id);
   if(!state)return;
   providers.delete(id);
@@ -490,6 +491,17 @@ window.chatFeeds=(()=>{
     closeChatInfo();adapter.open()
    }))
   }
+  const gmail=window.geniePhoneGmail;
+  if(gmail?.searchable())option(body,null,l('חיפוש בדואר הנכנס של Gmail','Search Gmail Inbox'),
+   l('חיפוש לפי שולח, נושא או תוכן','Find mail by sender, subject or content'),()=>{
+    gmail.find(panel('Gmail',sources),option,c=>{
+     const state=providers.get('gmail'),t=normalize('gmail',c);
+     if(!state||!t||!gmail.searchable())return unavailable();
+     // One selected thread joins the regular feed with the usual reply checks.
+     state.rows=state.rows.filter(r=>r.sourceID!==t.sourceID).concat(t);
+     closeChatInfo();openRoom(t)
+    })
+   });
   body.append(node('p','',l('שיחות עם אותו מספר בינלאומי מופיעות יחד. לצורך בחירה ידנית של היעד, יש ללחוץ לחיצה ארוכה על שליחה.','Chats with the same international number appear together. Hold Send to choose a destination.')))
  }
  function changeLink(item,numberToLink){

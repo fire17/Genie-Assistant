@@ -157,3 +157,118 @@ func TestDocumentSaveStream(t *testing.T) {
 		t.Fatal("revoked file still accessible")
 	}
 }
+
+func TestCaptionedPackageFromStoredHistory(t *testing.T) {
+	e, s := local(t)
+	j := types.NewJID("245", types.DefaultUserServer)
+	if err := s.upsert(j, "Sample", 1, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	data := make([]byte, 21<<20)
+	copy(data, "PK\x03\x04")
+	msg := fixtureDocument(data)
+	d := msg.DocumentMessage
+	d.FileName, d.Caption, d.Mimetype = proto.String("Example.apk"), proto.String("Sample attachment"), proto.String(binaryMIME)
+	d.DirectPath, d.URL = nil, proto.String("https://mmg.whatsapp.net/v/sample.enc?fixture=1")
+	wrapper := &e2e.Message{DocumentWithCaptionMessage: &e2e.FutureProofMessage{Message: msg}}
+	raw, _ := proto.Marshal(wrapper)
+	r := request{Op: "document", JID: j.String(), ID: "sample", Before: thumbnailRevision(raw)}
+	if err := s.save(r.JID, r.ID, 1, false, "", d.GetCaption(), "file", raw, false); err != nil {
+		t.Fatal(err)
+	}
+	row := messagesByID(t, s, j)[r.ID]
+	if row["filename"] != "Example.apk" || row["mime"] != apkMIME || row["size"] != uint64(len(data)) || row["canSave"] != true || row["canRead"] != false || row["canForward"] != false || row["caption"] != d.GetCaption() || row["thumbRev"] != r.Before {
+		t.Fatal(row)
+	}
+	if _, err := s.reviewedSource(s.ctx, &mediaReview{to: j, from: r.JID, id: r.ID, revision: r.Before}, true); err == nil {
+		t.Fatal("package could be forwarded")
+	}
+	m, err := s.storedMedia(s.ctx, r)
+	if err != nil || m.GetDocumentMessage().GetDirectPath() != "/v/sample.enc?fixture=1" {
+		t.Fatal("missing path from encrypted descriptor", err)
+	}
+	result, err := s.openNote(e.dir, r, &documentFixture{data: data})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := result["token"].(string)
+	until := time.Now().Add(4 * time.Second)
+	var meta object
+	for time.Now().Before(until) {
+		meta = s.mediaStatus(&s.documents, token)
+		if meta["status"] != "loading" {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if meta["status"] != "ready" || meta["mime"] != apkMIME || meta["size"] != int64(len(data)) {
+		t.Fatal(meta)
+	}
+	if stream, _ := e.NoteStream(token); stream != nil {
+		t.Fatal("inline package")
+	}
+	stream, name, size, close := e.DocumentStream(token)
+	if stream == nil || name != "Example.apk" || size != int64(len(data)) {
+		t.Fatal(name, size)
+	}
+	defer close()
+	if _, err := io.CopyN(io.Discard, stream, size-1); err != nil {
+		t.Fatal(err)
+	}
+	s.replaceMediaPath(r, m, "/renewed")
+	if _, _, err := s.checkedDocument(s.ctx, r); err == nil {
+		t.Fatal("old revision after renewal")
+	}
+	if n, err := stream.Read(make([]byte, 1)); n != 0 || err != invalid {
+		t.Fatal("stale lease")
+	}
+}
+
+func TestDocumentNamesAndBoundaries(t *testing.T) {
+	for _, tc := range []struct{ name, typ, want, mime string }{
+		{"Example.APK", apkMIME, "Example.APK", apkMIME},
+		{"../unsafe.apk", apkMIME, "document.apk", apkMIME},
+		{"photo.png", binaryMIME, "photo.png", "image/png"},
+		{"archive.zip", "application/zip", "archive.zip", binaryMIME},
+		{"clip.mp4", "", "clip.mp4", "video/mp4"},
+		{"song.mp3", "", "song.mp3", "audio/mpeg"},
+		{"evil.html", "text/html", "evil.html.bin", binaryMIME},
+		{"a\u202eb.exe", binaryMIME, "document.bin", binaryMIME},
+	} {
+		d := fixtureDocument([]byte("sample")).DocumentMessage
+		d.FileName, d.Mimetype = proto.String(tc.name), proto.String(tc.typ)
+		row := object{}
+		if !documentFields(d, row) || row["filename"] != tc.want || row["mime"] != tc.mime || row["canRead"] != false || row["canForward"] != false {
+			t.Fatal(tc, row)
+		}
+	}
+	if validDocumentDownload(t.Context(), "bad.apk", apkMIME, bytes.NewReader([]byte("text")), 4) {
+		t.Fatal("non-ZIP package")
+	}
+}
+
+func TestDocumentThumbnailAndHistoryUpgrade(t *testing.T) {
+	m := fixtureDocument([]byte("content"))
+	d := m.DocumentMessage
+	d.ThumbnailDirectPath = proto.String("/thumbnail")
+	d.ThumbnailSHA256, d.ThumbnailEncSHA256 = make([]byte, 32), make([]byte, 32)
+	provider := &previewFixture{thumbnail: syntheticAvatar(t, 64)}
+	if out := makePreview(t.Context(), provider, m); out["docThumb"] != true || out["source"] != "thumbnail" || len(provider.trace) != 1 || provider.trace[0] != "thumbnail-document" {
+		t.Fatal("wrong thumbnail fetch", provider.trace)
+	}
+	full, _ := proto.Marshal(m)
+	d.FileEncSHA256 = nil
+	thin, _ := proto.Marshal(m)
+	if !improvesPreview(thin, full) || improvesPreview(full, thin) {
+		t.Fatal("lost complete download descriptor")
+	}
+	for _, u := range []string{"http://mmg.whatsapp.net/x.enc", "https://mmg.whatsapp.net.invalid/x.enc", "https://a@mmg.whatsapp.net/x.enc", "https://mmg.whatsapp.net//other/x.enc", "https://mmg.whatsapp.net/x.txt"} {
+		doc := fixtureDocument([]byte("x"))
+		doc.DocumentMessage.DirectPath = nil
+		doc.DocumentMessage.URL = &u
+		restoreMediaPath(doc)
+		if doc.DocumentMessage.GetDirectPath() != "" {
+			t.Fatal("accepted invalid URL", u)
+		}
+	}
+}

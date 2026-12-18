@@ -107,13 +107,19 @@ const save=async(s,name)=>{
   await A.locator('.friendQuiet').waitFor();
   await A.locator('.friendPrimary').tap();assert.equal(await A.locator('#draft').inputValue(),'unsent');
   assert.match(b.wa[0].text,/^✦ Genie Chat · Invite\nGCF1\.I\./);
-  const valid=b.wa[0].text;
+  const valid=b.wa[0].text,original=a.wa[0].id;
   // A changed binding must not produce an Accept action or a grant.
   b.wa[0].text=valid.slice(0,-45)+(valid.at(-45)==='x'?'y':'x')+valid.slice(-44);
   await room(b);await B.locator('.friendCard').first().tap();
   await B.getByText('Invite via WhatsApp',{exact:true}).waitFor();
   assert.equal(b.grants.size,0);
-  await B.locator('#chatInfo .infoBar button').tap();b.wa[0].text=valid;b.rev++;
+  // Simulate simultaneous invitations. Both devices have an outstanding
+  // offer before the original arrives intact. Neither gets a check yet.
+  await B.locator('.friendPrimary').tap();
+  await B.getByText('Invitation sent',{exact:true}).waitFor();
+  await B.locator('#chatInfo .infoBar button').tap();b.wa[1].text=valid;b.rev++;
+  assert.equal(await A.locator('#history .friendCheck').count(),0);
+  assert.equal(await B.locator('#history .friendCheck').count(),0);
   await B.locator('#who strong').tap();
   await B.locator('.infoItem').filter({hasText:'Genie Direct'}).tap();
   await B.getByText('Accept via WhatsApp',{exact:true}).waitFor();await save(b,'accept');
@@ -122,11 +128,20 @@ const save=async(s,name)=>{
   await B.locator('#chatInfo .infoBar button').tap();
   await A.locator('.feedRoute').waitFor();assert.match(await A.locator('.feedRoute').innerText(),/WhatsApp/);
   assert(a.grants.has(b.key)&&b.grants.has(a.key));
+  for(const p of [A,B]){
+   await p.locator('#history .friendCheck').waitFor();
+   const card=p.locator('#history .friendCard');
+   assert.equal(await card.count(),1);
+   assert.equal(await card.evaluate(k=>k.closest('.post').dataset.waId),original);
+   assert.match(await card.innerText(),p===A?/מחוברים בג׳יני/:/Connected on Genie/);
+   assert.equal(await p.locator('#history .post:visible').count(),2)
+  }
   await A.locator('#draft').fill('');
-  await panel(A);await A.locator('.friendChoice[data-route=genie]').tap();
+  await A.locator('#history .friendCard').tap();await A.locator('.friendChoice[data-route=genie]').tap();
   await A.locator('#chatInfo .infoBar button').tap();
   await A.reload();await room(a);await A.locator('.feedRoute').filter({hasText:'Genie'}).waitFor();
-  assert.equal(await A.locator('#history .friendCard').count(),2);
+  await A.locator('#history .friendCheck').waitFor();
+  assert.equal(await A.locator('#history .friendCard').count(),1);
   assert.doesNotMatch(await A.locator('#history').innerText(),/GCF1/);
   a.loseAck=true;
   await A.locator('#draft').fill('לילה טוב 🌙');await A.locator('#send').tap();
@@ -136,10 +151,24 @@ const save=async(s,name)=>{
   await A.locator('#send').tap();
   await A.locator('#history [data-feed=genie]').waitFor();
   assert.equal(a.attempts.length,2);assert.equal(a.attempts[0],a.attempts[1]);
-  assert.equal(b.text.length,1);assert.equal(a.wa.length,3);
+  assert.equal(b.text.length,1);assert.equal(a.wa.length,4);
   await B.evaluate(()=>friendChanged());await B.getByText('לילה טוב 🌙',{exact:true}).waitFor();
   assert.match(await B.locator('#history').innerText(),/WhatsApp history/);
   await save(a,'thread');await save(b,'thread-en');
+  // Old grants carry only a peer key. An invite from a different device
+  // beside the original must remain an independent, unchecked card.
+  await A.evaluate(path=>{
+   const records=JSON.parse(localStorage.getItem(path));
+   delete records[0][1].approved;
+   localStorage.setItem(path,JSON.stringify(records))
+  },'genie.friends.v1.'+identity(a.self));
+  const otherDevice=a.wa[1];
+  otherDevice.text=otherDevice.text.slice(0,-112)+Buffer.alloc(84,3).toString('base64url');
+  await A.reload();await room(a);
+  await A.locator('#history .friendCheck').waitFor();
+  assert.equal(await A.locator('#history .friendCard').count(),2);
+  assert.equal(await A.locator('#history .friendCheck').evaluate(k=>k.closest('.post').dataset.waId),original);
+  assert.equal(await A.locator('#history .post:visible .friendCard').count(),2);
   await B.locator('#leaveRoom').tap();
   await B.getByText('לילה טוב 🌙',{exact:true}).first().waitFor();
   assert.equal(await B.locator('#chatRows .contact').count(),2);
@@ -147,10 +176,12 @@ const save=async(s,name)=>{
   await room(b);await panel(B);await B.locator('.friendQuiet').tap();
   await B.locator('.friendDanger').tap();await B.locator('#chatInfo').waitFor({state:'hidden'});
   assert(!b.grants.size);await B.reload();await B.evaluate(()=>document.querySelector('#stage').dir='ltr');
-  await room(b);await panel(B);
+  await room(b);
+  assert.equal(await B.locator('#history .friendCheck').count(),0);
+  await panel(B);
   await B.getByText('Invite via WhatsApp',{exact:true}).waitFor();
-  assert(!b.grants.size);assert.equal(b.wa.length,3);assert.deepEqual(errors,[]);
-  console.log('Genie Direct · private invite, PN ↔ LID approval, cancel, changed invite, pin, reload, lost receipt retry, one timeline and disconnect passed')
+  assert(!b.grants.size);assert.equal(b.wa.length,4);assert.deepEqual(errors,[]);
+  console.log('Genie Direct · private invite, PN ↔ LID approval, cancel, changed invite, crossed invitations on one card, pin, reload, lost receipt retry, one timeline and disconnect passed')
  }catch(err){
   console.error(errors);
   for(const s of sides)if(s.page){

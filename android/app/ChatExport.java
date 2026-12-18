@@ -29,15 +29,32 @@ final class ChatExport {
     private final Active active;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private Transfer pending;
+    private String tapped;
+    // Authorize opening on the original user tap, before a potentially slow
+    // download. Bind it to the handle returned by the native media engine.
+    void prepare(int id,JSONObject data,boolean open){
+        tapped=null;
+        worker.execute(()->{
+            ChatDocument.release(host,this.request);
+            String result=request.invoke(data.toString());
+            ui.post(()->{
+                if(open&&active.visible()){
+                    try{tapped=new JSONObject(result).optString("token");}catch(Exception ignored){}
+                }
+                reply.send(id,result);
+            });
+        });
+    }
 
     private static final class Transfer {
         final int id;
-        final String token,check,close;
+        final String token,handle,check,close;
+        final boolean open;
         final JSONObject query;
         long size;
         Transfer(int id,JSONObject data)throws Exception{
             this.id=id;token=data.getString("transfer");
-            String handle=data.getString("id");
+            handle=data.getString("id");open="documentOpen".equals(data.getString("op"));
             if(!token.matches("[0-9a-f-]{36}")||!handle.matches("[A-Z2-7]{26,64}"))throw new IllegalArgumentException();
             check=new JSONObject().put("op","pollDocument").put("id",handle).toString();
             close=new JSONObject().put("op","closeDocument").put("id",handle).toString();
@@ -49,7 +66,9 @@ final class ChatExport {
     }
     void start(int id,JSONObject data)throws Exception{
         if(pending!=null){reply.send(id,"{\"error\":\"busy\"}");return;}
-        Transfer t=new Transfer(id,data);pending=t;
+        Transfer t=new Transfer(id,data);
+        if(t.open&&!t.handle.equals(tapped)){reply.send(id,"{\"error\":\"cancelled\"}");return;}
+        tapped=null;pending=t;
         worker.execute(()->{
             try{
                 JSONObject result=new JSONObject(request.invoke(t.check));
@@ -65,6 +84,21 @@ final class ChatExport {
         web.evaluateJavascript("window.waDocument?.current('"+t.token+"')",ok->{
             if(pending!=t||!active.visible()||!"true".equals(ok)){finish(t,"{\"error\":\"cancelled\"}");return;}
             try{
+                if(t.open){
+                    ChatDocument.Grant grant=ChatDocument.grant(t.handle,name,mime,t.size);
+                    Intent view=new Intent(Intent.ACTION_VIEW).setDataAndType(grant.uri,mime)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    view.setClipData(android.content.ClipData.newRawUri("Attachment",grant.uri));
+                    try{
+                        host.startActivity(view);
+                        pending=null; // The viewer now owns the short-lived read lease.
+                        reply.send(t.id,"{\"opened\":true}");
+                    }catch(RuntimeException unavailable){
+                        worker.execute(()->ChatDocument.release(host,request));
+                        finish(t,"{\"error\":\"noViewer\"}");
+                    }
+                    return;
+                }
                 Intent picker=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(mime).putExtra(Intent.EXTRA_TITLE,name);
                 if(++sequence>64000)sequence=644;
@@ -92,7 +126,7 @@ final class ChatExport {
         if(t==null)return;
         Uri uri=intent==null?null:intent.getData();
         if(result!=Activity.RESULT_OK||uri==null||!"content".equals(uri.getScheme())||
-            ChatCapture.AUTH.equals(uri.getAuthority())){finish(t,"{\"error\":\"cancelled\"}");return;}
+            ChatCapture.AUTH.equals(uri.getAuthority())||ChatDocument.AUTH.equals(uri.getAuthority())||UpdateProvider.AUTH.equals(uri.getAuthority())){finish(t,"{\"error\":\"cancelled\"}");return;}
         pending=null;
         worker.execute(()->{
             boolean saved=false;

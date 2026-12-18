@@ -47,91 +47,101 @@ window.waDocument=(()=>{
   }
  }
  function render(p,bubble,ask,lazyImage,offerRecovery){
+  const tr=(en,he)=>stage.dir==='ltr'?en:he;
   const params={jid:p.jid,id:p.id,before:p.thumbRev};
-  if(!p.filename){
-   if(p.docStatus==='unsupported')bubble.append(node('small','waDocInfo','הקובץ זמין ב־WhatsApp'));
-   else if(p.hasPeer!==false)offerRecovery(bubble,params);
-   return
-  }
-  const box=node('div','waDoc'),title=node('div','waDocHead');
-  const ext=p.filename.slice(p.filename.lastIndexOf('.')+1).toUpperCase();
-  const name=node('bdi','',p.filename),label=node('span','waDocLabel'),size=p.size>=1048576?(p.size/1048576).toFixed(1)+' MB':Math.ceil(p.size/1024)+' KB';
-  label.append(name,node('bdi','',size));title.append(node('span','waDocType',ext),label);
+  const filename=p.filename||tr('Attachment','קובץ מצורף');
+  const ext=filename.match(/\.([a-z0-9]{1,10})$/i)?.[1].toUpperCase()||tr('File','קובץ');
+  const size=p.size>=1048576?Number((p.size/1048576).toFixed(1))+' MB':p.size?Math.ceil(p.size/1024)+' KB':'';
+  const box=node('div','waDoc'),panel=node('div','waDocPanel'),label=node('span','waDocLabel');
+  const name=node('bdi','waDocName',filename),info=node('bdi','waDocMeta',[size,ext].filter(Boolean).join(' · '));
+  name.dir='auto';info.dir='ltr';label.append(name,info);
+  const title=btn('','waDocHead',e=>run(e,p.canRead?'peek':'open'));
+  title.setAttribute('aria-label',(p.canRead?tr('Read ','קריאה '):tr('Open ','פתיחה '))+filename);
+  title.title=filename;
+  const badge=node('span','waDocType',ext.length<=4?ext:'FILE');
+  badge.setAttribute('aria-hidden','true');
+  title.append(badge,label);
+  const status=node('small','waDocInfo');status.setAttribute('role','status');
   if(p.docThumb){
-   const thumb=node('div','waPreview waDocImage');box.append(thumb);
-   lazyImage(thumb,'preview',params,p.thumbRev)
+   const thumb=btn('','waPreview waDocImage',e=>run(e,'open'));
+   thumb.setAttribute('aria-label',title.getAttribute('aria-label'));thumb.disabled=!p.canSave;
+   box.append(thumb);lazyImage(thumb,'preview',params,p.thumbRev)
   }
-  box.append(title);bubble.append(box);
+  panel.append(title);box.append(panel,status);bubble.append(box);
   if(!p.canSave){
-   box.append(node('small','waDocInfo','הקובץ חסר בהיסטוריה'));
-   if(p.docStatus==='missing'&&p.hasPeer!==false)offerRecovery(bubble,params);
+   title.disabled=true;
+   status.textContent=tr('File missing from synced history','הקובץ חסר בהיסטוריה');
+   if(p.docStatus!=='too_large'&&p.hasPeer!==false)offerRecovery(bubble,params);
    return
   }
-  const actions=node('div','waDocActions'),status=node('small','waDocInfo');
-  const read=btn('קריאה','',e=>run(e,true)),download=btn('שמירה','',e=>run(e,false));
-  status.setAttribute('role','status');
-  if(p.canRead)actions.append(read);
-  const cancel=btn('ביטול','',e=>{
+  const download=btn('','waDocSave',e=>run(e,'save'));
+  download.append(iconEl('waSaveVisual'));
+  download.title=tr('Save','שמירה');download.setAttribute('aria-label',download.title);
+  const cancel=btn('','waDocCancel',e=>{
    e.stopPropagation();
-   if(pending?.button===download&&pending.handle){
-    const handle=pending.handle;pending.handle=null;cancel.disabled=true;
-    ask('closeDocument',{id:handle})
-   }
+   if(pending?.button!==title)return;
+   const handle=pending.handle;pending.cancelled=true;pending.handle=null;cancel.disabled=true;
+   if(handle)ask('closeDocument',{id:handle})
   });
-  cancel.hidden=true;actions.append(download,cancel);box.append(actions,status);
+  cancel.setAttribute('aria-label',tr('Cancel','ביטול'));cancel.append(iconEl('x'));
+  cancel.hidden=true;panel.append(download,cancel);
   let text;
-  async function run(e,peek){
+  async function run(e,action){
    e.stopPropagation();
-   if(peek&&text){text.remove();text=null;read.textContent='קריאה';return}
-   if(pending){notice('כבר מתבצעת הורדת קובץ');return}
-   read.disabled=download.disabled=true;
-   status.textContent='הכנת הקובץ…';
-   const token=crypto.randomUUID();
-   const job=pending={token,button:download,jid:p.jid};
+   const peek=action==='peek',open=action==='open'&&!window.GenieWhatsApp?.desktop;
+   if(peek&&text){text.remove();text=null;title.setAttribute('aria-expanded','false');return}
+   if(pending){notice(tr('Another transfer is in progress','כבר מתבצעת הורדת קובץ'));return}
+   const token=crypto.randomUUID(),job=pending={token,button:title,jid:p.jid};
+   const busy=()=>current(token)&&!job.cancelled;
+   const preparing=tr('Preparing file','הכנת הקובץ');
+   title.disabled=download.disabled=true;title.setAttribute('aria-busy','true');
+   status.textContent='';info.textContent=preparing+'…';info.dir='auto';
+   if(!peek){cancel.disabled=cancel.hidden=false;download.hidden=true}
    try{
-    let r=await ask(peek?'documentText':'document',params);
+    let r=await ask(peek?'documentText':'document',open?{...params,phase:'open'}:params);
     if(!peek&&r.token){
      const handle=r.token;
      if(!/^[A-Z2-7]{26,64}$/.test(handle))throw Error();
      job.handle=handle;
-     cancel.disabled=cancel.hidden=false;download.hidden=true;
      let percent=0;
-     while(current(token)&&job.handle){
+     while(busy()){
       r=await ask('pollDocument',{id:handle});
-      if(!current(token)||!job.handle||r.status!=='loading')break;
+      if(!busy()||r.status!=='loading')break;
       if(r.size&&r.received>0)percent=Math.min(99,Math.max(percent,Math.floor(100*r.received/r.size)));
-      status.textContent='הכנת הקובץ · '+percent+'%';
-      await new Promise(resolve=>setTimeout(resolve,350))
+      info.textContent=preparing+' · '+percent+'%';
+      await new Promise(resolve=>setTimeout(resolve,300))
      }
-     if(!current(token)||!job.handle){status.textContent='';return}
+     if(!busy())return;
      cancel.hidden=true;download.hidden=false;
      if(r.status==='ready'){
-      if(!r.filename||!r.size)throw Error();
+      if(!r.filename||!Number.isSafeInteger(r.size)||r.size<=0||p.size&&p.size!==r.size)throw Error();
       if(window.GenieWhatsApp?.desktop){
-       saveDesktop(r.filename,handle);
-       job.handle=null; // desktop releases the lease after the response ends
-       status.textContent='ההורדה הועברה לדפדפן';return
+       saveDesktop(r.filename,handle);job.handle=null;
+       status.textContent=tr('Sent to browser downloads','ההורדה הועברה לדפדפן');return
       }
-      status.textContent='בחירת מקום לשמירה…';
-      r=await ask('documentSave',{id:handle,transfer:token})
+      info.textContent=open?tr('Opening…','פתיחה…'):tr('Choose a location…','בחירת מקום לשמירה…');
+      r=await ask(open?'documentOpen':'documentSave',{id:handle,transfer:token});
+      if(open&&r.opened){job.handle=null;return}
      }
     }
-    if(!current(token)){status.textContent='';return}
+    if(!busy())return;
     if(r.status==='expired'){
-     status.textContent='הקישור פג';
+     status.textContent=tr('The download link expired','הקישור פג');
      if(p.hasPeer!==false)offerRecovery(bubble,params);
     }else if(r.error==='cancelled')status.textContent='';
+    else if(r.error==='noViewer')status.textContent=tr('No app can open this file. Tap the download arrow to save it.','אין יישום מתאים לפתיחה. אפשר לשמור בלחיצה על חץ ההורדה.');
     else if(r.error)throw Error();
     else if(peek&&typeof r.text==='string'){
      text=node('pre','waDocText',r.text);text.dir='auto';text.tabIndex=0;
-     actions.before(text);read.textContent='סגירה';status.textContent=''
-    }else if(r.saved)status.textContent='הקובץ נשמר';
-    else if(r.status==='busy')status.textContent='יש להמתין לסיום ההורדה הקודמת'
+     title.setAttribute('aria-expanded','true');status.before(text)
+    }else if(r.saved)status.textContent=tr('Saved','הקובץ נשמר');
+    else if(r.status==='busy')status.textContent=tr('Wait for the current download','יש להמתין לסיום ההורדה הקודמת');
     else throw Error()
-   }catch{status.textContent='הקובץ לא זמין כרגע. אפשר לנסות שוב.'}
+   }catch{if(busy())status.textContent=tr('File unavailable. Tap to retry.','הקובץ לא זמין כרגע. אפשר לנסות שוב.')}
    finally{
     if(job.handle)ask('closeDocument',{id:job.handle});
-    pending=null;read.disabled=download.disabled=download.hidden=false;cancel.hidden=true
+    pending=null;title.disabled=download.disabled=download.hidden=false;cancel.hidden=true;
+    title.removeAttribute('aria-busy');info.textContent=[size,ext].filter(Boolean).join(' · ');info.dir='ltr'
    }
   }
  }

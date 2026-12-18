@@ -38,13 +38,17 @@ const source=fs.readFileSync(require.resolve('../src/chat/gmail.js'),'utf8');
  assert.equal((await gmail.request('send',{...message,confirmed:true})).sent,true);
  assert.equal(phone.filter(q=>q.op==='send').length,1);
  assert.equal(phone.at(-3).before,'next');
+ for(const query of ['',null,'a\nb','x'.repeat(513)])assert.equal((await gmail.request('search',{query})).error,'invalid');
+ await gmail.request('search',{query:' is:unread ',before:'next',text:'never forwarded'});
+ assert.deepEqual(phone.at(-1),{op:'search',query:'is:unread',before:'next'});
  paired=true;
  assert.equal((await gmail.request('list',{before:'private'})).error,'cancelled');
  await gmail.request('state');await gmail.open();
  assert.equal(peer.at(-1),'open');
  assert.equal((await gmail.request('send',{...message,confirmed:true})).error,'cancelled');
  assert.equal((await gmail.request('thread',{jid:message.jid})).error,'cancelled');
- assert(!JSON.stringify(peer).includes('draft'));
+ assert.equal((await gmail.request('search',{query:'private query'})).error,'cancelled');
+ assert(!JSON.stringify(peer).includes('draft')&&!JSON.stringify(peer).includes('private query'));
  await gmail.request('thread',{jid:'aa.peer'});
  assert.equal(peer.at(-1).jid,'aa.peer');
  paired=false;
@@ -66,15 +70,18 @@ async function phoneUi(){
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:markup}):r.abort());
   await p.addInitScript(()=>{
    window.GenieWhatsApp={request(id,json){queueMicrotask(()=>waReply(id,'{"linked":false,"phase":"idle"}'))}};
-   window.sent=[];
+   window.sent=[];window.searches=[];
    let enabled=false;
    window.GenieGmail={request(id,json){
     const q=JSON.parse(json);
     if(q.op==='open')enabled=!enabled;
     if(q.op==='send')sent.push(q);
+    if(q.op==='search')searches.push(q);
     const at=Date.now()-30000;
     const response=({open:{enabled},state:{enabled},list:{chats:[{jid:'gm.ab.synthetic',address:'alex@example.invalid',name:'Mail subject',text:'Mail preview',at,canSend:true}]},
-      thread:{messages:[{id:'ab',text:'Example mail',at}]},send:{error:'cancelled'}})[q.op];
+      search:q.query==='none'?{chats:[]}:{chats:[{jid:'gm.cd.synthetic',name:'Found mail',text:'Result',address:'sender@example.invalid',at},
+       ...(q.before?[{jid:'gm.ef.synthetic',name:'Next match',text:'Second',address:'sender@example.invalid',at}]:[])],before:q.before?'':'cursor'},
+      thread:{messages:[{id:'ab',text:q.jid==='gm.ef.synthetic'?'Found thread':'Example mail',at}]},send:{error:'cancelled'}})[q.op];
     queueMicrotask(()=>gmailReply(id,JSON.stringify(response)))
    }};
   });
@@ -93,6 +100,20 @@ async function phoneUi(){
   await gmail.tap();
   assert.equal(await p.evaluate(()=>sent[0]?.confirmed),true);
   assert.equal(await draft.inputValue(),'synthetic draft');
+  await p.locator('#leaveRoom').tap();
+  await p.evaluate(()=>window.chatFeeds.sources());
+  await p.getByText(/Search Gmail Inbox|חיפוש בדואר הנכנס של Gmail/).tap();
+  const input=p.locator('[data-gmail-search] input'),submit=p.locator('[data-gmail-search] .waLoad');
+  await input.fill('none');
+  assert.equal(await p.evaluate(()=>searches.length),0);
+  await submit.tap();
+  await p.getByText(/No matching Inbox threads|אין תוצאות בדואר הנכנס/).waitFor();
+  await input.fill('is:unread');await submit.tap();
+  await p.getByText(/More results|תוצאות נוספות/).tap();
+  assert.equal(await p.getByText('Found mail',{exact:true}).count(),1);
+  assert.deepEqual(await p.evaluate(()=>searches.at(-1)),{op:'search',query:'is:unread',before:'cursor'});
+  await p.getByText('Next match',{exact:true}).tap();
+  await p.getByText('Found thread',{exact:true}).waitFor();
   await p.locator('#leaveRoom').tap();
   await p.evaluate(()=>window.chatFeeds.sources());await gmail.tap();
   await row.waitFor({state:'detached'});

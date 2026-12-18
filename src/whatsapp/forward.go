@@ -126,7 +126,7 @@ func (s *session) reviewedSource(ctx context.Context, review *mediaReview, initi
 		f.meta.Waveform, _ = row["waveform"].([]byte)
 	case "file":
 		doc := m.GetDocumentMessage()
-		if row["canSave"] != true {
+		if row["canSave"] != true || row["canForward"] != true {
 			return nil, invalid
 		}
 		doc.URL = nil

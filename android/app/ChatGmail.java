@@ -101,16 +101,19 @@ final class ChatGmail {
                 JSONObject r=new JSONObject(data);
                 String op=r.getString("op");
                 if("state".equals(op)){state(id);return;}
-                if("open".equals(op)||"send".equals(op)){
+                if("open".equals(op)||"send".equals(op)||"search".equals(op)){
                     if(!gesture.getAsBoolean()){error(id,"cancelled");return;}
                     if(prompt!=null||connecting!=0||sending!=0){error(id,"busy");return;}
                     if("open".equals(op)){open(id);return;}
+                    if("search".equals(op)&&(!(r.opt("query") instanceof String)||!GmailRules.query(r.getString("query")))){
+                        error(id,"invalid");return;
+                    }
                 }else if(!"list".equals(op)&&!"thread".equals(op)){error(id,"invalid");return;}
                 if(!linked()){error(id,"permission");return;}
                 String grant=prefs.getString("grant",""),name=prefs.getString("account","");
                 boolean send=prefs.getBoolean("send",false);
                 String key=GmailRules.destination(grant,r.optString("jid")),before=r.optString("before");
-                if(!"list".equals(op)&&key.isEmpty()||before.length()>2048){error(id,"invalid");return;}
+                if(!"list".equals(op)&&!"search".equals(op)&&key.isEmpty()||before.length()>2048){error(id,"invalid");return;}
                 Runnable get=()->authorize(id,name,send,grant,op,key,before,r);
                 if(!"send".equals(op)){get.run();return;}
                 String to=r.optString("address"),text=r.optString("text");
@@ -255,8 +258,9 @@ final class ChatGmail {
             if(!full)for(String header:new String[]{"From","Message-ID","Subject"})request.addQueryParameter("metadataHeaders",header);
             return new GmailMailbox(key,fetch(request,null));
         }
-        JSONObject list(String before)throws Exception{
+        JSONObject list(String before,String query)throws Exception{
             HttpUrl.Builder request=url("threads").addQueryParameter("labelIds","INBOX").addQueryParameter("maxResults","10");
+            if(!query.isEmpty())request.addQueryParameter("q",query);
             if(!before.isEmpty())request.addQueryParameter("pageToken",before);
             JSONObject result=fetch(request,null);
             JSONArray threads=result.optJSONArray("threads"),chats=new JSONArray();
@@ -294,7 +298,8 @@ final class ChatGmail {
                     return;
                 }
                 JSONObject result;
-                if("list".equals(op))result=list(before);
+                if("list".equals(op))result=list(before,"");
+                else if("search".equals(op))result=list(before,r.getString("query").trim());
                 else if("thread".equals(op))result=mailbox(key,true).page(before);
                 else if("send".equals(op)&&send){
                     JSONObject reply=mailbox(key,false).reply(name,r.getString("address"),r.getString("text"));

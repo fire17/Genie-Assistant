@@ -50,14 +50,16 @@ window.genieFriends=(()=>{
   if(next)records.set(jid,next);else records.delete(jid);
   // No message, draft, contact name or private transport key in web storage.
   try{localStorage.setItem(s.path,JSON.stringify([...records]))}catch{return false}
-  s.records=records;return true
+  s.records=records;
+  if(active?.jid===jid)syncCards();
+  return true
  }
  function start(s){
   if(!s.starting){
    const peers=[...s.records.values()].map(v=>v.peer).filter(keyOK);
    s.starting=native(s,'start',{peers}).then(r=>{
     if(!keyOK(r.key)){s.starting=null;return false}
-    s.key=r.key;return true
+    s.key=r.key;syncCards();return true
    })
   }
   return s.starting
@@ -78,7 +80,9 @@ window.genieFriends=(()=>{
     if(v.ignoreUntil>Date.now()&&v.ignoreUntil<=Date.now()+lifetime){
      s.records.set(jid,{ignoreUntil:v.ignoreUntil})
     }else if(keyOK(v.peer)&&!taken.has(v.peer)){
-     taken.add(v.peer);s.records.set(jid,{peer:v.peer})
+     taken.add(v.peer);
+     const approved=/^[a-f0-9]{32}$/.test(v.approved)?v.approved:undefined;
+     s.records.set(jid,{peer:v.peer,approved})
     }else if(/^[a-f0-9]{32}$/.test(v.nonce)&&v.until>Date.now()&&v.until<=Date.now()+lifetime){
      s.records.set(jid,{nonce:v.nonce,until:v.until})
     }
@@ -101,7 +105,9 @@ window.genieFriends=(()=>{
   return {kind,peer:v.slice(0,64),nonce:v.slice(64,96),to:v.slice(96,120),from:[v.slice(120,144),v.slice(144)]}
  }
  function preview(text){
-  const p=parse(text);if(!p)return;
+  const p=parse(text);if(p)return summary(p)
+ }
+ function summary(p){
   return p.kind==='I'?l('הזמנה לשיחה ישירה בג׳יני','Genie direct chat invitation'):l('אישור חיבור בג׳יני','Genie connection reply')
  }
  async function introText(s,jid,offer){
@@ -134,11 +140,11 @@ window.genieFriends=(()=>{
   }
   return result
  }
- async function grant(s,jid,peer){
+ async function grant(s,jid,{peer,nonce}){
   if(session!==s||peer===s.key||[...s.records].some(([j,v])=>v.peer===peer&&j!==jid))return false;
   const r=await native(s,'allow',{peer});
   if(!r.ok||s!==session)return false;
-  if(!save(s,jid,{peer})){await native(s,'revoke',{peer});return false}
+  if(!save(s,jid,{peer,approved:nonce})){await native(s,'revoke',{peer});return false}
   await refresh();
   return session===s
  }
@@ -164,7 +170,7 @@ window.genieFriends=(()=>{
    const data=await signals(s,jid);
    if(data.error){s.scans.delete(jid);return}
    if(data.ack){
-    if(s.records.get(jid)?.nonce!==data.ack.nonce||!await grant(s,jid,data.ack.peer)){s.scans.delete(jid);return}
+    if(s.records.get(jid)?.nonce!==data.ack.nonce||!await grant(s,jid,data.ack)){s.scans.delete(jid);return}
     if(panel?.t===t&&panel.body.isConnected)draw(panel);
     else if(active===t)notice(l('ג׳יני מחובר · אפשר לבחור ערוץ שליחה','Genie connected · Choose your delivery channel'))
    }
@@ -209,16 +215,74 @@ window.genieFriends=(()=>{
   return v?.peer?l('מחובר · בחירת ערוץ שליחה','Connected · Choose a channel'):
    v?.until>Date.now()?l('ממתינים לאישור','Waiting for acceptance'):l('חיבור ישיר באותה שיחה','Connect in this chat')
  }
+ // Keep the original WA rows and their IDs for pagination, receipts and
+ // redaction. Only fold their presentation, including after a history replay.
+ const cardChanges=new MutationObserver(syncCards);
+ function syncCards(){
+  const keys=stream.querySelectorAll('.friendIntro');
+  if(!keys.length){cardChanges.disconnect();return}
+  if(!eligible(active))return;
+  const record=session.records.get(active.jid),offers=new Map(),pairs=[];
+  const cards=Array.from(keys,(key,index)=>{
+   const row=key.closest('.post'),{mine,at}=row.chatPost;
+   return {key,row,mine,at,index,...key.intro}
+  });
+  for(const card of cards){
+   if(card.kind==='I'){offers.set(card.nonce,card);continue}
+   const invite=offers.get(card.nonce);
+   if(!invite||invite.mine===card.mine||invite.peer===card.peer||card.at-invite.at>lifetime)continue;
+   offers.delete(card.nonce);
+   invite.matched=true;card.folded=true;
+   pairs.push({invite,reply:card})
+  }
+  let connectedCard;
+  for(const {invite,reply} of pairs){
+   // Simultaneous invitations have independent challenges. Fold an adjacent
+   // counter-invite only from the replying device, never another exchange.
+   const i=invite.index;
+   const other=[cards[i+1],cards[i-1]].find(c=>c?.kind==='I'&&!c.matched&&!c.folded&&
+    c.mine===reply.mine&&c.peer===reply.peer&&c.index<reply.index&&reply.at-c.at<=lifetime&&
+    (adjacent(c.row,invite.row)||adjacent(invite.row,c.row)));
+   const first=other?.index<i?other:invite;
+   if(other){
+    other.folded=first===invite;
+    invite.folded=first===other
+   }
+   const [local,remote]=invite.mine?[invite,reply]:[reply,invite];
+   // Only the locally granted device gets a check. For older grants without
+   // a saved challenge use the last matching exchange between these keys.
+   if(remote.peer===record?.peer&&local.peer===session.key&&(!record.approved||record.approved===invite.nonce))
+    connectedCard=first
+  }
+  for(const c of cards){
+   c.row.hidden=!!c.folded;
+   c.key.classList.toggle('friendCard',!c.folded);
+   paintCard(c.key,c===connectedCard)
+  }
+ }
+ function adjacent(a,b){
+  let next=a.nextElementSibling;
+  while(next?.classList.contains('day'))next=next.nextElementSibling;
+  return next===b
+ }
+ function paintCard(key,ok){
+  if(key.checked===ok)return;
+  key.checked=ok;
+  const text=node('span');
+  text.append(node('b','',ok?l('מחוברים בג׳יני','Connected on Genie'):summary(key.intro)),
+   node('small','',l('פרטי החיבור','Connection details')));
+  key.replaceChildren(ok?iconEl('local','friendCheck'):iconEl('agents'),text,iconEl('next'))
+ }
  function render(post,bubble){
-  if(!eligible(active)||active.jid!==post.jid||post.kind!=='text'||post.edited||post.reply)return false;
-  const summary=preview(post.text);if(!summary)return false;
-  const owner=active,key=btn(null,'friendCard',e=>{
+  if(!eligible(active)||active.jid!==post.jid||post.kind!=='text'||post.edited||post.reply||post.replyId||post.replyBlocked)return false;
+  const intro=parse(post.text);if(!intro)return false;
+  const owner=active,key=btn(null,'friendIntro friendCard',e=>{
    e.stopPropagation();
    if(owner===active&&!glass.dataset.picking)open(owner)
   });
-  const text=node('span');
-  text.append(node('b','',summary),node('small','',l('פרטי החיבור','Connection details')));
-  key.append(iconEl('agents'),text,iconEl('next'));bubble.append(key);return true
+  key.intro=intro;paintCard(key,false);
+  cardChanges.observe(stream,{childList:true});
+  bubble.append(key);return true
  }
  function open(t){
   if(!eligible(t)||active!==t||voiceNote||dictate?.on)return;
@@ -317,7 +381,7 @@ window.genieFriends=(()=>{
    if(s!==session)return;
    if(r.error||!r.id){if(current(v)&&r.error!=='cancelled')notice(problem());return}
    s.scans.delete(jid);
-   const ok=offer?await grant(s,jid,offer.peer):save(s,jid,{nonce:intro.nonce,until:Date.now()+lifetime});
+   const ok=offer?await grant(s,jid,offer):save(s,jid,{nonce:intro.nonce,until:Date.now()+lifetime});
    if(!ok){notice(problem());return}
   }finally{s.busy.delete(jid)}
   if(current(v))draw(v)

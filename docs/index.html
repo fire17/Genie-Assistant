@@ -2721,20 +2721,24 @@ audio.waMedia[hidden]{display:none!important}
 #glass #waUpload button.waDrop{width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border-radius:50%}
 #glass #waUpload button.waDrop svg{color:#ffceca}
 #glass #waUpload .waAlbum button:disabled{opacity:.55}
-#glass .waDoc{width:223px;max-width:100%;margin-bottom:6px}
-#glass .waDocHead{display:flex;align-items:center;gap:10px;padding:5px 0 9px;text-align:start}
-#glass .waDocType{display:grid;place-items:center;height:45px;min-width:39px;padding-inline:4px;flex:none;font:700 10px/1 system-ui;border-radius:7px 12px 7px 7px;background:linear-gradient(135deg,#a3f6f0,#d0d7ff,#eed0eb);color:#1b2d47}
-#glass .mine .waDocType{background:#253759;color:#eefcff}
-#glass .waDocLabel{min-width:0;flex:1}
-#glass .waDocLabel bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
-#glass .waDocLabel bdi:last-child{font-size:12px;font-weight:500;opacity:.77}
-#glass .waDocActions{display:flex;gap:7px}
-#glass .waDocActions button{flex:1;height:40px;background:#dceeff1f;color:inherit;border-radius:20px;font-size:15px;font-weight:560}
-#glass .mine .waDocActions button{background:#2537591a}
-#glass .waDocActions button:disabled{opacity:.5}
+#glass .waDoc{width:255px;max-width:100%;white-space:normal}
+#glass .waDoc:has(~.caption){margin-bottom:8px}
+#glass .waDocPanel{display:flex;align-items:center;background:#0a13273d;border-radius:15px;overflow:hidden}
+#glass .mine .waDocPanel{background:#29386814}
+#glass .waDocHead{min-width:0;flex:1;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:10px;padding-inline-end:0;text-align:start;color:inherit;background:none}
+#glass .waDocType{display:grid;place-items:end center;padding-bottom:6px;height:36px;width:29px;flex:none;font:800 9px/1 system-ui;border-radius:4px;background:linear-gradient(45deg,transparent 49%,#fff9 50%) top right/10px 10px no-repeat,linear-gradient(135deg,#adf7ef,#b0cee9 50%,#d1c2fc);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);color:#202f49}
+#glass .mine .waDocType{background:linear-gradient(45deg,#90a7ca 49%,transparent 50%) top right/10px 10px no-repeat,#354b73;color:#eefcff}
+#glass .waDocLabel{min-width:0;flex:1;display:grid;gap:4px}
+#glass .waDocLabel bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit;font-size:15px;font-weight:560;line-height:1.35;letter-spacing:0;text-align:match-parent}
+#glass .waDocLabel .waDocMeta{font-size:12.5px;font-weight:450;opacity:.78;font-variant-numeric:tabular-nums}
+#glass .waDocPanel :is(.waDocSave,.waDocCancel){width:42px;height:50px;flex:none;display:grid;place-items:center;color:inherit;opacity:.85;border-radius:12px;background:none}
+#glass .waDocPanel :is(.waDocSave,.waDocCancel) svg{width:19px;height:19px}
+#glass .waDocPanel button:active{background:#8ed9e327}
+#glass .waDocPanel button:focus-visible{outline:2px solid currentColor;outline-offset:-3px;border-radius:10px}
 #glass .waDocInfo:not(:empty){display:block;font-size:13px;margin-top:6px}
 #glass .waDocText{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;max-height:224px;line-height:1.45;padding:10px;border-radius:15px;background:#0001;font-size:14px;text-align:start;user-select:text}
-#glass .waDocImage{width:100%;height:113px;min-height:0;margin-bottom:6px;pointer-events:none}
+#glass .waDocImage{width:100%;height:113px;min-height:0;margin-bottom:5px}
+#glass .waDocPanel button[hidden]{display:none!important}
 #glass button.waReactions{padding:0;border:0;border-radius:16px;text-align:start;width:fit-content;max-width:100%;background:transparent}
 #glass button.waReactions span{display:inline-flex;align-items:center;gap:4px;line-height:23px;font-size:14px}
 #glass button.waReactions .myReaction{box-shadow:inset 0 0 0 1.5px #9ffbf4;background:#253b5cea}
@@ -3158,6 +3162,9 @@ audio.waMedia[hidden]{display:none!important}
 #glass .friendCard svg{display:block;width:20px;height:20px}
 #glass.thread[data-feed-route] #notice{bottom:calc(var(--keyboard,0px) + var(--safeBase,31px) + 142px)}
 #glass.thread[data-friend] #who small:not([data-activity])::after{content:' · Genie';color:var(--ice)}
+.friendCard .friendCheck{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#94f6da;color:#124b42}
+.mine .friendCard .friendCheck{background:#116456;color:#dcfff8}
+#glass .friendCheck svg{stroke-width:2.6}
 .friendCard b{font-size:15px;font-weight:620}
 .friendCard small{font-size:13px;opacity:.82}
 .friendCard>span:last-child{opacity:.68;transform:scaleX(-1)}
@@ -7956,7 +7963,7 @@ window.chatSelection=(()=>{
  }
  function mediaLabel(p){
   if(!p.wa||!p.thumbRev||protectedPost(p))return '';
-  return ({photo:'תמונה',video:'סרטון',audio:p.fileAudio?'קובץ שמע':'הודעה קולית',sticker:'מדבקה',file:p.canSave?'מסמך':''})[p.kind]||''
+  return ({photo:'תמונה',video:'סרטון',audio:p.fileAudio?'קובץ שמע':'הודעה קולית',sticker:'מדבקה',file:p.canSave&&p.canForward!==false?'מסמך':''})[p.kind]||''
  }
  let forwardPending=false;
  function mixedItems(values){
@@ -15381,6 +15388,7 @@ window.chatFeeds=(()=>{
   for(const id of ids)if(driver(id))changed(id)
  }
  function drop(id){
+  if(id==='gmail'&&chatInfo.querySelector('[data-gmail-search]'))closeChatInfo();
   const state=providers.get(id);
   if(!state)return;
   providers.delete(id);
@@ -15731,6 +15739,17 @@ window.chatFeeds=(()=>{
     closeChatInfo();adapter.open()
    }))
   }
+  const gmail=window.geniePhoneGmail;
+  if(gmail?.searchable())option(body,null,l('חיפוש בדואר הנכנס של Gmail','Search Gmail Inbox'),
+   l('חיפוש לפי שולח, נושא או תוכן','Find mail by sender, subject or content'),()=>{
+    gmail.find(panel('Gmail',sources),option,c=>{
+     const state=providers.get('gmail'),t=normalize('gmail',c);
+     if(!state||!t||!gmail.searchable())return unavailable();
+     // One selected thread joins the regular feed with the usual reply checks.
+     state.rows=state.rows.filter(r=>r.sourceID!==t.sourceID).concat(t);
+     closeChatInfo();openRoom(t)
+    })
+   });
   body.append(node('p','',l('שיחות עם אותו מספר בינלאומי מופיעות יחד. לצורך בחירה ידנית של היעד, יש ללחוץ לחיצה ארוכה על שליחה.','Chats with the same international number appear together. Hold Send to choose a destination.')))
  }
  function changeLink(item,numberToLink){
@@ -16881,6 +16900,11 @@ window.agentPeer=(()=>{
   const route=paired()?'peer':'phone';
   if(op==='state')mode=route;
   if(mode!==route)return {error:'cancelled'};
+  if(op==='search'){
+   if(route!=='phone'||!linked)return {error:'cancelled'};
+   if(typeof data.query!=='string'||!data.query.trim()||data.query.length>512||/[\x00-\x1f\x7f-\x9f]/.test(data.query))return {error:'invalid'};
+   return native(op,{query:data.query.trim(),before:data.before||''})
+  }
   if(!['list','thread','send','state'].includes(op))return {error:'invalid'};
   if(op==='thread'||op==='send'){
    if(typeof data.jid!=='string'||data.jid.startsWith('gm.')!==(route==='phone'))return {error:'cancelled'};
@@ -16890,7 +16914,49 @@ window.agentPeer=(()=>{
   if(op==='state')return state();
   return native(op,data)
  }
+ const searchable=()=>linked&&!paired()&&mode==='phone';
+ function find(body,option,select){
+  body.dataset.gmailSearch='';
+  const box=node('div','ngSearch'),input=node('input'),results=node('div'),status=node('p');
+  const title=text('חיפוש בדואר הנכנס של Gmail','Search Gmail Inbox');
+  input.type='search';input.dir='auto';input.maxLength=512;input.autocomplete='off';input.spellcheck=false;
+  input.placeholder=title;input.setAttribute('aria-label',title);
+  const submit=btn(text('חיפוש','Search'),'waLoad',e=>{if(e.isTrusted)run()});
+  box.append(iconEl('search'),input,submit);
+  const hint=node('p','',text('החיפוש נשלח ל־Google רק בלחיצה על חיפוש. אפשר לנסות is:unread או has:attachment.',
+   'Only submitted searches go to Google. Try is:unread or has:attachment.'));
+  status.setAttribute('role','status');
+  body.append(box,hint,results,status);
+  let current=0;
+  const seen=new Set();
+  input.oninput=()=>{current++;results.replaceChildren();seen.clear();status.textContent='';submit.disabled=!input.value.trim()};
+  input.oninput();input.focus();
+  async function run(before=''){
+   if(!searchable()||!body.isConnected||!input.value.trim())return;
+   const ticket=++current;
+   if(!before){results.replaceChildren();seen.clear()}
+   submit.disabled=true;input.blur();
+   status.textContent=text('מחפש…','Searching…');
+   const data=await request('search',{query:input.value,before});
+   if(current!==ticket||!body.isConnected)return;
+   submit.disabled=false;
+   if(!searchable()){closeChatInfo();return}
+   if(!Array.isArray(data.chats)){
+    status.textContent=text('החיפוש לא הושלם. נסו שוב.','Search did not finish. Try again.');
+    return
+   }
+   for(const c of data.chats){
+    if(seen.has(c.jid))continue;
+    seen.add(c.jid);
+    option(results,null,c.name,[c.address,c.text].filter(Boolean).join(' · '),()=>select(c))
+   }
+   const more=data.before&&data.before!==before;
+   status.textContent=seen.size||more?'':text('אין תוצאות בדואר הנכנס','No matching Inbox threads');
+   if(more)option(results,null,text('תוצאות נוספות','More results'),'Gmail',button=>{button.remove();run(data.before)})
+  }
+ }
  window.geniePhoneGmail=providers.gmail={open,paired:()=>paired()||linked,request,
+  searchable,find,
   hasSaved:async()=>!!(await state()).enabled};
 })();
 
@@ -17594,14 +17660,16 @@ window.genieFriends=(()=>{
   if(next)records.set(jid,next);else records.delete(jid);
   // No message, draft, contact name or private transport key in web storage.
   try{localStorage.setItem(s.path,JSON.stringify([...records]))}catch{return false}
-  s.records=records;return true
+  s.records=records;
+  if(active?.jid===jid)syncCards();
+  return true
  }
  function start(s){
   if(!s.starting){
    const peers=[...s.records.values()].map(v=>v.peer).filter(keyOK);
    s.starting=native(s,'start',{peers}).then(r=>{
     if(!keyOK(r.key)){s.starting=null;return false}
-    s.key=r.key;return true
+    s.key=r.key;syncCards();return true
    })
   }
   return s.starting
@@ -17622,7 +17690,9 @@ window.genieFriends=(()=>{
     if(v.ignoreUntil>Date.now()&&v.ignoreUntil<=Date.now()+lifetime){
      s.records.set(jid,{ignoreUntil:v.ignoreUntil})
     }else if(keyOK(v.peer)&&!taken.has(v.peer)){
-     taken.add(v.peer);s.records.set(jid,{peer:v.peer})
+     taken.add(v.peer);
+     const approved=/^[a-f0-9]{32}$/.test(v.approved)?v.approved:undefined;
+     s.records.set(jid,{peer:v.peer,approved})
     }else if(/^[a-f0-9]{32}$/.test(v.nonce)&&v.until>Date.now()&&v.until<=Date.now()+lifetime){
      s.records.set(jid,{nonce:v.nonce,until:v.until})
     }
@@ -17645,7 +17715,9 @@ window.genieFriends=(()=>{
   return {kind,peer:v.slice(0,64),nonce:v.slice(64,96),to:v.slice(96,120),from:[v.slice(120,144),v.slice(144)]}
  }
  function preview(text){
-  const p=parse(text);if(!p)return;
+  const p=parse(text);if(p)return summary(p)
+ }
+ function summary(p){
   return p.kind==='I'?l('הזמנה לשיחה ישירה בג׳יני','Genie direct chat invitation'):l('אישור חיבור בג׳יני','Genie connection reply')
  }
  async function introText(s,jid,offer){
@@ -17678,11 +17750,11 @@ window.genieFriends=(()=>{
   }
   return result
  }
- async function grant(s,jid,peer){
+ async function grant(s,jid,{peer,nonce}){
   if(session!==s||peer===s.key||[...s.records].some(([j,v])=>v.peer===peer&&j!==jid))return false;
   const r=await native(s,'allow',{peer});
   if(!r.ok||s!==session)return false;
-  if(!save(s,jid,{peer})){await native(s,'revoke',{peer});return false}
+  if(!save(s,jid,{peer,approved:nonce})){await native(s,'revoke',{peer});return false}
   await refresh();
   return session===s
  }
@@ -17708,7 +17780,7 @@ window.genieFriends=(()=>{
    const data=await signals(s,jid);
    if(data.error){s.scans.delete(jid);return}
    if(data.ack){
-    if(s.records.get(jid)?.nonce!==data.ack.nonce||!await grant(s,jid,data.ack.peer)){s.scans.delete(jid);return}
+    if(s.records.get(jid)?.nonce!==data.ack.nonce||!await grant(s,jid,data.ack)){s.scans.delete(jid);return}
     if(panel?.t===t&&panel.body.isConnected)draw(panel);
     else if(active===t)notice(l('ג׳יני מחובר · אפשר לבחור ערוץ שליחה','Genie connected · Choose your delivery channel'))
    }
@@ -17753,16 +17825,74 @@ window.genieFriends=(()=>{
   return v?.peer?l('מחובר · בחירת ערוץ שליחה','Connected · Choose a channel'):
    v?.until>Date.now()?l('ממתינים לאישור','Waiting for acceptance'):l('חיבור ישיר באותה שיחה','Connect in this chat')
  }
+ // Keep the original WA rows and their IDs for pagination, receipts and
+ // redaction. Only fold their presentation, including after a history replay.
+ const cardChanges=new MutationObserver(syncCards);
+ function syncCards(){
+  const keys=stream.querySelectorAll('.friendIntro');
+  if(!keys.length){cardChanges.disconnect();return}
+  if(!eligible(active))return;
+  const record=session.records.get(active.jid),offers=new Map(),pairs=[];
+  const cards=Array.from(keys,(key,index)=>{
+   const row=key.closest('.post'),{mine,at}=row.chatPost;
+   return {key,row,mine,at,index,...key.intro}
+  });
+  for(const card of cards){
+   if(card.kind==='I'){offers.set(card.nonce,card);continue}
+   const invite=offers.get(card.nonce);
+   if(!invite||invite.mine===card.mine||invite.peer===card.peer||card.at-invite.at>lifetime)continue;
+   offers.delete(card.nonce);
+   invite.matched=true;card.folded=true;
+   pairs.push({invite,reply:card})
+  }
+  let connectedCard;
+  for(const {invite,reply} of pairs){
+   // Simultaneous invitations have independent challenges. Fold an adjacent
+   // counter-invite only from the replying device, never another exchange.
+   const i=invite.index;
+   const other=[cards[i+1],cards[i-1]].find(c=>c?.kind==='I'&&!c.matched&&!c.folded&&
+    c.mine===reply.mine&&c.peer===reply.peer&&c.index<reply.index&&reply.at-c.at<=lifetime&&
+    (adjacent(c.row,invite.row)||adjacent(invite.row,c.row)));
+   const first=other?.index<i?other:invite;
+   if(other){
+    other.folded=first===invite;
+    invite.folded=first===other
+   }
+   const [local,remote]=invite.mine?[invite,reply]:[reply,invite];
+   // Only the locally granted device gets a check. For older grants without
+   // a saved challenge use the last matching exchange between these keys.
+   if(remote.peer===record?.peer&&local.peer===session.key&&(!record.approved||record.approved===invite.nonce))
+    connectedCard=first
+  }
+  for(const c of cards){
+   c.row.hidden=!!c.folded;
+   c.key.classList.toggle('friendCard',!c.folded);
+   paintCard(c.key,c===connectedCard)
+  }
+ }
+ function adjacent(a,b){
+  let next=a.nextElementSibling;
+  while(next?.classList.contains('day'))next=next.nextElementSibling;
+  return next===b
+ }
+ function paintCard(key,ok){
+  if(key.checked===ok)return;
+  key.checked=ok;
+  const text=node('span');
+  text.append(node('b','',ok?l('מחוברים בג׳יני','Connected on Genie'):summary(key.intro)),
+   node('small','',l('פרטי החיבור','Connection details')));
+  key.replaceChildren(ok?iconEl('local','friendCheck'):iconEl('agents'),text,iconEl('next'))
+ }
  function render(post,bubble){
-  if(!eligible(active)||active.jid!==post.jid||post.kind!=='text'||post.edited||post.reply)return false;
-  const summary=preview(post.text);if(!summary)return false;
-  const owner=active,key=btn(null,'friendCard',e=>{
+  if(!eligible(active)||active.jid!==post.jid||post.kind!=='text'||post.edited||post.reply||post.replyId||post.replyBlocked)return false;
+  const intro=parse(post.text);if(!intro)return false;
+  const owner=active,key=btn(null,'friendIntro friendCard',e=>{
    e.stopPropagation();
    if(owner===active&&!glass.dataset.picking)open(owner)
   });
-  const text=node('span');
-  text.append(node('b','',summary),node('small','',l('פרטי החיבור','Connection details')));
-  key.append(iconEl('agents'),text,iconEl('next'));bubble.append(key);return true
+  key.intro=intro;paintCard(key,false);
+  cardChanges.observe(stream,{childList:true});
+  bubble.append(key);return true
  }
  function open(t){
   if(!eligible(t)||active!==t||voiceNote||dictate?.on)return;
@@ -17861,7 +17991,7 @@ window.genieFriends=(()=>{
    if(s!==session)return;
    if(r.error||!r.id){if(current(v)&&r.error!=='cancelled')notice(problem());return}
    s.scans.delete(jid);
-   const ok=offer?await grant(s,jid,offer.peer):save(s,jid,{nonce:intro.nonce,until:Date.now()+lifetime});
+   const ok=offer?await grant(s,jid,offer):save(s,jid,{nonce:intro.nonce,until:Date.now()+lifetime});
    if(!ok){notice(problem());return}
   }finally{s.busy.delete(jid)}
   if(current(v))draw(v)
@@ -21626,91 +21756,101 @@ window.waDocument=(()=>{
   }
  }
  function render(p,bubble,ask,lazyImage,offerRecovery){
+  const tr=(en,he)=>stage.dir==='ltr'?en:he;
   const params={jid:p.jid,id:p.id,before:p.thumbRev};
-  if(!p.filename){
-   if(p.docStatus==='unsupported')bubble.append(node('small','waDocInfo','הקובץ זמין ב־WhatsApp'));
-   else if(p.hasPeer!==false)offerRecovery(bubble,params);
-   return
-  }
-  const box=node('div','waDoc'),title=node('div','waDocHead');
-  const ext=p.filename.slice(p.filename.lastIndexOf('.')+1).toUpperCase();
-  const name=node('bdi','',p.filename),label=node('span','waDocLabel'),size=p.size>=1048576?(p.size/1048576).toFixed(1)+' MB':Math.ceil(p.size/1024)+' KB';
-  label.append(name,node('bdi','',size));title.append(node('span','waDocType',ext),label);
+  const filename=p.filename||tr('Attachment','קובץ מצורף');
+  const ext=filename.match(/\.([a-z0-9]{1,10})$/i)?.[1].toUpperCase()||tr('File','קובץ');
+  const size=p.size>=1048576?Number((p.size/1048576).toFixed(1))+' MB':p.size?Math.ceil(p.size/1024)+' KB':'';
+  const box=node('div','waDoc'),panel=node('div','waDocPanel'),label=node('span','waDocLabel');
+  const name=node('bdi','waDocName',filename),info=node('bdi','waDocMeta',[size,ext].filter(Boolean).join(' · '));
+  name.dir='auto';info.dir='ltr';label.append(name,info);
+  const title=btn('','waDocHead',e=>run(e,p.canRead?'peek':'open'));
+  title.setAttribute('aria-label',(p.canRead?tr('Read ','קריאה '):tr('Open ','פתיחה '))+filename);
+  title.title=filename;
+  const badge=node('span','waDocType',ext.length<=4?ext:'FILE');
+  badge.setAttribute('aria-hidden','true');
+  title.append(badge,label);
+  const status=node('small','waDocInfo');status.setAttribute('role','status');
   if(p.docThumb){
-   const thumb=node('div','waPreview waDocImage');box.append(thumb);
-   lazyImage(thumb,'preview',params,p.thumbRev)
+   const thumb=btn('','waPreview waDocImage',e=>run(e,'open'));
+   thumb.setAttribute('aria-label',title.getAttribute('aria-label'));thumb.disabled=!p.canSave;
+   box.append(thumb);lazyImage(thumb,'preview',params,p.thumbRev)
   }
-  box.append(title);bubble.append(box);
+  panel.append(title);box.append(panel,status);bubble.append(box);
   if(!p.canSave){
-   box.append(node('small','waDocInfo','הקובץ חסר בהיסטוריה'));
-   if(p.docStatus==='missing'&&p.hasPeer!==false)offerRecovery(bubble,params);
+   title.disabled=true;
+   status.textContent=tr('File missing from synced history','הקובץ חסר בהיסטוריה');
+   if(p.docStatus!=='too_large'&&p.hasPeer!==false)offerRecovery(bubble,params);
    return
   }
-  const actions=node('div','waDocActions'),status=node('small','waDocInfo');
-  const read=btn('קריאה','',e=>run(e,true)),download=btn('שמירה','',e=>run(e,false));
-  status.setAttribute('role','status');
-  if(p.canRead)actions.append(read);
-  const cancel=btn('ביטול','',e=>{
+  const download=btn('','waDocSave',e=>run(e,'save'));
+  download.append(iconEl('waSaveVisual'));
+  download.title=tr('Save','שמירה');download.setAttribute('aria-label',download.title);
+  const cancel=btn('','waDocCancel',e=>{
    e.stopPropagation();
-   if(pending?.button===download&&pending.handle){
-    const handle=pending.handle;pending.handle=null;cancel.disabled=true;
-    ask('closeDocument',{id:handle})
-   }
+   if(pending?.button!==title)return;
+   const handle=pending.handle;pending.cancelled=true;pending.handle=null;cancel.disabled=true;
+   if(handle)ask('closeDocument',{id:handle})
   });
-  cancel.hidden=true;actions.append(download,cancel);box.append(actions,status);
+  cancel.setAttribute('aria-label',tr('Cancel','ביטול'));cancel.append(iconEl('x'));
+  cancel.hidden=true;panel.append(download,cancel);
   let text;
-  async function run(e,peek){
+  async function run(e,action){
    e.stopPropagation();
-   if(peek&&text){text.remove();text=null;read.textContent='קריאה';return}
-   if(pending){notice('כבר מתבצעת הורדת קובץ');return}
-   read.disabled=download.disabled=true;
-   status.textContent='הכנת הקובץ…';
-   const token=crypto.randomUUID();
-   const job=pending={token,button:download,jid:p.jid};
+   const peek=action==='peek',open=action==='open'&&!window.GenieWhatsApp?.desktop;
+   if(peek&&text){text.remove();text=null;title.setAttribute('aria-expanded','false');return}
+   if(pending){notice(tr('Another transfer is in progress','כבר מתבצעת הורדת קובץ'));return}
+   const token=crypto.randomUUID(),job=pending={token,button:title,jid:p.jid};
+   const busy=()=>current(token)&&!job.cancelled;
+   const preparing=tr('Preparing file','הכנת הקובץ');
+   title.disabled=download.disabled=true;title.setAttribute('aria-busy','true');
+   status.textContent='';info.textContent=preparing+'…';info.dir='auto';
+   if(!peek){cancel.disabled=cancel.hidden=false;download.hidden=true}
    try{
-    let r=await ask(peek?'documentText':'document',params);
+    let r=await ask(peek?'documentText':'document',open?{...params,phase:'open'}:params);
     if(!peek&&r.token){
      const handle=r.token;
      if(!/^[A-Z2-7]{26,64}$/.test(handle))throw Error();
      job.handle=handle;
-     cancel.disabled=cancel.hidden=false;download.hidden=true;
      let percent=0;
-     while(current(token)&&job.handle){
+     while(busy()){
       r=await ask('pollDocument',{id:handle});
-      if(!current(token)||!job.handle||r.status!=='loading')break;
+      if(!busy()||r.status!=='loading')break;
       if(r.size&&r.received>0)percent=Math.min(99,Math.max(percent,Math.floor(100*r.received/r.size)));
-      status.textContent='הכנת הקובץ · '+percent+'%';
-      await new Promise(resolve=>setTimeout(resolve,350))
+      info.textContent=preparing+' · '+percent+'%';
+      await new Promise(resolve=>setTimeout(resolve,300))
      }
-     if(!current(token)||!job.handle){status.textContent='';return}
+     if(!busy())return;
      cancel.hidden=true;download.hidden=false;
      if(r.status==='ready'){
-      if(!r.filename||!r.size)throw Error();
+      if(!r.filename||!Number.isSafeInteger(r.size)||r.size<=0||p.size&&p.size!==r.size)throw Error();
       if(window.GenieWhatsApp?.desktop){
-       saveDesktop(r.filename,handle);
-       job.handle=null; // desktop releases the lease after the response ends
-       status.textContent='ההורדה הועברה לדפדפן';return
+       saveDesktop(r.filename,handle);job.handle=null;
+       status.textContent=tr('Sent to browser downloads','ההורדה הועברה לדפדפן');return
       }
-      status.textContent='בחירת מקום לשמירה…';
-      r=await ask('documentSave',{id:handle,transfer:token})
+      info.textContent=open?tr('Opening…','פתיחה…'):tr('Choose a location…','בחירת מקום לשמירה…');
+      r=await ask(open?'documentOpen':'documentSave',{id:handle,transfer:token});
+      if(open&&r.opened){job.handle=null;return}
      }
     }
-    if(!current(token)){status.textContent='';return}
+    if(!busy())return;
     if(r.status==='expired'){
-     status.textContent='הקישור פג';
+     status.textContent=tr('The download link expired','הקישור פג');
      if(p.hasPeer!==false)offerRecovery(bubble,params);
     }else if(r.error==='cancelled')status.textContent='';
+    else if(r.error==='noViewer')status.textContent=tr('No app can open this file. Tap the download arrow to save it.','אין יישום מתאים לפתיחה. אפשר לשמור בלחיצה על חץ ההורדה.');
     else if(r.error)throw Error();
     else if(peek&&typeof r.text==='string'){
      text=node('pre','waDocText',r.text);text.dir='auto';text.tabIndex=0;
-     actions.before(text);read.textContent='סגירה';status.textContent=''
-    }else if(r.saved)status.textContent='הקובץ נשמר';
-    else if(r.status==='busy')status.textContent='יש להמתין לסיום ההורדה הקודמת'
+     title.setAttribute('aria-expanded','true');status.before(text)
+    }else if(r.saved)status.textContent=tr('Saved','הקובץ נשמר');
+    else if(r.status==='busy')status.textContent=tr('Wait for the current download','יש להמתין לסיום ההורדה הקודמת');
     else throw Error()
-   }catch{status.textContent='הקובץ לא זמין כרגע. אפשר לנסות שוב.'}
+   }catch{if(busy())status.textContent=tr('File unavailable. Tap to retry.','הקובץ לא זמין כרגע. אפשר לנסות שוב.')}
    finally{
     if(job.handle)ask('closeDocument',{id:job.handle});
-    pending=null;read.disabled=download.disabled=download.hidden=false;cancel.hidden=true
+    pending=null;title.disabled=download.disabled=download.hidden=false;cancel.hidden=true;
+    title.removeAttribute('aria-busy');info.textContent=[size,ext].filter(Boolean).join(' · ');info.dir='ltr'
    }
   }
  }

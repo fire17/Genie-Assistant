@@ -7,6 +7,10 @@ import java.util.Base64;
 public final class ChatGmailTest {
     static void check(boolean value){if(!value)throw new AssertionError();}
     public static void main(String[] args){
+        check(GmailRules.query("from:alex@example.invalid is:unread newer_than:7d"));
+        check(GmailRules.query("subject:\"פגישה\" has:attachment"));
+        for(String value:new String[]{null,"","   ","test\nmore","test\u0000","a\tb",new String(new char[513]).replace((char)0,'a')})
+            check(!GmailRules.query(value));
         String jid=GmailRules.jid("grant","abcd");
         check(GmailRules.destination("grant",jid).equals("abcd"));
         check(GmailRules.destination("other",jid).isEmpty());

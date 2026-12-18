@@ -52,6 +52,11 @@
   const route=paired()?'peer':'phone';
   if(op==='state')mode=route;
   if(mode!==route)return {error:'cancelled'};
+  if(op==='search'){
+   if(route!=='phone'||!linked)return {error:'cancelled'};
+   if(typeof data.query!=='string'||!data.query.trim()||data.query.length>512||/[\x00-\x1f\x7f-\x9f]/.test(data.query))return {error:'invalid'};
+   return native(op,{query:data.query.trim(),before:data.before||''})
+  }
   if(!['list','thread','send','state'].includes(op))return {error:'invalid'};
   if(op==='thread'||op==='send'){
    if(typeof data.jid!=='string'||data.jid.startsWith('gm.')!==(route==='phone'))return {error:'cancelled'};
@@ -61,6 +66,48 @@
   if(op==='state')return state();
   return native(op,data)
  }
+ const searchable=()=>linked&&!paired()&&mode==='phone';
+ function find(body,option,select){
+  body.dataset.gmailSearch='';
+  const box=node('div','ngSearch'),input=node('input'),results=node('div'),status=node('p');
+  const title=text('חיפוש בדואר הנכנס של Gmail','Search Gmail Inbox');
+  input.type='search';input.dir='auto';input.maxLength=512;input.autocomplete='off';input.spellcheck=false;
+  input.placeholder=title;input.setAttribute('aria-label',title);
+  const submit=btn(text('חיפוש','Search'),'waLoad',e=>{if(e.isTrusted)run()});
+  box.append(iconEl('search'),input,submit);
+  const hint=node('p','',text('החיפוש נשלח ל־Google רק בלחיצה על חיפוש. אפשר לנסות is:unread או has:attachment.',
+   'Only submitted searches go to Google. Try is:unread or has:attachment.'));
+  status.setAttribute('role','status');
+  body.append(box,hint,results,status);
+  let current=0;
+  const seen=new Set();
+  input.oninput=()=>{current++;results.replaceChildren();seen.clear();status.textContent='';submit.disabled=!input.value.trim()};
+  input.oninput();input.focus();
+  async function run(before=''){
+   if(!searchable()||!body.isConnected||!input.value.trim())return;
+   const ticket=++current;
+   if(!before){results.replaceChildren();seen.clear()}
+   submit.disabled=true;input.blur();
+   status.textContent=text('מחפש…','Searching…');
+   const data=await request('search',{query:input.value,before});
+   if(current!==ticket||!body.isConnected)return;
+   submit.disabled=false;
+   if(!searchable()){closeChatInfo();return}
+   if(!Array.isArray(data.chats)){
+    status.textContent=text('החיפוש לא הושלם. נסו שוב.','Search did not finish. Try again.');
+    return
+   }
+   for(const c of data.chats){
+    if(seen.has(c.jid))continue;
+    seen.add(c.jid);
+    option(results,null,c.name,[c.address,c.text].filter(Boolean).join(' · '),()=>select(c))
+   }
+   const more=data.before&&data.before!==before;
+   status.textContent=seen.size||more?'':text('אין תוצאות בדואר הנכנס','No matching Inbox threads');
+   if(more)option(results,null,text('תוצאות נוספות','More results'),'Gmail',button=>{button.remove();run(data.before)})
+  }
+ }
  window.geniePhoneGmail=providers.gmail={open,paired:()=>paired()||linked,request,
+  searchable,find,
   hasSaved:async()=>!!(await state()).enabled};
 })();

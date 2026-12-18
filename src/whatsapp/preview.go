@@ -12,6 +12,7 @@ import (
 	"image/png"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -44,11 +45,8 @@ func mediaFields(m *e2e.Message, row object) []byte {
 	case m.DocumentMessage != nil:
 		d := m.DocumentMessage
 		caption, thumb = d.GetCaption(), d.GetJPEGThumbnail()
-		if !documentFields(d, row) && row["docStatus"] == nil {
-			row["docStatus"] = "unsupported"
-			caption = first(caption, d.GetFileName(), "Document")
-		}
-		row["docThumb"] = previewMIME(thumb) != ""
+		documentFields(d, row)
+		row["docThumb"] = previewMIME(thumb) != "" || hasRemoteThumbnail(d)
 	case m.ImageMessage != nil:
 		i := m.ImageMessage
 		width, height, caption, thumb = i.GetWidth(), i.GetHeight(), i.GetCaption(), i.GetJPEGThumbnail()
@@ -94,7 +92,34 @@ func decodeMedia(raw []byte) (*e2e.Message, string) {
 	if envelope.private != "" {
 		return nil, envelope.private
 	}
+	if envelope.msg != nil {
+		restoreMediaPath(envelope.msg)
+	}
 	return envelope.msg, ""
+}
+
+func validMediaPath(ref string) bool {
+	return len(ref) > 1 && len(ref) <= 8192 && ref[0] == '/' && ref[1] != '/' && !strings.ContainsAny(ref, "\r\n#\\")
+}
+
+// Some history records carry the encrypted media URL without a direct path.
+// Only extract a path. The transport always selects its own WhatsApp host,
+// and the original media key and both hashes are still required.
+func restoreMediaPath(m *e2e.Message) {
+	src, ref := mediaRef(m)
+	if src == nil || src.GetDirectPath() != "" || len(src.GetMediaKey()) != 32 || len(src.GetFileSHA256()) != 32 || len(src.GetFileEncSHA256()) != 32 {
+		return
+	}
+	raw := src.GetURL()
+	if len(raw) == 0 || len(raw) > 8192 {
+		return
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Fragment != "" || !strings.HasSuffix(strings.ToLower(u.Host), ".whatsapp.net") ||
+		!strings.HasSuffix(u.Path, ".enc") || !validMediaPath(u.RequestURI()) {
+		return
+	}
+	*ref = proto.String(u.RequestURI())
 }
 
 func (s *session) storedMedia(ctx context.Context, r request) (*e2e.Message, error) {
@@ -174,14 +199,18 @@ func improvesPreview(previous, raw []byte) bool {
 	}
 	fields := func(m *e2e.Message) int {
 		flags := 0
-		if previewMIME(mediaFields(m, object{})) != "" {
+		row := object{}
+		if previewMIME(mediaFields(m, row)) != "" {
 			flags |= 1
 		}
-		if m.GetImageMessage().GetThumbnailDirectPath() != "" || m.GetVideoMessage().GetThumbnailDirectPath() != "" {
+		if hasRemoteThumbnail(m.GetImageMessage()) || hasRemoteThumbnail(m.GetVideoMessage()) || hasRemoteThumbnail(m.GetDocumentMessage()) {
 			flags |= 2
 		}
-		if m.GetImageMessage().GetDirectPath() != "" || m.GetVideoMessage().GetDirectPath() != "" || m.GetStickerMessage().GetDirectPath() != "" || m.GetAudioMessage().GetDirectPath() != "" || m.GetDocumentMessage().GetDirectPath() != "" {
+		if src, _ := mediaRef(m); src != nil && validMediaPath(src.GetDirectPath()) {
 			flags |= 4
+		}
+		if _, mime := playbackSource(m, "openAudio"); mime != "" || row["streamMedia"] == true || row["canSave"] == true {
+			flags |= 8
 		}
 		return flags
 	}
@@ -230,7 +259,11 @@ type previewProvider interface {
 	DownloadMediaWithPath(context.Context, string, []byte, []byte, []byte, wa.MediaType, string, bool) ([]byte, error)
 }
 
-// WhatsApp may send image/video thumbnails separately from the original.
+func hasRemoteThumbnail(ref wa.DownloadableThumbnail) bool {
+	return validMediaPath(ref.GetThumbnailDirectPath()) && len(ref.GetThumbnailEncSHA256()) == 32 && len(ref.GetThumbnailSHA256()) == 32 && len(ref.GetMediaKey()) == 32
+}
+
+// WhatsApp may send document, image or video thumbnails separately from the original.
 // The pinned client's DownloadThumbnail only recognizes link previews. Use
 // its authenticated media API with each thumbnail's own path and digests.
 func remoteThumbnail(ctx context.Context, c previewProvider, m *e2e.Message) ([]byte, error) {
@@ -238,6 +271,8 @@ func remoteThumbnail(ctx context.Context, c previewProvider, m *e2e.Message) ([]
 	var keyType wa.MediaType
 	var media string
 	switch {
+	case m.DocumentMessage != nil:
+		ref, keyType, media = m.DocumentMessage, "WhatsApp Document Thumbnail Keys", "thumbnail-document"
 	case m.ImageMessage != nil:
 		ref, keyType, media = m.ImageMessage, "WhatsApp Image Thumbnail Keys", "thumbnail-image"
 	case m.VideoMessage != nil:
@@ -246,7 +281,7 @@ func remoteThumbnail(ctx context.Context, c previewProvider, m *e2e.Message) ([]
 		return nil, nil
 	}
 	path := ref.GetThumbnailDirectPath()
-	if !strings.HasPrefix(path, "/") || len(ref.GetThumbnailEncSHA256()) != 32 || len(ref.GetThumbnailSHA256()) != 32 || len(ref.GetMediaKey()) != 32 {
+	if !hasRemoteThumbnail(ref) {
 		return nil, nil
 	}
 	thumb, cancel := context.WithTimeout(withMediaLimit(ctx, previewLimit), 3500*time.Millisecond)
@@ -372,23 +407,29 @@ func (s *session) preview(ctx context.Context, r request) (object, error) {
 	return makePreview(ctx, s.client, m), nil
 }
 
-// Only an explicit recovery action asks the linked primary phone for a
-// refreshed media path. Background previews never emit retry receipts.
-func retryRef(m *e2e.Message) ([]byte, **string) {
+type mediaReference interface {
+	wa.DownloadableMessage
+	GetURL() string
+}
+
+func mediaRef(m *e2e.Message) (mediaReference, **string) {
 	switch {
 	case m.DocumentMessage != nil:
-		return m.DocumentMessage.GetMediaKey(), &m.DocumentMessage.DirectPath
+		return m.DocumentMessage, &m.DocumentMessage.DirectPath
 	case m.ImageMessage != nil:
-		return m.ImageMessage.GetMediaKey(), &m.ImageMessage.DirectPath
+		return m.ImageMessage, &m.ImageMessage.DirectPath
 	case m.VideoMessage != nil:
-		return m.VideoMessage.GetMediaKey(), &m.VideoMessage.DirectPath
+		return m.VideoMessage, &m.VideoMessage.DirectPath
 	case m.AudioMessage != nil:
-		return m.AudioMessage.GetMediaKey(), &m.AudioMessage.DirectPath
+		return m.AudioMessage, &m.AudioMessage.DirectPath
 	case m.StickerMessage != nil:
-		return m.StickerMessage.GetMediaKey(), &m.StickerMessage.DirectPath
+		return m.StickerMessage, &m.StickerMessage.DirectPath
 	}
 	return nil, nil
 }
+
+// Only an explicit recovery action asks the linked primary phone for a
+// refreshed media path. Background previews never emit retry receipts.
 func (s *session) recoverMedia(ctx context.Context, r request) (object, error) {
 	missing := object{"status": "missing"}
 	j, err := types.ParseJID(r.JID)
@@ -399,9 +440,9 @@ func (s *session) recoverMedia(ctx context.Context, r request) (object, error) {
 	if err != nil {
 		return missing, nil
 	}
-	key, _ := retryRef(m)
+	src, _ := mediaRef(m)
 	selected, err := s.selected(ctx, j, r.ID)
-	if err != nil || len(key) != 32 {
+	if err != nil || src == nil || len(src.GetMediaKey()) != 32 {
 		return missing, nil
 	}
 	author := selected.sender
@@ -415,7 +456,7 @@ func (s *session) recoverMedia(ctx context.Context, r request) (object, error) {
 		return object{"status": "offline"}, nil
 	}
 	info := types.MessageInfo{ID: r.ID, MessageSource: types.MessageSource{Chat: j, Sender: author, IsFromMe: selected.mine, IsGroup: j.Server == types.GroupServer}}
-	if err = s.client.SendMediaRetryReceipt(ctx, &info, key); err != nil {
+	if err = s.client.SendMediaRetryReceipt(ctx, &info, src.GetMediaKey()); err != nil {
 		return object{"status": "retry"}, nil
 	}
 	return object{"requested": true}, nil
@@ -431,11 +472,11 @@ func (s *session) mediaRenewed(evt *events.MediaRetry) {
 	if err != nil {
 		return
 	}
-	key, path := retryRef(m)
-	if path == nil || len(key) != 32 {
+	src, _ := mediaRef(m)
+	if src == nil || len(src.GetMediaKey()) != 32 {
 		return
 	}
-	data, err := wa.DecryptMediaRetryNotification(evt, key)
+	data, err := wa.DecryptMediaRetryNotification(evt, src.GetMediaKey())
 	if err != nil || data.GetResult() != waMmsRetry.MediaRetryNotification_SUCCESS {
 		return
 	}
@@ -445,15 +486,20 @@ func (s *session) mediaRenewed(evt *events.MediaRetry) {
 	s.replaceMediaPath(r, m, data.GetDirectPath())
 }
 func (s *session) replaceMediaPath(r request, m *e2e.Message, newPath string) {
-	if !strings.HasPrefix(newPath, "/") || strings.HasPrefix(newPath, "//") || len(newPath) > 8192 || strings.ContainsAny(newPath, "\r\n#") {
+	if !validMediaPath(newPath) {
 		return
 	}
-	_, path := retryRef(m)
+	_, path := mediaRef(m)
 	if path == nil {
 		return
 	}
-	old, err := proto.Marshal(m)
-	if err != nil {
+	// Compare against the original wire bytes, even when history used a
+	// caption wrapper or lacked a direct path.
+	var old []byte
+	if s.db.QueryRowContext(s.ctx, "SELECT media FROM messages WHERE jid=? AND id=? AND length(media) BETWEEN 1 AND ?", r.JID, r.ID, maxEnvelope).Scan(&old) != nil {
+		return
+	}
+	if current, _ := decodeMedia(old); !proto.Equal(current, m) {
 		return
 	}
 	*path = proto.String(newPath)
