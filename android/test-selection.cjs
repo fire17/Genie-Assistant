@@ -43,6 +43,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await contact.click();await post('a').waitFor();await p.waitForTimeout(310);
   await post('c').locator('.waRecover').click();await post('d').locator('.waRecover').click();
   assert.deepEqual((await calls('recover')).map(r=>r.id),['c','d']);
+  await hold(post('a'));await action('select').click();
+  await post('b').tap();assert.equal(await p.locator('#pickBar strong').innerText(),'2');await shot('bulk');
+  await p.locator('#pickBar [data-act=forward]').click();await p.locator('.selPerson').last().click();
+  assert.equal(await p.locator('.selText').innerText(),'מה לגבי הערב?\nקבענו לשבע?');
+  await action('cancel').click();assert.equal((await calls('send')).length,0);
   await hold(post('a'));await shot('message-options');
   await action('reply').click();assert.equal(await p.locator('#quoteBox span').textContent(),'קבענו לשבע?');
   await p.locator('#draft').fill('כן');await p.locator('#send').click();await post('new').waitFor();

@@ -75,6 +75,37 @@ final class NativePanels extends FrameLayout {
         if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)finishPointer();
         return consumed;
     }
+    // A swipe owns only horizontal movement. Android still handles vertical
+    // list drags, taps, and accessibility long presses.
+    private final class QuoteSwipe implements OnTouchListener {
+        final int id;
+        float x,y;
+        boolean locked,ignore;
+        QuoteSwipe(int id){this.id=id;}
+        @Override public boolean onTouch(View v,MotionEvent e){
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                x=e.getRawX();y=e.getRawY();locked=ignore=false;return false;
+            }
+            if(ignore)return false;
+            if(e.getPointerCount()!=1){ignore=true;return locked;}
+            float dx=Math.abs(e.getRawX()-x),dy=Math.abs(e.getRawY()-y);
+            if(action==MotionEvent.ACTION_MOVE&&!locked){
+                if(dy>=dx&&dy>9*scale){ignore=true;return false;}
+                if(dx>Math.max(12*scale,dy*1.5f)){
+                    locked=true;
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                    MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    v.onTouchEvent(cancel);cancel.recycle();
+                }
+            }
+            if(locked&&action==MotionEvent.ACTION_UP&&dx>=48*scale&&v.isAttachedToWindow()){
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                event(id,"quote",0);
+            }
+            return locked;
+        }
+    }
     private int cardKey=-1;
     void event(int key,String action,float value){
         if(!destroyed)web.evaluateJavascript("window.panelClient?.action("+key+",'"+action+"',"+value+")",null);
@@ -365,6 +396,7 @@ final class NativePanels extends FrameLayout {
                     b.setMinimumWidth(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setStateListAnimator(null);
                     GradientDrawable mask=new GradientDrawable();mask.setColor(Color.WHITE);mask.setCornerRadius(18*scale);
                     b.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x36aeffff),null,mask));
+                    if(t.optBoolean("hold")&&"history".equals(spec.optString("kind")))b.setOnTouchListener(new QuoteSwipe(id));
                     b.setTag(id);b.setOnClickListener(v->event(id,"tap",0));
                     // Let Android use the system long-press timeout, accessibility
                     // action and touch slop. ScrollView cancels the press on drag.

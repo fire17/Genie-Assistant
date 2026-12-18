@@ -44,3 +44,18 @@
 #glass .caption.onlyEmoji1{font-size:51px}
 #glass .caption.onlyEmoji2{font-size:40px}
 #glass .caption.onlyEmoji3{font-size:33px}
+
+#glass .roomHead{position:relative}
+#glass .roomHead.picking>:not(#pickBar){visibility:hidden}
+#glass #pickBar:not([hidden]){position:absolute;inset:0 10px 6px;display:flex;align-items:center;gap:4px;color:#eaffff;animation:selShade .14s ease-out}
+#glass #pickBar button{color:inherit;width:42px;height:42px;flex:none;background:#e5fbff0d;display:grid;place-items:center;border-radius:50%}
+#glass #pickBar button:active{background:#85fff638}
+#pickBar strong{flex:1;font-size:20px;padding-inline:6px}
+#pickBar svg{width:21px;height:21px}
+#pickBar [data-act=hide]{color:#ffb9c8!important}
+#history .post.picked .bubble{outline:2px solid #88f6ef;outline-offset:2px;box-shadow:0 0 25px #8afef636}
+#history .post.picked:after{content:'✓';position:absolute;display:grid;place-items:center;inset-block-start:calc(50% - 11px);inset-inline-end:-31px;background:#a5f9eb;color:#0d2035;width:22px;height:22px;border-radius:50%;font-size:15px;font-weight:700}
+#history .post.mine.picked:after{inset-inline-start:-31px;inset-inline-end:auto}
+#history .bubble{touch-action:pan-y}
+#history .bubble.dragQuote{outline:2px solid #83ffec;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){#history .bubble:not([style*="translate"]){transition:translate .19s ease-out,filter .12s}}

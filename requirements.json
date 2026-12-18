@@ -676,6 +676,102 @@
               "quality": "issue",
               "note": "Priorities include attachment and voice-note sending, delivery receipts, full media playback, multi-select, synchronized conversation settings, groups, calls and per-device verification.",
               "priority": 1
+            },
+            {
+              "id": "R214",
+              "request": "Swipe on a message to reply without sending, in both layout directions.",
+              "progress": 90,
+              "quality": "test",
+              "priority": 1,
+              "note": "A horizontal swipe fills the quote preview. Vertical drags and long presses keep separate gestures. Confirm tactile behavior on a physical phone."
+            },
+            {
+              "id": "R215",
+              "request": "Select multiple messages to copy, forward text, star or remove locally.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "Selected text stays chronological and is forwarded as one message with recipient review. Selection rechecks the target after synchronization. Media forwarding remains separate."
+            },
+            {
+              "id": "R216",
+              "request": "Send images, video and documents with preview, progress, recovery and duplicate protection.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Verify recipient, permissions and explicit send across hosts before enabling."
+            },
+            {
+              "id": "R217",
+              "request": "Send playable voice notes in a linked conversation.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Check recording controls, supported encoding and the outgoing voice note."
+            },
+            {
+              "id": "R218",
+              "request": "Show delivery, reading and playback receipts with times.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Distinguish a server acknowledgement from delivery or reading."
+            },
+            {
+              "id": "R219",
+              "request": "Offer opt-in background notifications that respect muted chats and privacy.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Check deduplication, permission denial and opening the intended conversation."
+            },
+            {
+              "id": "R220",
+              "request": "Search across chat history by text, date, sender and message type, and jump to the original.",
+              "progress": 15,
+              "quality": "test",
+              "priority": 1,
+              "note": "Current search is limited to loaded text."
+            },
+            {
+              "id": "R221",
+              "request": "Browse shared media and starred messages from the chat.",
+              "progress": 15,
+              "quality": "test",
+              "priority": 1,
+              "note": "Expand existing profile previews and allow access to older media."
+            },
+            {
+              "id": "R222",
+              "request": "Manage WhatsApp group participants, roles and details.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Require explicit confirmation of account changes and handle permission limits."
+            },
+            {
+              "id": "R223",
+              "request": "Receive, answer, decline and end incoming voice calls.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Only enable a microphone after accepting the call. Test audio and routing on two devices."
+            },
+            {
+              "id": "R224",
+              "request": "Synchronize chat state between linked devices.",
+              "progress": 35,
+              "quality": "test",
+              "priority": 1,
+              "note": "Pin, star and mute have outgoing support. Verify incoming changes, read status, archive and favorites."
+            },
+            {
+              "id": "R225",
+              "request": "Reply safely to a temporary network failure and offer undo for local removal.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Check for changes before retry and avoid sending a duplicate."
             }
           ]
         }

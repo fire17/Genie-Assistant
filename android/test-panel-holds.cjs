@@ -108,6 +108,16 @@ async function check(browser,html,native,dir){
   if(native)assert(await page.evaluate(()=>!layer('header')?.taps.some(t=>t.hold)));
   await hold('history',bubble,'copy');
   await hold('history',media,'reply');
+  if(native)await nativeAction('history',bubble,'quote');
+  else{
+   const p=await center(bubble);
+   await touch('touchStart',p);
+   for(const x of [18,39,60,74])await touch('touchMove',{x:p.x-x,y:p.y});
+   await touch('touchEnd')
+  }
+  await page.locator('#quoteBox').waitFor();
+  assert.match(await page.locator('#quoteBox span').textContent(),/Example text/);
+  await page.locator('#cancelReply').click();
   if(native){
    // An older OS may lack only one emoji. Keep native controls outside
    // the affected list and revert cleanly once the unsupported run leaves.
