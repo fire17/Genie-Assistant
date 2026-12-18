@@ -49,6 +49,9 @@ def current():
         print('Pairing UI',tag,any(tag in label for n in nodes for label in labels(n)))
     raise RuntimeError('Phone did not expose its invitation to the setup test')
 async def run():
+    version=re.search(r'\bversionCode=(\d+)\b',shell('dumpsys','package','io.akeyo.genie.qa'))
+    if not version:raise RuntimeError('Cannot identify the installed QA build')
+    automatic=int(version[1])>=115
     choose(settings(),'Genie Link')
     original,nodes=current()
     choose(nodes,'New code')
@@ -64,10 +67,14 @@ async def run():
     ep=await bind(identity(code,'owner'),ALPN)
     try:
         conn,ch,pub,check,share,durable=await dial(ep,code,'')
-        assert not share
+        # The checkbox controls a short voice-status window after pairing.
+        # Test both generations of the APK without ever provisioning a key.
+        assert share is automatic, 'Unexpected voice status default for this QA build'
+        assert durable, 'Persistent pairing not offered'
         print('Share returned to the same phone invite. Verified Keystore proof over pinned Iroh.')
         path=Path('proof/checks.json')
-        path.write_text(json.dumps(dict(json.loads(path.read_text()),phoneKeyProof=True,phoneIssued=True,sharesheetReturn=True),indent=2))
+        path.write_text(json.dumps(dict(json.loads(path.read_text()),phoneKeyProof=True,phoneIssued=True,
+                                         sharesheetReturn=True,persistentOffered=True,voiceStatusDefault=share),indent=2))
         time.sleep(.6)
         # Record evidence only after the live code is removed from the UI.
         if any('Phone fingerprint' in n.get('text','') for n in view()):
