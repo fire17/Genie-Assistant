@@ -9,7 +9,9 @@ def suggestions(check):
     steps=[]
     if check.get('noWhiteBand') is False:
         steps.append('Inspect launch-flash.png and the Chat splash, status bar and WebView background.')
-    if check.get('unifiedLauncher') and not all(check.get(k) for k in ('chatFirst','chatLauncher','unifiedTask','noDuplicateShortcut')):
+    if check.get('proofStage')=='chatSettings':
+        steps.append('Inspect the inbox menu and Settings control positions before the Genie Assistant and Quick actions taps.')
+    elif check.get('unifiedLauncher') and not all(check.get(k) for k in ('chatFirst','chatLauncher','unifiedTask','noDuplicateShortcut')):
         steps.append('Check the Chat onboarding route, assistant settings and return to the same inbox task.')
     if not check.get('assistantSelected') or not check.get('homePreserved'):
         steps.append('Inspect Android role holders, the system chooser and the voice interaction service.')
@@ -40,7 +42,7 @@ def suggestions(check):
         steps.append('Compare the launcher navigation area with both listening screenshots for a raised bar.')
     if check.get('sameViewport') is False:
         steps.append('Compare assistantFrame and directFrame in WindowManager. Check display insets and the saved line position.')
-    if check.get('activeLine') and not check.get('phoneKeyProof'):
+    if check.get('activeLine') and not check.get('phoneKeyProof') and not check.get('proofError'):
         steps.append('Verify Iroh discovery, the phone fingerprint and Android Keystore challenge.')
     return steps
 

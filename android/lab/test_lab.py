@@ -52,6 +52,39 @@ class ChatLauncher(TestCase):
             self.assertEqual(assistant_page([row('Settings')]),details)
             self.assertEqual(tap.call_count,2)
 
+    def test_inbox_menu_waits_for_stable_bounds_and_retries_only_settings(self):
+        def row(label,y,clickable='true'):
+            return {'text':label,'enabled':'true','clickable':clickable,'bounds':f'[20,{y}][100,{y+40}]'}
+        for more,settings in [('אפשרויות','הגדרות ג׳יני'),('More options','Settings')]:
+            inbox=[row(more,40)]
+            moving=inbox+[row(settings,180)]
+            menu=inbox+[row(settings,360)]
+            hub=[row('Settings',40,'false'),row('Genie Assistant',240)]
+            details=[row('Magic line',200),row('Quick actions',400)]
+            # A stale tree, then a settled menu. The first navigation tap is
+            # swallowed and the same menu remains visible on two more reads.
+            with patch('linkcheck.tap') as tap,patch('linkcheck.time.sleep'),\
+                    patch('linkcheck.view',side_effect=[moving,menu,menu,menu,menu,hub,details]):
+                self.assertEqual(assistant_page(inbox),details)
+                self.assertEqual([c.args for c in tap.call_args_list],
+                                 [(60,60),(60,380),(60,380),(60,260)])
+
+    def test_stuck_settings_menu_is_still_a_failed_proof(self):
+        menu=[{'text':label,'enabled':'true','clickable':'true','bounds':box}
+              for label,box in [('אפשרויות','[10,10][40,40]'),('הגדרות ג׳יני','[10,130][110,170]')]]
+        with patch('linkcheck.tap') as tap,patch('linkcheck.time.sleep'),patch('linkcheck.view',return_value=menu):
+            with self.assertRaisesRegex(RuntimeError,'Assistant controls missing'):
+                assistant_page(menu)
+            self.assertEqual([c.args for c in tap.call_args_list],[(60,150),(60,150)])
+
+    def test_chat_navigation_failure_is_not_diagnosed_as_audio_or_pairing(self):
+        note=' '.join(suggestions(dict(installed=True,unifiedLauncher=True,assistantSelected=True,
+            homePreserved=True,magicLineY=976,guestAudioLoop=True,assistActivated=True,duplexFrames=15,
+            activeLine=True,proofStage='chatSettings',proofError='RuntimeError')))
+        self.assertIn('inbox menu',note)
+        self.assertNotIn('PCM',note)
+        self.assertNotIn('Iroh',note)
+
     @patch.dict(os.environ,{'GENIE_GUEST_TEST':'1'})
     def test_guest_reads_live_app_then_android_picker(self):
         app=[{'text':'Settings','package':PACKAGE},{'text':'Genie Assistant','package':PACKAGE}]

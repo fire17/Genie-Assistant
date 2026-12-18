@@ -28,7 +28,7 @@ def choose(nodes,label):
         if match(node,label) and node.get('enabled')=='true':
             x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
             if x>=r or y>=b:continue
-            if label in ('Settings','Genie Assistant','Magic line','Set as assistant','Quick actions','Digital assistant','Explore demo'):
+            if label in ('Settings','הגדרות ג׳יני','אפשרויות','More options','Genie Assistant','Magic line','Set as assistant','Quick actions','Digital assistant','Explore demo'):
                 print('Tap',label,(x+r)//2,(y+b)//2,flush=True)
             tap((x+r)//2,(y+b)//2)
             return
@@ -38,20 +38,38 @@ def assistant_page(nodes):
     # already-open Settings screen. Do not open a second Android activity.
     targets=('Genie Assistant','הגדרות ג׳יני','Settings','אפשרויות','More options')
     landmarks=targets+('Magic line','Genie Link','Quick actions','Set as assistant','Digital assistant','Back','Continue with WhatsApp','Explore demo','Done')
-    last=None
-    for step in range(7):
+    last=menu_box=None
+    menu_taps=0
+    for _ in range(12):
         shown={k for k in landmarks if present(nodes,k)}
         print('Setup landmarks',len(nodes),sorted(shown),flush=True)
         if 'Magic line' in shown and shown.intersection(('Genie Link','Quick actions','Set as assistant','Digital assistant')):
             return nodes
         # Headings share accessible names with controls. Never tap the page title
         # on a partially populated accessibility tree while a navigation settles.
-        label=next((k for k in targets if k in shown and any(match(n,k) and n.get('clickable')!='false' for n in nodes)),None)
-        if label and label!=last:
+        controls={k:[n for n in nodes if match(n,k) and n.get('enabled')=='true' and n.get('clickable')!='false']
+                  for k in targets if k in shown}
+        label=next((k for k in targets if controls.get(k)),None)
+        # The first menu tree can still contain moving inbox controls. Wait
+        # for two matching samples. If one tap was lost, retry only this
+        # navigation row, never a toggle, heading or permission control.
+        more=('אפשרויות','More options')
+        settings=('הגדרות ג׳יני','Settings')
+        if label in more and (menu_taps or shown.intersection(settings)):
+            label=None
+        menu=label in settings and bool(shown.intersection(more))
+        box=(label,tuple(n.get('bounds') for n in controls[label])) if menu else None
+        if menu and menu_taps<2 and box==menu_box:
+            choose(nodes,label)
+            menu_taps+=1
+            last=label
+            box=None
+        elif not menu and label and label!=last:
             choose(nodes,label)
             last=label
         else:
-            time.sleep(.45)
+            time.sleep(.12 if menu else .45)
+        menu_box=box
         nodes=view()
     raise RuntimeError('Assistant controls missing from Chat settings')
 def back_to(label):

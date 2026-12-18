@@ -210,6 +210,7 @@ def press_home(sock,label,center,before):
 def tap(x,y):
     adb('input','tap',str(x),str(y))
 
+stage='guestAudio'
 try:
     with socket.create_connection(('127.0.0.1',37111),timeout=8) as s:
         send(s,b'L')
@@ -226,6 +227,7 @@ try:
         report['nativeRender']=native.get('render') is True
         report['nativeDuplex']=native.get('type')=='native_audio' and all(
             native.get(key) for key in ('capture','playback','cut'))
+        stage='launcher'
         # Invoke from the ordinary launcher, with the Genie activity in the background.
         adb('input','keyevent','KEYCODE_HOME')
         time.sleep(2)
@@ -245,6 +247,7 @@ try:
         s.settimeout(15)
         wait_for(s,b'B')
         report['assistActivated']=True
+        stage='duplex'
         send(s,b'J{"type":"ready"}')
         for _ in range(15):
             send(s,b'M'+pcm)
@@ -264,6 +267,7 @@ try:
         report['assistantFrame']=frame('Genie assistant voice')
         report['assistantNavDelta']=navigation_delta(before,listening)
         report['assistantOverlay']='Genie assistant voice' in adb('dumpsys','window','windows')
+        stage='timer'
         timer_requested=time.monotonic()
         send(s,b'J{"type":"phone_action","id":"fixture","args":{"kind":"timer","seconds":180,"text":"Start a three minute timer"}}')
         time.sleep(1.4)
@@ -294,6 +298,7 @@ try:
         deadline=time.monotonic()+5
         while viewport(s)['panels'].get('card') and time.monotonic()<deadline:
             time.sleep(.18)
+        stage='alarm'
         alarm_requested=time.monotonic()
         send(s,b'J{"type":"phone_action","id":"dial","args":{"kind":"alarm","time":"07:30","text":"Set an alarm for 7:30"}}')
         report['nativeWheel']=False
@@ -328,6 +333,7 @@ try:
         time.sleep(.7)
         # Synthetic account, before accepting a peer. Check the actual IME and
         # window frame separately from the CSS geometry inside the renderer.
+        stage='chatKeyboard'
         adb('settings','put','secure','show_ime_with_hard_keyboard','1')
         send(s,b'J{"type":"open_messages"}')
         time.sleep(1.2)
@@ -388,6 +394,7 @@ try:
         wait_for(s,b'E')
         report['assistantReturn']=check_return('assistant',center)
         # Choose the direct route through the same controls as the owner.
+        stage='directOverlay'
         from linkcheck import settings,choose,view,assistant_page,back_to
         choose(settings(),'Magic line')
         choose(view(),'Direct overlay')
@@ -429,6 +436,7 @@ try:
         time.sleep(.6)
         press_home(s,'homeVoice',center,before)
         send(s,b'D')
+        stage='chatLauncher'
         choose(settings(),'Magic line')
         choose(view(),'Android assistant')
         choose(view(),'Done')
@@ -460,13 +468,16 @@ try:
             return {block.split('Window{',1)[1].split()[0] for block in blocks
                     if 'Window{' in block.split('\n',1)[0] and pkg in block
                     and re.search(r'\bty=(?:APPLICATION_OVERLAY|2038)\b',block)}
+        stage='chatSettings'
         original_windows=tool_windows()
-        tap_box(chat,'menu')
-        time.sleep(.6)
         if unified:
+            # Use the same live menu selector as the two route changes above.
             choose(assistant_page(view()),'Quick actions')
         else:
+            tap_box(chat,'menu')
+            time.sleep(.6)
             choose(view(),'הגדרות ג׳יני')
+        stage='toolWindow'
         time.sleep(1.4)
         target=viewport(s)
         attached=tool_windows()-original_windows
@@ -474,6 +485,7 @@ try:
         report['attachedToolCount']=len(attached)
         print('Chat tool in separate window',report['toolWindow'],flush=True)
         capture('chat-tool')
+        stage='chatReturn'
         def tasks():
             return {key:int(n) for key,n in re.findall(re.escape(pkg)+r'/\.(GenieChat|Genie) t(\d+)',adb('dumpsys','activity','activities'))}
         first=tasks()
@@ -496,9 +508,10 @@ try:
 except Exception as err:
     import traceback
     traceback.print_exc()
-    report['audioError']=type(err).__name__
+    report['proofStage']=stage
+    report['proofError']=type(err).__name__
 print(json.dumps(report,indent=2))
 Path('proof/checks.json').write_text(json.dumps(report,indent=2))
 launcher_checks=('chatFirst','chatLauncher','unifiedTask','noDuplicateShortcut','noWhiteBand') if unified else ('separateTasks','chatShortcut')
-assert all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
+assert 'proofError' not in report and all(report.get(k) for k in ('installed','assistantSelected','homePreserved','magicLineY','idle','guestAudioLoop','assistActivated','duplexFrames','activeLine','launcherLineY','launcherVisible','widgetOverHome','directOverHome','directClosed','gestureInDirectMode','bottomStable','assistantOverlay','sameViewport','edgeToEdge','imeShown','stableControls','restored','chatPainted','typingPainted',
     *launcher_checks,'toolWindow','chatOnly','independentLine','homeVoice','homeChat','homeWidget','homeFromKeyboard','homeFromExpanded','visualParity','nativeWheel','nativeDrag','nativePanels','nativeRender','nativeDuplex','steadyAnchor','mountedDuringCall','assistantReturn','directReturn')), 'Genie guest proof failed'
