@@ -34,7 +34,12 @@ if unified:
     nodes=visible()
     if not all(present(nodes,label) for label in ('Continue with WhatsApp','Explore demo','Settings')):
         raise RuntimeError('Cold start did not open Chat onboarding')
-    panel=assistant_page(nodes)
+    try:
+        panel=assistant_page(nodes)
+    except RuntimeError:
+        # This fixture is still on first launch and has no accounts or phone invite.
+        capture('assistant-settings')
+        raise
     capture('assistant-settings')
     tap_label(panel,'Set as assistant' if present(panel,'Set as assistant') else 'Digital assistant')
 else:

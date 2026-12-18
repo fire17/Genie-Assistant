@@ -18,7 +18,8 @@ def labels(node):
             for key in ('text','content-desc')]
 def match(node,label):
     cards=('Genie Link','Magic line','Genie Assistant','Quick actions','Set as assistant','Digital assistant')
-    return any(v==label or (label in cards and v.startswith(label+' ')) for v in labels(node))
+    # Some WebView builds concatenate the title and detail with no whitespace.
+    return any(v==label or (label in cards and v.startswith(label)) for v in labels(node))
 def present(nodes,label):
     return any(match(n,label) and n.get('enabled')=='true' for n in nodes)
 def choose(nodes,label):
@@ -27,21 +28,30 @@ def choose(nodes,label):
         if match(node,label) and node.get('enabled')=='true':
             x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
             if x>=r or y>=b:continue
+            if label in ('Settings','Genie Assistant','Magic line','Set as assistant','Quick actions','Digital assistant','Explore demo'):
+                print('Tap',label,(x+r)//2,(y+b)//2,flush=True)
             tap((x+r)//2,(y+b)//2)
             return
     raise RuntimeError('Button unavailable: '+label+' in '+nodes[0].get('package','unknown'))
 def assistant_page(nodes):
     # Reach the very same page via onboarding, the inbox menu, or an
     # already-open Settings screen. Do not open a second Android activity.
-    for _ in range(4):
-        if present(nodes,'Magic line') and present(nodes,'Genie Link'):
+    targets=('Genie Assistant','הגדרות ג׳יני','Settings','אפשרויות','More options')
+    landmarks=targets+('Magic line','Genie Link','Quick actions','Set as assistant','Digital assistant','Back','Continue with WhatsApp','Explore demo','Done')
+    last=None
+    for step in range(7):
+        shown={k for k in landmarks if present(nodes,k)}
+        print('Setup landmarks',len(nodes),sorted(shown),flush=True)
+        if 'Magic line' in shown and shown.intersection(('Genie Link','Quick actions','Set as assistant','Digital assistant')):
             return nodes
-        for label in ('Genie Assistant','הגדרות ג׳יני','Settings','אפשרויות','More options'):
-            if present(nodes,label):
-                choose(nodes,label)
-                break
+        # Headings share accessible names with controls. Never tap the page title
+        # on a partially populated accessibility tree while a navigation settles.
+        label=next((k for k in targets if k in shown and any(match(n,k) and n.get('clickable')!='false' for n in nodes)),None)
+        if label and label!=last:
+            choose(nodes,label)
+            last=label
         else:
-            raise RuntimeError('No route from Genie Chat to assistant settings')
+            time.sleep(.45)
         nodes=view()
     raise RuntimeError('Assistant controls missing from Chat settings')
 def back_to(label):
