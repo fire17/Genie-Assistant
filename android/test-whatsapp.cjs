@@ -354,7 +354,9 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await text('Group').click();await text('Diagnostic message').waitFor();
  assert(await p.locator('#waDial').isHidden());await p.locator('#leaveRoom').click();
  await p.locator('[data-dock="calls"]').click();await text('שיחות אחרונות דרך ג׳יני').waitFor();
- assert.equal(await p.locator('#dockPage .callRow').count(),2);
+ // One recent call, one contact and both eligible groups.
+ assert.deepEqual(await p.locator('#dockPage .callRow .callToChat').evaluateAll(keys=>keys.map(k=>k.getAttribute('aria-label'))),
+  ['WhatsApp · Fixture <b>Test</b>','WhatsApp · Fixture <b>Test</b>','WhatsApp · Group','WhatsApp · 🧑‍🚀 Space']);
  await shot('recents');await p.locator('[data-dock="chat"]').click();
  await p.locator('#inboxMore').click();await text('ניתוק WhatsApp').click();
  await text('Continue with WhatsApp').waitFor();assert.equal(await p.locator('#chatRows').getByText('Fixture <b>Test</b>').count(),0);

@@ -696,10 +696,10 @@
             {
               "id": "R216",
               "request": "Send images, video and documents with preview, progress, recovery and duplicate protection.",
-              "progress": 83,
+              "progress": 93,
               "quality": "test",
               "priority": 1,
-              "note": "Linked send includes a camera or file picker, staged uploads up to 8 MiB, recipient confirmation, cancellation and explicit retry. Unknown send results do not trigger retries. Verify actual recipients on device."
+              "note": "Staged file uploads now use a private spool without an app byte cap. Tests cover large files, cancellation, recipient checks and uncertain sends. Photo normalization and provider constraints still apply. Verify on device."
             },
             {
               "id": "R217",

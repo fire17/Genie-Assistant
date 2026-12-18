@@ -63,12 +63,14 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const doc=(await events('upload')).at(-1);
   assert.equal(doc.filename,'test.txt');assert.equal(doc.mime,'text/plain');
   const chunks=(await events('uploadPart')).filter(r=>r.transfer===doc.transfer);
-  assert.deepEqual(chunks.map(r=>r.offset),[0,61440,122880]);
+  assert.deepEqual(chunks.map(r=>r.cursor),[0,61440,122880]);
   assert(chunks.every(r=>JSON.stringify(r).length<100000));
-  await choose(path.join(root,'src/chat/media/opal.mp4'));
+  const film=fs.readFileSync(path.join(root,'src/chat/media/opal.mp4')),large=Buffer.alloc(9<<20);
+  large.writeUInt32BE(large.length);large.write('free',4);
+  await choose({name:'sample.mp4',mimeType:'video/mp4',buffer:Buffer.concat([film,large])});
   await send.click();await tray.waitFor({state:'hidden'});
   const video=(await events('upload')).at(-1);
-  assert.equal(video.mime,'video/mp4');assert.ok(video.thumbnail&&video.width&&video.height&&video.seconds);
+  assert(video.size>8*1024*1024);assert.equal(video.mime,'video/mp4');assert.ok(video.thumbnail&&video.width&&video.height&&video.seconds);
   await p.locator('#record').tap();await p.locator('#sendNote:enabled').waitFor();
   // Cross the old timer limit without waiting ten real minutes.
   await p.evaluate(()=>{

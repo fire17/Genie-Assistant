@@ -619,7 +619,7 @@ func (e *Engine) action(r request) (object, error) {
 	case "list":
 		return s.list(r)
 	case "uploadPart", "uploadCancel", "upload":
-		if r.Op == "upload" && (r.MIME == "audio/ogg" || r.MIME == "audio/webm") {
+		if r.Op == "upload" {
 			ctx = s.ctx
 		}
 		return s.uploadAction(ctx, r)

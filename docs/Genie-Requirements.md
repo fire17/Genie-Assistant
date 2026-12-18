@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/56 done · 81% complete · 6/53 good or verified
+Rank 1 · P0 · 6/56 done · 82% complete · 6/53 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -221,8 +221,8 @@ Rank 1 · P0 · 6/56 done · 81% complete · 6/53 good or verified
   - A horizontal swipe fills the quote preview. Vertical drags and long presses keep separate gestures. Confirm tactile behavior on a physical phone.
 - [ ] **R215 · P1 · #29 · 95% · Needs testing** — Check a chat or message on long press and immediately select more using a top action bar.
   - Immediate check and header controls in both lists, including Back. Tests cover selection during a reaction sync, ordered forwarding, Android native and touch holds. Pending physical interaction review.
-- [ ] **R216 · P1 · #30 · 83% · Needs testing** — Send images, video and documents with preview, progress, recovery and duplicate protection.
-  - Linked send includes a camera or file picker, staged uploads up to 8 MiB, recipient confirmation, cancellation and explicit retry. Unknown send results do not trigger retries. Verify actual recipients on device.
+- [ ] **R216 · P1 · #30 · 93% · Needs testing** — Send images, video and documents with preview, progress, recovery and duplicate protection.
+  - Staged file uploads now use a private spool without an app byte cap. Tests cover large files, cancellation, recipient checks and uncertain sends. Photo normalization and provider constraints still apply. Verify on device.
 - [ ] **R217 · P1 · #31 · 93% · Needs testing** — Send and play voice notes of any size or duration, without app-imposed limits.
   - Recording, staged send and incoming audio have no Genie size or duration cap. Synthetic tests include a 2,500-second WebM over 10 MB, UI timing beyond one hour, and playback and seeking on a 9 MiB recording. Incoming files are verified before playback and require free local storage. Pending live device validation.
 - [ ] **R218 · P1 · #32 · 92% · Needs testing** — Show delivery, reading and playback receipts with times.

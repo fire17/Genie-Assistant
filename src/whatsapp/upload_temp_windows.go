@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-func newVoiceFile(dir string) (*os.File, error) {
+func newUploadFile(dir string) (*os.File, error) {
 	if dir == "" {
 		return nil, invalid
 	}
@@ -16,7 +16,7 @@ func newVoiceFile(dir string) (*os.File, error) {
 	if _, err := rand.Read(token); err != nil {
 		return nil, err
 	}
-	name := filepath.Join(dir, "genie-note-"+hex.EncodeToString(token))
+	name := filepath.Join(dir, "genie-upload-"+hex.EncodeToString(token))
 	path, err := windows.UTF16PtrFromString(name)
 	if err != nil {
 		return nil, err

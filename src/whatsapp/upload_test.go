@@ -115,9 +115,9 @@ func TestAbortAndTransferErrors(t *testing.T) {
 	}
 	r.Op = "uploadPart"
 	r.Offset = 0
-	r.Size = fullMediaLimit + 1
+	r.Size = -1
 	if _, err := s.uploadWith(s.ctx, r, f); err == nil {
-		t.Fatal("oversized transfer")
+		t.Fatal("invalid transfer size")
 	}
 	for _, issue := range []string{"format", "transfer", "uncertain"} {
 		f = &fakeUpload{uploadError: issue == "transfer", sendError: issue == "uncertain"}
@@ -148,7 +148,11 @@ func TestPhotoVideoUpload(t *testing.T) {
 		if photo {
 			data = small.Bytes()
 		}
-		r := stageTestFile(t, s, f, data)
+		mime := "video/mp4"
+		if photo {
+			mime = "image/jpeg"
+		}
+		r := stageTestFile(t, s, f, data, mime)
 		r.Thumbnail = small.Bytes()
 		r.Width, r.Height = 5, 4
 		r.Filename, r.MIME = "video.mp4", "video/mp4"
@@ -203,10 +207,10 @@ func TestLongVoiceUpload(t *testing.T) {
 	}
 	f := &fakeUpload{}
 	r := stageTestFile(t, s, f, data, "audio/webm")
-	if s.uploads.active.voice == nil || len(s.uploads.active.data) != 0 {
+	if s.uploads.active.spool == nil {
 		t.Fatal("whole note buffered")
 	}
-	spool := s.uploads.active.voice
+	spool := s.uploads.active.spool
 	r.Filename, r.Seconds = "voice-note.ogg", 2500
 	res, err := s.uploadWith(s.ctx, r, f)
 	if err != nil || res["cached"] != true || f.kind != wa.MediaAudio || len(f.data) <= fullMediaLimit || f.message.GetAudioMessage().GetSeconds() != 2500 {
@@ -214,5 +218,68 @@ func TestLongVoiceUpload(t *testing.T) {
 	}
 	if _, err = spool.Stat(); err == nil {
 		t.Fatal("voice spool still open")
+	}
+}
+
+func TestLargeFileUpload(t *testing.T) {
+	for _, mime := range []string{"video/mp4", "image/jpeg", "text/plain", "application/pdf"} {
+		t.Run(mime, func(t *testing.T) {
+			_, s := local(t)
+			data := bytes.Repeat([]byte("A"), (9<<20)+3)
+			name := "example.txt"
+			switch mime {
+			case "video/mp4":
+				name = "movie.mp4"
+				copy(data, []byte("\x00\x00\x00\x18ftypmp42fixture"))
+			case "image/jpeg":
+				name = "photo.jpg"
+				var raw bytes.Buffer
+				if err := jpeg.Encode(&raw, image.NewRGBA(image.Rect(0, 0, 3, 2)), nil); err != nil {
+					t.Fatal(err)
+				}
+				copy(data, raw.Bytes())
+			case "application/pdf":
+				name = "sample.pdf"
+				copy(data, []byte("%PDF-"))
+			case "text/plain":
+				copy(data[65535:], []byte("א😀ב"))
+			}
+			sender := &fakeUpload{}
+			r := stageTestFile(t, s, sender, data, mime)
+			r.Filename = name
+			r.Seconds = 100000
+			r.Width = 3
+			r.Height = 2
+			spool := s.uploads.active.spool
+			if info, err := spool.Stat(); err != nil || info.Size() != int64(len(data)) {
+				t.Fatal("wrong staged size")
+			}
+			invalidMIME := r
+			invalidMIME.MIME = "other"
+			if _, err := s.uploadWith(s.ctx, invalidMIME, sender); err == nil {
+				t.Fatal("MIME changed mid-transfer")
+			}
+			res, err := s.uploadWith(s.ctx, r, sender)
+			if err != nil || res["cached"] != true || !bytes.Equal(sender.data, data) {
+				t.Fatal("large upload failed", res, err)
+			}
+			if _, err = spool.Stat(); err == nil {
+				t.Fatal("file still open")
+			}
+		})
+	}
+}
+
+func TestTextWindow(t *testing.T) {
+	for _, n := range []int{65533, 65534, 65535, 65536, 65537} {
+		for _, v := range []struct {
+			s  string
+			ok bool
+		}{{"א😀ב", true}, {"\x00", false}, {"\xf0\x9f", false}, {"\xc0\x80", false}} {
+			data := append(bytes.Repeat([]byte("a"), n), v.s...)
+			if validText(context.Background(), bytes.NewReader(data)) != v.ok {
+				t.Fatal("text boundary", n)
+			}
+		}
 	}
 }

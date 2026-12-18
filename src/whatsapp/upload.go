@@ -42,16 +42,12 @@ type uploadBuffer struct {
 type pendingFile struct {
 	token, jid, mime string
 	size, written    int64
-	data             []byte
-	voice            *os.File
+	spool            *os.File
 	expiry           *time.Timer
 }
 
 func (f *pendingFile) close() {
-	clear(f.data)
-	if f.voice != nil {
-		f.voice.Close()
-	}
+	f.spool.Close()
 }
 
 func (u *uploadBuffer) discard() {
@@ -73,22 +69,16 @@ func (u *uploadBuffer) stage(r request) (*pendingFile, error) {
 	if r.Cursor != 0 {
 		offset = r.Cursor
 	}
-	voice := r.MIME == "audio/webm" || r.MIME == "audio/ogg"
 	if r.Op == "uploadPart" && offset == 0 {
-		if r.Size < 1 || (!voice && r.Size > fullMediaLimit) || f != nil && r.Transfer == f.token {
+		if r.Size < 1 || f != nil && r.Transfer == f.token {
 			return nil, invalid
 		}
 		u.discard()
-		f = &pendingFile{token: r.Transfer, jid: r.JID, mime: r.MIME, size: r.Size}
-		if voice {
-			file, err := newVoiceFile(u.dir)
-			if err != nil {
-				return nil, err
-			}
-			f.voice = file
-		} else {
-			f.data = make([]byte, 0, r.Size)
+		staged, err := newUploadFile(u.dir)
+		if err != nil {
+			return nil, err
 		}
+		f = &pendingFile{token: r.Transfer, jid: r.JID, mime: r.MIME, size: r.Size, spool: staged}
 		f.expiry = time.AfterFunc(3*time.Minute, func() {
 			u.mu.Lock()
 			defer u.mu.Unlock()
@@ -105,7 +95,7 @@ func (u *uploadBuffer) stage(r request) (*pendingFile, error) {
 		u.discard()
 		return nil, nil
 	}
-	if f.size != r.Size || (f.voice != nil) != voice || (voice && r.MIME != f.mime) {
+	if f.size != r.Size || r.MIME != f.mime {
 		return nil, invalid
 	}
 	if r.Op == "upload" {
@@ -123,13 +113,9 @@ func (u *uploadBuffer) stage(r request) (*pendingFile, error) {
 	if err != nil || len(data) == 0 || int64(len(data)) != min(uploadPartBytes, r.Size-offset) {
 		return nil, invalid
 	}
-	if f.voice != nil {
-		if _, err = f.voice.Write(data); err != nil {
-			u.discard()
-			return nil, err
-		}
-	} else {
-		f.data = append(f.data, data...)
+	if _, err = f.spool.Write(data); err != nil {
+		u.discard()
+		return nil, err
 	}
 	f.written += int64(len(data))
 	// Reap abandoned transfers only. A moving stream has no duration limit.
@@ -143,6 +129,12 @@ func validFilename(name string) bool {
 }
 
 func uploadKind(r request, data []byte) (wa.MediaType, error) {
+	return readerKind(context.Background(), r, bytes.NewReader(data))
+}
+
+// The untrusted size from the picker never becomes an allocation. Only a
+// small header or UTF-8 window is examined before the encrypted upload.
+func readerKind(ctx context.Context, r request, source io.Reader) (wa.MediaType, error) {
 	if !validFilename(r.Filename) || !utf8.ValidString(r.Text) || len(r.Text) > 8192 || utf8.RuneCountInString(r.Text) > 1024 {
 		return "", invalid
 	}
@@ -159,14 +151,21 @@ func uploadKind(r request, data []byte) (wa.MediaType, error) {
 		return "", invalid
 	}
 	ext := strings.ToLower(path.Ext(r.Filename))
+	var header [13]byte
+	if r.MIME == "video/mp4" || r.MIME == "application/pdf" || strings.HasPrefix(r.MIME, "application/vnd.openxmlformats-") {
+		n, _ := io.ReadFull(source, header[:])
+		if n < 4 {
+			return "", invalid
+		}
+	}
 	switch r.MIME {
 	case "image/jpeg":
-		cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
+		cfg, err := jpeg.DecodeConfig(source)
 		if err == nil && uint32(cfg.Width) == r.Width && uint32(cfg.Height) == r.Height && int64(cfg.Width)*int64(cfg.Height) <= 16000000 {
 			return wa.MediaImage, nil
 		}
 	case "video/mp4":
-		if len(data) > 12 && string(data[4:8]) == "ftyp" && r.Width > 0 && r.Height > 0 && r.Seconds > 0 && r.Seconds <= 86400 {
+		if string(header[4:8]) == "ftyp" && r.Width > 0 && r.Height > 0 && r.Seconds > 0 {
 			return wa.MediaVideo, nil
 		}
 	case "audio/webm", "audio/ogg":
@@ -174,11 +173,11 @@ func uploadKind(r request, data []byte) (wa.MediaType, error) {
 			return wa.MediaAudio, nil
 		}
 	case "application/pdf":
-		if ext == ".pdf" && bytes.HasPrefix(data, []byte("%PDF-")) {
+		if ext == ".pdf" && bytes.HasPrefix(header[:], []byte("%PDF-")) {
 			return wa.MediaDocument, nil
 		}
 	case "text/plain", "text/csv":
-		if ((r.MIME == "text/plain" && ext == ".txt") || (r.MIME == "text/csv" && ext == ".csv")) && utf8.Valid(data) && bytes.IndexByte(data, 0) < 0 {
+		if ((r.MIME == "text/plain" && ext == ".txt") || (r.MIME == "text/csv" && ext == ".csv")) && validText(ctx, source) {
 			return wa.MediaDocument, nil
 		}
 	case "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -186,16 +185,46 @@ func uploadKind(r request, data []byte) (wa.MediaType, error) {
 		"application/vnd.openxmlformats-officedocument.presentationml.presentation":
 		suffix := map[string]string{".docx": "wordprocessingml.document", ".xlsx": "spreadsheetml.sheet", ".pptx": "presentationml.presentation"}[ext]
 		if suffix != "" &&
-			strings.HasSuffix(r.MIME, suffix) && bytes.HasPrefix(data, []byte("PK\x03\x04")) {
+			strings.HasSuffix(r.MIME, suffix) && bytes.HasPrefix(header[:], []byte("PK\x03\x04")) {
 			return wa.MediaDocument, nil
 		}
 	}
 	return "", invalid
 }
 
+// Retain an incomplete code point at the boundary, not the whole document.
+func validText(ctx context.Context, src io.Reader) bool {
+	buf := make([]byte, 64<<10)
+	held := 0
+	for ctx.Err() == nil {
+		n, err := io.ReadFull(src, buf[held:])
+		end := held + n
+		if bytes.IndexByte(buf[:end], 0) >= 0 {
+			return false
+		}
+		if err == io.EOF || err == io.ErrUnexpectedEOF {
+			return utf8.Valid(buf[:end])
+		}
+		if err != nil {
+			return false
+		}
+		split := end - 1
+		for split > 0 && end-split < utf8.UTFMax && !utf8.RuneStart(buf[split]) {
+			split--
+		}
+		if utf8.FullRune(buf[split:end]) {
+			split = end
+		}
+		if !utf8.Valid(buf[:split]) {
+			return false
+		}
+		held = copy(buf, buf[split:end])
+	}
+	return false
+}
+
 type mediaSender interface {
 	IsLoggedIn() bool
-	Upload(context.Context, []byte, wa.MediaType) (wa.UploadResponse, error)
 	UploadReader(context.Context, io.Reader, io.ReadWriteSeeker, wa.MediaType) (wa.UploadResponse, error)
 	SendMessage(context.Context, types.JID, *e2e.Message, ...wa.SendRequestExtra) (wa.SendResponse, error)
 }
@@ -256,7 +285,7 @@ func (s *session) uploadWith(ctx context.Context, r request, c mediaSender) (obj
 	if s.db.QueryRowContext(ctx, "SELECT 1 FROM conversations WHERE jid=?", r.JID).Scan(&exists) != nil {
 		return nil, invalid
 	}
-	kind, err := uploadKind(r, file.data)
+	kind, err := readerKind(ctx, r, io.NewSectionReader(file.spool, 0, file.written))
 	if err != nil {
 		return object{"error": "format"}, nil
 	}
@@ -272,12 +301,17 @@ func (s *session) uploadWith(ctx context.Context, r request, c mediaSender) (obj
 	}
 	var u wa.UploadResponse
 	if kind == wa.MediaAudio {
-		u, err = uploadVoice(ctx, c, file.voice, s.uploads.dir, r.MIME)
+		u, err = uploadVoice(ctx, c, file.spool, s.uploads.dir, r.MIME)
 		if errors.Is(err, invalid) {
 			return object{"error": "format"}, nil
 		}
 	} else {
-		u, err = c.Upload(ctx, file.data, kind)
+		encrypted, e := newUploadFile(s.uploads.dir)
+		if e != nil {
+			return object{"error": "transfer"}, nil
+		}
+		defer encrypted.Close()
+		u, err = c.UploadReader(ctx, io.NewSectionReader(file.spool, 0, file.written), encrypted, kind)
 	}
 	if err != nil {
 		return object{"error": "transfer"}, nil

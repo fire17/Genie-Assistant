@@ -18,7 +18,7 @@ func uploadVoice(ctx context.Context, c mediaSender, file *os.File, dir, mime st
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return wa.UploadResponse{}, err
 	}
-	encrypted, err := newVoiceFile(dir)
+	encrypted, err := newUploadFile(dir)
 	if err != nil {
 		return wa.UploadResponse{}, err
 	}
