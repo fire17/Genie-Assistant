@@ -247,6 +247,7 @@ final class NativePanels extends FrameLayout {
                         JSONObject moved=new JSONObject();
                         for(String name:new String[]{"id","kind","content","paint","taps","edit","dials"})
                             moved.put(name,src.get(name));
+                        moved.put("natural",src.opt("natural"));
                         moved.put("b",box).put("top",spec.getDouble("top"));
                         spec=moved;layers.put(i,spec);
                     }
@@ -329,7 +330,8 @@ final class NativePanels extends FrameLayout {
     // of moving surfaces, never individual messages or a bitmap of the screen.
     private final ArrayList<Layer> movingFields=new ArrayList<>(4);
     private Layer movingHistory;
-    private int imeStart,imeOffset,startHeight,startScroll;
+    private int imeStart,imeOffset,startHeight,startScroll,naturalHeight;
+    private float imeScale;
     // Aggregate counters for the isolated Android lab. No input or chat data.
     private volatile int imeMoves,imePeakUs;
     private float chatLine=-1,startLine=-1;
@@ -341,9 +343,9 @@ final class NativePanels extends FrameLayout {
     }
     private int imeEdge(int keyboard,int bar){
         // Same bottom clearance as syncThread in the shared 390-unit layout.
-        return keyboard>bar?keyboard+Math.round(7*scale):Math.max(Math.round(31*scale),bar+Math.round(7*scale));
+        return Math.max(Math.round(31*imeScale),Math.max(keyboard,bar)+Math.round(7*imeScale));
     }
-    void beginIme(int keyboard,int bar){
+    void beginIme(int keyboard,int bar,int sides){
         finishIme();
         if(destroyed||scale<=0||getHeight()<=0||reference)return;
         boolean draft=false;
@@ -356,13 +358,16 @@ final class NativePanels extends FrameLayout {
                 movingFields.add(layer);
         }
         if(!draft){finishIme();return;}
+        imeScale=(getWidth()-sides)/390f;
         imeStart=imeEdge(keyboard,bar);
         startLine=chatLine;
         if(movingHistory!=null){
             ScrollView list=movingHistory.scroll;
             startHeight=list.getHeight();
             startScroll=list.getScrollY();
-            pinned=movingHistory.content.getHeight()-startHeight-startScroll<=4*scale;
+            naturalHeight=Math.round((float)movingHistory.bound.optDouble("natural",
+                movingHistory.bound.optDouble("content"))*scale);
+            pinned=naturalHeight-startHeight-startScroll<=4*scale;
         }
     }
     boolean moveIme(int keyboard,int bar){
@@ -380,7 +385,7 @@ final class NativePanels extends FrameLayout {
         if(movingHistory!=null){
             ScrollView v=movingHistory.scroll;
             int h=Math.max(1,startHeight-next);
-            int end=Math.max(0,movingHistory.content.getHeight()-h);
+            int end=Math.max(0,naturalHeight-h);
             int y=pinned?end:Math.min(end,startScroll);
             ((LayoutParams)v.getLayoutParams()).height=h;
             // Reuse the measured content and all child controls. No parent
@@ -451,9 +456,7 @@ final class NativePanels extends FrameLayout {
     private void apply(JSONObject scene)throws JSONException{
         if(scene.getInt("rev")<=revision)return;
         revision=scene.getInt("rev");
-        // A data/navigation change may have been queued before onPrepare.
-        // Rebase on the shared geometry instead of animating stale views.
-        if(!movingFields.isEmpty())finishIme();
+
         if(getWidth()<1){web.evaluateJavascript("window.panelClient?.refresh()",null);return;}
         float ratio=getWidth()/390f;
         if(ratio!=scale){clear();scale=ratio;}
@@ -488,7 +491,11 @@ final class NativePanels extends FrameLayout {
             editCount+=l.fields.size();wheelCount+=l.wheels.size();
             tapCount+=spec.getJSONArray("taps").length();
         }
-        for(int id:obsolete)removeView(active.remove(id).outer);
+        for(int id:obsolete){
+            Layer gone=active.remove(id);
+            if(gone==movingHistory||movingFields.contains(gone))finishIme();
+            removeView(gone.outer);
+        }
         // Layers may become available after an SVG finishes decoding.
         // Once a layer is out of order, move its entire suffix. Moving
         // just a mismatched view can strand Compose underneath the inbox.
@@ -533,6 +540,10 @@ final class NativePanels extends FrameLayout {
         void bind(JSONObject spec)throws JSONException{
             LayoutParams p=place(PanelInk.rect(spec.getJSONArray("b")));
             LayoutParams old=(LayoutParams)outer.getLayoutParams();
+            // A delayed focus echo must not reset the current IME position.
+            // Reconcile bounds on the final inset, keeping live edits below.
+            boolean tracked=movingHistory==this||movingFields.contains(this);
+            if(tracked){p.topMargin=old.topMargin;p.height=old.height;}
             if(old.width!=p.width||old.height!=p.height)outer.setLayoutParams(p);
             else if(old.topMargin!=p.topMargin||old.leftMargin!=p.leftMargin){
                 // Keep the editor and buttons out of the measure path for
@@ -546,7 +557,7 @@ final class NativePanels extends FrameLayout {
                 if(content.getMinimumHeight()!=height){
                     content.setMinimumHeight(height);content.setLayoutParams(new LayoutParams(-1,height));
                 }
-                int y=Math.round(scale*(float)spec.getDouble("top"));
+                int y=tracked?top:Math.round(scale*(float)spec.getDouble("top"));
                 if(top<0||Math.abs(top-y)>Math.ceil(scale*1.5)){
                     top=y;
                     final ViewTreeObserver tree=scroll.getViewTreeObserver();

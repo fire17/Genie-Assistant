@@ -106,10 +106,10 @@ Rank 5 · P2 · 6/6 done · 100% complete · 6/6 good or verified
 
 ### Inside a conversation
 
-Rank 1 · P0 · 1/5 done · 82% complete · 0/5 good or verified
+Rank 1 · P0 · 1/5 done · 83% complete · 0/5 good or verified
 
-- [ ] **R028 · P0 · #1 · 88% · Needs testing** — Hide the dock. Position the line just above the message composer. Lift both with the real mobile keyboard.
-  - Native Android scroll and editor surfaces now follow IME progress directly. Only the newest pending shared tray frame survives, with full layout on settlement. The packaged bridge test verifies no intermediate scene submissions and bottom anchoring at three sizes. Check real phone pacing with media and long conversations.
+- [ ] **R028 · P0 · #1 · 90% · Needs testing** — Hide the dock. Position the line just above the message composer. Lift both with the real mobile keyboard.
+  - The first and last gesture inset previously let the tray move the wrong way by up to 23 logical pixels. Twelve combinations of phone widths and bottom insets now have zero measured reversal. Check focus and fast direction changes on hardware.
 - [ ] **R029 · P1 · #2 · 89% · Needs testing** — Open call details from a call event. Open the contact page from the name, and preview a photo from the avatar.
   - Name opens details. The later photo request supersedes the earlier header avatar behavior. Preserves call detail navigation. Test the physical tap targets.
 - [ ] **R030 · P2 · #5 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
@@ -317,8 +317,8 @@ Rank 2 · P0 · 6/93 done · 86% complete · 6/92 good or verified
   - Build 93 could obscure Earlier messages. The date now yields while the loader is visible. Local checks passed for tapping the loader, returning to history, protected content, drafts and RTL and LTR date jumps. Device scrolling still needs verification.
 - [ ] **R264 · P1 · #77 · 84% · Needs testing** — Show sender-provided link previews alongside the original chat link.
   - Only matching visible HTTP or HTTPS links can open after a tap. Use embedded metadata without fetching remote resources. Older messages may lack metadata until synced again.
-- [ ] **R265 · P0 · #14 · 87% · Needs testing** — Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.
-  - A 12,400-message fixture now opens 24 posts instead of 80. Earlier local history pages arrive by upward scroll. Native IME updates bypass ordinary scene submission. Confirm perceived latency on a physical phone.
+- [ ] **R265 · P0 · #14 · 88% · Needs testing** — Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.
+  - The 12,400-message fixture covers on-demand paging and keyboard transitions. Normal single-line input requires no height writes. Verify end-to-end responsiveness on the device.
 - [ ] **R266 · P0 · #15 · 81% · Needs testing** — Bound app memory, storage and background work while keeping useful data ready.
   - The mock client stayed at 4,746 DOM nodes and 556 listeners after 10, 40, 80 and 120 chat visits. No closed thread retained full posts. Queued images withdraw after scrolling, background loading pauses, and thumbnails recover after pressure. Tests cover linked draft writes and 128 recent voice offsets without limiting audio. Check long device sessions and disk usage.
 - [ ] **R267 · P1 · #78 · 73% · Needs testing** — Preload frequently used native elements and avoid flicker, stalls and waste during transitions.
@@ -333,8 +333,8 @@ Rank 2 · P0 · 6/93 done · 86% complete · 6/92 good or verified
   - Verified loaded photos, initials, Back, no read on preview, draft preservation and profile actions. The shared view uses the authorized preview resolution. Check the physical native targets.
 - [ ] **R272 · P0 · #18 · 88% · Needs testing** — Open long chats instantly, load only needed local history, and reveal older messages seamlessly on upward scroll.
   - 24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action.
-- [ ] **R273 · P0 · #19 · 86% · Needs testing** — Keep the entire thread moving smoothly with the keyboard, even with long message histories and fallback rendering.
-  - The native window adjusts the existing list and composer with Android keyboard progress. The shared tray moves separately, and rich threads use a local resize. The test uses 11 moving frames per size and an oversized history. Confirm on device.
+- [ ] **R273 · P0 · #19 · 90% · Needs testing** — Keep the entire thread moving smoothly with the keyboard, even with long message histories and fallback rendering.
+  - Short threads use their actual content edge. Delayed focus no longer stops the animation. IME movement pauses thumbnail work and older-page reads, with privacy changes still immediate. Draft wrap, editing, undo and reading position tested. Check frame pacing on a phone.
 
 ## Floating actions and phone utilities
 

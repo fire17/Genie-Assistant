@@ -84,7 +84,7 @@ final class DeviceViewport {
             Animation(){super(DISPATCH_MODE_STOP);}
             @Override public void onPrepare(WindowInsetsAnimation a){
                 if((a.getTypeMask()&WindowInsets.Type.ime())!=0&&moving++==0&&ready&&!cropped)
-                    panels.beginIme(keyboard,safe.bottom);
+                    panels.beginIme(keyboard,safe.bottom,safe.left+safe.right);
             }
             @Override public WindowInsets onProgress(WindowInsets in,List<WindowInsetsAnimation> running){
                 apply(in,moving>0);
@@ -113,7 +113,7 @@ final class DeviceViewport {
         if(cropped)return;
         safe=in.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
         keyboard=in.getInsets(WindowInsets.Type.ime()).bottom;
-        publish(moving&&ready&&panels.moveIme(keyboard,safe.bottom));
+        publish(moving&&ready&&panels.moveIme(keyboard,safe.bottom),moving);
     }
     void display(DisplayFrame frame,int anchor,boolean cropped){
         displayWidth=frame.width;displayHeight=frame.height;this.anchor=anchor;
@@ -124,15 +124,15 @@ final class DeviceViewport {
     }
     void ready(){ready=true;last="";publish();web.requestApplyInsets();}
     void stop(){ready=false;pending=null;panels.finishIme();}
-    private void publish(){publish(false);}
-    private void publish(boolean tracking){
+    private void publish(){publish(false,false);}
+    private void publish(boolean tracking,boolean moving){
         if(!ready)return;
         int width=displayWidth>0?displayWidth:web.getWidth(),height=displayHeight>0?displayHeight:web.getHeight();
         if(width<=0||height<=0)return;
         String data=width+","+height+","+safe.top+","+safe.bottom+","+keyboard+","+safe.left+","+safe.right+","+anchor+","+tracking;
         if(data.equals(last))return;
         last=data;
-        if(!tracking){
+        if(!moving){
             pending=null;
             web.evaluateJavascript("window.deviceInsets("+data+")",null);
         }else if(inFlight)pending=data;

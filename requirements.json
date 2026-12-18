@@ -285,10 +285,10 @@
             {
               "id": "R028",
               "request": "Hide the dock. Position the line just above the message composer. Lift both with the real mobile keyboard.",
-              "progress": 88,
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Native Android scroll and editor surfaces now follow IME progress directly. Only the newest pending shared tray frame survives, with full layout on settlement. The packaged bridge test verifies no intermediate scene submissions and bottom anchoring at three sizes. Check real phone pacing with media and long conversations."
+              "note": "The first and last gesture inset previously let the tray move the wrong way by up to 23 logical pixels. Twelve combinations of phone widths and bottom insets now have zero measured reversal. Check focus and fast direction changes on hardware."
             },
             {
               "id": "R029",
@@ -1080,10 +1080,10 @@
             {
               "id": "R265",
               "request": "Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.",
-              "progress": 87,
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "A 12,400-message fixture now opens 24 posts instead of 80. Earlier local history pages arrive by upward scroll. Native IME updates bypass ordinary scene submission. Confirm perceived latency on a physical phone."
+              "note": "The 12,400-message fixture covers on-demand paging and keyboard transitions. Normal single-line input requires no height writes. Verify end-to-end responsiveness on the device."
             },
             {
               "id": "R266",
@@ -1144,10 +1144,10 @@
             {
               "id": "R273",
               "request": "Keep the entire thread moving smoothly with the keyboard, even with long message histories and fallback rendering.",
-              "progress": 86,
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "The native window adjusts the existing list and composer with Android keyboard progress. The shared tray moves separately, and rich threads use a local resize. The test uses 11 moving frames per size and an oversized history. Confirm on device."
+              "note": "Short threads use their actual content edge. Delayed focus no longer stops the animation. IME movement pauses thumbnail work and older-page reads, with privacy changes still immediate. Draft wrap, editing, undo and reading position tested. Check frame pacing on a phone."
             }
           ]
         }

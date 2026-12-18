@@ -76,6 +76,33 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await leave();await open('בן');assert.equal(await editor.inputValue(),'  other changes  ');
   const byChat=await p.evaluate(()=>requests.filter(r=>r.op==='saveDraft'&&r.jid==='111@s.whatsapp.net').map(r=>r.text));
   assert.deepEqual(byChat.slice(-2),[original,'']);
+  // Measure real wrapping and undo in the packaged textarea. No keypress
+  // should write its height or move the reader through an older conversation.
+  const sizing=await p.evaluate(async()=>{
+   const field=document.getElementById('draft'),log=document.getElementById('history');
+   const frame=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+   const pad=document.createElement('div');pad.style.height='2200px';log.append(pad);
+   log.scrollTop=log.scrollHeight;await frame();
+   const events=new MutationObserver(()=>{});events.observe(field,{attributes:true,attributeFilter:['style']});
+   function edit(text,type='insertText'){
+    field.value=text;field.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:type}))
+   }
+   for(const text of ['a','ab','abc','abc ד'])edit(text);
+   const writes=events.takeRecords().length;events.disconnect();
+   await frame();const single=field.clientHeight;
+   edit('word '.repeat(90));await frame();
+   const max=field.clientHeight,gap=log.scrollHeight-log.scrollTop-log.clientHeight;
+   log.scrollTop=125;await frame();
+   edit('one\nשתיים','historyUndo');await frame();
+   const two=field.clientHeight;
+   edit('x','deleteContentBackward');await frame();
+   const shrunk=field.clientHeight,reading=log.scrollTop;
+   deviceInsets(390,900,32,24,95,0,0,-1,true);
+   edit('a\nb\nc');await frame();const held=field.clientHeight;
+   deviceInsets(390,900,32,24,305);await frame();
+   return {writes,single,max,two,shrunk,gap,reading,held,settled:field.clientHeight}
+  });
+  assert.deepEqual(sizing,{writes:0,single:23,max:115,two:46,shrunk:23,gap:0,reading:125,held:23,settled:69});
   assert.deepEqual(errors,[]);
   console.log('Draft recovery, ordered persistence, cancellation, edits and delayed confirmation across chats passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

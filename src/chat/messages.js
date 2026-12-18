@@ -477,8 +477,36 @@ function leaveRoom(){
  const y=box.scrollTop;makeList();box.scrollTop=y;if(!linkedRoom)saveChat();
  if(!glass.inert)by('exitChat').focus({preventScroll:true})
 }
+// The textarea owns wrapping. The thread's ResizeObserver already preserves
+// a pinned bottom edge when the composer changes height.
+const autoDraft=CSS.supports('field-sizing','content');
+let draftHeight=23,draftHeld=false;
+if(autoDraft){
+ draft.style.setProperty('field-sizing','content');
+ new ResizeObserver(([entry])=>{
+  if(!stage.imeSliding&&entry.contentRect.height)draftHeight=entry.contentRect.height
+ }).observe(draft)
+}
+function sizeMessageDraft(){
+ if(stage.imeSliding){
+  // Native controls are still moving at their original size. Keep the
+  // latest text, then apply any new line count at the settled viewport.
+  if(!draftHeld&&autoDraft)draft.style.height=draftHeight+'px';
+  draftHeld=true;return
+ }
+ if(autoDraft){
+  if(draftHeld)draft.style.removeProperty('height')
+ }else{
+  // Older WebViews need manual sizing. At one row, overflow is measurable
+  // directly. Only taller fields need resetting to measure shrinkage.
+  if(draftHeight>23)draft.style.height='auto';
+  draftHeight=Math.max(23,Math.min(115,draft.scrollHeight));
+  if(draftHeight>23)draft.style.height=draftHeight+'px'
+ }
+ draftHeld=false
+}
+stage.addEventListener('deviceviewport',()=>{if(draftHeld)sizeMessageDraft()},true);
 function updateDraft(){
- const pinned=active&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
  const empty=!draft.value.trim()&&!previewURL;
  const send=by('send'),record=by('record'),camera=by('camera'),listening=!!dictate?.on;
  if(send.hidden!==empty)send.hidden=empty;
@@ -486,8 +514,7 @@ function updateDraft(){
  if(camera.hidden===empty)camera.hidden=!empty;
  if(record.hidden===empty)record.hidden=!empty;
  if(record.disabled!==listening)record.disabled=listening;
- draft.style.height='auto';draft.style.height=Math.min(115,draft.scrollHeight)+'px';
- if(pinned)stream.scrollTop=stream.scrollHeight;
+ sizeMessageDraft();
  if(active){active.draft=draft.value;window.waChat?.rememberDraft(active)}
 }
 draft.oninput=updateDraft;

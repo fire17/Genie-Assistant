@@ -5328,8 +5328,36 @@ function leaveRoom(){
  const y=box.scrollTop;makeList();box.scrollTop=y;if(!linkedRoom)saveChat();
  if(!glass.inert)by('exitChat').focus({preventScroll:true})
 }
+// The textarea owns wrapping. The thread's ResizeObserver already preserves
+// a pinned bottom edge when the composer changes height.
+const autoDraft=CSS.supports('field-sizing','content');
+let draftHeight=23,draftHeld=false;
+if(autoDraft){
+ draft.style.setProperty('field-sizing','content');
+ new ResizeObserver(([entry])=>{
+  if(!stage.imeSliding&&entry.contentRect.height)draftHeight=entry.contentRect.height
+ }).observe(draft)
+}
+function sizeMessageDraft(){
+ if(stage.imeSliding){
+  // Native controls are still moving at their original size. Keep the
+  // latest text, then apply any new line count at the settled viewport.
+  if(!draftHeld&&autoDraft)draft.style.height=draftHeight+'px';
+  draftHeld=true;return
+ }
+ if(autoDraft){
+  if(draftHeld)draft.style.removeProperty('height')
+ }else{
+  // Older WebViews need manual sizing. At one row, overflow is measurable
+  // directly. Only taller fields need resetting to measure shrinkage.
+  if(draftHeight>23)draft.style.height='auto';
+  draftHeight=Math.max(23,Math.min(115,draft.scrollHeight));
+  if(draftHeight>23)draft.style.height=draftHeight+'px'
+ }
+ draftHeld=false
+}
+stage.addEventListener('deviceviewport',()=>{if(draftHeld)sizeMessageDraft()},true);
 function updateDraft(){
- const pinned=active&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
  const empty=!draft.value.trim()&&!previewURL;
  const send=by('send'),record=by('record'),camera=by('camera'),listening=!!dictate?.on;
  if(send.hidden!==empty)send.hidden=empty;
@@ -5337,8 +5365,7 @@ function updateDraft(){
  if(camera.hidden===empty)camera.hidden=!empty;
  if(record.hidden===empty)record.hidden=!empty;
  if(record.disabled!==listening)record.disabled=listening;
- draft.style.height='auto';draft.style.height=Math.min(115,draft.scrollHeight)+'px';
- if(pinned)stream.scrollTop=stream.scrollHeight;
+ sizeMessageDraft();
  if(active){active.draft=draft.value;window.waChat?.rememberDraft(active)}
 }
 draft.oninput=updateDraft;
@@ -9100,7 +9127,7 @@ function syncThread(){
  const bottom=v?v.offsetTop+v.height:innerHeight;
  const keyboard=innerWidth<=820&&v&&(draft===document.activeElement||by('emojiSearch')===document.activeElement||glass.classList.contains('typing'))&&rect.bottom-bottom>50;
  const inset=device?device.foot:keyboard?Math.min(H-285,Math.max(0,(rect.bottom-bottom)/scale)):0;
- const base=device?(device.typing?7:Math.max(7,31-device.foot)):inset?7:31;
+ const base=device?Math.max(7,31-device.foot):inset?7:31;
  const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
  glass.classList.toggle('typing',device?device.typing:!!inset);
  glass.style.setProperty('--keyboard',inset+'px');
@@ -15926,6 +15953,8 @@ async function selectGroupCall(t){
   finally{key.disabled=false;key.removeAttribute('aria-busy')}
  }
  stream.addEventListener('scroll',()=>{
+  // IME closing can clamp a pinned scroll offset near the top.
+  if(stage.imeSliding)return;
   const top=stream.scrollTop,up=top<historyTop;
   historyTop=top;
   if(!up||!active?.wa||!active.more||document.hidden||!chatInfo.hidden||glass.dataset.picking)return;
@@ -16032,6 +16061,9 @@ async function selectGroupCall(t){
    if(lane!==lanes[entry.op]||entry.revoked||!live)return;
    for(const el of entry.targets){
     if(!el.isConnected||jobs.get(el)!==entry)continue;
+    // The keyboard can start while the decoder is running. Return the
+    // target to visibility tracking, without retaining decoded bitmaps.
+    if(stage.imeSliding||document.hidden){visibleImages.observe(el);continue}
     const img=image.cloneNode();
     if(entry.op==='avatar')el.replaceChildren(img);
     else{el.querySelector('.waFallback')?.remove();el.querySelector('.waThumb')?.remove();el.prepend(img);el.classList.remove('waNoPreview');el.classList.add('waReady')}
@@ -16072,39 +16104,54 @@ async function selectGroupCall(t){
    })
   }finally{player.removeAttribute('src');player.load()}
  }
+ function previewFallback(entry,status){
+  for(const el of entry.targets){
+   if(!el.isConnected||jobs.get(el)!==entry||el.classList.contains('waReady'))continue;
+   if(status==='offline')el.dataset.waitOnline='';
+   if(status==='expired'&&el.parentElement&&!el.classList.contains('waTile'))offerRecovery(el.parentElement,entry.params);
+   el.classList.add('waNoPreview');
+   el.querySelector('.waFallback')?.remove();
+   el.append(node('span','waFallback',({offline:'ממתינים לחיבור',expired:'הקובץ פג',too_large:'קובץ גדול',missing:'אין תצוגה מקדימה'})[status]||'פתיחה'))
+  }
+ }
  function pump(op){
-  // A restored inbox is readable while connecting. A network portrait
-  // lookup at this point would cache a false miss for the visible rows.
-  if(document.hidden||op==='avatar'&&glass.dataset.wa!=='online')return;
+  // Hold both cached and fresh thumbnails during keyboard travel. Reuse
+  // the bounded cache and existing visibility queue, never a second copy.
+  if(document.hidden||stage.imeSliding)return;
   const lane=lanes[op];
   for(const [key,entry] of lane.queue){
-   if(lane.busy>=lane.limit)break;
    if(entry.busy)continue;
-   if(!live||![...entry.targets].some(el=>el.isConnected)){
+   if(!live||entry.revoked||![...entry.targets].some(el=>el.isConnected&&jobs.get(el)===entry)){
     lane.queue.delete(key);continue
    }
+   const cached=lane.cache.get(key);
+   if(cached?.expires>Date.now()||entry.failure){
+    lane.queue.delete(key);
+    for(const el of entry.targets)visibleImages.unobserve(el);
+    if(entry.failure)previewFallback(entry,entry.failure);
+    else{
+     lane.cache.delete(key);lane.cache.set(key,cached);
+     if(cached.src)fulfill(lane,key,entry,cached.src)
+    }
+    continue
+   }
+   if(cached)evict(lane,key);
+   // Never turn a reconnect into a negative portrait cache entry.
+   if(lane.busy>=lane.limit||op==='avatar'&&glass.dataset.wa!=='online')continue;
    for(const target of entry.targets)visibleImages.unobserve(target);
    entry.busy=true;lane.busy++;
    ask(op,entry.params).then(r=>op==='preview'&&r.canFrame&&!document.hidden&&entry.targets.size&&!entry.revoked&&lane===lanes[op]?framePreview(r,entry.params):r)
     .catch(()=>({error:'decode'})).then(r=>{
     if(lane!==lanes[op])return;
-    lane.busy--;lane.queue.delete(key);
-    if(entry.revoked){pump(op);return}
+    lane.busy--;entry.busy=false;
+    if(entry.revoked){lane.queue.delete(key);pump(op);return}
     const src=/^image\/(jpeg|png|webp)$/.test(r.mime)&&r.bytes?.length<(r.source==='sticker'?700000:400000)?'data:'+r.mime+';base64,'+r.bytes:'';
-    if(op==='preview'&&!src){
-     for(const el of entry.targets){
-      if(!el.isConnected||jobs.get(el)!==entry||el.classList.contains('waReady'))continue;
-      if(r.status==='offline')el.dataset.waitOnline='';
-      if(r.status==='expired'&&el.parentElement&&!el.classList.contains('waTile'))offerRecovery(el.parentElement,entry.params);
-      el.classList.add('waNoPreview');
-      el.querySelector('.waFallback')?.remove();
-      el.append(node('span','waFallback',({offline:'ממתינים לחיבור',expired:'הקובץ פג',too_large:'קובץ גדול',missing:'אין תצוגה מקדימה'})[r.status]||'פתיחה'))
-     }
+    if(!r.error&&(src||op==='avatar'))cacheImage(lane,key,src,r.ttl||(src?300:30));
+    else if(op==='preview')entry.failure=r.status||'unknown';
+    else lane.queue.delete(key);
+    if(stage.imeSliding||document.hidden){
+     for(const el of entry.targets)if(el.isConnected&&jobs.get(el)===entry)visibleImages.observe(el)
     }
-    if(!r.error&&(src||op==='avatar')){
-     cacheImage(lane,key,src,r.ttl||(src?300:30))
-    }
-    if(src&&entry.targets.size)fulfill(lane,key,entry,src);
     pump(op)
    })
   }
@@ -16123,16 +16170,6 @@ async function selectGroupCall(t){
    const job=jobs.get(el);if(!job)continue;
    const {op,key,params,version}=job,lane=lanes[op];
    if(!isIntersecting){if(!job.busy)withdraw(el);continue}
-   const cached=lane.cache.get(key);
-   if(cached?.expires>Date.now()){
-    visibleImages.unobserve(el);
-    lane.cache.delete(key);lane.cache.set(key,cached);
-    const entry={op,key,params,version,targets:new Set([el])};
-    jobs.set(el,entry);
-    if(cached.src)fulfill(lane,key,entry,cached.src);
-    continue
-   }
-   if(cached)evict(lane,key);
    const entry=lane.queue.get(key)||{op,key,params,version,targets:new Set()};
    entry.targets.add(el);jobs.set(el,entry);
    if(entry.busy)visibleImages.unobserve(el);
@@ -16149,7 +16186,7 @@ async function selectGroupCall(t){
   // The small private first-page batch can be mounted before first paint.
   // Every later lookup keeps the viewport-limited scheduler.
   const seed=op==='avatar'&&lanes.avatar.cache.get(key);
-  if(seed?.initial&&seed.expires>Date.now()){
+  if(!stage.imeSliding&&seed?.initial&&seed.expires>Date.now()){
    const img=new Image();img.alt='';img.className='waPortrait';
    img.onerror=()=>{
     if(img.parentElement!==el)return;
@@ -16160,9 +16197,15 @@ async function selectGroupCall(t){
   }
   visibleImages.observe(el)
  }
- document.addEventListener('visibilitychange',()=>{
+ function resumeImages(){
   if(!document.hidden&&live){pump('preview');pump('avatar')}
+ }
+ stage.addEventListener('imeend',()=>{
+  if(stage.imeSliding)return;
+  if(active?.wa)historyTop=stream.scrollTop;
+  resumeImages()
  });
+ document.addEventListener('visibilitychange',resumeImages);
  function trimImages(){
   for(const lane of Object.values(lanes)){lane.cache.clear();lane.size=0}
  }

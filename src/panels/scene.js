@@ -279,6 +279,16 @@ function geniePanels(host){
     return sharedList()
    }
    if(full&&scroll&&layer.paint.length===0)return;
+   // scrollHeight is padded to the viewport. Short threads must not
+   // scroll an empty area when the keyboard starts to cover the screen.
+   if(kind==='history'){
+    layer.natural=layer.content;
+    if(root.scrollHeight<=root.clientHeight){
+     let last=root.lastElementChild;
+     while(last&&(!last.getClientRects().length||style(last).position==='absolute'))last=last.previousElementSibling;
+     layer.natural=last?round((frame(last).bottom-r.top)*scale+s+px(style(last).marginBottom)+px(style(root).paddingBottom)):0
+    }
+   }
    if(key&&!layer.edit.length&&!layer.dials.length)measured={key,layer,targets:layer.taps.map(t=>[t.id,nodes.get(t.id)])};
    layers.push(layer);next.set(root,controls?'controls':full?'all':'ink');
   }

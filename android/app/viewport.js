@@ -15,14 +15,14 @@ function followKeyboard(f){
  if(!stage.imeSliding){
   const native=history.getAttribute('data-platform-paint')==='all';
   stage.imeSliding={native,pinned:history.scrollHeight-history.clientHeight-history.scrollTop<4,
-   initial:previous.foot+(previous.typing?7:Math.max(7,31-previous.foot)),
+   initial:Math.max(31,previous.foot+7),
    shift:parseFloat(stage.style.getPropertyValue('--threadShift'))||0,
    ratio:parseFloat(stage.style.getPropertyValue('--ratio'))||1};
   for(const el of [by('stripe'),by('voiceStrip')])el.style.transition='none'
  }
  const travel=stage.imeSliding;
  const unit=390/(f.width-f.left-f.right);
- const end=f.ime>f.bottom?f.ime*unit+7:Math.max(31,f.bottom*unit+7);
+ const end=Math.max(31,Math.max(f.ime,f.bottom)*unit+7);
  const delta=travel.initial-end;
  if(travel.native)tray.style.translate='0 '+delta+'px';
  else{
@@ -37,6 +37,8 @@ window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1,tracki
  const next={width,height,top,bottom,ime,left,right,anchor};
  if(tracking&&followKeyboard(next))return;
  const travel=stage.imeSliding;
+ const changing=!!travel||!!stage.deviceLayout?.typing!==(ime>bottom);
+ if(changing)for(const el of [by('stripe'),by('voiceStrip')])el.style.transition='none';
  if(travel){
   stage.imeSliding=null;lastDeviceLayout=null;
   by('composeArea').style.removeProperty('translate');
@@ -48,12 +50,16 @@ window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1,tracki
  if(travel){
   const history=by('history');
   if(travel.pinned)history.scrollTop=history.scrollHeight;
+  stage.dispatchEvent(new Event('imeend'))
+ }
+ if(changing){
   requestAnimationFrame(()=>{
    if(!stage.imeSliding)for(const el of [by('stripe'),by('voiceStrip')])el.style.removeProperty('transition')
   })
  }
 };
 function sizeDevice(){
+ if(stage.imeSliding)return;
  const f=deviceFrame,v=window.visualViewport;
  if(!innerWidth||!innerHeight)return;
  const unit=f?innerWidth/f.width:1;

@@ -207,6 +207,28 @@ async function check(browser,html,width,height,dir){
   await p.waitForTimeout(380);await match('history','#history');await match('draft','#draft');
   await p.evaluate(({width,height})=>deviceInsets(width,height,32,24,0,0,0,Math.round(height*.82)),{width,height});
   await p.waitForTimeout(380);await match('history','#history');await match('draft','#draft');
+  // The first gesture-bar inset may lie well below the usual composer
+  // padding. Its crest must never move down before going up (or vice versa).
+  const reversal=await p.evaluate(async({width,height})=>{
+   const top=()=>document.getElementById('draft').getBoundingClientRect().top;
+   let wrong=0;
+   for(const bottom of [0,8,16,24]){
+    const send=(ime,moving)=>deviceInsets(width,height,32,bottom,ime,0,0,-1,moving);
+    send(0,false);
+    const origin=top();let prev=origin;
+    for(const n of [1,2,4,8,12,18,24,92,196]){
+     send(bottom+n,true);
+     const y=top();wrong=Math.max(wrong,y-prev);prev=y
+    }
+    for(const n of [92,24,18,12,8,4,2,1,0]){
+     send(bottom+n,true);
+     const y=top();wrong=Math.max(wrong,prev-y);prev=y
+    }
+    send(0,false);wrong=Math.max(wrong,Math.abs(top()-origin))
+   }
+   return wrong
+  },{width,height});
+  console.log('IME wrong direction',width,reversal);assert(reversal<.2);
   const sample='ניפגש ב-7? Yes ☕';
   await p.evaluate(text=>{
    const key=ui('draft').edit[0].id;

@@ -36,17 +36,21 @@ async function run(){
    window.rev=1;window.tail=12400;window.localPages=[];
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);let v={};
-    if(r.op==='state'){measure.states++;v={phase:'online',linked:true,rev:window.rev,privacyRev:0,avatarRev:window.avatarRev}}
+    if(r.op==='state'){measure.states++;v={phase:'online',linked:true,rev:window.rev,privacyRev:window.revokedPhoto?1:0,avatarRev:window.avatarRev}}
     if(r.op==='list')v={chats};
     if(r.op==='avatar'&&window.avatarQueue){
      window.avatarQueue.push({id,jid:r.jid});return
     }
-    if(r.op==='thread'){
+    if(r.op==='preview'&&window.previewQueue){previewQueue.push({id,item:r.id});return}
+    if(r.op==='thread'&&r.checkIDs){
+     v.blocked=r.checkIDs.filter(key=>key===window.revokedPhoto).map(id=>({id,kind:'deleted',text:'Message deleted'}))
+    }else if(r.op==='thread'){
      measure.thread++;
      const end=r.before?Number(r.before.slice(1))-1:window.tail;
      const limit=r.phase==='recent'?24:r.phase==='page'?32:80;
      const size=Math.min(limit,end-(r.id?Number(r.id.slice(1))-1:0));
      v={messages:Array.from({length:size},(_,i)=>({id:'m'+(end-i),kind:'text',at:at+(end-i)*1000,text:'Message '+(end-i),mine:(end-i)%2===1})),more:end>size};
+     if(window.previewQueue)for(const item of v.messages.slice(0,5))Object.assign(item,{kind:'photo',text:'',width:400,height:220,thumbRev:'test'});
      if(r.before){localPages.push(r);window.finishPage=()=>{waReply(id,JSON.stringify(v));delete window.finishPage};return}
     }
     if(r.op==='earlier')window.requestedPhone=true;
@@ -130,6 +134,16 @@ async function run(){
   });
   assert.deepEqual(reuse,{count:1,visible:24});
   const history=p.locator('#history');
+  // A pinned thread moves toward zero while the keyboard closes. Both
+  // mid-slide and last-frame scroll events must leave pagination alone.
+  await history.evaluate(async el=>{
+   el.scrollTop-=12;
+   deviceInsets(390,900,32,24,170,0,0,-1,true);el.scrollTop=220;
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+   el.scrollTop=140;deviceInsets(390,900,32,24,0);
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+  });
+  assert.equal(await p.evaluate(()=>localPages.length),0,'keyboard movement paged history');
   await history.evaluate(el=>el.scrollTop=64);
   await p.waitForFunction(()=>!!window.finishPage);
   await history.evaluate(el=>el.scrollTop=28);
@@ -152,6 +166,26 @@ async function run(){
   });
   assert.equal(await history.locator('.post').count(),24,'stale page crossed conversations');
   assert.equal(await p.evaluate(()=>!!window.requestedPhone),false);
+  // Two in-flight previews complete during travel. Revoke one before
+  // settle and ensure the other is reused without a second bridge call.
+  await p.evaluate(async()=>{window.previewQueue=[];await waChat.open(waChat.rows[12])});
+  await p.waitForFunction(()=>previewQueue.length===2);
+  await p.evaluate(async()=>{
+   deviceInsets(390,900,32,24,170,0,0,-1,true);
+   const image=JSON.stringify({mime:'image/png',bytes:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='});
+   for(const {id} of previewQueue.slice())waReply(id,image);
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+   window.revokedPhoto=previewQueue[0].item;await tick()
+  });
+  assert.equal(await history.locator('.waThumb').count(),0,'image mounted during keyboard movement');
+  assert.equal(await p.evaluate(()=>previewQueue.length),2,'new preview requested before settle');
+  await history.getByText('Message deleted').waitFor();
+  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+  await history.locator('.waThumb').waitFor();
+  await p.waitForFunction(()=>previewQueue.length>2);
+  assert(await p.evaluate(()=>document.querySelector('#history .waThumb').closest('.post').dataset.waId===previewQueue[1].item));
+  assert(await p.evaluate(()=>new Set(previewQueue.map(q=>q.item)).size===previewQueue.length));
+  await p.evaluate(()=>{for(const {id} of previewQueue.slice(2))waReply(id,'{"status":"missing"}');delete window.previewQueue});
   await p.evaluate(()=>document.querySelector('#leaveRoom').click());
   await p.waitForFunction(()=>!document.querySelector('#history .post'));
   // Occupy the three avatar slots while the inbox is flung to the end.
