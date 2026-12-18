@@ -106,6 +106,107 @@ class ChatPeer(unittest.IsolatedAsyncioTestCase):
             replies.append(await chat.receive(sink.readexactly))
         return replies
 
+    def codex(self):
+        self.peer.cfg.update(via="codex", target=str(chat.uuid.uuid4()))
+        chat.store(self.config, self.peer.cfg)
+        return chat.CodexRoute(self.peer)
+
+    async def test_phone_store_ack_and_visible_turn_are_distinct(self):
+        route = self.codex()
+        mid = chat.tag()
+        message = dict(kind="text", id=mid, text="Hello from the phone " + self.code)
+        await self.dispatch(message, message)
+        self.assertEqual([m["status"] for m in self.sent], ["stored", "stored"])
+        self.assertEqual(len(self.peer.inbox()), 1)
+        self.spawn.assert_not_awaited()
+        self.peer = self.open_peer()
+        route = chat.CodexRoute(self.peer)
+        thread = dict(thread=dict(id=route.target, status=dict(type="notLoaded")))
+        waiting = []
+        turns = []
+        client = str(chat.uuid.UUID(hex=mid))
+        def fake(method, **params):
+            if method == "thread/read":return thread
+            if method == "thread/queue/list":return dict(data=waiting)
+            if method == "thread/turns/list":return dict(data=turns)
+            if method == "thread/items/list":return dict(data=[])
+            self.assertEqual(method, "thread/queue/add")
+            self.assertEqual(params["clientUserMessageId"], client)
+            self.assertIn("Hello from the phone", params["input"][0]["text"])
+            self.assertNotIn(self.code, str(params))
+            waiting.append(dict(id="entry", **params))
+            raise ConnectionError("ack lost")
+        route.call = AsyncMock(side_effect=fake)
+        with self.assertRaises(ConnectionError):
+            await route.flush()
+        await route.flush()
+        self.assertEqual(len(waiting), 1)
+        self.assertEqual(await self.control("status", id=mid), [dict(id=mid, status="queued")])
+        waiting.clear()
+        turns.append(dict(id="one",items=[dict(type="agentMessage", clientId=client)], status="completed"))
+        await route.flush()
+        self.assertEqual(await self.peer.incoming(message), "queued")
+        turns[0]["items"][0]["type"] = "userMessage"
+        await route.flush()
+        self.assertEqual(await self.peer.incoming(message), "delivered")
+        self.assertEqual(self.peer.db.execute("SELECT count(*) FROM routes").fetchone(), (0,))
+        await self.control("read", id=mid)
+        self.assertEqual(await self.peer.incoming(message), "read")
+        self.assertEqual(self.peer.upgrade(mid,"queued")["status"], "read")
+
+    async def test_wrong_thread_never_routes_and_active_steers(self):
+        route = self.codex()
+        mid = chat.tag()
+        await self.dispatch(dict(kind="text",id=mid,text="hello"))
+        route.call = AsyncMock(return_value=dict(thread=dict(id="another thread")))
+        with self.assertRaises(ValueError):
+            await route.flush()
+        self.assertEqual(route.call.await_count, 1)
+        route.call = AsyncMock(side_effect=[
+            dict(thread=dict(id=route.target,status=dict(type="active"))),
+            dict(data=[]), dict(data=[dict(id="current",status="inProgress",items=[])]), dict(data=[]), {}])
+        await route.flush()
+        self.assertEqual(route.call.await_args.args[0], "turn/steer")
+        self.assertEqual(route.call.await_args.kwargs["expectedTurnId"], "current")
+        self.assertEqual(await self.control("status", id=mid), [dict(id=mid, status="accepted")])
+
+    async def test_lost_upgrade_ack_replays_only_latest_status(self):
+        self.codex()
+        mid = chat.tag()
+        await self.dispatch(dict(kind="text",id=mid,text="sample"))
+        await self.control("ack",id=mid,status="delivered")
+        self.peer.receipts = True
+        self.peer.write = AsyncMock(side_effect=ConnectionError)
+        with self.assertRaises(ConnectionError):
+            await self.peer.deliver()
+        prev = self.peer.write.await_args.args[0]
+        self.peer = self.open_peer()
+        self.peer.receipts = True
+        async def acknowledge(m):
+            if m["status"]=="delivered":
+                self.assertEqual(m,prev)
+                await self.control("ack",id=mid,status="read")
+            else:
+                self.assertEqual(m["status"],"read")
+                self.assertNotEqual(prev["token"],m["token"])
+                await self.dispatch(dict(kind="received",id=prev["token"]))
+                self.assertFalse(self.peer.ack.is_set())
+                self.peer.stop.set()
+            self.peer.ack.set()
+        self.peer.write = acknowledge
+        await asyncio.wait_for(self.peer.deliver(), 1)
+        self.assertEqual(self.peer.db.execute("SELECT count(*) FROM receipts").fetchone(), (0,))
+
+    def test_profile_limits_and_private_defaults(self):
+        self.args.device="Test Laptop"
+        self.args.user="Nickname"
+        self.args.session="Session B"
+        profile=chat.profile(chat.config(self.args,self.code))
+        self.assertEqual([profile[x] for x in ("device","user","session")],
+                         ["Test Laptop","Nickname","Session B"])
+        for field in ("secret","claim","server","target","peer"):
+            self.assertNotIn(field,profile)
+
     def test_invitation_and_channel_validation(self):
         self.assertEqual(chat.unseal(self.code), (self.phone, self.claim.hex()))
         for bad in ("", self.code[1:], self.code[:-1], self.code + "A", self.code[:-1] + "/", self.code + "\n"):
@@ -218,13 +319,17 @@ class ChatPeer(unittest.IsolatedAsyncioTestCase):
                           dict(kind="file", name="private-name", path="private-path")):
                 mid = chat.tag()
                 await self.peer.notify(dict(event, id=mid))
+                if via == "codex":
+                    self.spawn.assert_not_awaited()
+                    self.assertTrue(self.peer.route.is_set())
+                    continue
                 cmd = " ".join(self.spawn.await_args.args)
                 stdin = proc.communicate.await_args.args[0] or b""
                 hint = cmd + stdin.decode()
                 self.assertIn(mid, hint)
                 for forbidden in ("private-", self.code, self.claim.hex(), self.peer.cfg["secret"]):
                     self.assertNotIn(forbidden, hint)
-        self.assertEqual(self.spawn.await_count, 4)
+        self.assertEqual(self.spawn.await_count, 2)
 
     async def test_upload_uses_event_id_and_duplicate_cannot_replace_blob(self):
         mid = chat.tag()

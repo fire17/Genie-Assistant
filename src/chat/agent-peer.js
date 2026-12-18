@@ -13,7 +13,10 @@ window.agentPeer=(()=>{
    if(!document.hidden&&link.proof(p.scope)===p&&link.online(p))window.chatFeeds.changed(p.scope)
   },320))
  }
- const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:p.avatar||glyph,posts:p.posts,unread:p.unread,online:link.online(p),agent:true,feedLabels:p.harness});
+ const identity=p=>[p.harness,p.device,p.session,p.user].filter(Boolean);
+ const subtitle=p=>[...new Set(identity(p))].join(' · ');
+ const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:agentPortrait(p)||glyph,posts:p.posts,unread:p.unread,
+  online:link.online(p),agent:true,feedLabels:subtitle(p),feedTerms:identity(p)});
  const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row);
  function icon(name,label,click,cls=''){
   const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
@@ -131,6 +134,7 @@ window.agentPeer=(()=>{
   const info=(k,v)=>{if(v)table.append(node('dt','',k),node('dd','',v))};
   if(p.scope==='agent'){
    info(t('סביבה','Harness'),p.harness);info(t('מודל','Model'),p.model);
+   info(t('מכשיר','Device'),p.device);info(t('שיחה','Session'),p.session);info(t('משתמש','User'),p.user);
    info(t('ערוץ','Delivery'),({codex:'Codex queue',monitor:'Monitor',peer:'PeerBridge'})[p.via]);
    info(t('אפשר לשלוח','You can send'),t('טקסט, תגובות, קול וקבצים','Text, reactions, voice and files'))
   }else body.append(btn(t('רענון הודעות','Refresh messages'),'gcPrimary',()=>{close();window.chatFeeds.changed(p.scope)}));
@@ -151,15 +155,50 @@ window.agentPeer=(()=>{
  function header(){
   const h=pane.querySelector('.gcWho'),p=person;
   if(!h)return;
-  const title=node('div','');title.append(node('strong','',p.name),node('small','',''+state(p)+' · '+p.harness));
+  const title=node('div',''),detail=subtitle(p);
+  title.append(node('strong','',p.name));
+  if(detail)title.append(node('small','gcIdentity',detail));
+  title.append(node('span','gcHealth',state(p)));
   h.replaceChildren(avatar(row(p)),title);
-  const send=pane.querySelector('.gcSend');if(send)send.disabled=!link.online(p)
+  const send=pane.querySelector('.gcFile .gcSend');if(send)send.disabled=!link.online(p)
+ }
+ // Receipt text only describes the stage confirmed by this exact event.
+ function delivery(status){
+  switch(status){
+   case 'sending':return link.online(person)?
+    [t('בשליחה','Sending'),t('ממתינים לאישור מהמחשב.','Waiting for confirmation from the computer.')]:
+    [t('ממתין לחיבור','Waiting to send'),t('נשמר בטלפון ויישלח כשהמחשב יתחבר.','Saved on this phone. Will send when the computer reconnects.')];
+   case 'stored':return [t('נשמר במחשב','Saved on computer'),t('המחשב שמר את הפריט. עדיין אין אישור מסירה לסוכן.','The computer saved this item. Delivery to the agent is unconfirmed.')];
+   case 'monitor':return [t('המאזין פעיל','Monitor active'),t('המאזין במחשב פעיל. עדיין אין אישור מסירה לסוכן.','A listener is active on the computer. Delivery to the agent is unconfirmed.')];
+   case 'queued':return [t('בתור של Codex','Queued in Codex'),t('הפריט נוסף לתור של Codex. עדיין אין אישור קריאה.','Codex queued this item. Reading is unconfirmed.')];
+   case 'accepted':return [t('הגשר אישר','Bridge accepted'),t('הגשר קיבל את הפריט להעברה. עדיין אין אישור מסירה לסוכן.','The bridge accepted this item for forwarding. Delivery to the agent is unconfirmed.')];
+   case 'delivered':return [t('נמסר לשיחה','Delivered to session'),t('ההודעה הגיעה לשיחה עם הסוכן. עדיין אין אישור קריאה.','The agent’s session confirmed delivery. Reading is unconfirmed.')];
+   case 'read':return [t('נקרא','Read'),t('הסוכן אישר שקרא את הפריט.','The agent confirmed reading this item.')];
+   case 'no-space':return [t('אין מקום במחשב','Computer full'),t('אין מספיק מקום במחשב. יש לפנות מקום ולשלוח שוב.','Free up space on the computer and send again.')];
+   default:return [t('המסירה לא אושרה','Unconfirmed'),t('אין אישור מסירה. שליחה נוספת עלולה ליצור עותק כפול.','Delivery could not be confirmed. Sending again may create a duplicate.')]
+  }
+ }
+ function receipt(b,status,reaction=false){
+  const cls=reaction?'gcReactionReceipt':'gcMessageReceipt';
+  let detail=b.querySelector('.'+cls);
+  if(!status){detail?.remove();return}
+  if(!detail){
+   detail=node('details','gcReceipt '+cls);
+   detail.append(node('summary'),node('p'));
+   detail.ontoggle=()=>{if(detail.open)detail.scrollIntoView({block:'nearest'})};
+   b.querySelector('.gcStamp').append(detail)
+  }
+  const [label,explanation]=delivery(status);
+  const caption=(reaction?t('תגובה · ','Reaction · '):'')+label;
+  if(detail.firstChild.textContent===caption)return;
+  detail.dataset.status=status;
+  detail.firstChild.textContent=caption;
+  detail.lastChild.textContent=explanation
  }
  function timeline(jump=false){
   const stream=pane.querySelector('.gcStream');
   if(!stream)return;
   const near=stream.scrollHeight-stream.clientHeight-stream.scrollTop<55;
-  const labels={sending:t('בשליחה','Sending'),accepted:t('התקבל בגשר','Bridge accepted'),queued:t('בתור של הסוכן','Queued for agent'),stored:t('נשמר במחשב','Saved on computer'),monitor:t('נמסר למאזין','Monitor active'),'no-space':t('אין מקום במחשב','Computer storage full'),unknown:t('המסירה לא אושרה','Delivery unconfirmed')};
   const items=new Map([...stream.children].map(e=>[e.dataset.id,e]));
   for(const m of person.posts){
    let b=items.get(m.id);items.delete(m.id);
@@ -167,7 +206,9 @@ window.agentPeer=(()=>{
     const to=person;
     b=node('article','gcBubble'+(m.mine?' gcMine':''));b.dataset.id=m.id;
     const text=node('div','gcText',m.text);text.dir='auto';
-    const stamp=node('small',''),emoji=btn('','gcReact',()=>{
+    const stamp=node('div','gcStamp');
+    stamp.append(node('time','',displayTime(m.at)));
+    const emoji=btn('','gcReact',()=>{
      const prev=stream.querySelector('.gcReactions'),same=prev?.parentElement===b;
      prev?.remove();if(same)return;
      const tray=node('div','gcReactions');
@@ -178,8 +219,9 @@ window.agentPeer=(()=>{
     });
     emoji.setAttribute('aria-label',t('תגובה','React'));b.append(text,stamp,emoji);stream.append(b)
    }
-   b.querySelector('small').textContent=displayTime(m.at)+(m.status?' · '+labels[m.status]:'');
-   const emoji=b.querySelector('.gcReact');emoji.disabled=!link.online(person);const s=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
+   receipt(b,m.mine&&m.status);
+   receipt(b,m.mineReactionStatus,true);
+   const emoji=b.querySelector('.gcReact'),s=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
    if(s)emoji.textContent=s;else if(!emoji.firstChild)emoji.append(iconEl('smile'))
   }
   for(const e of items.values())e.remove();
@@ -213,7 +255,7 @@ window.agentPeer=(()=>{
    player.src=url=URL.createObjectURL(file);strip.append(player)
   }else strip.append(label);
   const submit=icon('dispatch',t('שליחה','Send'),'','pearl gcSend');
-  submit.disabled=!link.online(p);submit.onclick=()=>{if(track===file){stop();send(p,{voice},file)}};
+  submit.disabled=!link.online(p);submit.onclick=()=>{if(track===file&&link.online(p)){stop();send(p,{voice},file)}};
   strip.append(submit);pane.append(strip)
  }
  async function record(){

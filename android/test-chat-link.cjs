@@ -21,8 +21,8 @@ function socket(key){
    const body=Buffer.from(JSON.stringify(message)),size=Buffer.alloc(4);
    size.writeUInt32BE(body.length);input.push(size);input.push(body)
   },
-  hello(scope,claim){
-   this.receive({kind:'hello',v:1,id:'1'.repeat(32),profile:{scope,name:'Synthetic'},claim})
+  hello(scope,claim,options={}){
+   this.receive({kind:'hello',v:1,id:'1'.repeat(32),profile:{scope,name:'Synthetic'},claim,...options})
   },
   async readExact(n){
    const bytes=await input.take();
@@ -40,25 +40,41 @@ function socket(key){
   close(){this.closed=true;input.push(null)}
  }
 }
-function phone(){
- const records=new Map(),incoming=queue();
+function phone(records=new Map()){
+ const incoming=queue(),timers=new Map(),handlers={};
+ const window={addEventListener:(event,fn)=>handlers[event]=fn};
+ const document={...window,hidden:false};
+ const stage={classList:{contains:()=>true}};
+ const fire=ms=>{
+  for(const [fn,delay] of [...timers])if(delay===ms&&timers.delete(fn))fn()
+ };
+ const advance=ms=>{
+  for(const [fn,delay] of [...timers]){
+   if(delay>ms)timers.set(fn,delay-ms);
+   else if(timers.delete(fn))fn()
+  }
+ };
+ const hidden=value=>{document.hidden=value;handlers.visibilitychange()};
+ let failed=false;
  const db={transaction(){
   const tx={objectStore:()=>({
    get:key=>({result:structuredClone(records.get(key))}),
-   put:(value,key)=>records.set(key,structuredClone(value)),
+   put:(value,key)=>{
+    if(failed){failed=false;tx.error=Error('storage')}
+    else records.set(key,structuredClone(value));return {}
+   },
    delete:key=>records.delete(key)
   })};
-  queueMicrotask(()=>tx.oncomplete());return tx
+  queueMicrotask(()=>tx.error?tx.onabort():tx.oncomplete());return tx
  }};
  const endpoint={nodeId:()=>'e'.repeat(64),accept:()=>incoming.take(),close:()=>incoming.push(null)};
  const create=vm.runInNewContext(source+'\ncreateChatLink',{
   TextEncoder,TextDecoder,btoa,crypto:webcrypto,
   mockImport:async()=>({default:async()=>{},IrohLink:{bind:async()=>endpoint}}),
   indexedDB:{open(){const r={result:db};queueMicrotask(()=>r.onsuccess());return r}},
-  localStorage:{getItem(){},setItem(){},removeItem(){}},location:{hostname:'appassets.androidplatform.net'},
-  document:{addEventListener(){}},MutationObserver:class{observe(){}},stage:{},
-  // Timers never advance. A reply must settle in the current event loop turn.
-  setTimeout(){},clearTimeout(){}
+  localStorage:{getItem:()=>records.get('contacts')?.length,setItem(){},removeItem(){}},location:{hostname:'appassets.androidplatform.net'},
+  window,document,MutationObserver:class{observe(){}},stage,glass:{isConnected:true},
+  setTimeout(fn,ms){timers.set(fn,ms);return fn},clearTimeout(fn){timers.delete(fn)}
  });
  const link=create({changed(){},reading:()=>false,failed:()=>assert.fail('storage failure')});
  function connect(key){const io=socket(key);incoming.push(io);return io}
@@ -70,7 +86,7 @@ function phone(){
   const peer=link.peers.get(key);assert.ok(link.online(peer));
   return {io,peer}
  }
- return {link,records,connect,pair,rejectHandshake:()=>incoming.push(Promise.reject(Error('lost stream')))}
+ return {link,records,connect,pair,endpoint,handlers,fire,advance,hidden,failWrite(){failed=true},rejectHandshake:()=>incoming.push(Promise.reject(Error('lost stream')))}
 }
 
 test('a failed incoming handshake does not close an established room or stop the listener',async()=>{
@@ -81,7 +97,7 @@ test('a failed incoming handshake does not close an established room or stop the
  assert.equal(link.online(peer),true)
 });
 
-test('disconnect marks only unacknowledged posts unknown, including in storage',async()=>{
+test('only unacknowledged text survives in the outbox and replays with the original id',async()=>{
  const {link,pair,records,connect}=phone(),{peer,io}=await pair(agent,'agent');
  await link.send(peer,{kind:'text',text:'one'});
  io.receive({kind:'receipt',id:io.frames.at(-1).id,status:'accepted'});await turn();
@@ -91,11 +107,14 @@ test('disconnect marks only unacknowledged posts unknown, including in storage',
  assert.equal(link.online(peer),false);
  for(const p of [peer,records.get('p:'+agent)]){
   assert.equal(p.posts.at(-2).status,'accepted');
-  assert.equal(p.posts.at(-1).status,'unknown')
+  assert.equal(p.posts.at(-1).status,'sending');
+  assert.equal(p.outbox.length,1)
  }
  const next=connect(agent);next.hello('agent');await turn();
  assert.ok(link.online(peer));
- assert.deepEqual(next.frames,[{kind:'welcome',v:1}],'no automatic resend')
+ assert.deepEqual(next.frames,[{kind:'welcome',v:1},io.frames.at(-1)]);
+ next.receive({kind:'receipt',id:io.frames.at(-1).id,status:'stored'});await turn();
+ assert.equal(records.get('p:'+agent).outbox.length,0)
 });
 
 test('no-space receipt ends a file offer immediately without reading the file',async()=>{
@@ -169,4 +188,168 @@ test('unlink during an outstanding file offer leaves no saved peer',async()=>{
  await turn();assert.equal(io.frames.at(-1).kind,'begin');
  await link.unlink(peer);await interrupted;await turn();
  assert.equal(records.has('p:'+agent),false)
+});
+
+test('drafts and reactions saved offline survive restart, retry in order and stop on ACK',async()=>{
+ const a=phone(),{peer,io}=await a.pair(agent,'agent');
+ io.close();await turn();
+ const target=peer.posts[0].id;
+ await a.link.send(peer,{kind:'text',text:'offline'});
+ await a.link.send(peer,{kind:'reaction',target,emoji:'👍'});
+ await a.link.send(peer,{kind:'reaction',target,emoji:'✨'});
+ const [first,second,third]=a.records.get('p:'+agent).outbox;
+ const b=phone(a.records);await turn();
+ const next=b.connect(agent);next.hello('agent');await turn();
+ assert.deepEqual(next.frames,[{kind:'welcome',v:1},{...first,text:'offline'}]);
+ b.fire(30000);await turn();assert.deepEqual(next.frames[2],next.frames[1]);
+ next.receive({kind:'receipt',id:first.id,status:'stored'});await turn();
+ assert.deepEqual(next.frames[3],second);
+ next.receive({kind:'receipt',id:second.id,status:'read'});await turn();
+ assert.deepEqual(next.frames[4],third);
+ const row=b.link.peers.get(agent).posts[0];
+ assert.equal(row.mineReaction,'✨');assert.equal(row.mineReactionStatus,'sending');
+ next.receive({kind:'receipt',id:third.id,status:'accepted'});await turn();
+ assert.equal(row.mineReactionStatus,'accepted');
+ assert.equal(b.records.get('p:'+agent).outbox.length,0);
+ b.fire(30000);await turn();assert.equal(next.frames.length,5)
+});
+
+test('receipt upgrades persist before ACK, duplicates are ACKed, and stale updates never downgrade read',async()=>{
+ const {link,pair,records,connect}=phone(),{peer,io}=await pair(agent,'agent');
+ await link.send(peer,{kind:'text',text:'status'});
+ const {id}=io.frames.at(-1),token='e'.repeat(32);
+ io.receive({kind:'receipt',id,status:'stored',token});await turn();
+ assert.equal(io.frames.length,2,'legacy peers do not negotiate status ACKs');
+ const next=connect(agent);next.hello('agent',undefined,{receipts:true});await turn();
+ assert.deepEqual(next.frames,[{kind:'welcome',v:1,receipts:true}]);
+ const saved=[];
+ next.onWrite=()=>saved.push(records.get('p:'+agent).posts.at(-1).status);
+ for(const status of ['queued','delivered','read','read','queued','unsupported','no-space','stored']){
+  next.receive({kind:'receipt',id,status,token});await turn();
+  assert.deepEqual(next.frames.at(-1),{kind:'received',id:token})
+ }
+ assert.deepEqual(saved,['queued','delivered','read','read','read','read','read','read']);
+ assert.equal(peer.posts.at(-1).status,'read')
+});
+
+test('unlinked offline contacts cannot reconnect or send until a fresh claim, including after reload',async()=>{
+ const a=phone(),{peer,io}=await a.pair(agent,'agent');
+ await a.pair(provider,'gmail');
+ io.close();await turn();
+ await a.link.send(peer,{kind:'text',text:'removed'});
+ await a.link.unlink(peer);
+ assert.equal(a.records.has('p:'+agent),false);
+ const b=phone(a.records);await turn();
+ const stale=b.connect(agent);stale.hello('agent');await turn();
+ assert.ok(stale.closed);assert.deepEqual(stale.frames,[]);
+ const next=await b.pair(agent,'agent');
+ assert.equal(next.peer.posts.length,1);
+ await assert.rejects(b.link.send(peer,{kind:'text',text:'stale'}));
+ await b.link.unlink(peer);assert.ok(b.link.online(next.peer));
+ assert.equal(next.io.frames.length,1)
+});
+
+test('a live hidden phone receives events, suppresses provider watches and can resume a dropped session',async()=>{
+ const {link,endpoint,pair,connect,fire,advance,hidden,handlers}=phone(),{peer,io}=await pair(agent,'agent');
+ await pair(provider,'gmail');
+ const gmail=connect(provider);gmail.hello('gmail',undefined,{watch:true});await turn();
+ assert.deepEqual(gmail.frames.at(-1),{kind:'foreground',enabled:true});
+ hidden(true);await turn();
+ assert.deepEqual(gmail.frames.at(-1),{kind:'foreground',enabled:false});
+ // Multiple heartbeats refresh the read deadline. No absolute hidden-page shutdown.
+ for(let i=0;i<6;i++){
+  advance(15000);io.receive({kind:'ping'});gmail.receive({kind:'ping'});await turn();
+  assert.equal(io.frames.at(-1).kind,'pong');assert.ok(!io.closed)
+ }
+ const resumed=socket(agent);
+ endpoint.connect=async(key,alpn)=>{
+  assert.equal(key,agent);assert.equal(alpn,'genie/chat/resume/1');
+  resumed.hello('agent');return resumed
+ };
+ io.close();await turn();fire(2000);await turn();
+ assert.deepEqual(resumed.frames,[{kind:'resume',v:1},{kind:'welcome',v:1}]);
+ assert.equal(link.online(peer),true);
+ const id='c'.repeat(32);
+ for(let i=0;i<2;i++)resumed.receive({kind:'text',id,text:'one'});
+ await turn();assert.equal(peer.unread,1);assert.equal(peer.posts.length,2);
+ assert.deepEqual(resumed.frames.slice(-2),[{kind:'received',id},{kind:'received',id}]);
+ hidden(false);await turn();
+ assert.deepEqual(gmail.frames.at(-1),{kind:'foreground',enabled:true});
+ handlers.pagehide();await turn();assert.equal(link.online(peer),false);
+ handlers.pageshow();await turn();
+ const fresh=connect(agent);fresh.hello('agent');await turn();assert.ok(link.online(peer))
+});
+
+test('a failed write keeps its stable event id for a replacement stream',async()=>{
+ const {link,pair,connect}=phone(),{peer,io}=await pair(agent,'agent');
+ io.onWrite=()=>{throw Error('broken')};
+ await link.send(peer,{kind:'text',text:'retry'});await turn();
+ assert.equal(link.online(peer),false);
+ const next=connect(agent);next.hello('agent');await turn();
+ assert.deepEqual(next.frames.at(-1),io.frames.at(-1))
+});
+
+test('profile fields are bounded and incoming reaction replays cannot overwrite a newer reaction',async()=>{
+ const {pair,records}=phone(),{peer,io}=await pair(agent,'agent');
+ const profile={scope:'agent',name:'Example',device:'a'.repeat(100),user:'b'.repeat(100),session:'c'.repeat(100),server:'private',target:'private',posts:[]};
+ io.receive({kind:'profile',id:'a'.repeat(32),profile});await turn();
+ assert.equal(peer.device.length,60);assert.equal(peer.user.length,48);assert.equal(peer.session.length,64);
+ assert.equal(peer.server,undefined);assert.equal(records.get('p:'+agent).target,undefined);
+ const msg={kind:'reaction',id:'b'.repeat(32),target:peer.posts[0].id,emoji:'✨'};
+ io.receive(msg);io.receive({...msg,id:'c'.repeat(32),emoji:'👍'});io.receive(msg);await turn();
+ assert.equal(peer.posts[0].reaction,'👍');
+ assert.deepEqual(io.frames.at(-1),{kind:'received',id:msg.id})
+});
+
+test('interrupted voice notes stay unconfirmed and provider sends are never replayed',async()=>{
+ const {link,pair,connect,records}=phone(),{peer,io}=await pair(agent,'agent');
+ const gmail=await pair(provider,'gmail');
+ const pending=link.feed('gmail','send',{confirmed:true,text:'example'});
+ const offer=assert.rejects(link.send(peer,{voice:true},{name:'voice.webm',size:2**33}),/offline/);
+ await turn();assert.equal(io.frames.at(-1).size,2**33);assert.equal(io.frames.at(-1).voice,true);
+ io.close();gmail.io.close();await offer;assert.equal((await pending).error,'unknown');
+ assert.equal(records.get('p:'+agent).posts.at(-1).status,'unknown');
+ for(const [key,scope] of [[agent,'agent'],[provider,'gmail']]){
+  const next=connect(key);next.hello(scope);await turn();assert.deepEqual(next.frames,[{kind:'welcome',v:1}])
+ }
+});
+
+test('failed storage neither sends an unsaved message nor acknowledges unsaved receipt upgrades',async()=>{
+ const {pair,link,connect,failWrite,records}=phone(),{peer,io}=await pair(agent,'agent');
+ failWrite();await assert.rejects(link.send(peer,{kind:'text',text:'unsaved'}),/storage/);
+ assert.equal(peer.posts.length,1);assert.equal(peer.outbox.length,0);assert.equal(io.frames.length,1);
+ await link.send(peer,{kind:'text',text:'saved'});
+ const next=connect(agent);next.hello('agent',undefined,{receipts:true});await turn();
+ const {id}=next.frames[1],token='d'.repeat(32);
+ failWrite();next.receive({kind:'receipt',id,token,status:'delivered'});await turn();
+ assert.equal(next.frames.length,2);assert.ok(next.closed);
+ assert.equal(peer.posts.at(-1).status,'sending');assert.equal(records.get('p:'+agent).outbox[0].id,id);
+ const again=connect(agent);again.hello('agent',undefined,{receipts:true});await turn();
+ assert.deepEqual(again.frames[1],io.frames[1]);
+ again.receive({kind:'receipt',id,token,status:'delivered'});await turn();
+ assert.deepEqual(again.frames.at(-1),{kind:'received',id:token});
+ assert.equal(records.get('p:'+agent).outbox.length,0)
+});
+
+test('a full timeline preserves pending messages and can receive the reply that precedes an ACK',async()=>{
+ const {pair,link,connect,records}=phone(),{peer,io}=await pair(agent,'agent');
+ io.close();await turn();
+ // Simulate a full offline history without hundreds of storage transactions.
+ peer.posts=[];peer.outbox=[];
+ for(let i=0;i<249;i++){
+  const id=i.toString(16).padStart(32,'0');
+  peer.posts.push({id,mine:true,status:'sending',text:'pending'});
+  peer.outbox.push({id,kind:'text'})
+ }
+ await link.send(peer,{kind:'text',text:'last'});
+ await assert.rejects(link.send(peer,{kind:'text',text:'over limit'}),/storage/);
+ assert.equal(peer.outbox.length,250);
+ const next=connect(agent);next.hello('agent');await turn();
+ assert.equal(next.frames[1].id,peer.posts[0].id);
+ const id='f'.repeat(32);
+ next.receive({kind:'text',id,text:'reply'});
+ next.receive({kind:'receipt',id:peer.posts[0].id,status:'monitor'});await turn();
+ assert.deepEqual(next.frames[2],{kind:'received',id});
+ assert.equal(next.frames[3].id,peer.posts[1].id);
+ assert.equal(records.get('p:'+agent).outbox.length,249)
 });

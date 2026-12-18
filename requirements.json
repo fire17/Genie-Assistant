@@ -1192,18 +1192,18 @@
             {
               "id": "R279",
               "request": "New chat → Connect with my agent. Copy one short invitation, connect the exact Codex session first and open a live agent conversation with name, picture and greeting.",
-              "progress": 88,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Real Chrome, Python and isolated Codex app server. Target thread received the event hint and a separate thread stayed empty. RTL and LTR navigation and clipboard fallback checked. Verify on the paired Android and an active model."
+              "note": "Pairing and the original greeting work. Existing phone reconnected to the upgraded companion without another invitation. Verify the latest APK on the device."
             },
             {
               "id": "R280",
-              "request": "Deliver messages to the intended live session with an event-driven peer or monitor. Check compatibility with Codex, Claude and other harnesses. Show accurate status in both apps.",
-              "progress": 75,
-              "quality": "test",
+              "request": "Deliver the actual message to the intended live session with an event-driven peer or monitor, including mid-turn messages in Codex. Check compatibility with Claude and other harnesses.",
+              "progress": 82,
+              "quality": "issue",
               "priority": 0,
-              "note": "Pinned Iroh streams. Codex queue tested against a local isolated server. Monitor attachment, detachment and cursor recovery verified. Check private desktop hosts, registered PeerBridge and Claude live sessions. No ChatGPT mirroring."
+              "note": "Reported missing follow-ups reproduced with a passive monitor. Active Desktop relay carried actual messages. Five isolated real Codex app-server runs with a stub model verified idle, steering, queue order and thread isolation. Private Desktop sessions still require a live relay or their owning server for immediate delivery while idle."
             },
             {
               "id": "R281",
@@ -1216,34 +1216,50 @@
             {
               "id": "R282",
               "request": "Tap the agent profile to inspect supported metadata, capabilities and explicitly shared non-default settings. Refresh lazily. Later allow authorized edits with confirmation from the other side.",
-              "progress": 56,
+              "progress": 65,
               "quality": "test",
               "priority": 2,
-              "note": "Live profile, author-selected name, avatar, about, harness, model and connection details. Editing from the phone pending. Hidden prompts and other sessions are excluded."
+              "note": "Device and short session identity are shared on reconnect. An optional user alias can be supplied. Browser-tested profile in Hebrew and English. Remote settings editing remains future work."
             },
             {
               "id": "R283",
               "request": "Maintain a short onboarding guide for a new agent with minimal setup, replies, reactions, reconnection and an honest account of harness compatibility.",
-              "progress": 86,
-              "quality": "test",
+              "progress": 94,
+              "quality": "verified",
               "priority": 1,
-              "note": "Help and verified helper are available in More and via the invitation. CI checks the published SHA-256. Test more clean installs and platform-specific delivery."
+              "note": "The checked helper and invitation guide describe local delivery, explicit receipts, listener requirements and per-channel login recovery. Bootstrap hash verified."
             },
             {
               "id": "R284",
               "request": "Review the existing peer bridge for compatibility. Preserve useful routes and allow a transport independent of the harness, without polling the model.",
-              "progress": 72,
+              "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "Keep the installed bridge optional for registered sessions. The independent channel uses Iroh. Review private desktop servers and test actual session wakeup."
+              "note": "Direct app-server delivery for Codex, live monitor for other harnesses and existing PeerBridge hints are separate routes. A passive listener or queue entry alone never proves session delivery."
             },
             {
               "id": "R285",
-              "request": "Keep a linked contact available after closing a conversation or restarting Genie Chat. Reconnect efficiently without duplicating a message.",
-              "progress": 89,
+              "request": "Keep a paired chat connected until either side disconnects. Reconnect across temporary outages and restarts without duplicating a message.",
+              "progress": 90,
               "quality": "test",
+              "priority": 0,
+              "note": "Phone persists pending texts and reactions across reload. Desktop retains identity, messages and receipt upgrades. Mac login recovery is controllable per channel. Unlink blocks further authentication. Android process suspension and offline revocation on the remote side require further device testing."
+            },
+            {
+              "id": "R286",
+              "request": "Expose programmatic per-message acknowledgements from durable receipt through actual session delivery and explicit read, including reactions.",
+              "progress": 92,
+              "quality": "test",
+              "priority": 0,
+              "note": "Stable message IDs, status queries, independent token ACKs for upgraded receipts, safe retries and expandable labels. Simulated lost and stale acknowledgements pass. Confirm the upgraded phone and Desktop together."
+            },
+            {
+              "id": "R287",
+              "request": "Distinguish agent contacts by computer, optional user name and session in the inbox, conversation and profile. Prefer a custom avatar and otherwise show the harness or vendor logo, including OpenAI for Codex.",
+              "progress": 97,
+              "quality": "verified",
               "priority": 1,
-              "note": "Individual handshake errors no longer close the shared listener. Five consecutive real browser reloads with a new message after each passed on the test peer. Also tested isolated desktop persistence across launch ports. Verify long background intervals and native restarts."
+              "note": "Embedded marks for five recognized harnesses work offline. Unknown agents use a generic portrait. Tested both directions and custom picture precedence in Chrome."
             }
           ]
         }

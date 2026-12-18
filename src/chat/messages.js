@@ -249,7 +249,9 @@ function makeList(){
    if(t.unread)summary.append(node('span','count',t.unread));
    else if(t.fav)summary.append(iconEl('star','marker'))
   }
-  label.append(meta,summary);
+  label.append(meta);
+  if(t.peer&&mode!=='new'&&t.feedLabels)label.append(node('small','gcIdentity',t.feedLabels));
+  label.append(summary);
   if(t.wa)Object.assign(row,{person:t.root||t,signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeZoneRev:zoneRevision});
   row.append(t.wa&&old?.person===(t.root||t)&&old.querySelector('.face')||avatar(t),label);place(row)
  }

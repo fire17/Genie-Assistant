@@ -2,6 +2,11 @@
 // contexts. The endpoint and clipboard are in memory. No accounts or messages.
 const assert=require('node:assert/strict'),{chromium}=require('playwright-core');
 const markup=require('../src/chat/build.cjs')();
+const portraitFor=require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../src/chat/agent-icons.js'),'utf8')+'\nagentPortrait');
+const photo='data:image/jpeg;base64,QQ==';
+assert.equal(portraitFor({avatar:photo,harness:'Codex'}),photo);
+assert.equal(portraitFor({name:'Claude',model:'Gemini',avatar:'https://example.invalid/photo'}),'');
+assert.equal(portraitFor({harness:'Codex CLI'}),portraitFor({harness:'OpenAI'}));
 const transport=`
  export default async function(){}
  export const IrohLink={async bind(){
@@ -10,16 +15,23 @@ const transport=`
    const raw=atob(window.copied.split('GC1-')[1].replace(/-/g,'+').replace(/_/g,'/'));
    const claim=Array.from(raw.slice(32),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
    const hello={kind:'hello',v:1,id:'1'.repeat(32),claim,greeting:'Sample greeting',
-    profile:{name:'Sample agent',scope:'agent',harness:'Sample editor',model:'Sample model',via:'monitor'}};
+    profile:{name:'Sample agent',scope:'agent',harness:'Codex',model:'Sample model',via:'monitor',device:'Test Mac',session:'Draft',user:'Tester'}};
    const frame=data=>{
     const body=new TextEncoder().encode(JSON.stringify(data)),size=new Uint8Array(4);
     new DataView(size.buffer).setUint32(0,body.length);return [size,body]
    };
-   const [size,body]=frame({kind:'profile',id:'2'.repeat(32),profile:{...hello.profile,name:'Updated agent'}});
-   const frames=[...frame(hello),new Promise(resolve=>window.rename=()=>resolve(size)),body,
-    new Promise(resolve=>window.drop=()=>resolve(new Uint8Array(4)))];
-   accept({remoteId:()=>'a'.repeat(64),readExact:()=>frames.shift(),close(){},
-    write(bytes){window.writes.push(JSON.parse(new TextDecoder().decode(bytes.slice(4))).kind)}})
+   const frames=frame(hello),ids={};let resume;
+   const push=(...parts)=>{frames.push(...parts);resume?.();resume=null};
+   window.rename=()=>push(...frame({kind:'profile',id:'2'.repeat(32),profile:{...hello.profile,name:'Updated agent',harness:'Claude Code'}}));
+   window.receipt=(kind,status)=>push(...frame({kind:'receipt',id:ids[kind],status}));
+   window.drop=()=>push(new Uint8Array(4));
+   accept({remoteId:()=>'a'.repeat(64),async readExact(){
+    if(!frames.length)await new Promise(resolve=>resume=resolve);
+    return frames.shift()
+   },close(){},write(bytes){
+    const data=JSON.parse(new TextDecoder().decode(bytes.slice(4)));
+    ids[data.kind]=data.id;window.writes.push(data.kind)
+   }})
   };
   return {nodeId:()=>'e'.repeat(64),accept:()=>new Promise(resolve=>accept=resolve),close(){accept?.(null)}}
  }}
@@ -51,7 +63,7 @@ async function run(browser,dir){
   assert.equal(await q('#agentPanel').evaluate(e=>getComputedStyle(e).direction),dir);
   const head=await q('.gcHead').boundingBox(),back=await q('.gcBack').boundingBox();
   assert.equal(back.x+back.width/2>head.x+head.width/2,rtl);
-  assert.equal(await q('.gcBack svg').evaluate(e=>new DOMMatrix(getComputedStyle(e).transform==='none'?'':getComputedStyle(e).transform).a),rtl?1:-1);
+  assert.equal(await q('.gcBack svg').evaluate(e=>Math.sign(e.getScreenCTM().a)),rtl?1:-1);
   assert.equal(await q('.gcBack').getAttribute('aria-label'),label('חזרה','Back'))
  };
  const ready=async()=>{
@@ -77,22 +89,68 @@ async function run(browser,dir){
  assert(await p.evaluate(()=>window.copied!==window.previous));
  await p.evaluate(()=>window.greet());await checkPanel('chat');
  assert.equal(await text('.gcWho strong'),'Sample agent');
- assert.equal(await text('.gcWho small'),label('מחובר','Connected')+' · Sample editor');
+ assert.equal(await text('.gcWho .gcHealth'),label('מחובר','Connected'));
+ assert.equal(await text('.gcWho small'),'Codex · Test Mac · Draft · Tester');
+ const portrait=async selector=>q(selector+' .face img').evaluate(async image=>{await image.decode();return decodeURIComponent(image.src)});
+ const codex=await portrait('.gcWho');
+ assert.match(codex,/viewBox="0 0 716 716"/);
  assert.equal(await text('.gcText'),'Sample greeting');
  await q('.gcEdit textarea').fill('Local draft');
  await tap('.gcWho');await checkPanel('profile');
  assert.equal(await text('.gcHead strong'),label('פרטי הסוכן','Agent details'));
  assert.equal(await text('.gcProfile h2'),'Sample agent');
- assert.match(await text('.gcAttributes'),/Sample editor.*Sample model.*Monitor/);
+ assert.match(await text('.gcAttributes'),/Codex.*Sample model.*Test Mac.*Draft.*Tester.*Monitor/);
+ assert.equal(await portrait('.gcProfile'),codex);
  await p.evaluate(()=>window.rename());await q('.gcProfile h2').getByText('Updated agent').waitFor();
+ const claude=await portrait('.gcProfile');assert.match(claude,/#D97757/);
  await tap('.gcRemove');await tap('.gcCancel');
  await p.keyboard.press('Escape');await checkPanel('chat');
  assert.equal(await text('.gcWho strong'),'Updated agent');
  assert.equal(await q('.gcEdit textarea').inputValue(),'Local draft');
- await p.evaluate(()=>window.drop());await q('.gcSend:disabled').waitFor();
- assert.equal(await text('.gcWho small'),label('ממתינים לחיבור מחדש','Waiting to reconnect')+' · Sample editor');
+ assert.equal(await portrait('.gcWho'),claude);
+ const sendText=async value=>{await q('.gcEdit textarea').fill(value);await tap('.gcEdit .gcSend')};
+ const react=async()=>{await tap('.gcBubble:not(.gcMine) .gcReact');await q('.gcReactions button').first().tap()};
+ const message='.gcMessageReceipt',reaction='.gcReactionReceipt';
+ const confirm=async(kind,status,expected)=>{
+  const sel=kind==='text'?message:reaction;
+  await p.waitForFunction(k=>window.writes.includes(k),kind);
+  await p.evaluate(([k,s])=>window.receipt(k,s),[kind,status]);
+  await q(sel+'[data-status="'+status+'"]').waitFor();
+  assert.equal(await text(sel+' summary'),(kind==='text'?'':label('תגובה · ','Reaction · '))+expected)
+ };
+ await sendText('Sample text');
+ await confirm('text','stored',label('נשמר במחשב','Saved on computer'));
+ await tap(message+' summary');
+ assert.match(await text(message+'[open] p'),/אין אישור מסירה|Delivery to the agent is unconfirmed/);
+ await confirm('text','queued',label('בתור של Codex','Queued in Codex'));
+ await confirm('text','accepted',label('הגשר אישר','Bridge accepted'));
+ await confirm('text','monitor',label('המאזין פעיל','Monitor active'));
+ await confirm('text','delivered',label('נמסר לשיחה','Delivered to session'));
+ await tap(message+' summary');
+ await react();
+ await confirm('reaction','stored',label('נשמר במחשב','Saved on computer'));
+ await tap(reaction+' summary');await q(reaction+'[open] p').waitFor();
+ assert.equal(await q('.gcReceipt[data-status=read]').count(),0);
+ await confirm('reaction','read',label('נקרא','Read'));
+ assert.equal(await q(message).getAttribute('data-status'),'delivered');
+ await confirm('text','read',label('נקרא','Read'));
+ assert(await q('.gcStream').evaluate(e=>e.scrollWidth===e.clientWidth));
+ await q('.gcEdit input').setInputFiles({name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('sample')});
+ await q('.gcFile .gcSend:enabled').waitFor();
+ await p.evaluate(()=>window.drop());await q('.gcFile .gcSend:disabled').waitFor();
+ assert.equal(await text('.gcWho .gcHealth'),label('ממתינים לחיבור מחדש','Waiting to reconnect'));
+ await tap('.gcFile button:first-child');
+ await sendText('Offline draft');await react();
+ await q('.gcMine:last-child .gcReceipt[data-status=sending]').waitFor();
+ assert.equal(await text('.gcMine:last-child summary'),label('ממתין לחיבור','Waiting to send'));
+ await q(reaction+'[data-status="sending"]').waitFor();
  await tap('.gcBack');await q('.glass-content:not([inert]) #inbox').waitFor();
- await tap('.agentRow[data-contact^=agent-]');await checkPanel('chat');
+ const row='.agentRow[data-contact^=agent-]';
+ assert.equal(await text(row+' .gcIdentity'),'Claude Code · Test Mac · Draft · Tester');
+ assert.equal(await text(row+' .summary small'),'Offline draft');
+ assert.equal(await portrait(row),claude);
+ await tap(row);await checkPanel('chat');
+ assert.equal(await q('.gcReceipt[data-status=sending]').count(),2);
  await tap('.gcWho');await tap('.gcRemove');await tap('.gcWarn .gcRemove');
  await q('.glass-content:not([inert]) #inbox').waitFor();
  assert.equal(await q('.agentRow[data-contact^=agent-]').count(),0);
@@ -106,7 +164,7 @@ async function run(browser,dir){
  assert(await p.evaluate(()=>/^GC1-[\w-]{64}$/.test(window.copied)));
  assert.equal(await text('.gcState'),label('ממתינים לחיבור מהמחשב…','Waiting for your computer…'));
  await p.keyboard.press('Escape');await q('.glass-content:not([inert]) #inbox').waitFor();
- assert.deepEqual(await p.evaluate(()=>window.writes),['welcome','received']);
+ assert.deepEqual(await p.evaluate(()=>window.writes),['welcome','received','text','reaction']);
  assert.deepEqual(errors,[]);
  await p.context().close()
 }
@@ -114,6 +172,6 @@ async function run(browser,dir){
  const browser=await chromium.launch({channel:'chrome'});
  try{
   for(const dir of ['ltr','rtl'])await run(browser,dir);
-  console.log('Agent pairing, profile updates, revocation, reconnect status, private provider codes and back navigation passed in both directions')
+  console.log('Agent pairing, profiles, text and reaction receipts, offline sends, revocation and private provider codes passed in both directions')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -4,7 +4,7 @@
 @keyframes gcIn{from{opacity:.2}}
 #agentPanel .gcHead{display:flex;justify-content:flex-start;align-items:center;gap:6px;min-height:60px;flex-shrink:0;padding:5px 9px 9px;font-size:19px;border-bottom:1px solid #e0ebff19}
 #agentPanel .icon span,#agentPanel .gcReact span{display:flex}
-#agentPanel:dir(ltr) .gcBack svg,#agentPanel:dir(rtl) .dispatch{transform:scaleX(-1)}
+#agentPanel:dir(rtl) .dispatch{transform:scaleX(-1)}
 #agentPanel :is(.gcPair,.gcProfile){display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;align-items:center;text-align:center;padding:22px;gap:14px;flex:1}
 #agentPanel :is(.gcPair,.gcProfile)>:first-child{margin-top:auto}
 #agentPanel :is(.gcPair,.gcProfile)>:last-child{margin-bottom:auto}
@@ -32,9 +32,14 @@
 #agentPanel .gcWho{display:flex;align-items:center;max-width:315px;gap:12px;text-align:start;flex-shrink:1;min-width:0}
 #agentPanel .gcWho>div:last-child{min-width:0}
 #agentPanel .gcWho :is(strong,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#agentPanel .gcWho small,.gcHealth{color:var(--ice);font-size:14px}
+#agentPanel .gcHealth{color:var(--ice);font-size:14px}
+#agentPanel .gcWho .gcHealth{display:block;font-size:13px}
+#agentPanel .gcWho strong{font-size:18px}
+#agentPanel .gcWho .gcIdentity,#glass .about .gcIdentity{font-size:13px;line-height:18px;color:#cbd6ee}
+#glass .about:has(.gcIdentity){gap:1px}
+#glass .contact:has(.gcIdentity){min-height:84px}
 #agentPanel .gcWho .face{width:44px;height:44px}
-#agentPanel .gcProfile>.face{width:98px;height:98px}
+#agentPanel .gcProfile>.face{width:98px;height:98px;flex:none}
 #agentPanel .gcProfile>.face:after{display:none}
 .gcAttributes{display:grid;grid-template-columns:auto 1fr;width:100%;font-size:16px;background:#ffffff0a;border:1px solid #fbfdff1c;border-radius:22px;padding:7px 17px;text-align:start}
 .gcAttributes :is(dd,dt){padding:12px 0;margin:0;border-bottom:1px solid #fbfdff12}
@@ -51,8 +56,20 @@
 #agentPanel:dir(ltr) .gcBubble:not(.gcMine){border-radius:20px 20px 20px 5px}
 #agentPanel:dir(ltr) .gcMine{border-radius:20px 20px 5px 20px}
 .gcText{font-size:17px;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.42}
-.gcBubble small{display:block;opacity:.78;font-size:12px;text-align:end;margin-top:4px}
-#agentPanel .gcReact{position:absolute;inset-inline-start:100%;bottom:1px;min-width:37px;height:36px;font-size:16px;color:white;display:grid;place-items:center}
+#agentPanel .gcStamp{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;column-gap:9px;font-size:12px;line-height:1.35}
+.gcStamp time{font-variant-numeric:tabular-nums;opacity:.78}
+.gcReceipt{max-width:100%;color:var(--ice)}
+.gcMine .gcReceipt{color:#144767}
+.gcReceipt:is([data-status=unknown],[data-status=no-space]){color:#ffbdc6}
+.gcMine .gcReceipt:is([data-status=unknown],[data-status=no-space]){color:#8b2946}
+.gcReceipt summary{display:flex;align-items:center;justify-content:flex-end;gap:6px;cursor:pointer;list-style:none;min-height:30px;font-weight:580;-webkit-tap-highlight-color:transparent}
+.gcReceipt summary::-webkit-details-marker{display:none}
+.gcReceipt summary:after{content:"";width:5px;height:5px;border-right:1.4px solid;border-bottom:1.4px solid;transform:rotate(45deg);margin:-3px 2px 0}
+.gcReceipt[open] summary:after{transform:rotate(225deg);margin-top:3px}
+.gcReceipt p{font-size:13px;line-height:1.45;margin:2px 0 6px;border-top:1px solid #adcae95e;padding-top:7px}
+.gcReactionReceipt{flex-basis:100%}
+#agentPanel .gcFile .gcSend:disabled{opacity:.45}
+#agentPanel .gcReact{position:absolute;inset-inline-start:100%;bottom:1px;min-width:37px;height:36px;font-size:16px;color:white;display:grid;place-items:center;line-height:18px}
 .gcReact svg{height:17px;width:17px;opacity:.55}
 #agentPanel .gcMine .gcReact{inset-inline-start:auto;inset-inline-end:100%}
 .gcReactions{display:flex;justify-content:space-between;margin-top:10px;min-width:245px}
@@ -69,4 +86,5 @@
 #glass .contact.feedConnect small{font-size:14px;color:var(--dim);unicode-bidi:isolate}
 #glass .contact.feedConnect .gcForward{display:flex;align-items:center;margin-inline-start:auto}
 #glass .gcForward svg{width:20px;height:20px;color:var(--ice)}
+#stage[dir=ltr] #glass .gcForward svg{scale:none}
 #stage[dir=rtl] .gcForward svg{transform:scaleX(-1)}

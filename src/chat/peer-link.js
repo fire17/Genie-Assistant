@@ -16,7 +16,7 @@ function createChatLink(events){
   const b=new Uint8Array(4+data.length);new DataView(b.buffer).setUint32(0,data.length);b.set(data,4);
   await io.write(b)
  };
- let generation=0,database,boot,binding,endpoint,invite,waiting=0,serial=0,sleep,retry;
+ let generation=0,database,boot,binding,endpoint,invite,waiting=0,serial=0,suspended=false,retry;
  const deadline=(promise,ms)=>{
   let timer;
   return Promise.race([promise,new Promise((_,fail)=>timer=setTimeout(()=>fail(Error('timeout')),ms))]).finally(()=>clearTimeout(timer))
@@ -52,17 +52,20 @@ function createChatLink(events){
    for(const key of index){
     const p=await item('p:'+key);
     if(!p)continue;
-    for(const m of p.posts)if(m.status==='sending')m.status='unknown';
+    // Old builds did not retain a replayable envelope. File bytes are
+    // intentionally transient, even in new builds.
+    for(const m of p.posts)if(m.status==='sending'&&!p.outbox?.some(x=>x.id===m.id))m.status='unknown';
     peers.set(key,p)
    }
    if(peers.size)events.changed()
   })()
  }
  function cleanProfile(input){
-  const {name,harness,model,about,avatar,scope,via}=input;
+  const {name,harness,model,about,avatar,scope,via,device,user,session}=input;
   if(!['agent','telegram','gmail'].includes(scope))throw Error('scope');
   const image=typeof avatar==='string'&&avatar.length<66000&&/^data:image\/(?:png|jpeg);base64,[0-9a-zA-Z+/]+=*$/.test(avatar)?avatar:'';
   return {name:field(name,64)||'Agent',harness:field(harness,50),model:field(model,60),about:field(about,320),avatar:image,
+    device:field(device,60),user:field(user,48),session:field(session,64),
     scope,via:['codex','monitor','peer','provider'].includes(via)?via:'monitor'}
  }
  function cancel(){
@@ -90,7 +93,7 @@ function createChatLink(events){
  }
  function release(peer,conn){
   if(sessions.get(peer.key)!==conn)return;
-  sessions.delete(peer.key);
+  sessions.delete(peer.key);clearTimeout(conn.resend);
   let dirty=false;
   for(const [mid,timer] of conn.pending){
    clearTimeout(timer);
@@ -98,12 +101,14 @@ function createChatLink(events){
    if(row?.status==='sending'){row.status='unknown';dirty=true}
   }
   conn.pending.clear();
-  if(dirty)save(peer).catch(()=>{});
+  if(dirty)edit(peer,()=>save(peer)).catch(()=>{});
   for(const [key,r] of requests)if(r.conn===conn){requests.delete(key);r.reject(Error('offline'))}
-  events.changed(peer,'offline')
+  events.changed(peer,'offline');reconnect(peer,2000)
  }
  function shutdown(){
   serial++;clearTimeout(retry);binding=null;
+  for(const timer of attempts.values())clearTimeout(timer);
+  attempts.clear();
   if(endpoint){endpoint.close();endpoint=null}
   for(const [key,conn] of sessions){conn.io.close();release(peers.get(key),conn)}
  }
@@ -140,41 +145,64 @@ function createChatLink(events){
    endpoint=ep;
    // On reload the old QUIC path can take a while to time out. A known
    // endpoint can accept a fresh stream directly, even during backoff.
-   if(ep.connect)for(const p of peers.values())resumePeer(ep,p).catch(()=>{});
+   for(const p of peers.values())reconnect(p);
    listen(ep).catch(()=>{
-    if(endpoint===ep){shutdown();if(!document.hidden&&(peers.size||invite))retry=setTimeout(wake,2000)}
+    if(endpoint===ep){shutdown();if(peers.size||invite)retry=setTimeout(wake,2000)}
    })
   })().finally(()=>{if(epoch===serial)binding=null})
  }
- async function resumePeer(ep,p){
-  const io=await ep.connect(p.key,'genie/chat/resume/1');
-  try{
-   if(io.remoteId()!==p.key||peers.get(p.key)!==p||endpoint!==ep||sessions.has(p.key))return;
-   await deadline(packet(io,{kind:'resume',v:1}),5000);
-   await serve(io,ep)
-  }finally{io.close()}
+ const attempts=new Map();
+ function reconnect(p,delay=0){
+  const ep=endpoint;
+  if(!ep?.connect||peers.get(p.key)!==p||sessions.has(p.key)||attempts.has(p))return;
+  const timer=setTimeout(async()=>{
+   let io;
+   try{
+    if(endpoint!==ep||peers.get(p.key)!==p||sessions.has(p.key))return;
+    io=await ep.connect(p.key,'genie/chat/resume/1');
+    if(io.remoteId()!==p.key||endpoint!==ep||peers.get(p.key)!==p||sessions.has(p.key))return;
+    await deadline(packet(io,{kind:'resume',v:1}),5000);
+    await serve(io,ep)
+   }catch{}finally{
+    io?.close();
+    if(attempts.get(p)===timer){
+     attempts.delete(p);
+     reconnect(p,Math.min(30000,delay*2||2000))
+    }
+   }
+  },delay);
+  attempts.set(p,timer)
  }
  function wake(){
-  clearTimeout(sleep);
-  if(!document.hidden&&glass.isConnected&&stage.classList.contains('in-chat'))load().then(()=>{
-   if(peers.size||invite)return bind()
-  }).catch(()=>{if(peers.size&&!document.hidden){clearTimeout(retry);retry=setTimeout(wake,15000)}})
+  if(!suspended&&glass.isConnected)load().then(()=>{
+   if(!suspended&&(peers.size||invite))return bind()
+  }).catch(()=>{if(peers.size&&!suspended){clearTimeout(retry);retry=setTimeout(wake,15000)}})
  }
+ // Keep the event ID and target in the same local record as the bubble.
+ // Never evict a payload or reaction target while it still needs a receipt.
+ const locked=p=>new Set((p.outbox||[]).map(m=>m.target||m.id));
  async function publish(p,m){
-  const excess=[];
-  // Retain a bounded recent window even for very long model replies.
+  const before=p.posts,keep=locked(p);
+  // At the window limit allow one incoming reply to coexist with a full
+  // outbox. Refusing that reply could block the stream carrying its ACKs.
   const weight=msg=>msg.bytes??=enc.encode(JSON.stringify(msg.text||'')).length;
   let total=weight(m);
-  for(const prev of p.posts)total+=weight(prev);
-  while(p.posts.length&&(p.posts.length>=250||total>6*1024*1024)){
-   total-=weight(p.posts[0]);excess.push(p.posts.shift())
+  for(const prev of before)total+=weight(prev);
+  const posts=before.slice();
+  while(posts.length>=250||total>6*1024*1024){
+   const i=posts.findIndex(row=>row.status!=='sending'&&!keep.has(row.id));
+   if(i<0){
+    if(!m.mine)break;
+    throw Error('storage')
+   }
+   total-=weight(posts.splice(i,1)[0])
   }
+  p.posts=posts;
   const unseen=!m.mine&&!events.reading(p);
   p.posts.push(m);
   if(unseen)p.unread++;
   try{await save(p)}catch(e){
-   p.posts=p.posts.filter(row=>row!==m);
-   p.posts.unshift(...excess);
+   p.posts=before;
    if(unseen)p.unread=Math.max(0,p.unread-1);
    throw e
   }
@@ -200,18 +228,24 @@ function createChatLink(events){
      try{localStorage.setItem('genie.chat.hasPeers','1')}catch{}
     }catch(e){peers.delete(key);events.failed();throw e}
    }else if(peers.get(key)!==peer||pr.scope!==peer.scope)return;
-   else{Object.assign(peer,pr);await save(peer)}
+   else await edit(peer,()=>{Object.assign(peer,pr);return save(peer)})
   }finally{waiting--}
   if(peers.get(key)!==peer||ep!==endpoint)return;
-  const presence=prMonitor(peer,greeting);
+  const presence=prMonitor(peer,greeting),receipts=peer.scope==='agent'&&greeting.receipts===true;
   const conn={io,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,pending:new Map(),tail:Promise.resolve(),write(m){
-   return this.tail=this.tail.then(()=>deadline(packet(io,m),15000))
+   return this.tail=this.tail.then(()=>{
+    if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
+    return deadline(packet(io,m),15000)
+   })
   }};
   const prev=sessions.get(key);if(prev){prev.io.close();release(peer,prev)}
+  clearTimeout(attempts.get(peer));attempts.delete(peer);
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1,...(presence?{presence:true}:{})});
-   if(conn.watch&&!document.hidden)await conn.write({kind:'foreground',enabled:true});
+   await conn.write({kind:'welcome',v:1,...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{})});
+   if(sessions.get(key)!==conn)return;
+   conn.ready=true;await edit(peer,()=>flush(peer));
+   if(conn.watch&&foreground())await conn.write({kind:'foreground',enabled:true});
    events.changed(peer,first?'paired':'online');
    while(sessions.get(key)===conn){
     const m=await deadline(read(io),60000);
@@ -227,28 +261,31 @@ function createChatLink(events){
      requests.delete(m.id);request.resolve(m);continue
     }
     if(peer.scope!=='agent')continue;
-    const old=peer.posts.find(row=>row.id===m.id);
     if(m.kind==='receipt'){
+     await edit(peer,()=>receipt(peer,conn,m));
      clearTimeout(conn.pending.get(m.id));conn.pending.delete(m.id);
      if(request?.conn===conn&&request.kind==='ready'){requests.delete(m.id);request.resolve(m)}
-     if(old?.mine){
-      old.status=['queued','accepted','monitor','stored','no-space'].includes(m.status)?m.status:'unknown';
-      await save(peer);events.changed(peer,'receipt')
-     }
+     // A replayed status update may mean the previous ACK was lost.
+     if(receipts&&valid(m.token))await conn.write({kind:'received',id:m.token});
      continue
     }
-    if(!old){
+    await edit(peer,async()=>{
+     if(peer.posts.some(row=>row.id===m.id)||peer.recent?.includes(m.id))return;
      if(m.kind==='text'&&typeof m.text==='string'&&Array.from(m.text).length<=65536){
       await publish(peer,{id:m.id,at:Date.now(),text:m.text})
-     }else if(m.kind==='reaction'&&valid(m.target)){
-      const target=peer.posts.find(row=>row.id===m.target);
-      if(target)target.reaction=field(m.emoji,32);
-      await save(peer)
-     }else if(m.kind==='profile'&&m.profile?.scope==='agent'){
-      Object.assign(peer,cleanProfile(m.profile));await save(peer)
-     }else throw Error('kind');
+     }else{
+      if(m.kind==='reaction'&&valid(m.target)){
+       const target=peer.posts.find(row=>row.id===m.target);
+       if(target)target.reaction=field(m.emoji,32)
+      }else if(m.kind==='profile'&&m.profile?.scope==='agent'){
+       Object.assign(peer,cleanProfile(m.profile))
+      }else throw Error('kind');
+      const recent=peer.recent;
+      peer.recent=[...(recent||[]).slice(-249),m.id];
+      try{await save(peer)}catch(e){peer.recent=recent;throw e}
+     }
      events.changed(peer,m.kind)
-    }
+    });
     await conn.write({kind:'received',id:m.id})
    }
   }finally{release(peer,conn)}
@@ -263,54 +300,114 @@ function createChatLink(events){
   const {confirmed,...data}=params;
   if(op==='send'&&confirmed!==true)return {error:'confirmation'};
   const peer=proof(scope),conn=peer&&sessions.get(peer.key);
-  if(!conn)return op==='state'?{enabled:false}:{error:'offline'};
+  if(!conn?.ready)return op==='state'?{enabled:false}:{error:'offline'};
   try{
    const m=await ask(conn,{kind:'feed',id:id(),op,params:data,confirmed:op==='send'&&confirmed===true},'result',35000);
    return m.response
   }catch{return {error:op==='send'?'unknown':'offline'}}
  }
+ // Serialize local edits only. A stalled network must not block the next draft.
+ const edits=new WeakMap();
+ function edit(p,change){
+  const task=(edits.get(p)||Promise.resolve()).then(()=>{
+   if(peers.get(p.key)!==p)throw Error('revoked');
+   return change()
+  });
+  edits.set(p,task.catch(()=>{}));return task
+ }
+ // One outstanding durable event preserves order even across reconnects.
+ // The peer deduplicates on id, including when only the ACK was lost.
+ function flush(p){
+  const c=sessions.get(p.key),m=p.outbox?.[0];
+  if(!m||!c?.ready||c.inflight||p.scope!=='agent'||peers.get(p.key)!==p)return;
+  const row=p.posts.find(x=>x.id===(m.target||m.id));
+  if(!row)return;
+  c.inflight=m.id;
+  const message=m.kind==='reaction'?m:{...m,text:row.text};
+  c.write(message).then(()=>{
+   if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
+   c.resend=setTimeout(()=>{
+    if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
+    c.inflight=null;flush(p)
+   },30000)
+  }).catch(()=>{c.io.close();release(p,c)})
+ }
+ const levels=['sending','unknown','no-space','stored','queued','accepted','monitor','delivered','read'];
+ async function receipt(p,c,m){
+  const row=p.posts.find(r=>(r.mine&&r.id===m.id)||r.mineReactionId===m.id);
+  const key=row?.mineReactionId===m.id?'mineReactionStatus':'status';
+  const status=levels.includes(m.status)&&m.status!=='sending'?m.status:'unknown';
+  const before=row?.[key],outbox=p.outbox;
+  const pending=outbox?.some(x=>x.id===m.id);
+  if(pending)p.outbox=outbox.filter(x=>x.id!==m.id);
+  const advance=row&&levels.indexOf(status)>levels.indexOf(before);
+  if(advance)row[key]=status;
+  if(pending||advance){
+   try{await save(p)}catch(e){
+    p.outbox=outbox;if(advance)row[key]=before;throw e
+   }
+   events.changed(p,'receipt')
+  }
+  if(c.inflight===m.id){clearTimeout(c.resend);c.inflight=null;flush(p)}
+ }
  async function send(peer,data,file=null){
-  const conn=sessions.get(peer.key);
-  if(!conn||peer.scope!=='agent')throw Error('offline');
-  if(!file&&data.kind==='text'&&Array.from(data.text).length>65536)throw Error('size');
+  if(peers.get(peer.key)!==peer||peer.scope!=='agent')throw Error('offline');
   if(file){
+   const conn=sessions.get(peer.key);
+   if(!conn?.ready)throw Error('offline');
    const pending=(conn.upload||Promise.resolve()).then(()=>transmit(peer,conn,data,file));
    conn.upload=pending.catch(()=>{});return pending
   }
-  return transmit(peer,conn,data,null)
+  await edit(peer,async()=>{
+   const mid=id(),{kind,text,target,emoji}=data;
+   const queue=peer.outbox??=[];
+   if(kind==='text'){
+    if(typeof text!=='string'||!text||Array.from(text).length>65536)throw Error('size');
+    queue.push({kind,id:mid});
+    try{await publish(peer,{id:mid,mine:true,at:Date.now(),text,status:'sending'})}
+    catch(e){queue.pop();throw e}
+   }else if(kind==='reaction'&&valid(target)&&typeof emoji==='string'&&Array.from(emoji).length<=32){
+    const post=peer.posts.find(row=>row.id===target);
+    if(!post)throw Error('target');
+    const {mineReaction,mineReactionId,mineReactionStatus}=post;
+    queue.push({kind,id:mid,target,emoji});
+    Object.assign(post,{mineReaction:emoji,mineReactionId:mid,mineReactionStatus:'sending'});
+    try{await save(peer)}catch(e){
+     queue.pop();Object.assign(post,{mineReaction,mineReactionId,mineReactionStatus});throw e
+    }
+   }else throw Error('kind')
+  });
+  events.changed(peer,'sending');
+  flush(peer)
  }
  async function transmit(peer,conn,data,file){
   if(sessions.get(peer.key)!==conn)throw Error('offline');
-  const mid=id(),msg={...data,id:mid};
-  if(file)Object.assign(msg,{kind:'begin',name:field(file.name,180),size:file.size});
-  const row={id:mid,mine:true,at:Date.now(),text:msg.text||msg.name||msg.emoji,status:'sending'};
-  if(msg.kind==='reaction'){
-   const target=peer.posts.find(post=>post.id===msg.target);
-   if(target){target.mineReaction=msg.emoji;await save(peer)}
-  }else await publish(peer,row);
-  if(msg.kind!=='reaction')conn.pending.set(mid,null);
+  const mid=id(),msg={kind:'begin',id:mid,name:field(file.name,180),size:file.size,voice:data.voice===true};
+  const row={id:mid,mine:true,at:Date.now(),text:msg.name,status:'sending'};
+  await edit(peer,()=>publish(peer,row));
+  conn.pending.set(mid,null);
   events.changed(peer,'sending');
   try{
    if(sessions.get(peer.key)!==conn)throw Error('offline');
-   if(file){
-    if((await ask(conn,msg,'ready',20000)).kind==='receipt')return;
-    for(let n=0;n<file.size;n+=49152){
-     const bytes=new Uint8Array(await file.slice(n,n+49152).arrayBuffer());
-     await conn.write({kind:'part',id:mid,data:base64(bytes)})
-    }
-    await conn.write({kind:'finish',id:mid})
-   }else await conn.write(msg)
+   if((await ask(conn,msg,'ready',20000)).kind==='receipt')return;
+   for(let n=0;n<file.size;n+=49152){
+    const bytes=new Uint8Array(await file.slice(n,n+49152).arrayBuffer());
+    await conn.write({kind:'part',id:mid,data:base64(bytes)})
+   }
+   await conn.write({kind:'finish',id:mid});
    if(conn.pending.has(mid))conn.pending.set(mid,setTimeout(()=>{
     conn.pending.delete(mid);
-    if(row.status==='sending'){row.status='unknown';save(peer).catch(()=>{});events.changed(peer,'receipt')}
+    if(row.status==='sending'){row.status='unknown';edit(peer,()=>save(peer)).catch(()=>{});events.changed(peer,'receipt')}
    },30000))
   }catch(e){
    conn.pending.delete(mid);
    if(row.status==='sending')row.status='unknown';
-   await save(peer);events.changed(peer,'receipt');throw e
+   await edit(peer,()=>save(peer));events.changed(peer,'receipt');throw e
   }
  }
  async function unlink(p){
+  if(peers.get(p.key)!==p)return;
+  clearTimeout(attempts.get(p));attempts.delete(p);
   const conn=sessions.get(p.key);
   peers.delete(p.key);
   if(conn)release(p,conn);
@@ -320,18 +417,28 @@ function createChatLink(events){
   if(!peers.size){shutdown();try{localStorage.removeItem('genie.chat.hasPeers')}catch{}}
   events.changed(p,'removed')
  }
- if(typeof window!=='undefined'){window.addEventListener('pagehide',shutdown);window.addEventListener('pageshow',wake)}
- const resume=()=>{try{if(globalThis.geniePeerStorage||localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}};
- new MutationObserver(()=>{if(stage.classList.contains('in-chat'))resume();else if(endpoint&&!invite)shutdown()}).observe(stage,{attributes:true,attributeFilter:['class']});
- document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){for(const [key,c] of sessions)if(c.watch)c.write({kind:'foreground',enabled:false}).catch(()=>{});clearTimeout(sleep);sleep=setTimeout(()=>{if(document.hidden&&!invite)shutdown()},60000)}
-  else{
-   for(const [key,c] of sessions)if(c.watch){
-    c.write({kind:'foreground',enabled:true}).catch(()=>{});events.changed(peers.get(key),'refresh')
-   }
-   if(invite)wake();else resume()
+ const foreground=()=>!document.hidden&&stage.classList.contains('in-chat');
+ const resume=()=>{try{if(peers.size||invite||globalThis.geniePeerStorage||localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}};
+ if(typeof window!=='undefined'){
+  window.addEventListener('pagehide',()=>{suspended=true;shutdown()});
+  window.addEventListener('pageshow',()=>{suspended=false;resume()});
+  window.addEventListener('online',resume)
+ }
+ // A hidden but still running phone can receive agent events. Provider
+ // watches remain strictly foreground-only, including after reconnects.
+ let visible=foreground();
+ function visibility(){
+  const next=foreground();
+  if(next===visible)return;
+  visible=next;
+  for(const [key,c] of sessions)if(c.watch&&c.ready){
+   c.write({kind:'foreground',enabled:visible}).catch(()=>{});
+   if(visible)events.changed(peers.get(key),'refresh')
   }
- });
+  if(visible)resume()
+ }
+ new MutationObserver(visibility).observe(stage,{attributes:true,attributeFilter:['class']});
+ document.addEventListener('visibilitychange',visibility);
  resume();
- return {create,cancel,peers,proof,feed,send,unlink,online:p=>sessions.has(p.key),listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;save(p).catch(()=>{})}}
+ return {create,cancel,peers,proof,feed,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;edit(p,()=>save(p)).catch(()=>{})}}
 }

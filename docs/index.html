@@ -3143,7 +3143,7 @@ audio.waMedia[hidden]{display:none!important}
 @keyframes gcIn{from{opacity:.2}}
 #agentPanel .gcHead{display:flex;justify-content:flex-start;align-items:center;gap:6px;min-height:60px;flex-shrink:0;padding:5px 9px 9px;font-size:19px;border-bottom:1px solid #e0ebff19}
 #agentPanel .icon span,#agentPanel .gcReact span{display:flex}
-#agentPanel:dir(ltr) .gcBack svg,#agentPanel:dir(rtl) .dispatch{transform:scaleX(-1)}
+#agentPanel:dir(rtl) .dispatch{transform:scaleX(-1)}
 #agentPanel :is(.gcPair,.gcProfile){display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;align-items:center;text-align:center;padding:22px;gap:14px;flex:1}
 #agentPanel :is(.gcPair,.gcProfile)>:first-child{margin-top:auto}
 #agentPanel :is(.gcPair,.gcProfile)>:last-child{margin-bottom:auto}
@@ -3171,9 +3171,14 @@ audio.waMedia[hidden]{display:none!important}
 #agentPanel .gcWho{display:flex;align-items:center;max-width:315px;gap:12px;text-align:start;flex-shrink:1;min-width:0}
 #agentPanel .gcWho>div:last-child{min-width:0}
 #agentPanel .gcWho :is(strong,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#agentPanel .gcWho small,.gcHealth{color:var(--ice);font-size:14px}
+#agentPanel .gcHealth{color:var(--ice);font-size:14px}
+#agentPanel .gcWho .gcHealth{display:block;font-size:13px}
+#agentPanel .gcWho strong{font-size:18px}
+#agentPanel .gcWho .gcIdentity,#glass .about .gcIdentity{font-size:13px;line-height:18px;color:#cbd6ee}
+#glass .about:has(.gcIdentity){gap:1px}
+#glass .contact:has(.gcIdentity){min-height:84px}
 #agentPanel .gcWho .face{width:44px;height:44px}
-#agentPanel .gcProfile>.face{width:98px;height:98px}
+#agentPanel .gcProfile>.face{width:98px;height:98px;flex:none}
 #agentPanel .gcProfile>.face:after{display:none}
 .gcAttributes{display:grid;grid-template-columns:auto 1fr;width:100%;font-size:16px;background:#ffffff0a;border:1px solid #fbfdff1c;border-radius:22px;padding:7px 17px;text-align:start}
 .gcAttributes :is(dd,dt){padding:12px 0;margin:0;border-bottom:1px solid #fbfdff12}
@@ -3190,8 +3195,20 @@ audio.waMedia[hidden]{display:none!important}
 #agentPanel:dir(ltr) .gcBubble:not(.gcMine){border-radius:20px 20px 20px 5px}
 #agentPanel:dir(ltr) .gcMine{border-radius:20px 20px 5px 20px}
 .gcText{font-size:17px;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.42}
-.gcBubble small{display:block;opacity:.78;font-size:12px;text-align:end;margin-top:4px}
-#agentPanel .gcReact{position:absolute;inset-inline-start:100%;bottom:1px;min-width:37px;height:36px;font-size:16px;color:white;display:grid;place-items:center}
+#agentPanel .gcStamp{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;column-gap:9px;font-size:12px;line-height:1.35}
+.gcStamp time{font-variant-numeric:tabular-nums;opacity:.78}
+.gcReceipt{max-width:100%;color:var(--ice)}
+.gcMine .gcReceipt{color:#144767}
+.gcReceipt:is([data-status=unknown],[data-status=no-space]){color:#ffbdc6}
+.gcMine .gcReceipt:is([data-status=unknown],[data-status=no-space]){color:#8b2946}
+.gcReceipt summary{display:flex;align-items:center;justify-content:flex-end;gap:6px;cursor:pointer;list-style:none;min-height:30px;font-weight:580;-webkit-tap-highlight-color:transparent}
+.gcReceipt summary::-webkit-details-marker{display:none}
+.gcReceipt summary:after{content:"";width:5px;height:5px;border-right:1.4px solid;border-bottom:1.4px solid;transform:rotate(45deg);margin:-3px 2px 0}
+.gcReceipt[open] summary:after{transform:rotate(225deg);margin-top:3px}
+.gcReceipt p{font-size:13px;line-height:1.45;margin:2px 0 6px;border-top:1px solid #adcae95e;padding-top:7px}
+.gcReactionReceipt{flex-basis:100%}
+#agentPanel .gcFile .gcSend:disabled{opacity:.45}
+#agentPanel .gcReact{position:absolute;inset-inline-start:100%;bottom:1px;min-width:37px;height:36px;font-size:16px;color:white;display:grid;place-items:center;line-height:18px}
 .gcReact svg{height:17px;width:17px;opacity:.55}
 #agentPanel .gcMine .gcReact{inset-inline-start:auto;inset-inline-end:100%}
 .gcReactions{display:flex;justify-content:space-between;margin-top:10px;min-width:245px}
@@ -3208,6 +3225,7 @@ audio.waMedia[hidden]{display:none!important}
 #glass .contact.feedConnect small{font-size:14px;color:var(--dim);unicode-bidi:isolate}
 #glass .contact.feedConnect .gcForward{display:flex;align-items:center;margin-inline-start:auto}
 #glass .gcForward svg{width:20px;height:20px;color:var(--ice)}
+#stage[dir=ltr] #glass .gcForward svg{scale:none}
 #stage[dir=rtl] .gcForward svg{transform:scaleX(-1)}
 /* Noto Color Emoji has the same origin as Android's default emoji artwork.
    Keep the original Unicode message, selection offsets and accessibility tree. */
@@ -5111,7 +5129,9 @@ function makeList(){
    if(t.unread)summary.append(node('span','count',t.unread));
    else if(t.fav)summary.append(iconEl('star','marker'))
   }
-  label.append(meta,summary);
+  label.append(meta);
+  if(t.peer&&mode!=='new'&&t.feedLabels)label.append(node('small','gcIdentity',t.feedLabels));
+  label.append(summary);
   if(t.wa)Object.assign(row,{person:t.root||t,signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeZoneRev:zoneRevision});
   row.append(t.wa&&old?.person===(t.root||t)&&old.querySelector('.face')||avatar(t),label);place(row)
  }
@@ -15578,7 +15598,7 @@ function createChatLink(events){
   const b=new Uint8Array(4+data.length);new DataView(b.buffer).setUint32(0,data.length);b.set(data,4);
   await io.write(b)
  };
- let generation=0,database,boot,binding,endpoint,invite,waiting=0,serial=0,sleep,retry;
+ let generation=0,database,boot,binding,endpoint,invite,waiting=0,serial=0,suspended=false,retry;
  const deadline=(promise,ms)=>{
   let timer;
   return Promise.race([promise,new Promise((_,fail)=>timer=setTimeout(()=>fail(Error('timeout')),ms))]).finally(()=>clearTimeout(timer))
@@ -15614,17 +15634,20 @@ function createChatLink(events){
    for(const key of index){
     const p=await item('p:'+key);
     if(!p)continue;
-    for(const m of p.posts)if(m.status==='sending')m.status='unknown';
+    // Old builds did not retain a replayable envelope. File bytes are
+    // intentionally transient, even in new builds.
+    for(const m of p.posts)if(m.status==='sending'&&!p.outbox?.some(x=>x.id===m.id))m.status='unknown';
     peers.set(key,p)
    }
    if(peers.size)events.changed()
   })()
  }
  function cleanProfile(input){
-  const {name,harness,model,about,avatar,scope,via}=input;
+  const {name,harness,model,about,avatar,scope,via,device,user,session}=input;
   if(!['agent','telegram','gmail'].includes(scope))throw Error('scope');
   const image=typeof avatar==='string'&&avatar.length<66000&&/^data:image\/(?:png|jpeg);base64,[0-9a-zA-Z+/]+=*$/.test(avatar)?avatar:'';
   return {name:field(name,64)||'Agent',harness:field(harness,50),model:field(model,60),about:field(about,320),avatar:image,
+    device:field(device,60),user:field(user,48),session:field(session,64),
     scope,via:['codex','monitor','peer','provider'].includes(via)?via:'monitor'}
  }
  function cancel(){
@@ -15652,7 +15675,7 @@ function createChatLink(events){
  }
  function release(peer,conn){
   if(sessions.get(peer.key)!==conn)return;
-  sessions.delete(peer.key);
+  sessions.delete(peer.key);clearTimeout(conn.resend);
   let dirty=false;
   for(const [mid,timer] of conn.pending){
    clearTimeout(timer);
@@ -15660,12 +15683,14 @@ function createChatLink(events){
    if(row?.status==='sending'){row.status='unknown';dirty=true}
   }
   conn.pending.clear();
-  if(dirty)save(peer).catch(()=>{});
+  if(dirty)edit(peer,()=>save(peer)).catch(()=>{});
   for(const [key,r] of requests)if(r.conn===conn){requests.delete(key);r.reject(Error('offline'))}
-  events.changed(peer,'offline')
+  events.changed(peer,'offline');reconnect(peer,2000)
  }
  function shutdown(){
   serial++;clearTimeout(retry);binding=null;
+  for(const timer of attempts.values())clearTimeout(timer);
+  attempts.clear();
   if(endpoint){endpoint.close();endpoint=null}
   for(const [key,conn] of sessions){conn.io.close();release(peers.get(key),conn)}
  }
@@ -15702,41 +15727,64 @@ function createChatLink(events){
    endpoint=ep;
    // On reload the old QUIC path can take a while to time out. A known
    // endpoint can accept a fresh stream directly, even during backoff.
-   if(ep.connect)for(const p of peers.values())resumePeer(ep,p).catch(()=>{});
+   for(const p of peers.values())reconnect(p);
    listen(ep).catch(()=>{
-    if(endpoint===ep){shutdown();if(!document.hidden&&(peers.size||invite))retry=setTimeout(wake,2000)}
+    if(endpoint===ep){shutdown();if(peers.size||invite)retry=setTimeout(wake,2000)}
    })
   })().finally(()=>{if(epoch===serial)binding=null})
  }
- async function resumePeer(ep,p){
-  const io=await ep.connect(p.key,'genie/chat/resume/1');
-  try{
-   if(io.remoteId()!==p.key||peers.get(p.key)!==p||endpoint!==ep||sessions.has(p.key))return;
-   await deadline(packet(io,{kind:'resume',v:1}),5000);
-   await serve(io,ep)
-  }finally{io.close()}
+ const attempts=new Map();
+ function reconnect(p,delay=0){
+  const ep=endpoint;
+  if(!ep?.connect||peers.get(p.key)!==p||sessions.has(p.key)||attempts.has(p))return;
+  const timer=setTimeout(async()=>{
+   let io;
+   try{
+    if(endpoint!==ep||peers.get(p.key)!==p||sessions.has(p.key))return;
+    io=await ep.connect(p.key,'genie/chat/resume/1');
+    if(io.remoteId()!==p.key||endpoint!==ep||peers.get(p.key)!==p||sessions.has(p.key))return;
+    await deadline(packet(io,{kind:'resume',v:1}),5000);
+    await serve(io,ep)
+   }catch{}finally{
+    io?.close();
+    if(attempts.get(p)===timer){
+     attempts.delete(p);
+     reconnect(p,Math.min(30000,delay*2||2000))
+    }
+   }
+  },delay);
+  attempts.set(p,timer)
  }
  function wake(){
-  clearTimeout(sleep);
-  if(!document.hidden&&glass.isConnected&&stage.classList.contains('in-chat'))load().then(()=>{
-   if(peers.size||invite)return bind()
-  }).catch(()=>{if(peers.size&&!document.hidden){clearTimeout(retry);retry=setTimeout(wake,15000)}})
+  if(!suspended&&glass.isConnected)load().then(()=>{
+   if(!suspended&&(peers.size||invite))return bind()
+  }).catch(()=>{if(peers.size&&!suspended){clearTimeout(retry);retry=setTimeout(wake,15000)}})
  }
+ // Keep the event ID and target in the same local record as the bubble.
+ // Never evict a payload or reaction target while it still needs a receipt.
+ const locked=p=>new Set((p.outbox||[]).map(m=>m.target||m.id));
  async function publish(p,m){
-  const excess=[];
-  // Retain a bounded recent window even for very long model replies.
+  const before=p.posts,keep=locked(p);
+  // At the window limit allow one incoming reply to coexist with a full
+  // outbox. Refusing that reply could block the stream carrying its ACKs.
   const weight=msg=>msg.bytes??=enc.encode(JSON.stringify(msg.text||'')).length;
   let total=weight(m);
-  for(const prev of p.posts)total+=weight(prev);
-  while(p.posts.length&&(p.posts.length>=250||total>6*1024*1024)){
-   total-=weight(p.posts[0]);excess.push(p.posts.shift())
+  for(const prev of before)total+=weight(prev);
+  const posts=before.slice();
+  while(posts.length>=250||total>6*1024*1024){
+   const i=posts.findIndex(row=>row.status!=='sending'&&!keep.has(row.id));
+   if(i<0){
+    if(!m.mine)break;
+    throw Error('storage')
+   }
+   total-=weight(posts.splice(i,1)[0])
   }
+  p.posts=posts;
   const unseen=!m.mine&&!events.reading(p);
   p.posts.push(m);
   if(unseen)p.unread++;
   try{await save(p)}catch(e){
-   p.posts=p.posts.filter(row=>row!==m);
-   p.posts.unshift(...excess);
+   p.posts=before;
    if(unseen)p.unread=Math.max(0,p.unread-1);
    throw e
   }
@@ -15762,18 +15810,24 @@ function createChatLink(events){
      try{localStorage.setItem('genie.chat.hasPeers','1')}catch{}
     }catch(e){peers.delete(key);events.failed();throw e}
    }else if(peers.get(key)!==peer||pr.scope!==peer.scope)return;
-   else{Object.assign(peer,pr);await save(peer)}
+   else await edit(peer,()=>{Object.assign(peer,pr);return save(peer)})
   }finally{waiting--}
   if(peers.get(key)!==peer||ep!==endpoint)return;
-  const presence=prMonitor(peer,greeting);
+  const presence=prMonitor(peer,greeting),receipts=peer.scope==='agent'&&greeting.receipts===true;
   const conn={io,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,pending:new Map(),tail:Promise.resolve(),write(m){
-   return this.tail=this.tail.then(()=>deadline(packet(io,m),15000))
+   return this.tail=this.tail.then(()=>{
+    if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
+    return deadline(packet(io,m),15000)
+   })
   }};
   const prev=sessions.get(key);if(prev){prev.io.close();release(peer,prev)}
+  clearTimeout(attempts.get(peer));attempts.delete(peer);
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1,...(presence?{presence:true}:{})});
-   if(conn.watch&&!document.hidden)await conn.write({kind:'foreground',enabled:true});
+   await conn.write({kind:'welcome',v:1,...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{})});
+   if(sessions.get(key)!==conn)return;
+   conn.ready=true;await edit(peer,()=>flush(peer));
+   if(conn.watch&&foreground())await conn.write({kind:'foreground',enabled:true});
    events.changed(peer,first?'paired':'online');
    while(sessions.get(key)===conn){
     const m=await deadline(read(io),60000);
@@ -15789,28 +15843,31 @@ function createChatLink(events){
      requests.delete(m.id);request.resolve(m);continue
     }
     if(peer.scope!=='agent')continue;
-    const old=peer.posts.find(row=>row.id===m.id);
     if(m.kind==='receipt'){
+     await edit(peer,()=>receipt(peer,conn,m));
      clearTimeout(conn.pending.get(m.id));conn.pending.delete(m.id);
      if(request?.conn===conn&&request.kind==='ready'){requests.delete(m.id);request.resolve(m)}
-     if(old?.mine){
-      old.status=['queued','accepted','monitor','stored','no-space'].includes(m.status)?m.status:'unknown';
-      await save(peer);events.changed(peer,'receipt')
-     }
+     // A replayed status update may mean the previous ACK was lost.
+     if(receipts&&valid(m.token))await conn.write({kind:'received',id:m.token});
      continue
     }
-    if(!old){
+    await edit(peer,async()=>{
+     if(peer.posts.some(row=>row.id===m.id)||peer.recent?.includes(m.id))return;
      if(m.kind==='text'&&typeof m.text==='string'&&Array.from(m.text).length<=65536){
       await publish(peer,{id:m.id,at:Date.now(),text:m.text})
-     }else if(m.kind==='reaction'&&valid(m.target)){
-      const target=peer.posts.find(row=>row.id===m.target);
-      if(target)target.reaction=field(m.emoji,32);
-      await save(peer)
-     }else if(m.kind==='profile'&&m.profile?.scope==='agent'){
-      Object.assign(peer,cleanProfile(m.profile));await save(peer)
-     }else throw Error('kind');
+     }else{
+      if(m.kind==='reaction'&&valid(m.target)){
+       const target=peer.posts.find(row=>row.id===m.target);
+       if(target)target.reaction=field(m.emoji,32)
+      }else if(m.kind==='profile'&&m.profile?.scope==='agent'){
+       Object.assign(peer,cleanProfile(m.profile))
+      }else throw Error('kind');
+      const recent=peer.recent;
+      peer.recent=[...(recent||[]).slice(-249),m.id];
+      try{await save(peer)}catch(e){peer.recent=recent;throw e}
+     }
      events.changed(peer,m.kind)
-    }
+    });
     await conn.write({kind:'received',id:m.id})
    }
   }finally{release(peer,conn)}
@@ -15825,54 +15882,114 @@ function createChatLink(events){
   const {confirmed,...data}=params;
   if(op==='send'&&confirmed!==true)return {error:'confirmation'};
   const peer=proof(scope),conn=peer&&sessions.get(peer.key);
-  if(!conn)return op==='state'?{enabled:false}:{error:'offline'};
+  if(!conn?.ready)return op==='state'?{enabled:false}:{error:'offline'};
   try{
    const m=await ask(conn,{kind:'feed',id:id(),op,params:data,confirmed:op==='send'&&confirmed===true},'result',35000);
    return m.response
   }catch{return {error:op==='send'?'unknown':'offline'}}
  }
+ // Serialize local edits only. A stalled network must not block the next draft.
+ const edits=new WeakMap();
+ function edit(p,change){
+  const task=(edits.get(p)||Promise.resolve()).then(()=>{
+   if(peers.get(p.key)!==p)throw Error('revoked');
+   return change()
+  });
+  edits.set(p,task.catch(()=>{}));return task
+ }
+ // One outstanding durable event preserves order even across reconnects.
+ // The peer deduplicates on id, including when only the ACK was lost.
+ function flush(p){
+  const c=sessions.get(p.key),m=p.outbox?.[0];
+  if(!m||!c?.ready||c.inflight||p.scope!=='agent'||peers.get(p.key)!==p)return;
+  const row=p.posts.find(x=>x.id===(m.target||m.id));
+  if(!row)return;
+  c.inflight=m.id;
+  const message=m.kind==='reaction'?m:{...m,text:row.text};
+  c.write(message).then(()=>{
+   if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
+   c.resend=setTimeout(()=>{
+    if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
+    c.inflight=null;flush(p)
+   },30000)
+  }).catch(()=>{c.io.close();release(p,c)})
+ }
+ const levels=['sending','unknown','no-space','stored','queued','accepted','monitor','delivered','read'];
+ async function receipt(p,c,m){
+  const row=p.posts.find(r=>(r.mine&&r.id===m.id)||r.mineReactionId===m.id);
+  const key=row?.mineReactionId===m.id?'mineReactionStatus':'status';
+  const status=levels.includes(m.status)&&m.status!=='sending'?m.status:'unknown';
+  const before=row?.[key],outbox=p.outbox;
+  const pending=outbox?.some(x=>x.id===m.id);
+  if(pending)p.outbox=outbox.filter(x=>x.id!==m.id);
+  const advance=row&&levels.indexOf(status)>levels.indexOf(before);
+  if(advance)row[key]=status;
+  if(pending||advance){
+   try{await save(p)}catch(e){
+    p.outbox=outbox;if(advance)row[key]=before;throw e
+   }
+   events.changed(p,'receipt')
+  }
+  if(c.inflight===m.id){clearTimeout(c.resend);c.inflight=null;flush(p)}
+ }
  async function send(peer,data,file=null){
-  const conn=sessions.get(peer.key);
-  if(!conn||peer.scope!=='agent')throw Error('offline');
-  if(!file&&data.kind==='text'&&Array.from(data.text).length>65536)throw Error('size');
+  if(peers.get(peer.key)!==peer||peer.scope!=='agent')throw Error('offline');
   if(file){
+   const conn=sessions.get(peer.key);
+   if(!conn?.ready)throw Error('offline');
    const pending=(conn.upload||Promise.resolve()).then(()=>transmit(peer,conn,data,file));
    conn.upload=pending.catch(()=>{});return pending
   }
-  return transmit(peer,conn,data,null)
+  await edit(peer,async()=>{
+   const mid=id(),{kind,text,target,emoji}=data;
+   const queue=peer.outbox??=[];
+   if(kind==='text'){
+    if(typeof text!=='string'||!text||Array.from(text).length>65536)throw Error('size');
+    queue.push({kind,id:mid});
+    try{await publish(peer,{id:mid,mine:true,at:Date.now(),text,status:'sending'})}
+    catch(e){queue.pop();throw e}
+   }else if(kind==='reaction'&&valid(target)&&typeof emoji==='string'&&Array.from(emoji).length<=32){
+    const post=peer.posts.find(row=>row.id===target);
+    if(!post)throw Error('target');
+    const {mineReaction,mineReactionId,mineReactionStatus}=post;
+    queue.push({kind,id:mid,target,emoji});
+    Object.assign(post,{mineReaction:emoji,mineReactionId:mid,mineReactionStatus:'sending'});
+    try{await save(peer)}catch(e){
+     queue.pop();Object.assign(post,{mineReaction,mineReactionId,mineReactionStatus});throw e
+    }
+   }else throw Error('kind')
+  });
+  events.changed(peer,'sending');
+  flush(peer)
  }
  async function transmit(peer,conn,data,file){
   if(sessions.get(peer.key)!==conn)throw Error('offline');
-  const mid=id(),msg={...data,id:mid};
-  if(file)Object.assign(msg,{kind:'begin',name:field(file.name,180),size:file.size});
-  const row={id:mid,mine:true,at:Date.now(),text:msg.text||msg.name||msg.emoji,status:'sending'};
-  if(msg.kind==='reaction'){
-   const target=peer.posts.find(post=>post.id===msg.target);
-   if(target){target.mineReaction=msg.emoji;await save(peer)}
-  }else await publish(peer,row);
-  if(msg.kind!=='reaction')conn.pending.set(mid,null);
+  const mid=id(),msg={kind:'begin',id:mid,name:field(file.name,180),size:file.size,voice:data.voice===true};
+  const row={id:mid,mine:true,at:Date.now(),text:msg.name,status:'sending'};
+  await edit(peer,()=>publish(peer,row));
+  conn.pending.set(mid,null);
   events.changed(peer,'sending');
   try{
    if(sessions.get(peer.key)!==conn)throw Error('offline');
-   if(file){
-    if((await ask(conn,msg,'ready',20000)).kind==='receipt')return;
-    for(let n=0;n<file.size;n+=49152){
-     const bytes=new Uint8Array(await file.slice(n,n+49152).arrayBuffer());
-     await conn.write({kind:'part',id:mid,data:base64(bytes)})
-    }
-    await conn.write({kind:'finish',id:mid})
-   }else await conn.write(msg)
+   if((await ask(conn,msg,'ready',20000)).kind==='receipt')return;
+   for(let n=0;n<file.size;n+=49152){
+    const bytes=new Uint8Array(await file.slice(n,n+49152).arrayBuffer());
+    await conn.write({kind:'part',id:mid,data:base64(bytes)})
+   }
+   await conn.write({kind:'finish',id:mid});
    if(conn.pending.has(mid))conn.pending.set(mid,setTimeout(()=>{
     conn.pending.delete(mid);
-    if(row.status==='sending'){row.status='unknown';save(peer).catch(()=>{});events.changed(peer,'receipt')}
+    if(row.status==='sending'){row.status='unknown';edit(peer,()=>save(peer)).catch(()=>{});events.changed(peer,'receipt')}
    },30000))
   }catch(e){
    conn.pending.delete(mid);
    if(row.status==='sending')row.status='unknown';
-   await save(peer);events.changed(peer,'receipt');throw e
+   await edit(peer,()=>save(peer));events.changed(peer,'receipt');throw e
   }
  }
  async function unlink(p){
+  if(peers.get(p.key)!==p)return;
+  clearTimeout(attempts.get(p));attempts.delete(p);
   const conn=sessions.get(p.key);
   peers.delete(p.key);
   if(conn)release(p,conn);
@@ -15882,21 +15999,96 @@ function createChatLink(events){
   if(!peers.size){shutdown();try{localStorage.removeItem('genie.chat.hasPeers')}catch{}}
   events.changed(p,'removed')
  }
- if(typeof window!=='undefined'){window.addEventListener('pagehide',shutdown);window.addEventListener('pageshow',wake)}
- const resume=()=>{try{if(globalThis.geniePeerStorage||localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}};
- new MutationObserver(()=>{if(stage.classList.contains('in-chat'))resume();else if(endpoint&&!invite)shutdown()}).observe(stage,{attributes:true,attributeFilter:['class']});
- document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){for(const [key,c] of sessions)if(c.watch)c.write({kind:'foreground',enabled:false}).catch(()=>{});clearTimeout(sleep);sleep=setTimeout(()=>{if(document.hidden&&!invite)shutdown()},60000)}
-  else{
-   for(const [key,c] of sessions)if(c.watch){
-    c.write({kind:'foreground',enabled:true}).catch(()=>{});events.changed(peers.get(key),'refresh')
-   }
-   if(invite)wake();else resume()
+ const foreground=()=>!document.hidden&&stage.classList.contains('in-chat');
+ const resume=()=>{try{if(peers.size||invite||globalThis.geniePeerStorage||localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}};
+ if(typeof window!=='undefined'){
+  window.addEventListener('pagehide',()=>{suspended=true;shutdown()});
+  window.addEventListener('pageshow',()=>{suspended=false;resume()});
+  window.addEventListener('online',resume)
+ }
+ // A hidden but still running phone can receive agent events. Provider
+ // watches remain strictly foreground-only, including after reconnects.
+ let visible=foreground();
+ function visibility(){
+  const next=foreground();
+  if(next===visible)return;
+  visible=next;
+  for(const [key,c] of sessions)if(c.watch&&c.ready){
+   c.write({kind:'foreground',enabled:visible}).catch(()=>{});
+   if(visible)events.changed(peers.get(key),'refresh')
   }
- });
+  if(visible)resume()
+ }
+ new MutationObserver(visibility).observe(stage,{attributes:true,attributeFilter:['class']});
+ document.addEventListener('visibilitychange',visibility);
  resume();
- return {create,cancel,peers,proof,feed,send,unlink,online:p=>sessions.has(p.key),listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;save(p).catch(()=>{})}}
+ return {create,cancel,peers,proof,feed,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;edit(p,()=>save(p)).catch(()=>{})}}
 }
+
+// Peer branding is display-only. Never infer identity from a nickname or a model.
+function agentPortrait(p){
+ const photo=p?.avatar;
+ if(typeof photo==='string'&&photo.length<66000&&/^data:image\/(?:png|jpeg);base64,[0-9a-zA-Z+/]+={0,2}$/.test(photo))return photo;
+ const harness=String(p?.harness||'').trim().toLowerCase().replace(/[ _-]+/g,' ');
+ switch(harness){
+  case 'openai':case 'chatgpt':case 'openai chatgpt':
+  case 'codex':case 'codex cli':case 'codex app':case 'codex desktop':
+  case 'openai codex':case 'openai codex cli':case 'openai codex app':return agentMarks.openai;
+  case 'claude':case 'claude code':case 'claude desktop':
+  case 'anthropic claude':case 'anthropic claude code':return agentMarks.claude;
+  case 'gemini':case 'gemini cli':case 'google gemini':case 'google gemini cli':return agentMarks.gemini;
+  case 'cursor':case 'cursor agent':case 'cursor cli':return agentMarks.cursor;
+  case 'github copilot':case 'github copilot cli':return agentMarks.copilot;
+  case '':case 'agent':return p?.via==='codex'?agentMarks.openai:'';
+  default:return ''
+ }
+}
+
+// Fixed, offline SVGs on opaque backgrounds for both light and dark surfaces.
+// OpenAI Blossom © OpenAI. OAI_OpenAI-Blossom_Black.svg from https://openai.com/brand/
+// Keep the complete viewBox, including the official clear space.
+const agentMarks=(()=>{
+ const image=(viewBox,bg,art)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+viewBox+'"><rect width="100%" height="100%" fill="'+bg+'"/>'+art+'</svg>');
+ return {
+  openai:image('0 0 716 716','#fff',`<svg width="716" height="716" viewBox="0 0 716 716" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M508.749 317.399C516.777 287.314 508.991 253.884 485.389 230.282C461.788 206.681 428.36 198.895 398.273 206.923C376.231 184.928 343.39 174.956 311.148 183.596C278.906 192.234 255.45 217.292 247.36 247.361C217.291 255.451 192.233 278.91 183.595 311.149C174.957 343.391 184.927 376.232 206.924 398.274C198.896 428.359 206.683 461.789 230.284 485.391C253.885 508.992 287.313 516.779 317.401 508.75C339.442 530.745 372.286 540.717 404.525 532.079C436.767 523.441 460.223 498.384 468.313 468.315C498.383 460.224 523.44 436.766 532.078 404.526C540.716 372.285 530.747 339.443 508.749 317.402V317.399ZM470.899 244.776C486.892 260.77 493.488 282.601 490.687 303.412L415.577 260.046C412.411 258.218 408.509 258.218 405.345 260.046L317.401 310.82V277.526C317.401 275.191 318.652 273.005 320.676 271.837L387.644 233.174C414.178 218.353 448.346 222.223 470.901 244.776H470.899ZM357.837 311.144L398.275 334.491V381.185L357.837 404.532L317.398 381.185V334.491L357.837 311.144ZM264.776 269.693C265.207 239.305 285.644 211.649 316.453 203.393C338.3 197.54 360.505 202.744 377.127 215.573L302.014 258.937C298.848 260.764 296.898 264.144 296.898 267.798V369.346L268.065 352.699C266.043 351.531 264.776 349.353 264.776 347.017V269.691V269.693ZM203.391 316.454C209.244 294.608 224.854 277.978 244.276 269.999V356.73C244.276 360.384 246.226 363.763 249.392 365.591L337.337 416.365L308.503 433.013C306.481 434.181 303.961 434.188 301.939 433.02L234.971 394.357C208.868 378.789 195.138 347.261 203.391 316.454ZM244.775 470.9C228.781 454.906 222.186 433.075 224.986 412.264L300.096 455.63C303.263 457.457 307.164 457.457 310.328 455.63L398.273 404.856V438.149C398.273 440.485 397.022 442.671 394.997 443.839L328.029 482.502C301.495 497.322 267.327 493.452 244.772 470.9H244.775ZM450.897 445.982C450.466 476.371 430.029 504.027 399.22 512.283C377.373 518.136 355.168 512.932 338.547 500.102L413.659 456.738C416.826 454.911 418.775 451.532 418.775 447.877V346.329L447.609 362.977C449.631 364.145 450.897 366.323 450.897 368.659V445.985V445.982ZM512.282 399.221C506.429 421.068 490.819 437.697 471.397 445.676V358.946C471.397 355.292 469.448 351.912 466.281 350.085L378.336 299.311L407.17 282.663C409.192 281.495 411.712 281.487 413.734 282.655L480.702 321.318C506.805 336.887 520.536 368.415 512.282 399.221Z" fill="black"/>
+</svg>`),
+  claude:image('0 0 38 38','#fff7ef','<g transform="translate(7 7)"><path d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z" fill="#D97757" fill-rule="nonzero"></path></g>'),
+  gemini:image('0 0 38 38','#fff','<g transform="translate(7 7)"><path d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z" fill="#3186FF"></path><path d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z" fill="url(#lobe-icons-gemini-0-_R_0_)"></path><path d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z" fill="url(#lobe-icons-gemini-1-_R_0_)"></path><path d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z" fill="url(#lobe-icons-gemini-2-_R_0_)"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-0-_R_0_" x1="7" x2="11" y1="15.5" y2="12"><stop stop-color="#08B962"></stop><stop offset="1" stop-color="#08B962" stop-opacity="0"></stop></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-1-_R_0_" x1="8" x2="11.5" y1="5.5" y2="11"><stop stop-color="#F94543"></stop><stop offset="1" stop-color="#F94543" stop-opacity="0"></stop></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-2-_R_0_" x1="3.5" x2="17.5" y1="13.5" y2="12"><stop stop-color="#FABC12"></stop><stop offset=".46" stop-color="#FABC12" stop-opacity="0"></stop></linearGradient></defs></g>'),
+  cursor:image('0 0 40 40','#171717','<g transform="translate(8 8)"><g fill="#fafafa" fill-rule="evenodd"><path d="M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z"></path></g></g>'),
+  copilot:image('0 0 40 40','#f6f8fa','<g transform="translate(8 8)"><g fill="#161b22" fill-rule="evenodd"><path d="M19.245 5.364c1.322 1.36 1.877 3.216 2.11 5.817.622 0 1.2.135 1.592.654l.73.964c.21.278.323.61.323.955v2.62c0 .339-.173.669-.453.868C20.239 19.602 16.157 21.5 12 21.5c-4.6 0-9.205-2.583-11.547-4.258-.28-.2-.452-.53-.453-.868v-2.62c0-.345.113-.679.321-.956l.73-.963c.392-.517.974-.654 1.593-.654l.029-.297c.25-2.446.81-4.213 2.082-5.52 2.461-2.54 5.71-2.851 7.146-2.864h.198c1.436.013 4.685.323 7.146 2.864zm-7.244 4.328c-.284 0-.613.016-.962.05-.123.447-.305.85-.57 1.108-1.05 1.023-2.316 1.18-2.994 1.18-.638 0-1.306-.13-1.851-.464-.516.165-1.012.403-1.044.996a65.882 65.882 0 00-.063 2.884l-.002.48c-.002.563-.005 1.126-.013 1.69.002.326.204.63.51.765 2.482 1.102 4.83 1.657 6.99 1.657 2.156 0 4.504-.555 6.985-1.657a.854.854 0 00.51-.766c.03-1.682.006-3.372-.076-5.053-.031-.596-.528-.83-1.046-.996-.546.333-1.212.464-1.85.464-.677 0-1.942-.157-2.993-1.18-.266-.258-.447-.661-.57-1.108-.32-.032-.64-.049-.96-.05zm-2.525 4.013c.539 0 .976.426.976.95v1.753c0 .525-.437.95-.976.95a.964.964 0 01-.976-.95v-1.752c0-.525.437-.951.976-.951zm5 0c.539 0 .976.426.976.95v1.753c0 .525-.437.95-.976.95a.964.964 0 01-.976-.95v-1.752c0-.525.437-.951.976-.951zM7.635 5.087c-1.05.102-1.935.438-2.385.906-.975 1.037-.765 3.668-.21 4.224.405.394 1.17.657 1.995.657h.09c.649-.013 1.785-.176 2.73-1.11.435-.41.705-1.433.675-2.47-.03-.834-.27-1.52-.63-1.813-.39-.336-1.275-.482-2.265-.394zm6.465.394c-.36.292-.6.98-.63 1.813-.03 1.037.24 2.06.675 2.47.968.957 2.136 1.104 2.776 1.11h.044c.825 0 1.59-.263 1.995-.657.555-.556.765-3.187-.21-4.224-.45-.468-1.335-.804-2.385-.906-.99-.088-1.875.058-2.265.394zM12 7.615c-.24 0-.525.015-.84.044.03.16.045.336.06.526l-.001.159a2.94 2.94 0 01-.014.25c.225-.022.425-.027.612-.028h.366c.187 0 .387.006.612.028-.015-.146-.015-.277-.015-.409.015-.19.03-.365.06-.526a9.29 9.29 0 00-.84-.044z"></path></g></g>'),
+
+ }
+})();
+
+/*
+Claude, Gemini, Cursor and GitHub Copilot SVGs adapted from Lobe Icons.
+https://github.com/lobehub/lobe-icons/tree/c71762f85b4eb965f369de91a1063cd5cebbd623/packages/static-svg/icons
+All product marks belong to their respective owners.
+
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
 
 // A private room never borrows the active WhatsApp destination or draft.
 window.agentPeer=(()=>{
@@ -15913,7 +16105,10 @@ window.agentPeer=(()=>{
    if(!document.hidden&&link.proof(p.scope)===p&&link.online(p))window.chatFeeds.changed(p.scope)
   },320))
  }
- const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:p.avatar||glyph,posts:p.posts,unread:p.unread,online:link.online(p),agent:true,feedLabels:p.harness});
+ const identity=p=>[p.harness,p.device,p.session,p.user].filter(Boolean);
+ const subtitle=p=>[...new Set(identity(p))].join(' · ');
+ const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:agentPortrait(p)||glyph,posts:p.posts,unread:p.unread,
+  online:link.online(p),agent:true,feedLabels:subtitle(p),feedTerms:identity(p)});
  const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row);
  function icon(name,label,click,cls=''){
   const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
@@ -16031,6 +16226,7 @@ window.agentPeer=(()=>{
   const info=(k,v)=>{if(v)table.append(node('dt','',k),node('dd','',v))};
   if(p.scope==='agent'){
    info(t('סביבה','Harness'),p.harness);info(t('מודל','Model'),p.model);
+   info(t('מכשיר','Device'),p.device);info(t('שיחה','Session'),p.session);info(t('משתמש','User'),p.user);
    info(t('ערוץ','Delivery'),({codex:'Codex queue',monitor:'Monitor',peer:'PeerBridge'})[p.via]);
    info(t('אפשר לשלוח','You can send'),t('טקסט, תגובות, קול וקבצים','Text, reactions, voice and files'))
   }else body.append(btn(t('רענון הודעות','Refresh messages'),'gcPrimary',()=>{close();window.chatFeeds.changed(p.scope)}));
@@ -16051,15 +16247,50 @@ window.agentPeer=(()=>{
  function header(){
   const h=pane.querySelector('.gcWho'),p=person;
   if(!h)return;
-  const title=node('div','');title.append(node('strong','',p.name),node('small','',''+state(p)+' · '+p.harness));
+  const title=node('div',''),detail=subtitle(p);
+  title.append(node('strong','',p.name));
+  if(detail)title.append(node('small','gcIdentity',detail));
+  title.append(node('span','gcHealth',state(p)));
   h.replaceChildren(avatar(row(p)),title);
-  const send=pane.querySelector('.gcSend');if(send)send.disabled=!link.online(p)
+  const send=pane.querySelector('.gcFile .gcSend');if(send)send.disabled=!link.online(p)
+ }
+ // Receipt text only describes the stage confirmed by this exact event.
+ function delivery(status){
+  switch(status){
+   case 'sending':return link.online(person)?
+    [t('בשליחה','Sending'),t('ממתינים לאישור מהמחשב.','Waiting for confirmation from the computer.')]:
+    [t('ממתין לחיבור','Waiting to send'),t('נשמר בטלפון ויישלח כשהמחשב יתחבר.','Saved on this phone. Will send when the computer reconnects.')];
+   case 'stored':return [t('נשמר במחשב','Saved on computer'),t('המחשב שמר את הפריט. עדיין אין אישור מסירה לסוכן.','The computer saved this item. Delivery to the agent is unconfirmed.')];
+   case 'monitor':return [t('המאזין פעיל','Monitor active'),t('המאזין במחשב פעיל. עדיין אין אישור מסירה לסוכן.','A listener is active on the computer. Delivery to the agent is unconfirmed.')];
+   case 'queued':return [t('בתור של Codex','Queued in Codex'),t('הפריט נוסף לתור של Codex. עדיין אין אישור קריאה.','Codex queued this item. Reading is unconfirmed.')];
+   case 'accepted':return [t('הגשר אישר','Bridge accepted'),t('הגשר קיבל את הפריט להעברה. עדיין אין אישור מסירה לסוכן.','The bridge accepted this item for forwarding. Delivery to the agent is unconfirmed.')];
+   case 'delivered':return [t('נמסר לשיחה','Delivered to session'),t('ההודעה הגיעה לשיחה עם הסוכן. עדיין אין אישור קריאה.','The agent’s session confirmed delivery. Reading is unconfirmed.')];
+   case 'read':return [t('נקרא','Read'),t('הסוכן אישר שקרא את הפריט.','The agent confirmed reading this item.')];
+   case 'no-space':return [t('אין מקום במחשב','Computer full'),t('אין מספיק מקום במחשב. יש לפנות מקום ולשלוח שוב.','Free up space on the computer and send again.')];
+   default:return [t('המסירה לא אושרה','Unconfirmed'),t('אין אישור מסירה. שליחה נוספת עלולה ליצור עותק כפול.','Delivery could not be confirmed. Sending again may create a duplicate.')]
+  }
+ }
+ function receipt(b,status,reaction=false){
+  const cls=reaction?'gcReactionReceipt':'gcMessageReceipt';
+  let detail=b.querySelector('.'+cls);
+  if(!status){detail?.remove();return}
+  if(!detail){
+   detail=node('details','gcReceipt '+cls);
+   detail.append(node('summary'),node('p'));
+   detail.ontoggle=()=>{if(detail.open)detail.scrollIntoView({block:'nearest'})};
+   b.querySelector('.gcStamp').append(detail)
+  }
+  const [label,explanation]=delivery(status);
+  const caption=(reaction?t('תגובה · ','Reaction · '):'')+label;
+  if(detail.firstChild.textContent===caption)return;
+  detail.dataset.status=status;
+  detail.firstChild.textContent=caption;
+  detail.lastChild.textContent=explanation
  }
  function timeline(jump=false){
   const stream=pane.querySelector('.gcStream');
   if(!stream)return;
   const near=stream.scrollHeight-stream.clientHeight-stream.scrollTop<55;
-  const labels={sending:t('בשליחה','Sending'),accepted:t('התקבל בגשר','Bridge accepted'),queued:t('בתור של הסוכן','Queued for agent'),stored:t('נשמר במחשב','Saved on computer'),monitor:t('נמסר למאזין','Monitor active'),'no-space':t('אין מקום במחשב','Computer storage full'),unknown:t('המסירה לא אושרה','Delivery unconfirmed')};
   const items=new Map([...stream.children].map(e=>[e.dataset.id,e]));
   for(const m of person.posts){
    let b=items.get(m.id);items.delete(m.id);
@@ -16067,7 +16298,9 @@ window.agentPeer=(()=>{
     const to=person;
     b=node('article','gcBubble'+(m.mine?' gcMine':''));b.dataset.id=m.id;
     const text=node('div','gcText',m.text);text.dir='auto';
-    const stamp=node('small',''),emoji=btn('','gcReact',()=>{
+    const stamp=node('div','gcStamp');
+    stamp.append(node('time','',displayTime(m.at)));
+    const emoji=btn('','gcReact',()=>{
      const prev=stream.querySelector('.gcReactions'),same=prev?.parentElement===b;
      prev?.remove();if(same)return;
      const tray=node('div','gcReactions');
@@ -16078,8 +16311,9 @@ window.agentPeer=(()=>{
     });
     emoji.setAttribute('aria-label',t('תגובה','React'));b.append(text,stamp,emoji);stream.append(b)
    }
-   b.querySelector('small').textContent=displayTime(m.at)+(m.status?' · '+labels[m.status]:'');
-   const emoji=b.querySelector('.gcReact');emoji.disabled=!link.online(person);const s=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
+   receipt(b,m.mine&&m.status);
+   receipt(b,m.mineReactionStatus,true);
+   const emoji=b.querySelector('.gcReact'),s=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
    if(s)emoji.textContent=s;else if(!emoji.firstChild)emoji.append(iconEl('smile'))
   }
   for(const e of items.values())e.remove();
@@ -16113,7 +16347,7 @@ window.agentPeer=(()=>{
    player.src=url=URL.createObjectURL(file);strip.append(player)
   }else strip.append(label);
   const submit=icon('dispatch',t('שליחה','Send'),'','pearl gcSend');
-  submit.disabled=!link.online(p);submit.onclick=()=>{if(track===file){stop();send(p,{voice},file)}};
+  submit.disabled=!link.online(p);submit.onclick=()=>{if(track===file&&link.online(p)){stop();send(p,{voice},file)}};
   strip.append(submit);pane.append(strip)
  }
  async function record(){
