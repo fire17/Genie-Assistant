@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 20/84 done · 84% complete · 17/83 good or verified
+Rank 10 · P0 · 20/84 done · 85% complete · 17/83 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/65 done · 83% complete · 6/64 good or verified
+Rank 1 · P0 · 6/65 done · 84% complete · 6/64 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -207,8 +207,8 @@ Rank 1 · P0 · 6/65 done · 83% complete · 6/64 good or verified
   - The action requests one eligible item. No automatic relinking or recovery of disappearing and view-once media. Verify the response on a real account.
 - [ ] **R208 · P1 · #25 · 96% · Needs testing** — Long press messages, photos and videos without accidental taps or scroll activation.
   - Native callback and simulated touch holds passed RTL and LTR. Test on physical Android.
-- [ ] **R209 · P1 · #26 · 80% · Needs testing** — Reply with a quote, copy, react, star, forward, edit, inspect and delete from the selected message.
-  - Mocked recipient and message controls passed. Forward currently handles text only. Edits and remote deletion require ownership. Verify WhatsApp sync and older groups with missing sender IDs.
+- [ ] **R209 · P1 · #26 · 88% · Needs testing** — Reply with a quote, copy, react, star, forward, edit, inspect and delete from the selected message.
+  - Selection supports text and single media forwarding with native approval. Verify linked-device sync, received captions and availability of older media on a real account.
 - [ ] **R210 · P1 · #27 · 89% · Needs testing** — Long press conversations to pin, mute, favorite, archive and mark read or unread.
   - Selection tests cover native and browser input. Pin, mute and archive use WhatsApp app-state changes. Favorites and read toggles remain local. Confirm linked-device synchronization on a physical phone.
 - [ ] **R211 · P1 · #28 · 95% · Needs testing** — Provide a WhatsApp-style emoji panel in every conversation with search, categories, recents, favorites, skin tones and reactions.
@@ -277,8 +277,8 @@ Rank 1 · P0 · 6/65 done · 83% complete · 6/64 good or verified
   - In-memory text, photo, video and audio viewer for synced Status. Synthetic tests cover grouped updates, expiration, revocation, media revalidation and no message receipts. No publishing yet. Live account and device compatibility remain unverified.
 - [ ] **R243 · P1 · #57 · 8% · Needs testing** — Browse followed WhatsApp Channels and the posts available to the linked device.
   - Read-only list and posts are in development. Live account access and publishing are unverified.
-- [ ] **R244 · P1 · #58 · 12% · Needs testing** — Forward eligible media from message selection with the correct destination and caption.
-  - Building an explicit review flow for individual shared attachments. Disappearing and hidden items must stay private.
+- [ ] **R244 · P1 · #58 · 83% · Needs testing** — Forward eligible media from message selection with the correct destination and caption.
+  - Single-item forwarding rechecks eligible messages and requires one-time confirmation of the recipient. Tests cover stale, revoked, hidden and protected files, voice notes and uncertain sends. Live delivery and multi-item support remain.
 
 ## Floating actions and phone utilities
 

@@ -640,9 +640,9 @@
             {
               "id": "R209",
               "request": "Reply with a quote, copy, react, star, forward, edit, inspect and delete from the selected message.",
-              "progress": 80,
+              "progress": 88,
               "quality": "test",
-              "note": "Mocked recipient and message controls passed. Forward currently handles text only. Edits and remote deletion require ownership. Verify WhatsApp sync and older groups with missing sender IDs.",
+              "note": "Selection supports text and single media forwarding with native approval. Verify linked-device sync, received captions and availability of older media on a real account.",
               "priority": 1
             },
             {
@@ -920,10 +920,10 @@
             {
               "id": "R244",
               "request": "Forward eligible media from message selection with the correct destination and caption.",
-              "progress": 12,
+              "progress": 83,
               "quality": "test",
               "priority": 1,
-              "note": "Building an explicit review flow for individual shared attachments. Disappearing and hidden items must stay private."
+              "note": "Single-item forwarding rechecks eligible messages and requires one-time confirmation of the recipient. Tests cover stale, revoked, hidden and protected files, voice notes and uncertain sends. Live delivery and multi-item support remain."
             }
           ]
         }

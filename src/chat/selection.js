@@ -128,8 +128,14 @@ window.chatSelection=(()=>{
   }
   list.append(action('return','ביטול','x',()=>main(s)))
  }
+ function mediaLabel(p){
+  if(!p.wa||!p.thumbRev||protectedPost(p))return '';
+  return ({photo:'תמונה',video:'סרטון',audio:p.fileAudio?'קובץ שמע':'הודעה קולית',sticker:'מדבקה',file:p.canSave?'מסמך':''})[p.kind]||''
+ }
  function forward(s,text=content(s.post),items=[s]){
-  const {list}=frame(s,'העברת טקסט',summary(s.post),true);
+  const label=items.length===1&&mediaLabel(s.post);
+  const original=label&&{before:s.chat.jid,id:s.post.id,revision:s.post.thumbRev};
+  const {list}=frame(s,label?'העברת '+label:'העברת טקסט',summary(s.post),true);
   const field=node('input','selQuery');field.placeholder='חיפוש שיחה';field.type='search';field.dir='auto';
   const choices=node('div','selChoices');list.append(field,choices);
   const source=s.chat.wa?window.waChat.rows:chats;
@@ -137,11 +143,23 @@ window.chatSelection=(()=>{
    choices.replaceChildren();
    for(const recipient of source.filter(t=>t.name.toLowerCase().includes(field.value.trim().toLowerCase()))){
     const option=btn('','selPerson',()=>{
-     const {list}=frame(s,'העברה אל '+recipient.name,'הטקסט בלבד',true);
-     const preview=node('div','selText',text);preview.dir='auto';
+     const {list}=frame(s,'העברה אל '+recipient.name,label||'הטקסט בלבד',true);
+     const preview=node('div','selText',label?[s.post.filename,s.post.caption].filter(Boolean).join(' · ')||s.post.text||label:text);
+     preview.dir='auto';
      const confirm=action('submit','העברה','selForward',async()=>{
-      if(!items.every(valid)){close();return notice('הבחירה השתנתה')}
+      if(!items.every(valid)||label&&(!recipient.wa||s.post.thumbRev!==original.revision)){close();return notice('הבחירה השתנתה')}
       confirm.disabled=true;
+      if(label){
+       confirm.querySelector('span:last-child').textContent='ממתין לאישור ולהעברה…';
+       const result=await window.waChat.action(recipient,'forwardMedia',original);
+       if(selected===s&&confirm.isConnected)close();
+       if(!result.error)return notice(result.cached===false?'הועבר, העותק המקומי לא נשמר':'ההודעה הועברה');
+       if(result.error==='cancelled')return;
+       if(['uncertain','connection','timeout'].includes(result.error))return notice('מצב ההעברה לא ידוע. יש לבדוק את השיחה לפני ניסיון נוסף');
+       if(result.error==='changed')return notice('הבחירה השתנתה. יש לבחור שוב');
+       if(result.error==='expired')return notice('תוקף המדיה פג. אפשר לבקש אותה מחדש');
+       return notice('לא ניתן להעביר את המדיה כעת')
+      }
       if(recipient.wa){
        const result=await window.waChat.action(recipient,'send',{text,flag:true});
        if(result.error){confirm.disabled=false;if(result.error!=='cancelled')notice('ההעברה נכשלה');return}
@@ -258,10 +276,9 @@ window.chatSelection=(()=>{
    list.append(action('confirmHide','הסרה אצלי','selDelete',()=>{close();processBatch(items,'hide',true)},'selDanger'),
     action('cancelHide','ביטול','x',close))
   }));
-  if(canText){
-   tool('copy','העתקה','selCopy',()=>{resetBatch();copy(s,combined)});
-   tool('forward',single?'העברת טקסט':'העברה כהודעה אחת','selForward',()=>enter(()=>forward(s,combined,items)))
-  }
+  if(canText)tool('copy','העתקה','selCopy',()=>{resetBatch();copy(s,combined)});
+  const media=single&&mediaLabel(p);
+  if(media||canText)tool('forward',media?'העברת '+media:single?'העברת טקסט':'העברת טקסט כהודעה אחת','selForward',()=>enter(()=>forward(s,combined,items)));
   if(single)tool('more','פעולות נוספות','more',()=>{section='more';drawBatch()})
  }
  async function changeChats(items,op,prop,flag){

@@ -52,8 +52,9 @@ const phoneClientType = wa.PairClientChrome
 const phoneClientDisplay = "Chrome (Linux)"
 
 type request struct {
-	Options []string
-	Members []groupContact
+	Revision string
+	Options  []string
+	Members  []groupContact
 	findOptions
 	uploadSpec
 	Op, Phone, JID, Text, Before, ID, Phase, PhoneCode string
@@ -61,6 +62,7 @@ type request struct {
 	Flag, Combined                                     bool
 }
 type session struct {
+	forward               forwardState
 	broadcasts            statusCache
 	callReviews           callReviews
 	groupReviews          groupReviews
@@ -620,6 +622,10 @@ func (e *Engine) action(r request) (object, error) {
 		return s.startContact(ctx, r, s.client)
 	case "reviewConference", "cancelConference", "describeConference", "dialGroup":
 		return s.conference(ctx, r, s.client, s.calls.GroupCallWithOptions)
+	case "reviewForward":
+		return s.reviewForward(ctx, r)
+	case "forwardMedia":
+		return s.forwardMedia(s.ctx, r, s.client)
 	case "pickGroupPeople":
 		return s.groupPeople(ctx, r)
 	case "reviewGroup", "createGroup", "cancelGroup", "describeGroup":
@@ -745,7 +751,7 @@ func (e *Engine) action(r request) (object, error) {
 // sanitized so library diagnostics can never publish IDs or message bodies.
 func (e *Engine) Request(data []byte) []byte {
 	var r request
-	if json.Unmarshal(data, &r) != nil || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || (r.Op == "sendSticker" && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
+	if json.Unmarshal(data, &r) != nil || (r.Op == "forwardMedia" && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || (r.Op == "sendSticker" && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
 		return []byte("{\"error\":\"request\"}")
 	}
 	out, err := e.action(r)

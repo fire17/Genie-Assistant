@@ -108,6 +108,12 @@
     if(!confirm([title,r.jid,r.name,'',r.text,...r.options.map(o=>'• '+o)].join('\n')))return reply({error:'cancelled'});
     r.phase='confirmed'
    }
+   if(r.op==='forwardMedia'){
+    const review=await post({op:'reviewForward',jid:r.jid,before:r.before,id:r.id,revision:r.revision});
+    if(!review.id||!review.jid)return reply({error:review.error||'changed'});
+    if(!confirm(['Forward on WhatsApp?',review.jid,review.name,'',review.item,review.caption].join('\n')))return reply({error:'cancelled'});
+    return reply(await post({op:'forwardMedia',id:review.id,phase:'confirmed'}))
+   }
    if(r.op==='sendSticker'){
     if(!r.id||!r.before||!confirm('Send a WhatsApp sticker?\n'+target+'\n'+r.name))return reply({error:'cancelled'});
     r.phase='confirmed'
