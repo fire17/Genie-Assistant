@@ -84,7 +84,7 @@ window.chatFeeds=(()=>{
   const key=JSON.stringify(id==='genie'?[id,account,c.jid,address]:[id,c.jid,address]);
   return {id:key,feed:id,sourceID:c.jid,name:id==='genie'?'':c.name||address,address,account,pending:false,unread:c.unread||0,canSend:c.canSend===true,
    lastInbound:c.lastInbound??(!c.mine?c.at:0),posts:[],feedLabels:labels[id],
-   preview:{text:c.text,at:c.at,mine:c.mine,feed:id}}
+   preview:{text:id==='genie'?window.waChat.directPolls.preview(c.text):c.text,at:c.at,mine:c.mine,feed:id}}
  }
  function visibleSources(){return ids.flatMap(id=>providers.get(id)?.rows||[])}
  function groups(base){
@@ -312,7 +312,7 @@ window.chatFeeds=(()=>{
   const offset=()=>anchor.getBoundingClientRect().top-stream.getBoundingClientRect().top;
   const top=anchor&&offset();
   const wa=[...stream.querySelectorAll('.post[data-wa-id]')];
-  const extra=[...room.pages.values()].flatMap(page=>page.items);
+  const extra=[...room.pages].flatMap(([t,page])=>t.feed==='genie'?window.waChat.directPolls.fold(page.items,t.address):page.items);
   const items=extra.sort((a,b)=>a.at-b.at);
   stream.querySelectorAll('.feedEarlier').forEach(el=>el.remove());
   stream.querySelectorAll('.post[data-feed],.day:not(.waUnread)').forEach(el=>el.remove());
@@ -368,8 +368,8 @@ window.chatFeeds=(()=>{
     const old=cached.get(p.id);
     const media=t.feed==='genie'&&/^[a-f0-9]{64}$/.test(p.media?.token)&&
      ['photo','video','audio','file','sticker'].includes(p.media.kind)?p.media:null;
-    if(old&&old.at===p.at&&old.text===p.text&&old.mine===p.mine&&old.media?.token===media?.token)return old;
-    return {at:p.at,text:p.text,mine:p.mine,feed:t.feed,key:p.id,...(media?{media,kind:media.kind}:{})}
+    if(old&&old.at===p.at&&old.text===p.text&&old.mine===p.mine&&old.media?.token===media?.token&&old.media?.played===media?.played)return old;
+    return {at:p.at,text:p.text,mine:p.mine,feed:t.feed,key:p.id,...(media?{media:{...media,peer:t.address},kind:media.kind}:{})}
    });
    items=block.concat(items);
    if(before===r.before||!block.length){before=null;break}
@@ -640,7 +640,10 @@ window.chatFeeds=(()=>{
   if(t.feed==='genie'&&room?.members.some(row=>row.id===t.id))route();
   if(!result.sent||result.error){
    if(t.feed==='genie'&&result.error==='send_unconfirmed'){
-    if(owner===room)notice(l('לא התקבל אישור מסירה. אפשר לנסות שוב כששניכם מחוברים.','Could not confirm receipt. Retry when you’re both online.'));
+    if(owner===room){
+     owner.unconfirmed=l('לא התקבל אישור מסירה. אפשר לנסות שוב כששניכם מחוברים.','Could not confirm receipt. Retry when you’re both online.');
+     notice(owner.unconfirmed)
+    }
     return
    }
    if(owner===room&&result.error!=='cancelled')notice(['partial','uncertain','unknown','connection','send_unconfirmed'].includes(result.error)?
@@ -649,6 +652,7 @@ window.chatFeeds=(()=>{
    return
   }
   if(room===owner&&room.route===t&&!attempt.edited&&draft.value===attempt.value){
+   if(t.feed==='genie'&&owner.unconfirmed===by('notice').textContent)by('notice').hidden=true;
    draft.value='';updateDraft();hideEmojis()
   }
   changed(t.feed)

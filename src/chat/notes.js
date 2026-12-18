@@ -14,7 +14,6 @@ function paintNote(s){
  if(!by('sendNote').querySelector('.mic'))by('sendNote').innerHTML=graphic('mic')+graphic('dispatch');
  by('pauseNote').replaceChildren(iconEl(paused?'notePlay':'notePause'),paused?'המשך':'השהיה');
  by('pauseNote').disabled=by('sendNote').disabled=pending||!!s.pointer;
- by('hearOnce').hidden=!!s.contact.wa&&s.route!=='whatsapp';
  by('hearOnce').setAttribute('aria-pressed',s.once);
  by('noteHint').textContent=s.pointer?.cancel?'שחרור לביטול':pending?'ממתינה למיקרופון…':slideHint()
 }
@@ -232,7 +231,7 @@ by('sendNote').onpointerdown=()=>{if(voiceNote)voiceNote.sendPressed=true};
 by('sendNote').onpointercancel=()=>{if(voiceNote)voiceNote.sendPressed=false};
 by('sendNote').onclick=e=>{if(!e.detail||voiceNote?.sendPressed)finishNote(true)};
 by('hearOnce').onclick=()=>{
- const s=voiceNote;if(!s||by('hearOnce').hidden)return;
+ const s=voiceNote;if(!s)return;
  s.once=!s.once;paintNote(s)
 };
 by('pauseNote').onclick=()=>{

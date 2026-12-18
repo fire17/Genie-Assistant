@@ -6,6 +6,7 @@ window.waPlayback=(()=>{
  // Keep only recent in-memory resume offsets. No audio bytes or duration
  // limit. Finishing a note or returning to the start forgets its offset.
  function rememberPosition(ui){
+  if(ui.once)return;
   positions.delete(ui.id);
   if(ui.pos<=0||ui.duration&&ui.pos>=ui.duration)return;
   positions.set(ui.id,ui.pos);
@@ -56,7 +57,7 @@ window.waPlayback=(()=>{
  function position(ui){
   const end=ui.duration,at=Math.min(end,ui.pos);
   const text=clock(at)+' / '+(end?clock(Math.ceil(end)):'–:––');
-  ui.seek.disabled=!end;
+  ui.seek.disabled=ui.once||!end;
   ui.seek.max=end||1;ui.seek.value=at;
   ui.track.style.setProperty('--heard',(end?100*at/end:0)+'%');
   if(ui.time.textContent!==text){
@@ -78,9 +79,17 @@ window.waPlayback=(()=>{
   }
  }
  function render(p,bubble,ask,recover,local=null){
+  const once=!!(local&&p.once);
   const id=JSON.stringify([p.jid,p.id,p.thumbRev||p.at]);
   const existing=active?.ui?.id===id?active:null;
-  const label=p.fileAudio?tr('audio','קובץ שמע'):tr('voice message','הודעה קולית');
+  const label=once?tr('one-time voice message','הודעה קולית להאזנה אחת'):p.fileAudio?tr('audio','קובץ שמע'):tr('voice message','הודעה קולית');
+  function finished(){
+   const mark=node('span','waOncePlayed');
+   mark.append(by('hearOnce').querySelector('svg').cloneNode(true),p.mine?tr('Listen once','האזנה אחת'):tr('Played','הושמעה'));
+   if(p.seconds)mark.append(node('time','',clock(p.seconds)));
+   return mark
+  }
+  if(once&&!existing&&(p.played||p.mine)){bubble.append(finished());return}
   const row=node('div','waPlayer'),track=node('label','waTrack'),time=node('time','waListenTime');
   const seek=node('input'),svg=wave(p.waveform);
   seek.type='range';seek.min='0';seek.step='any';
@@ -88,6 +97,7 @@ window.waPlayback=(()=>{
   track.append(svg,svg.cloneNode(true),node('i'),seek);
   const key=btn('','waDownload',e=>{
    e.stopPropagation();
+   if(once&&(!e.isTrusted||e.detail>1||key.hasAttribute('aria-busy')))return;
    if(active?.ui===ui&&active.el){
     if(active.el.paused)play(active,sequence(ui));else pause();
    }else ui.open(sequence(ui))
@@ -103,7 +113,13 @@ window.waPlayback=(()=>{
    b.setAttribute('aria-label',tr('Playback speed ','מהירות השמעה ')+rate+'×')
   }
   showRate(speed);
-  const ui={id,label,key,track,time,seek,local,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  const ui={id,label,key,track,time,seek,local,once,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  if(once){
+   key.classList.add('waOncePlay');track.inert=true;
+   ui.claim=()=>window.genieFriends.playOnce(p.peer,p.token);
+   ui.consumed=()=>{row.replaceWith(finished());bubble.classList.remove('voiceBubble')};
+   ui.local=existing?.ui.local||null
+  }
   ui.open=queue=>start(key,{jid:p.jid,id:p.id},ask,recover,null,ui,queue);
   if(p.jid&&!p.mine&&!p.fileAudio&&p.kind==='audio'){
    ui.jid=p.jid;incoming.set(row,ui)
@@ -127,6 +143,12 @@ window.waPlayback=(()=>{
   };
   track.onclick=e=>e.stopPropagation();
   row.append(key,track,speed,time);bubble.append(row);bubble.classList.add('voiceBubble');
+  if(once){
+   const badge=node('span','waOnceBadge');
+   badge.append(by('hearOnce').querySelector('svg').cloneNode(true));
+   badge.title=tr('Listen once','האזנה אחת');
+   speed.replaceWith(badge)
+  }
   if(existing)Object.assign(existing,{key,ui,recover});
   position(ui);display(ui,existing)
  }
@@ -192,6 +214,8 @@ window.waPlayback=(()=>{
   if(visual){
    badge.remove();if(clip.opened)visual.close();
    key.removeAttribute('aria-busy');key.setAttribute('aria-label',label)
+  }else if(clip.endOnce){
+   clip.endOnce();ui.consumed()
   }else{display(ui,null);position(ui)}
   if(token)ask('closeAudio',{id:token})
  }
@@ -213,7 +237,20 @@ window.waPlayback=(()=>{
   clip.observer=new MutationObserver(()=>current(clip));
   clip.observer.observe(by('history'),{childList:true,subtree:true});
   if(ui)for(const el of [by('room'),glass,stage])clip.observer.observe(el,{attributeFilter:['inert','hidden','data-recording','data-open']});
-  if(ui?.local){attach(clip,fail);return}
+  // A private voice note never uses its history token for playback. Claim it
+  // once on an explicit tap. Leaving the conversation retires the read lease.
+  if(ui?.once){
+   const lease=await ui.claim();
+   if(!current(clip)){lease.end?.();if(lease.end)ui.consumed();return}
+   if(!lease.src){
+    stop();
+    if(lease.error==='played')ui.consumed();
+    else notice(tr('Voice note unavailable','ההודעה הקולית לא זמינה'));
+    return
+   }
+   clip.endOnce=lease.end;clip.ui.local=lease.src
+  }
+  if(clip.ui?.local){attach(clip,fail);return}
   const {token}=await ask(visual?'openVisual':'openAudio',params);
   if(!current(clip)){
    if(token)ask('closeAudio',{id:token});

@@ -376,7 +376,9 @@ function addPost(post,target=stream,replacing=false){
   target.append(row);return row
  }
  const bubble=node('div','bubble');bubble.tabIndex=0;bubble.setAttribute('aria-haspopup','dialog');
+ const directCard=post.feed==='genie'&&!post.media&&!post.poll&&window.genieFriends?.shared(post.text);
  if(post.wa){row.dataset.waId=post.id;window.waChat.media(post,bubble)}
+ else if(directCard)window.waChat.media({shared:directCard,jid:active.jid,direct:true},bubble);
  else if(post.feed==='genie'&&post.media){
   window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine},bubble)
  }
@@ -398,7 +400,7 @@ function addPost(post,target=stream,replacing=false){
   imgBtn.append(img);bubble.append(imgBtn)
  }else if(post.placeholder)bubble.append(node('div','caption','התמונה לא נשמרה לאחר הרענון'));
  if(post.note)renderNote(post,bubble);
- const body=post.wa?post.caption??post.text:post.media?post.media.caption:post.text;
+ const body=directCard?'':post.wa?post.caption??post.text:post.media?post.media.caption:post.text;
  if(body&&!(post.wa&&window.genieFriends?.render(post,bubble))){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
   if(count)caption.classList.add('onlyEmoji'+count);
@@ -407,7 +409,7 @@ function addPost(post,target=stream,replacing=false){
    if(preview)bubble.append(preview)
   }
   bubble.append(caption)}
- if(post.wa&&post.poll)window.waChat.renderPoll(post,bubble);
+ if((post.wa||post.feed==='genie')&&post.poll)window.waChat.renderPoll(post,bubble);
  if(post.wishId||(active?.agent&&post.mine&&post.local&&post.text)){
   const link=btn(null,'wishLink',e=>{
    e.stopPropagation();
@@ -418,6 +420,11 @@ function addPost(post,target=stream,replacing=false){
  }
  const stamp=node('span','stamp',displayTime(post.at));
  if(post.feed||post.wa&&window.chatFeeds?.mixed())stamp.prepend(window.chatFeeds.icon(post.feed||'whatsapp'));
+ if(post.feed==='genie'&&post.mine){
+  const receipt=window.waReceipts.mark({receipt:{status:3}});
+  if(stage.dir==='ltr')receipt.setAttribute('aria-label','Delivered');
+  stamp.append(receipt)
+ }
  if(!post.feed&&post.mine&&post.kind!=='deleted')stamp.append(post.wa?window.waReceipts.mark(post):iconEl(post.local?'local':'seen'));
  // Keep captions and their receipts together. Bare photos and videos carry
  // the same live timestamp, source and receipt over the bottom of the frame.

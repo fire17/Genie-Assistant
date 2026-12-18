@@ -15,7 +15,7 @@ import java.util.Base64
 /** Only the active grant can resolve an attachment. The bridge checks valid() during reads. */
 class FriendMedia internal constructor(
     val file: File, val mime: String, val kind: String, val filename: String, val size: Long,
-    private val allowed: () -> Boolean
+    val once: Boolean, private val allowed: () -> Boolean
 ) {
     fun valid() = allowed()
 }
@@ -25,12 +25,13 @@ class FriendMedia internal constructor(
 internal data class MediaInfo(
     val id: String, val kind: String, val mime: String, val filename: String,
     val size: Long, val caption: String, val seconds: Long,
-    val width: Int, val height: Int, val fileAudio: Boolean, val waveform: String
+    val width: Int, val height: Int, val fileAudio: Boolean, val waveform: String, val once: Boolean
 ) {
     fun json(): JSONObject = JSONObject()
         .put("id", id).put("kind", kind).put("mime", mime).put("filename", filename)
         .put("size", size).put("caption", caption).put("seconds", seconds)
         .put("width", width).put("height", height).put("fileAudio", fileAudio)
+        .apply { if (once) put("once", true) }
         .apply { if (waveform.isNotEmpty()) put("waveform", waveform) }
 
     companion object {
@@ -52,7 +53,10 @@ internal data class MediaInfo(
             val name = data.optString("filename", "").replace(unsafe, "").trim { it.isWhitespace() || it == '.' }
             val waveform = data.optString("waveform", "")
             require(ids.matches(id) && size in 1..9007199254740991L)
-            require(!data.optBoolean("once") && !data.optBoolean("flag"))
+            // An ambiguous or unsupported single-use flag must never become ordinary media.
+            val once = if (data.has("once")) data.get("once") as Boolean else false
+            require(!data.optBoolean("flag") || once)
+            require(!once || (kind == "audio" && mime in audio && !data.optBoolean("fileAudio")))
             require(name.encodeToByteArray(throwOnInvalidSequence = true).size <= 255)
             require('\u0000' !in caption && caption.encodeToByteArray(throwOnInvalidSequence = true).size <= 65536)
             require(waveform.isEmpty() || (kind == "audio" && waveform.length <= 88 &&
@@ -68,7 +72,7 @@ internal data class MediaInfo(
                 if (types.matches(mime)) mime else "application/octet-stream",
                 name.ifEmpty { "attachment" }, size, caption, data.optLong("seconds").coerceAtLeast(0),
                 data.optInt("width").coerceIn(0, 65535), data.optInt("height").coerceIn(0, 65535),
-                kind == "audio" && supported && data.optBoolean("fileAudio"), if (supported) waveform else "")
+                kind == "audio" && supported && data.optBoolean("fileAudio"), if (supported) waveform else "", once)
         }
     }
 }
@@ -109,11 +113,14 @@ internal class FriendUpload(val info: MediaInfo, directory: File) {
 }
 
 /** A versioned binary stream on the same pinned transport. The v1 text listener
- * rejects byte 4 and never receives metadata, caption or file content. Each
+ * rejects media. Ordinary-media peers reject byte 7 before any single-play
+ * metadata or bytes are sent. There is no fallback to a reusable file. Each
  * operation has an idle timeout, independent of overall transfer duration. */
 internal object MediaWire {
     const val HELLO: Byte = 4
     private val ready = byteArrayOf(5)
+    const val ONCE: Byte = 7
+    private val onceReady = byteArrayOf(8)
     private const val HEADER_LIMIT = 128 * 1024
     private const val BLOCK = 64 * 1024L
     private const val IDLE = 30000L
@@ -121,7 +128,7 @@ internal object MediaWire {
     fun digest(hash: MessageDigest) = hash.digest().joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
 
     // Receipt covers the exact transmitted metadata, ID and verified content hash.
-    private fun receipt(header: ByteArray) = byteArrayOf(6) + MessageDigest.getInstance("SHA-256").digest(header)
+    private fun receipt(header: ByteArray, once: Boolean) = byteArrayOf(if (once) 9 else 6) + MessageDigest.getInstance("SHA-256").digest(header)
 
     suspend fun transmit(conn: Connection, peer: String, info: MediaInfo, hash: String,
                          file: File, allowed: () -> Boolean) {
@@ -132,8 +139,8 @@ internal object MediaWire {
             stream.send().use { send ->
                 stream.recv().use { recv ->
                     withTimeout(IDLE) {
-                        send.writeAll(byteArrayOf(HELLO))
-                        require(recv.readExact(1u).contentEquals(ready) && allowed())
+                        send.writeAll(byteArrayOf(if (info.once) ONCE else HELLO))
+                        require(recv.readExact(1u).contentEquals(if (info.once) onceReady else ready) && allowed())
                         send.writeAll(ByteBuffer.allocate(4).putInt(header.size).array() + header)
                     }
                     file.inputStream().use { input ->
@@ -149,23 +156,24 @@ internal object MediaWire {
                     }
                     withTimeout(IDLE) {
                         send.finish()
-                        require(recv.readToEnd(33u).contentEquals(receipt(header)) && allowed())
+                        require(recv.readToEnd(33u).contentEquals(receipt(header, info.once)) && allowed())
                     }
                 }
             }
         }
     }
 
-    suspend fun receive(recv: RecvStream, send: SendStream, directory: File, allowed: () -> Boolean,
+    suspend fun receive(recv: RecvStream, send: SendStream, directory: File, once: Boolean, allowed: () -> Boolean,
                         commit: (MediaInfo, String, File) -> Unit) {
         val header = withTimeout(IDLE) {
-            send.writeAll(ready)
+            send.writeAll(if (once) onceReady else ready)
             val length = ByteBuffer.wrap(recv.readExact(4u)).int
             require(length in 1..HEADER_LIMIT && allowed())
             recv.readExact(length.toUInt())
         }
         val data = JSONObject(header.decodeToString(throwOnInvalidSequence = true))
         val info = MediaInfo.parse(data)
+        require(info.once == once)
         val expected = data.getString("digest")
         require(expected.length == 64 && info.size <= directory.usableSpace && allowed())
         val temp = File.createTempFile("in-", ".part", directory)
@@ -186,7 +194,7 @@ internal object MediaWire {
             require(allowed())
             commit(info, expected, temp)
             withTimeout(IDLE) {
-                send.writeAll(receipt(header))
+                send.writeAll(receipt(header, info.once))
                 send.finish()
                 send.stopped()
             }

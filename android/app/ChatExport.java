@@ -137,7 +137,7 @@ final class ChatExport {
             if(open&&media!=null)ChatDocument.release(host,request);
             ui.post(()->{
                 if(direct!=job)return;
-                if(media==null||!active.visible()||!media.valid()){cancelDirect();return;}
+                if(media==null||media.getOnce()||!active.visible()||!media.valid()){cancelDirect();return;}
                 job.media=media;
                 try{
                     if(open){

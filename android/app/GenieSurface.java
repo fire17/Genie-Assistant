@@ -462,7 +462,7 @@ final class GenieSurface extends ContextWrapper {
         if(sms!=null)sms.pause();
         if(screenshots!=null)screenshots.pause();
         if(gmail!=null)gmail.pause();
-        if(whatsapp!=null)whatsapp.pause();
+        if(whatsapp!=null){FriendLink.endPlayback();whatsapp.pause();}
         viewport.stop();
         DebugStory.leave(storyHost);
         foreground=false;endLive();
@@ -479,6 +479,7 @@ final class GenieSurface extends ContextWrapper {
     }
     void destroy(){
         pause();destroyed=true;loaded=false;
+        if(whatsapp!=null)FriendLink.endPlayback();
         if(chooser!=null)chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);
         discardCapture();
         if(noteMic!=null){noteMic.deny();noteMic=null;}

@@ -136,8 +136,8 @@ private suspend fun outbound(local: Endpoint, remote: Endpoint, peer: String, in
         val incoming = async {
             checkNotNull(remote.acceptNext()).use { offer ->
                 offer.accept().use { it.connect() }.use { connection ->
-                    FriendWire.receive(connection, self, { true }, { recv, send ->
-                        MediaWire.receive(recv, send, File("."), { true }) { actual, _, file ->
+                    FriendWire.receive(connection, self, { true }, { recv, send, once ->
+                        MediaWire.receive(recv, send, File("."), once, { true }) { actual, _, file ->
                             check(actual == info && file.readBytes().contentEquals(bytes))
                             committed = true
                         }
@@ -162,7 +162,11 @@ private suspend fun outbound(local: Endpoint, remote: Endpoint, peer: String, in
         val sent = messages.getJSONObject(messages.length() - 1)
         check(sent.getBoolean("mine") && sent.getString("id") == info.id)
         val token = sent.getJSONObject("media").getString("token")
-        check(checkNotNull(FriendLink.media(token)).file.readBytes().contentEquals(bytes))
+        if (info.once) {
+            check(sent.getJSONObject("media").getBoolean("played") && FriendLink.media(token) == null)
+            ask("mediaPlay", peer, data = JSONObject().put("token", token), error = "played")
+            check(File("friend-media").listFiles()!!.none { it.name.endsWith("-${info.id}.bin") })
+        } else check(checkNotNull(FriendLink.media(token)).file.readBytes().contentEquals(bytes))
 
         // A peer stalls before granting permission to write. Cancel must interrupt
         // the active transfer promptly, without waiting for its idle watchdog.
@@ -175,7 +179,7 @@ private suspend fun outbound(local: Endpoint, remote: Endpoint, peer: String, in
             offer.accept().use { it.connect() }.use { connection ->
                 connection.acceptBi().use { stream ->
                     stream.recv().use { recv ->
-                        check(recv.readExact(1u).single() == MediaWire.HELLO)
+                        check(recv.readExact(1u).single() == if (info.once) MediaWire.ONCE else MediaWire.HELLO)
                         ask("mediaCancel", peer, data = ref())
                         blocked.await()
                     }
@@ -206,7 +210,13 @@ private suspend fun mediaCases(sender: Endpoint, receiver: Endpoint, peer: Strin
         val meta = info.json().apply { remove("waveform") }.put("kind", kind).put("mime", mime)
         check(MediaInfo.parse(meta).kind == kind)
     }
-    check(runCatching { MediaInfo.parse(info.json().put("once", true)) }.isFailure)
+    check(MediaInfo.parse(info.json().put("once", true)).once)
+    for (invalid in listOf(info.json().put("once", "true"), info.json().put("flag", true),
+            info.json().put("once", true).put("mime", "text/html"),
+            info.json().put("once", true).put("fileAudio", true),
+            fallback.json().put("once", true))) {
+        ask("mediaStart", peer, data = invalid, error = "invalid")
+    }
     check(runCatching { MediaInfo.parse(info.json().put("waveform",
         Base64.getEncoder().encodeToString(body.copyOf(65)))) }.isFailure)
     val folder = File("friend-media")
@@ -283,7 +293,89 @@ private suspend fun mediaCases(sender: Endpoint, receiver: Endpoint, peer: Strin
     check(renewed != token && FriendLink.media(token) == null)
     check(checkNotNull(FriendLink.media(renewed)).file.readBytes().contentEquals(body))
     outbound(receiver, sender, peer, draft, body)
+    outbound(receiver, sender, peer, draft.copy(id = "b".repeat(32), once = true), body)
+    onceCases(sender, receiver, peer, info.copy(once = true), digest, source)
     source.delete()
+}
+
+private suspend fun onceCases(sender: Endpoint, receiver: Endpoint, peer: String,
+                              info: MediaInfo, digest: String, source: File) {
+    // A v131 peer might understand regular files. Never write past the
+    // capability probe when it answers with ordinary media readiness.
+    var probe = false
+    check(!exchange(sender, receiver, { offer ->
+        offer.accept().use { it.connect() }.use { connection ->
+            connection.acceptBi().use { stream ->
+                stream.recv().use { recv ->
+                    check(recv.readExact(1u).single() == MediaWire.ONCE)
+                    stream.send().use { it.writeAll(byteArrayOf(5)); it.finish() }
+                    // Reject both a full header and even a single extra byte.
+                    // An incompatible endpoint closes or resets the stream.
+                    probe = runCatching { recv.readExact(1u) }.isFailure
+                }
+            }
+        }
+    }) { conn, key -> MediaWire.transmit(conn, key, info, digest, source) { true } })
+    check(probe)
+    suspend fun send(item: MediaInfo) = exchange(sender, receiver) { conn, key ->
+        MediaWire.transmit(conn, key, item, digest, source) { true }
+    }
+    suspend fun latest() = ask("thread", peer).getJSONArray("messages").let {
+        it.getJSONObject(it.length() - 1).getJSONObject("media")
+    }
+    fun ref(token: String) = JSONObject().put("token", token)
+    val db = SQLiteDatabase.current
+    val folder = File("friend-media")
+    for ((index, action) in listOf("end", "revoke", "account", "crash", "surface").withIndex()) {
+        val note = info.copy(id = (index + 4).toString().repeat(32))
+        val before = changes.get()
+        check(send(note) && send(note))
+        val original = latest()
+        check(original.getBoolean("once") && !original.getBoolean("played"))
+        val token = original.getString("token")
+        check(FriendLink.media(token) == null)
+        ask("mediaPlay", peer, owner = other, data = ref(token), error = "inactive")
+        ask("mediaPlay", peer, data = ref("0".repeat(64)), error = "denied")
+        if (index == 0) {
+            db.execSQL("CREATE TEMP TRIGGER fail BEFORE INSERT ON played BEGIN SELECT RAISE(ABORT,'fixture'); END")
+            ask("mediaPlay", peer, data = ref(token), error = "storage")
+            db.execSQL("DROP TRIGGER fail")
+            check(!latest().getBoolean("played") && FriendLink.media(token) == null)
+        }
+        val play = ask("mediaPlay", peer, data = ref(token)).getString("token")
+        check(play != token && latest().getBoolean("played") && latest().getString("token") == token)
+        check(changes.get() == before + 2)
+        val handle = checkNotNull(FriendLink.media(play))
+        check(handle.once && handle.valid() && handle.file.readBytes().contentEquals(source.readBytes()))
+        check(FriendLink.media(token) == null && FriendLink.media(play)?.valid() == true)
+        ask("mediaPlay", peer, data = ref(token), error = "played")
+        ask("mediaEnd", peer, data = ref(token))
+        check(handle.valid())
+        when (action) {
+            "end" -> {
+                ask("mediaEnd", peer, data = ref(play))
+                ask("mediaEnd", peer, data = ref(play))
+            }
+            "revoke" -> { ask("revoke", peer); ask("allow", peer) }
+            "account" -> { ask("start", owner = other); ask("start") }
+            "surface" -> { FriendLink.endPlayback(); ask("list") }
+            "crash" -> {
+                // Simulate lost process memory, then run production startup cleanup.
+                val type = FriendLink::class.java
+                type.getDeclaredField("playing").apply { isAccessible = true }.set(FriendLink, null)
+                check(handle.file.exists() && FriendLink.media(play) == null)
+                type.getDeclaredMethod("recoverPlayed", SQLiteDatabase::class.java).apply { isAccessible = true }
+                    .invoke(FriendLink, db)
+            }
+        }
+        check(!handle.valid() && FriendLink.media(play) == null && !handle.file.exists())
+        val priorRetry = changes.get()
+        check(send(note) && !send(note.copy(once = false)))
+        check(changes.get() == priorRetry && latest().getBoolean("played"))
+        ask("mediaPlay", peer, data = ref(latest().getString("token")), error = "played")
+        check(folder.listFiles()!!.none { it.name.endsWith("-${note.id}.bin") })
+        check(File(folder, "staging").listFiles()!!.isEmpty())
+    }
 }
 
 private suspend fun exercise(sender: Endpoint, receiver: Endpoint) {
@@ -377,5 +469,5 @@ fun main(args: Array<String>) = runBlocking {
             }
         }
     } } finally { db.close() }
-    println("FriendLink Iroh loopback, streaming media integrity, cancellation, receipts, rollback, retries, grants and SQLite account isolation passed")
+    println("FriendLink Iroh loopback, streaming media integrity, single playback, cancellation, receipts, rollback, retries, grants and SQLite account isolation passed")
 }

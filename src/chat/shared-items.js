@@ -34,7 +34,7 @@
     key?.remove();
     for(const c of contacts.slice(offset,offset+3)){
      entry(c.name,c.phone,false);
-     if(c.phone)action(en?'Message':'שליחת הודעה',btn=>selectContact(btn,{phone:c.phone},active));
+     if(c.phone)action(p.direct?(en?'Open chat in WhatsApp':'פתיחת שיחת WhatsApp'):(en?'Message':'שליחת הודעה'),btn=>selectContact(btn,{phone:c.phone},active));
      offset++
     }
     if(contacts.length>offset)action((en?'More contacts':'עוד אנשי קשר')+' ('+(contacts.length-offset)+')',next)

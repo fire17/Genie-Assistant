@@ -139,7 +139,7 @@ window.waUpload=(()=>{
  async function open(contact,file,note=null,destination=route(contact),kind=''){
   if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
   const direct=destination!=='whatsapp';
-  if(!destination||direct&&note?.once)return notice(l('ההודעה לא נשלחה. יש לבדוק את ערוץ השליחה.','Message not sent. Check your sending platform.'));
+  if(!destination)return notice(l('ההודעה לא נשלחה. יש לבדוק את ערוץ השליחה.','Message not sent. Check your sending platform.'));
   if(!file?.size){notice(l('הקובץ ריק','The file is empty'));return}
   hideEmojis();draft.blur();stopNotePlayback();
   const pane=node('div','selPane'),head=node('div','selHead'),desc=node('div','selDescription'),list=node('div','selList');
@@ -605,6 +605,7 @@ window.waUpload=(()=>{
     const controller=u.controller=new AbortController();
     const {mime,seconds,width,height,waveform}=u.meta;
     const meta={kind:u.kind,mime,filename:u.filename,seconds,width,height,waveform,text:caption.value.trim()};
+    if(u.note&&u.meta.flag)meta.once=true;
     if(u.audio)meta.fileAudio=true;
     r=await window.genieFriends.sendAttachment(contact,destination,blob,meta,{signal:controller.signal,retrySource:u.retrySource,onProgress(n){
      if(!valid(u)||controller.signal.aborted)return;
@@ -615,7 +616,7 @@ window.waUpload=(()=>{
     if(!valid(u))return;
     u.controller=null;
     if(r.error||!r.id){
-     error=['cancelled','format'].includes(r.error)?r.error:'direct';
+     error=['cancelled','format','storage','busy'].includes(r.error)?r.error:'direct';
      throw Error('direct')
     }
    }else{
@@ -659,6 +660,8 @@ window.waUpload=(()=>{
    u.ready=!fatal;caption.disabled=submit.disabled=fatal;
    status.textContent=({
     cancelled:l('השליחה בוטלה','Sending cancelled'),
+    storage:l('לא ניתן לשמור את הקובץ. בדקו את המקום הפנוי ונסו שוב.','Couldn’t save the file. Check available storage and retry.'),
+    busy:l('יש העברות פעילות. נסו שוב בעוד רגע.','Other transfers are running. Try again in a moment.'),
     direct:l('לא התקבל אישור מסירה. נסו שוב כששני המכשירים מחוברים.','Delivery unconfirmed. Retry when both devices are online.'),
     offline:l('אין כרגע חיבור ל־WhatsApp','WhatsApp is offline'),
     format:l('פורמט הקובץ אינו נתמך','Unsupported file format'),

@@ -1384,10 +1384,10 @@
             {
               "id": "R313",
               "request": "Keep the WhatsApp-style composer available on Genie Direct. Send images, albums, camera captures, videos, files, audio, voice notes, stickers and other attachment choices to the selected friend.",
-              "progress": 91,
-              "quality": "good",
+              "progress": 97,
+              "quality": "verified",
               "priority": 0,
-              "note": "Two packaged chat views tested media review, opening, playback, file saving, retries after a lost receipt and channel isolation. Direct sends contacts and map links as text and polls as numbered choices. Interactive votes and listen-once playback are pending. Verify the Android chooser and real microphone on two updated handsets."
+              "note": "Two packaged chats tested all eight tray actions, photo and video albums, open and save controls, real audio decoding, interactive poll updates and withdrawal, tap-to-open contact and map cards, channel changes and retry without duplicates. Real loopback Iroh and SQLite tests covered receipts, corruption, cancellation, revocation and single-play enforcement across restart and mixed versions. Verify cross-network delivery, microphone, camera and the Android viewer on two physical phones."
             },
             {
               "id": "R304",

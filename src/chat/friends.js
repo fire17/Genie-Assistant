@@ -37,11 +37,22 @@ window.genieFriends=(()=>{
  function matches(t,peer){
   return eligible(t)&&keyOK(peer)&&session.records.get(t.jid)?.peer===peer&&window.chatFeeds.attachmentRoute(t)===peer
  }
- async function sendText(t,peer,text){
-  if(!matches(t,peer))return {error:'cancelled'};
+ async function sendPollVote(t,peer,text){
+  if(t!==active||!eligible(t)||!keyOK(peer)||session.records.get(t.jid)?.peer!==peer)return {error:'cancelled'};
   const r=await api.genie.request('send',{jid:t.jid,address:peer,text,confirmed:true});
   if(r.sent)refresh();
   return r
+ }
+ async function sendText(t,peer,text){
+  if(!matches(t,peer))return {error:'cancelled'};
+  return sendPollVote(t,peer,text)
+ }
+ async function playOnce(peer,token){
+  const s=session;
+  if(!eligible(active)||!keyOK(peer)||!keyOK(token)||s.records.get(active.jid)?.peer!==peer)return {error:'cancelled'};
+  const r=await native(s,'mediaPlay',{peer,token});
+  if(!r.ok||!keyOK(r.token))return {error:r.error||'unavailable'};
+  return {src:'/genie-direct/'+r.token,end:()=>native(s,'mediaEnd',{peer,token:r.token})}
  }
  function chunk(blob){
   return new Promise((resolve,reject)=>{
@@ -54,9 +65,10 @@ window.genieFriends=(()=>{
  async function sendAttachment(t,peer,blob,meta,{signal,onProgress,retrySource=blob}={}){
   const s=session,valid=()=>!signal?.aborted&&session===s&&matches(t,peer);
   if(!valid())return {error:'cancelled'};
-  if(!Number.isSafeInteger(blob?.size)||blob.size<=0||meta.once||meta.flag)return {error:'invalid'};
+  if(!Number.isSafeInteger(blob?.size)||blob.size<=0||meta.once&&meta.kind!=='audio'||meta.flag)return {error:'invalid'};
   const {kind,filename,seconds,width,height,fileAudio,waveform}=meta;
   const fields={kind,filename,seconds,width,height,fileAudio,waveform,mime:meta.mime||blob.type,size:blob.size,caption:meta.text||''};
+  if(meta.once)fields.once=true;
   // Retrying an unconfirmed send reuses the receiver's deduplication key.
   // The weak key releases the draft as soon as the review is discarded.
   const fingerprint=JSON.stringify([s.account,peer,fields]),previous=retries.get(retrySource);
@@ -280,6 +292,20 @@ window.genieFriends=(()=>{
   return peer?{address:peer,account:session.account}:null
  };
  const title=()=>l('ג׳יני ישיר','Genie Direct');
+ // Recognize only the compact, readable contact and map formats we send.
+ // Shared cards build their actions locally. No URL from a message is opened.
+ function shared(text){
+  if(typeof text!=='string'||text.length>640)return;
+  const lines=text.split('\n');
+  if(lines.length===2&&lines[0].trim()&&/^\+[1-9]\d{6,14}$/.test(lines[1])){
+   return {contacts:[{name:lines[0],phone:lines[1]}]}
+  }
+  if(lines.length>3)return;
+  const coords=/^https:\/\/maps\.google\.com\/\?q=(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(lines.pop());
+  if(coords&&Math.abs(+coords[1])<=90&&Math.abs(+coords[2])<=180){
+   return {place:{name:lines[0],address:lines[1],lat:+coords[1],lon:+coords[2]}}
+  }
+ }
  function label(t){
   const v=session?.records.get(t.jid);
   return v?.peer?l('מחובר · בחירת ערוץ שליחה','Connected · Choose a channel'):
@@ -500,5 +526,5 @@ window.genieFriends=(()=>{
   area.append(node('small','friendNote',l('ההזמנה תקפה לשבעה ימים. היא כוללת מפתח ציבורי לחיבור בין המכשירים.',
    'Invitations last seven days and include a public key for the device connection.')))
  }
- return {bind,stop,check,eligible,render,preview,open,title,label,sendAttachment,sendText,saveAttachment}
+ return {bind,stop,check,eligible,render,preview,open,title,label,shared,sendAttachment,sendText,sendPollVote,saveAttachment,playOnce}
 })();
