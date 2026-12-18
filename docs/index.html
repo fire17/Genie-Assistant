@@ -2736,6 +2736,13 @@ audio.waMedia[hidden]{display:none!important}
 #glass .selUndo .selClose{padding:0;background:none;color:#c7d2ed}
 #glass .selUndo .selClose svg{width:16px;height:16px}
 @media(prefers-reduced-motion:reduce){#glass .selUndo{animation:none}}
+#glass #pickBar .selReact{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;min-width:0;flex:7 1 0}
+#glass #pickBar:has(.selReact)>button{flex:1 1 0}
+#glass #pickBar .selReact button{width:100%;border-radius:16px;touch-action:manipulation;user-select:none;-webkit-touch-callout:none}
+#glass #pickBar .quickOwn{font:22px var(--glyphs);border-radius:16px;background:#8ef2ec35;box-shadow:inset 0 0 0 1px #adfff7a8}
+#glass #pickBar .selReact.editing [data-slot]{background:#d3eeff0e;box-shadow:inset 0 0 0 1px #d5f5ff30}
+#glass #pickBar .selReact.editing [aria-pressed=true]{background:#9cfff235;box-shadow:inset 0 0 0 1.5px #b1fff3}
+#glass #pickBar [data-act=stopQuick]{color:var(--ice)}
 #glass #chatRows .contact:is(.chatShifting,.chatRevealed){padding-left:calc(16px + max(0px,var(--pull)));padding-right:calc(16px + max(0px,-1 * var(--pull)))}
 #glass #chatRows .contact.chatRevealed{transition:padding .18s cubic-bezier(.19,.82,.22,1)}
 #glass #quickChatAction{position:absolute;width:94px;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:17px;text-align:center;color:#101e38;padding:3px;font-size:13px;font-weight:640;line-height:1.13}
@@ -7068,6 +7075,7 @@ window.genieEmoji=(()=>{
  const del='M8 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-6-7ZM11 9l6 6m0-6-6 6';
  const close='M6 6l12 12M18 6 6 18';
  let choices,searchTerms,category=1,recipient=null,held=null,blockClick=false,storage;
+ let presets=null,choosingPreset=false;
  let recent=[],favorites=[],tones={},startX=null,restore=null,query='',rtl=true;
  const l=(en,he)=>rtl?he:en;
  const title=i=>categories[i][rtl?1:0];
@@ -7094,17 +7102,19 @@ window.genieEmoji=(()=>{
   try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
   const valid=list=>Array.isArray(list)?list.filter(c=>choices.has(c)).slice(0,64):[];
   recent=valid(saved?.recent);favorites=valid(saved?.favorites);tones={};
+  const slots=saved?.presets;
+  presets=Array.isArray(slots)&&slots.length===6&&new Set(slots).size===6&&slots.every(c=>choices.has(c))?slots.slice():null;
   for(const [root,variant] of Object.entries(saved?.tones||{})){
    if(choices.get(variant)?.[1]===root)tones[root]=variant
   }
  }
  function save(){
   // Local picks only. Neither conversation IDs nor search strings are persisted.
-  try{localStorage.setItem(storage,JSON.stringify({recent,favorites,tones}))}catch{}
+  try{localStorage.setItem(storage,JSON.stringify({recent,favorites,tones,presets}))}catch{}
  }
  function clearAccount(){
   try{localStorage.removeItem('genie.emoji.v1.wa')}catch{}
-  if(storage==='genie.emoji.v1.wa'){hide();storage=null;recent=[];favorites=[];tones={}}
+  if(storage==='genie.emoji.v1.wa'){hide();storage=null;recent=[];favorites=[];tones={};presets=null}
  }
  function insert(char){
   const {selectionStart:start,selectionEnd:end,value,maxLength}=draft;
@@ -7132,6 +7142,7 @@ window.genieEmoji=(()=>{
  }
  function pick(char){
   if(!choices.has(char)||panel.hidden)return;
+  if(choosingPreset){hide(char);return}
   if(!recipient&&!insert(char))return;
   const row=choices.get(char);
   recent=[char,...recent.filter(c=>c!==char)].slice(0,48);
@@ -7249,7 +7260,7 @@ window.genieEmoji=(()=>{
  erase.onclick=eraseLast;star.onclick=()=>select(9);
  function hide(char=null){
   if(panel.hidden)return;
-  const fn=recipient;recipient=null;window.waChat?.stickers?.close();
+  const fn=recipient;recipient=null;choosingPreset=false;window.waChat?.stickers?.close();
   stopHolding();dismissOptions();input.blur();panel.hidden=true;
   grid.replaceChildren();input.value=query='';blockClick=false;
   toggle.setAttribute('aria-expanded','false');toggle.innerHTML=graphic('smile');
@@ -7264,13 +7275,13 @@ window.genieEmoji=(()=>{
   else hide();
   return true
  }
- function open(callback){
+ function open(callback,customizing=false){
   if(!active||!glass.classList.contains('thread')){callback?.(null);return}
   hide();initialize();load();
-  rtl=stage.dir!=='ltr';recipient=callback||null;
+  rtl=stage.dir!=='ltr';recipient=callback||null;choosingPreset=customizing&&!!recipient;
   dismissChatMenus();window.waChat?.stickers?.prepare(!recipient);
   panel.hidden=false;toggle.setAttribute('aria-expanded','true');
-  const mode=recipient?l('Choose a reaction','בחירת תגובה'):l('Emoji','אימוג׳י');
+  const mode=choosingPreset?l('Replace quick reaction','החלפת תגובה מהירה'):recipient?l('Choose a reaction','בחירת תגובה'):l('Emoji','אימוג׳י');
   label(panel,mode);label(tabs,l('Categories','קטגוריות'));icon(star,categories[9][2],title(9));
   icon(toggle,recipient?close:keyboard,recipient?l('Cancel','ביטול'):l('Keyboard','מקלדת'));
   input.placeholder=recipient?mode:l('Search emoji','חיפוש אימוג׳י');label(input,input.placeholder);
@@ -7299,13 +7310,18 @@ window.genieEmoji=(()=>{
   if(!variantsByText.size)for(const g of choices.keys())variantsByText.set(g.replaceAll('\ufe0f',''),g);
   return variantsByText.get(text.replaceAll('\ufe0f',''))||''
  }
- function quick(own){
+ function quick(){
   initialize();load();
-  const row=['👍','❤️','😂','😮','😢','🙏'].map(g=>tones[g]||g);
-  const mine=canonical(own);
-  if(mine&&!row.includes(mine))row[row.length-1]=mine;
-  return row
+  return presets?.slice()||['👍','❤️','😂','😮','😢','🙏'].map(g=>tones[g]||g)
  }
+ function setQuick(index,char){
+  const row=quick();
+  if(!Number.isInteger(index)||index<0||index>=row.length||!choices.has(char))return;
+  const old=row.indexOf(char);
+  if(old>=0)row[old]=row[index];
+  row[index]=char;presets=row;save()
+ }
+ function resetQuick(){initialize();load();presets=null;save()}
  function emojiCount(text){
   if(text.length>100||!(/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(text)))return 0;
   let n=0;
@@ -7327,7 +7343,7 @@ window.genieEmoji=(()=>{
   }
   return n
  }
- return {open,hide,back,clearAccount,emojiCount,canonical,quick}
+ return {open,hide,back,clearAccount,emojiCount,canonical,quick,setQuick,resetQuick}
 })();
 
 
@@ -7363,6 +7379,7 @@ window.chatSelection=(()=>{
   if(affected(drag))finishDrag(false)
  }
  function back(){
+  if(quickReactions.editing)return window.genieEmoji.back();
   if(inboxSwipe.clear())return true;
   if(!bar.hidden){if(section){section='';drawBatch()}else resetBatch();return true}
   if(shade.hidden)return false;
@@ -7663,6 +7680,7 @@ async function reactionDetails(bubble){
   },{passive:false})
  }
  function resetBatch(){
+  quickReactions.stop();
   for(const s of chosen.values())mark(s,false);
   chosen.clear();bar.hidden=true;bar.replaceChildren();section='';
   head?.classList.remove('picking');head=null;
@@ -7673,6 +7691,99 @@ async function reactionDetails(bubble){
   if(items.length&&items.length===chosen.size&&items.every(valid))return true;
   resetBatch();notice('הבחירה השתנתה');return false
  }
+ // A preset edit uses the same picker, but never the message reaction callback.
+const quickReactions=(()=>{
+ lineArt.resetQuick='M4 11a8 8 0 1 1 2 7M4 4v7h7';
+ const l=(he,en)=>stage.dir==='ltr'?en:he;
+ let editor=null,held=null;
+ function release(){clearTimeout(held?.timer);held=null}
+ function stop(){
+  release();
+  if(!editor)return;
+  editor=null;
+  window.genieEmoji.hide()
+ }
+ function current(s){
+  return section==='react'&&!bar.hidden&&chosen.size===1&&chosen.get(keyOf(s))===s&&
+   valid(s)&&!protectedPost(s.post)&&s.post.hasPeer!==false
+ }
+ function edit(s,index){
+  release();
+  if(!current(s))return;
+  if(editor){editor.index=index;drawBatch();return}
+  const pending=editor={index};
+  drawBatch();
+  window.genieEmoji.open(char=>{
+   if(pending!==editor)return;
+   editor=null;
+   if(!current(s)){resetBatch();return}
+   if(char)window.genieEmoji.setQuick(pending.index,char);
+   drawBatch();
+   bar.querySelector('[data-slot="'+pending.index+'"]')?.focus({preventScroll:true})
+  },true)
+ }
+ function allowHold(b,s,index){
+  const begin=()=>{
+   if(!b.isConnected||editor)return;
+   suppress=b;edit(s,index)
+  };
+  b.oncontextmenu=e=>{e.preventDefault();begin()};
+  b.onpointerdown=e=>{
+   release();
+   if(!e.isPrimary||e.button!==0)return;
+   b.setPointerCapture?.(e.pointerId);
+   held={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(begin,440)}
+  };
+  b.onpointermove=e=>{
+   if(held?.id===e.pointerId&&Math.hypot(e.clientX-held.x,e.clientY-held.y)>10){suppress=b;release()}
+  };
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=release
+ }
+ function draw(s,count){
+  release();
+  count.remove();
+  const strip=node('div','selReact'),picker=window.genieEmoji,row=picker.quick();
+  strip.setAttribute('role','group');
+  strip.setAttribute('aria-label',editor?l('בחירת תגובה להחלפה','Choose a shortcut to replace'):l('תגובה מהירה','Quick reactions'));
+  strip.classList.toggle('editing',!!editor);
+  const mine=picker.canonical(s.post.ownReaction);
+  // Keep a one-tap way to remove an existing reaction outside the six slots.
+  if(mine&&!editor&&!row.includes(mine)){
+   const own=btn(mine,'quickOwn',()=>{if(current(s)&&!editor)reaction(s,mine)});
+   own.setAttribute('aria-label',l('הסרת תגובה ','Remove reaction ')+mine);
+   own.setAttribute('aria-pressed','true');bar.append(own)
+  }
+  row.forEach((emoji,i)=>{
+   const b=btn(emoji,'',()=>{
+    if(!current(s))return;
+    if(editor)edit(s,i);else reaction(s,emoji)
+   });
+   b.dataset.slot=i;
+   const label=editor?l('החלפת תגובה ','Replace shortcut '):mine===emoji?l('הסרת תגובה ','Remove reaction '):l('תגובה ','React with ');
+   b.title=label+emoji;b.setAttribute('aria-label',b.title);
+   b.setAttribute('aria-pressed',editor?i===editor.index:mine===emoji);
+   if(!editor)allowHold(b,s,i);
+   strip.append(b)
+  });
+  function tool(id,label,icon,fn){
+   const b=action(id,label,icon,()=>{if(current(s))fn()},'selClose');b.title=label;return b
+  }
+  if(editor){
+   strip.append(tool('resetQuick',l('איפוס התגובות המהירות','Reset quick reactions'),'resetQuick',()=>{
+    picker.resetQuick();stop();drawBatch()
+   }));
+   bar.append(strip,tool('stopQuick',l('סיום עריכה','Finish editing'),'selSave',()=>picker.hide()))
+  }else{
+   strip.append(tool('moreEmoji',l('כל האימוג׳ים','All emoji'),'plus',()=>{
+    close();picker.open(e=>reaction(s,e))
+   }));
+   bar.append(strip,tool('editQuick',l('עריכת תגובות מהירות','Edit quick reactions'),'write',()=>edit(s,0)))
+  }
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
+ return {draw,stop,get editing(){return !!editor}}
+})();
+
  function drawBatch(){
   if(!chosen.size){resetBatch();return}
   const items=active?active.posts.filter(p=>chosen.has(token(p))).map(p=>chosen.get(token(p))):[...chosen.values()];
@@ -7707,18 +7818,8 @@ async function reactionDetails(bubble){
   const canText=values.every(x=>content(x)&&!protectedPost(x));
   const combined=canText?values.map(content).join('\n'):'';
   function enter(fn){resetBatch();selected=s;dialogItems=items;fn()}
-  if(canReact&&section==='react'){
-   const strip=node('div','selReact');
-   strip.setAttribute('role','group');strip.setAttribute('aria-label','תגובה מהירה');
-   for(const emoji of window.genieEmoji.quick(p.ownReaction)){
-    const b=btn(emoji,'',()=>reaction(s,emoji));
-    const mine=emoji===window.genieEmoji.canonical(p.ownReaction);
-    b.setAttribute('aria-pressed',mine);b.setAttribute('aria-label',(mine?'הסרת תגובה ':'תגובה ')+emoji);strip.append(b)
-   }
-   strip.append(action('moreEmoji','כל האימוג׳ים','plus',()=>{close();window.genieEmoji.open(e=>reaction(s,e))},'selClose'));
-   bar.append(strip);
-   return
-  }
+  if(canReact&&section==='react'){quickReactions.draw(s,count);return}
+  quickReactions.stop();
   if(single&&section==='more'){
    if(canReact)tool('react','תגובה באימוג׳י','smile',()=>{section='react';drawBatch()});
    if(p.mine&&canText&&(!p.wa||p.kind==='text'&&Date.now()-p.at<900000))
@@ -7758,6 +7859,7 @@ async function reactionDetails(bubble){
  }
  function pick(s){
   if(!valid(s))return;
+  quickReactions.stop();
   section='';
   const key=keyOf(s);
   if(chosen.has(key))chosen.delete(key);else chosen.set(key,s);
@@ -8089,7 +8191,8 @@ async function reactionDetails(bubble){
  },true);
  glass.addEventListener('pointerdown',e=>{
   stopPress();suppress=null;
-  if(!bar.hidden&&!bar.contains(e.target)&&!stream.contains(e.target)&&!chatRows.contains(e.target))resetBatch();
+  if(!bar.hidden&&!bar.contains(e.target)&&!stream.contains(e.target)&&!chatRows.contains(e.target)&&
+    !(quickReactions.editing&&(by('emojis').contains(e.target)||by('happy').contains(e.target))))resetBatch();
   const s=find(e.target);if(!s||e.button!==0||!e.isPrimary)return;
   press={...s,x:e.clientX,y:e.clientY,id:e.pointerId,timer:setTimeout(()=>{
    suppress=s.element;show(s)
@@ -8109,6 +8212,7 @@ async function reactionDetails(bubble){
  },true);
  shade.onclick=e=>{if(e.target===shade)close()};
  document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented)return;
   if(e.key==='Escape'&&!bar.hidden){back();e.stopImmediatePropagation();return}
   if(!shade.hidden){
    if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();back()}

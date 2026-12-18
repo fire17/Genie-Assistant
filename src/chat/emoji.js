@@ -22,6 +22,7 @@ window.genieEmoji=(()=>{
  const del='M8 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-6-7ZM11 9l6 6m0-6-6 6';
  const close='M6 6l12 12M18 6 6 18';
  let choices,searchTerms,category=1,recipient=null,held=null,blockClick=false,storage;
+ let presets=null,choosingPreset=false;
  let recent=[],favorites=[],tones={},startX=null,restore=null,query='',rtl=true;
  const l=(en,he)=>rtl?he:en;
  const title=i=>categories[i][rtl?1:0];
@@ -48,17 +49,19 @@ window.genieEmoji=(()=>{
   try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
   const valid=list=>Array.isArray(list)?list.filter(c=>choices.has(c)).slice(0,64):[];
   recent=valid(saved?.recent);favorites=valid(saved?.favorites);tones={};
+  const slots=saved?.presets;
+  presets=Array.isArray(slots)&&slots.length===6&&new Set(slots).size===6&&slots.every(c=>choices.has(c))?slots.slice():null;
   for(const [root,variant] of Object.entries(saved?.tones||{})){
    if(choices.get(variant)?.[1]===root)tones[root]=variant
   }
  }
  function save(){
   // Local picks only. Neither conversation IDs nor search strings are persisted.
-  try{localStorage.setItem(storage,JSON.stringify({recent,favorites,tones}))}catch{}
+  try{localStorage.setItem(storage,JSON.stringify({recent,favorites,tones,presets}))}catch{}
  }
  function clearAccount(){
   try{localStorage.removeItem('genie.emoji.v1.wa')}catch{}
-  if(storage==='genie.emoji.v1.wa'){hide();storage=null;recent=[];favorites=[];tones={}}
+  if(storage==='genie.emoji.v1.wa'){hide();storage=null;recent=[];favorites=[];tones={};presets=null}
  }
  function insert(char){
   const {selectionStart:start,selectionEnd:end,value,maxLength}=draft;
@@ -86,6 +89,7 @@ window.genieEmoji=(()=>{
  }
  function pick(char){
   if(!choices.has(char)||panel.hidden)return;
+  if(choosingPreset){hide(char);return}
   if(!recipient&&!insert(char))return;
   const row=choices.get(char);
   recent=[char,...recent.filter(c=>c!==char)].slice(0,48);
@@ -203,7 +207,7 @@ window.genieEmoji=(()=>{
  erase.onclick=eraseLast;star.onclick=()=>select(9);
  function hide(char=null){
   if(panel.hidden)return;
-  const fn=recipient;recipient=null;window.waChat?.stickers?.close();
+  const fn=recipient;recipient=null;choosingPreset=false;window.waChat?.stickers?.close();
   stopHolding();dismissOptions();input.blur();panel.hidden=true;
   grid.replaceChildren();input.value=query='';blockClick=false;
   toggle.setAttribute('aria-expanded','false');toggle.innerHTML=graphic('smile');
@@ -218,13 +222,13 @@ window.genieEmoji=(()=>{
   else hide();
   return true
  }
- function open(callback){
+ function open(callback,customizing=false){
   if(!active||!glass.classList.contains('thread')){callback?.(null);return}
   hide();initialize();load();
-  rtl=stage.dir!=='ltr';recipient=callback||null;
+  rtl=stage.dir!=='ltr';recipient=callback||null;choosingPreset=customizing&&!!recipient;
   dismissChatMenus();window.waChat?.stickers?.prepare(!recipient);
   panel.hidden=false;toggle.setAttribute('aria-expanded','true');
-  const mode=recipient?l('Choose a reaction','בחירת תגובה'):l('Emoji','אימוג׳י');
+  const mode=choosingPreset?l('Replace quick reaction','החלפת תגובה מהירה'):recipient?l('Choose a reaction','בחירת תגובה'):l('Emoji','אימוג׳י');
   label(panel,mode);label(tabs,l('Categories','קטגוריות'));icon(star,categories[9][2],title(9));
   icon(toggle,recipient?close:keyboard,recipient?l('Cancel','ביטול'):l('Keyboard','מקלדת'));
   input.placeholder=recipient?mode:l('Search emoji','חיפוש אימוג׳י');label(input,input.placeholder);
@@ -253,13 +257,18 @@ window.genieEmoji=(()=>{
   if(!variantsByText.size)for(const g of choices.keys())variantsByText.set(g.replaceAll('\ufe0f',''),g);
   return variantsByText.get(text.replaceAll('\ufe0f',''))||''
  }
- function quick(own){
+ function quick(){
   initialize();load();
-  const row=['👍','❤️','😂','😮','😢','🙏'].map(g=>tones[g]||g);
-  const mine=canonical(own);
-  if(mine&&!row.includes(mine))row[row.length-1]=mine;
-  return row
+  return presets?.slice()||['👍','❤️','😂','😮','😢','🙏'].map(g=>tones[g]||g)
  }
+ function setQuick(index,char){
+  const row=quick();
+  if(!Number.isInteger(index)||index<0||index>=row.length||!choices.has(char))return;
+  const old=row.indexOf(char);
+  if(old>=0)row[old]=row[index];
+  row[index]=char;presets=row;save()
+ }
+ function resetQuick(){initialize();load();presets=null;save()}
  function emojiCount(text){
   if(text.length>100||!(/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(text)))return 0;
   let n=0;
@@ -281,6 +290,6 @@ window.genieEmoji=(()=>{
   }
   return n
  }
- return {open,hide,back,clearAccount,emojiCount,canonical,quick}
+ return {open,hide,back,clearAccount,emojiCount,canonical,quick,setQuick,resetQuick}
 })();
 

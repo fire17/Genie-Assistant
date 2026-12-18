@@ -30,6 +30,7 @@ window.chatSelection=(()=>{
   if(affected(drag))finishDrag(false)
  }
  function back(){
+  if(quickReactions.editing)return window.genieEmoji.back();
   if(inboxSwipe.clear())return true;
   if(!bar.hidden){if(section){section='';drawBatch()}else resetBatch();return true}
   if(shade.hidden)return false;
@@ -269,6 +270,7 @@ window.chatSelection=(()=>{
   },{passive:false})
  }
  function resetBatch(){
+  quickReactions.stop();
   for(const s of chosen.values())mark(s,false);
   chosen.clear();bar.hidden=true;bar.replaceChildren();section='';
   head?.classList.remove('picking');head=null;
@@ -279,6 +281,7 @@ window.chatSelection=(()=>{
   if(items.length&&items.length===chosen.size&&items.every(valid))return true;
   resetBatch();notice('הבחירה השתנתה');return false
  }
+ QUICK_REACTIONS
  function drawBatch(){
   if(!chosen.size){resetBatch();return}
   const items=active?active.posts.filter(p=>chosen.has(token(p))).map(p=>chosen.get(token(p))):[...chosen.values()];
@@ -313,18 +316,8 @@ window.chatSelection=(()=>{
   const canText=values.every(x=>content(x)&&!protectedPost(x));
   const combined=canText?values.map(content).join('\n'):'';
   function enter(fn){resetBatch();selected=s;dialogItems=items;fn()}
-  if(canReact&&section==='react'){
-   const strip=node('div','selReact');
-   strip.setAttribute('role','group');strip.setAttribute('aria-label','תגובה מהירה');
-   for(const emoji of window.genieEmoji.quick(p.ownReaction)){
-    const b=btn(emoji,'',()=>reaction(s,emoji));
-    const mine=emoji===window.genieEmoji.canonical(p.ownReaction);
-    b.setAttribute('aria-pressed',mine);b.setAttribute('aria-label',(mine?'הסרת תגובה ':'תגובה ')+emoji);strip.append(b)
-   }
-   strip.append(action('moreEmoji','כל האימוג׳ים','plus',()=>{close();window.genieEmoji.open(e=>reaction(s,e))},'selClose'));
-   bar.append(strip);
-   return
-  }
+  if(canReact&&section==='react'){quickReactions.draw(s,count);return}
+  quickReactions.stop();
   if(single&&section==='more'){
    if(canReact)tool('react','תגובה באימוג׳י','smile',()=>{section='react';drawBatch()});
    if(p.mine&&canText&&(!p.wa||p.kind==='text'&&Date.now()-p.at<900000))
@@ -364,6 +357,7 @@ window.chatSelection=(()=>{
  }
  function pick(s){
   if(!valid(s))return;
+  quickReactions.stop();
   section='';
   const key=keyOf(s);
   if(chosen.has(key))chosen.delete(key);else chosen.set(key,s);
@@ -542,7 +536,8 @@ window.chatSelection=(()=>{
  },true);
  glass.addEventListener('pointerdown',e=>{
   stopPress();suppress=null;
-  if(!bar.hidden&&!bar.contains(e.target)&&!stream.contains(e.target)&&!chatRows.contains(e.target))resetBatch();
+  if(!bar.hidden&&!bar.contains(e.target)&&!stream.contains(e.target)&&!chatRows.contains(e.target)&&
+    !(quickReactions.editing&&(by('emojis').contains(e.target)||by('happy').contains(e.target))))resetBatch();
   const s=find(e.target);if(!s||e.button!==0||!e.isPrimary)return;
   press={...s,x:e.clientX,y:e.clientY,id:e.pointerId,timer:setTimeout(()=>{
    suppress=s.element;show(s)
@@ -562,6 +557,7 @@ window.chatSelection=(()=>{
  },true);
  shade.onclick=e=>{if(e.target===shade)close()};
  document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented)return;
   if(e.key==='Escape'&&!bar.hidden){back();e.stopImmediatePropagation();return}
   if(!shade.hidden){
    if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();back()}

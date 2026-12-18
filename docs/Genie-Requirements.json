@@ -1012,6 +1012,14 @@
               "quality": "test",
               "priority": 0,
               "note": "Loaded IDs are checked in batches on privacy changes. Fixtures verify invalidating a selected item and a quoted item, gallery dismissal, draft continuity and scroll anchoring. Live network timing remains unverified."
+            },
+            {
+              "id": "R256",
+              "request": "Personalize six reaction shortcuts without leaving message selection.",
+              "progress": 91,
+              "quality": "test",
+              "priority": 2,
+              "note": "Hold a shortcut or choose the edit button. Replacements can swap positions or reset to defaults. Tests cover draft isolation, removal and narrow mirrored layouts. Physical keyboard and touch verification pending."
             }
           ]
         }
