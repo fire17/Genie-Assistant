@@ -9,6 +9,9 @@ function geniePanels(host){
  const portraitTap='#chatRows .contact .face,#who .face';
  const canHold=e=>!!e.closest('#chatRows .contact[data-contact],#history .post .bubble');
  const glyphSupport=new Map();
+ // One small composer painting, independent of the text and the transcript.
+ // Hold display primitives only. The draft stays in its real native editor.
+ let trayCache=null;
  const emoji=/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u;
  const clusters=host.glyphs&&typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
  // Probe only new emoji clusters, together in one call. Keep the affected
@@ -158,6 +161,7 @@ function geniePanels(host){
    if(!visible(root))return;
    // Labels are part of the moving glass. Leave them on the same surface
    // as their icons throughout a slide. Native hit targets still own input.
+   const tray=kind==='tray';
    const controls=kind==='header'||kind==='dock'||kind==='compose';
    const r=frame(root),s=scroll?root.scrollTop:0;
    if(!r.width||!r.height)return;
@@ -168,6 +172,15 @@ function geniePanels(host){
    // The floating compose icon stays with its background and shadow. Android
    // excludes this rounded footprint from the overlying list, retaining taps.
    if(kind==='compose')layer.radius=px(style(root).borderTopLeftRadius);
+   let trayKey;
+   if(tray){
+    const draft=by('draft'),send=by('send'),rec=by('record');
+    trayKey=[bounds[2],bounds[3],stage.dir,innerWidth,!!draft.value,draft.placeholder,
+     send.hidden,send.disabled,rec.hidden,rec.disabled,by('camera').hidden,by('happy').dataset.i].join('|');
+    if(trayCache?.key===trayKey){
+     layer.paint=trayCache.paint;layers.push(layer);next.set(root,'all');return
+    }
+   }
    // Typing and selection updates usually leave the scroll surface intact.
    // Do not force style/range measurement for every message on each key.
    // List items use coordinates relative to their own scroll surface.
@@ -200,6 +213,14 @@ function geniePanels(host){
     const alpha=v=>{const x=rgb(v);return (Math.round((x>>>24)*opacity)<<24)|(x&0xffffff)};
     const face={size:px(c.fontSize),weight:+c.fontWeight||400,color:alpha(c.color),rtl:c.direction==='rtl',spacing:px(c.letterSpacing)};
     if(e.matches('input,textarea')){
+     if(tray){
+      if(e.id==='draft'&&!e.value&&e.placeholder){
+       const left=px(c.paddingLeft),right=px(c.paddingRight),hint=getComputedStyle(e,'::placeholder');
+       add('text',[b[0]+left,b[1],b[2]-left-right,b[3]],{...face,value:e.placeholder,
+        color:rgb(hint.color),rtl:c.textAlign==='right',ellipsis:true})
+      }
+      return
+     }
      if(e.matches('input:not([type]),input:is([type=text],[type=search],[type=tel],[type=number]),textarea')&&!e.disabled&&!e.readOnly&&rect.width){
       const state=edits.get(e)||{v:0};
       layer.edit.push({id:bind(e),b,...face,hint:e.placeholder,search:e.id==='searchBox'||undefined,value:e.value,name:e.getAttribute('aria-label')||e.placeholder,
@@ -241,7 +262,7 @@ function geniePanels(host){
     const portrait=e.matches(portraitTap);
     const interactive=(portrait||e.matches('button,a[href],[role=button],.bubble,[role=switch]'))&&
       !e.disabled&&c.pointerEvents!=='none'&&b[2]&&b[3];
-    if(interactive){
+    if(interactive&&!tray){
      const bubble=kind==='history'&&canHold(e)&&window.chatSelection?.canSwipe(e)?e.closest('.bubble'):null;
      layer.taps.push({id:bind(e),b,hold:canHold(e)||undefined,bubble:bubble?bind(bubble):undefined,
       label:portrait?(stage.dir==='ltr'?'Profile photo':'תמונת פרופיל'):(e.getAttribute('aria-label')||e.innerText||e.title||'').slice(0,220),
@@ -279,6 +300,7 @@ function geniePanels(host){
     return sharedList()
    }
    if(full&&scroll&&layer.paint.length===0)return;
+   if(tray)trayCache={key:trayKey,paint:layer.paint};
    // scrollHeight is padded to the viewport. Short threads must not
    // scroll an empty area when the keyboard starts to cover the screen.
    if(kind==='history'){
@@ -338,6 +360,11 @@ function geniePanels(host){
      if(!hidden('waScrollDate'))layer(by('waScrollDate'),'dateChip',true);
      if(!hidden('waQuoteBack'))layer(by('waQuoteBack'),'returnJump',true);
      if(hidden('voiceNote')){
+      // Paint only. Transparent form targets still own raw pointer streams
+      // including press / hold / drag on Record. No cloned field or action.
+      if(host.tray&&hidden('quoteBox')&&hidden('dictationBar')&&
+         !by('room').hasAttribute('data-recording')&&!by('composeArea').hasAttribute('data-morph'))
+       layer(by('sendForm'),'tray',true);
       layer(by('draft'),'draft');
       layer(by('send'),'send');
       layer(by('happy'),'emoji')
@@ -465,7 +492,7 @@ function geniePanels(host){
   if(el)observer.observe(el,{attributes:true,childList:true,characterData:true,subtree:true,attributeOldValue:true,
    attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa']})
  }
- function remeasure(){listCache=null;schedule()}
+ function remeasure(){trayCache=null;listCache=null;schedule()}
  // A keyboard inset can settle after the last animation frame. Commit
  // final thread bounds and the pinned scroll offset together after layout.
  const measuredHistory=by('history');

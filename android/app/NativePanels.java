@@ -335,7 +335,9 @@ final class NativePanels extends FrameLayout {
     // Aggregate counters for the isolated Android lab. No input or chat data.
     private volatile int imeMoves,imePeakUs;
     private float chatLine=-1,startLine=-1;
-    private boolean pinned;
+    boolean lineCovered;
+    private boolean pinned,hasTray;
+    boolean ownsIme(){return hasTray&&movingHistory!=null&&lineCovered&&startLine>=0;}
     void chatAnchor(float center){
         if(!movingFields.isEmpty())return;
         chatLine=center;
@@ -354,7 +356,8 @@ final class NativePanels extends FrameLayout {
             String kind=layer.bound.optString("kind");
             if("history".equals(kind))movingHistory=layer;
             if("draft".equals(kind))draft=true;
-            if("draft".equals(kind)||"emoji".equals(kind)||"send".equals(kind)||"returnJump".equals(kind))
+            if("tray".equals(kind))hasTray=true;
+            if("tray".equals(kind)||"draft".equals(kind)||"emoji".equals(kind)||"send".equals(kind)||"returnJump".equals(kind))
                 movingFields.add(layer);
         }
         if(!draft){finishIme();return;}
@@ -394,7 +397,7 @@ final class NativePanels extends FrameLayout {
             v.scrollTo(0,y);
             movingHistory.top=v.getScrollY();
         }
-        if(startLine>=0&&getHeight()>0){
+        if(lineCovered&&startLine>=0&&getHeight()>0){
             chatLine=startLine-(float)next/getHeight();
             Assistant.chatAnchor(chatLine);
         }
@@ -403,7 +406,7 @@ final class NativePanels extends FrameLayout {
         return true;
     }
     void finishIme(){
-        movingFields.clear();movingHistory=null;imeOffset=0;
+        movingFields.clear();movingHistory=null;imeOffset=0;hasTray=false;
     }
     void flushEdit(){
         View focused=findFocus();

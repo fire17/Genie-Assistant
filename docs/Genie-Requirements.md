@@ -327,14 +327,14 @@ Rank 2 · P0 · 6/93 done · 86% complete · 6/92 good or verified
   - Checked interruptions, protected and revoked neighbors, later arrivals and cancellation. No prefetch. Resume timestamps are bounded and reset on unlink. Tested 150 seeks with 24-hour duration metadata. Check real audio transitions on hardware.
 - [ ] **R269 · P0 · #16 · 85% · Needs testing** — Open linked chat directly into its populated inbox without extra titles, intermediate screens or a false empty state.
   - The first local list now arrives before revealing the inbox. A delayed first-page fixture verifies the gate, suppressed header and cached portrait without a separate portrait request. Verify startup on the device.
-- [ ] **R270 · P0 · #17 · 83% · Needs testing** — Keep message positions, the new-chat button, dock and every input hint steady in both directions, including search and the draft.
-  - Dock labels confirmed stable on the phone. The new chat button and empty input hints remain on one rendering surface through native focus and navigation. Test both directions again on a phone.
+- [ ] **R270 · P0 · #17 · 88% · Needs testing** — Keep message positions, the new-chat button, dock and every input hint steady in both directions, including search and the draft.
+  - Dock stability confirmed on the phone. The compose icon and search hint retain their shared surface. Android paints the standard message field with the same explicitly aligned hint and SVG art as it moves. Test the input handoff on a physical device.
 - [ ] **R271 · P1 · #80 · 88% · Needs testing** — Tap an inbox avatar or thread portrait to preview the photo without entering the chat or reading messages.
   - Verified loaded photos, initials, Back, no read on preview, draft preservation and profile actions. The shared view uses the authorized preview resolution. Check the physical native targets.
 - [ ] **R272 · P0 · #18 · 88% · Needs testing** — Open long chats instantly, load only needed local history, and reveal older messages seamlessly on upward scroll.
   - 24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action.
-- [ ] **R273 · P0 · #19 · 90% · Needs testing** — Keep the entire thread moving smoothly with the keyboard, even with long message histories and fallback rendering.
-  - Short threads use their actual content edge. Delayed focus no longer stops the animation. IME movement pauses thumbnail work and older-page reads, with privacy changes still immediate. Draft wrap, editing, undo and reading position tested. Check frame pacing on a phone.
+- [ ] **R273 · P0 · #19 · 92% · Needs testing** — Keep the entire thread moving smoothly with the keyboard, even with long message histories and fallback rendering.
+  - Android paints the ordinary composer tray, editor and eligible message list in one native view hierarchy. With the native line also present, only movement start and settlement need the shared renderer. Media, quote and dictation layouts retain their shared fallback where needed. Compare the tray separately in the Android lab and verify fast reversals on hardware.
 
 ## Floating actions and phone utilities
 

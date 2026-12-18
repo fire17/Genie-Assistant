@@ -130,6 +130,18 @@ def compare(s,name,bounds):
         ref=capture(name+'-reference').crop(bounds)
     finally:
         painter(s,False)
+    compare_pixels(name,first,ref,bounds)
+    if name in ('chat','typing'):
+        state=report[name]
+        y=state['record'][1]
+        end=y+state['record'][3]
+        crop=(0,round(y*h/state['height']),w,round(end*h/state['height']))
+        # Use the existing synthetic captures. Verify the tray separately
+        # without including the animated strip or any real user input.
+        with Image.open('proof/'+name+'.png') as real,Image.open('proof/'+name+'-reference.png') as source:
+            compare_pixels(name+'Tray',real.crop(crop).convert('RGB'),source.crop(crop).convert('RGB'),crop)
+
+def compare_pixels(name,first,ref,bounds):
     diff=ImageChops.difference(first,ref)
     hist=diff.convert('L').histogram()
     mean=sum(ImageStat.Stat(diff).mean)/3

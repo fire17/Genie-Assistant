@@ -1120,10 +1120,10 @@
             {
               "id": "R270",
               "request": "Keep message positions, the new-chat button, dock and every input hint steady in both directions, including search and the draft.",
-              "progress": 83,
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "Dock labels confirmed stable on the phone. The new chat button and empty input hints remain on one rendering surface through native focus and navigation. Test both directions again on a phone."
+              "note": "Dock stability confirmed on the phone. The compose icon and search hint retain their shared surface. Android paints the standard message field with the same explicitly aligned hint and SVG art as it moves. Test the input handoff on a physical device."
             },
             {
               "id": "R271",
@@ -1144,10 +1144,10 @@
             {
               "id": "R273",
               "request": "Keep the entire thread moving smoothly with the keyboard, even with long message histories and fallback rendering.",
-              "progress": 90,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Short threads use their actual content edge. Delayed focus no longer stops the animation. IME movement pauses thumbnail work and older-page reads, with privacy changes still immediate. Draft wrap, editing, undo and reading position tested. Check frame pacing on a phone."
+              "note": "Android paints the ordinary composer tray, editor and eligible message list in one native view hierarchy. With the native line also present, only movement start and settlement need the shared renderer. Media, quote and dictation layouts retain their shared fallback where needed. Compare the tray separately in the Android lab and verify fast reversals on hardware."
             }
           ]
         }

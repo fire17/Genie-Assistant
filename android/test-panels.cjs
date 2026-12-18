@@ -13,7 +13,7 @@ async function check(browser,html,width,height,dir){
    overlayAllowed:()=>true,homeAccess:()=>true,linkState:()=>'online',shareHealth(){},linkHealth(){},sharingHealth:()=>false,
    listen(){},directTap:()=>false,send(t){if(t==='E')window.ends=(window.ends||0)+1},
    drafts:()=>window.savedDrafts||'[]',keepDrafts:s=>window.savedDrafts=s,panelArt(){},clearPanels(){window.failed=true},
-   panelBounds:()=>true,
+   panelBounds:()=>true,panelTray:()=>true,
    panels(s){
     const m=JSON.parse(s),before=window.last;
     if(m.base&&m.base!==before?.rev)throw Error('Stale delta');
@@ -242,6 +242,16 @@ async function check(browser,html,width,height,dir){
   await tap('send');await p.waitForFunction(()=>ui('draft')?.edit[0]?.value==='');
   assert.equal(await p.locator('#history .caption').last().textContent(),sample);
   await stableHint('draft','#draft');
+  await wait('tray');
+  assert(await p.evaluate(()=>{
+   const tray=ui('tray'),input=document.getElementById('draft');
+   const text=tray.paint.find(x=>x.k==='text'&&x.value===input.placeholder);
+   const record=document.getElementById('record'),r=record.getBoundingClientRect();
+   return !tray.taps.length&&!tray.edit.length&&tray.paint.filter(x=>x.k==='image').length>=4&&
+    tray.paint.some(x=>x.k==='box'&&x.gradient)&&text&&text.rtl===(document.querySelector('#stage').dir==='rtl')&&
+    getComputedStyle(document.querySelector('#sendForm')).opacity==='0'&&
+    record.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+  }),'Stationary tray needs accurate hints, icons, gradient and raw record gestures');
   await p.waitForTimeout(280);
   // Include the layout change when a long draft wraps. A resize may
   // legitimately need a fresh history, an ordinary edit must stay small.
@@ -269,6 +279,7 @@ async function check(browser,html,width,height,dir){
    }
    return cost
   });
+  assert(await p.evaluate(()=>!!ui('tray')&&!ui('tray').paint.some(p=>p.k==='text')&&ui('send')?.taps.length===1));
   console.log('30 edits with 115 additional messages',width,budget);
   assert(budget.redraws<=3&&budget.bytes<budget.full*.15,'Excessive chat updates');
   // Move the keyboard over a full conversation. No row relayout or

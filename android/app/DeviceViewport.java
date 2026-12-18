@@ -12,7 +12,7 @@ import java.util.List;
 final class DeviceViewport {
     private final WebView web;
     private final NativePanels panels;
-    private boolean inFlight;
+    private boolean inFlight,heldByNative;
     private String pending;
     private Insets safe=Insets.NONE;
     private int keyboard, displayWidth, displayHeight, anchor=-1;
@@ -123,13 +123,19 @@ final class DeviceViewport {
         publish();
     }
     void ready(){ready=true;last="";publish();web.requestApplyInsets();}
-    void stop(){ready=false;pending=null;panels.finishIme();}
+    void stop(){ready=false;heldByNative=false;pending=null;panels.finishIme();}
     private void publish(){publish(false,false);}
     private void publish(boolean tracking,boolean moving){
         if(!ready)return;
         int width=displayWidth>0?displayWidth:web.getWidth(),height=displayHeight>0?displayHeight:web.getHeight();
         if(width<=0||height<=0)return;
         String data=width+","+height+","+safe.top+","+safe.bottom+","+keyboard+","+safe.left+","+safe.right+","+anchor+","+tracking;
+        // With the entire stationary backdrop masked correctly, the list,
+        // input, tray artwork and line all follow Android directly. Inform
+        // the shared layout only at entry and settlement, never every vsync.
+        boolean owned=tracking&&panels.ownsIme();
+        if(owned&&heldByNative)return;
+        heldByNative=owned;
         if(data.equals(last))return;
         last=data;
         if(!moving){

@@ -61,7 +61,10 @@ final class GenieSurface extends ContextWrapper {
     private static GenieSurface front,chatVisible;
     private ToolWindow tools;
     static void chatCovered(boolean covered){
-        if(chatVisible!=null)chatVisible.dispatch("chatCover",covered?"1":"0");
+        if(chatVisible!=null){
+            chatVisible.panels.lineCovered=covered;
+            chatVisible.dispatch("chatCover",covered?"1":"0");
+        }
     }
     void toolsClosed(ToolWindow window){
         if(tools!=window)return;
@@ -464,6 +467,7 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void keepDrafts(String json){
             if(overlay!=null&&json!=null&&json.length()<=262144)pendingDrafts=json;
         }
+        @JavascriptInterface public boolean panelTray(){return true;}
         @JavascriptInterface public boolean panelBounds(){return true;}
         @JavascriptInterface public boolean panels(String scene){return panels.offer(scene);}
         // A compound emoji is one glyph only if the installed fallback font
