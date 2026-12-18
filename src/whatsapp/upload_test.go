@@ -212,9 +212,24 @@ func TestLongVoiceUpload(t *testing.T) {
 	}
 	spool := s.uploads.active.spool
 	r.Filename, r.Seconds = "voice-note.ogg", 2500
+	r.Waveform = make([]byte, 64)
+	r.Waveform[0], r.Waveform[63] = 51, 96
 	res, err := s.uploadWith(s.ctx, r, f)
 	if err != nil || res["cached"] != true || f.kind != wa.MediaAudio || len(f.data) <= fullMediaLimit || f.message.GetAudioMessage().GetSeconds() != 2500 {
 		t.Fatal("voice was truncated or refused", res, err, len(f.data))
+	}
+	if !bytes.Equal(f.message.GetAudioMessage().GetWaveform(), r.Waveform) {
+		t.Fatal("lost outgoing voice envelope")
+	}
+	cached, err := s.storedMedia(s.ctx, request{JID: r.JID, ID: "ack"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := object{}
+	mediaFields(cached, row)
+	peaks, _ := row["waveform"].([]byte)
+	if !bytes.Equal(peaks, r.Waveform) {
+		t.Fatal("did not restore voice peaks from local cache")
 	}
 	if _, err = spool.Stat(); err == nil {
 		t.Fatal("voice spool still open")

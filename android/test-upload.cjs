@@ -97,13 +97,25 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const sound=(await events('upload')).at(-1);
   assert.equal(sound.mime,'audio/wav');assert.equal(sound.seconds,1);assert.equal(sound.text,'');
   assert.equal(await p.locator('#draft').inputValue(),'טיוטה');await p.locator('#draft').fill('');
+  // Known amplitudes at the beginning and end, separated by silence.
+  await p.evaluate(()=>{
+   window.amplitude=9;window.ticks=0;
+   AnalyserNode.prototype.getByteTimeDomainData=data=>{data.fill(128+window.amplitude);window.ticks++}
+  });
   await p.locator('#record').tap();await p.locator('#sendNote:enabled').waitFor();
-  // Cross the old timer limit without waiting ten real minutes.
+  await p.waitForFunction(()=>window.ticks>=2);
+  // Simulate a long note with greatly varying frame intervals.
   await p.evaluate(()=>{
    const clock=performance.now.bind(performance);
-   performance.now=()=>clock()+3700000
+   window.jump=1850000;window.amplitude=0;window.ticks=0;
+   performance.now=()=>clock()+window.jump
   });
-  await p.waitForTimeout(820);
+  await p.waitForFunction(()=>window.ticks>=2);
+  await p.evaluate(()=>{
+   window.amplitude=65;window.jump=3700000;window.ticks=0
+  });
+  await p.waitForFunction(()=>window.ticks>=2);
+  await p.waitForTimeout(380);
   assert.equal(await p.locator('#voiceNote.paused').count(),0);
   await p.locator('#pauseNote').click();await p.locator('#pauseNote').click();
   assert.equal(await p.locator('#voiceNote.paused').count(),0);
@@ -114,6 +126,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const audio=(await events('upload')).at(-1);
   assert.ok(audio.flag&&audio.waveform&&audio.seconds);assert.match(audio.mime,/^audio\/(webm|ogg)$/);
   assert.equal(audio.text,'');assert(audio.seconds>=3700);
+  const peaks=Buffer.from(audio.waveform,'base64');
+  assert.equal(peaks.length,64);
+  assert(peaks[0]>0&&peaks[63]>peaks[0]&&peaks[63]<=100);
+  assert(peaks.subarray(1,63).every(x=>x===0));
   const voiceParts=(await events('uploadPart')).filter(v=>v.transfer===audio.transfer);
   assert.equal(voiceParts[0].cursor,0);assert.equal(voiceParts[0].mime,audio.mime);
   await close.click();await tray.waitFor({state:'hidden'});

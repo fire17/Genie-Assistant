@@ -8458,6 +8458,34 @@ function paintNote(s){
  by('hearOnce').setAttribute('aria-pressed',s.once);
  by('noteHint').textContent=s.pointer?.cancel?'שחרור לביטול':pending?'ממתינה למיקרופון…':slideHint()
 }
+// A fixed 512-byte envelope for any duration. Use elapsed recording time,
+// excluding pauses, so varying display refresh rates don't shift the peaks.
+function noteEnvelope(){
+ const peaks=new Uint8Array(512);
+ let step=65;
+ function fit(ms){
+  while(ms>step*peaks.length){
+   for(let i=0;i<256;i++)peaks[i]=Math.max(peaks[i*2],peaks[i*2+1]);
+   peaks.fill(0,256);step*=2
+  }
+ }
+ return {
+  observe(ms,rms){
+   fit(ms);
+   const bin=Math.max(0,Math.ceil(ms/step)-1);
+   // Compression preserves quiet speech and leaves silence at zero.
+   peaks[bin]=Math.max(peaks[bin],Math.round(100*Math.log1p(rms)/Math.log(129)))
+  },
+  encode(ms){
+   fit(ms);
+   const width=ms/(64*step),wave=new Uint8Array(64);
+   for(let i=0;i<64;i++){
+    for(let j=Math.floor(i*width);j<(i+1)*width;j++)wave[i]=Math.max(wave[i],peaks[j])
+   }
+   return btoa(String.fromCharCode(...wave))
+  }
+ }
+}
 function drawNote(s){
  if(voiceNote!==s)return;
  const duration=noteElapsed(s);
@@ -8468,19 +8496,9 @@ function drawNote(s){
   s.analyser.getByteTimeDomainData(s.data);
   let rms=0;
   for(const n of s.data)rms+=(n-128)**2;
-  const level=Math.min(60,5+Math.sqrt(rms/s.data.length)*3.8);
-  s.heights.unshift(level);
-  if(s.samples){
-   // Keep peaks from the full recording without retaining every sample.
-   s.peak=Math.max(s.peak,level);
-   if(++s.count>=s.bucket){
-    s.samples.push(s.peak);s.peak=s.count=0;
-    if(s.samples.length===512){
-     for(let i=0;i<256;i++)s.samples[i]=Math.max(s.samples[i*2],s.samples[i*2+1]);
-     s.samples.length=256;s.bucket*=2
-    }
-   }
-  }
+  const amplitude=Math.sqrt(rms/s.data.length);
+  s.heights.unshift(Math.min(60,5+amplitude*3.8));
+  s.envelope?.observe(duration,amplitude);
   if(s.heights.length>42)s.heights.pop()
  }
  const ctx=noteTray.querySelector('canvas').getContext('2d');
@@ -8559,13 +8577,17 @@ function finishNote(send){
  noteForm.hidden=false;
  by('room').removeAttribute('data-recording');
  by('quoteBox').hidden=!quote&&!previewURL;
- if(s.post){s.seconds=Math.max(1,Math.round(ms/1000));if(!s.contact.wa)setReply()}
+ if(s.post){
+  s.seconds=Math.max(1,Math.round(ms/1000));
+  if(s.envelope)s.waveform=s.envelope.encode(ms);
+  if(!s.contact.wa)setReply()
+ }
  moveNoteTray(false)
 }
 function deliverNote(s){
  if(!s.post||!s.chunks.length)return;
  const blob=new Blob(s.chunks,{type:s.rec.mimeType||s.chunks[0].type});
- if(s.count&&s.samples)s.samples.push(s.peak);s.chunks.length=0;
+ s.chunks.length=0;
  if(!blob.size)return;
  if(s.contact.wa)return window.waUpload.note(s,blob);
  const t=s.contact,msg={text:'',note:crypto.randomUUID(),seconds:s.seconds,once:s.once,at:Date.now(),mine:true,local:true,reply:s.reply};
@@ -8593,7 +8615,7 @@ async function beginNote(e){
  const oldHeight=composer.offsetHeight;
  if(dictate)endDictation();
  stopNotePlayback();hideEmojis();draft.blur();
- const s=voiceNote={contact:active,reply:quote,target:replyTarget,samples:active.wa?[]:null,peak:0,count:0,bucket:1,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
+ const s=voiceNote={contact:active,reply:quote,target:replyTarget,envelope:active.wa?noteEnvelope():null,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
   pointer:e?{id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}:null};
  if(e)composer.setPointerCapture(e.pointerId);
  by('quoteBox').hidden=true;
@@ -15890,12 +15912,7 @@ window.waUpload=(()=>{
    if(!['audio/webm','audio/ogg'].includes(type))throw Error('audio');
    const el=u.media=node('audio');el.controls=true;el.preload='metadata';
    u.preview.append(el);el.src=u.url=URL.createObjectURL(file);
-   const sample=note.samples;
-   const peaks=Array.from({length:64},(_,i)=>{
-    const from=Math.floor(i*sample.length/64),to=Math.max(from+1,Math.floor((i+1)*sample.length/64));
-    return Math.round(Math.max(0,...sample.slice(from,to)))
-   });
-   Object.assign(meta,{mime:type,seconds:note.seconds,waveform:btoa(String.fromCharCode(...peaks)),flag:note.once});
+   Object.assign(meta,{mime:type,seconds:note.seconds,waveform:note.waveform,flag:note.once});
    showFile(u,file,'voice-note.ogg');
    u.detail.textContent=(note.once?'הודעה להאזנה אחת':'הודעה קולית')+' · '+noteClock(note.seconds);
    return

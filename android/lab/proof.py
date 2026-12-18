@@ -48,7 +48,7 @@ def viewport(s):
     for _ in range(12):
         event=json.loads(wait_for(s,b'T'))
         if event.get('type')=='health':
-            return dict(event['viewport'],panels=event.get('panels',{}),drawn=event.get('drawn',0),active=event.get('open'))
+            return dict(event['viewport'],hasPanels=isinstance(event.get('panels'),dict),panels=event.get('panels',{}),drawn=event.get('drawn',0),active=event.get('open'))
     raise ValueError('Missing viewport')
 
 def settled(s,kind,keyboard=None,ready=lambda state:True):
@@ -64,6 +64,23 @@ def settled(s,kind,keyboard=None,ready=lambda state:True):
                 return other
         time.sleep(.18)
     return state
+
+def dismissed_panels(s, timeout=5):
+    # The guest may still present a closing frame. Sample until two consecutive
+    # frames agree, without a second tap or assuming a missing report is success.
+    start=time.monotonic()
+    clear=False
+    while time.monotonic()-start<timeout:
+        view=viewport(s)
+        panels=view.get('panels') or {}
+        if view['hasPanels'] and not panels.get('card') and not panels.get('widget') and not panels.get('wheels'):
+            if clear:
+                return True
+            clear=True
+        else:
+            clear=False
+        time.sleep(.18)
+    return False
 
 def tap_box(view,key):
     x,y,width,height=view[key]
@@ -287,9 +304,9 @@ try:
                 report['dialChange']=round(sum(ImageStat.Stat(difference).mean)/3,3)
                 report['nativeWheel']=changed['panels'].get('wheels')==2 and report['dialChange']>1
             tap(w//2,int(h*.09))
-            time.sleep(.8)
-            closed=viewport(s)['panels']
-            report['outsideDismissed']=not closed.get('card') and not closed.get('widget')
+            since_tap=time.monotonic()
+            report['outsideDismissed']=dismissed_panels(s)
+            report['alarmDismissMs']=round(1000*(time.monotonic()-since_tap))
             if not report['outsideDismissed']:raise AssertionError('Expanded alarm survived outside tap')
         time.sleep(.7)
         # Synthetic account, before accepting a peer. Check the actual IME and

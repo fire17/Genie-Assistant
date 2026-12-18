@@ -54,12 +54,7 @@ window.waUpload=(()=>{
    if(!['audio/webm','audio/ogg'].includes(type))throw Error('audio');
    const el=u.media=node('audio');el.controls=true;el.preload='metadata';
    u.preview.append(el);el.src=u.url=URL.createObjectURL(file);
-   const sample=note.samples;
-   const peaks=Array.from({length:64},(_,i)=>{
-    const from=Math.floor(i*sample.length/64),to=Math.max(from+1,Math.floor((i+1)*sample.length/64));
-    return Math.round(Math.max(0,...sample.slice(from,to)))
-   });
-   Object.assign(meta,{mime:type,seconds:note.seconds,waveform:btoa(String.fromCharCode(...peaks)),flag:note.once});
+   Object.assign(meta,{mime:type,seconds:note.seconds,waveform:note.waveform,flag:note.once});
    showFile(u,file,'voice-note.ogg');
    u.detail.textContent=(note.once?'הודעה להאזנה אחת':'הודעה קולית')+' · '+noteClock(note.seconds);
    return

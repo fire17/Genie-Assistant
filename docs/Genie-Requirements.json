@@ -896,10 +896,10 @@
             {
               "id": "R241",
               "request": "Scrub through synced voice notes, choose a playback speed and retain position during updates.",
-              "progress": 90,
+              "progress": 93,
               "quality": "test",
               "priority": 1,
-              "note": "Player supports 1×, 1.5× and 2×, pointer and keyboard seeking, waveforms if synced and position recovery. Physical audio and outgoing waveform generation remain."
+              "note": "Voice and audio support 1×, 1.5× and 2×, touch and keyboard seeking, timeline recovery and waveforms. A fixed buffer samples outgoing notes by elapsed time excluding pauses. Tested a simulated hour and silence. Physical audio still needs verification."
             }
           ]
         }

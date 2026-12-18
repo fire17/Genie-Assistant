@@ -271,8 +271,8 @@ Rank 1 · P0 · 6/62 done · 85% complete · 6/61 good or verified
   - Gallery, camera, documents, MP3, WAV, M4A, AAC and linked stickers stay in reach. Preview and explicit host confirmation precede sending. Physical sharing and codec testing remain.
 - [ ] **R240 · P1 · #54 · 82% · Needs testing** — Read formatted WhatsApp messages and open web links explicitly from chat.
   - Bold, italics, strikethrough, bullets, quotes and code render as text nodes. Links require a tap and confirmation, with no preview fetch. More mixed-format cases and installed browser routing need testing.
-- [ ] **R241 · P1 · #55 · 90% · Needs testing** — Scrub through synced voice notes, choose a playback speed and retain position during updates.
-  - Player supports 1×, 1.5× and 2×, pointer and keyboard seeking, waveforms if synced and position recovery. Physical audio and outgoing waveform generation remain.
+- [ ] **R241 · P1 · #55 · 93% · Needs testing** — Scrub through synced voice notes, choose a playback speed and retain position during updates.
+  - Voice and audio support 1×, 1.5× and 2×, touch and keyboard seeking, timeline recovery and waveforms. A fixed buffer samples outgoing notes by elapsed time excluding pauses. Tested a simulated hour and silence. Physical audio still needs verification.
 
 ## Floating actions and phone utilities
 
