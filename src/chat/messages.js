@@ -210,7 +210,7 @@ function makeList(){
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
-  const key=t.wa&&JSON.stringify([mode,query,t.name,t.group,t.draft,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,last?.at&&dayLabel(last.at,displayTime(last.at))]);
+  const key=t.wa&&JSON.stringify([mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,last?.at&&dayLabel(last.at,displayTime(last.at))]);
   if(t.wa&&old?.person===t&&key===old.signature){place(old);continue}
   const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t,match));
   row.chatPerson=t;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
@@ -221,7 +221,7 @@ function makeList(){
    if(t.pinned)meta.append(iconEl('selPin','selPinMark'));
    if(t.muted)meta.append(iconEl('selMute','selPinMark'));
    if(last)meta.append(node('time','',dayLabel(last.at,displayTime(last.at))));
-   if(t.draft)summary.append(node('small','','טיוטה · '+t.draft));
+   if(t.draft||t.draftPreview)summary.append(node('small','',(stage.dir==='ltr'?'Draft':'טיוטה')+' · '+(t.draft||t.draftPreview)));
    else if(last){
     if(last.mine&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
     if(last.note)summary.append(iconEl('mic'));
@@ -431,7 +431,7 @@ function leaveRoom(){
  window.chatSelection?.close();dismissChatExtras();
  if(!by("dictationBar").hidden)endDictation();
  if(!active)return;
- active.draft=draft.value;window.waChat?.rememberDraft(active);active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
+ active.draft=draft.value;window.waChat?.rememberDraft(active,true);active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
  by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
  const y=box.scrollTop;makeList();box.scrollTop=y;saveChat();
  if(!glass.inert)by('exitChat').focus({preventScroll:true})

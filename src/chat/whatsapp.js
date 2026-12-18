@@ -469,7 +469,7 @@ window.waChat=(()=>{
   schedule(200)
  }
  function disconnect(){
-  forgetContacts();
+  live=false;forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa)leaveRoom();
   if(!by('chatInfo').hidden)closeChatInfo();
@@ -565,7 +565,7 @@ window.waChat=(()=>{
     if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error)return false;
     for(const c of data.chats){
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
-     Object.assign(t,{name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
+     Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
      if(t!==active)t.posts=c.at?[{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}]:[];
      next.set(c.jid,t)
     }
@@ -595,7 +595,7 @@ window.waChat=(()=>{
   if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
   const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
-  if(kind==='open'){t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true)}
+  if(kind==='open'){t.draft=drafts.get(t.jid)??result.draft??t.draft??'';if(t.draft)drafts.set(t.jid,t.draft);t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true)}
   else{
    const existing=new Set(t.posts.map(p=>p.id));
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
@@ -654,7 +654,7 @@ window.waChat=(()=>{
    changed();
    if(active===t&&draft.value.trim()===text){
     if(!by('dictationBar').hidden)endDictation();
-    draft.value='';t.draft='';rememberDraft(t);clearAttachment();hideEmojis();updateDraft()
+    draft.value='';t.draft='';rememberDraft(t,true);clearAttachment();hideEmojis();updateDraft()
    }
    if(active===t){
     if(!t.posts.some(p=>p.id===r.id)){

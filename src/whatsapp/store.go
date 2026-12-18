@@ -20,7 +20,7 @@ type object = map[string]any
 
 var invalid = errors.New("invalid request")
 
-const schema = settingSchema + incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
+const schema = "CREATE TABLE IF NOT EXISTS chat_drafts(jid TEXT PRIMARY KEY, body TEXT NOT NULL);" + settingSchema + incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS conversations(jid TEXT PRIMARY KEY,name TEXT NOT NULL DEFAULT '',ts INTEGER DEFAULT 0,unread INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,fav INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS messages(jid TEXT,id TEXT,ts INTEGER,mine INTEGER,sender TEXT,body TEXT,kind TEXT,media BLOB,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS reactions(jid TEXT,id TEXT,actor TEXT,emoji TEXT,stamp INTEGER,PRIMARY KEY(jid,id,actor));" +
@@ -335,8 +335,8 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 	return tx.Commit()
 }
 func (s *session) list(r request) (object, error) {
-	rows, e := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.mine,0),coalesce(cf.pinned,0),coalesce(cf.muted,0),`+receiptColumn+`
-  FROM conversations c LEFT JOIN chat_flags cf ON cf.jid=c.jid
+	rows, e := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.mine,0),coalesce(cf.pinned,0),coalesce(cf.muted,0),coalesce(substr(d.body,1,96),''),`+receiptColumn+`
+  FROM conversations c LEFT JOIN chat_drafts d ON d.jid=c.jid LEFT JOIN chat_flags cf ON cf.jid=c.jid
   LEFT JOIN messages m ON m.rowid=(
     SELECT v.rowid FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
     WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 ORDER BY v.ts DESC,v.id DESC LIMIT 1)
@@ -350,11 +350,11 @@ func (s *session) list(r request) (object, error) {
 	defer rows.Close()
 	out := []object{}
 	for rows.Next() {
-		var jid, name, body string
+		var jid, name, body, draft string
 		var receipt []byte
 		var ts, unread int64
 		var archived, fav, mine, pinned, muted bool
-		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &mine, &pinned, &muted, &receipt); e != nil {
+		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &mine, &pinned, &muted, &draft, &receipt); e != nil {
 			return nil, e
 		}
 		if len(out) == 200 {
@@ -365,12 +365,19 @@ func (s *session) list(r request) (object, error) {
 		if j.Server == types.DefaultUserServer {
 			fallback = "+" + fallback
 		}
-		out = append(out, object{"receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "muted": muted, "text": body, "mine": mine})
+		out = append(out, object{"draftPreview": draft, "receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "muted": muted, "text": body, "mine": mine})
 	}
 	return object{"chats": out}, rows.Err()
 }
 func (s *session) thread(r request) (object, error) {
-	return s.readThread(r, "")
+	result, err := s.readThread(r, "")
+	if err == nil && r.Before == "" {
+		var text string
+		if err := s.db.QueryRowContext(s.ctx, "SELECT body FROM chat_drafts WHERE jid=?", r.JID).Scan(&text); err == nil {
+			result["draft"] = text
+		}
+	}
+	return result, err
 }
 func (s *session) readThread(r request, onlyID string) (object, error) {
 	if r.Before == "" && r.Flag {

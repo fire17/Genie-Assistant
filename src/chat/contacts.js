@@ -1,11 +1,44 @@
 // Only the linked account's New Chat screen holds the synced address book.
  let book=null;
  const drafts=new Map();
- function forgetContacts(){book=null;drafts.clear()}
- function rememberDraft(t){
-  if(!t?.wa||!live)return;
-  if(t.draft)drafts.set(t.jid,t.draft);else drafts.delete(t.jid)
+ const draftWrites=new Map();
+ function forgetContacts(){
+  book=null;drafts.clear();
+  for(const state of draftWrites.values())clearTimeout(state.timer);
+  draftWrites.clear()
  }
+ // At most one local write per thread in flight. Clearing a sent draft
+ // cannot be overtaken by a slow write of the last keystroke.
+ async function flushDraft(jid,state){
+  clearTimeout(state.timer);
+  if(!live||draftWrites.get(jid)!==state||state.writing)return;
+  const text=drafts.get(jid);
+  state.writing=true;
+  const result=await ask('saveDraft',{jid,text});
+  if(!live||draftWrites.get(jid)!==state)return;
+  state.writing=false;
+  if(text!==drafts.get(jid))return flushDraft(jid,state);
+  if(result.error){
+   if(!state.warned)notice(stage.dir==='ltr'?'Draft kept in memory only':'הטיוטה נשמרה בזיכרון בלבד');
+   state.warned=true;return
+  }
+  draftWrites.delete(jid)
+ }
+ function rememberDraft(t,now=false){
+  if(!t?.wa||!live)return;
+  const jid=t.jid,text=t.draft||'';
+  const changed=(drafts.get(jid)??'')!==text;
+  t.draftPreview=text;
+  if(!changed&&!draftWrites.has(jid))return;
+  drafts.set(jid,text);
+  const state=draftWrites.get(jid)||{};
+  draftWrites.set(jid,state);clearTimeout(state.timer);
+  if(now||!text)flushDraft(jid,state);
+  else state.timer=setTimeout(()=>flushDraft(jid,state),240)
+ }
+ function flushDrafts(){for(const [jid,state] of draftWrites)flushDraft(jid,state)}
+ window.addEventListener('pagehide',flushDrafts);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDrafts()});
  async function selectContact(row,params,fromThread=null){
   const generation=book,q=search.value,ticket=++opening;
   row.disabled=true;row.setAttribute('aria-busy','true');

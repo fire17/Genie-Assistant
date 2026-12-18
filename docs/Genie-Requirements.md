@@ -249,8 +249,8 @@ Rank 1 · P0 · 6/69 done · 86% complete · 6/68 good or verified
   - The new-chat screen includes synced contacts and self. New numbers require an explicit tap before lookup. Simulated and offline tests check isolation, cancellation and no automatic send. Real account lookup needs verification.
 - [ ] **R229 · P1 · #43 · 89% · Needs testing** — React from the selection header and remove an existing reaction.
   - The smile button opens reactions within the toolbar and respects the selected skin tone. Canonical emoji are matched even for variant input. No floating menu on hold.
-- [ ] **R230 · P1 · #44 · 80% · Needs testing** — Keep an unsent draft with the correct linked thread when searching and changing chats.
-  - Drafts are held in memory for this link, including when a chat falls out of filtered results. No cross-thread reuse. Persistence after restart remains open.
+- [ ] **R230 · P1 · #44 · 89% · Needs testing** — Keep an unsent draft with the correct linked thread during search, chat changes and restart.
+  - Linked drafts use a local per-account table. Writes are serialized per conversation, previews are separate from message history, and logout clears them. Test abrupt process exits on a device. Attachments are not persisted.
 - [ ] **R231 · P1 · #45 · 74% · Needs testing** — Make group audio calls from a linked group.
   - Select the specific members in the linked group and review in the host. The pinned library supports 2 to 31 remote participants. Synthetic tests cover confirmation, membership change, cancellation and call controls. Live group interoperability needs testing.
 - [ ] **R232 · P1 · #46 · 52% · Needs testing** — Offer one-to-one video calling.

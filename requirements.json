@@ -807,11 +807,11 @@
             },
             {
               "id": "R230",
-              "request": "Keep an unsent draft with the correct linked thread when searching and changing chats.",
-              "progress": 80,
+              "request": "Keep an unsent draft with the correct linked thread during search, chat changes and restart.",
+              "progress": 89,
               "quality": "test",
               "priority": 1,
-              "note": "Drafts are held in memory for this link, including when a chat falls out of filtered results. No cross-thread reuse. Persistence after restart remains open."
+              "note": "Linked drafts use a local per-account table. Writes are serialized per conversation, previews are separate from message history, and logout clears them. Test abrupt process exits on a device. Attachments are not persisted."
             },
             {
               "id": "R231",

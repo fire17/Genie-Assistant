@@ -4723,7 +4723,7 @@ function makeList(){
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
-  const key=t.wa&&JSON.stringify([mode,query,t.name,t.group,t.draft,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,last?.at&&dayLabel(last.at,displayTime(last.at))]);
+  const key=t.wa&&JSON.stringify([mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,last?.at&&dayLabel(last.at,displayTime(last.at))]);
   if(t.wa&&old?.person===t&&key===old.signature){place(old);continue}
   const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t,match));
   row.chatPerson=t;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
@@ -4734,7 +4734,7 @@ function makeList(){
    if(t.pinned)meta.append(iconEl('selPin','selPinMark'));
    if(t.muted)meta.append(iconEl('selMute','selPinMark'));
    if(last)meta.append(node('time','',dayLabel(last.at,displayTime(last.at))));
-   if(t.draft)summary.append(node('small','','טיוטה · '+t.draft));
+   if(t.draft||t.draftPreview)summary.append(node('small','',(stage.dir==='ltr'?'Draft':'טיוטה')+' · '+(t.draft||t.draftPreview)));
    else if(last){
     if(last.mine&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
     if(last.note)summary.append(iconEl('mic'));
@@ -5010,7 +5010,7 @@ function leaveRoom(){
  window.chatSelection?.close();dismissChatExtras();
  if(!by("dictationBar").hidden)endDictation();
  if(!active)return;
- active.draft=draft.value;window.waChat?.rememberDraft(active);active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
+ active.draft=draft.value;window.waChat?.rememberDraft(active,true);active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
  by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
  const y=box.scrollTop;makeList();box.scrollTop=y;saveChat();
  if(!glass.inert)by('exitChat').focus({preventScroll:true})
@@ -14783,7 +14783,7 @@ async function selectGroupCall(t){
   schedule(200)
  }
  function disconnect(){
-  forgetContacts();
+  live=false;forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa)leaveRoom();
   if(!by('chatInfo').hidden)closeChatInfo();
@@ -14879,7 +14879,7 @@ async function selectGroupCall(t){
     if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error)return false;
     for(const c of data.chats){
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
-     Object.assign(t,{name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
+     Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
      if(t!==active)t.posts=c.at?[{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}]:[];
      next.set(c.jid,t)
     }
@@ -14909,7 +14909,7 @@ async function selectGroupCall(t){
   if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(result.error){notice('לא ניתן לטעון את השיחה');return}
   const batch=result.messages.filter(p=>!t.hiddenHere?.has(p.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
-  if(kind==='open'){t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true)}
+  if(kind==='open'){t.draft=drafts.get(t.jid)??result.draft??t.draft??'';if(t.draft)drafts.set(t.jid,t.draft);t.historical=false;t.posts=batch;t.more=result.more;openRoom(t,null,true)}
   else{
    const existing=new Set(t.posts.map(p=>p.id));
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
@@ -14968,7 +14968,7 @@ async function selectGroupCall(t){
    changed();
    if(active===t&&draft.value.trim()===text){
     if(!by('dictationBar').hidden)endDictation();
-    draft.value='';t.draft='';rememberDraft(t);clearAttachment();hideEmojis();updateDraft()
+    draft.value='';t.draft='';rememberDraft(t,true);clearAttachment();hideEmojis();updateDraft()
    }
    if(active===t){
     if(!t.posts.some(p=>p.id===r.id)){
@@ -15557,11 +15557,44 @@ async function selectGroupCall(t){
  // Only the linked account's New Chat screen holds the synced address book.
  let book=null;
  const drafts=new Map();
- function forgetContacts(){book=null;drafts.clear()}
- function rememberDraft(t){
-  if(!t?.wa||!live)return;
-  if(t.draft)drafts.set(t.jid,t.draft);else drafts.delete(t.jid)
+ const draftWrites=new Map();
+ function forgetContacts(){
+  book=null;drafts.clear();
+  for(const state of draftWrites.values())clearTimeout(state.timer);
+  draftWrites.clear()
  }
+ // At most one local write per thread in flight. Clearing a sent draft
+ // cannot be overtaken by a slow write of the last keystroke.
+ async function flushDraft(jid,state){
+  clearTimeout(state.timer);
+  if(!live||draftWrites.get(jid)!==state||state.writing)return;
+  const text=drafts.get(jid);
+  state.writing=true;
+  const result=await ask('saveDraft',{jid,text});
+  if(!live||draftWrites.get(jid)!==state)return;
+  state.writing=false;
+  if(text!==drafts.get(jid))return flushDraft(jid,state);
+  if(result.error){
+   if(!state.warned)notice(stage.dir==='ltr'?'Draft kept in memory only':'הטיוטה נשמרה בזיכרון בלבד');
+   state.warned=true;return
+  }
+  draftWrites.delete(jid)
+ }
+ function rememberDraft(t,now=false){
+  if(!t?.wa||!live)return;
+  const jid=t.jid,text=t.draft||'';
+  const changed=(drafts.get(jid)??'')!==text;
+  t.draftPreview=text;
+  if(!changed&&!draftWrites.has(jid))return;
+  drafts.set(jid,text);
+  const state=draftWrites.get(jid)||{};
+  draftWrites.set(jid,state);clearTimeout(state.timer);
+  if(now||!text)flushDraft(jid,state);
+  else state.timer=setTimeout(()=>flushDraft(jid,state),240)
+ }
+ function flushDrafts(){for(const [jid,state] of draftWrites)flushDraft(jid,state)}
+ window.addEventListener('pagehide',flushDrafts);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDrafts()});
  async function selectContact(row,params,fromThread=null){
   const generation=book,q=search.value,ticket=++opening;
   row.disabled=true;row.setAttribute('aria-busy','true');
