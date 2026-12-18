@@ -1175,11 +1175,11 @@
             },
             {
               "id": "R274",
-              "request": "Keep WhatsApp first. Offer the phone's SMS as the first additional source, with opt-in access and a clear way to turn it off.",
-              "progress": 87,
+              "request": "Use device SMS and contact names by default on entering the inbox. Request only missing Android permissions once, with no separate Genie setup or disconnect step.",
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Foreground SMS from a separate opt-in. Hardware permission and carrier verification outstanding. Checks include SMS-only entry, unknown SIM, identity, stale approval and confirmation. No MMS or RCS."
+              "note": "Supersedes the in-app opt-in and disconnect screen. Android settings control access. Reads use a bounded SMS index and exact recipient checks. Test permission and inbox behavior on a physical device."
             },
             {
               "id": "R275",
@@ -1199,19 +1199,19 @@
             },
             {
               "id": "R277",
-              "request": "Add Telegram as an optional personal message source after SMS, including contact links and replies.",
-              "progress": 69,
-              "quality": "test",
+              "request": "Connect Telegram entirely on the phone using QR or a code, and support conversations and replies without a computer.",
+              "progress": 55,
+              "quality": "issue",
               "priority": 1,
-              "note": "Computer pairing with Telethon, private conversations, foreground new and edited message hints, reviewed text replies. Requires a personal API application. Live consent and delivery need device checks."
+              "note": "Corrected an extra closing character in the optional desktop Telethon dependency. Integrating a native phone path with Telegram application credentials and account approval."
             },
             {
               "id": "R278",
-              "request": "Investigate and implement Gmail sign-in, inbox conversations, contact links and explicit replies as an optional source.",
-              "progress": 68,
+              "request": "Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.",
+              "progress": 55,
               "quality": "test",
               "priority": 1,
-              "note": "Computer OAuth with PKCE, inbox threads, foreground history hints with backoff and optional replies. Pin and revoke tests passed with synthetic accounts. Live provider consent and delivery pending."
+              "note": "Existing computer bridge remains optional. Android account selection and authorization in progress. Gmail API and OAuth project provisioning need verification."
             },
             {
               "id": "R279",
@@ -1364,6 +1364,30 @@
               "quality": "good",
               "priority": 1,
               "note": "Build 120 starts with WhatsApp. Choose Genie, WhatsApp or Automatic from the contact or delivery badge. Tests covered saved choice after reload, retaining the draft on a failed delivery, retry without sending via WhatsApp and revocation. Sending through both channels at once is deferred. Test on both phones."
+            },
+            {
+              "id": "R305",
+              "request": "Avoid a transient source error on first access to device messages and report a real unreadable inbox accurately.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 0,
+              "note": "Retry one transient query, show a local retry action on persistent failure, and keep permission status separate from successful reads."
+            },
+            {
+              "id": "R306",
+              "request": "Send WhatsApp text on a single explicit Send action without an additional confirmation dialog.",
+              "progress": 90,
+              "quality": "test",
+              "priority": 0,
+              "note": "Includes replies and mentions. Native Chat consumes a recent unobscured user action and still validates mention targets. Keep separate protections for destructive actions and other sharing flows."
+            },
+            {
+              "id": "R307",
+              "request": "Make phone-only connection the default for future message sources, without a terminal or companion computer.",
+              "progress": 30,
+              "quality": "test",
+              "priority": 1,
+              "note": "Reuse the source registry, local account authorization and scoped provider actions. Retain optional desktop connectors."
             }
           ]
         }
@@ -2338,6 +2362,22 @@
               "quality": "verified",
               "priority": 1,
               "note": "Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period."
+            },
+            {
+              "id": "R308",
+              "request": "Check every minute for new Android builds, download the correct signed APK automatically and offer installation in Genie Chat.",
+              "progress": 25,
+              "quality": "test",
+              "priority": 1,
+              "note": "Implementing a versioned update channel, automatic foreground checks, package verification and an Android-controlled installer."
+            },
+            {
+              "id": "R309",
+              "request": "Research efficient automatic over-the-air updates to shared features across Genie platforms.",
+              "progress": 20,
+              "quality": "test",
+              "priority": 2,
+              "note": "Compare signed data and asset delivery, native package distribution, staged rollout and rollback."
             }
           ]
         },

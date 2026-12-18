@@ -37,6 +37,10 @@ public final class GenieChat extends Genie {
         long at=released;released=0;
         return at>0&&hasWindowFocus()&&android.os.SystemClock.uptimeMillis()-at<1300;
     }
+    @Override public void onWindowFocusChanged(boolean focus){
+        super.onWindowFocusChanged(focus);
+        if(focus&&surface!=null)surface.chatFocused();
+    }
     @Override public void onPause(){released=0;super.onPause();}
     @Override public void onCreate(android.os.Bundle state){
         restoring=state!=null;

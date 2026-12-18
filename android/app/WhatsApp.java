@@ -133,7 +133,13 @@ final class WhatsApp {
                 }
                 if(!allowed.contains(op)){error(id);return;}
                 if("createGroup".equals(op)||"dialGroup".equals(op)){confirmGroup(id,r.optString("id"),"dialGroup".equals(op));return;}
-                if("sendMention".equals(op)){confirmMentions(id,r);return;}
+                // A foreground tap on Send is the approval. The activity
+                // consumes it once, including for the native composer tray.
+                if("send".equals(op)||"sendMention".equals(op)){
+                    if(prompting||!host.consumeSmsGesture()){error(id);return;}
+                    if("sendMention".equals(op))confirmMentions(id,r);else run(id,r);
+                    return;
+                }
                 if("sendContact".equals(op)||"sendPlace".equals(op)){confirmShare(id,r,"sendPlace".equals(op));return;}
                 if("forwardMedia".equals(op)){confirmForward(id,r);return;}
                 if("documentSave".equals(op)){files.start(id,r);return;}
@@ -270,12 +276,12 @@ final class WhatsApp {
                 }
                 boolean upload="upload".equals(op);
                 boolean edit="revise".equals(op),revoke="revoke".equals(op),react="react".equals(op);
-                if(upload||"send".equals(op)||"dial".equals(op)||"logout".equals(op)||edit||revoke||react){
+                if(upload||"dial".equals(op)||"logout".equals(op)||edit||revoke||react){
                     if(prompting){error(id);return;}
                     prompting=true;
-                    boolean dial="dial".equals(op),send=upload||"send".equals(op)||edit||react;
+                    boolean dial="dial".equals(op),send=upload||edit||react;
                     String target=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
-                    String title=upload?(r.optBoolean("flag")?"Send a one-time voice note?":"Send attachment on WhatsApp?"):edit?"Edit this WhatsApp message?":revoke?"Delete for everyone on WhatsApp?":react?(r.optString("text").isEmpty()?"Remove your reaction?":"React on WhatsApp?"):dial?"Call on WhatsApp?":send?"Send on WhatsApp?":"Unlink WhatsApp?";
+                    String title=upload?(r.optBoolean("flag")?"Send a one-time voice note?":"Send attachment on WhatsApp?"):edit?"Edit this WhatsApp message?":revoke?"Delete for everyone on WhatsApp?":react?(r.optString("text").isEmpty()?"Remove your reaction?":"React on WhatsApp?"):dial?"Call on WhatsApp?":"Unlink WhatsApp?";
                     String body=dial||send||revoke?
                         target+"\n"+r.optString("name")+(upload?"\n"+r.optString("filename")+" · "+r.optLong("size")+" bytes":"")+(send?"\n\n"+r.optString("text"):""):
                         "Remove this linked device and its synced chats from Genie Chat.";
@@ -716,14 +722,6 @@ final class WhatsApp {
                 String ticket=review.getString("id");
                 JSONArray people=review.getJSONArray("members");
                 if(ticket.isEmpty()||people.length()==0)throw new IllegalStateException();
-                StringBuilder details=new StringBuilder("To\n").append(review.getString("jid")).append("\n")
-                    .append(review.getString("recipient")).append("\n\nMentioned (").append(people.length()).append(")");
-                for(int i=0;i<people.length();i++){
-                    JSONObject person=people.getJSONObject(i);
-                    details.append("\n\n").append(person.getString("identity")).append("\n@").append(person.getString("name"));
-                }
-                if(!review.optString("author").isEmpty())details.append("\n\nReply to\n").append(review.getString("author")).append("\n").append(review.getString("quote"));
-                details.append("\n\nMessage as sent\n").append(review.getString("text"));
                 String discard=new JSONObject().put("op","cancelMention").put("id",ticket).toString();
                 Runnable cancel=()->{
                     prompting=false;
@@ -732,15 +730,9 @@ final class WhatsApp {
                 };
                 host.runOnUiThread(()->{
                     if(!visible||destroyed){cancel.run();return;}
-                    new AlertDialog.Builder(host).setTitle("Send with WhatsApp mentions?").setMessage(details.toString())
-                        .setNegativeButton(android.R.string.cancel,(d,w)->cancel.run())
-                        .setOnCancelListener(d->cancel.run())
-                        .setPositiveButton("Send",(d,w)->{
-                            prompting=false;
-                            if(!visible||destroyed){cancel.run();return;}
-                            try{run(id,new JSONObject().put("op","sendMention").put("phase","confirmed").put("id",ticket));}
-                            catch(Exception invalid){cancel.run();}
-                        }).show();
+                    prompting=false;
+                    try{run(id,new JSONObject().put("op","sendMention").put("phase","confirmed").put("id",ticket));}
+                    catch(Exception invalid){cancel.run();}
                 });
             }catch(Exception stale){
                 host.runOnUiThread(()->{prompting=false;reply(id,"{\"error\":\"changed\"}");});

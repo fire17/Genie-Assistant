@@ -10,7 +10,7 @@ const markup=require('../src/chat/build.cjs')();
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:markup}):r.abort());
   await p.addInitScript(()=>{
    const at=Date.now()-3600000;
-   window.sent=[];window.reads=[];window.smsAt=at+4000;
+   window.smsQueries=[];window.smsFails=1;window.sent=[];window.reads=[];window.smsAt=at+4000;
    const person={jid:'15550100001@s.whatsapp.net',name:'Alex',text:'WhatsApp',at:at+3000,mine:true};
    const same={jid:'15550100002@s.whatsapp.net',name:'Alex',at:at+1500,text:'Separate'};
    const unknown={jid:'15550100001@lid',name:'Alex',at:at+500,text:'Private ID'};
@@ -24,7 +24,9 @@ const markup=require('../src/chat/build.cjs')();
    }};
    window.GenieSms={request(id,json){
     const q=JSON.parse(json);
-    const v=({state:{enabled:true},list:{chats:[
+    smsQueries.push(q.op);
+    if(q.op==='list'&&smsFails-->0)return queueMicrotask(()=>smsReply(id,JSON.stringify({error:'unavailable'})));
+    const v=({prepare:{},state:{enabled:true,contacts:true},list:{chats:[
      {jid:'1@sms',phone:'+15550100001',name:'Alex',text:'SMS preview',at:smsAt,lastInbound:smsAt,canSend:true},
      {jid:'2@sms',phone:'5550100001',name:'Alex',text:'No country',at:at+1000,lastInbound:at+1000,canSend:true},
      {jid:'3@sms',phone:'Example',name:'Alex',text:'Read only',at:at+1000,lastInbound:at+1000,canSend:false}]},
@@ -48,6 +50,18 @@ const markup=require('../src/chat/build.cjs')();
   const sent=()=>p.evaluate(()=>sent);
   await rows.filter({hasText:'SMS preview'}).waitFor();await rows.filter({hasText:'Inbox'}).waitFor();
   assert.equal(await rows.count(),6);
+  assert.equal(await p.evaluate(()=>smsQueries.filter(v=>v==='prepare').length),1);
+  assert.equal(await p.evaluate(()=>smsQueries.filter(v=>v==='list').length),2);
+  assert.doesNotMatch(await p.locator('#notice').innerText(),/unavailable|אינו זמין/);
+  await p.evaluate(()=>chatFeeds.sources());
+  await choice('sms').waitFor();
+  assert.doesNotMatch(await choice('sms').innerText(),/Disconnect|ניתוק/);
+  assert(await choice('sms').isDisabled());
+  await p.evaluate(()=>{smsFails=2;return chatFeeds.changed('sms')});
+  assert.match(await choice('sms').innerText(),/Retry|ניסיון נוסף/);
+  await choice('sms').tap();
+  await p.waitForFunction(()=>document.querySelector('.feedItem[data-provider=sms]').disabled);
+  await p.locator('#chatInfo .infoBar button').tap();
   // Sending a reply may already have replaced the SMS snippet when we
   // come back. Reopen the same merged identity regardless of its preview.
   const alexID=await rows.filter({hasText:'SMS preview'}).getAttribute('data-contact');
@@ -73,7 +87,7 @@ const markup=require('../src/chat/build.cjs')();
   assert.equal((await sent())[1].jid,'15550100001@s.whatsapp.net');
   await leave();await reopenAlex();
   assert.match(await route.textContent(),/WhatsApp/);
-  await p.evaluate(()=>{smsAt=Date.now()+100;smsChanged(true,false)});
+  await p.evaluate(()=>{smsAt=Date.now()+100;smsChanged(true,true)});
   await p.waitForFunction(()=>document.querySelector('.feedRoute').textContent.includes('SMS'));
   await leave();await open('Read only');await draft.fill('draft');await send.tap();
   assert.equal((await sent()).length,2);

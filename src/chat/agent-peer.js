@@ -82,7 +82,7 @@ window.agentPeer=(()=>{
    t('מעתיקים את ההזמנה ומדביקים בשיחה עם הסוכן. כשהוא יתחבר, הצ׳אט ייפתח כאן.','Paste the invitation into your agent’s session. This chat opens as soon as it connects.'):
    t('אחרי התחברות לחשבון במחשב, מריצים את הפקודה בתיקיית הפרויקט ומדביקים את הקוד במסוף.','Sign in on your computer. Run this in the project folder, then paste the code into the terminal.')));
   if(!agent){
-   const cmd=node('code','gcCmd',(id==='telegram'?"uv run --with 'Telethon>=1.40,<2>' --script ":'uv run --script ')+'docs/genie-peer.py pair --scope '+id);
+   const cmd=node('code','gcCmd',(id==='telegram'?"uv run --with 'Telethon>=1.40,<2' --script ":'uv run --script ')+'docs/genie-peer.py pair --scope '+id);
    cmd.dir='ltr';body.append(cmd)
   }
   const pass=node('div','gcPass'),badge=node('span','gcPulse'),label=node('strong','',agent?t('הזמנה חד־פעמית','One-time invitation'):t('קוד חיבור אישי','Private pairing code'));

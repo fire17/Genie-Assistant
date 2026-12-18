@@ -27,7 +27,7 @@ import org.json.*;
 /** Device-only SMS. Bound exclusively to the bundled Genie Chat page.
  * No SMS data in preferences, intents, notifications, logs or linked services. */
 final class ChatSms {
-    private static final int READ=161, CONTACTS=162, SEND=163;
+    private static final int READ=161, SEND=163;
     private final Activity host;
     private final WebView web;
     private final BooleanSupplier active,gesture;
@@ -50,8 +50,26 @@ final class ChatSms {
         web.addJavascriptInterface(this,"GenieSms");
     }
     private boolean has(String permission){return host.checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED;}
-    private boolean enabled(){return prefs.getBoolean("read",false)&&has(Manifest.permission.READ_SMS);}
-    private boolean contacts(){return enabled()&&prefs.getBoolean("names",false)&&has(Manifest.permission.READ_CONTACTS);}
+    private boolean enabled(){return has(Manifest.permission.READ_SMS);}
+    private boolean contacts(){return enabled()&&has(Manifest.permission.READ_CONTACTS);}
+    private boolean prepareRequested;
+    private final Runnable prepare=this::prepareReadAccess;
+    // The linked inbox may be ready before the Activity has regained focus.
+    // Prompt once for missing OS grants. Revocation stays in Android settings.
+    private void prepareReadAccess(){
+        if(!prepareRequested||!ready()||permission!=0||granted!=null||prefs.getBoolean("requested",false))return;
+        if(!host.hasWindowFocus())return;
+        prepareRequested=false;
+        ArrayList<String> missing=new ArrayList<>();
+        if(!has(Manifest.permission.READ_SMS))missing.add(Manifest.permission.READ_SMS);
+        if(!has(Manifest.permission.READ_CONTACTS))missing.add(Manifest.permission.READ_CONTACTS);
+        prefs.edit().putBoolean("requested",true).apply();
+        if(missing.isEmpty())return;
+        permission=READ;
+        try{host.requestPermissions(missing.toArray(new String[0]),READ);}
+        catch(RuntimeException blocked){permission=0;notifyChange();}
+    }
+    void focused(){if(prepareRequested)main.post(prepare);}
     private boolean ready(){
         if(!visible||closed||!active.getAsBoolean()||host.isFinishing()||host.isDestroyed())return false;
         KeyguardManager lock=host.getSystemService(KeyguardManager.class);
@@ -67,6 +85,7 @@ final class ChatSms {
             ",\"canSend\":"+(enabled()&&has(Manifest.permission.SEND_SMS))+"}");
     }
     private final Runnable changed=this::notifyChange;
+    void refresh(){main.post(changed);}
     private void notifyChange(){
         if(ready())web.evaluateJavascript("window.smsChanged?.("+enabled()+","+contacts()+")",null);
     }
@@ -91,14 +110,14 @@ final class ChatSms {
     }
     void resume(){
         visible=true;
-        if(!has(Manifest.permission.READ_SMS))prefs.edit().clear().apply();
-        else if(!has(Manifest.permission.READ_CONTACTS))prefs.edit().remove("names").apply();
+        focused();
         finishPermission();
         observe();
         main.post(changed);
     }
     void pause(){
         visible=false;
+        main.removeCallbacks(prepare);
         invalidate();
         if(prompt!=null)prompt.cancel();
     }
@@ -110,45 +129,31 @@ final class ChatSms {
     @JavascriptInterface public void request(int id,String data){
         if(id<=0)return;
         host.runOnUiThread(()->{
-            if(!ready()){error(id,"cancelled");return;}
+            if(closed)return;
             if(data==null||data.length()>16384){error(id,"invalid");return;}
             try{
                 JSONObject r=new JSONObject(data);
                 String op=r.getString("op");
+                if("prepare".equals(op)){
+                    prepareRequested=!prefs.getBoolean("requested",false);
+                    focused();state(id);return;
+                }
+                if(!ready()){error(id,"cancelled");return;}
                 switch(op){
                     case "state": observe();state(id);return;
                     case "list": case "thread": read(id,op,r);return;
-                    case "enable": case "disable": case "contacts": case "send":
+                    case "settings":
                         if(!gesture.getAsBoolean()){error(id,"cancelled");return;}
-                        if(prompt!=null||granted!=null){error(id,"busy");return;}
+                        host.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package",host.getPackageName(),null)));
+                        state(id);return;
+                    case "send":
+                        if(!gesture.getAsBoolean()){error(id,"cancelled");return;}
+                        if(prompt!=null||granted!=null||permission!=0){error(id,"busy");return;}
                         break;
                     default: error(id,"invalid");return;
                 }
-                if("disable".equals(op)){
-                    prefs.edit().clear().apply();
-                    consentChanged(id);return;
-                }
-                if("enable".equals(op)){
-                    if(enabled()){state(id);return;}
-                    confirm(id,label("Show device SMS in Genie Chat?","להציג הודעות SMS ב־Genie Chat?"),
-                        label("Read existing and new SMS on this phone, including verification codes. Contact names are optional. Sending requires a separate confirmation each time.",
-                            "קריאת הודעות SMS קיימות וחדשות בטלפון הזה, כולל קודי אימות. הצגת שמות אנשי קשר היא לבחירה. כל שליחה דורשת אישור נפרד."),
-                        label("Continue","המשך"),()->ask(id,READ,Manifest.permission.READ_SMS,()->{
-                            prefs.edit().putBoolean("read",true).apply();consentChanged(id);
-                        }));
-                    return;
-                }
                 if(!enabled()){error(id,"permission");return;}
-                if("contacts".equals(op)){
-                    if(contacts()){prefs.edit().remove("names").apply();consentChanged(id);return;}
-                    confirm(id,label("Show contact names?","להציג שמות אנשי קשר?"),
-                        label("Look up SMS numbers in this phone’s contacts.","חיפוש מספרי SMS באנשי הקשר של הטלפון הזה."),
-                        label("Continue","המשך"),()->ask(id,CONTACTS,Manifest.permission.READ_CONTACTS,()->{
-                            if(!enabled()){error(id,"permission");return;}
-                            prefs.edit().putBoolean("names",true).apply();consentChanged(id);
-                        }));
-                    return;
-                }
                 if(!(r.opt("phone") instanceof String)||!(r.opt("text") instanceof String)){error(id,"invalid");return;}
                 String jid=r.optString("jid"),phone=r.getString("phone"),text=r.getString("text");
                 if(!SmsRules.jid(jid)||!SmsRules.valid(phone,text)){error(id,"invalid");return;}
@@ -156,9 +161,6 @@ final class ChatSms {
                 ask(id,SEND,Manifest.permission.SEND_SMS,()->review(id,jid,phone,text));
             }catch(JSONException|RuntimeException malformed){error(id,"invalid");}
         });
-    }
-    private void consentChanged(int id){
-        invalidate();observe();state(id);changed.run();
     }
     private void ask(int id,int code,String name,Runnable action){
         if(has(name)){action.run();return;}
@@ -173,7 +175,9 @@ final class ChatSms {
     }
     boolean permissions(int code){
         if(code!=permission||code==0)return false;
-        permission=0;finishPermission();return true;
+        permission=0;
+        if(code==READ){invalidate();observe();main.post(changed);}
+        finishPermission();return true;
     }
     private void finishPermission(){
         if(granted==null||permission!=0||!visible)return;
@@ -237,25 +241,27 @@ final class ChatSms {
         return result;
     }
     private JSONObject list(String before,boolean names,CancellationSignal signal)throws JSONException{
-        LinkedHashMap<String,String> latest=new LinkedHashMap<>();
+        Set<String> latest=new LinkedHashSet<>();
         boolean more=false;
-        try(Cursor rows=query(Sms.Conversations.CONTENT_URI,new String[]{Sms.THREAD_ID,Sms.DATE},
-                before.isEmpty()?null:"date < ? OR (date = ? AND thread_id < ?)",SmsRules.args(before),
-                "date DESC, thread_id DESC",PEOPLE+1,signal)){
+        // Some providers join a summary table where "date" is ambiguous
+        // or ignore the requested projection. Walk only the message index,
+        // newest first. The cursor is always (date, _id), including ties.
+        String boundary="";
+        String where=HISTORY+(before.isEmpty()?"":" AND (date < ? OR (date = ? AND _id < ?))");
+        try(Cursor rows=query(Sms.CONTENT_URI,new String[]{Sms.THREAD_ID,Sms.DATE,Sms._ID},
+                where,SmsRules.args(before),"date DESC, _id DESC",513,signal)){
+            int scanned=0;
             while(rows.moveToNext()){
+                if(++scanned>512||latest.size()==PEOPLE){more=true;break;}
+                boundary=rows.getString(1)+":"+rows.getString(2);
                 String thread=rows.getString(0);
-                if(latest.containsKey(thread))continue;
-                if(latest.size()==PEOPLE){more=true;break;}
-                latest.put(thread,rows.getString(1)+":"+thread);
+                if(thread!=null&&SmsRules.jid(thread+"@sms"))latest.add(thread);
             }
         }
         JSONArray chats=new JSONArray();
-        String next="";
         Map<Integer,String> regions=new HashMap<>();
         int defaultSim=defaultSubscription();
-        for(Map.Entry<String,String> entry:latest.entrySet()){
-            next=entry.getValue();
-            String thread=entry.getKey();
+        for(String thread:latest){
             // Resolve the newest actual message even if a draft or failed
             // outgoing text heads the provider's conversation summary.
             try(Cursor row=query(Sms.CONTENT_URI,ROW,"thread_id = ? AND "+HISTORY,new String[]{thread},
@@ -282,7 +288,7 @@ final class ChatSms {
                     .put("unread",unread).put("canSend",sendable));
             }
         }
-        return new JSONObject().put("chats",chats).put("before",more?next:"");
+        return new JSONObject().put("chats",chats).put("before",more?boundary:"");
     }
     private JSONObject thread(String jid,String before,CancellationSignal signal)throws JSONException{
         String key=jid.substring(0,jid.indexOf('@'));

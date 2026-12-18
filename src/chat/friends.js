@@ -311,7 +311,7 @@ window.genieFriends=(()=>{
    }
    const intro=await introText(s,jid,offer);
    if(!intro||!current(v))return;
-   // Use the normal, explicit WhatsApp send confirmation without touching
+   // Use the explicit invite or accept tap, without touching
    // the user's editor or changing the channel of their next message.
    const r=await window.waChat.action(t,'send',{text:intro.text});
    if(s!==session)return;

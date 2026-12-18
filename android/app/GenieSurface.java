@@ -151,6 +151,7 @@ final class GenieSurface extends ContextWrapper {
         }catch(IOException|RuntimeException e){chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);}
     }
     private PermissionRequest noteMic;
+    void chatFocused(){if(sms!=null)sms.focused();}
     private boolean chatOrigin(){
         return whatsapp!=null&&!destroyed&&loaded&&asset.equals(web.getUrl());
     }
@@ -261,6 +262,7 @@ final class GenieSurface extends ContextWrapper {
                 view.evaluateJavascript("typeof window.deviceEvent", r -> android.util.Log.i("Genie","Device adapter "+r));
                 if(overlay==null&&whatsapp==null)view.setBackgroundColor(0xff0b1122);
                 loaded = true;
+                if(sms!=null){sms.focused();if(foreground)sms.refresh();}
                 if (Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") || Build.PRODUCT.startsWith("sdk_gphone")) {
                     if(lab==null){
                         lab=new LabPort((type,value)->main.post(()->labEvent(type,value)));

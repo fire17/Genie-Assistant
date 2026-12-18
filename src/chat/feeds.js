@@ -134,6 +134,7 @@ window.chatFeeds=(()=>{
  }
  function start(){
   glass.toggleAttribute('data-standalone',!window.waChat.live);
+  if(!started&&sms)ask('sms','prepare');
   started=true;
   if(window.waChat.live&&driver('genie'))changed('genie');
   for(const id of ids)if(driver(id))changed(id)
@@ -148,7 +149,22 @@ window.chatFeeds=(()=>{
   for(const [key,c] of choices)if(c.feed===id)choices.delete(key);
   if(!active&&state.rows.length)makeList()
  }
+ let sourcePanel,smsProblem=false;
+ function renderSms(){
+  const view=sourcePanel;
+  if(!view?.body.isConnected)return;
+  const state=view.status;
+  const locked=!state.enabled||!state.contacts;
+  const detail=!state.enabled?l('הרשאות Android','Android permissions'):
+   smsProblem?l('לא ניתן לקרוא הודעות · ניסיון נוסף','Couldn’t load messages · Retry'):
+   state.contacts?l('מחובר עם שמות אנשי קשר','Connected with contact names'):l('מחובר · הרשאת אנשי קשר','Connected · Contact permission');
+  view.button.querySelector('bdi:last-child').textContent=detail;
+  view.button.disabled=!locked&&!smsProblem
+ }
  window.smsChanged=(enabled,contacts)=>{
+  if(sourcePanel?.body.isConnected){
+   sourcePanel.status={enabled,contacts};renderSms()
+  }
   if(enabled===false||contacts===false&&providers.get('sms')?.contacts)drop('sms');
   if(enabled!==false)changed('sms')
  };
@@ -164,16 +180,36 @@ window.chatFeeds=(()=>{
   state.loaded=!!status.enabled;
   if(!status.enabled){if(status.error&&state.rows.length)unavailable();drop(id);return}
   const list=append?state.rows.slice():[];
+  const seen=id==='sms'?new Set(list.map(t=>t.id)):null;
+  let pages=0;
   let before=append?state.before:null;
   do{
-   const data=await ask(id,'list',before?{before}:{});
+   const readPage=()=>ask(id,'list',before?{before}:{});
+   let data=await readPage();
+   if(id==='sms'&&current()&&['connection','unavailable'].includes(data.error)){
+    await new Promise(r=>setTimeout(r,350));
+    if(!current())return;
+    data=await readPage()
+   }
+   pages++;
    if(!current())return;
    if(data.error==='cancelled')return;
-   if(!Array.isArray(data.chats)){drop(id);unavailable();return}
-   for(const c of data.chats){const t=normalize(id,c,status.account);if(t)list.push(t)}
+   if(!Array.isArray(data.chats)){
+    if(id==='sms'){
+     if(data.error==='permission'){drop(id);window.smsChanged(false,false);return}
+     smsProblem=true;renderSms();return
+    }
+    drop(id);unavailable();return
+   }
+   if(id==='sms'){smsProblem=false;renderSms()}
+   for(const c of data.chats){
+    const t=normalize(id,c,status.account);
+    if(t&&!seen?.has(t.id)){seen?.add(t.id);list.push(t)}
+   }
    if(before===data.before||!data.chats.length){before=null;break}
    before=data.before
-  }while(before&&list.length<state.rows.length);
+  }while(before&&list.length<state.rows.length&&(!seen||pages<(state.pages||1)));
+  if(seen)state.pages=append?(state.pages||1)+pages:pages;
   Object.assign(state,{before,contacts:status.contacts,rows:[...new Map(list.map(t=>[t.id,t])).values()]});
   if(id==='genie'){
    state.pairs=new Map();
@@ -441,16 +477,11 @@ window.chatFeeds=(()=>{
   const missing=l('לא זמין במכשיר זה','Unavailable on this device');
   const status=sms?await ask('sms','state'):{};
   if(!body.isConnected)return;
-  const editSMS=op=>async button=>{
-   button.disabled=true;
-   const result=await ask('sms',op);
-   if(result.error&&result.error!=='cancelled')notice(l('יש לבדוק את הרשאות ההודעות','Check your messaging permissions'));
-   if(op==='disable'&&!result.error)drop('sms');else changed('sms');
-   if(body.isConnected)sources()
-  };
-  option(body,'sms','SMS',!sms?missing:status.enabled?l('מחובר · ניתוק','Connected · Disconnect'):l('חיבור הודעות מהמכשיר','Connect device messages'),
-   sms&&editSMS(status.enabled?'disable':'enable'));
-  if(status.enabled)option(body,null,l('שמות מאנשי הקשר','Phone contact names'),status.contacts?l('הפסקת השימוש בשמות','Stop using contact names'):l('שימוש בשמות מהמכשיר','Use names from this device'),editSMS('contacts'));
+  const button=option(body,'sms','SMS',missing,sms&&(()=>{
+   if(smsProblem&&sourcePanel.status.enabled)changed('sms');
+   else ask('sms','settings')
+  }));
+  if(sms){sourcePanel={button,body,status};renderSms()}
   for(const id of ids.slice(1)){
    const adapter=driver(id);
    option(body,id,labels[id],!adapter?.open?missing:(adapter.paired?.()||providers.get(id)?.loaded)?l('ניהול החיבור','Manage connection'):l('חיבור חשבון','Connect account'),adapter?.open&&(()=>{
