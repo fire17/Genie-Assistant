@@ -1192,18 +1192,18 @@
             {
               "id": "R279",
               "request": "New chat → Connect with my agent. Copy one short invitation, connect the exact Codex session first and open a live agent conversation with name, picture and greeting.",
-              "progress": 92,
-              "quality": "test",
+              "progress": 96,
+              "quality": "good",
               "priority": 0,
-              "note": "Pairing and the original greeting work. Existing phone reconnected to the upgraded companion without another invitation. Verify the latest APK on the device."
+              "note": "A physical Android update retained the paired agent and delivered another message into the current Codex session without a new code. Profile layouts tested separately in Chrome."
             },
             {
               "id": "R280",
               "request": "Deliver the actual message to the intended live session with an event-driven peer or monitor, including mid-turn messages in Codex. Check compatibility with Claude and other harnesses.",
-              "progress": 85,
+              "progress": 88,
               "quality": "issue",
               "priority": 0,
-              "note": "Replaced a passive monitor with a direct local route and a one-event command for hosts that buffer stdout. Verified delivery to a running Desktop session and isolated idle/active/queued Codex turns with a local model fixture. Private Desktop sessions still require a live hook or owning server to wake immediately when idle."
+              "note": "An Android message reached the running Desktop session via the immediate hook. In an isolated two-server test, a queue also reached the owning server once while busy and while idle. An idle owner took about eight seconds in one run. Separate verification of a visible user bubble on Desktop and other harnesses remains."
             },
             {
               "id": "R281",
@@ -1240,18 +1240,18 @@
             {
               "id": "R285",
               "request": "Keep a paired chat connected until either side disconnects. Reconnect across temporary outages and restarts without duplicating a message.",
-              "progress": 92,
-              "quality": "test",
+              "progress": 91,
+              "quality": "issue",
               "priority": 0,
-              "note": "Phone persists texts and reactions across reload. Mac login recovery enabled for an existing pairing. Dedicated chat ownership, network and foreground retry, receipt replay and stale stream tests pass. Background suspension and offline device revocation still need device checks."
+              "note": "Physical upgrade reconnected without a new invite. The chat transport subsequently disconnected while the device link remained online. Messages wait durably during disconnection. Continuous Android background operation is still open. Mac login recovery, reconnect, stale connection and duplicate checks passed."
             },
             {
               "id": "R286",
               "request": "Expose programmatic per-message acknowledgements from durable receipt through actual session delivery and explicit read, including reactions.",
-              "progress": 95,
-              "quality": "test",
+              "progress": 97,
+              "quality": "good",
               "priority": 0,
-              "note": "Stable IDs, machine-readable status, independent receipt tokens and explicit read. An isolated real Iroh session dropped a receipt, reconnected, recovered the same token without creating a duplicate and stopped on unlink. Awaiting a new phone message on the updated build."
+              "note": "A live phone message reached the active Desktop session. Delivery and read were acknowledged programmatically. In a separate real Iroh test, reconnection recovered an unacknowledged receipt with the same token, no duplicate and clean revocation. Check the visible phone indicators after suspension."
             },
             {
               "id": "R287",
