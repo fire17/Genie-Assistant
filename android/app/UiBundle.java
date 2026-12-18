@@ -9,6 +9,7 @@ import java.util.zip.GZIPInputStream;
 
 /** The same authenticated header is kept next to the unpacked page for cold-start verification. */
 final class UiBundle {
+    static final class NativeChange extends IOException {}
     static final int MAX_WIRE=16*1024*1024, MAX_PAGE=32*1024*1024;
     private final byte[] digest;
     final int offset;
@@ -24,7 +25,6 @@ final class UiBundle {
         if(!"GENIEUI1".equals(new String(magic,StandardCharsets.US_ASCII))||version<=0||data.getInt()!=version)
             throw new IOException("Wrong UI revision");
         data.get(target).get(digest);
-        if(!UpdateFeed.hex(target).equals(host))throw new IOException("Different host");
         int n=in.readInt();
         if(n<128||n>1024)throw new IOException("Invalid signature length");
         byte[] signature=new byte[n];
@@ -33,6 +33,8 @@ final class UiBundle {
         verifier.initVerify(key);
         verifier.update(header);
         if(!verifier.verify(signature))throw new SignatureException();
+        // A failed fetch or invalid signature must never trigger a larger download.
+        if(!UpdateFeed.hex(target).equals(host))throw new NativeChange();
         if(save!=null){
             DataOutputStream out=new DataOutputStream(save);
             out.write(header);

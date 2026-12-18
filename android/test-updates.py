@@ -168,15 +168,20 @@ class Channel(unittest.TestCase):
         with patch.object(updates, 'MAX_HTML', len(html)-1), self.assertRaises(ValueError):
             check(bundle)
 
-    def test_non_modal_integration(self):
+    def test_no_update_prompt(self):
         source = (ROOT/'app/AppUpdates.java').read_text()
-        self.assertNotIn('AlertDialog', source)
-        for guard in ['.surface.updateSafe()', 'WindowInsets.Type.ime()', 'ChatCallService.inCall()',
-                      'View.LAYOUT_DIRECTION_RTL', 'setFilterTouchesWhenObscured(true)', 'setFocusable(false)',
-                      'ACTION_INSTALL_PACKAGE', 'FLAG_GRANT_READ_URI_PERMISSION', 'canRequestPackageInstalls()']:
-            self.assertIn(guard, source)
+        automatic, review = source.split('static void reviewFromSettings(')
+        for prompt in ['AlertDialog', 'Toast.', 'offer(', 'addContentView(', 'startActivity(',
+                       'ACTION_MANAGE_UNKNOWN_APP_SOURCES', 'ACTION_INSTALL_PACKAGE']:
+            self.assertNotIn(prompt, automatic)
+        for guard in ['.surface.updateSafe()', 'WindowInsets.Type.ime()', 'ChatCallService.inCall()']:
+            self.assertIn(guard, automatic)
+        for guard in ['!chat.consumeSmsGesture()', '!chat.surface.inSettings()', 'feed.verify(apk)',
+                      'canRequestPackageInstalls()']:
+            self.assertLess(review.index(guard), review.index('startActivity('))
+        self.assertIn('FLAG_GRANT_READ_URI_PERMISSION', review)
+        self.assertNotIn('AppUpdates.retryManual()', (ROOT/'app/UpdateInstaller.java').read_text())
         self.assertIn('AppUpdates.pause(this)', (ROOT/'app/GenieChat.java').read_text())
-        self.assertIn('boolean updateSafe()', (ROOT/'app/GenieSurface.java').read_text())
 
     def test_automatic_updates(self):
         source = (ROOT/'app/AppUpdates.java').read_text()
@@ -187,9 +192,7 @@ class Channel(unittest.TestCase):
                          'validate(pm,apk,feed,current)', 'validate(pm,part,feed,current)',
                          'UpdateInstaller.canAttempt(app,feed,installSafe(app))']:
             self.assertIn(required, source)
-        self.assertIn('start(feed,true)', source)
-        self.assertIn('canRequestPackageInstalls())start(requested,false)', source)
-        self.assertNotIn('isActiveNetworkMetered(),requested!=null', source)
+        self.assertIn('if(!UpdateFeed.downloadAllowed(network.isActiveNetworkMetered(),false))return null;', source)
         self.assertLess(source.index('UpdateFeed.downloadAllowed('), source.index('UiUpdates.stage('))
         self.assertLess(source.index('UiUpdates.stage('), source.index('feed.download('))
         for required in ['JobInfo.NETWORK_TYPE_UNMETERED', 'setPersisted(true)',
@@ -199,7 +202,7 @@ class Channel(unittest.TestCase):
                          'UpdateFeed.copy(in,out,feed.bytes,feed.sha,active)', 'session.fsync(out)',
                          'new Intent(app,UpdateInstaller.class)', 'PendingIntent.FLAG_MUTABLE',
                          'PackageInstaller.STATUS_PENDING_USER_ACTION', 'abandon(context,id)',
-                         'putInt(MANUAL,feed.version)', 'AppUpdates.retryManual()']:
+                         'putInt(MANUAL,feed.version)', 'STATUS_FAILURE_TIMEOUT', 'STATUS_FAILURE_STORAGE']:
             self.assertIn(required, installer)
         self.assertNotIn('startActivity(', installer + job)
 

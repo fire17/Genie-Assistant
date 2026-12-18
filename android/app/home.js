@@ -167,6 +167,7 @@ function showDevice(page){
  if(ready)deviceStatus()
 }
 function roleState(){
+ if(inChatTask&&devicePage==='hub')renderUpdatePreference();
  if(askedRole&&GenieHost.selected()){
   askedRole=false;localStorage.removeItem(rolePending);deviceStory('role_ok');
   if(devicePage==='welcome'){showDevice('link');return}
@@ -255,7 +256,14 @@ function renderUpdatePreference(){
  row.setAttribute('aria-checked',String(enabled));
  by('updateHeading').textContent=he?'עדכונים אוטומטיים':'Automatic updates';
  by('updateDetail').textContent=version+' · '+(enabled?(he?'ברשת ללא הגבלת נתונים':'On unmetered networks'):(he?'כבוי':'Off'));
- row.onclick=()=>GenieHost.setAutoUpdates(!enabled)
+ row.onclick=()=>GenieHost.setAutoUpdates(!enabled);
+ const manual=by('systemUpdate'),revision=enabled&&GenieHost.manualRevision?.();
+ manual.hidden=!(revision>app);
+ if(!manual.hidden){
+  manual.querySelector('b').textContent=he?'עדכון Android '+revision:'Android build '+revision;
+  manual.querySelector('small').textContent=he?'בדיקת ההתקנה בהגדרות Android':'Review installation in Android';
+  manual.onclick=e=>{if(e.isTrusted)GenieHost.reviewSystemUpdate?.(revision)}
+ }
 }
 window.addEventListener('genieUpdatePreference',renderUpdatePreference);
 by('roles').onclick=()=>showDevice('settings');

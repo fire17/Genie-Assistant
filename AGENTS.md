@@ -12,7 +12,7 @@ Update `reviewed`, completion, evidence and priority as the implementation or ve
 
 ## Storage
 
-Use GitHub Actions for Android builds and `python3 android/ship.py --run BUILD_RUN_ID --phone` for ephemeral phone delivery. Do not copy delivered APKs into outputs or keep numbered archives unless explicitly requested. Reuse the CI run ID for resends. Use temporary directories for generated tests, extracted archives and comparison frames, and clear them on exit. Prefer hosted checks for large native builds. Protect user data, recordings, models, pairing state, source, signing keys and caches from unrelated projects.
+Use GitHub Actions for Android builds and the silent signed QA channel for routine updates. Use `python3 android/ship.py --run BUILD_RUN_ID --abi arm64 --dest TEMP_DIR` for an explicitly requested file. Reserve `--phone` for explicit requests to open the Android installer on arrival. Do not copy delivered APKs into outputs or keep numbered archives unless explicitly requested. Reuse the CI run ID for resends. Use temporary directories for generated tests, extracted archives and comparison frames, and clear them on exit. Prefer hosted checks for large native builds. Protect user data, recordings, models, pairing state, source, signing keys and caches from unrelated projects.
 
 ## Delivery
 

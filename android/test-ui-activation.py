@@ -94,7 +94,7 @@ import java.nio.file.*;
 import java.nio.charset.StandardCharsets;
 class Activation {
     static final Context app=new Context();
-    static boolean stage(int v){return UiUpdates.stage(app,new UpdateFeed(v),app.pm.pkg.version,()->true);}
+    static boolean stage(int v)throws IOException{return UiUpdates.stage(app,new UpdateFeed(v),app.pm.pkg.version,()->true);}
     static void expect(UiUpdates.Page p,int version)throws IOException{
         assert p.version==version;
         try(InputStream in=p.body){
@@ -109,6 +109,8 @@ class Activation {
             AppUpdates.automatic=false;
             assert !stage(11)&&UiUpdates.version(app)==0;
             AppUpdates.automatic=true;
+            try{stage(100);throw new AssertionError("Missing UI offered an APK");}
+            catch(IOException expected){}
             assert stage(11);
             UiUpdates.Page first=UiUpdates.open(app);
             assert stage(12);

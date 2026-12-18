@@ -2381,11 +2381,11 @@
             },
             {
               "id": "R308",
-              "request": "Enable automatic Android updates by default. Check every minute while active, check in the background, and minimize installation prompts where Android permits.",
-              "progress": 93,
+              "request": "Keep automatic Android updates on by default. Check every minute while active and periodically in the background. Never interrupt users with an update banner, permission page or install prompt.",
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "The initial 122 updater checked active Chat. Automatic updates now default on with an opt-out in Settings, minute checks, unmetered background jobs, signed package validation and an Android 12+ self-install request with confirmation fallback. Offline tests covered cancellation and installer outcomes. Verify upgrades and permission behavior on both phones."
+              "note": "Earlier APK delivery could open Android installation UI. The signed updater now checks for compatible UI first and downloads on unmetered networks. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Offline checks cover verification, cancellation, deferred retries and the absence of automatic prompts. Verify the new behavior on physical devices. Older clients may need a one-time install."
             },
             {
               "id": "R309",
@@ -2393,7 +2393,7 @@
               "progress": 91,
               "quality": "good",
               "priority": 0,
-              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android 14 run 50359275501 downloaded UI 126 automatically on APK 125 and verified healthy activation offline after restart. The pairing test reopens the demo inbox after a cold start before checking Back. Confirm the rollout on physical devices and add native desktop distribution."
+              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android 14 run 50359275501 downloaded UI 126 automatically on APK 125 and verified healthy activation offline after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution."
             }
           ]
         },

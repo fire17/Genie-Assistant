@@ -56,7 +56,9 @@ final class UiUpdates {
         page(c).delete();
         prefs(c).edit().remove("version").remove("trial").putInt("failed",failed).apply();
     }
-    static boolean stage(Context c,UpdateFeed feed,long installed,BooleanSupplier active){
+    // False means a signed native change or a known failed UI. Transport and
+    // verification failures defer the check and never start the APK path.
+    static boolean stage(Context c,UpdateFeed feed,long installed,BooleanSupplier active)throws IOException{
         if(!active.getAsBoolean()||feed.version<=installed||prefs(c).getInt("failed",0)==feed.version)return false;
         File dir=c.getNoBackupFilesDir(),wire=new File(dir,"ui.gz.part"),tmp=new File(dir,"chat.part");
         try{
@@ -69,17 +71,18 @@ final class UiUpdates {
             synchronized(UiUpdates.class){
                 if(!active.getAsBoolean()||!AppUpdates.enabled(c)||installed!=installed(c))return false;
                 if(version(c)>=feed.version)return true;
-                if(!tmp.renameTo(page(c)))return false;
+                if(!tmp.renameTo(page(c)))throw new IOException();
                 trial=0;
                 verified=feed.version;
                 offset=bundle.offset;
                 if(!prefs(c).edit().putInt("base",(int)installed).putInt("version",verified).remove("trial").commit()){
                     discard(c,0);
-                    return false;
+                    throw new IOException();
                 }
                 return true;
             }
-        }catch(Exception failed){return false;}
+        }catch(UiBundle.NativeChange changed){return false;}
+        catch(Exception failed){throw new IOException("UI update deferred",failed);}
         finally{wire.delete();tmp.delete();}
     }
 

@@ -13,10 +13,16 @@ import java.util.function.BooleanSupplier;
 public final class UpdateInstaller extends BroadcastReceiver {
     private static final String ACTION=UpdateFeed.PACKAGE+".UPDATE_RESULT";
     private static final String MANUAL="manualVersion",SESSION="installId",UNTIL="installUntil";
+    private static final String RETRIED="retryVersion",RETRY_AT="retryAt";
 
     static boolean canAttempt(Context app,UpdateFeed feed,boolean idle){
+        SharedPreferences state=AppUpdates.prefs(app);
+        int manual=state.getInt(MANUAL,0);
+        long retry=state.getLong(RETRY_AT,0);
+        if(manual==feed.version&&state.getInt(RETRIED,0)==feed.version&&retry>0&&System.currentTimeMillis()>=retry)
+            manual=0;
         return feed.automatic(Build.VERSION.SDK_INT,AppUpdates.enabled(app),
-            app.getPackageManager().canRequestPackageInstalls(),idle,AppUpdates.prefs(app).getInt(MANUAL,0));
+            app.getPackageManager().canRequestPackageInstalls(),idle,manual);
     }
     static boolean pending(Context app){
         SharedPreferences state=AppUpdates.prefs(app);
@@ -49,20 +55,20 @@ public final class UpdateInstaller extends BroadcastReceiver {
         catch(RuntimeException finished){}
     }
 
-    // One automatic submission per build. A failed or interrupted attempt remains user-installable.
+    // Record the build before committing. A lost callback cannot cause repeated installation attempts.
     static boolean submit(Context app,UpdateFeed feed,int id){
         if(id>=0){
             try(Session session=app.getPackageManager().getPackageInstaller().openSession(id)){
                 Intent result=new Intent(app,UpdateInstaller.class).setAction(ACTION);
                 PendingIntent status=PendingIntent.getBroadcast(app,id,result,
                     PendingIntent.FLAG_MUTABLE|PendingIntent.FLAG_ONE_SHOT|PendingIntent.FLAG_CANCEL_CURRENT);
-                AppUpdates.prefs(app).edit().putInt(MANUAL,feed.version).putInt(SESSION,id)
+                AppUpdates.prefs(app).edit().putInt(MANUAL,feed.version).putInt(SESSION,id).remove(RETRY_AT)
                     .putLong(UNTIL,System.currentTimeMillis()+120_000).apply();
                 session.commit(status.getIntentSender());
                 return true;
             }catch(IOException|RuntimeException failed){abandon(app,id);}
         }
-        AppUpdates.prefs(app).edit().putInt(MANUAL,feed.version).remove(SESSION).remove(UNTIL).apply();
+        AppUpdates.prefs(app).edit().putInt(MANUAL,feed.version).remove(SESSION).remove(UNTIL).remove(RETRY_AT).apply();
         return false;
     }
 
@@ -71,11 +77,15 @@ public final class UpdateInstaller extends BroadcastReceiver {
         SharedPreferences state=AppUpdates.prefs(context);
         if(!ACTION.equals(result.getAction())||id<0||state.getInt(SESSION,-1)!=id)return;
         int status=result.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE);
-        state.edit().remove(SESSION).remove(UNTIL).apply();
-        if(status==PackageInstaller.STATUS_SUCCESS)return;
-        // Keep the verified cache and manual marker. Use the existing installer button next time
-        // the user is idle, never launch a nested intent from the system's pending callback.
+        int version=state.getInt(MANUAL,0);
+        // Only a timeout or storage error earns one later retry during a normal idle check.
+        // Missing permission, denial or a pending confirmation always ends this automatic attempt.
+        if((status==PackageInstaller.STATUS_FAILURE_TIMEOUT||status==PackageInstaller.STATUS_FAILURE_STORAGE)
+            &&version>0&&state.getInt(RETRIED,0)!=version){
+            state.edit().remove(SESSION).remove(UNTIL).putInt(RETRIED,version)
+                .putLong(RETRY_AT,System.currentTimeMillis()+30*60_000L).apply();
+        }else state.edit().remove(SESSION).remove(UNTIL).remove(RETRY_AT).apply();
+        // Discard Android's pending session. Never forward a result intent or request UI.
         if(status==PackageInstaller.STATUS_PENDING_USER_ACTION)abandon(context,id);
-        AppUpdates.retryManual();
     }
 }

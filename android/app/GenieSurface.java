@@ -126,6 +126,7 @@ final class GenieSurface extends ContextWrapper {
     private final int storyHost=System.identityHashCode(this);
     private volatile String storyScreen;
     private volatile int pageVersion;
+    boolean inSettings(){return foreground&&loaded&&"preferences".equals(storyScreen);}
     boolean idleInbox(){return loaded&&!destroyed&&"inbox".equals(storyScreen)&&chooser==null&&!requesting&&noteMic==null;}
     int currentPage(){return pageVersion;}
     boolean updateSafe(){
@@ -544,6 +545,12 @@ final class GenieSurface extends ContextWrapper {
     // Only the bundled Chat document has this interface, including during initial
     // script evaluation before onPageFinished. Never send a late reply to another URL.
     public final class ChatHost extends Host {
+        @JavascriptInterface public int manualRevision(){return AppUpdates.manualRevision(GenieSurface.this);}
+        @JavascriptInterface public void reviewSystemUpdate(int revision){
+            runOnUiThread(()->{
+                if(chatOrigin()&&inSettings())AppUpdates.reviewFromSettings((GenieChat)getBaseContext(),revision);
+            });
+        }
         @JavascriptInterface public boolean autoUpdates(){return AppUpdates.enabled(GenieSurface.this);}
         @JavascriptInterface public int appRevision(){return UiUpdates.installed(GenieSurface.this);}
         @JavascriptInterface public int uiRevision(){return pageVersion;}

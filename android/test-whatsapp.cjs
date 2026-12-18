@@ -20,6 +20,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
   localStorage.setItem('genie.setup.roleUntil',String(Date.now()+120000));
   window.GenieHost={
    story:(kind,name)=>trail.push([kind,name]),
+   manualRevision:()=>window.manual||0,reviewSystemUpdate:v=>window.reviewed=v,
    autoUpdates:()=>window.updates!==false,appRevision:()=>125,uiRevision:()=>127,
    setAutoUpdates(value){window.updates=value;window.dispatchEvent(new Event('genieUpdatePreference'))},
    storyEnabled:()=>timing,shareStory:value=>window.timing=value,
@@ -173,6 +174,15 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  assert.match(await updates.innerText(),/125.*127/);
  await updates.click();assert.equal(await updates.getAttribute('aria-checked'),'false');
  await updates.click();assert.equal(await updates.getAttribute('aria-checked'),'true');
+ const pendingAndroid=p.locator('#systemUpdate');
+ assert(await pendingAndroid.isHidden());
+ await p.evaluate(()=>{window.manual=129;window.dispatchEvent(new Event('genieUpdatePreference'))});
+ assert(await pendingAndroid.isVisible());
+ assert(!await p.evaluate(()=>window.reviewed));
+ await pendingAndroid.evaluate(el=>el.click());
+ assert(!await p.evaluate(()=>window.reviewed));
+ await pendingAndroid.click();
+ assert.equal(await p.evaluate(()=>window.reviewed),129);
  await p.locator('#assistantEntry').click();
  await p.locator('#deviceRows #storySwitch').waitFor();
  await p.evaluate(()=>window.testPaired=true);

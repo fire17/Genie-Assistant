@@ -1,34 +1,27 @@
 package io.akeyo.genie.qa;
 
 import android.app.Activity;
-import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
-import android.text.TextUtils;
 import android.view.*;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.content.*;
 import android.content.pm.*;
 import android.net.*;
 import android.os.*;
 import android.provider.Settings;
-import android.widget.Toast;
 import java.io.*;
 import java.util.Arrays;
 import java.util.concurrent.*;
 import java.util.function.BooleanSupplier;
 
-/** Foreground and scheduled checks share one worker. Installation is never exposed to web content. */
+/** Foreground and scheduled checks share one worker. Automatic work has no path into an activity or a prompt. */
 final class AppUpdates {
     private static final Handler main=new Handler(Looper.getMainLooper());
     private static final ExecutorService worker=Executors.newSingleThreadExecutor();
     private static final Runnable tick=AppUpdates::check;
     private static Activity screen;
-    private static View prompt;
     private static boolean busy;
     private static long nextCheck;
-    private static UpdateFeed afterSettings,submitted;
+    private static volatile UpdateFeed ready;
     private static final long MINUTE=60_000;
 
     private static volatile int generation;
@@ -48,13 +41,11 @@ final class AppUpdates {
         if(enabled(app)==enabled)return;
         prefs(app).edit().putBoolean("automatic",enabled).apply();
         generation++;
-        afterSettings=submitted=null;
         main.removeCallbacks(tick);
-        hide();
         schedule(app);
-        if(enabled)retryManual();
+        if(enabled)checkSoon();
     }
-    static void retryManual(){
+    private static void checkSoon(){
         nextCheck=0;
         if(screen!=null&&enabled(screen)){
             main.removeCallbacks(tick);
@@ -76,7 +67,6 @@ final class AppUpdates {
         pausedEditing=!((GenieChat)activity).surface.updateSafe()||!keyboardClosed(activity);
         screen=null;
         main.removeCallbacks(tick);
-        hide();
     }
     private static boolean audioIdle(Context context){
         AudioManager audio=context.getSystemService(AudioManager.class);
@@ -90,28 +80,9 @@ final class AppUpdates {
         if(screen==null||!enabled(screen))return;
         long now=SystemClock.elapsedRealtime();
         main.postDelayed(tick,nextCheck>now?nextCheck-now:MINUTE);
-        if(!available()||busy||prompt!=null||UpdateInstaller.pending(screen))return;
-        if(afterSettings!=null){
-            UpdateFeed requested=afterSettings;
-            afterSettings=null;
-            if(screen.getPackageManager().canRequestPackageInstalls())start(requested,false);
-            else later(screen,requested,10*MINUTE);
-            return;
-        }
-        // A pending callback can arrive after connectivity was lost. Recheck the same cached
-        // APK locally before offering the manual installer, without granting metered consent.
-        if(submitted!=null){
-            if(!quiet(screen))return;
-            UpdateFeed requested=submitted;
-            submitted=null;
-            if(new File(UpdateProvider.directory(screen),requested.name).isFile()){
-                start(requested,false);
-                return;
-            }
-        }
-        if(now<nextCheck)return;
+        if(!available()||busy||UpdateInstaller.pending(screen)||now<nextCheck)return;
         nextCheck=now+MINUTE;
-        start(null,false);
+        start(screen.getApplicationContext(),()->true,()->{});
     }
     private static String signer(PackageInfo info){
         if(info==null||info.signingInfo==null)return "";
@@ -136,8 +107,7 @@ final class AppUpdates {
         PackageInfo info=pm.getPackageArchiveInfo(file.getPath(),PackageManager.GET_SIGNING_CERTIFICATES);
         if(info==null||!feed.accepts(current,info.packageName,info.getLongVersionCode(),signer(info)))throw new IOException();
     }
-    // A manual retry uses exactly the offering the user saw, even if a newer release is published.
-    private static UpdateFeed prepare(Context app,UpdateFeed requested,boolean meteredApproved,BooleanSupplier active)throws Exception{
+    private static UpdateFeed prepare(Context app,BooleanSupplier active)throws Exception{
         PackageManager pm=app.getPackageManager();
         if(!UpdateFeed.PACKAGE.equals(app.getPackageName()))return null;
         PackageInfo installed=pm.getPackageInfo(app.getPackageName(),PackageManager.GET_SIGNING_CERTIFICATES);
@@ -145,28 +115,30 @@ final class AppUpdates {
         long current=installed.getLongVersionCode();
         File dir=UpdateProvider.directory(app);
         ConnectivityManager network=app.getSystemService(ConnectivityManager.class);
-        UpdateFeed feed=requested;
-        if(feed==null){
-            if(network.getActiveNetwork()==null)return null;
-            feed=UpdateFeed.latest(Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a"),active);
-        }
+        if(network.getActiveNetwork()==null)return null;
+        UpdateFeed feed=UpdateFeed.latest(Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a"),active);
         if(!active.getAsBoolean())return null;
-        if(!feed.newer(current,UiUpdates.version(app))){clear(dir,null);return null;}
-        if(requested==null&&deferred(app,feed))return null;
+        if(!feed.newer(current,UiUpdates.version(app))){ready=null;clear(dir,null);return null;}
+        UpdateFeed cached=ready;
+        if(cached!=null&&(cached.version!=feed.version||!cached.sha.equals(feed.sha)))ready=null;
+        if(deferred(app,feed))return null;
         if(!dir.isDirectory()&&!dir.mkdir())throw new IOException();
         File apk=new File(dir,feed.name);
         clear(dir,feed.name);
         if(apk.isFile()){
+            // A blocked installer needs no repeated full-file scan. Always verify
+            // again immediately before staging or opening a verified package.
+            if(ready!=null&&apk.length()==feed.bytes&&!UpdateInstaller.canAttempt(app,feed,true))return null;
             try{
                 feed.verify(apk);
                 validate(pm,apk,feed,current);
                 return feed;
-            }catch(IOException invalid){if(!apk.delete())throw invalid;}
+            }catch(IOException invalid){ready=null;if(!apk.delete())throw invalid;}
         }
-        if(!UpdateFeed.downloadAllowed(network.isActiveNetworkMetered(),meteredApproved))return feed;
+        if(!UpdateFeed.downloadAllowed(network.isActiveNetworkMetered(),false))return null;
         if(!active.getAsBoolean())return null;
         // A foreground transfer may outlive the Wi-Fi connection that authorized it.
-        BooleanSupplier transfer=meteredApproved?active:new BooleanSupplier(){
+        BooleanSupplier transfer=new BooleanSupplier(){
             private long nextNetworkCheck;
             public boolean getAsBoolean(){
                 if(!active.getAsBoolean())return false;
@@ -180,7 +152,7 @@ final class AppUpdates {
         File part=new File(dir,"download.apk");
         try{
             if(UiUpdates.stage(app,feed,current,transfer)||!active.getAsBoolean())return null;
-            if(!UpdateFeed.downloadAllowed(network.isActiveNetworkMetered(),meteredApproved))return feed;
+            if(!UpdateFeed.downloadAllowed(network.isActiveNetworkMetered(),false))return null;
             if(dir.getUsableSpace()<2L*feed.bytes)throw new IOException();
             feed.download(part,transfer);
             if(!active.getAsBoolean())return null;
@@ -193,35 +165,27 @@ final class AppUpdates {
         }finally{part.delete();}
     }
     static boolean background(Context app,BooleanSupplier running,Runnable done){
-        if(!enabled(app)||busy||prompt!=null||screen!=null||UpdateInstaller.pending(app)
+        if(!enabled(app)||busy||screen!=null||UpdateInstaller.pending(app)
             ||!audioIdle(app)||GenieSurface.synthetic())return false;
-        // The next scheduled refresh may supersede an older manual install option.
-        submitted=null;
-        start(app,null,false,running,done);
+        start(app,running,done);
         return true;
-    }
-    private static void start(UpdateFeed requested,boolean meteredApproved){
-        start(screen.getApplicationContext(),requested,meteredApproved,()->true,()->{});
     }
     private static boolean installSafe(Context app){
         if(screen!=null)return quiet(screen);
         return !pausedEditing&&audioIdle(app)&&!GenieSurface.synthetic();
     }
-    private static void start(Context app,UpdateFeed requested,boolean meteredApproved,BooleanSupplier running,Runnable done){
+    private static void start(Context app,BooleanSupplier running,Runnable done){
         busy=true;
         int version=generation;
         BooleanSupplier active=()->generation==version&&running.getAsBoolean();
         Runnable finish=()->{busy=false;done.run();};
         worker.execute(()->{
             try{
-                UpdateFeed feed=prepare(app,requested,meteredApproved,active);
+                UpdateFeed feed=prepare(app,active);
                 main.post(()->{
-                    if(feed==null||!active.getAsBoolean()||!installSafe(app)){finish.run();return;}
-                    File apk=new File(UpdateProvider.directory(app),feed.name);
-                    if(!apk.isFile()||apk.length()!=feed.bytes||!UpdateInstaller.canAttempt(app,feed,true)){
-                        if(available())offer(feed);
-                        finish.run();return;
-                    }
+                    if(feed==null||!active.getAsBoolean()){finish.run();return;}
+                    ready=feed;
+                    if(!UpdateInstaller.canAttempt(app,feed,installSafe(app))){finish.run();return;}
                     worker.execute(()->{
                         int staged;
                         try{staged=UpdateInstaller.write(app,feed,active);}
@@ -231,24 +195,15 @@ final class AppUpdates {
                             // A call, editor, or opt-out may have arrived during the copy.
                             if(!active.getAsBoolean()||!UpdateInstaller.canAttempt(app,feed,installSafe(app))){
                                 if(id>=0)UpdateInstaller.abandon(app,id);
-                            }else if(UpdateInstaller.submit(app,feed,id))submitted=feed;
-                            else if(available())offer(feed);
+                            }else UpdateInstaller.submit(app,feed,id);
                             finish.run();
                         });
                     });
                 });
             }catch(Exception failure){
-                main.post(()->{
-                    if(active.getAsBoolean()&&requested!=null&&available())
-                        Toast.makeText(screen,"Update unavailable. Try again later.",Toast.LENGTH_LONG).show();
-                    finish.run();
-                });
+                main.post(finish);
             }
         });
-    }
-    private static void hide(){
-        if(prompt!=null&&prompt.getParent() instanceof ViewGroup)((ViewGroup)prompt.getParent()).removeView(prompt);
-        prompt=null;
     }
     private static boolean quiet(Activity a){
         if(a!=screen||!available()||!((GenieChat)a).surface.updateSafe())return false;
@@ -260,90 +215,40 @@ final class AppUpdates {
         return Build.VERSION.SDK_INT>=30?!i.isVisible(WindowInsets.Type.ime()):
             i.getSystemWindowInsetBottom()<=i.getStableInsetBottom();
     }
-    private static TextView label(Activity a,String text,int color,int padding){
-        TextView t=new TextView(a);
-        t.setText(text);
-        t.setTextColor(color);
-        t.setTextSize(14);
-        t.setSingleLine();
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(padding,0,padding,0);
-        return t;
+    // Only Settings can surface a native build that Android will not accept quietly.
+    static int manualRevision(Context app){
+        UpdateFeed feed=ready;
+        if(feed==null||!enabled(app)||UpdateInstaller.pending(app)||UpdateInstaller.canAttempt(app,feed,true))return 0;
+        return feed.version;
     }
-    private static void offer(UpdateFeed feed){
-        Activity activity=screen;
-        if(!quiet(activity))return;
-        File apk=new File(UpdateProvider.directory(activity),feed.name);
-        boolean ready=apk.isFile()&&apk.length()==feed.bytes;
-        boolean allowed=activity.getPackageManager().canRequestPackageInstalls();
-        String lang=activity.getResources().getConfiguration().getLocales().get(0).getLanguage();
-        boolean he="he".equals(lang)||"iw".equals(lang);
-        int unit=Math.round(activity.getResources().getDisplayMetrics().density*4);
-        int height=12*unit;
-        LinearLayout bar=new LinearLayout(activity);
-        bar.setLayoutDirection(he?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setClickable(true); // A tap on the label must not trigger a covered control.
-        bar.setFocusable(false);
-        bar.setPaddingRelative(3*unit,0,unit,0);
-        GradientDrawable bg=new GradientDrawable();
-        bg.setColor(0xff202943);
-        bg.setStroke(1,0xff50678a);
-        bg.setCornerRadius(unit*5);
-        bar.setBackground(bg);
-        bar.setElevation(2*unit);
-        String title=(he?"עדכון ":"Genie update ")+feed.version;
-        if(!ready)title+=" · "+((feed.bytes+999999)/1000000)+" MB";
-        TextView name=label(activity,title,0xfff3f5ff,0);
-        name.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        bar.addView(name,new LinearLayout.LayoutParams(0,height,1));
-        String action=!ready?(he?"הורדה":"Download"):!allowed?(he?"הגדרות":"Settings"):(he?"התקנה":"Install");
-        TextView button=label(activity,action,0xff80ebda,2*unit);
-        button.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        button.setFilterTouchesWhenObscured(true);
-        bar.addView(button,ViewGroup.LayoutParams.WRAP_CONTENT,height);
-        TextView close=label(activity,"×",0xffcbd4e9,0);
-        close.setTextSize(22);
-        close.setContentDescription(he?"להזכיר בעוד שעה":"Remind me in an hour");
-        bar.addView(close,height,height);
-        close.setOnClickListener(v->{later(activity,feed,60*MINUTE);hide();});
-        button.setOnClickListener(v->{
-            if(!quiet(activity)){hide();return;}
-            hide();
+    static void reviewFromSettings(GenieChat chat,int revision){
+        UpdateFeed feed=ready;
+        if(feed==null||revision!=manualRevision(chat)||revision!=feed.version||busy||
+                !quiet(chat)||!chat.surface.inSettings()||!chat.consumeSmsGesture())return;
+        int token=generation;
+        busy=true;
+        worker.execute(()->{
             try{
-                if(!ready){
-                    Toast.makeText(activity,he?"מוריד עדכון…":"Downloading Genie Chat…",Toast.LENGTH_SHORT).show();
-                    start(feed,true);
-                }else if(!allowed){
-                    afterSettings=feed;
-                    activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:"+activity.getPackageName())));
-                }else{
-                    later(activity,feed,10*MINUTE);
-                    activity.startActivity(new Intent(Intent.ACTION_INSTALL_PACKAGE,UpdateProvider.uri(feed.name))
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-                }
-            }catch(RuntimeException unavailable){
-                afterSettings=null;
-                later(activity,feed,10*MINUTE);
-                Toast.makeText(activity,he?"לא ניתן לפתוח את ההתקנה":"Android could not open the installer.",Toast.LENGTH_LONG).show();
+                File apk=new File(UpdateProvider.directory(chat),feed.name);
+                feed.verify(apk);
+                validate(chat.getPackageManager(),apk,feed,UiUpdates.installed(chat));
+                main.post(()->{
+                    busy=false;
+                    if(token!=generation||ready!=feed||!quiet(chat)||!chat.surface.inSettings())return;
+                    try{
+                        if(!chat.getPackageManager().canRequestPackageInstalls()){
+                            nextCheck=0;
+                            chat.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:"+chat.getPackageName())));
+                        }else{
+                            chat.startActivity(new Intent(Intent.ACTION_INSTALL_PACKAGE,UpdateProvider.uri(feed.name))
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                        }
+                    }catch(RuntimeException unavailable){android.util.Log.w("Genie","Android update review unavailable");}
+                });
+            }catch(Exception unavailable){
+                main.post(()->{busy=false;ready=null;checkSoon();});
             }
         });
-        WindowInsets in=activity.getWindow().getDecorView().getRootWindowInsets();
-        FrameLayout.LayoutParams layout=new FrameLayout.LayoutParams(-1,height,Gravity.TOP);
-        layout.setMargins(in.getStableInsetLeft()+3*unit,in.getStableInsetTop()+2*unit,in.getStableInsetRight()+3*unit,0);
-        prompt=bar;
-        activity.addContentView(bar,layout);
-        bar.setAlpha(0f);
-        bar.animate().alpha(1f).setDuration(160).start();
-        bar.postDelayed(new Runnable(){
-            public void run(){
-                if(prompt!=bar)return;
-                if(!quiet(activity))hide();
-                else bar.postDelayed(this,200);
-            }
-        },200);
-        bar.postDelayed(()->{if(prompt==bar){later(activity,feed,15*MINUTE);hide();}},6500);
     }
 }
