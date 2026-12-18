@@ -146,7 +146,7 @@ object AgentInbox {
         if (count("SELECT COUNT(*) FROM packets WHERE peer=? AND token=?", peer, token) > 0) return
         require(count("SELECT COALESCE(SUM(bytes),0) FROM packets") + size <= LIMIT)
         // All writers hold the same monitor. The insert commits before any ACK.
-        db.execSQL("INSERT INTO packets(peer,token,body,bytes) VALUES(?,?,?,?)", arrayOf(peer,token,body,size))
+        db.execSQL("INSERT INTO packets(peer,token,body,bytes) VALUES(?,?,?,?)", arrayOf<Any>(peer,token,body,size))
     }
 
     @Synchronized private fun secret(): ByteArray {

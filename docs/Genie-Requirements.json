@@ -1280,10 +1280,10 @@
             {
               "id": "R290",
               "request": "Receive replies, reactions and receipt upgrades when the Android chat view sleeps. Persist only for previously paired agents and merge without duplicates on return.",
-              "progress": 91,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Independent pinned native endpoint in the application process. Local queue is excluded from backups, accepts only three event types, acknowledges after storage and deletes imported payloads. Mock transport, lost ACK, handover, failed save, scoped recovery and revocation tested. Requires a first chat open after update. Pending physical background test."
+              "note": "App-private native inbox. Fixed Kotlin binding of mixed SQLite parameters. Real Iroh test endpoints switched from chat to background, acknowledged the reply, restored the foreground without replay and unlinked. The phone needs one chat open after update. Physical background verification remains."
             }
           ]
         }
