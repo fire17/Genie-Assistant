@@ -209,7 +209,7 @@ function makeList(){
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
-  const key=t.wa&&JSON.stringify([mode,query,t.name,t.group,t.draft,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.at&&dayLabel(last.at,displayTime(last.at))]);
+  const key=t.wa&&JSON.stringify([mode,query,t.name,t.group,t.draft,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,last?.at&&dayLabel(last.at,displayTime(last.at))]);
   if(t.wa&&old?.person===t&&key===old.signature){place(old);continue}
   const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t,match));
   row.chatPerson=t;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
@@ -222,7 +222,7 @@ function makeList(){
    if(last)meta.append(node('time','',dayLabel(last.at,displayTime(last.at))));
    if(t.draft)summary.append(node('small','','טיוטה · '+t.draft));
    else if(last){
-    if(last.mine&&!last.wa)summary.append(iconEl(last.local?'local':'seen'));
+    if(last.mine&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
     if(last.note)summary.append(iconEl('mic'));
     else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
     const item=node('small','',last.text||(last.wa?'WhatsApp':last.note?'הודעה קולית':'תמונה'));item.dir='auto';summary.append(item)
@@ -360,7 +360,7 @@ function addPost(post,target=stream,replacing=false){
   });
   wishLinks.set(post,link);refreshWishLink(post);bubble.append(link)
  }
- const stamp=node('span','stamp',displayTime(post.at));if(post.mine&&!post.wa)stamp.append(iconEl(post.local?'local':'seen'));bubble.append(stamp);
+ const stamp=node('span','stamp',displayTime(post.at));if(post.mine&&post.kind!=='deleted')stamp.append(post.wa?window.waReceipts.mark(post):iconEl(post.local?'local':'seen'));bubble.append(stamp);
  if(post.star)stamp.prepend(iconEl('star','messageStar'));
  if(post.wa||post.reactions?.length||post.edited){
   if(post.edited)stamp.prepend(node('small','','נערכה'));

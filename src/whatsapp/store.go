@@ -20,7 +20,7 @@ type object = map[string]any
 
 var invalid = errors.New("invalid request")
 
-const schema = "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
+const schema = receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS conversations(jid TEXT PRIMARY KEY,name TEXT NOT NULL DEFAULT '',ts INTEGER DEFAULT 0,unread INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,fav INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS messages(jid TEXT,id TEXT,ts INTEGER,mine INTEGER,sender TEXT,body TEXT,kind TEXT,media BLOB,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS reactions(jid TEXT,id TEXT,actor TEXT,emoji TEXT,stamp INTEGER,PRIMARY KEY(jid,id,actor));" +
@@ -251,6 +251,9 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
   SELECT jid,id,?,? FROM messages WHERE jid=? AND id=? AND kind NOT IN ('deleted','ephemeral','once','masked')
   ON CONFLICT(jid,id) DO UPDATE SET reply=excluded.reply WHERE post_flags.reply='' AND excluded.reply!=''`, m.SourceWebMsg.GetStarred(), reply, jid, id)
 	}
+	if i.IsFromMe {
+		s.historyReceipts(j, id, m.SourceWebMsg)
+	}
 	for _, r := range m.SourceWebMsg.GetReactions() {
 		s.reaction(j, id, r.GetKey().GetParticipant(), r.GetKey().GetFromMe(), r.GetText(), r.GetSenderTimestampMS())
 	}
@@ -290,7 +293,7 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 	return tx.Commit()
 }
 func (s *session) list(r request) (object, error) {
-	rows, e := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.mine,0),coalesce(cf.pinned,0),coalesce(cf.muted,0)
+	rows, e := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.mine,0),coalesce(cf.pinned,0),coalesce(cf.muted,0),`+receiptColumn+`
   FROM conversations c LEFT JOIN chat_flags cf ON cf.jid=c.jid
   LEFT JOIN messages m ON m.rowid=(
     SELECT v.rowid FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
@@ -306,9 +309,10 @@ func (s *session) list(r request) (object, error) {
 	out := []object{}
 	for rows.Next() {
 		var jid, name, body string
+		var receipt []byte
 		var ts, unread int64
 		var archived, fav, mine, pinned, muted bool
-		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &mine, &pinned, &muted); e != nil {
+		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &mine, &pinned, &muted, &receipt); e != nil {
 			return nil, e
 		}
 		if len(out) == 200 {
@@ -319,7 +323,7 @@ func (s *session) list(r request) (object, error) {
 		if j.Server == types.DefaultUserServer {
 			fallback = "+" + fallback
 		}
-		out = append(out, object{"jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "muted": muted, "text": body, "mine": mine})
+		out = append(out, object{"receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "muted": muted, "text": body, "mine": mine})
 	}
 	return object{"chats": out}, rows.Err()
 }
@@ -335,7 +339,7 @@ func (s *session) thread(r request) (object, error) {
 			 GROUP BY emoji ORDER BY n DESC,emoji LIMIT 8))
 		,coalesce(p.star,0),coalesce(p.reply,''),
   EXISTS(SELECT 1 FROM message_peers WHERE jid=m.jid AND id=m.id),
-  coalesce((SELECT emoji FROM reactions WHERE jid=m.jid AND id=m.id AND actor='self'),'')
+  coalesce((SELECT emoji FROM reactions WHERE jid=m.jid AND id=m.id AND actor='self'),''),` + receiptColumn + `
   FROM messages m LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id WHERE m.jid=? AND coalesce(p.hidden,0)=0`
 	args := []any{maxEnvelope, r.JID}
 	if r.Before != "" {
@@ -353,14 +357,17 @@ func (s *session) thread(r request) (object, error) {
 		var ts int64
 		var mine, edited, star, hasPeer bool
 		var reply, ownReaction string
-		var media, reactions []byte
-		if e = rows.Scan(&id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &hasPeer, &ownReaction); e != nil {
+		var media, reactions, receipt []byte
+		if e = rows.Scan(&id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &hasPeer, &ownReaction, &receipt); e != nil {
 			return nil, e
 		}
 		if len(out) == 80 {
 			return object{"messages": out, "more": true}, nil
 		}
 		row := object{"id": id, "at": ts * 1000, "text": text, "sender": sender, "mine": mine, "kind": kind}
+		if len(receipt) > 0 {
+			row["receipt"] = json.RawMessage(receipt)
+		}
 		row["star"] = star
 		row["hasPeer"] = mine || hasPeer || !strings.HasSuffix(r.JID, "@"+types.GroupServer)
 		if kind == "unavailable" {

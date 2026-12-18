@@ -2323,6 +2323,21 @@ html:has(#library[open]){overflow:hidden}
 #glass .stamp small{font-size:inherit;margin-inline-end:3px}
 #glass #picture video.waMedia{margin:auto;width:100%;max-width:100%;max-height:700px;object-fit:contain;border-radius:0}
 #glass #picture #closePicture{z-index:1}
+#chatInfo .gpHero{display:grid;gap:5px;margin:18px 10px 22px;text-align:center;overflow-wrap:anywhere}
+.gpHero strong{font-size:23px;font-weight:600}
+.gpHero small,.gpHint{font-size:15px;color:var(--quiet);white-space:pre-wrap;unicode-bidi:plaintext}
+.gpHint{padding:20px;text-align:center}
+#glass .gpMember{width:100%;display:flex;gap:10px;align-items:center;justify-content:flex-start;text-align:start;padding:11px 14px;border-bottom:1px solid #fff1}
+#glass button.gpMember:hover{background:#fff1}
+#glass .gpMember .gpGlyph{flex:none;background:linear-gradient(125deg,#86e2e436,#b79fee45);color:#c1fff4;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-weight:600}
+.gpMember bdi{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpMember small{font-size:12px;color:var(--ice);background:#8bfff119;padding:3px 8px;border-radius:12px}
+#glass .gpMore{width:100%;padding:15px;color:var(--ice)}
+#glass .infoItem.gpDanger,#glass .infoItem.gpDanger>span:first-child{color:#ffb5c0}
+#glass .gpEdit{width:100%;padding:16px;font-size:17px;border-radius:20px;border:1px solid #d9edf93b;background:#0c142a55;color:white;margin:20px 0}
+#glass textarea.gpEdit{height:145px;resize:vertical}
+#glass .gpEdit:focus{border-color:var(--ice)}
+#chatInfo:has(.gpEdit,.gpMembers,.gpMember){bottom:var(--keyboard,0px)}
 #glass .contact,#glass .post .bubble{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #glass .held{background-color:#a9edff23}
 #glass .selPinMark{display:grid;place-items:center;color:#abfdf2}
@@ -2384,6 +2399,18 @@ html:has(#library[open]){overflow:hidden}
 #history .bubble{touch-action:pan-y}
 #history .bubble.dragQuote{outline:2px solid #83ffec;outline-offset:2px}
 @media(prefers-reduced-motion:no-preference){#history .bubble:not([style*="translate"]){transition:translate .19s ease-out,filter .12s}}
+#glass .waReceipt{display:inline-flex;flex:none;align-items:center;color:#d8def1;line-height:1}
+#glass .waReceipt svg{display:block;width:17px;height:15px;color:inherit}
+#glass .stamp .waReceipt{color:#455d78}
+#glass .stamp .waReceipt svg{height:13px}
+#glass .waReceipt:is([data-status="4"],[data-status="5"]){color:#83f5fd}
+#glass .stamp .waReceipt:is([data-status="4"],[data-status="5"]){color:#007aab}
+#glass .waReceipt[data-status="0"]{color:#be4356}
+#glass .waTimeline{display:grid;gap:0;margin:0 10px 5px}
+#glass .waMilestone{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:12px 2px;border-top:1px solid #d6f8ff1f;font-size:15px}
+#glass .waMilestone small{font-variant-numeric:tabular-nums;font-size:13px;color:#c6d6ed;text-align:end}
+#glass .waMilestone.waUnconfirmed{opacity:.68}
+#glass .waUnconfirmed .waReceipt{color:inherit}
 /* Noto Color Emoji has the same origin as Android's default emoji artwork.
    Keep the original Unicode message, selection offsets and accessibility tree. */
 @font-face{
@@ -4246,7 +4273,7 @@ function makeList(){
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
-  const key=t.wa&&JSON.stringify([mode,query,t.name,t.group,t.draft,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.at&&dayLabel(last.at,displayTime(last.at))]);
+  const key=t.wa&&JSON.stringify([mode,query,t.name,t.group,t.draft,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,last?.at&&dayLabel(last.at,displayTime(last.at))]);
   if(t.wa&&old?.person===t&&key===old.signature){place(old);continue}
   const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t,match));
   row.chatPerson=t;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
@@ -4259,7 +4286,7 @@ function makeList(){
    if(last)meta.append(node('time','',dayLabel(last.at,displayTime(last.at))));
    if(t.draft)summary.append(node('small','','טיוטה · '+t.draft));
    else if(last){
-    if(last.mine&&!last.wa)summary.append(iconEl(last.local?'local':'seen'));
+    if(last.mine&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
     if(last.note)summary.append(iconEl('mic'));
     else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
     const item=node('small','',last.text||(last.wa?'WhatsApp':last.note?'הודעה קולית':'תמונה'));item.dir='auto';summary.append(item)
@@ -4397,7 +4424,7 @@ function addPost(post,target=stream,replacing=false){
   });
   wishLinks.set(post,link);refreshWishLink(post);bubble.append(link)
  }
- const stamp=node('span','stamp',displayTime(post.at));if(post.mine&&!post.wa)stamp.append(iconEl(post.local?'local':'seen'));bubble.append(stamp);
+ const stamp=node('span','stamp',displayTime(post.at));if(post.mine&&post.kind!=='deleted')stamp.append(post.wa?window.waReceipts.mark(post):iconEl(post.local?'local':'seen'));bubble.append(stamp);
  if(post.star)stamp.prepend(iconEl('star','messageStar'));
  if(post.wa||post.reactions?.length||post.edited){
   if(post.edited)stamp.prepend(node('small','','נערכה'));
@@ -6843,7 +6870,8 @@ window.chatSelection=(()=>{
   if(p.edited)details.push('נערכה');
   if(p.star)details.push('מסומנת בכוכב');
   if(p.reactions?.length)details.push(p.reactions.map(r=>r.emoji+' × '+r.count).join('   '));
-  list.append(node('div','selText',details.join('\n')),action('return','חזרה',null,()=>main(s)))
+  list.append(node('div','selText',details.join('\n')));window.waReceipts.describe(list,p,!!s.chat.group);
+  list.append(action('return','חזרה',null,()=>main(s)))
  }
  function main(s){
   const {chat:t,post:p}=s;
@@ -7759,6 +7787,7 @@ function openChatInfo(entry=null){
   refreshFav();group.append(fav);
   if(person.id==='genie')group.append(item('settings','הגדרות ג׳יני',null,()=>{closeChatInfo();runQuick({kind:'settings'})}));
   body.append(hero,shortcuts,group);
+  if(person.wa&&person.group)window.waChat.groupProfile(person,group,show,profile,body,item);
   if(media.length){
    const reel=node('div','infoMedia');
    body.append(sectionTitle('מדיה משותפת · '+media.length),reel);
@@ -13048,6 +13077,41 @@ const composePanel=(()=>{
  sync()
 })();
 
+// Show only acknowledgements supplied by this account. The linked chat does
+// not emit a read receipt when a local draft, preview or thread is opened.
+window.waReceipts=(()=>{
+ Object.assign(lineArt,{ackError:'M12 7v6m0 4v.2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',ackWait:'M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0'});
+ const labels=['השליחה נכשלה','בהמתנה','נשלחה','נמסרה','נקראה','הושמעה'];
+ function mark(post){
+  const status=post.receipt?.status??2;
+  const el=iconEl(['ackError','ackWait','local','seen','seen','seen'][status]||'local','waReceipt');
+  el.dataset.status=String(status);
+  el.setAttribute('role','img');el.setAttribute('aria-label',labels[status]||labels[2]);
+  return el
+ }
+ const fmt=new Intl.DateTimeFormat('he-IL',{hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'numeric',year:'numeric',hourCycle:'h23'});
+ function describe(list,post,group){
+  if(!post.mine||!post.wa||post.kind==='deleted')return;
+  const r=post.receipt||{status:2};
+  const timeline=node('div','waTimeline');
+  if(r.status<2){timeline.append(node('span','',labels[r.status]));list.append(timeline);return}
+  const events=[[3,'delivered'],[4,'read']];
+  if(post.kind==='audio'||r.status===5||r.played)events.push([5,'played']);
+  for(const [status,key] of events){
+   const at=r[key+'At'],count=r[key]||0,confirmed=r.status>=status;
+   const row=node('div','waMilestone');
+   const icon=mark({receipt:{status}});
+   icon.setAttribute('aria-hidden','true');
+   if(!confirmed&&!count)row.classList.add('waUnconfirmed');
+   const caption=group&&(confirmed||count)?labels[status]+(confirmed?' · לכולם':' · '+count):labels[status];
+   const time=at?(group?'לראשונה · ':'')+fmt.format(at):confirmed||count?'ללא שעה':'אין אישור';
+   row.append(icon,node('span','',caption),node('small','',time));timeline.append(row)
+  }
+  list.append(timeline)
+ }
+ return {mark,describe}
+})();
+
 // The linked inbox is a separate source. Demo snapshots, agents, lab tools
 // and model actions never receive this source as their contacts database.
 window.waChat=(()=>{
@@ -13573,7 +13637,7 @@ window.waChat=(()=>{
     for(const c of data.chats){
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid};
      Object.assign(t,{name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
-     if(t!==active)t.posts=c.at?[{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,wa:true}]:[];
+     if(t!==active)t.posts=c.at?[{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}]:[];
      next.set(c.jid,t)
     }
     offset+=data.chats.length;more=!!data.more
@@ -13619,7 +13683,7 @@ window.waChat=(()=>{
       const index=t.posts.findIndex(m=>m.id===p.id),previous=t.posts[index];
       if(previous.kind===p.kind&&previous.text===p.text&&previous.edited===p.edited&&previous.caption===p.caption&&
          previous.reply===p.reply&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
-         JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
+         JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
       t.posts[index]=p;
       if(p.kind==='deleted'&&viewerKey===p.id)viewer.hidden=true;
@@ -13917,6 +13981,139 @@ window.waChat=(()=>{
   }
   contacts(results[1],0)
  }
+ // Shared linked-group details. Every mutation uses the same reviewed version
+// and goes through the host's separate confirmation before reaching WhatsApp.
+function groupProfile(person,group,show,profile,body,item){
+ const root=item('people','משתתפים והגדרות קבוצה','WhatsApp',open);
+ root.classList.add('waGroupOpen');group.prepend(root);
+ let busy=false;
+ const current=el=>live&&active===person&&el.isConnected&&!chatInfo.hidden;
+ const failures={restricted:'ניהול הקבוצה אינו זמין בחשבון הזה',offline:'נדרש חיבור ל־WhatsApp',changed:'הקבוצה השתנתה. יש לבדוק את הפרטים מחדש',invite:'נדרשת הזמנה פרטית דרך WhatsApp',already:'איש הקשר כבר בקבוצה',denied:'WhatsApp לא אישר את השינוי'};
+ async function open(){
+  show('פרטי הקבוצה',profile);
+  const pending=node('div','gpHint','טוען משתתפים…');pending.setAttribute('role','status');body.append(pending);
+  const data=await ask('group',{jid:person.jid});
+  if(!current(pending))return;
+  if(data.error||!Array.isArray(data.members)){
+   pending.textContent=failures[data.error]||'לא ניתן לטעון את פרטי הקבוצה';
+   body.append(btn('ניסיון נוסף','infoJump',open));return
+  }
+  const title=data.subject||person.name;
+  const members=data.members.sort((a,b)=>((+b.self*4 + +b.owner*2 + +b.admin)-(+a.self*4 + +a.owner*2 + +a.admin))||a.name.localeCompare(b.name,'he'));
+  const ids=new Set(members.map(m=>m.jid));
+  const role=m=>m.owner?'מייסד/ת הקבוצה':m.admin?'ניהול הקבוצה':'משתתף/ת';
+  async function update(el,op,extra={}){
+   if(busy||!current(el))return;
+   busy=true;el.disabled=true;
+   const r=await ask(op,{jid:person.jid,name:title,before:data.version,...extra});
+   busy=false;el.disabled=false;
+   if(!current(el))return;
+   if(r.error||!r.changed){
+    if(r.error==='cancelled')return;
+    notice(failures[r.error]||'לא קיבלנו אישור מ־WhatsApp. כדאי לרענן לפני ניסיון נוסף');
+    if(r.error==='changed')open();
+    return
+   }
+   if(op==='groupSubject'){
+    person.name=extra.text;
+    who.querySelector('strong').textContent=extra.text
+   }
+   notice('הקבוצה עודכנה ב־WhatsApp');open()
+  }
+  function edit(topic){
+   show(topic?'תיאור הקבוצה':'שם הקבוצה',main);
+   const field=node(topic?'textarea':'input','gpEdit');
+   const original=(topic?data.topic:title)||'';
+   field.dir='auto';field.maxLength=topic?2048:100;field.value=original;
+   field.placeholder=topic?'תיאור הקבוצה':'שם הקבוצה';field.setAttribute('aria-label',field.placeholder);
+   const save=btn('שמירה','infoJump',()=>update(save,topic?'groupTopic':'groupSubject',{text:field.value.trim()}));
+   save.disabled=true;field.oninput=()=>save.disabled=(!topic&&!field.value.trim())||original===field.value.trim();
+   body.append(field,save);field.focus()
+  }
+  function toggle(op,label,value){
+   const row=item('settings',label,value?'מנהלים בלבד':'כל המשתתפים',()=>update(row,op,{flag:!value}));
+   return row
+  }
+  function memberAction(m,block,op,label,icon){
+   const row=item(icon,label,m.name,()=>update(row,op,{id:m.jid,text:m.name}));
+   if(op==='groupRemove')row.classList.add('gpDanger');
+   block.append(row)
+  }
+  function personCard(m){
+   show('פרטי משתתף',main);
+   const card=node('div','gpHero'),block=node('div','infoBlock');
+   card.append(node('strong','',m.name),node('small','',role(m)));body.append(card,block);
+   memberAction(m,block,m.admin?'groupDemote':'groupPromote',m.admin?'ביטול הרשאת ניהול':'מינוי לניהול הקבוצה','settings');
+   memberAction(m,block,'groupRemove','הסרה מהקבוצה','selDelete')
+  }
+  function memberRow(m,adding=false){
+   const enabled=adding||data.admin&&!m.self&&!m.owner;
+   const row=enabled?btn(null,'gpMember',()=>adding?update(row,'groupAdd',{id:m.jid,text:m.name}):personCard(m)):node('div','gpMember');
+   const glyph=node('span','gpGlyph',Array.from(m.name)[0]||'•');
+   const name=node('bdi','',m.name+(m.self?' · אני':''));
+   row.append(glyph,name);
+   if(m.admin)row.append(node('small','',m.owner?'מייסד/ת':'מנהל/ת'));
+   if(enabled)row.append(iconEl(adding?'plus':'next','infoChevron'));
+   return row
+  }
+  function searchField(label){
+   const field=node('label','lookup'),input=node('input');
+   input.type='search';input.dir='auto';input.maxLength=100;input.placeholder=label;input.setAttribute('aria-label',label);
+   field.append(iconEl('search'),input);body.append(field);return input
+  }
+  function add(){
+   show('הוספת משתתף',main);
+   const input=searchField('חיפוש בשיחות WhatsApp'),block=node('div','infoBlock');
+   body.append(block);
+   let ticket=0,timer;
+   async function load(offset=0){
+    if(!current(block))return;
+    const seq=++ticket;
+    if(!offset)block.replaceChildren();
+    const wait=node('div','gpHint','טוען…');block.append(wait);
+    const result=await ask('list',{offset,text:input.value.trim()});
+    if(!current(block)||seq!==ticket)return;
+    wait.remove();
+    if(result.error){block.append(btn('ניסיון נוסף','infoJump',()=>load(offset)));return}
+    for(const m of result.chats)if(!m.group&&!ids.has(m.jid))block.append(memberRow(m,true));
+    if(result.more&&result.chats.length){
+     const more=btn('הצגת שיחות נוספות','gpMore',()=>{more.remove();load(offset+result.chats.length)});
+     block.append(more)
+    }
+    if(!block.children.length)block.append(node('div','gpHint','לא נמצאו אנשים להוספה'))
+   }
+   input.oninput=()=>{++ticket;block.replaceChildren();clearTimeout(timer);timer=setTimeout(()=>load(),210)};
+   load()
+  }
+  function main(){
+   show('פרטי הקבוצה',profile);
+   const hero=node('div','gpHero'),block=node('div','infoBlock');
+   hero.append(node('strong','',title),node('small','',data.topic||'אין תיאור לקבוצה'));
+   body.append(hero,block);
+   if(data.admin||!data.locked)block.append(item('write','עריכת שם הקבוצה',null,()=>edit(false)),item('selInfo','עריכת תיאור הקבוצה',null,()=>edit(true)));
+   if(data.admin)block.append(toggle('groupAnnounce','שליחת הודעות',data.announce),toggle('groupLock','עריכת פרטי הקבוצה',data.locked));
+   if(data.canAdd)block.append(item('plus','הוספת משתתף',null,add));
+   body.append(sectionTitle(members.length+' משתתפים'));
+   const input=searchField('חיפוש משתתף'),list=node('div','infoBlock gpMembers');body.append(list);
+   function render(){
+    const search=input.value.trim().toLowerCase(),matches=members.filter(m=>m.name.toLowerCase().includes(search));
+    list.replaceChildren();
+    if(!matches.length)list.append(node('div','gpHint','לא נמצאו משתתפים'));
+    function chunk(from){
+     for(const m of matches.slice(from,from+40))list.append(memberRow(m));
+     if(matches.length>from+40){
+      const more=btn('הצגת משתתפים נוספים','gpMore',()=>{more.remove();chunk(from+40)});
+      list.append(more)
+     }
+    }
+    chunk(0)
+   }
+   input.oninput=render;render()
+  }
+  main()
+ }
+}
+
  function menuItems(){
   if(!host&&!preview&&window.GenieHost)return [];
   if(!live)return [['waPhone','Continue with WhatsApp',()=>{enabled=true;intro()}]];
@@ -13933,7 +14130,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,callsPanel,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+ return {start,back,callsPanel,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async action(t,op,params={}){
    if(!live||!t?.wa||!['hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    const r=await ask(op,{...params,jid:t.jid,name:t.name});

@@ -1,0 +1,12 @@
+#glass .waReceipt{display:inline-flex;flex:none;align-items:center;color:#d8def1;line-height:1}
+#glass .waReceipt svg{display:block;width:17px;height:15px;color:inherit}
+#glass .stamp .waReceipt{color:#455d78}
+#glass .stamp .waReceipt svg{height:13px}
+#glass .waReceipt:is([data-status="4"],[data-status="5"]){color:#83f5fd}
+#glass .stamp .waReceipt:is([data-status="4"],[data-status="5"]){color:#007aab}
+#glass .waReceipt[data-status="0"]{color:#be4356}
+#glass .waTimeline{display:grid;gap:0;margin:0 10px 5px}
+#glass .waMilestone{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:12px 2px;border-top:1px solid #d6f8ff1f;font-size:15px}
+#glass .waMilestone small{font-variant-numeric:tabular-nums;font-size:13px;color:#c6d6ed;text-align:end}
+#glass .waMilestone.waUnconfirmed{opacity:.68}
+#glass .waUnconfirmed .waReceipt{color:inherit}

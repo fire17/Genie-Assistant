@@ -1,0 +1,15 @@
+#chatInfo .gpHero{display:grid;gap:5px;margin:18px 10px 22px;text-align:center;overflow-wrap:anywhere}
+.gpHero strong{font-size:23px;font-weight:600}
+.gpHero small,.gpHint{font-size:15px;color:var(--quiet);white-space:pre-wrap;unicode-bidi:plaintext}
+.gpHint{padding:20px;text-align:center}
+#glass .gpMember{width:100%;display:flex;gap:10px;align-items:center;justify-content:flex-start;text-align:start;padding:11px 14px;border-bottom:1px solid #fff1}
+#glass button.gpMember:hover{background:#fff1}
+#glass .gpMember .gpGlyph{flex:none;background:linear-gradient(125deg,#86e2e436,#b79fee45);color:#c1fff4;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-weight:600}
+.gpMember bdi{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpMember small{font-size:12px;color:var(--ice);background:#8bfff119;padding:3px 8px;border-radius:12px}
+#glass .gpMore{width:100%;padding:15px;color:var(--ice)}
+#glass .infoItem.gpDanger,#glass .infoItem.gpDanger>span:first-child{color:#ffb5c0}
+#glass .gpEdit{width:100%;padding:16px;font-size:17px;border-radius:20px;border:1px solid #d9edf93b;background:#0c142a55;color:white;margin:20px 0}
+#glass textarea.gpEdit{height:145px;resize:vertical}
+#glass .gpEdit:focus{border-color:var(--ice)}
+#chatInfo:has(.gpEdit,.gpMembers,.gpMember){bottom:var(--keyboard,0px)}

@@ -148,6 +148,7 @@ function openChatInfo(entry=null){
   refreshFav();group.append(fav);
   if(person.id==='genie')group.append(item('settings','הגדרות ג׳יני',null,()=>{closeChatInfo();runQuick({kind:'settings'})}));
   body.append(hero,shortcuts,group);
+  if(person.wa&&person.group)window.waChat.groupProfile(person,group,show,profile,body,item);
   if(media.length){
    const reel=node('div','infoMedia');
    body.append(sectionTitle('מדיה משותפת · '+media.length),reel);

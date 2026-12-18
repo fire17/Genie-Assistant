@@ -44,7 +44,7 @@ final class WhatsApp {
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "state","watchPair","pair","pairQR","cancel","logout","list","thread","media","preview","avatar","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "state","watchPair","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","thread","media","preview","avatar","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
@@ -75,6 +75,34 @@ final class WhatsApp {
                     handoff++;clearLinkClip();
                 }
                 if(!allowed.contains(op)){error(id);return;}
+                if(op.startsWith("group")&&!"group".equals(op)){
+                    if(prompting){error(id);return;}
+                    String groupAction;
+                    switch(op){
+                        case "groupAdd":groupAction="Add member";break;
+                        case "groupRemove":groupAction="Remove member";break;
+                        case "groupPromote":groupAction="Make group admin";break;
+                        case "groupDemote":groupAction="Remove admin privileges";break;
+                        case "groupSubject":groupAction="Change group name";break;
+                        case "groupTopic":groupAction=r.optString("text").isEmpty()?"Clear description":"Change description";break;
+                        case "groupLock":groupAction=r.optBoolean("flag")?"Only admins can edit group info":"Everyone can edit group info";break;
+                        case "groupAnnounce":groupAction=r.optBoolean("flag")?"Only admins can send messages":"Everyone can send messages";break;
+                        default:error(id);return;
+                    }
+                    String member=r.optString("id").split("@")[0].replaceAll("[^0-9-]","");
+                    String group=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
+                    String details=group+"\n"+r.optString("name")+"\n\n"+(member.isEmpty()?"":"Member "+member+"\n")+r.optString("text");
+                    prompting=true;
+                    new AlertDialog.Builder(host).setTitle(groupAction+" on WhatsApp?").setMessage(details)
+                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
+                        .setOnCancelListener(d->{prompting=false;error(id);})
+                        .setPositiveButton("Confirm",(d,w)->{
+                            prompting=false;
+                            if(!visible||destroyed){error(id);return;}
+                            try{r.put("phase","confirmed");run(id,r);}catch(Exception invalid){error(id);}
+                        }).show();
+                    return;
+                }
                 boolean edit="revise".equals(op),revoke="revoke".equals(op),react="react".equals(op);
                 if("send".equals(op)||"dial".equals(op)||"logout".equals(op)||edit||revoke||react){
                     if(prompting){error(id);return;}

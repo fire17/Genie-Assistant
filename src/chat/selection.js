@@ -173,7 +173,8 @@ window.chatSelection=(()=>{
   if(p.edited)details.push('נערכה');
   if(p.star)details.push('מסומנת בכוכב');
   if(p.reactions?.length)details.push(p.reactions.map(r=>r.emoji+' × '+r.count).join('   '));
-  list.append(node('div','selText',details.join('\n')),action('return','חזרה',null,()=>main(s)))
+  list.append(node('div','selText',details.join('\n')));window.waReceipts.describe(list,p,!!s.chat.group);
+  list.append(action('return','חזרה',null,()=>main(s)))
  }
  function main(s){
   const {chat:t,post:p}=s;

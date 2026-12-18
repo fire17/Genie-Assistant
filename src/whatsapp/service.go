@@ -119,7 +119,7 @@ func (e *Engine) start() (*session, error) {
 	s.client.AddEventHandler(s.handle)
 	s.linked = device.ID != nil
 	if !s.linked {
-		if _, err = db.Exec("DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
+		if _, err = db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
 			return nil, err
 		}
 	} else {
@@ -211,6 +211,8 @@ func (s *session) handle(event any) {
 		go s.groups()
 	case *events.HistorySync:
 		s.history(v)
+	case *events.Receipt:
+		s.receipt(v)
 	case *events.Message:
 		s.incoming(v)
 	case *events.MediaRetry:
@@ -223,7 +225,7 @@ func (s *session) handle(event any) {
 		s.mu.Unlock()
 		s.end()
 		s.cancel()
-		s.db.Exec("DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
+		s.db.Exec("DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
 	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
 		s.mu.Lock()
 		if s.linked {
@@ -556,6 +558,8 @@ func (e *Engine) action(r request) (object, error) {
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
 	switch r.Op {
+	case "group", "groupAdd", "groupRemove", "groupPromote", "groupDemote", "groupSubject", "groupTopic", "groupAnnounce", "groupLock":
+		return s.groupAction(ctx, r, s.client)
 	case "calls":
 		return s.recentCalls()
 	case "list":

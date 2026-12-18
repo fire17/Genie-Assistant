@@ -712,10 +712,10 @@
             {
               "id": "R218",
               "request": "Show delivery, reading and playback receipts with times.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 90,
+              "quality": "test",
               "priority": 1,
-              "note": "Distinguish a server acknowledgement from delivery or reading."
+              "note": "Status updates in the list, thread and message info. Synthetic live and historical receipts verified. Partial group receipts show counts. No assumed receipt times or outgoing read requests."
             },
             {
               "id": "R219",
@@ -744,10 +744,10 @@
             {
               "id": "R222",
               "request": "Manage WhatsApp group participants, roles and details.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 82,
+              "quality": "test",
               "priority": 1,
-              "note": "Require explicit confirmation of account changes and handle permission limits."
+              "note": "Member search, add, remove, promote, demote, title, description and two permissions. The host asks before edits. Scripted role checks passed. Invites and real account validation remain."
             },
             {
               "id": "R223",
