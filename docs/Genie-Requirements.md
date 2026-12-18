@@ -140,8 +140,8 @@ Rank 2 · P0 · 4/11 done · 91% complete · 6/11 good or verified
   - Profile enters from above. Added shared content by type, scoped search, jump to date, pin, mute, favorite and group actions. Business, moderation, retention and privacy features still need backing services.
 - [x] **R332 · P1 · #8 · 100% · Looks good** — Place the timestamp, platform and receipt beside short messages when space permits in either direction.
   - Plain captions and their stamps wrap as independent items. Longer text retains a separate footer.
-- [ ] **R333 · P1 · #6 · 90% · Needs testing** — Render sent-together photos and videos as one album. Support horizontal or stacked pairs, four orientations for three, a four-cell grid and an overflow count with access to every item.
-  - Grid tests cover eight arrangements, sender splits, index order, overflow, jumps, and unchanged renders. Hidden tiles are excluded from viewport read targets. Captioned or annotated items remain separate. Missing album IDs need a replay.
+- [ ] **R333 · P1 · #6 · 95% · Needs testing** — Render sent-together photos and videos as one album. Support horizontal or stacked pairs, four orientations for three, a four-cell grid and an overflow count with access to every item.
+  - Both directions tested for captions and reactions inside the grid. Covered controls stay inactive until expansion. Geometry covers eight arrangements, sender boundaries, jumps and stable rerenders. Quoted replies stay separate. Missing album IDs need a replay.
 - [x] **R334 · P1 · #9 · 100% · Looks good** — Select or swipe a message across its full row. Show six quick reactions, eight more on scroll and a fixed circular plus button.
   - Touch and panel tests cover both directions and the expanded rail. Album selection highlights one tile and the gutter targets the closest tile on that line.
 - [x] **R335 · P1 · #10 · 100% · Verified** — Open a reaction drawer with search, categories, default and frequent emoji and editable saved defaults.

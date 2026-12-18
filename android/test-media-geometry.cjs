@@ -170,7 +170,10 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   assert.deepEqual(requests.filter(r=>!r.phase).map(r=>r.id).sort(),['landscape','page','portrait','recording','scan','screen']);
   await p.evaluate(()=>{
    const groups=[[1,1],[2,2],[.4,1,1],[1,1,.4],[2,1,1],[1,1,2],[1,1,1,1],[1,1,1,1,1,1]];
-   window.albums=groups.flatMap((group,g)=>group.map((w,i)=>({id:g+'-'+i,album:'a'+g,kind:'video',caption:'',text:'Video',width:100*w,height:100,at:Date.now(),mine:true}))).reverse()
+   window.albums=groups.flatMap((group,g)=>group.map((w,i)=>({id:g+'-'+i,album:'a'+g,kind:'video',caption:'',text:'Video',width:100*w,height:100,at:Date.now(),mine:true}))).reverse();
+   Object.assign(albums.find(p=>p.id==='0-1'),{caption:'On the way to the beach · בדרך לים ☀️',reactions:[{emoji:'🔥',count:2}]});
+   Object.assign(albums.find(p=>p.id==='6-0'),{reactions:[{emoji:'❤️',count:10},{emoji:'👍',count:12},{emoji:'✨',count:2}]});
+   Object.assign(albums.find(p=>p.id==='7-3'),{caption:'Under the overflow'})
   });
   await open('a@example');
   await p.waitForSelector('.albumMore',{state:'attached'});
@@ -186,10 +189,24 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
    if(writes)throw Error('Unchanged albums caused '+writes+' extra DOM writes');
    const cell=boxes[0].querySelector('.waPreview');
    if(!cell.offsetWidth||cell.offsetHeight<=cell.offsetWidth)throw Error('portrait tiles lost their shape');
+   if(!boxes.at(-1).children[3].inert)throw Error('covered poster can still be activated');
    more.click();
+   if(boxes.at(-1).querySelector('.post[inert]'))throw Error('poster remained disabled after expanding');
    return [boxes.map(b=>b.dataset.album),rects[0][0].x!==rects[0][1].x,rects[1][0].y!==rects[1][1].y,label,boxes.at(-1).querySelectorAll('.waPreview')[5].offsetWidth>0]
   });
   assert.deepEqual(result,[['pair','stack','start','end','top','bottom','grid','grid'],true,true,'+3',true]);
+  for(const [width,dir] of [[320,'ltr'],[390,'rtl']]){
+   await p.evaluate(([w,d])=>{document.querySelector('#stage').dir=d;deviceInsets(w,980,32,24,0)},[width,dir]);
+   const info=await p.evaluate(()=>{
+    const cell=document.querySelector('[data-wa-id="0-1"]'),box=cell.closest('.mediaAlbum');
+    const parts=['.waPreview','.caption','.stamp','.waReactions'].map(sel=>cell.querySelector(sel).getBoundingClientRect());
+    const reactions=document.querySelector('[data-wa-id="6-0"] .waReactions');
+    return [!!box,parts[0].height>95,parts.slice(1).every((r,i)=>r.top>=parts[i].bottom-1&&r.bottom<=cell.getBoundingClientRect().bottom+1),
+     cell.scrollWidth<=cell.clientWidth+1,reactions.offsetWidth<=reactions.closest('.post').offsetWidth,
+     document.querySelector('[data-wa-id="7-3"] .caption').offsetHeight>0]
+   });
+   assert.deepEqual(info,[true,true,true,true,true,true],dir+' album captions and reactions fit their own tile')
+  }
   const interactions=await p.evaluate(()=>{
    const history=document.querySelector('#history'),last=history.querySelector('.mediaAlbum:last-of-type');
    delete last.dataset.expanded;

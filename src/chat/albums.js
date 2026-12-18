@@ -4,13 +4,14 @@ window.revealAlbumItem=function(item,focus=false){
  const button=box?.querySelector('.albumMore');
  if(!button||!focus&&[...box.children].indexOf(item)<3)return;
  box.dataset.expanded='1';button.remove();
+ box.querySelector('.post[inert]')?.removeAttribute('inert');
  if(focus)item.querySelector('.waPreview')?.focus({preventScroll:true});
  box.dispatchEvent(new Event('albumexpand',{bubbles:true}))
 };
 window.groupAlbums=function(root){
  const key=row=>{
   const p=row.chatPost;
-  if(!p?.wa||!p.album||!['photo','video'].includes(p.kind)||p.reply||p.replyBlocked||(p.caption??p.text)||p.reactions?.length)return;
+  if(!p?.wa||!p.album||!['photo','video'].includes(p.kind)||p.reply||p.replyBlocked)return;
   return JSON.stringify([p.jid,!!p.mine,p.albumSender||p.sender,p.album,row.dataset.date])
  };
  const ratio=({chatPost:p})=>p.width&&p.height?p.width/p.height:1;
@@ -26,6 +27,7 @@ window.groupAlbums=function(root){
   const first=rows[0],old=first.parentElement;
   if(rows.length===1){
    if(old?.matches('.mediaAlbum'))old.before(rows[0]);
+   if(first.inert)first.inert=false;
    return
   }
   if(rows.every(r=>Number.isInteger(r.chatPost.albumIndex)))rows.sort((a,b)=>a.chatPost.albumIndex-b.chatPost.albumIndex);
@@ -36,6 +38,10 @@ window.groupAlbums=function(root){
   if(box.dataset.date!==rows[0].dataset.date)box.dataset.date=rows[0].dataset.date;
   if(box.dataset.album!==shape)box.dataset.album=shape;
   if(rows.some((row,i)=>box.children[i]!==row)||box.querySelectorAll('.post').length!==rows.length)box.append(...rows);
+  // The fourth poster is just a backdrop until the overflow is opened.
+  // Keep its download and reaction controls out of the keyboard focus order.
+  const covered=rows.length>4&&!box.dataset.expanded?rows[3]:null;
+  for(const tile of rows)if(tile.inert!==(tile===covered))tile.inert=tile===covered;
   let more=box.querySelector('.albumMore');
   if(rows.length<=4||box.dataset.expanded){more?.remove();return}
   if(!more){
@@ -55,7 +61,10 @@ window.groupAlbums=function(root){
   if(el.matches('.mediaAlbum')){
    const members=[...el.querySelectorAll('.post')];
    const id=members.length>1&&key(members[0]);
-   if(!id||members.some(m=>key(m)!==id))el.replaceWith(...members);
+   if(!id||members.some(m=>key(m)!==id)){
+    el.querySelector('.post[inert]')?.removeAttribute('inert');
+    el.replaceWith(...members)
+   }
    list.push(...members)
   }
   else list.push(el)

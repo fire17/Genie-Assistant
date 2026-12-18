@@ -3163,17 +3163,17 @@ audio.waMedia[hidden]{display:none!important}
 #glass #quickChatUndo svg{width:16px;height:16px;display:block}
 @media(prefers-reduced-motion:reduce){#glass #chatRows .contact.chatRevealed{transition:none}}
 #glass #inbox:has(#quickChatAction:not([hidden])) #compose{visibility:hidden}
-#glass .mediaAlbum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:min(38vw,165px);gap:3px;padding:4px;width:min(83%,340px);margin-block-start:10px;border-radius:19px;overflow:hidden;background:#ffffff29}
+#glass .mediaAlbum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));--cell:min(38vw,165px);grid-auto-rows:minmax(var(--cell),auto);gap:3px;padding:4px;width:min(83%,340px);margin-block-start:10px;border-radius:19px;overflow:hidden;background:#ffffff29}
 #glass .mediaAlbum.mine{margin-inline-start:auto;background:linear-gradient(135deg,#a4eeed,#dad3fa)}
-#glass .mediaAlbum>.post{width:100%;max-width:none;min-width:0;margin:0;height:100%;min-height:0}
-#glass .mediaAlbum .bubble.waVisual{width:100%;height:100%;margin:0;padding:0;border:none;box-shadow:none;border-radius:6px;background:transparent}
-#glass .mediaAlbum .waVisual>.waPreview:not(.waSticker){width:100%!important;height:100%!important;min-height:0;aspect-ratio:auto!important;border-radius:6px}
+#glass .mediaAlbum>.post{width:100%;max-width:none;min-width:0;margin:0;min-height:var(--cell)}
+#glass .mediaAlbum .bubble.waVisual{display:flex;flex-direction:column;width:100%;height:100%;margin:0;padding:0;border:none;box-shadow:none;border-radius:6px;background:transparent}
+#glass .mediaAlbum .waVisual>.waPreview:not(.waSticker){width:100%!important;height:auto!important;max-height:none;min-height:var(--cell);flex:1 0 var(--cell);aspect-ratio:auto!important;border-radius:6px}
 #glass .mediaAlbum .waVisual .waThumb{object-fit:cover}
 #glass .mediaAlbum .waSender{display:none}
 #glass .mediaAlbum>.post:first-child .waSender{display:block;position:absolute;top:4px;z-index:2;background:#101625a6;padding:2px 6px;border-radius:8px;pointer-events:none;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #glass .mediaAlbum .waMediaMeta{flex-wrap:wrap;font-size:11px;gap:2px}
 #glass .mediaAlbum .waFetch{font-size:11px;padding:3px 6px}
-#glass .mediaAlbum[data-album=pair]{grid-auto-rows:min(74vw,320px)}
+#glass .mediaAlbum[data-album=pair]{--cell:min(74vw,320px)}
 #glass .mediaAlbum[data-album=stack]{grid-template-columns:1fr}
 #glass .mediaAlbum:is([data-album=start],[data-album=end])>.post:first-child{grid-row:span 2}
 #glass .mediaAlbum[data-album=end]>.post:first-child{grid-row:auto}
@@ -3184,6 +3184,15 @@ audio.waMedia[hidden]{display:none!important}
 #glass .mediaAlbum .albumMore{z-index:3;background:#101625ad;color:white;font-size:30px;border:0;border-radius:6px;direction:ltr}
 /* Keep selection local to a tile, even when its neighbour is fully opaque. */
 #glass #history .mediaAlbum .post.picked:before{inset:0;clip-path:none;box-shadow:inset 0 0 0 3px #96fff0;border-radius:6px;z-index:2;background:#43c9b752}
+
+/* Keep the original poster, caption, timestamp and reactions in the same hit target.
+   A longer caption grows its grid row without stretching the adjacent bitmap. */
+#glass .mediaAlbum .waVisual>:is(.caption,.stamp,.waReactions){flex:none}
+#glass .mediaAlbum .waVisual>.caption{font-size:15px;line-height:1.32;overflow-wrap:anywhere}
+#glass .mediaAlbum .waVisual>.stamp{flex-wrap:wrap;max-width:calc(100% - 10px);margin-bottom:4px}
+#glass .mediaAlbum .waVisual>.waReactions{max-width:calc(100% - 6px);margin-bottom:4px}
+#glass .mediaAlbum:has(>.albumMore)>.post:nth-child(4) .waVisual>:not(.waPreview){display:none}
+#glass .mediaAlbum:has(>.albumMore)>.post:nth-child(4) .waPreview>:not(.waThumb){visibility:hidden}
 
 #glass .waReceipt{display:inline-flex;flex:none;align-items:center;color:#d8def1;line-height:1}
 #glass .waReceipt svg{display:block;width:18px;height:18px;color:inherit}
@@ -15702,13 +15711,14 @@ window.revealAlbumItem=function(item,focus=false){
  const button=box?.querySelector('.albumMore');
  if(!button||!focus&&[...box.children].indexOf(item)<3)return;
  box.dataset.expanded='1';button.remove();
+ box.querySelector('.post[inert]')?.removeAttribute('inert');
  if(focus)item.querySelector('.waPreview')?.focus({preventScroll:true});
  box.dispatchEvent(new Event('albumexpand',{bubbles:true}))
 };
 window.groupAlbums=function(root){
  const key=row=>{
   const p=row.chatPost;
-  if(!p?.wa||!p.album||!['photo','video'].includes(p.kind)||p.reply||p.replyBlocked||(p.caption??p.text)||p.reactions?.length)return;
+  if(!p?.wa||!p.album||!['photo','video'].includes(p.kind)||p.reply||p.replyBlocked)return;
   return JSON.stringify([p.jid,!!p.mine,p.albumSender||p.sender,p.album,row.dataset.date])
  };
  const ratio=({chatPost:p})=>p.width&&p.height?p.width/p.height:1;
@@ -15724,6 +15734,7 @@ window.groupAlbums=function(root){
   const first=rows[0],old=first.parentElement;
   if(rows.length===1){
    if(old?.matches('.mediaAlbum'))old.before(rows[0]);
+   if(first.inert)first.inert=false;
    return
   }
   if(rows.every(r=>Number.isInteger(r.chatPost.albumIndex)))rows.sort((a,b)=>a.chatPost.albumIndex-b.chatPost.albumIndex);
@@ -15734,6 +15745,10 @@ window.groupAlbums=function(root){
   if(box.dataset.date!==rows[0].dataset.date)box.dataset.date=rows[0].dataset.date;
   if(box.dataset.album!==shape)box.dataset.album=shape;
   if(rows.some((row,i)=>box.children[i]!==row)||box.querySelectorAll('.post').length!==rows.length)box.append(...rows);
+  // The fourth poster is just a backdrop until the overflow is opened.
+  // Keep its download and reaction controls out of the keyboard focus order.
+  const covered=rows.length>4&&!box.dataset.expanded?rows[3]:null;
+  for(const tile of rows)if(tile.inert!==(tile===covered))tile.inert=tile===covered;
   let more=box.querySelector('.albumMore');
   if(rows.length<=4||box.dataset.expanded){more?.remove();return}
   if(!more){
@@ -15753,7 +15768,10 @@ window.groupAlbums=function(root){
   if(el.matches('.mediaAlbum')){
    const members=[...el.querySelectorAll('.post')];
    const id=members.length>1&&key(members[0]);
-   if(!id||members.some(m=>key(m)!==id))el.replaceWith(...members);
+   if(!id||members.some(m=>key(m)!==id)){
+    el.querySelector('.post[inert]')?.removeAttribute('inert');
+    el.replaceWith(...members)
+   }
    list.push(...members)
   }
   else list.push(el)

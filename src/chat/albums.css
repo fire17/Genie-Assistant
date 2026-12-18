@@ -1,14 +1,14 @@
-#glass .mediaAlbum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:min(38vw,165px);gap:3px;padding:4px;width:min(83%,340px);margin-block-start:10px;border-radius:19px;overflow:hidden;background:#ffffff29}
+#glass .mediaAlbum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));--cell:min(38vw,165px);grid-auto-rows:minmax(var(--cell),auto);gap:3px;padding:4px;width:min(83%,340px);margin-block-start:10px;border-radius:19px;overflow:hidden;background:#ffffff29}
 #glass .mediaAlbum.mine{margin-inline-start:auto;background:linear-gradient(135deg,#a4eeed,#dad3fa)}
-#glass .mediaAlbum>.post{width:100%;max-width:none;min-width:0;margin:0;height:100%;min-height:0}
-#glass .mediaAlbum .bubble.waVisual{width:100%;height:100%;margin:0;padding:0;border:none;box-shadow:none;border-radius:6px;background:transparent}
-#glass .mediaAlbum .waVisual>.waPreview:not(.waSticker){width:100%!important;height:100%!important;min-height:0;aspect-ratio:auto!important;border-radius:6px}
+#glass .mediaAlbum>.post{width:100%;max-width:none;min-width:0;margin:0;min-height:var(--cell)}
+#glass .mediaAlbum .bubble.waVisual{display:flex;flex-direction:column;width:100%;height:100%;margin:0;padding:0;border:none;box-shadow:none;border-radius:6px;background:transparent}
+#glass .mediaAlbum .waVisual>.waPreview:not(.waSticker){width:100%!important;height:auto!important;max-height:none;min-height:var(--cell);flex:1 0 var(--cell);aspect-ratio:auto!important;border-radius:6px}
 #glass .mediaAlbum .waVisual .waThumb{object-fit:cover}
 #glass .mediaAlbum .waSender{display:none}
 #glass .mediaAlbum>.post:first-child .waSender{display:block;position:absolute;top:4px;z-index:2;background:#101625a6;padding:2px 6px;border-radius:8px;pointer-events:none;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #glass .mediaAlbum .waMediaMeta{flex-wrap:wrap;font-size:11px;gap:2px}
 #glass .mediaAlbum .waFetch{font-size:11px;padding:3px 6px}
-#glass .mediaAlbum[data-album=pair]{grid-auto-rows:min(74vw,320px)}
+#glass .mediaAlbum[data-album=pair]{--cell:min(74vw,320px)}
 #glass .mediaAlbum[data-album=stack]{grid-template-columns:1fr}
 #glass .mediaAlbum:is([data-album=start],[data-album=end])>.post:first-child{grid-row:span 2}
 #glass .mediaAlbum[data-album=end]>.post:first-child{grid-row:auto}
@@ -19,3 +19,12 @@
 #glass .mediaAlbum .albumMore{z-index:3;background:#101625ad;color:white;font-size:30px;border:0;border-radius:6px;direction:ltr}
 /* Keep selection local to a tile, even when its neighbour is fully opaque. */
 #glass #history .mediaAlbum .post.picked:before{inset:0;clip-path:none;box-shadow:inset 0 0 0 3px #96fff0;border-radius:6px;z-index:2;background:#43c9b752}
+
+/* Keep the original poster, caption, timestamp and reactions in the same hit target.
+   A longer caption grows its grid row without stretching the adjacent bitmap. */
+#glass .mediaAlbum .waVisual>:is(.caption,.stamp,.waReactions){flex:none}
+#glass .mediaAlbum .waVisual>.caption{font-size:15px;line-height:1.32;overflow-wrap:anywhere}
+#glass .mediaAlbum .waVisual>.stamp{flex-wrap:wrap;max-width:calc(100% - 10px);margin-bottom:4px}
+#glass .mediaAlbum .waVisual>.waReactions{max-width:calc(100% - 6px);margin-bottom:4px}
+#glass .mediaAlbum:has(>.albumMore)>.post:nth-child(4) .waVisual>:not(.waPreview){display:none}
+#glass .mediaAlbum:has(>.albumMore)>.post:nth-child(4) .waPreview>:not(.waThumb){visibility:hidden}

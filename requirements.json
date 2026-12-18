@@ -413,10 +413,10 @@
             {
               "id": "R333",
               "request": "Render sent-together photos and videos as one album. Support horizontal or stacked pairs, four orientations for three, a four-cell grid and an overflow count with access to every item.",
-              "progress": 90,
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Grid tests cover eight arrangements, sender splits, index order, overflow, jumps, and unchanged renders. Hidden tiles are excluded from viewport read targets. Captioned or annotated items remain separate. Missing album IDs need a replay."
+              "note": "Both directions tested for captions and reactions inside the grid. Covered controls stay inactive until expansion. Geometry covers eight arrangements, sender boundaries, jumps and stable rerenders. Quoted replies stay separate. Missing album IDs need a replay."
             },
             {
               "id": "R334",
