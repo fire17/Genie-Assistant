@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"image/jpeg"
+	"io"
+	"os"
 	"path"
 	"strings"
 	"sync"
@@ -25,46 +28,67 @@ const uploadPartBytes = 60 << 10
 
 type uploadSpec struct {
 	Transfer, Filename, MIME string
-	Size                     int
+	Size, Cursor             int64
 	Seconds, Width, Height   uint32
 	Thumbnail, Waveform      []byte
 }
 
 type uploadBuffer struct {
 	mu     sync.Mutex
+	dir    string
 	active *pendingFile
 }
 
 type pendingFile struct {
-	token, jid string
-	data       []byte
-	expiry     *time.Timer
+	token, jid, mime string
+	size, written    int64
+	data             []byte
+	voice            *os.File
+	expiry           *time.Timer
+}
+
+func (f *pendingFile) close() {
+	clear(f.data)
+	if f.voice != nil {
+		f.voice.Close()
+	}
 }
 
 func (u *uploadBuffer) discard() {
 	if u.active != nil {
 		u.active.expiry.Stop()
-		clear(u.active.data)
+		u.active.close()
 		u.active = nil
 	}
 }
 
-func (u *uploadBuffer) stage(r request) ([]byte, error) {
+func (u *uploadBuffer) stage(r request) (*pendingFile, error) {
 	if len(r.Transfer) != 36 || r.JID == "" {
 		return nil, invalid
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	f := u.active
-	if r.Op == "uploadPart" && r.Offset == 0 {
-		if r.Size < 1 || r.Size > fullMediaLimit {
-			return nil, invalid
-		}
-		if f != nil && f.token == r.Transfer {
+	offset := int64(r.Offset)
+	if r.Cursor != 0 {
+		offset = r.Cursor
+	}
+	voice := r.MIME == "audio/webm" || r.MIME == "audio/ogg"
+	if r.Op == "uploadPart" && offset == 0 {
+		if r.Size < 1 || (!voice && r.Size > fullMediaLimit) || f != nil && r.Transfer == f.token {
 			return nil, invalid
 		}
 		u.discard()
-		f = &pendingFile{token: r.Transfer, jid: r.JID, data: make([]byte, 0, r.Size)}
+		f = &pendingFile{token: r.Transfer, jid: r.JID, mime: r.MIME, size: r.Size}
+		if voice {
+			file, err := newVoiceFile(u.dir)
+			if err != nil {
+				return nil, err
+			}
+			f.voice = file
+		} else {
+			f.data = make([]byte, 0, r.Size)
+		}
 		f.expiry = time.AfterFunc(3*time.Minute, func() {
 			u.mu.Lock()
 			defer u.mu.Unlock()
@@ -81,25 +105,35 @@ func (u *uploadBuffer) stage(r request) ([]byte, error) {
 		u.discard()
 		return nil, nil
 	}
-	if cap(f.data) != r.Size {
+	if f.size != r.Size || (f.voice != nil) != voice || (voice && r.MIME != f.mime) {
 		return nil, invalid
 	}
 	if r.Op == "upload" {
-		if len(f.data) != r.Size {
+		if f.written != r.Size {
 			return nil, invalid
 		}
 		f.expiry.Stop()
 		u.active = nil
-		return f.data, nil
+		return f, nil
 	}
-	if r.Op != "uploadPart" || r.Offset != len(f.data) || len(r.Text) > 81920 {
+	if r.Op != "uploadPart" || offset != f.written || len(r.Text) > 81920 {
 		return nil, invalid
 	}
 	data, err := base64.StdEncoding.Strict().DecodeString(r.Text)
-	if err != nil || len(data) == 0 || len(data) != min(uploadPartBytes, r.Size-r.Offset) {
+	if err != nil || len(data) == 0 || int64(len(data)) != min(uploadPartBytes, r.Size-offset) {
 		return nil, invalid
 	}
-	f.data = append(f.data, data...)
+	if f.voice != nil {
+		if _, err = f.voice.Write(data); err != nil {
+			u.discard()
+			return nil, err
+		}
+	} else {
+		f.data = append(f.data, data...)
+	}
+	f.written += int64(len(data))
+	// Reap abandoned transfers only. A moving stream has no duration limit.
+	f.expiry.Reset(3 * time.Minute)
 	return nil, nil
 }
 
@@ -136,7 +170,7 @@ func uploadKind(r request, data []byte) (wa.MediaType, error) {
 			return wa.MediaVideo, nil
 		}
 	case "audio/webm", "audio/ogg":
-		if r.Text == "" && r.Seconds > 0 && r.Seconds <= 601 && len(r.Waveform) <= 64 && len(r.Thumbnail) == 0 {
+		if r.Text == "" && r.Seconds > 0 && len(r.Waveform) <= 64 && len(r.Thumbnail) == 0 {
 			return wa.MediaAudio, nil
 		}
 	case "application/pdf":
@@ -162,6 +196,7 @@ func uploadKind(r request, data []byte) (wa.MediaType, error) {
 type mediaSender interface {
 	IsLoggedIn() bool
 	Upload(context.Context, []byte, wa.MediaType) (wa.UploadResponse, error)
+	UploadReader(context.Context, io.Reader, io.ReadWriteSeeker, wa.MediaType) (wa.UploadResponse, error)
 	SendMessage(context.Context, types.JID, *e2e.Message, ...wa.SendRequestExtra) (wa.SendResponse, error)
 }
 
@@ -202,14 +237,14 @@ func (s *session) uploadAction(ctx context.Context, r request) (object, error) {
 }
 
 func (s *session) uploadWith(ctx context.Context, r request, c mediaSender) (object, error) {
-	data, err := s.uploads.stage(r)
+	file, err := s.uploads.stage(r)
 	if err != nil {
 		return nil, err
 	}
 	if r.Op != "upload" {
 		return object{"staged": true}, nil
 	}
-	defer clear(data)
+	defer file.close()
 	if !c.IsLoggedIn() {
 		return object{"error": "offline"}, nil
 	}
@@ -221,7 +256,7 @@ func (s *session) uploadWith(ctx context.Context, r request, c mediaSender) (obj
 	if s.db.QueryRowContext(ctx, "SELECT 1 FROM conversations WHERE jid=?", r.JID).Scan(&exists) != nil {
 		return nil, invalid
 	}
-	kind, err := uploadKind(r, data)
+	kind, err := uploadKind(r, file.data)
 	if err != nil {
 		return object{"error": "format"}, nil
 	}
@@ -235,14 +270,15 @@ func (s *session) uploadWith(ctx context.Context, r request, c mediaSender) (obj
 		reply = q.GetExtendedTextMessage().GetContextInfo()
 		quoted = label
 	}
+	var u wa.UploadResponse
 	if kind == wa.MediaAudio {
-		data, err = voiceOgg(data, r.MIME)
-		if err != nil {
+		u, err = uploadVoice(ctx, c, file.voice, s.uploads.dir, r.MIME)
+		if errors.Is(err, invalid) {
 			return object{"error": "format"}, nil
 		}
-		defer clear(data)
+	} else {
+		u, err = c.Upload(ctx, file.data, kind)
 	}
-	u, err := c.Upload(ctx, data, kind)
 	if err != nil {
 		return object{"error": "transfer"}, nil
 	}

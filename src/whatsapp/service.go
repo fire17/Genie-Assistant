@@ -91,6 +91,7 @@ func (e *Engine) start() (*session, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &session{ctx: ctx, cancel: cancel, phase: "idle", pairChanged: make(chan struct{}), alerts: alertState{changed: make(chan struct{}, 1)}}
+	s.uploads.dir = e.dir
 	dsn := "?_foreign_keys=on&_busy_timeout=5000&_journal_mode=WAL&_synchronous=NORMAL"
 	db, err := sql.Open("sqlite3", filepath.Join(e.dir, "chat.db")+dsn)
 	if err != nil {
@@ -597,6 +598,9 @@ func (e *Engine) action(r request) (object, error) {
 	case "list":
 		return s.list(r)
 	case "uploadPart", "uploadCancel", "upload":
+		if r.Op == "upload" && (r.MIME == "audio/ogg" || r.MIME == "audio/webm") {
+			ctx = s.ctx
+		}
 		return s.uploadAction(ctx, r)
 	case "thread":
 		return s.thread(r)

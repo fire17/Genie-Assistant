@@ -99,7 +99,7 @@ window.waUpload=(()=>{
  }
  async function open(contact,file,note=null){
   if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
-  if(!file?.size||file.size>limit){notice('אפשר לשלוח קובץ עד 8 מ״ב');return}
+  if(!file?.size||(!note&&file.size>limit)){notice('אפשר לשלוח קובץ עד 8 מ״ב');return}
   hideEmojis();draft.blur();stopNotePlayback();
   const pane=node('div','selPane'),head=node('div','selHead'),desc=node('div','selDescription'),list=node('div','selList');
   const close=btn(null,'selClose',back);close.setAttribute('aria-label','סגירה');close.append(iconEl('x'));
@@ -123,7 +123,7 @@ window.waUpload=(()=>{
   try{
    await inspect(u,file,note);
    if(!valid(u))return;
-   if(!u.blob?.size||u.blob.size>limit)throw Error('size');
+   if(!u.blob?.size||(!note&&u.blob.size>limit))throw Error('size');
    u.ready=true;
    progress.max=u.blob.size;submit.disabled=false;status.textContent='';
    caption.oninput?.()
@@ -167,10 +167,12 @@ window.waUpload=(()=>{
    for(let offset=0;offset<size;offset+=part){
     const text=await partData(blob.slice(offset,offset+part));
     if(!valid(u))return;
-    const r=await window.waChat.action(contact,'uploadPart',{transfer,size,text,offset});
+    const cursor=u.note?{mime:u.meta.mime,cursor:offset}:{offset};
+    const r=await window.waChat.action(contact,'uploadPart',{transfer,size,text,...cursor});
     if(!valid(u))return;
     if(!r.staged)throw Error('staging');
-    progress.value=Math.min(offset+part,size)
+    progress.value=Math.min(offset+part,size);
+    if(u.note)status.textContent='הכנת הודעה קולית · '+Math.floor(progress.value/size*100)+'%'
    }
    if(document.hidden||!valid(u)){cancel();return}
    u.confirming=close.disabled=true;progress.removeAttribute('value');status.textContent='ממתינה לאישור השליחה…';

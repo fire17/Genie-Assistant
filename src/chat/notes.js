@@ -1,7 +1,7 @@
 // Voice notes use MediaRecorder. Linked notes require a preview and host confirmation.
 let voiceNote=null,notePlayback=null;
 const recordings=new Map(),noteTray=by('voiceNote'),recordKey=by('record');
-const noteClock=seconds=>callTime(Math.max(0,Math.floor(seconds)));
+const noteClock=seconds=>seconds>=3600?Math.floor(seconds/3600)+':'+callTime(Math.floor(seconds%3600)).padStart(5,'0'):callTime(Math.max(0,Math.floor(seconds)));
 const noteElapsed=s=>s.elapsed+(s.since===null?0:performance.now()-s.since);
 function slideHint(){
  return stage.dir==='rtl'?'החלקה ימינה לביטול · למעלה לנעילה':'החלקה שמאלה לביטול · למעלה לנעילה'
@@ -21,7 +21,6 @@ function drawNote(s){
  if(voiceNote!==s)return;
  const duration=noteElapsed(s);
  noteTray.querySelector('time').textContent=noteClock(duration/1000);
- if(duration>600000&&s.rec?.state==='recording'){by('pauseNote').click();notice('הגעת למגבלה של 10 דקות')}
  // The newest sample is always at the right edge, independent of UI direction.
  if(s.rec?.state==='recording'&&duration-s.last>=65){
   s.last=duration;
@@ -29,7 +28,18 @@ function drawNote(s){
   let rms=0;
   for(const n of s.data)rms+=(n-128)**2;
   const level=Math.min(60,5+Math.sqrt(rms/s.data.length)*3.8);
-  s.heights.unshift(level);if(s.samples)s.samples.push(level)
+  s.heights.unshift(level);
+  if(s.samples){
+   // Keep peaks from the full recording without retaining every sample.
+   s.peak=Math.max(s.peak,level);
+   if(++s.count>=s.bucket){
+    s.samples.push(s.peak);s.peak=s.count=0;
+    if(s.samples.length===512){
+     for(let i=0;i<256;i++)s.samples[i]=Math.max(s.samples[i*2],s.samples[i*2+1]);
+     s.samples.length=256;s.bucket*=2
+    }
+   }
+  }
   if(s.heights.length>42)s.heights.pop()
  }
  const ctx=noteTray.querySelector('canvas').getContext('2d');
@@ -114,6 +124,7 @@ function finishNote(send){
 function deliverNote(s){
  if(!s.post||!s.chunks.length)return;
  const blob=new Blob(s.chunks,{type:s.rec.mimeType||s.chunks[0].type});
+ if(s.count&&s.samples)s.samples.push(s.peak);s.chunks.length=0;
  if(!blob.size)return;
  if(s.contact.wa)return window.waUpload.note(s,blob);
  const t=s.contact,msg={text:'',note:crypto.randomUUID(),seconds:s.seconds,once:s.once,at:Date.now(),mine:true,local:true,reply:s.reply};
@@ -141,7 +152,7 @@ async function beginNote(e){
  const oldHeight=composer.offsetHeight;
  if(dictate)endDictation();
  stopNotePlayback();hideEmojis();draft.blur();
- const s=voiceNote={contact:active,reply:quote,target:replyTarget,samples:active.wa?[]:null,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
+ const s=voiceNote={contact:active,reply:quote,target:replyTarget,samples:active.wa?[]:null,peak:0,count:0,bucket:1,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
   pointer:e?{id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}:null};
  if(e)composer.setPointerCapture(e.pointerId);
  by('quoteBox').hidden=true;
@@ -157,11 +168,16 @@ async function beginNote(e){
   const mimeType=active.wa&&['audio/ogg;codecs=opus','audio/webm;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
   if(active.wa&&!mimeType){finishNote(false);notice('הקלטת Opus אינה זמינה במכשיר הזה');return}
   s.rec=new MediaRecorder(media,mimeType?{mimeType,audioBitsPerSecond:48000}:{});
-  s.rec.ondataavailable=ev=>{if(ev.data.size)s.chunks.push(ev.data)};
+  s.rec.ondataavailable=ev=>{
+   if(!ev.data.size)return;
+   s.chunks.push(ev.data);
+   // Retain blob handles, never materialize the recording as one byte array.
+   if(s.chunks.length===128)s.chunks=[new Blob(s.chunks,{type:s.rec.mimeType||s.chunks[0].type})]
+  };
   s.rec.onstop=()=>{if(voiceNote===s)finishNote(false);else deliverNote(s)};
   s.rec.onerror=()=>{s.post=false;if(voiceNote===s){finishNote(false);notice('ההקלטה נקטעה')}};
   media.getAudioTracks()[0].onended=()=>{if(voiceNote===s)finishNote(false)};
-  s.rec.start();s.since=performance.now();paintNote(s)
+  s.rec.start(4000);s.since=performance.now();paintNote(s)
  }catch{
   if(voiceNote===s){finishNote(false);notice('אי אפשר להקליט. כדאי לבדוק את הרשאת המיקרופון.')}
  }
@@ -197,7 +213,6 @@ by('hearOnce').onclick=()=>{
 by('pauseNote').onclick=()=>{
  const s=voiceNote;if(!s?.rec)return;
  if(s.rec.state==='paused'){
-  if(s.elapsed>=600000)return;
   s.media.getAudioTracks().forEach(t=>t.enabled=true);s.rec.resume();s.since=performance.now()
  }else{s.elapsed=noteElapsed(s);s.since=null;s.rec.pause();s.media.getAudioTracks().forEach(t=>t.enabled=false)}
  paintNote(s)

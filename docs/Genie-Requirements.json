@@ -703,11 +703,11 @@
             },
             {
               "id": "R217",
-              "request": "Send playable voice notes in a linked conversation, without app-imposed size or duration limits.",
-              "progress": 66,
-              "quality": "issue",
+              "request": "Send and play voice notes of any size or duration, without app-imposed limits.",
+              "progress": 81,
+              "quality": "test",
               "priority": 1,
-              "note": "Preview and approval work. Remove the original recording and size limits from sending and playback, including large recordings."
+              "note": "Removed the app recording and outgoing byte caps. A 2,500-second WebM over 10 MB passes the local remux test and the capture UI supports recording past one hour. Long incoming playback and real device confirmation still need verification."
             },
             {
               "id": "R218",

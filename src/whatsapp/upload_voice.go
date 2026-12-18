@@ -1,109 +1,171 @@
 package whatsapp
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/binary"
+	"io"
 	"math/bits"
+	"os"
+
+	wa "github.com/polymorfa/hypermeow"
 )
 
-// Chromium records Opus in WebM. WhatsApp voice notes expect Opus in Ogg.
-// Rewrap the encoded packets locally, preserving the waveform and avoiding
-// a second lossy encode or an external transcoder.
-func voiceOgg(b []byte, mime string) ([]byte, error) {
-	if mime == "audio/ogg" {
-		if len(b) < 48 || string(b[:4]) != "OggS" || string(b[28:36]) != "OpusHead" {
-			return nil, invalid
-		}
-		return b, nil
+// Keep a single Ogg page resident. The client encrypts the stream into
+// another private, delete-on-close file and then uploads that encrypted file.
+func uploadVoice(ctx context.Context, c mediaSender, file *os.File, dir, mime string) (wa.UploadResponse, error) {
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return wa.UploadResponse{}, err
 	}
-	if len(b) < 4 || binary.BigEndian.Uint32(b) != 0x1a45dfa3 {
-		return nil, invalid
+	encrypted, err := newVoiceFile(dir)
+	if err != nil {
+		return wa.UploadResponse{}, err
+	}
+	defer encrypted.Close()
+	reader, writer := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		err := remuxVoice(ctx, file, writer, mime)
+		writer.CloseWithError(err)
+		done <- err
+	}()
+	result, err := c.UploadReader(ctx, reader, encrypted, wa.MediaAudio)
+	reader.Close()
+	streamErr := <-done
+	if streamErr == invalid || err == nil && streamErr != nil {
+		return wa.UploadResponse{}, streamErr
+	}
+	return result, err
+}
+
+// Chromium records Opus in WebM. Remux the packets incrementally without
+// decoding, transcoding or estimating how long a conversation may last.
+func remuxVoice(ctx context.Context, source io.Reader, out io.Writer, mime string) error {
+	in := bufio.NewReaderSize(source, 32768)
+	if mime == "audio/ogg" {
+		head, err := in.Peek(48)
+		if err != nil || string(head[:4]) != "OggS" || string(head[28:36]) != "OpusHead" {
+			return invalid
+		}
+		for {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			_, err = io.CopyN(out, in, 32768)
+			if err == io.EOF {
+				return nil
+			}
+			if err != nil {
+				return invalid
+			}
+		}
+	}
+	magic, err := in.Peek(4)
+	if err != nil || binary.BigEndian.Uint32(magic) != 0x1a45dfa3 {
+		return invalid
 	}
 	var head []byte
 	var opus bool
 	var packets [][]byte
-	// Walk the small subset emitted by an audio-only MediaRecorder. A Segment
-	// or Cluster may have unknown length, including consecutive live clusters.
-	for count := 0; len(b) > 0; count++ {
-		if count > 120000 {
-			return nil, invalid
+	var pos, start uint64
+	var page uint32
+	var segments int
+	var buf bytes.Buffer
+	flush := func(flag byte) error {
+		oggPage(&buf, page, pos, flag, packets)
+		page++
+		packets = packets[:0]
+		segments = 0
+		start = pos
+		_, err := buf.WriteTo(out)
+		return err
+	}
+	for {
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
-		id, n := mediaVInt(b, false)
+		if _, err := in.Peek(1); err == io.EOF {
+			break
+		} else if err != nil {
+			return invalid
+		}
+		field, _ := in.Peek(8)
+		id, n := mediaVInt(field, false)
 		if n == 0 || n > 4 {
-			return nil, invalid
+			return invalid
 		}
-		b = b[n:]
-		size, n := mediaVInt(b, true)
+		in.Discard(n)
+		field, _ = in.Peek(8)
+		size, n := mediaVInt(field, true)
 		if n == 0 {
-			return nil, invalid
+			return invalid
 		}
-		b = b[n:]
-		if (id == 0x18538067 || id == 0x1f43b675) && size == (uint64(1)<<(n*7))-1 {
-			continue
-		}
-		if size > uint64(len(b)) {
-			return nil, invalid
-		}
-		part := b[:size]
+		in.Discard(n)
 		switch id {
 		case 0x18538067, 0x1654ae6b, 0xae, 0x1f43b675, 0xa0: // Segment, Tracks, TrackEntry, Cluster, BlockGroup
 			continue
+		case 0x86, 0x63a2, 0xa3, 0xa1:
+			// This is a bound on one encoded Opus packet, never the full note.
+			if size > 8192 {
+				return invalid
+			}
+		default:
+			if _, err = io.CopyN(io.Discard, in, int64(size)); err != nil {
+				return invalid
+			}
+			continue
+		}
+		part := make([]byte, size)
+		if _, err = io.ReadFull(in, part); err != nil {
+			return invalid
+		}
+		switch id {
 		case 0x86:
 			if string(part) != "A_OPUS" || opus {
-				return nil, invalid
+				return invalid
 			}
 			opus = true
 		case 0x63a2:
-			if len(part) != 19 || string(part[:8]) != "OpusHead" || part[8] != 1 || part[9] < 1 || part[9] > 2 || part[18] != 0 {
-				return nil, invalid
+			if head != nil || len(part) != 19 || string(part[:8]) != "OpusHead" || part[8] != 1 || part[9] < 1 || part[9] > 2 || part[18] != 0 {
+				return invalid
 			}
 			head = part
 		case 0xa3, 0xa1:
 			track, k := mediaVInt(part, true)
-			if track != 1 || k == 0 || len(part) <= k+3 || part[k+2]&6 != 0 || len(part) > 8192 || len(packets) > 40000 {
-				return nil, invalid
+			if !opus || head == nil || track != 1 || k == 0 || len(part) <= k+3 || part[k+2]&6 != 0 {
+				return invalid
 			}
-			packets = append(packets, part[k+3:])
-		}
-		b = b[size:]
-	}
-	if !opus || len(head) == 0 || len(packets) == 0 {
-		return nil, invalid
-	}
-	var out bytes.Buffer
-	// OpusTags, 5-byte vendor, no comments.
-	tags := []byte("OpusTags\x05\x00\x00\x00Genie\x00\x00\x00\x00")
-	oggPage(&out, 0, 0, 2, [][]byte{head})
-	oggPage(&out, 1, 0, 0, [][]byte{tags})
-	var pos uint64
-	var page uint32 = 2
-	for len(packets) > 0 {
-		start := pos
-		n, segments := 0, 0
-		for n < len(packets) && pos-start < 48000 {
-			segments += len(packets[n])/255 + 1
-			if segments > 255 {
-				break
+			if page == 0 {
+				packets = append(packets, head)
+				if err = flush(2); err != nil {
+					return err
+				}
+				packets = append(packets, []byte("OpusTags\x05\x00\x00\x00Genie\x00\x00\x00\x00"))
+				if err = flush(0); err != nil {
+					return err
+				}
 			}
-			frames := opusSamples(packets[n])
+			packet := part[k+3:]
+			frames := opusSamples(packet)
 			if frames == 0 {
-				return nil, invalid
+				return invalid
 			}
+			needed := len(packet)/255 + 1
+			if pos-start >= 48000 || segments+needed > 255 {
+				if err = flush(0); err != nil {
+					return err
+				}
+			}
+			packets = append(packets, packet)
+			segments += needed
 			pos += uint64(frames)
-			n++
 		}
-		flag := byte(0)
-		if n == len(packets) {
-			flag = 4
-		}
-		oggPage(&out, page, pos, flag, packets[:n])
-		if out.Len() > fullMediaLimit || pos > 602*48000 {
-			return nil, invalid
-		}
-		packets = packets[n:]
-		page++
 	}
-	return out.Bytes(), nil
+	if len(packets) == 0 {
+		return invalid
+	}
+	return flush(4)
 }
 
 func mediaVInt(b []byte, strip bool) (uint64, int) {

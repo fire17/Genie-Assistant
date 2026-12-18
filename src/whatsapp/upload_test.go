@@ -8,6 +8,7 @@ import (
 	"errors"
 	"image"
 	"image/jpeg"
+	"io"
 	"testing"
 	"time"
 
@@ -32,6 +33,13 @@ func (c *fakeUpload) Upload(_ context.Context, data []byte, kind wa.MediaType) (
 	}
 	return wa.UploadResponse{URL: "fixture", DirectPath: "/sample", FileLength: uint64(len(data)), MediaKey: make([]byte, 32)}, nil
 }
+func (c *fakeUpload) UploadReader(ctx context.Context, src io.Reader, _ io.ReadWriteSeeker, kind wa.MediaType) (wa.UploadResponse, error) {
+	b, err := io.ReadAll(src)
+	if err != nil {
+		return wa.UploadResponse{}, err
+	}
+	return c.Upload(ctx, b, kind)
+}
 func (c *fakeUpload) SendMessage(_ context.Context, j types.JID, m *e2e.Message, _ ...wa.SendRequestExtra) (wa.SendResponse, error) {
 	c.message = m
 	if c.sendError {
@@ -40,7 +48,7 @@ func (c *fakeUpload) SendMessage(_ context.Context, j types.JID, m *e2e.Message,
 	return wa.SendResponse{ID: "ack", Timestamp: time.Unix(40, 0)}, nil
 }
 
-func stageTestFile(t *testing.T, s *session, f *fakeUpload, data []byte) request {
+func stageTestFile(t *testing.T, s *session, f *fakeUpload, data []byte, mime ...string) request {
 	t.Helper()
 	j := types.NewJID("222", types.DefaultUserServer)
 	if err := s.upsert(j, "Fixture", 1, 0, false); err != nil {
@@ -51,9 +59,12 @@ func stageTestFile(t *testing.T, s *session, f *fakeUpload, data []byte) request
 		t.Fatal(err)
 	}
 	r.JID = j.String()
-	r.Size = len(data)
-	for r.Offset = 0; r.Offset < r.Size; r.Offset += uploadPartBytes {
-		r.Text = base64.StdEncoding.EncodeToString(data[r.Offset:min(r.Offset+uploadPartBytes, r.Size)])
+	if len(mime) > 0 {
+		r.MIME = mime[0]
+	}
+	r.Size = int64(len(data))
+	for r.Offset = 0; r.Offset < len(data); r.Offset += uploadPartBytes {
+		r.Text = base64.StdEncoding.EncodeToString(data[r.Offset:min(r.Offset+uploadPartBytes, len(data))])
 		if _, err := s.uploadWith(s.ctx, r, f); err != nil {
 			t.Fatal(err)
 		}
@@ -163,13 +174,13 @@ func TestOpusVoiceNote(t *testing.T) {
 	// One synthetic mono Opus silence frame in a minimal MediaRecorder stream.
 	webm := []byte("\x1a\x45\xdf\xa3\x80\x18\x53\x80\x67\xff\x86\x86A_OPUS\x63\xa2\x93OpusHead\x01\x01\x38\x01\x80\xbb\x00\x00\x00\x00\x00\x1f\x43\xb6\x75\xff\xa3\x87\x81\x00\x00\x80\xf8\xff\xfe")
 	for _, b := range [][]byte{nil, webm[:len(webm)-1], append(bytes.Clone(webm), 0)} {
-		if _, err := voiceOgg(b, "audio/webm"); err == nil {
+		if err := remuxVoice(context.Background(), bytes.NewReader(b), io.Discard, "audio/webm"); err == nil {
 			t.Fatal("accepted invalid audio")
 		}
 	}
 	_, s := local(t)
 	f := &fakeUpload{}
-	r := stageTestFile(t, s, f, webm)
+	r := stageTestFile(t, s, f, webm, "audio/webm")
 	r.MIME, r.Filename, r.Seconds, r.Flag = "audio/webm", "voice-note.ogg", 1, true
 	result, err := s.uploadWith(s.ctx, r, f)
 	a := f.message.GetViewOnceMessageV2Extension().GetMessage().GetAudioMessage()
@@ -179,5 +190,29 @@ func TestOpusVoiceNote(t *testing.T) {
 	var n int
 	if err = s.db.QueryRow("SELECT count(*) FROM messages WHERE kind='once' AND media IS NULL").Scan(&n); err != nil || n != 1 {
 		t.Fatal("listen-once audio must not be persisted")
+	}
+}
+
+func TestLongVoiceUpload(t *testing.T) {
+	_, s := local(t)
+	head := []byte("\x1a\x45\xdf\xa3\x80\x18\x53\x80\x67\xff\x86\x86A_OPUS\x63\xa2\x93OpusHead\x01\x01\x38\x01\x80\xbb\x00\x00\x00\x00\x00\x1f\x43\xb6\x75\xff")
+	packet := append([]byte("\xa3\xd0\x81\x00\x00\x80\xf8"), make([]byte, 75)...)
+	data := append(head, bytes.Repeat(packet, 125000)...)
+	if len(data) <= fullMediaLimit {
+		t.Fatal("short test data")
+	}
+	f := &fakeUpload{}
+	r := stageTestFile(t, s, f, data, "audio/webm")
+	if s.uploads.active.voice == nil || len(s.uploads.active.data) != 0 {
+		t.Fatal("whole note buffered")
+	}
+	spool := s.uploads.active.voice
+	r.Filename, r.Seconds = "voice-note.ogg", 2500
+	res, err := s.uploadWith(s.ctx, r, f)
+	if err != nil || res["cached"] != true || f.kind != wa.MediaAudio || len(f.data) <= fullMediaLimit || f.message.GetAudioMessage().GetSeconds() != 2500 {
+		t.Fatal("voice was truncated or refused", res, err, len(f.data))
+	}
+	if _, err = spool.Stat(); err == nil {
+		t.Fatal("voice spool still open")
 	}
 }
