@@ -138,7 +138,7 @@ func (s *session) stickerAction(ctx context.Context, r request, c stickerClient)
 		}
 		return object{"favorite": r.Flag}, err
 	}
-	if r.Op != "sendSticker" || r.Phase != "confirmed" {
+	if (r.Op != "sendSticker" && r.Op != "sendMadeSticker") || r.Phase != "confirmed" {
 		return nil, invalid
 	}
 	j, err := types.ParseJID(r.JID)
@@ -149,24 +149,40 @@ func (s *session) stickerAction(ctx context.Context, r request, c stickerClient)
 	if s.db.QueryRowContext(ctx, "SELECT 1 FROM conversations WHERE jid=?", r.JID).Scan(&known) != nil {
 		return nil, invalid
 	}
-	st, err := s.stickerSource(ctx, r.Before, r.ID)
-	if err != nil {
-		return nil, invalid
-	}
-	if !c.IsLoggedIn() {
-		return object{"error": "offline"}, nil
-	}
-	b, err := c.Download(withMediaLimit(ctx, stickerBytes), st)
-	if err != nil {
-		return object{"error": previewStatus(err)}, nil
-	}
-	w, h, animated := stickerData(st, b)
-	if w == 0 {
-		return object{"error": "format"}, nil
-	}
-	check := func() bool {
-		now, err := s.stickerSource(ctx, r.Before, r.ID)
-		return err == nil && bytes.Equal(st.GetFileSHA256(), now.GetFileSHA256())
+	var b []byte
+	w, h, animated := 512, 512, false
+	check := func() bool { return ctx.Err() == nil }
+	if r.Op == "sendMadeSticker" {
+		b = madeSticker(r.Sticker)
+		if b == nil || r.ID != "" || r.Before != "" {
+			return object{"error": "format"}, nil
+		}
+		if !c.IsLoggedIn() {
+			return object{"error": "offline"}, nil
+		}
+	} else {
+		if r.Sticker != "" {
+			return nil, invalid
+		}
+		st, err := s.stickerSource(ctx, r.Before, r.ID)
+		if err != nil {
+			return nil, invalid
+		}
+		if !c.IsLoggedIn() {
+			return object{"error": "offline"}, nil
+		}
+		b, err = c.Download(withMediaLimit(ctx, stickerBytes), st)
+		if err != nil {
+			return object{"error": previewStatus(err)}, nil
+		}
+		w, h, animated = stickerData(st, b)
+		if w == 0 {
+			return object{"error": "format"}, nil
+		}
+		check = func() bool {
+			now, err := s.stickerSource(ctx, r.Before, r.ID)
+			return err == nil && bytes.Equal(st.GetFileSHA256(), now.GetFileSHA256())
+		}
 	}
 	if !check() {
 		return nil, invalid
@@ -180,7 +196,7 @@ func (s *session) stickerAction(ctx context.Context, r request, c stickerClient)
 	if !check() {
 		return nil, invalid
 	}
-	st = &e2e.StickerMessage{URL: &u.URL, DirectPath: &u.DirectPath, FileLength: &u.FileLength, MediaKey: u.MediaKey,
+	st := &e2e.StickerMessage{URL: &u.URL, DirectPath: &u.DirectPath, FileLength: &u.FileLength, MediaKey: u.MediaKey,
 		FileEncSHA256: u.FileEncSHA256, FileSHA256: u.FileSHA256, Mimetype: proto.String("image/webp"),
 		Width: proto.Uint32(uint32(w)), Height: proto.Uint32(uint32(h)), IsAnimated: &animated}
 	var quoted string
@@ -211,5 +227,5 @@ func (s *session) stickerAction(ctx context.Context, r request, c stickerClient)
 // selected by the page, approved by the host and interpreted by Go.
 func exactStickerApproval(data []byte, r request) bool {
 	var wire map[string]string
-	return json.Unmarshal(data, &wire) == nil && wire["op"] == r.Op && wire["id"] == r.ID && wire["jid"] == r.JID && wire["before"] == r.Before && wire["text"] == r.Text && wire["phase"] == "confirmed" && r.Phase == "confirmed"
+	return json.Unmarshal(data, &wire) == nil && wire["op"] == r.Op && wire["sticker"] == r.Sticker && wire["id"] == r.ID && wire["jid"] == r.JID && wire["before"] == r.Before && wire["text"] == r.Text && wire["phase"] == "confirmed" && r.Phase == "confirmed"
 }

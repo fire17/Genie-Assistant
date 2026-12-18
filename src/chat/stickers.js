@@ -9,9 +9,11 @@ const stickers=(()=>{
  let generation=0,busy=false;
  shelf.hidden=switcher.hidden=true;switcher.id='stickerSwitch';
  switcher.setAttribute('aria-controls','stickerShelf');shelf.id='stickerShelf';
- head.append(recent,favorites);shelf.append(head,tiles);panel.insertBefore(shelf,footer);footer.insertBefore(switcher,by('emojiErase'));
+ const make=button('',()=>pickStickerPhoto(active),'makeSticker');
+ head.append(make,recent,favorites);shelf.append(head,tiles);panel.insertBefore(shelf,footer);footer.insertBefore(switcher,by('emojiErase'));
  function prepare(enabled){
   close();switcher.hidden=!enabled||!active?.wa||!live;
+  make.textContent=l('＋ יצירה','＋ Create');
   recent.textContent=l('אחרונות','Recent');favorites.textContent=l('מועדפות','Favorites')
  }
  function close(){

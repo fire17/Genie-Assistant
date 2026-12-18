@@ -52,7 +52,7 @@ final class WhatsApp {
     private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::noteBytes,this::reply,()->visible&&!destroyed);
@@ -168,12 +168,28 @@ final class WhatsApp {
                         }).show();
                     return;
                 }
-                if("sendSticker".equals(op)){
-                    if(prompting||r.optString("id").isEmpty()||r.optString("before").isEmpty()){error(id);return;}
+                if("sendSticker".equals(op)||"sendMadeSticker".equals(op)){
+                    boolean made="sendMadeSticker".equals(op);
+                    if(prompting||(!made&&(r.optString("id").isEmpty()||r.optString("before").isEmpty()))){error(id);return;}
+                    AlertDialog.Builder dialog=new AlertDialog.Builder(host);
+                    if(made){
+                        byte[] bytes=android.util.Base64.decode(r.getString("sticker"),android.util.Base64.DEFAULT);
+                        android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+                        options.inJustDecodeBounds=true;
+                        android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
+                        if(options.outWidth!=512||options.outHeight!=512||!"image/webp".equals(options.outMimeType)){error(id);return;}
+                        android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+                        if(bitmap==null){error(id);return;}
+                        android.widget.ImageView preview=new android.widget.ImageView(host);
+                        preview.setImageBitmap(bitmap);
+                        preview.setAdjustViewBounds(true);
+                        preview.setMaxHeight((int)(156*host.getResources().getDisplayMetrics().density));
+                        dialog.setView(preview);
+                    }
                     String peer=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
                     prompting=true;
-                    new AlertDialog.Builder(host).setTitle("Send a WhatsApp sticker?")
-                        .setMessage(peer+"\n"+r.optString("name"))
+                    dialog.setTitle("Send a WhatsApp sticker?")
+                        .setMessage((made?r.optString("jid"):peer)+"\n"+r.optString("name"))
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
                         .setPositiveButton("Send",(d,w)->{

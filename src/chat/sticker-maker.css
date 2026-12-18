@@ -1,0 +1,25 @@
+#glass #emojis .waShelfHead .makeSticker{background:var(--silica);color:var(--ink);font-weight:620}
+#glass .makeHead .makeReset{margin-inline-start:auto;padding:9px 12px;color:var(--ice);font-weight:550}
+#chatInfo .makeBody{padding:4px 19px 67px;overflow:auto;min-height:0}
+.makeBody>*{max-width:100%}
+.makeDest{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 14px}
+.makeDest strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+#chatInfo .makeDest .face{width:32px;height:32px}
+.makeCanvas{width:min(258px,100%);aspect-ratio:1;margin:auto;background:repeating-conic-gradient(#26375a 0 25%,#314366 0 50%) 0 0/25px 25px;border-radius:24px;overflow:hidden;box-shadow:0 12px 30px #09102d33,inset 0 0 0 1px #ddffff2d}
+.makeCanvas.sampling{cursor:crosshair;box-shadow:0 0 0 2px #a8fff3,0 5px 24px #80f8ff28}
+#chatInfo .makeCanvas canvas{display:block;position:static;pointer-events:auto;width:100%;height:100%;touch-action:manipulation}
+.makeControls{margin:16px 0 0;border:0;padding:0;min-width:0}
+.makeShape{display:flex;gap:3px;padding:4px;border-radius:19px;background:#0b163857}
+#glass .makeShape button{flex:1;min-height:38px;font-size:14px;border-radius:16px}
+#glass .makeShape button[aria-pressed=true]{background:#c4f8ff20;color:#bbfff5;box-shadow:0 0 0 1px #d3fffb36;font-weight:600}
+.makeSlider{display:grid;grid-template-columns:80px 1fr 39px;align-items:center;gap:8px;padding:5px 6px;font-size:14px}
+#glass .makeSlider input{width:100%;min-width:0;accent-color:#93ffef;height:38px}
+.makeSlider output{text-align:end;font-variant-numeric:tabular-nums}
+#glass .makeCut,#glass .makeSend{width:100%;border-radius:19px;min-height:44px;font-weight:600;font-size:15px}
+#glass .makeCut{background:#c5e6ff0d;color:#d2e8ff;box-shadow:inset 0 0 0 1px #e3fbff36}
+#glass .makeCut[aria-pressed=true]{color:var(--ice)}
+#glass .makeSend{background:var(--silica);color:var(--ink);gap:10px;min-height:49px;font-size:16px}
+#glass .makeSend:disabled{opacity:.55}
+#glass .makeSend svg{fill:currentColor}
+#stage[dir=rtl] #glass .makeSend svg{transform:scaleX(-1)}
+.makeState{color:#b8ffe9;font-size:14px;text-align:center;padding:9px 0}

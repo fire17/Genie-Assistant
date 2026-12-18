@@ -52,6 +52,7 @@ const phoneClientType = wa.PairClientChrome
 const phoneClientDisplay = "Chrome (Linux)"
 
 type request struct {
+	Sticker      string
 	ForwardItems []forwardRef
 	Revision     string
 	Options      []string
@@ -658,7 +659,7 @@ func (e *Engine) action(r request) (object, error) {
 		return s.receiptAction(ctx, r, s.client)
 	case "createPoll", "votePoll":
 		return s.pollAction(ctx, r, s.client)
-	case "stickers", "favoriteSticker", "sendSticker":
+	case "stickers", "favoriteSticker", "sendSticker", "sendMadeSticker":
 		return s.stickerAction(ctx, r, s.client)
 	case "recover":
 		return s.recoverMessage(ctx, r)
@@ -754,7 +755,7 @@ func (e *Engine) action(r request) (object, error) {
 // sanitized so library diagnostics can never publish IDs or message bodies.
 func (e *Engine) Request(data []byte) []byte {
 	var r request
-	if json.Unmarshal(data, &r) != nil || (r.Op == "forwardMedia" && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || (r.Op == "sendSticker" && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
+	if json.Unmarshal(data, &r) != nil || (r.Op == "forwardMedia" && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
 		return []byte("{\"error\":\"request\"}")
 	}
 	out, err := e.action(r)

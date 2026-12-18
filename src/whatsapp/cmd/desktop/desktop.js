@@ -126,6 +126,10 @@
     }else if(!confirm(['Forward on WhatsApp?',review.jid,review.name,'',review.item,review.caption].join('\n')))return reply({error:'cancelled'});
     return reply(await post({op:'forwardMedia',id:review.id,phase:'confirmed'}))
    }
+   if(r.op==='sendMadeSticker'){
+    if(!r.sticker||!r.jid||!confirm('Send this new WhatsApp sticker?\n'+r.jid+'\n'+r.name))return reply({error:'cancelled'});
+    r.phase='confirmed'
+   }
    if(r.op==='sendSticker'){
     if(!r.id||!r.before||!confirm('Send a WhatsApp sticker?\n'+target+'\n'+r.name))return reply({error:'cancelled'});
     r.phase='confirmed'

@@ -835,7 +835,7 @@
               "progress": 72,
               "quality": "test",
               "priority": 1,
-              "note": "The picker surfaces recent synced WebP stickers and local favorites. Reply, draft continuity and explicit host approval are covered. Test live delivery. Sticker packs, Lottie and creating stickers remain."
+              "note": "The picker surfaces recent synced WebP stickers and local favorites. Reply, draft continuity and explicit host approval are covered. Test live delivery. Static creation is covered by R247. Sticker packs and Lottie remain."
             },
             {
               "id": "R234",
@@ -940,6 +940,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Coordinates are validated before storage. A tap uses the host's external link confirmation. Live tracking and sending locations remain separate work."
+            },
+            {
+              "id": "R247",
+              "request": "Create a sticker from a photo in the chat picker, preview the cutout and approve before sending.",
+              "progress": 86,
+              "quality": "test",
+              "priority": 1,
+              "note": "Local editor supports padding, three shapes, color removal and reset. Only a static 512 px WebP crosses the bridge. Check detailed photos, transparency, and real recipient delivery. Animated creation remains open."
             }
           ]
         }
