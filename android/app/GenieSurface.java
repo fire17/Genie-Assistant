@@ -110,6 +110,7 @@ final class GenieSurface extends ContextWrapper {
     private static final int CHOOSE_MEDIA=641,NOTE_MIC=642;
     private ValueCallback<Uri[]> chooser;
     private Uri capture;
+    private boolean multipleMedia;
     private static final int PHOTO_CAMERA=643;
     private boolean pendingPhoto;
 
@@ -138,20 +139,36 @@ final class GenieSurface extends ContextWrapper {
         revokeUriPermission(capture,Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
         ChatCapture.file(this,capture).delete();capture=null;
     }
+    // Retain the provider's selection order. Never convert an arbitrary path,
+    // nested intent or a URI into our own camera provider into a user pick.
+    private static Uri[] pickedMedia(Intent data,boolean multiple){
+        if(data==null)return null;
+        ClipData clip=data.getClipData();
+        LinkedHashSet<Uri> picks=new LinkedHashSet<>();
+        if(clip!=null&&multiple){
+            for(int i=0;i<clip.getItemCount();i++)picks.add(clip.getItemAt(i).getUri());
+        }else picks.add(data.getData());
+        for(Uri uri:picks){
+            if(uri==null||!"content".equals(uri.getScheme()))return null;
+            String auth=uri.getAuthority();
+            if(auth==null||auth.isEmpty()||ChatCapture.AUTH.equals(auth.substring(auth.lastIndexOf('@')+1)))return null;
+        }
+        return picks.isEmpty()?null:picks.toArray(new Uri[0]);
+    }
     void chosen(int code,int result,Intent data){
         if(code>643&&whatsapp!=null){whatsapp.files.chosen(code,result,data);return;}
         if(code!=CHOOSE_MEDIA||chooser==null)return;
         ValueCallback<Uri[]> pending=chooser;chooser=null;
-        Uri uri=null;
+        Uri[] resultUris=null;
         if(result==Activity.RESULT_OK&&chatOrigin()){
             if(capture!=null){
                 revokeUriPermission(capture,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                if(ChatCapture.file(this,capture).length()>0)uri=capture;
-            }else if(data!=null&&data.getData()!=null&&"content".equals(data.getData().getScheme())&&
-                !ChatCapture.AUTH.equals(data.getData().getAuthority()))uri=data.getData();
+                if(ChatCapture.file(this,capture).length()>0)resultUris=new Uri[]{capture};
+            }else resultUris=pickedMedia(data,multipleMedia);
         }
-        if(uri==null)discardCapture();
-        pending.onReceiveValue(uri==null?null:new Uri[]{uri});
+        multipleMedia=false;
+        if(resultUris==null)discardCapture();
+        pending.onReceiveValue(resultUris);
     }
     GenieSurface(Context context,Overlay overlay){
         super(context);
@@ -222,7 +239,9 @@ final class GenieSurface extends ContextWrapper {
             @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> cb,FileChooserParams params){
                 if(!foreground||!chatOrigin()||chooser!=null)return false;
                 discardCapture();chooser=cb;
+                multipleMedia=!params.isCaptureEnabled()&&params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE;
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+                if(multipleMedia)intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
                 if(params.getAcceptTypes().length>0)intent.putExtra(Intent.EXTRA_MIME_TYPES,params.getAcceptTypes());
                 try{
                     if(params.isCaptureEnabled()){

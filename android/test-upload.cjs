@@ -22,7 +22,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'uploadPart':v={staged:true};break;
      case 'upload':v=window.failure?{error:window.failure}:{cached:true,id:'new',at:Date.now()};break;
     }
-    setTimeout(()=>waReply(id,JSON.stringify(v)),5)
+    if(r.op==='upload'&&window.hold)window.confirmItem=()=>{window.hold=false;waReply(id,JSON.stringify(v))};
+    else setTimeout(()=>waReply(id,JSON.stringify(v)),5)
    }};
    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
     const ctx=new AudioContext(),tone=ctx.createOscillator(),out=ctx.createMediaStreamDestination();
@@ -39,7 +40,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     await p.locator('#photo').click();
     await p.locator('[data-attach='+kind+']').click()
    }
-   const chooser=await wait;await chooser.setFiles(data)
+   const chooser=await wait;assert.equal(chooser.isMultiple(),kind==='gallery');await chooser.setFiles(data)
   };
   const tray=p.locator('#waUpload'),send=tray.locator('.selPrimary'),close=tray.locator('.selClose');
   await p.locator('#chatRows .contact').first().click();
@@ -134,7 +135,65 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(voiceParts[0].cursor,0);assert.equal(voiceParts[0].mime,audio.mime);
   await close.click();await tray.waitFor({state:'hidden'});
   assert.equal((await events('send')).length,0);assert.equal((await events('upload')).length,6);
+  // Multi-select is an ordered local review, never an implied send-all.
+  const image={name:'beach.jpg',mimeType:'image/jpeg',buffer:fs.readFileSync(path.join(root,'src/chat/photos/sun.jpg'))};
+  const clip={name:'sample.mp4',mimeType:'video/mp4',buffer:film};
+  const frames=tray.locator('.waFrame'),caption=tray.locator('textarea');
+  const state=async i=>frames.nth(i).getAttribute('data-state');
+  const selected=i=>tray.locator('.waFrame[aria-pressed=true]').evaluate((e,i)=>e===e.parentNode.children[i],i);
+  const changeResult=result=>p.evaluate(r=>{window.failure=r},result);
+  const waitReady=()=>tray.locator('.selPrimary:enabled').waitFor();
+  const waitCount=async n=>assert.equal((await events('upload')).length,6+n);
+  await p.locator('#draft').fill('Original');
+  await choose([image,clip,{...image,name:'coast.jpg'}]);
+  await waitReady();assert.equal(await frames.count(),3);
+  assert.equal(await caption.inputValue(),'Original');
+  await caption.fill('My first');
+  await frames.nth(1).click();await waitReady();
+  await tray.locator('video').waitFor();
+  assert.equal(await caption.inputValue(),'');
+  await caption.fill('סרטון');
+  await frames.nth(0).click();await waitReady();
+  assert.equal(await caption.inputValue(),'My first');
+  await waitCount(0);
+  await changeResult('cancelled');await p.evaluate(()=>{window.hold=true});await send.click();
+  await p.waitForFunction(()=>!!window.confirmItem);
+  assert(await send.isDisabled()&&await close.isDisabled()&&await caption.isDisabled());
+  assert(await frames.nth(1).isDisabled()&&await tray.locator('.waDrop').isDisabled());
+  await p.keyboard.press('Escape');assert(await tray.isVisible());
+  await p.evaluate(()=>window.confirmItem());
+  await tray.locator('.waFrame[data-state=cancelled]').waitFor();
+  assert.equal(await caption.inputValue(),'My first');
+  assert.equal(await p.locator('#draft').inputValue(),'Original');
+  await waitCount(1);
+  await changeResult('');await send.click();
+  await tray.locator('.waFrame[data-state=sent]').waitFor();await waitReady();
+  assert.equal(await state(0),'sent');assert(await selected(1));
+  assert.equal(await p.locator('#draft').inputValue(),'');
+  assert.equal(await caption.inputValue(),'סרטון');await waitCount(2);
+  await changeResult('uncertain');await send.click();
+  await tray.locator('.waFrame[data-state=uncertain]').waitFor();await waitCount(3);
+  assert(await send.isHidden());
+  await frames.nth(0).click();assert(await send.isHidden());
+  await frames.nth(1).click();assert(await send.isHidden());
+  assert.equal(await caption.inputValue(),'סרטון');
+  await frames.nth(2).click();await waitReady();await caption.fill('Last');
+  await changeResult('');await send.click();
+  await tray.locator('.waFrame[data-state=sent]').nth(1).waitFor();
+  assert(await selected(1));assert(await send.isHidden());
+  assert.deepEqual((await events('upload')).slice(6).map(x=>[x.mime,x.text]),[
+   ['image/jpeg','My first'],['image/jpeg','My first'],['video/mp4','סרטון'],['image/jpeg','Last']
+  ]);
+  await close.click();await tray.waitFor({state:'hidden'});
+  await p.locator('#draft').fill('Retain if first is removed');
+  await choose([{name:'empty.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(0)},image]);
+  await tray.locator('.waFrame[data-state=failed]').waitFor();
+  await tray.locator('.waDrop').click();await waitReady();
+  assert.equal(await frames.count(),1);assert.equal(await caption.inputValue(),'');
+  await send.click();await tray.waitFor({state:'hidden'});await waitCount(5);
+  assert.equal(await p.locator('#draft').inputValue(),'Retain if first is removed');
+  assert.equal((await events('send')).length,0);
   assert.deepEqual(errors,[]);
-  console.log('Confirmed attachment previews, quote, chunks, cancel/retry, video, microphone simulation, listen once and uncertain result handling.')
+  console.log('Confirmed per-item gallery review, attachment previews, quote, chunks, cancel/retry, video, microphone simulation, listen once and uncertain result handling.')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

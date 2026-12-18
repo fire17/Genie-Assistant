@@ -294,7 +294,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['settings','הגדרות ג׳יני',()=>runQuick({kind:'settings'})],
  ['phone','חזרה למסך הבית',closeMessages]]);
 by('roomMore').onclick=()=>popMenu(by('roomMore'),[
- ...(active?.wa?[['poll',stage.dir==='ltr'?'New poll':'סקר חדש',()=>window.waChat.createPoll(active)],['search','חיפוש בשיחה',()=>window.waChat.findLibrary(active)],['photo','מדיה וקבצים',()=>window.waChat.findLibrary(active,'media')]]:[]),
+ ...(active?.wa?[['poll',stage.dir==='ltr'?'New poll':'סקר חדש',()=>window.waChat.createPoll(active)],['search','חיפוש בשיחה',()=>window.waChat.findLibrary(active)],['findDate',stage.dir==='ltr'?'Jump to date':'מעבר לתאריך',()=>window.waChat.dates.open()],['photo','מדיה וקבצים',()=>window.waChat.findLibrary(active,'media')]]:[]),
  ['agents','כתיבה קולית חכמה',()=>startDictation(active,'',true)],
  ['bubble','סימון כלא נקרא',()=>{active.unread=1;window.waChat.change(active,'seen',true);leaveRoom()}],
  ['archive',(active.archived?'הוצאה מהארכיון':'העברה לארכיון')+(active.wa?' ב־WhatsApp':''),async()=>{
@@ -370,7 +370,10 @@ function addPost(post,target=stream,replacing=false){
  if(body){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
   if(count)caption.classList.add('onlyEmoji'+count);
-  else if(post.wa&&(!post.kind||post.kind==='text'||post.caption))formatLinkedText(caption,body,post.mentions);
+  else if(post.wa&&(!post.kind||post.kind==='text'||post.caption)){
+   const preview=formatLinkedText(caption,body,post.mentions,post.linkPreview);
+   if(preview)bubble.append(preview)
+  }
   bubble.append(caption)}
  if(post.wa&&post.poll)window.waChat.renderPoll(post,bubble);
  if(post.wishId||(active?.agent&&post.mine&&post.local&&post.text)){

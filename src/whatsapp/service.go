@@ -52,6 +52,7 @@ const phoneClientType = wa.PairClientChrome
 const phoneClientDisplay = "Chrome (Linux)"
 
 type request struct {
+	Tags         []mentionMark
 	Name         string
 	Place        *placeSpec
 	Swipe        *swipeMark
@@ -68,6 +69,7 @@ type request struct {
 	Flag, Combined                                     bool
 }
 type session struct {
+	mentionSend           mentionState
 	activity              threadActivity
 	placeShare            placeReview
 	contactShare          contactReview
@@ -638,6 +640,15 @@ func (e *Engine) action(r request) (object, error) {
 	switch r.Op {
 	case "statusUpdates":
 		return s.statusList(), nil
+	case "mentionRoster":
+		return s.mentionRoster(ctx, r, s.client)
+	case "reviewMention":
+		return s.reviewMention(ctx, r, s.client)
+	case "sendMention":
+		return s.sendMention(ctx, r, s.client, s.client)
+	case "cancelMention":
+		s.mentionSend.cancel(r.ID)
+		return object{}, nil
 	case "reviewPlace":
 		return s.reviewPlace(ctx, r)
 	case "cancelPlace":
@@ -773,7 +784,7 @@ func (e *Engine) action(r request) (object, error) {
 		if r.Op == "dial" {
 			return s.dial(j, name)
 		}
-		if strings.TrimSpace(r.Text) == "" || len(r.Text) > 65536 {
+		if len(r.Tags) > 0 || strings.TrimSpace(r.Text) == "" || len(r.Text) > 65536 {
 			return nil, invalid
 		}
 		outgoing, quoted, err := s.outgoing(ctx, j, r)
@@ -799,7 +810,7 @@ func (e *Engine) action(r request) (object, error) {
 // sanitized so library diagnostics can never publish IDs or message bodies.
 func (e *Engine) Request(data []byte) []byte {
 	var r request
-	if json.Unmarshal(data, &r) != nil || (r.Op == "earlier" && !approvedEarlier(data, r)) || (r.Op == "groupInvite" && !exactInviteApproval(data, r)) || ((r.Op == "forwardMedia" || r.Op == "sendContact" || r.Op == "sendPlace") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
+	if json.Unmarshal(data, &r) != nil || (r.Op == "earlier" && !approvedEarlier(data, r)) || (r.Op == "groupInvite" && !exactInviteApproval(data, r)) || ((r.Op == "forwardMedia" || r.Op == "sendContact" || r.Op == "sendPlace" || r.Op == "sendMention") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
 		return []byte("{\"error\":\"request\"}")
 	}
 	out, err := e.action(r)

@@ -16,16 +16,21 @@ type findOptions struct {
 	FromMS, UntilMS  int64
 }
 
+const visibleMessages = `
+ FROM messages m JOIN conversations c ON c.jid=m.jid
+ LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id
+ WHERE coalesce(p.hidden,0)=0 AND m.kind NOT IN ('once','ephemeral','masked','deleted','unavailable','notice')`
+
 func (s *session) findPosts(ctx context.Context, r request) (object, error) {
 	if len(r.Text) > 1024 || len(r.Author) > 512 || r.Offset < 0 || r.Offset > 1000000 {
 		return nil, invalid
 	}
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	query := `SELECT m.jid,m.id,m.ts,m.mine,m.sender,substr(m.body,1,640),m.kind,c.name,coalesce(p.star,0)
- FROM messages m JOIN conversations c ON c.jid=m.jid
- LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id
- WHERE coalesce(p.hidden,0)=0 AND m.kind NOT IN ('once','ephemeral','masked','deleted','unavailable','notice')`
+	if r.Category == "calendar" {
+		return s.calendarNeighbors(ctx, r)
+	}
+	query := `SELECT m.jid,m.id,m.ts,m.mine,m.sender,substr(m.body,1,640),m.kind,c.name,coalesce(p.star,0)` + visibleMessages
 	var args []any
 	if r.JID != "" {
 		query += " AND m.jid=?"

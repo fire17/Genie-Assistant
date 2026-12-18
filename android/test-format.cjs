@@ -19,7 +19,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1};break;
      case 'list':v.chats=r.text?[]:[{...alice,at:Date.now()}];break;
-     case 'thread':v.messages=[{id:'msg',kind:'text',at:Date.now(),mentions:{'@1234567':'@<img> דנה'},text:"@1234567 joe@1234567 @12345678 @1234567X @4567890 "+String.fromCharCode(96)+"@1234567"+String.fromCharCode(96)+" *שלום* _hello_ ~gone~ "+String.fromCharCode(96)+"code"+String.fromCharCode(96)+" <img onerror=alert()> https://example.org/a?q=1. https://x@y.example/ javascript:void(0)\n> quote\n- list"}];break;
+     case 'thread':v.messages=[{id:'msg',kind:'text',linkPreview:{matched:'https://example.org/a?q=1',title:'<img> שלום',description:'Demo',jpeg:'https://invalid.example/pixel'},at:Date.now(),mentions:{'@1234567':'@<img> דנה'},text:"@1234567 joe@1234567 @12345678 @1234567X @4567890 "+String.fromCharCode(96)+"@1234567"+String.fromCharCode(96)+" *שלום* _hello_ ~gone~ "+String.fromCharCode(96)+"code"+String.fromCharCode(96)+" <img onerror=alert()> https://example.org/a?q=1. https://x@y.example/ javascript:void(0)\n> quote\n- list"}];break;
      case 'addressBook':v={contacts:[alice,{name:'חדש',jid:'15550100123@s.whatsapp.net'}],self:'123@s.whatsapp.net'};break;
      case 'startContact':v={jid:r.jid||'15550100124@s.whatsapp.net',name:r.phone||'חדש'};break
     }
@@ -42,6 +42,12 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await c.locator('img').count(),0);
   assert.equal(await c.locator('.waTextLink').count(),1);
   assert.deepEqual(await p.evaluate(()=>opened),[]);
+  const card=p.locator('.waLinkCard');await card.waitFor();
+  assert.equal(await card.locator('.waLinkDomain').textContent(),'example.org');
+  assert.equal(await card.locator('.title').textContent(),'<img> שלום');
+  assert.equal(await card.locator('img').count(),0);
+  await card.tap();
+  assert.deepEqual(await p.evaluate(()=>opened.splice(0)),['https://example.org/a?q=1']);
   await c.locator('.waTextLink').tap();
   assert.deepEqual(await p.evaluate(()=>opened),['https://example.org/a?q=1']);
   assert.deepEqual(errors,[]);console.log('Formatting, inert markup, link validation and explicit opening passed');

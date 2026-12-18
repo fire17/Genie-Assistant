@@ -2502,6 +2502,18 @@ audio.waMedia[hidden]{display:none!important}
 /* Browser focus may otherwise scroll the entire phone behind a contact
    profile. Keep internal profile and participant lists independently scrollable. */
 #stage.in-chat:has(#chatInfo:not([hidden])){overflow:clip}
+#glass .waTagPanel:not([hidden]),#glass .waTagPicks:not([hidden]){display:flex;gap:4px;overscroll-behavior:contain;scrollbar-width:thin;margin-block-end:5px}
+#glass .waTagPanel:not([hidden]){flex-direction:column;max-height:min(24dvh,165px);overflow:auto;background:#121e39f5;border-radius:17px;border:1px solid #c3dbfd33;padding:4px}
+#glass .waTagPicks:not([hidden]){overflow-x:auto;padding:1px}
+#glass .waTagChoice,#glass .waTagPill{display:flex;align-items:center;gap:9px;min-width:0;font:inherit;color:#f3f7ff;background:transparent;border:0;text-align:start}
+#glass .waTagChoice{flex:0 0 auto;width:100%;min-height:44px;padding:6px 10px;border-radius:12px}
+#glass .waTagChoice:is(:hover,.active,:focus-visible){background:#c9e2ff1a}
+#glass .waTagChoice bdi,#glass .waTagPill bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#glass .waTagChoice small{margin-inline-start:auto;direction:ltr;overflow-wrap:anywhere;color:#c0c9e3}
+#glass .waTagMark{color:#a6ffed;font-weight:700}
+#glass .waTagHint{padding:10px;color:#dfe6ff}
+#glass .waTagPill{flex:none;max-width:80%;color:#aaffef;font-size:13px;background:#8bf6ed20;border-radius:20px;padding:4px 11px;min-height:31px}
+#glass .waTagPill span{font-size:17px}
 #stage[data-wa-screen=newGroup]{overflow:clip}
 #stage[data-wa-screen=newGroup] .waShell{height:calc(var(--view-height,903.285px) - var(--safe-end,0px) - var(--keyboard,0px));padding-top:calc(var(--safe-head,22px) + 12px)}
 #stage[data-wa-screen=newGroup] .waBrand{display:none}
@@ -2627,6 +2639,23 @@ audio.waMedia[hidden]{display:none!important}
 #glass #waUpload button.waLocate{margin-top:8px;color:#a2fff3;justify-content:center;font-size:14px;background:#85ecff0a;min-height:41px}
 #waUpload .waPlaceStatus{padding:10px 16px;text-align:center;color:#c2cfea;font-size:13px}
 #glass #waUpload .waPlace button.selPrimary{align-self:center;width:calc(100% - 32px);margin:0 0 15px;flex-shrink:0}
+
+#glass #waUpload .waAlbum .waFilePreview{height:clamp(112px,32svh,284px);grid-template-rows:minmax(0,1fr)}
+#glass #waUpload .waAlbum .waFilePreview :is(img,video){height:100%;max-height:none;min-width:0;min-height:0}
+#glass #waUpload .waAlbum button.selPrimary{align-self:center;width:calc(100% - 24px);margin:0 0 12px;flex-shrink:0}
+#waUpload .waFilmstrip{display:flex;gap:7px;padding:2px;overflow-x:auto;scrollbar-width:none;overscroll-behavior:contain}
+#glass #waUpload button.waFrame{flex:0 0 57px;width:57px;height:57px;min-height:57px;padding:0;display:grid;place-items:center;position:relative;overflow:hidden;border-radius:14px;box-shadow:inset 0 0 0 1px #fff3;background:#151e34}
+#glass #waUpload button.waFrame[aria-pressed=true]{box-shadow:inset 0 0 0 2px #92fff1;background:#7affee22}
+#waUpload .waFrame img{position:absolute;inset:4px;object-fit:cover;width:calc(100% - 8px);height:calc(100% - 8px);border-radius:10px}
+#glass #waUpload button.waFrame:has(img) svg{position:absolute;top:6px;inset-inline-start:6px;padding:3px;width:18px;height:18px;border-radius:50%;background:#071126a8;color:white}
+#glass #waUpload button.waFrame:has(img) svg.photo{display:none}
+#waUpload .waIndex{position:absolute;bottom:6px;inset-inline-end:6px;display:grid;place-items:center;border-radius:15px;min-width:18px;padding:0 4px;font:650 12px/18px system-ui;background:#071126bd;color:white}
+#waUpload .waFrame[data-state=sent] .waIndex{background:#93ffec;color:#102437}
+#waUpload .waFrame:is([data-state=failed],[data-state=cancelled],[data-state=uncertain]) .waIndex{background:#ffcaad;color:#402208}
+#waUpload .waAlbumMeta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 4px 4px;color:#c4d3ed;font-size:15px}
+#glass #waUpload button.waDrop{width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border-radius:50%}
+#glass #waUpload button.waDrop svg{color:#ffceca}
+#glass #waUpload .waAlbum button:disabled{opacity:.55}
 #glass .waDoc{width:223px;max-width:100%;margin-bottom:6px}
 #glass .waDocHead{display:flex;align-items:center;gap:10px;padding:5px 0 9px;text-align:start}
 #glass .waDocType{display:grid;place-items:center;height:45px;min-width:39px;padding-inline:4px;flex:none;font:700 10px/1 system-ui;border-radius:7px 12px 7px 7px;background:linear-gradient(135deg,#a3f6f0,#d0d7ff,#eed0eb);color:#1b2d47}
@@ -2686,6 +2715,31 @@ audio.waMedia[hidden]{display:none!important}
  #glass .post[data-quote-focus]{animation:quoteFlash 2.25s ease-out}
  @keyframes quoteFlash{from{filter:brightness(1.17)}to{filter:none}}
 }
+.waDateRail{height:0;flex:none;position:relative;z-index:2}
+#glass #waScrollDate{position:absolute;top:7px;inset-inline:0;margin:auto;width:max-content;min-height:35px;border-radius:22px;padding:0 14px;gap:7px;color:#f1f9ff;background:#192742f5;box-shadow:inset 0 0 0 1px #c7efff40,0 6px 16px #01081c40;font-size:13px;font-weight:560}
+#waScrollDate svg{width:16px;height:16px;display:block;color:#9ffff4}
+#glass[data-picking] #waScrollDate,#room[data-recording] #waScrollDate,#room[inert] #waScrollDate{display:none}
+#glass #chatInfo:has(.waCalendar){padding:0;background:#09122580;backdrop-filter:blur(7px)}
+.waCalendar{display:flex;flex-direction:column;padding:46px 17px 32px}
+.dateCard{background:radial-gradient(100% 80% at 0% 0%,#76ebef32,transparent),linear-gradient(150deg,#213753,#323355 70%,#2a2949);border-radius:30px;padding:16px;margin:auto 0;box-shadow:inset 0 0 0 1px #d3f7ff30,0 18px 52px #07091f70}
+.dateTitle,.dateNavigation{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.dateTitle h2{font-size:22px;font-weight:610;margin:0 4px}
+.dateNavigation{margin:10px 0 15px}
+#glass .dateCard .icon{width:38px;height:38px;border-radius:16px;background:#c8eeff0f;flex:none}
+#glass .dateCard .icon svg{width:20px;height:20px}
+#stage[dir=ltr] .datePrevious svg,#stage:not([dir=ltr]) .dateNext svg{transform:scaleX(-1)}
+.dateNavigation select{min-width:0;font:inherit;font-size:16px;font-weight:565;text-align:center;color:inherit;color-scheme:dark;border:0;background:#e0eaff0e;height:38px;border-radius:14px;padding:0 3px}
+.dateNavigation select:first-of-type{flex:auto}
+.dateWeek,.dateGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.dateWeek{font-size:12px;color:#d3dbfa;line-height:26px}
+.dateGrid{grid-template-rows:repeat(6,40px);gap:1px}
+#glass .dateDay{width:100%;font-size:15px;line-height:1;border-radius:16px;color:#f5f8ff;font-variant-numeric:tabular-nums}
+#glass .dateDay:hover,#glass .dateDay:focus-visible{background:#c7ecff16}
+#glass .dateDay[aria-current=date]{color:#91fff2;box-shadow:inset 0 0 0 1px #93fff599}
+#glass .dateDay[aria-pressed=true]{font-weight:640;color:#192943;background:linear-gradient(120deg,#93fff1,#d6c5ff)}
+#glass .dateCard button:disabled{opacity:.32}
+.dateStatus{font-size:14px;line-height:1.45;color:#d9e4ff;min-height:42px;margin:9px 4px;text-align:center}
+#glass .dateToday{background:#cef9ff0d;color:#bafff1;font-weight:575;width:100%;height:40px;border-radius:18px}
 #glass #who small[data-activity]{color:#a9fff1;font-weight:560}
 #glass #who small[data-activity=recording]{color:#ffd2c4}
 #glass .contact,#glass .post .bubble{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -2960,6 +3014,16 @@ audio.waMedia[hidden]{display:none!important}
 #history .mine .bubble .waTextLink{color:#065a76}
 
 .waMention{background:#67edd523;border-radius:.35em;color:inherit;padding:0 .12em;font-weight:650;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+
+#history .bubble .waLinkCard{display:flex;width:100%;align-items:stretch;background:rgb(8 19 49 / 17%);padding:0;overflow:hidden;color:inherit;text-align:start;border:0;border-radius:12px;margin-bottom:7px;box-shadow:none;cursor:pointer;line-height:1.32}
+#history .mine .bubble .waLinkCard{background:rgb(30 67 96 / 10%)}
+#history .bubble .waLinkCard:active{opacity:.78}
+#history .bubble .waLinkCard img{width:72px;height:auto;min-height:72px;max-height:112px;flex:none;object-fit:cover;border-radius:0}
+.waLinkInfo{min-width:0;display:flex;flex-direction:column;padding:9px 11px;gap:3px;white-space:normal;overflow-wrap:anywhere}
+.waLinkInfo .waLinkDomain{font-size:12px;opacity:.82;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.waLinkInfo .title,.waLinkInfo .description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.waLinkInfo .title{font-size:14px;font-weight:700}
+.waLinkInfo .description{font-size:12px;opacity:.85}
 /* Noto Color Emoji has the same origin as Android's default emoji artwork.
    Keep the original Unicode message, selection offsets and accessibility tree. */
 @font-face{
@@ -4907,7 +4971,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['settings','הגדרות ג׳יני',()=>runQuick({kind:'settings'})],
  ['phone','חזרה למסך הבית',closeMessages]]);
 by('roomMore').onclick=()=>popMenu(by('roomMore'),[
- ...(active?.wa?[['poll',stage.dir==='ltr'?'New poll':'סקר חדש',()=>window.waChat.createPoll(active)],['search','חיפוש בשיחה',()=>window.waChat.findLibrary(active)],['photo','מדיה וקבצים',()=>window.waChat.findLibrary(active,'media')]]:[]),
+ ...(active?.wa?[['poll',stage.dir==='ltr'?'New poll':'סקר חדש',()=>window.waChat.createPoll(active)],['search','חיפוש בשיחה',()=>window.waChat.findLibrary(active)],['findDate',stage.dir==='ltr'?'Jump to date':'מעבר לתאריך',()=>window.waChat.dates.open()],['photo','מדיה וקבצים',()=>window.waChat.findLibrary(active,'media')]]:[]),
  ['agents','כתיבה קולית חכמה',()=>startDictation(active,'',true)],
  ['bubble','סימון כלא נקרא',()=>{active.unread=1;window.waChat.change(active,'seen',true);leaveRoom()}],
  ['archive',(active.archived?'הוצאה מהארכיון':'העברה לארכיון')+(active.wa?' ב־WhatsApp':''),async()=>{
@@ -4949,10 +5013,10 @@ function refreshWishLink(post){
 }
 // Recognize presentation syntax in the display layer only. No HTML interpretation,
 // URL prefetch, preview request or mutation of the raw selection/copy payload.
-function formatLinkedText(caption,text,mentions){
+function formatLinkedText(caption,text,mentions,preview){
  if(!mentions&&!/[~*_`>]|^[-+] |^\d+\. |https?:\/\/|www\./im.test(text))return;
  const output=document.createDocumentFragment();
- let formatted=false;
+ let formatted=false,card;
  const styles={'*':'strong','_':'em','~':'s','`':'code'};
  // Tokenize once, then pair delimiters at word boundaries. Keep unmatched marks.
  function lineInto(parent,line){
@@ -4979,14 +5043,31 @@ function formatLinkedText(caption,text,mentions){
      if(/[\u202a-\u202e\u2066-\u2069\\]/.test(original))throw Error();
      const url=new URL(/^www\./i.test(original)?'https://'+original:original);
      if(!['https:','http:'].includes(url.protocol)||url.username||url.password||!url.hostname)throw Error();
-     const link=btn(original,'waTextLink',e=>{
+     const openURL=e=>{
       e.stopPropagation();
       if(!e.isTrusted||!link.isConnected)return;
       if(typeof window.GenieWhatsApp?.openWeb==='function')window.GenieWhatsApp.openWeb(url.href);
       else if(confirm((stage.dir==='ltr'?'Open website?':'לפתוח את האתר?')+'\n'+url.host+'\n\n'+url.href))
        window.open(url.href,'_blank','noopener,noreferrer')
-     });
+     };
+     const link=btn(original,'waTextLink',openURL);
      link.dir='ltr';link.setAttribute('role','link');
+     // The real link stays visible. Reuse its exact validation, approval and
+     // long-press behavior. No remote image, preview service or redirect URL.
+     if(!card&&preview?.matched===original&&(preview.title||preview.description)){
+      card=btn('','waLinkCard',openURL);
+      card.dir=stage.dir;card.setAttribute('role','link');
+      const info=node('span','waLinkInfo');
+      const domain=node('bdi','waLinkDomain',url.host);domain.dir='ltr';info.append(domain);
+      for(const key of ['title','description'])if(preview[key]){
+       const line=node('span',key,preview[key]);line.dir='auto';info.append(line)
+      }
+      if(preview.jpeg&&preview.jpeg.length<=88000&&/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(preview.jpeg)){
+       const img=node('img');img.alt='';img.loading='lazy';img.decoding='async';
+       img.onerror=()=>img.remove();img.src='data:image/jpeg;base64,'+preview.jpeg;card.append(img)
+      }
+      card.append(info)
+     }
      current().append(link);formatted=true;append(word.slice(original.length))
     }catch{append(word)}
     continue
@@ -5018,6 +5099,7 @@ function formatLinkedText(caption,text,mentions){
   fence=true
  }
  if(formatted){caption.replaceChildren(output);caption.classList.add('waFormatted')}
+ return card
 }
 
 function addPost(post,target=stream,replacing=false){
@@ -5055,7 +5137,10 @@ function addPost(post,target=stream,replacing=false){
  if(body){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
   if(count)caption.classList.add('onlyEmoji'+count);
-  else if(post.wa&&(!post.kind||post.kind==='text'||post.caption))formatLinkedText(caption,body,post.mentions);
+  else if(post.wa&&(!post.kind||post.kind==='text'||post.caption)){
+   const preview=formatLinkedText(caption,body,post.mentions,post.linkPreview);
+   if(preview)bubble.append(preview)
+  }
   bubble.append(caption)}
  if(post.wa&&post.poll)window.waChat.renderPoll(post,bubble);
  if(post.wishId||(active?.agent&&post.mine&&post.local&&post.text)){
@@ -14644,7 +14729,7 @@ window.waChat=(()=>{
   if(!host)return Promise.resolve({error:'unavailable'});
   return new Promise(resolve=>{
    // A confirmed media upload can run for the entire linked session.
-   const id=++serial,timer=op==='upload'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
+   const id=++serial,timer=op==='upload'||op==='sendMention'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
@@ -15451,7 +15536,7 @@ async function selectGroupCall(t){
       const index=t.posts.findIndex(m=>m.id===p.id),previous=t.posts[index];
       if(previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
-         JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
+         JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
       t.posts[index]=p;
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
@@ -15508,8 +15593,8 @@ async function selectGroupCall(t){
   stream.prepend(key)
  }
  function bind(t){
-  catchUp.reset();
-  chatActivity.bind(t);
+  dates.reset(t);catchUp.reset();
+  chatActivity.bind(t);tagging.bind(t);
   quotes.reset();
   window.waPlayback.stop();
   host?.alertFocus?.(t?.jid||'');
@@ -15528,14 +15613,21 @@ async function selectGroupCall(t){
   if(sending||!text||dictate?.on||!live||active!==t||draft.value.trim()!==text)return;
   const submission=sending={jid:t.jid,original:draft.value,edited:false};
   try{
-   const r=await ask('send',{jid:t.jid,name:t.name,text,...(reply?.id?{id:reply.id}:{})});
+   const tags=tagging.ready(t);
+   tagging.hide();
+   const r=await ask(tags.length?'sendMention':'send',{jid:t.jid,name:t.name,text,...(reply?.id?{id:reply.id}:{}),...(tags.length?{tags}:{})});
    if(!live||sending!==submission)return;
-   if(r.error){if(r.error!=='cancelled')notice('ההודעה לא נשלחה. הטיוטה נשמרה');return}
+   if(r.error){
+    if(r.error==='uncertain')notice(stage.dir==='ltr'?'Check WhatsApp before retrying. Delivery is uncertain.':'יש לבדוק ב־WhatsApp לפני ניסיון נוסף. מצב השליחה לא ידוע');
+    else if(tags.length&&r.error==='changed')notice(stage.dir==='ltr'?'Check the group, mentions and reply. Draft kept.':'יש לבדוק את הקבוצה, האזכורים והתגובה. הטיוטה נשמרה');
+    else if(r.error!=='cancelled')notice('ההודעה לא נשלחה. הטיוטה נשמרה');
+    return
+   }
    changed();
    clearSentDraft(t,submission,reply);
    if(active===t){
     if(!t.posts.some(p=>p.id===r.id)){
-     const p={wa:true,jid:t.jid,id:r.id,text,at:r.at,mine:true,kind:'text',reply:reply?.text,replyId:reply?.id,replyMine:reply?.mine,replyAuthor:reply?.sender};t.posts.push(p);addPost(p)
+     const p={wa:true,jid:t.jid,id:r.id,text:r.text||text,mentions:r.mentions,at:r.at,mine:true,kind:'text',reply:reply?.text,replyId:reply?.id,replyMine:reply?.mine,replyAuthor:reply?.sender};t.posts.push(p);addPost(p)
     }
     stream.scrollTop=stream.scrollHeight
    }
@@ -16429,7 +16521,7 @@ async function callsPanel(){
  const drafts=new Map();
  const draftWrites=new Map();
  function forgetContacts(){
-  book=null;sending=null;drafts.clear();
+  book=null;sending=null;drafts.clear();tagging.forget();
   for(const state of draftWrites.values())clearTimeout(state.timer);
   draftWrites.clear()
  }
@@ -16438,12 +16530,12 @@ async function callsPanel(){
  async function flushDraft(jid,state){
   clearTimeout(state.timer);
   if(!live||draftWrites.get(jid)!==state||state.writing)return;
-  const text=drafts.get(jid);
+  const text=drafts.get(jid),tags=tagging.get(jid,text);
   state.writing=true;
-  const result=await ask('saveDraft',{jid,text});
+  const result=await ask('saveDraft',{jid,text,...(tags.length?{tags}:{})});
   if(!live||draftWrites.get(jid)!==state)return;
   state.writing=false;
-  if(text!==drafts.get(jid))return flushDraft(jid,state);
+  if(text!==drafts.get(jid)||JSON.stringify(tags)!==JSON.stringify(tagging.get(jid,text)))return flushDraft(jid,state);
   if(result.error){
    if(!state.warned)notice(stage.dir==='ltr'?'Draft kept in memory only':'הטיוטה נשמרה בזיכרון בלבד');
    state.warned=true;return
@@ -16452,6 +16544,7 @@ async function callsPanel(){
  }
  function restoreDraft(t,result){
   t.draft=drafts.get(t.jid)??result.draft??t.draft??'';
+  if(!drafts.has(t.jid))tagging.restore(t,result.draftTags);
   if(t.draft)drafts.set(t.jid,t.draft)
  }
  // Editing and then typing the same text again is a new draft. A delayed
@@ -16473,11 +16566,11 @@ async function callsPanel(){
    hideEmojis();updateDraft()
   }else if(!active)makeList()
  }
- function rememberDraft(t,now=false){
+ function rememberDraft(t,now=false,force=false){
   if(!t?.wa||!live)return;
   const jid=t.jid,text=t.draft||'';
   if(sending&&sending.jid===jid&&text!==sending.original)sending.edited=true;
-  const changed=(drafts.get(jid)??'')!==text;
+  const changed=tagging.reconcile(t,text)||force||(drafts.get(jid)??'')!==text;
   t.draftPreview=text;
   if(!changed&&!draftWrites.has(jid))return;
   drafts.set(jid,text);
@@ -17081,7 +17174,7 @@ const quotes=(()=>{
  }
  function update(){
   back.hidden=!stack.length;
-  back.textContent=l('חזרה לתגובה','Back to reply')
+  back.textContent=stack.at(-1)?.calendar?l('חזרה למיקום הקודם','Back to position'):l('חזרה לתגובה','Back to reply')
  }
  function reset(){
   serial++;focusToken++;stack.length=0;clearTimeout(clear);update();
@@ -17123,22 +17216,25 @@ const quotes=(()=>{
   if(!stack.length||!active?.wa)return false;
   navigate(stack.at(-1),true,back);return true
  }
- async function navigate(p,returning,key){
+ async function navigate(p,returning,key,dateID=null){
   if(!live||!active?.wa||key.hasAttribute('aria-busy'))return;
-  const t=active,origin=returning?p:{id:p.id,top:offset(key.closest('.post'))};
-  const target=returning?p.id:p.replyId;
+  const t=active,origin=returning||dateID?p:{id:p.id,top:offset(key.closest('.post'))};
+  const target=dateID||(returning?p.id:p.replyId);
   const ticket=++serial,room=opening;
   key.setAttribute('aria-busy','true');
-  const result=await readWindow('quoteWindow',{jid:t.jid,id:p.id,before:target,flag:returning});
+  const result=await readWindow('quoteWindow',{jid:t.jid,id:dateID||p.id,before:target,flag:returning||!!dateID});
   key.removeAttribute('aria-busy');
   if(!live||active!==t||ticket!==serial||room!==opening||!key.isConnected)return;
   const batch=(result.messages||[]).filter(v=>!t.hiddenHere?.has(v.id)).reverse().map(v=>({...v,wa:true,jid:t.jid}));
   const anchor=batch.find(v=>v.id===target&&v.id===result.anchor);
   if(!anchor||['deleted','ephemeral','masked','once','unavailable'].includes(anchor.kind)){
+   if(dateID)return false;
    if(returning){stack.pop();update()}
    else if(result.error==='quoteWindow'||anchor)unavailableRow(p,key.parentElement);
    notice(unavailable());return
   }
+  if(dateID)closeChatInfo();
+  dates.hide();
   let row=find(target),switched=false;
   if(!row||row.chatPost?.kind!==anchor.kind||row.chatPost?.text!==anchor.text){
    switched=true;++opening;window.waPlayback.stop();
@@ -17149,11 +17245,153 @@ const quotes=(()=>{
    latest.hidden=!t.historical;older(t);row=find(target)
   }
   if(!row)return;
-  if(returning)stack.pop();else{stack.push(origin);if(stack.length>16)stack.shift()}
+  if(returning)stack.pop();else if(origin){stack.push(origin);if(stack.length>16)stack.shift()}
   update();
-  highlight(row,returning?origin.top:Math.max(12,(stream.clientHeight-row.offsetHeight)*.36),switched)
+  highlight(row,returning?origin.top:Math.max(12,(stream.clientHeight-row.offsetHeight)*.36),switched);return true
  }
- return {render,reset,restore,invalidate}
+ return {render,reset,restore,invalidate,jumpDate:(origin,key,id)=>navigate(origin,false,key,id)}
+})();
+
+// One geometry search per frame over existing rows. No dates, message IDs
+// or search results survive a thread change or enter local storage.
+const dates=(()=>{
+ const l=(he,en)=>stage.dir==='ltr'?en:he;
+ const rail=node('div','waDateRail'),chip=button('',()=>open(),'waDateChip');
+ chip.id='waScrollDate';chip.hidden=true;rail.append(chip);stream.before(rail);
+ const day=at=>new Date(at).setHours(0,0,0,0);
+ const ordinal=at=>{const d=new Date(at);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())};
+ const locale=()=>stage.dir==='ltr'?'en-GB':'he-IL';
+ const label=at=>new Date(at).toLocaleDateString(locale(),{day:'numeric',month:'short',year:'numeric'});
+ const usable=p=>p?.wa&&p.id&&Number.isFinite(p.at)&&!['deleted','masked','once','ephemeral','notice','unavailable'].includes(p.kind);
+ let frame=0,fade,stamp,armed=false;
+ function hide(){
+  clearTimeout(fade);cancelAnimationFrame(frame);frame=0;chip.hidden=true
+ }
+ function reset(t){
+  hide();armed=false;stamp=null;
+  // Opening a conversation places its unread divider or scrolls to the end.
+  // Neither move counts as a request to reveal the date.
+  if(t?.wa)frame=requestAnimationFrame(()=>{frame=0;armed=active===t})
+ }
+ function position(){
+  const rows=stream.children,y=stream.scrollTop+15;
+  let first=0,last=rows.length;
+  while(first<last){
+   const mid=(first+last)>>1,row=rows[mid];
+   if(row.offsetTop+row.offsetHeight<y)first=mid+1;else last=mid
+  }
+  while(first<rows.length&&!rows[first].chatPost)first++;
+  return first
+ }
+ function eligible(){
+  return live&&active?.wa&&tab==='chat'&&!voiceNote&&!glass.dataset.picking&&chatInfo.hidden&&menu.hidden&&
+   by('picture').hidden&&by('emojis').hidden&&!document.hidden
+ }
+ function show(){
+  frame=0;
+  if(!eligible()||stream.scrollHeight-stream.clientHeight-stream.scrollTop<8||stream.clientHeight<100)return hide();
+  const post=stream.children[position()]?.chatPost;
+  if(!Number.isFinite(post?.at))return hide();
+  const at=day(post.at);
+  if(stamp!==at){
+   stamp=at;
+   const delta=ordinal(Date.now())-ordinal(at);
+   const value=delta===0?l('היום','Today'):delta===86400000?l('אתמול','Yesterday'):label(at);
+   chip.replaceChildren(iconEl('findDate'),node('span','',value));
+   chip.setAttribute('aria-label',l('מעבר לתאריך · ','Jump to date · ')+label(at))
+  }
+  chip.hidden=false;clearTimeout(fade);
+  if(document.activeElement!==chip)fade=setTimeout(hide,2000)
+ }
+ stream.addEventListener('scroll',()=>{if(armed&&!frame)frame=requestAnimationFrame(show)},{passive:true});
+ chip.onfocus=chip.onpointerdown=()=>clearTimeout(fade);
+ chip.onblur=chip.onpointercancel=chip.onpointerup=()=>{clearTimeout(fade);fade=setTimeout(hide,2000)};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()});
+ function origin(){
+  const rows=stream.children,index=position();
+  for(let i=0;i<rows.length;i++){
+   const a=rows[index+i],b=rows[index-i-1];
+   const row=usable(a?.chatPost)?a:usable(b?.chatPost)?b:null;
+   if(row)return {id:row.chatPost.id,top:row.offsetTop-stream.scrollTop,calendar:true}
+  }
+  return null
+ }
+ function open(){
+  if(!eligible())return;
+  const t=active,previous=origin(),now=new Date(),today=day(now);
+  const pivot=chip.hidden?stream.children[position()]?.chatPost?.at:stamp;
+  const focus=Math.min(day(pivot||now),today),cursor=new Date(focus);cursor.setDate(1);
+  hide();hideMenu();hideEmojis();stopNotePlayback();
+  const title=l('מעבר לתאריך','Jump to date');
+  const host=node('div','scroll waCalendar'),card=node('section','dateCard');
+  const head=node('div','dateTitle'),nav=node('div','dateNavigation');
+  const grid=node('div','dateGrid'),status=node('p','dateStatus');
+  const valid=()=>live&&active===t&&host.isConnected&&!chatInfo.hidden;
+  const close=()=>{if(valid())closeChatInfo()};
+  const help=l('אם אין הודעות בתאריך הזה, יוצג היום הקרוב ביותר שסונכרן.','If there are no messages on that day, the nearest synced day will open.');
+  const exit=dockBtn('x',l('סגירה','Close'),close,'dateExit');
+  head.append(node('h2','',title),exit);
+  const month=node('select'),year=node('select');
+  month.setAttribute('aria-label',l('חודש','Month'));year.setAttribute('aria-label',l('שנה','Year'));
+  for(let m=0;m<12;m++)month.add(new Option(new Date(2020,m,1).toLocaleDateString(locale(),{month:'long'}),String(m)));
+  for(let y=now.getFullYear();y>=Math.min(2009,cursor.getFullYear());y--)year.add(new Option(String(y),String(y)));
+  function move(n){cursor.setMonth(cursor.getMonth()+n);render()}
+  const prev=dockBtn('next',l('חודש קודם','Previous month'),()=>move(-1),'datePrevious');
+  const next=dockBtn('next',l('חודש הבא','Next month'),()=>move(1),'dateNext');
+  nav.append(prev,month,year,next);
+  const weekdays=node('div','dateWeek');
+  for(let i=0;i<7;i++)weekdays.append(node('span','',new Date(2024,8,1+i).toLocaleDateString(locale(),{weekday:'short'})));
+  status.setAttribute('role','status');
+  const todayKey=button(l('היום','Today'),()=>choose(today,todayKey),'dateToday');
+  card.append(head,nav,weekdays,grid,status,todayKey);host.append(card);
+  host.onclick=e=>{if(e.target===host)close()};
+  chatInfo.restoreTo=who;chatInfo.replaceChildren(host);chatInfo.hidden=false;chatInfo.back=close;
+  chatInfo.setAttribute('aria-label',title);by('room').inert=by('inbox').inert=true;
+  let busy=false;
+  async function choose(at,key){
+   if(!valid()||busy)return;
+   busy=true;status.textContent=l('מחפש בהודעות שסונכרנו…','Searching synced messages…');
+   card.setAttribute('aria-busy','true');nav.inert=grid.inert=todayKey.inert=true;
+   try{
+    const result=await readWindow('findPosts',{jid:t.jid,category:'calendar',fromMS:at});
+    if(!valid())return;
+    if(result.error||!Array.isArray(result.matches)){status.textContent=l('לא ניתן לחפש כרגע. נסו שוב.','Search unavailable. Try again.');return}
+    const distance=e=>Math.abs(ordinal(at)-ordinal(e.at));
+    const best=result.matches.filter(e=>e.jid===t.jid&&e.id&&Number.isFinite(e.at)&&!t.hiddenHere?.has(e.id))
+     .sort((a,b)=>distance(a)-distance(b)||a.at-b.at)[0];
+    if(!best){status.textContent=l('אין הודעות מסונכרנות שאפשר להציג','No available synced messages');return}
+    const ok=await quotes.jumpDate(previous,key,best.id);
+    if(ok&&distance(best))notice(l('התאריך הקרוב ביותר · ','Nearest synced date · ')+label(best.at));
+    else if(!ok&&valid())status.textContent=l('ההודעה כבר אינה זמינה. נסו שוב.','Message no longer available. Try again.')
+   }finally{
+    busy=false;card.removeAttribute('aria-busy');nav.inert=grid.inert=todayKey.inert=false
+   }
+  }
+  function render(){
+   const y=cursor.getFullYear(),m=cursor.getMonth();
+   year.value=String(y);month.value=String(m);
+   for(const option of month.options)option.disabled=y===now.getFullYear()&&+option.value>now.getMonth();
+   prev.disabled=m===0&&year.selectedIndex===year.length-1;
+   next.disabled=y===now.getFullYear()&&m===now.getMonth();
+   grid.replaceChildren();status.textContent=help;
+   for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+    const date=new Date(y,m,d),at=+date;
+    const el=button(String(d),()=>choose(at,el),'dateDay');
+    if(d===1)el.style.gridColumnStart=String(date.getDay()+1);
+    el.disabled=at>today;el.setAttribute('aria-label',label(at));
+    el.setAttribute('aria-pressed',String(at===focus));
+    if(at===today)el.setAttribute('aria-current','date');
+    grid.append(el)
+   }
+  }
+  month.onchange=year.onchange=()=>{
+   cursor.setFullYear(+year.value,+month.value,1);
+   if(cursor>now)cursor.setMonth(now.getMonth());
+   render()
+  };
+  render();exit.focus({preventScroll:true})
+ }
+ return {reset,open,hide}
 })();
 
  // Shared linked-group details. Every mutation uses the same reviewed version
@@ -17342,6 +17580,155 @@ function groupProfile(person,group,show,profile,body,item){
  }
 }
 
+// Participant lookups carry only a group ID. Search queries and draft marks
+// stay on this device until the owner explicitly asks to review a send.
+const tagging=(()=>{
+ const drafts=new Map(),panel=node('div','waTagPanel'),chips=node('div','waTagPicks');
+ let room=null,members=null,lookup=null,version=0,focus=-1,pending=null,editing=null;
+ const label=(en,he)=>stage.dir==='ltr'?en:he;
+ const group=t=>t?.wa&&t.group&&t.jid?.endsWith('@g.us');
+ panel.hidden=chips.hidden=true;
+ panel.setAttribute('role','group');
+ by('sendForm').before(panel,chips);
+ function hide(){panel.hidden=true;panel.replaceChildren();focus=-1}
+ function bind(t){
+  version++;hide();chips.hidden=true;chips.replaceChildren();
+  room=group(t)?t:null;lookup=members=pending=editing=null;
+  if(room)render(t.jid)
+ }
+ function forget(){drafts.clear();bind(null)}
+ const valid=(text,m)=>Number.isInteger(m.start)&&Number.isInteger(m.end)&&m.start>=0&&m.end<=text.length&&m.end>m.start+1&&text[m.start]==='@'&&
+  (!m.start||/\s/u.test(text[m.start-1]))&&!/^[\p{L}\p{N}\p{M}_]/u.test(text.slice(m.end))&&/^\d+@(s\.whatsapp\.net|lid)$/.test(m.jid);
+ function restore(t,refs){
+  if(!group(t))return;
+  drafts.delete(t.jid);
+  if(refs?.length&&refs.every(mark=>valid(t.draft,mark)))drafts.set(t.jid,{text:t.draft,refs})
+ }
+ function get(jid,text){
+  const item=drafts.get(jid);
+  return item?.text===text?item.refs:[]
+ }
+ function ready(t){
+  if(!group(t))return [];
+  const shift=draft.value.length-draft.value.trimStart().length;
+  return get(t.jid,draft.value).map(({start,end,jid})=>({start:start-shift,end:end-shift,jid}))
+ }
+ function render(jid){
+  if(room?.jid!==jid)return;
+  const item=drafts.get(jid);
+  chips.replaceChildren();chips.hidden=!item;
+  if(!item)return;
+  for(const ref of item.refs){
+   const name=item.text.slice(ref.start,ref.end);
+   const button=btn('','waTagPill',e=>{
+    if(!e.isTrusted||room!==active||drafts.get(jid)!==item||item.text!==draft.value)return;
+    // Leave the visible words intact when removing notification metadata.
+    item.refs=item.refs.filter(m=>m!==ref);
+    if(!item.refs.length)drafts.delete(jid);
+    if(sending?.jid===jid)sending.edited=true;
+    hide();render(jid);rememberDraft(room,true,true)
+   });
+   const identity=ref.jid.endsWith('@lid')?'ID '+ref.jid.split('@')[0]:'+'+ref.jid.split('@')[0];
+   button.title=identity;
+   button.setAttribute('aria-label',label('Remove mention ','הסרת אזכור ')+name+' '+identity);
+   button.append(node('bdi','',name),node('span','','×'));chips.append(button)
+  }
+ }
+ function reconcile(t,text){
+  if(!group(t))return false;
+  const item=drafts.get(t.jid),adding=t===room?pending:null,edit=t===room?editing:null;
+  if(t===room)pending=editing=null;
+  if(!item&&!adding)return false;
+  const old=item?.text||'';
+  if(old===text&&!adding&&!edit)return false;
+  // Preserve only marks wholly before/after the changed range. Use the
+  // actual edit selection to disambiguate identical neighboring names.
+  let start=0,end=old.length,shift=text.length-old.length;
+  const span=edit?.text===old?edit:null;
+  while(start<old.length&&start<text.length&&start<(span?.start??Infinity)&&old[start]===text[start])start++;
+  while(end>start&&end+shift>start&&end>(span?.end??0)&&old[end-1]===text[end+shift-1])end--;
+  const refs=[];
+  for(const ref of item?.refs||[]){
+   if(ref.end<=start)refs.push(ref);
+   else if(ref.start>=end)refs.push({...ref,start:ref.start+shift,end:ref.end+shift})
+  }
+  if(adding)refs.push(adding);
+  const next=refs.filter(m=>valid(text,m)).sort((a,b)=>a.start-b.start);
+  if(next.length)drafts.set(t.jid,{text,refs:next});else drafts.delete(t.jid);
+  render(t.jid);return true
+ }
+ function token(){
+  if(!room||room!==active||!live||draft.selectionStart!==draft.selectionEnd||document.activeElement!==draft||dictate?.on)return null;
+  const end=draft.selectionEnd;
+  const match=/(?:^|\s)@([\p{L}\p{M}\p{N}_.+-]*)$/u.exec(draft.value.slice(0,end));
+  if(!match||/^[\p{L}\p{M}\p{N}_]/u.test(draft.value.slice(end)))return null;
+  const start=end-match[1].length-1;
+  if(get(room.jid,draft.value).some(m=>m.start<=start&&m.end>=end))return null;
+  return {start,end,filter:match[1].toLocaleLowerCase()}
+ }
+ function pick(m,q){
+  const current=token();
+  if(!current||current.start!==q.start||current.end!==q.end||current.filter!==q.filter||!members?.includes(m))return hide();
+  const name='@'+m.name,insert=name+' ';
+  if(draft.maxLength>0&&draft.value.length+insert.length-(q.end-q.start)>draft.maxLength){hide();notice(label('Message too long','ההודעה ארוכה מדי'));return}
+  pending={start:q.start,end:q.start+name.length,jid:m.jid};
+  editing={text:draft.value,start:q.start,end:q.end};
+  draft.setRangeText(insert,q.start,q.end,'end');
+  hide();updateDraft();draft.focus({preventScroll:true})
+ }
+ function draw(){
+  hide();
+  const q=token();if(!q)return;
+  panel.hidden=false;
+  panel.setAttribute('aria-label',label('Mention a participant','אזכור משתתף'));
+  if(!members){panel.append(node('div','waTagHint',label('Loading group…','טעינת משתתפים…')));return}
+  for(const m of members){
+   if(q.filter&&!(m.name+' '+m.identity).toLocaleLowerCase().includes(q.filter))continue;
+   const button=btn('','waTagChoice',e=>{if(e.isTrusted)pick(m,q)});
+   button.append(node('span','waTagMark','@'),node('bdi','',m.name),node('small','',m.identity));
+   panel.append(button)
+  }
+  if(!panel.childElementCount)hide()
+ }
+ async function suggest(event){
+  if(!event.isTrusted||event.isComposing||!token())return hide();
+  if(members||lookup)return draw();
+  if(!event.data?.includes('@')||!['insertText','insertCompositionText'].includes(event.inputType))return hide();
+  const generation=version;
+  lookup=ask('mentionRoster',{jid:room.jid});draw();
+  const result=await lookup;
+  if(version!==generation)return;
+  lookup=null;
+  if(!Array.isArray(result.members)){
+   if(!panel.hidden)notice(label('Cannot load participants','לא ניתן לטעון את המשתתפים'));
+   return hide()
+  }
+  members=result.members;
+  if(!panel.hidden)draw()
+ }
+ draft.addEventListener('beforeinput',()=>{if(room)editing={text:draft.value,start:draft.selectionStart,end:draft.selectionEnd}});
+ draft.addEventListener('input',suggest);
+ panel.addEventListener('pointerdown',e=>e.preventDefault());
+ panel.addEventListener('mousedown',e=>e.preventDefault());
+ document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)&&e.target!==draft)hide()},true);
+ draft.addEventListener('keydown',e=>{
+  if(panel.hidden||e.isComposing||e.shiftKey||!['Escape','ArrowDown','ArrowUp','Enter'].includes(e.key))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(e.key==='Escape')return hide();
+  const rows=panel.querySelectorAll('button');
+  if(e.key==='Enter'){
+   if(e.isTrusted&&rows[focus]){const q=token(),member=members?.filter(m=>q&&(m.name+' '+m.identity).toLocaleLowerCase().includes(q.filter))[focus];if(member)pick(member,q)}
+   else hide();
+   return
+  }
+  if(!rows.length)return;
+  focus=(focus+(e.key==='ArrowDown'?1:focus<0?0:-1)+rows.length)%rows.length;
+  rows.forEach((b,i)=>b.classList.toggle('active',i===focus));
+  rows[focus].scrollIntoView({block:'nearest'})
+ },true);
+ return {forget,bind,get,ready,reconcile,restore,hide}
+})();
+
  // Linked-account screen. Only the host may confirm a reviewed creation.
 // Incoming calls and account changes retire the review and pending callbacks.
 let creator=null;
@@ -17518,7 +17905,7 @@ function openGroupCreator(){
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,quotes,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+ return {start,back,quotes,dates,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});
@@ -17573,7 +17960,7 @@ window.waUpload=(()=>{
   picker?.remove();picker=null;
   const u=pending;if(!u)return;
   pending=null;
-  u.cancelWait?.();
+  u.album?.dispose();u.cancelWait?.();
   if(u.transfer&&!u.confirming)window.waChat.action(u.contact,'uploadCancel',{transfer:u.transfer});
   u.media?.pause?.();
   if(u.url)URL.revokeObjectURL(u.url);
@@ -17925,18 +18312,170 @@ function showPlace(t){
   }
   input.oninput=render;render()
  }
+ // Multiple files share a local review sheet. Only the selected item can enter
+ // send(), and each submission still needs its own native recipient approval.
+ function gallery(contact,files){
+  if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
+  hideEmojis();draft.blur();stopNotePlayback();
+  const original=draft.value,reply=replyTarget;
+  const pane=node('div','selPane waAlbum'),head=node('div','selHead'),desc=node('div','selDescription');
+  const count=node('small'),name=node('strong');name.append(node('bdi','',contact.name));
+  const close=btn(null,'selClose',back);close.setAttribute('aria-label',l('סגירה','Close'));close.append(iconEl('x'));
+  desc.append(name,count);head.append(avatar(contact),desc,close);
+  const list=node('div','selList'),preview=node('div','waFilePreview'),rail=node('div','waFilmstrip');
+  rail.setAttribute('role','group');rail.setAttribute('aria-label',l('פריטים שנבחרו','Selected items'));
+  const meta=node('div','waAlbumMeta'),detail=node('small');
+  const remove=btn(null,'waDrop',()=>{
+   if(!pending||pending.transfer||current.locked)return;
+   const i=items.indexOf(current);
+   observer.unobserve(current.key);visible.delete(current);current.key.remove();
+   items.splice(i,1);
+   if(!items.length||items.every(item=>item.state==='sent'))return cancel();
+   show(items[Math.min(i,items.length-1)])
+  });
+  remove.setAttribute('aria-label',l('הסרה מהבחירה','Remove from selection'));remove.append(iconEl('selDelete'));
+  meta.append(detail,remove);
+  const quote=node('div','waFileQuote'),caption=node('textarea');
+  caption.maxLength=1024;caption.rows=2;caption.dir='auto';
+  caption.placeholder=l('הוספת כיתוב לפריט הזה','Caption for this item');caption.setAttribute('aria-label',caption.placeholder);
+  const progress=node('progress'),status=node('small','waFileStatus');
+  progress.hidden=true;progress.setAttribute('aria-label',l('הכנת קובץ לשליחה','Preparing attachment'));
+  status.setAttribute('role','status');
+  const submit=btn(null,'selPrimary',()=>{if(pending?.album===album)send(pending)});
+  list.append(preview,rail,meta,quote,caption,progress,status);pane.append(head,list,submit);
+  shade.replaceChildren(pane);shade.setAttribute('aria-label',l('סקירת תמונות וסרטונים','Review photos and videos'));
+  by('room').inert=true;shade.hidden=false;close.focus({preventScroll:true});
+  let current,worker,disposed=false;
+  const visible=new Set(),labels={
+   pending:l('ממתין','Pending'),busy:l('בהכנה','Preparing'),sent:l('נשלח','Sent'),
+   cancelled:l('בוטל','Cancelled'),failed:l('לא נשלח','Not sent'),uncertain:l('המסירה לא אושרה','Delivery unconfirmed')
+  };
+  // Materialize a single small thumbnail at a time for the visible strip.
+  // Never keep a video decoder or a full-resolution preview per selection.
+  const observer=new IntersectionObserver(entries=>{
+   for(const {target,isIntersecting} of entries){
+    const item=target.fileItem;
+    if(isIntersecting&&target.isConnected)visible.add(item);else visible.delete(item)
+   }
+   thumbnails()
+  },{root:rail,rootMargin:'0px 70px'});
+  function miniature(item,src){
+   if(!src||item.thumb||!item.key.isConnected)return;
+   const img=node('img');img.alt='';img.src=src;
+   item.key.prepend(img);item.thumb=true;observer.unobserve(item.key);visible.delete(item)
+  }
+  async function thumbnails(){
+   if(worker||disposed)return;
+   const item=[...visible].find(it=>it!==current&&it.supported&&!it.thumb);
+   if(!item)return;
+   visible.delete(item);
+   const el=node(item.video?'video':'img'),job=worker={};
+   if(item.video){el.muted=el.playsInline=true;el.preload='auto'}
+   try{
+    const done=untilReady(job,el,item.video?'onloadeddata':'onload');
+    el.src=job.url=URL.createObjectURL(item.file);await done;
+    const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight;
+    if(!disposed&&w&&h&&w*h<=64000000&&w<=16384&&h<=16384)miniature(item,scale(el,w,h,104).toDataURL('image/jpeg',.69))
+   }catch{}finally{
+    el.removeAttribute('src');if(item.video)el.load();
+    if(job.url)URL.revokeObjectURL(job.url);
+    worker=null;thumbnails()
+   }
+  }
+  const items=files.map((file,index)=>{
+   const type=file.type.split(';')[0].trim().toLowerCase(),video=type==='video/mp4';
+   const key=btn('','waFrame',()=>{if(!pending?.transfer&&item!==current)show(item)});
+   const badge=node('bdi','waIndex'),item={file,video,supported:file.size&&(video||photos.includes(type)),
+    key,badge,first:index===0,text:index===0?original:'',state:'pending'};
+   key.fileItem=item;key.append(iconEl(video?'notePlay':'photo'),badge);rail.append(key);
+   observer.observe(key);return item
+  });
+  function mark(state,locked=false){
+   current.state=state;current.locked=locked;current.status=status.textContent;
+   const n=items.indexOf(current)+1;
+   count.textContent=n+' / '+items.length+'  ·  '+items.filter(x=>x.state==='sent').length+' '+labels.sent;
+   submit.replaceChildren(iconEl('dispatch'),node('span','',l('שליחת פריט ','Send item ')+n));
+   remove.disabled=locked||!!pending.transfer;
+   for(const [i,item] of items.entries()){
+    item.key.disabled=!!pending.transfer;
+    item.key.dataset.state=item.state;
+    item.key.setAttribute('aria-pressed',String(current===item));
+    item.key.setAttribute('aria-label',(item.video?l('סרטון','Video'):l('תמונה','Photo'))+' '+(i+1)+' · '+labels[item.state]);
+    item.badge.textContent=({sent:'✓',uncertain:'?',failed:'!',cancelled:'×',busy:'…'})[item.state]||String(i+1)
+   }
+  }
+  function release(){
+   const u=pending;
+   if(!u)return;
+   u.cancelWait?.();u.media?.pause?.();
+   if(u.url)URL.revokeObjectURL(u.url)
+  }
+  const album={
+   dispose(){disposed=true;observer.disconnect();visible.clear();worker?.cancelWait?.()},
+   mark,
+   sent(cached){
+    status.textContent=cached?labels.sent:l('נשלח. העותק המקומי לא נשמר','Sent. Local copy unavailable');
+    mark('sent',true);
+    const i=items.indexOf(current);
+    const order=items.slice(i+1).concat(items.slice(0,i));
+    const next=order.find(item=>item.state==='pending')||order.find(item=>!item.locked);
+    if(next)return show(next);
+    if(items.every(item=>item.state==='sent')){
+     cancel();return notice(l('כל הפריטים נשלחו','All items sent'))
+    }
+    show(items.find(item=>item.state!=='sent'))
+   }
+  };
+  async function show(item){
+   if(disposed||contact!==active||pending?.transfer)return;
+   release();current=item;
+   const target=item.first&&reply===replyTarget?reply:null;
+   const u=pending={album,contact,initial:item.first?original:undefined,target,meta:{},preview,caption,status,submit,close,detail,progress};
+   preview.replaceChildren();detail.textContent=bytes(item.file.size);detail.dir='auto';
+   caption.value=item.text;caption.disabled=!!item.locked;
+   submit.disabled=true;submit.hidden=!!item.locked;
+   progress.hidden=true;quote.hidden=!target?.id;quote.textContent=target?.text||'';
+   status.textContent=item.status||'';mark(item.state,!!item.locked);
+   item.key.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+   const changed=()=>{
+    item.text=caption.value;
+    submit.disabled=!u.ready||item.text.length>1024;
+    if(item.text.length>1024)status.textContent=l('הכיתוב מוגבל ל־1,024 תווים','Maximum 1,024 characters');
+    else status.textContent=item.status||''
+   };
+   caption.oninput=changed;
+   try{
+    if(!item.supported)throw Error();
+    await inspect(u,item.file);
+    if(!valid(u))return;
+    if(!u.blob?.size)throw Error();
+    if(u.meta.thumbnail)miniature(item,'data:image/jpeg;base64,'+u.meta.thumbnail);
+    u.ready=!item.locked;progress.max=u.blob.size;changed()
+   }catch{
+    if(!valid(u))return;
+    submit.hidden=true;caption.disabled=true;
+    if(!item.locked){
+     status.textContent=l('הקובץ לא זמין. אפשר להסיר אותו מהבחירה.','File unavailable. Remove it from the selection.');
+     mark('failed')
+    }
+   }
+  }
+  show(items[0])
+ }
  function choose(kind){
   if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on)return;
   const contact=active;
   picker?.remove();
   const file=picker=node('input');file.type='file';file.hidden=true;
   const types={camera:photos,gallery:[...photos,'video/mp4'],doc:Object.values(docs),audio:[...Object.values(audioFormats),'audio/x-m4a','audio/x-wav']};
-  file.accept=types[kind].join(',');
+  file.accept=types[kind].join(',');file.multiple=kind==='gallery';
   if(kind==='camera')file.setAttribute('capture','environment');
   file.oncancel=()=>{if(picker===file)picker=null;file.remove()};
   file.onchange=()=>{
-   const chosen=file.files?.[0],ok=picker===file;file.oncancel();
-   if(ok&&chosen)open(contact,chosen)
+   const chosen=Array.from(file.files||[]),ok=picker===file;file.oncancel();
+   if(!ok||!chosen.length)return;
+   if(kind==='gallery'&&chosen.length>1)gallery(contact,chosen);
+   else open(contact,chosen[0])
   };
   glass.append(file);file.click()
  }
@@ -17952,11 +18491,12 @@ function showPlace(t){
   if(!valid(u)||!u.ready||u.submit.disabled)return;
   const {contact,blob,progress,status,submit,caption,close}=u;
   const transfer=u.transfer=crypto.randomUUID(),size=blob.size;
+  u.album?.mark('busy');
   u.ready=false;submit.disabled=caption.disabled=true;progress.value=0;progress.hidden=false;
   u.media?.pause?.();
   let error='stage';
   try{
-   status.textContent='הכנת הקובץ לשליחה…';
+   status.textContent=l('הכנת הקובץ לשליחה…','Preparing file…');
    for(let offset=0;offset<size;offset+=part){
     const text=await partData(blob.slice(offset,offset+part));
     if(!valid(u))return;
@@ -17965,10 +18505,10 @@ function showPlace(t){
     if(!valid(u))return;
     if(!r.staged)throw Error('staging');
     progress.value=Math.min(offset+part,size);
-    status.textContent=(u.note?'הכנת הודעה קולית':'הכנת הקובץ')+' · '+Math.floor(progress.value/size*100)+'%'
+    status.textContent=(u.note?l('הכנת הודעה קולית','Preparing voice note'):l('הכנת הקובץ','Preparing file'))+' · '+Math.floor(progress.value/size*100)+'%'
    }
    if(document.hidden||!valid(u)){cancel();return}
-   u.confirming=close.disabled=true;progress.removeAttribute('value');status.textContent='ממתינה לאישור השליחה…';
+   u.confirming=close.disabled=true;progress.removeAttribute('value');status.textContent=l('ממתינה לאישור השליחה…','Waiting for confirmation…');
    error='uncertain';
    const r=await window.waChat.action(contact,'upload',{...u.meta,transfer,size,text:caption.value.trim(),filename:u.filename,...(u.target?.id?{id:u.target.id}:{})});
    if(!valid(u))return;
@@ -17979,6 +18519,7 @@ function showPlace(t){
    u.transfer=null;
    if(draft.value===u.initial&&!u.note&&!u.audio)draft.value='';
    if(replyTarget===u.target)setReply();
+   if(u.album){updateDraft();close.disabled=u.confirming=false;u.album.sent(r.cached);return}
    cancel();updateDraft();
    if(!r.cached)notice('נשלח. העותק המקומי לא נשמר');
    else notice('נשלח ב־WhatsApp')
@@ -17989,8 +18530,15 @@ function showPlace(t){
    progress.hidden=true;
    const fatal=['uncertain','quote','format'].includes(error);
    u.ready=!fatal;caption.disabled=submit.disabled=fatal;
-   status.textContent=({cancelled:'השליחה בוטלה',offline:'אין כרגע חיבור ל־WhatsApp',format:'פורמט הקובץ אינו נתמך',quote:'ההודעה המקורית אינה זמינה עוד',uncertain:'לא התקבל אישור מסירה. בדקו ב־WhatsApp לפני שליחה נוספת.'})[error]||'הקובץ לא נשלח. אפשר לנסות שוב.';
-   if(fatal)submit.hidden=true
+   status.textContent=({
+    cancelled:l('השליחה בוטלה','Sending cancelled'),
+    offline:l('אין כרגע חיבור ל־WhatsApp','WhatsApp is offline'),
+    format:l('פורמט הקובץ אינו נתמך','Unsupported file format'),
+    quote:l('ההודעה המקורית אינה זמינה עוד','Original message unavailable'),
+    uncertain:l('לא התקבל אישור מסירה. בדקו ב־WhatsApp לפני שליחה נוספת.','Delivery unconfirmed. Check WhatsApp before sending again.')
+   })[error]||l('הקובץ לא נשלח. אפשר לנסות שוב.','File not sent. Try again.');
+   if(fatal)submit.hidden=true;
+   u.album?.mark(error==='uncertain'?'uncertain':error==='cancelled'?'cancelled':'failed',fatal)
   }
  }
  for(const id of ['photo','camera'])by(id).addEventListener('click',e=>{

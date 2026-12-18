@@ -1,0 +1,12 @@
+#glass .waTagPanel:not([hidden]),#glass .waTagPicks:not([hidden]){display:flex;gap:4px;overscroll-behavior:contain;scrollbar-width:thin;margin-block-end:5px}
+#glass .waTagPanel:not([hidden]){flex-direction:column;max-height:min(24dvh,165px);overflow:auto;background:#121e39f5;border-radius:17px;border:1px solid #c3dbfd33;padding:4px}
+#glass .waTagPicks:not([hidden]){overflow-x:auto;padding:1px}
+#glass .waTagChoice,#glass .waTagPill{display:flex;align-items:center;gap:9px;min-width:0;font:inherit;color:#f3f7ff;background:transparent;border:0;text-align:start}
+#glass .waTagChoice{flex:0 0 auto;width:100%;min-height:44px;padding:6px 10px;border-radius:12px}
+#glass .waTagChoice:is(:hover,.active,:focus-visible){background:#c9e2ff1a}
+#glass .waTagChoice bdi,#glass .waTagPill bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#glass .waTagChoice small{margin-inline-start:auto;direction:ltr;overflow-wrap:anywhere;color:#c0c9e3}
+#glass .waTagMark{color:#a6ffed;font-weight:700}
+#glass .waTagHint{padding:10px;color:#dfe6ff}
+#glass .waTagPill{flex:none;max-width:80%;color:#aaffef;font-size:13px;background:#8bf6ed20;border-radius:20px;padding:4px 11px;min-height:31px}
+#glass .waTagPill span{font-size:17px}

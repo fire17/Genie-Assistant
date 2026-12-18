@@ -303,6 +303,8 @@ function geniePanels(host){
      layer(q('#room .roomHead'),'header');
      const history=by('history');
      if(!history.querySelector('audio,canvas,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
+     if(!hidden('waScrollDate'))layer(by('waScrollDate'),'dateChip',true);
+     if(!hidden('waQuoteBack'))layer(by('waQuoteBack'),'returnJump',true);
      if(hidden('voiceNote')){
       layer(by('draft'),'draft');
       layer(by('send'),'send');

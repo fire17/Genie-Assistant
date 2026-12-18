@@ -1044,6 +1044,38 @@
               "quality": "test",
               "priority": 1,
               "note": "The viewer reuses the verified media stream and rechecks the source as the export proceeds. The device or browser confirms file selection. No save for restricted media or Status. Tests cover cancellation and stale data. Real storage providers need verification."
+            },
+            {
+              "id": "R261",
+              "request": "Review multiple selected photos and videos in order with independent captions and removal.",
+              "progress": 87,
+              "quality": "test",
+              "priority": 1,
+              "note": "The Android picker and shared tray support photo and MP4 review and one confirmed send per item. Browser and picker fixtures covered cancel, errors and uncertain results. Device provider behavior is unverified."
+            },
+            {
+              "id": "R262",
+              "request": "Tag group participants by name with @ while composing a text message or reply.",
+              "progress": 86,
+              "quality": "test",
+              "priority": 1,
+              "note": "Group membership, displayed names, quoted text and tags are rechecked for a single confirmed send. Synthetic tests covered edits, draft restoration and stale members. Live WhatsApp mentions need device testing."
+            },
+            {
+              "id": "R263",
+              "request": "Tap the scrolling conversation date to jump to the closest synced day and return.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "RTL, LTR and local calendar fixtures cover neighboring dates, daylight saving, restricted messages, drafts and returning to the prior position. Check on-device native scrolling."
+            },
+            {
+              "id": "R264",
+              "request": "Show sender-provided link previews alongside the original chat link.",
+              "progress": 84,
+              "quality": "test",
+              "priority": 1,
+              "note": "Only matching visible HTTP or HTTPS links can open after a tap. Use embedded metadata without fetching remote resources. Older messages may lack metadata until synced again."
             }
           ]
         }

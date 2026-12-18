@@ -1,0 +1,84 @@
+// Synthetic chat only. Verify local date semantics across a DST boundary.
+const assert=require('node:assert/strict'),{chromium}=require('playwright-core');
+const {execFileSync}=require('node:child_process'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-date-test-')),file=path.join(dir,'index.html');
+let html;
+try{
+ execFileSync(process.execPath,['android/pack.cjs',file]);
+ html=fs.readFileSync(file,'utf8')
+}finally{fs.rmSync(dir,{recursive:true,force:true})}
+async function check(browser,dir,native){
+ const page=await browser.newPage({viewport:{width:390,height:900},timezoneId:'America/Los_Angeles',isMobile:true,hasTouch:true});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(4400);
+ await page.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
+ await page.addInitScript(native=>{
+  const host=window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
+  let layers=[];window.panel=kind=>layers.find(l=>l.kind===kind);
+  if(native)Object.assign(host,{panelArt(){},clearPanels(){},panelGlyphs:g=>'1'.repeat(JSON.parse(g).length),
+   panels(raw){layers=JSON.parse(raw).layers.map(l=>typeof l==='number'?layers.find(v=>v.id===l):l);return true}});
+  const at=(d,h=0)=>+new Date(2024,2,d,h),jid='fixture@example';
+  const batch=(d)=>Array.from({length:30},(_,i)=>({id:d+'-'+i,kind:'text',text:'Message '+i,at:at(d,12)-i*60000,mine:i%2===1}));
+  const current=batch(15),old=batch(9),middle=batch(11);
+  window.ops=[];window.mode='normal';
+  window.GenieWhatsApp={request(id,raw){
+   const r=JSON.parse(raw);ops.push(r);
+   const v=r.op==='state'?{phase:'online',linked:true,rev:1}:
+    r.op==='list'?{chats:[{...current[0],jid,name:'Example'}]}:
+    r.op==='thread'?{messages:current}:
+    r.op==='findPosts'?{matches:window.mode==='empty'?[]:[{jid,id:'11-29',at:middle[29].at},{jid,id:'9-0',at:old[0].at}]}:
+    r.op==='quoteWindow'?window.mode==='revoked'?{error:'quoteWindow'}:{anchor:r.id,historical:!r.id.startsWith('15-'),
+     messages:r.id.startsWith('15-')?current:r.id.startsWith('11-')?middle:old}:{};
+   setTimeout(()=>waReply(id,JSON.stringify(v)),window.mode==='pending'&&r.op==='quoteWindow'?180:8)
+  }};
+ },native);
+ const q=s=>page.locator(s),chip=q('#waScrollDate'),back=q('#waQuoteBack');
+ const date=n=>q('.dateDay').filter({hasText:new RegExp('^'+n+'$')});
+ const open=async()=>{
+  await q('#roomMore').tap();await q('#menu').getByText(dir==='ltr'?'Jump to date':'מעבר לתאריך').tap();await q('.waCalendar').waitFor()
+ };
+ const position=()=>q('#history').evaluate(el=>el.scrollTop);
+ try{
+  await page.goto('https://appassets.androidplatform.net/index.html');
+  await page.evaluate(d=>{deviceInsets(390,900,32,24,0);document.querySelector('#stage').dir=d},dir);
+  await q('#chatRows').getByText('Example').first().click();await q('#history .post').last().waitFor();
+  await q('#draft').fill('Unchanged');await q('#draft').blur();
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  const size=()=>q('#history').evaluate(el=>[el.clientHeight,el.scrollHeight]);
+  const before=await size();
+  if(native){
+   await page.waitForFunction(()=>!!panel('history'));
+   await page.evaluate(()=>panelClient.action(panel('history').id,'scroll',220))
+  }else await q('#history').evaluate(el=>el.scrollTop=220);
+  await chip.waitFor();const top=await position();assert.equal(top,220);assert.deepEqual(await size(),before);
+  if(native){
+   await page.waitForFunction(()=>!!panel('dateChip')?.taps?.length);
+   await page.evaluate(()=>panelClient.action(panel('dateChip').taps[0].id,'tap'))
+  }else await chip.tap();
+  await q('.waCalendar').waitFor();assert.equal(await q('.dateDay[aria-pressed=true]').innerText(),'15');
+  assert(await q('.dateCard').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await date(10).tap();await q('[data-wa-id="9-0"][data-quote-focus]').waitFor();
+  assert.equal(await page.evaluate(()=>ops.find(o=>o.op==='findPosts').fromMS===+new Date(2024,2,10)),true);
+  await back.waitFor();assert(await q('.waLatest').isVisible());
+  await back.tap();await q('[data-quote-focus][data-wa-id^="15-"]').waitFor();
+  assert(Math.abs(await position()-top)<=2,'restore previous scroll');assert.equal(await q('#draft').inputValue(),'Unchanged');
+  if(!native){
+   await open();await date(11).tap();await q('[data-wa-id="11-29"][data-quote-focus]').waitFor();
+   await back.tap();await back.waitFor({state:'hidden'});
+   await page.evaluate(()=>window.mode='empty');await open();await date(10).tap();
+   await q('.dateStatus').filter({hasText:/No available|אין הודעות/}).waitFor();
+   await page.evaluate(()=>window.mode='revoked');await date(10).tap();
+   await q('.dateStatus').filter({hasText:/no longer|כבר אינה/}).waitFor();
+   await page.evaluate(()=>window.mode='pending');await date(10).tap();await q('.dateExit').click();
+   await q('#history .post .bubble').nth(5).dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
+   await q('#pickBar').waitFor();await q('#history').evaluate(el=>el.scrollTop=80);
+   await page.waitForTimeout(250);assert(await chip.isHidden());assert(await back.isHidden())
+  }
+  assert.deepEqual(await page.evaluate(()=>ops.filter(o=>o.op==='quoteWindow'&&!o.flag||['dial','earlier','send','sendReadReceipt','recover'].includes(o.op))),[]);
+  assert.deepEqual(errors,[]);
+  console.log('Calendar jumps, DST, return offset, draft and privacy checks passed',dir,native?'native':'touch')
+ }catch(e){console.error(errors);throw e}finally{await page.close()}
+}
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome'});
+ try{await check(browser,'rtl',false);await check(browser,'ltr',true)}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

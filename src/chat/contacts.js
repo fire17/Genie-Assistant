@@ -3,7 +3,7 @@
  const drafts=new Map();
  const draftWrites=new Map();
  function forgetContacts(){
-  book=null;sending=null;drafts.clear();
+  book=null;sending=null;drafts.clear();tagging.forget();
   for(const state of draftWrites.values())clearTimeout(state.timer);
   draftWrites.clear()
  }
@@ -12,12 +12,12 @@
  async function flushDraft(jid,state){
   clearTimeout(state.timer);
   if(!live||draftWrites.get(jid)!==state||state.writing)return;
-  const text=drafts.get(jid);
+  const text=drafts.get(jid),tags=tagging.get(jid,text);
   state.writing=true;
-  const result=await ask('saveDraft',{jid,text});
+  const result=await ask('saveDraft',{jid,text,...(tags.length?{tags}:{})});
   if(!live||draftWrites.get(jid)!==state)return;
   state.writing=false;
-  if(text!==drafts.get(jid))return flushDraft(jid,state);
+  if(text!==drafts.get(jid)||JSON.stringify(tags)!==JSON.stringify(tagging.get(jid,text)))return flushDraft(jid,state);
   if(result.error){
    if(!state.warned)notice(stage.dir==='ltr'?'Draft kept in memory only':'הטיוטה נשמרה בזיכרון בלבד');
    state.warned=true;return
@@ -26,6 +26,7 @@
  }
  function restoreDraft(t,result){
   t.draft=drafts.get(t.jid)??result.draft??t.draft??'';
+  if(!drafts.has(t.jid))tagging.restore(t,result.draftTags);
   if(t.draft)drafts.set(t.jid,t.draft)
  }
  // Editing and then typing the same text again is a new draft. A delayed
@@ -47,11 +48,11 @@
    hideEmojis();updateDraft()
   }else if(!active)makeList()
  }
- function rememberDraft(t,now=false){
+ function rememberDraft(t,now=false,force=false){
   if(!t?.wa||!live)return;
   const jid=t.jid,text=t.draft||'';
   if(sending&&sending.jid===jid&&text!==sending.original)sending.edited=true;
-  const changed=(drafts.get(jid)??'')!==text;
+  const changed=tagging.reconcile(t,text)||force||(drafts.get(jid)??'')!==text;
   t.draftPreview=text;
   if(!changed&&!draftWrites.has(jid))return;
   drafts.set(jid,text);

@@ -113,6 +113,21 @@
     if(!confirm([title,r.jid,r.name,'',r.text,...r.options.map(o=>'• '+o)].join('\n')))return reply({error:'cancelled'});
     r.phase='confirmed'
    }
+   if(r.op==='sendMention'){
+    const review=await post({op:'reviewMention',jid:r.jid,id:r.id,text:r.text,tags:r.tags});
+    if(!review.id||!review.jid||!review.text||!review.members?.length)return reply({error:review.error||'changed'});
+    if(!await confirmList('Send with WhatsApp mentions?','Send',row=>{
+     row('To\n'+review.jid+'\n'+review.recipient);
+     row('Mentioned ('+review.members.length+')');
+     for(const person of review.members)row(person.identity+'\n@'+person.name);
+     if(review.author)row('Reply to\n'+review.author+'\n'+review.quote);
+     row('Message as sent\n'+review.text)
+    })){
+     await post({op:'cancelMention',id:review.id}).catch(()=>{});
+     return reply({error:'cancelled'})
+    }
+    return reply(await post({op:'sendMention',id:review.id,phase:'confirmed'}))
+   }
    if(r.op==='sendPlace'){
     const review=await post({op:'reviewPlace',jid:r.jid,place:r.place});
     if(!review.id||!review.jid||!review.coordinates)return reply({error:review.error||'changed'});

@@ -33,7 +33,7 @@ window.waChat=(()=>{
   if(!host)return Promise.resolve({error:'unavailable'});
   return new Promise(resolve=>{
    // A confirmed media upload can run for the entire linked session.
-   const id=++serial,timer=op==='upload'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
+   const id=++serial,timer=op==='upload'||op==='sendMention'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
@@ -696,7 +696,7 @@ window.waChat=(()=>{
       const index=t.posts.findIndex(m=>m.id===p.id),previous=t.posts[index];
       if(previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
-         JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
+         JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
       t.posts[index]=p;
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
@@ -753,8 +753,8 @@ window.waChat=(()=>{
   stream.prepend(key)
  }
  function bind(t){
-  catchUp.reset();
-  chatActivity.bind(t);
+  dates.reset(t);catchUp.reset();
+  chatActivity.bind(t);tagging.bind(t);
   quotes.reset();
   window.waPlayback.stop();
   host?.alertFocus?.(t?.jid||'');
@@ -773,14 +773,21 @@ window.waChat=(()=>{
   if(sending||!text||dictate?.on||!live||active!==t||draft.value.trim()!==text)return;
   const submission=sending={jid:t.jid,original:draft.value,edited:false};
   try{
-   const r=await ask('send',{jid:t.jid,name:t.name,text,...(reply?.id?{id:reply.id}:{})});
+   const tags=tagging.ready(t);
+   tagging.hide();
+   const r=await ask(tags.length?'sendMention':'send',{jid:t.jid,name:t.name,text,...(reply?.id?{id:reply.id}:{}),...(tags.length?{tags}:{})});
    if(!live||sending!==submission)return;
-   if(r.error){if(r.error!=='cancelled')notice('ההודעה לא נשלחה. הטיוטה נשמרה');return}
+   if(r.error){
+    if(r.error==='uncertain')notice(stage.dir==='ltr'?'Check WhatsApp before retrying. Delivery is uncertain.':'יש לבדוק ב־WhatsApp לפני ניסיון נוסף. מצב השליחה לא ידוע');
+    else if(tags.length&&r.error==='changed')notice(stage.dir==='ltr'?'Check the group, mentions and reply. Draft kept.':'יש לבדוק את הקבוצה, האזכורים והתגובה. הטיוטה נשמרה');
+    else if(r.error!=='cancelled')notice('ההודעה לא נשלחה. הטיוטה נשמרה');
+    return
+   }
    changed();
    clearSentDraft(t,submission,reply);
    if(active===t){
     if(!t.posts.some(p=>p.id===r.id)){
-     const p={wa:true,jid:t.jid,id:r.id,text,at:r.at,mine:true,kind:'text',reply:reply?.text,replyId:reply?.id,replyMine:reply?.mine,replyAuthor:reply?.sender};t.posts.push(p);addPost(p)
+     const p={wa:true,jid:t.jid,id:r.id,text:r.text||text,mentions:r.mentions,at:r.at,mine:true,kind:'text',reply:reply?.text,replyId:reply?.id,replyMine:reply?.mine,replyAuthor:reply?.sender};t.posts.push(p);addPost(p)
     }
     stream.scrollTop=stream.scrollHeight
    }
@@ -1072,7 +1079,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,quotes,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+ return {start,back,quotes,dates,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});

@@ -21,7 +21,7 @@ type object = map[string]any
 
 var invalid = errors.New("invalid request")
 
-const schema = "CREATE TABLE IF NOT EXISTS chat_drafts(jid TEXT PRIMARY KEY, body TEXT NOT NULL);" + settingSchema + incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
+const schema = "CREATE TABLE IF NOT EXISTS chat_drafts(jid TEXT PRIMARY KEY, body TEXT NOT NULL);" + draftMentionSchema + settingSchema + incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS conversations(jid TEXT PRIMARY KEY,name TEXT NOT NULL DEFAULT '',ts INTEGER DEFAULT 0,unread INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,fav INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS messages(jid TEXT,id TEXT,ts INTEGER,mine INTEGER,sender TEXT,body TEXT,kind TEXT,media BLOB,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS reactions(jid TEXT,id TEXT,actor TEXT,emoji TEXT,stamp INTEGER,PRIMARY KEY(jid,id,actor));" +
@@ -268,7 +268,7 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 	case raw != nil:
 		kind = "poll"
 	case kind == "text":
-		raw = mentionRefs(j, text, env.msg)
+		raw = textPayload(j, text, env.msg)
 	case kind == "contact" || kind == "location":
 		raw = sharePayload(env.msg, kind)
 	case kind == "photo" || kind == "audio" || kind == "video" || kind == "sticker" || kind == "file":
@@ -409,6 +409,9 @@ func (s *session) threadWindow(r request, withDraft bool) (object, error) {
 	err = s.db.QueryRowContext(s.ctx, "SELECT body FROM chat_drafts WHERE jid=?", r.JID).Scan(&text)
 	if err == nil {
 		result["draft"] = text
+		if tags := s.draftTags(s.ctx, r.JID, text); len(tags) > 0 {
+			result["draftTags"] = tags
+		}
 	} else if err != sql.ErrNoRows {
 		return nil, err
 	}
@@ -477,7 +480,13 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		}
 		if kind == "text" {
 			if len(media) != 0 {
-				row["_mentionRefs"] = media
+				refs, card := splitTextPayload(media)
+				if card != nil {
+					row["linkPreview"] = card
+				}
+				if len(refs) > 0 {
+					row["_mentionRefs"] = refs
+				}
 			}
 			row["textRev"] = thumbnailRevision([]byte(text))
 		}

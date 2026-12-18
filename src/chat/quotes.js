@@ -13,7 +13,7 @@ const quotes=(()=>{
  }
  function update(){
   back.hidden=!stack.length;
-  back.textContent=l('חזרה לתגובה','Back to reply')
+  back.textContent=stack.at(-1)?.calendar?l('חזרה למיקום הקודם','Back to position'):l('חזרה לתגובה','Back to reply')
  }
  function reset(){
   serial++;focusToken++;stack.length=0;clearTimeout(clear);update();
@@ -55,22 +55,25 @@ const quotes=(()=>{
   if(!stack.length||!active?.wa)return false;
   navigate(stack.at(-1),true,back);return true
  }
- async function navigate(p,returning,key){
+ async function navigate(p,returning,key,dateID=null){
   if(!live||!active?.wa||key.hasAttribute('aria-busy'))return;
-  const t=active,origin=returning?p:{id:p.id,top:offset(key.closest('.post'))};
-  const target=returning?p.id:p.replyId;
+  const t=active,origin=returning||dateID?p:{id:p.id,top:offset(key.closest('.post'))};
+  const target=dateID||(returning?p.id:p.replyId);
   const ticket=++serial,room=opening;
   key.setAttribute('aria-busy','true');
-  const result=await readWindow('quoteWindow',{jid:t.jid,id:p.id,before:target,flag:returning});
+  const result=await readWindow('quoteWindow',{jid:t.jid,id:dateID||p.id,before:target,flag:returning||!!dateID});
   key.removeAttribute('aria-busy');
   if(!live||active!==t||ticket!==serial||room!==opening||!key.isConnected)return;
   const batch=(result.messages||[]).filter(v=>!t.hiddenHere?.has(v.id)).reverse().map(v=>({...v,wa:true,jid:t.jid}));
   const anchor=batch.find(v=>v.id===target&&v.id===result.anchor);
   if(!anchor||['deleted','ephemeral','masked','once','unavailable'].includes(anchor.kind)){
+   if(dateID)return false;
    if(returning){stack.pop();update()}
    else if(result.error==='quoteWindow'||anchor)unavailableRow(p,key.parentElement);
    notice(unavailable());return
   }
+  if(dateID)closeChatInfo();
+  dates.hide();
   let row=find(target),switched=false;
   if(!row||row.chatPost?.kind!==anchor.kind||row.chatPost?.text!==anchor.text){
    switched=true;++opening;window.waPlayback.stop();
@@ -81,9 +84,9 @@ const quotes=(()=>{
    latest.hidden=!t.historical;older(t);row=find(target)
   }
   if(!row)return;
-  if(returning)stack.pop();else{stack.push(origin);if(stack.length>16)stack.shift()}
+  if(returning)stack.pop();else if(origin){stack.push(origin);if(stack.length>16)stack.shift()}
   update();
-  highlight(row,returning?origin.top:Math.max(12,(stream.clientHeight-row.offsetHeight)*.36),switched)
+  highlight(row,returning?origin.top:Math.max(12,(stream.clientHeight-row.offsetHeight)*.36),switched);return true
  }
- return {render,reset,restore,invalidate}
+ return {render,reset,restore,invalidate,jumpDate:(origin,key,id)=>navigate(origin,false,key,id)}
 })();

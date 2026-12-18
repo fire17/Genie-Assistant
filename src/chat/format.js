@@ -1,9 +1,9 @@
 // Recognize presentation syntax in the display layer only. No HTML interpretation,
 // URL prefetch, preview request or mutation of the raw selection/copy payload.
-function formatLinkedText(caption,text,mentions){
+function formatLinkedText(caption,text,mentions,preview){
  if(!mentions&&!/[~*_`>]|^[-+] |^\d+\. |https?:\/\/|www\./im.test(text))return;
  const output=document.createDocumentFragment();
- let formatted=false;
+ let formatted=false,card;
  const styles={'*':'strong','_':'em','~':'s','`':'code'};
  // Tokenize once, then pair delimiters at word boundaries. Keep unmatched marks.
  function lineInto(parent,line){
@@ -30,14 +30,31 @@ function formatLinkedText(caption,text,mentions){
      if(/[\u202a-\u202e\u2066-\u2069\\]/.test(original))throw Error();
      const url=new URL(/^www\./i.test(original)?'https://'+original:original);
      if(!['https:','http:'].includes(url.protocol)||url.username||url.password||!url.hostname)throw Error();
-     const link=btn(original,'waTextLink',e=>{
+     const openURL=e=>{
       e.stopPropagation();
       if(!e.isTrusted||!link.isConnected)return;
       if(typeof window.GenieWhatsApp?.openWeb==='function')window.GenieWhatsApp.openWeb(url.href);
       else if(confirm((stage.dir==='ltr'?'Open website?':'לפתוח את האתר?')+'\n'+url.host+'\n\n'+url.href))
        window.open(url.href,'_blank','noopener,noreferrer')
-     });
+     };
+     const link=btn(original,'waTextLink',openURL);
      link.dir='ltr';link.setAttribute('role','link');
+     // The real link stays visible. Reuse its exact validation, approval and
+     // long-press behavior. No remote image, preview service or redirect URL.
+     if(!card&&preview?.matched===original&&(preview.title||preview.description)){
+      card=btn('','waLinkCard',openURL);
+      card.dir=stage.dir;card.setAttribute('role','link');
+      const info=node('span','waLinkInfo');
+      const domain=node('bdi','waLinkDomain',url.host);domain.dir='ltr';info.append(domain);
+      for(const key of ['title','description'])if(preview[key]){
+       const line=node('span',key,preview[key]);line.dir='auto';info.append(line)
+      }
+      if(preview.jpeg&&preview.jpeg.length<=88000&&/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(preview.jpeg)){
+       const img=node('img');img.alt='';img.loading='lazy';img.decoding='async';
+       img.onerror=()=>img.remove();img.src='data:image/jpeg;base64,'+preview.jpeg;card.append(img)
+      }
+      card.append(info)
+     }
      current().append(link);formatted=true;append(word.slice(original.length))
     }catch{append(word)}
     continue
@@ -69,4 +86,5 @@ function formatLinkedText(caption,text,mentions){
   fence=true
  }
  if(formatted){caption.replaceChildren(output);caption.classList.add('waFormatted')}
+ return card
 }

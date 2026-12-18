@@ -15,7 +15,7 @@ window.waUpload=(()=>{
   picker?.remove();picker=null;
   const u=pending;if(!u)return;
   pending=null;
-  u.cancelWait?.();
+  u.album?.dispose();u.cancelWait?.();
   if(u.transfer&&!u.confirming)window.waChat.action(u.contact,'uploadCancel',{transfer:u.transfer});
   u.media?.pause?.();
   if(u.url)URL.revokeObjectURL(u.url);
@@ -271,18 +271,170 @@ window.waUpload=(()=>{
   }
   input.oninput=render;render()
  }
+ // Multiple files share a local review sheet. Only the selected item can enter
+ // send(), and each submission still needs its own native recipient approval.
+ function gallery(contact,files){
+  if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
+  hideEmojis();draft.blur();stopNotePlayback();
+  const original=draft.value,reply=replyTarget;
+  const pane=node('div','selPane waAlbum'),head=node('div','selHead'),desc=node('div','selDescription');
+  const count=node('small'),name=node('strong');name.append(node('bdi','',contact.name));
+  const close=btn(null,'selClose',back);close.setAttribute('aria-label',l('סגירה','Close'));close.append(iconEl('x'));
+  desc.append(name,count);head.append(avatar(contact),desc,close);
+  const list=node('div','selList'),preview=node('div','waFilePreview'),rail=node('div','waFilmstrip');
+  rail.setAttribute('role','group');rail.setAttribute('aria-label',l('פריטים שנבחרו','Selected items'));
+  const meta=node('div','waAlbumMeta'),detail=node('small');
+  const remove=btn(null,'waDrop',()=>{
+   if(!pending||pending.transfer||current.locked)return;
+   const i=items.indexOf(current);
+   observer.unobserve(current.key);visible.delete(current);current.key.remove();
+   items.splice(i,1);
+   if(!items.length||items.every(item=>item.state==='sent'))return cancel();
+   show(items[Math.min(i,items.length-1)])
+  });
+  remove.setAttribute('aria-label',l('הסרה מהבחירה','Remove from selection'));remove.append(iconEl('selDelete'));
+  meta.append(detail,remove);
+  const quote=node('div','waFileQuote'),caption=node('textarea');
+  caption.maxLength=1024;caption.rows=2;caption.dir='auto';
+  caption.placeholder=l('הוספת כיתוב לפריט הזה','Caption for this item');caption.setAttribute('aria-label',caption.placeholder);
+  const progress=node('progress'),status=node('small','waFileStatus');
+  progress.hidden=true;progress.setAttribute('aria-label',l('הכנת קובץ לשליחה','Preparing attachment'));
+  status.setAttribute('role','status');
+  const submit=btn(null,'selPrimary',()=>{if(pending?.album===album)send(pending)});
+  list.append(preview,rail,meta,quote,caption,progress,status);pane.append(head,list,submit);
+  shade.replaceChildren(pane);shade.setAttribute('aria-label',l('סקירת תמונות וסרטונים','Review photos and videos'));
+  by('room').inert=true;shade.hidden=false;close.focus({preventScroll:true});
+  let current,worker,disposed=false;
+  const visible=new Set(),labels={
+   pending:l('ממתין','Pending'),busy:l('בהכנה','Preparing'),sent:l('נשלח','Sent'),
+   cancelled:l('בוטל','Cancelled'),failed:l('לא נשלח','Not sent'),uncertain:l('המסירה לא אושרה','Delivery unconfirmed')
+  };
+  // Materialize a single small thumbnail at a time for the visible strip.
+  // Never keep a video decoder or a full-resolution preview per selection.
+  const observer=new IntersectionObserver(entries=>{
+   for(const {target,isIntersecting} of entries){
+    const item=target.fileItem;
+    if(isIntersecting&&target.isConnected)visible.add(item);else visible.delete(item)
+   }
+   thumbnails()
+  },{root:rail,rootMargin:'0px 70px'});
+  function miniature(item,src){
+   if(!src||item.thumb||!item.key.isConnected)return;
+   const img=node('img');img.alt='';img.src=src;
+   item.key.prepend(img);item.thumb=true;observer.unobserve(item.key);visible.delete(item)
+  }
+  async function thumbnails(){
+   if(worker||disposed)return;
+   const item=[...visible].find(it=>it!==current&&it.supported&&!it.thumb);
+   if(!item)return;
+   visible.delete(item);
+   const el=node(item.video?'video':'img'),job=worker={};
+   if(item.video){el.muted=el.playsInline=true;el.preload='auto'}
+   try{
+    const done=untilReady(job,el,item.video?'onloadeddata':'onload');
+    el.src=job.url=URL.createObjectURL(item.file);await done;
+    const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight;
+    if(!disposed&&w&&h&&w*h<=64000000&&w<=16384&&h<=16384)miniature(item,scale(el,w,h,104).toDataURL('image/jpeg',.69))
+   }catch{}finally{
+    el.removeAttribute('src');if(item.video)el.load();
+    if(job.url)URL.revokeObjectURL(job.url);
+    worker=null;thumbnails()
+   }
+  }
+  const items=files.map((file,index)=>{
+   const type=file.type.split(';')[0].trim().toLowerCase(),video=type==='video/mp4';
+   const key=btn('','waFrame',()=>{if(!pending?.transfer&&item!==current)show(item)});
+   const badge=node('bdi','waIndex'),item={file,video,supported:file.size&&(video||photos.includes(type)),
+    key,badge,first:index===0,text:index===0?original:'',state:'pending'};
+   key.fileItem=item;key.append(iconEl(video?'notePlay':'photo'),badge);rail.append(key);
+   observer.observe(key);return item
+  });
+  function mark(state,locked=false){
+   current.state=state;current.locked=locked;current.status=status.textContent;
+   const n=items.indexOf(current)+1;
+   count.textContent=n+' / '+items.length+'  ·  '+items.filter(x=>x.state==='sent').length+' '+labels.sent;
+   submit.replaceChildren(iconEl('dispatch'),node('span','',l('שליחת פריט ','Send item ')+n));
+   remove.disabled=locked||!!pending.transfer;
+   for(const [i,item] of items.entries()){
+    item.key.disabled=!!pending.transfer;
+    item.key.dataset.state=item.state;
+    item.key.setAttribute('aria-pressed',String(current===item));
+    item.key.setAttribute('aria-label',(item.video?l('סרטון','Video'):l('תמונה','Photo'))+' '+(i+1)+' · '+labels[item.state]);
+    item.badge.textContent=({sent:'✓',uncertain:'?',failed:'!',cancelled:'×',busy:'…'})[item.state]||String(i+1)
+   }
+  }
+  function release(){
+   const u=pending;
+   if(!u)return;
+   u.cancelWait?.();u.media?.pause?.();
+   if(u.url)URL.revokeObjectURL(u.url)
+  }
+  const album={
+   dispose(){disposed=true;observer.disconnect();visible.clear();worker?.cancelWait?.()},
+   mark,
+   sent(cached){
+    status.textContent=cached?labels.sent:l('נשלח. העותק המקומי לא נשמר','Sent. Local copy unavailable');
+    mark('sent',true);
+    const i=items.indexOf(current);
+    const order=items.slice(i+1).concat(items.slice(0,i));
+    const next=order.find(item=>item.state==='pending')||order.find(item=>!item.locked);
+    if(next)return show(next);
+    if(items.every(item=>item.state==='sent')){
+     cancel();return notice(l('כל הפריטים נשלחו','All items sent'))
+    }
+    show(items.find(item=>item.state!=='sent'))
+   }
+  };
+  async function show(item){
+   if(disposed||contact!==active||pending?.transfer)return;
+   release();current=item;
+   const target=item.first&&reply===replyTarget?reply:null;
+   const u=pending={album,contact,initial:item.first?original:undefined,target,meta:{},preview,caption,status,submit,close,detail,progress};
+   preview.replaceChildren();detail.textContent=bytes(item.file.size);detail.dir='auto';
+   caption.value=item.text;caption.disabled=!!item.locked;
+   submit.disabled=true;submit.hidden=!!item.locked;
+   progress.hidden=true;quote.hidden=!target?.id;quote.textContent=target?.text||'';
+   status.textContent=item.status||'';mark(item.state,!!item.locked);
+   item.key.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+   const changed=()=>{
+    item.text=caption.value;
+    submit.disabled=!u.ready||item.text.length>1024;
+    if(item.text.length>1024)status.textContent=l('הכיתוב מוגבל ל־1,024 תווים','Maximum 1,024 characters');
+    else status.textContent=item.status||''
+   };
+   caption.oninput=changed;
+   try{
+    if(!item.supported)throw Error();
+    await inspect(u,item.file);
+    if(!valid(u))return;
+    if(!u.blob?.size)throw Error();
+    if(u.meta.thumbnail)miniature(item,'data:image/jpeg;base64,'+u.meta.thumbnail);
+    u.ready=!item.locked;progress.max=u.blob.size;changed()
+   }catch{
+    if(!valid(u))return;
+    submit.hidden=true;caption.disabled=true;
+    if(!item.locked){
+     status.textContent=l('הקובץ לא זמין. אפשר להסיר אותו מהבחירה.','File unavailable. Remove it from the selection.');
+     mark('failed')
+    }
+   }
+  }
+  show(items[0])
+ }
  function choose(kind){
   if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on)return;
   const contact=active;
   picker?.remove();
   const file=picker=node('input');file.type='file';file.hidden=true;
   const types={camera:photos,gallery:[...photos,'video/mp4'],doc:Object.values(docs),audio:[...Object.values(audioFormats),'audio/x-m4a','audio/x-wav']};
-  file.accept=types[kind].join(',');
+  file.accept=types[kind].join(',');file.multiple=kind==='gallery';
   if(kind==='camera')file.setAttribute('capture','environment');
   file.oncancel=()=>{if(picker===file)picker=null;file.remove()};
   file.onchange=()=>{
-   const chosen=file.files?.[0],ok=picker===file;file.oncancel();
-   if(ok&&chosen)open(contact,chosen)
+   const chosen=Array.from(file.files||[]),ok=picker===file;file.oncancel();
+   if(!ok||!chosen.length)return;
+   if(kind==='gallery'&&chosen.length>1)gallery(contact,chosen);
+   else open(contact,chosen[0])
   };
   glass.append(file);file.click()
  }
@@ -298,11 +450,12 @@ window.waUpload=(()=>{
   if(!valid(u)||!u.ready||u.submit.disabled)return;
   const {contact,blob,progress,status,submit,caption,close}=u;
   const transfer=u.transfer=crypto.randomUUID(),size=blob.size;
+  u.album?.mark('busy');
   u.ready=false;submit.disabled=caption.disabled=true;progress.value=0;progress.hidden=false;
   u.media?.pause?.();
   let error='stage';
   try{
-   status.textContent='הכנת הקובץ לשליחה…';
+   status.textContent=l('הכנת הקובץ לשליחה…','Preparing file…');
    for(let offset=0;offset<size;offset+=part){
     const text=await partData(blob.slice(offset,offset+part));
     if(!valid(u))return;
@@ -311,10 +464,10 @@ window.waUpload=(()=>{
     if(!valid(u))return;
     if(!r.staged)throw Error('staging');
     progress.value=Math.min(offset+part,size);
-    status.textContent=(u.note?'הכנת הודעה קולית':'הכנת הקובץ')+' · '+Math.floor(progress.value/size*100)+'%'
+    status.textContent=(u.note?l('הכנת הודעה קולית','Preparing voice note'):l('הכנת הקובץ','Preparing file'))+' · '+Math.floor(progress.value/size*100)+'%'
    }
    if(document.hidden||!valid(u)){cancel();return}
-   u.confirming=close.disabled=true;progress.removeAttribute('value');status.textContent='ממתינה לאישור השליחה…';
+   u.confirming=close.disabled=true;progress.removeAttribute('value');status.textContent=l('ממתינה לאישור השליחה…','Waiting for confirmation…');
    error='uncertain';
    const r=await window.waChat.action(contact,'upload',{...u.meta,transfer,size,text:caption.value.trim(),filename:u.filename,...(u.target?.id?{id:u.target.id}:{})});
    if(!valid(u))return;
@@ -325,6 +478,7 @@ window.waUpload=(()=>{
    u.transfer=null;
    if(draft.value===u.initial&&!u.note&&!u.audio)draft.value='';
    if(replyTarget===u.target)setReply();
+   if(u.album){updateDraft();close.disabled=u.confirming=false;u.album.sent(r.cached);return}
    cancel();updateDraft();
    if(!r.cached)notice('נשלח. העותק המקומי לא נשמר');
    else notice('נשלח ב־WhatsApp')
@@ -335,8 +489,15 @@ window.waUpload=(()=>{
    progress.hidden=true;
    const fatal=['uncertain','quote','format'].includes(error);
    u.ready=!fatal;caption.disabled=submit.disabled=fatal;
-   status.textContent=({cancelled:'השליחה בוטלה',offline:'אין כרגע חיבור ל־WhatsApp',format:'פורמט הקובץ אינו נתמך',quote:'ההודעה המקורית אינה זמינה עוד',uncertain:'לא התקבל אישור מסירה. בדקו ב־WhatsApp לפני שליחה נוספת.'})[error]||'הקובץ לא נשלח. אפשר לנסות שוב.';
-   if(fatal)submit.hidden=true
+   status.textContent=({
+    cancelled:l('השליחה בוטלה','Sending cancelled'),
+    offline:l('אין כרגע חיבור ל־WhatsApp','WhatsApp is offline'),
+    format:l('פורמט הקובץ אינו נתמך','Unsupported file format'),
+    quote:l('ההודעה המקורית אינה זמינה עוד','Original message unavailable'),
+    uncertain:l('לא התקבל אישור מסירה. בדקו ב־WhatsApp לפני שליחה נוספת.','Delivery unconfirmed. Check WhatsApp before sending again.')
+   })[error]||l('הקובץ לא נשלח. אפשר לנסות שוב.','File not sent. Try again.');
+   if(fatal)submit.hidden=true;
+   u.album?.mark(error==='uncertain'?'uncertain':error==='cancelled'?'cancelled':'failed',fatal)
   }
  }
  for(const id of ['photo','camera'])by(id).addEventListener('click',e=>{

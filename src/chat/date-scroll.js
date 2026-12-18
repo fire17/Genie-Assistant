@@ -1,0 +1,141 @@
+// One geometry search per frame over existing rows. No dates, message IDs
+// or search results survive a thread change or enter local storage.
+const dates=(()=>{
+ const l=(he,en)=>stage.dir==='ltr'?en:he;
+ const rail=node('div','waDateRail'),chip=button('',()=>open(),'waDateChip');
+ chip.id='waScrollDate';chip.hidden=true;rail.append(chip);stream.before(rail);
+ const day=at=>new Date(at).setHours(0,0,0,0);
+ const ordinal=at=>{const d=new Date(at);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())};
+ const locale=()=>stage.dir==='ltr'?'en-GB':'he-IL';
+ const label=at=>new Date(at).toLocaleDateString(locale(),{day:'numeric',month:'short',year:'numeric'});
+ const usable=p=>p?.wa&&p.id&&Number.isFinite(p.at)&&!['deleted','masked','once','ephemeral','notice','unavailable'].includes(p.kind);
+ let frame=0,fade,stamp,armed=false;
+ function hide(){
+  clearTimeout(fade);cancelAnimationFrame(frame);frame=0;chip.hidden=true
+ }
+ function reset(t){
+  hide();armed=false;stamp=null;
+  // Opening a conversation places its unread divider or scrolls to the end.
+  // Neither move counts as a request to reveal the date.
+  if(t?.wa)frame=requestAnimationFrame(()=>{frame=0;armed=active===t})
+ }
+ function position(){
+  const rows=stream.children,y=stream.scrollTop+15;
+  let first=0,last=rows.length;
+  while(first<last){
+   const mid=(first+last)>>1,row=rows[mid];
+   if(row.offsetTop+row.offsetHeight<y)first=mid+1;else last=mid
+  }
+  while(first<rows.length&&!rows[first].chatPost)first++;
+  return first
+ }
+ function eligible(){
+  return live&&active?.wa&&tab==='chat'&&!voiceNote&&!glass.dataset.picking&&chatInfo.hidden&&menu.hidden&&
+   by('picture').hidden&&by('emojis').hidden&&!document.hidden
+ }
+ function show(){
+  frame=0;
+  if(!eligible()||stream.scrollHeight-stream.clientHeight-stream.scrollTop<8||stream.clientHeight<100)return hide();
+  const post=stream.children[position()]?.chatPost;
+  if(!Number.isFinite(post?.at))return hide();
+  const at=day(post.at);
+  if(stamp!==at){
+   stamp=at;
+   const delta=ordinal(Date.now())-ordinal(at);
+   const value=delta===0?l('היום','Today'):delta===86400000?l('אתמול','Yesterday'):label(at);
+   chip.replaceChildren(iconEl('findDate'),node('span','',value));
+   chip.setAttribute('aria-label',l('מעבר לתאריך · ','Jump to date · ')+label(at))
+  }
+  chip.hidden=false;clearTimeout(fade);
+  if(document.activeElement!==chip)fade=setTimeout(hide,2000)
+ }
+ stream.addEventListener('scroll',()=>{if(armed&&!frame)frame=requestAnimationFrame(show)},{passive:true});
+ chip.onfocus=chip.onpointerdown=()=>clearTimeout(fade);
+ chip.onblur=chip.onpointercancel=chip.onpointerup=()=>{clearTimeout(fade);fade=setTimeout(hide,2000)};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()});
+ function origin(){
+  const rows=stream.children,index=position();
+  for(let i=0;i<rows.length;i++){
+   const a=rows[index+i],b=rows[index-i-1];
+   const row=usable(a?.chatPost)?a:usable(b?.chatPost)?b:null;
+   if(row)return {id:row.chatPost.id,top:row.offsetTop-stream.scrollTop,calendar:true}
+  }
+  return null
+ }
+ function open(){
+  if(!eligible())return;
+  const t=active,previous=origin(),now=new Date(),today=day(now);
+  const pivot=chip.hidden?stream.children[position()]?.chatPost?.at:stamp;
+  const focus=Math.min(day(pivot||now),today),cursor=new Date(focus);cursor.setDate(1);
+  hide();hideMenu();hideEmojis();stopNotePlayback();
+  const title=l('מעבר לתאריך','Jump to date');
+  const host=node('div','scroll waCalendar'),card=node('section','dateCard');
+  const head=node('div','dateTitle'),nav=node('div','dateNavigation');
+  const grid=node('div','dateGrid'),status=node('p','dateStatus');
+  const valid=()=>live&&active===t&&host.isConnected&&!chatInfo.hidden;
+  const close=()=>{if(valid())closeChatInfo()};
+  const help=l('אם אין הודעות בתאריך הזה, יוצג היום הקרוב ביותר שסונכרן.','If there are no messages on that day, the nearest synced day will open.');
+  const exit=dockBtn('x',l('סגירה','Close'),close,'dateExit');
+  head.append(node('h2','',title),exit);
+  const month=node('select'),year=node('select');
+  month.setAttribute('aria-label',l('חודש','Month'));year.setAttribute('aria-label',l('שנה','Year'));
+  for(let m=0;m<12;m++)month.add(new Option(new Date(2020,m,1).toLocaleDateString(locale(),{month:'long'}),String(m)));
+  for(let y=now.getFullYear();y>=Math.min(2009,cursor.getFullYear());y--)year.add(new Option(String(y),String(y)));
+  function move(n){cursor.setMonth(cursor.getMonth()+n);render()}
+  const prev=dockBtn('next',l('חודש קודם','Previous month'),()=>move(-1),'datePrevious');
+  const next=dockBtn('next',l('חודש הבא','Next month'),()=>move(1),'dateNext');
+  nav.append(prev,month,year,next);
+  const weekdays=node('div','dateWeek');
+  for(let i=0;i<7;i++)weekdays.append(node('span','',new Date(2024,8,1+i).toLocaleDateString(locale(),{weekday:'short'})));
+  status.setAttribute('role','status');
+  const todayKey=button(l('היום','Today'),()=>choose(today,todayKey),'dateToday');
+  card.append(head,nav,weekdays,grid,status,todayKey);host.append(card);
+  host.onclick=e=>{if(e.target===host)close()};
+  chatInfo.restoreTo=who;chatInfo.replaceChildren(host);chatInfo.hidden=false;chatInfo.back=close;
+  chatInfo.setAttribute('aria-label',title);by('room').inert=by('inbox').inert=true;
+  let busy=false;
+  async function choose(at,key){
+   if(!valid()||busy)return;
+   busy=true;status.textContent=l('מחפש בהודעות שסונכרנו…','Searching synced messages…');
+   card.setAttribute('aria-busy','true');nav.inert=grid.inert=todayKey.inert=true;
+   try{
+    const result=await readWindow('findPosts',{jid:t.jid,category:'calendar',fromMS:at});
+    if(!valid())return;
+    if(result.error||!Array.isArray(result.matches)){status.textContent=l('לא ניתן לחפש כרגע. נסו שוב.','Search unavailable. Try again.');return}
+    const distance=e=>Math.abs(ordinal(at)-ordinal(e.at));
+    const best=result.matches.filter(e=>e.jid===t.jid&&e.id&&Number.isFinite(e.at)&&!t.hiddenHere?.has(e.id))
+     .sort((a,b)=>distance(a)-distance(b)||a.at-b.at)[0];
+    if(!best){status.textContent=l('אין הודעות מסונכרנות שאפשר להציג','No available synced messages');return}
+    const ok=await quotes.jumpDate(previous,key,best.id);
+    if(ok&&distance(best))notice(l('התאריך הקרוב ביותר · ','Nearest synced date · ')+label(best.at));
+    else if(!ok&&valid())status.textContent=l('ההודעה כבר אינה זמינה. נסו שוב.','Message no longer available. Try again.')
+   }finally{
+    busy=false;card.removeAttribute('aria-busy');nav.inert=grid.inert=todayKey.inert=false
+   }
+  }
+  function render(){
+   const y=cursor.getFullYear(),m=cursor.getMonth();
+   year.value=String(y);month.value=String(m);
+   for(const option of month.options)option.disabled=y===now.getFullYear()&&+option.value>now.getMonth();
+   prev.disabled=m===0&&year.selectedIndex===year.length-1;
+   next.disabled=y===now.getFullYear()&&m===now.getMonth();
+   grid.replaceChildren();status.textContent=help;
+   for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+    const date=new Date(y,m,d),at=+date;
+    const el=button(String(d),()=>choose(at,el),'dateDay');
+    if(d===1)el.style.gridColumnStart=String(date.getDay()+1);
+    el.disabled=at>today;el.setAttribute('aria-label',label(at));
+    el.setAttribute('aria-pressed',String(at===focus));
+    if(at===today)el.setAttribute('aria-current','date');
+    grid.append(el)
+   }
+  }
+  month.onchange=year.onchange=()=>{
+   cursor.setFullYear(+year.value,+month.value,1);
+   if(cursor>now)cursor.setMonth(now.getMonth());
+   render()
+  };
+  render();exit.focus({preventScroll:true})
+ }
+ return {reset,open,hide}
+})();

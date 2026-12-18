@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 /** Only installed on the bundled, navigation-locked Genie Chat page. */
 final class WhatsApp {
@@ -55,7 +56,7 @@ final class WhatsApp {
     private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "earlier","saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupInvite","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "earlier","saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","sendMention","mentionRoster","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupInvite","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::noteBytes,this::reply,()->visible&&!destroyed);
@@ -129,6 +130,7 @@ final class WhatsApp {
                 }
                 if(!allowed.contains(op)){error(id);return;}
                 if("createGroup".equals(op)||"dialGroup".equals(op)){confirmGroup(id,r.optString("id"),"dialGroup".equals(op));return;}
+                if("sendMention".equals(op)){confirmMentions(id,r);return;}
                 if("sendContact".equals(op)||"sendPlace".equals(op)){confirmShare(id,r,"sendPlace".equals(op));return;}
                 if("forwardMedia".equals(op)){confirmForward(id,r);return;}
                 if("documentSave".equals(op)){files.start(id,r);return;}
@@ -657,6 +659,50 @@ final class WhatsApp {
                                 else run(id,confirmed);
                             }
                             catch(Exception invalid){error(id);}
+                        }).show();
+                });
+            }catch(Exception stale){
+                host.runOnUiThread(()->{prompting=false;reply(id,"{\"error\":\"changed\"}");});
+            }
+        });
+    }
+    // Build the whole approval from the engine's fresh group/quote snapshot.
+    // Only a private, one-use ticket crosses the final send boundary.
+    private void confirmMentions(int id,JSONObject r){
+        if(prompting||!visible||destroyed){error(id);return;}
+        prompting=true;
+        tasks.execute(()->{
+            try{
+                JSONObject query=new JSONObject().put("op","reviewMention").put("jid",r.getString("jid"))
+                    .put("text",r.getString("text")).put("tags",r.getJSONArray("tags")).put("id",r.optString("id"));
+                JSONObject review=new JSONObject(invoke(query.toString()));
+                String ticket=review.getString("id");
+                JSONArray people=review.getJSONArray("members");
+                if(ticket.isEmpty()||people.length()==0)throw new IllegalStateException();
+                StringBuilder details=new StringBuilder("To\n").append(review.getString("jid")).append("\n")
+                    .append(review.getString("recipient")).append("\n\nMentioned (").append(people.length()).append(")");
+                for(int i=0;i<people.length();i++){
+                    JSONObject person=people.getJSONObject(i);
+                    details.append("\n\n").append(person.getString("identity")).append("\n@").append(person.getString("name"));
+                }
+                if(!review.optString("author").isEmpty())details.append("\n\nReply to\n").append(review.getString("author")).append("\n").append(review.getString("quote"));
+                details.append("\n\nMessage as sent\n").append(review.getString("text"));
+                String discard=new JSONObject().put("op","cancelMention").put("id",ticket).toString();
+                Runnable cancel=()->{
+                    prompting=false;
+                    tasks.execute(()->invoke(discard));
+                    error(id);
+                };
+                host.runOnUiThread(()->{
+                    if(!visible||destroyed){cancel.run();return;}
+                    new AlertDialog.Builder(host).setTitle("Send with WhatsApp mentions?").setMessage(details.toString())
+                        .setNegativeButton(android.R.string.cancel,(d,w)->cancel.run())
+                        .setOnCancelListener(d->cancel.run())
+                        .setPositiveButton("Send",(d,w)->{
+                            prompting=false;
+                            if(!visible||destroyed){cancel.run();return;}
+                            try{run(id,new JSONObject().put("op","sendMention").put("phase","confirmed").put("id",ticket));}
+                            catch(Exception invalid){cancel.run();}
                         }).show();
                 });
             }catch(Exception stale){

@@ -7,3 +7,13 @@
 #history .mine .bubble .waTextLink{color:#065a76}
 
 .waMention{background:#67edd523;border-radius:.35em;color:inherit;padding:0 .12em;font-weight:650;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+
+#history .bubble .waLinkCard{display:flex;width:100%;align-items:stretch;background:rgb(8 19 49 / 17%);padding:0;overflow:hidden;color:inherit;text-align:start;border:0;border-radius:12px;margin-bottom:7px;box-shadow:none;cursor:pointer;line-height:1.32}
+#history .mine .bubble .waLinkCard{background:rgb(30 67 96 / 10%)}
+#history .bubble .waLinkCard:active{opacity:.78}
+#history .bubble .waLinkCard img{width:72px;height:auto;min-height:72px;max-height:112px;flex:none;object-fit:cover;border-radius:0}
+.waLinkInfo{min-width:0;display:flex;flex-direction:column;padding:9px 11px;gap:3px;white-space:normal;overflow-wrap:anywhere}
+.waLinkInfo .waLinkDomain{font-size:12px;opacity:.82;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.waLinkInfo .title,.waLinkInfo .description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.waLinkInfo .title{font-size:14px;font-weight:700}
+.waLinkInfo .description{font-size:12px;opacity:.85}
