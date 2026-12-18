@@ -32,13 +32,28 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.goto('https://appassets.androidplatform.net/index.html');
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   const events=op=>p.evaluate(op=>requests.filter(r=>r.op===op),op);
-  const choose=async(data,id='photo')=>{
-   const wait=p.waitForEvent('filechooser');await p.locator('#'+id).click();
+  const choose=async(data,kind='gallery')=>{
+   const wait=p.waitForEvent('filechooser');
+   if(kind==='camera')await p.locator('#camera').click();
+   else {
+    await p.locator('#photo').click();
+    await p.locator('[data-attach='+kind+']').click()
+   }
    const chooser=await wait;await chooser.setFiles(data)
   };
   const tray=p.locator('#waUpload'),send=tray.locator('.selPrimary'),close=tray.locator('.selClose');
   await p.locator('#chatRows .contact').first().click();
   await p.locator('#record').waitFor();
+  await p.evaluate(()=>{waChat.createPoll=t=>{window.pollFor=t.jid}});
+  await p.locator('#photo').click();
+  assert.equal(await tray.locator('[data-attach]').count(),6);
+  if(process.env.SHOTS){await p.waitForTimeout(360);await p.screenshot({path:path.join(process.env.SHOTS,'tray.png')})}
+  await p.keyboard.press('Escape');await tray.waitFor({state:'hidden'});
+  await p.locator('#photo').click();await tray.locator('[data-attach=poll]').click();
+  assert.equal(await p.evaluate(()=>window.pollFor),'test@example');
+  await p.locator('#photo').click();await tray.locator('[data-attach=stickers]').click();
+  await p.locator('#stickerShelf').waitFor();
+  await p.evaluate(()=>window.genieEmoji.hide());
   await choose(path.join(root,'src/chat/photos/sun.jpg'),'camera');
   await tray.locator('img').waitFor();await close.click();
   assert.equal((await events('uploadPart')).length,0);
@@ -58,7 +73,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(photo.id,'hello');assert.equal(photo.text,'תמונה');assert.equal(photo.mime,'image/jpeg');
   assert.ok(photo.thumbnail&&photo.width&&photo.height);assert.equal(photo.jid,'test@example');
   assert.equal(await p.locator('#draft').inputValue(),'');
-  await choose({name:'test.txt',mimeType:'text/plain',buffer:Buffer.alloc(131073,65)});
+  await choose({name:'test.txt',mimeType:'text/plain',buffer:Buffer.alloc(131073,65)},'doc');
   await send.click();await tray.waitFor({state:'hidden'});
   const doc=(await events('upload')).at(-1);
   assert.equal(doc.filename,'test.txt');assert.equal(doc.mime,'text/plain');
@@ -71,6 +86,17 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await send.click();await tray.waitFor({state:'hidden'});
   const video=(await events('upload')).at(-1);
   assert(video.size>8*1024*1024);assert.equal(video.mime,'video/mp4');assert.ok(video.thumbnail&&video.width&&video.height&&video.seconds);
+  const wav=Buffer.alloc(32044);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
+  wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(16000,24);wav.writeUInt32LE(32000,28);
+  wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(32000,40);
+  await p.locator('#draft').fill('טיוטה');
+  await choose({name:'sample.wav',mimeType:'audio/wav',buffer:wav},'audio');
+  await tray.locator('audio').waitFor();
+  assert.equal(await tray.locator('textarea').count(),0);
+  await send.click();await tray.waitFor({state:'hidden'});
+  const sound=(await events('upload')).at(-1);
+  assert.equal(sound.mime,'audio/wav');assert.equal(sound.seconds,1);assert.equal(sound.text,'');
+  assert.equal(await p.locator('#draft').inputValue(),'טיוטה');await p.locator('#draft').fill('');
   await p.locator('#record').tap();await p.locator('#sendNote:enabled').waitFor();
   // Cross the old timer limit without waiting ten real minutes.
   await p.evaluate(()=>{
@@ -91,7 +117,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const voiceParts=(await events('uploadPart')).filter(v=>v.transfer===audio.transfer);
   assert.equal(voiceParts[0].cursor,0);assert.equal(voiceParts[0].mime,audio.mime);
   await close.click();await tray.waitFor({state:'hidden'});
-  assert.equal((await events('send')).length,0);assert.equal((await events('upload')).length,5);
+  assert.equal((await events('send')).length,0);assert.equal((await events('upload')).length,6);
   assert.deepEqual(errors,[]);
   console.log('Confirmed attachment previews, quote, chunks, cancel/retry, video, microphone simulation, listen once and uncertain result handling.')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

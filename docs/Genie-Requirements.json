@@ -876,6 +876,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Quote previews are available. Navigation still needs implementation."
+            },
+            {
+              "id": "R239",
+              "request": "Choose an attachment from a single tray and send an audio file as music or audio rather than a voice recording.",
+              "progress": 89,
+              "quality": "test",
+              "priority": 1,
+              "note": "Gallery, camera, documents, MP3, WAV, M4A, AAC and linked stickers stay in reach. Preview and explicit host confirmation precede sending. Physical sharing and codec testing remain."
             }
           ]
         }

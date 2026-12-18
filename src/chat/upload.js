@@ -11,6 +11,7 @@ window.waUpload=(()=>{
  const valid=u=>pending===u&&u.contact===active&&window.waChat.live&&active?.wa;
  const bytes=n=>n<1048576?Math.ceil(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';
  function cancel(){
+  hideTray(false);
   picker?.remove();picker=null;
   const u=pending;if(!u)return;
   pending=null;
@@ -22,6 +23,7 @@ window.waUpload=(()=>{
   if(u.contact===active)by('photo').focus({preventScroll:true})
  }
  function back(){
+  if(hideTray())return true;
   if(!pending)return false;
   if(!pending.confirming)cancel();
   return true
@@ -61,6 +63,17 @@ window.waUpload=(()=>{
    showFile(u,file,'voice-note.ogg');
    u.detail.textContent=(note.once?'הודעה להאזנה אחת':'הודעה קולית')+' · '+noteClock(note.seconds);
    return
+  }
+  if(u.audio){
+   const audio=u.media=node('audio');audio.controls=true;audio.preload='metadata';
+   const ready=untilReady(u,audio,'onloadedmetadata');
+   u.preview.append(audio);audio.src=u.url=URL.createObjectURL(file);await ready;
+   if(!valid(u))return;
+   if(!Number.isFinite(audio.duration)||audio.duration<=0)throw Error('audio');
+   const name=file.name.replace(/[\p{Cc}\p{Cf}\\/]/gu,'').trim();
+   if(!name||new TextEncoder().encode(name).length>255)throw Error('filename');
+   Object.assign(meta,{mime:audioMime(file),seconds:Math.max(1,Math.round(audio.duration))});
+   showFile(u,file,name);return
   }
   if(photos.includes(type)||type==='video/mp4'){
    const video=type==='video/mp4',el=u.media=node(video?'video':'img');
@@ -111,10 +124,10 @@ window.waUpload=(()=>{
   const target=note?note.target:replyTarget;
   const submit=btn('שליחה ב־WhatsApp','selPrimary',()=>send(u));submit.disabled=true;
   submit.prepend(iconEl('dispatch'));
-  const u=pending={contact,meta:{},initial:draft.value,target,caption,preview,detail,submit,status,progress,close,note:!!note};
+  const u=pending={contact,meta:{},initial:draft.value,target,caption,preview,detail,submit,status,progress,close,note:!!note,audio:!note&&!!audioMime(file)};
   list.append(preview);
   if(target?.id)list.append(node('div','waFileQuote',target.text));
-  if(!note){
+  if(!note&&!u.audio){
    caption.value=u.initial;list.append(caption);
    caption.oninput=()=>{submit.disabled=!u.ready||caption.value.length>1024;status.textContent=caption.value.length>1024?'הכיתוב מוגבל ל־1,024 תווים':''}
   }
@@ -130,16 +143,65 @@ window.waUpload=(()=>{
   }catch{
    if(!valid(u))return;
    submit.hidden=true;
-   status.textContent=note?'פורמט ההקלטה אינו נתמך במכשיר הזה':'לא ניתן לפתוח את הקובץ. אפשר לשלוח תמונה, MP4, PDF, מסמך Office או קובץ טקסט.'
+   status.textContent=note?'פורמט ההקלטה אינו נתמך במכשיר הזה':'לא ניתן לפתוח את הקובץ. אפשר לשלוח תמונה, שמע, MP4, PDF, מסמך Office או קובץ טקסט.'
   }
  }
- function choose(camera){
+ const audioFormats={mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',aac:'audio/aac'};
+ const l=(he,en)=>stage.dir==='ltr'?en:he;
+ const audioMime=f=>Object.hasOwn(audioFormats,f.name.split('.').at(-1).toLowerCase())?audioFormats[f.name.split('.').at(-1).toLowerCase()]:'';
+ Object.assign(lineArt,{
+  waFile:'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5M9 12h6m-6 4h4',
+  waMusic:'M9 17V6l11-2v11M9 9l11-2M9 17a3 2.6 0 1 1-6 0 3 2.6 0 1 1 6 0Zm11-2a3 2.6 0 1 1-6 0 3 2.6 0 1 1 6 0Z',
+  waSurvey:'M4 5v12a2 2 0 0 0 2 2h14M9 14V9m5 5V5m5 9v-3'
+ });
+ function hideTray(focus=true){
+  if(!shade.hasAttribute('data-tray'))return false;
+  shade.removeAttribute('data-tray');shade.hidden=true;shade.replaceChildren();
+  by('room').inert=false;by('photo').setAttribute('aria-expanded','false');
+  shade.setAttribute('aria-label',l('אישור קובץ לשליחה','Review attachment'));
+  if(focus)by('photo').focus({preventScroll:true});
+  return true
+ }
+ function showTray(){
+  if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on)return;
+  const t=active;
+  hideMenu();hideEmojis();draft.blur();
+  const pane=node('div','selPane'),head=node('div','selHead'),info=node('div','selDescription'),grid=node('div','waAttachGrid');
+  const name=node('strong');name.append(node('bdi','',t.name));
+  info.append(node('small','',l('צירוף לשיחה עם','Attach to')),name);
+  const close=btn('','selClose',back);close.setAttribute('aria-label',l('סגירה','Close'));close.append(iconEl('x'));
+  head.append(avatar(t),info,close);
+  function item(id,title,symbol,fn){
+   const b=btn('','',()=>{
+    hideTray(false);
+    if(t===active&&window.waChat.live)fn()
+   });
+   b.dataset.attach=id;
+   b.append(iconEl(symbol),node('span','',title));
+   grid.append(b)
+  }
+  item('gallery',l('גלריה','Gallery'),'photo',()=>choose('gallery'));
+  item('camera',l('מצלמה','Camera'),'snap',()=>choose('camera'));
+  item('doc',l('מסמך','Document'),'waFile',()=>choose('doc'));
+  item('audio',l('שמע','Audio'),'waMusic',()=>choose('audio'));
+  if(window.waChat.stickers)item('stickers',l('מדבקות','Stickers'),'waStickerTab',()=>{
+   window.genieEmoji.open();by('stickerSwitch').click()
+  });
+  if(typeof window.waChat?.createPoll==='function')item('poll',l('סקר','Poll'),'waSurvey',()=>window.waChat?.createPoll?.(active));
+  pane.append(head,grid);shade.replaceChildren(pane);
+  shade.setAttribute('aria-label',l('צירוף לשיחה','Attach to chat'));
+  by('photo').setAttribute('aria-expanded','true');by('room').inert=true;
+  shade.dataset.tray='';shade.hidden=false;
+  grid.firstChild.focus({preventScroll:true})
+ }
+ function choose(kind){
   if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on)return;
   const contact=active;
   picker?.remove();
   const file=picker=node('input');file.type='file';file.hidden=true;
-  file.accept=camera?photos.join(','):[...photos,'video/mp4',...Object.values(docs)].join(',');
-  if(camera)file.setAttribute('capture','environment');
+  const types={camera:photos,gallery:[...photos,'video/mp4'],doc:Object.values(docs),audio:[...Object.values(audioFormats),'audio/x-m4a','audio/x-wav']};
+  file.accept=types[kind].join(',');
+  if(kind==='camera')file.setAttribute('capture','environment');
   file.oncancel=()=>{if(picker===file)picker=null;file.remove()};
   file.onchange=()=>{
    const chosen=file.files?.[0],ok=picker===file;file.oncancel();
@@ -184,7 +246,7 @@ window.waUpload=(()=>{
     throw Error('upload')
    }
    u.transfer=null;
-   if(draft.value===u.initial&&!u.note)draft.value='';
+   if(draft.value===u.initial&&!u.note&&!u.audio)draft.value='';
    if(replyTarget===u.target)setReply();
    cancel();updateDraft();
    if(!r.cached)notice('נשלח. העותק המקומי לא נשמר');
@@ -202,11 +264,17 @@ window.waUpload=(()=>{
  }
  for(const id of ['photo','camera'])by(id).addEventListener('click',e=>{
   if(!active?.wa)return;
-  e.preventDefault();e.stopImmediatePropagation();choose(id==='camera')
+  e.preventDefault();e.stopImmediatePropagation();if(id==='camera')choose('camera');else showTray()
  },true);
  shade.onclick=e=>{if(e.target===shade)back()};
  document.addEventListener('keydown',e=>{
-  if(pending&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();back()}
+  if(shade.hidden)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();back()}
+  else if(e.key==='Tab'){
+   const controls=[...shade.querySelectorAll('button:enabled:not([hidden]),textarea:enabled,audio,video')];
+   if(e.shiftKey&&e.target===controls[0]){e.preventDefault();controls.at(-1).focus()}
+   else if(!e.shiftKey&&e.target===controls.at(-1)){e.preventDefault();controls[0].focus()}
+  }
  },true);
  window.addEventListener('pagehide',cancel);
  return {cancel,back,note:(s,file)=>open(s.contact,file,s)}

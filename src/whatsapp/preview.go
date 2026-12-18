@@ -57,6 +57,7 @@ func mediaFields(m *e2e.Message, row object) []byte {
 		width, height, seconds, caption, thumb = v.GetWidth(), v.GetHeight(), v.GetSeconds(), v.GetCaption(), v.GetJPEGThumbnail()
 	case m.AudioMessage != nil:
 		seconds = m.AudioMessage.GetSeconds()
+		row["fileAudio"] = !m.AudioMessage.GetPTT()
 	case m.StickerMessage != nil:
 		st := m.StickerMessage
 		width, height, thumb = st.GetWidth(), st.GetHeight(), st.GetPngThumbnail()

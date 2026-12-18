@@ -138,7 +138,7 @@ func readerKind(ctx context.Context, r request, source io.Reader) (wa.MediaType,
 	if !validFilename(r.Filename) || !utf8.ValidString(r.Text) || len(r.Text) > 8192 || utf8.RuneCountInString(r.Text) > 1024 {
 		return "", invalid
 	}
-	if r.Flag && !strings.HasPrefix(r.MIME, "audio/") {
+	if r.Flag && !recordedVoice(r.MIME) {
 		return "", invalid
 	}
 	if len(r.Thumbnail) > 0 {
@@ -168,6 +168,11 @@ func readerKind(ctx context.Context, r request, source io.Reader) (wa.MediaType,
 		if string(header[4:8]) == "ftyp" && r.Width > 0 && r.Height > 0 && r.Seconds > 0 {
 			return wa.MediaVideo, nil
 		}
+	case "audio/mpeg", "audio/mp4", "audio/wav", "audio/aac":
+		if r.Seconds == 0 || r.Text != "" || len(r.Waveform) > 0 || len(r.Thumbnail) > 0 || !audioFileHeader(r.MIME, ext, source) {
+			return "", invalid
+		}
+		return wa.MediaAudio, nil
 	case "audio/webm", "audio/ogg":
 		if r.Text == "" && r.Seconds > 0 && len(r.Waveform) <= 64 && len(r.Thumbnail) == 0 {
 			return wa.MediaAudio, nil
@@ -190,6 +195,30 @@ func readerKind(ctx context.Context, r request, source io.Reader) (wa.MediaType,
 		}
 	}
 	return "", invalid
+}
+
+func recordedVoice(mime string) bool {
+	return mime == "audio/webm" || mime == "audio/ogg"
+}
+
+// Validate the file format independently of the name supplied by the picker.
+// File audio remains ordinary audio. Only recordings become PTT messages.
+func audioFileHeader(mime, ext string, source io.Reader) bool {
+	var h [12]byte
+	if _, err := io.ReadFull(source, h[:]); err != nil {
+		return false
+	}
+	switch mime {
+	case "audio/mpeg":
+		return ext == ".mp3" && (string(h[:3]) == "ID3" || h[0] == 0xff && h[1]&0xe6 == 0xe2)
+	case "audio/mp4":
+		return ext == ".m4a" && string(h[4:8]) == "ftyp"
+	case "audio/wav":
+		return ext == ".wav" && string(h[:4]) == "RIFF" && string(h[8:12]) == "WAVE"
+	case "audio/aac":
+		return ext == ".aac" && h[0] == 0xff && h[1]&0xf6 == 0xf0
+	}
+	return false
 }
 
 // Retain an incomplete code point at the boundary, not the whole document.
@@ -249,9 +278,13 @@ func uploadedMessage(kind wa.MediaType, r request, u wa.UploadResponse, reply *e
 			MediaKeyTimestamp: stamp, Mimetype: &r.MIME, FileName: &r.Filename, Title: &r.Filename, Caption: &r.Text, ContextInfo: reply,
 		}
 	case wa.MediaAudio:
+		voice := recordedVoice(r.MIME)
+		if voice {
+			r.MIME = "audio/ogg; codecs=opus"
+		}
 		m.AudioMessage = &e2e.AudioMessage{
 			URL: &u.URL, DirectPath: &u.DirectPath, MediaKey: u.MediaKey, FileEncSHA256: u.FileEncSHA256, FileSHA256: u.FileSHA256, FileLength: &u.FileLength,
-			MediaKeyTimestamp: stamp, Mimetype: proto.String("audio/ogg; codecs=opus"), Seconds: &r.Seconds, PTT: proto.Bool(true), Waveform: r.Waveform, ContextInfo: reply,
+			MediaKeyTimestamp: stamp, Mimetype: &r.MIME, Seconds: &r.Seconds, PTT: proto.Bool(voice), Waveform: r.Waveform, ContextInfo: reply,
 		}
 		if r.Flag {
 			m.AudioMessage.ViewOnce = proto.Bool(true)
@@ -300,7 +333,7 @@ func (s *session) uploadWith(ctx context.Context, r request, c mediaSender) (obj
 		quoted = label
 	}
 	var u wa.UploadResponse
-	if kind == wa.MediaAudio {
+	if kind == wa.MediaAudio && recordedVoice(r.MIME) {
 		u, err = uploadVoice(ctx, c, file.spool, s.uploads.dir, r.MIME)
 		if errors.Is(err, invalid) {
 			return object{"error": "format"}, nil

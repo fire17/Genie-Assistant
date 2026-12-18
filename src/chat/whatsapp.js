@@ -827,7 +827,7 @@ window.waChat=(()=>{
     },'waRecover');bubble.append(retry)
    }
   }
-  const label=({photo:'תמונה',video:'סרטון',audio:'הודעה קולית',sticker:'מדבקה'})[p.kind];
+  const label=({photo:'תמונה',video:'סרטון',audio:p.fileAudio?(stage.dir==='ltr'?'Audio':'קובץ שמע'):'הודעה קולית',sticker:'מדבקה'})[p.kind];
   if(!label)return;
   const audio=p.kind==='audio',video=p.kind==='video',params={jid:p.jid,id:p.id};
   // A legitimate large item may have no embedded thumbnail. Cache a small

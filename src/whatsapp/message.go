@@ -113,6 +113,9 @@ func content(m *e2e.Message) (string, string) {
 	case m.VideoMessage != nil:
 		return first(m.VideoMessage.GetCaption(), "🎥 Video"), "video"
 	case m.AudioMessage != nil:
+		if !m.AudioMessage.GetPTT() {
+			return "🎵 Audio", "audio"
+		}
 		return "🎙 Voice message", "audio"
 	case m.StickerMessage != nil:
 		return "Sticker", "sticker"

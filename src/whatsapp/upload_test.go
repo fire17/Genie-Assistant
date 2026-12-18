@@ -283,3 +283,32 @@ func TestTextWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestAudioAttachmentsStayFiles(t *testing.T) {
+	for mime, v := range map[string][2]string{
+		"audio/wav":  {"clip.wav", "RIFF0000WAVE..."},
+		"audio/mpeg": {"clip.mp3", "ID3........."},
+		"audio/mp4":  {"clip.m4a", "0000ftypM4A "},
+		"audio/aac":  {"clip.aac", "\xff\xf1.........."},
+	} {
+		t.Run(mime, func(t *testing.T) {
+			_, s := local(t)
+			sender := &fakeUpload{}
+			r := stageTestFile(t, s, sender, []byte(v[1]), mime)
+			r.Filename = v[0]
+			r.Seconds = 8
+			res, err := s.uploadWith(s.ctx, r, sender)
+			msg := sender.message.GetAudioMessage()
+			if err != nil || res["cached"] != true || string(sender.data) != v[1] || msg.GetPTT() || msg.GetMimetype() != mime || msg.GetSeconds() != 8 {
+				t.Fatal("wrong file audio", err, res)
+			}
+			if _, err = uploadKind(r, []byte("<html>fake music</html>")); err == nil {
+				t.Fatal("fake audio accepted")
+			}
+			r.Flag = true
+			if _, err = uploadKind(r, []byte(v[1])); err == nil {
+				t.Fatal("audio attachment tagged as a private voice note")
+			}
+		})
+	}
+}

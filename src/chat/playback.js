@@ -67,7 +67,7 @@ window.waPlayback=(()=>{
    }else if(!visual&&!clip.el){
     const el=clip.el=node('audio','waMedia');
     el.controls=true;el.setAttribute('controlslist','nodownload noremoteplayback');
-    el.setAttribute('aria-label','השמעת הודעה קולית');
+    el.setAttribute('aria-label',clip.label||'השמעה');
     el.onclick=e=>e.stopPropagation();el.onerror=()=>fail();
     key.replaceWith(el);el.src='/genie-audio/'+token;
     el.play().catch(()=>{}) // Manual play remains available where autoplay is restricted.
