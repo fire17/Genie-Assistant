@@ -5,3 +5,5 @@
 .waFormatted .waCite{border-inline-start:3px solid currentColor;padding-inline-start:9px;opacity:.8}
 #history .bubble .waTextLink{display:inline;appearance:none;border:0;background:none;box-shadow:none;padding:0;font:inherit;line-height:inherit;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px;color:#a6faf1;cursor:pointer;unicode-bidi:isolate;vertical-align:baseline}
 #history .mine .bubble .waTextLink{color:#065a76}
+
+.waMention{background:#67edd523;border-radius:.35em;color:inherit;padding:0 .12em;font-weight:650;box-decoration-break:clone;-webkit-box-decoration-break:clone}

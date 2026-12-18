@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 115/253 done · 90% complete · 122/249 good or verified
+**Current work** · 115/254 done · 90% complete · 122/250 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 20/92 done · 87% complete · 17/91 good or verified
+Rank 10 · P0 · 20/93 done · 87% complete · 17/92 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/73 done · 86% complete · 6/72 good or verified
+Rank 1 · P0 · 6/74 done · 86% complete · 6/73 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -185,7 +185,7 @@ Rank 1 · P0 · 6/73 done · 86% complete · 6/72 good or verified
   - Genie checks its own sensitive clip while focused. A blocked copy keeps Genie open for retry. Physical paste still needs testing on the phone.
 - [ ] **R193 · P1 · #19 · 92% · Needs testing** — Automatically hand off to WhatsApp. Allow explicit reopen and show success after approval.
   - The combined Android handoff verifies the code before launching the QR intent. The same session can be reopened. The check waits for approval.
-- [ ] **R194 · P3 · #73 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
+- [ ] **R194 · P3 · #74 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
   - The current handoff opens WhatsApp and prepares the clipboard. WhatsApp controls the choice of linking method, pasting and approval. No supported direct input handoff was found in the integration.
 - [x] **R195 · P1 · #69 · 100% · Verified** — Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.
   - Packaged tests exercised both choices on More and number entry. The default restores an editable number. Changing the preference keeps edits intact and persists across reload. Late SIM callbacks cannot overwrite edits. Desktop keeps welcome.
@@ -219,8 +219,8 @@ Rank 1 · P0 · 6/73 done · 86% complete · 6/72 good or verified
   - Progress estimates cover tracked features only. Android has notification call controls, draft recovery and an experimental in-call video upgrade. Shared changes cover forwarding, stickers, contacts, places, read-only Status and followed Channels. Live interoperability, unrecoverable history, artwork, publishing, full calling and cross-platform coverage remain open.
 - [ ] **R214 · P1 · #28 · 90% · Needs testing** — Swipe on a message to reply without sending, in both layout directions.
   - A horizontal swipe fills the quote preview. Vertical drags and long presses keep separate gestures. Confirm tactile behavior on a physical phone.
-- [ ] **R215 · P1 · #29 · 95% · Needs testing** — Check a chat or message on long press and immediately select more using a top action bar.
-  - Immediate check and header controls in both lists, including Back. Tests cover selection during a reaction sync, ordered forwarding, Android native and touch holds. Pending physical interaction review.
+- [ ] **R215 · P1 · #29 · 94% · Needs testing** — Check a chat or message on long press and immediately select more using a top action bar.
+  - Touch Cancel handles a stationary finger release directly. The regression fixture suppresses compatibility clicks after swiping. Mouse, Back and keyboard controls are preserved. Verify touch on a device and on the Linux runner.
 - [ ] **R216 · P1 · #30 · 93% · Needs testing** — Send images, video and documents with preview, progress, recovery and duplicate protection.
   - Staged file uploads now use a private spool without an app byte cap. Tests cover large files, cancellation, recipient checks and uncertain sends. Photo normalization and provider constraints still apply. Verify on device.
 - [ ] **R217 · P1 · #31 · 93% · Needs testing** — Send and play voice notes of any size or duration, without app-imposed limits.
@@ -295,6 +295,8 @@ Rank 1 · P0 · 6/73 done · 86% complete · 6/72 good or verified
   - The viewer supports pinch, double tap, drag and mirrored photo swipes. Arrow controls and keys open adjacent items only on demand. Hardware gestures, rotation and more video formats need testing.
 - [ ] **R252 · P1 · #64 · 83% · Needs testing** — Show live typing and voice recording activity in the open chat.
   - Only received events are used. Indicators expire after six seconds or clear on pause, message, disconnect or account change. Linked sessions that receive no presence events will show no indicator.
+- [ ] **R253 · P2 · #73 · 84% · Needs testing** — Show incoming group mentions using local contact names without changing the original message.
+  - Extended text chips use only matching group metadata. Names are resolved per page from the local account and remain separate from copying and forwarding. Outgoing tag composition and caption support are open.
 
 ## Floating actions and phone utilities
 

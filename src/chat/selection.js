@@ -267,7 +267,21 @@ window.chatSelection=(()=>{
    const b=action(op,title,icon,()=>{if(ensure(items))fn()},'selClose');
    b.title=title;if(checked)b.setAttribute('aria-pressed','true');bar.append(b)
   }
-  bar.replaceChildren(action('cancel','ביטול בחירה','x',resetBatch,'selClose'),count);
+  const cancel=action('cancel','ביטול בחירה','x',resetBatch,'selClose');
+  // Chromium can suppress the compatibility click immediately after a
+  // fling. Handle the actual tap on Cancel and keep mouse/keyboard clicks.
+  let finger=null;
+  cancel.addEventListener('touchstart',e=>{finger=e.touches.length===1?e.touches[0]:null},{passive:true});
+  cancel.addEventListener('touchcancel',()=>{finger=null});
+  cancel.addEventListener('touchend',e=>{
+   const a=finger,b=e.changedTouches[0];finger=null;
+   if(!a||!b||e.touches.length||!cancel.isConnected||a.identifier!==b.identifier)return;
+   if(Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)>10)return;
+   const hit=document.elementFromPoint(b.clientX,b.clientY);
+   if(!cancel.contains(hit))return;
+   e.preventDefault();resetBatch()
+  },{passive:false});
+  bar.replaceChildren(cancel,count);
   if(!p){
    const batch=(op,title,undo,icon,cmd,prop)=>{
     const on=items.every(x=>!!x.chat[prop]);

@@ -110,10 +110,21 @@ async function check(browser,html,native,dir){
    await page.waitForTimeout(120);
    const p=await center();await touch('touchStart',p);await page.locator('#pickBar').waitFor();await touch('touchEnd');
    await move(108);assert(await action.isHidden());
+   // An Android browser may omit a compatibility click after a gesture.
+   await page.locator('#pickBar [data-act=cancel]').evaluate(el=>{
+    el.addEventListener('click',e=>e.stopImmediatePropagation(),true)
+   });
+   await page.evaluate(()=>{
+    window.cancelTrace=[];
+    for(const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','touchcancel','click'])
+     document.addEventListener(type,e=>cancelTrace.push([type,e.target.tagName,e.target.closest('button')?.dataset.act]),true);
+   });
    await page.locator('#pickBar [data-act=cancel]').tap();
    // A touchend can be acknowledged before the browser dispatches its
    // synthesized click. Swipes must remain disabled until selection exits.
-   await page.locator('#pickBar').waitFor({state:'hidden'});
+   await page.locator('#pickBar').waitFor({state:'hidden'}).catch(async err=>{
+    console.error('Cancel input sequence',await page.evaluate(()=>cancelTrace));throw err
+   });
    assert.equal(await page.locator('#glass').getAttribute('data-picking'),null);
    assert.equal(await first.getAttribute('aria-pressed'),null);
   }

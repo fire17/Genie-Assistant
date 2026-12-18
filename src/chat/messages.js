@@ -370,7 +370,7 @@ function addPost(post,target=stream,replacing=false){
  if(body){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
   if(count)caption.classList.add('onlyEmoji'+count);
-  else if(post.wa&&(!post.kind||post.kind==='text'||post.caption))formatLinkedText(caption,body);
+  else if(post.wa&&(!post.kind||post.kind==='text'||post.caption))formatLinkedText(caption,body,post.mentions);
   bubble.append(caption)}
  if(post.wa&&post.poll)window.waChat.renderPoll(post,bubble);
  if(post.wishId||(active?.agent&&post.mine&&post.local&&post.text)){

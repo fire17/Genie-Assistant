@@ -267,6 +267,8 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 		return
 	case raw != nil:
 		kind = "poll"
+	case kind == "text":
+		raw = mentionRefs(j, text, env.msg)
 	case kind == "contact" || kind == "location":
 		raw = sharePayload(env.msg, kind)
 	case kind == "photo" || kind == "audio" || kind == "video" || kind == "sticker" || kind == "file":
@@ -457,6 +459,7 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		}
 		if len(out) == 80 {
 			rows.Close()
+			s.resolveMentions(out)
 			s.pollResults(r.JID, out)
 			return object{"messages": out, "more": true}, nil
 		}
@@ -470,6 +473,9 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 			row["receipt"] = json.RawMessage(receipt)
 		}
 		if kind == "text" {
+			if len(media) != 0 {
+				row["_mentionRefs"] = media
+			}
 			row["textRev"] = thumbnailRevision([]byte(text))
 		}
 		row["star"] = star
@@ -531,6 +537,7 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		out = append(out, row)
 	}
 	rows.Close()
+	s.resolveMentions(out)
 	s.pollResults(r.JID, out)
 	return object{"messages": out}, rows.Err()
 }

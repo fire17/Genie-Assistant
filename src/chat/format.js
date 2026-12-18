@@ -1,13 +1,13 @@
 // Recognize presentation syntax in the display layer only. No HTML interpretation,
 // URL prefetch, preview request or mutation of the raw selection/copy payload.
-function formatLinkedText(caption,text){
- if(!/[~*_`>]|^[-+] |^\d+\. |https?:\/\/|www\./im.test(text))return;
+function formatLinkedText(caption,text,mentions){
+ if(!mentions&&!/[~*_`>]|^[-+] |^\d+\. |https?:\/\/|www\./im.test(text))return;
  const output=document.createDocumentFragment();
  let formatted=false;
  const styles={'*':'strong','_':'em','~':'s','`':'code'};
  // Tokenize once, then pair delimiters at word boundaries. Keep unmatched marks.
  function lineInto(parent,line){
-  const tokens=/https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+|`[^`\n]+`|[*_~]/gi;
+  const tokens=/https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+|`[^`\n]+`|@\d+|[*_~]/gi;
   let pos=0;const frames=[{el:parent}];
   const current=()=>frames[frames.length-1].el;
   function append(str){if(str)current().append(str)}
@@ -16,6 +16,12 @@ function formatLinkedText(caption,text){
    append(line.slice(pos,start));pos=end;
    if(word.startsWith('`')){
     current().append(node('code','',word.slice(1,-1)));formatted=true;continue
+   }
+   if(word[0]==='@'){
+    const name=mentions?.[word];
+    if(!name||/[\p{L}\p{N}_.@]/u.test(line[start-1]||'')||/[\p{L}\p{N}_]/u.test(line[end]||'')){append(word);continue}
+    const chip=node('bdi','waMention',name);
+    chip.dir='auto';current().append(chip);formatted=true;continue
    }
    if(word.length>1){
     let original=word.replace(/[.,!?:;…،。׳״]+$/u,'');

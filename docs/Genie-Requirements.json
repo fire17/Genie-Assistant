@@ -688,10 +688,10 @@
             {
               "id": "R215",
               "request": "Check a chat or message on long press and immediately select more using a top action bar.",
-              "progress": 95,
+              "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Immediate check and header controls in both lists, including Back. Tests cover selection during a reaction sync, ordered forwarding, Android native and touch holds. Pending physical interaction review."
+              "note": "Touch Cancel handles a stationary finger release directly. The regression fixture suppresses compatibility clicks after swiping. Mouse, Back and keyboard controls are preserved. Verify touch on a device and on the Linux runner."
             },
             {
               "id": "R216",
@@ -988,6 +988,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Only received events are used. Indicators expire after six seconds or clear on pause, message, disconnect or account change. Linked sessions that receive no presence events will show no indicator."
+            },
+            {
+              "id": "R253",
+              "request": "Show incoming group mentions using local contact names without changing the original message.",
+              "progress": 84,
+              "quality": "test",
+              "priority": 2,
+              "note": "Extended text chips use only matching group metadata. Names are resolved per page from the local account and remain separate from copying and forwarding. Outgoing tag composition and caption support are open."
             }
           ]
         }

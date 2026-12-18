@@ -2902,6 +2902,8 @@ audio.waMedia[hidden]{display:none!important}
 .waFormatted .waCite{border-inline-start:3px solid currentColor;padding-inline-start:9px;opacity:.8}
 #history .bubble .waTextLink{display:inline;appearance:none;border:0;background:none;box-shadow:none;padding:0;font:inherit;line-height:inherit;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px;color:#a6faf1;cursor:pointer;unicode-bidi:isolate;vertical-align:baseline}
 #history .mine .bubble .waTextLink{color:#065a76}
+
+.waMention{background:#67edd523;border-radius:.35em;color:inherit;padding:0 .12em;font-weight:650;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 /* Noto Color Emoji has the same origin as Android's default emoji artwork.
    Keep the original Unicode message, selection offsets and accessibility tree. */
 @font-face{
@@ -4891,14 +4893,14 @@ function refreshWishLink(post){
 }
 // Recognize presentation syntax in the display layer only. No HTML interpretation,
 // URL prefetch, preview request or mutation of the raw selection/copy payload.
-function formatLinkedText(caption,text){
- if(!/[~*_`>]|^[-+] |^\d+\. |https?:\/\/|www\./im.test(text))return;
+function formatLinkedText(caption,text,mentions){
+ if(!mentions&&!/[~*_`>]|^[-+] |^\d+\. |https?:\/\/|www\./im.test(text))return;
  const output=document.createDocumentFragment();
  let formatted=false;
  const styles={'*':'strong','_':'em','~':'s','`':'code'};
  // Tokenize once, then pair delimiters at word boundaries. Keep unmatched marks.
  function lineInto(parent,line){
-  const tokens=/https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+|`[^`\n]+`|[*_~]/gi;
+  const tokens=/https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+|`[^`\n]+`|@\d+|[*_~]/gi;
   let pos=0;const frames=[{el:parent}];
   const current=()=>frames[frames.length-1].el;
   function append(str){if(str)current().append(str)}
@@ -4907,6 +4909,12 @@ function formatLinkedText(caption,text){
    append(line.slice(pos,start));pos=end;
    if(word.startsWith('`')){
     current().append(node('code','',word.slice(1,-1)));formatted=true;continue
+   }
+   if(word[0]==='@'){
+    const name=mentions?.[word];
+    if(!name||/[\p{L}\p{N}_.@]/u.test(line[start-1]||'')||/[\p{L}\p{N}_]/u.test(line[end]||'')){append(word);continue}
+    const chip=node('bdi','waMention',name);
+    chip.dir='auto';current().append(chip);formatted=true;continue
    }
    if(word.length>1){
     let original=word.replace(/[.,!?:;…،。׳״]+$/u,'');
@@ -4991,7 +4999,7 @@ function addPost(post,target=stream,replacing=false){
  if(body){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
   if(count)caption.classList.add('onlyEmoji'+count);
-  else if(post.wa&&(!post.kind||post.kind==='text'||post.caption))formatLinkedText(caption,body);
+  else if(post.wa&&(!post.kind||post.kind==='text'||post.caption))formatLinkedText(caption,body,post.mentions);
   bubble.append(caption)}
  if(post.wa&&post.poll)window.waChat.renderPoll(post,bubble);
  if(post.wishId||(active?.agent&&post.mine&&post.local&&post.text)){
@@ -7647,7 +7655,21 @@ async function reactionDetails(bubble){
    const b=action(op,title,icon,()=>{if(ensure(items))fn()},'selClose');
    b.title=title;if(checked)b.setAttribute('aria-pressed','true');bar.append(b)
   }
-  bar.replaceChildren(action('cancel','ביטול בחירה','x',resetBatch,'selClose'),count);
+  const cancel=action('cancel','ביטול בחירה','x',resetBatch,'selClose');
+  // Chromium can suppress the compatibility click immediately after a
+  // fling. Handle the actual tap on Cancel and keep mouse/keyboard clicks.
+  let finger=null;
+  cancel.addEventListener('touchstart',e=>{finger=e.touches.length===1?e.touches[0]:null},{passive:true});
+  cancel.addEventListener('touchcancel',()=>{finger=null});
+  cancel.addEventListener('touchend',e=>{
+   const a=finger,b=e.changedTouches[0];finger=null;
+   if(!a||!b||e.touches.length||!cancel.isConnected||a.identifier!==b.identifier)return;
+   if(Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)>10)return;
+   const hit=document.elementFromPoint(b.clientX,b.clientY);
+   if(!cancel.contains(hit))return;
+   e.preventDefault();resetBatch()
+  },{passive:false});
+  bar.replaceChildren(cancel,count);
   if(!p){
    const batch=(op,title,undo,icon,cmd,prop)=>{
     const on=items.every(x=>!!x.chat[prop]);
@@ -15192,7 +15214,7 @@ async function selectGroupCall(t){
       const index=t.posts.findIndex(m=>m.id===p.id),previous=t.posts[index];
       if(previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
-         JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
+         JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       const el=[...stream.querySelectorAll('.post')].find(e=>e.dataset.waId===p.id);
       t.posts[index]=p;
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
