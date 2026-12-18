@@ -24,6 +24,9 @@ import org.json.JSONObject;
 /** Only installed on the bundled, navigation-locked Genie Chat page. */
 final class WhatsApp {
     private static native byte[] exchange(String path,int channel,byte[] input);
+    // A slow profile CDN must never queue control or call requests behind thumbnails.
+    private static final ExecutorService portraits=Executors.newFixedThreadPool(3);
+    private static final ExecutorService thumbnails=Executors.newFixedThreadPool(2);
     private static final ExecutorService tasks=Executors.newFixedThreadPool(3);
     private final GenieChat host;
     private final WebView web;
@@ -41,7 +44,7 @@ final class WhatsApp {
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "state","watchPair","pair","pairQR","cancel","logout","list","thread","media","calls","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "state","watchPair","pair","pairQR","cancel","logout","list","thread","media","preview","avatar","calls","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
@@ -291,8 +294,14 @@ final class WhatsApp {
         String op=r.optString("op");
         if("dial".equals(op))dialing=true;
         String watchedClip=clipOwner;
-        tasks.execute(()->{
+        ExecutorService executor="avatar".equals(op)?portraits:"preview".equals(op)?thumbnails:tasks;
+        executor.execute(()->{
             String result=invoke(r.toString());
+            if(executor!=tasks||"media".equals(op)){
+                String callback="window.waReply?.("+id+","+JSONObject.quote(result)+")";
+                host.runOnUiThread(()->{if(!destroyed)web.evaluateJavascript(callback,null);});
+                return;
+            }
             host.runOnUiThread(()->{
                 if(destroyed){if(op.equals("dial"))hangup();return;}
                 if(watchedClip!=null&&watchedClip.equals(clipOwner)&&(op.equals("watchPair")||op.equals("state"))){

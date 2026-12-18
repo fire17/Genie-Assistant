@@ -147,12 +147,17 @@ const agentImages={
  planner:agentImage('#137b83','#88ffcf','#94d1ff',
   '<circle cx="39" cy="23" r="7" fill="#fff6cc"/><path d="M7 45 24 19 36 36 43 28 57 45Z" stroke="#f4fffd"/><path d="M7 45 24 19 20 35 33 45Z" fill="#12679c" opacity=".45"/><path d="M17 46h30" stroke="#bbffef" stroke-width="1.4"/>')
 };
+const initials=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
 function avatar(t){
  const a=node('div','face'+(t.online?' online':''));
  a.setAttribute('aria-hidden','true');
  const src=t.agent?agentImages[t.id]:photos[t.id];
  if(src){const image=new Image();image.src=src;image.alt='';a.append(image)}
- else a.textContent=t.name.slice(0,1);
+ else{
+  const name=t.name.trim();
+  a.textContent=initials?.segment(name).containing(0)?.segment||Array.from(name)[0]||'·';
+  if(t.wa)window.waChat?.portrait(t,a)
+ }
  return a
 }
 function displayTime(at){return new Date(at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
@@ -194,10 +199,19 @@ function makeList(){
  .filter(t=>!query||(t.wa&&wa.query===search.value.trim())||normalized(t.name).includes(query)||agentProfiles[t.id]?.role.includes(query)||(mode!=='new'&&t.posts.some(p=>normalized(p.text).includes(query))));
  if(mode==='new')visible.sort((a,b)=>a.name.localeCompare(b.name,'he'));
  else visible.sort((a,b)=>(b.posts.at(-1)?.at||0)-(a.posts.at(-1)?.at||0));
- chatRows.replaceChildren();
+ // Keep decoded portraits and scroll anchors alive across sync and back.
+ const current=new Map([...chatRows.children].map(row=>[row.dataset.contact,row]));
+ let cursor=chatRows.firstElementChild;
+ function place(row){
+  if(row===cursor)cursor=cursor.nextElementSibling;
+  else chatRows.insertBefore(row,cursor)
+ }
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
-  const last=match||t.posts.at(-1),row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t,match));
+  const last=match||t.posts.at(-1),old=current.get(t.id);
+  const key=t.wa&&JSON.stringify([mode,query,t.name,t.group,t.draft,t.unread,t.fav,last?.text,last?.at,last?.mine,last?.at&&dayLabel(last.at,displayTime(last.at))]);
+  if(t.wa&&old?.person===t&&key===old.signature){place(old);continue}
+  const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t,match));
   row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
   const label=node('div','about'),meta=node('div','meta'),summary=node('div','summary');
   meta.append(node('strong','',t.name));
@@ -209,13 +223,16 @@ function makeList(){
     if(last.mine&&!last.wa)summary.append(iconEl(last.local?'local':'seen'));
     if(last.note)summary.append(iconEl('mic'));
     else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
-    const item=node('small','',last.text||(last.note?'הודעה קולית':'תמונה'));item.dir='auto';summary.append(item)
+    const item=node('small','',last.text||(last.wa?'WhatsApp':last.note?'הודעה קולית':'תמונה'));item.dir='auto';summary.append(item)
    }else summary.append(node('small','','שיחה חדשה'));
    if(t.unread)summary.append(node('span','count',t.unread));
    else if(t.fav)summary.append(iconEl('star','marker'))
   }
-  label.append(meta,summary);row.append(avatar(t),label);chatRows.append(row)
+  label.append(meta,summary);
+  if(t.wa){row.person=t;row.signature=key}
+  row.append(t.wa&&old?.person===t&&old.querySelector('.face')||avatar(t),label);place(row)
  }
+ while(cursor){const next=cursor.nextElementSibling;cursor.remove();cursor=next}
  if(!wa?.live&&mode==='new'&&chatKind!=='agents'&&query&&!chats.some(t=>!t.agent&&normalized(t.name)===query)){
   const name=search.value.trim().slice(0,48);
   const add=btn(null,'contact',()=>{
@@ -303,9 +320,9 @@ function refreshWishLink(post){
   node('span','',post.wishId?labels[post.wishId]||fallback:'שמירה למעקב'));
  if(post.wishId)link.append(iconEl('next'))
 }
-function addPost(post){
- const previous=stream.lastElementChild?.dataset.date,date=dayLabel(post.at);
- if(date!==previous)stream.append(node('div','day',date));
+function addPost(post,target=stream,replacing=false){
+ const previous=target.lastElementChild?.dataset.date,date=dayLabel(post.at);
+ if(!replacing&&date!==previous)target.append(node('div','day',date));
  const row=node('div','post '+(post.mine?'mine':'received'));row.dataset.date=date;
  const bubble=node('div','bubble');
  if(post.wa){row.dataset.waId=post.id;window.waChat.media(post,bubble)}
@@ -326,7 +343,8 @@ function addPost(post){
   imgBtn.append(img);bubble.append(imgBtn)
  }else if(post.placeholder)bubble.append(node('div','caption','התמונה לא נשמרה לאחר הרענון'));
  if(post.note)renderNote(post,bubble);
- if(post.text){const caption=node('div','caption',post.text);caption.dir='auto';bubble.append(caption)}
+ const body=post.wa?post.caption??post.text:post.text;
+ if(body){const caption=node('div','caption',body);caption.dir='auto';bubble.append(caption)}
  if(post.wishId||(active?.agent&&post.mine&&post.local&&post.text)){
   const link=btn(null,'wishLink',e=>{
    e.stopPropagation();
@@ -336,7 +354,15 @@ function addPost(post){
   wishLinks.set(post,link);refreshWishLink(post);bubble.append(link)
  }
  const stamp=node('span','stamp',displayTime(post.at));if(post.mine&&!post.wa)stamp.append(iconEl(post.local?'local':'seen'));bubble.append(stamp);
- if(post.wa){row.append(bubble);stream.append(row);return row}
+ if(post.wa){
+  if(post.edited)stamp.prepend(node('small','','נערכה'));
+  if(post.reactions?.length){
+   const reactions=node('div','waReactions');
+   for(const r of post.reactions)reactions.append(node('span','',r.emoji+(r.count>1?' '+r.count:'')));
+   bubble.append(reactions)
+  }
+  row.append(bubble);target.append(row);return row
+ }
  bubble.title='לחיצה לתגובה';bubble.tabIndex=0;
  bubble.onclick=()=>{setReply(post.text||(post.note?'הודעה קולית':'תמונה'));draft.focus({preventScroll:true})};
  bubble.onkeydown=e=>{if(e.target===bubble&&(e.key==='Enter'||e.key===' ')){e.preventDefault();bubble.click()}};

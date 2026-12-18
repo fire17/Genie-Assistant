@@ -4,6 +4,7 @@ package whatsapp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -22,7 +23,59 @@ var invalid = errors.New("invalid request")
 const schema = "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS conversations(jid TEXT PRIMARY KEY,name TEXT NOT NULL DEFAULT '',ts INTEGER DEFAULT 0,unread INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,fav INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS messages(jid TEXT,id TEXT,ts INTEGER,mine INTEGER,sender TEXT,body TEXT,kind TEXT,media BLOB,PRIMARY KEY(jid,id));" +
-	"CREATE INDEX IF NOT EXISTS thread_time ON messages(jid,ts DESC,id DESC);"
+	"CREATE TABLE IF NOT EXISTS reactions(jid TEXT,id TEXT,actor TEXT,emoji TEXT,stamp INTEGER,PRIMARY KEY(jid,id,actor));" +
+	"CREATE TABLE IF NOT EXISTS changes(jid TEXT,id TEXT,changed INTEGER,PRIMARY KEY(jid,id));" +
+	"CREATE INDEX IF NOT EXISTS thread_time ON messages(jid,ts DESC,id DESC);" +
+	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);"
+
+// Old builds checked wrapper flags but could miss restrictions set directly
+// on a media item. Scrub positively identified private content once, before
+// search or inbox summaries can show its caption. Keep normal history intact.
+func (s *session) prepareMessages() error {
+	if _, err := s.db.ExecContext(s.ctx, schema); err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(s.ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	result, err := tx.Exec("INSERT OR IGNORE INTO chat_migrations VALUES(1)")
+	if err != nil {
+		return err
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return tx.Commit()
+	}
+	if _, err = tx.Exec("UPDATE messages SET kind='unavailable',body='Message unavailable' WHERE kind='text' AND body='Unsupported message' AND media IS NULL"); err != nil {
+		return err
+	}
+	rows, err := tx.Query("SELECT rowid,media FROM messages WHERE length(media) BETWEEN 1 AND ?", maxEnvelope)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	private := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var raw []byte
+		if err = rows.Scan(&id, &raw); err != nil {
+			return err
+		}
+		if _, kind := decodeMedia(raw); kind != "" {
+			private[id] = kind
+		}
+	}
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	for id, kind := range private {
+		if _, err = tx.Exec("UPDATE messages SET kind=?,body=?,media=NULL WHERE rowid=?", kind, privateLabel(kind), id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
 
 func first(a ...string) string {
 	for _, v := range a {
@@ -92,35 +145,13 @@ func (s *session) groups() {
 	if e != nil {
 		return
 	}
+	s.markCommunities(groups)
 	for _, g := range groups {
 		if g != nil {
 			s.upsert(g.JID, g.Name, 0, 0, false)
 		}
 	}
 	s.rev.Add(1)
-}
-func content(m *e2e.Message) (string, string) {
-	switch {
-	case m == nil:
-		return "", ""
-	case m.ImageMessage != nil:
-		return first(m.ImageMessage.GetCaption(), "📷 Photo"), "photo"
-	case m.VideoMessage != nil:
-		return first(m.VideoMessage.GetCaption(), "🎥 Video"), "video"
-	case m.AudioMessage != nil:
-		return "🎙 Voice message", "audio"
-	case m.DocumentMessage != nil:
-		return first(m.DocumentMessage.GetFileName(), "Document"), "file"
-	case m.StickerMessage != nil:
-		return "Sticker", "sticker"
-	case m.LocationMessage != nil:
-		return "📍 Location", "location"
-	case m.ContactMessage != nil:
-		return first(m.ContactMessage.GetDisplayName(), "Contact"), "contact"
-	case m.ProtocolMessage != nil || m.ReactionMessage != nil:
-		return "", ""
-	}
-	return first(m.GetConversation(), m.GetExtendedTextMessage().GetText(), "Unsupported message"), "text"
 }
 func (s *session) incoming(m *events.Message) {
 	j := s.address(m.Info.Chat)
@@ -141,29 +172,70 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 	if i.ID == "" || m.Message == nil {
 		return
 	}
-	if p := m.Message.GetProtocolMessage(); p != nil && p.GetType() == e2e.ProtocolMessage_REVOKE {
-		s.db.ExecContext(s.ctx, "UPDATE messages SET body='Message deleted',kind='deleted',media=NULL WHERE jid=? AND id=?", j.String(), p.GetKey().GetID())
-		return
+	env := unwrap(m.Message)
+	if m.RawMessage != nil && m.RawMessage != m.Message {
+		// ParseWebMessage replaces history edits with their new payload and
+		// target ID. Recover the protocol timestamp from the original envelope.
+		raw := unwrap(m.RawMessage)
+		if raw.edit != nil || raw.private != "" {
+			env = raw
+		}
 	}
-	text, kind := content(m.Message)
-	if text == "" {
-		return
-	}
-	var raw []byte
 	if m.IsViewOnce || m.IsViewOnceV2 || m.IsViewOnceV2Extension {
-		text = "View once · Open in WhatsApp"
-		kind = "once"
-	} else if m.IsEphemeral || m.Message.GetExtendedTextMessage().GetContextInfo().GetExpiration() > 0 {
-		text = "Disappearing message · Open in WhatsApp"
-		kind = "ephemeral"
-	} else if kind == "photo" || kind == "audio" || kind == "video" {
-		raw, _ = proto.Marshal(m.Message)
+		env.private = "once"
+	} else if m.IsEphemeral || m.SourceWebMsg.GetEphemeralDuration() > 0 || m.SourceWebMsg.GetEphemeralExpirationTimestamp() > 0 {
+		env.private = "ephemeral"
+	}
+	jid, id := j.String(), i.ID
+	if env.private == "" {
+		if p := env.msg.GetProtocolMessage(); p != nil && p.GetType() == e2e.ProtocolMessage_REVOKE {
+			s.revoke(jid, p.GetKey().GetID(), i.Timestamp.Unix())
+			return
+		}
+		if s.processReaction(j, m, env.msg) {
+			return
+		}
+	}
+	text, kind := content(env.msg)
+	var raw []byte
+	switch {
+	case env.private != "":
+		text, kind = privateLabel(env.private), env.private
+	case text == "":
+		// A repeated sync can identify an old generic bubble as metadata.
+		if !live {
+			s.db.ExecContext(s.ctx, "DELETE FROM messages WHERE jid=? AND id=? AND kind='unavailable'", jid, id)
+		}
+		return
+	case kind == "photo" || kind == "audio" || kind == "video" || kind == "sticker":
+		if proto.Size(env.msg) <= maxEnvelope {
+			raw, _ = proto.Marshal(env.msg)
+		}
 	}
 	sender := ""
 	if !i.IsFromMe && j.Server == types.GroupServer {
 		sender = first(i.PushName, i.Sender.User)
 	}
-	s.save(j.String(), i.ID, i.Timestamp.Unix(), i.IsFromMe, sender, text, kind, raw, live)
+	if env.edited || m.IsEdit || i.Edit == types.EditAttributeMessageEdit {
+		if env.edit != nil {
+			id = env.edit.GetKey().GetID()
+		}
+		if id == "" {
+			return
+		}
+		stamp := env.edit.GetTimestampMS()
+		if stamp == 0 {
+			stamp = i.Timestamp.UnixMilli()
+		}
+		if s.edit(jid, id, i.Timestamp.Unix(), stamp, i.IsFromMe, sender, text, kind, raw) != nil {
+			return
+		}
+	} else if s.save(jid, id, i.Timestamp.Unix(), i.IsFromMe, sender, text, kind, raw, live) != nil {
+		return
+	}
+	for _, r := range m.SourceWebMsg.GetReactions() {
+		s.reaction(j, id, r.GetKey().GetParticipant(), r.GetKey().GetFromMe(), r.GetText(), r.GetSenderTimestampMS())
+	}
 }
 func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind string, raw []byte, live bool) error {
 	tx, e := s.db.BeginTx(s.ctx, nil)
@@ -178,6 +250,14 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 	if n, _ := r.RowsAffected(); n == 1 {
 		_, e = tx.Exec("UPDATE conversations SET ts=max(ts,?),unread=unread+? WHERE jid=?", ts, live && !mine, jid)
 		if e != nil {
+			return e
+		}
+	} else {
+		// Keep unread counts stable on repeated history chunks. Only replace
+		// legacy placeholders and missing data, never overwrite an edit.
+		if _, e = tx.Exec(`UPDATE messages SET body=?,kind=?,media=? WHERE jid=? AND id=? AND
+		    (kind='unavailable' OR (kind='sticker' AND media IS NULL AND ?='sticker')
+		    OR (? IN ('once','ephemeral') AND kind!='deleted'))`, text, kind, raw, jid, id, kind, kind); e != nil {
 			return e
 		}
 	}
@@ -210,11 +290,17 @@ func (s *session) list(r request) (object, error) {
 	return object{"chats": out}, rows.Err()
 }
 func (s *session) thread(r request) (object, error) {
-	if r.Before == "" {
+	if r.Before == "" && r.Flag {
 		s.db.ExecContext(s.ctx, "UPDATE conversations SET unread=0 WHERE jid=?", r.JID)
 	}
-	query := "SELECT id,ts,mine,sender,body,kind FROM messages WHERE jid=?"
-	args := []any{r.JID}
+	query := `SELECT m.id,m.ts,m.mine,m.sender,m.body,m.kind,
+		CASE WHEN length(m.media)<=? THEN m.media END,
+		EXISTS(SELECT 1 FROM changes WHERE jid=m.jid AND id=m.id),
+		(SELECT json_group_array(json_object('emoji',emoji,'count',n)) FROM
+			(SELECT emoji,count(*) n FROM reactions WHERE jid=m.jid AND id=m.id AND emoji!=''
+			 GROUP BY emoji ORDER BY n DESC,emoji LIMIT 8))
+		FROM messages m WHERE m.jid=?`
+	args := []any{maxEnvelope, r.JID}
 	if r.Before != "" {
 		query += " AND (ts,id)<(SELECT ts,id FROM messages WHERE jid=? AND id=?)"
 		args = append(args, r.JID, r.Before)
@@ -228,29 +314,42 @@ func (s *session) thread(r request) (object, error) {
 	for rows.Next() {
 		var id, sender, text, kind string
 		var ts int64
-		var mine bool
-		if e = rows.Scan(&id, &ts, &mine, &sender, &text, &kind); e != nil {
+		var mine, edited bool
+		var media, reactions []byte
+		if e = rows.Scan(&id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions); e != nil {
 			return nil, e
 		}
 		if len(out) == 80 {
 			return object{"messages": out, "more": true}, nil
 		}
-		out = append(out, object{"id": id, "at": ts * 1000, "text": text, "sender": sender, "mine": mine, "kind": kind})
+		row := object{"id": id, "at": ts * 1000, "text": text, "sender": sender, "mine": mine, "kind": kind}
+		if kind == "photo" || kind == "video" || kind == "audio" || kind == "sticker" {
+			m, private := decodeMedia(media)
+			if private != "" {
+				row["text"], row["kind"] = privateLabel(private), private
+			} else if m != nil {
+				mediaFields(m, row)
+			} else {
+				row["caption"] = ""
+			}
+		}
+		if edited && kind != "deleted" {
+			row["edited"] = true
+		}
+		if len(reactions) > 2 && kind != "deleted" {
+			row["reactions"] = json.RawMessage(reactions)
+		}
+		out = append(out, row)
 	}
 	return object{"messages": out}, rows.Err()
 }
 func (s *session) media(ctx context.Context, r request) (object, error) {
-	var raw []byte
-	if e := s.db.QueryRowContext(ctx, "SELECT media FROM messages WHERE jid=? AND id=?", r.JID, r.ID).Scan(&raw); e != nil {
-		return nil, e
-	}
-	m := &e2e.Message{}
-	if proto.Unmarshal(raw, m) != nil {
-		return nil, invalid
+	m, err := s.storedMedia(ctx, r)
+	if err != nil {
+		return nil, err
 	}
 	const limit = 8 << 20
 	var b []byte
-	var err error
 	var mime string
 	switch {
 	case m.ImageMessage != nil && m.ImageMessage.GetFileLength() <= limit:
@@ -262,6 +361,9 @@ func (s *session) media(ctx context.Context, r request) (object, error) {
 	case m.VideoMessage != nil && m.VideoMessage.GetFileLength() <= limit:
 		b, err = s.client.Download(ctx, m.VideoMessage)
 		mime = "video/mp4"
+	case m.StickerMessage != nil && !m.StickerMessage.GetIsLottie() && m.StickerMessage.GetFileLength() <= limit:
+		b, err = s.client.Download(ctx, m.StickerMessage)
+		mime = "image/webp"
 	default:
 		return nil, invalid
 	}

@@ -18,6 +18,9 @@ final class PanelInk {
     private final AssetManager assets;
     private final SparseArray<Typeface> faces=new SparseArray<>();
     private final Map<String,Bitmap> images=new HashMap<>();
+    // Insertion order matches the scene adapter. Keep room for one complete
+    // replacement generation while the last accepted list is still visible.
+    private final Map<String,Bitmap> avatars=new LinkedHashMap<>(),previews=new LinkedHashMap<>();
     private final TextPaint ink=new TextPaint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     PanelInk(Context ctx){assets=ctx.getAssets();}
@@ -37,16 +40,26 @@ final class PanelInk {
             .setFontVariationSettings("'wght' "+weight).build();
         return new FontFamily.Builder(font).build();
     }
-    void icon(String key,Bitmap b){
+    synchronized void icon(String key,Bitmap b){
+        if(key.startsWith("a")||key.startsWith("p")){
+            boolean avatar=key.startsWith("a");
+            Map<String,Bitmap> cache=avatar?avatars:previews;
+            cache.put(key,b);
+            if(cache.size()>(avatar?192:48))cache.remove(cache.keySet().iterator().next());
+            return;
+        }
         if(b!=null&&b.getWidth()<=192&&b.getHeight()<=192&&images.size()<180)images.put(key,b);
     }
-    private Bitmap bitmap(String key){
+    private synchronized Bitmap bitmap(String key){
         if(images.containsKey(key))return images.get(key);
+        if(avatars.containsKey(key))return avatars.get(key);
+        if(previews.containsKey(key))return previews.get(key);
         if(!key.matches("[a-z]{1,18}"))return null;
         try(InputStream stream=assets.open("photos/"+key+".jpg")){
             Bitmap b=BitmapFactory.decodeStream(stream);images.put(key,b);return b;
         }catch(IOException missing){return null;}
     }
+    synchronized void purge(){avatars.clear();previews.clear();}
     static RectF rect(JSONArray a)throws JSONException{
         float x=(float)a.getDouble(0),y=(float)a.getDouble(1);
         return new RectF(x,y,x+(float)a.getDouble(2),y+(float)a.getDouble(3));
@@ -101,7 +114,8 @@ final class PanelInk {
                 Path clip=new Path();clip.addRoundRect(r,size,size,Path.Direction.CW);
                 boolean flip=o.optBoolean("flip");
                 int alpha=Math.round((float)o.getDouble("opacity")*255);
-                float scale=Math.max(r.width()/b.getWidth(),r.height()/b.getHeight());
+                float x=r.width()/b.getWidth(),y=r.height()/b.getHeight();
+                float scale=o.optBoolean("contain")?Math.min(x,y):Math.max(x,y);
                 float w=b.getWidth()*scale*.5f,h=b.getHeight()*scale*.5f;
                 RectF dst=new RectF(r.centerX()-w,r.centerY()-h,r.centerX()+w,r.centerY()+h);
                 return c->{

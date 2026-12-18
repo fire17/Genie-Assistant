@@ -30,7 +30,7 @@
 .contact:not(:last-child):after{content:"";position:absolute;right:87px;bottom:0;left:19px;height:1px;background:linear-gradient(90deg,#e2e7ff10,#d3e0ff21)}
 .contact:hover,#menu button:hover{background-color:#d7e6ff10}
 .face{width:54px;height:54px;border-radius:50%;flex:0 0 auto;position:relative;display:grid;place-items:center;background:linear-gradient(140deg,#90f3f8,#d5bbff 73%,#ffd1b8);color:#1b2341;font-size:23px;font-weight:580}
-.face img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.face img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .face:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #f5fbff40}
 .face.online:before{content:'';z-index:1;position:absolute;left:1px;bottom:1px;width:10px;height:10px;background:var(--ice);border:2px solid #242b43;border-radius:50%}
 .about{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -43,17 +43,18 @@
 #glass .unseen small{color:white;font-weight:465}
 .summary .seen{width:18px;color:#9eeaf8}
 .summary svg,.stamp svg{display:block;flex:none;width:16px;height:16px}
-.summary .count{font-size:12px;line-height:21px;min-width:21px;padding:0 5px;text-align:center;background:var(--ice);font-weight:670;color:#102f3d;border-radius:20px;margin-inline-start:auto}
+.summary .count{flex:none;width:max-content;white-space:nowrap;direction:ltr;font-variant-numeric:tabular-nums;font-size:12px;line-height:21px;min-width:21px;padding:0 6px;text-align:center;background:var(--ice);font-weight:670;color:#102f3d;border-radius:20px;margin-inline-start:auto}
 .summary .marker{margin-inline-start:auto;opacity:.69}
 .marker svg{width:14px;height:14px}
 .empty{display:grid;place-content:center;justify-items:center;text-align:center;min-height:260px;color:#f7fcff;gap:12px;font-size:17px}
 .empty span{font-size:14px;color:var(--quiet);max-width:260px}
 .empty svg{width:30px;height:30px;color:var(--ice);margin-bottom:3px}
 #glass .empty button{width:auto;padding:10px 15px;border-radius:22px;background:#eaffff19;color:var(--ice);font-weight:550}
-#glass #room{visibility:hidden;opacity:0;transform:translateX(-23%);pointer-events:none;transition:transform .22s ease-out,opacity .17s,visibility 0s .23s}
-#glass #inbox{transition:transform .23s ease-out,opacity .16s}
-#glass.thread #inbox{transform:translateX(11%);opacity:0;pointer-events:none}
-#glass.thread #room{visibility:visible;opacity:1;pointer-events:auto;transform:none;transition:transform .24s cubic-bezier(.21,.77,.18,1),opacity .19s}
+#glass #room,#glass #inbox{transition:transform .255s cubic-bezier(.22,.75,.24,1),visibility 0s .255s}
+#glass #room{visibility:hidden;transform:translateX(-100%);pointer-events:none}
+#glass.thread #inbox{visibility:hidden;transform:translateX(100%);pointer-events:none}
+#glass:not(.thread) #inbox,#glass.thread #room{visibility:visible;pointer-events:auto;transform:none;transition-delay:0s}
+@media(prefers-reduced-motion:reduce){#glass #room,#glass #inbox{transition:none}}
 #glass .roomHead{padding:2px 14px 13px 17px;border-bottom:1px solid #eef7ff1f;gap:8px}
 #who{display:flex;align-items:center;gap:11px;flex:1;min-width:0}
 #who .face{width:44px;height:44px;font-size:19px}

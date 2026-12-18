@@ -20,7 +20,7 @@ final class NativePanels extends FrameLayout {
     private final Map<Integer,Layer> active=new LinkedHashMap<>();
     private float scale;
     private int revision;
-    private boolean destroyed;
+    private volatile boolean destroyed;
     private volatile String status="{}";
     private volatile String geometry="{}";
     private final Object lock=new Object();
@@ -29,6 +29,7 @@ final class NativePanels extends FrameLayout {
     // A skipped intermediate frame can never drop a layer update.
     private SparseArray<JSONObject> accepted=new SparseArray<>();
     private int acceptedRevision;
+    private int transaction;
     NativePanels(Context ctx,WebView view){
         super(ctx);web=view;art=new PanelInk(ctx);
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
@@ -81,16 +82,29 @@ final class NativePanels extends FrameLayout {
     void input(int key,String text,int v,int a,int b,boolean done){
         if(!destroyed)web.evaluateJavascript("window.panelClient?.input("+key+","+JSONObject.quote(text)+","+v+","+a+","+b+","+done+")",null);
     }
-    // Decode the bounded icon cache on the bridge thread, outside of drawing.
+    // Decode bounded local artwork off the UI thread. Never decode the full
+    // media viewer's contents or an arbitrary remote image in the list.
     void asset(String key,String bytes){
-        if(key==null||!key.matches("i[0-9]{1,3}")||bytes==null||bytes.length()>215000)return;
+        if("purge".equals(key)){art.purge();return;}
+        if(key==null||bytes==null||!key.matches("i[0-9]{1,3}|[ap][0-9]{1,10}"))return;
+        boolean avatar=key.charAt(0)=='a',preview=key.charAt(0)=='p';
+        if(bytes.length()>(avatar?174764:preview?349528:215000))return;
         try{
             byte[] raw=Base64.decode(bytes,Base64.DEFAULT);
             BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
             BitmapFactory.decodeByteArray(raw,0,raw.length,opts);
-            if(opts.outWidth<=0||opts.outHeight<=0||opts.outWidth>192||opts.outHeight>192)return;
-            Bitmap b=BitmapFactory.decodeByteArray(raw,0,raw.length);
-            post(()->{if(!destroyed)art.icon(key,b);});
+            int edge=Math.max(opts.outWidth,opts.outHeight),limit=avatar?144:preview?384:192;
+            if(opts.outWidth<=0||opts.outHeight<=0||edge>(avatar?512:preview?2048:192))return;
+            opts.inJustDecodeBounds=false;opts.inSampleSize=1;
+            while(edge>=2*opts.inSampleSize*limit)opts.inSampleSize*=2;
+            Bitmap decoded=BitmapFactory.decodeByteArray(raw,0,raw.length,opts);
+            if(decoded==null)return;
+            float ratio=limit/(float)Math.max(decoded.getWidth(),decoded.getHeight());
+            Bitmap b=ratio>=1?decoded:Bitmap.createScaledBitmap(decoded,Math.max(1,Math.round(decoded.getWidth()*ratio)),
+                Math.max(1,Math.round(decoded.getHeight()*ratio)),true);
+            // Publish before the synchronous bridge call returns. A queued
+            // animation callback may consume the next scene before a UI post.
+            if(!destroyed)art.icon(key,b);
         }catch(IllegalArgumentException ignored){}
     }
     boolean offer(String raw){
@@ -102,6 +116,7 @@ final class NativePanels extends FrameLayout {
                 if(rev<=acceptedRevision||base!=0&&base!=acceptedRevision)return false;
                 JSONArray layers=scene.getJSONArray("layers");
                 SparseArray<JSONObject> next=new SparseArray<>();
+                boolean same=queued!=null&&layers.length()==accepted.size();
                 for(int i=0;i<layers.length();i++){
                     JSONObject spec=layers.optJSONObject(i);
                     if(spec==null){
@@ -112,41 +127,70 @@ final class NativePanels extends FrameLayout {
                     }
                     int key=spec.getInt("id");
                     if(next.get(key)!=null)return false;
+                    JSONObject before=accepted.get(key);
+                    same=same&&before!=null&&before.optString("kind").equals(spec.optString("kind"));
                     next.put(key,spec);
                 }
+                boolean superseded=queued!=null;
                 accepted=next;acceptedRevision=rev;
-                if(queued==null)post(this::commitFrame);
                 queued=scene;
+                // Only coalesce updates for the same masked elements. A callback
+                // posted for an old page cannot present a newer page's controls.
+                if(!same){
+                    int ticket=++transaction;
+                    post(()->commitFrame(ticket,superseded));
+                }
             }
             return true;
         }catch(JSONException e){return false;}
     }
-    private void commitFrame(){
+    private void commitFrame(int ticket,boolean superseded){
         if(destroyed)return;
         // For an already masked thread an IME resize does not change
         // surface ownership. The WebView may skip that draw entirely.
         // Apply its layout directly instead of waiting for an uncued draw.
         synchronized(lock){
-            JSONArray next=queued==null?null:queued.optJSONArray("layers");
-            boolean same=next!=null&&next.length()==active.size()&&next.length()>0;
-            boolean thread=false;
+            if(ticket!=transaction||queued==null)return;
+            JSONArray next=queued.optJSONArray("layers");
+            boolean same=!superseded&&next!=null&&next.length()==active.size();
             for(int i=0;same&&i<next.length();i++){
                 JSONObject spec=next.optJSONObject(i);
                 Layer layer=spec==null?null:active.get(spec.optInt("id",-1));
                 same=layer!=null&&layer.bound!=null&&layer.bound.optString("kind").equals(spec.optString("kind"));
-                if(same&&"history".equals(spec.optString("kind")))thread=true;
             }
-            if(same&&thread){postOnAnimation(this::drain);return;}
+            if(same){postOnAnimation(()->drain(ticket));return;}
         }
-        // Hand off in the same visual transaction as the browser mask.
+        // Hold the last complete frame during a mask handoff. The browser's
+        // compositor and the Android view hierarchy can otherwise present the
+        // same content twice, or both hide it for one vsync. Never stall the
+        // window if the web renderer is suspended.
+        if(isShown()&&isAttachedToWindow()){
+            final long deadline=android.os.SystemClock.uptimeMillis()+48;
+            final ViewTreeObserver tree=getViewTreeObserver();
+            tree.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+                @Override public boolean onPreDraw(){
+                    synchronized(lock){
+                        if(!destroyed&&ticket==transaction&&queued!=null&&android.os.SystemClock.uptimeMillis()<deadline){
+                            postInvalidateOnAnimation();
+                            return false;
+                        }
+                    }
+                    if(tree.isAlive())tree.removeOnPreDrawListener(this);
+                    return true;
+                }
+            });
+        }
         web.invalidate();
-        web.postVisualStateCallback(0,new WebView.VisualStateCallback(){
-            @Override public void onComplete(long id){drain();}
+        web.postVisualStateCallback(ticket,new WebView.VisualStateCallback(){
+            @Override public void onComplete(long id){drain((int)id);}
         });
     }
-    private void drain(){
+    private void drain(int ticket){
         JSONObject data;
-        synchronized(lock){data=queued;queued=null;}
+        synchronized(lock){
+            if(ticket!=transaction)return;
+            data=queued;queued=null;
+        }
         if(destroyed||data==null)return;
         try{apply(data);}catch(Exception invalid){
             android.util.Log.w("Genie","Using shared layout fallback ("+invalid.getClass().getSimpleName()+")");
@@ -158,7 +202,7 @@ final class NativePanels extends FrameLayout {
         if(focused instanceof PanelEdit)((PanelEdit)focused).publish(false);
     }
     void abandon(){
-        synchronized(lock){queued=null;accepted.clear();}
+        synchronized(lock){transaction++;queued=null;accepted.clear();}
         clear();
     }
     void clear(){
@@ -264,6 +308,7 @@ final class NativePanels extends FrameLayout {
                 scroll.setVerticalFadingEdgeEnabled(!"history".equals(spec.optString("kind")));
                 scroll.setFadingEdgeLength(Math.round(12*scale));
                 scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{
+                    if(active.get(key)!=this)return;
                     top=y;event(key,"scroll",y/scale);
                 });
                 scroll.addView(content);outer=scroll;
@@ -282,10 +327,11 @@ final class NativePanels extends FrameLayout {
                 int y=Math.round(scale*(float)spec.getDouble("top"));
                 if(top<0||Math.abs(top-y)>Math.ceil(scale*1.5)){
                     top=y;
-                    scroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+                    final ViewTreeObserver tree=scroll.getViewTreeObserver();
+                    tree.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
                         public boolean onPreDraw(){
-                            if(scroll.getViewTreeObserver().isAlive())scroll.getViewTreeObserver().removeOnPreDrawListener(this);
-                            if(top==y)scroll.scrollTo(0,y);
+                            if(tree.isAlive())tree.removeOnPreDrawListener(this);
+                            if(active.get(key)==Layer.this&&top==y)scroll.scrollTo(0,y);
                             return true;
                         }
                     });

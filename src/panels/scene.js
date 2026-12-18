@@ -27,6 +27,15 @@ function geniePanels(host){
  function fallback(){
   disabled=true;expose(new Map());targets.clear();previous.clear();historyCache=null;host.clear()
  }
+ // Return ownership in the same mutation turn that starts navigation.
+ // Waiting for rAF can leave the previous native list above a moving page.
+ function release(){
+  expose(new Map());targets.clear();historyCache=null;
+  if(!previous.size)return;
+  const raw=JSON.stringify({rev:version+1,base:version,layers:[]});
+  if(host.show(raw)===false){fallback();return}
+  previous.clear();version++
+ }
  // Rasterise individual bundled SVG icons once. Never transmit a screenshot,
  // an attachment, an account ID or the contents of a hidden field.
  function icon(e,c){
@@ -55,11 +64,28 @@ function geniePanels(host){
   img.onerror=fallback;img.src=src;return null
  }
  const photoIds=new Map(Object.entries(photos).map(([key,data])=>[data,key]));
+ // Only local, size-limited previews may enter the list painter. Keep the
+ // original media and playback controls in the shared viewer. A scene holds
+ // opaque image IDs, never the base64 strings or contact identifiers.
+ const avatars=new Map(),previews=new Map();
+ function thumbnail(e,src){
+  if(!glass.hasAttribute('data-wa'))return null;
+  const avatar=e.matches('.face img');
+  if(!avatar&&!e.matches('.waPreview img.waThumb'))return null;
+  if(src.length>(avatar?174800:349560)||!/^data:image\/(jpeg|png|webp);base64,/.test(src))return null;
+  const cache=avatar?avatars:previews;
+  if(cache.has(src))return cache.get(src);
+  const key=(avatar?'a':'p')+(++seq);
+  host.asset(key,src.slice(src.indexOf(',')+1));
+  if(cache.size>=(avatar?96:24))cache.delete(cache.keys().next().value);
+  cache.set(src,key);return key
+ }
  function image(e,c){
   if(e instanceof SVGElement)return icon(e,c);
-  if(photoIds.has(e.src))return photoIds.get(e.src);
-  if(e.src.startsWith('data:image/svg+xml'))return asset(e.src,e.src);
-  return null
+  const src=e.src;
+  if(photoIds.has(src))return photoIds.get(src);
+  if(src.startsWith('data:image/svg+xml'))return asset(src,src);
+  return thumbnail(e,src)
  }
  // Preserve line breaks and the visible width used by ellipsized labels.
  function runs(n,c,append){
@@ -114,6 +140,8 @@ function geniePanels(host){
     layers.push(layer.top===spec.top?spec:{...spec,top:layer.top});
     next.set(root,'all');return
    }
+   // Very long media lists stay entirely on one renderer.
+   if(full&&(root.querySelectorAll('.face img').length>96||root.querySelectorAll('.waPreview img.waThumb').length>24))return;
    let ready=true,steps=0;
    const add=(k,b,other)=>layer.paint.push({k,b,...other});
    function visit(e,opacity=1){
@@ -144,8 +172,8 @@ function geniePanels(host){
     if(e instanceof SVGElement||e.tagName==='IMG'){
      if(!full)return;
      const src=image(e,c);if(!src){ready=false;return}
-     const rad=e.closest('.face')?b[2]/2:e.closest('.picture')?16:0;
-     add('image',b,{src,rad,opacity,flip:c.transform.startsWith('matrix(-1')});return
+     const rad=e.closest('.face')?b[2]/2:e.closest('.picture')?16:e.matches('.waThumb')?px(style(e.closest('.waPreview')).borderTopLeftRadius):0;
+     add('image',b,{src,rad,opacity,flip:c.transform.startsWith('matrix(-1'),contain:c.objectFit==='contain'||undefined});return
     }
     if(full&&rect.width>0){
      const color=alpha(c.backgroundColor),gradient=fill(c);
@@ -208,7 +236,8 @@ function geniePanels(host){
    const sheet=by(glass.classList.contains('thread')?'room':'inbox');
    // The content can reach final bounds before the background clip opens.
    // Android text must never float over the launcher during that interval.
-   moving=glass.getAnimations().some(a=>a.transitionProperty==='clip-path'&&(a.pending||a.playState==='running'))||
+   const sliding=a=>['clip-path','transform','opacity'].includes(a.transitionProperty)&&(a.pending||a.playState==='running'||a.playState==='paused');
+   moving=glass.getAnimations().some(sliding)||sheet.getAnimations().some(sliding)||
     Math.abs(frame(sheet).left-frame(glass).left)>.45||Number(style(sheet).opacity)<.995;
    if(moving)setTimeout(schedule,48)
   }
@@ -313,10 +342,17 @@ function geniePanels(host){
  }
  let timer;
  function settle(time){
+  try{release()}catch{fallback();return}
   settling=performance.now()+time;clearTimeout(timer);
   timer=setTimeout(schedule,time+18);schedule()
  }
  const observer=new MutationObserver(records=>{
+  // An unlink may change the page and the session marker in the same turn.
+  // Purge before any navigation branch can return early.
+  if(!glass.hasAttribute('data-wa')&&records.some(m=>m.target===glass&&m.attributeName==='data-wa'&&m.oldValue!==null)){
+   avatars.clear();previews.clear();settle(0);
+   host.asset('purge','');return
+  }
   let dirty=false;
   for(const m of records){
    if(m.attributeName==='data-platform-paint')continue;
@@ -326,7 +362,10 @@ function geniePanels(host){
     historyCache=null;
     if(m.attributeName==='class'&&m.oldValue?.includes('in-chat')!==stage.classList.contains('in-chat')){settle(365);return}
    }
-   if(m.target===glass&&m.attributeName==='class'&&m.oldValue?.includes('thread')!==glass.classList.contains('thread')){settle(250);return}
+   if(m.target===glass&&m.attributeName==='class'&&m.oldValue?.split(/\s+/).includes('thread')!==glass.classList.contains('thread')){settle(250);return}
+   if((m.target===glass&&m.attributeName==='data-page')||
+      (m.target===stage&&m.attributeName==='data-wa-screen')||
+      (m.target===by('picture')&&m.attributeName==='hidden'&&!m.target.hidden)){settle(0);return}
    if(m.target===by('opalFace')&&m.attributeName==='style'||m.target.closest?.('.awDigit'))continue;
    dirty=true
   }
@@ -335,7 +374,7 @@ function geniePanels(host){
  observer.observe(stage,{attributes:true,attributeOldValue:true});
  for(const el of [glass,floatLayer,by('clockAlert'),by('phoneToast'),by('gcLayer')]){
   if(el)observer.observe(el,{attributes:true,childList:true,characterData:true,subtree:true,attributeOldValue:true,
-   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow']})
+   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa']})
  }
  function remeasure(){historyCache=null;schedule()}
  // A keyboard inset can settle after the last animation frame. Commit
@@ -350,6 +389,7 @@ function geniePanels(host){
  if(measuredHistory)layoutObserver.observe(measuredHistory);
  stage.addEventListener('deviceviewport',remeasure);
  by('history')?.addEventListener('load',remeasure,true);
+ by('contacts')?.addEventListener('load',schedule,true);
  document.fonts.addEventListener('loadingdone',remeasure);
  stage.addEventListener('scroll',e=>{if(!['contacts','history'].includes(e.target.id))schedule()},true);
  for(const type of ['input','change','focusin','focusout','transitionend','animationend'])stage.addEventListener(type,e=>{

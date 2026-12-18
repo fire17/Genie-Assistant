@@ -106,3 +106,27 @@
  @keyframes waFloat{50%{transform:translateY(-6px)}}
  @keyframes waEnter{from{opacity:0;transform:translateY(9px)}}
 }
+
+/* Reserve the same footprint before and after the thumbnail arrives. */
+#glass .waVisual{padding:5px;max-width:100%}
+#glass .waVisual :is(.caption,.stamp,.waSender){margin-inline:7px}
+#glass .waVisual .caption{margin-top:5px}
+#glass .waVisual .waSender{display:block;margin-block:2px 5px}
+#glass .waPreview{position:relative;display:grid;place-items:center;overflow:hidden;width:254px;max-width:100%;padding:0;border:0;border-radius:16px;background:linear-gradient(145deg,#3a6078,#343752 66%,#45395b);color:white}
+#glass .waSticker{width:152px;background:transparent}
+#glass .waThumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#glass .waSticker .waThumb{object-fit:contain}
+#glass .waPlay,#glass .waPhoto{position:relative;display:grid;place-items:center;width:47px;height:47px;border-radius:50%;color:#fff;background:#0a122e8c;box-shadow:inset 0 0 0 1px #ffffff57,0 3px 14px #11173330;backdrop-filter:blur(10px)}
+#glass .waPlay svg,#glass .waPhoto svg{display:block;width:24px;height:24px}
+#glass .waPlay svg{fill:currentColor;margin-left:3px}
+#glass .waReady .waPhoto{display:none}
+#glass .waLength{position:absolute;bottom:8px;inset-inline-end:8px;padding:2px 8px;background:#080e20a8;color:white;font-weight:580;font-size:12px;line-height:17px;border-radius:9px;direction:ltr;font-variant-numeric:tabular-nums}
+#glass .waPreview[aria-busy=true]{opacity:.75}
+#glass .waDownload{display:flex;align-items:center;gap:9px}
+#glass .waDownload svg{width:18px;height:18px;display:block}
+#glass .waReactions{display:flex;gap:4px;flex-wrap:wrap;margin:5px 3px 1px}
+#glass .waReactions span{border-radius:14px;padding:2px 6px;background:#162344a6;box-shadow:inset 0 0 0 1px #ffffff20;font-size:13px;line-height:19px;color:#fff}
+#glass .waUnavailable .caption{opacity:.76;font-style:italic}
+#glass .stamp small{font-size:inherit;margin-inline-end:3px}
+#glass #picture video.waMedia{margin:auto;width:100%;max-width:100%;max-height:700px;object-fit:contain;border-radius:0}
+#glass #picture #closePicture{z-index:1}

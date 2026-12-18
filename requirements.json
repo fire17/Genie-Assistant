@@ -424,17 +424,17 @@
             {
               "id": "R175",
               "request": "Read actual individual chats, groups, older messages and live updates in the Genie Chat inbox.",
-              "progress": 75,
+              "progress": 87,
               "quality": "test",
-              "note": "Shared Go store requests full sync. Synthetic history, duplicate delivery, Unicode, paging and unlink passed. WhatsApp decides which history a linked device receives. Check real history completeness and group names.",
+              "note": "A linked Android session reached the real inbox with synced individual and group chats. Verify history coverage and group names on more accounts.",
               "priority": 0
             },
             {
               "id": "R176",
               "request": "Read media and send messages from Genie’s existing thread UI.",
-              "progress": 65,
+              "progress": 83,
               "quality": "test",
-              "note": "Send text with explicit confirmation. Load supported photos, video and audio on demand up to 8 MiB. Verify delivery and downloads with a linked account. Outgoing attachments and voice notes are pending.",
+              "note": "Synthetic packaged chat showed real image data, a playable video control, duration, captions, edited markers and reactions. Full downloads remain limited to 8 MiB. Check live media availability.",
               "priority": 1
             },
             {
@@ -580,6 +580,46 @@
               "quality": "test",
               "note": "The earlier browser identity pair is restored for phone-code requests. Separate errors cover timeouts, rate limits and rejections. Synthetic failures preserve an active QR. The cause of the prior live rejection is unknown.",
               "priority": 0
+            },
+            {
+              "id": "R202",
+              "request": "Grow unread badges to fit every digit without shrinking the number or clipping the edge.",
+              "progress": 100,
+              "quality": "verified",
+              "note": "Packaged chat rendered 152 and 10926 with padding beside long previews. Emoji fallback initials retain the full first grapheme.",
+              "priority": 1
+            },
+            {
+              "id": "R203",
+              "request": "Show WhatsApp profile photos in Genie Chat wherever the linked account can see them.",
+              "progress": 94,
+              "quality": "test",
+              "note": "Contacts and groups request visible portraits with privacy fallback and bounded session caches. Mock portrait appears in both the inbox and header. Check against live photo permissions.",
+              "priority": 1
+            },
+            {
+              "id": "R204",
+              "request": "Explain and reduce unsupported message placeholders in previews and conversations.",
+              "progress": 90,
+              "quality": "test",
+              "note": "The shared engine recognizes wrapped content and applies edits, reactions and deletions to their targets. Legacy placeholders require fresh history to restore missing content. Race tests cover duplicate and out-of-order events.",
+              "priority": 1
+            },
+            {
+              "id": "R205",
+              "request": "Show photo and video previews directly in the conversation, with a recognizable video player.",
+              "progress": 94,
+              "quality": "test",
+              "note": "Thumbnail, duration, play affordance, fullscreen controls and close were exercised in a synthetic chat. Where no thumbnail is supplied, preserve a tappable media tile. Check real device playback.",
+              "priority": 1
+            },
+            {
+              "id": "R206",
+              "request": "Eliminate flashes, overlapping ink and empty frames when entering, leaving and reopening a conversation.",
+              "progress": 94,
+              "quality": "test",
+              "note": "One slide moves both surfaces. Native frames release at navigation and resume after settling. Synthetic reversal, LTR and RTL pass. Recheck on hardware during live sync.",
+              "priority": 1
             }
           ]
         }

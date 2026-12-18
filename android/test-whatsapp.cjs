@@ -13,7 +13,8 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
  p.setDefaultTimeout(6500);
  await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
- await p.addInitScript(()=>{
+ const asset=f=>fs.readFileSync(path.join(root,'src/chat',f)).toString('base64');
+ await p.addInitScript(({face,sunset,poster,clip})=>{
   window.trail=[];window.timing=false;
   window.GenieHost={
    story:(kind,name)=>trail.push([kind,name]),
@@ -23,7 +24,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
    linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){}
   };
   window.ops=[];window.s={phase:'idle',linked:false,rev:1};
-  const jid='client@s.whatsapp.net';
+  const jid='client@s.whatsapp.net',historyTime=Date.now();
   window.transition=update=>{
    Object.assign(s,update);
    if(window.listener){waReply(window.listener,JSON.stringify(s));window.listener=0}
@@ -58,8 +59,20 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
     case 'cancel':transition({phase:'idle',code:''});break;
     case 'state':v=s;break;
     case 'calls':v.calls=[{jid,name:'Fixture',seconds:68,at:Date.now()}];break;
-    case 'list':v.chats=[{jid,name:'Fixture <b>Test</b>',text:'History item',at:Date.now()+30000,unread:1},{jid:'group@g.us',group:true,name:'Group',at:Date.now()}];break;
-    case 'thread':v.messages=[{id:'a',text:'Diagnostic message',at:Date.now()}];break;
+    case 'list':v.chats=[
+     {jid,name:'Fixture <b>Test</b>',text:'A very long history item '.repeat(5),at:historyTime+30000,unread:152},
+     {jid:'group@g.us',group:true,name:'Group',at:historyTime},
+     {jid:'other@g.us',group:true,name:'🧑‍🚀 Space',text:'Long summary '.repeat(12),unread:10926,at:historyTime-1000}
+    ];break;
+    case 'avatar':if(r.jid===jid)v={bytes:face,mime:'image/jpeg',ttl:300};break;
+    case 'thread':
+     v.messages=[{id:'a',text:'Diagnostic message',at:Date.now()}];
+     if(r.jid===jid)v.messages.push(
+      {id:'film',kind:'video',text:'Video',caption:'',at:Date.now()-1000,width:640,height:360,seconds:93},
+      {id:'photo',kind:'photo',text:'Photo',caption:'Sunset',at:Date.now()-2000,width:600,height:400,edited:true,reactions:[{emoji:'🤩',count:3}]}
+     );break;
+    case 'preview':v={mime:'image/jpeg',bytes:r.id==='film'?poster:sunset};break;
+    case 'media':v=r.id==='film'?{mime:'video/mp4',bytes:clip}:{mime:'image/jpeg',bytes:sunset};break;
     case 'send':v={id:'b',at:Date.now(),cached:true};break;
     case 'dial':s.call={name:'Fixture',phase:'ringing'};v=s;break;
     case 'mute':s.call.muted=r.flag;v=s;break;
@@ -68,7 +81,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
    }
    setTimeout(()=>waReply(id,JSON.stringify(v)),15)
   }}
- });
+ },{face:asset('photos/maya.jpg'),sunset:asset('photos/sun.jpg'),poster:asset('media/poster.jpg'),clip:asset('media/opal.mp4')});
  const shot=async name=>{if(process.env.SHOTS){await p.waitForTimeout(410);await p.screenshot({path:path.join(process.env.SHOTS,name+'.png')})}};
  const text=t=>p.getByText(t,{exact:true}).first();
  await p.goto('https://appassets.androidplatform.net/index.html');
@@ -305,16 +318,40 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  assert(!await p.evaluate(()=>JSON.stringify(ops).includes('TEST-ONLY')));
  await p.evaluate(()=>transition({linked:true,phase:'online',code:''}));
  await p.locator('.waDone .waTick').waitFor();
- await text('Fixture <b>Test</b>').waitFor();await shot('inbox');
+ await text('Fixture <b>Test</b>').waitFor();
+ await p.locator('#chatRows img.waPortrait').waitFor();await shot('inbox');
+ assert.deepEqual(await p.locator('#chatRows .count').allTextContents(),['152','10926']);
+ assert(await p.locator('#chatRows .count').evaluateAll(items=>items.every(el=>{
+  const range=document.createRange();range.selectNodeContents(el);
+  return range.getBoundingClientRect().width+7<el.getBoundingClientRect().width&&el.scrollWidth<=el.clientWidth
+ })));
+ assert.equal(await p.locator('#chatRows .face').nth(2).textContent(),'🧑‍🚀');
+ await p.evaluate(()=>{window.preservedRow=document.querySelectorAll('#chatRows .contact')[1]});
  assert.equal(await p.locator('#chatRows').getByText('מאיה לוי',{exact:true}).count(),0);
  await text('Fixture <b>Test</b>').click();await text('Diagnostic message').waitFor();await shot('room');
  assert(!await p.evaluate(()=>ops.some(o=>o.op==='dial'||o.op==='send')));
+ assert(await p.evaluate(()=>ops.find(o=>o.op==='thread').flag));
+ await p.locator('#who .waPortrait').waitFor();
+ assert(await p.locator('.waPortrait').evaluateAll(images=>images.every(img=>img.offsetHeight===img.offsetWidth)));
+ await p.waitForFunction(()=>document.querySelectorAll('.waPreview .waThumb').length===2);
+ assert.equal(await p.locator('.waLength').textContent(),'1:33');
+ assert.equal(await p.locator('.waReactions').textContent(),'🤩 3');
+ assert.equal(await p.locator('.waVisual .caption').textContent(),'Sunset');
+ assert(!await p.evaluate(()=>ops.some(o=>o.op==='media')));
+ await p.locator('[data-wa-id="film"] button').click();
+ await p.locator('#picture video').waitFor();
+ await p.locator('#closePicture').click();await p.locator('#picture video').waitFor({state:'detached'});
+ await p.locator('[data-wa-id="photo"] button').click();await p.locator('#picture img').waitFor();
+ await p.locator('#closePicture').click();
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='avatar'&&o.jid.startsWith('client@')).length),1);
  await p.locator('#draft').fill('טקסט 🎵');await p.locator('#send').click();
  await text('טקסט 🎵').waitFor();
  assert(!await p.evaluate(()=>Object.values(sessionStorage).join().includes('Diagnostic message')));
  await p.locator('#waDial').click();await text('Mute').click();await text('Unmute').waitFor();await shot('calling');
  await text('End call').click();await p.locator('#notice').waitFor({state:'hidden'});
- await p.locator('#leaveRoom').click();await text('Group').click();await text('Diagnostic message').waitFor();
+ await p.locator('#leaveRoom').click();
+ assert(await p.evaluate(()=>window.preservedRow.isConnected));
+ await text('Group').click();await text('Diagnostic message').waitFor();
  assert(await p.locator('#waDial').isHidden());await p.locator('#leaveRoom').click();
  await p.locator('[data-dock="calls"]').click();await text('שיחות אחרונות דרך ג׳יני').waitFor();
  assert.equal(await p.locator('#dockPage .callRow').count(),2);

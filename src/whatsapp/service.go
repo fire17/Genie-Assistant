@@ -70,6 +70,7 @@ type session struct {
 	linked                bool
 	pairChanged           chan struct{}
 	rev                   atomic.Uint64
+	pictures              avatarCache
 	voice
 }
 type Engine struct {
@@ -100,7 +101,7 @@ func (e *Engine) start() (*session, error) {
 			db.Close()
 		}
 	}()
-	if _, err = db.Exec(schema); err != nil {
+	if err = s.prepareMessages(); err != nil {
 		return nil, err
 	}
 	store := sqlstore.NewWithDB(db, "sqlite3", nil)
@@ -117,7 +118,7 @@ func (e *Engine) start() (*session, error) {
 	s.client.AddEventHandler(s.handle)
 	s.linked = device.ID != nil
 	if !s.linked {
-		if _, err = db.Exec("DELETE FROM outgoing_calls; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
+		if _, err = db.Exec("DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
 			return nil, err
 		}
 	} else {
@@ -211,13 +212,15 @@ func (s *session) handle(event any) {
 		s.history(v)
 	case *events.Message:
 		s.incoming(v)
+	case *events.Picture:
+		s.pictureChanged(v)
 	case *events.LoggedOut:
 		s.mu.Lock()
 		s.transitionLocked("revoked", "", false)
 		s.mu.Unlock()
 		s.end()
 		s.cancel()
-		s.db.Exec("DELETE FROM outgoing_calls; DELETE FROM messages; DELETE FROM conversations;")
+		s.db.Exec("DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
 	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
 		s.mu.Lock()
 		if s.linked {
@@ -463,6 +466,9 @@ func (s *session) state() object {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := object{"phase": s.phase, "linked": s.linked, "rev": s.rev.Load(), "call": s.status()}
+	if s.linked {
+		out["avatarRev"] = s.pictures.revision.Load()
+	}
 	if s.phase == "code" {
 		out["code"] = s.code
 	}
@@ -553,6 +559,10 @@ func (e *Engine) action(r request) (object, error) {
 		return s.list(r)
 	case "thread":
 		return s.thread(r)
+	case "avatar":
+		return s.avatar(ctx, r)
+	case "preview":
+		return s.preview(ctx, r)
 	case "media":
 		return s.media(ctx, r)
 	case "hangup":

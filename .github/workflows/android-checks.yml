@@ -75,4 +75,5 @@ jobs:
           node android/test-whatsapp.cjs
           node android/test-viewport.cjs
           node android/test-panels.cjs
+          node android/test-panel-navigation.cjs
           node scripts/home-return.cjs
