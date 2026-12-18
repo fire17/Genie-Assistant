@@ -174,6 +174,18 @@ final class NativePanels extends FrameLayout {
             return locked;
         }
     }
+    // The shared compose button sits above scrolling rows. Keep one painter
+    // for its icon and material, with a transparent native hit target above it.
+    private final Path composeCutout=new Path();
+    private View inboxList;
+    @Override protected boolean drawChild(Canvas canvas,View child,long time){
+        if(child!=inboxList||composeCutout.isEmpty())return super.drawChild(canvas,child,time);
+        canvas.save();
+        canvas.clipOutPath(composeCutout);
+        boolean more=super.drawChild(canvas,child,time);
+        canvas.restore();
+        return more;
+    }
     private int cardKey=-1;
     void event(int key,String action,float value){
         if(!destroyed)web.evaluateJavascript("window.panelClient?.action("+key+",'"+action+"',"+value+")",null);
@@ -262,17 +274,20 @@ final class NativePanels extends FrameLayout {
         // For an already masked thread an IME resize does not change
         // surface ownership. The WebView may skip that draw entirely.
         // Apply its layout directly instead of waiting for an uncued draw.
+        boolean same;
         synchronized(lock){
             if(ticket!=transaction||queued==null)return;
             JSONArray next=queued.optJSONArray("layers");
-            boolean same=!superseded&&next!=null&&next.length()==active.size();
+            same=!superseded&&next!=null&&next.length()==active.size();
             for(int i=0;same&&i<next.length();i++){
                 JSONObject spec=next.optJSONObject(i);
                 Layer layer=spec==null?null:active.get(spec.optInt("id",-1));
                 same=layer!=null&&layer.bound!=null&&layer.bound.optString("kind").equals(spec.optString("kind"));
             }
-            if(same){postOnAnimation(()->drain(ticket));return;}
         }
+        // Already on the UI thread. No renderer handoff, so avoid a second
+        // frame of input latency. Never call apply while holding the lock.
+        if(same){drain(ticket);return;}
         // Hold the last complete frame during a mask handoff. The browser's
         // compositor and the Android view hierarchy can otherwise present the
         // same content twice, or both hide it for one vsync. Never stall the
@@ -320,7 +335,7 @@ final class NativePanels extends FrameLayout {
     }
     void clear(){
         for(Layer layer:active.values())removeView(layer.outer);
-        active.clear();status="{}";
+        active.clear();inboxList=null;composeCutout.rewind();status="{}";
     }
     void destroy(){finishPointer();destroyed=true;abandon();removeAllViews();}
     private boolean reference;
@@ -367,7 +382,7 @@ final class NativePanels extends FrameLayout {
         JSONArray layers=scene.getJSONArray("layers");
         Set<Integer> obsolete=new HashSet<>(active.keySet());
         JSONObject counts=new JSONObject();
-        cardKey=-1;
+        cardKey=-1;inboxList=null;composeCutout.rewind();
         int editCount=0,scrollCount=0,tapCount=0,wheelCount=0;
         for(int i=0;i<layers.length();i++){
             JSONObject spec=layers.getJSONObject(i);int id=spec.getInt("id");
@@ -381,6 +396,14 @@ final class NativePanels extends FrameLayout {
                 l=new Layer(spec);active.put(id,l);addView(l.outer);
             }
             if(l.bound!=spec){l.bind(spec);l.bound=spec;}
+            if("contacts".equals(spec.optString("kind")))inboxList=l.outer;
+            if("compose".equals(spec.optString("kind"))&&spec.has("radius")){
+                RectF b=PanelInk.rect(spec.getJSONArray("b"));
+                // Cover the antialiased edge as well as the solid fill.
+                float r=(float)spec.getDouble("radius")*scale+.5f;
+                composeCutout.addRoundRect(b.left*scale-.5f,b.top*scale-.5f,
+                    b.right*scale+.5f,b.bottom*scale+.5f,r,r,Path.Direction.CW);
+            }
             l.outer.setAlpha(reference?0:1);
             if(l.scroll!=null)scrollCount++;
             counts.put(spec.getString("kind"),true);
@@ -423,6 +446,7 @@ final class NativePanels extends FrameLayout {
                 scroll.setFadingEdgeLength(Math.round(12*scale));
                 scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{
                     if(active.get(key)!=this)return;
+                    if(top==y)return; // do not echo a programmatic scroll to its source
                     top=y;event(key,"scroll",y/scale);
                 });
                 scroll.addView(content);outer=scroll;
@@ -431,8 +455,14 @@ final class NativePanels extends FrameLayout {
         void bind(JSONObject spec)throws JSONException{
             LayoutParams p=place(PanelInk.rect(spec.getJSONArray("b")));
             LayoutParams old=(LayoutParams)outer.getLayoutParams();
-            if(old.width!=p.width||old.height!=p.height||old.topMargin!=p.topMargin||old.leftMargin!=p.leftMargin)
-                outer.setLayoutParams(p);
+            if(old.width!=p.width||old.height!=p.height)outer.setLayoutParams(p);
+            else if(old.topMargin!=p.topMargin||old.leftMargin!=p.leftMargin){
+                // Keep the editor and buttons out of the measure path for
+                // translation-only changes. Retain margins for future layouts.
+                old.topMargin=p.topMargin;old.leftMargin=p.leftMargin;
+                outer.offsetTopAndBottom(p.topMargin-outer.getTop());
+                outer.offsetLeftAndRight(p.leftMargin-outer.getLeft());
+            }
             if(scroll!=null){
                 int height=Math.max(p.height,Math.round(scale*(float)spec.getDouble("content")));
                 if(content.getMinimumHeight()!=height){

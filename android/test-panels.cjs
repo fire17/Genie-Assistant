@@ -120,18 +120,46 @@ async function check(browser,html,width,height,dir){
   assert(wheel.spacing<0);
   await p.mouse.click(width*.45,60);await p.waitForTimeout(580);
   await app({type:'open_messages'});
-  await match('contacts','#contacts');await match('search','#searchBox');
+  await match('contacts','#contacts');await match('search','#searchBox');await match('compose','#compose');
+  // Compare the actual shared hint across native attachment and release.
+  // Mixed-language hints must never switch edges, baselines or painters.
+  async function stableHint(kind,selector){
+   const data=await p.evaluate(([k,s])=>{
+    const el=document.querySelector(s),field=ui(k).edit[0];
+    const sample=()=>{
+     const hint=getComputedStyle(el,'::placeholder'),css=getComputedStyle(el);
+     return [css.textAlign,css.direction,hint.color,hint.webkitTextFillColor,hint.opacity,hint.lineHeight,
+      css.paddingLeft,css.paddingRight,...Object.values(el.getBoundingClientRect().toJSON())]
+    };
+    const native=sample();
+    panelClient.reference(true);const shared=sample();
+    panelClient.reference(false);const again=sample();
+    return {native,shared,again,empty:el.matches(':placeholder-shown'),hint:field.hint,color:field.hintColor}
+   },[kind,selector]);
+   assert(data.empty&&data.hint&&data.color===0,kind+' must leave the hint to the shared layer');
+   assert.deepEqual(data.native,data.shared);assert.deepEqual(data.again,data.shared);
+   assert.equal(data.native[0],dir==='rtl'?'right':'left');assert.equal(data.native[1],dir);
+   assert.equal(data.native[2],data.native[3]);assert.equal(data.native[4],'1')
+  }
+  await stableHint('search','#searchBox');
   assert(await p.evaluate(()=>ui('contacts').paint.some(t=>t.k==='image')));
   assert(await p.evaluate(()=>{
    const field=ui('search').edit[0],bar=document.querySelector('#searchBox').parentElement;
-   return field.search&&field.hint&&field.hintColor&&ui('header').paint.length===0&&ui('dock').paint.length===0&&
+   const compose=ui('compose'),key=document.getElementById('compose');
+   return field.search&&ui('header').paint.length===0&&ui('dock').paint.length===0&&
+    !compose.paint.length&&compose.taps.length===1&&compose.radius===parseFloat(getComputedStyle(key).borderTopLeftRadius)&&
+    key.dataset.platformPaint==='controls'&&getComputedStyle(key).opacity==='1'&&
     ui('dock').taps.length===4&&Math.abs(bar.getBoundingClientRect().height*390/innerWidth-field.b[3])<1
   }),'Search must use the full bar and chrome labels must never switch painters');
+  await tap('compose');await p.waitForFunction(()=>!ui('compose')&&document.getElementById('compose').hidden);
+  await stableHint('search','#searchBox');
+  await tap('header','חזרה לשיחות');await match('compose','#compose');
   await p.evaluate(()=>{
    const key=ui('search').edit[0].id;panelClient.input(key,'מאיה',1,4,4,false)
   });
   await p.waitForFunction(()=>ui('search')?.edit[0]?.v===1&&ui('contacts')?.taps.some(t=>t.label.includes('מאיה'))&&document.querySelectorAll('.contact').length===1);
   await tap('contacts','מאיה');await match('history','#history');await match('draft','#draft');
+  await stableHint('draft','#draft');
   const seen=await p.evaluate(async()=>{
    const seen={};
    const h=document.querySelector('#history');
@@ -191,6 +219,7 @@ async function check(browser,html,width,height,dir){
   await p.waitForTimeout(380);await match('draft','#draft');await match('history','#history');
   await tap('send');await p.waitForFunction(()=>ui('draft')?.edit[0]?.value==='');
   assert.equal(await p.locator('#history .caption').last().textContent(),sample);
+  await stableHint('draft','#draft');
   await p.waitForTimeout(280);
   // Include the layout change when a long draft wraps. A resize may
   // legitimately need a fresh history, an ordinary edit must stay small.
@@ -226,7 +255,7 @@ async function check(browser,html,width,height,dir){
    const h=document.getElementById('history');
    const base=ui('history'),paint=base.paint;
    const rects=Range.prototype.getClientRects;
-   let reads=0,moves=0,peak=0,drift=0;
+   let reads=0,moves=0,peak=0,drift=0,bottom=0;
    Range.prototype.getClientRects=function(){
     if(this.startContainer.parentElement?.closest('#history'))reads++;
     return rects.call(this)
@@ -238,14 +267,41 @@ async function check(browser,html,width,height,dir){
      const current=ui('history');
      if(current?.paint!==paint)throw Error('Keyboard recreated the history artwork');
      if(wire.layers.some(l=>l.boundsOf===base.id))moves++;
+     bottom=Math.max(bottom,Math.abs(current.top-h.scrollTop),Math.abs(h.scrollHeight-h.scrollTop-h.clientHeight));
      drift=Math.max(drift,Math.abs(current.b[3]-h.getBoundingClientRect().height*390/innerWidth));
      peak=Math.max(peak,JSON.stringify(wire).length)
     }
    }finally{Range.prototype.getClientRects=rects}
-   return {reads,moves,peak,drift}
+   return {reads,moves,peak,drift,bottom}
   },{width,height});
   console.log('11 IME frames',width,movement);
-  assert(movement.reads===0&&movement.moves>=9&&movement.peak<6500&&movement.drift<.6);
+  assert(movement.reads===0&&movement.moves>=9&&movement.peak<6500&&movement.drift<.6&&movement.bottom<2);
+  // A long conversation which cannot use the Android paint surface must
+  // not repeatedly probe the same rows, either. Verify re-entry on shrink.
+  if(width===390){
+   const reads=await p.evaluate(async({width,height})=>{
+    const h=document.getElementById('history'),pad=document.createElement('div');
+    const frame=()=>new Promise(done=>requestAnimationFrame(done));
+    for(let i=0;i<1450;i++)pad.append(document.createElement('span'));
+    h.append(pad);await frame();await frame();
+    if(ui('history'))throw Error('Expected a shared-renderer long list');
+    const orig=Range.prototype.getClientRects;
+    let reads=0;
+    Range.prototype.getClientRects=function(){
+     if(this.startContainer.parentElement?.closest('#history'))reads++;
+     return orig.call(this)
+    };
+    try{
+     for(const ime of [250,125,0,100,200,305]){
+      deviceInsets(width,height,32,24,ime);await frame()
+     }
+     await frame()
+    }finally{Range.prototype.getClientRects=orig;pad.remove()}
+    return reads
+   },{width,height});
+   assert.equal(reads,0,'IME remeasured an oversized conversation');
+   await wait('history')
+  }
   const unsent='draft only · טיוטה';
   await p.evaluate(text=>panelClient.input(ui('draft').edit[0].id,text,41,text.length,text.length,false),unsent);
   await wait('send');

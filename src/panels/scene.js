@@ -155,13 +155,16 @@ function geniePanels(host){
    if(!visible(root))return;
    // Labels are part of the moving glass. Leave them on the same surface
    // as their icons throughout a slide. Native hit targets still own input.
-   const controls=kind==='header'||kind==='dock';
+   const controls=kind==='header'||kind==='dock'||kind==='compose';
    const r=frame(root),s=scroll?root.scrollTop:0;
    if(!r.width||!r.height)return;
    const bounds=[r.x*scale,r.y*scale,r.width*scale,r.height*scale].map(round);
    const box=b=>[(b.x-r.x)*scale,(b.y-r.y)*scale+s,b.width*scale,b.height*scale].map(round);
    const layer={id:bind(root),kind,b:bounds,content:scroll?Math.max(root.scrollHeight,bounds[3]):0,
     top:round(s),paint:[],taps:[],edit:[],dials:[]};
+   // The floating compose icon stays with its background and shadow. Android
+   // excludes this rounded footprint from the overlying list, retaining taps.
+   if(kind==='compose')layer.radius=px(style(root).borderTopLeftRadius);
    // Typing and selection updates usually leave the scroll surface intact.
    // Do not force style/range measurement for every message on each key.
    // List items use coordinates relative to their own scroll surface.
@@ -169,18 +172,23 @@ function geniePanels(host){
    const key=kind==='history'||kind==='contacts'?JSON.stringify([kind,layer.id,bounds[2],layer.content,stage.dir,innerWidth]):null;
    if(key&&key===listCache?.key){
     measured=listCache;
+    if(measured.shared)return;
     for(const [k,el] of measured.targets)nodes.set(k,el);
     const spec=measured.layer;
     const unchanged=layer.top===spec.top&&bounds.every((v,i)=>v===spec.b[i]);
     layers.push(unchanged?spec:{...spec,b:bounds,top:layer.top});
     next.set(root,'all');return
    }
-   // Very long media lists stay entirely on one renderer.
-   if(full&&(root.querySelectorAll('.face img').length>96||root.querySelectorAll('.waPreview img.waThumb').length>24))return;
+   // A structural refusal stays valid for exactly the same lifetime as the
+   // drawing cache. Do not walk thousands of rows again on each key or IME
+   // frame. Pending icon decodes, unlike structural limits, remain retryable.
+   const sharedList=()=>{if(key)measured={key,shared:true}};
+   if(key&&root.childElementCount>1400)return sharedList();
+   if(full&&(root.querySelectorAll('.face img').length>96||root.querySelectorAll('.waPreview img.waThumb').length>24))return sharedList();
    let ready=true,steps=0;
    const add=(k,b,other)=>layer.paint.push({k,b,...other});
    function visit(e,opacity=1){
-    if(e.hidden||e.inert||omit&&e.matches(omit))return;
+    if(steps>1400||e.hidden||e.inert||omit&&e.matches(omit))return;
     const c=style(e);
     if(c.display==='none'||c.visibility!=='visible')return;
     const rect=frame(e),b=box(rect);
@@ -192,7 +200,7 @@ function geniePanels(host){
      if(e.matches('input:not([type]),input:is([type=text],[type=search],[type=tel],[type=number]),textarea')&&!e.disabled&&!e.readOnly&&rect.width){
       const state=edits.get(e)||{v:0};
       layer.edit.push({id:bind(e),b,...face,hint:e.placeholder,search:e.id==='searchBox'||undefined,value:e.value,name:e.getAttribute('aria-label')||e.placeholder,
-       hintColor:rgb(getComputedStyle(e,'::placeholder').color),v:state.v,max:e.maxLength,number:e.type==='number',lines:e.tagName==='TEXTAREA',
+       hintColor:0,v:state.v,max:e.maxLength,number:e.type==='number',lines:e.tagName==='TEXTAREA',
        start:e.selectionStart,end:e.selectionEnd,focus:e===document.activeElement,
        pad:[c.paddingLeft,c.paddingTop,c.paddingRight,c.paddingBottom].map(px)})
      }
@@ -260,11 +268,12 @@ function geniePanels(host){
     }
    }
    visit(root);
+   if(steps>1400)return sharedList();
    if(!ready)return;
    if((kind==='history'||kind==='contacts')&&!canPaintText(layer.paint)){
     nodes.delete(layer.id);
     for(const tap of layer.taps)nodes.delete(tap.id);
-    return
+    return sharedList()
    }
    if(full&&scroll&&layer.paint.length===0)return;
    if(key&&!layer.edit.length&&!layer.dials.length)measured={key,layer,targets:layer.taps.map(t=>[t.id,nodes.get(t.id)])};
@@ -324,7 +333,7 @@ function geniePanels(host){
      layer(q('#inbox .titlebar'),'header');
      layer(by('searchBox'),'search');
      if(hidden('quickChatAction')&&hidden('quickChatUndo'))layer(by('contacts'),'contacts',true,true);
-     if(hidden('quickChatAction'))layer(by('compose'),'compose',true);
+     if(hidden('quickChatAction'))layer(by('compose'),'compose');
      layer(q('#appDock .dockTabs'),'dock')
     }
    }
@@ -449,6 +458,7 @@ function geniePanels(host){
  const measuredHistory=by('history');
  const layoutObserver=new ResizeObserver(()=>{
   if(!disabled&&measuredHistory?.isConnected&&painted.has(measuredHistory)){
+   if(raf){cancelAnimationFrame(raf);raf=0}
    try{publish()}catch{fallback()}
   }
  });

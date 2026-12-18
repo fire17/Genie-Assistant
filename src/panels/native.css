@@ -2,7 +2,9 @@
    for state, backgrounds and the reversible transition timeline. */
 [data-platform-paint=all]{opacity:0!important;transition:none!important}
 [data-platform-paint=ink],[data-platform-paint=ink] *{-webkit-text-fill-color:transparent!important;caret-color:transparent!important}
-[data-platform-paint=ink]::placeholder,[data-platform-paint=ink] ::placeholder{opacity:0!important}
+/* Only the shared layout paints hints. The transparent Android field above
+   it owns the cursor, editing, IME and accessibility across both directions. */
+[data-platform-paint=ink]::placeholder,[data-platform-paint=ink] ::placeholder{-webkit-text-fill-color:currentColor!important}
 [data-platform-paint=ink] :is(select,option),[data-platform-paint=ink] input:is([type=date],[type=time]){-webkit-text-fill-color:currentColor!important}
 
 /* Changing painters must not trigger an opacity animation. */

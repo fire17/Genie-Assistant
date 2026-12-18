@@ -149,6 +149,10 @@ main #stage[dir=ltr]{direction:ltr}
 .noteAudio :is(time,input){direction:ltr}
 #glass .caption,#glass #draft,#quoteBox span,.snippet{unicode-bidi:plaintext;text-align:start}
 #glass #draft:placeholder-shown,#glass .lookup input:placeholder-shown{direction:inherit}
+/* Bidi auto-detection belongs to typed text. Keep the empty hint aligned
+   with the handset even when its translation uses the other alphabet. */
+#stage[dir=rtl] :is(#draft,#searchBox):placeholder-shown{text-align:right;unicode-bidi:normal}
+#stage[dir=ltr] :is(#draft,#searchBox):placeholder-shown{text-align:left;unicode-bidi:normal}
 #glass :is(time,bdi,.count){unicode-bidi:isolate}
 #stage[dir=rtl] #glass :is(#send,#sendNote) .dispatch{transform:scaleX(-1)}
 #stage[dir=ltr] #glass .contact:after{left:79px;right:19px}

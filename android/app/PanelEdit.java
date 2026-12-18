@@ -52,7 +52,11 @@ final class PanelEdit extends EditText {
     }
     private void hide(){getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindowToken(),0);}
     void sync(JSONObject o){
+        if(o.optInt("v")<version)return;
+        // The hint remains available to accessibility and the IME. Its ink
+        // stays on the shared surface through release and reattachment.
         setTextColor(o.optInt("color"));setHintTextColor(o.optInt("hintColor"));
+        if(!TextUtils.equals(getContentDescription(),o.optString("name")))setContentDescription(o.optString("name"));
         if(!TextUtils.equals(getHint(),o.optString("hint")))setHint(o.optString("hint"));
         boolean rtl=o.optBoolean("rtl");
         setLayoutDirection(rtl?LAYOUT_DIRECTION_RTL:LAYOUT_DIRECTION_LTR);
@@ -63,7 +67,6 @@ final class PanelEdit extends EditText {
             setTextDirection(rtl?TEXT_DIRECTION_RTL:TEXT_DIRECTION_LTR);
             if(getScrollX()!=0)scrollTo(0,0);
         }else setTextDirection(rtl?TEXT_DIRECTION_FIRST_STRONG_RTL:TEXT_DIRECTION_FIRST_STRONG_LTR);
-        if(o.optInt("v")<version)return;
         applying=true;
         version=o.optInt("v");
         String text=o.optString("value");
