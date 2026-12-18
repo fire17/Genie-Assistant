@@ -4,6 +4,7 @@
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
@@ -40,6 +41,7 @@
    </intent-filter>
   </activity>
   <activity android:name=".Microphone" android:exported="false" android:theme="@style/PermissionTheme" android:taskAffinity="io.akeyo.genie.qa.permission" android:excludeFromRecents="true"/>
+  <service android:name=".ChatCallService" android:exported="false" android:foregroundServiceType="microphone"/>
   <service android:name=".ChatNotificationService" android:exported="false" android:foregroundServiceType="remoteMessaging"/>
   <service android:name=".Assistant" android:label="Genie" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">
    <intent-filter><action android:name="android.service.voice.VoiceInteractionService"/></intent-filter>

@@ -47,6 +47,9 @@ final class WhatsApp {
     private static final String[] PACKAGES={"com.whatsapp","com.whatsapp.w4b"};
     private JSONObject call;
     private Sound sound;
+    private String connected="";
+    private boolean resumeCall;
+    private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
         "openAudio","openVisual","pollAudio","closeAudio","receiptPeople","sendReadReceipt","stickers","favoriteSticker","sendSticker","state","watchPair","answer","reject","addressBook","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
@@ -121,14 +124,14 @@ final class WhatsApp {
                     String peer=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
                     prompting=true;
                     new AlertDialog.Builder(host).setTitle(label+" this WhatsApp call?")
-                        .setMessage(peer+"\n"+r.optString("name")+(answer?"\n\nYour microphone will be shared during the call.":""))
+                        .setMessage(peer+"\n"+r.optString("name")+(answer?"\n\nYour microphone will be shared during the call."+CALL_NOTE:""))
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
                         .setPositiveButton(label,(d,w)->{
                             prompting=false;
                             if(!visible||destroyed){error(id);return;}
                             try{r.put("phase","confirmed");}catch(Exception invalid){error(id);return;}
-                            if(answer&&!granted(Manifest.permission.RECORD_AUDIO)){call=r;ask(id,Manifest.permission.RECORD_AUDIO,MIC);}
+                            if(answer)approveAudio(id,r);
                             else run(id,r);
                         }).show();
                     return;
@@ -202,13 +205,13 @@ final class WhatsApp {
                     String body=dial||send||revoke?
                         target+"\n"+r.optString("name")+(upload?"\n"+r.optString("filename")+" · "+r.optLong("size")+" bytes":"")+(send?"\n\n"+r.optString("text"):""):
                         "Remove this linked device and its synced chats from Genie Chat.";
-                    new AlertDialog.Builder(host).setTitle(title).setMessage(body)
+                    new AlertDialog.Builder(host).setTitle(title).setMessage(body+(dial?CALL_NOTE:""))
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
                         .setPositiveButton(revoke?"Delete":edit?"Save":react?"Confirm":dial?"Call":send?"Send":"Unlink",(d,w)->{
                             prompting=false;
                             if(!visible||destroyed){error(id);return;}
-                            if(dial&&!granted(Manifest.permission.RECORD_AUDIO)){call=r;ask(id,Manifest.permission.RECORD_AUDIO,MIC);}
+                            if(dial)approveAudio(id,r);
                             else run(id,r);
                         }).show();
                 }else run(id,r);
@@ -368,6 +371,26 @@ final class WhatsApp {
         DebugStory.event(code==NUMBER?"number_request":"mic_request");
         pending=id;prompting=true;host.requestPermissions(new String[]{permission},code);
     }
+    private void approveAudio(int id,JSONObject request){
+        if(!visible||destroyed||prompting){error(id);return;}
+        List<String> permissions=new ArrayList<>();
+        if(!granted(Manifest.permission.RECORD_AUDIO))permissions.add(Manifest.permission.RECORD_AUDIO);
+        android.content.SharedPreferences prefs=host.getSharedPreferences("chat.voice",0);
+        if(Build.VERSION.SDK_INT>=33&&!granted(Manifest.permission.POST_NOTIFICATIONS)&&!prefs.getBoolean("asked",false)){
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS);
+            prefs.edit().putBoolean("asked",true).apply();
+        }
+        if(permissions.isEmpty()){run(id,request);return;}
+        pending=id;call=request;prompting=true;
+        try{host.requestPermissions(permissions.toArray(new String[0]),MIC);}
+        catch(RuntimeException denied){prompting=false;call=null;error(id);}
+    }
+    private void resumeApprovedAudio(){
+        resumeCall=false;
+        JSONObject r=call;call=null;
+        if(r!=null&&visible&&!destroyed&&granted(Manifest.permission.RECORD_AUDIO))run(pending,r);
+        else reply(pending,"{\"error\":\"microphone\"}");
+    }
     boolean permission(int code){
         if(code==ChatNotifications.PERMISSION){
             prompting=false;
@@ -384,9 +407,9 @@ final class WhatsApp {
             // Wait for the foreground before the page starts pairing.
             if(visible)number(pending);else resumeNumber=true;
         }
-        else if(call!=null&&granted(Manifest.permission.RECORD_AUDIO))run(pending,call);
-        else reply(pending,"{\"error\":\"microphone\"}");
-        call=null;return true;
+        else if(visible)resumeApprovedAudio();
+        else resumeCall=true;
+        return true;
     }
     @SuppressWarnings("deprecation")
     private String detectedPhone(){
@@ -464,7 +487,7 @@ final class WhatsApp {
                 org.json.JSONArray members=snapshot.getJSONArray("members");
                 if(members.length()==0)throw new IllegalStateException();
                 java.util.ArrayList<String> labels=new java.util.ArrayList<>();
-                if(conference)labels.add(title+"\n\nCall these "+members.length()+" people? Your microphone will be shared when the call connects.");
+                if(conference)labels.add(title+"\n\nCall these "+members.length()+" people? Your microphone will be shared when the call connects."+CALL_NOTE);
                 else labels.add(title+"\n\nAdd "+members.length()+" people? They may see each other’s details.");
                 for(int i=0;i<members.length();i++){
                     JSONObject person=members.getJSONObject(i);
@@ -495,7 +518,7 @@ final class WhatsApp {
                             if(!visible||destroyed){error(id);return;}
                             try{
                                 JSONObject confirmed=new JSONObject().put("op",conference?"dialGroup":"createGroup").put("id",ticket).put("phase","confirmed");
-                                if(conference&&!granted(Manifest.permission.RECORD_AUDIO)){call=confirmed;ask(id,Manifest.permission.RECORD_AUDIO,MIC);}
+                                if(conference)approveAudio(id,confirmed);
                                 else run(id,confirmed);
                             }
                             catch(Exception invalid){error(id);}
@@ -545,9 +568,20 @@ final class WhatsApp {
                     try{
                         JSONObject response=new JSONObject(result);
                         JSONObject info=response.optJSONObject("call");
-                        if(info!=null&&"incoming".equals(info.optString("phase"))||info==null&&!response.has("error")){dialing=false;stopSound();}
-                        else if(info!=null&&visible&&"active".equals(info.optString("phase"))&&sound==null){
-                            sound=new Sound();sound.start();
+                        if(info!=null&&"incoming".equals(info.optString("phase"))||info==null&&!response.has("error")){
+                            dialing=false;connected="";stopSound();
+                        }else if(info!=null&&"active".equals(info.optString("phase"))){
+                            connected=info.optString("id");
+                            if(sound!=null&&!connected.equals(sound.token))stopSound();
+                            if(ChatCallService.owns(connected))stopSound();
+                            else if(!visible||connected.isEmpty())hangup();
+                            else if(sound==null&&!ChatCallService.acquire(host,info)){
+                                String idToken=connected;
+                                sound=new Sound(host.getApplicationContext(),idToken,()->{
+                                    if(sound!=null&&idToken.equals(sound.token))hangup();
+                                });
+                                sound.start();
+                            }
                         }else if(info!=null&&!visible)hangup();
                     }catch(Exception ignored){}
                 }
@@ -556,20 +590,35 @@ final class WhatsApp {
         });
     }
     private void stopSound(){if(sound!=null){sound.running=false;sound=null;}}
-    private void hangup(){dialing=false;stopSound();tasks.execute(()->invoke("{\"op\":\"hangup\"}"));}
+    private void hangup(){dialing=false;stopSound();if(ChatCallService.owns(connected))return;tasks.execute(()->invoke("{\"op\":\"hangup\"}"));}
     void resume(){
         visible=true;ChatNotifications.visible(true);
         if(clipOwner!=null&&SystemClock.elapsedRealtime()>=clipUntil)web.postDelayed(this::clearExpiredClip,250);
         if(heldApproval!=null){reply(heldId,heldApproval);heldApproval=null;}
         if(resumeNumber){resumeNumber=false;number(pending);}
+        if(resumeCall)resumeApprovedAudio();
     }
     private void clearExpiredClip(){
         if(!destroyed&&clipOwner!=null&&SystemClock.elapsedRealtime()>=clipUntil)clearLinkClip();
     }
     void pause(){visible=false;ChatNotifications.visible(false);if(dialing||sound!=null)hangup();}
-    void destroy(){files.discard();destroyed=true;handoff++;heldApproval=null;hangup();web.removeJavascriptInterface("GenieWhatsApp");}
+    void destroy(){files.discard();destroyed=true;handoff++;heldApproval=null;call=null;if(dialing||sound!=null)hangup();web.removeJavascriptInterface("GenieWhatsApp");}
 
-    private final class Sound extends Thread {
+    static byte[] callControl(android.content.Context c,byte[] packet){
+        String path=new File(c.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
+        return exchange(path,9,packet);
+    }
+    static final class Sound extends Thread {
+        final String token;
+        private final String path;
+        private final android.content.Context host;
+        private final Runnable stopped;
+        Sound(android.content.Context context,String id,Runnable stopped){
+            super("Genie Chat voice");
+            this.host=context.getApplicationContext();
+            this.path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
+            this.token=id;this.stopped=stopped;
+        }
         volatile boolean running=true;
         public void run(){
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
@@ -592,23 +641,25 @@ final class WhatsApp {
                 speaker=new AudioTrack.Builder().setAudioAttributes(attrs)
                     .setAudioFormat(new AudioFormat.Builder().setSampleRate(16000).setChannelMask(output).setEncoding(pcm).build())
                     .setBufferSizeInBytes(Math.max(7680,AudioTrack.getMinBufferSize(16000,output,pcm))).build();
-                byte[] frame=new byte[1920];mic.startRecording();speaker.play();
+                byte[] key=token.getBytes(StandardCharsets.UTF_8);
+                byte[] frame=Arrays.copyOf(key,key.length+1+1920);
+                mic.startRecording();speaker.play();
                 while(running){
-                    int n=0;
+                    int n=key.length+1;
                     while(n<frame.length&&running){
                         int count=mic.read(frame,n,frame.length-n);
                         if(count<=0)throw new IllegalStateException();
                         n+=count;
                     }
                     if(!running)break;
-                    byte[] out=exchange(path,1,frame);
+                    byte[] out=exchange(path,10,frame);
                     if(out.length>0)speaker.write(out,0,out.length);
                 }
             }catch(RuntimeException failure){}
             finally{
                 if(aec!=null)aec.release();if(mic!=null)mic.release();if(speaker!=null)speaker.release();
                 manager.setMode(previous);manager.abandonAudioFocusRequest(focus);
-                host.runOnUiThread(()->{if(sound==this)hangup();});
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(stopped);
             }
         }
     }

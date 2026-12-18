@@ -75,7 +75,20 @@ func (v *voice) status() any {
 	}
 	return object{"group": v.groupCall, "invited": v.invited, "jid": v.peer, "id": v.offerID, "name": v.name, "phase": v.mode, "muted": v.muted, "since": v.since}
 }
-func (v *voice) mute(flag bool) { v.lock.Lock(); v.muted = flag; v.lock.Unlock() }
+func (v *voice) mute(flag bool) { v.lock.Lock(); v.muteLocked(flag); v.lock.Unlock() }
+func (v *voice) muteLocked(flag bool) {
+	v.muted = flag
+	if flag && v.sound != nil {
+		// Flush microphone samples already queued behind a slow sender.
+		for {
+			select {
+			case <-v.sound.in:
+			default:
+				return
+			}
+		}
+	}
+}
 func (v *voice) reset() {
 	if v.logEnd != nil {
 		var seconds int64
@@ -178,14 +191,19 @@ func (s *session) placeVoice(j types.JID, name string, invited []string, place f
 	})
 	return s.state(), nil
 }
-func (e *Engine) PCM(data []byte) []byte {
+func (e *Engine) PCM(data []byte) []byte { return e.pcm("", data) }
+func (e *Engine) pcm(callID string, data []byte) []byte {
 	s := e.current.Load()
 	if s == nil {
 		return nil
 	}
 	s.lock.Lock()
+	if callID != "" && (s.mode != "active" || s.offerID != callID || s.ctx.Err() != nil) {
+		s.lock.Unlock()
+		return nil
+	}
 	a, muted := s.sound, s.muted
-	s.lock.Unlock()
+	defer s.lock.Unlock()
 	if a == nil {
 		return nil
 	}

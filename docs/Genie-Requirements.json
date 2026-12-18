@@ -840,10 +840,10 @@
             {
               "id": "R234",
               "request": "Continue active calls in the background on Android with clear controls.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 78,
+              "quality": "test",
               "priority": 1,
-              "note": "Requires foreground call lifecycle and microphone safety tests."
+              "note": "The foreground service holds confirmed connected audio while controls are allowed. Revocation and stale controls are guarded by per-call tokens. Verify interruption, screen lock and reconnection on physical hardware."
             },
             {
               "id": "R235",

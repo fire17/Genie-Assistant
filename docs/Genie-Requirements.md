@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 115/236 done · 89% complete · 122/230 good or verified
+**Current work** · 115/236 done · 90% complete · 122/231 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 20/75 done · 84% complete · 17/72 good or verified
+Rank 10 · P0 · 20/75 done · 85% complete · 17/73 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/56 done · 82% complete · 6/53 good or verified
+Rank 1 · P0 · 6/56 done · 84% complete · 6/54 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -253,13 +253,13 @@ Rank 1 · P0 · 6/56 done · 82% complete · 6/53 good or verified
   - Drafts are held in memory for this link, including when a chat falls out of filtered results. No cross-thread reuse. Persistence after restart remains open.
 - [ ] **R231 · P1 · #45 · 74% · Needs testing** — Make group audio calls from a linked group.
   - Select the specific members in the linked group and review in the host. The pinned library supports 2 to 31 remote participants. Synthetic tests cover confirmation, membership change, cancellation and call controls. Live group interoperability needs testing.
-- [ ] **R232 · P1 · #48 · 0% · Unrated** — Offer one-to-one video calling.
+- [ ] **R232 · P1 · #49 · 0% · Unrated** — Offer one-to-one video calling.
   - Requires tested video negotiation, camera and microphone permissions, local preview and rendering.
 - [ ] **R233 · P1 · #46 · 72% · Needs testing** — Use stickers from chat, favorites and the picker.
   - The picker surfaces recent synced WebP stickers and local favorites. Reply, draft continuity and explicit host approval are covered. Test live delivery. Sticker packs, Lottie and creating stickers remain.
-- [ ] **R234 · P1 · #49 · 0% · Unrated** — Continue active calls in the background on Android with clear controls.
-  - Requires foreground call lifecycle and microphone safety tests.
-- [ ] **R235 · P1 · #47 · 86% · Needs testing** — Open and seek large shared media and show previews wherever possible.
+- [ ] **R234 · P1 · #47 · 78% · Needs testing** — Continue active calls in the background on Android with clear controls.
+  - The foreground service holds confirmed connected audio while controls are allowed. Revocation and stale controls are guarded by per-call tokens. Verify interruption, screen lock and reconnection on physical hardware.
+- [ ] **R235 · P1 · #48 · 86% · Needs testing** — Open and seek large shared media and show previews wherever possible.
   - Verified full-size photos, videos and WebP stickers use a local stream. Tested large synthetic photos and video seek, fallback previews, cancellation and private content. Available storage and supported codecs still apply. Older incomplete media may need the original phone.
 
 ## Floating actions and phone utilities
