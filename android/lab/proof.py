@@ -365,9 +365,12 @@ try:
             report['waveClearance']=round(edge-line[1]-line[3]/2,1)
         clear=(abs(report['inboxLineGap'])<=2 if edge is None else
                abs(report['inboxLineGap']-21*scale)<=2 and abs(report['waveClearance']-32*scale)<=2)
+        report['searchState']={'typing':searching['typing'],'dock':searching['dock'],
+            'nativeDock':searching['panels'].get('dock'),'inbox':searching['inbox'],
+            'line':line,'viewportWidth':searching['width'],'clear':clear,
+            'systemIme':'mInputShown=true' in adb('dumpsys','input_method')}
         report['inboxKeyboard']=bool(searching['typing'] and not searching['dock'][2]
-            and not searching['panels'].get('dock') and clear
-            and 'mInputShown=true' in adb('dumpsys','input_method'))
+            and not searching['panels'].get('dock') and clear and report['searchState']['systemIme'])
         if not report['inboxKeyboard']:raise AssertionError('Search keyboard did not replace the dock at the Magic Line')
         capture('inbox-search')
         adb('input','keyevent','KEYCODE_BACK')
