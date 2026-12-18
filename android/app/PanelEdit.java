@@ -15,6 +15,7 @@ final class PanelEdit extends EditText {
     private boolean applying=true;
     private final NativePanels owner;
     private int version;
+    private final boolean search;
     final int key;
     private final Runnable changed=()->publish(false);
     PanelEdit(Context ctx,NativePanels owner,JSONObject o,float scale)throws JSONException{
@@ -23,6 +24,7 @@ final class PanelEdit extends EditText {
         setIncludeFontPadding(false);setSaveEnabled(false);
         setHint(o.optString("hint"));setContentDescription(o.optString("name"));
         boolean lines=o.optBoolean("lines");
+        search=o.optBoolean("search");
         setSingleLine(!lines);
         setInputType(o.optBoolean("number")?InputType.TYPE_CLASS_NUMBER:InputType.TYPE_CLASS_TEXT|
             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|(lines?InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));
@@ -40,7 +42,11 @@ final class PanelEdit extends EditText {
         setPadding(Math.round((float)pad.getDouble(0)*scale),Math.round((float)pad.getDouble(1)*scale),
             Math.round((float)pad.getDouble(2)*scale),Math.round((float)pad.getDouble(3)*scale));
         setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-        setTextAlignment(TEXT_ALIGNMENT_TEXT_START);
+        setTextAlignment(search?TEXT_ALIGNMENT_VIEW_START:TEXT_ALIGNMENT_TEXT_START);
+        if(search){
+            setHorizontallyScrolling(false);
+            setMaxLines(1);
+        }
         setOnFocusChangeListener((v,focused)->{if(!focused)owner.event(key,"blur",0);});
         applying=false;
     }
@@ -50,7 +56,13 @@ final class PanelEdit extends EditText {
         if(!TextUtils.equals(getHint(),o.optString("hint")))setHint(o.optString("hint"));
         boolean rtl=o.optBoolean("rtl");
         setLayoutDirection(rtl?LAYOUT_DIRECTION_RTL:LAYOUT_DIRECTION_LTR);
-        setTextDirection(rtl?TEXT_DIRECTION_FIRST_STRONG_RTL:TEXT_DIRECTION_FIRST_STRONG_LTR);
+        // Empty bilingual hints must align to the same edge as the
+        // search icon. A single-line EditText otherwise scrolls a short
+        // RTL hint off its own enormous internal text canvas on focus.
+        if(search&&o.optString("value").isEmpty()){
+            setTextDirection(rtl?TEXT_DIRECTION_RTL:TEXT_DIRECTION_LTR);
+            if(getScrollX()!=0)scrollTo(0,0);
+        }else setTextDirection(rtl?TEXT_DIRECTION_FIRST_STRONG_RTL:TEXT_DIRECTION_FIRST_STRONG_LTR);
         if(o.optInt("v")<version)return;
         applying=true;
         version=o.optInt("v");
@@ -66,6 +78,10 @@ final class PanelEdit extends EditText {
     }
     @Override protected void onTextChanged(CharSequence text,int start,int before,int after){
         super.onTextChanged(text,start,before,after);
+        if(search&&(length()==0||(length()==after&&before==0))){
+            setHorizontallyScrolling(length()>0);
+            if(length()==0)scrollTo(0,0);
+        }
         if(owner!=null&&!applying){version++;removeCallbacks(changed);post(changed);}
     }
     @Override protected void onSelectionChanged(int start,int end){

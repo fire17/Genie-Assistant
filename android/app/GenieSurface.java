@@ -464,6 +464,7 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void keepDrafts(String json){
             if(overlay!=null&&json!=null&&json.length()<=262144)pendingDrafts=json;
         }
+        @JavascriptInterface public boolean panelBounds(){return true;}
         @JavascriptInterface public boolean panels(String scene){return panels.offer(scene);}
         // A compound emoji is one glyph only if the installed fallback font
         // can shape the whole sequence. The shared renderer has a newer font.

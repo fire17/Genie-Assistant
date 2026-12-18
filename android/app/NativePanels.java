@@ -224,6 +224,20 @@ final class NativePanels extends FrameLayout {
                         if(spec==null)return false;
                         layers.put(i,spec);
                     }
+                    if(spec.has("boundsOf")){
+                        // A new immutable envelope can share the old drawing and buttons.
+                        // Never mutate a scene already being presented on the UI thread.
+                        if(base==0)return false;
+                        JSONObject src=accepted.get(spec.getInt("boundsOf"));
+                        if(src==null||src.optDouble("content",0)<=0)return false;
+                        JSONArray box=spec.getJSONArray("b");
+                        if(box.length()!=4||box.getDouble(2)!=src.getJSONArray("b").getDouble(2))return false;
+                        JSONObject moved=new JSONObject();
+                        for(String name:new String[]{"id","kind","content","paint","taps","edit","dials"})
+                            moved.put(name,src.get(name));
+                        moved.put("b",box).put("top",spec.getDouble("top"));
+                        spec=moved;layers.put(i,spec);
+                    }
                     int key=spec.getInt("id");
                     if(next.get(key)!=null)return false;
                     JSONObject before=accepted.get(key);
@@ -438,6 +452,11 @@ final class NativePanels extends FrameLayout {
                 }
             }
             JSONArray display=spec.getJSONArray("paint"),taps=spec.getJSONArray("taps");
+            // Resizing for the IME should never serialize or reconstruct an
+            // entire conversation on the UI thread.
+            if(scroll!=null&&bound!=null&&bound.optJSONArray("paint")==display&&
+                bound.optJSONArray("taps")==taps&&artwork!=null&&
+                artwork.getLayoutParams().height==content.getMinimumHeight())return;
             String sig=display.toString();
             int inkHeight=scroll==null?-1:content.getMinimumHeight();
             if(!signature.equals(sig)||artwork==null||artwork.getLayoutParams().height!=inkHeight){

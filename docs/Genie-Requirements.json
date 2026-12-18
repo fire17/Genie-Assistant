@@ -285,10 +285,10 @@
             {
               "id": "R028",
               "request": "Hide the dock. Position the line just above the message composer. Lift both with the real mobile keyboard.",
-              "progress": 73,
-              "quality": "issue",
+              "progress": 88,
+              "quality": "test",
               "priority": 0,
-              "note": "Phone feedback showed a delay when the keyboard moves. Row coordinates can now be reused across height changes. Check keyboard tracking and anchored messages across sizes and directions."
+              "note": "On three simulated phone sizes, 11 keyboard positions through close and reopen reused the same measured conversation with no message text reads. Native scrolling receives updated bounds. Check timing and focus with a physical keyboard app."
             },
             {
               "id": "R029",
@@ -1080,10 +1080,10 @@
             {
               "id": "R265",
               "request": "Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.",
-              "progress": 72,
-              "quality": "issue",
+              "progress": 82,
+              "quality": "test",
               "priority": 0,
-              "note": "Synthetic sync and retention checks improved. Subsequent phone feedback reported visible jumps on entry, back and keyboard transitions. Recheck Android on the real device after restoration and layout changes."
+              "note": "The first inbox page arrives with cached portraits. With 115 added messages, 30 draft edits transferred about 13k characters to Android compared with 84k in the preceding build. This measures the bridge only. Verify startup and frame pacing on a phone."
             },
             {
               "id": "R266",
@@ -1120,10 +1120,10 @@
             {
               "id": "R270",
               "request": "Keep message positions, the inbox search hint and dock labels steady during transitions and after focusing search.",
-              "progress": 40,
-              "quality": "issue",
+              "progress": 86,
+              "quality": "test",
               "priority": 0,
-              "note": "Feedback reported visible shifts and a missing hint. Test the native handoff and keep the search hint legible in both directions."
+              "note": "The outgoing room keeps its own height while inbox sheets stop above the dock. Stable shared label rendering supports native controls. Search fills the field and keeps an explicit hint direction. Checked profile actions, three viewport sizes and control geometry. Confirm perceived motion and native hint focus on device."
             },
             {
               "id": "R271",

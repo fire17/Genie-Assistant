@@ -1788,7 +1788,11 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 #glass #exitChat{margin-right:-7px;margin-left:-5px;width:33px}
 #glass #inboxMore{width:34px}
 #inboxMore svg,#roomMore svg{transform:rotate(90deg)}
-#inbox .lookup{margin:2px 15px 5px;min-height:39px;border-radius:17px}
+#inbox .lookup{position:relative;margin:2px 15px 5px;min-height:39px;border-radius:17px}
+#inbox .lookup>[data-i]{pointer-events:none}
+#inbox #searchBox{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;text-align:start}
+#stage[dir=ltr] #searchBox{padding:0 13px 0 41px}
+#stage[dir=rtl] #searchBox{padding:0 41px 0 13px}
 #glass #inbox .filters{padding:6px 15px 7px}
 #glass #inbox .filters button{min-height:31px;font-size:13.5px}
 #contacts{overflow-anchor:none;padding-bottom:80px;mask-image:linear-gradient(transparent,#000 6px,#000 calc(100% - 11px),transparent)}
@@ -1810,7 +1814,8 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 /* Threads use the entire glass. The line and its touch target share one offset. */
 #glass.thread[data-page=chat] .glass-content{height:903.285px}
 #glass.thread[data-page=chat] #appDock,#glass.thread[data-page=chat] .refracted:after{display:none}
-#glass #room{bottom:var(--keyboard,0px);padding:44px 0 var(--safeBase,31px)}
+/* Size the sliding room independently so the inbox and its sheets can end above the dock. */
+#glass #room{height:calc(var(--view-height,903.285px) - var(--keyboard,0px));bottom:auto;padding:44px 0 var(--safeBase,31px)}
 #glass #who{text-align:start;justify-content:flex-start;flex-shrink:1;min-width:0;border-radius:19px}
 #glass .roomHead{padding-bottom:9px}
 #glass #history{padding-bottom:10px}

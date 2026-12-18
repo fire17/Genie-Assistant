@@ -153,6 +153,9 @@ function geniePanels(host){
   const visible=e=>e&&e.isConnected&&!e.closest('[hidden],[inert]')&&e.getClientRects().length&&style(e).visibility==='visible';
   function layer(root,kind,full=false,scroll=false,omit=''){
    if(!visible(root))return;
+   // Labels are part of the moving glass. Leave them on the same surface
+   // as their icons throughout a slide. Native hit targets still own input.
+   const controls=kind==='header'||kind==='dock';
    const r=frame(root),s=scroll?root.scrollTop:0;
    if(!r.width||!r.height)return;
    const bounds=[r.x*scale,r.y*scale,r.width*scale,r.height*scale].map(round);
@@ -188,7 +191,7 @@ function geniePanels(host){
     if(e.matches('input,textarea')){
      if(e.matches('input:not([type]),input:is([type=text],[type=search],[type=tel],[type=number]),textarea')&&!e.disabled&&!e.readOnly&&rect.width){
       const state=edits.get(e)||{v:0};
-      layer.edit.push({id:bind(e),b,...face,hint:e.placeholder,value:e.value,name:e.getAttribute('aria-label')||e.placeholder,
+      layer.edit.push({id:bind(e),b,...face,hint:e.placeholder,search:e.id==='searchBox'||undefined,value:e.value,name:e.getAttribute('aria-label')||e.placeholder,
        hintColor:rgb(getComputedStyle(e,'::placeholder').color),v:state.v,max:e.maxLength,number:e.type==='number',lines:e.tagName==='TEXTAREA',
        start:e.selectionStart,end:e.selectionEnd,focus:e===document.activeElement,
        pad:[c.paddingLeft,c.paddingTop,c.paddingRight,c.paddingBottom].map(px)})
@@ -235,7 +238,7 @@ function geniePanels(host){
     }
     for(const n of e.childNodes){
      if(n.nodeType===1)visit(n,opacity);
-     if(n.nodeType===3)runs(n,c,(value,range)=>{
+     if(!controls&&n.nodeType===3)runs(n,c,(value,range)=>{
       const b=box(range);
       let ellipsis=false;
       if(c.textOverflow==='ellipsis'&&range.width>rect.width+.5){
@@ -265,7 +268,7 @@ function geniePanels(host){
    }
    if(full&&scroll&&layer.paint.length===0)return;
    if(key&&!layer.edit.length&&!layer.dials.length)measured={key,layer,targets:layer.taps.map(t=>[t.id,nodes.get(t.id)])};
-   layers.push(layer);next.set(root,full?'all':'ink');
+   layers.push(layer);next.set(root,controls?'controls':full?'all':'ink');
   }
   const hidden=id=>!by(id)||by(id).hidden;
   const q=s=>document.querySelector(s);
@@ -341,11 +344,18 @@ function geniePanels(host){
   let changed=layers.length!==previous.size,length=0;
   for(const layer of layers){
    const prior=previous.get(layer.id);
-   const wire=prior?.layer===layer?prior.wire:JSON.stringify(layer);
-   const same=wire===prior?.wire;
+   // Only a scroll surface measured by this renderer can reuse display
+   // records. Older platform clients still receive complete layers.
+   const old=prior?.layer;
+   const resize=host.bounds&&old&&old.paint===layer.paint&&old.taps===layer.taps&&
+    old.content===layer.content&&old.content>0;
+   const sameFrame=resize&&old.top===layer.top&&old.b.every((v,i)=>v===layer.b[i]);
+   const wire=resize?prior.wire:(old===layer?prior.wire:JSON.stringify(layer));
+   const same=resize?sameFrame:!!prior&&!prior.resized&&wire===prior.wire;
    if(layer.id!==order.next().value||!same)changed=true;
-   parts.push(same?String(layer.id):wire);length+=wire.length+1;
-   records.set(layer.id,{layer,wire})
+   parts.push(same?String(layer.id):resize?JSON.stringify({boundsOf:layer.id,b:layer.b,top:layer.top}):wire);
+   length+=wire.length+1;
+   records.set(layer.id,{layer,wire,resized:!!(resize&&(!same||prior.resized))})
   }
   if(!changed)return;
   const raw='{"rev":'+(version+1)+',"base":'+(previous.size?version:0)+',"layers":['+parts.join(',')+']}';
@@ -406,10 +416,16 @@ function geniePanels(host){
   for(const m of records){
    if(m.attributeName==='data-platform-paint')continue;
    if(m.type==='attributes'&&m.target.getAttribute(m.attributeName)===m.oldValue)continue;
+   // Focus and the keyboard only move the viewport. A true list change
+   // still invalidates this cache below, including text and media loads.
+   if(m.target===glass&&m.attributeName==='class'&&
+      (m.oldValue||'').split(/\s+/).filter(x=>x!=='typing').join(' ')===
+      [...glass.classList].filter(x=>x!=='typing').join(' ')){schedule();continue}
    if(m.target===glass||m.target===by('room')||m.target===by('inbox')||
     by('contacts')?.contains(m.target)||by('history')?.contains(m.target))listCache=null;
    if(m.target===stage){
-    if(!['class','data-setup','data-wa-screen','data-ime','dir','data-compact'].includes(m.attributeName))continue;
+    if(m.attributeName==='data-ime'){schedule();continue}
+    if(!['class','data-setup','data-wa-screen','dir','data-compact'].includes(m.attributeName))continue;
     listCache=null;
     if(m.attributeName==='class'&&m.oldValue?.includes('in-chat')!==stage.classList.contains('in-chat')){settle(365);return}
    }

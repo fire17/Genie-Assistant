@@ -13,12 +13,18 @@ async function check(browser,html,width,height,dir){
    overlayAllowed:()=>true,homeAccess:()=>true,linkState:()=>'online',shareHealth(){},linkHealth(){},sharingHealth:()=>false,
    listen(){},directTap:()=>false,send(t){if(t==='E')window.ends=(window.ends||0)+1},
    drafts:()=>window.savedDrafts||'[]',keepDrafts:s=>window.savedDrafts=s,panelArt(){},clearPanels(){window.failed=true},
+   panelBounds:()=>true,
    panels(s){
     const m=JSON.parse(s),before=window.last;
     if(m.base&&m.base!==before?.rev)throw Error('Stale delta');
     window.sceneCount=(window.sceneCount||0)+1;
     window.wire=m;
     const layers=m.layers.map(layer=>{
+     if(layer.boundsOf){
+      const prev=before?.layers.find(l=>l.id===layer.boundsOf);
+      if(!m.base||!prev||prev.content<=0||prev.b[2]!==layer.b[2])throw Error('Invalid viewport reuse');
+      return {...prev,b:layer.b,top:layer.top}
+     }
      if(typeof layer!=='number')return layer;
      const cached=before?.layers.find(l=>l.id===layer);
      if(!cached||!m.base)throw Error('Unknown layer');
@@ -116,6 +122,11 @@ async function check(browser,html,width,height,dir){
   await app({type:'open_messages'});
   await match('contacts','#contacts');await match('search','#searchBox');
   assert(await p.evaluate(()=>ui('contacts').paint.some(t=>t.k==='image')));
+  assert(await p.evaluate(()=>{
+   const field=ui('search').edit[0],bar=document.querySelector('#searchBox').parentElement;
+   return field.search&&field.hint&&field.hintColor&&ui('header').paint.length===0&&ui('dock').paint.length===0&&
+    ui('dock').taps.length===4&&Math.abs(bar.getBoundingClientRect().height*390/innerWidth-field.b[3])<1
+  }),'Search must use the full bar and chrome labels must never switch painters');
   await p.evaluate(()=>{
    const key=ui('search').edit[0].id;panelClient.input(key,'מאיה',1,4,4,false)
   });
@@ -209,6 +220,32 @@ async function check(browser,html,width,height,dir){
   });
   console.log('30 edits with 115 additional messages',width,budget);
   assert(budget.redraws<=3&&budget.bytes<budget.full*.15,'Excessive chat updates');
+  // Move the keyboard over a full conversation. No row relayout or
+  // rebinding, even while the editor and the visible height change.
+  const movement=await p.evaluate(async ({width,height})=>{
+   const h=document.getElementById('history');
+   const base=ui('history'),paint=base.paint;
+   const rects=Range.prototype.getClientRects;
+   let reads=0,moves=0,peak=0,drift=0;
+   Range.prototype.getClientRects=function(){
+    if(this.startContainer.parentElement?.closest('#history'))reads++;
+    return rects.call(this)
+   };
+   try{
+    for(const v of [280,235,164,112,60,0,60,112,164,235,305]){
+     deviceInsets(width,height,32,24,v,0,0,Math.round(height*.82));
+     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+     const current=ui('history');
+     if(current?.paint!==paint)throw Error('Keyboard recreated the history artwork');
+     if(wire.layers.some(l=>l.boundsOf===base.id))moves++;
+     drift=Math.max(drift,Math.abs(current.b[3]-h.getBoundingClientRect().height*390/innerWidth));
+     peak=Math.max(peak,JSON.stringify(wire).length)
+    }
+   }finally{Range.prototype.getClientRects=rects}
+   return {reads,moves,peak,drift}
+  },{width,height});
+  console.log('11 IME frames',width,movement);
+  assert(movement.reads===0&&movement.moves>=9&&movement.peak<6500&&movement.drift<.6);
   const unsent='draft only · טיוטה';
   await p.evaluate(text=>panelClient.input(ui('draft').edit[0].id,text,41,text.length,text.length,false),unsent);
   await wait('send');
