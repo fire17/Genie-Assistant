@@ -99,6 +99,8 @@ python3 android/ship.py --run BUILD_RUN_ID --phone
 python3 android/ship.py --run BUILD_RUN_ID --phone --abi universal
 ```
 
+Phone transfers download into a unique temporary directory. It is removed on completion, cancellation or failure. Only use `--keep-apk` when a local copy is explicitly needed. Downloads without `--phone` remain under `build/delivery/<run>` or the chosen `--dest`. To resend, use the same build run ID while the Actions artifact is available.
+
 ## Using Genie Link with the disposable emulator
 
 Open Android beside the phone preview or in More. On the paired Mac, choose **Start Android lab**. After startup, use **Test sound**, enable the microphone and tap the magic line. Taps and drags on the screen drive the emulator. Use Home to return to Genie. To switch to another browser, copy the private Pages link, disconnect the current viewer and open the link on the other device. Anyone with the link can control this test device while it is valid. Keep the link private. Do not use personal accounts or sensitive content in a shared CI environment.

@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 115/260 done · 90% complete · 122/256 good or verified
+**Current work** · 116/261 done · 90% complete · 123/257 good or verified
 
 **Future scope** · 18 requests
 
@@ -622,11 +622,11 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 23/49 done · 91% complete · 29/48 good or verified
+Rank 4 · P0 · 24/50 done · 91% complete · 30/49 good or verified
 
 ### Independent build and delivery
 
-Rank 3 · P1 · 2/4 done · 96% complete · 3/4 good or verified
+Rank 3 · P1 · 3/5 done · 97% complete · 4/5 good or verified
 
 - [ ] **R122 · P1 · #2 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
@@ -636,6 +636,8 @@ Rank 3 · P1 · 2/4 done · 96% complete · 3/4 good or verified
   - The phone reported running build 78. Build 82 superseded the build 81 transfer. The delivery command now serializes phone offers while parallel builds and verification continue. Installation remains a phone-side action.
 - [x] **R189 · P1 · #4 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
+- [x] **R260 · P1 · #5 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
+  - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
 
 ### Android digital assistant
 

@@ -5,6 +5,8 @@ import json
 import os
 import subprocess
 import time
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 QA_CERT='ac08b799b607c33781b48b8945c58d5c6ec29ae02f0bf6853196e4f3ba041739'
@@ -50,11 +52,25 @@ def send_to_phone(apk):
             fcntl.flock(handle,fcntl.LOCK_EX)
         subprocess.run(['apk2phone',apk,'--timeout','180'],check=True)
 
+@contextmanager
+def staging(root,run,*,temporary):
+    root.mkdir(parents=True,exist_ok=True)
+    if temporary:
+        # Never reuse, remove or overwrite a previous manual download.
+        # A unique sibling per transfer shares the existing phone lock.
+        with tempfile.TemporaryDirectory(prefix=f'phone-{run}-',dir=root) as name:
+            yield Path(name)
+    else:
+        target=root/run
+        target.mkdir(exist_ok=True)
+        yield target
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--run',help='Use a specific build. Otherwise dispatch a new build from main.')
     p.add_argument('--phone',action='store_true',help='Send to the already paired phone via apk2phone.')
     p.add_argument('--abi',choices=('arm64','universal'),help='Defaults to ARM64 for the paired phone and universal for other downloads.')
+    p.add_argument('--keep-apk',action='store_true',help='Keep the verified APK locally after a phone transfer.')
     p.add_argument('--proof',action='store_true',help='Also dispatch a disposable Android proof run.')
     p.add_argument('--dest',type=Path,default=Path('build/delivery'))
     args=p.parse_args()
@@ -75,23 +91,26 @@ def main():
     suffix='-arm64' if abi=='arm64' else ''
     artifact='Genie-APK'+suffix
     row=wait_for_build(run,artifact if args.phone else None)
-    directory=args.dest.resolve()/run
-    directory.mkdir(parents=True,exist_ok=True)
-    apk=directory/('Genie'+suffix+'.apk')
-    if not apk.exists():
-        gh('run','download',run,'--name',artifact,'--dir',str(directory))
-    sdk=Path(os.environ['ANDROID_HOME'])/'build-tools'/'35.0.0'
-    cert=subprocess.check_output([sdk/'apksigner','verify','--print-certs',apk],text=True)
-    if 'Signer #1 certificate SHA-256 digest: '+QA_CERT not in cert:raise SystemExit('QA signing certificate mismatch')
-    info=subprocess.check_output([sdk/'aapt','dump','badging',apk],text=True)
-    if not info.startswith("package: name='io.akeyo.genie.qa'"):raise SystemExit('Unexpected Android application ID')
-    if "versionCode='%d'" % row['run_number'] not in info.splitlines()[0]:
-        raise SystemExit('APK version does not match the requested run')
-    if abi=='arm64' and "native-code: 'arm64-v8a'" not in info.splitlines():
-        raise SystemExit('Expected only ARM64 native libraries')
-    digest=hashlib.sha256(apk.read_bytes()).hexdigest()
-    print(f'Build {run}   {digest}   {apk}',flush=True)
-    if args.phone:send_to_phone(apk)
+    with staging(args.dest.resolve(),run,temporary=args.phone and not args.keep_apk) as directory:
+        apk=directory/('Genie'+suffix+'.apk')
+        if not apk.exists():
+            gh('run','download',run,'--name',artifact,'--dir',str(directory))
+        sdk=Path(os.environ['ANDROID_HOME'])/'build-tools'/'35.0.0'
+        cert=subprocess.check_output([sdk/'apksigner','verify','--print-certs',apk],text=True)
+        if 'Signer #1 certificate SHA-256 digest: '+QA_CERT not in cert:raise SystemExit('QA signing certificate mismatch')
+        info=subprocess.check_output([sdk/'aapt','dump','badging',apk],text=True)
+        if not info.startswith("package: name='io.akeyo.genie.qa'"):raise SystemExit('Unexpected Android application ID')
+        if "versionCode='%d'" % row['run_number'] not in info.splitlines()[0]:
+            raise SystemExit('APK version does not match the requested run')
+        if abi=='arm64' and "native-code: 'arm64-v8a'" not in info.splitlines():
+            raise SystemExit('Expected only ARM64 native libraries')
+        digest=hashlib.sha256()
+        with apk.open('rb') as stream:
+            for chunk in iter(lambda:stream.read(1<<20),b''):
+                digest.update(chunk)
+        digest=digest.hexdigest()
+        print(f'Build {run}   {digest}   {apk}',flush=True)
+        if args.phone:send_to_phone(apk)
     if args.proof:
         if row['status']!='completed':wait_for_build(run)
         gh('workflow','run','android-lab.yml','--ref','main','-f','build='+run)

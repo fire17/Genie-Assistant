@@ -10,6 +10,10 @@ Update `reviewed`, completion, evidence and priority as the implementation or ve
 - Keep future ideas in `VISION.md` as bullets until the owner supplies detail. Mirror each bullet in the future scope with its 1-based `vision` position. When an idea moves to current work, preserve the ID and linked bullet.
 - Run `python3 scripts/requirements.py`, then `python3 scripts/requirements.py --check`. Commit both generated views and data together. Check mobile and desktop filtering. For phone changes, rebuild with `node src/chat/build.cjs` and confirm that the static preview does not contact a local assistant.
 
+## Storage
+
+Use GitHub Actions for Android builds and `python3 android/ship.py --run BUILD_RUN_ID --phone` for ephemeral phone delivery. Do not copy delivered APKs into outputs or keep numbered archives unless explicitly requested. Reuse the CI run ID for resends. Use temporary directories for generated tests, extracted archives and comparison frames, and clear them on exit. Prefer hosted checks for large native builds. Protect user data, recordings, models, pairing state, source, signing keys and caches from unrelated projects.
+
 ## Delivery
 
 The owner wants completed Genie changes pushed after every task. Verify the public diff, rebuild all affected targets, commit the public-safe sources and generated views, push to origin/main and check the remote revision. Keep device configuration, private services, signing material, recordings and actual traces out of source control. The phone, standalone web app and macOS panel share the editor in `src/composer/engine`. Make writing behavior changes there and test the hosts together.
