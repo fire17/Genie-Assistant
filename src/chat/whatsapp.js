@@ -33,7 +33,7 @@ window.waChat=(()=>{
   if(!host)return Promise.resolve({error:'unavailable'});
   return new Promise(resolve=>{
    // A confirmed media upload can run for the entire linked session.
-   const id=++serial,timer=op==='upload'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
+   const id=++serial,timer=op==='upload'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
@@ -971,6 +971,15 @@ window.waChat=(()=>{
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
  return {start,back,quotes,createPoll,renderPoll,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:t=>messages(t,'open'),
+  async shareCard(t,person){
+   if(!live||t!==active||!t.wa)return {error:'changed'};
+   if(!person)return ask('addressBook');
+   const params={jid:t.jid,id:person.jid,text:person.name};
+   if(new TextEncoder().encode(JSON.stringify({op:'sendContact',...params})).length>100000)return {error:'changed'};
+   const result=await ask('sendContact',params);
+   if(!result.error&&live)changed();
+   return result
+  },
   async action(t,op,params={}){
    if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','forwardMedia','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    if(op==='forwardMedia'&&params.forwardItems){

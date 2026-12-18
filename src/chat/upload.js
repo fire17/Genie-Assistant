@@ -183,11 +183,90 @@ window.waUpload=(()=>{
    window.genieEmoji.open();by('stickerSwitch').click()
   });
   if(typeof window.waChat?.createPoll==='function')item('poll',l('סקר','Poll'),'waSurvey',()=>window.waChat?.createPoll?.(active));
+  item('contact',l('שיתוף איש קשר','Share contact'),'people',()=>showContacts(t));
   pane.append(head,grid);shade.replaceChildren(pane);
   shade.setAttribute('aria-label',l('צירוף לשיחה','Attach to chat'));
   by('photo').setAttribute('aria-expanded','true');by('room').inert=true;
   shade.dataset.tray='';shade.hidden=false;
   grid.firstChild.focus({preventScroll:true})
+ }
+ let sharing=false;
+ async function showContacts(t){
+  if(sharing)return notice(l('שיתוף כבר מתבצע','Sharing in progress'));
+  const pane=node('div','selPane waShareContacts'),head=node('div','selHead'),info=node('div','selDescription');
+  const title=l('שיתוף איש קשר','Share contact');
+  const recipient=node('small');recipient.append(l('אל ','To '),node('bdi','',t.name));
+  info.append(node('strong','',title),recipient);
+  const close=btn('','selClose',back);close.setAttribute('aria-label',l('סגירה','Close'));close.append(iconEl('x'));
+  head.append(iconEl('people','waShareIcon'),info,close);
+  const input=node('input'),list=node('div','selList'),status=node('div','waCardStatus');
+  input.type='search';input.dir='auto';input.autocomplete='off';
+  input.placeholder=l('חיפוש לפי שם או מספר','Search by name or number');
+  input.setAttribute('aria-label',input.placeholder);
+  status.setAttribute('role','status');
+  status.textContent=l('טוען אנשי קשר מ־WhatsApp…','Loading WhatsApp contacts…');
+  pane.append(head,input,list,status);shade.replaceChildren(pane);
+  shade.setAttribute('aria-label',title);shade.dataset.tray='contacts';shade.hidden=false;
+  by('room').inert=true;by('photo').setAttribute('aria-expanded','true');
+  close.focus({preventScroll:true});
+  const present=()=>pane.isConnected&&active===t&&window.waChat.live;
+  const book=await window.waChat.shareCard(t);
+  if(!present())return;
+  if(book.error){
+   status.textContent=l('לא ניתן לטעון את אנשי הקשר','Could not load contacts');
+   list.append(btn(l('ניסיון נוסף','Retry'),'selPrimary',()=>showContacts(t)));return
+  }
+  // Do not merge chat history, group participants, device contacts or
+  // manually typed numbers into the linked account's saved address book.
+  const contacts=(book.contacts||[]).filter(c=>c.name&&c.jid!==book.self&&/^[1-9]\d{6,14}@s\.whatsapp\.net$/.test(c.jid));
+  pane.style.height=Math.min(560,240+contacts.length*60)+'px';
+  const collate=new Intl.Collator(l('he','en'),{sensitivity:'base'}),fold=x=>x.toLocaleLowerCase().replace(/[׳’']/g,'');
+  contacts.sort((a,b)=>collate.compare(a.name,b.name));
+  const hint=l('יישלחו רק השם ומספר הטלפון','Only the name and phone number will be shared');
+  async function choosePerson(person,b){
+   if(!present()||sharing)return;
+   sharing=true;input.disabled=true;list.inert=true;b.setAttribute('aria-busy','true');
+   status.textContent=l('ממתין לאישור…','Waiting for confirmation…');
+   let result;
+   try{result=await window.waChat.shareCard(t,person)}
+   finally{sharing=false}
+   if(!present())return;
+   input.disabled=false;list.inert=false;b.removeAttribute('aria-busy');
+   if(result.error==='cancelled'){status.textContent=hint;b.focus({preventScroll:true});return}
+   if(result.error==='changed'){
+    status.textContent=l('איש הקשר השתנה. יש לבחור מחדש','The contact changed. Refresh to choose again.');
+    list.replaceChildren(btn(l('רענון','Refresh'),'selPrimary',()=>showContacts(t)));
+    input.disabled=true;return
+   }
+   hideTray();
+   if(!result.error)return notice(result.cached===false?l('נשלח, העותק המקומי לא נשמר','Sent without a local copy'):l('איש הקשר נשלח','Contact shared'));
+   if(['uncertain','connection','timeout'].includes(result.error))return notice(l('מצב השליחה לא ידוע. יש לבדוק את השיחה לפני ניסיון נוסף','Delivery is uncertain. Check the chat before trying again.'));
+   notice(l('לא ניתן לשתף את איש הקשר כעת','Unable to share contact'))
+  }
+  function render(){
+   const q=fold(input.value.trim()),digits=q.replace(/[\s().-]/g,'');
+   const matches=contacts.filter(c=>!q||fold(c.name).includes(q)||/^\+?\d+$/.test(digits)&&('+'+c.jid.split('@')[0]).includes(digits));
+   list.replaceChildren();list.scrollTop=0;
+   status.textContent=matches.length?hint:q?l('לא נמצאו אנשי קשר','No matching contacts'):l('אין אנשי קשר מסונכרנים','No synced contacts');
+   let offset=0;
+   function more(){
+    const page=matches.slice(offset,offset+40);
+    for(const person of page){
+     const row=btn('','waShareRow',()=>choosePerson(person,row));
+     const lines=node('span','selDescription'),name=node('strong','',person.name),phone=node('bdi','','+'+person.jid.split('@')[0]);
+     name.dir='auto';phone.dir='ltr';lines.append(name,phone);
+     const initial=node('span','waShareInitial',Array.from(person.name)[0]);initial.setAttribute('aria-hidden','true');
+     row.append(initial,lines);list.append(row)
+    }
+    offset+=page.length;
+    if(offset<matches.length){
+     const next=btn(l('עוד אנשי קשר','More contacts'),'waLoad',()=>{next.remove();more()});
+     list.append(next)
+    }
+   }
+   more()
+  }
+  input.oninput=render;render()
  }
  function choose(kind){
   if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on)return;
@@ -266,7 +345,7 @@ window.waUpload=(()=>{
   if(shade.hidden)return;
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();back()}
   else if(e.key==='Tab'){
-   const controls=[...shade.querySelectorAll('button:enabled:not([hidden]),textarea:enabled,audio,video')];
+   const controls=[...shade.querySelectorAll('button:enabled:not([hidden]),input:enabled,textarea:enabled,audio,video')];
    if(e.shiftKey&&e.target===controls[0]){e.preventDefault();controls.at(-1).focus()}
    else if(!e.shiftKey&&e.target===controls.at(-1)){e.preventDefault();controls[0].focus()}
   }

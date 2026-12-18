@@ -32,3 +32,18 @@
 #waUpload [data-attach=poll]{--ink:#90f7e8}
 @keyframes waTrayIn{from{opacity:.3;transform:translateY(60px)}}
 @media(prefers-reduced-motion:reduce){#glass #waUpload[data-tray] .selPane{animation:none}}
+
+#glass #waUpload .waAttachGrid [data-attach=contact]{--ink:#a5f7dd;grid-column:1/-1;flex-direction:row;min-height:54px;background:#adfff20a;gap:12px}
+#glass #waUpload .waAttachGrid [data-attach=contact]>span:first-child{width:36px;height:36px;border-radius:14px}
+#glass #waUpload .waAttachGrid [data-attach=contact] svg{width:21px;height:21px}
+#waUpload .waShareContacts{height:min(360px,100%)}
+#waUpload .waShareContacts .waShareIcon svg{width:23px;height:23px}
+#waUpload .waShareContacts .waShareIcon,#waUpload .waShareInitial{display:grid;place-items:center;width:39px;height:39px;flex:none;border-radius:50%;background:linear-gradient(140deg,#9cfff427,#bcbbff24);color:#b2fff4;box-shadow:inset 0 0 0 1px #b4fff421}
+#glass #waUpload .waShareContacts input{background:#07132c55;border-radius:18px;border:1px solid #d7ecff30;margin:12px 15px 0;padding:10px 14px;color:#fff;font:inherit;font-size:16px;min-height:44px}
+#waUpload .waShareContacts input::placeholder{color:#bac5df}
+#glass #waUpload .waShareContacts .selList{padding-block:5px;flex:1;min-height:0}
+#glass #waUpload .waShareRow{min-height:60px;gap:12px;padding:7px 6px}
+#stage[dir=rtl] #waUpload .waShareRow :is(strong,bdi){text-align:right}
+#stage[dir=ltr] #waUpload .waShareRow :is(strong,bdi){text-align:left}
+#waUpload .waShareRow bdi{font-size:14px;color:#c4d4eb}
+#waUpload .waCardStatus{padding:11px 14px 15px;color:#b3eae4;font-size:14px;text-align:center;border-top:1px solid #d6f8ff19}

@@ -948,6 +948,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Local editor supports padding, three shapes, color removal and reset. Only a static 512 px WebP crosses the bridge. Check detailed photos, transparency, and real recipient delivery. Animated creation remains open."
+            },
+            {
+              "id": "R248",
+              "request": "Share a contact from the attachment tray after reviewing the exact number and recipient.",
+              "progress": 89,
+              "quality": "test",
+              "priority": 1,
+              "note": "The searchable picker uses only synced WhatsApp contacts. Android and desktop recheck the destination, name and phone before sending a minimal contact card. Real delivery remains unverified."
             }
           ]
         }

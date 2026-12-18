@@ -46,7 +46,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#record').waitFor();
   await p.evaluate(()=>{waChat.createPoll=t=>{window.pollFor=t.jid}});
   await p.locator('#photo').click();
-  assert.equal(await tray.locator('[data-attach]').count(),6);
+  assert.equal(await tray.locator('[data-attach]').count(),7);
   if(process.env.SHOTS){await p.waitForTimeout(360);await p.screenshot({path:path.join(process.env.SHOTS,'tray.png')})}
   await p.keyboard.press('Escape');await tray.waitFor({state:'hidden'});
   await p.locator('#photo').click();await tray.locator('[data-attach=poll]').click();

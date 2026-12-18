@@ -113,6 +113,15 @@
     if(!confirm([title,r.jid,r.name,'',r.text,...r.options.map(o=>'• '+o)].join('\n')))return reply({error:'cancelled'});
     r.phase='confirmed'
    }
+   if(r.op==='sendContact'){
+    const review=await post({op:'reviewContact',jid:r.jid,id:r.id,text:r.text});
+    if(!review.id||!review.jid||!review.name||!review.phone)return reply({error:review.error||'changed'});
+    if(!await confirmList('Share contact on WhatsApp?','Share',row=>{
+     row('To\n'+review.jid+'\n'+review.recipient);
+     row('Contact to share\n'+review.name+'\n'+review.phone)
+    }))return reply({error:'cancelled'});
+    return reply(await post({op:'sendContact',id:review.id,phase:'confirmed'}))
+   }
    if(r.op==='forwardMedia'){
     const review=await post({op:'reviewForward',jid:r.jid,before:r.before,id:r.id,revision:r.revision,forwardItems:r.forwardItems});
     if(!review.id||!review.jid)return reply({error:review.error||'changed',failed:review.failed,sent:review.sent});
