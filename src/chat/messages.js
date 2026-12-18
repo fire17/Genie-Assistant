@@ -470,7 +470,7 @@ function openRoom(t,match=null,loaded=false){
  if(t.wa&&!loaded)return window.waChat.open(t);
  if(active&&active!==t)leaveRoom();
  if(!inAudience(t))selectChatKind(kindFor(t));
- clearTimeout(retireHistory);hideMenu();active=t;if(!t.feed)t.unread=0;
+ clearTimeout(retireHistory);hideMenu();active=t;if(!t.feed&&!t.wa)t.unread=0;
  who.replaceChildren(avatar(t));const name=node('div');
  const subtitle=t.feed?t.feedLabels:t.wa?t.group||'WhatsApp':t.agent?agentProfiles[t.id].role+' · הדגמה':t.group||(t.online?t.id==='daniel'?'מחובר כעת':'מחוברת כעת':'הודעה פרטית');
  name.append(node('strong','',t.name),node('small','',subtitle));who.append(name);updateFav();

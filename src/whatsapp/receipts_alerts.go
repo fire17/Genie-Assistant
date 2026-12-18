@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/polymorfa/hypermeow/types"
-	"github.com/polymorfa/hypermeow/types/events"
 )
 
 // A single delivery slot per thread. Only genuinely new, live messages
@@ -48,24 +47,6 @@ func (s *session) queueAlert(tx *sql.Tx, jid, id string) {
  FROM conversations c LEFT JOIN chat_flags f ON c.jid=f.jid
  WHERE c.jid=? AND c.archived=0 AND coalesce(f.muted,0)=0
  ON CONFLICT(jid) DO UPDATE SET version=excluded.version,id=excluded.id`, id, jid)
-}
-
-func (s *session) peerRead(r *events.Receipt) {
-	if !supported(r.Chat) || len(r.MessageIDs) == 0 {
-		return
-	}
-	jid := s.address(r.Chat).String()
-	for _, id := range r.MessageIDs {
-		result, e := s.db.ExecContext(s.ctx, `UPDATE conversations SET unread=0 WHERE jid=? AND unread>0 AND ?=(
-  SELECT id FROM messages WHERE jid=? AND mine=0 ORDER BY ts DESC,rowid DESC LIMIT 1)`, jid, id, jid)
-		if e == nil {
-			if n, _ := result.RowsAffected(); n > 0 {
-				s.rev.Add(1)
-				s.notifyAlerts()
-				return
-			}
-		}
-	}
 }
 
 // This channel belongs to the Android foreground service. The webpage

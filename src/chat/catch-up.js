@@ -1,4 +1,5 @@
-// Local navigation only. Neither counting nor scrolling emits a read receipt.
+// A thread fetch is never a read. Only a normal open arms this viewport.
+// Search results, profile sheets and old rooms cannot acknowledge a message.
  const catchUp=(()=>{
   const unread=new Set(),jump=button('',end,'waCatchUp');
   const count=node('bdi','waPending');
@@ -6,16 +7,94 @@
   by('composeArea').append(jump);
   const incoming=p=>!p.mine&&!['deleted','notice'].includes(p.kind);
   const label=n=>stage.dir==='ltr'?(n===1?'1 unread message':n+' unread messages'):(n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו');
-  let owner=null,frame=0;
+  let owner=null,frame=0,reading,timer,focused='';
+  function focus(jid){
+   if(focused!==jid){focused=jid;host?.alertFocus?.(jid)}
+  }
+  function visible(){
+   // On Android a native editor can own focus instead of the WebView.
+   // The host rejects requests while its Chat activity is in the background.
+   return owner&&active===owner&&owner.wa&&!owner.historical&&live&&reading.account===attempt&&
+    !document.hidden&&(window.GenieHost?.panels||document.hasFocus())&&!glass.inert&&glass.dataset.page==='chat'&&
+    glass.classList.contains('thread')&&stage.classList.contains('in-chat')&&!glass.dataset.picking&&
+    !by('room').inert&&!by('room').hidden&&reading.covers.every(el=>el.hidden)
+  }
+  function boundary(){
+   const area=stream.getBoundingClientRect(),rows=stream.children;
+   if(!area.height||!stream.clientHeight)return null;
+   // Sample only the exposed tail, regardless of how many pages are loaded.
+   const scale=area.height/stream.clientHeight,bottom=Math.min(area.bottom,innerHeight)-10*scale;
+   const top=Math.max(area.top,0)+10*scale;
+   let lo=0,hi=rows.length;
+   while(lo<hi){
+    const mid=(lo+hi)>>>1;
+    if(rows[mid].getBoundingClientRect().top<bottom)lo=mid+1;else hi=mid
+   }
+   let latest;
+   for(let i=lo-1;i>=0;i--){
+    const row=rows[i],rect=row.getBoundingClientRect();
+    if(rect.bottom<=top)break;
+    const p=row.chatPost;
+    if(!p?.wa||!p.id||p.jid!==owner.jid||!row.dataset.waId||p.kind==='notice')continue;
+    if(latest&&p.at!==latest.at)break;
+    const y1=Math.max(top,rect.top),y2=Math.min(bottom,rect.bottom);
+    if(y2-y1<Math.min(22*scale,rect.height/2))continue;
+    if(!row.contains(document.elementFromPoint(rect.left+rect.width/2,(y1+y2)/2)))continue;
+    if(p.readEdge)return p;
+    latest??=p
+   }
+   return latest
+  }
+  async function acknowledge(){
+   if(!visible()){focus('');return}
+   const state=reading,t=owner;
+   if(state.busy){state.again=true;return}
+   const p=boundary();
+   focus(p&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<36?t.jid:'');
+   if(!p||state.last?.id===p.id)return;
+   // Never send an earlier boundary when paging back. Keep the API's row
+   // order for timestamp ties and prefer its explicit same-second edge.
+   const last=state.last;
+   if(last&&(last.at>p.at||last.at===p.at&&!p.readEdge&&(last.readEdge||t.posts.indexOf(p)<t.posts.findIndex(row=>row.id===last.id))))return;
+   const previous=t.unread;
+   state.busy=true;
+   const result=await ask('readThrough',{jid:t.jid,id:p.id});
+   if(state!==reading||state.account!==attempt)return;
+   if(result.ok&&Number.isInteger(result.unread)&&previous===t.unread){
+    t.unread=result.unread;
+    if(unread.size>t.unread)schedule()
+   }
+   state.busy=false;
+   if(!result.error)state.last=p;
+   if(state.again){state.again=false;settle()}
+  }
+  function settle(){
+   clearTimeout(timer);
+   if(!visible()){focus('');return}
+   timer=setTimeout(acknowledge,120)
+  }
+  const observer=new MutationObserver(settle);
+  document.addEventListener('visibilitychange',settle);
+  for(const event of ['focus','blur','pageshow'])window.addEventListener(event,settle);
+  by('room').addEventListener('transitionend',e=>{if(e.target===by('room'))settle()});
   function reset(){
+   observer.disconnect();clearTimeout(timer);reading=null;focus('');
    owner=null;unread.clear();jump.hidden=true;
    cancelAnimationFrame(frame);frame=0
   }
   function update(){
    frame=0;
    if(!owner||active!==owner||active.historical){jump.hidden=true;return}
+   settle();
    const gap=stream.scrollHeight-stream.clientHeight-stream.scrollTop;
    if(gap<36)unread.clear();
+   // Another linked client may have read part or all of the pending tail.
+   if(Number.isInteger(owner.unread)&&owner.unread>=0&&unread.size>owner.unread){
+    for(const id of unread){
+     unread.delete(id);
+     if(unread.size===owner.unread)break
+    }
+   }
    const n=unread.size,hidden=gap<36||(!n&&gap<Math.min(stream.clientHeight*.6,210));
    if(jump.hidden!==hidden)jump.hidden=hidden;
    if(hidden)return;
@@ -32,6 +111,11 @@
   }
   function open(t,n){
    reset();owner=t;
+   const covers=[chatInfo,viewer,menu,by('waUpload'),by('clockAlert'),by('gcLayer'),by('floatLayer')].filter(Boolean);
+   reading={account:attempt,covers};
+   for(const el of [glass,stage,by('room'),...covers])
+    observer.observe(el,{attributeFilter:['inert','hidden','data-picking','data-page','class']});
+   observer.observe(stream,{childList:true});
    if(n>0){
     const rows=Array.from(stream.querySelectorAll('.post')).filter(el=>el.chatPost?.wa&&incoming(el.chatPost)).slice(-n);
     if(rows.length){

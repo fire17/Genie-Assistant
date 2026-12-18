@@ -350,7 +350,7 @@ func (s *session) uploadWith(ctx context.Context, r request, c mediaSender) (obj
 		return object{"error": "transfer"}, nil
 	}
 	m := uploadedMessage(kind, r, u, reply)
-	res, err := c.SendMessage(ctx, j, m)
+	res, err := s.sendWithReceipts(ctx, c, j, m)
 	if err != nil {
 		// No automatic retry. The recipient may have received the message before
 		// connectivity was lost. Keep this distinct from an upload-only failure.

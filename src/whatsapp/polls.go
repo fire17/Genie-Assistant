@@ -232,7 +232,7 @@ func (s *session) pollAction(ctx context.Context, r request, c pollClient) (obje
 	default:
 		return nil, invalid
 	}
-	res, err := c.SendMessage(ctx, j, msg)
+	res, err := s.sendWithReceipts(ctx, c, j, msg)
 	if err != nil {
 		return object{"error": "uncertain"}, nil
 	}

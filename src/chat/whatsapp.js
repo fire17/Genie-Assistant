@@ -653,7 +653,7 @@ window.waChat=(()=>{
       }
      }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
-     Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
+     Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:c.unread});
      t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
@@ -768,7 +768,7 @@ window.waChat=(()=>{
   const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
   const phase=kind==='open'?'recent':kind==='older'?'page':'sync';
   const floor=kind==='sync'&&t.more?t.posts[0]:null;
-  const result=loaded||await readWindow('thread',{jid:t.jid,before,phase,flag:kind!=='older',...(floor?{id:floor.id}:{})});
+  const result=loaded||await readWindow('thread',{jid:t.jid,before,phase,flag:false,...(floor?{id:floor.id}:{})});
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
   if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(kind==='older'&&before!==t.posts[0]?.id)return;
@@ -817,7 +817,8 @@ window.waChat=(()=>{
      if(!existing.has(p.id)){t.posts.push(p);addPost(p)}
      else{
       const index=existing.get(p.id),previous=t.posts[index];
-      if(previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
+      previous.readEdge=p.readEdge;
+      if(previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&previous.incomingPlayed===p.incomingPlayed&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
          JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
@@ -902,7 +903,6 @@ window.waChat=(()=>{
   chatActivity.bind(t);tagging.bind(t);
   quotes.reset();
   window.waPlayback.stop();
-  host?.alertFocus?.(t?.wa?t.jid:'');
   glass.toggleAttribute('data-wa-thread',!!t?.wa);
   by('send').setAttribute('aria-label',t?.wa?'שליחה ב־WhatsApp':'שליחה בהדגמה');
   dialKey.hidden=!t?.wa||!!t.group;groupDialKey.hidden=!t?.wa||!t.group;

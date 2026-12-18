@@ -160,6 +160,13 @@ func TestMessageChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, _ = s.list(request{})
+	if list["chats"].([]object)[0]["unread"] != int64(1) {
+		t.Fatal("fetching a window must not mark it read", list)
+	}
+	if err := s.markReadThrough(s.ctx, j, "main", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = s.list(request{})
 	if list["chats"].([]object)[0]["unread"] != int64(0) {
 		t.Fatal(list)
 	}

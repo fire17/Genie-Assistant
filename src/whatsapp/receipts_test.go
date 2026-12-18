@@ -1,10 +1,13 @@
 package whatsapp
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 	"time"
 
+	wa "github.com/polymorfa/hypermeow"
+	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
 	"github.com/polymorfa/hypermeow/proto/waWeb"
 	"github.com/polymorfa/hypermeow/types"
 	"github.com/polymorfa/hypermeow/types/events"
@@ -108,5 +111,137 @@ func TestGroupHistoryPartialAndAggregateReceipts(t *testing.T) {
 	s.historyReceipts(j, "1", item)
 	if v = fetchReceipt(t, s, j, "1"); v["status"] != 4 || v["read"] != 2 {
 		t.Fatal(v)
+	}
+}
+
+type groupReceiptSend func() wa.SendResponse
+
+func (f groupReceiptSend) SendMessage(context.Context, types.JID, *e2e.Message, ...wa.SendRequestExtra) (wa.SendResponse, error) {
+	return f(), nil
+}
+
+func TestGroupReceiptFingerprint(t *testing.T) {
+	_, s := local(t)
+	j := types.NewJID("633", types.GroupServer)
+	self := types.NewJID("1", types.DefaultUserServer)
+	s.client.Store.ID = &self
+	a := types.NewJID("2", types.DefaultUserServer)
+	b := types.NewJID("3", types.DefaultUserServer)
+	other := types.NewJID("4", types.DefaultUserServer)
+	g := &types.GroupInfo{JID: j, Participants: []types.GroupParticipant{{JID: b}, {JID: self}, {JID: a}}}
+	if err := s.upsert(j, "group", 0, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	syncGroup := func() { s.cacheReceiptGroups(s.receiptGroups.version(), []*types.GroupInfo{g}) }
+	syncGroup()
+	emit := func(id string, peer types.JID, kind types.ReceiptType) {
+		s.handle(&events.Receipt{MessageSource: types.MessageSource{Chat: j, Sender: peer, IsGroup: true}, Type: kind, Timestamp: time.Unix(100, 0), MessageIDs: []string{id}})
+	}
+	send := func(id string) {
+		t.Helper()
+		f := groupReceiptSend(func() wa.SendResponse {
+			emit(id, a, types.ReceiptTypePlayed) // raced the send
+			if id == "changed" {
+				s.handle(&events.GroupInfo{JID: j, Join: []types.JID{other}})
+			}
+			return wa.SendResponse{ID: id, PHashMismatch: id == "mismatch"}
+		})
+		if _, err := s.sendWithReceipts(s.ctx, f, j, &e2e.Message{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.save(j.String(), id, 9, true, "", "x", "audio", nil, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(id string, status int64) {
+		t.Helper()
+		if r := fetchReceipt(t, s, j, id); r["status"] != status {
+			t.Fatalf("%s: got %v, expected status %d", id, r, status)
+		}
+	}
+	send("normal")
+	check("normal", 2)
+	a.Device = 4
+	emit("normal", a, types.ReceiptTypeDelivered)
+	check("normal", 2)
+	emit("normal", b, types.ReceiptTypeInactive)
+	check("normal", 3)
+	emit("normal", b, types.ReceiptTypeRead)
+	check("normal", 4)
+	s.historyReceipts(j, "normal", &waWeb.WebMessageInfo{UserReceipt: []*waWeb.UserReceipt{{UserJID: proto.String(b.String()), PlayedTimestamp: proto.Int64(120)}}})
+	check("normal", 5)
+	s.historyReceipts(j, "normal", &waWeb.WebMessageInfo{Status: waWeb.WebMessageInfo_SERVER_ACK.Enum()})
+	check("normal", 5)
+	send("wrong")
+	emit("wrong", other, types.ReceiptTypePlayed)
+	check("wrong", 2)
+	for _, id := range []string{"changed", "mismatch", "incomplete"} {
+		if id == "incomplete" {
+			g.ParticipantCount = 4
+		}
+		syncGroup()
+		send(id)
+		emit(id, b, types.ReceiptTypePlayed)
+		check(id, 2)
+	}
+	s.handle(&events.LoggedOut{})
+	var n int
+	if err := s.db.QueryRow("SELECT count(*) FROM chat_receipt_audiences").Scan(&n); err != nil || n != 0 {
+		t.Fatal(n, err)
+	}
+}
+
+func TestReceiptCrossThreadAndOwnHistoryIgnored(t *testing.T) {
+	_, s := local(t)
+	j := types.NewJID("123", types.DefaultUserServer)
+	self := types.NewJID("456", types.DefaultUserServer)
+	s.client.Store.ID = &self
+	if err := s.upsert(j, "test", 0, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.save(j.String(), "1", 10, true, "", "x", "text", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	s.historyReceipts(j, "1", &waWeb.WebMessageInfo{UserReceipt: []*waWeb.UserReceipt{{UserJID: proto.String(self.String()), ReadTimestamp: proto.Int64(50)}}})
+	s.receipt(&events.Receipt{MessageSource: types.MessageSource{Chat: j, Sender: types.NewJID("999", types.DefaultUserServer)}, Type: types.ReceiptTypePlayed, Timestamp: time.Unix(45, 0), MessageIDs: []string{"1"}})
+	if r := fetchReceipt(t, s, j, "1"); r["status"] != 2 || r["readAt"] != 0 || r["playedAt"] != 0 {
+		t.Fatal(r)
+	}
+}
+
+func TestReceiptMatchesOriginalAddressAndReconcilesHistory(t *testing.T) {
+	_, s := local(t)
+	pn := types.NewJID("123", types.DefaultUserServer)
+	lid := types.NewJID("789", types.HiddenUserServer)
+	for _, jid := range []types.JID{pn, lid} {
+		if err := s.upsert(jid, "test", 0, 0, false); err != nil {
+			t.Fatal(err)
+		}
+		id := jid.User
+		if err := s.save(jid.String(), id, 10, true, "", "x", "text", nil, false); err != nil {
+			t.Fatal(err)
+		}
+		s.historyReceipts(jid, id, &waWeb.WebMessageInfo{Status: waWeb.WebMessageInfo_PENDING.Enum()})
+		if got := fetchReceipt(t, s, jid, id); got["status"] != 1 {
+			t.Fatal(got)
+		}
+		s.historyReceipts(jid, id, &waWeb.WebMessageInfo{Status: waWeb.WebMessageInfo_SERVER_ACK.Enum()})
+		if got := fetchReceipt(t, s, jid, id); got["status"] != 2 {
+			t.Fatal(got)
+		}
+	}
+	for _, j := range []types.JID{pn, lid} {
+		alt := lid
+		if j == lid {
+			alt = pn
+		}
+		s.handle(&events.Receipt{MessageSource: types.MessageSource{Chat: j, Sender: j, SenderAlt: alt}, Type: types.ReceiptTypeRead, Timestamp: time.Unix(42, 0), MessageIDs: []string{alt.User}})
+		if r := fetchReceipt(t, s, alt, alt.User); r["status"] != 4 || r["readAt"] != 42000 {
+			t.Fatalf("JID alias did not advance receipt: %v", r)
+		}
+	}
+	var n int
+	if err := s.db.QueryRow("SELECT count(*) FROM chat_receipts").Scan(&n); err != nil || n != 2 {
+		t.Fatal(n, err)
 	}
 }

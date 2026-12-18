@@ -11,13 +11,18 @@ import (
 )
 
 // Status values match WebMessageInfo. The empty actor is the direct recipient
-// or a group-wide status from history. An individual group receipt never
+// or a group-wide status from history or all recipients at send time.
+// A receipt from just one member of a larger group never
 // produces an "everyone read this" check mark.
 const receiptSchema = `
 CREATE TABLE IF NOT EXISTS chat_receipts(
  jid TEXT NOT NULL,id TEXT NOT NULL,actor TEXT NOT NULL,
  status INTEGER NOT NULL,delivered INTEGER,seen INTEGER,played INTEGER,
  PRIMARY KEY(jid,id,actor)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS chat_receipt_audiences(
+ jid TEXT NOT NULL,id TEXT NOT NULL,expected INTEGER NOT NULL,digest BLOB NOT NULL,
+ PRIMARY KEY(jid,id)
 ) WITHOUT ROWID;`
 
 const receiptColumn = `
@@ -41,9 +46,6 @@ func receiptMillis(t int64) int64 {
 	return t
 }
 func (s *session) receiptActor(j, sender types.JID) (string, bool) {
-	if j.Server != types.GroupServer {
-		return "", true
-	}
 	if !supported(sender) || sender.Server == types.GroupServer {
 		return "", false
 	}
@@ -53,6 +55,9 @@ func (s *session) receiptActor(j, sender types.JID) (string, bool) {
 	if sender == s.client.Store.GetJID().ToNonAD() || sender == s.client.Store.GetLID().ToNonAD() {
 		return "", false
 	}
+	if j.Server != types.GroupServer {
+		return "", sender == j
+	}
 	return receiptKey(j, sender), true
 }
 func receiptKey(j, sender types.JID) string {
@@ -61,6 +66,10 @@ func receiptKey(j, sender types.JID) string {
 }
 
 func (s *session) saveReceipt(jid, id, actor string, status int, delivered, read, played int64) bool {
+	return s.saveReceiptFor(jid, "", id, actor, status, delivered, read, played)
+}
+
+func (s *session) saveReceiptFor(jid, alias, id, actor string, status int, delivered, read, played int64) bool {
 	if id == "" || status < 0 || status > 5 {
 		return false
 	}
@@ -69,7 +78,10 @@ func (s *session) saveReceipt(jid, id, actor string, status int, delivered, read
 	result, err := s.db.ExecContext(s.ctx, `
  INSERT INTO chat_receipts(jid,id,actor,status,delivered,seen,played)
  SELECT jid,?,?,?,nullif(?,0),nullif(?,0),nullif(?,0) FROM conversations
- WHERE jid=? AND NOT EXISTS(SELECT 1 FROM messages WHERE jid=? AND id=? AND (mine=0 OR kind='deleted'))
+ WHERE jid=CASE WHEN ?8<>'' AND EXISTS(SELECT 1 FROM messages WHERE jid=?8 AND id=?1)
+                THEN ?8 ELSE ?7 END
+ AND NOT EXISTS(SELECT 1 FROM messages WHERE jid=conversations.jid AND id=?1 AND (mine=0 OR kind='deleted'))
+ AND (?3<>2 OR EXISTS(SELECT 1 FROM chat_receipts WHERE jid=conversations.jid AND id=?1 AND actor=?2 AND status<2))
  ON CONFLICT(jid,id,actor) DO UPDATE SET
  status=max(status,excluded.status),
  delivered=coalesce(min(delivered,excluded.delivered),delivered,excluded.delivered),
@@ -78,7 +90,7 @@ func (s *session) saveReceipt(jid, id, actor string, status int, delivered, read
  WHERE excluded.status>status OR (excluded.delivered IS NOT NULL AND (delivered IS NULL OR excluded.delivered<delivered))
  OR (excluded.seen IS NOT NULL AND (seen IS NULL OR excluded.seen<seen))
  OR (excluded.played IS NOT NULL AND (played IS NULL OR excluded.played<played))`,
-		id, actor, status, delivered, read, played, jid, jid, id)
+		id, actor, status, delivered, read, played, jid, alias)
 	if err != nil {
 		return false
 	}
@@ -87,7 +99,7 @@ func (s *session) saveReceipt(jid, id, actor string, status int, delivered, read
 }
 
 func (s *session) receipt(r *events.Receipt) {
-	if r.IsFromMe || r.Timestamp.IsZero() || !supported(r.Chat) {
+	if r == nil || r.IsFromMe || r.Timestamp.IsZero() || !supported(r.Chat) {
 		return
 	}
 	stamp := r.Timestamp.UnixMilli()
@@ -97,7 +109,7 @@ func (s *session) receipt(r *events.Receipt) {
 	var delivered, read, played int64
 	var status int
 	switch r.Type {
-	case types.ReceiptTypeDelivered:
+	case types.ReceiptTypeDelivered, types.ReceiptTypeInactive:
 		delivered, status = stamp, 3
 	case types.ReceiptTypeRead:
 		read, status = stamp, 4
@@ -107,13 +119,32 @@ func (s *session) receipt(r *events.Receipt) {
 		return
 	}
 	j := s.address(r.Chat)
-	actor, ok := s.receiptActor(j, r.Sender)
+	sender := r.Sender
+	if sender.IsEmpty() && j.Server != types.GroupServer {
+		sender = j
+	}
+	if j.Server == types.GroupServer && sender.Server == types.HiddenUserServer && r.SenderAlt.Server == types.DefaultUserServer {
+		sender = r.SenderAlt
+	}
+	actor, ok := s.receiptActor(j, sender)
 	if !ok {
 		return
 	}
+	// A linked device may address the receipt by LID even when we sent
+	// using the phone-number JID (and vice versa). Prefer a stored message
+	// under its original address before the fallback for a racing send.
+	jid, alias := j.String(), ""
+	if j.Server != types.GroupServer {
+		if chats := s.readChats(r.Chat, r.SenderAlt); len(chats) == 2 {
+			jid, alias = chats[0], chats[1]
+		}
+	}
 	changed := false
 	for _, id := range r.MessageIDs {
-		if s.saveReceipt(j.String(), id, actor, status, delivered, read, played) {
+		if s.saveReceiptFor(jid, alias, id, actor, status, delivered, read, played) {
+			if actor != "" {
+				s.confirmGroupReceipts(jid, id)
+			}
 			changed = true
 		}
 	}
@@ -125,9 +156,10 @@ func (s *session) historyReceipts(j types.JID, id string, m *waWeb.WebMessageInf
 	if m == nil {
 		return
 	}
-	if m.Status != nil && m.GetStatus() != waWeb.WebMessageInfo_SERVER_ACK {
+	if m.Status != nil {
 		s.saveReceipt(j.String(), id, "", int(m.GetStatus()), 0, 0, 0)
 	}
+	var changed bool
 	for _, r := range m.GetUserReceipt() {
 		sender, _ := types.ParseJID(r.GetUserJID())
 		actor, ok := s.receiptActor(j, sender)
@@ -146,6 +178,11 @@ func (s *session) historyReceipts(j types.JID, id string, m *waWeb.WebMessageInf
 		default:
 			continue
 		}
-		s.saveReceipt(j.String(), id, actor, status, delivered, read, played)
+		if s.saveReceipt(j.String(), id, actor, status, delivered, read, played) {
+			changed = true
+		}
+	}
+	if changed && j.Server == types.GroupServer {
+		s.confirmGroupReceipts(j.String(), id)
 	}
 }

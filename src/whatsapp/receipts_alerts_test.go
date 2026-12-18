@@ -78,6 +78,10 @@ func TestAlertPrivacyAndDedup(t *testing.T) {
 	if _, err := s.thread(request{JID: j.String(), Flag: true}); err != nil {
 		t.Fatal(err)
 	}
+	snapshot(1)
+	if err := s.markReadThrough(s.ctx, j, "5", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	snapshot(0)
 	s.handle(&events.Archive{JID: j, Action: &waSyncAction.ArchiveChatAction{Archived: proto.Bool(true)}})
 	write("6", false, true)

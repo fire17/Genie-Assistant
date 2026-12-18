@@ -249,7 +249,7 @@ func (s *session) sendMention(ctx context.Context, r request, c groupProvider, s
 		return object{"error": "offline"}, nil
 	}
 	j, _ := types.ParseJID(draft.JID)
-	sent, err := sender.SendMessage(ctx, j, snap.msg)
+	sent, err := s.sendWithReceipts(ctx, sender, j, snap.msg)
 	if err != nil {
 		return object{"error": "uncertain"}, nil
 	}

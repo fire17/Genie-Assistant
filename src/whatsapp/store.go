@@ -12,6 +12,7 @@ import (
 
 	_ "github.com/mattn/go-sqlite3"
 	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
+	"github.com/polymorfa/hypermeow/proto/waWeb"
 	"github.com/polymorfa/hypermeow/types"
 	"github.com/polymorfa/hypermeow/types/events"
 	"google.golang.org/protobuf/proto"
@@ -30,7 +31,7 @@ const schema = "CREATE TABLE IF NOT EXISTS chat_drafts(jid TEXT PRIMARY KEY, bod
 	"CREATE TABLE IF NOT EXISTS message_peers(jid TEXT,id TEXT,peer TEXT,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS chat_flags(jid TEXT PRIMARY KEY,pinned INTEGER DEFAULT 0,muted INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS post_flags(jid TEXT,id TEXT,star INTEGER DEFAULT 0,hidden INTEGER DEFAULT 0,reply TEXT DEFAULT '',PRIMARY KEY(jid,id));" +
-	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);" + alertsSchema + stickerSchema + quoteSchema + pollSchema + avatarSchema
+	"CREATE TABLE IF NOT EXISTS chat_migrations(version INTEGER PRIMARY KEY);" + alertsSchema + stickerSchema + quoteSchema + pollSchema + avatarSchema + readSyncSchema + readOutSchema
 
 // Old builds checked wrapper flags but could miss restrictions set directly
 // on a media item. Scrub positively identified private content once, before
@@ -144,7 +145,11 @@ func (s *session) history(h *events.HistorySync) {
 			continue
 		}
 		j = s.address(j)
-		if s.upsert(j, s.name(j, first(c.GetDisplayName(), c.GetName())), int64(c.GetConversationTimestamp()), int(c.GetUnreadCount()), c.GetArchived()) != nil {
+		unread := int(c.GetUnreadCount())
+		if c.GetMarkedAsUnread() {
+			unread = max(1, unread)
+		}
+		if s.upsert(j, s.name(j, first(c.GetDisplayName(), c.GetName())), int64(c.GetConversationTimestamp()), unread, c.GetArchived()) != nil {
 			continue
 		}
 		if c.GetPinned() > 0 {
@@ -161,17 +166,20 @@ func (s *session) history(h *events.HistorySync) {
 				s.insert(j, m, false)
 			}
 		}
+		s.reconcileHistoryReads(j.String())
 		s.rev.Add(1)
 	}
 }
 func (s *session) groups() {
 	ctx, cancel := context.WithTimeout(s.ctx, 35*time.Second)
 	defer cancel()
+	version := s.receiptGroups.version()
 	groups, e := s.client.GetJoinedGroups(ctx)
 	if e != nil {
 		return
 	}
 	s.markCommunities(groups)
+	s.cacheReceiptGroups(version, groups)
 	for _, g := range groups {
 		if g != nil {
 			s.upsert(g.JID, g.Name, 0, 0, false)
@@ -195,6 +203,9 @@ func (s *session) incoming(m *events.Message) {
 	}
 	if s.upsert(j, s.name(j, name), 0, 0, false) == nil {
 		s.insert(j, m, m.UnavailableRequestID == "")
+		if m.UnavailableRequestID != "" {
+			s.reconcileHistoryReads(j.String())
+		}
 		s.notifyAlerts()
 		s.rev.Add(1)
 	}
@@ -314,6 +325,8 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 	}
 	if i.IsFromMe {
 		s.historyReceipts(j, id, m.SourceWebMsg)
+	} else if kind == "audio" && m.SourceWebMsg.GetStatus() == waWeb.WebMessageInfo_PLAYED {
+		_, _ = s.db.ExecContext(s.ctx, recordIncomingPlayed, jid, id)
 	}
 	for _, r := range m.SourceWebMsg.GetReactions() {
 		s.reaction(j, id, r.GetKey().GetParticipant(), r.GetKey().GetFromMe(), r.GetText(), r.GetSenderTimestampMS())
@@ -330,11 +343,19 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 		return e
 	}
 	if n, _ := r.RowsAffected(); n == 1 {
-		_, e = tx.Exec("UPDATE conversations SET ts=max(ts,?),unread=unread+? WHERE jid=?", ts, live && !mine, jid)
+		alert := live && !mine
+		if alert {
+			rowID, _ := r.LastInsertId()
+			alert, e = reconcileIncomingRead(tx, jid, id, ts, rowID)
+			if e != nil {
+				return e
+			}
+		}
+		_, e = tx.Exec("UPDATE conversations SET ts=max(ts,?),unread=unread+? WHERE jid=?", ts, alert, jid)
 		if e != nil {
 			return e
 		}
-		if live && !mine {
+		if alert {
 			s.queueAlert(tx, jid, id)
 		}
 	} else {
@@ -428,11 +449,8 @@ func (s *session) threadWindow(r request, withDraft bool) (object, error) {
 	return result, nil
 }
 func (s *session) readThread(r request, onlyID string) (object, error) {
-	if r.Before == "" && r.Flag {
-		defer s.notifyAlerts()
-		s.db.ExecContext(s.ctx, "UPDATE conversations SET unread=0 WHERE jid=? AND unread<>0", r.JID)
-	}
-	query := `SELECT m.id,m.ts,m.mine,m.sender,m.body,m.kind,
+	// Fetching, preloading and searching never imply the user saw a message.
+	query := `SELECT m.rowid,m.id,m.ts,m.mine,m.sender,m.body,m.kind,
 		CASE WHEN length(m.media)<=? THEN m.media END,
 		EXISTS(SELECT 1 FROM changes WHERE jid=m.jid AND id=m.id),
 		(SELECT json_group_array(json_object('emoji',emoji,'count',n)) FROM
@@ -442,6 +460,7 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
   THEN substr(orig.body,1,240) ELSE coalesce(p.reply,'') END,
   coalesce(q.target,''),coalesce(orig.mine,0),coalesce(orig.sender,''),coalesce(orig.kind,''),coalesce(qf.hidden,0),
   EXISTS(SELECT 1 FROM message_peers WHERE jid=m.jid AND id=m.id),
+  CASE WHEN m.mine=0 AND m.kind='audio' THEN EXISTS(SELECT 1 FROM incoming_played WHERE jid=m.jid AND id=m.id) ELSE 0 END,
   coalesce((SELECT emoji FROM reactions WHERE jid=m.jid AND id=m.id AND actor='self'),''),` + receiptColumn + `
   FROM messages m LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id
   LEFT JOIN quote_targets q ON q.jid=m.jid AND q.id=m.id
@@ -482,14 +501,16 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 	}
 	defer rows.Close()
 	out := []object{}
+	var edge object
+	var lastTS, lastRow int64
 	for rows.Next() {
 		var id, sender, text, kind string
-		var ts int64
-		var mine, edited, star, hasPeer bool
+		var rowID, ts int64
+		var mine, edited, star, hasPeer, played bool
 		var reply, ownReaction, originID, originAuthor, originKind string
 		var originMine, originHidden bool
 		var media, reactions, receipt []byte
-		if e = rows.Scan(&id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &originID, &originMine, &originAuthor, &originKind, &originHidden, &hasPeer, &ownReaction, &receipt); e != nil {
+		if e = rows.Scan(&rowID, &id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &originID, &originMine, &originAuthor, &originKind, &originHidden, &hasPeer, &played, &ownReaction, &receipt); e != nil {
 			return nil, e
 		}
 		if len(out) == limit {
@@ -499,6 +520,16 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 			return object{"messages": out, "more": true}, nil
 		}
 		row := object{"id": id, "at": ts * 1000, "text": text, "sender": sender, "mine": mine, "kind": kind}
+		// Keep pagination stable, but break same-second read ties by arrival,
+		// never by random protocol IDs. Do not expose local database row IDs.
+		if onlyID == "" && r.Before == "" && (edge == nil || ts > lastTS || ts == lastTS && rowID > lastRow) {
+			delete(edge, "readEdge")
+			edge, lastTS, lastRow = row, ts, rowID
+			row["readEdge"] = true
+		}
+		if played {
+			row["incomingPlayed"] = true
+		}
 		if kind == "notice" {
 			row["hasPeer"] = false
 			out = append(out, row)

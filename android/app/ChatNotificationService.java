@@ -16,6 +16,12 @@ public final class ChatNotificationService extends Service {
     private Thread watcher;
     private String call="";
     private NotificationManager manager;
+    private boolean showing(String tag){
+        for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications()){
+            if(n.getId()==CHAT_ID && tag.equals(n.getTag()))return true;
+        }
+        return false;
+    }
     @Override public IBinder onBind(Intent i){return null;}
     private PendingIntent open(String ticket){
         Intent i=new Intent(this,GenieChat.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -102,15 +108,19 @@ public final class ChatNotificationService extends Service {
             String tag=entry.optString("ticket"),version=entry.optString("version");
             if(!tag.matches("[0-9a-f]{32}")||!version.matches("[0-9a-f]{32}"))continue;
             obsolete.remove(tag);
+            int count=Math.max(1,entry.optInt("count"));
+            String previous=delivered.getString(tag,""),current=version+":"+count;
+            boolean fresh=!previous.equals(version)&&!previous.startsWith(version+":");
             if(ChatNotifications.reading(entry.optString("jid"))){
                 manager.cancel(tag,CHAT_ID);
-            }else if(!version.equals(delivered.getString(tag,""))){
-                int count=Math.max(1,entry.optInt("count"));
+            }else if(fresh||(!current.equals(previous)&&showing(tag))){
+                // A partial read on another device may change the badge
+                // without a new message. Never ring or revive dismissed alerts.
                 manager.notify(tag,CHAT_ID,base(ChatNotifications.CHANNEL,"Genie Chat",count==1?
                     "הודעה חדשה ב־WhatsApp":count+" הודעות חדשות ב־WhatsApp",tag)
-                    .setCategory(Notification.CATEGORY_MESSAGE).setNumber(count).build());
+                    .setOnlyAlertOnce(!fresh).setCategory(Notification.CATEGORY_MESSAGE).setNumber(count).build());
             }
-            changes.putString(tag,version);
+            if(!current.equals(previous))changes.putString(tag,current);
         }
         for(String tag:obsolete){manager.cancel(tag,CHAT_ID);changes.remove(tag);}
         changes.apply();

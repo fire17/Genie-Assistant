@@ -109,7 +109,7 @@ func (s *session) sendShared(ctx context.Context, c contactSender, to types.JID,
 	if len(raw) == 0 {
 		return nil, invalid
 	}
-	sent, err := c.SendMessage(ctx, to, m)
+	sent, err := s.sendWithReceipts(ctx, c, to, m)
 	if err != nil {
 		return object{"error": "uncertain"}, nil
 	}

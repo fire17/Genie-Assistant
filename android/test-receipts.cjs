@@ -11,16 +11,19 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
-   const at=Date.now(),out={id:'1',kind:'text',mine:true,text:'בדיקה',at};
+   const at=Date.now(),out={id:'1',kind:'audio',mine:true,text:'',seconds:5,at};
    const first={jid:'test@example',name:'אור',...out};
    window.statusCode=2;
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw),receipt={status:statusCode};
     if(statusCode>2)receipt.deliveredAt=at+1500;
     if(statusCode>3)receipt.readAt=at+2500;
+    if(statusCode>4)receipt.playedAt=at+3100;
     const v=r.op==='state'?{phase:'online',linked:true,rev:statusCode}:
      r.op==='list'?{chats:[{...first,receipt}]}:
-     r.op==='thread'?{messages:[{...out,receipt},{id:'2',text:'שלום',at:at-1500}]}:{};
+     r.op==='thread'?{messages:[{...out,receipt},
+      {...out,id:'2',mine:false,incomingPlayed:statusCode===5,at:at-1500},
+      {...out,id:'3',mine:false,fileAudio:true,at:at-2500}]}:{};
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
    }}
   });
@@ -30,15 +33,30 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#chatRows .waReceipt[data-status="2"]').click();
   await check(2);
   assert.equal(await p.locator('#history .waReceipt').count(),1);
-  for(const status of [3,4]){
+  const mic=p.locator('#history .waPlayedMic'),tick=p.locator('#history .waReceipt');
+  const color=el=>el.evaluate(n=>getComputedStyle(n).color);
+  assert.equal(await mic.count(),2);
+  const initial=await color(tick),single=await tick.innerHTML();
+  for(const status of [3,4,5]){
    await p.evaluate(n=>{window.statusCode=n;document.dispatchEvent(new Event('visibilitychange'))},status);
-   await check(status)
+   await check(status);
+   assert.notEqual(await tick.innerHTML(),single);
+   assert.equal((await color(tick))===initial,status===3);
+   assert.equal(await p.locator('#history .waPlayedMic[data-played=true]').count(),status===5?2:0)
   }
+  const own=p.locator('[data-wa-id="1"] .waPlayedMic');
+  assert.equal(await color(own),await color(tick));
+  const [red,,blue]=(await color(own)).match(/\d+/g).map(Number);
+  assert(blue>red);
+  // A render update or replay reuses the badge and leaves the player intact.
+  await own.evaluate(m=>window.waReceipts.voice({wa:true,kind:'audio',mine:true,receipt:{status:5}},m.parentElement));
+  assert.equal(await mic.count(),2);
+  assert.equal(await p.locator('[data-wa-id="3"] .waPlayedMic').count(),0);
   await p.locator('[data-wa-id="1"] .bubble').dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
   await p.locator('#pickBar [data-act=more]').click();
   await p.locator('[data-act="info"]').click();
   const text=await p.locator('.waTimeline').innerText();
-  assert(text.includes('נמסרה')&&text.includes('נקראה')&&!text.includes('אין אישור'));
+  assert(text.includes('נמסרה')&&text.includes('נקראה')&&text.includes('הושמעה')&&!text.includes('אין אישור'));
   assert.deepEqual(errors,[]);
   console.log('Linked receipt updates in the list, visible thread and message details passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

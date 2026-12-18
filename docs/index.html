@@ -2986,10 +2986,18 @@ audio.waMedia[hidden]{display:none!important}
 #glass .waReceipt svg{display:block;width:17px;height:15px;color:inherit}
 #glass .stamp .waReceipt{color:#455d78}
 #glass .stamp .waReceipt svg{height:13px}
-#glass .waReceipt:is([data-status="4"],[data-status="5"]){color:#83f5fd}
-#glass .stamp .waReceipt:is([data-status="4"],[data-status="5"]){color:#007aab}
+#glass .waReceipt:is([data-status="4"],[data-status="5"]){color:#6fcaff}
+#glass .stamp .waReceipt:is([data-status="4"],[data-status="5"]){color:#0066c0}
+#glass .waPlayer:has(.waPlayedMic) .waListenTime{grid-column:2}
+#glass .waPlayedMic{display:inline-flex;grid-area:2/3;place-self:center;pointer-events:none;color:#c5cddf}
+#glass .waPlayedMic svg{width:14px;height:14px;stroke-width:2.2}
+#glass .mine .waPlayedMic{color:#455d78}
+#glass .waPlayedMic[data-played=true]{color:#6fcaff}
+#glass .mine .waPlayedMic[data-played=true]{color:#0066c0}
+#glass .waPlayedMic[data-played=true] svg{fill:currentColor}
 #glass .waReceipt[data-status="0"]{color:#be4356}
 #glass .waTimeline{display:grid;gap:0;margin:0 10px 5px}
+#glass .waReceiptHint{display:block;margin:0 10px 8px;color:#c6d6ed;font-size:13px;line-height:1.45}
 #glass .waMilestone{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:12px 2px;border-top:1px solid #d6f8ff1f;font-size:15px}
 #glass .waMilestone small{font-variant-numeric:tabular-nums;font-size:13px;color:#c6d6ed;text-align:end}
 #glass .waMilestone.waUnconfirmed{opacity:.68}
@@ -5554,7 +5562,7 @@ function openRoom(t,match=null,loaded=false){
  if(t.wa&&!loaded)return window.waChat.open(t);
  if(active&&active!==t)leaveRoom();
  if(!inAudience(t))selectChatKind(kindFor(t));
- clearTimeout(retireHistory);hideMenu();active=t;if(!t.feed)t.unread=0;
+ clearTimeout(retireHistory);hideMenu();active=t;if(!t.feed&&!t.wa)t.unread=0;
  who.replaceChildren(avatar(t));const name=node('div');
  const subtitle=t.feed?t.feedLabels:t.wa?t.group||'WhatsApp':t.agent?agentProfiles[t.id].role+' · הדגמה':t.group||(t.online?t.id==='daniel'?'מחובר כעת':'מחוברת כעת':'הודעה פרטית');
  name.append(node('strong','',t.name),node('small','',subtitle));who.append(name);updateFav();
@@ -14988,34 +14996,47 @@ const composePanel=(()=>{
  sync()
 })();
 
-// Show only acknowledgements supplied by this account. The linked chat does
-// not emit a read receipt when a local draft, preview or thread is opened.
+// Rendering indicators never emits receipts. Visibility and actual playback
+// are handled separately, so viewing a preview cannot turn a mic blue.
 window.waReceipts=(()=>{
  Object.assign(lineArt,{waAlert:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0',ackError:'M12 7v6m0 4v.2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',ackWait:'M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0'});
- const labels=['השליחה נכשלה','בהמתנה','נשלחה','נמסרה','נקראה','הושמעה'];
+ const he=['השליחה נכשלה','בהמתנה','נשלחה','נמסרה','נקראה','הושמעה'];
+ const en=['Failed','Pending','Sent','Delivered','Read','Played'];
+ const tr=(english,hebrew)=>stage.dir==='ltr'?english:hebrew;
+ const statusLabel=n=>tr(en,he)[n]||tr(en,he)[2];
  function mark(post){
   const status=post.receipt?.status??2;
   const el=iconEl(['ackError','ackWait','local','seen','seen','seen'][status]||'local','waReceipt');
   el.dataset.status=String(status);
-  el.setAttribute('role','img');el.setAttribute('aria-label',labels[status]||labels[2]);
+  el.setAttribute('role','img');el.setAttribute('aria-label',statusLabel(status));
   return el
+ }
+ function voice(p,row){
+  if(!p.wa||p.direct||p.kind!=='audio'||p.fileAudio)return;
+  const mic=row.querySelector('.waPlayedMic')||iconEl('mic','waPlayedMic');
+  const played=p.mine?p.receipt?.status===5:p.incomingPlayed===true;
+  mic.dataset.played=String(played);
+  mic.setAttribute('role','img');
+  mic.setAttribute('aria-label',played?statusLabel(5):p.mine?tr('Playback unconfirmed','אין אישור השמעה'):tr('Unplayed','טרם הושמעה'));
+  if(!mic.parentElement)row.append(mic)
  }
  const fmt=new Intl.DateTimeFormat('he-IL',{hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'numeric',year:'numeric',hourCycle:'h23'});
  function describe(list,post,group){
   if(!post.mine||!post.wa||post.kind==='deleted')return;
   const r=post.receipt||{status:2};
   const timeline=node('div','waTimeline');
-  if(r.status<2){timeline.append(node('span','',labels[r.status]));list.append(timeline);return}
+  if(r.status<2){timeline.append(node('span','',statusLabel(r.status)));list.append(timeline);return}
   const events=[[3,'delivered'],[4,'read']];
-  if(post.kind==='audio'||r.status===5||r.played)events.push([5,'played']);
+  if(post.kind==='audio'&&!post.fileAudio||r.status===5||r.played)events.push([5,'played']);
   for(const [status,key] of events){
    const at=r[key+'At'],count=r[key]||0,confirmed=r.status>=status;
    const row=node('div','waMilestone');
-   const icon=mark({receipt:{status}});
+   const icon=status===5?iconEl('mic','waReceipt'):mark({receipt:{status}});
+   if(status===5)icon.dataset.status='5';
    icon.setAttribute('aria-hidden','true');
    if(!confirmed&&!count)row.classList.add('waUnconfirmed');
-   const caption=group&&(confirmed||count)?labels[status]+(confirmed?' · לכולם':' · '+count):labels[status];
-   const time=at?(group?'לראשונה · ':'')+fmt.format(at):confirmed||count?'ללא שעה':'אין אישור';
+   const caption=statusLabel(status)+(group&&(confirmed||count)?' · '+(confirmed?tr('Everyone','לכולם'):count):'');
+   const time=at?(group?tr('First · ','לראשונה · '):'')+fmt.format(at):confirmed||count?tr('Time unknown','ללא שעה'):tr('Unconfirmed','אין אישור');
    row.append(icon,node('span','',caption),node('small','',time));timeline.append(row)
   }
   list.append(timeline)
@@ -15026,7 +15047,8 @@ window.waReceipts=(()=>{
   const group=!!s.chat.group;
   if(p.mine&&(!group||!p.receipt?.delivered))return;
   const op=p.mine?'receiptPeople':'sendReadReceipt';
-  const caption=p.mine?'מי קיבל את ההודעה?':'שליחת אישור קריאה להודעה זו';
+  if(!p.mine)list.append(node('small','waReceiptHint',tr('Read status syncs automatically as you view new messages. WhatsApp privacy settings apply.','מצב הקריאה מסתנכרן אוטומטית בעת הצגת הודעות חדשות, בהתאם להגדרות הפרטיות ב־WhatsApp.')));
+  const caption=p.mine?tr('Who received this message?','מי קיבל את ההודעה?'):tr('Send a read receipt now','שליחת אישור קריאה עכשיו');
   const key=action(op,caption,'seen',async()=>{
    if(!valid(s)||key.disabled)return;
    key.disabled=true;key.setAttribute('aria-busy','true');
@@ -15034,25 +15056,25 @@ window.waReceipts=(()=>{
    if(!key.isConnected||!valid(s))return;
    key.removeAttribute('aria-busy');key.disabled=false;
    if(result.error){
-    if(result.error!=='cancelled')notice(result.error==='privacy'?'אישורי קריאה כבויים או שהגדרות הפרטיות לא זמינות':
-     result.error==='offline'?'אין כרגע חיבור ל־WhatsApp':'הפעולה אינה זמינה כעת');
+    if(result.error!=='cancelled')notice(result.error==='privacy'?tr('Read receipts are off or privacy settings are unavailable','אישורי קריאה כבויים או שהגדרות הפרטיות לא זמינות'):
+     result.error==='offline'?tr('WhatsApp is offline','אין כרגע חיבור ל־WhatsApp'):tr('This action is unavailable','הפעולה אינה זמינה כעת'));
     return
    }
    if(!p.mine){
-    if(result.submitted)key.replaceWith(node('div','selText','אישור הקריאה נשלח ל־WhatsApp'));
+    if(result.submitted)key.replaceWith(node('div','selText',tr('Read receipt sent to WhatsApp','אישור הקריאה נשלח ל־WhatsApp')));
     return
    }
-   if(!result.people?.length){notice('אין פירוט של אישורים אישיים');return}
+   if(!result.people?.length){notice(tr('No individual receipts available','אין פירוט של אישורים אישיים'));return}
    const people=node('div','waPeople');
-   people.append(node('small','','רק אישורים שהתקבלו ב־WhatsApp'));
+   people.append(node('small','',tr('Only receipts received from WhatsApp','רק אישורים שהתקבלו ב־WhatsApp')));
    for(const person of result.people){
     const row=node('details'),summary=node('summary');
-    const name=node('bdi','',person.label||'חבר/ת קבוצה');
-    summary.append(mark({receipt:person}),name,node('small','',labels[person.status]));row.append(summary);
+    const name=node('bdi','',person.label||tr('Group member','חבר/ת קבוצה'));
+    summary.append(mark({receipt:person}),name,node('small','',statusLabel(person.status)));row.append(summary);
     for(const [status,k] of [[3,'deliveredAt'],[4,'readAt'],[5,'playedAt']]){
      if(!person[k])continue;
      const stamp=node('div','waMoment');
-     stamp.append(node('span','',labels[status]),node('bdi','',fmt.format(person[k])));row.append(stamp)
+     stamp.append(node('span','',statusLabel(status)),node('bdi','',fmt.format(person[k])));row.append(stamp)
     }
     people.append(row)
    }
@@ -15060,7 +15082,7 @@ window.waReceipts=(()=>{
   });
   list.append(key)
  }
- return {mark,describe,options}
+ return {mark,voice,describe,options}
 })();
 
 // The host verifies and serves the file, including range requests. Keep one
@@ -15188,6 +15210,7 @@ window.waPlayback=(()=>{
   ui.open=queue=>start(key,{jid:p.jid,id:p.id},ask,recover,null,ui,queue);
   if(p.jid&&!p.mine&&!p.fileAudio&&p.kind==='audio'){
    ui.jid=p.jid;incoming.set(row,ui)
+   if(p.wa&&!p.direct&&!local)ui.post=p
   }
   const set=target=>{
    ui.pos=Math.max(0,Math.min(ui.duration,target));position(ui);
@@ -15208,6 +15231,7 @@ window.waPlayback=(()=>{
   };
   track.onclick=e=>e.stopPropagation();
   row.append(key,track,speed,time);bubble.append(row);bubble.classList.add('voiceBubble');
+  if(p.wa&&!p.direct)window.waReceipts?.voice?.(p,row);
   if(once){
    const badge=node('span','waOnceBadge');
    badge.append(by('hearOnce').querySelector('svg').cloneNode(true));
@@ -15245,6 +15269,20 @@ window.waPlayback=(()=>{
    if(!current(clip))return;
    if(el.paused&&!el.ended)clip.queue=[];
    display(clip.ui,clip)
+  };
+  // A tap, preload, seek or play() attempt can still fail. Wait for the
+  // actual playback event, once per live transfer, including queue handoffs.
+  el.onplaying=async()=>{
+   const p=clip.ui.post;
+   if(!p||p.incomingPlayed||clip.reported||!current(clip)||el.paused||!clip.token)return;
+   clip.reported=true;
+   const result=await clip.ask('played',{jid:p.jid,id:p.id,transfer:clip.token});
+   if(!result.ok||!clip.ui.post)return;
+   // A reaction or delivery update may have replaced this exact row.
+   const {post,key}=clip.ui;
+   post.incomingPlayed=true;
+   const row=key.closest('.waPlayer');
+   if(row?.isConnected)window.waReceipts?.voice?.(post,row)
   };
   el.ontimeupdate=()=>{
    if(!current(clip)||clip.ui.dragging||!el.readyState)return;
@@ -18423,7 +18461,7 @@ window.genieFriends=(()=>{
       }
      }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
-     Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:active===t?0:c.unread});
+     Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,muted:!!c.muted,archived:c.archived,unread:c.unread});
      t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
@@ -18538,7 +18576,7 @@ window.genieFriends=(()=>{
   const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
   const phase=kind==='open'?'recent':kind==='older'?'page':'sync';
   const floor=kind==='sync'&&t.more?t.posts[0]:null;
-  const result=loaded||await readWindow('thread',{jid:t.jid,before,phase,flag:kind!=='older',...(floor?{id:floor.id}:{})});
+  const result=loaded||await readWindow('thread',{jid:t.jid,before,phase,flag:false,...(floor?{id:floor.id}:{})});
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
   if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(kind==='older'&&before!==t.posts[0]?.id)return;
@@ -18587,7 +18625,8 @@ window.genieFriends=(()=>{
      if(!existing.has(p.id)){t.posts.push(p);addPost(p)}
      else{
       const index=existing.get(p.id),previous=t.posts[index];
-      if(previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
+      previous.readEdge=p.readEdge;
+      if(previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&previous.incomingPlayed===p.incomingPlayed&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
          JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
@@ -18672,7 +18711,6 @@ window.genieFriends=(()=>{
   chatActivity.bind(t);tagging.bind(t);
   quotes.reset();
   window.waPlayback.stop();
-  host?.alertFocus?.(t?.wa?t.jid:'');
   glass.toggleAttribute('data-wa-thread',!!t?.wa);
   by('send').setAttribute('aria-label',t?.wa?'שליחה ב־WhatsApp':'שליחה בהדגמה');
   dialKey.hidden=!t?.wa||!!t.group;groupDialKey.hidden=!t?.wa||!t.group;
@@ -19631,7 +19669,8 @@ async function callsPanel(){
  list.before(filters);render()
 }
 
- // Local navigation only. Neither counting nor scrolling emits a read receipt.
+ // A thread fetch is never a read. Only a normal open arms this viewport.
+// Search results, profile sheets and old rooms cannot acknowledge a message.
  const catchUp=(()=>{
   const unread=new Set(),jump=button('',end,'waCatchUp');
   const count=node('bdi','waPending');
@@ -19639,16 +19678,94 @@ async function callsPanel(){
   by('composeArea').append(jump);
   const incoming=p=>!p.mine&&!['deleted','notice'].includes(p.kind);
   const label=n=>stage.dir==='ltr'?(n===1?'1 unread message':n+' unread messages'):(n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו');
-  let owner=null,frame=0;
+  let owner=null,frame=0,reading,timer,focused='';
+  function focus(jid){
+   if(focused!==jid){focused=jid;host?.alertFocus?.(jid)}
+  }
+  function visible(){
+   // On Android a native editor can own focus instead of the WebView.
+   // The host rejects requests while its Chat activity is in the background.
+   return owner&&active===owner&&owner.wa&&!owner.historical&&live&&reading.account===attempt&&
+    !document.hidden&&(window.GenieHost?.panels||document.hasFocus())&&!glass.inert&&glass.dataset.page==='chat'&&
+    glass.classList.contains('thread')&&stage.classList.contains('in-chat')&&!glass.dataset.picking&&
+    !by('room').inert&&!by('room').hidden&&reading.covers.every(el=>el.hidden)
+  }
+  function boundary(){
+   const area=stream.getBoundingClientRect(),rows=stream.children;
+   if(!area.height||!stream.clientHeight)return null;
+   // Sample only the exposed tail, regardless of how many pages are loaded.
+   const scale=area.height/stream.clientHeight,bottom=Math.min(area.bottom,innerHeight)-10*scale;
+   const top=Math.max(area.top,0)+10*scale;
+   let lo=0,hi=rows.length;
+   while(lo<hi){
+    const mid=(lo+hi)>>>1;
+    if(rows[mid].getBoundingClientRect().top<bottom)lo=mid+1;else hi=mid
+   }
+   let latest;
+   for(let i=lo-1;i>=0;i--){
+    const row=rows[i],rect=row.getBoundingClientRect();
+    if(rect.bottom<=top)break;
+    const p=row.chatPost;
+    if(!p?.wa||!p.id||p.jid!==owner.jid||!row.dataset.waId||p.kind==='notice')continue;
+    if(latest&&p.at!==latest.at)break;
+    const y1=Math.max(top,rect.top),y2=Math.min(bottom,rect.bottom);
+    if(y2-y1<Math.min(22*scale,rect.height/2))continue;
+    if(!row.contains(document.elementFromPoint(rect.left+rect.width/2,(y1+y2)/2)))continue;
+    if(p.readEdge)return p;
+    latest??=p
+   }
+   return latest
+  }
+  async function acknowledge(){
+   if(!visible()){focus('');return}
+   const state=reading,t=owner;
+   if(state.busy){state.again=true;return}
+   const p=boundary();
+   focus(p&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<36?t.jid:'');
+   if(!p||state.last?.id===p.id)return;
+   // Never send an earlier boundary when paging back. Keep the API's row
+   // order for timestamp ties and prefer its explicit same-second edge.
+   const last=state.last;
+   if(last&&(last.at>p.at||last.at===p.at&&!p.readEdge&&(last.readEdge||t.posts.indexOf(p)<t.posts.findIndex(row=>row.id===last.id))))return;
+   const previous=t.unread;
+   state.busy=true;
+   const result=await ask('readThrough',{jid:t.jid,id:p.id});
+   if(state!==reading||state.account!==attempt)return;
+   if(result.ok&&Number.isInteger(result.unread)&&previous===t.unread){
+    t.unread=result.unread;
+    if(unread.size>t.unread)schedule()
+   }
+   state.busy=false;
+   if(!result.error)state.last=p;
+   if(state.again){state.again=false;settle()}
+  }
+  function settle(){
+   clearTimeout(timer);
+   if(!visible()){focus('');return}
+   timer=setTimeout(acknowledge,120)
+  }
+  const observer=new MutationObserver(settle);
+  document.addEventListener('visibilitychange',settle);
+  for(const event of ['focus','blur','pageshow'])window.addEventListener(event,settle);
+  by('room').addEventListener('transitionend',e=>{if(e.target===by('room'))settle()});
   function reset(){
+   observer.disconnect();clearTimeout(timer);reading=null;focus('');
    owner=null;unread.clear();jump.hidden=true;
    cancelAnimationFrame(frame);frame=0
   }
   function update(){
    frame=0;
    if(!owner||active!==owner||active.historical){jump.hidden=true;return}
+   settle();
    const gap=stream.scrollHeight-stream.clientHeight-stream.scrollTop;
    if(gap<36)unread.clear();
+   // Another linked client may have read part or all of the pending tail.
+   if(Number.isInteger(owner.unread)&&owner.unread>=0&&unread.size>owner.unread){
+    for(const id of unread){
+     unread.delete(id);
+     if(unread.size===owner.unread)break
+    }
+   }
    const n=unread.size,hidden=gap<36||(!n&&gap<Math.min(stream.clientHeight*.6,210));
    if(jump.hidden!==hidden)jump.hidden=hidden;
    if(hidden)return;
@@ -19665,6 +19782,11 @@ async function callsPanel(){
   }
   function open(t,n){
    reset();owner=t;
+   const covers=[chatInfo,viewer,menu,by('waUpload'),by('clockAlert'),by('gcLayer'),by('floatLayer')].filter(Boolean);
+   reading={account:attempt,covers};
+   for(const el of [glass,stage,by('room'),...covers])
+    observer.observe(el,{attributeFilter:['inert','hidden','data-picking','data-page','class']});
+   observer.observe(stream,{childList:true});
    if(n>0){
     const rows=Array.from(stream.querySelectorAll('.post')).filter(el=>el.chatPost?.wa&&incoming(el.chatPost)).slice(-n);
     if(rows.length){

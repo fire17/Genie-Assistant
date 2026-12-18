@@ -53,6 +53,15 @@ func identifyCompanion(props *waCompanionReg.DeviceProps, agent *waWa6.ClientPay
 const phoneClientType = wa.PairClientChrome
 const phoneClientDisplay = "Chrome (Linux)"
 
+// Discard every account-specific cursor and pending receipt with its messages.
+const clearChatData = `
+ DELETE FROM chat_drafts; DELETE FROM poll_votes; DELETE FROM sticker_favorites;
+ DELETE FROM chat_receipts; DELETE FROM chat_receipt_audiences; DELETE FROM read_out;
+ DELETE FROM pending_self_reads; DELETE FROM incoming_played;
+ DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags;
+ DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls;
+ DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;`
+
 type request struct {
 	Tags         []mentionMark
 	Name         string
@@ -71,6 +80,7 @@ type request struct {
 	Flag, Combined                                     bool
 }
 type session struct {
+	receiptGroups         receiptGroupCache
 	mentionSend           mentionState
 	activity              threadActivity
 	placeShare            placeReview
@@ -99,6 +109,7 @@ type session struct {
 	alerts                alertState
 	voice
 	stateSend sync.Mutex
+	reads     readDispatcher
 	muteDue   atomic.Int64
 }
 type Engine struct {
@@ -145,6 +156,9 @@ func (e *Engine) start() (*session, error) {
 		return nil, err
 	}
 	s.client = wa.NewClient(device, pairFailureSink{waLog.Noop, s})
+	// A delivered message gets its normal grey ticks even when Genie
+	// hasn't published online presence. Reading is signalled separately.
+	s.client.SetForceActiveDeliveryReceipts(true)
 	s.pictures.alias = s.pictureAlias
 	s.client.SetMediaHTTPClient(previewHTTPClient())
 	// Hypermeow cannot reconnect before registration. Otherwise it converts
@@ -157,7 +171,7 @@ func (e *Engine) start() (*session, error) {
 	s.client.AddEventHandler(s.handle)
 	s.linked = device.ID != nil
 	if !s.linked {
-		if _, err = db.Exec("DELETE FROM chat_drafts; DELETE FROM poll_votes; DELETE FROM sticker_favorites; DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;"); err != nil {
+		if _, err = db.Exec(clearChatData); err != nil {
 			return nil, err
 		}
 	} else {
@@ -269,6 +283,7 @@ func (s *session) handle(event any) {
 		s.transitionLocked("online", "", true)
 		s.mu.Unlock()
 		go s.groups()
+		s.wakeReads()
 	case *events.HistorySync:
 		s.history(v)
 	case *events.Pin:
@@ -288,7 +303,7 @@ func (s *session) handle(event any) {
 	case *events.Mute:
 		s.peerMute(v)
 	case *events.Receipt:
-		if v.IsFromMe && (v.Type == types.ReceiptTypeRead || v.Type == types.ReceiptTypeReadSelf) {
+		if s.isOwnReceipt(v) {
 			s.peerRead(v)
 		} else {
 			s.receipt(v)
@@ -309,10 +324,14 @@ func (s *session) handle(event any) {
 	case *events.Blocklist:
 		s.clearPictures(v.Changes...)
 	case *events.GroupInfo:
+		if len(v.Join)+len(v.Leave) > 0 || v.Delete != nil || v.Suspended {
+			s.receiptGroups.invalidate(v.JID)
+		}
 		if v.Delete != nil || v.Suspended || s.leftGroup(v.Leave) {
 			s.pictureChanged(&events.Picture{JID: v.JID, Remove: true})
 		}
 	case *events.LoggedOut:
+		s.receiptGroups.invalidate(types.EmptyJID)
 		s.mu.Lock()
 		s.transitionLocked("revoked", "", false)
 		s.mu.Unlock()
@@ -322,8 +341,9 @@ func (s *session) handle(event any) {
 		s.broadcasts.clear()
 		s.playing.stop("")
 		s.documents.stop("")
-		s.db.Exec("DELETE FROM chat_drafts; DELETE FROM poll_votes; DELETE FROM sticker_favorites; DELETE FROM chat_receipts; DELETE FROM message_peers; DELETE FROM chat_setting; DELETE FROM chat_flags; DELETE FROM post_flags; DELETE FROM incoming_calls; DELETE FROM outgoing_calls; DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;")
+		s.db.Exec(clearChatData)
 	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
+		s.receiptGroups.invalidate(types.EmptyJID)
 		s.mu.Lock()
 		if s.linked {
 			s.transitionLocked("offline", "", true)
@@ -797,6 +817,8 @@ func (e *Engine) action(r request) (object, error) {
 		return s.thread(r)
 	case "reactionPeople":
 		return s.reactionPeople(ctx, r)
+	case "readThrough", "played":
+		return s.visibleRead(ctx, r)
 	case "receiptPeople", "sendReadReceipt":
 		return s.receiptAction(ctx, r, s.client)
 	case "createPoll", "votePoll":
@@ -855,13 +877,11 @@ func (e *Engine) action(r request) (object, error) {
 			go s.connect()
 		}
 		return s.state(), nil
-	case "fav", "seen":
+	case "seen":
 		defer s.notifyAlerts()
-		if r.Swipe != nil {
-			return s.swipeRead(ctx, r)
-		}
-		col := map[string]string{"fav": "fav", "seen": "unread"}[r.Op]
-		_, err := s.db.ExecContext(ctx, "UPDATE conversations SET "+col+"=? WHERE jid=?", r.Flag, r.JID)
+		return s.swipeRead(ctx, r)
+	case "fav":
+		_, err := s.db.ExecContext(ctx, "UPDATE conversations SET fav=? WHERE jid=?", r.Flag, r.JID)
 		s.rev.Add(1)
 		return object{}, err
 	case "send", "dial":
@@ -886,7 +906,7 @@ func (e *Engine) action(r request) (object, error) {
 		if err != nil {
 			return nil, err
 		}
-		res, err := s.client.SendMessage(ctx, j, outgoing)
+		res, err := s.sendWithReceipts(ctx, s.client, j, outgoing)
 		if err != nil {
 			return nil, err
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math"
 	"time"
 
 	"github.com/polymorfa/hypermeow/appstate"
@@ -58,6 +59,9 @@ func (s *session) applySetting(j types.JID, stamp time.Time, x setting) error {
 	return nil
 }
 func updateSetting(tx *sql.Tx, jid string, stamp int64, x setting) (bool, error) {
+	if x.kind == "read" && x.flag {
+		return readThrough(tx, jid, stamp, x.until/1000, math.MaxInt64)
+	}
 	res, err := tx.Exec(`INSERT INTO chat_setting(jid,kind,id,stamp,flag,until) VALUES(?,?,?,?,?,?)
  ON CONFLICT(jid,kind,id) DO UPDATE SET stamp=excluded.stamp,flag=excluded.flag,until=excluded.until
  WHERE excluded.stamp>stamp OR (excluded.stamp=stamp AND (excluded.flag!=flag OR excluded.until!=until))`, jid, x.kind, x.id, stamp, x.flag, x.until)
@@ -81,14 +85,7 @@ func updateSetting(tx *sql.Tx, jid string, stamp int64, x setting) (bool, error)
 		// A peer star updates one bit. Never unhide a message or discard its quote.
 		_, err = tx.Exec("INSERT INTO post_flags(jid,id,star) VALUES(?,?,?) ON CONFLICT(jid,id) DO UPDATE SET star=excluded.star", jid, x.id, x.flag)
 	case "read":
-		if x.flag {
-			// Late read markers have no authority over newer incoming messages.
-			_, err = tx.Exec(`UPDATE conversations SET unread=CASE WHEN ts<=? THEN 0 ELSE MIN(unread,
-    (SELECT COUNT(*) FROM messages m WHERE m.jid=conversations.jid AND m.mine=0 AND m.ts>?)) END
-    WHERE jid=? AND unread>0`, x.until/1000, x.until/1000, jid)
-		} else {
-			_, err = tx.Exec("UPDATE conversations SET unread=max(1,unread) WHERE jid=?", jid)
-		}
+		_, err = tx.Exec("UPDATE conversations SET unread=max(1,unread) WHERE jid=?", jid)
 	default:
 		return false, invalid
 	}
@@ -110,19 +107,6 @@ func (s *session) muteUntil(j types.JID, stamp time.Time, muted bool, end int64)
 		expiry = 0
 	}
 	_ = s.applySetting(j, stamp, setting{kind: "mute", flag: muted, until: expiry})
-}
-func (s *session) peerChatRead(v *events.MarkChatAsRead) {
-	if v.Action == nil || v.Action.Read == nil {
-		return
-	}
-	cutoff := receiptMillis(v.Action.GetMessageRange().GetLastMessageTimestamp())
-	if cutoff == 0 {
-		cutoff = v.Timestamp.UnixMilli()
-	}
-	if cutoff <= 0 && v.Action.GetRead() {
-		return
-	}
-	_ = s.applySetting(v.JID, v.Timestamp, setting{kind: "read", flag: v.Action.GetRead(), until: cutoff})
 }
 
 // Expired temporary mutes are cleared on resume and before queuing a

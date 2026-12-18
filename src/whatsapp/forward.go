@@ -395,7 +395,7 @@ func (s *session) forwardItem(ctx context.Context, review *mediaReview, c forwar
 	return s.sendReviewed(ctx, c, review.to, m)
 }
 func (s *session) sendReviewed(ctx context.Context, c forwardClient, to types.JID, m *e2e.Message) object {
-	res, err := c.SendMessage(ctx, to, m)
+	res, err := s.sendWithReceipts(ctx, c, to, m)
 	if err != nil {
 		return object{"error": "uncertain"}
 	}

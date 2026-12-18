@@ -15,8 +15,8 @@ type receiptProvider interface {
 	MarkRead(context.Context, []types.MessageID, time.Time, types.JID, types.JID, ...types.ReceiptType) error
 }
 
-// Local unread flags are independent. Only this explicit, confirmed action
-// may submit a receipt and only for the selected incoming message.
+// This explicit action is scoped to a single selection. Automatic receipts
+// for viewed messages are queued separately in read_out.go.
 func (s *session) receiptAction(ctx context.Context, r request, client receiptProvider) (object, error) {
 	j, err := types.ParseJID(r.JID)
 	if err != nil || !supported(j) || j.ToNonAD().String() != r.JID {

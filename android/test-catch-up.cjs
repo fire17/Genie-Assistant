@@ -14,12 +14,18 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    const alice={jid:'111@s.whatsapp.net',name:'אלה'},ben={jid:'222@lid',name:'בן'},
     team={jid:'100@g.us',group:true,name:'הטיול שלנו',at:Date.now()};
    window.rev=1;window.requests=[];window.approve=false;
-   window.GenieWhatsApp={request(id,raw){
+   window.GenieWhatsApp={alertFocus:jid=>window.focused=jid,request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
-     case 'state':v={phase:'online',linked:true,rev:window.rev};break;
-     case 'list':v.chats=r.text?[]:[{...alice,unread:17,at:Date.now()}];break;
-     case 'thread':v.messages=Array.from({length:39+window.rev},(_,i)=>({id:'item'+i,kind:'text',at:100000+i*1000,text:'Message '+i+' and some sample text'})).reverse();break;
+     case 'state':v={phase:'online',linked:true,rev:window.rev+(window.remoteRead?100:0)};break;
+     case 'list':v.chats=r.text?[]:[{...alice,unread:window.remoteRead?0:17,at:Date.now()},{...team,unread:1}];break;
+     case 'thread':
+      if(r.jid===team.jid){
+       v.messages=[{id:'Z',kind:'text',text:'Earlier',at:team.at},{id:'A',kind:'text',text:'Sent last',mine:true,at:team.at,readEdge:true}];
+       v.more=true
+      }else v.messages=Array.from({length:39+window.rev},(_,i)=>({id:'item'+i,kind:'text',at:100000+i*1000,text:'Message '+i+' and some sample text'})).reverse();
+      break;
+     case 'readThrough':v={ok:true,unread:r.jid===team.jid?0:38+window.rev-Number(r.id.slice(4))};break;
      case 'addressBook':v={contacts:[alice,{name:'חדש',jid:'15550100123@s.whatsapp.net'}],self:'123@s.whatsapp.net'};break;
      case 'startContact':v={jid:r.jid||'15550100124@s.whatsapp.net',name:r.phone||'חדש'};break
     }
@@ -29,23 +35,64 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.goto('https://appassets.androidplatform.net/index.html');
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   await p.evaluate(()=>{window.opened=[];window.GenieWhatsApp.openWeb=url=>opened.push(url)});
+  const reads=()=>p.evaluate(()=>requests.filter(r=>r.op==='readThrough'));
+  const read=id=>p.waitForFunction(id=>requests.some(r=>r.op==='readThrough'&&r.id===id),id);
+  await p.locator('#chatRows .contact').first().waitFor();
+  assert.deepEqual(await reads(),[]);
   await p.locator('#chatRows .contact').first().tap();
 
   const line=p.locator('.waUnread'),jump=p.locator('.waCatchUp');
   await line.waitFor();
   assert.equal(await line.evaluate(el=>el.nextElementSibling.dataset.waId),'item23');
   await jump.waitFor();
+  await p.waitForFunction(()=>requests.some(r=>r.op==='readThrough'));
+  const first=(await reads())[0];
+  assert.equal(first.jid,'111@s.whatsapp.net');
+  assert(+first.id.slice(4)>=23&&+first.id.slice(4)<39,'opening at the divider must not consume unseen rows');
+  await p.waitForFunction(n=>waChat.rows[0].unread===n,39-Number(first.id.slice(4)));
   const before=await p.locator('#history').evaluate(el=>el.scrollTop);
   await p.evaluate(()=>window.rev++);
   await p.locator('.waPending').waitFor();
   assert.equal(await p.locator('.waPending').textContent(),'1');
   assert(Math.abs(before-await p.locator('#history').evaluate(el=>el.scrollTop))<4);
+  assert.deepEqual(await reads(),[first],'offscreen arrival must stay unread');
+  await p.evaluate(()=>{window.remoteRead=true;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.locator('.waPending').waitFor({state:'hidden'});
+  assert.deepEqual(await reads(),[first],'a remote read must clear the pending counter silently');
+  assert(await jump.isVisible(),'keep jump-to-latest available after remote read');
   await jump.tap();await jump.waitFor({state:'hidden'});
   await p.waitForFunction(()=>{const h=document.querySelector('#history');return h.scrollHeight-h.clientHeight-h.scrollTop<3});
-  await p.evaluate(()=>window.rev++);
+  await read('item40');
+  await p.evaluate(()=>{window.remoteRead=false;window.rev++;document.dispatchEvent(new Event('visibilitychange'))});
   await p.locator('[data-wa-id="item41"]').waitFor();
+  await read('item41');
   assert(await jump.isHidden());
+  // A media viewer covers a pinned room. The new row is read only after
+  // the viewer closes and the document is actually visible again.
+  await p.evaluate(()=>{document.querySelector('#picture').hidden=false;window.rev++;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.locator('[data-wa-id="item42"]').waitFor({state:'attached'});
+  await p.waitForTimeout(260);
+  assert.equal((await reads()).at(-1).id,'item41');
+  assert.equal(await p.evaluate(()=>window.focused),'');
+  await p.evaluate(()=>{
+   Object.defineProperty(document,'hidden',{configurable:true,value:true});
+   document.dispatchEvent(new Event('visibilitychange'));
+   document.querySelector('#picture').hidden=true
+  });
+  await p.waitForTimeout(260);
+  assert.equal((await reads()).at(-1).id,'item41');
+  await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+  await read('item42');
+  await p.locator('#history').evaluate(el=>{el.scrollTop=0});
+  await p.waitForTimeout(260);
+  assert.deepEqual((await reads()).map(r=>r.id),[first.id,'item40','item41','item42']);
+  await p.locator('#leaveRoom').click();
+  await p.locator('#chatRows .contact').filter({hasText:'הטיול שלנו'}).click();
+  await read('A');
+  assert.deepEqual((await reads()).filter(r=>r.jid==='100@g.us'),[{op:'readThrough',jid:'100@g.us',id:'A'}],
+   'read through the latest persisted same-second row, even when outgoing');
+  assert(await p.evaluate(()=>!requests.some(r=>r.op==='thread'&&r.flag)));
   assert.deepEqual(errors,[]);
-  console.log('Unread divider, viewport retention, pending counter and live tail passed')
+  console.log('Visible private and group reads, unread divider, offscreen arrivals, covered and background rooms, live tail and dedup passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -123,6 +123,7 @@ window.waPlayback=(()=>{
   ui.open=queue=>start(key,{jid:p.jid,id:p.id},ask,recover,null,ui,queue);
   if(p.jid&&!p.mine&&!p.fileAudio&&p.kind==='audio'){
    ui.jid=p.jid;incoming.set(row,ui)
+   if(p.wa&&!p.direct&&!local)ui.post=p
   }
   const set=target=>{
    ui.pos=Math.max(0,Math.min(ui.duration,target));position(ui);
@@ -143,6 +144,7 @@ window.waPlayback=(()=>{
   };
   track.onclick=e=>e.stopPropagation();
   row.append(key,track,speed,time);bubble.append(row);bubble.classList.add('voiceBubble');
+  if(p.wa&&!p.direct)window.waReceipts?.voice?.(p,row);
   if(once){
    const badge=node('span','waOnceBadge');
    badge.append(by('hearOnce').querySelector('svg').cloneNode(true));
@@ -180,6 +182,20 @@ window.waPlayback=(()=>{
    if(!current(clip))return;
    if(el.paused&&!el.ended)clip.queue=[];
    display(clip.ui,clip)
+  };
+  // A tap, preload, seek or play() attempt can still fail. Wait for the
+  // actual playback event, once per live transfer, including queue handoffs.
+  el.onplaying=async()=>{
+   const p=clip.ui.post;
+   if(!p||p.incomingPlayed||clip.reported||!current(clip)||el.paused||!clip.token)return;
+   clip.reported=true;
+   const result=await clip.ask('played',{jid:p.jid,id:p.id,transfer:clip.token});
+   if(!result.ok||!clip.ui.post)return;
+   // A reaction or delivery update may have replaced this exact row.
+   const {post,key}=clip.ui;
+   post.incomingPlayed=true;
+   const row=key.closest('.waPlayer');
+   if(row?.isConnected)window.waReceipts?.voice?.(post,row)
   };
   el.ontimeupdate=()=>{
    if(!current(clip)||clip.ui.dragging||!el.readyState)return;

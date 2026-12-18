@@ -209,7 +209,7 @@ func (s *session) stickerAction(ctx context.Context, r request, c stickerClient)
 		quoted = label
 	}
 	m := &e2e.Message{StickerMessage: st}
-	res, err := c.SendMessage(ctx, j, m)
+	res, err := s.sendWithReceipts(ctx, c, j, m)
 	if err != nil {
 		return object{"error": "uncertain"}, nil
 	}

@@ -66,6 +66,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(q.text,'לשבע');assert.equal(q.author,'@me');assert.equal(q.untilMS-q.fromMS,86400000);
   await shot('lookup');await found.click();
   await p.locator('#history [data-jump]').waitFor();
+  await p.waitForTimeout(280);
+  assert.deepEqual(await calls('readThrough'),[],'historical search results must not consume unread messages');
   const original=await p.evaluate(()=>originalDraft);
   assert.equal(await p.locator('#draft').inputValue(),original);
   await p.locator('.waLatest').click();await p.locator('.waLatest').waitFor({state:'hidden'});

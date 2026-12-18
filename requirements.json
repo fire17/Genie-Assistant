@@ -680,9 +680,9 @@
             {
               "id": "R210",
               "request": "Long press conversations to pin, mute, favorite, archive and mark read or unread.",
-              "progress": 89,
-              "quality": "test",
-              "note": "Selection tests cover native and browser input. Pin, mute and archive use WhatsApp app-state changes. Favorites and read toggles remain local. Confirm linked-device synchronization on a physical phone.",
+              "progress": 93,
+              "quality": "good",
+              "note": "Pin, mute, archive and read flags use WhatsApp app state. Swipe and undo tests protect newer arrivals. Inbox flags alone do not claim individual reads or playback. Favorites stay local. Confirm cross-device behavior on phones.",
               "priority": 1
             },
             {
@@ -743,11 +743,19 @@
             },
             {
               "id": "R218",
-              "request": "Show delivery, reading and playback receipts with times.",
-              "progress": 92,
-              "quality": "test",
-              "priority": 1,
-              "note": "List, conversation and message details use actual available receipt times. Per-member details show available participants. Sending an individual read receipt requires explicit confirmation and respects account settings. Pending live validation."
+              "request": "Show delivery and read times, grey double checks for delivered messages, blue double checks for reads, and a blue microphone for played voice notes.",
+              "progress": 95,
+              "quality": "good",
+              "priority": 0,
+              "note": "Browser and Go tests cover separate delivery, read and playback events. Group checks use a complete send-time audience or an aggregate confirmation. Missing participants stay unconfirmed. Verify live group and voice receipts on phones."
+            },
+            {
+              "id": "R314",
+              "request": "Sync visible reads, unread counts and cleared notifications both ways between Genie and linked WhatsApp clients in direct chats and groups.",
+              "progress": 93,
+              "quality": "good",
+              "priority": 0,
+              "note": "Two synthetic linked stores exchanged read ranges and playback events. Group alerts dropped from two to one to zero. Tests cover same-second arrivals, background and search views, reconnect retries, privacy and no echo. Live phone confirmation is pending."
             },
             {
               "id": "R219",
@@ -1056,10 +1064,10 @@
             {
               "id": "R257",
               "request": "Show the unread boundary and jump to new arrivals without losing the current reading position.",
-              "progress": 86,
-              "quality": "test",
+              "progress": 92,
+              "quality": "good",
               "priority": 2,
-              "note": "Linked threads place a divider at the oldest loaded unread message. A floating counter tracks incoming messages while scrolling back and returns to the latest. Check device gesture behavior, long unread histories and accessibility."
+              "note": "Packaged tests cover partial visibility, reading while scrolling, jumping to arrivals and a linked client clearing the unread counter without moving the viewport. Confirm accessibility and long histories on a phone."
             },
             {
               "id": "R258",

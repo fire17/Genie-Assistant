@@ -452,7 +452,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  assert.equal(await p.locator('#chatRows').getByText('מאיה לוי',{exact:true}).count(),0);
  await text('Fixture <b>Test</b>').click();await text('Diagnostic message').waitFor();await shot('room');
  assert(!await p.evaluate(()=>ops.some(o=>o.op==='dial'||o.op==='send')));
- assert(await p.evaluate(()=>ops.find(o=>o.op==='thread').flag));
+ assert(await p.evaluate(()=>!ops.some(o=>o.op==='thread'&&o.flag)));
  await p.locator('#who .waPortrait').waitFor();
  assert(await p.locator('.waPortrait').evaluateAll(images=>images.every(img=>img.offsetHeight===img.offsetWidth)));
  await p.waitForFunction(()=>document.querySelectorAll('.waPreview .waThumb').length===2);

@@ -36,7 +36,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     const r=JSON.parse(raw);ops.push(r);
     const v=r.op==='state'?{phase:'online',linked:true,rev:window.rev||(window.refresh?3:2)}:
      r.op==='list'?{chats:[{...out,jid:'test@example',name:'אור'}]}:
-     r.op==='thread'?{messages:window.batch||[{...out,star:!!window.refresh},{id:'2',kind:'once',text:'(1)',at:at-1500}]}:
+     r.op==='thread'?{messages:window.batch||[{...out,star:!!window.refresh,incomingPlayed:!!window.refresh},{id:'2',kind:'once',text:'(1)',at:at-1500}]}:
+     r.op==='played'?{ok:true}:
      r.op==='openAudio'?{token:window.batch?r.id.repeat(26):token}:
      r.op==='pollAudio'?{status:ready?'ready':'loading',size:9437228,received:5000000}:{};
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
@@ -46,6 +47,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   await p.locator('#chatRows').getByText('אור').first().click();
   const key=p.locator('#history .waDownload');
+  const played=()=>p.evaluate(()=>ops.filter(r=>r.op==='played'));
   await key.waitFor();assert.equal(await key.count(),1);
   const seek=p.locator('#history .waTrack input'),speed=p.locator('#history .waRate');
   assert.equal(await seek.getAttribute('aria-valuetext'),'0:00 / 4:55');
@@ -54,11 +56,16 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await key.click();await key.getByText('52%').waitFor();
   await key.click();await p.waitForFunction(()=>ops.some(r=>r.op==='closeAudio'));
   assert.equal(urls.length,0);
+  assert.deepEqual(await played(),[],'opening and cancelling a download is not playing');
+  assert.equal(await p.locator('#history .waPlayedMic').getAttribute('data-played'),'false');
   await p.evaluate(()=>{window.ready=true});
   await key.click();
   await p.waitForFunction(()=>document.querySelector('audio.waMedia')?.duration>290);
   assert(urls.length>0&&urls.every(u=>u==='https://appassets.androidplatform.net/genie-audio/'+'T'.repeat(26)));
   await p.waitForFunction(()=>{const a=document.querySelector('audio.waMedia');return !a.paused&&a.currentTime>=5});
+  await p.waitForFunction(()=>ops.some(r=>r.op==='played'));
+  assert.deepEqual(await played(),[{op:'played',jid:'test@example',id:'1',transfer:'T'.repeat(26)}]);
+  await p.locator('#history .waPlayedMic[data-played=true]').waitFor();
   for(const rate of [1.5,2,1,1.5]){
    await speed.click();
    assert.equal(await p.evaluate(()=>document.querySelector('audio.waMedia').playbackRate),rate)
@@ -75,6 +82,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#history .messageStar').waitFor();
   assert(await p.evaluate(()=>currentAudio===document.querySelector('audio.waMedia')&&!currentAudio.paused&&currentAudio.currentTime>=179));
   assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='openAudio').length),2);
+  assert.equal((await played()).length,1,'seek, redraw and resume must not duplicate receipt');
   assert.equal(await speed.textContent(),'1.5×');
   if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'player.png')});
   await p.evaluate(()=>{document.querySelector('audio.waMedia').currentTime=284});
@@ -113,6 +121,12 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await finish();await playing('C');
   await finish();await stopped();
   assert.equal(await order(),'+A-A+B-B+C-C');
+  assert.deepEqual((await played()).map(r=>r.id),['A','B','C']);
+  for(const kind of [{mine:true},{fileAudio:true},{incomingPlayed:true}]){
+   await thread(kind);
+   await button('A').click();await playing('A');await finish();await stopped();
+   assert.deepEqual(await played(),[],'own audio, files and already heard notes need no played receipt')
+  }
   for(const boundary of [{mine:true},{kind:'text'},{kind:'once'},{kind:'ephemeral'},{kind:'masked'},{kind:'deleted'}]){
    await thread({},boundary,{});
    await button('A').click();await playing('A');await finish();await stopped();
@@ -154,6 +168,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     window.ready=true
    },recording);
    await stopped();assert.equal(await order(),'+A-A+B-B');
+   assert.deepEqual((await played()).map(r=>r.id),['A'],'interrupted queued note must remain unheard');
    await p.evaluate(()=>document.querySelector('#room').removeAttribute('data-recording'))
   }
   // Hundreds of seeks across different notes retain only the most recent
