@@ -2658,7 +2658,7 @@
               "request": "Open a single Genie Chat app and reuse its Recents task for Chat and assistant setup.",
               "progress": 100,
               "quality": "good",
-              "note": "The earlier two launcher entries are superseded. The manifest keeps the same GenieChat component and task affinity. The packaged test opens the inbox with no microphone start. Check task reuse in the Android lab.",
+              "note": "The earlier two launcher entries are superseded. Android 14 build 117 reported only GenieChat and opened the existing WhatsApp welcome. The packaged fixture checks cold entry without starting the microphone and a return from the link notification.",
               "priority": 1
             },
             {
@@ -2699,15 +2699,15 @@
               "progress": 98,
               "quality": "good",
               "priority": 0,
-              "note": "Checked both settings entry points, Back, timing controls, paired status, the Magic line page and temporary tool requests on the packaged UI. Android service and system picker checks remain separate."
+              "note": "Checked both settings entry points, Genie Link, temporary widgets, starting and stopping voice and Back. Fixed sideways scrolling in the Magic line preview. Tested settings at five sizes including landscape. System assistant checks run separately on Android."
             },
             {
               "id": "R300",
               "request": "Prevent a white band or the wrong page appearing during the first frames of Chat startup.",
-              "progress": 95,
-              "quality": "test",
+              "progress": 98,
+              "quality": "good",
               "priority": 0,
-              "note": "A dark launch theme, matching system bars and native cover wait for the Chat layout and a committed WebView frame. Packaged tests check the first ready page. Android lab samples the top of the screen during cold start. Confirm on the affected handset."
+              "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 build 117 opened Chat onboarding with no white band across 13 sampled frames. Sampling can miss a single frame. Confirm on the affected handset."
             }
           ]
         }

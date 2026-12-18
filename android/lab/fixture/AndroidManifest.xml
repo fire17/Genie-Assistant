@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.akeyo.genie.lab">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="34"/>
+    <application android:allowBackup="false" android:label="Genie UI test"/>
+    <instrumentation android:name=".Layout" android:targetPackage="io.akeyo.genie.lab"/>
+</manifest>

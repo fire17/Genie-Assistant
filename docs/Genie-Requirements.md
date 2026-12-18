@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 117/301 done · 89% complete · 132/297 good or verified
+**Current work** · 117/301 done · 89% complete · 133/297 good or verified
 
 **Future scope** · 18 requests
 
@@ -694,7 +694,7 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 26/54 done · 92% complete · 33/53 good or verified
+Rank 4 · P0 · 26/54 done · 92% complete · 34/53 good or verified
 
 ### Independent build and delivery
 
@@ -739,9 +739,9 @@ Rank 2 · P0 · 3/5 done · 95% complete · 3/5 good or verified
 
 ### Personal phone setup
 
-Rank 1 · P0 · 18/41 done · 90% complete · 24/40 good or verified
+Rank 1 · P0 · 18/41 done · 90% complete · 25/40 good or verified
 
-- [ ] **R130 · P0 · #13 · 98% · Looks good** — Keep the existing Chat welcome and WhatsApp onboarding first. Make assistant activation and pairing optional in Settings. Preserve Android Home.
+- [ ] **R130 · P0 · #12 · 98% · Looks good** — Keep the existing Chat welcome and WhatsApp onboarding first. Make assistant activation and pairing optional in Settings. Preserve Android Home.
   - Replaces the assistant-first welcome. The packaged phone test starts at Continue with WhatsApp and visits settings and Genie Link without starting account linking. Check the system picker on Android.
 - [x] **R131 · P1 · #36 · 100% · Verified** — Open Genie Link from Android Settings. Let the phone generate an invitation the owner can copy or share with a trusted agent for pairing and optional live troubleshooting.
   - Android 14 run 49951991445 rotated the phone code, exercised Copy and Share, returned to the same invitation and verified the Keystore challenge over Iroh. A separate owner pairing also succeeded.
@@ -791,7 +791,7 @@ Rank 1 · P0 · 18/41 done · 90% complete · 24/40 good or verified
   - The native voice strip now owns a separate surface. Android draws the interactive chat and widget layers. Layout, material effects and several transitions still use WebView.
 - [ ] **R153 · P2 · #41 · 15% · Needs testing** — Use the same core in a future native iPhone host.
   - The core exposes a portable C API. The iPhone host, audio integration and on-device checks remain future work.
-- [ ] **R154 · P0 · #14 · 88% · Looks good** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
+- [ ] **R154 · P0 · #13 · 88% · Looks good** — Use native controls and scrolling for the chat inbox, conversation history, message entry and search.
   - Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured.
 - [ ] **R155 · P0 · #10 · 86% · Needs testing** — Give compact and expanded widgets native controls, including clock wheels and editable fields.
   - Build 28 lab 50144590941 verified native wheel movement, scroll, typing and one-tap dismissal. Labels move with the material until the final frame. Test repeated openings on a physical device.
@@ -801,7 +801,7 @@ Rank 1 · P0 · 18/41 done · 90% complete · 24/40 good or verified
   - Android 14 lab 50160837208 pressed Home during a voice call, an expanded timer and chat with the keyboard open. All 15 visibility samples passed. Each returned frame matched the Home reference within the measured area. Physical high-speed capture remains useful.
 - [ ] **R158 · P1 · #31 · 98% · Looks good** — Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.
   - Quick Home-only hide and return confirmed on a phone. Broader manufacturer and gesture coverage remains open.
-- [ ] **R159 · P0 · #15 · 96% · Looks good** — Capture first words from the initial press through connection setup. Preserve order and discard cancelled touches.
+- [ ] **R159 · P0 · #14 · 96% · Looks good** — Capture first words from the initial press through connection setup. Preserve order and discard cancelled touches.
   - A permission-checked, in-memory audio buffer keeps the initial speech until both tap and session are confirmed. Synthetic delays up to 21 seconds retained frame order. Cancelled or expired presses discard the audio. Measure physical microphone startup separately.
 - [ ] **R160 · P1 · #27 · 89% · Needs testing** — Open the first conversation as smoothly as later ones after a fresh install. Avoid partial text, imagery or placeholder screens.
   - The panel, bundled avatars and fonts prepare during the first request. A visual-state callback gates the first panel. Cold hardware frame times remain unmeasured.
@@ -810,8 +810,8 @@ Rank 1 · P0 · 18/41 done · 90% complete · 24/40 good or verified
 - [ ] **R169 · P0 · #11 · 96% · Needs testing** — Keep the Magic Line moving independently while loading chat, thinking, or opening and resizing widgets.
   - Android 14 lab 50160837208 counted 50 independent surface frames between the sample before the tool request and the sample after the card settled. This does not measure frame pacing. Verify on a physical phone under load.
 - [x] **R170 · P1 · #34 · 100% · Looks good** — Open a single Genie Chat app and reuse its Recents task for Chat and assistant setup.
-  - The earlier two launcher entries are superseded. The manifest keeps the same GenieChat component and task affinity. The packaged test opens the inbox with no microphone start. Check task reuse in the Android lab.
-- [ ] **R172 · P0 · #16 · 98% · Looks good** — Keep Genie Chat dedicated to messaging. Show both compact and expanded tools in a separate transient assistant window and leave no widgets in chat when switching tasks.
+  - The earlier two launcher entries are superseded. Android 14 build 117 reported only GenieChat and opened the existing WhatsApp welcome. The packaged fixture checks cold entry without starting the microphone and a return from the link notification.
+- [ ] **R172 · P0 · #15 · 98% · Looks good** — Keep Genie Chat dedicated to messaging. Show both compact and expanded tools in a separate transient assistant window and leave no widgets in chat when switching tasks.
   - The Chat settings page opens Quick actions and Genie preferences through the existing temporary tool host. Packaged tests verify both routes and draft retention. Recheck window dismissal on Android.
 - [x] **R173 · P1 · #35 · 100% · Looks good** — Keep existing Genie Chat pins usable and retire the separate shortcut request and retry menu.
   - The earlier automatic placement prompt is superseded. Old Chat pins target the retained activity. The packaged test checks that the inbox offers no extra pin command. Home screen placement depends on the launcher.
@@ -819,10 +819,10 @@ Rank 1 · P0 · 18/41 done · 90% complete · 24/40 good or verified
   - Live foreground visits and repeat navigation were observed. An isolated Android timing check excluded 19 seconds outside the app. Packaged tests cover onboarding, consent and interrupted assistant selection. Full setup timing on a new beta device remains to verify.
 - [ ] **R201 · P1 · #29 · 54% · Needs testing** — Prepare beta journey analysis for onboarding and later product flows. Make screen timing automatic for paired test devices with clear notice and an off switch.
   - Supersedes a separate opt-in for paired test phones. Local reporting remains limited to a trusted computer. Cross-tester aggregates, retention review and deletion checks remain.
-- [ ] **R299 · P0 · #17 · 98% · Looks good** — Put the previous Genie controls in Settings → Genie Assistant, reachable before and after linking. Retain Genie Link, Magic line, voice, widgets, background services and Android defaults.
-  - Checked both settings entry points, Back, timing controls, paired status, the Magic line page and temporary tool requests on the packaged UI. Android service and system picker checks remain separate.
-- [ ] **R300 · P0 · #12 · 95% · Needs testing** — Prevent a white band or the wrong page appearing during the first frames of Chat startup.
-  - A dark launch theme, matching system bars and native cover wait for the Chat layout and a committed WebView frame. Packaged tests check the first ready page. Android lab samples the top of the screen during cold start. Confirm on the affected handset.
+- [ ] **R299 · P0 · #16 · 98% · Looks good** — Put the previous Genie controls in Settings → Genie Assistant, reachable before and after linking. Retain Genie Link, Magic line, voice, widgets, background services and Android defaults.
+  - Checked both settings entry points, Genie Link, temporary widgets, starting and stopping voice and Back. Fixed sideways scrolling in the Magic line preview. Tested settings at five sizes including landscape. System assistant checks run separately on Android.
+- [ ] **R300 · P0 · #17 · 98% · Looks good** — Prevent a white band or the wrong page appearing during the first frames of Chat startup.
+  - The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 build 117 opened Chat onboarding with no white band across 13 sampled frames. Sampling can miss a single frame. Confirm on the affected handset.
 
 ## Future ideas and connections
 

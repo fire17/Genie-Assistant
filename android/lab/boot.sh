@@ -63,6 +63,8 @@ for i in {1..30}; do
 done
 sleep 5
 trap 'adb logcat -d -s Genie:I AndroidRuntime:E RoleManagerService:I RoleControllerService:I VoiceInteractionManagerService:I VoiceInteractionServiceInfo:I | tail -25' EXIT
+bash android/lab/fixture/install.sh
+export GENIE_GUEST_TEST=1
 python3 android/lab/choose.py
 adb shell dumpsys role > "$RUNNER_TEMP/roles"
 adb shell settings get secure assistant
@@ -76,4 +78,5 @@ if [[ $result != 0 ]]; then
 fi
 # Only explicit settings navigation should reopen the activity.
 python3 android/lab/linkcheck.py
+adb uninstall io.akeyo.genie.lab
 exit "$result"

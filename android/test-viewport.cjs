@@ -323,7 +323,7 @@ async function standaloneChat(browser,html){
    showTool(id,data){window.forwarded=JSON.parse(data);deviceEvent('toolResult',id+'\n{"status":"shown"}')},
    chatTask:()=>true,leaveChatTask:()=>window.exited=true,overlay:()=>false,selected:()=>false,paired:()=>false,
    overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
-   linkHealth(){},shareHealth(){},send(){},listen(){window.started=true},realtime(){window.started=true}
+   linkHealth(){},shareHealth(){},send(){},listen(on){window.started=true;window.mic=on},realtime(){window.started=true}
   }
  });
  try{
@@ -338,11 +338,25 @@ async function standaloneChat(browser,html){
   await page.locator('#deviceUI[data-page=hub] #assistantEntry').click();
   await page.locator('#deviceUI[data-page=settings] #chooseLine').click();
   await page.locator('#deviceUI[data-page=line] #lineModes').waitFor();
+  for(const [width,height,right] of [[320,640,0],[820,420,40],[390,900,0]]){
+   await page.setViewportSize({width,height});
+   await page.evaluate(([w,h,r])=>deviceInsets(w,h,32,24,0,0,r),[width,height,right]);
+   assert(await page.locator('#deviceUI').evaluate(el=>el.scrollWidth<=el.clientWidth));
+   const box=await page.locator('#lineModes').boundingBox();
+   assert(box.x>=0&&box.x+box.width<=width-right)
+  }
   await page.evaluate(()=>deviceBack());
   await page.locator('#chooseMore').click();
   assert.equal(await page.evaluate(()=>window.forwarded.args.kind),'settings');
   await page.locator('#assistantTools').click();
   assert.equal(await page.evaluate(()=>window.forwarded.args.kind),'actions');
+  assert(!await page.evaluate(()=>window.started));
+  await page.locator('#assistantTalk').click();
+  await page.waitForFunction(()=>window.mic===true);
+  await page.evaluate(()=>deviceBack());
+  await page.waitForFunction(()=>window.mic===false);
+  assert(await page.locator('#assistantTalk').isVisible());
+  await page.evaluate(()=>window.started=false);
   await page.evaluate(()=>{deviceBack();deviceBack()});
   assert.equal(await page.evaluate(()=>window.readyFrames),1);
   assert(await page.locator('#floatLayer').isHidden());

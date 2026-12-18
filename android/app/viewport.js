@@ -86,7 +86,7 @@ function sizeDevice(){
  if(signature===lastDeviceLayout)return;
  lastDeviceLayout=signature;
  const values={
-  '--ratio':ratio,'--device-left':left+'px','--device-width':width+'px',
+  '--ratio':ratio,'--device-left':left+'px','--device-right':right+'px','--device-width':width+'px',
   '--view-height':height+'px','--content-top':Math.max(44,head+7)+'px',
   '--safe-end':foot+'px','--usable':free+'px','--dock-space':(height-dock)+'px',
   '--anchor':idle*ratio+'px','--dock-y':dock*ratio+'px','--widget-y':lineY*ratio+'px',
