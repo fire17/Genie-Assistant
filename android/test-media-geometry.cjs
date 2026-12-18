@@ -38,8 +38,8 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
     c.fillStyle='#abcfdd';for(let y=10;y<h-6;y+=9)c.fillRect(3,y,w-8,2);
     return canvas.toDataURL('image/jpeg').split(',')[1]
    }
-   const tiny={portrait:sample(36,64),landscape:sample(320,180),screen:sample(36,80)};
-   const at=Date.now(),chats=[{name:'Photos',jid:'a@example',at},{name:'Screens',jid:'b@example',at:at-1000}];
+   const tiny={portrait:sample(36,64),landscape:sample(320,180),screen:sample(36,80),scan:sample(120,192),page:sample(240,160)};
+   const at=Date.now(),chats=[{name:'Photos',jid:'a@example',at},{name:'Screens',jid:'b@example',at:at-1000},{name:'Files',jid:'c@example',at:at-2000}];
    const row=(id,kind,width,height,n)=>({id,kind,width,height,at:at-n*1000,text:'',thumbRev:'rev-'+id});
    const deleted={id:'screen',kind:'deleted',text:'Message deleted',at};
    window.ops=[];window.removed=false;
@@ -49,6 +49,9 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
     if(r.op==='list')v={chats};
     if(r.op==='thread'){
      if(r.checkIDs)v.blocked=removed?[deleted]:[];
+     else if(r.jid===chats[2].jid)v.messages=[
+      {...row('scan','file',0,0,0),docThumb:true,mime:'image/png',canSave:true,filename:'screen.png',size:92000},
+      {...row('page','file',240,160,1),docThumb:true,mime:'application/pdf',canSave:true,filename:'overview.pdf',size:88000}];
      else v.messages=r.jid===chats[0].jid?[row('portrait','photo',720,1280,0),row('landscape','video',0,0,1)]:
       [removed?deleted:row('screen','photo',1080,2400,0),row('expired','ephemeral',1,1,1),row('protected','once',1,1,2)]
     }
@@ -92,6 +95,18 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   assert.deepEqual([after.w,after.h],[before.w,before.h],'upgrade moved layout');
   assert.notEqual(after.cmd.src,before.cmd.src,'native painter retained blurry asset');
   await p.evaluate(()=>document.querySelector('#leaveRoom').click());
+  await open('c@example');
+  await geometry('scan',120/192,120);
+  await geometry('page',240/160,240);
+  assert.equal(await p.locator('#history .waDocHead:enabled').count(),2);
+  assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='document').length),0);
+  if(process.env.SHOTS){
+   // The mock consumes draw commands without painting. Reveal the identical source for snapshots.
+   const css=await p.addStyleTag({content:'#history[data-platform-paint=all]{opacity:1!important}'});
+   await p.screenshot({path:path.join(process.env.SHOTS,'files.png')});
+   await css.evaluate(el=>el.remove())
+  }
+  await p.evaluate(()=>document.querySelector('#leaveRoom').click());
   await open('b@example');
   await p.waitForFunction(()=>!!window.pendingUpgrade);
   await geometry('screen',1080/2400,36);
@@ -104,7 +119,7 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   const requests=await p.evaluate(()=>ops.filter(r=>r.op==='preview'||r.op==='media'));
   assert.deepEqual(requests.filter(r=>r.phase).map(r=>[r.id,r.phase,r.before]),
    [['portrait','detail','rev-portrait'],['screen','original','rev-screen']]);
-  assert.deepEqual(requests.filter(r=>!r.phase).map(r=>r.id).sort(),['landscape','portrait','screen']);
+  assert.deepEqual(requests.filter(r=>!r.phase).map(r=>r.id).sort(),['landscape','page','portrait','scan','screen']);
   assert.deepEqual(errors,[]);
   console.log('Chat media geometry, native drawing, progressive detail and late revocation passed')
  }finally{if(browser)await browser.close();fs.rmSync(tmp,{recursive:true,force:true})}

@@ -46,7 +46,7 @@ window.waDocument=(()=>{
    pending=null
   }
  }
- function render(p,bubble,ask,lazyImage,offerRecovery){
+ function render(p,bubble,ask,lazyImage,offerRecovery,fitMedia){
   const tr=(en,he)=>stage.dir==='ltr'?en:he;
   const params={jid:p.jid,id:p.id,before:p.thumbRev};
   const filename=p.filename||tr('Attachment','קובץ מצורף');
@@ -65,6 +65,10 @@ window.waDocument=(()=>{
   if(p.docThumb){
    const thumb=btn('','waPreview waDocImage',e=>run(e,'open'));
    thumb.setAttribute('aria-label',title.getAttribute('aria-label'));thumb.disabled=!p.canSave;
+   // Original-quality photos shared as files and first-page document previews
+   // use the same bounds and scroll anchoring as ordinary media.
+   if(p.width>0&&p.height>0)fitMedia(thumb,p.width,p.height);
+   else{thumb.style.aspectRatio='1.5';thumb.dataset.unmeasured=''}
    box.append(thumb);lazyImage(thumb,'preview',params,p.thumbRev)
   }
   panel.append(title);box.append(panel,status);bubble.append(box);

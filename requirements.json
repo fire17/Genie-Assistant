@@ -800,10 +800,10 @@
             {
               "id": "R226",
               "request": "Show linked attachments with their filename, type and size above the caption, including received APKs. Tap to open or save the original on Android, or download on desktop.",
-              "progress": 94,
+              "progress": 96,
               "quality": "test",
               "priority": 0,
-              "note": "Incoming files previously used the outgoing format filter. Tests now cover a captioned 21 MiB APK, an explicit Android handoff, no viewer, save, cancel, expired links and desktop downloads. Verify the system viewer with real messages. Missing keys or expired originals may require recovery from the primary phone."
+              "note": "Tests cover a captioned 21 MiB APK, Android handoff, no viewer, saving, cancellation, expired links and desktop downloads. Previews for images sent as files and PDF thumbnails now preserve the full frame in both renderers. Missing keys and expired originals may require the primary phone. Verify real messages on hardware."
             },
             {
               "id": "R227",

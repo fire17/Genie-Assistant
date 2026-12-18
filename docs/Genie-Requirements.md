@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 24/144 done · 87% complete · 38/143 good or verified
+Rank 10 · P0 · 24/144 done · 88% complete · 38/143 good or verified
 
 ### Navigation and lists
 
@@ -247,8 +247,8 @@ Rank 1 · P0 · 12/125 done · 87% complete · 28/124 good or verified
   - Pin, star, mute and archive changes use app state. Tests cover stale replay, timed mute expiry and history ordering. Local read toggles remain private by default. Favorites remain local.
 - [ ] **R225 · P1 · #67 · 89% · Needs testing** — Handle temporary network errors and offer undo for local removal.
   - Stale reads are discarded after edits. Local undo restores single and bulk selections with the latest locally synced records, supports partial retry and respects revocation. A send with an uncertain result is never retried automatically.
-- [ ] **R226 · P0 · #12 · 94% · Needs testing** — Show linked attachments with their filename, type and size above the caption, including received APKs. Tap to open or save the original on Android, or download on desktop.
-  - Incoming files previously used the outgoing format filter. Tests now cover a captioned 21 MiB APK, an explicit Android handoff, no viewer, save, cancel, expired links and desktop downloads. Verify the system viewer with real messages. Missing keys or expired originals may require recovery from the primary phone.
+- [ ] **R226 · P0 · #12 · 96% · Needs testing** — Show linked attachments with their filename, type and size above the caption, including received APKs. Tap to open or save the original on Android, or download on desktop.
+  - Tests cover a captioned 21 MiB APK, Android handoff, no viewer, saving, cancellation, expired links and desktop downloads. Previews for images sent as files and PDF thumbnails now preserve the full frame in both renderers. Missing keys and expired originals may require the primary phone. Verify real messages on hardware.
 - [ ] **R227 · P1 · #68 · 87% · Needs testing** — Create a linked group from the inbox and review the name and exact participants before submitting.
   - Search existing direct conversations. The host displays the participant list before submission and reports partial additions without inviting anyone automatically. Large groups use paginated review. The linked library requires new names up to 25 characters. Verify against a real account.
 - [ ] **R228 · P1 · #69 · 86% · Needs testing** — Open a linked conversation with a saved contact, a new WhatsApp number or yourself.

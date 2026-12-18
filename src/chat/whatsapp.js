@@ -1298,7 +1298,7 @@ window.waChat=(()=>{
  function media(p,bubble){
   if(p.sender)bubble.append(node('strong','waSender',p.sender));
   if(p.shared)return sharedItems(p,bubble);
-  if(p.kind==='file')return window.waDocument.render(p,bubble,ask,lazyImage,offerRecovery);
+  if(p.kind==='file')return window.waDocument.render(p,bubble,ask,lazyImage,offerRecovery,fitMedia);
   if(p.kind==='unavailable'||p.kind==='deleted')bubble.classList.add('waUnavailable');
   if(p.kind==='unavailable'){
    const legacy=p.reason==='missing_history';
