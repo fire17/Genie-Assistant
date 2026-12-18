@@ -176,7 +176,7 @@ function geniePanels(host){
    if(tray){
     const draft=by('draft'),send=by('send'),rec=by('record');
     trayKey=[bounds[2],bounds[3],stage.dir,innerWidth,!!draft.value,draft.placeholder,
-     send.hidden,send.disabled,rec.hidden,rec.disabled,by('camera').hidden,by('happy').dataset.i].join('|');
+     glass.dataset.feedRoute??'none',send.hidden,send.disabled,rec.hidden,rec.disabled,by('camera').hidden,by('happy').dataset.i].join('|');
     if(trayCache?.key===trayKey){
      layer.paint=trayCache.paint;layers.push(layer);next.set(root,'all');return
     }
@@ -366,7 +366,9 @@ function geniePanels(host){
          !by('room').hasAttribute('data-recording')&&!by('composeArea').hasAttribute('data-morph'))
        layer(by('sendForm'),'tray',true);
       layer(by('draft'),'draft');
-      layer(by('send'),'send');
+      // A native tap proxy cannot distinguish a release after a hold.
+      // Keep mixed-source Send on the original raw gesture surface.
+      if(!glass.hasAttribute('data-feed-route'))layer(by('send'),'send');
       layer(by('happy'),'emoji')
      }
     }else{
@@ -490,7 +492,7 @@ function geniePanels(host){
  observer.observe(stage,{attributes:true,attributeOldValue:true});
  for(const el of [glass,floatLayer,by('clockAlert'),by('phoneToast'),by('gcLayer')]){
   if(el)observer.observe(el,{attributes:true,childList:true,characterData:true,subtree:true,attributeOldValue:true,
-   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa']})
+   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa','data-feed-route']})
  }
  function remeasure(){trayCache=null;listCache=null;schedule()}
  // A keyboard inset can settle after the last animation frame. Commit

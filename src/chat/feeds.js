@@ -28,13 +28,13 @@ window.chatFeeds=(()=>{
  const unavailable=()=>notice(l('המקור אינו זמין. יש לבדוק את החיבור.','Source unavailable. Check the connection.'));
  const phone=value=>/^\+[1-9]\d{6,14}$/.test(value)?value:'';
  const number=t=>t.wa&&!t.group&&/^[1-9]\d{6,14}@s\.whatsapp\.net$/.test(t.jid)?'+'+t.jid.split('@')[0]:t.feed==='sms'?phone(t.address):links.get(t.id);
- const destination=t=>t.wa?number(t)||t.name:t.address;
+ const destination=t=>t.wa?number(t)||t.name:t.address||t.name;
  const channel=t=>t.wa?'whatsapp':t.feed;
  const inbound=t=>t.lastInbound||0;
  const post=t=>t.wa?t.posts.at(-1):t.preview;
  function normalize(id,c){
   const address=id==='sms'?c.phone:c.address;
-  if(!c.jid||typeof address!=='string'||!address)return;
+  if(!c.jid||typeof address!=='string'||!address&&c.canSend)return;
   const key=JSON.stringify([id,c.jid,address]);
   return {id:key,feed:id,sourceID:c.jid,name:c.name||address,address,unread:c.unread||0,canSend:c.canSend===true,
    lastInbound:c.lastInbound??(!c.mine?c.at:0),posts:[],feedLabels:labels[id],
@@ -78,9 +78,11 @@ window.chatFeeds=(()=>{
  }
  lineArt.feedMail='M3 5h18v14H3ZM3 5l9 8 9-8';
  function reset(){
+  glass.removeAttribute('data-standalone');
   providers.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null)
  }
  function start(){
+  glass.toggleAttribute('data-standalone',!window.waChat.live);
   started=true;
   for(const id of ids)if(driver(id))changed(id)
  }
@@ -105,7 +107,7 @@ window.chatFeeds=(()=>{
   const status=await ask(id,'state');
   if(!current())return;
   if(status.error==='cancelled')return;
-  if(!status.enabled){drop(id);return}
+  if(!status.enabled){if(status.error&&state.rows.length)unavailable();drop(id);return}
   const list=append?state.rows.slice():[];
   let before=append?state.before:null;
   do{
@@ -121,7 +123,7 @@ window.chatFeeds=(()=>{
   if(!active)makeList();
   else if(room?.members.some(t=>t.feed===id)){
    const item=room.members.find(t=>t.feed===id),next=state.rows.find(t=>t.id===item.id);
-   if(!next){leaveRoom();return}
+   if(!next){leaveRoom();unavailable();return}
    Object.assign(item,next);
    if(active===item)who.querySelector('strong').textContent=item.name;
    route();load(item)
@@ -139,13 +141,16 @@ window.chatFeeds=(()=>{
   const wa=[...stream.querySelectorAll('.post[data-wa-id]')];
   const extra=[...room.pages.values()].flatMap(page=>page.items);
   const items=extra.sort((a,b)=>a.at-b.at);
-  const controls=stream.querySelectorAll('.feedEarlier');
-  controls.forEach(el=>el.remove());
+  stream.querySelectorAll('.feedEarlier').forEach(el=>el.remove());
   stream.querySelectorAll('.post[data-feed],.day:not(.waUnread)').forEach(el=>el.remove());
   let i=0;
   for(const item of items){
    while(i<wa.length&&wa[i].chatPost.at<=item.at)i++;
-   const row=addPost(item,document.createDocumentFragment(),true);
+   let row=room.rendered.get(item);
+   if(!row){
+    row=addPost(item,document.createDocumentFragment(),true);
+    room.rendered.set(item,row)
+   }
    const next=wa[i]?.previousElementSibling?.matches('.waUnread')?wa[i].previousElementSibling:wa[i];
    stream.insertBefore(row,next||null)
   }
@@ -189,7 +194,7 @@ window.chatFeeds=(()=>{
  const send=by('send'),badge=btn('','feedRoute',choose);
  badge.hidden=true;badge.setAttribute('aria-live','polite');by('sendForm').before(badge);
  function bind(t){
-  if(t===room?.t){merge();return}
+  if(t===room?.t){sync(t,t.posts,true);return}
   room=null;badge.hidden=true;badge.replaceChildren();glass.removeAttribute('data-feed-route');
   by('star').hidden=!!t?.feed;
   if(!t||!t.feed&&!t.wa||!providers.size)return;
@@ -197,15 +202,15 @@ window.chatFeeds=(()=>{
   if(!members||members.length===1&&t.wa)return;
   if(t.feed)members[members.findIndex(r=>r.id===t.id)]=t;
   const key=number(t)||t.id;
-  room={t,key,members,pages:new Map()};
+  room={t,key,members,pages:new Map(),rendered:new WeakMap()};
   sync(t,t.posts);
   for(const item of members)if(item.feed)load(item)
  }
- function sync(t,batch){
+ function sync(t,batch,reorder=false){
   if(!room||room.t!==t)return;
   for(const p of batch)if(p.wa&&!p.mine&&!['deleted','notice','unavailable'].includes(p.kind))t.lastInbound=Math.max(inbound(t),p.at);
   route();
-  if(batch.length&&room.pages.size)merge()
+  if(reorder&&room.pages.size)merge()
  }
  function route(){
   const {members,key}=room,choice=choices.get(key);
@@ -225,7 +230,7 @@ window.chatFeeds=(()=>{
    badge.title=l('בחירת מקור לשליחה','Choose sending platform');
    send.setAttribute('aria-label',l('שליחה','Send')+' · '+label)
   }
-  glass.dataset.feedRoute=id;
+  if(glass.dataset.feedRoute!==id)glass.dataset.feedRoute=id;
   if(target&&!target.wa&&replyTarget)room.review=true
  }
  function initialDraft(t){
@@ -262,6 +267,9 @@ window.chatFeeds=(()=>{
   label.append(node('bdi','',title),node('bdi','',detail));key.append(label);body.append(key);return key
  }
  async function sources(){
+  if(!started&&ids.some(driver)){
+   window.chatFeeds.start();selectChatKind('people');setMode('inbox')
+  }
   const body=panel(l('מקורות הודעות','Message sources'));
   const wa=window.waChat;
   option(body,'whatsapp','WhatsApp',wa.live?l('מחובר','Connected'):l('המשך עם WhatsApp','Continue with WhatsApp'),wa.live?null:()=>{
@@ -315,14 +323,14 @@ window.chatFeeds=(()=>{
    const id=channel(t),blocked=t.feed&&!t.canSend||replyTarget&&!t.wa;
    const key=option(body,id,labels[id],destination(t)+(blocked?' · '+l('קריאה בלבד','Read only'):''),!blocked&&(()=>{
     if(room!==owner||!t.wa&&!t.canSend)return;
-    choices.set(room.key,{id:t.id,at:Date.now(),feed:id});
+    choices.set(room.key,{id:t.id,at:Math.max(Date.now(),...room.members.map(inbound)),feed:id});
     closeChatInfo();route();room.review=false;
     if(!draft.value)draft.value=initialDraft(room.t);
     updateDraft();draft.focus({preventScroll:true})
    }));
    key.setAttribute('aria-pressed',room.route===t)
   }
-  for(const t of room.members)if(t.feed&&t.feed!=='sms'){
+  for(const t of room.members)if(t.feed&&t.feed!=='sms'&&t.address){
    const linked=links.has(t.id);
    option(body,null,linked?l('הפרדת השיחה','Separate chat'):l('קישור לאיש קשר','Link to contact'),labels[t.feed]+' · '+t.address,()=>linked?changeLink(t,null):chooseLink(t))
   }
@@ -356,6 +364,7 @@ window.chatFeeds=(()=>{
    else dispatch(room,target,text);
    return true
   }
+  if(text.length>4096){notice(l('ניתן לשלוח עד 4,096 תווים','Messages can contain up to 4,096 characters'));return true}
   const owner=room,body=panel(l('אישור שליחה','Review message'));
   body.append(node('p','',labels[target.feed]+' · '+target.address),node('p','feedReview',text));
   option(body,target.feed,l('שליחה','Send'),target.address,()=>{
@@ -368,10 +377,10 @@ window.chatFeeds=(()=>{
   if(sending.has(t.id)||!providers.get(t.feed)?.rows.some(row=>row.id===t.id&&row.canSend))return unavailable();
   const attempt=owner.submission={value:draft.value};
   sending.add(t.id);
-  const result=await ask(t.feed,'send',t.feed==='sms'?{phone:t.address,text}:{jid:t.sourceID,address:t.address,text});
+  const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,address:t.address,text});
   sending.delete(t.id);owner.submission=null;
   if(!result.sent||result.error){
-   if(owner===room&&result.error!=='cancelled')notice(['partial','uncertain','unknown','connection'].includes(result.error)?
+   if(owner===room&&result.error!=='cancelled')notice(['partial','uncertain','unknown','connection','send_unconfirmed'].includes(result.error)?
     l('לא ברור אם ההודעה נשלחה. יש לבדוק לפני ניסיון נוסף.','Delivery uncertain. Check before retrying.'):
     l('ההודעה לא נשלחה. הטיוטה נשמרה.','Message not sent. Draft kept.'));
    return
@@ -381,5 +390,5 @@ window.chatFeeds=(()=>{
   }
   changed(t.feed)
  }
- return {start,reset,rows,decorate,changed,icon,sources,choose,bind,sync,mixed,external,initialDraft,keepDraft,submit}
+ return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,icon,sources,choose,bind,sync,mixed,external,initialDraft,keepDraft,submit}
 })();

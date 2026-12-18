@@ -196,7 +196,7 @@ function notice(text){
 }
 function makeList(){
  const wa=window.waChat,feeds=window.chatFeeds,peers=window.agentPeer?.contacts()||[];
- const source=[...(feeds?.rows(wa)|| (wa?.live?wa.rows:[])),...chats.filter(t=>t.agent||!wa?.live),...peers];
+ const source=[...(feeds?.rows(wa)|| (wa?.live?wa.rows:[])),...chats.filter(t=>t.agent||!wa?.live&&!feeds?.standalone),...peers];
  for(const button of kindButtons){
   const unread=source.reduce((n,t)=>n+((button.dataset.kind==='both'||kindFor(t)===button.dataset.kind)&&!t.archived?t.unread:0),0);
   button.title=(button.dataset.kind==='both'?'אנשים וסוכנים':button.textContent)+(unread?' · '+unread+' לא נקראו':'');
@@ -222,10 +222,10 @@ function makeList(){
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
-  const reuseTime=t.wa&&old?.person===t&&old.timeAt===last?.at&&old.timeDay===today&&old.timeZoneRev===zoneRevision;
+  const reuseTime=t.wa&&old?.person===(t.root||t)&&old.timeAt===last?.at&&old.timeDay===today&&old.timeZoneRev===zoneRevision;
   const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,displayTime(last.at)));
   const key=t.wa&&JSON.stringify([stage.dir,mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
-  const reuseRow=t.wa&&old?.person===t&&key===old.signature;
+  const reuseRow=t.wa&&old?.person===(t.root||t)&&key===old.signature;
   if(reuseRow){
    old.timeDay=today;old.timeZoneRev=zoneRevision;place(old);continue
   }
@@ -250,11 +250,11 @@ function makeList(){
    else if(t.fav)summary.append(iconEl('star','marker'))
   }
   label.append(meta,summary);
-  if(t.wa)Object.assign(row,{person:t,signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeZoneRev:zoneRevision});
-  row.append(t.wa&&old?.person===t&&old.querySelector('.face')||avatar(t),label);place(row)
+  if(t.wa)Object.assign(row,{person:t.root||t,signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeZoneRev:zoneRevision});
+  row.append(t.wa&&old?.person===(t.root||t)&&old.querySelector('.face')||avatar(t),label);place(row)
  }
  while(cursor){const next=cursor.nextElementSibling;cursor.remove();cursor=next}
- if(!wa?.live&&mode==='new'&&chatKind!=='agents'&&query&&!chats.some(t=>!t.agent&&normalized(t.name)===query)){
+ if(!wa?.live&&!feeds?.standalone&&mode==='new'&&chatKind!=='agents'&&query&&!chats.some(t=>!t.agent&&normalized(t.name)===query)){
   const name=search.value.trim().slice(0,48);
   const add=btn(null,'contact',()=>{
    const t={name,id:'local'+Date.now(),unread:0,posts:[]};chats.unshift(t);openRoom(t)
@@ -283,7 +283,7 @@ function setMode(next,view){
  by('boxTitle').textContent=mode==='new'?'שיחה חדשה':mode==='archive'?'ארכיון':'הודעות';
  by('exitChat').setAttribute('aria-label',mode==='inbox'?'חזרה למסך הבית':'חזרה לשיחות');
  by('compose').hidden=by('inboxMore').hidden=by('inbox').querySelector('.filters').hidden=mode!=='inbox';
- search.placeholder=mode==='new'?(agents?'חיפוש לפי שם הסוכן או תחום':window.waChat?.live?'שם או מספר עם קידומת מדינה':'שם איש קשר או שם חדש'):(agents?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים');search.maxLength=mode==='new'?48:140;
+ search.placeholder=mode==='new'?(agents?'חיפוש לפי שם הסוכן או תחום':window.chatFeeds?.standalone?'שם איש קשר או מספר':window.waChat?.live?'שם או מספר עם קידומת מדינה':'שם איש קשר או שם חדש'):(agents?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים');search.maxLength=mode==='new'?48:140;
  search.setAttribute('aria-label',search.placeholder);
  for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b.dataset.filter===filter);
  makeList();box.scrollTop=view?.top||0;
@@ -312,7 +312,7 @@ by('compose').onclick=()=>setMode('new');
 by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ...window.waChat.menuItems(),
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
- ['seen','סימון הכול כנקרא',()=>{if(window.waChat.live)for(const t of window.waChat.rows)if(!t.archived&&inAudience(t)&&t.unread){t.unread=0;window.waChat.change(t,'seen',false)}for(const t of chats)if(!t.archived&&inAudience(t))t.unread=0;makeList();saveChat();notice('כל ההודעות כאן סומנו כנקראו')}],
+ ...(window.chatFeeds?.standalone?[]:[['seen','סימון הכול כנקרא',()=>{if(window.waChat.live)for(const t of window.waChat.rows)if(!t.archived&&inAudience(t)&&t.unread){t.unread=0;window.waChat.change(t,'seen',false)}for(const t of chats)if(!t.archived&&inAudience(t))t.unread=0;makeList();saveChat();notice('כל ההודעות כאן סומנו כנקראו')}]]),
  ['archive','ארכיון',()=>setMode('archive')],
  ['settings','הגדרות ג׳יני',()=>runQuick({kind:'settings'})],
  ['phone','חזרה למסך הבית',closeMessages]]);

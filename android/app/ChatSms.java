@@ -35,7 +35,7 @@ final class ChatSms {
     private final ContentResolver resolver;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
-    private boolean visible,closed,observing;
+    private boolean visible,closed,observing,checkingRecipient;
     private int generation;
     private CancellationSignal cancel=new CancellationSignal();
     private AlertDialog prompt;
@@ -150,10 +150,10 @@ final class ChatSms {
                     return;
                 }
                 if(!(r.opt("phone") instanceof String)||!(r.opt("text") instanceof String)){error(id,"invalid");return;}
-                String phone=r.getString("phone"),text=r.getString("text");
-                if(!SmsRules.valid(phone,text)){error(id,"invalid");return;}
-                if(outgoing!=null){error(id,"busy");return;}
-                ask(id,SEND,Manifest.permission.SEND_SMS,()->review(id,phone,text));
+                String jid=r.optString("jid"),phone=r.getString("phone"),text=r.getString("text");
+                if(!SmsRules.jid(jid)||!SmsRules.valid(phone,text)){error(id,"invalid");return;}
+                if(outgoing!=null||checkingRecipient){error(id,"busy");return;}
+                ask(id,SEND,Manifest.permission.SEND_SMS,()->review(id,jid,phone,text));
             }catch(JSONException|RuntimeException malformed){error(id,"invalid");}
         });
     }
@@ -252,6 +252,7 @@ final class ChatSms {
         JSONArray chats=new JSONArray();
         String next="";
         Map<Integer,String> regions=new HashMap<>();
+        int defaultSim=defaultSubscription();
         for(Map.Entry<String,String> entry:latest.entrySet()){
             next=entry.getValue();
             String thread=entry.getKey();
@@ -261,7 +262,8 @@ final class ChatSms {
                     "date DESC, _id DESC",1,signal)){
                 if(!row.moveToFirst()||row.isNull(4))continue;
                 boolean mine=row.getInt(2)==Sms.MESSAGE_TYPE_SENT;
-                String phone=address(row.getString(4),row.getInt(6),regions);
+                int source=row.isNull(6)?-1:row.getInt(6);
+                String phone=address(row.getString(4),source,regions);
                 long incoming=row.getLong(1);
                 int unread=row.getInt(5)==0?1:0;
                 if(mine){
@@ -271,8 +273,8 @@ final class ChatSms {
                         else{incoming=0;unread=0;}
                     }
                 }
-                boolean sendable=SmsRules.phone(phone);
-                String name=names&&sendable?contact(phone,signal):"";
+                boolean sendable=SmsRules.canReply(phone,source,defaultSim);
+                String name=names&&SmsRules.phone(phone)&&phone.startsWith("+")?contact(phone,signal):"";
                 String preview=row.isNull(3)?"":row.getString(3);
                 if(preview.length()>280)preview=preview.substring(0,280)+"…";
                 chats.put(new JSONObject().put("jid",thread+"@sms").put("phone",phone).put("name",name)
@@ -304,17 +306,22 @@ final class ChatSms {
         Collections.reverse(messages);
         return new JSONObject().put("messages",new JSONArray(messages)).put("before",more?next:"");
     }
+    private static int defaultSubscription(){
+        try{return SubscriptionManager.getDefaultSmsSubscriptionId();}
+        catch(RuntimeException unavailable){return -1;}
+    }
     private String address(String raw,int sub,Map<Integer,String> regions){
         String number=SmsRules.numeric(raw);
-        if(!SmsRules.phone(number)||number.startsWith("+"))return number;
+        if(!SmsRules.phone(number)||number.startsWith("+")||!SmsRules.knownSim(sub))return number;
         // Never guess a country from the UI locale or the last digits alone.
         if(!regions.containsKey(sub)){
             String region="";
             try{
-                TelephonyManager manager=host.getSystemService(TelephonyManager.class);
-                if(SubscriptionManager.isValidSubscriptionId(sub))manager=manager.createForSubscriptionId(sub);
-                String iso=manager.getSimCountryIso();
-                if(iso!=null)region=iso.toUpperCase(Locale.ROOT);
+                if(SubscriptionManager.getSlotIndex(sub)>=0){
+                    TelephonyManager manager=host.getSystemService(TelephonyManager.class);
+                    String iso=manager.createForSubscriptionId(sub).getSimCountryIso();
+                    if(iso!=null)region=iso.toUpperCase(Locale.ROOT);
+                }
             }catch(RuntimeException unavailable){}
             regions.put(sub,region);
         }
@@ -334,11 +341,11 @@ final class ChatSms {
         return "";
     }
 
-    private void review(int id,String phone,String text){
+    private void review(int id,String jid,String phone,String text){
         if(!enabled()||!has(Manifest.permission.SEND_SMS)){error(id,"permission");return;}
         try{
-            int sub=SubscriptionManager.getDefaultSmsSubscriptionId();
-            if(!SubscriptionManager.isUsableSubscriptionId(sub)){error(id,"sim");return;}
+            int sub=defaultSubscription();
+            if(!SmsRules.knownSim(sub)){error(id,"sim");return;}
             int slot=SubscriptionManager.getSlotIndex(sub);
             SmsManager manager=Build.VERSION.SDK_INT>=31?
                 host.getSystemService(SmsManager.class).createForSubscriptionId(sub):
@@ -349,16 +356,39 @@ final class ChatSms {
             confirm(id,label("Send SMS to ","שליחת SMS אל ")+"\u2066"+phone+"\u2069",
                 sim+" · "+label("Parts: ","מספר חלקים: ")+parts.size()+"\n"+
                 label("Carrier charges may apply for each part.","ייתכן חיוב של המפעיל על כל חלק.")+"\n\n"+text,
-                label("Send SMS","שליחת SMS"),()->{
-                    if(!enabled()||!has(Manifest.permission.SEND_SMS)){error(id,"permission");return;}
-                    if(outgoing!=null){error(id,"busy");return;}
-                    try{
-                        if(sub!=SubscriptionManager.getDefaultSmsSubscriptionId()){error(id,"sim");return;}
-                        outgoing=new Outgoing(id,parts.size());
-                        outgoing.start(manager,phone,parts);
-                    }catch(RuntimeException unavailable){error(id,"sim");}
-                });
+                label("Send SMS","שליחת SMS"),()->verifyRecipient(id,jid,phone,sub,manager,parts));
         }catch(RuntimeException unavailable){error(id,"sim");}
+    }
+
+    // Re-read the thread after approval. Never trust the WebView's cached
+    // destination, or let a SIM change redirect a local-number reply.
+    private void verifyRecipient(int id,String jid,String phone,int sub,SmsManager manager,ArrayList<String> parts){
+        if(!enabled()||!has(Manifest.permission.SEND_SMS)){error(id,"permission");return;}
+        if(outgoing!=null||checkingRecipient){error(id,"busy");return;}
+        checkingRecipient=true;
+        CancellationSignal signal=cancel;
+        String thread=jid.substring(0,jid.indexOf('@'));
+        worker.execute(()->{
+            boolean matched=false;
+            try(Cursor row=query(Sms.CONTENT_URI,new String[]{Sms.ADDRESS,Sms.SUBSCRIPTION_ID},
+                    "thread_id = ? AND "+HISTORY,new String[]{thread},"date DESC, _id DESC",1,signal)){
+                if(row.moveToFirst()&&!row.isNull(0)){
+                    int source=row.isNull(1)?-1:row.getInt(1);
+                    String current=address(row.getString(0),source,new HashMap<>());
+                    matched=SmsRules.matchesRecipient(phone,current,source,sub);
+                }
+            }catch(RuntimeException unavailable){matched=false;}
+            boolean confirmed=matched;
+            main.post(()->{
+                checkingRecipient=false;
+                if(signal.isCanceled()||!ready()){error(id,"cancelled");return;}
+                if(!enabled()||!has(Manifest.permission.SEND_SMS)){error(id,"permission");return;}
+                if(!confirmed||sub!=defaultSubscription()){error(id,"sim");changed.run();return;}
+                if(outgoing!=null){error(id,"busy");return;}
+                outgoing=new Outgoing(id,parts.size());
+                outgoing.start(manager,phone,parts);
+            });
+        });
     }
 
     /** A one-shot sent callback for every part. Never infer handset delivery
@@ -420,6 +450,14 @@ final class SmsRules {
     }
     static boolean valid(String phone,String text){
         return phone(phone)&&text!=null&&!text.trim().isEmpty()&&text.length()<=1600&&text.indexOf(0)<0;
+    }
+    // Android's DEFAULT_SUBSCRIPTION_ID is a moving alias, never a source identity.
+    static boolean knownSim(int sub){return sub>=0&&sub<Integer.MAX_VALUE;}
+    static boolean canReply(String phone,int source,int outgoing){
+        return phone(phone)&&knownSim(outgoing)&&(phone.startsWith("+")||source==outgoing);
+    }
+    static boolean matchesRecipient(String requested,String current,int source,int outgoing){
+        return canReply(current,source,outgoing)&&current.equals(requested);
     }
     static String numeric(String raw){
         return raw.matches("\\+?[0-9() .-]+")?raw.replaceAll("[() .-]",""):raw;

@@ -98,6 +98,11 @@ window.waChat=(()=>{
   });
   start.prepend(iconEl('waPhone'));
   page.append(start);
+  if(window.chatFeeds?.available)page.append(button('Other message sources',()=>{
+   if(linked)return;
+   ++attempt;sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();
+   window.chatFeeds.sources()
+  },'waText'));
   page.append(button('Explore demo',demo,'waText'),node('small','waFoot','Unofficial linked device · Approve in WhatsApp. Synced history stays on this device.'))
  }
  function phoneChoice(primary=false){
@@ -404,7 +409,7 @@ window.waChat=(()=>{
  }
  function demo(){
   if(linked)return;
-  event('wa_demo');
+  event('wa_demo');window.chatFeeds?.reset();
   ++attempt;sessionStorage.setItem('genie.wa.preview','1');dismiss();openMessages();selectChatKind('both');setMode('inbox');schedule(0)
  }
  function start(){
@@ -539,7 +544,7 @@ window.waChat=(()=>{
      if(id!==attempt||!live)return;
      if(restored&&before===mutation)version=state.rev;
      sessionStorage.removeItem('genie.wa.preview');
-     dismiss();openMessages();selectChatKind('people');setMode('inbox');window.chatFeeds?.start();
+     dismiss();openMessages();window.chatFeeds?.start();selectChatKind('people');setMode('inbox');
      for(const seed of lanes.avatar.cache.values())delete seed.ready;
      if(!restored)notice(stage.dir==='ltr'?'Retrying local chat history…':'מנסים שוב לטעון את השיחות…')
     }
@@ -778,7 +783,7 @@ window.waChat=(()=>{
      }
     }
    }
-   window.chatFeeds?.sync(t,batch);
+   if(window.chatFeeds?.mixed())window.chatFeeds.sync(t,batch,kind==='older'||batch.some(p=>!existing.has(p.id)));
    if(kind==='sync')catchUp.append(t,batch,existing,pinned,lastAt);
    if(kind==='older'){
     older(t);

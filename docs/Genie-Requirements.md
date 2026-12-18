@@ -335,12 +335,12 @@ Rank 2 · P0 · 6/103 done · 81% complete · 6/100 good or verified
   - 24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action.
 - [ ] **R273 · P0 · #19 · 92% · Needs testing** — Keep the entire thread moving smoothly with the keyboard, even with long message histories and fallback rendering.
   - Android paints the ordinary composer tray, editor and eligible message list in one native view hierarchy. With the native line also present, only movement start and settlement need the shared renderer. Media, quote and dictation layouts retain their shared fallback where needed. Compare the tray separately in the Android lab and verify fast reversals on hardware.
-- [ ] **R274 · P0 · #20 · 83% · Needs testing** — Keep WhatsApp first. Offer the phone's SMS as the first additional source, with opt-in access and a clear way to turn it off.
-  - Android SMS, separate contacts access, foreground updates, text history and confirmed replies using the default SIM. Verify grants and carrier delivery on hardware. Does not read MMS or RCS.
+- [ ] **R274 · P0 · #20 · 87% · Needs testing** — Keep WhatsApp first. Offer the phone's SMS as the first additional source, with opt-in access and a clear way to turn it off.
+  - Foreground SMS from a separate opt-in. Hardware permission and carrier verification outstanding. Checks include SMS-only entry, unknown SIM, identity, stale approval and confirmation. No MMS or RCS.
 - [ ] **R275 · P0 · #21 · 77% · Needs testing** — Organize conversations by person. Combine matching destinations across sources with a subtle source mark per message. Let people review links when an address is ambiguous.
   - Exact international phone numbers match loaded WhatsApp and SMS rows. Other addresses require explicit linking. Synthetic mixed conversation checks cover order and revocation. Review off-page identities and persistence.
-- [ ] **R276 · P0 · #22 · 80% · Needs testing** — Reply through the latest inbound platform or more recent explicit choice. Hold Send to pick another destination. Support additional providers without duplicating the inbox.
-  - Shared source contract, choice menu, per-message source marks and destination review. Exercise new inbound events and changes of destination on a device.
+- [ ] **R276 · P0 · #22 · 87% · Needs testing** — Reply through the latest inbound platform or more recent explicit choice. Hold Send to pick another destination. Support additional providers without duplicating the inbox.
+  - Hold Send retains the raw touch stream in a mixed thread. Synthetic checks for platform choice, destination review, cancellation and revocation. On Android recheck the SMS recipient and SIM after approval.
 - [ ] **R277 · P1 · #86 · 25% · Needs testing** — Add Telegram as an optional personal message source after SMS, including contact links and replies.
   - Provider integration under development. Never treat a bot login as a personal account.
 - [ ] **R278 · P1 · #87 · 25% · Needs testing** — Investigate and implement Gmail sign-in, inbox conversations, contact links and explicit replies as an optional source.

@@ -67,7 +67,7 @@
   closeChatInfo();
   t.posts=batch;t.more=!!r.more;t.historical=!!r.historical;
   if(active!==t){
-   restoreDraft(t,r);openRoom(t,anchor,true);
+   t.lastInbound=r.lastInbound||0;restoreDraft(t,r);openRoom(t,anchor,true);
    return stream.querySelector('[data-jump]')
   }
   const history=document.createDocumentFragment();

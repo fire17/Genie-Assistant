@@ -81,7 +81,7 @@ const quotes=(()=>{
    const fragment=document.createDocumentFragment();
    for(const item of batch)addPost(item,fragment);
    stream.replaceChildren(fragment);
-   latest.hidden=!t.historical;older(t);row=find(target)
+   latest.hidden=!t.historical;older(t);window.chatFeeds?.sync(t,batch,true);row=find(target)
   }
   if(!row)return;
   if(returning)stack.pop();else if(origin){stack.push(origin);if(stack.length>16)stack.shift()}

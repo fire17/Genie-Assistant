@@ -10,6 +10,20 @@ public final class ChatSmsTest {
         check(SmsRules.numeric("+1 (202) 555-0123").equals(target));
         check(SmsRules.valid(target,"Testing"));
         check(SmsRules.valid("02025550123","בדיקה"));
+        String local="2025550123";
+        check(!SmsRules.knownSim(-1)&&!SmsRules.knownSim(Integer.MAX_VALUE));
+        check(SmsRules.matchesRecipient(local,local,3,3));
+        check(!SmsRules.matchesRecipient(local,local,3,4));
+        check(!SmsRules.matchesRecipient(local,local,-1,4));
+        check(!SmsRules.matchesRecipient(local,local,-1,-1));
+        check(!SmsRules.matchesRecipient(local,local,Integer.MAX_VALUE,Integer.MAX_VALUE));
+        check(SmsRules.matchesRecipient(target,target,-1,4));
+        check(SmsRules.matchesRecipient(target,target,3,4));
+        check(!SmsRules.matchesRecipient(target,target,3,-1));
+        check(!SmsRules.matchesRecipient(target,"+12025550124",3,3));
+        check(!SmsRules.matchesRecipient(target,local,3,3));
+        check(!SmsRules.matchesRecipient(target,null,3,3));
+        check(!SmsRules.matchesRecipient("Company","Company",3,3));
         for(String bad:new String[]{"","20255","*321#","+00000000","+12025550123,2","12025550123;3",
                 "12025550123\n","12025550123@other","1234567890123456","12+3456789","Service2025550123"}){
             check(!SmsRules.valid(bad,"test"));
@@ -41,6 +55,6 @@ public final class ChatSmsTest {
         SmsRules.Parts success=new SmsRules.Parts(2);
         check(success.record(1,true)==null&&"sent".equals(success.record(0,true)));
         check("failed".equals(new SmsRules.Parts(1).record(0,false)));
-        System.out.println("SMS destinations, cursors, revocation, locked reads and per-part sent outcomes passed");
+        System.out.println("SMS thread recipients, SIM matching, cursors, revocation, locked reads and per-part sent outcomes passed");
     }
 }

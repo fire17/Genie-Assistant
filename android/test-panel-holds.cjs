@@ -106,7 +106,16 @@ async function check(browser,html,native,dir){
   if(native)await nativeAction('contacts',chat,'tap');else await page.locator(chat).first().tap();
   await page.locator(bubble).waitFor();
   await page.waitForFunction(()=>document.getElementById('room').getBoundingClientRect().left===0);
-  if(native)assert(await page.evaluate(()=>!layer('header')?.taps.some(t=>t.hold)));
+  if(native){
+   assert(await page.evaluate(()=>!layer('header')?.taps.some(t=>t.hold)));
+   await page.evaluate(()=>{const b=document.querySelector('#send');b.hidden=b.disabled=false;document.querySelector('#record').hidden=true});
+   await page.waitForFunction(()=>!!layer('send'));
+   await page.evaluate(()=>document.querySelector('#glass').dataset.feedRoute='sms');
+   await page.waitForFunction(()=>!layer('send')&&!!layer('draft'));
+   await page.evaluate(()=>delete document.querySelector('#glass').dataset.feedRoute);
+   await page.waitForFunction(()=>!!layer('send'));
+   await page.evaluate(()=>{const b=document.querySelector('#send');b.hidden=b.disabled=true;document.querySelector('#record').hidden=false})
+  }
   await hold('history',bubble,'copy');
   await hold('history',media,'reply');
   if(native){

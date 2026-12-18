@@ -1152,10 +1152,10 @@
             {
               "id": "R274",
               "request": "Keep WhatsApp first. Offer the phone's SMS as the first additional source, with opt-in access and a clear way to turn it off.",
-              "progress": 83,
+              "progress": 87,
               "quality": "test",
               "priority": 0,
-              "note": "Android SMS, separate contacts access, foreground updates, text history and confirmed replies using the default SIM. Verify grants and carrier delivery on hardware. Does not read MMS or RCS."
+              "note": "Foreground SMS from a separate opt-in. Hardware permission and carrier verification outstanding. Checks include SMS-only entry, unknown SIM, identity, stale approval and confirmation. No MMS or RCS."
             },
             {
               "id": "R275",
@@ -1168,10 +1168,10 @@
             {
               "id": "R276",
               "request": "Reply through the latest inbound platform or more recent explicit choice. Hold Send to pick another destination. Support additional providers without duplicating the inbox.",
-              "progress": 80,
+              "progress": 87,
               "quality": "test",
               "priority": 0,
-              "note": "Shared source contract, choice menu, per-message source marks and destination review. Exercise new inbound events and changes of destination on a device."
+              "note": "Hold Send retains the raw touch stream in a mixed thread. Synthetic checks for platform choice, destination review, cancellation and revocation. On Android recheck the SMS recipient and SIM after approval."
             },
             {
               "id": "R277",

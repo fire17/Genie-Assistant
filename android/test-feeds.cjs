@@ -56,7 +56,7 @@ const markup=require('../src/chat/build.cjs')();
   await p.locator('.feedEarlier').tap();await p.getByText('older',{exact:true}).waitFor();
   assert.equal((await texts())[0],'older');
   await draft.fill('sms draft');await send.tap();
-  assert.deepEqual(await sent(),[{op:'send',phone:'+15550100001',text:'sms draft'}]);
+  assert.deepEqual(await sent(),[{op:'send',jid:'1@sms',phone:'+15550100001',text:'sms draft'}]);
   assert.equal(await draft.inputValue(),'sms draft');
   await send.dispatchEvent('pointerdown',{isPrimary:true,button:0});
   await choice('whatsapp').waitFor();
@@ -74,10 +74,31 @@ const markup=require('../src/chat/build.cjs')();
   await leave();await open('Inbox');await draft.fill('email draft');await send.tap();
   await p.locator('.feedReview').waitFor();assert.equal((await sent()).length,2);
   await choice('gmail').tap();assert.equal((await sent())[2].address,'alex@example.invalid');
-  await leave();await open('SMS preview');await p.evaluate(()=>smsChanged(false,false));
+  // The subject matches a phone contact. It still requires both a target
+  // choice and an explicit link confirmation before it joins any timeline.
+  await route.tap();await p.locator('.feedItem:not([data-provider])').first().tap();
+  await choice('whatsapp').filter({hasText:'15550100001'}).tap();
+  await p.locator('.feedItem').tap();await open('SMS preview');
+  await p.getByText('Example mail',{exact:true}).waitFor();
+  await route.tap();await p.locator('.feedItem:not([data-provider])').first().tap();
+  await p.locator('.feedItem').tap();await open('SMS preview');
+  await p.locator('[data-feed=sms]').first().waitFor();
+  assert.equal(await p.locator('[data-feed=gmail]').count(),0);
+  await p.evaluate(()=>smsChanged(false,false));
   await p.locator('#inbox:not([inert])').waitFor();
   assert.equal(await p.locator('[data-feed=sms]').count(),0);
   assert(!await p.evaluate(()=>JSON.stringify(sessionStorage).includes('SMS middle')));
+  await p.reload();
+  await p.evaluate(()=>{
+   window.GenieWhatsApp.request=(id,q)=>waReply(id,JSON.stringify({linked:false,phase:'idle'}));
+   window.waChat.start()
+  });
+  await p.getByText('Other message sources',{exact:true}).tap();
+  await choice('sms').waitFor();await p.locator('#chatInfo .infoBar button').tap();
+  await rows.filter({hasText:'SMS preview'}).waitFor();
+  assert.equal(await p.locator('#chatRows .contact:not([data-contact^="["])').count(),0);
+  assert.equal(await p.locator('#appDock').isVisible(),false);
+  await open('SMS preview');assert.match(await route.textContent(),/SMS/);
   assert.deepEqual(errors,[]);
   console.log('Distinct identities, mixed timeline, reply choice, read-only, review and revocation passed')
  }finally{await browser.close()}
