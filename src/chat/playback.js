@@ -1,37 +1,174 @@
-// Only the host reads the authenticated file. Native controls seek on a
-// private same-origin stream, even for media too large for a bridge reply.
+// The host verifies and serves the file, including range requests. Keep one
+// stream at a time. The audio node lives outside the replaceable message row.
 window.waPlayback=(()=>{
- let active;
+ let active,rate=1;
+ const positions=new Map();
+ const tr=(en,he)=>stage.dir==='ltr'?en:he;
+ const clock=s=>{
+  const sec=Math.floor(s),pad=n=>String(n).padStart(2,'0');
+  return (sec>=3600?Math.floor(sec/3600)+':'+pad(Math.floor(sec/60)%60):Math.floor(sec/60))+':'+pad(sec%60)
+ };
+ function wave(data){
+  // Use the actual envelope, with a neutral dotted track for files without one.
+  let values='';
+  try{if(data?.length<=88)values=atob(data)}catch{}
+  const peaks=Array.from({length:35},(_,i)=>{
+   const from=Math.floor(i*values.length/35),to=Math.ceil((i+1)*values.length/35);
+   let peak=0;
+   for(let k=from;k<to;k++)peak=Math.max(peak,values.charCodeAt(k));
+   return peak
+  });
+  const max=Math.max(1,...peaks),ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+  svg.setAttribute('viewBox','0 0 140 32');svg.setAttribute('preserveAspectRatio','none');
+  svg.setAttribute('aria-hidden','true');
+  path.setAttribute('d',peaks.map((v,i)=>{
+   const h=(.06+13*v/max).toFixed(1);
+   return 'M'+(2+i*4)+' '+(16-h)+'v'+(2*h)
+  }).join(''));
+  svg.append(path);
+  return svg
+ }
+ function position(ui){
+  const end=ui.duration,at=Math.min(end,ui.pos);
+  const text=clock(at)+' / '+(end?clock(Math.ceil(end)):'–:––');
+  ui.seek.disabled=!end;
+  ui.seek.max=end||1;ui.seek.value=at;
+  ui.track.style.setProperty('--heard',(end?100*at/end:0)+'%');
+  if(ui.time.textContent!==text){
+   ui.time.textContent=text;
+   ui.seek.setAttribute('aria-valuetext',text)
+  }
+ }
+ function display(ui,clip){
+  const pending=clip&&!clip.el,playing=clip?.el&&!clip.el.paused;
+  ui.key.setAttribute('aria-label',pending?tr('Cancel download','ביטול הורדת שמע'):
+   (playing?tr('Pause ','השהיית '):tr('Play ','השמעת '))+ui.label);
+  ui.key.classList.toggle('running',!!playing);
+  if(pending){
+   ui.key.setAttribute('aria-busy','true');
+   ui.key.replaceChildren(clip.progress)
+  }else{
+   ui.key.removeAttribute('aria-busy');
+   ui.key.replaceChildren(iconEl(playing?'notePause':'notePlay'))
+  }
+ }
+ function render(p,bubble,ask,recover){
+  const id=JSON.stringify([p.jid,p.id,p.thumbRev||p.at]);
+  const existing=active?.ui?.id===id?active:null;
+  const label=p.fileAudio?tr('audio','קובץ שמע'):tr('voice message','הודעה קולית');
+  const row=node('div','waPlayer'),track=node('label','waTrack'),time=node('time','waListenTime');
+  const seek=node('input'),svg=wave(p.waveform);
+  seek.type='range';seek.min='0';seek.step='any';
+  seek.setAttribute('aria-label',tr('Playback position','מיקום בהשמעה'));
+  track.append(svg,svg.cloneNode(true),node('i'),seek);
+  const key=btn('','waDownload',e=>{
+   e.stopPropagation();
+   if(active?.ui===ui&&active.el){
+    if(active.el.paused)play(active);else active.el.pause();
+   }else start(key,{jid:p.jid,id:p.id},ask,recover,null,ui)
+  });
+  const speed=btn('','waRate',e=>{
+   e.stopPropagation();
+   rate=rate===1?1.5:rate===1.5?2:1;
+   if(active?.el)active.el.playbackRate=rate;
+   for(const b of by('history').querySelectorAll('.waRate'))showRate(b)
+  });
+  function showRate(b){
+   b.textContent=rate+'×';
+   b.setAttribute('aria-label',tr('Playback speed ','מהירות השמעה ')+rate+'×')
+  }
+  showRate(speed);
+  const ui={id,label,key,track,time,seek,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  const set=target=>{
+   ui.pos=Math.max(0,Math.min(ui.duration,target));position(ui);
+   if(ui.pos&&ui.pos<ui.duration)positions.set(id,ui.pos);else positions.delete(id);
+   if(active?.ui===ui&&active.el?.readyState)active.el.currentTime=ui.pos
+  };
+  seek.oninput=()=>{ui.dragging=true;ui.pos=seek.valueAsNumber;position(ui)};
+  seek.onchange=()=>{ui.dragging=false;set(seek.valueAsNumber)};
+  seek.onpointercancel=()=>{ui.dragging=false;set(active?.ui===ui&&active.el?active.el.currentTime:positions.get(id)||0)};
+  seek.onblur=()=>{if(ui.dragging){ui.dragging=false;set(ui.pos)}};
+  seek.onkeydown=e=>{
+   const delta={ArrowRight:5,ArrowUp:5,ArrowLeft:-5,ArrowDown:-5,Home:-Infinity,End:Infinity}[e.key];
+   if(delta===undefined)return;
+   e.preventDefault();e.stopPropagation();set(ui.pos+delta)
+  };
+  track.onclick=e=>e.stopPropagation();
+  row.append(key,track,speed,time);bubble.append(row);bubble.classList.add('voiceBubble');
+  if(existing)Object.assign(existing,{key,ui,recover});
+  position(ui);display(ui,existing)
+ }
+ function play(clip){
+  if(!current(clip))return;
+  stopNotePlayback();
+  clip.el.playbackRate=rate;
+  clip.el.play().catch(()=>{
+   if(current(clip))display(clip.ui,clip) // Permit another tap after an autoplay restriction.
+  })
+ }
+ function attach(clip,fail){
+  const el=clip.el=node('audio','waMedia');
+  el.hidden=true;el.disableRemotePlayback=true;
+  el.onerror=()=>fail();
+  const duration=()=>{
+   if(!current(clip))return;
+   if(Number.isFinite(el.duration)&&el.duration>0)clip.ui.duration=el.duration;
+   position(clip.ui)
+  };
+  el.ondurationchange=duration;
+  el.onloadedmetadata=()=>{
+   if(!current(clip))return;
+   duration();
+   if(clip.ui.pos>0&&clip.ui.pos<clip.ui.duration)el.currentTime=clip.ui.pos
+  };
+  el.onplay=el.onpause=()=>{if(current(clip))display(clip.ui,clip)};
+  el.ontimeupdate=()=>{
+   if(!current(clip)||clip.ui.dragging||!el.readyState)return;
+   clip.ui.pos=el.currentTime;position(clip.ui)
+  };
+  el.onended=()=>{if(current(clip))stop()};
+  document.body.append(el);el.src='/genie-audio/'+clip.token;
+  display(clip.ui,clip);play(clip)
+ }
+ function pause(){
+  if(active?.ui){
+   if(active.el)active.el.pause();
+   else stop()
+  }
+ }
  function stop(){
   const clip=active;
   if(!clip)return;
   active=null;
-  const {token,key,el,ask,parts,label,timer,observer,visual,badge}=clip;
+  const {token,key,el,ask,label,timer,observer,visual,badge,ui}=clip;
   clearTimeout(timer);observer?.disconnect();
   if(el){
-   el.onerror=null;el.pause();el.removeAttribute('src');el.load();
-   el.replaceWith(key)
+   if(el.readyState)ui.pos=el.ended?0:el.currentTime;
+   if(ui.pos>0)positions.set(ui.id,ui.pos);else positions.delete(ui.id);
+   el.onerror=null;el.pause();el.removeAttribute('src');el.load();el.remove()
   }
-  if(visual){badge.remove();if(clip.opened)visual.close()}
-  else key.replaceChildren(...parts);
-  key.removeAttribute('aria-busy');key.setAttribute('aria-label',label);
+  if(visual){
+   badge.remove();if(clip.opened)visual.close();
+   key.removeAttribute('aria-busy');key.setAttribute('aria-label',label)
+  }else{display(ui,null);position(ui)}
   if(token)ask('closeAudio',{id:token})
  }
  function current(clip){
   if(active!==clip)return false;
-  if(document.hidden||!(clip.el||clip.key).isConnected){stop();return false}
+  if(document.hidden||!clip.key.isConnected){stop();return false}
   return true
  }
- async function start(key,params,ask,recover,visual=null){
+ async function start(key,params,ask,recover,visual=null,ui=null){
   const cancel=active?.key===key;stop();
   if(cancel||!key.isConnected||document.hidden)return;
-  const clip=active={key,parts:visual?null:[...key.childNodes],label:key.getAttribute('aria-label'),ask,visual};
   const progress=node('bdi','','…');
-  key.setAttribute('aria-label',visual?'ביטול הורדת מדיה':'ביטול הורדת שמע');key.setAttribute('aria-busy','true');
+  const clip=active={key,label:key.getAttribute('aria-label'),ask,visual,ui,recover,progress};
   if(visual){
+   key.setAttribute('aria-label','ביטול הורדת מדיה');key.setAttribute('aria-busy','true');
    const badge=clip.badge=node('span','waProgress');
    badge.append(iconEl('x'),progress);key.append(badge)
-  }else key.replaceChildren(node('span','','ביטול'),progress);
+  }else display(ui,clip);
   clip.observer=new MutationObserver(()=>current(clip));
   clip.observer.observe(by('history'),{childList:true,subtree:true});
   const {token}=await ask(visual?'openVisual':'openAudio',params);
@@ -42,7 +179,7 @@ window.waPlayback=(()=>{
   function fail(status){
    if(!current(clip))return;
    stop();
-   if(status==='expired'){recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש')}
+   if(status==='expired'){clip.recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש')}
    else notice('לא ניתן לפתוח כעת. אפשר לנסות שוב או לפתוח ב־WhatsApp')
   }
   if(!/^[A-Z2-7]{26,64}$/.test(token))return fail();
@@ -64,19 +201,12 @@ window.waPlayback=(()=>{
     clip.opened=true;clip.badge.remove();
     key.removeAttribute('aria-busy');key.setAttribute('aria-label',clip.label);
     visual.open('/genie-audio/'+token,()=>fail())
-   }else if(!visual&&!clip.el){
-    const el=clip.el=node('audio','waMedia');
-    el.controls=true;el.setAttribute('controlslist','nodownload noremoteplayback');
-    el.setAttribute('aria-label',clip.label||'השמעה');
-    el.onclick=e=>e.stopPropagation();el.onerror=()=>fail();
-    key.replaceWith(el);el.src='/genie-audio/'+token;
-    el.play().catch(()=>{}) // Manual play remains available where autoplay is restricted.
-   }
-   clip.timer=setTimeout(poll,30000)
+   }else if(!visual&&!clip.el)attach(clip,fail);
+   if(current(clip))clip.timer=setTimeout(poll,30000)
   }
   await poll()
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
- return {start,stop,closeViewer(){if(active?.visual&&active.opened)stop()}}
+ return {start,stop,pause,render,clearAccount(){stop();positions.clear();rate=1},closeViewer(){if(active?.visual&&active.opened)stop()}}
 })();

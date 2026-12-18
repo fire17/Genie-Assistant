@@ -217,7 +217,7 @@ by('pauseNote').onclick=()=>{
  }else{s.elapsed=noteElapsed(s);s.since=null;s.rec.pause();s.media.getAudioTracks().forEach(t=>t.enabled=false)}
  paintNote(s)
 };
-function stopNotePlayback(){notePlayback?.pause();notePlayback=null}
+function stopNotePlayback(){notePlayback?.pause();notePlayback=null;window.waPlayback?.pause()}
 function renderNote(post,bubble){
  const url=recordings.get(post.note);
  if(!url){bubble.append(node('span','noteOnce',post.played?'ההודעה הושמעה':'ההקלטה זמינה רק עד לרענון'));return}

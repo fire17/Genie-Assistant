@@ -58,6 +58,21 @@ func mediaFields(m *e2e.Message, row object) []byte {
 	case m.AudioMessage != nil:
 		seconds = m.AudioMessage.GetSeconds()
 		row["fileAudio"] = !m.AudioMessage.GetPTT()
+		// Send at most one small amplitude envelope to the UI. Do not
+		// decode or download audio to paint rows in the conversation.
+		if peaks := m.AudioMessage.GetWaveform(); len(peaks) != 0 {
+			if len(peaks) > 64 {
+				bins := make([]byte, 64)
+				for i, v := range peaks {
+					j := int(int64(i) * 64 / int64(len(peaks)))
+					if v > bins[j] {
+						bins[j] = v
+					}
+				}
+				peaks = bins
+			}
+			row["waveform"] = peaks
+		}
 	case m.StickerMessage != nil:
 		st := m.StickerMessage
 		width, height, thumb = st.GetWidth(), st.GetHeight(), st.GetPngThumbnail()

@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 115/242 done · 89% complete · 122/238 good or verified
+**Current work** · 115/242 done · 90% complete · 122/238 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 20/81 done · 84% complete · 17/80 good or verified
+Rank 10 · P0 · 20/81 done · 86% complete · 17/80 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/62 done · 83% complete · 6/61 good or verified
+Rank 1 · P0 · 6/62 done · 85% complete · 6/61 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -269,10 +269,10 @@ Rank 1 · P0 · 6/62 done · 83% complete · 6/61 good or verified
   - An exact same-chat reference opens older history and highlights the original. Back restores the prior view and draft. Removed or hidden targets stay protected. Legacy text-only quotes with no ID remain static.
 - [ ] **R239 · P1 · #53 · 89% · Needs testing** — Choose an attachment from a single tray and send an audio file as music or audio rather than a voice recording.
   - Gallery, camera, documents, MP3, WAV, M4A, AAC and linked stickers stay in reach. Preview and explicit host confirmation precede sending. Physical sharing and codec testing remain.
-- [ ] **R240 · P1 · #54 · 10% · Needs testing** — Read formatted WhatsApp messages and open web links explicitly from chat.
-  - Building inert text rendering and user-initiated external link handling.
-- [ ] **R241 · P1 · #55 · 28% · Needs testing** — Scrub through synced voice notes, choose a playback speed and retain position during updates.
-  - The host streams audio with seek support. Playback speed, waveforms and position continuity are being tested.
+- [ ] **R240 · P1 · #54 · 82% · Needs testing** — Read formatted WhatsApp messages and open web links explicitly from chat.
+  - Bold, italics, strikethrough, bullets, quotes and code render as text nodes. Links require a tap and confirmation, with no preview fetch. More mixed-format cases and installed browser routing need testing.
+- [ ] **R241 · P1 · #55 · 90% · Needs testing** — Scrub through synced voice notes, choose a playback speed and retain position during updates.
+  - Player supports 1×, 1.5× and 2×, pointer and keyboard seeking, waveforms if synced and position recovery. Physical audio and outgoing waveform generation remain.
 
 ## Floating actions and phone utilities
 

@@ -338,6 +338,27 @@ final class WhatsApp {
     }
     // A local, package-pinned Android conversation intent only. No URL
     // fallback, contacts lookup, message body, call action or account data.
+    @JavascriptInterface public void openWeb(String address){
+        host.runOnUiThread(()->{
+            if(destroyed||!visible||prompting||address==null)return;
+            java.net.URI target;
+            try{target=new java.net.URI(address);}catch(Exception invalid){return;}
+            if(!("https".equals(target.getScheme())||"http".equals(target.getScheme()))||
+                target.getHost()==null||target.getRawUserInfo()!=null)return;
+            prompting=true;
+            new AlertDialog.Builder(host).setTitle("Open website?").setMessage(target.getHost()+"\n\n"+target.toASCIIString())
+                .setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton("Open",(d,w)->{
+                    if(destroyed||!visible)return;
+                    Intent external=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(target.toASCIIString()));
+                    external.addCategory(Intent.CATEGORY_BROWSABLE);
+                    try{host.startActivity(external);}catch(RuntimeException unavailable){
+                        android.widget.Toast.makeText(host,"Unable to open website",android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                }).setOnDismissListener(d->prompting=false).show();
+        });
+    }
+
     @JavascriptInterface public void videoApp(String jid){
         host.runOnUiThread(()->{
             if(destroyed||!visible||prompting||dialing||ChatCallService.owns(connected))return;

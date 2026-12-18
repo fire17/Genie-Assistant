@@ -333,6 +333,7 @@ function refreshWishLink(post){
   node('span','',post.wishId?labels[post.wishId]||fallback:'שמירה למעקב'));
  if(post.wishId)link.append(iconEl('next'))
 }
+LINKED_FORMATTER
 function addPost(post,target=stream,replacing=false){
  const previous=target.lastElementChild?.dataset.date,date=dayLabel(post.at);
  if(!replacing&&date!==previous)target.append(node('div','day',date));
@@ -362,6 +363,7 @@ function addPost(post,target=stream,replacing=false){
  if(body){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
   if(count)caption.classList.add('onlyEmoji'+count);
+  else if(post.wa&&(!post.kind||post.kind==='text'||post.caption))formatLinkedText(caption,body);
   bubble.append(caption)}
  if(post.wa&&post.poll)window.waChat.renderPoll(post,bubble);
  if(post.wishId||(active?.agent&&post.mine&&post.local&&post.text)){

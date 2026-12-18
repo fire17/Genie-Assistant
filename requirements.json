@@ -888,18 +888,18 @@
             {
               "id": "R240",
               "request": "Read formatted WhatsApp messages and open web links explicitly from chat.",
-              "progress": 10,
+              "progress": 82,
               "quality": "test",
               "priority": 1,
-              "note": "Building inert text rendering and user-initiated external link handling."
+              "note": "Bold, italics, strikethrough, bullets, quotes and code render as text nodes. Links require a tap and confirmation, with no preview fetch. More mixed-format cases and installed browser routing need testing."
             },
             {
               "id": "R241",
               "request": "Scrub through synced voice notes, choose a playback speed and retain position during updates.",
-              "progress": 28,
+              "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "The host streams audio with seek support. Playback speed, waveforms and position continuity are being tested."
+              "note": "Player supports 1×, 1.5× and 2×, pointer and keyboard seeking, waveforms if synced and position recovery. Physical audio and outgoing waveform generation remain."
             }
           ]
         }

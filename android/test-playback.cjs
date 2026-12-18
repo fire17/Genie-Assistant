@@ -27,13 +27,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   });
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
-   const at=Date.now(),out={id:'1',kind:'audio',seconds:295,text:'קול',at},token='T'.repeat(26);
+   const at=Date.now(),out={id:'1',kind:'audio',seconds:295,text:'קול',caption:'',waveform:btoa(Array.from({length:64},(_,i)=>String.fromCharCode(12+Math.floor(20*Math.abs(Math.sin(i)*Math.cos(i*.24))))).join('')),at},token='T'.repeat(26);
    window.ops=[];window.ready=false;
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);ops.push(r);
-    const v=r.op==='state'?{phase:'online',linked:true,rev:2}:
+    const v=r.op==='state'?{phase:'online',linked:true,rev:window.refresh?3:2}:
      r.op==='list'?{chats:[{...out,jid:'test@example',name:'אור'}]}:
-     r.op==='thread'?{messages:[out,{id:'2',kind:'once',text:'(1)',at:at-1500}]}:
+     r.op==='thread'?{messages:[{...out,star:!!window.refresh},{id:'2',kind:'once',text:'(1)',at:at-1500}]}:
      r.op==='openAudio'?{token}:
      r.op==='pollAudio'?{status:ready?'ready':'loading',size:9437228,received:5000000}:{};
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
@@ -44,6 +44,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#chatRows').getByText('אור').first().click();
   const key=p.locator('#history .waDownload');
   await key.waitFor();assert.equal(await key.count(),1);
+  const seek=p.locator('#history .waTrack input'),speed=p.locator('#history .waRate');
+  assert.equal(await seek.getAttribute('aria-valuetext'),'0:00 / 4:55');
+  assert.match(await p.locator('#history .waTrack path').first().getAttribute('d'),/v26/);
+  await seek.press('ArrowRight');assert.equal(await seek.inputValue(),'5');
   await key.click();await key.getByText('52%').waitFor();
   await key.click();await p.waitForFunction(()=>ops.some(r=>r.op==='closeAudio'));
   assert.equal(urls.length,0);
@@ -51,12 +55,39 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await key.click();
   await p.waitForFunction(()=>document.querySelector('audio.waMedia')?.duration>290);
   assert(urls.length>0&&urls.every(u=>u==='https://appassets.androidplatform.net/genie-audio/'+'T'.repeat(26)));
+  await p.waitForFunction(()=>{const a=document.querySelector('audio.waMedia');return !a.paused&&a.currentTime>=5});
+  for(const rate of [1.5,2,1,1.5]){
+   await speed.click();
+   assert.equal(await p.evaluate(()=>document.querySelector('audio.waMedia').playbackRate),rate)
+  }
+  await key.click();
+  await p.waitForFunction(()=>document.querySelector('audio.waMedia').paused);
+  await seek.evaluate(el=>{el.value='184';el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'))});
+  assert.equal(await seek.getAttribute('aria-valuetext'),'3:04 / 4:55');
+  await seek.press('ArrowLeft');
+  await p.waitForFunction(()=>document.querySelector('audio.waMedia').currentTime===179);
+  // A receipt, star, or reaction can redraw the entire bubble.
+  await key.click();await p.waitForFunction(()=>!document.querySelector('audio.waMedia').paused);
+  await p.evaluate(()=>{window.currentAudio=document.querySelector('audio.waMedia');window.refresh=true;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.locator('#history .messageStar').waitFor();
+  assert(await p.evaluate(()=>currentAudio===document.querySelector('audio.waMedia')&&!currentAudio.paused&&currentAudio.currentTime>=179));
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='openAudio').length),2);
+  assert.equal(await speed.textContent(),'1.5×');
+  if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'player.png')});
   await p.evaluate(()=>{document.querySelector('audio.waMedia').currentTime=284});
   await p.waitForFunction(()=>document.querySelector('audio.waMedia').currentTime>=284);
   await p.evaluate(()=>waChat.bind(null));await key.waitFor();
   await p.waitForFunction(()=>ops.filter(r=>r.op==='closeAudio').length===2);
   assert.equal(await p.evaluate(()=>ops.some(r=>r.op==='media')),false);
+  assert.equal(await p.locator('audio.waMedia').count(),0);
+  // Returning to the note starts where we left off, not at the beginning.
+  await key.click();
+  await p.waitForFunction(()=>document.querySelector('audio.waMedia')?.currentTime>=284);
+  await p.evaluate(()=>{document.querySelector('audio.waMedia').currentTime=294.83});
+  await p.waitForFunction(()=>!document.querySelector('audio.waMedia'));
+  assert.equal(await seek.inputValue(),'0');
+  await p.waitForFunction(()=>ops.filter(r=>r.op==='closeAudio').length===3);
   assert.deepEqual(errors,[]);
-  console.log('Long note playback, private wrappers, cancel, seek and navigation cleanup passed')
+  console.log('Long note playback, permission wrappers, cancel, seek, speed, redrawing and cleanup passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

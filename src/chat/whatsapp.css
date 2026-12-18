@@ -134,3 +134,30 @@
 #glass .waProgress{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:6px;background:#10183499;font-size:15px;font-weight:620;font-variant-numeric:tabular-nums}
 #glass .waProgress svg{display:block;width:32px;height:32px;padding:6px;border-radius:50%;background:#25375ebf;box-shadow:inset 0 0 0 1.5px #99f4ef}
 #glass .waPreview[aria-busy=true] :is(.waLength,.waPlay,.waPhoto,.waFallback){visibility:hidden}
+
+/* The timeline is always chronological. Play and speed follow the room direction. */
+audio.waMedia[hidden]{display:none!important}
+#glass .voiceBubble{--played:#96fff2;--accent:#122839;--track:#f7fcff66}
+#glass .mine .voiceBubble{--played:#0e6581;--accent:#f0fdff;--track:#1c3a6b5e}
+#glass .waPlayer{display:grid;width:252px;max-width:100%;grid-template:44px 12px / 42px minmax(0,1fr) 43px;gap:0 10px;align-items:center}
+#glass .voiceBubble .waDownload{position:relative;display:grid;place-items:center;margin:0;padding:0;width:42px;height:42px;border-radius:50%;color:var(--accent);background:linear-gradient(130deg,#9cffee,#bfddff 53%,#f5d7ff);box-shadow:inset 0 1px 1px #fff7,0 3px 9px #08192c1f}
+#glass .mine .voiceBubble .waDownload{background:linear-gradient(130deg,#276d82,#363e70)}
+#glass .voiceBubble .waDownload[aria-busy]{font-size:12px;font-variant-numeric:tabular-nums}
+#glass .voiceBubble .waDownload[aria-busy]:after{content:'';position:absolute;inset:2px;border-radius:50%;border:2px solid currentColor;border-left-color:transparent;animation:waSweep .95s linear infinite}
+@keyframes waSweep{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#glass .voiceBubble .waDownload[aria-busy]:after{animation:none}}
+#glass .voiceBubble .waDownload svg{width:21px;height:21px;fill:currentColor;stroke-width:2px;transform:translateX(1px)}
+#glass .voiceBubble .waDownload.running svg{stroke-width:4px;transform:none}
+#glass .waTrack{display:block;position:relative;direction:ltr;min-width:0;height:44px;touch-action:none}
+#glass .waTrack svg{display:block;position:absolute;top:6px;left:0;stroke:var(--track);stroke-width:2.5;stroke-linecap:round;fill:none;width:100%;height:32px}
+#glass .waTrack svg+svg{stroke:var(--played);clip-path:inset(0 calc(100% - var(--heard)) 0 0)}
+#glass .waTrack i{position:absolute;top:17px;left:var(--heard);transform:translateX(-50%);width:10px;height:10px;border-radius:50%;background:var(--played);box-shadow:0 1px 4px #07153333}
+#glass .waTrack input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;touch-action:none;direction:ltr}
+#glass .waTrack:has(input:focus-visible){outline:1px solid var(--played);outline-offset:2px;border-radius:9px}
+#glass .waRate{display:block;width:100%;height:44px;padding:0;color:inherit;font-weight:600;font-size:13px;direction:ltr;position:relative;letter-spacing:-.02em}
+#glass .waRate:before{content:'';position:absolute;inset:9px 0;border-radius:15px;background:currentColor;opacity:.12}
+#glass .waListenTime{direction:ltr;grid-column:2/4;justify-self:start;opacity:.85;font-size:11px;line-height:1.1;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){
+ #glass .running+.waTrack:not(:active) svg+svg{transition:clip-path .18s linear}
+ #glass .running+.waTrack:not(:active) i{transition:left .18s linear}
+}

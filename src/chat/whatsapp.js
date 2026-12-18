@@ -461,7 +461,7 @@ window.waChat=(()=>{
   if(active?.wa)leaveRoom();
   if(!by('chatInfo').hidden)closeChatInfo();
   if(glass.hasAttribute('data-wa'))who.replaceChildren();
-  window.waPlayback.stop();visibleImages.disconnect();resetLane('avatar');resetLane('preview');dismissMedia();avatarRev=undefined;
+  window.waPlayback.clearAccount();visibleImages.disconnect();resetLane('avatar');resetLane('preview');dismissMedia();avatarRev=undefined;
   ++opening;++attempt;rows=[];query='';live=linked=more=false;lastCall=null;version=-1;
   glass.removeAttribute('data-wa');glass.setAttribute('aria-label','הודעות לדוגמה');
   switchDock('chat',true);by('dockPage').replaceChildren();stream.replaceChildren();draft.value='';search.value='';sessionStorage.removeItem('genie.wa.preview');makeList();intro()
@@ -829,9 +829,10 @@ window.waChat=(()=>{
     },'waRecover');bubble.append(retry)
    }
   }
-  const label=({photo:'תמונה',video:'סרטון',audio:p.fileAudio?(stage.dir==='ltr'?'Audio':'קובץ שמע'):'הודעה קולית',sticker:'מדבקה'})[p.kind];
+  const label=({photo:'תמונה',video:'סרטון',sticker:'מדבקה'})[p.kind];
+  const video=p.kind==='video',params={jid:p.jid,id:p.id};
+  if(p.kind==='audio')return window.waPlayback.render(p,bubble,ask,()=>offerRecovery(bubble,params));
   if(!label)return;
-  const audio=p.kind==='audio',video=p.kind==='video',params={jid:p.jid,id:p.id};
   // A legitimate large item may have no embedded thumbnail. Cache a small
   // frame after the user has explicitly opened it, never the source bytes.
   function frame(media){
@@ -866,7 +867,6 @@ window.waChat=(()=>{
   const key=button('',async e=>{
    e.stopPropagation();
    const recover=()=>offerRecovery(bubble,params);
-   if(audio)return window.waPlayback.start(key,params,ask,recover);
    if(p.streamMedia)return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
     open:present,
     close(){if(viewerKey===p.id){viewer.hidden=true;dismissMedia()}}
@@ -882,21 +882,16 @@ window.waChat=(()=>{
     notice('המדיה לא זמינה כאן. אפשר לפתוח אותה ב־WhatsApp');return
    }
    present('data:'+r.mime+';base64,'+r.bytes,()=>{viewer.hidden=true;notice('לא ניתן לפתוח את המדיה כאן')})
-  },audio?'waDownload':'waPreview');
+  },'waPreview');
   key.setAttribute('aria-label','פתיחת '+label);
-  if(audio){
-   key.append(iconEl('notePlay'),node('span','',label));
-   if(p.seconds)key.append(node('bdi','',duration(p.seconds)))
-  }else{
-   bubble.classList.add('waVisual');
-   const aspect=p.width&&p.height?p.width/p.height:1.5;
-   key.style.aspectRatio=p.kind==='sticker'?'1':String(Math.min(1.94,Math.max(.82,aspect)));
-   if(p.kind==='sticker')key.classList.add('waSticker');
-   const center=node('span',video?'waPlay':'waPhoto');center.append(iconEl(video?'notePlay':'photo'));
-   key.append(center);
-   if(video)key.append(node('span','waLength',p.seconds?duration(p.seconds):label));
-   lazyImage(key,'preview',params,p.thumbRev)
-  }
+  bubble.classList.add('waVisual');
+  const aspect=p.width&&p.height?p.width/p.height:1.5;
+  key.style.aspectRatio=p.kind==='sticker'?'1':String(Math.min(1.94,Math.max(.82,aspect)));
+  if(p.kind==='sticker')key.classList.add('waSticker');
+  const center=node('span',video?'waPlay':'waPhoto');center.append(iconEl(video?'notePlay':'photo'));
+  key.append(center);
+  if(video)key.append(node('span','waLength',p.seconds?duration(p.seconds):label));
+  lazyImage(key,'preview',params,p.thumbRev)
   bubble.append(key)
  }
  const dialKey=button('',()=>dial(active),'icon mini');dialKey.id='waDial';dialKey.hidden=true;

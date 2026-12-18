@@ -1,0 +1,7 @@
+.waFormatted{overflow-wrap:anywhere;word-break:normal}
+.waFormatted strong{font-weight:750}
+.waFormatted code{font: .91em/1.4 ui-monospace,monospace;padding:1px 4px;background:#06122f22;border-radius:5px;white-space:pre-wrap}
+.waFormatted .waCode{box-decoration-break:clone}
+.waFormatted .waCite{border-inline-start:3px solid currentColor;padding-inline-start:9px;opacity:.8}
+#history .bubble .waTextLink{display:inline;appearance:none;border:0;background:none;box-shadow:none;padding:0;font:inherit;line-height:inherit;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px;color:#a6faf1;cursor:pointer;unicode-bidi:isolate;vertical-align:baseline}
+#history .mine .bubble .waTextLink{color:#065a76}
