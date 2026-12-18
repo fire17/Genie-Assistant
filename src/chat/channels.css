@@ -1,0 +1,37 @@
+#stage #glass:not(.thread) #chatInfo:has(.chHeader){bottom:max(0px,calc(var(--safe-end,0px) - var(--dock-space,0px)))}
+#glass:has(.chHeader) #inbox{visibility:hidden}
+.chHeader h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chatInfo .chRefresh{margin-inline-start:auto;color:#a5fbef}
+#chatInfo .chRefresh:disabled{opacity:.4}
+#chatInfo .chLookup{margin:5px 16px 9px;flex:none}
+#chatInfo .chBody{flex:1;min-height:0;overflow-y:auto;padding:2px 16px 66px}
+.chKicker{margin:7px 3px 3px;color:#a9f9f0;font-size:14px;font-weight:600}
+#glass .chRow,.chIntro{display:grid;grid-template-columns:50px minmax(0,1fr) 18px;align-items:center;gap:13px;width:100%;text-align:start;padding:14px 0;border-bottom:1px solid #bedffc24}
+#glass .chRow:active{background:#efffff13}
+#chatInfo .chRow .waChNext{opacity:.57;transform:scaleX(-1)}
+#stage[dir=ltr] #chatInfo .chRow .waChNext{transform:none}
+.chAvatar{display:grid;place-items:center;border-radius:50%;height:50px;background:linear-gradient(142deg,#b1ffef,#8bc6ff);box-shadow:0 4px 12px #09142733,inset 0 0 0 1px #fff6;font-size:23px;color:#123648;font-weight:650}
+.chAvatar[data-tone="1"]{background:linear-gradient(145deg,#f3ffda,#8bddcc)}
+.chAvatar[data-tone="2"]{background:linear-gradient(145deg,#d6cafa,#ffdae4)}
+.chAvatar[data-tone="3"]{background:linear-gradient(145deg,#ffdcbc,#ffb3c1)}
+.chAvatar[data-tone="4"]{background:linear-gradient(145deg,#baddff,#baa6fb)}
+.chSummary{display:grid;gap:3px;min-width:0}
+.chLabel,.chMeta,.chViews,.chState{display:flex;align-items:center;gap:6px}
+.chLabel strong,.chSummary>span[dir]{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chLabel strong{font-size:17px;font-weight:650}
+#chatInfo .chLabel svg{height:17px;width:17px;flex:none;color:#95fff2}
+.chSummary>span[dir]{font-size:14px;color:#e8edff;text-align:match-parent}
+.chSummary small,.chIntro small{font-size:13px;color:#c7d5eb}
+.chIntro{grid-template-columns:50px minmax(0,1fr);border:0}
+.chIntro .chLabel{padding-bottom:4px}
+.chIntro p{grid-column:1/-1;margin:0;color:#dae6fa;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.chPost{padding:13px 14px;margin:0 0 12px;border-radius:21px;background:linear-gradient(127deg,#cfecff1b,#efeaff0c);box-shadow:inset 0 0 0 1px #cdf1ff2b,0 6px 15px #080e2214;overflow:hidden}
+.chPost img{display:block;width:100%;max-height:250px;object-fit:contain;border-radius:13px;background:#16203b70;margin-bottom:10px}
+.chCaption{font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.chMissing .chCaption{font-style:italic;font-size:14px;color:#c7dbf7}
+.chMeta{font-size:12px;flex-wrap:wrap;color:#d1dbf1;margin-top:10px}
+.chMeta time{margin-inline-start:auto}
+.chReaction{padding:4px 8px;border-radius:18px;background:#131d3d80}
+#chatInfo .chViews svg{height:15px;width:15px}
+.chState{flex-direction:column;gap:14px;text-align:center;padding:21px 12px;font-size:15px;color:#dae6fa}
+.chState .waChip{min-height:41px}

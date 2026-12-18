@@ -940,6 +940,7 @@ window.waChat=(()=>{
  STATUS_VIEW
  CONTACTS_SURFACE
  STICKER_SHELF
+ CHANNELS_SURFACE
  FIND_SURFACE
  QUOTE_JUMPS
  GROUP_SURFACE
@@ -952,7 +953,7 @@ window.waChat=(()=>{
    if(result.error==='cancelled')return;
    notice(result.error?'יש לאשר התראות עבור ג׳יני בהגדרות Android':host.alertsEnabled()?'התראות Genie Chat פעילות':'ההתראות כובו')
   }]]:[];
-  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['people','קבוצה חדשה',openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
+  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['waChannels',stage.dir==='ltr'?'Channels':'ערוצים',openChannels],['people','קבוצה חדשה',openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
  }
  function back(){
   if(!screen)return false;

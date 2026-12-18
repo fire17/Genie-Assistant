@@ -2400,6 +2400,43 @@ audio.waMedia[hidden]{display:none!important}
 .waGrid .waTile svg{filter:drop-shadow(0 1px 3px #0008)}
 #glass .waLatest{align-self:center;margin:5px auto;background:#affff0;color:#123843;font-weight:600}
 #glass .waLatest:after{content:' ↓'}
+#stage #glass:not(.thread) #chatInfo:has(.chHeader){bottom:max(0px,calc(var(--safe-end,0px) - var(--dock-space,0px)))}
+#glass:has(.chHeader) #inbox{visibility:hidden}
+.chHeader h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chatInfo .chRefresh{margin-inline-start:auto;color:#a5fbef}
+#chatInfo .chRefresh:disabled{opacity:.4}
+#chatInfo .chLookup{margin:5px 16px 9px;flex:none}
+#chatInfo .chBody{flex:1;min-height:0;overflow-y:auto;padding:2px 16px 66px}
+.chKicker{margin:7px 3px 3px;color:#a9f9f0;font-size:14px;font-weight:600}
+#glass .chRow,.chIntro{display:grid;grid-template-columns:50px minmax(0,1fr) 18px;align-items:center;gap:13px;width:100%;text-align:start;padding:14px 0;border-bottom:1px solid #bedffc24}
+#glass .chRow:active{background:#efffff13}
+#chatInfo .chRow .waChNext{opacity:.57;transform:scaleX(-1)}
+#stage[dir=ltr] #chatInfo .chRow .waChNext{transform:none}
+.chAvatar{display:grid;place-items:center;border-radius:50%;height:50px;background:linear-gradient(142deg,#b1ffef,#8bc6ff);box-shadow:0 4px 12px #09142733,inset 0 0 0 1px #fff6;font-size:23px;color:#123648;font-weight:650}
+.chAvatar[data-tone="1"]{background:linear-gradient(145deg,#f3ffda,#8bddcc)}
+.chAvatar[data-tone="2"]{background:linear-gradient(145deg,#d6cafa,#ffdae4)}
+.chAvatar[data-tone="3"]{background:linear-gradient(145deg,#ffdcbc,#ffb3c1)}
+.chAvatar[data-tone="4"]{background:linear-gradient(145deg,#baddff,#baa6fb)}
+.chSummary{display:grid;gap:3px;min-width:0}
+.chLabel,.chMeta,.chViews,.chState{display:flex;align-items:center;gap:6px}
+.chLabel strong,.chSummary>span[dir]{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chLabel strong{font-size:17px;font-weight:650}
+#chatInfo .chLabel svg{height:17px;width:17px;flex:none;color:#95fff2}
+.chSummary>span[dir]{font-size:14px;color:#e8edff;text-align:match-parent}
+.chSummary small,.chIntro small{font-size:13px;color:#c7d5eb}
+.chIntro{grid-template-columns:50px minmax(0,1fr);border:0}
+.chIntro .chLabel{padding-bottom:4px}
+.chIntro p{grid-column:1/-1;margin:0;color:#dae6fa;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.chPost{padding:13px 14px;margin:0 0 12px;border-radius:21px;background:linear-gradient(127deg,#cfecff1b,#efeaff0c);box-shadow:inset 0 0 0 1px #cdf1ff2b,0 6px 15px #080e2214;overflow:hidden}
+.chPost img{display:block;width:100%;max-height:250px;object-fit:contain;border-radius:13px;background:#16203b70;margin-bottom:10px}
+.chCaption{font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.chMissing .chCaption{font-style:italic;font-size:14px;color:#c7dbf7}
+.chMeta{font-size:12px;flex-wrap:wrap;color:#d1dbf1;margin-top:10px}
+.chMeta time{margin-inline-start:auto}
+.chReaction{padding:4px 8px;border-radius:18px;background:#131d3d80}
+#chatInfo .chViews svg{height:15px;width:15px}
+.chState{flex-direction:column;gap:14px;text-align:center;padding:21px 12px;font-size:15px;color:#dae6fa}
+.chState .waChip{min-height:41px}
 #chatInfo .gpHero{display:grid;gap:5px;margin:18px 10px 22px;text-align:center;overflow-wrap:anywhere}
 .gpHero strong{font-size:23px;font-weight:600}
 .gpHero small,.gpHint{font-size:15px;color:var(--quiet);white-space:pre-wrap;unicode-bidi:plaintext}
@@ -2727,6 +2764,10 @@ audio.waMedia[hidden]{display:none!important}
 .pollFoot{justify-content:space-between;min-height:42px;margin-top:4px}
 #glass .pollFoot .pollSubmit{font-size:14px;padding:6px 12px;border:1px solid #46557542}
 .pollEditor [hidden],.pollFoot [hidden]{display:none}
+#chatInfo .updateSwitch{display:flex;align-items:center;gap:7px;margin-inline-start:auto;margin-inline-end:6px;padding:8px 13px;color:#aaf9ee;font-size:15px;border-radius:22px;border:1px solid #99e6ed42;background:#a1e9ff10}
+#chatInfo .updateSwitch[hidden]{display:none}
+#chatInfo .updateSwitch svg{width:18px;height:18px}
+#chatInfo .updateSwitch:not([hidden])+.chRefresh{margin-inline-start:0}
 .updateList{flex:1;min-height:0;overflow-y:auto}
 .updateIntro,.updatePerson,.updateFooter{display:flex;align-items:center;gap:14px}
 .updateIntro{color:#aef8ef;font-size:14px;font-weight:560;padding:19px 0 12px}
@@ -15247,7 +15288,9 @@ async function selectGroupCall(t){
   const valid=()=>live&&screen===statusScreen&&list.isConnected&&!chatInfo.hidden;
   const name=p=>p.mine?tr('הסטטוס שלי','My status'):p.name||tr('איש קשר','Contact');
   const kind=p=>({audio:tr('שמע','Audio'),photo:tr('תמונה','Photo'),video:tr('וידאו','Video'),text:tr('טקסט','Text')})[p.kind];
-  head.append(back,heading,count);chatInfo.hidden=false;chatInfo.replaceChildren(head,bar,list);
+  const switcher=button(tr('ערוצים','Channels'),()=>{close();closeChatInfo();openChannels()},'updateSwitch');
+  switcher.prepend(iconEl('waChannels'));
+  head.append(back,heading,switcher,count);chatInfo.hidden=false;chatInfo.replaceChildren(head,bar,list);
   chatInfo.restoreTo=by('inboxMore');chatInfo.back=leave;chatInfo.setAttribute('aria-label',title);
   by('room').inert=by('inbox').inert=true;
   const observer=new MutationObserver(()=>{if(!valid())close()});
@@ -15264,7 +15307,7 @@ async function selectGroupCall(t){
    else{close();closeChatInfo()}
   }
   function showList(){
-   dispose();dispose=()=>{};heading.textContent=title;count.textContent='';bar.replaceChildren();
+   dispose();dispose=()=>{};heading.textContent=title;switcher.hidden=false;count.hidden=true;count.textContent='';bar.replaceChildren();
    list.classList.remove('reading');list.replaceChildren();
    const intro=node('div','updateIntro');
    intro.append(iconEl('statusFeed'),node('span','',tr('עדכונים מהיממה האחרונה','Updates from the last 24 hours')));
@@ -15285,7 +15328,7 @@ async function selectGroupCall(t){
    if(!g[i]||g[i].expires<=Date.now()){refresh();return}
    dispose();dispose=()=>{};
    const p=g[i];selected=p.id;groupKey=g.map(it=>it.id).join(",");
-   heading.textContent=name(p);count.textContent=(i+1)+' / '+g.length;
+   heading.textContent=name(p);switcher.hidden=true;count.hidden=false;count.textContent=(i+1)+' / '+g.length;
    bar.replaceChildren(...g.map((o,k)=>node('i',k<=i?'lit':'')));
    list.classList.add('reading');list.replaceChildren();list.scrollTop=0;
    const panel=node('div','updateFrame'),body=node('div','scroll updateBody'),footer=node('div','updateFooter');
@@ -15512,6 +15555,151 @@ const stickers=(()=>{
  }
  return {prepare,close}
 })();
+
+  Object.assign(lineArt,{
+  waChannels:'M9 9a4 4 0 0 0 0 6M15 9a4 4 0 0 1 0 6M6 6a8 8 0 0 0 0 12M18 6a8 8 0 0 1 0 12M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z',
+  waChNext:'M9 5l7 7-7 7',
+  waChVerify:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 12l3 3 5-6',
+  waChReload:'M20 10a8 8 0 1 0-1 7M20 4v6h-6',
+  waChViews:'M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z'
+ });
+ function openChannels(){
+  if(!live||voiceNote)return;
+  hideMenu();hideEmojis();stopNotePlayback();
+  const en=stage.dir==='ltr',l=(he,eng)=>en?eng:he,locale=en?'en':'he';
+  const numbers=new Intl.NumberFormat(locale,{notation:'compact',maximumFractionDigits:1});
+  const dates=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric'});
+  const title=l('ערוצים','Channels'),channelName=c=>c.name||l('ערוץ','Channel');
+  const head=node('div','infoBar chHeader'),heading=node('h2'),body=node('div','infoBody scroll chBody');
+  const lookup=node('label','lookup chLookup'),field=node('input');
+  const footer=node('div','chState');footer.setAttribute('role','status');
+  const back=dockBtn('next',l('חזרה','Back'),goBack,'infoBack');
+  const refresh=dockBtn('waChReload',l('רענון','Refresh'),()=>load(),'chRefresh');
+  let seq=0,list=[],channel=null,top=0,fromRow=null,items=new Set(),loaded=false;
+  const switcher=button(l('סטטוס','Status'),()=>{++seq;closeChatInfo();openStatus()},'updateSwitch');
+  switcher.prepend(iconEl('statusFeed'));
+  head.append(back,heading,switcher,refresh);
+  field.type='search';field.placeholder=l('חיפוש בערוצים','Search channels');field.dir='auto';
+  field.setAttribute('aria-label',field.placeholder);field.oninput=renderList;
+  lookup.append(iconEl('search'),field);
+  if(chatInfo.hidden)chatInfo.restoreTo=by('inboxMore');
+  chatInfo.replaceChildren(head,lookup,body);chatInfo.hidden=false;chatInfo.back=goBack;
+  by('room').inert=by('inbox').inert=true;
+  function goBack(){
+   ++seq;
+   if(!channel)return closeChatInfo();
+   channel=null;setHead();renderList();
+   body.scrollTop=top;
+   const row=Array.from(body.querySelectorAll('.chRow')).find(b=>b.channelId===fromRow);
+   (row||back).focus({preventScroll:true})
+  }
+  function setHead(){
+   switcher.hidden=!!channel;lookup.hidden=!!channel;refresh.disabled=false;body.removeAttribute('aria-busy');
+   heading.textContent=channel?channelName(channel):title;heading.dir='auto';
+   chatInfo.setAttribute('aria-label',heading.textContent)
+  }
+  function portrait(c){
+   const avatar=node('span','chAvatar');
+   avatar.setAttribute('aria-hidden','true');
+   avatar.dataset.tone=Array.from(c.jid).reduce((n,v)=>(n+v.codePointAt(0))%5,0);
+   const first=channelName(c).match(/[\p{L}\p{N}]/u)?.[0];
+   if(first)avatar.textContent=first.toUpperCase();else avatar.append(iconEl('waChannels'));
+   return avatar
+  }
+  function label(c){
+   const line=node('span','chLabel'),name=node('strong','',channelName(c));name.dir='auto';line.append(name);
+   if(c.verified){
+    const check=iconEl('waChVerify');
+    check.setAttribute('role','img');check.setAttribute('aria-label',l('מאומת','Verified'));check.removeAttribute('aria-hidden');
+    line.append(check)
+   }
+   return line
+  }
+  function followers(c){
+   return c.followers>0?numbers.format(c.followers)+' '+l('עוקבים','followers'):l('במעקב','Following')
+  }
+  function showState(text,action,callback){
+   footer.replaceChildren();
+   if(text)footer.append(node('span','',text));
+   if(action)footer.append(button(action,callback,'waChip'));
+   body.append(footer)
+  }
+  function renderList(){
+   if(channel||!loaded)return;
+   const q=field.value.trim().toLocaleLowerCase();
+   const rows=list.filter(c=>!q||[c.name,c.description].some(t=>t?.toLocaleLowerCase().includes(q)));
+   body.replaceChildren();
+   if(!rows.length)return showState(q?l('לא נמצאו ערוצים','No matching channels'):l('אין עדיין ערוצים במעקב ב־WhatsApp','You’re not following any channels on WhatsApp yet.'));
+   body.append(node('p','chKicker',l('במעקב','Following')+' · '+rows.length));
+   for(const c of rows){
+    const row=button('',()=>{
+     top=body.scrollTop;fromRow=c.jid;channel=c;items.clear();
+     setHead();body.replaceChildren();body.scrollTop=0;back.focus({preventScroll:true});load()
+    },'chRow');
+    row.channelId=c.jid;
+    const copy=node('span','chSummary');
+    copy.append(label(c));
+    if(c.description){const summary=node('span','',c.description);summary.dir='auto';copy.append(summary)}
+    copy.append(node('small','',followers(c)));
+    row.append(portrait(c),copy,iconEl('waChNext'));body.append(row)
+   }
+  }
+  function introCard(c){
+   const card=node('div','chIntro'),intro=node('div');
+   intro.append(label(c),node('small','',followers(c)+' · '+l('לקריאה בלבד','Read only')));
+   card.append(portrait(c),intro);
+   if(c.description){
+    const desc=node('p','',c.description);desc.dir='auto';card.append(desc)
+   }
+   return card
+  }
+  function postCard(p){
+   const card=node('article','chPost'),meta=node('div','chMeta');
+   if(p.thumbnail&&/^image\/(jpeg|png|webp)$/.test(p.mime)){
+    const img=node('img');img.loading='lazy';img.decoding='async';
+    img.alt=p.kind==='video'?l('תצוגה מקדימה לסרטון','Video preview'):l('תמונה ממוזערת','Thumbnail');
+    img.src='data:'+p.mime+';base64,'+p.thumbnail;img.onerror=()=>img.remove();card.append(img)
+   }
+   const caption=node('div','chCaption',p.text||l('העדכון אינו זמין','This update is unavailable'));
+   caption.dir='auto';
+   if(p.text)formatLinkedText(caption,p.text);else card.classList.add('chMissing');
+   for(const r of p.reactions||[]){
+    const pill=node('span','chReaction',r.symbol+' '+numbers.format(r.count));
+    pill.dir='ltr';meta.append(pill)
+   }
+   if(p.views>0){
+    const views=node('span','chViews',numbers.format(p.views));views.prepend(iconEl('waChViews'));
+    views.setAttribute('aria-label',l('צפיות','Views')+' '+p.views);meta.append(views)
+   }
+   if(p.at)meta.append(node('time','',dates.format(p.at)+' · '+displayTime(p.at)));
+   card.append(caption,meta);
+   return card
+  }
+  async function load(before=''){
+   const id=++seq;
+   body.setAttribute('aria-busy','true');refresh.disabled=true;
+   showState(l('טוען עדכונים…','Loading updates…'));
+   const r=channel?await ask('channelPosts',{jid:channel.jid,before}):await ask('channels');
+   if(id!==seq||!live||!chatInfo.contains(body))return;
+   body.removeAttribute('aria-busy');refresh.disabled=false;footer.remove();
+   if(r.error)return showState(l('לא ניתן לטעון את העדכונים כרגע','Updates couldn’t be loaded.'),l('ניסיון נוסף','Try again'),()=>load(before));
+   if(!channel){list=r.channels||[];loaded=true;renderList();return}
+   if(r.gone){
+    list=list.filter(c=>c.jid!==channel.jid);body.replaceChildren();
+    return showState(l('הערוץ כבר לא זמין','This channel is no longer available.'),title,goBack)
+   }
+   if(!before){
+    items.clear();body.replaceChildren(introCard(channel));body.scrollTop=0
+   }
+   for(const p of r.posts||[]){
+    if(items.has(p.id))continue;
+    items.add(p.id);body.append(postCard(p))
+   }
+   if(!items.size)return showState(l('עדיין אין עדכונים בערוץ','No updates in this channel yet.'));
+   if(r.before&&r.before!==before)showState('',l('עדכונים קודמים','Older updates'),()=>load(r.before))
+  }
+  setHead();load()
+ }
 
  // Local history search shares the profile surface and the thread renderer.
  lineArt.findDate='M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM7 3v4M17 3v4M3 10h18M8 15h2M14 15h2';
@@ -16007,7 +16195,7 @@ function openGroupCreator(){
    if(result.error==='cancelled')return;
    notice(result.error?'יש לאשר התראות עבור ג׳יני בהגדרות Android':host.alertsEnabled()?'התראות Genie Chat פעילות':'ההתראות כובו')
   }]]:[];
-  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['people','קבוצה חדשה',openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
+  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['waChannels',stage.dir==='ltr'?'Channels':'ערוצים',openChannels],['people','קבוצה חדשה',openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
  }
  function back(){
   if(!screen)return false;

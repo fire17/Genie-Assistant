@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 115/245 done · 89% complete · 122/241 good or verified
+**Current work** · 115/245 done · 90% complete · 122/241 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 20/84 done · 85% complete · 17/83 good or verified
+Rank 10 · P0 · 20/84 done · 86% complete · 17/83 good or verified
 
 ### Navigation and lists
 
@@ -147,7 +147,7 @@ Rank 4 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 6/65 done · 84% complete · 6/64 good or verified
+Rank 1 · P0 · 6/65 done · 85% complete · 6/64 good or verified
 
 - [ ] **V001 · P0 · #1 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -275,8 +275,8 @@ Rank 1 · P0 · 6/65 done · 84% complete · 6/64 good or verified
   - Voice and audio support 1×, 1.5× and 2×, touch and keyboard seeking, timeline recovery and waveforms. A fixed buffer samples outgoing notes by elapsed time excluding pauses. Tested a simulated hour and silence. Physical audio still needs verification.
 - [ ] **R242 · P1 · #56 · 81% · Needs testing** — Read synced WhatsApp Status updates separately from conversations and discard expired or removed updates.
   - In-memory text, photo, video and audio viewer for synced Status. Synthetic tests cover grouped updates, expiration, revocation, media revalidation and no message receipts. No publishing yet. Live account and device compatibility remain unverified.
-- [ ] **R243 · P1 · #57 · 8% · Needs testing** — Browse followed WhatsApp Channels and the posts available to the linked device.
-  - Read-only list and posts are in development. Live account access and publishing are unverified.
+- [ ] **R243 · P1 · #57 · 77% · Needs testing** — Browse followed WhatsApp Channels and the posts available to the linked device.
+  - Search followed channels and read recent and older available posts with supplied thumbnails, reaction counts and views. Recheck membership at each page. Read-only, with no automatic subscription or view calls. Live account behavior remains to be checked.
 - [ ] **R244 · P1 · #58 · 83% · Needs testing** — Forward eligible media from message selection with the correct destination and caption.
   - Single-item forwarding rechecks eligible messages and requires one-time confirmation of the recipient. Tests cover stale, revoked, hidden and protected files, voice notes and uncertain sends. Live delivery and multi-item support remain.
 

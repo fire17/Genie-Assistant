@@ -912,10 +912,10 @@
             {
               "id": "R243",
               "request": "Browse followed WhatsApp Channels and the posts available to the linked device.",
-              "progress": 8,
+              "progress": 77,
               "quality": "test",
               "priority": 1,
-              "note": "Read-only list and posts are in development. Live account access and publishing are unverified."
+              "note": "Search followed channels and read recent and older available posts with supplied thumbnails, reaction counts and views. Recheck membership at each page. Read-only, with no automatic subscription or view calls. Live account behavior remains to be checked."
             },
             {
               "id": "R244",

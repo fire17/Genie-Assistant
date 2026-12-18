@@ -81,6 +81,7 @@ jobs:
           node android/test-panel-navigation.cjs
           node android/test-panel-holds.cjs
           node android/test-selection.cjs
+          node android/test-channels.cjs
           node android/test-status.cjs
           node android/test-format.cjs
           node android/test-quotes.cjs

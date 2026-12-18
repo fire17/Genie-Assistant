@@ -1,3 +1,7 @@
+#chatInfo .updateSwitch{display:flex;align-items:center;gap:7px;margin-inline-start:auto;margin-inline-end:6px;padding:8px 13px;color:#aaf9ee;font-size:15px;border-radius:22px;border:1px solid #99e6ed42;background:#a1e9ff10}
+#chatInfo .updateSwitch[hidden]{display:none}
+#chatInfo .updateSwitch svg{width:18px;height:18px}
+#chatInfo .updateSwitch:not([hidden])+.chRefresh{margin-inline-start:0}
 .updateList{flex:1;min-height:0;overflow-y:auto}
 .updateIntro,.updatePerson,.updateFooter{display:flex;align-items:center;gap:14px}
 .updateIntro{color:#aef8ef;font-size:14px;font-weight:560;padding:19px 0 12px}

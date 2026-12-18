@@ -641,6 +641,8 @@ func (e *Engine) action(r request) (object, error) {
 			ctx = s.ctx
 		}
 		return s.uploadAction(ctx, r)
+	case "channels", "channelPosts":
+		return channelAction(ctx, r, s.client)
 	case "findPosts":
 		return s.findPosts(ctx, r)
 	case "quoteWindow":

@@ -14,7 +14,9 @@
   const valid=()=>live&&screen===statusScreen&&list.isConnected&&!chatInfo.hidden;
   const name=p=>p.mine?tr('הסטטוס שלי','My status'):p.name||tr('איש קשר','Contact');
   const kind=p=>({audio:tr('שמע','Audio'),photo:tr('תמונה','Photo'),video:tr('וידאו','Video'),text:tr('טקסט','Text')})[p.kind];
-  head.append(back,heading,count);chatInfo.hidden=false;chatInfo.replaceChildren(head,bar,list);
+  const switcher=button(tr('ערוצים','Channels'),()=>{close();closeChatInfo();openChannels()},'updateSwitch');
+  switcher.prepend(iconEl('waChannels'));
+  head.append(back,heading,switcher,count);chatInfo.hidden=false;chatInfo.replaceChildren(head,bar,list);
   chatInfo.restoreTo=by('inboxMore');chatInfo.back=leave;chatInfo.setAttribute('aria-label',title);
   by('room').inert=by('inbox').inert=true;
   const observer=new MutationObserver(()=>{if(!valid())close()});
@@ -31,7 +33,7 @@
    else{close();closeChatInfo()}
   }
   function showList(){
-   dispose();dispose=()=>{};heading.textContent=title;count.textContent='';bar.replaceChildren();
+   dispose();dispose=()=>{};heading.textContent=title;switcher.hidden=false;count.hidden=true;count.textContent='';bar.replaceChildren();
    list.classList.remove('reading');list.replaceChildren();
    const intro=node('div','updateIntro');
    intro.append(iconEl('statusFeed'),node('span','',tr('עדכונים מהיממה האחרונה','Updates from the last 24 hours')));
@@ -52,7 +54,7 @@
    if(!g[i]||g[i].expires<=Date.now()){refresh();return}
    dispose();dispose=()=>{};
    const p=g[i];selected=p.id;groupKey=g.map(it=>it.id).join(",");
-   heading.textContent=name(p);count.textContent=(i+1)+' / '+g.length;
+   heading.textContent=name(p);switcher.hidden=true;count.hidden=false;count.textContent=(i+1)+' / '+g.length;
    bar.replaceChildren(...g.map((o,k)=>node('i',k<=i?'lit':'')));
    list.classList.add('reading');list.replaceChildren();list.scrollTop=0;
    const panel=node('div','updateFrame'),body=node('div','scroll updateBody'),footer=node('div','updateFooter');

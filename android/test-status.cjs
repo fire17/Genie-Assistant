@@ -19,6 +19,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1};break;
      case 'list':v.chats=r.text?[]:[{...alice,at:Date.now()}];break;
+     case 'channels':v={channels:[]};break;
      case 'statusUpdates': {
       const base={jid:alice.jid,name:alice.name,kind:'text',expires:window.expiry,at:Date.now()};
       v={revision:1,updates:[{...base,id:'one',text:'Sunlit <img>'},{...base,id:'two',kind:'photo',text:'Beach'}]};break
@@ -53,6 +54,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await open(1600);await q('.updatePerson').tap();await q('.updateText').waitFor();
   await q('.updateText').waitFor({state:'detached'});
   await q('.updateEmpty').waitFor();
+  await q('#chatInfo .updateSwitch').tap();
+  await q('.chBody').waitFor();await q('#chatInfo .updateSwitch').tap();
+  await q('.updateList').waitFor();
   assert(!await p.evaluate(()=>requests.some(r=>['sendReadReceipt','send','thread','seen'].includes(r.op))));
   assert.deepEqual(errors,[]);console.log('Status grouping, escaping, media release, expiration and inbox isolation passed')
  } finally {await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
