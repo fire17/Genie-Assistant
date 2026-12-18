@@ -363,7 +363,7 @@ function geniePanels(host){
     if(glass.classList.contains('thread')){
      layer(q('#room .roomHead'),'header');
      const history=by('history');
-     if(history.querySelectorAll('.waPreview .waThumb').length<=16&&!history.querySelector('audio,canvas,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
+     if(hidden('recentShot')&&history.querySelectorAll('.waPreview .waThumb').length<=16&&!history.querySelector('audio,canvas,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
      if(!hidden('waScrollDate'))layer(by('waScrollDate'),'dateChip',true);
      if(!hidden('waQuoteBack'))layer(by('waQuoteBack'),'returnJump',true);
      if(hidden('voiceNote')){

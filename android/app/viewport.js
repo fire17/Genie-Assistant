@@ -26,8 +26,6 @@ function followKeyboard(f){
  const delta=travel.initial-end;
  if(travel.native){
   tray.style.translate='0 '+delta+'px';
-  const shot=by('recentShot');
-  if(shot&&!shot.hidden)shot.style.translate=tray.style.translate
  }
  else{
   room.style.height=(previous.height-previous.foot+delta)+'px';
@@ -46,7 +44,6 @@ window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1,tracki
  if(travel){
   stage.imeSliding=null;lastDeviceLayout=null;
   by('composeArea').style.removeProperty('translate');
-  by('recentShot')?.style.removeProperty('translate');
   by('room').style.removeProperty('height');
   for(const el of [by('stripe'),by('voiceStrip')])el.style.removeProperty('--threadShift')
  }

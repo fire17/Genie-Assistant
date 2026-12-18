@@ -37,13 +37,26 @@ async function checkScreenshots(p,tray,close){
   await offer('c',{ttl:-1});assert(await chip.isHidden());
   await offer('d',{ttl:750});await chip.waitFor();await chip.waitFor({state:'hidden'});
   const input=p.locator('#sendForm'),line=p.locator('#stripe');
-  const before=[await input.boundingBox(),await line.boundingBox()];
+  const geometry=()=>p.evaluate(()=>{
+   const origin=document.querySelector('#stage').getBoundingClientRect();
+   return ['#sendForm','#stripe','#history','#history .post'].map(selector=>{
+    const {x,y,width,height}=document.querySelector(selector).getBoundingClientRect();
+    return [x-origin.x,y-origin.y,width,height]
+   })
+  });
+  assert(await p.locator('#history .post .bubble').first().evaluate(b=>{
+   const text=b.querySelector('.caption').getBoundingClientRect(),time=b.querySelector('.stamp').getBoundingClientRect();
+   return time.top<text.bottom&&(time.right<=text.left||time.left>=text.right)
+  }));
+  const before=await geometry();
   await offer('e');
   const image=chip.locator('img');await image.waitFor();
   await image.evaluate(img=>img.decode());
   assert.equal(await image.getAttribute('src'),thumb);
-  assert.deepEqual([await input.boundingBox(),await line.boundingBox()],before);
-  await chip.locator('.shotClose').tap();await chip.waitFor({state:'hidden'});
+  assert.deepEqual(await geometry(),before);
+  const tap=await chip.locator('.shotClose').boundingBox();
+  await p.touchscreen.tap(tap.x+tap.width/2,tap.y+tap.height/2);await chip.waitFor({state:'hidden'});
+  assert.deepEqual(await geometry(),before);
   assert.equal(await p.evaluate(()=>window.dismissedShot),'e'.repeat(32));
   // Both a one-use native handle and a generic capture callback require a
   // deliberate tap and open the same local review before any transfer.

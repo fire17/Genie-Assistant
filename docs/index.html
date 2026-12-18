@@ -2863,7 +2863,7 @@ audio.waMedia[hidden]{display:none!important}
 #glass #waUpload .waAlbum button:disabled{opacity:.55}
 
 /* One transient, local attachment suggestion above the line. */
-#glass #recentShot:not([hidden]){display:flex;align-items:center;align-self:center;flex:none;max-width:92%;height:40px;margin:3px auto 4px;border-radius:22px;background:linear-gradient(135deg,#27334be8,#182339ed);box-shadow:inset 0 0 0 1px #d6f6ff31,0 4px 12px #070d2145;color:#f4fbff}
+#glass #recentShot:not([hidden]){position:absolute;bottom:100%;inset-inline:0;width:max-content;z-index:5;display:flex;align-items:center;align-self:center;flex:none;max-width:92%;height:40px;margin:3px auto 4px;border-radius:22px;background:linear-gradient(135deg,#27334be8,#182339ed);box-shadow:inset 0 0 0 1px #d6f6ff31,0 4px 12px #070d2145;color:#f4fbff}
 #glass #recentShot[hidden],#glass #recentShot [hidden]{display:none}
 #glass #recentShot svg{display:block}
 #glass .shotPick,#glass .shotClose{display:flex;align-items:center;justify-content:center;height:100%;border-radius:22px}
@@ -3166,6 +3166,13 @@ audio.waMedia[hidden]{display:none!important}
 #glass .waPeople summary:dir(rtl)::after{transform:rotate(-45deg)}
 #glass .waPeople details[open] summary::after{scale:1 -1}
 #glass .waMoment{display:flex;align-items:center;justify-content:space-between;padding-block:6px}
+/* Fit the entire stamp beside plain text or wrap it intact. The two flex
+   items keep independent paragraph directions, even on a mixed-language row. */
+#history .bubble:has(>.caption:first-child + .stamp:last-child):not(:has(>.caption:is([class*=onlyEmoji],.multiline))){
+ display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:8px
+}
+#history .bubble>.caption:first-child:has(+.stamp:last-child){max-width:100%;min-width:0}
+#history .bubble>.caption:first-child+.stamp:last-child{flex:none}
 #emojis[data-stickers] :is(#emojiTabs,#emojiGrid,#emojiFavorite,#emojiLookup,#emojiErase){display:none!important}
 #emojis[data-stickers] #emojiFooter{justify-content:center}
 #glass #emojis #stickerSwitch[aria-expanded=true]{color:var(--ice);background:#aefbf412}
@@ -23262,8 +23269,8 @@ function showPlace(t,destination){
   chip.id='recentShot';chip.hidden=true;chip.setAttribute('role','group');
   thumb.alt='';thumb.draggable=false;dismiss.append(iconEl('x'));
   pick.append(thumb,generic,label);chip.append(pick,dismiss);
-  // This row borrows height from the history. The line and input never move.
-  composer.before(chip);
+  // Float over history and inherit the exact keyboard motion of the composer.
+  composer.prepend(chip);
   let token='',owner=null,destination=null,offer=null,timer;
   const enabled=()=>localStorage.getItem(key)!=='off';
   const eligible=()=>active?.wa&&window.waChat?.live&&!!route(active);

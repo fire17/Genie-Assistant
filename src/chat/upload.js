@@ -504,8 +504,8 @@ window.waUpload=(()=>{
   chip.id='recentShot';chip.hidden=true;chip.setAttribute('role','group');
   thumb.alt='';thumb.draggable=false;dismiss.append(iconEl('x'));
   pick.append(thumb,generic,label);chip.append(pick,dismiss);
-  // This row borrows height from the history. The line and input never move.
-  composer.before(chip);
+  // Float over history and inherit the exact keyboard motion of the composer.
+  composer.prepend(chip);
   let token='',owner=null,destination=null,offer=null,timer;
   const enabled=()=>localStorage.getItem(key)!=='off';
   const eligible=()=>active?.wa&&window.waChat?.live&&!!route(active);

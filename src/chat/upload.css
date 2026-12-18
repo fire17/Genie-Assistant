@@ -82,7 +82,7 @@
 #glass #waUpload .waAlbum button:disabled{opacity:.55}
 
 /* One transient, local attachment suggestion above the line. */
-#glass #recentShot:not([hidden]){display:flex;align-items:center;align-self:center;flex:none;max-width:92%;height:40px;margin:3px auto 4px;border-radius:22px;background:linear-gradient(135deg,#27334be8,#182339ed);box-shadow:inset 0 0 0 1px #d6f6ff31,0 4px 12px #070d2145;color:#f4fbff}
+#glass #recentShot:not([hidden]){position:absolute;bottom:100%;inset-inline:0;width:max-content;z-index:5;display:flex;align-items:center;align-self:center;flex:none;max-width:92%;height:40px;margin:3px auto 4px;border-radius:22px;background:linear-gradient(135deg,#27334be8,#182339ed);box-shadow:inset 0 0 0 1px #d6f6ff31,0 4px 12px #070d2145;color:#f4fbff}
 #glass #recentShot[hidden],#glass #recentShot [hidden]{display:none}
 #glass #recentShot svg{display:block}
 #glass .shotPick,#glass .shotClose{display:flex;align-items:center;justify-content:center;height:100%;border-radius:22px}
