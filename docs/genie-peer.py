@@ -359,6 +359,8 @@ class Peer:
         self.stop=asyncio.Event();self.changed=asyncio.Event();self.online=False
         self.key=secrets.token_hex(32);self.reader=None;self.sender=None;self.upload=None
         self.presence=False;self.monitor=False;self.push=asyncio.Event();self.serial=asyncio.Lock()
+        self.transport=asyncio.Event();self.background=False
+        self.background_stopped=asyncio.Event();self.background_stopped.set()
     async def write(self,msg):
         async with self.serial:
             await asyncio.wait_for(self.sender.write_all(frame(msg)),12)
@@ -505,7 +507,8 @@ class Peer:
                 with contextlib.suppress(Exception):login_service(self.ref,"disable",unload=False)
                 self.stop.set();return
             elif self.cfg["scope"]=="agent":
-                if kind in ("begin","part","finish"):await self.upload_part(m)
+                if kind=="inbox":self.set_inbox(m["address"])
+                elif kind in ("begin","part","finish"):await self.upload_part(m)
                 elif kind in ("text","reaction"):
                     status=await self.incoming(m)
                     await self.write(dict(kind="receipt",id=m["id"],status=status))
@@ -536,6 +539,81 @@ class Peer:
             if len(encode(packet))>MAX:raise ValueError()
         except Exception:packet=dict(kind="result",id=m["id"],response=dict(error="unknown" if op=="send" else "unavailable"))
         await self.write(packet)
+    def set_inbox(self,address):
+        c=self.cfg
+        if (c["scope"]!="agent" or "claim" in c or c.get("revoked") or
+                not isinstance(address,str) or not re.fullmatch("[0-9a-f]{64}",address) or
+                address==c["peer"] or c.get("inbox",address)!=address):
+            raise ValueError("Invalid background identity")
+        if c.get("inbox")==address:return
+        store(self.dir/"peer.json",dict(c,inbox=address))
+        c["inbox"]=address
+        self.transport.set()
+
+    def background_packet(self):
+        # A profile can wait for the full chat. Never route provider data,
+        # commands, files, or a pairing secret through the background channel.
+        for seq,raw in self.db.execute("SELECT seq,body FROM outgoing ORDER BY seq"):
+            packet=json.loads(raw)
+            if packet["kind"] in ("text","reaction"):return seq,packet
+        row=self.db.execute("SELECT id,token,status FROM receipts ORDER BY rowid LIMIT 1").fetchone()
+        if row:return None,dict(kind="receipt",id=row[0],token=row[1],status=row[2])
+        return None,None
+
+    async def inbox_session(self,ep):
+        import iroh
+        c=self.cfg
+        if (self.online or not c.get("inbox") or "claim" in c or c.get("revoked")
+                or c["scope"]!="agent"):return
+        addr=iroh.EndpointAddr(iroh.EndpointId.from_string(c["inbox"]),None,[])
+        conn=await asyncio.wait_for(ep.connect(addr,b"genie/chat/inbox/1"),15)
+        try:
+            if str(conn.remote_id())!=c["inbox"]:raise ValueError("Unexpected background endpoint")
+            stream=await asyncio.wait_for(conn.open_bi(),5)
+            sender,reader=stream.send(),stream.recv()
+            async def request(message):
+                await asyncio.wait_for(sender.write_all(frame(message)),10)
+                return await asyncio.wait_for(receive(reader.read_exact),15)
+            if await request(dict(kind="inbox",v=1))!={"kind":"welcome","v":1}:raise ValueError()
+            self.background=True
+            while not self.online and not self.stop.is_set():
+                self.changed.clear()
+                seq,packet=self.background_packet()
+                if not packet:
+                    try:await asyncio.wait_for(self.changed.wait(),20)
+                    except TimeoutError:
+                        if await request(dict(kind="ping"))!={"kind":"pong"}:raise ValueError()
+                    continue
+                token=packet.get("token") or packet["id"]
+                ack=await request(packet)
+                if ack.get("kind")!="received" or ack.get("id")!=token:raise ValueError("Mismatched receipt")
+                with self.db:
+                    if seq is None:self.db.execute("DELETE FROM receipts WHERE token=?",(token,))
+                    else:self.db.execute("DELETE FROM outgoing WHERE seq=?",(seq,))
+        finally:
+            self.background=False
+            conn.close(0,b"")
+
+    async def inbox_worker(self,ep):
+        delay=1
+        while not self.stop.is_set():
+            self.transport.clear()
+            if self.online or not self.cfg.get("inbox"):
+                self.background_stopped.set()
+                await self.transport.wait();delay=1;continue
+            self.background_stopped.clear()
+            job=asyncio.create_task(self.inbox_session(ep))
+            switch=asyncio.create_task(self.transport.wait())
+            try:
+                await asyncio.wait([job,switch],return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                for t in (job,switch):t.cancel()
+                await asyncio.gather(job,switch,return_exceptions=True)
+                self.background_stopped.set()
+            if self.online or self.transport.is_set():continue
+            try:await asyncio.wait_for(self.transport.wait(),delay);delay=1
+            except TimeoutError:delay=min(30,delay*2)
+
     async def session(self,ep,existing=None):
         import iroh
         c=self.cfg
@@ -547,14 +625,18 @@ class Peer:
             self.phase="handshake"
             stream=existing[1] if existing else await conn.open_bi()
             self.reader=stream.recv();self.sender=stream.send()
-            await self.write(dict(kind="hello",v=1,receipts=c["scope"]=="agent",watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
+            await self.write(dict(kind="hello",v=1,inbox=c["scope"]=="agent",receipts=c["scope"]=="agent",watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
             reply=await asyncio.wait_for(receive(self.reader.read_exact),20)
             if reply.get("kind")!="welcome":raise ValueError("Not paired")
             if c.pop("claim",None):store(self.dir/"peer.json",c)
+            if reply.get("inbox"):self.set_inbox(reply["inbox"])
             self.presence=c['via']=='monitor' and reply.get('presence') is True
             self.receipts=c["scope"]=="agent" and reply.get("receipts") is True
             self.phase="connected"
             self.online=True;self.reached=True
+            self.transport.set()
+            # Finish any background write before the UI acquires the outbox.
+            await self.background_stopped.wait()
             tasks=[asyncio.create_task(job()) for job in (self.listen,self.deliver)]
             try:
                 done,_=await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
@@ -563,7 +645,9 @@ class Peer:
                 for task in tasks:task.cancel()
                 await asyncio.gather(*tasks,return_exceptions=True)
         finally:
-            self.online=False;self.cleanup_upload();conn.close(0,b"")
+            if self.online:
+                self.online=False;self.transport.set()
+            self.cleanup_upload();conn.close(0,b"")
             await self.stop_watching()
     async def accept_resume(self,ep):
         while not self.stop.is_set():
@@ -598,6 +682,7 @@ class Peer:
                 if "claim" in self.cfg and time.monotonic()-began>290:return
                 if self.reached:delay=1
                 await asyncio.sleep(delay);delay=min(delay*2,30)
+        backup=asyncio.create_task(self.inbox_worker(ep))
         active=asyncio.create_task(dial())
         accept=asyncio.create_task(self.accept_resume(ep))
         try:
@@ -610,8 +695,8 @@ class Peer:
                 active=asyncio.create_task(dial(existing))
                 accept=asyncio.create_task(self.accept_resume(ep))
         finally:
-            active.cancel();accept.cancel()
-            await asyncio.gather(active,accept,return_exceptions=True)
+            active.cancel();accept.cancel();backup.cancel()
+            await asyncio.gather(active,accept,backup,return_exceptions=True)
             await ep.close()
 
     async def report_monitor(self):
@@ -633,7 +718,9 @@ class Peer:
                     await respond(dict(id=m["id"],status=row[0]) if row else {"error":"unknown event"})
                 else:
                     pending=self.db.execute("SELECT COUNT(*) FROM routes").fetchone()[0]
-                    await respond(dict(phase=self.phase,online=self.online,paired="claim" not in self.cfg,
+                    await respond(dict(phase="background" if self.background and not self.online else self.phase,
+                                       online=self.online or self.background,chat=self.online,inbox=self.background,
+                                       enrolled=bool(self.cfg.get("inbox")),paired="claim" not in self.cfg,
                                        via=self.cfg["via"],watching=self.monitor,route=self.route_state,pending=pending))
             elif op=="stop":
                 await respond({"stopped":True});self.stop.set()
@@ -694,7 +781,7 @@ class Peer:
                     store(self.dir/"peer.json",self.cfg);msg.update(kind="profile",profile=profile(self.cfg))
                 with self.db:self.db.execute("INSERT INTO outgoing(body) VALUES(?)",(encode(msg).decode(),))
                 self.changed.set()
-                await respond(dict(queued=True,id=msg["id"],online=self.online))
+                await respond(dict(queued=True,id=msg["id"],online=self.online or self.background))
         except (TimeoutError,OSError,ValueError,KeyError,TypeError,asyncio.IncompleteReadError):pass
         finally:
             if watching:

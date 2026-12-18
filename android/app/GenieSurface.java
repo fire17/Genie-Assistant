@@ -60,6 +60,12 @@ final class GenieSurface extends ContextWrapper {
     // One emulator-only port follows the surface actually in front of the user.
     private static LabPort lab;
     private static GenieSurface front,chatVisible;
+    private static void inboxReady(){
+        GenieSurface chat=chatVisible;
+        if(chat!=null&&chat.foreground&&chat.chatOrigin()){
+            chat.web.evaluateJavascript("window.agentPeer?.resume?.()",null);
+        }
+    }
     private ToolWindow tools;
     static void chatCovered(boolean covered){
         if(chatVisible!=null){
@@ -190,7 +196,10 @@ final class GenieSurface extends ContextWrapper {
             }
         };
         panels=new NativePanels(context,web);
-        if(context instanceof GenieChat)panels.art.warmChat();
+        if(context instanceof GenieChat){
+            panels.art.warmChat();
+            GenieAppKt.onAgentInbound(GenieSurface::inboxReady);
+        }
         whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
         sms=context instanceof GenieChat?new ChatSms((GenieChat)context,web,
             ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
@@ -540,6 +549,23 @@ final class GenieSurface extends ContextWrapper {
                 runOnUiThread(()->((ToolWindow)overlay).result(id,result));
         }
         @JavascriptInterface public boolean chatTask(){return getBaseContext() instanceof GenieChat;}
+        // Only the isolated chat task owns peer authorization. No control link,
+        // private transport key or provider account is exposed to this bridge.
+        @JavascriptInterface public String agentAllow(String peer){
+            return chatTask()&&!destroyed?AgentInbox.allow(peer):"";
+        }
+        @JavascriptInterface public boolean agentRevoke(String peer){
+            return chatTask()&&!destroyed&&AgentInbox.revoke(peer);
+        }
+        @JavascriptInterface public void agentKeep(String peers){
+            if(chatTask()&&!destroyed)AgentInbox.keep(peers);
+        }
+        @JavascriptInterface public String agentNext(String peer){
+            return chatTask()&&!destroyed?AgentInbox.next(peer):"";
+        }
+        @JavascriptInterface public boolean agentConfirm(String peer,String token){
+            return chatTask()&&!destroyed&&AgentInbox.confirm(peer,token);
+        }
         @JavascriptInterface public void leaveChatTask(){
             if(chatTask())runOnUiThread(()->{
                 if(foreground)((GenieChat)getBaseContext()).moveTaskToBack(true);

@@ -15593,6 +15593,9 @@ function createChatLink(events){
  const base64=b=>btoa(String.fromCharCode(...b));
  const id=()=>random(16);
  const valid=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
+ const publicKey=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+ const receiver=ownsChat&&host&&['agentAllow','agentNext','agentConfirm','agentRevoke'].every(k=>typeof host[k]==='function');
+ const inboxes=new WeakMap();
  const field=(s,n)=>typeof s==='string'?s.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,n):'';
  const proof=(scope)=>[...peers.values()].find(p=>p.scope===scope);
  const packet=async(io,m)=>{
@@ -15641,17 +15644,73 @@ function createChatLink(events){
  const save=p=>peers.get(p.key)===p?item('p:'+p.key,p):Promise.reject(Error('revoked'));
  function load(){
   return boot??=(async()=>{
-   const index=await item('contacts')||[];
+   const index=await item('contacts')??[];
+   if(!Array.isArray(index))throw Error('contacts');
    for(const key of index){
+    if(!publicKey(key))continue;
     const p=await item('p:'+key);
-    if(!p)continue;
+    if(p?.key!==key||!Array.isArray(p.posts))continue;
     // Old builds did not retain a replayable envelope. File bytes are
     // intentionally transient, even in new builds.
     for(const m of p.posts)if(m.status==='sending'&&!p.outbox?.some(x=>x.id===m.id))m.status='unknown';
     peers.set(key,p)
    }
+   if(receiver){
+    const agents=[...peers.values()].filter(p=>p.scope==='agent');
+    try{host.agentKeep?.(JSON.stringify(agents.map(p=>p.key)))}catch{}
+    for(const p of agents)register(p)
+   }
    if(peers.size)events.changed()
   })()
+ }
+ // The native endpoint has its own identity. Only contacts whose record
+ // and contact index have committed may be registered or drained.
+ function register(p){
+  if(!receiver||p.scope!=='agent'||!publicKey(p.key)||peers.get(p.key)!==p)return;
+  inboxes.set(p,{});
+  allow(p);drain(p)
+ }
+ function allow(p,delay=500){
+  const box=inboxes.get(p);
+  if(!box||suspended)return;
+  clearTimeout(box.bind);
+  let address;
+  try{address=host.agentAllow(p.key)}catch{}
+  if(!publicKey(address)){
+   box.address='';
+   box.bind=setTimeout(()=>allow(p,Math.min(30000,delay*2)),delay);
+   return
+  }
+  box.address=address;
+  const c=sessions.get(p.key);
+  if(!c?.ready||!c.inbox||c.address===address)return;
+  c.address=address;
+  c.write({kind:'inbox',address}).catch(()=>{c.io.close();release(p,c)})
+ }
+ async function drain(p){
+  const box=inboxes.get(p);
+  if(!box||suspended||box.busy)return;
+  clearTimeout(box.retry);box.busy=true;
+  try{
+   while(!suspended&&inboxes.get(p)===box){
+    const raw=host.agentNext(p.key);
+    if(!raw)return;
+    if(typeof raw!=='string'||raw.length>MAX)throw Error('size');
+    const m=JSON.parse(raw);
+    if(!valid(m?.id)||!['text','reaction','receipt'].includes(m.kind))throw Error('frame');
+    if(m.kind==='receipt'&&(!valid(m.token)||!levels.includes(m.status)||m.status==='sending'))throw Error('receipt');
+    const token=m.kind==='receipt'?m.token:m.id;
+    await edit(p,()=>incoming(p,m));
+    if(inboxes.get(p)!==box)return;
+    if(!host.agentConfirm(p.key,token))throw Error('confirm');
+    box.delay=0
+   }
+  }catch{
+   if(!suspended&&inboxes.get(p)===box){
+    box.delay=Math.min(30000,box.delay*2||1000);
+    box.retry=setTimeout(()=>drain(p),box.delay)
+   }
+  }finally{box.busy=false}
  }
  function cleanProfile(input){
   const {name,harness,model,about,avatar,scope,via,device,user,session}=input;
@@ -15823,6 +15882,7 @@ function createChatLink(events){
     if(pr.scope==='agent')peer.posts.push({id:greeting.id,text:field(greeting.greeting,400)||'👋',at:Date.now()});
     try{
      await save(peer);await item('contacts',[...peers.keys()]);
+     register(peer);
      try{localStorage.setItem('genie.chat.hasPeers','1')}catch{}
     }catch(e){peers.delete(key);events.failed();throw e}
    }else if(peers.get(key)!==peer||pr.scope!==peer.scope)return;
@@ -15830,7 +15890,9 @@ function createChatLink(events){
   }finally{waiting--}
   if(peers.get(key)!==peer||ep!==endpoint)return;
   const presence=prMonitor(peer,greeting),receipts=peer.scope==='agent'&&greeting.receipts===true;
-  const conn={io,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,pending:new Map(),tail:Promise.resolve(),write(m){
+  const inbox=greeting.inbox===true&&inboxes.has(peer);
+  const address=inbox&&inboxes.get(peer).address;
+  const conn={io,inbox,address,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>{
     if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
     return deadline(packet(io,m),15000)
@@ -15840,9 +15902,12 @@ function createChatLink(events){
   cancelDial(peer);
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1,...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{})});
+   await conn.write({kind:'welcome',v:1,...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
    if(sessions.get(key)!==conn)return;
-   conn.last=Date.now();conn.ready=true;await edit(peer,()=>flush(peer));
+   conn.last=Date.now();conn.ready=true;
+   if(inbox&&inboxes.get(peer)?.address!==address)allow(peer);
+   drain(peer);
+   await edit(peer,()=>flush(peer));
    if(conn.watch&&foreground())await conn.write({kind:'foreground',enabled:true});
    events.changed(peer,first?'paired':'online');
    while(sessions.get(key)===conn){
@@ -15861,34 +15926,34 @@ function createChatLink(events){
      requests.delete(m.id);request.resolve(m);continue
     }
     if(peer.scope!=='agent')continue;
-    if(m.kind==='receipt'){
-     await edit(peer,()=>receipt(peer,conn,m));
-     clearTimeout(conn.pending.get(m.id));conn.pending.delete(m.id);
-     if(request?.conn===conn&&request.kind==='ready'){requests.delete(m.id);request.resolve(m)}
-     // A replayed status update may mean the previous ACK was lost.
-     if(receipts&&valid(m.token))await conn.write({kind:'received',id:m.token});
-     continue
-    }
-    await edit(peer,async()=>{
-     if(peer.posts.some(row=>row.id===m.id)||peer.recent?.includes(m.id))return;
-     if(m.kind==='text'&&typeof m.text==='string'&&Array.from(m.text).length<=65536){
-      await publish(peer,{id:m.id,at:Date.now(),text:m.text})
-     }else{
-      if(m.kind==='reaction'&&valid(m.target)){
-       const target=peer.posts.find(row=>row.id===m.target);
-       if(target)target.reaction=field(m.emoji,32)
-      }else if(m.kind==='profile'&&m.profile?.scope==='agent'){
-       Object.assign(peer,cleanProfile(m.profile))
-      }else throw Error('kind');
-      const recent=peer.recent;
-      peer.recent=[...(recent||[]).slice(-249),m.id];
-      try{await save(peer)}catch(e){peer.recent=recent;throw e}
-     }
-     events.changed(peer,m.kind)
-    });
-    await conn.write({kind:'received',id:m.id})
+    await edit(peer,()=>incoming(peer,m));
+    if(m.kind!=='receipt')await conn.write({kind:'received',id:m.id});
+    else if(receipts&&valid(m.token))await conn.write({kind:'received',id:m.token})
    }
   }finally{release(peer,conn)}
+ }
+ // Live and background copies share one per-peer edit queue. Confirmation
+ // happens outside the edit, only after a durable write or a known duplicate.
+ async function incoming(peer,m){
+  if(m.kind==='receipt')return receipt(peer,m);
+  if(peer.posts.some(row=>row.id===m.id)||peer.recent?.includes(m.id))return;
+  if(m.kind==='text'&&typeof m.text==='string'&&Array.from(m.text).length<=65536){
+   await publish(peer,{id:m.id,at:Date.now(),text:m.text})
+  }else{
+   let target,previous;
+   if(m.kind==='reaction'&&valid(m.target)&&typeof m.emoji==='string'){
+    target=peer.posts.find(row=>row.id===m.target);
+    if(target){previous=target.reaction;target.reaction=field(m.emoji,32)}
+   }else if(m.kind==='profile'&&m.profile?.scope==='agent'){
+    Object.assign(peer,cleanProfile(m.profile))
+   }else throw Error('kind');
+   const recent=peer.recent;
+   peer.recent=[...(recent||[]).slice(-249),m.id];
+   try{await save(peer)}catch(e){
+    peer.recent=recent;if(target)target.reaction=previous;throw e
+   }
+  }
+  events.changed(peer,m.kind)
  }
  async function ask(conn,msg,kind,ms){
   const p=new Promise((resolve,reject)=>requests.set(msg.id,{conn,resolve,reject,kind}));
@@ -15933,7 +15998,7 @@ function createChatLink(events){
   }).catch(()=>{c.io.close();release(p,c)})
  }
  const levels=['sending','unknown','no-space','stored','queued','accepted','monitor','delivered','read'];
- async function receipt(p,c,m){
+ async function receipt(p,m){
   const row=p.posts.find(r=>(r.mine&&r.id===m.id)||r.mineReactionId===m.id);
   const key=row?.mineReactionId===m.id?'mineReactionStatus':'status';
   const status=levels.includes(m.status)&&m.status!=='sending'?m.status:'unknown';
@@ -15948,6 +16013,11 @@ function createChatLink(events){
    }
    events.changed(p,'receipt')
   }
+  const c=sessions.get(p.key);
+  if(!c)return;
+  clearTimeout(c.pending.get(m.id));c.pending.delete(m.id);
+  const request=requests.get(m.id);
+  if(request?.conn===c&&request.kind==='ready'){requests.delete(m.id);request.resolve(m)}
   if(c.inflight===m.id){clearTimeout(c.resend);c.inflight=null;flush(p)}
  }
  async function send(peer,data,file=null){
@@ -16007,6 +16077,12 @@ function createChatLink(events){
  }
  async function unlink(p){
   if(peers.get(p.key)!==p)return;
+  const box=inboxes.get(p);
+  if(box){
+   // Keep the local contact available for retry if revocation failed.
+   if(host.agentRevoke(p.key)!==true)throw Error('revoke');
+   inboxes.delete(p);clearTimeout(box.bind);clearTimeout(box.retry)
+  }
   cancelDial(p);
   const conn=sessions.get(p.key);
   peers.delete(p.key);
@@ -16020,6 +16096,7 @@ function createChatLink(events){
  const foreground=()=>!document.hidden&&stage.classList.contains('in-chat');
  function resume(){
   if(!ownsChat||suspended)return;
+  if(receiver)for(const p of peers.values())if(inboxes.has(p)){allow(p);drain(p)}
   if(!endpoint){
    try{if(host||peers.size||invite||globalThis.geniePeerStorage||localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}
    return

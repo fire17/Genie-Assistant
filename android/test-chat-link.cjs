@@ -402,3 +402,136 @@ test('native resume probes stale sessions and replays only on an unresponsive co
  const fresh=connect(agent);fresh.hello('agent');await turn();
  assert.deepEqual(fresh.frames[1],io.frames.at(-1))
 });
+
+// Simulated native durable queue, independent of browser transport and storage.
+function receiver(){
+ const host={
+  chatTask:()=>true,address:'c'.repeat(64),pins:new Set(),allowed:[],kept:[],revoked:[],reads:[],confirmed:[],queue:[],
+  agentKeep(raw){const keys=JSON.parse(raw);host.kept.push(keys);for(const k of host.pins)if(!keys.includes(k))host.pins.delete(k)},
+  agentAllow(key){host.allowed.push(key);host.pins.add(key);return host.address},
+  agentNext(key){host.reads.push(key);return host.queue.length?JSON.stringify(host.queue[0]):''},
+  agentConfirm(key,id){
+   if(host.blockConfirm)return false;
+   const first=host.queue[0];
+   if((first?.token||first?.id)!==id)return false;
+   host.confirmed.push([key,id]);host.queue.shift();return true
+  },
+  agentRevoke(key){host.revoked.push(key);return host.pins.delete(key)}
+ };
+ return host
+}
+
+test('only persisted agents on the chat task register a background endpoint, advertised only by negotiation',async()=>{
+ const host=receiver(),app=phone(new Map(),host);
+ const code=await app.link.create('agent');
+ assert.deepEqual(host.kept,[[]]);
+ const bad=app.connect(agent);bad.hello('agent','wrong',{inbox:true});await turn();
+ assert.ok(bad.closed);assert.deepEqual(host.allowed,[]);
+ const claim=Buffer.from(code.split('GC1-')[1],'base64url').subarray(32).toString('hex');
+ const failed=app.connect(agent);app.failWrite();failed.hello('agent',claim,{inbox:true});await turn();
+ assert.deepEqual(failed.frames,[]);assert.deepEqual(host.allowed,[]);
+ await app.pair(provider,'gmail');
+ const gmail=app.connect(provider);gmail.hello('gmail',undefined,{inbox:true});await turn();
+ assert.deepEqual(gmail.frames,[{kind:'welcome',v:1}]);
+ const {io}=await app.pair(agent,'agent');
+ assert.deepEqual(io.frames,[{kind:'welcome',v:1}]);
+ const next=app.connect(agent);next.hello('agent',undefined,{inbox:true,receipts:true});await turn();
+ assert.deepEqual(next.frames,[{kind:'welcome',v:1,receipts:true,inbox:host.address}]);
+ assert.deepEqual(host.allowed,[agent]);assert.ok(host.reads.every(k=>k===agent));
+ const other=receiver();other.chatTask=()=>false;
+ const overlay=phone(app.records,other);overlay.link.resume();await turn();
+ assert.deepEqual(other.kept,[]);assert.deepEqual(other.allowed,[]);assert.deepEqual(other.reads,[]);
+ const invalid=receiver();phone(new Map([['contacts','invalid']]),invalid);await turn();
+ assert.deepEqual(invalid.kept,[])
+});
+
+test('delayed binding updates only the current opted-in stream and cannot restore a revoked pin',async()=>{
+ const host=receiver();host.address='';
+ const {link,pair,connect,fire}=phone(new Map(),host),{peer,io}=await pair(agent,'agent');
+ host.address='invalid';fire(500);await turn();
+ const late=connect(agent);late.hello('agent',undefined,{inbox:true});await turn();
+ assert.deepEqual(late.frames,[{kind:'welcome',v:1}]);
+ host.address='d'.repeat(64);fire(1000);await turn();
+ assert.deepEqual(late.frames[1],{kind:'inbox',address:host.address});
+ assert.equal(io.frames.length,1);assert.ok(io.closed);
+ host.address='';link.resume();await turn();
+ const unlink=link.unlink(peer);assert.deepEqual(host.revoked,[agent]);
+ await unlink;host.address='e'.repeat(64);fire(500);link.resume();await turn();
+ assert.equal(host.pins.size,0);assert.equal(late.frames.at(-1).kind,'unlink')
+});
+
+test('restoration prunes stale pins and imports text, reactions and receipts without a live stream',async()=>{
+ const a=phone(),{peer,io}=await a.pair(agent,'agent');
+ await a.pair(provider,'telegram');
+ io.close();await turn();
+ await a.link.send(peer,{kind:'text',text:'pending'});
+ const [outgoing]=peer.outbox;
+ const host=receiver(),id='3'.repeat(32),reaction='4'.repeat(32),token='5'.repeat(32);
+ host.pins.add(provider);
+ const text={kind:'text',id,text:'offline reply'};
+ host.queue.push(text,text,{kind:'reaction',id:reaction,target:id,emoji:'✨'},
+  {kind:'receipt',id:outgoing.id,token,status:'delivered'});
+ const b=phone(a.records,host);await turn();
+ assert.deepEqual(host.kept,[[agent]]);assert.deepEqual([...host.pins],[agent]);
+ assert.deepEqual(host.confirmed,[id,id,reaction,token].map(key=>[agent,key]));
+ const saved=a.records.get('p:'+agent);
+ assert.equal(saved.posts.length,3);assert.equal(saved.unread,1);
+ assert.equal(saved.posts.at(-1).reaction,'✨');assert.equal(saved.posts.at(-2).status,'delivered');
+ assert.equal(saved.outbox.length,0);assert.equal(b.link.online(b.link.peers.get(agent)),false);
+ host.queue.push({kind:'text',id:'6'.repeat(32),text:'on welcome'});
+ const fresh=b.connect(agent);fresh.hello('agent',undefined,{inbox:true});fresh.receive(text);await turn();
+ assert.deepEqual(fresh.frames,[{kind:'welcome',v:1,inbox:host.address},{kind:'received',id}]);
+ assert.equal(a.records.get('p:'+agent).unread,2);assert.equal(host.queue.length,0)
+});
+
+test('native imports serialize with live packets, retry failed storage and require durable confirmation',async()=>{
+ const host=receiver(),a=phone(new Map(),host),{peer,io}=await a.pair(agent,'agent');
+ const text={kind:'text',id:'7'.repeat(32),text:'one copy'};
+ host.queue.push(text);a.failWrite();a.link.resume();a.link.resume();await turn();
+ assert.equal(peer.posts.length,1);assert.deepEqual(host.confirmed,[]);
+ host.blockConfirm=true;a.fire(1000);io.receive(text);await turn();
+ assert.equal(peer.posts.length,2);assert.equal(peer.unread,1);
+ assert.equal(a.records.get('p:'+agent).posts.at(-1).text,text.text);
+ assert.deepEqual(io.frames.at(-1),{kind:'received',id:text.id});
+ assert.equal(host.queue.length,1);
+ host.blockConfirm=false;a.link.resume();a.link.resume();await turn();
+ assert.deepEqual(host.confirmed,[[agent,text.id]]);assert.equal(peer.unread,1);
+ const reaction={kind:'reaction',id:'8'.repeat(32),target:text.id,emoji:'👍'};
+ host.queue.push(reaction);a.failWrite();a.link.resume();await turn();
+ assert.equal(peer.posts.at(-1).reaction,undefined);assert.equal(host.queue.length,1);
+ a.fire(1000);await turn();assert.equal(peer.posts.at(-1).reaction,'👍');
+ await a.link.send(peer,{kind:'text',text:'test'});
+ const id=peer.outbox[0].id,token='9'.repeat(32);
+ host.queue.push({kind:'receipt',id,token,status:'read'});a.failWrite();a.link.resume();await turn();
+ assert.equal(peer.posts.at(-1).status,'sending');assert.equal(host.queue.length,1);
+ a.fire(1000);await turn();assert.equal(peer.posts.at(-1).status,'read');
+ assert.equal(peer.outbox.length,0);assert.deepEqual(host.confirmed.at(-1),[agent,token]);
+ await a.link.send(peer,{kind:'text',text:'next'});await turn();
+ assert.equal(io.frames.at(-1).text,'next')
+});
+
+test('background frames cannot change profile, act as providers or confirm a revoked edit',async()=>{
+ const host=receiver(),a=phone(new Map(),host),{peer}=await a.pair(agent,'agent');
+ const id='a'.repeat(32);
+ for(const packet of [
+  {kind:'profile',id,profile:{scope:'agent',name:'unexpected'}},
+  {kind:'feed',id,op:'send'},{kind:'text',id:'invalid',text:'invalid'},
+  {kind:'receipt',id,token:'invalid',status:'read'},{kind:'reaction',id,target:'invalid',emoji:'👍'}
+ ]){
+  host.queue[0]=packet;a.link.resume();await turn();
+  assert.equal(host.confirmed.length,0);assert.equal(peer.name,'Synthetic')
+ }
+ host.queue[0]={kind:'text',id,text:'unlink race'};a.link.resume();
+ await a.link.unlink(peer);a.fire(30000);await turn();
+ assert.equal(host.confirmed.length,0);assert.equal(a.records.has('p:'+agent),false);
+ assert.equal(host.pins.size,0)
+});
+
+test('a failed native revoke keeps the contact visible and retryable',async()=>{
+ const host=receiver(),a=phone(new Map(),host),{peer}=await a.pair(agent,'agent');
+ const revoke=host.agentRevoke;host.agentRevoke=()=>false;
+ await assert.rejects(a.link.unlink(peer),/revoke/);
+ assert.equal(a.link.peers.get(agent),peer);assert.ok(a.records.has('p:'+agent));
+ host.agentRevoke=revoke;await a.link.unlink(peer);
+ assert.ok(!a.link.peers.has(agent));assert.equal(host.pins.size,0)
+});

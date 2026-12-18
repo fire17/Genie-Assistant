@@ -11,11 +11,27 @@ import computer.iroh.IrohAndroid
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
+private var irohReady = false
+
+@Synchronized internal fun installIroh(app: Application) {
+    if (!irohReady) {
+        IrohAndroid.installAndroidContext(app)
+        irohReady = true
+    }
+}
+
+// Keep the native transport independent of any Activity or WebView lifetime.
+private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+@Volatile private var agentCallback: Runnable? = null
+fun onAgentInbound(callback: Runnable) { agentCallback = callback }
+internal fun agentInbound() { agentCallback?.let { mainHandler.post(it) } }
+
 /** Android keeps the selected assistant process bound even after its activity goes away. */
 class GenieApp : Application() {
     override fun onCreate() {
         super.onCreate()
         DebugStory.init(this)
+        AgentInbox.start(this)
         CompanionLink.start(this)
     }
 }
@@ -29,7 +45,6 @@ object CompanionLink {
     @Volatile private var health = "idle" to ""
     @Volatile private var phase = "offline"
     private var job: Job? = null
-    private var installed = false
     private var network: Network? = null
 
     fun start(context: Application) {
@@ -74,10 +89,7 @@ object CompanionLink {
                     val secret = data.getString("secret")
                     val owner = data.getString("owner")
                     require(secret.matches(Regex("[a-f0-9]{64}")) && owner.matches(Regex("[a-f0-9]{64}")))
-                    if (!installed) {
-                        IrohAndroid.installAndroidContext(app)
-                        installed = true
-                    }
+                    installIroh(app)
                     val key = secret.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
                     val peer = Presence(key,owner) { requested ->
                         // Discard late callbacks from a disconnected or replaced peer.

@@ -1240,10 +1240,10 @@
             {
               "id": "R285",
               "request": "Keep a paired chat connected until either side disconnects. Reconnect across temporary outages and restarts without duplicating a message.",
-              "progress": 91,
-              "quality": "issue",
+              "progress": 94,
+              "quality": "test",
               "priority": 0,
-              "note": "Physical upgrade reconnected without a new invite. The chat transport subsequently disconnected while the device link remained online. Messages wait durably during disconnection. Continuous Android background operation is still open. Mac login recovery, reconnect, stale connection and duplicate checks passed."
+              "note": "The existing phone pairing survived an update and sent a real message to the active session. The chat link later suspended despite the bound app process. Added an independent native receive path. Forced stops or network loss still defer delivery until recovery."
             },
             {
               "id": "R286",
@@ -1276,6 +1276,14 @@
               "quality": "verified",
               "priority": 0,
               "note": "The one-event subscription exits on delivery. A bounded handoff waits for an explicit acknowledgement, then allows the host to rearm. Burst and timeout recovery covered in isolated tests. No model polling."
+            },
+            {
+              "id": "R290",
+              "request": "Receive replies, reactions and receipt upgrades when the Android chat view sleeps. Persist only for previously paired agents and merge without duplicates on return.",
+              "progress": 91,
+              "quality": "test",
+              "priority": 0,
+              "note": "Independent pinned native endpoint in the application process. Local queue is excluded from backups, accepts only three event types, acknowledges after storage and deletes imported payloads. Mock transport, lost ACK, handover, failed save, scoped recovery and revocation tested. Requires a first chat open after update. Pending physical background test."
             }
           ]
         }
