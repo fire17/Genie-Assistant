@@ -85,7 +85,25 @@
 .noteMeter time:before{content:'';display:inline-block;width:8px;height:8px;background:#ff919c;border-radius:50%;margin-right:7px;vertical-align:middle;animation:recPulse 1.4s ease-in-out infinite}
 @keyframes recPulse{50%{opacity:.38}}
 #voiceNote.paused time:before,#voiceNote.pending time:before{animation:none;background:#b9b7d4}
-#voiceNote canvas{height:34px;flex:1;min-width:0;width:0}
+#voiceNote .noteTrack{position:relative;flex:1;min-width:0}
+#voiceNote canvas{display:block;height:34px;width:100%}
+#voiceNote .noteTrack input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.noteTrack:has(:focus-visible){outline:1px solid var(--ice);border-radius:8px}
+#voiceNote:not(.paused) :is(#reviewNote,.noteTrack input),#voiceNote.paused time:before{display:none}
+#voiceNote.paused .noteMeter{gap:9px;padding-inline:var(--composer-inset)}
+#voiceNote.paused time{order:1;min-width:44px;text-align:center}
+#voiceNote.paused #hearOnce{order:2}
+#glass #voiceNote.paused #pauseNote{color:var(--ice);background:#64ffe31f}
+#voiceNote .noteLock{display:none}
+#voiceNote.holding .noteLock{display:grid;place-items:center;position:absolute;bottom:72px;inset-inline-end:calc(var(--composer-inset) + 4px);width:38px;height:calc(68px - 20px * var(--lockLift,0));border-radius:22px;background:#223146;box-shadow:0 3px 10px #0002;pointer-events:none;color:white}
+#voiceNote.holding .noteLock svg{width:22px;height:40px}
+#voiceNote.holding .noteLock{opacity:var(--actions-alpha,1)}
+#voiceNote.holding .noteMeter{padding-inline-end:65px}
+#voiceNote.holding #sendNote{scale:1.29}
+@media(prefers-reduced-motion:no-preference){
+ #voiceNote #sendNote{transition:scale .18s}
+ #voiceNote.holding #sendNote{transition-delay:.15s}
+}
 #glass #hearOnce svg{height:24px;width:24px;color:white}
 #glass #hearOnce[aria-pressed=true] svg{color:#142a39}
 #glass #hearOnce[aria-pressed=true]{background:var(--ice)}

@@ -1,0 +1,28 @@
+#glass #waUpload.cameraOpen{padding:0;background:#05070b;backdrop-filter:none}
+#glass #waUpload.cameraOpen:has([data-mode=note]){background:#101c2adc}
+.genieCam{position:absolute;inset:var(--content-top,44px) 0 max(24px,var(--safe-end,0px));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.genieCam .camView{position:absolute;inset:0 0 55px;overflow:hidden}
+.genieCam[data-mode=note] .camView{inset:45% auto auto 50%;width:min(84%,calc(var(--usable,700px)*.58));aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:conic-gradient(#84f5e1 var(--sweep,0deg),#ffffff20 0)}
+.genieCam .camView video{width:100%;height:100%;object-fit:cover;display:block}
+.genieCam .camView video.mirror{transform:scaleX(-1)}
+.genieCam[data-mode=note] .camView video{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);border-radius:50%}
+.genieCam .camBar,.genieCam .camModes{display:flex;align-items:center;justify-content:space-around;width:100%;position:relative}
+.genieCam .camModes{height:52px;justify-content:center;gap:5px}
+.genieCam .camModes button{min-height:40px;border-radius:25px;padding:8px 15px;color:white;font-size:15px}
+.genieCam .camModes button[aria-pressed=true]{background:#ffffff25;font-weight:700}
+.genieCam button.camKey{display:grid;place-items:center;color:#fff;width:48px;height:48px;background:#263441ad;border-radius:50%;font-size:30px}
+.genieCam .camKey span{display:flex}
+.genieCam .camKey svg{width:24px;height:24px}
+.genieCam .camClose{position:absolute;left:12px;top:2px}
+.genieCam .camTime{position:absolute;top:10px;direction:ltr;border-radius:30px;font-size:15px;padding:5px 14px;background:#ed505b;font-variant-numeric:tabular-nums}
+.genieCam:not(.recording) .camTime{display:none}
+.genieCam button.camPlay{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:68px;height:68px}
+.genieCam button.camSend{background:var(--pane);color:#122236}
+.genieCam button.camShutter{width:74px;height:74px;border:3px solid white;background:transparent}
+.genieCam .camShutter span{background:white;width:59px;height:59px;border-radius:50%;transition:transform .16s,border-radius .16s}
+.genieCam:not([data-mode=photo]) .camShutter span{background:#ff545a}
+.genieCam.recording button.camShutter{border-color:#ff545a;width:49px;height:49px}
+.genieCam.recording .camShutter span{border-radius:4px;width:23px;height:23px}
+.genieCam.recording .camFlip{position:absolute;left:18px;bottom:76px}
+.genieCam button:disabled{opacity:.55}
+.genieCam .camHint{position:absolute;bottom:135px;background:#0008;padding:6px 14px;border-radius:20px;font-size:14px}

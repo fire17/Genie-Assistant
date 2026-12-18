@@ -360,16 +360,23 @@ final class GenieSurface extends ContextWrapper {
             }
             @Override public void onPermissionRequest(PermissionRequest request){
                 Uri origin=request.getOrigin();
-                if(!foreground||!chatOrigin()||live!=null||noteMic!=null||request.getResources().length!=1||
-                    !"https".equals(origin.getScheme())||!"appassets.androidplatform.net".equals(origin.getAuthority())||
-                    !PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(request.getResources()[0])){
+                if(!foreground||!chatOrigin()||live!=null||noteMic!=null||requesting||
+                    !"https".equals(origin.getScheme())||!"appassets.androidplatform.net".equals(origin.getAuthority())){
                     request.deny();return;
                 }
-                if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){
-                    request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});return;
+                String[] resources=request.getResources();
+                java.util.ArrayList<String> missing=new java.util.ArrayList<>();
+                for(String resource:resources){
+                    String permission;
+                    if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource))permission=android.Manifest.permission.RECORD_AUDIO;
+                    else if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)&&"thread".equals(storyScreen))permission=android.Manifest.permission.CAMERA;
+                    else{request.deny();return;}
+                    if(checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED)missing.add(permission);
                 }
+                if(missing.isEmpty()){request.grant(resources);return;}
                 noteMic=request;requesting=true;
-                ((Activity)getBaseContext()).requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},NOTE_MIC);
+                try{((Activity)getBaseContext()).requestPermissions(missing.toArray(new String[0]),NOTE_MIC);}
+                catch(RuntimeException e){noteMic=null;requesting=false;request.deny();}
             }
             @Override public void onPermissionRequestCanceled(PermissionRequest request){
                 if(noteMic==request){noteMic=null;requesting=false;}
@@ -554,9 +561,14 @@ final class GenieSurface extends ContextWrapper {
             requesting=false;
             if(noteMic==null)return;
             PermissionRequest req=noteMic;noteMic=null;
-            if(grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED&&chatOrigin()&&live==null)
-                req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-            else req.deny();
+            boolean allowed=grants.length>0&&chatOrigin()&&live==null&&!destroyed;
+            for(int grant:grants)allowed&=grant==PackageManager.PERMISSION_GRANTED;
+            for(String resource:req.getResources()){
+                boolean video=PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource);
+                if(video&&!"thread".equals(storyScreen))allowed=false;
+                if(checkSelfPermission(video?android.Manifest.permission.CAMERA:android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)allowed=false;
+            }
+            if(allowed)req.grant(req.getResources());else req.deny();
             return;
         }
         if(sms!=null&&sms.permissions(code))return;
@@ -734,6 +746,7 @@ final class GenieSurface extends ContextWrapper {
             if(overlay instanceof ToolWindow&&result!=null&&result.length()<16384)
                 runOnUiThread(()->((ToolWindow)overlay).result(id,result));
         }
+        @JavascriptInterface public boolean cameraCapture(){return chatTask();}
         @JavascriptInterface public boolean chatTask(){return getBaseContext() instanceof GenieChat;}
         @JavascriptInterface public boolean restoringChat(){
             return chatTask()&&((GenieChat)getBaseContext()).restoring;

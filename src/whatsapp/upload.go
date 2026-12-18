@@ -31,6 +31,7 @@ type uploadSpec struct {
 	Size, Cursor             int64
 	Seconds, Width, Height   uint32
 	Thumbnail, Waveform      []byte
+	PTV                      bool
 }
 
 type uploadBuffer struct {
@@ -136,6 +137,9 @@ func uploadKind(r request, data []byte) (wa.MediaType, error) {
 // small header or UTF-8 window is examined before the encrypted upload.
 func readerKind(ctx context.Context, r request, source io.Reader) (wa.MediaType, error) {
 	if !validFilename(r.Filename) || !utf8.ValidString(r.Text) || len(r.Text) > 8192 || utf8.RuneCountInString(r.Text) > 1024 {
+		return "", invalid
+	}
+	if r.PTV && (r.MIME != "video/mp4" || r.Width != r.Height || r.Text != "") {
 		return "", invalid
 	}
 	if r.Flag && !recordedVoice(r.MIME) {
@@ -271,6 +275,9 @@ func uploadedMessage(kind wa.MediaType, r request, u wa.UploadResponse, reply *e
 		m.VideoMessage = &e2e.VideoMessage{
 			URL: &u.URL, DirectPath: &u.DirectPath, MediaKey: u.MediaKey, FileEncSHA256: u.FileEncSHA256, FileSHA256: u.FileSHA256, FileLength: &u.FileLength,
 			MediaKeyTimestamp: stamp, Mimetype: &r.MIME, Width: &r.Width, Height: &r.Height, Caption: &r.Text, JPEGThumbnail: r.Thumbnail, Seconds: &r.Seconds, ContextInfo: reply,
+		}
+		if r.PTV {
+			m.PtvMessage, m.VideoMessage = m.VideoMessage, nil
 		}
 	case wa.MediaDocument:
 		m.DocumentMessage = &e2e.DocumentMessage{

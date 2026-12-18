@@ -36,7 +36,7 @@ window.waUpload=(()=>{
   picker?.remove();picker=null;
   const u=pending;if(!u)return;
   pending=null;
-  u.album?.dispose();u.cancelWait?.();
+  u.editor?.dispose();u.album?.dispose();u.cancelWait?.();
   u.controller?.abort();
   if(u.destination==='whatsapp'&&u.transfer&&!u.confirming)window.waChat.action(u.contact,'uploadCancel',{transfer:u.transfer});
   u.media?.pause?.();
@@ -47,6 +47,7 @@ window.waUpload=(()=>{
  function back(){
   if(hideTray())return true;
   if(!pending)return false;
+  if(pending.editor?.back())return true;
   if(!pending.confirming)cancel();
   return true
  }
@@ -111,8 +112,9 @@ window.waUpload=(()=>{
     if(thumb&&thumb.length<42000)meta.thumbnail=thumb
    }
    if(video){
-    if(!Number.isFinite(el.duration))throw Error('video');
-    Object.assign(meta,{mime:type,seconds:Math.max(1,Math.round(el.duration)),width:w,height:h});
+    const duration=Number.isFinite(el.duration)?el.duration:file.genieDuration;
+    if(!Number.isFinite(duration)||duration<=0)throw Error('video');
+    Object.assign(meta,{mime:type,seconds:Math.max(1,Math.round(duration)),width:w,height:h});
     showFile(u,file,'video.'+({'video/webm':'webm','video/3gpp':'3gp'}[type]||'mp4'))
    }else if(type==='image/gif'){
     Object.assign(meta,{mime:type,width:w,height:h});
@@ -157,7 +159,8 @@ window.waUpload=(()=>{
   const u=pending={contact,destination,meta:{},initial:draft.value,target,caption,preview,detail,submit,status,progress,close,note:!!note,audio,document:asFile};
   list.append(preview);
   if(target?.id)list.append(node('div','waFileQuote',target.text));
-  if(!note&&!u.audio){
+  if(kind==='ptv'){u.initial=undefined;if(!direct)u.meta.ptv=true}
+  if(!note&&!u.audio&&kind!=='ptv'){
    caption.value=u.initial;list.append(caption);
    caption.oninput=()=>{submit.disabled=!u.ready||caption.value.length>1024;status.textContent=caption.value.length>1024?'הכיתוב מוגבל ל־1,024 תווים':''}
   }
@@ -169,7 +172,9 @@ window.waUpload=(()=>{
    if(!u.blob?.size)throw Error('size');
    u.ready=true;
    progress.max=u.blob.size;submit.disabled=false;status.textContent='';
-   caption.oninput?.()
+   caption.oninput?.();
+   if(kind==='ptv')return send(u);
+   reviewMedia(u,{})
   }catch{
    if(!valid(u))return;
    submit.hidden=true;
@@ -215,7 +220,7 @@ window.waUpload=(()=>{
    grid.append(b)
   }
   item('gallery',l('גלריה','Gallery'),'photo',()=>choose('gallery'));
-  item('camera',l('מצלמה','Camera'),'snap',()=>choose('camera'));
+  item('camera',l('מצלמה','Camera'),'snap',()=>{if(!window.genieCamera?.open())choose('camera')});
   item('doc',l('מסמך','Document'),'waFile',()=>choose('doc'));
   item('audio',l('שמע','Audio'),'waMusic',()=>choose('audio'));
   if(window.waChat.stickers)item('stickers',l('מדבקות','Stickers'),'waStickerTab',()=>{
@@ -324,6 +329,10 @@ window.waUpload=(()=>{
  }
  // Multiple files share a local review sheet. Only the selected item can enter
  // send(), and each submission still needs its own native recipient approval.
+ function reviewMedia(u,state){
+  if(!['photo','video'].includes(u.kind)||u.meta.mime==='image/gif')return;
+  u.editor=mediaEditor(u,state,l,()=>valid(u))
+ }
  function gallery(contact,files,destination){
   if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
   hideEmojis();draft.blur();stopNotePlayback();
@@ -417,11 +426,15 @@ window.waUpload=(()=>{
   function release(){
    const u=pending;
    if(!u)return;
-   u.cancelWait?.();u.media?.pause?.();
+   u.editor?.dispose();u.cancelWait?.();u.media?.pause?.();
    if(u.url)URL.revokeObjectURL(u.url)
   }
   const album={
    dispose(){disposed=true;observer.disconnect();visible.clear();worker?.cancelWait?.()},
+   step(delta){
+    const next=items[items.indexOf(current)+(stage.dir==='rtl'?-delta:delta)];
+    if(next&&!pending.transfer)show(next)
+   },
    mark,
    sent(cached){
     status.textContent=cached?labels.sent:l('נשלח. העותק המקומי לא נשמר','Sent. Local copy unavailable');
@@ -462,7 +475,7 @@ window.waUpload=(()=>{
     if(!valid(u))return;
     if(!u.blob?.size)throw Error();
     if(u.meta.thumbnail)miniature(item,'data:image/jpeg;base64,'+u.meta.thumbnail);
-    u.ready=!item.locked;progress.max=u.blob.size;changed()
+    u.ready=!item.locked;progress.max=u.blob.size;changed();if(!item.locked)reviewMedia(u,item.edits??={})
    }catch{
     if(!valid(u))return;
     submit.hidden=true;caption.disabled=true;
@@ -591,6 +604,17 @@ window.waUpload=(()=>{
  async function send(u){
   if(!valid(u)||!u.ready||u.submit.disabled)return;
   if(!matches(u.contact,u.destination))return cancel();
+  if(u.editor){
+   const editor=u.editor;
+   u.submit.disabled=true;
+   try{await editor.apply()}catch{
+    if(valid(u)){u.status.textContent=l('העריכה נכשלה. הקובץ לא נשלח','Edit failed. Nothing sent.');u.submit.disabled=false}
+    return
+   }
+   if(!valid(u))return;
+   if(!matches(u.contact,u.destination))return cancel();
+   u.progress.max=u.blob.size
+  }
   const {contact,destination,blob,progress,status,submit,caption,close}=u;
   const direct=destination!=='whatsapp';
   const transfer=u.transfer=crypto.randomUUID(),size=blob.size;
@@ -687,5 +711,5 @@ window.waUpload=(()=>{
   }
  },true);
  window.addEventListener('pagehide',cancel);
- return {cancel,back,route,matches,directText,watchScreenshots:shots.watch,screenshotSuggestions:shots,note:(s,file)=>open(s.contact,file,s,s.route)}
+ return {cameraFile:(contact,file,destination,kind)=>open(contact,file,null,destination,kind),gallery:()=>choose('gallery'),cancel,back,route,matches,directText,watchScreenshots:shots.watch,screenshotSuggestions:shots,note:(s,file)=>open(s.contact,file,s,s.route)}
 })();

@@ -1,8 +1,8 @@
 # Genie Assistant requirements
 
-Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
+Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 134/326 done · 90% complete · 168/322 good or verified
+**Current work** · 135/331 done · 90% complete · 170/327 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,32 +85,34 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 32/157 done · 89% complete · 56/156 good or verified
+Rank 10 · P0 · 33/162 done · 88% complete · 58/161 good or verified
 
 ### Navigation and lists
 
-Rank 5 · P1 · 10/10 done · 100% complete · 10/10 good or verified
+Rank 5 · P1 · 10/11 done · 99% complete · 11/11 good or verified
 
-- [x] **R022 · P2 · #4 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
+- [x] **R022 · P2 · #5 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
-- [x] **R325 · P2 · #5 · 100% · Looks good** — Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.
+- [x] **R325 · P2 · #6 · 100% · Looks good** — Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.
   - Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone.
-- [x] **R321 · P1 · #2 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
+- [x] **R321 · P1 · #3 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
   - The light and its touch target share an anchor. Measured the same center in inbox and chat at 528 × 1312 with a 39 px bottom inset. Packaged viewport tests also cover compact screens and keyboard transitions.
-- [x] **R023 · P1 · #3 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
+- [x] **R023 · P1 · #4 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
   - Replaced the always-visible selector. Hebrew and English tests cover native and touch input, keyboard controls, per-view filters and restoring a saved view after the linked inbox reloads.
-- [x] **R316 · P1 · #1 · 100% · Looks good** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
+- [x] **R316 · P1 · #2 · 100% · Looks good** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
   - The packaged navigation test checks the main title, New Chat, the return path and both directions. The heading receives focus on return without opening the keyboard.
-- [x] **R317 · P2 · #6 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
+- [x] **R317 · P2 · #7 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
   - Navigation tests compare path, 27px icon box and mirrored direction with the New Chat chevron, then return to Chat from both tabs.
-- [x] **R024 · P3 · #10 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
+- [x] **R024 · P3 · #11 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
   - The inbox uses a vertical menu and hides the former header shortcut in the default layout.
-- [x] **R025 · P2 · #7 · 100% · Looks good** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
+- [x] **R025 · P2 · #8 · 100% · Looks good** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
   - The floating composer and scroll behavior are implemented. Recheck at large text sizes.
-- [x] **R026 · P2 · #8 · 100% · Looks good** — Preserve all, unread, favorites and groups filters. Keep search discoverable.
+- [x] **R026 · P2 · #9 · 100% · Looks good** — Preserve all, unread, favorites and groups filters. Keep search discoverable.
   - The inbox includes the four filters and a search field.
-- [x] **R027 · P2 · #9 · 100% · Looks good** — Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.
+- [x] **R027 · P2 · #10 · 100% · Looks good** — Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.
   - Destinations are linked in the prototype using sample conversations and calls. They are not synced accounts.
+- [ ] **R326 · P1 · #1 · 90% · Looks good** — Scroll the filter rail horizontally, create and name chat lists, select people or groups and edit membership later.
+  - Touch and native-panel checks cover both directions and persistence. Lists are local and limited to loaded conversations. Cross-device list sync and per-list preferences are open.
 
 ### Inside a conversation
 
@@ -133,18 +135,26 @@ Rank 2 · P0 · 1/7 done · 87% complete · 3/7 good or verified
 
 ### Text composer and voice notes
 
-Rank 3 · P1 · 4/5 done · 99% complete · 3/5 good or verified
+Rank 3 · P1 · 5/9 done · 93% complete · 4/9 good or verified
 
-- [x] **R033 · P3 · #5 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
+- [x] **R033 · P3 · #9 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
   - The input row uses balanced insets. Check narrow device sizes with large system text.
-- [x] **R034 · P2 · #4 · 100% · Looks good** — Follow the supplied messaging references in the Genie style. Include emoji, attachment and camera controls. Show record when empty and a refined send icon with text. Hide the camera while typing.
+- [x] **R034 · P2 · #8 · 100% · Looks good** — Follow the supplied messaging references in the Genie style. Include emoji, attachment and camera controls. Show record when empty and a refined send icon with text. Hide the camera while typing.
   - The field includes emoji, camera and attachment controls and swaps the primary action with input.
 - [x] **R035 · P1 · #1 · 100% · Needs testing** — Support tap and hold to record without an abrupt cut. Animate into recording from the magic line. Keep recording send at exactly the normal send or record position.
   - Tap, hold and the line-led transition are implemented. Stress-test rapid presses across permission prompts on a phone.
-- [ ] **R036 · P2 · #3 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
+- [ ] **R036 · P2 · #7 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
   - The broken ring and live waveform are implemented. A pixel-level match and real recording startup need final review.
-- [x] **R037 · P1 · #2 · 100% · Looks good** — Include elapsed time, pause and resume, discard, one-time playback and explicit send. Keep preview and outgoing voice behavior consistent.
+- [x] **R037 · P1 · #5 · 100% · Looks good** — Include elapsed time, pause and resume, discard, one-time playback and explicit send. Keep preview and outgoing voice behavior consistent.
   - Pause, discard, local playback and sending are present. Single-play applies to this prototype only.
+- [x] **R327 · P1 · #6 · 100% · Looks good** — Show the lock gesture while holding the mic. Pause, play and scrub the unsent note, resume recording or discard it.
+  - Simulated microphone checks cover locking, two resumes, scrubbing, tap, cancellation and discard. Confirm transitions on a handset.
+- [ ] **R328 · P1 · #2 · 85% · Needs testing** — Open an in-chat camera with photo, video and circular video notes, lens switching, hold, lock, playback and discard.
+  - Synthetic capture verified audio and square MP4 video notes. Go tested the WhatsApp envelope. Check permission prompts and playback on both devices. Recent-camera thumbnails remain open.
+- [ ] **R329 · P1 · #3 · 78% · Needs testing** — Review selected media full screen with numbered thumbnails, captions, swipe navigation, filters, drawing, stickers and movable styled text with alignment guides.
+  - Chrome checked photo edits and the ordered review flow. Albums retain per-item approval. The Android picker supplies Recents. More sticker choices, crop and a richer color control remain open.
+- [ ] **R330 · P1 · #4 · 75% · Needs testing** — Trim, mute and annotate video before sending. Review a thumbnail timeline and preserve the original file.
+  - Synthetic MP4 trim and overlay export tested with Chrome. Export is real-time and requires MP4 recording support. Check long clips and audio sync on hardware. HD selection, save and visual view-once controls remain open.
 
 ### Wishes and call history
 

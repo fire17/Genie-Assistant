@@ -1,5 +1,5 @@
 {
-  "reviewed": "2026-12-18",
+  "reviewed": "2026-12-19",
   "areas": [
     {
       "id": "G01",
@@ -307,6 +307,14 @@
               "quality": "good",
               "priority": 2,
               "note": "Destinations are linked in the prototype using sample conversations and calls. They are not synced accounts."
+            },
+            {
+              "id": "R326",
+              "request": "Scroll the filter rail horizontally, create and name chat lists, select people or groups and edit membership later.",
+              "progress": 90,
+              "quality": "good",
+              "priority": 1,
+              "note": "Touch and native-panel checks cover both directions and persistence. Lists are local and limited to loaded conversations. Cross-device list sync and per-list preferences are open."
             }
           ]
         },
@@ -415,6 +423,38 @@
               "quality": "good",
               "priority": 1,
               "note": "Pause, discard, local playback and sending are present. Single-play applies to this prototype only."
+            },
+            {
+              "id": "R327",
+              "request": "Show the lock gesture while holding the mic. Pause, play and scrub the unsent note, resume recording or discard it.",
+              "progress": 100,
+              "quality": "good",
+              "priority": 1,
+              "note": "Simulated microphone checks cover locking, two resumes, scrubbing, tap, cancellation and discard. Confirm transitions on a handset."
+            },
+            {
+              "id": "R328",
+              "request": "Open an in-chat camera with photo, video and circular video notes, lens switching, hold, lock, playback and discard.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "Synthetic capture verified audio and square MP4 video notes. Go tested the WhatsApp envelope. Check permission prompts and playback on both devices. Recent-camera thumbnails remain open."
+            },
+            {
+              "id": "R329",
+              "request": "Review selected media full screen with numbered thumbnails, captions, swipe navigation, filters, drawing, stickers and movable styled text with alignment guides.",
+              "progress": 78,
+              "quality": "test",
+              "priority": 1,
+              "note": "Chrome checked photo edits and the ordered review flow. Albums retain per-item approval. The Android picker supplies Recents. More sticker choices, crop and a richer color control remain open."
+            },
+            {
+              "id": "R330",
+              "request": "Trim, mute and annotate video before sending. Review a thumbnail timeline and preserve the original file.",
+              "progress": 75,
+              "quality": "test",
+              "priority": 1,
+              "note": "Synthetic MP4 trim and overlay export tested with Chrome. Export is real-time and requires MP4 recording support. Check long clips and audio sync on hardware. HD selection, save and visual view-once controls remain open."
             }
           ]
         },

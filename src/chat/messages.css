@@ -129,3 +129,28 @@
 #glass .mine .bubble .wishLink[data-action=save]{font-size:13px;padding:5px 8px;gap:4px;width:auto}
 #glass .mine .bubble .wishLink[data-action=save] svg{width:15px;height:15px}
 #glass .bubble .wishLink:hover{background-color:#ffffff1f}
+#glass #inbox .filters{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+#glass #inbox .filters button{flex:1 0 auto}
+#glass #inbox .filters .customFilter{max-width:210px;overflow:hidden;text-overflow:ellipsis}
+#glass #inbox .filters .listAdd{display:grid;place-items:center;flex:none;padding:0;width:36px}
+.listAdd span,.listAdd svg{display:block;width:17px;height:17px}
+#glass:has(.listHeader) #inbox{visibility:hidden}
+.listHeader h2{flex:1}
+.listBody{padding:8px 17px 14px;min-height:0;display:flex;flex-direction:column;gap:9px;flex:1}
+.listBody label,.listBody small{color:#d0d7eb;font-size:13px}
+.listBody input{display:block;background:#10183080;color:white;border:1px solid #ffffff36;border-radius:15px;width:100%;padding:9px 13px;font:inherit;font-size:16px}
+.listBody input:focus{outline:1px solid #acfff1}
+.listBody small:empty{display:none}
+.listBody .listRows{min-height:0;flex:1;overflow:auto}
+#glass .listMember{display:flex;align-items:center;width:100%;padding:7px 2px;gap:13px;font-size:16px}
+.listMember bdi{flex:1;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.listMember .face{width:38px;height:38px}
+.listMember>span{border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff56;color:transparent;width:23px;height:23px}
+.listMember[aria-pressed=true]>span{background:#acfff1;color:#112a3e}
+#glass .listSave{background:#acfff1;color:#102c38;border-radius:26px;font-size:16px;font-weight:650;padding:10px}
+.listSave:disabled{opacity:.42}
+#glass #contacts{scroll-padding-block-start:0}
+#glass #inbox .filters.pastFilters:not(:focus-within){visibility:hidden;margin-top:-44px}
+@media(prefers-reduced-motion:no-preference){
+ #glass #inbox .filters{transition:margin-top .17s ease-out,visibility .17s}
+}

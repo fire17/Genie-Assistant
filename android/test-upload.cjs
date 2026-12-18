@@ -149,6 +149,12 @@ async function checkScreenshots(p,tray,close){
   assert.equal(await tray.locator('textarea').inputValue(),'שלום');
   await tray.locator('textarea').fill('תמונה');
   if(process.env.SHOTS){await p.waitForTimeout(300);await p.screenshot({path:path.join(process.env.SHOTS,'upload-photo.png')})}
+  await tray.locator('.meTools button').nth(2).click();
+  await tray.locator('.meText').fill('Yo yo');
+  await tray.locator('.meText').press('Enter');
+  const art=tray.locator('.meOverlay');
+  assert(await art.evaluate(c=>c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[3]>0));
+  if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'edit.png')});
   await p.evaluate(()=>window.failure='cancelled');await send.click();
   await tray.locator('.waFileStatus').filter({hasText:'בוטלה'}).waitFor();
   assert.equal(await p.locator('#draft').inputValue(),'שלום');
@@ -171,6 +177,20 @@ async function checkScreenshots(p,tray,close){
   await send.click();await tray.waitFor({state:'hidden'});
   const video=(await events('upload')).at(-1);
   assert(video.size>8*1024*1024);assert.equal(video.mime,'video/mp4');assert.ok(video.thumbnail&&video.width&&video.height&&video.seconds);
+  await choose({name:'edit.mp4',mimeType:'video/mp4',buffer:film});
+  await send.waitFor();
+  await tray.locator('.meReview').waitFor();
+  const editedCount=await tray.locator('.meTimeline').count();
+  if(editedCount){
+   await tray.locator('.meTrack input').last().evaluate(el=>{el.value=.65;el.dispatchEvent(new Event('input'))});
+   await tray.locator('.meTools button').nth(1).click();
+   await tray.locator('.meBar button').first().click();
+   if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'video-edit.png')});
+   await send.click();await tray.waitFor({state:'hidden',timeout:12000});
+   const edited=(await events('upload')).at(-1);
+   assert.equal(edited.seconds,1);assert.equal(edited.mime,'video/mp4');
+   assert(edited.size>1000&&edited.thumbnail!==video.thumbnail)
+  }else await close.click();
   const wav=Buffer.alloc(32044);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
   wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(16000,24);wav.writeUInt32LE(32000,28);
   wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(32000,40);
@@ -218,7 +238,7 @@ async function checkScreenshots(p,tray,close){
   const voiceParts=(await events('uploadPart')).filter(v=>v.transfer===audio.transfer);
   assert.equal(voiceParts[0].cursor,0);assert.equal(voiceParts[0].mime,audio.mime);
   await close.click();await tray.waitFor({state:'hidden'});
-  assert.equal((await events('send')).length,0);assert.equal((await events('upload')).length,6);
+  assert.equal((await events('send')).length,0);assert.equal((await events('upload')).length,6+editedCount);
   // Multi-select is an ordered local review, never an implied send-all.
   const image={name:'beach.jpg',mimeType:'image/jpeg',buffer:fs.readFileSync(path.join(root,'src/chat/photos/sun.jpg'))};
   const clip={name:'sample.mp4',mimeType:'video/mp4',buffer:film};
@@ -227,7 +247,7 @@ async function checkScreenshots(p,tray,close){
   const selected=i=>tray.locator('.waFrame[aria-pressed=true]').evaluate((e,i)=>e===e.parentNode.children[i],i);
   const changeResult=result=>p.evaluate(r=>{window.failure=r},result);
   const waitReady=()=>tray.locator('.selPrimary:enabled').waitFor();
-  const waitCount=async n=>assert.equal((await events('upload')).length,6+n);
+  const waitCount=async n=>assert.equal((await events('upload')).length,6+editedCount+n);
   await p.locator('#draft').fill('Original');
   await choose([image,clip,{...image,name:'coast.jpg'}]);
   await waitReady();assert.equal(await frames.count(),3);
@@ -265,7 +285,7 @@ async function checkScreenshots(p,tray,close){
   await changeResult('');await send.click();
   await tray.locator('.waFrame[data-state=sent]').nth(1).waitFor();
   assert(await selected(1));assert(await send.isHidden());
-  assert.deepEqual((await events('upload')).slice(6).map(x=>[x.mime,x.text]),[
+  assert.deepEqual((await events('upload')).slice(6+editedCount).map(x=>[x.mime,x.text]),[
    ['image/jpeg','My first'],['image/jpeg','My first'],['video/mp4','סרטון'],['image/jpeg','Last']
   ]);
   await close.click();await tray.waitFor({state:'hidden'});

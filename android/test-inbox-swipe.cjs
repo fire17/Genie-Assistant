@@ -31,6 +31,13 @@ async function checkPicker(page,native,dir){
  await page.locator('[data-filter=unread]').tap();
  await choose('both');assert.equal(await picker.textContent(),'');
  assert.equal(await picker.locator('svg.people,svg.agents').count(),2);
+ await page.locator('#inbox .listAdd').tap();
+ await page.locator('.listBody label input').fill('Family');
+ await page.locator('.listBody input[type=search]').fill('Example 1');
+ await page.locator('.listMember').first().tap();
+ await page.locator('.listSave').tap();
+ assert.equal(await page.locator('#chatRows .contact').count(),1);
+ await page.locator('[data-filter=all]').tap();
  await choose('agents');assert.equal(await picker.textContent(),dir==='rtl'?'סוכנים':'Agents');
  assert.equal(await page.locator('#chatRows .contact:not(.agentRow)').count(),0);
  assert(await page.locator('[data-filter=groups]').isHidden());
@@ -52,7 +59,12 @@ async function checkPicker(page,native,dir){
  await choose('agents');await page.locator('#exitChat').tap();
  assert.equal(await picker.getAttribute('data-kind'),'agents');
  await choose('people');
- await page.locator('#chatRows .contact .count').first().waitFor()
+ await page.locator('#chatRows .contact .count').first().waitFor();
+ const list=page.locator('.customFilter');
+ assert.equal(await list.textContent(),'Family');
+ await list.tap();assert.equal(await page.locator('#chatRows .contact').count(),1);
+ await list.tap();await page.locator('.listHeader button').last().tap();
+ assert.equal(await list.count(),0)
 }
 async function check(browser,html,native,dir){
  const page=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
@@ -150,6 +162,11 @@ async function check(browser,html,native,dir){
   await page.evaluate(dir=>{deviceInsets(390,900,32,24,0);document.querySelector('#stage').dir=dir},dir);
   await first.waitFor();await first.locator('.count').waitFor();
   await checkPicker(page,native,dir);
+  await page.locator('#contacts').evaluate(el=>el.scrollTop=150);
+  await page.locator('#inbox .filters').waitFor({state:'hidden'});
+  await page.locator('#contacts').evaluate(el=>el.scrollTop=0);
+  await page.locator('#inbox .filters').waitFor();
+  await page.waitForTimeout(200);
   if(!native){
    await move(32);
    await move(95,0,true);

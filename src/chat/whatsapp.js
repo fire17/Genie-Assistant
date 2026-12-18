@@ -504,6 +504,7 @@ window.waChat=(()=>{
  }
  FRIEND_CHAT
  function disconnect(){
+  clearInboxLists();
   window.genieFriends?.stop();
   callFilter='all';scrollPlaces.calls=0;
   chatActivity.bind(null);

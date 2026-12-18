@@ -3,19 +3,82 @@ let voiceNote=null,notePlayback=null;
 const recordings=new Map(),noteTray=by('voiceNote'),recordKey=by('record');
 const noteClock=seconds=>seconds>=3600?Math.floor(seconds/3600)+':'+callTime(Math.floor(seconds%3600)).padStart(5,'0'):callTime(Math.max(0,Math.floor(seconds)));
 const noteElapsed=s=>s.elapsed+(s.since===null?0:performance.now()-s.since);
+const noteText=(en,he)=>stage.dir==='rtl'?he:en;
 function slideHint(){
- return stage.dir==='rtl'?'החלקה ימינה לביטול · למעלה לנעילה':'החלקה שמאלה לביטול · למעלה לנעילה'
+ return noteText('‹  Slide to cancel','החלקה לביטול  ›')
 }
+const lockNote=node('span','noteLock');
+lockNote.setAttribute('aria-hidden','true');
+lockNote.innerHTML='<svg viewBox="0 0 24 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3M8 34l4-4 4 4"/></svg>';
+noteTray.append(lockNote);
+const reviewNote=node('button','icon'),noteMeter=noteTray.querySelector('.noteMeter');
+reviewNote.id='reviewNote';reviewNote.type='button';
+const noteTrack=node('div','noteTrack'),seekNote=node('input');
+seekNote.type='range';seekNote.min=0;seekNote.step=.01;seekNote.dir='ltr';
+noteMeter.prepend(reviewNote);
+noteMeter.querySelector('canvas').before(noteTrack);
+noteTrack.append(noteMeter.querySelector('canvas'),seekNote);
+function stopReview(s){
+ s.reviewPending=false;
+ const a=s.review;
+ if(!a)return;
+ s.review=null;a.onpause=a.onplay=a.ontimeupdate=a.onended=null;
+ a.pause();URL.revokeObjectURL(a.src);a.removeAttribute('src');a.load()
+}
+function paintReview(s){
+ if(voiceNote!==s||s.rec?.state!=='paused')return;
+ const a=s.review,time=a?.currentTime||0,playing=a&&!a.paused;
+ const length=Number.isFinite(a?.duration)?a.duration:s.elapsed/1000;
+ reviewNote.disabled=!a;
+ reviewNote.setAttribute('aria-label',playing?noteText('Pause playback','השהיית השמעה'):noteText('Play recording','השמעת הקלטה'));
+ reviewNote.replaceChildren(iconEl(playing?'notePause':'notePlay'));
+ seekNote.disabled=!a;seekNote.max=length;seekNote.value=time;
+ noteMeter.querySelector('time').textContent=noteClock(time||length);
+ const ctx=noteTrack.querySelector('canvas').getContext('2d'),x=8+404*time/(length||1);
+ ctx.clearRect(0,0,420,68);
+ for(let i=0;i<64;i++){
+  const h=5+s.reviewBars.charCodeAt(i)*.55;
+  ctx.fillStyle=i*6.4+8<=x?'#a0fff3':'#e1e7ff66';
+  ctx.beginPath();ctx.roundRect(8+i*6.4,34-h/2,3.6,h,2);ctx.fill()
+ }
+ ctx.beginPath();ctx.arc(x,34,8,0,2*Math.PI);ctx.fillStyle='#a0fff3';ctx.fill()
+}
+function prepareReview(s){
+ if(!s.reviewPending||voiceNote!==s||s.rec.state!=='paused')return;
+ s.reviewPending=false;
+ if(!s.chunks.length)return;
+ // Snapshot only. Never restart the stream or splice encoded files on resume.
+ const blob=new Blob(s.chunks,{type:s.rec.mimeType||s.chunks[0].type});
+ const a=s.review=new Audio(URL.createObjectURL(blob));
+ a.onpause=a.onplay=a.ontimeupdate=()=>paintReview(s);
+ a.onended=()=>{a.currentTime=0;paintReview(s)};
+ paintReview(s)
+}
+reviewNote.onclick=()=>{
+ const a=voiceNote?.review;if(!a)return;
+ if(!a.paused)return a.pause();
+ stopNotePlayback();
+ a.play().catch(()=>{if(voiceNote?.review===a)notice(noteText('Preview unavailable','התצוגה המקדימה אינה זמינה'))})
+};
+seekNote.oninput=()=>{
+ const s=voiceNote;if(!s?.review)return;
+ s.review.currentTime=+seekNote.value;paintReview(s)
+};
 function paintNote(s){
  const pending=!s.rec,paused=s.rec?.state==='paused';
  noteTray.classList.toggle('holding',!!s.pointer);
  noteTray.classList.toggle('paused',paused);
  noteTray.classList.toggle('pending',pending);
  if(!by('sendNote').querySelector('.mic'))by('sendNote').innerHTML=graphic('mic')+graphic('dispatch');
- by('pauseNote').replaceChildren(iconEl(paused?'notePlay':'notePause'),paused?'המשך':'השהיה');
+ by('pauseNote').replaceChildren(iconEl(paused?'mic':'notePause'),paused?noteText('Resume','המשך'):noteText('Pause','השהיה'));
+ seekNote.setAttribute('aria-label',noteText('Recording position','מיקום בהקלטה'));
+ by('hearOnce').setAttribute('aria-label',noteText('Listen once','האזנה חד־פעמית'));
+ by('trashNote').setAttribute('aria-label',noteText('Delete recording','מחיקת הקלטה'));
+ by('sendNote').setAttribute('aria-label',noteText('Send recording','שליחת הקלטה'));
+ if(!s.pointer)noteTray.style.removeProperty('--lockLift');
  by('pauseNote').disabled=by('sendNote').disabled=pending||!!s.pointer;
  by('hearOnce').setAttribute('aria-pressed',s.once);
- by('noteHint').textContent=s.pointer?.cancel?'שחרור לביטול':pending?'ממתינה למיקרופון…':slideHint()
+ by('noteHint').textContent=s.pointer?.cancel?noteText('Release to cancel','שחרור לביטול'):pending?noteText('Waiting for microphone…','ממתינה למיקרופון…'):slideHint()
 }
 // A fixed 512-byte envelope for any duration. Use elapsed recording time,
 // excluding pauses, so varying display refresh rates don't shift the peaks.
@@ -128,7 +191,7 @@ function finishNote(send){
  const ms=noteElapsed(s);
  s.post=!!(send&&s.rec&&ms>=350&&s.contact===active&&!document.hidden);
  if(send&&!s.post)notice('ההקלטה קצרה מדי');
- cancelAnimationFrame(s.frame);
+ cancelAnimationFrame(s.frame);stopReview(s);
  if(s.rec&&s.rec.state!=='inactive')s.rec.stop();
  s.source?.disconnect();s.audio?.close().catch(()=>{});
  s.media?.getTracks().forEach(t=>t.stop());
@@ -176,7 +239,7 @@ async function beginNote(e){
  const oldHeight=composer.offsetHeight;
  if(dictate)endDictation();
  stopNotePlayback();hideEmojis();draft.blur();
- const s=voiceNote={contact:active,route,reply:quote,target:replyTarget,envelope:active.wa?noteEnvelope():null,elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
+ const s=voiceNote={contact:active,route,reply:quote,target:replyTarget,envelope:noteEnvelope(),elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
   pointer:e?{id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}:null};
  if(e)composer.setPointerCapture(e.pointerId);
  by('quoteBox').hidden=true;
@@ -193,8 +256,8 @@ async function beginNote(e){
   if(active.wa&&!mimeType){finishNote(false);notice('הקלטת Opus אינה זמינה במכשיר הזה');return}
   s.rec=new MediaRecorder(media,mimeType?{mimeType,audioBitsPerSecond:48000}:{});
   s.rec.ondataavailable=ev=>{
-   if(!ev.data.size)return;
-   s.chunks.push(ev.data);
+   if(!ev.data.size)return prepareReview(s);
+   s.chunks.push(ev.data);prepareReview(s);
    // Retain blob handles, never materialize the recording as one byte array.
    if(s.chunks.length===128)s.chunks=[new Blob(s.chunks,{type:s.rec.mimeType||s.chunks[0].type})]
   };
@@ -214,8 +277,9 @@ composer.onpointermove=e=>{
  const scale=stage.getBoundingClientRect().width/W;
  const dx=(e.clientX-p.x)/scale*(stage.dir==='rtl'?-1:1),dy=(e.clientY-p.y)/scale;
  if(dy<-60&&dx>-68){s.pointer=null;noteTray.classList.remove('cancelling');paintNote(s);return}
+ noteTray.style.setProperty('--lockLift',Math.max(0,Math.min(1,-dy/60)));
  p.cancel=dx<-68;noteTray.classList.toggle('cancelling',p.cancel);
- by('noteHint').textContent=p.cancel?'שחרור לביטול':slideHint()
+ by('noteHint').textContent=p.cancel?noteText('Release to cancel','שחרור לביטול'):slideHint()
 };
 composer.onpointerup=e=>{
  const s=voiceNote,p=s?.pointer;if(!p||p.id!==e.pointerId)return;
@@ -237,8 +301,14 @@ by('hearOnce').onclick=()=>{
 by('pauseNote').onclick=()=>{
  const s=voiceNote;if(!s?.rec)return;
  if(s.rec.state==='paused'){
-  s.media.getAudioTracks().forEach(t=>t.enabled=true);s.rec.resume();s.since=performance.now()
- }else{s.elapsed=noteElapsed(s);s.since=null;s.rec.pause();s.media.getAudioTracks().forEach(t=>t.enabled=false)}
+  stopReview(s);s.media.getAudioTracks().forEach(t=>t.enabled=true);s.rec.resume();s.since=performance.now();drawNote(s)
+ }else{
+  s.elapsed=noteElapsed(s);s.since=null;s.rec.pause();s.media.getAudioTracks().forEach(t=>t.enabled=false);
+  cancelAnimationFrame(s.frame);
+  s.reviewBars=atob(s.envelope.encode(s.elapsed));paintReview(s);
+  s.reviewPending=true;
+  if(s.rec.requestData)s.rec.requestData();else prepareReview(s)
+ }
  paintNote(s)
 };
 function stopNotePlayback(){notePlayback?.pause();notePlayback=null;window.waPlayback?.pause()}

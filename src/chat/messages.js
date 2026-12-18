@@ -268,9 +268,13 @@ menu.addEventListener('keydown',e=>{
 function notice(text){
  const el=by('notice');clearTimeout(noticeTimer);el.textContent=text;el.hidden=false;noticeTimer=setTimeout(()=>el.hidden=true,1850)
 }
-function makeList(){
+function inboxSource(){
  const wa=window.waChat,feeds=window.chatFeeds,peers=window.agentPeer?.contacts()||[];
- const source=[...(feeds?.rows(wa)|| (wa?.live?wa.rows:[])),...chats.filter(t=>t.agent||!wa?.live&&!feeds?.standalone),...peers];
+ return [...(feeds?.rows(wa)|| (wa?.live?wa.rows:[])),...chats.filter(t=>t.agent||!wa?.live&&!feeds?.standalone),...peers];
+}
+function makeList(){
+ const wa=window.waChat,feeds=window.chatFeeds;
+ const source=inboxSource(),members=inboxLists.get(filter)?.members;
  for(const button of kindButtons){
   button.unread=source.reduce((n,t)=>n+((button.dataset.kind==='both'||kindFor(t)===button.dataset.kind)&&!t.archived?t.unread:0),0);
   syncKindTitle(button)
@@ -278,7 +282,7 @@ function makeList(){
  const normalized=t=>(t??'').trim().toLocaleLowerCase().replace(/[׳’']/g,'');
  const query=normalized(search.value);
  const visible=source.filter(t=>inAudience(t)&&(mode==='new'||((mode==='archive')===!!t.archived)))
- .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group))
+ .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group)||members?.has(t.id))
  .filter(t=>!query||(t.wa&&wa.query===search.value.trim())||normalized(t.name).includes(query)||t.feedTerms?.some(term=>normalized(term).includes(query))||agentProfiles[t.id]?.role.includes(query)||(mode!=='new'&&t.posts.some(p=>normalized(p.text).includes(query))));
  if(mode==='new')visible.sort((a,b)=>a.name.localeCompare(b.name,'he'));
  else visible.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(b.posts.at(-1)?.at||0)-(a.posts.at(-1)?.at||0));
@@ -373,7 +377,7 @@ function focusInbox(){
 // Direction can be restored after startup or changed in Settings. Leave the
 // current search, selection, scroll position and keyboard alone when it changes.
 new MutationObserver(()=>{
- syncInboxTitle();syncInboxSearch();renderChatKind()
+ syncInboxTitle();syncInboxSearch();renderChatKind();renderInboxLists()
 }).observe(stage,{attributes:true,attributeFilter:['dir']});
 function setMode(next,view){
  window.chatSelection?.resetSwipe();
@@ -391,11 +395,111 @@ function setMode(next,view){
 }
 search.oninput=()=>{makeList();box.scrollTop=0};
 search.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();box.querySelector('.contact')?.click()}};
-for(const f of document.querySelectorAll('[data-filter]'))f.onclick=()=>{
+const inboxRail=by('inbox').querySelector('.filters'),listKey='genie.inbox.lists';
+// Keep horizontal gestures outside the native vertical list, while still
+// giving its space back once the user scrolls past the filter strip.
+box.addEventListener('scroll',()=>{
+ const collapsed=inboxRail.classList.contains('pastFilters');
+ const past=box.scrollTop>50&&(collapsed||box.scrollHeight-box.clientHeight>120);
+ if(collapsed!==past){
+  if(past&&inboxRail.contains(document.activeElement))document.activeElement.blur();
+  inboxRail.classList.toggle('pastFilters',past)
+ }
+},{passive:true});
+const inboxLists=new Map();
+const storedLists=localRead(listKey,[]);
+if(Array.isArray(storedLists))for(const entry of storedLists){
+ if(entry?.id?.startsWith?.('custom-')&&typeof entry.name==='string'&&Array.isArray(entry.members))
+  inboxLists.set(entry.id,{name:entry.name,members:new Set(entry.members)})
+}
+function clearInboxLists(){
+ inboxLists.clear();kindViews={};filter='all';
+ try{localStorage.removeItem(listKey)}catch{}
+ renderInboxLists()
+}
+function pickInboxFilter(f){
  filter=f.dataset.filter;
- for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b===f);
+ for(const b of inboxRail.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b===f);
+ f.scrollIntoView({block:'nearest',inline:'nearest'});
  makeList();box.scrollTop=0
-};
+}
+function renderInboxLists(){
+ const en=stage.dir==='ltr';
+ inboxRail.setAttribute('aria-label',en?'Filter chats':'סינון שיחות');
+ const labels=en?['All','Unread','Favorites','Groups']:['הכול','לא נקראו','מועדפים','קבוצות'];
+ inboxRail.querySelectorAll('.customFilter,.listAdd').forEach(b=>b.remove());
+ inboxRail.querySelectorAll('[data-filter]').forEach((b,i)=>{
+  b.textContent=labels[i];b.onclick=()=>pickInboxFilter(b);b.setAttribute('aria-pressed',b.dataset.filter===filter)
+ });
+ for(const [id,list] of inboxLists){
+  const b=btn(list.name,'customFilter',()=>filter===id?editInboxList(b,id):pickInboxFilter(b));
+  b.dataset.filter=id;b.setAttribute('aria-pressed',id===filter);
+  b.oncontextmenu=e=>{e.preventDefault();editInboxList(b,id)};
+  inboxRail.append(b)
+ }
+ const add=btn('','listAdd',()=>editInboxList(add));
+ add.append(iconEl('plus'));add.setAttribute('aria-label',en?'New list':'רשימה חדשה');inboxRail.append(add)
+}
+function editInboxList(trigger,id){
+ const l=(he,en)=>stage.dir==='ltr'?en:he,list=inboxLists.get(id),selected=new Set(list?.members);
+ const title=list?l('עריכת רשימה','Edit list'):l('רשימה חדשה','New list');
+ const head=node('div','infoBar listHeader'),body=node('div','listBody'),rows=node('div','listRows scroll');
+ const name=node('input'),find=node('input'),hint=node('small'),error=node('small','listError');
+ name.value=list?.name||'';name.placeholder=l('לדוגמה, עבודה או משפחה','Example, Work or Family');
+ find.type='search';find.placeholder=l('חיפוש אנשים וקבוצות','Search people and groups');
+ for(const input of [name,find]){input.dir='auto';input.autocomplete='off'}
+ find.setAttribute('aria-label',find.placeholder);
+ const label=node('label','',l('שם הרשימה','List name'));label.append(name);
+ error.setAttribute('role','alert');
+ const save=btn('','listSave',()=>commit(false));
+ head.append(dockBtn('x',l('סגירה','Close'),closeChatInfo),node('h2','',title));
+ if(list)head.append(dockBtn('trash',l('מחיקת רשימה','Delete list'),()=>commit(true)));
+ const choices=inboxSource().filter(t=>!t.archived).sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id)));
+ function submitState(){
+  save.textContent=(list?l('שמירה','Save'):l('יצירת רשימה','Create list'))+' · '+selected.size;
+  save.disabled=!name.value.trim()||!selected.size
+ }
+ function refresh(){
+  rows.replaceChildren();
+  const q=find.value.trim().toLocaleLowerCase();
+  const matches=choices.filter(t=>t.name.toLocaleLowerCase().includes(q));
+  let next=0;
+  function more(){
+   for(const t of matches.slice(next,next+40)){
+    const item=btn('','listMember',()=>{
+     if(selected.has(t.id))selected.delete(t.id);else selected.add(t.id);
+     item.setAttribute('aria-pressed',selected.has(t.id));submitState()
+    });
+    item.setAttribute('aria-pressed',selected.has(t.id));
+    item.append(avatar(t),node('bdi','',t.name),iconEl('local'));rows.append(item)
+   }
+   next+=40
+  }
+  more();rows.scrollTop=0;
+  if(!matches.length)rows.append(node('p','',l('לא נמצאו שיחות','No chats found')));
+  rows.onscroll=()=>{if(next<matches.length&&rows.scrollTop+rows.clientHeight>rows.scrollHeight-180)more()}
+ }
+ function commit(remove){
+  const key=id||'custom-'+Date.now(),updated=new Map(inboxLists);
+  if(remove)updated.delete(key);else updated.set(key,{name:name.value.trim(),members:selected});
+  try{localStorage.setItem(listKey,JSON.stringify(Array.from(updated,([id,v])=>({id,name:v.name,members:[...v.members]}))))}
+  catch{error.textContent=l('לא ניתן לשמור במכשיר','Could not save on this device');return}
+  if(remove){
+   inboxLists.delete(key);
+   for(const view of Object.values(kindViews))if(view.filter===key)view.filter='all'
+  }else inboxLists.set(key,updated.get(key));
+  closeChatInfo();renderInboxLists();
+  const target=remove?'all':key;
+  pickInboxFilter([...inboxRail.children].find(b=>b.dataset.filter===target))
+ }
+ hint.textContent=l('הרשימה תופיע כמסנן בראש השיחות במכשיר הזה','Your list will appear as a chat filter on this device.');
+ name.oninput=submitState;find.oninput=refresh;submitState();refresh();
+ body.append(label,hint,find,rows,error,save);
+ chatInfo.restoreTo=trigger;chatInfo.back=closeChatInfo;chatInfo.setAttribute('aria-label',title);
+ chatInfo.replaceChildren(head,body);chatInfo.hidden=false;by('inbox').inert=by('room').inert=true;
+ name.focus({preventScroll:true})
+}
+renderInboxLists();
 function hideMenu(){
  if(menu.classList.contains('kindOptions')){
   menu.classList.remove('kindOptions');menu.removeAttribute('role');menu.removeAttribute('aria-label');menu.replaceChildren();
@@ -701,6 +805,7 @@ SELECTION_ACTIONS
 DOCK_LOGIC
 function goBack(){
  if(window.agentPeer?.back())return;
+ if(window.genieCamera?.back())return;
  if(window.waUpload?.back())return;
  if(window.chatSelection?.back()||window.genieEmoji?.back())return;
  if(!by('picture').hidden){by('picture').hidden=true;return}

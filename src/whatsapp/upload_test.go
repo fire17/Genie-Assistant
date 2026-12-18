@@ -327,3 +327,23 @@ func TestAudioAttachmentsStayFiles(t *testing.T) {
 		})
 	}
 }
+
+func TestRecordedVideoNote(t *testing.T) {
+	r := request{uploadSpec: uploadSpec{MIME: "video/mp4", Filename: "video.mp4", Seconds: 2, Width: 480, Height: 480, PTV: true}}
+	sample := []byte("0000ftypisom00")
+	if _, err := readerKind(context.Background(), r, bytes.NewReader(sample)); err != nil {
+		t.Fatal(err)
+	}
+	msg := uploadedMessage(wa.MediaVideo, r, wa.UploadResponse{}, nil)
+	if msg.GetPtvMessage().GetWidth() != 480 || msg.GetVideoMessage() != nil {
+		t.Fatal("video note lost its PTV envelope")
+	}
+	r.Height = 360
+	if _, err := readerKind(context.Background(), r, bytes.NewReader(sample)); err == nil {
+		t.Fatal("non-square PTV")
+	}
+	r.PTV = false
+	if uploadedMessage(wa.MediaVideo, r, wa.UploadResponse{}, nil).GetVideoMessage() == nil {
+		t.Fatal("ordinary video")
+	}
+}

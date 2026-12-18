@@ -154,6 +154,8 @@ jobs:
           node android/test-playback.cjs
           node android/test-alerts.cjs
           node android/test-incoming.cjs
+          node src/chat/test-notes.cjs
+          node android/test-camera.cjs
           node android/test-upload.cjs
           node android/test-receipts.cjs
           node android/test-groups.cjs
