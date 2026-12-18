@@ -2,6 +2,30 @@ package io.akeyo.genie.qa;
 
 /** Distinct launcher task. No incoming intent can choose a recipient or start audio. */
 public final class GenieChat extends Genie {
+    // Observe actual activity dispatch, including controls painted by the
+    // native panel. A script-generated click never refreshes this timestamp.
+    private long released;
+    private boolean obscured;
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){
+        int action=e.getActionMasked();
+        if(action==android.view.MotionEvent.ACTION_DOWN){obscured=false;released=0;}
+        obscured|=(e.getFlags()&(android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED|
+            android.view.MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))!=0;
+        if(action==android.view.MotionEvent.ACTION_UP&&!obscured)released=android.os.SystemClock.uptimeMillis();
+        return super.dispatchTouchEvent(e);
+    }
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e){
+        int key=e.getKeyCode();
+        if(e.getAction()==android.view.KeyEvent.ACTION_UP&&!e.isCanceled()&&
+           (key==android.view.KeyEvent.KEYCODE_ENTER||key==android.view.KeyEvent.KEYCODE_DPAD_CENTER||
+            key==android.view.KeyEvent.KEYCODE_SPACE))released=android.os.SystemClock.uptimeMillis();
+        return super.dispatchKeyEvent(e);
+    }
+    boolean consumeSmsGesture(){
+        long at=released;released=0;
+        return at>0&&hasWindowFocus()&&android.os.SystemClock.uptimeMillis()-at<1300;
+    }
+    @Override public void onPause(){released=0;super.onPause();}
     @Override public void onCreate(android.os.Bundle state){
         super.onCreate(state);
         if(state==null)ChatNotifications.accept(getIntent());

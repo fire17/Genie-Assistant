@@ -168,7 +168,7 @@ function deliverNote(s){
  else makeList()
 }
 async function beginNote(e){
- if(voiceNote||!active||document.hidden||by('sendForm').hidden||!by('send').hidden)return;
+ if(voiceNote||!active||window.chatFeeds?.external()||document.hidden||by('sendForm').hidden||!by('send').hidden)return;
  if(call||dictate?.on){notice('כדי להקליט הודעה צריך לסיים את השיחה עם ג׳יני');return}
  if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){notice('הקלטה לא זמינה בדפדפן הזה');return}
  const oldHeight=composer.offsetHeight;

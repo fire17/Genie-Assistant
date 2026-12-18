@@ -134,7 +134,7 @@ function enableDictation(){
  paintVoice()
 }
 function startDictation(t,body='',listen=false){
- if(!t||active!==t)return;
+ if(!t||active!==t||window.chatFeeds?.external())return;
  if(dictate&&dictate.on&&dictate.id===t.id)return;
  if(dictate)endDictation();
  const before=draft.value;

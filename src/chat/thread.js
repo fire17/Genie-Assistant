@@ -93,7 +93,7 @@ chatRows.addEventListener('click',e=>{
  if(!row?.chatPerson||row.closest('[inert]'))return;
  e.preventDefault();e.stopPropagation();openAvatarPreview(row.chatPerson,row)
 },true);
-who.onclick=e=>e.target.closest('.face')?openAvatarPreview(active,who):openChatInfo();
+who.onclick=e=>active?.feed?window.chatFeeds.choose():e.target.closest('.face')?openAvatarPreview(active,who):openChatInfo();
 for(const target of [who,chatRows]){
  target.addEventListener('focusin',e=>{
   if(e.target!==who&&!e.target.chatPerson)return;

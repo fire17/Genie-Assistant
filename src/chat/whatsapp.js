@@ -475,7 +475,8 @@ window.waChat=(()=>{
   chatActivity.bind(null);
   live=false;privacyRev=undefined;privacyPending=false;forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
-  if(active?.wa)leaveRoom();
+  if(active?.wa||active?.feed)leaveRoom();
+  window.chatFeeds?.reset();
   if(!by('chatInfo').hidden)closeChatInfo();
   if(glass.hasAttribute('data-wa'))who.replaceChildren();
   window.waPlayback.clearAccount();visibleImages.disconnect();resetLane('avatar');resetLane('preview');dismissMedia();avatarRev=undefined;hasAvatars=false;
@@ -538,7 +539,7 @@ window.waChat=(()=>{
      if(id!==attempt||!live)return;
      if(restored&&before===mutation)version=state.rev;
      sessionStorage.removeItem('genie.wa.preview');
-     dismiss();openMessages();selectChatKind('people');setMode('inbox');
+     dismiss();openMessages();selectChatKind('people');setMode('inbox');window.chatFeeds?.start();
      for(const seed of lanes.avatar.cache.values())delete seed.ready;
      if(!restored)notice(stage.dir==='ltr'?'Retrying local chat history…':'מנסים שוב לטעון את השיחות…')
     }
@@ -729,6 +730,7 @@ window.waChat=(()=>{
   const rows=edge<0?result.messages:result.messages.slice(0,edge+1);
   const batch=rows.filter(p=>!t.hiddenHere?.has(p.id)&&(!floor||p.at>=floor.at)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
   if(kind==='open'){
+   t.lastInbound=result.lastInbound||0;
    const unread=t.unread;restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;
    openRoom(t,null,true);catchUp.open(t,unread);historyTop=stream.scrollTop
   }
@@ -776,6 +778,7 @@ window.waChat=(()=>{
      }
     }
    }
+   window.chatFeeds?.sync(t,batch);
    if(kind==='sync')catchUp.append(t,batch,existing,pinned,lastAt);
    if(kind==='older'){
     older(t);
@@ -848,11 +851,12 @@ window.waChat=(()=>{
   chatActivity.bind(t);tagging.bind(t);
   quotes.reset();
   window.waPlayback.stop();
-  host?.alertFocus?.(t?.jid||'');
+  host?.alertFocus?.(t?.wa?t.jid:'');
   glass.toggleAttribute('data-wa-thread',!!t?.wa);
   by('send').setAttribute('aria-label',t?.wa?'שליחה ב־WhatsApp':'שליחה בהדגמה');
   dialKey.hidden=!t?.wa||!!t.group;groupDialKey.hidden=!t?.wa||!t.group;
   latest.hidden=!t?.historical;
+  window.chatFeeds?.bind(t);
   if(t?.wa)older(t);
   else{
    ++opening;

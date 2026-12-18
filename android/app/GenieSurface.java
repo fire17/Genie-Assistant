@@ -30,6 +30,7 @@ final class GenieSurface extends ContextWrapper {
     final WebView web;
     final NativePanels panels;
     private final WhatsApp whatsapp;
+    private final ChatSms sms;
     final DeviceViewport viewport;
     private final Overlay overlay;
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -191,6 +192,8 @@ final class GenieSurface extends ContextWrapper {
         panels=new NativePanels(context,web);
         if(context instanceof GenieChat)panels.art.warmChat();
         whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
+        sms=context instanceof GenieChat?new ChatSms((GenieChat)context,web,
+            ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
         web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         viewport=new DeviceViewport(web,panels);
@@ -338,11 +341,13 @@ final class GenieSurface extends ContextWrapper {
         DebugStory.resume(storyHost,storyScreen);
         if(getBaseContext() instanceof GenieChat)chatVisible=this;
         foreground=true;if(whatsapp!=null)whatsapp.resume();web.onResume();
+        if(sms!=null)sms.resume();
         if(pendingPhoto)launchPhoto();
         if(loaded)ready();
     }
     void pause(){
         if(!foreground)return;
+        if(sms!=null)sms.pause();
         if(whatsapp!=null)whatsapp.pause();
         viewport.stop();
         DebugStory.leave(storyHost);
@@ -365,6 +370,7 @@ final class GenieSurface extends ContextWrapper {
         if(noteMic!=null){noteMic.deny();noteMic=null;}
         phone.cancel();
         if(recognizer!=null)recognizer.destroy();
+        if(sms!=null)sms.destroy();
         if(whatsapp!=null)whatsapp.destroy();
         panels.destroy();web.destroy();
     }
@@ -416,6 +422,7 @@ final class GenieSurface extends ContextWrapper {
             else req.deny();
             return;
         }
+        if(sms!=null&&sms.permissions(code))return;
         if(whatsapp!=null&&whatsapp.permission(code))return;
         requesting=false;
         if(code==7){
@@ -565,9 +572,11 @@ final class GenieSurface extends ContextWrapper {
             if(overlay!=null)runOnUiThread(()->{if(foreground)overlay.region(top,bottom,panel);});
         }
         @JavascriptInterface public boolean exportInvite(String line,boolean share){
-            if(line==null||!line.matches("GENIE-ASSISTANT [a-f0-9]{64}:[2-9A-HJ-NP-Z]{20}"))return false;
+            if(line==null)return false;
+            boolean chat=whatsapp!=null&&line.matches("Connect via https://assistant\\.akeyo\\.io/agent\\.txt GC1-[A-Za-z0-9_-]{64}");
+            if(!chat&&!line.matches("GENIE-ASSISTANT [a-f0-9]{64}:[2-9A-HJ-NP-Z]{20}"))return false;
             try{
-                ClipData clip=ClipData.newPlainText("Genie Link",line);
+                ClipData clip=ClipData.newPlainText(chat?"Genie Chat":"Genie Link",line);
                 PersistableBundle extras=new PersistableBundle();
                 extras.putBoolean("android.content.extra.IS_SENSITIVE",true);
                 clip.getDescription().setExtras(extras);

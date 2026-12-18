@@ -405,6 +405,16 @@ func (s *session) threadWindow(r request, withDraft bool) (object, error) {
 	if err != nil || !withDraft {
 		return result, err
 	}
+	// An outgoing run can span the entire recent window. Only the time
+	// of the last visible inbound post is needed for reply selection.
+	var inbound int64
+	err = s.db.QueryRowContext(s.ctx, `SELECT m.ts FROM messages m LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id
+		WHERE m.jid=? AND m.mine=0 AND m.kind NOT IN ('notice','deleted','unavailable') AND coalesce(p.hidden,0)=0
+		ORDER BY m.ts DESC,m.id DESC LIMIT 1`, r.JID).Scan(&inbound)
+	if err != nil && err != sql.ErrNoRows {
+		return nil, err
+	}
+	result["lastInbound"] = inbound * 1000
 	var text string
 	err = s.db.QueryRowContext(s.ctx, "SELECT body FROM chat_drafts WHERE jid=?", r.JID).Scan(&text)
 	if err == nil {

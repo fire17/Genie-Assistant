@@ -36,7 +36,7 @@
  });
  function clearSentDraft(t,submission,reply){
   const {jid,original,edited}=submission;
-  const current=active?.wa&&active.jid===jid?active:null;
+  const current=active?.wa&&active.jid===jid&&!window.chatFeeds?.external()?active:null;
   if(edited||drafts.get(jid)!==original||(current&&draft.value!==original))return;
   t.draft='';rememberDraft(t,true);
   const listed=rows.find(row=>row.jid===jid);

@@ -536,7 +536,7 @@ window.chatSelection=(()=>{
   const element=target.closest?.('#chatRows .contact[data-contact],#history .post .bubble');
   if(!element||element.closest('[inert]')||target.closest('audio,video,input,textarea'))return;
   const post=element.closest('.post')?.chatPost,chat=post?active:element.chatPerson;
-  if(chat)return {element,post,chat}
+  if(chat&&!chat.peer&&!chat.feed&&!post?.feed)return {element,post,chat}
  }
  INBOX_SWIPE
  function show(s){

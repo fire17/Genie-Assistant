@@ -1148,6 +1148,86 @@
               "quality": "test",
               "priority": 0,
               "note": "Android paints the ordinary composer tray, editor and eligible message list in one native view hierarchy. With the native line also present, only movement start and settlement need the shared renderer. Media, quote and dictation layouts retain their shared fallback where needed. Compare the tray separately in the Android lab and verify fast reversals on hardware."
+            },
+            {
+              "id": "R274",
+              "request": "Keep WhatsApp first. Offer the phone's SMS as the first additional source, with opt-in access and a clear way to turn it off.",
+              "progress": 83,
+              "quality": "test",
+              "priority": 0,
+              "note": "Android SMS, separate contacts access, foreground updates, text history and confirmed replies using the default SIM. Verify grants and carrier delivery on hardware. Does not read MMS or RCS."
+            },
+            {
+              "id": "R275",
+              "request": "Organize conversations by person. Combine matching destinations across sources with a subtle source mark per message. Let people review links when an address is ambiguous.",
+              "progress": 77,
+              "quality": "test",
+              "priority": 0,
+              "note": "Exact international phone numbers match loaded WhatsApp and SMS rows. Other addresses require explicit linking. Synthetic mixed conversation checks cover order and revocation. Review off-page identities and persistence."
+            },
+            {
+              "id": "R276",
+              "request": "Reply through the latest inbound platform or more recent explicit choice. Hold Send to pick another destination. Support additional providers without duplicating the inbox.",
+              "progress": 80,
+              "quality": "test",
+              "priority": 0,
+              "note": "Shared source contract, choice menu, per-message source marks and destination review. Exercise new inbound events and changes of destination on a device."
+            },
+            {
+              "id": "R277",
+              "request": "Add Telegram as an optional personal message source after SMS, including contact links and replies.",
+              "progress": 25,
+              "quality": "test",
+              "priority": 1,
+              "note": "Provider integration under development. Never treat a bot login as a personal account."
+            },
+            {
+              "id": "R278",
+              "request": "Investigate and implement Gmail sign-in, inbox conversations, contact links and explicit replies as an optional source.",
+              "progress": 25,
+              "quality": "test",
+              "priority": 1,
+              "note": "Preparing a desktop OAuth client adapter. Real accounts, release configuration and provider consent are outstanding."
+            },
+            {
+              "id": "R279",
+              "request": "New chat → Connect with my agent. Copy one short invitation, connect the exact Codex session first and open a live agent conversation with name, picture and greeting.",
+              "progress": 20,
+              "quality": "test",
+              "priority": 0,
+              "note": "A new chat entry point is prepared. Agent pairing must stay separate from device administration and access to personal feeds."
+            },
+            {
+              "id": "R280",
+              "request": "Deliver messages to the intended live session with an event-driven peer or monitor. Check compatibility with Codex, Claude and other harnesses. Show accurate status in both apps.",
+              "progress": 12,
+              "quality": "test",
+              "priority": 0,
+              "note": "Separate queue acceptance, active harness delivery and replies. Verify visibility in each host including ChatGPT where supported."
+            },
+            {
+              "id": "R281",
+              "request": "Allow paired sessions to exchange reactions, voice notes, files and other supported message types without a manual polling job.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Expose capabilities per session. Require deliberate selection of each transfer."
+            },
+            {
+              "id": "R282",
+              "request": "Tap the agent profile to inspect supported metadata, capabilities and explicitly shared non-default settings. Refresh lazily. Later allow authorized edits with confirmation from the other side.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 2,
+              "note": "Only publish agent-selected details. Private prompts, keys, internal reasoning and unrelated threads stay private."
+            },
+            {
+              "id": "R283",
+              "request": "Maintain a short onboarding guide for a new agent with minimal setup, replies, reactions, reconnection and an honest account of harness compatibility.",
+              "progress": 12,
+              "quality": "test",
+              "priority": 1,
+              "note": "Test the fresh install, single-use invitation, cancellation, expiry, isolation and reconnection."
             }
           ]
         }

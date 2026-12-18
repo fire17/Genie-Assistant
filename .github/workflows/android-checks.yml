@@ -26,6 +26,8 @@ jobs:
           node --check android/app/voice.js
           node --test android/test-turns.cjs
           mkdir -p "$RUNNER_TEMP/echo"
+          javac --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/echo" android/app/ChatSms.java android/tests/ChatSmsTest.java
+          java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatSmsTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/EchoFilter.java android/tests/EchoFilterTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.EchoFilterTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/EchoFilter.java android/app/OpeningAudio.java android/tests/OpeningAudioTest.java
@@ -98,6 +100,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node android/test-selection.cjs
+          node android/test-feeds.cjs
           node android/test-avatar-restore.cjs
           node android/test-profile.cjs
           node android/test-chat-performance.cjs
