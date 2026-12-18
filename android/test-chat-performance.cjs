@@ -88,6 +88,31 @@ async function run(){
   assert.equal(results.idleScenes,0);
   assert(results.retained<=5,'Closed chats must release history');
   assert(results.localeCalls<20,'Repeated sync created per-row locale formatters');
+  // A linked chat keeps its own drafts. No navigation or typing should
+  // write the unrelated demo account or toggle unchanged input controls.
+  const draftWork=await p.evaluate(async()=>{
+   const save=Storage.prototype.setItem;
+   let demoWrites=0;
+   Storage.prototype.setItem=function(key,value){
+    if(key==='nima.messages.demo.v1')demoWrites++;
+    return save.call(this,key,value)
+   };
+   try{
+    const t=waChat.rows[7],draft=document.querySelector('#draft');
+    await waChat.open(t);
+    const type=text=>{draft.value=text;draft.dispatchEvent(new Event('input',{bubbles:true}))};
+    type('first');
+    const observer=new MutationObserver(()=>{});
+    for(const id of ['send','record','camera'])observer.observe(document.getElementById(id),{attributeFilter:['hidden','disabled']});
+    type('first draft');type('first draft 2');
+    const changes=observer.takeRecords().length;
+    observer.disconnect();
+    document.querySelector('#leaveRoom').click();
+    await waChat.open(t);
+    return {demoWrites,changes,restored:draft.value}
+   }finally{Storage.prototype.setItem=save}
+  });
+  assert.deepEqual(draftWork,{demoWrites:0,changes:0,restored:'first draft 2'});
   const reuse=await p.evaluate(async()=>{
    const t=waChat.rows[9],before=stats.thread;
    await Promise.all([waChat.open(t),waChat.open(t),waChat.open(t)]);

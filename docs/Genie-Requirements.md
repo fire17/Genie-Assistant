@@ -317,14 +317,14 @@ Rank 1 · P0 · 6/88 done · 86% complete · 6/87 good or verified
   - Build 93 could obscure Earlier messages. The date now yields while the loader is visible. Local checks passed for tapping the loader, returning to history, protected content, drafts and RTL and LTR date jumps. Device scrolling still needs verification.
 - [ ] **R264 · P1 · #73 · 84% · Needs testing** — Show sender-provided link previews alongside the original chat link.
   - Only matching visible HTTP or HTTPS links can open after a tap. Use embedded metadata without fetching remote resources. Older messages may lack metadata until synced again.
-- [ ] **R265 · P0 · #12 · 79% · Needs testing** — Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.
-  - Across five idle checks the packaged client with 200 synthetic chats went from 825 text measurements to zero. Repeated taps share one read, history commits together and unchanged inbox layouts are reused. Physical phone latency and the 100× stretch target remain unproven.
-- [ ] **R266 · P0 · #13 · 78% · Needs testing** — Bound app memory, storage and background work while keeping useful data ready.
-  - Five closed chats retain five inbox previews in place of 400 full posts. Image queues skip rows passed in a fling and pause in the background. Pressure clears the encoded and native thumbnail caches. Verified new visible bitmap IDs after a trim in both directions. Check memory, storage and sustained use on hardware.
+- [ ] **R265 · P0 · #12 · 81% · Needs testing** — Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.
+  - Five paired synthetic runs on a Mac through build 96, 200 chats and 80 posts per open. Median of five syncs fell from 64.3 to 1.5 ms and open from 16.35 to 12.25 ms. Five idle checks went from 825 text measurements to zero. Further changes reuse unchanged row times and avoid redundant composer updates. Check hardware latency and the 100× stretch goal.
+- [ ] **R266 · P0 · #13 · 81% · Needs testing** — Bound app memory, storage and background work while keeping useful data ready.
+  - The mock client stayed at 4,746 DOM nodes and 556 listeners after 10, 40, 80 and 120 chat visits. No closed thread retained full posts. Queued images withdraw after scrolling, background loading pauses, and thumbnails recover after pressure. Tests cover linked draft writes and 128 recent voice offsets without limiting audio. Check long device sessions and disk usage.
 - [ ] **R267 · P1 · #74 · 73% · Needs testing** — Preload frequently used native elements and avoid flicker, stalls and waste during transitions.
   - Prewarm three common text weights off the UI thread and reuse up to 16 typefaces. Native buttons survive unrelated row changes. Slot tests cover appends, removals and 1,000 randomized updates. Still check cold starts, live press state and interruptions on device.
-- [ ] **R268 · P1 · #75 · 89% · Needs testing** — Play consecutive incoming voice notes after an explicit play, respecting interruptions and message restrictions.
-  - The packaged fixture exercised uninterrupted play, interrupted loads, protected and revoked neighbors, and later arrivals. No voice prefetch. Check audio transitions on hardware.
+- [ ] **R268 · P1 · #75 · 90% · Needs testing** — Play consecutive incoming voice notes after an explicit play, respecting interruptions and message restrictions.
+  - Checked interruptions, protected and revoked neighbors, later arrivals and cancellation. No prefetch. Resume timestamps are bounded and reset on unlink. Tested 150 seeks with 24-hour duration metadata. Check real audio transitions on hardware.
 
 ## Floating actions and phone utilities
 

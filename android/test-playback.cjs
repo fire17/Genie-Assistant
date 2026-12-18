@@ -156,6 +156,24 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    await stopped();assert.equal(await order(),'+A-A+B-B');
    await p.evaluate(()=>document.querySelector('#room').removeAttribute('data-recording'))
   }
+  // Hundreds of seeks across different notes retain only the most recent
+  // offsets, independent of recording length and without loading any audio.
+  const offsets=await p.evaluate(()=>{
+   const seekFor=id=>{
+    const bubble=document.createElement('div');
+    waPlayback.render({id,jid:'fixture',at:12,kind:'audio',seconds:86400},bubble);
+    return bubble.querySelector('input')
+   };
+   for(let i=0;i<150;i++){
+    const s=seekFor(i);
+    s.value='7230';s.dispatchEvent(new Event('change'))
+   }
+   const before=[0,21,22,149].map(i=>seekFor(i).valueAsNumber);
+   const last=seekFor(149);last.value='86400';last.dispatchEvent(new Event('change'));
+   waPlayback.clearAccount();
+   return [...before,seekFor(149).valueAsNumber,seekFor(22).valueAsNumber]
+  });
+  assert.deepEqual(offsets,[0,0,7230,7230,0,0]);
   assert.deepEqual(errors,[]);
   console.log('Long notes, consecutive playback, interruption, protection, cancellation, seek, speed, redraw and cleanup passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

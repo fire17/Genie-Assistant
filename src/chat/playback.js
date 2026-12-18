@@ -3,6 +3,14 @@
 window.waPlayback=(()=>{
  let active,rate=1;
  const positions=new Map(),incoming=new WeakMap();
+ // Keep only recent in-memory resume offsets. No audio bytes or duration
+ // limit. Finishing a note or returning to the start forgets its offset.
+ function rememberPosition(ui){
+  positions.delete(ui.id);
+  if(ui.pos<=0||ui.duration&&ui.pos>=ui.duration)return;
+  positions.set(ui.id,ui.pos);
+  if(positions.size>128)positions.delete(positions.keys().next().value)
+ }
  // Capture only the IDs of consecutive incoming notes at the user's tap.
  // Re-read the adjacent row at each handoff in case it changed or was revoked.
  function following(ui){
@@ -102,7 +110,7 @@ window.waPlayback=(()=>{
   }
   const set=target=>{
    ui.pos=Math.max(0,Math.min(ui.duration,target));position(ui);
-   if(ui.pos&&ui.pos<ui.duration)positions.set(id,ui.pos);else positions.delete(id);
+   rememberPosition(ui);
    if(active?.ui===ui&&active.el?.readyState){
     if(ui.pos===ui.duration)active.queue=[];
     active.el.currentTime=ui.pos
@@ -178,7 +186,7 @@ window.waPlayback=(()=>{
   clearTimeout(timer);observer?.disconnect();
   if(el){
    if(el.readyState)ui.pos=el.ended?0:el.currentTime;
-   if(ui.pos>0)positions.set(ui.id,ui.pos);else positions.delete(ui.id);
+   rememberPosition(ui);
    el.onerror=null;el.pause();el.removeAttribute('src');el.load();el.remove()
   }
   if(visual){

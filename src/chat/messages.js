@@ -163,9 +163,9 @@ function avatar(t){
 }
 // Reuse ICU formatters across the whole inbox and thread. Recreate when
 // resuming so a system time zone change is reflected without a restart.
-let clockFormat,shortDateFormat;
+let clockFormat,shortDateFormat,zoneRevision=0;
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden){clockFormat=null;shortDateFormat=null}
+ if(!document.hidden){clockFormat=null;shortDateFormat=null;zoneRevision++}
 });
 function displayTime(at){
  return (clockFormat??=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'})).format(at)
@@ -201,7 +201,7 @@ function makeList(){
   button.title=(button.dataset.kind==='both'?'אנשים וסוכנים':button.textContent)+(unread?' · '+unread+' לא נקראו':'');
   button.setAttribute('aria-pressed',button.dataset.kind===chatKind)
  }
- const normalized=t=>t.trim().toLocaleLowerCase().replace(/[׳’']/g,'');
+ const normalized=t=>(t??'').trim().toLocaleLowerCase().replace(/[׳’']/g,'');
  const query=normalized(search.value);
  const visible=source.filter(t=>inAudience(t)&&(mode==='new'||((mode==='archive')===!!t.archived)))
  .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group))
@@ -210,6 +210,9 @@ function makeList(){
  else visible.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(b.posts.at(-1)?.at||0)-(a.posts.at(-1)?.at||0));
  // Keep decoded portraits and scroll anchors alive across sync and back.
  const current=new Map([...chatRows.children].map(row=>[row.dataset.contact,row]));
+ // Invalidate row labels on a new local day or after a possible time
+ // zone change. No global cache of contacts or their timestamps.
+ const today=new Date().setHours(0,0,0,0);
  let cursor=chatRows.firstElementChild;
  function place(row){
   if(row===cursor)cursor=cursor.nextElementSibling;
@@ -218,9 +221,13 @@ function makeList(){
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
-  const timeLabel=last&&dayLabel(last.at,displayTime(last.at));
+  const reuseTime=t.wa&&old?.person===t&&old.timeAt===last?.at&&old.timeDay===today&&old.timeZoneRev===zoneRevision;
+  const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,displayTime(last.at)));
   const key=t.wa&&JSON.stringify([stage.dir,mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.at,last?.mine,last?.receipt?.status,timeLabel]);
-  if(t.wa&&old?.person===t&&key===old.signature){place(old);continue}
+  const reuseRow=t.wa&&old?.person===t&&key===old.signature;
+  if(reuseRow){
+   old.timeDay=today;old.timeZoneRev=zoneRevision;place(old);continue
+  }
   const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t,match));
   row.chatPerson=t;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
   const label=node('div','about'),meta=node('div','meta'),summary=node('div','summary');
@@ -241,7 +248,7 @@ function makeList(){
    else if(t.fav)summary.append(iconEl('star','marker'))
   }
   label.append(meta,summary);
-  if(t.wa){row.person=t;row.signature=key}
+  if(t.wa)Object.assign(row,{person:t,signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeZoneRev:zoneRevision});
   row.append(t.wa&&old?.person===t&&old.querySelector('.face')||avatar(t),label);place(row)
  }
  while(cursor){const next=cursor.nextElementSibling;cursor.remove();cursor=next}
@@ -448,14 +455,15 @@ function openRoom(t,match=null,loaded=false){
   stream.scrollTop=scrollTo.offsetTop-stream.clientHeight*.38
  }
  else stream.scrollTop=stream.scrollHeight;
- by('leaveRoom').focus({preventScroll:true});saveChat()
+ by('leaveRoom').focus({preventScroll:true});if(!t.wa)saveChat()
 }
 function leaveRoom(){
  window.chatSelection?.close();dismissChatExtras();
  if(!by("dictationBar").hidden)endDictation();
  if(!active)return;
  active.draft=draft.value;window.waChat?.rememberDraft(active,true);
- if(active.wa){
+ const linkedRoom=active.wa;
+ if(linkedRoom){
   // Retain a lightweight inbox preview, never a gallery, reply tree or
   // search window. The next open reads the authorized local database.
   const last=active.historical?active.inboxPreview:active.posts.at(-1);
@@ -466,15 +474,18 @@ function leaveRoom(){
  }
  active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
  by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
- const y=box.scrollTop;makeList();box.scrollTop=y;saveChat();
+ const y=box.scrollTop;makeList();box.scrollTop=y;if(!linkedRoom)saveChat();
  if(!glass.inert)by('exitChat').focus({preventScroll:true})
 }
 function updateDraft(){
  const pinned=active&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
  const empty=!draft.value.trim()&&!previewURL;
- by('send').hidden=empty;by('send').disabled=empty||!!dictate?.on;
- by('camera').hidden=by('record').hidden=!empty;
- by('record').disabled=!!dictate?.on;
+ const send=by('send'),record=by('record'),camera=by('camera'),listening=!!dictate?.on;
+ if(send.hidden!==empty)send.hidden=empty;
+ if(send.disabled!==(empty||listening))send.disabled=empty||listening;
+ if(camera.hidden===empty)camera.hidden=!empty;
+ if(record.hidden===empty)record.hidden=!empty;
+ if(record.disabled!==listening)record.disabled=listening;
  draft.style.height='auto';draft.style.height=Math.min(115,draft.scrollHeight)+'px';
  if(pinned)stream.scrollTop=stream.scrollHeight;
  if(active){active.draft=draft.value;window.waChat?.rememberDraft(active)}
@@ -542,7 +553,7 @@ for(const id of ['floatLayer','gcLayer','clockAlert','phoneToast'])
  homeState.observe(by(id),{attributes:true,attributeFilter:['hidden']});
 function prepareHome(){
  // Stopping a draft or a voice note must never send it.
- if(active){active.draft=draft.value;saveChat()}
+ if(active){active.draft=draft.value;if(active.wa)window.waChat?.rememberDraft(active,true);else saveChat()}
  finishNote(false);stopNotePlayback();releaseCallAudio();
  if(call||silent)stop();
  document.activeElement?.blur()
