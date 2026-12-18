@@ -56,6 +56,29 @@
    c.source.connect(c.capture);c.capture.connect(c.audio.destination)
   }catch(error){stop();throw error}
  }
+ // Browser confirm() can truncate large approvals. Keep both the full list
+ // and explicit controls reachable even on a small desktop window.
+ function confirmNewGroup(snapshot){
+  return new Promise(resolve=>{
+   const dialog=document.createElement('dialog'),head=document.createElement('h2'),body=document.createElement('div'),foot=document.createElement('div');
+   dialog.setAttribute('aria-label','Create WhatsApp group?');
+   dialog.style.cssText='width:min(440px,88vw);margin:auto;padding:20px;border-radius:20px;border:1px solid #c0deff52;color:#e5f5ff;background:#181e36;box-shadow:0 20px 100px #0009;direction:ltr;text-align:left';
+   head.style.cssText='margin:0 0 14px;font-size:20px';head.textContent='Create WhatsApp group?';
+   body.style.cssText='overflow:auto;max-height:52vh;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5';
+   body.tabIndex=0;
+   const row=text=>{const label=document.createElement('div');label.dir='auto';label.style.cssText='padding:10px 0;border-top:1px solid #ffffff20';label.textContent=text;body.append(label)};
+   row(snapshot.text+'\n\nAdd '+snapshot.members.length+' people? They may see each other’s details.');
+   for(const p of snapshot.members)row(p.name+'\n'+(p.jid.endsWith('@lid')?'WhatsApp ID · ':'+')+p.jid.split('@')[0]);
+   foot.style.cssText='display:flex;gap:10px;justify-content:flex-end;padding-top:13px';
+   for(const action of ['Cancel','Create']){
+    const b=document.createElement('button');b.type='button';b.textContent=action;
+    b.style.cssText='border-radius:16px;padding:12px 20px;color:#13223c;font-weight:600;background:'+(action==='Create'?'#abfff3':'#d2d9e6');
+    b.onclick=()=>dialog.close(action);foot.append(b)
+   }
+   dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue==='Create')};
+   dialog.append(head,body,foot);document.body.append(dialog);dialog.showModal()
+  })
+ }
  window.GenieWhatsApp={desktop:true,async request(id,raw){
   const reply=data=>window.waReply(id,JSON.stringify(data));
   try{
@@ -64,6 +87,12 @@
    const target=String(r.jid||'').split('@')[0].replace(/[^0-9-]/g,'');
    const prompt={react:(r.text?'React with '+r.text:'Remove reaction')+' on WhatsApp?\n'+r.name,revise:'Edit WhatsApp message?\n'+r.name+'\n\n'+r.text,revoke:'Delete for everyone on WhatsApp?\n'+r.name,dial:'Call '+target+' on WhatsApp?\n'+r.name,send:'Send to '+target+' on WhatsApp?\n'+r.name+'\n\n'+r.text,logout:'Unlink and remove your synced chats from this computer?'};
    prompt.upload=(r.flag?'Send a one-time voice note':'Send this attachment')+' to '+target+' on WhatsApp?\n'+r.name+'\n'+r.filename+' · '+r.size+' bytes\n'+(r.text||'');
+   if(r.op==='createGroup'){
+    const snapshot=await post({op:'describeGroup',id:r.id});
+    if(!r.id||snapshot.id!==r.id||!snapshot.members?.length)return reply({error:'changed'});
+    if(!await confirmNewGroup(snapshot))return reply({error:'cancelled'});
+    return reply(await post({op:'createGroup',id:r.id,phase:'confirmed'}))
+   }
    const groups={groupAdd:'Add member',groupRemove:'Remove member',groupPromote:'Make group admin',groupDemote:'Remove admin privileges',groupSubject:'Change group name',groupTopic:r.text?'Change description':'Clear description',groupLock:r.flag?'Only admins can edit group info':'Everyone can edit group info',groupAnnounce:r.flag?'Only admins can send messages':'Everyone can send messages'};
    if(r.op==='sendReadReceipt'){
     if(!r.id||!confirm('Send a WhatsApp read receipt for this message only? Your account privacy settings still apply.\n'+target+'\n'+r.name))return reply({error:'cancelled'});

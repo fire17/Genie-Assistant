@@ -52,6 +52,7 @@ const phoneClientType = wa.PairClientChrome
 const phoneClientDisplay = "Chrome (Linux)"
 
 type request struct {
+	Members []groupContact
 	findOptions
 	uploadSpec
 	Op, Phone, JID, Text, Before, ID, Phase, PhoneCode string
@@ -59,6 +60,7 @@ type request struct {
 	Flag, Combined                                     bool
 }
 type session struct {
+	groupReviews          groupReviews
 	playing               notePlayback
 	uploads               uploadBuffer
 	ctx                   context.Context
@@ -599,6 +601,10 @@ func (e *Engine) action(r request) (object, error) {
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
 	switch r.Op {
+	case "pickGroupPeople":
+		return s.groupPeople(ctx, r)
+	case "reviewGroup", "createGroup", "cancelGroup", "describeGroup":
+		return s.createGroup(ctx, r, s.client)
 	case "group", "groupAdd", "groupRemove", "groupPromote", "groupDemote", "groupSubject", "groupTopic", "groupAnnounce", "groupLock":
 		return s.groupAction(ctx, r, s.client)
 	case "calls":
@@ -702,7 +708,7 @@ func (e *Engine) action(r request) (object, error) {
 // sanitized so library diagnostics can never publish IDs or message bodies.
 func (e *Engine) Request(data []byte) []byte {
 	var r request
-	if json.Unmarshal(data, &r) != nil {
+	if json.Unmarshal(data, &r) != nil || (r.Op == "createGroup" && !exactGroupApproval(data, r)) {
 		return []byte("{\"error\":\"request\"}")
 	}
 	out, err := e.action(r)

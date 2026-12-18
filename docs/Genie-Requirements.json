@@ -744,10 +744,10 @@
             {
               "id": "R222",
               "request": "Manage WhatsApp group participants, roles and details.",
-              "progress": 82,
+              "progress": 86,
               "quality": "test",
               "priority": 1,
-              "note": "Member search, add, remove, promote, demote, title, description and two permissions. The host asks before edits. Scripted role checks passed. Invites and real account validation remain."
+              "note": "Member search, add, remove, promote, demote, title, description and two permissions. Confirmation required. Group creation has its own flow. Private invites and physical-device validation remain."
             },
             {
               "id": "R223",
@@ -780,6 +780,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Save supported documents via the device picker or browser. Plain text previews stay inert. Other formats, large documents beyond the existing media budget and device confirmation remain."
+            },
+            {
+              "id": "R227",
+              "request": "Create a linked group from the inbox and review the name and exact participants before submitting.",
+              "progress": 87,
+              "quality": "test",
+              "priority": 1,
+              "note": "Search existing direct conversations. The host displays the participant list before submission and reports partial additions without inviting anyone automatically. Large groups use paginated review. The linked library requires new names up to 25 characters. Verify against a real account."
             }
           ]
         }

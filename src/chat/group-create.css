@@ -1,0 +1,46 @@
+#stage[data-wa-screen=newGroup]{overflow:clip}
+#stage[data-wa-screen=newGroup] .waShell{height:calc(var(--view-height,903.285px) - var(--safe-end,0px) - var(--keyboard,0px));padding-top:calc(var(--safe-head,22px) + 12px)}
+#stage[data-wa-screen=newGroup] .waBrand{display:none}
+#stage[data-wa-screen=newGroup] .waPage{padding:0 19px 12px}
+#waGate .waPage>.ngPanel{margin:0;width:100%;display:flex;flex:1;min-height:270px;flex-direction:column;text-align:start}
+#waGate .ngPanel [hidden]{display:none}
+.ngEdit{display:flex;min-height:0;flex:1;flex-direction:column}
+.ngBar,.ngFoot,.ngSearch,.ngNames{display:flex;gap:10px;align-items:center;flex:none}
+.ngBar{margin-block:0 17px}
+#waGate .ngBar h1{font:650 25px/1.25 Heebo,sans-serif;letter-spacing:-.5px;flex:1}
+.ngBar svg,.ngSearch svg{width:23px;height:23px;display:block;color:#aefff4}
+#waGate .ngText{min-height:44px;padding:0 12px;color:#bffcf6;background:#ecf8ff0d;font-size:15px}
+.ngNames,.ngSearch{background:#0e143e50;border:1px solid #deedff35;border-radius:18px;padding:0 15px}
+.ngNames:focus-within,.ngSearch:focus-within{border-color:#b5faf2}
+.ngNames input,.ngSearch input{outline:none;background:none;border:none;flex:1;min-width:0;padding:12px 0;color:white;font:500 17px/1.4 Heebo,sans-serif}
+.ngNames input::placeholder,.ngSearch input::placeholder{color:#d3def5be}
+.ngCount,.ngPerson small{font-size:13px;font-variant-numeric:tabular-nums;color:#b7c7e3}
+.ngLabel{display:block;color:#cbdaf3;font-size:15px;margin-block:19px 9px}
+.ngSearch{border:none;background:#d8fcff12}
+.ngSearch input{padding:10px 0;font-size:16px}
+.ngSearch svg{width:20px;height:20px;color:#ccdaec}
+.ngPicked{flex:none;display:flex;gap:6px;overflow:auto;margin-top:11px;scrollbar-width:none}
+.ngPicked:empty{display:none}
+#waGate .ngChip{display:flex;min-height:36px;flex:none;max-width:154px;padding:6px 12px;background:#8ffaf520;color:#a1fff6;font-size:14px}
+.ngChip bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ngChip span{font-size:19px}
+.ngPeople,.ngReview{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin-top:7px}
+.ngPeople .ngWait{display:block;padding:21px 0;color:#c5d2ef;text-align:center}
+#waGate .ngRow{display:flex;justify-content:flex-start;align-items:center;gap:12px;min-height:63px;padding:8px;width:100%;text-align:start;background:transparent;border-radius:14px;color:#fff}
+#waGate button.ngRow[aria-pressed=true]{background:#98fff012}
+.ngCheck,.ngAvatar{display:grid;place-items:center;flex:none;border-radius:50%}
+.ngAvatar{height:40px;width:40px;color:#defdff;background:linear-gradient(140deg,#69d0ce54,#8211ee28);font-size:19px;font-weight:600}
+.ngCheck{width:22px;height:22px;border:1.5px solid #c5d9ec78;color:transparent}
+.ngRow[aria-pressed=true] .ngCheck{background:#a1fff1;color:#14203a;border-color:#a1fff1;font-size:15px}
+.ngPerson{display:grid;gap:1px;flex:1;min-width:0}
+.ngPerson bdi{overflow-wrap:anywhere;font-size:16px;font-weight:550}
+.ngPerson small{text-align:right;font-weight:400}
+.ngSubject{display:block;text-align:center;padding:23px 12px;font-size:23px;color:#bcfff9;background:linear-gradient(120deg,#98ffec24,#efe3ff19);border-radius:20px;overflow-wrap:anywhere}
+.ngHint{color:#d5e3fc;font-size:14px;margin:8px 0 0;text-align:center}
+.ngFoot{padding-top:10px}
+#waGate .ngFoot .waAction{flex:1;min-height:50px}
+#stage[data-ime] .ngBar{margin-bottom:6px}
+#stage[data-ime] .ngLabel{margin-block:6px}
+
+.ngPanel input:placeholder-shown{direction:rtl}
+.ngRow+.ngRow{margin-top:3px}

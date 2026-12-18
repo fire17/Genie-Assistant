@@ -34,7 +34,7 @@ window.waChat=(()=>{
   return new Promise(resolve=>{
    // A confirmed voice upload can run for the entire linked session.
    const voice=op==='upload'&&['audio/webm','audio/ogg'].includes(params.mime);
-   const id=++serial,timer=voice?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
+   const id=++serial,timer=voice||op==='createGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
@@ -70,6 +70,7 @@ window.waChat=(()=>{
   if(opening)event(result.error?'wa_open_fail':'wa_open')
  }
  function show(next,announce=true){
+  creator?.close();
   const label={welcome:'wa_welcome',loading:'wa_loading',options:'wa_options',number:'wa_number',
    pairing:'wa_request',code:'wa_code',qrRetry:'wa_error',calling:'wa_call'}[next];
   if(announce&&label)story('screen',label);
@@ -78,6 +79,7 @@ window.waChat=(()=>{
   page.replaceChildren();page.scrollTop=0;
  }
  function dismiss(){
+  creator?.close();
   screen='';gate.hidden=true;page.replaceChildren();stage.removeAttribute('data-wa-screen');
   glass.inert=!stage.classList.contains('in-chat')
  }
@@ -895,6 +897,7 @@ window.waChat=(()=>{
  }
  FIND_SURFACE
  GROUP_SURFACE
+ NEW_GROUP_VIEW
  function menuItems(){
   if(!host&&!preview&&window.GenieHost)return [];
   if(!live)return [['waPhone','Continue with WhatsApp',()=>{enabled=true;intro()}]];
@@ -903,10 +906,11 @@ window.waChat=(()=>{
    if(result.error==='cancelled')return;
    notice(result.error?'יש לאשר התראות עבור ג׳יני בהגדרות Android':host.alertsEnabled()?'התראות Genie Chat פעילות':'ההתראות כובו')
   }]]:[];
-  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
+  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],['people','קבוצה חדשה',openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
  }
  function back(){
   if(!screen)return false;
+  if(screen==='newGroup'){creator?.back();return true}
   if(screen==='calling'||screen==='connected')return true;
   event('wa_back');
   if(['pairing','code','qrRetry'].includes(screen))stopPair(false);

@@ -2384,6 +2384,52 @@ html:has(#library[open]){overflow:hidden}
 /* Browser focus may otherwise scroll the entire phone behind a contact
    profile. Keep internal profile and participant lists independently scrollable. */
 #stage.in-chat:has(#chatInfo:not([hidden])){overflow:clip}
+#stage[data-wa-screen=newGroup]{overflow:clip}
+#stage[data-wa-screen=newGroup] .waShell{height:calc(var(--view-height,903.285px) - var(--safe-end,0px) - var(--keyboard,0px));padding-top:calc(var(--safe-head,22px) + 12px)}
+#stage[data-wa-screen=newGroup] .waBrand{display:none}
+#stage[data-wa-screen=newGroup] .waPage{padding:0 19px 12px}
+#waGate .waPage>.ngPanel{margin:0;width:100%;display:flex;flex:1;min-height:270px;flex-direction:column;text-align:start}
+#waGate .ngPanel [hidden]{display:none}
+.ngEdit{display:flex;min-height:0;flex:1;flex-direction:column}
+.ngBar,.ngFoot,.ngSearch,.ngNames{display:flex;gap:10px;align-items:center;flex:none}
+.ngBar{margin-block:0 17px}
+#waGate .ngBar h1{font:650 25px/1.25 Heebo,sans-serif;letter-spacing:-.5px;flex:1}
+.ngBar svg,.ngSearch svg{width:23px;height:23px;display:block;color:#aefff4}
+#waGate .ngText{min-height:44px;padding:0 12px;color:#bffcf6;background:#ecf8ff0d;font-size:15px}
+.ngNames,.ngSearch{background:#0e143e50;border:1px solid #deedff35;border-radius:18px;padding:0 15px}
+.ngNames:focus-within,.ngSearch:focus-within{border-color:#b5faf2}
+.ngNames input,.ngSearch input{outline:none;background:none;border:none;flex:1;min-width:0;padding:12px 0;color:white;font:500 17px/1.4 Heebo,sans-serif}
+.ngNames input::placeholder,.ngSearch input::placeholder{color:#d3def5be}
+.ngCount,.ngPerson small{font-size:13px;font-variant-numeric:tabular-nums;color:#b7c7e3}
+.ngLabel{display:block;color:#cbdaf3;font-size:15px;margin-block:19px 9px}
+.ngSearch{border:none;background:#d8fcff12}
+.ngSearch input{padding:10px 0;font-size:16px}
+.ngSearch svg{width:20px;height:20px;color:#ccdaec}
+.ngPicked{flex:none;display:flex;gap:6px;overflow:auto;margin-top:11px;scrollbar-width:none}
+.ngPicked:empty{display:none}
+#waGate .ngChip{display:flex;min-height:36px;flex:none;max-width:154px;padding:6px 12px;background:#8ffaf520;color:#a1fff6;font-size:14px}
+.ngChip bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ngChip span{font-size:19px}
+.ngPeople,.ngReview{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin-top:7px}
+.ngPeople .ngWait{display:block;padding:21px 0;color:#c5d2ef;text-align:center}
+#waGate .ngRow{display:flex;justify-content:flex-start;align-items:center;gap:12px;min-height:63px;padding:8px;width:100%;text-align:start;background:transparent;border-radius:14px;color:#fff}
+#waGate button.ngRow[aria-pressed=true]{background:#98fff012}
+.ngCheck,.ngAvatar{display:grid;place-items:center;flex:none;border-radius:50%}
+.ngAvatar{height:40px;width:40px;color:#defdff;background:linear-gradient(140deg,#69d0ce54,#8211ee28);font-size:19px;font-weight:600}
+.ngCheck{width:22px;height:22px;border:1.5px solid #c5d9ec78;color:transparent}
+.ngRow[aria-pressed=true] .ngCheck{background:#a1fff1;color:#14203a;border-color:#a1fff1;font-size:15px}
+.ngPerson{display:grid;gap:1px;flex:1;min-width:0}
+.ngPerson bdi{overflow-wrap:anywhere;font-size:16px;font-weight:550}
+.ngPerson small{text-align:right;font-weight:400}
+.ngSubject{display:block;text-align:center;padding:23px 12px;font-size:23px;color:#bcfff9;background:linear-gradient(120deg,#98ffec24,#efe3ff19);border-radius:20px;overflow-wrap:anywhere}
+.ngHint{color:#d5e3fc;font-size:14px;margin:8px 0 0;text-align:center}
+.ngFoot{padding-top:10px}
+#waGate .ngFoot .waAction{flex:1;min-height:50px}
+#stage[data-ime] .ngBar{margin-bottom:6px}
+#stage[data-ime] .ngLabel{margin-block:6px}
+
+.ngPanel input:placeholder-shown{direction:rtl}
+.ngRow+.ngRow{margin-top:3px}
 #stage.in-chat:has(#waUpload:not([hidden])) :is(#stripe,#voiceStrip){visibility:hidden}
 #glass #waUpload{position:absolute;z-index:13;inset:0 0 var(--keyboard,0px);padding:46px 15px 24px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;background:linear-gradient(155deg,#08142974,#0b102365);backdrop-filter:blur(11px);overscroll-behavior:contain}
 #glass #waUpload[hidden],#glass #waUpload [hidden]{display:none!important}
@@ -13504,7 +13550,7 @@ window.waChat=(()=>{
   return new Promise(resolve=>{
    // A confirmed voice upload can run for the entire linked session.
    const voice=op==='upload'&&['audio/webm','audio/ogg'].includes(params.mime);
-   const id=++serial,timer=voice?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
+   const id=++serial,timer=voice||op==='createGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
@@ -13540,6 +13586,7 @@ window.waChat=(()=>{
   if(opening)event(result.error?'wa_open_fail':'wa_open')
  }
  function show(next,announce=true){
+  creator?.close();
   const label={welcome:'wa_welcome',loading:'wa_loading',options:'wa_options',number:'wa_number',
    pairing:'wa_request',code:'wa_code',qrRetry:'wa_error',calling:'wa_call'}[next];
   if(announce&&label)story('screen',label);
@@ -13548,6 +13595,7 @@ window.waChat=(()=>{
   page.replaceChildren();page.scrollTop=0;
  }
  function dismiss(){
+  creator?.close();
   screen='';gate.hidden=true;page.replaceChildren();stage.removeAttribute('data-wa-screen');
   glass.inert=!stage.classList.contains('in-chat')
  }
@@ -14632,6 +14680,159 @@ function groupProfile(person,group,show,profile,body,item){
  }
 }
 
+ // Linked-account screen. Only the host may confirm a reviewed creation.
+// Incoming calls and account changes retire the review and pending callbacks.
+let creator=null;
+function openGroupCreator(){
+ if(!live||lastCall||screen)return;
+ show('newGroup');
+ const selected=new Map(),choices=new Map();
+ const panel=node('section','ngPanel');panel.dir='rtl';panel.lang='he';page.append(panel);
+ const header=node('div','ngBar'),heading=node('h1','','קבוצה חדשה'),cancel=btn('ביטול','ngText',leave);
+ header.append(iconEl('people'),heading,cancel);
+ const form=node('div','ngEdit'),subject=input('שם הקבוצה'),find=input('חיפוש לפי שם או מספר');
+ subject.autocomplete=find.autocomplete='off';subject.enterKeyHint='next';find.type='search';
+ const names=node('div','ngNames'),people=node('div','ngPeople'),picked=node('div','ngPicked');
+ const badge=node('span','ngCount','0 / 25');badge.dir='ltr';names.append(subject,badge);
+ const findBox=node('div','ngSearch');findBox.append(iconEl('search'),find);
+ const choicesTitle=node('div','ngLabel','משתתפים מהשיחות שלך');
+ form.append(names,picked,choicesTitle,findBox,people);
+ const review=node('div','ngReview'),hint=node('p','ngHint'),next=btn('לבדיקה','waAction',proceed),edit=btn('עריכה','ngText',restore);
+ const foot=node('div','ngFoot');hint.setAttribute('role','status');foot.append(edit,next);
+ panel.append(header,form,review,hint,foot);
+ let serial=0,timer,step='select',ticket=null,busy=false,result=null;
+ const current=()=>live&&screen==='newGroup'&&panel.isConnected;
+ creator={back(){if(!busy&&step==='review')restore();else leave()},close(){clearTimeout(timer);release();creator=null}};
+ function leave(){if(step!=='sending')dismiss()}
+ function release(){
+  if(ticket)ask('cancelGroup',{id:ticket.id});
+  ticket=null
+ }
+ function input(placeholder){
+  const n=node('input');n.placeholder=placeholder;n.dir='auto';n.setAttribute('aria-label',placeholder);return n
+ }
+ function render(){
+  const selecting=step==='select',reviewing=step==='review';
+  form.hidden=!selecting;review.hidden=selecting;edit.hidden=!reviewing;edit.disabled=busy;
+  cancel.disabled=step==='sending';cancel.textContent=result?'סגירה':'ביטול';
+  heading.textContent=result?(result.created?'הקבוצה נוצרה':'טרם התקבל אישור'):selecting?'קבוצה חדשה':'אישור הקבוצה';
+  next.textContent=result?(result.created&&result.cached?'פתיחת הקבוצה':'חזרה לשיחות'):
+   busy?(step==='sending'?'יוצרים קבוצה…':'בבדיקה…'):reviewing?'יצירת הקבוצה ב־WhatsApp':'לבדיקה · '+selected.size;
+  next.disabled=busy||selecting&&(!selected.size||!subject.value.trim()||Array.from(subject.value.trim()).length>25);
+  hint.hidden=!hint.textContent
+ }
+ function say(message){hint.textContent=message;render()}
+ function restore(){
+  release();step='select';review.replaceChildren();form.inert=false;say('')
+ }
+ function person(c,selectable){
+  const row=selectable?btn('','ngRow',()=>toggle(c)):node('div','ngRow');
+  const name=node('span','ngPerson'),number=c.jid.split('@')[0];
+  const id=c.jid.endsWith('@lid')?'WhatsApp ID · '+number:'+'+number;
+  name.append(node('bdi','',c.name));if(c.name!==id){const sub=node('small','',id);sub.dir='ltr';name.append(sub)}
+  row.append(node('span','ngAvatar',Array.from(c.name)[0]),name);
+  if(selectable){
+   row.setAttribute('aria-pressed',selected.has(c.jid));
+   row.append(node('span','ngCheck','✓'));choices.set(c.jid,row)
+  }
+  return row
+ }
+ function toggle(c){
+  if(busy||step!=='select')return;
+  if(selected.has(c.jid))selected.delete(c.jid);
+  else selected.set(c.jid,c);
+  choices.get(c.jid)?.setAttribute('aria-pressed',selected.has(c.jid));
+  picked.replaceChildren();
+  for(const p of selected.values()){
+   const chip=btn('','ngChip',()=>toggle(p));
+   chip.setAttribute('aria-label','הסרת '+p.name);chip.append(node('bdi','',p.name),node('span','','×'));picked.append(chip)
+  }
+  picked.lastElementChild?.scrollIntoView({inline:'nearest',block:'nearest'});
+  say('')
+ }
+ async function load(offset=0){
+  const n=++serial;
+  if(!offset){people.replaceChildren();choices.clear()}
+  const pending=node('span','ngWait','טוען אנשי קשר…');people.append(pending);
+  const r=await ask('pickGroupPeople',{offset,text:find.value.trim()});
+  if(!current()||n!==serial)return;
+  pending.remove();
+  const more=(text,offset)=>{const b=btn(text,'ngText',()=>{b.remove();load(offset)});people.append(b)};
+  if(r.error||!Array.isArray(r.members)){more('טעינה חוזרת',offset);return}
+  for(const c of r.members)if(!choices.has(c.jid))people.append(person(c,true));
+  if(r.next>offset)more('עוד אנשי קשר',r.next);
+  else if(!choices.size)people.append(node('span','ngWait','לא נמצאו שיחות אישיות'))
+ }
+ function summary(title,members,note){
+  const label=node('strong','ngSubject',title);label.dir='auto';
+  review.replaceChildren(label,node('span','ngLabel',note),...members.map(c=>person(c,false)));
+  review.scrollTop=0
+ }
+ async function proceed(){
+  if(!current()||busy||next.disabled)return;
+  if(result){
+   const data=result;dismiss();
+   if(data.created&&data.cached)messages({id:'wa-'+data.jid,wa:true,jid:data.jid,name:data.name,group:'WhatsApp · קבוצה',posts:[]},'open');
+   return
+  }
+  busy=true;
+  if(step==='select'){
+   document.activeElement?.blur();form.inert=true;say('');
+   // Transfer one contact page per host request. The final confirmation
+   // references only the sealed review, regardless of participant count.
+   const members=[...selected.values()],text=subject.value.trim();
+   let r={},id='';
+   const encoder=new TextEncoder();
+   let offset=0;
+   while(offset<members.length){
+    const batch=[];let bytes=0;
+    for(const member of members.slice(offset,offset+64)){
+     bytes+=encoder.encode(JSON.stringify(member)).length+1;
+     if(batch.length&&bytes>90000)break;
+     batch.push(member)
+    }
+    r=await ask('reviewGroup',{id,text,offset,members:batch,flag:offset+batch.length<members.length});
+    offset+=batch.length;
+    if(r.id)id=r.id;
+    if(!current()||r.error||!r.id)break
+   }
+   busy=false;
+   if(!current()){if(id)ask('cancelGroup',{id});return}
+   if(r.error||!r.id||!r.sealed||r.count!==members.length){
+    if(id)ask('cancelGroup',{id});
+    form.inert=false;
+    if(r.error==='changed'){selected.clear();picked.replaceChildren();load()}
+    say(r.error==='offline'?'נדרש חיבור ל־WhatsApp':'יש לבדוק את השם ולבחור את המשתתפים מחדש');return
+   }
+   ticket=r;step='review';
+   summary(text,members,'משתתפים להוספה · '+members.length);
+   say('לאחר האישור ניצור קבוצה ב־WhatsApp. פרטי המשתתפים עשויים להיות גלויים לשאר הקבוצה.');return
+  }
+  if(step!=='review'||!ticket){busy=false;return}
+  step='sending';say('');
+  const r=await ask('createGroup',{id:ticket.id});
+  if(r.created){version=-1;schedule(100)}
+  busy=false;
+  if(!current())return;
+  if(r.error==='cancelled'){step='review';say('הקבוצה לא נוצרה. אפשר לערוך או לבטל.');return}
+  if(['changed','offline','busy'].includes(r.error)){
+   restore();say(r.error==='offline'?'נדרש חיבור ל־WhatsApp':'יש לבדוק את פרטי הקבוצה מחדש');return
+  }
+  ticket=null;result=r;step='result';
+  if(!r.created){
+   summary(subject.value.trim(),[],'כדי למנוע כפילות, יש לבדוק אם הקבוצה מופיעה ב־WhatsApp לפני ניסיון נוסף.');
+   say('');return
+  }
+  const missing=r.unconfirmed||[];
+  summary(r.name,missing,missing.length?'צירוף המשתתפים הבאים לא אושר':'כל המשתתפים צורפו');
+  say(!r.cached?'הקבוצה נוצרה ב־WhatsApp ותופיע לאחר הסנכרון':missing.length?'לא נשלחו הזמנות פרטיות.':'')
+ }
+ subject.oninput=()=>{const n=Array.from(subject.value.trim()).length;badge.textContent=n+' / 25';say(n>25?'שם הקבוצה יכול לכלול עד 25 תווים':'')};
+ subject.onkeydown=e=>{if(e.key==='Enter')find.focus()};
+ find.oninput=()=>{clearTimeout(timer);serial++;choices.clear();people.replaceChildren();timer=setTimeout(()=>load(),150)};
+ restore();load()
+}
+
  function menuItems(){
   if(!host&&!preview&&window.GenieHost)return [];
   if(!live)return [['waPhone','Continue with WhatsApp',()=>{enabled=true;intro()}]];
@@ -14640,10 +14841,11 @@ function groupProfile(person,group,show,profile,body,item){
    if(result.error==='cancelled')return;
    notice(result.error?'יש לאשר התראות עבור ג׳יני בהגדרות Android':host.alertsEnabled()?'התראות Genie Chat פעילות':'ההתראות כובו')
   }]]:[];
-  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
+  return [['search','חיפוש בכל ההודעות',()=>findLibrary()],['people','קבוצה חדשה',openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone','חיבור מחדש',()=>ask('retry')]]:[]),['waPhone','ניתוק WhatsApp',logout]]
  }
  function back(){
   if(!screen)return false;
+  if(screen==='newGroup'){creator?.back();return true}
   if(screen==='calling'||screen==='connected')return true;
   event('wa_back');
   if(['pairing','code','qrRetry'].includes(screen))stopPair(false);

@@ -49,7 +49,7 @@ final class WhatsApp {
     private Sound sound;
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "openAudio","pollAudio","closeAudio","receiptPeople","sendReadReceipt","state","watchPair","answer","reject","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "openAudio","pollAudio","closeAudio","receiptPeople","sendReadReceipt","state","watchPair","answer","reject","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","findPosts","around","thread","media","preview","avatar","document","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::reply,()->visible&&!destroyed);
@@ -111,6 +111,7 @@ final class WhatsApp {
                     handoff++;clearLinkClip();
                 }
                 if(!allowed.contains(op)){error(id);return;}
+                if("createGroup".equals(op)){confirmNewGroup(id,r.optString("id"));return;}
                 if("document".equals(op)){files.start(id,r);return;}
                 if("logout".equals(op))files.discard();
                 if("answer".equals(op)||"reject".equals(op)){
@@ -433,6 +434,57 @@ final class WhatsApp {
                 try{reader.release();}catch(Exception ignored){}
             }
         }
+    }
+    // Resolve the exact sealed review off the UI thread. Large groups use
+    // a scrollable list with recycled rows, never an abbreviated message.
+    private void confirmNewGroup(int id,String ticket){
+        if(prompting||ticket.isEmpty()){error(id);return;}
+        prompting=true;
+        tasks.execute(()->{
+            try{
+                String query=new JSONObject().put("op","describeGroup").put("id",ticket).toString();
+                JSONObject snapshot=new JSONObject(invoke(query));
+                if(!ticket.equals(snapshot.optString("id")))throw new IllegalStateException();
+                String title=snapshot.getString("text");
+                org.json.JSONArray members=snapshot.getJSONArray("members");
+                if(members.length()==0)throw new IllegalStateException();
+                java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+                labels.add(title+"\n\nAdd "+members.length()+" people? They may see each other’s details.");
+                for(int i=0;i<members.length();i++){
+                    JSONObject person=members.getJSONObject(i);
+                    String jid=person.getString("jid");
+                    String identity=jid.endsWith("@lid")?"WhatsApp ID · ":"+";
+                    labels.add(person.getString("name")+"\n"+identity+jid.split("@")[0]);
+                }
+                host.runOnUiThread(()->{
+                    if(!visible||destroyed){prompting=false;error(id);return;}
+                    android.widget.ListView list=new android.widget.ListView(host);
+                    list.setAdapter(new android.widget.ArrayAdapter<String>(host,android.R.layout.simple_list_item_1,labels){
+                        @Override public android.view.View getView(int position,android.view.View view,android.view.ViewGroup parent){
+                            android.widget.TextView row=(android.widget.TextView)super.getView(position,view,parent);
+                            row.setSingleLine(false);row.setEllipsize(null);row.setHorizontallyScrolling(false);
+                            row.setTextIsSelectable(false);row.setText(labels.get(position));
+                            int pad=(int)(12*host.getResources().getDisplayMetrics().density);
+                            row.setPadding(pad*2,pad,pad*2,pad);
+                            return row;
+                        }
+                        @Override public boolean isEnabled(int i){return false;}
+                        @Override public boolean areAllItemsEnabled(){return false;}
+                    });
+                    new AlertDialog.Builder(host).setTitle("Create WhatsApp group?").setView(list)
+                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
+                        .setOnCancelListener(d->{prompting=false;error(id);})
+                        .setPositiveButton("Create",(d,w)->{
+                            prompting=false;
+                            if(!visible||destroyed){error(id);return;}
+                            try{run(id,new JSONObject().put("op","createGroup").put("id",ticket).put("phase","confirmed"));}
+                            catch(Exception invalid){error(id);}
+                        }).show();
+                });
+            }catch(Exception stale){
+                host.runOnUiThread(()->{prompting=false;reply(id,"{\"error\":\"changed\"}");});
+            }
+        });
     }
     private void run(int id,JSONObject r){
         String op=r.optString("op");
