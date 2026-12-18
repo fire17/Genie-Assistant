@@ -166,7 +166,6 @@ main #stage[dir=ltr]{direction:ltr}
 #stage[dir=ltr] #glass .contact:after{left:79px;right:19px}
 #stage[dir=ltr] #glass #compose{left:auto;right:15px}
 #stage[dir=ltr] #menu{left:auto;right:17px}
-#stage[dir=ltr] #appDock .dockLens{left:13px;right:auto;transform:translateX(calc(94px * var(--dock-slot,0)))}
 #stage[dir=ltr] #glass #exitChat{margin-left:-7px;margin-right:-5px}
 #stage[dir=ltr] #glass #leaveRoom{margin-left:-7px;margin-right:-4px}
 #stage[dir=ltr] #glass .face.online:before{left:auto;right:0}

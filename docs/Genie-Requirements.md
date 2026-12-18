@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-18 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 132/325 done · 90% complete · 167/321 good or verified
+**Current work** · 134/326 done · 90% complete · 168/322 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,29 +85,31 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 31/156 done · 88% complete · 55/155 good or verified
+Rank 10 · P0 · 32/157 done · 89% complete · 56/156 good or verified
 
 ### Navigation and lists
 
-Rank 5 · P1 · 9/9 done · 100% complete · 9/9 good or verified
+Rank 5 · P1 · 10/10 done · 100% complete · 10/10 good or verified
 
 - [x] **R022 · P2 · #4 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
+- [x] **R325 · P2 · #5 · 100% · Looks good** — Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.
+  - Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone.
 - [x] **R321 · P1 · #2 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
   - The light and its touch target share an anchor. Measured the same center in inbox and chat at 528 × 1312 with a 39 px bottom inset. Packaged viewport tests also cover compact screens and keyboard transitions.
 - [x] **R023 · P1 · #3 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
   - Replaced the always-visible selector. Hebrew and English tests cover native and touch input, keyboard controls, per-view filters and restoring a saved view after the linked inbox reloads.
 - [x] **R316 · P1 · #1 · 100% · Looks good** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
   - The packaged navigation test checks the main title, New Chat, the return path and both directions. The heading receives focus on return without opening the keyboard.
-- [x] **R317 · P2 · #5 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
+- [x] **R317 · P2 · #6 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
   - Navigation tests compare path, 27px icon box and mirrored direction with the New Chat chevron, then return to Chat from both tabs.
-- [x] **R024 · P3 · #9 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
+- [x] **R024 · P3 · #10 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
   - The inbox uses a vertical menu and hides the former header shortcut in the default layout.
-- [x] **R025 · P2 · #6 · 100% · Looks good** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
+- [x] **R025 · P2 · #7 · 100% · Looks good** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
   - The floating composer and scroll behavior are implemented. Recheck at large text sizes.
-- [x] **R026 · P2 · #7 · 100% · Looks good** — Preserve all, unread, favorites and groups filters. Keep search discoverable.
+- [x] **R026 · P2 · #8 · 100% · Looks good** — Preserve all, unread, favorites and groups filters. Keep search discoverable.
   - The inbox includes the four filters and a search field.
-- [x] **R027 · P2 · #8 · 100% · Looks good** — Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.
+- [x] **R027 · P2 · #9 · 100% · Looks good** — Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.
   - Destinations are linked in the prototype using sample conversations and calls. They are not synced accounts.
 
 ### Inside a conversation
@@ -736,7 +738,7 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 29/57 done · 92% complete · 36/56 good or verified
+Rank 4 · P0 · 30/57 done · 92% complete · 36/56 good or verified
 
 ### Independent build and delivery
 
@@ -785,7 +787,7 @@ Rank 3 · P0 · 3/5 done · 95% complete · 3/5 good or verified
 
 ### Personal phone setup
 
-Rank 1 · P0 · 21/42 done · 91% complete · 26/41 good or verified
+Rank 1 · P0 · 22/42 done · 91% complete · 26/41 good or verified
 
 - [x] **R130 · P0 · #16 · 100% · Verified** — Keep the existing Chat welcome and WhatsApp onboarding first. Make assistant activation and pairing optional in Settings. Preserve Android Home.
   - Replaces the assistant-first welcome. Android 14 lab 50341109627 opened Continue with WhatsApp, reached assistant setup from the gear and selected the assistant while preserving the default Home app.
@@ -801,7 +803,7 @@ Rank 1 · P0 · 21/42 done · 91% complete · 26/41 good or verified
   - Two physical devices paired separately. One dropped its heartbeat after leaving Genie. A dedicated Android service now supports a persistent link independently of the default assistant role. Verify on the affected phone after upgrade and sleep.
 - [ ] **R296 · P0 · #3 · 92% · Needs testing** — After pairing on QA or beta builds, keep Genie Link available in the background and share screen timing by default. Preserve Pause, Unlink and explicit opt-outs.
   - Paired defaults, unpaired installs, opt-outs and filtered event names passed. A fresh install of build 115 paired with timing on and reported in the background independently of an already paired phone. Verify extended idle and reboot behavior on hardware.
-- [x] **R136 · P1 · #34 · 100% · Looks good** — Show connection health, allow pausing or resuming the link, and keep diagnostic sharing optional and time limited.
+- [x] **R136 · P1 · #33 · 100% · Looks good** — Show connection health, allow pausing or resuming the link, and keep diagnostic sharing optional and time limited.
   - The optional 15-minute assistant health report still expires independently. QA version reporting and the separate Screen timing setting are tracked under R198–R200. Pause and unlink remain available.
 - [x] **R137 · P0 · #18 · 100% · Verified** — Make Android’s assistant callback host an in-place voice conversation. Keep the current screen visible and never open the setup app for a tap or system gesture.
   - Run 49951991445 verified a windowless voice callback, the shared overlay, unchanged launcher and gesture invocation. System gestures without overlay access retain a transparent system window.
@@ -819,8 +821,8 @@ Rank 1 · P0 · 21/42 done · 91% complete · 26/41 good or verified
   - Android 14 run 50172106099 restored the native keyboard layout. History contracted from 632 to 400 CSS pixels, retained its bottom anchor and left the composer visible. Mean pixel difference dropped from 44.55 on build 32 to 2.18 on build 33. Original visual thresholds passed.
 - [x] **R144 · P1 · #38 · 100% · Verified** — Apply the same keyboard and safe-area rules to widgets, search, dock pages, alerts, settings and the Compose sheet. Keep inputs reachable and let long content scroll.
   - The packaged UI checks covered search, Compose and ten expanded widget types on three portrait sizes. A tall keyboard clipped Save on a 360 × 760 timer. Build 16 constrains the inner editor scroll area, and the repeated test passes. Device-specific keyboard layouts still need hands-on review.
-- [ ] **R319 · P1 · #31 · 96% · Looks good** — Let the keyboard replace the dock, with the Magic Line at its top edge. Restore the dock when typing ends. Keep the open-thread composer intact.
-  - The Android lab reproduced a missing dock after Back. A queued final inset could be mistaken for an already displayed position. A native regression test now checks the final frame, reversal and late callbacks after a page reset. Recheck dismissal on different keyboards.
+- [x] **R319 · P1 · #34 · 100% · Looks good** — Hide the dock during inbox search. Keep the whole Magic Line wave and touch area above the keyboard, with the usual list fade above it. Restore the dock after Back without moving the chat composer.
+  - Supersedes placing the line center directly on the keyboard edge. Web and Android tests check 32 design units of wave clearance and 21 between list and line. Native tests exercise delayed keyboard updates.
 - [ ] **R145 · P0 · #4 · 92% · Needs testing** — Keep the line continuously visible through activation, cancellation and return to Home. Preserve deliberate drag positioning.
   - The call strip stays at its own physical coordinates during paired panel changes. Matching fades transfer to idle on cancellation. Check for a brightness pulse on a handset.
 - [x] **R146 · P0 · #23 · 100% · Verified** — Prevent the assistant from hearing its own speaker at normal volume and starting or interrupting a turn on its own.
@@ -847,7 +849,7 @@ Rank 1 · P0 · 21/42 done · 91% complete · 26/41 good or verified
   - Android 14 lab 50160837208 compared compact and expanded timers and alarms, inbox, chat and keyboard in build 31. Seven passed tolerance and 0 matched every pixel within the bounds. Largest mean channel difference 5.2706 in timer. More device families still need checks.
 - [x] **R157 · P0 · #24 · 100% · Verified** — Press Home once to fold all open Genie overlays back into the Magic Line at its saved height. Dismiss the keyboard, end live capture and keep unsent text. Back still steps through the UI.
   - Android 14 lab 50160837208 pressed Home during a voice call, an expanded timer and chat with the keyboard open. All 15 visibility samples passed. Each returned frame matched the Home reference within the measured area. Physical high-speed capture remains useful.
-- [ ] **R158 · P1 · #32 · 98% · Looks good** — Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.
+- [ ] **R158 · P1 · #31 · 98% · Looks good** — Show and hide the resting line promptly when entering or leaving Home, including gesture navigation.
   - Quick Home-only hide and return confirmed on a phone. Broader manufacturer and gesture coverage remains open.
 - [ ] **R159 · P0 · #13 · 96% · Looks good** — Capture first words from the initial press through connection setup. Preserve order and discard cancelled touches.
   - A permission-checked, in-memory audio buffer keeps the initial speech until both tap and session are confirmed. Synthetic delays up to 21 seconds retained frame order. Cancelled or expired presses discard the audio. Measure physical microphone startup separately.
@@ -863,7 +865,7 @@ Rank 1 · P0 · 21/42 done · 91% complete · 26/41 good or verified
   - Android 14 lab 50341109627 opened an independent Quick actions window, left the task and saw Chat alone on return. Packaged checks covered draft retention, settings, a compact alarm and expanded tools.
 - [x] **R173 · P1 · #41 · 100% · Verified** — Keep existing Genie Chat pins usable and retire the separate shortcut request and retry menu.
   - The earlier automatic placement prompt is superseded. Old Chat pins target the retained activity. Android 14 lab 50341109627 found no duplicate shortcut on a clean installation. Upgraded Home screen layouts depend on the launcher.
-- [ ] **R200 · P1 · #33 · 96% · Looks good** — Trace setup and onboarding screen by screen, including time spent, returns, failures and later chat and widget use.
+- [ ] **R200 · P1 · #32 · 96% · Looks good** — Trace setup and onboarding screen by screen, including time spent, returns, failures and later chat and widget use.
   - Live foreground visits and repeat navigation were observed. An isolated Android timing check excluded 19 seconds outside the app. Packaged tests cover onboarding, consent and interrupted assistant selection. Full setup timing on a new beta device remains to verify.
 - [ ] **R201 · P1 · #29 · 54% · Needs testing** — Prepare beta journey analysis for onboarding and later product flows. Make screen timing automatic for paired test devices with clear notice and an off switch.
   - Supersedes a separate opt-in for paired test phones. Local reporting remains limited to a trusted computer. Cross-tester aggregates, retention review and deletion checks remain.

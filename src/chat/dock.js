@@ -9,14 +9,29 @@ function syncDockKeyboard(){
   stage.classList.contains('in-chat')&&!glass.matches('.thread[data-page=chat]')&&
   document.activeElement?.matches('#glass :is(input,textarea)');
  if(typing){
-  const r=stage.getBoundingClientRect();
-  stage.style.setProperty('--dock-edge',Math.max(0,Math.min(r.height,v.offsetTop+v.height-r.top))+'px')
- }else if(stage.hasAttribute('data-dock-ime'))stage.style.removeProperty('--dock-edge');
+  const r=stage.getBoundingClientRect(),ratio=r.width/W;
+  const dock=keyboardDock(Math.min(r.height,v.offsetTop+v.height-r.top)/ratio);
+  stage.style.setProperty('--dock-edge',dock*ratio+'px');
+  stage.style.setProperty('--dock-list-height',(dock-threadGap)+'px')
+ }else if(stage.hasAttribute('data-dock-ime')){
+  stage.style.removeProperty('--dock-edge');
+  stage.style.removeProperty('--dock-list-height')
+ }
  stage.toggleAttribute('data-dock-ime',!!typing)
 }
 glass.addEventListener('focusin',syncDockKeyboard);
 glass.addEventListener('focusout',syncDockKeyboard);
 const pageTitles={chat:'צ׳אט',wishes:'משאלות',projects:'פרויקטים',calls:'שיחות'};
+function syncDockLabels(){
+ const english=stage.dir==='ltr';
+ by('appDock').setAttribute('aria-label',english?'Main navigation':'ניווט ראשי');
+ for(const button of dockKeys){
+  const key=button.dataset.dock;
+  button.querySelector('span').textContent=english?key[0].toUpperCase()+key.slice(1):pageTitles[key]
+ }
+}
+syncDockLabels();
+new MutationObserver(syncDockLabels).observe(stage,{attributes:true,attributeFilter:['dir']});
 const opalColors=['#92f3e7','#cdb8ff','#ffccac','#91cfff'];
 Object.assign(lineArt,{
  incoming:'M19 5 5 19m0-10v10h10',
@@ -149,10 +164,9 @@ function switchDock(next,home=false){
  const chat=tab==='chat';
  by('inbox').hidden=by('room').hidden=!chat;page.hidden=chat;
  by('inbox').inert=!chat||!!active;by('room').inert=!chat||!active;
- dockKeys.forEach((button,i)=>{
+ dockKeys.forEach(button=>{
   if(button.dataset.dock===next){
     button.setAttribute('aria-current','page');
-    glass.style.setProperty('--dock-slot',i)
   }else button.removeAttribute('aria-current')
  });
  if(!chat){

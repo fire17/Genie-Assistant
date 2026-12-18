@@ -237,6 +237,14 @@
               "note": "Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal."
             },
             {
+              "id": "R325",
+              "request": "Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.",
+              "progress": 100,
+              "quality": "good",
+              "priority": 2,
+              "note": "Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone."
+            },
+            {
               "id": "R321",
               "request": "Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.",
               "progress": 100,
@@ -2695,11 +2703,11 @@
             },
             {
               "id": "R319",
-              "request": "Let the keyboard replace the dock, with the Magic Line at its top edge. Restore the dock when typing ends. Keep the open-thread composer intact.",
-              "progress": 96,
+              "request": "Hide the dock during inbox search. Keep the whole Magic Line wave and touch area above the keyboard, with the usual list fade above it. Restore the dock after Back without moving the chat composer.",
+              "progress": 100,
               "quality": "good",
               "priority": 1,
-              "note": "The Android lab reproduced a missing dock after Back. A queued final inset could be mistaken for an already displayed position. A native regression test now checks the final frame, reversal and late callbacks after a page reset. Recheck dismissal on different keyboards."
+              "note": "Supersedes placing the line center directly on the keyboard edge. Web and Android tests check 32 design units of wave clearance and 21 between list and line. Native tests exercise delayed keyboard updates."
             },
             {
               "id": "R145",

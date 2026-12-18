@@ -185,14 +185,14 @@ async function check(browser,html,width,height,dir){
     b[1]>=0&&b[1]+b[3]<=dock.b[3]+.1&&b[3]>=47.9&&(dock.b[1]+b[1]+b[3])*innerWidth/390<=innerHeight-24)
   }),'All native dock targets must clear the line and navigation inset');
   // Native edits keep focus outside the DOM. Insets alone must remove
-  // dock hit targets and expand the painted list to the moving edge.
+  // dock hit targets and keep the painted list above the full waveform.
   const searchId=await p.evaluate(()=>ui('search').edit[0].id);
   for(const inset of [150,305,75,0]){
    await p.evaluate(([w,h,k])=>deviceInsets(w,h,32,24,k),[width,height,inset]);
    await p.waitForFunction(k=>{
     const b=ui('contacts')?.b;
     return b&&(!k?ui('dock')?.taps.length===4:
-     !ui('dock')&&Math.abs((b[1]+b[3])*innerWidth/390-(innerHeight-k))<1)
+     !ui('dock')&&Math.abs((b[1]+b[3]+53)*innerWidth/390-(innerHeight-k))<1)
    },inset);
    await match('contacts','#contacts');await match('compose','#compose');
    assert.equal(await p.evaluate(()=>ui('search').edit[0].id),searchId)

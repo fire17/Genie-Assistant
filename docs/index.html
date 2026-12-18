@@ -489,20 +489,25 @@ main.editing #studio :is(#reportBar,#reportAck,#reportPanel){display:none}
 /* On the web the simulated phone can be offset and scaled within the page.
    Android provides its own stage coordinates and keyboard state. */
 #stage.in-chat[data-dock-ime]{--pos:var(--dock-edge)}
-#stage[data-dock-ime] #glass :is(.glass-content,#inbox){height:calc(var(--dock-edge)/var(--ratio))}
+#stage[data-dock-ime] #glass :is(.glass-content,#inbox){height:var(--dock-list-height)}
 #stage:is([data-ime],[data-dock-ime]) :is(#appDock,#gesture){display:none}
 #stage:is([data-ime],[data-dock-ime]) #glass #dockPage{padding-bottom:0}
-#stage:is([data-ime],[data-dock-ime]) #glass #compose{bottom:25px}
 .dockTabs{position:absolute;left:0;top:calc(22px * var(--ratio));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;isolation:isolate;direction:inherit;width:390px;height:48px;padding:0 7px;transform-origin:top left;transform:scale(var(--ratio,1))}
-#appDock button{position:relative;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;gap:1px;height:48px;color:#dee1f4d9;font:500 12px/1.2 Heebo,sans-serif;letter-spacing:-.005em;transition:color .15s;border-radius:16px}
-#appDock button:focus-visible{outline-offset:-6px}
+#appDock button{position:relative;pointer-events:auto;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;padding:2px 0 0;gap:5px;height:48px;color:#dee1f4d9;font:500 14px/17px Heebo,sans-serif;letter-spacing:-.005em;transition:color .15s;border-radius:16px}
+#appDock button:focus-visible{outline-offset:-1px}
 #appDock button:hover{color:#fff}
 #appDock svg,.dockSymbol{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9;width:27px;height:27px;overflow:visible}
-#appDock svg{width:22px;height:22px}
-#appDock button[aria-current=page]{font-weight:650;color:var(--pane)}
-#appDock button[aria-current=page] svg{stroke-width:2.1;filter:drop-shadow(0 0 9px color-mix(in srgb,var(--pane) 40%,transparent))}
-#appDock button[aria-current=page] svg path:first-child{fill:var(--wash)}
-#appDock .dockLens{position:absolute;top:1px;right:13px;height:46px;width:82px;border-radius:16px;z-index:-1;pointer-events:none;background:linear-gradient(156deg,#ffffff0d,#ffffff02),var(--wash);box-shadow:inset 0 1px 0 #fcfdff26,inset 0 0 0 1px #fafbff0c,0 4px 10px #0a102324;transform:translateX(calc(-94px * var(--dock-slot,0)));transition:transform .32s cubic-bezier(.22,.92,.28,1),background .22s}
+#appDock svg{width:24px;height:24px}
+#appDock svg.dockFilled,#appDock [aria-current=page] svg:not(.dockFilled){display:none}
+#appDock button[aria-current=page]{font-weight:750;color:var(--pane)}
+#appDock [aria-current=page] svg.dockFilled{display:block;stroke-width:1.15}
+#appDock .dockLens{position:absolute;top:0;left:calc(50% - 32px);height:28px;width:64px;border-radius:18px;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--pane) 19%,transparent);opacity:0;transform:scale(.35,.78);transition:transform .16s ease-in,opacity .13s}
+#appDock [aria-current=page] .dockLens{opacity:1;transform:scale(1);transition:transform .25s cubic-bezier(.2,.85,.35,1.18),opacity .12s}
+@media(prefers-reduced-motion:no-preference){
+ #appDock [aria-current=page] .dockFilled{animation:tabPop .26s ease-out}
+ @keyframes tabPop{0%{scale:.88}45%{scale:1.1}100%{scale:1}}
+}
+@media(prefers-reduced-motion:reduce){#appDock .dockLens{transition:none}}
 #glass[data-page=projects]{--pane:#a9e3ff;--wash:#82cfff22}
 #glass[data-page=wishes]{--pane:#ffd2c0;--wash:#ffba9721}
 #glass[data-page=calls]{--pane:#d8caff;--wash:#cfb3ff24}
@@ -1957,7 +1962,6 @@ main #stage[dir=ltr]{direction:ltr}
 #stage[dir=ltr] #glass .contact:after{left:79px;right:19px}
 #stage[dir=ltr] #glass #compose{left:auto;right:15px}
 #stage[dir=ltr] #menu{left:auto;right:17px}
-#stage[dir=ltr] #appDock .dockLens{left:13px;right:auto;transform:translateX(calc(94px * var(--dock-slot,0)))}
 #stage[dir=ltr] #glass #exitChat{margin-left:-7px;margin-right:-5px}
 #stage[dir=ltr] #glass #leaveRoom{margin-left:-7px;margin-right:-4px}
 #stage[dir=ltr] #glass .face.online:before{left:auto;right:0}
@@ -3778,35 +3782,53 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
    </div>
    <div id="appDock" role="navigation" aria-label="ניווט ראשי">
  <div class="dockTabs">
-  <div class="dockLens" aria-hidden="true"></div>
   <button type="button" data-dock="chat" aria-current="page" aria-controls="inbox">
    <svg viewBox="0 0 28 28" aria-hidden="true">
     <path d="M20 15.7c2.3-1.5 3.6-3.6 3.6-5.7 0-4.2-4.3-7.2-9.8-7.2-5.6 0-10 3.1-10 7.5 0 2.2 1.2 4 3.1 5.5l-1.4 4.5 5.7-2.9c1 .2 2 .3 2.9.3 2.4 0 4.3-.8 5.9-2Z"/>
     <path d="M25 13.8c1.9 3.1.6 6.4-2.2 8.1l.9 3.4-4.7-2.2c-2.9.7-6.5-.1-8.4-2.1"/>
     <path d="M9.7 10.3h.01m4.2 0h.01m4.2 0h.01" stroke-width="2.55"/>
    </svg>
+   <svg class="dockFilled" viewBox="0 0 28 28" aria-hidden="true">
+    <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M13.8 1.8C7.6 1.8 2.8 5.3 2.8 10.3c0 2.4 1.1 4.4 3 5.9l-1.2 3.9c-.3.9.5 1.6 1.4 1.2l5.2-2.8c.9.2 1.8.2 2.6.2 6.1 0 10.8-3.7 10.8-8.7S19.8 1.8 13.8 1.8ZM8.1 10.3a1.4 1.4 0 1 0 2.8 0 1.4 1.4 0 1 0-2.8 0Zm4.3 0a1.4 1.4 0 1 0 2.8 0 1.4 1.4 0 1 0-2.8 0Zm4.3 0a1.4 1.4 0 1 0 2.8 0 1.4 1.4 0 1 0-2.8 0Z"/>
+    <path fill="currentColor" stroke="none" d="M25.8 13.4c2.1 3.2 1.1 6.9-1.8 9l.7 2.7c.2.9-.5 1.4-1.3 1.1l-4.5-2.1c-3.8.6-7.4-.7-9.3-2.8l1.6-.9c6.4 1.2 12.5-1.9 14.6-7Z"/>
+   </svg>
    <span>צ׳אט</span>
+   <span class="dockLens" aria-hidden="true"></span>
   </button>
   <button type="button" data-dock="wishes" aria-controls="dockPage">
    <svg viewBox="0 0 28 28" aria-hidden="true">
     <path d="M12.1 4.5c.3 0 .5.3.6.6 1.2 6.8 3.2 8.6 9.4 9.7.9.2.9 1.1 0 1.2-6.4 1.2-8.2 3-9.4 9.4-.1.8-1 .8-1.2 0-1.1-6.5-3.1-8.2-9.3-9.4-.9-.1-.9-1 0-1.2 6.4-1.1 8.2-3.2 9.3-9.7.1-.4.3-.6.6-.6Z"/>
     <path d="M21.7 1.8c.5 3 1.4 4 4.3 4.5-2.9.6-3.8 1.4-4.3 4.3-.6-2.9-1.4-3.7-4.3-4.3 2.9-.5 3.7-1.5 4.3-4.5Z"/>
    </svg>
+   <svg class="dockFilled" viewBox="0 0 28 28" aria-hidden="true">
+    <path fill="currentColor" d="M12.1 4.5c.3 0 .5.3.6.6 1.2 6.8 3.2 8.6 9.4 9.7.9.2.9 1.1 0 1.2-6.4 1.2-8.2 3-9.4 9.4-.1.8-1 .8-1.2 0-1.1-6.5-3.1-8.2-9.3-9.4-.9-.1-.9-1 0-1.2 6.4-1.1 8.2-3.2 9.3-9.7.1-.4.3-.6.6-.6Z"/>
+    <path fill="currentColor" d="M21.7 1.8c.5 3 1.4 4 4.3 4.5-2.9.6-3.8 1.4-4.3 4.3-.6-2.9-1.4-3.7-4.3-4.3 2.9-.5 3.7-1.5 4.3-4.5Z"/>
+   </svg>
    <span>משאלות</span>
+   <span class="dockLens" aria-hidden="true"></span>
   </button>
   <button type="button" data-dock="projects" aria-controls="dockPage">
    <svg viewBox="0 0 28 28" aria-hidden="true">
     <path d="M3 9.7V7.5a3 3 0 0 1 3-3h4.2c1 0 1.6.3 2.3 1L14.8 8H22a3 3 0 0 1 3 3v8.7a3.4 3.4 0 0 1-3.4 3.4H6.4A3.4 3.4 0 0 1 3 19.7Z"/>
     <path d="M3 11.6h22M7.3 18.7H13" />
    </svg>
+   <svg class="dockFilled" viewBox="0 0 28 28" aria-hidden="true">
+    <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M2 10.6V7.5a4 4 0 0 1 4-4h4.2c1.4 0 2.2.5 3 1.3L15.3 7H22a4 4 0 0 1 4 3.6Zm0 2h24v7.1a4.4 4.4 0 0 1-4.4 4.4H6.4A4.4 4.4 0 0 1 2 19.7Zm5.3 5.1a1 1 0 0 0 0 2H13a1 1 0 0 0 0-2Z"/>
+   </svg>
    <span>פרויקטים</span>
+   <span class="dockLens" aria-hidden="true"></span>
   </button>
   <button type="button" data-dock="calls" aria-controls="dockPage">
    <svg viewBox="0 0 28 28" aria-hidden="true">
     <path d="M5.3 3.5c.8-.7 2.1-1 3-.5l3.4 5.5c.4.9.1 1.7-.6 2.4l-1.8 1.6c1.3 3.1 3.4 5.1 6.5 6.5l1.9-2.1a2 2 0 0 1 2.4-.4l5 3.2c.8.6.6 2.1-.1 3.1-1.7 2.2-4.1 3.2-7.1 2.2C11 22.8 5.4 17.1 3.1 10.2c-.9-2.6.1-5 2.2-6.7Z"/>
     <path d="M17 3.2a9 9 0 0 1 7.8 7.8M16.4 7.4a4.5 4.5 0 0 1 4.2 4.1" opacity=".78"/>
    </svg>
+   <svg class="dockFilled" viewBox="0 0 28 28" aria-hidden="true">
+    <path fill="currentColor" d="M5.3 3.5c.8-.7 2.1-1 3-.5l3.4 5.5c.4.9.1 1.7-.6 2.4l-1.8 1.6c1.3 3.1 3.4 5.1 6.5 6.5l1.9-2.1a2 2 0 0 1 2.4-.4l5 3.2c.8.6.6 2.1-.1 3.1-1.7 2.2-4.1 3.2-7.1 2.2C11 22.8 5.4 17.1 3.1 10.2c-.9-2.6.1-5 2.2-6.7Z"/>
+    <path d="M17 3.2a9 9 0 0 1 7.8 7.8M16.4 7.4a4.5 4.5 0 0 1 4.2 4.1" opacity=".78"/>
+   </svg>
    <span>שיחות</span>
+   <span class="dockLens" aria-hidden="true"></span>
   </button>
  </div>
 </div>
@@ -9015,14 +9037,29 @@ function syncDockKeyboard(){
   stage.classList.contains('in-chat')&&!glass.matches('.thread[data-page=chat]')&&
   document.activeElement?.matches('#glass :is(input,textarea)');
  if(typing){
-  const r=stage.getBoundingClientRect();
-  stage.style.setProperty('--dock-edge',Math.max(0,Math.min(r.height,v.offsetTop+v.height-r.top))+'px')
- }else if(stage.hasAttribute('data-dock-ime'))stage.style.removeProperty('--dock-edge');
+  const r=stage.getBoundingClientRect(),ratio=r.width/W;
+  const dock=keyboardDock(Math.min(r.height,v.offsetTop+v.height-r.top)/ratio);
+  stage.style.setProperty('--dock-edge',dock*ratio+'px');
+  stage.style.setProperty('--dock-list-height',(dock-threadGap)+'px')
+ }else if(stage.hasAttribute('data-dock-ime')){
+  stage.style.removeProperty('--dock-edge');
+  stage.style.removeProperty('--dock-list-height')
+ }
  stage.toggleAttribute('data-dock-ime',!!typing)
 }
 glass.addEventListener('focusin',syncDockKeyboard);
 glass.addEventListener('focusout',syncDockKeyboard);
 const pageTitles={chat:'צ׳אט',wishes:'משאלות',projects:'פרויקטים',calls:'שיחות'};
+function syncDockLabels(){
+ const english=stage.dir==='ltr';
+ by('appDock').setAttribute('aria-label',english?'Main navigation':'ניווט ראשי');
+ for(const button of dockKeys){
+  const key=button.dataset.dock;
+  button.querySelector('span').textContent=english?key[0].toUpperCase()+key.slice(1):pageTitles[key]
+ }
+}
+syncDockLabels();
+new MutationObserver(syncDockLabels).observe(stage,{attributes:true,attributeFilter:['dir']});
 const opalColors=['#92f3e7','#cdb8ff','#ffccac','#91cfff'];
 Object.assign(lineArt,{
  incoming:'M19 5 5 19m0-10v10h10',
@@ -9583,6 +9620,8 @@ const composer=by('composeArea'),chatInfo=by('chatInfo');
 // message row. The tabs replace that row and share its navigation clearance.
 const threadGap=21,threadBottom=foot=>Math.max(31,foot+7);
 const emptyThreadLine=(height,foot)=>height-threadBottom(foot)-46-threadGap;
+// Leave room for the active waveform and the whole touch target above the IME.
+const keyboardDock=edge=>Math.max(threadGap,edge-32);
 const webDock=emptyThreadLine(H,0);
 stage.style.setProperty('--dock-y',100*webDock/H+'%');
 stage.style.setProperty('--dock-space',(H-webDock)+'px');
@@ -10172,10 +10211,9 @@ function switchDock(next,home=false){
  const chat=tab==='chat';
  by('inbox').hidden=by('room').hidden=!chat;page.hidden=chat;
  by('inbox').inert=!chat||!!active;by('room').inert=!chat||!active;
- dockKeys.forEach((button,i)=>{
+ dockKeys.forEach(button=>{
   if(button.dataset.dock===next){
     button.setAttribute('aria-current','page');
-    glass.style.setProperty('--dock-slot',i)
   }else button.removeAttribute('aria-current')
  });
  if(!chat){

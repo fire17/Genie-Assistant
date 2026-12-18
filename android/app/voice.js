@@ -71,6 +71,7 @@ window.deviceEvent=(type,data)=>{
        clockFace:box('#opalFace[data-kind="alarm"] .opValue'),wheel:box('.awStudio:not([hidden]) .awWheel'),
        menu:box('#inboxMore'),row:box('#contacts .contact'),avatar:box('#who .face'),input:box('#draft'),
        search:box('#searchBox'),dock:box('#appDock'),inbox:box('#inbox'),
+       keyboardEdge:stage.deviceLayout?.typing?(stage.deviceLayout.height-stage.deviceLayout.foot)*parseFloat(stage.style.getPropertyValue('--ratio')):null,
        record:box('#record'),history:box('#history'),line:box('#stripe')}}));
    return
  }

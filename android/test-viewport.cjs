@@ -17,15 +17,18 @@ async function stationaryDock(p){
    if(rect('#appDock').height)throw Error('Dock visible while writing');
    return center
   }
-  const tabs=rect('.dockTabs'),lens=rect('.dockLens'),gesture=rect('#gesture');
+  const tabs=rect('.dockTabs'),lens=document.querySelector('[aria-current=page] .dockLens'),gesture=rect('#gesture');
   const inset=parseFloat(getComputedStyle(document.querySelector('#stage')).getPropertyValue('--safe-end'))||0;
   const limit=gesture.height?gesture.top:innerHeight-inset*tabs.width/390;
   if(rect('.glass-content').bottom>target.top+.1||tabs.top<target.bottom||tabs.bottom>limit||
-    lens.top<tabs.top||lens.bottom>tabs.bottom)throw Error('Overlapping dock, line or navigation');
+    lens.offsetTop!==0||lens.offsetHeight!==28||lens.offsetWidth!==64)throw Error('Overlapping dock, line or navigation');
   for(const button of document.querySelectorAll('[data-dock]')){
-   const r=button.getBoundingClientRect(),icon=button.querySelector('svg').getBoundingClientRect();
+   const r=button.getBoundingClientRect(),icon=[...button.querySelectorAll('svg')].find(el=>el.getClientRects().length).getBoundingClientRect();
    const label=button.querySelector('span').getBoundingClientRect();
-   if(icon.top<lens.top||icon.bottom>label.top||label.bottom>lens.bottom)throw Error('Clipped dock label or icon');
+   if(icon.top<tabs.top||icon.bottom>label.top||label.bottom>tabs.bottom)throw Error('Clipped dock label or icon');
+   if(button.getAttribute('aria-current')==='page'&&
+      (Math.abs(icon.x+icon.width/2-r.x-r.width/2)>1||Math.abs(icon.y+icon.height/2-r.y-lens.offsetHeight*tabs.width/780)>1))
+    throw Error('Lens is off center');
    for(const y of [r.top+2,r.bottom-2])
     if(!button.contains(document.elementFromPoint(r.x+r.width/2,y)))throw Error('Blocked tab tap')
   }
@@ -76,13 +79,20 @@ async function webDock(browser){
      await p.focus('#dockPage .newEntry input')
     }
     const before=await p.locator(list).boundingBox();
+    const fade=()=>p.locator(list).evaluate(el=>getComputedStyle(el).maskImage);
+    const idleFade=await fade();
+    assert.notEqual(idleFade,'none');
     await resize(520,12);
     assert(await dock.isHidden());
     assert.deepEqual(await p.locator('#stage').boundingBox(),stage);
+    assert.equal(await fade(),idleFade,'Keyboard changed the list fade');
     const rows=await p.locator(list).boundingBox(),line=await p.locator('#stripe').boundingBox();
     const canvas=await p.locator('#voiceStrip').boundingBox();
-    for(const y of [rows.y+rows.height,line.y+line.height/2,canvas.y+canvas.height*.50612])
-     assert(Math.abs(y-532)<1,dir+' keyboard edge '+y);
+    const ratio=stage.width/390,center=532-32*ratio;
+    assert(Math.abs(rows.y+rows.height-center+21*ratio)<1,dir+' list clearance');
+    assert(line.y+line.height<=532,dir+' clipped touch target');
+    for(const y of [line.y+line.height/2,canvas.y+canvas.height*.50612])
+     assert(Math.abs(y-center)<1,dir+' keyboard line '+y);
     await resize(844);
     assert(await dock.isVisible());
     assert.deepEqual(await p.locator(list).boundingBox(),before)
@@ -230,8 +240,10 @@ async function check(browser,html,width,height,keyboard,native=false){
    await setKeyboard(inset);
    assert(await p.locator('#appDock').isHidden());
    const edge=height-inset,rows=await box(list),canvas=await box('#voiceStrip'),line=await box('#stripe');
-   close(rows.y,initial.y);close(rows.y+rows.height,edge);
-   close(canvas.y+canvas.height*.50612,edge);close(line.y+line.height/2,edge);
+   const ratio=width/390,center=edge-32*ratio;
+   close(rows.y,initial.y);close(rows.y+rows.height,center-21*ratio);
+   close(canvas.y+canvas.height*.50612,center);close(line.y+line.height/2,center);
+   assert(line.y+line.height<=edge,'Clipped Magic Line touch target');
    if(list==='#contacts'){
     const compose=await box('#compose');
     assert(compose.y+compose.height<=line.y,'Magic Line must not steal New chat taps')
@@ -450,7 +462,7 @@ async function standaloneChat(browser,html){
   await page.setViewportSize({width:390,height:580});
   await page.evaluate(()=>deviceInsets(390,900,32,48,320));
   assert(await page.locator('#appDock').isHidden());
-  assert(Math.abs(await page.locator('#contacts').evaluate(el=>el.getBoundingClientRect().bottom)-580)<1);
+  assert(Math.abs(await page.locator('#contacts').evaluate(el=>el.getBoundingClientRect().bottom)-(580-53))<1);
   await page.setViewportSize({width:390,height:900});
   await page.evaluate(()=>deviceInsets(390,900,32,24,0));
   assert(await page.locator('#appDock').isVisible());
@@ -495,7 +507,7 @@ async function standaloneChat(browser,html){
   assert(await page.locator('#appDock').isHidden(),'Mounted thread intercepted dock IME animation');
   await page.evaluate(()=>deviceInsets(390,900,32,24,315));
   assert(await page.locator('#appDock').isHidden());
-  assert(Math.abs(await page.locator('#dockPage .pageList').evaluate(el=>el.getBoundingClientRect().bottom)-585)<1);
+  assert(Math.abs(await page.locator('#dockPage .pageList').evaluate(el=>el.getBoundingClientRect().bottom)-(585-53))<1);
   await page.evaluate(()=>deviceInsets(390,900,32,24,0));
   await page.click('[data-dock=chat]');
   assert(await page.locator('#appDock').isHidden());

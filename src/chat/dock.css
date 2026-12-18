@@ -20,20 +20,25 @@
 /* On the web the simulated phone can be offset and scaled within the page.
    Android provides its own stage coordinates and keyboard state. */
 #stage.in-chat[data-dock-ime]{--pos:var(--dock-edge)}
-#stage[data-dock-ime] #glass :is(.glass-content,#inbox){height:calc(var(--dock-edge)/var(--ratio))}
+#stage[data-dock-ime] #glass :is(.glass-content,#inbox){height:var(--dock-list-height)}
 #stage:is([data-ime],[data-dock-ime]) :is(#appDock,#gesture){display:none}
 #stage:is([data-ime],[data-dock-ime]) #glass #dockPage{padding-bottom:0}
-#stage:is([data-ime],[data-dock-ime]) #glass #compose{bottom:25px}
 .dockTabs{position:absolute;left:0;top:calc(22px * var(--ratio));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;isolation:isolate;direction:inherit;width:390px;height:48px;padding:0 7px;transform-origin:top left;transform:scale(var(--ratio,1))}
-#appDock button{position:relative;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;gap:1px;height:48px;color:#dee1f4d9;font:500 12px/1.2 Heebo,sans-serif;letter-spacing:-.005em;transition:color .15s;border-radius:16px}
-#appDock button:focus-visible{outline-offset:-6px}
+#appDock button{position:relative;pointer-events:auto;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;padding:2px 0 0;gap:5px;height:48px;color:#dee1f4d9;font:500 14px/17px Heebo,sans-serif;letter-spacing:-.005em;transition:color .15s;border-radius:16px}
+#appDock button:focus-visible{outline-offset:-1px}
 #appDock button:hover{color:#fff}
 #appDock svg,.dockSymbol{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9;width:27px;height:27px;overflow:visible}
-#appDock svg{width:22px;height:22px}
-#appDock button[aria-current=page]{font-weight:650;color:var(--pane)}
-#appDock button[aria-current=page] svg{stroke-width:2.1;filter:drop-shadow(0 0 9px color-mix(in srgb,var(--pane) 40%,transparent))}
-#appDock button[aria-current=page] svg path:first-child{fill:var(--wash)}
-#appDock .dockLens{position:absolute;top:1px;right:13px;height:46px;width:82px;border-radius:16px;z-index:-1;pointer-events:none;background:linear-gradient(156deg,#ffffff0d,#ffffff02),var(--wash);box-shadow:inset 0 1px 0 #fcfdff26,inset 0 0 0 1px #fafbff0c,0 4px 10px #0a102324;transform:translateX(calc(-94px * var(--dock-slot,0)));transition:transform .32s cubic-bezier(.22,.92,.28,1),background .22s}
+#appDock svg{width:24px;height:24px}
+#appDock svg.dockFilled,#appDock [aria-current=page] svg:not(.dockFilled){display:none}
+#appDock button[aria-current=page]{font-weight:750;color:var(--pane)}
+#appDock [aria-current=page] svg.dockFilled{display:block;stroke-width:1.15}
+#appDock .dockLens{position:absolute;top:0;left:calc(50% - 32px);height:28px;width:64px;border-radius:18px;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--pane) 19%,transparent);opacity:0;transform:scale(.35,.78);transition:transform .16s ease-in,opacity .13s}
+#appDock [aria-current=page] .dockLens{opacity:1;transform:scale(1);transition:transform .25s cubic-bezier(.2,.85,.35,1.18),opacity .12s}
+@media(prefers-reduced-motion:no-preference){
+ #appDock [aria-current=page] .dockFilled{animation:tabPop .26s ease-out}
+ @keyframes tabPop{0%{scale:.88}45%{scale:1.1}100%{scale:1}}
+}
+@media(prefers-reduced-motion:reduce){#appDock .dockLens{transition:none}}
 #glass[data-page=projects]{--pane:#a9e3ff;--wash:#82cfff22}
 #glass[data-page=wishes]{--pane:#ffd2c0;--wash:#ffba9721}
 #glass[data-page=calls]{--pane:#d8caff;--wash:#cfb3ff24}

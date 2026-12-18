@@ -358,8 +358,15 @@ try:
         searching=settled(s,'contacts',True,lambda v:not v['dock'][2])
         line=searching['line']
         report['inboxLineGap']=round(line[1]+line[3]/2-sum(searching['inbox'][1::2]),1)
+        scale=searching['inbox'][2]/390
+        # Older APKs reported the list edge but not the keyboard's top.
+        edge=searching.get('keyboardEdge')
+        if edge is not None:
+            report['waveClearance']=round(edge-line[1]-line[3]/2,1)
+        clear=(abs(report['inboxLineGap'])<=2 if edge is None else
+               abs(report['inboxLineGap']-21*scale)<=2 and abs(report['waveClearance']-32*scale)<=2)
         report['inboxKeyboard']=bool(searching['typing'] and not searching['dock'][2]
-            and not searching['panels'].get('dock') and abs(report['inboxLineGap'])<=2
+            and not searching['panels'].get('dock') and clear
             and 'mInputShown=true' in adb('dumpsys','input_method'))
         if not report['inboxKeyboard']:raise AssertionError('Search keyboard did not replace the dock at the Magic Line')
         capture('inbox-search')

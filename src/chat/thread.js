@@ -4,6 +4,8 @@ const composer=by('composeArea'),chatInfo=by('chatInfo');
 // message row. The tabs replace that row and share its navigation clearance.
 const threadGap=21,threadBottom=foot=>Math.max(31,foot+7);
 const emptyThreadLine=(height,foot)=>height-threadBottom(foot)-46-threadGap;
+// Leave room for the active waveform and the whole touch target above the IME.
+const keyboardDock=edge=>Math.max(threadGap,edge-32);
 const webDock=emptyThreadLine(H,0);
 stage.style.setProperty('--dock-y',100*webDock/H+'%');
 stage.style.setProperty('--dock-space',(H-webDock)+'px');

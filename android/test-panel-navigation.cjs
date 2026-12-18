@@ -80,6 +80,7 @@ async function check(browser,html,dir){
    }
   });
   assert.deepEqual(order.keys,tabs);assert.deepEqual(order.native,order.labels);assert(order.aligned);
+  assert.deepEqual(order.labels,dir==='ltr'?['Chat','Wishes','Projects','Calls']:['צ׳אט','משאלות','פרויקטים','שיחות']);
   assert.deepEqual(order.x,[...order.x].sort((a,b)=>dir==='rtl'?b-a:a-b));
   await p.focus('[data-dock=chat]');
   for(const key of tabs.slice(1)){
@@ -91,9 +92,12 @@ async function check(browser,html,dir){
    await p.evaluate(i=>panelClient.action(layer('dock').taps[i].id,'tap',0),index);
    assert.equal(await p.getAttribute('#glass','data-page'),key);
    assert.equal(await p.getAttribute('#appDock [aria-current=page]','data-dock'),key);
+   assert.equal(await p.locator('#appDock svg.dockFilled:visible').count(),1);
+   assert.equal(await p.locator('#appDock [aria-current=page] .dockFilled:visible').count(),1);
+   assert.equal(await p.locator('#appDock svg:not(.dockFilled):visible').count(),3);
    await p.waitForFunction(()=>{
     const center=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return r.x+r.width/2};
-    return Math.abs(center('.dockLens')-center('#appDock [aria-current=page]'))<1
+    return Math.abs(center('#appDock [aria-current=page] .dockLens')-center('#appDock [aria-current=page]'))<1
    });
    if(key==='chat')continue;
    if(key==='projects')assert(await p.evaluate(()=>document.querySelector('.projectSymbol svg').innerHTML===

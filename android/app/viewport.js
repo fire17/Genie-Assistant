@@ -82,8 +82,8 @@ function sizeDevice(){
  const idle=(f?.anchor>=0?f.anchor*physical:top+deviceAnchor*(full-top-bottom))/ratio;
  // The keyboard replaces the dock. Its top edge is already in the visible
  // viewport, including when Android resized the WebView instead of overlaying it.
- const dock=typing?edge/ratio:emptyThreadLine(height,foot);
- const home=typing?dock:height-foot-Math.max(118,H-Y-foot);
+ const dock=typing?keyboardDock(edge/ratio):emptyThreadLine(height,foot);
+ const home=typing?edge/ratio:height-foot-Math.max(118,H-Y-foot);
  const card=Math.min(Math.max(head+free*.46,idle),height-foot-Math.max(134,H-Y-foot));
  const lineY=inAssistant?card:Math.min(home,height-foot-134);
  // Resize, visualViewport and the IME callback may all describe the
@@ -98,7 +98,7 @@ function sizeDevice(){
   '--anchor':idle*ratio+'px','--home-y':home*ratio+'px',
   '--dock-y':dock*ratio+'px','--widget-y':lineY*ratio+'px',
   '--center-y':(head+free/2)+'px',
-  '--safe-head':head+'px','--inbox-height':(typing?dock:dock-threadGap)+'px'
+  '--safe-head':head+'px','--inbox-height':(dock-threadGap)+'px'
  };
  for(const [key,value] of Object.entries(values))if(stage.style.getPropertyValue(key)!==String(value))stage.style.setProperty(key,value);
  stage.deviceLayout={height,head,foot,typing,dock};
