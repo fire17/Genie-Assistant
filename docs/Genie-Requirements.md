@@ -199,8 +199,8 @@ Rank 1 · P0 · 6/62 done · 85% complete · 6/61 good or verified
   - The saved inbox renders during reconnect. Visible portraits wait for the online state and restore initials if a picture becomes private. Packaged reconnect and 75-chat tests passed. Verify profile access on a linked account.
 - [ ] **R204 · P1 · #22 · 84% · Needs testing** — Explain and reduce unsupported message placeholders in previews and conversations.
   - Reopened after linked history still contained unavailable records. More content types have specific labels. Missing historical data is distinguished from unknown formats. Restoration requests are explicit and depend on the original phone.
-- [ ] **R205 · P0 · #10 · 84% · Needs testing** — Show photo and video previews directly in the conversation, with a recognizable video player.
-  - Reopened after the embedded-only path failed on a linked phone. Test fixtures cover separate thumbnails, image fallback, expired links and repair after history sync. Android frame extraction still needs a live-device check.
+- [ ] **R205 · P0 · #10 · 89% · Needs testing** — Show photo and video previews directly in the conversation, with a recognizable video player.
+  - Fixtures cover separate thumbnails, expired media, repair after sync, seekable full-size playback, image fallback and Android video frame previews. Verify on a real linked account.
 - [ ] **R206 · P1 · #23 · 94% · Needs testing** — Eliminate flashes, overlapping ink and empty frames when entering, leaving and reopening a conversation.
   - One slide moves both surfaces. Native frames release at navigation and resume after settling. Synthetic reversal, LTR and RTL pass. Recheck on hardware during live sync.
 - [ ] **R207 · P1 · #24 · 87% · Needs testing** — Restore missing media or messages on demand from the primary phone when available.
@@ -209,14 +209,14 @@ Rank 1 · P0 · 6/62 done · 85% complete · 6/61 good or verified
   - Native callback and simulated touch holds passed RTL and LTR. Test on physical Android.
 - [ ] **R209 · P1 · #26 · 80% · Needs testing** — Reply with a quote, copy, react, star, forward, edit, inspect and delete from the selected message.
   - Mocked recipient and message controls passed. Forward currently handles text only. Edits and remote deletion require ownership. Verify WhatsApp sync and older groups with missing sender IDs.
-- [ ] **R210 · P1 · #27 · 86% · Needs testing** — Long press conversations to pin, mute, favorite, archive and mark read or unread.
-  - Native and browser selection tests passed. Verify pin and mute on a linked phone. Favorites, archive and read flags use the local Genie store.
+- [ ] **R210 · P1 · #27 · 89% · Needs testing** — Long press conversations to pin, mute, favorite, archive and mark read or unread.
+  - Selection tests cover native and browser input. Pin, mute and archive use WhatsApp app-state changes. Favorites and read toggles remain local. Confirm linked-device synchronization on a physical phone.
 - [ ] **R211 · P1 · #28 · 95% · Needs testing** — Provide a WhatsApp-style emoji panel in every conversation with search, categories, recents, favorites, skin tones and reactions.
   - Both directions and mixed-tone sequences passed in the packaged picker. Confirm search keyboard and touch ergonomics on Android.
 - [ ] **R212 · P1 · #12 · 75% · Needs a fix** — Match the WhatsApp emoji catalogue and artwork in chat, reactions and the picker.
   - All 3,963 bundled Unicode sequences shape to color glyphs. Licensed Noto artwork differs from WhatsApp designs. Exact WhatsApp coverage has not been compared.
 - [ ] **R213 · P1 · #13 · 74% · Needs a fix** — Track remaining WhatsApp feature parity across the shared clients.
-  - Linked chat now includes large attachments, voice notes, group audio, connected background audio on Android, polls, reactions, stickers and quoted-message jumps. Live interoperability, native video, calls to a closed app, exact emoji artwork, complete history and other WhatsApp features remain open.
+  - APK 70 covers chat selection, audio, documents, reactions, sticker reuse, polls and quoting. Tests use fixtures. Media forwarding, in-app video, closed-client calling, Status, Channels, exact emoji artwork, history completeness and live interoperability remain open.
 - [ ] **R214 · P1 · #29 · 90% · Needs testing** — Swipe on a message to reply without sending, in both layout directions.
   - A horizontal swipe fills the quote preview. Vertical drags and long presses keep separate gestures. Confirm tactile behavior on a physical phone.
 - [ ] **R215 · P1 · #30 · 95% · Needs testing** — Check a chat or message on long press and immediately select more using a top action bar.
@@ -235,8 +235,8 @@ Rank 1 · P0 · 6/62 done · 85% complete · 6/61 good or verified
   - Profile gallery and starred results use the synchronized local database. Thumbnails load on visibility. Missing original media may need recovery from a phone.
 - [ ] **R222 · P1 · #37 · 86% · Needs testing** — Manage WhatsApp group participants, roles and details.
   - Member search, add, remove, promote, demote, title, description and two permissions. Confirmation required. Group creation has its own flow. Private invites and physical-device validation remain.
-- [ ] **R223 · P1 · #38 · 72% · Needs testing** — Receive, answer, decline and end incoming voice calls.
-  - Incoming one-to-one audio uses a unique offer, confirmation and microphone permission on answer. Android and desktop fixtures cover decline, stale answers, mute, end and history. Real duplex and background behavior need verification. Active Android calls still end on pause.
+- [ ] **R223 · P1 · #38 · 79% · Needs testing** — Receive, answer, decline and end incoming voice calls.
+  - The running client handles individual and group offers. Answering needs owner approval and microphone permission. Connected Android calls can continue in the background with notification controls. Test on a physical device. Receiving a call after closing the client remains open.
 - [ ] **R224 · P1 · #39 · 78% · Needs testing** — Synchronize chat state between linked devices.
   - Pin, star, mute and archive changes use app state. Tests cover stale replay, timed mute expiry and history ordering. Local read toggles remain private by default. Favorites remain local.
 - [ ] **R225 · P1 · #40 · 89% · Needs testing** — Handle temporary network errors and offer undo for local removal.

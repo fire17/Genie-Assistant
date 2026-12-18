@@ -608,9 +608,9 @@
             {
               "id": "R205",
               "request": "Show photo and video previews directly in the conversation, with a recognizable video player.",
-              "progress": 84,
+              "progress": 89,
               "quality": "test",
-              "note": "Reopened after the embedded-only path failed on a linked phone. Test fixtures cover separate thumbnails, image fallback, expired links and repair after history sync. Android frame extraction still needs a live-device check.",
+              "note": "Fixtures cover separate thumbnails, expired media, repair after sync, seekable full-size playback, image fallback and Android video frame previews. Verify on a real linked account.",
               "priority": 0
             },
             {
@@ -648,9 +648,9 @@
             {
               "id": "R210",
               "request": "Long press conversations to pin, mute, favorite, archive and mark read or unread.",
-              "progress": 86,
+              "progress": 89,
               "quality": "test",
-              "note": "Native and browser selection tests passed. Verify pin and mute on a linked phone. Favorites, archive and read flags use the local Genie store.",
+              "note": "Selection tests cover native and browser input. Pin, mute and archive use WhatsApp app-state changes. Favorites and read toggles remain local. Confirm linked-device synchronization on a physical phone.",
               "priority": 1
             },
             {
@@ -674,7 +674,7 @@
               "request": "Track remaining WhatsApp feature parity across the shared clients.",
               "progress": 74,
               "quality": "issue",
-              "note": "Linked chat now includes large attachments, voice notes, group audio, connected background audio on Android, polls, reactions, stickers and quoted-message jumps. Live interoperability, native video, calls to a closed app, exact emoji artwork, complete history and other WhatsApp features remain open.",
+              "note": "APK 70 covers chat selection, audio, documents, reactions, sticker reuse, polls and quoting. Tests use fixtures. Media forwarding, in-app video, closed-client calling, Status, Channels, exact emoji artwork, history completeness and live interoperability remain open.",
               "priority": 1
             },
             {
@@ -752,10 +752,10 @@
             {
               "id": "R223",
               "request": "Receive, answer, decline and end incoming voice calls.",
-              "progress": 72,
+              "progress": 79,
               "quality": "test",
               "priority": 1,
-              "note": "Incoming one-to-one audio uses a unique offer, confirmation and microphone permission on answer. Android and desktop fixtures cover decline, stale answers, mute, end and history. Real duplex and background behavior need verification. Active Android calls still end on pause."
+              "note": "The running client handles individual and group offers. Answering needs owner approval and microphone permission. Connected Android calls can continue in the background with notification controls. Test on a physical device. Receiving a call after closing the client remains open."
             },
             {
               "id": "R224",
