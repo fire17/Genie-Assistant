@@ -470,6 +470,7 @@ window.waChat=(()=>{
   schedule(200)
  }
  function disconnect(){
+  callFilter='all';scrollPlaces.calls=0;
   chatActivity.bind(null);
   live=false;privacyRev=undefined;privacyPending=false;forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
@@ -1036,43 +1037,7 @@ window.waChat=(()=>{
  dialKey.setAttribute('aria-label','WhatsApp voice call');dialKey.append(iconEl('waPhone'));by('star').before(dialKey);
  const groupDialKey=button('',()=>dial(active),'icon mini');groupDialKey.id='waGroupDial';groupDialKey.hidden=true;
  groupDialKey.setAttribute('aria-label','WhatsApp group voice call');groupDialKey.append(iconEl('waPhone'));by('star').before(groupDialKey);
- async function callsPanel(list){
-  const results=await Promise.all([ask('calls'),ask('list',{offset:0,text:''})]);
-  if(!list.isConnected||!live)return;
-  function item(entry,recent){
-   const person=rows.find(t=>t.jid===entry.jid)||{...entry,group:entry.jid.endsWith('@g.us')?'WhatsApp · קבוצה':'',wa:true,id:'wa-'+entry.jid,posts:[]};
-   const row=node('div','callRow');
-   const direction=['incoming','missed','declined'].includes(entry.direction)?entry.direction:'outgoing';
-   const icon=direction==='declined'?'missed':direction;
-   const open=button('',()=>{switchDock('chat',true);setMode('inbox');messages(person,'open')},'recent '+icon);
-   const meta=node('span','about'),line=node('small');
-   const summary=direction==='declined'?'שיחה שנדחתה':direction==='missed'?'שיחה שלא נענתה':entry.seconds?(direction==='incoming'?'שיחה נכנסת · ':'')+callTime(entry.seconds):'ניסיון שיחה';
-   line.append(iconEl(recent?icon:'bubble'),node('span','',recent?summary:'WhatsApp'));
-   meta.append(node('strong','',person.name),line);open.append(avatar(person),meta);
-   if(recent)open.append(node('time','',dayLabel(entry.at,displayTime(entry.at))));
-   const key=button('',()=>dial(person),'callToChat');
-   key.append(iconEl('waPhone'));key.setAttribute('aria-label','WhatsApp · '+person.name);
-   if(entry.known===false){open.disabled=true;row.append(open)}
-   else row.append(open,key);
-   list.append(row)
-  }
-  if(results[0].calls?.length){
-   list.append(sectionTitle('שיחות אחרונות דרך ג׳יני'));
-   for(const c of results[0].calls)item(c,true)
-  }
-  list.append(sectionTitle('שיחה חדשה ב־WhatsApp'));
-  function contacts(data,offset){
-   for(const c of data.chats||[])item(c,false);
-   offset+=data.chats?.length||0;
-   if(data.more)list.append(button('אנשי קשר נוספים',async e=>{
-    const key=e.currentTarget;key.disabled=true;
-    const more=await ask('list',{offset,text:''});
-    if(!key.isConnected)return;
-    key.remove();contacts(more,offset)
-   },'waLoad'))
-  }
-  contacts(results[1],0)
- }
+ LINKED_CALLS
  CATCH_UP
  SHARED_ITEMS
  POLL_SURFACE

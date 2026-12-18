@@ -464,9 +464,9 @@
             {
               "id": "R180",
               "request": "Use the Genie Calls tab for WhatsApp contacts and calls placed through Genie, keeping demo calls separate.",
-              "progress": 88,
+              "progress": 89,
               "quality": "test",
-              "note": "The linked Calls tab now uses the account’s contacts and private local outgoing history. Synthetic recent calls and group exclusion passed. Check actual call durations after linking.",
+              "note": "The latest 100 calls observed by Genie have All, Missed and Contacts views, grouped per person and day. RTL and LTR tests covered call details, jump to chat, unknown callers, group selection and confirmation. Live durations and external device calls are unverified.",
               "priority": 1
             },
             {

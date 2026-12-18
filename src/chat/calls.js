@@ -55,7 +55,7 @@ function callRow(entry,person){
 }
 function renderCalls(){
  if(window.waChat?.live){
-  pageTitle('שיחות WhatsApp');window.waChat.callsPanel(pageList());return
+  window.waChat.callsPanel();return
  }
  if(detail!==null){
   const entry=callHistory[detail],person=chats.find(c=>c.id===entry.id);
