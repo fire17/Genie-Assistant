@@ -40,7 +40,6 @@ function createProviderChats(config){
   visible:()=>active===phone&&config.visible(),switchMode:()=>switchTo(host)});
  active=phone;
  window.genieProvidersChanged=()=>phone.changed('refresh');
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)phone.changed('refresh')});
  phone.changed('refresh');
  return {
   home:()=>active.home(),entry:phone.entry,dismissSetup:phone.dismissSetup,back:()=>active.back(),changed:host.changed,
@@ -118,6 +117,15 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   r.ui.resize()
  }
  let rooms=[],states=[],room=null,body,overlay,workPicker,checking=false,again=false,refresh=false,syncTimer,version=0,notice='';
+ let resumePending=false;
+ function deferred(){
+  if(!document.hidden)return false;
+  resumePending=true;return true
+ }
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!phone&&!resumePending)return;
+  resumePending=false;changed('refresh')
+ });
  const state=k=>states.find(s=>s.id===k);
  const ready=k=>online()&&state(k)?.status==='ready';
  const uncertainReplies={
@@ -204,7 +212,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  if(phone)window.genieAgentStep=(key,turn,tool)=>{
   if(![room?.id===key&&room.wait,attempts.get(key)?.params.id,steps.get(key)?.turn].includes(turn))return;
   steps.set(key,{turn,tool});
-  if(room?.id===key)controls(room)
+  if(room?.id===key&&!deferred())controls(room)
  };
  function dismissSetup(){
   if(directLogin&&starting?.k==='chatgpt'&&!ready('chatgpt'))link.providers('dismissSetup',{});
@@ -708,10 +716,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   box.latest.after(view)
  }
  async function loadRoom(r){
-  if((!r.saved&&!attempts.has(r.id))||room!==r||!online())return;
+  if((!r.saved&&!attempts.has(r.id))||room!==r||!online()||deferred())return;
   const seq=++r.read;
   const out=await link.providers('thread',{room:r.id,...(r.workProvider?{workProvider:r.workProvider}:{})});
-  if(room!==r||seq!==r.read)return;
+  if(room!==r||seq!==r.read||deferred())return;
   if(!Array.isArray(out.messages)||out.messages.some(m=>!m||!known(m.provider)||typeof m.text!=='string')){
    if(out.error==='unknown-room'&&attempts.has(r.id)){r.saved=false;r.loading=false}
    else r.error=out.error||'unavailable';
@@ -860,25 +868,42 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    version++;states=[];rooms=[];for(const key of drafts.keys())forget(key);
    if(room)room.deleted=true;
    attempts.clear();deleting.clear();steps.clear();workReturns.clear();work?.clear();notice='';
-   if(visible())home();list();return
+   if(visible())home();list(true);return
   }
   if(event==='offline'){
    version++;states=[];
    if(room){room.read++;controls(room)}else paint();
-   list();return
+   list(true);return
   }
-  clearTimeout(syncTimer);syncTimer=setTimeout(()=>sync(),event==='refresh'?80:0)
+  clearTimeout(syncTimer);
+  if(!deferred())syncTimer=setTimeout(()=>sync(),event==='refresh'?80:0)
+ }
+ // Compare only the fields rendered by the quick chooser and inbox. The
+ // active transcript must still reconcile same-ID edits and delivery changes.
+ function optionsKey(){
+  return JSON.stringify([notice,directLogin,chatTools,agentTools,...keys.map(k=>{
+   const s=state(k);return s&&[s.status,s.reason,s.update]
+  })])
+ }
+ function sameRooms(prior){
+  return rooms.length===prior.length&&rooms.every((r,i)=>{
+   const old=prior[i];
+   return r.id===old.id&&r.title===old.title&&r.provider===old.provider&&r.at===old.at&&r.pending===old.pending
+  })
  }
  async function sync(force=false){
-  if(!online()||document.hidden)return;
+  if(!online()||deferred())return;
   refresh||=force;
   if(checking){again=true;return}
   checking=true;const seq=version,p=peer(),params=refresh?{refresh:true}:{};
+  const target=room,read=room?.read,prior=rooms,options=optionsKey();
   refresh=false;
   if(force)paint();
   try{
    if(work)Object.assign(params,work.known());
    const data=await link.providers('state',params);
+   // A response already in flight may revoke a room. Apply its metadata
+   // even in the background, but defer any follow-up thread request.
    if(seq!==version||p!==peer())return;
    if(!Array.isArray(data.providers)||!Array.isArray(data.rooms)){
     states=[];notice=explain(data.error)
@@ -888,14 +913,17 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256);
     work?.sync(data.workLinks||[],rooms);
     if(phone)try{
-     if(rooms.length||states.some(s=>['consent','ready'].includes(s.status)))localStorage.setItem('genie.chat.phoneAI','1');
-     else if(!states.some(s=>s.status==='busy'))localStorage.removeItem('genie.chat.phoneAI')
+     const key='genie.chat.phoneAI',saved=localStorage.getItem(key);
+     if(rooms.length||states.some(s=>['consent','ready'].includes(s.status))){
+      if(saved!=='1')localStorage.setItem(key,'1')
+     }else if(saved!=null&&!states.some(s=>s.status==='busy'))localStorage.removeItem(key)
     }catch{}
    }
   }finally{
    checking=false;
    if(seq===version&&p===peer()){
-    if(starting){
+    const hidden=deferred();
+    if(starting&&!hidden){
      const {k,inline,open}=starting;
      const here=inline?pane.hidden&&!glass.inert&&!by('inbox').inert:visible();
      if(!here||!state(k))dismissSetup();
@@ -904,12 +932,19 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
       if(open&&!room)openRoom(id(),k,inline)
      }
     }
+    const changedOptions=options!==optionsKey();
     if(room){
-     controls(room);
-     overlay?.refreshChoices?.();
-     if(!room.busy)loadRoom(room)
-    }else paint();
-    list()
+     if(!hidden)controls(room);
+     if(changedOptions)overlay?.refreshChoices?.();
+     // Opening a room starts its own read. A prior state request must
+     // neither duplicate that work nor invalidate the newer response.
+     if(!hidden&&room===target&&room.read===read&&!room.busy)loadRoom(room)
+    }else if(!hidden)paint();
+    if(changedOptions)list(true);
+    else if(!sameRooms(prior)){
+     const ids=new Set(rooms.map(r=>r.id));
+     list(prior.some(r=>!ids.has(r.id)))
+    }
    }
    if(again){again=false;sync()}
   }

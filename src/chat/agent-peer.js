@@ -27,7 +27,7 @@ window.agentPeer=(()=>{
  const subtitle=p=>[...new Set(identity(p))].join(' · ');
  const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:agentPortrait(p)||glyph,posts:p.posts,unread:p.unread,
   online:link.online(p),agent:true,feedLabels:subtitle(p),feedTerms:identity(p)});
- const providers=createProviderChats({t,pane,link,icon,connect,show,close,visible:()=>view==='providers',list:()=>{if(!active&&pane.hidden)makeList()}});
+ const providers=createProviderChats({t,pane,link,icon,connect,show,close,visible:()=>view==='providers',list:refreshInbox});
  const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row).concat(providers.contacts());
  function icon(name,label,click,cls=''){
   const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
@@ -48,6 +48,7 @@ window.agentPeer=(()=>{
   detachJump?.();detachJump=null;
   epoch++;line='';stop();link.cancel();view='';person=null;pane.hidden=true;
   delete stage.dataset.peer;glass.querySelector('.glass-content').inert=false;
+  pendingList=pendingTimeline=pendingIdentity=false;
   pane.replaceChildren();makeList()
  }
  function back(){
@@ -63,6 +64,29 @@ window.agentPeer=(()=>{
   else close();
   return true
  }
+ // Keep accepting and persisting background messages. A hidden WebView
+ // only needs to catch its visible surface up once, on return.
+ let pendingList=false,pendingTimeline=false,pendingIdentity=false;
+ const inbox=by('inbox');
+ function refreshInbox(urgent=false){
+  if(active||!pane.hidden)return;
+  // Hold only a dirty flag, never a contact snapshot. Removal must
+  // invalidate the hidden list immediately as well.
+  pendingList=!urgent&&(document.hidden||inbox.hidden);
+  if(!pendingList)makeList()
+ }
+ new MutationObserver(()=>{
+  if(pendingList&&!inbox.hidden)refreshInbox()
+ }).observe(inbox,{attributeFilter:['hidden']});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return;
+  if(view==='chat'){
+   if(pendingIdentity)header();
+   if(pendingTimeline)timeline()
+  }else if(view==='profile'&&pendingIdentity&&person?.scope==='agent')profile(person);
+  else if(pendingList)refreshInbox();
+  pendingTimeline=pendingIdentity=false
+ });
  function changed(p,event,target){
   if(event==='removed')forgetVoice(p);
   if(p?.scope==='assistants'){
@@ -84,21 +108,29 @@ window.agentPeer=(()=>{
   if(event==='paired'&&view==='pair'&&scope==='agent'){
    epoch++;line='';setMode('inbox');if(chatKind==='people')defaultChatKind('both');open(p);return
   }
+  const identityChanged=['profile','presence','online','offline','removed'].includes(event);
+  if(document.hidden&&event!=='removed'){
+   if(person&&person===p){
+    pendingIdentity||=identityChanged;
+    if(view==='chat')pendingTimeline=true
+   }else if(!active&&pane.hidden)pendingList=true;
+   return
+  }
   if(person&&person===p){
    if(view==='chat'){
-    if(['profile','presence','online','offline','removed'].includes(event))header();
+    if(identityChanged)header();
     if(event==='profile'||event==='presence'||event==='refresh')return;
     // A receipt/reaction targets one committed post. Do no scroll measurement,
     // avatar work or reconciliation of unrelated rows on this hot path.
     if(target||event==='receipt'||event==='reaction'){
      const entry=timelineRows.get(pane.querySelector('.gcStream'))?.get(target?.id);
-     if(entry?.post===target&&target)updatePost(entry,link.online(p));
+     if(target&&entry?.post===target)updatePost(entry,link.online(p));
      return
     }
     timeline(event==='sending')
    }
-   else if(view==='profile'&&event!=='removed')profile(p)
-  }else if(!active&&pane.hidden)makeList()
+   else if(view==='profile'&&identityChanged&&event!=='removed')profile(p)
+  }else refreshInbox(event==='removed')
  }
  function fail(expired){
   if(view!=='pair')return;

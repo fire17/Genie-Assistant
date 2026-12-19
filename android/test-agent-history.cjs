@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),{chromium}=require('playwright-core');
 const html=require('../src/chat/build.cjs')();
 function fixture(){
- const key='a'.repeat(64),room='b'.repeat(32),at=Date.now()-250000;
+ const key='a'.repeat(64),room='b'.repeat(32),other='c'.repeat(32),at=Date.now()-250000;
  const id=n=>n.toString(16).padStart(32,'0');
  const post=(n,extra={})=>({id:id(n+1),at:at+n*1000,mine:n%2===0,text:'Message '+n+' · '+'sample '.repeat(8),...extra});
  const peer={key,scope:'agent',name:'Paired',harness:'Codex',unread:0,posts:Array.from({length:250},(_,n)=>
@@ -22,17 +22,25 @@ function fixture(){
  messages[42].extras={steps:[{tool:'media_info'}]};
  let done;
  window.GenieProviders={request(ticket,raw){
-  const {op}=JSON.parse(raw);
+  const {op,room:target}=JSON.parse(raw);
+  if(op==='thread')sample.reads.push(target);
   const result=op==='state'?{chatTools:true,agentTools:true,
    providers:[{id:'codex',status:'ready'}],
-   rooms:[{id:room,provider:'codex',title:'Phone',at:messages.at(-1).at}]}:
-   op==='thread'?{messages,pending:false}:{error:'unexpected'};
-  queueMicrotask(()=>{
+   rooms:[{id:room,provider:'codex',title:sample.title,at:messages.at(-1).at},
+    {id:other,provider:'codex',title:'Other',at:at-1000}].slice(sample.removed?1:0)}:
+   op==='thread'?{messages:target===other?[message(999)]:messages,pending:false}:{error:'unexpected'};
+  const reply=()=>{
    genieProviderReply(ticket,JSON.stringify(result));
    if(op==='thread'&&done){requestAnimationFrame(done);done=null}
-  })
+  };
+  if(op==='state'&&sample.hold){sample.hold=false;sample.release=reply}
+  else queueMicrotask(reply)
  }};
- window.sample={messages,message,async refresh(){
+ window.sample={messages,message,room,other,title:'Phone',reads:[],hidden(value){
+  if(value)Object.defineProperty(document,'hidden',{value:true,configurable:true});
+  else delete document.hidden;
+  document.dispatchEvent(new Event('visibilitychange'))
+ },async refresh(){
   await new Promise(resolve=>{done=resolve;genieProvidersChanged()})
  },async drain(entries){
   queue.push(...entries);agentPeer.resume();
@@ -69,8 +77,23 @@ async function run(browser,dir){
  await page.waitForFunction(()=>sample.savedUnread===1&&document.querySelector('.gcRule .waPending')?.textContent==='1');
  await page.locator('.gcRule .waCatchUp').tap();
  await page.waitForFunction(()=>sample.savedUnread===0&&document.querySelector('.gcRule .waCatchUp')?.hidden);
+ const background=await page.locator('.gcStream').evaluate(async box=>{
+  box.scrollTop=box.scrollHeight/3;
+  await new Promise(requestAnimationFrame);
+  sample.hidden(true);
+  let hiddenEdits=0;
+  const observer=new MutationObserver(records=>hiddenEdits+=records.length);
+  observer.observe(box,{childList:true,subtree:true});
+  const {id,drain}=sample;
+  await drain(Array.from({length:12},(_,n)=>({kind:'text',id:id(600+n),text:'Hidden '+n})));
+  observer.disconnect();
+  const unread=sample.savedUnread;
+  sample.hidden(false);
+  return {hiddenEdits,unread}
+ });
+ await page.waitForFunction(()=>document.querySelector('.gcStream .gcPeerRow:last-child').textContent.includes('Hidden 11'));
  await page.locator('#agentPanel .gcBack').tap();
- await page.locator('.agentRow[data-contact^="pr-phone-"]').tap();
+ await page.locator('.agentRow[data-contact^="pr-phone-b"]').tap();
  await page.locator('#providerHistory .post').nth(157).waitFor();
  const provider=await page.locator('#providerHistory').evaluate(async box=>{
   const {messages,message,refresh}=sample,rows=()=>[...box.querySelectorAll('.post')];
@@ -93,7 +116,62 @@ async function run(browser,dir){
   return {retained,open,drift,edited,status,replaced,afterTrim:prior.filter(row=>row.isConnected).length,
    trimDrift:Math.abs(rows()[40].getBoundingClientRect().top-oldTop),rows:rows().length,days:box.querySelectorAll('.day').length}
  });
- console.log(dir,JSON.stringify({paired,provider}));
+ // Release an in-flight state snapshot after hiding, then again after opening
+ // another room. Neither should issue a second, unsolicited thread request.
+ async function holdState(){
+  await page.evaluate(()=>{sample.release=null;sample.hold=true;genieProvidersChanged()});
+  await page.waitForFunction(()=>sample.release)
+ }
+ const release=()=>page.evaluate(async()=>{
+  const before=sample.reads.length;
+  sample.release();await new Promise(requestAnimationFrame);
+  return sample.reads.length-before
+ });
+ await holdState();await page.evaluate(()=>sample.hidden(true));
+ background.hiddenReads=await release();
+ await page.evaluate(()=>{sample.messages.at(-1).text='After resume';sample.hidden(false)});
+ await page.locator('#providerHistory .caption').filter({hasText:'After resume'}).waitFor();
+ await holdState();
+ await page.evaluate(()=>agentPeer.open({providerRoom:'phone:'+sample.other}));
+ await page.locator('#providerHistory .caption').filter({hasText:'Message 999'}).waitFor();
+ background.duplicateReads=await release();
+ await page.locator('#agentPanel .gcBack').tap();
+ if(await page.locator('#agentPanel .prHome').isVisible())await page.locator('#agentPanel .gcBack').tap();
+ await page.locator('#agentPanel').waitFor({state:'hidden'});
+ await holdState();
+ const inbox=await page.locator('.agentRow[data-contact^="pr-phone-b"]').elementHandle();
+ await release();background.keptInboxRow=await inbox.evaluate(el=>el.isConnected);
+ await inbox.dispose();
+ await page.evaluate(()=>sample.title='Renamed room');
+ await holdState();await release();
+ await page.locator('.agentRow[data-contact^="pr-phone-b"]').filter({hasText:'Renamed room'}).waitFor();
+ // Agent activity must leave the hidden Chat tab alone. A revoked room
+ // must still disappear immediately, even if the tab never becomes visible.
+ const tab=async name=>page.locator('[data-dock='+name+']').tap();
+ const pairedRow=page.locator('.agentRow[data-contact^="agent-a"]');
+ const phoneRow=page.locator('.agentRow[data-contact^="pr-phone-b"]');
+ await tab('projects');
+ await page.locator('#inbox[hidden]').waitFor({state:'attached'});
+ const prior=await pairedRow.elementHandle();
+ await page.evaluate(async()=>{
+  sample.title='Updated while away';
+  await sample.drain(Array.from({length:6},(_,n)=>({kind:'text',id:sample.id(800+n),text:'While away '+n})))
+ });
+ await holdState();await release();
+ background.keptHiddenRow=await prior.evaluate(el=>el.isConnected);
+ await prior.dispose();
+ await tab('chat');
+ await pairedRow.filter({hasText:'While away 5'}).waitFor();
+ await phoneRow.filter({hasText:'Updated while away'}).waitFor();
+ await tab('projects');
+ await page.evaluate(()=>sample.removed=true);
+ await holdState();await page.evaluate(()=>sample.hidden(true));
+ await release();
+ assert.equal(await phoneRow.count(),0);
+ await page.evaluate(()=>sample.hidden(false));
+ await tab('chat');
+ assert.equal(await phoneRow.count(),0);
+ console.log(dir,JSON.stringify({paired,provider,background}));
  await page.context().close();
  assert.deepEqual(errors,[]);
  assert.equal(paired.delivered,24);assert.equal(paired.edits,0);
@@ -103,7 +181,8 @@ async function run(browser,dir){
  assert.equal(provider.retained,158);assert(provider.open&&provider.drift<=1);
  assert(provider.edited&&provider.status);assert(provider.replaced<=2);
  assert.equal(provider.afterTrim,158);assert(provider.trimDrift<=1);
- assert.equal(provider.rows,160);assert(provider.days>=1&&provider.days<=2)
+ assert.equal(provider.rows,160);assert(provider.days>=1&&provider.days<=2);
+ assert.deepEqual(background,{hiddenEdits:0,unread:12,hiddenReads:0,duplicateReads:0,keptInboxRow:true,keptHiddenRow:true})
 }
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});
