@@ -32,6 +32,8 @@ jobs:
     if: needs.latest.outputs.tag != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,6 +43,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh api "repos/openai/codex/releases/tags/$TAG" >release.json
       - run: bash android/provider/assemble.sh arm64-v8a
+      - id: check
+        run: echo "sha=$(unzip -p runtime.apk assets/runtime.sha256)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: codex-arm64
@@ -79,8 +83,7 @@ jobs:
               p.wait()
           PY
   publish:
-    if: false # Pending local ARM64 Android validation
-    needs: [latest, smoke]
+    needs: [latest, package, smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     permissions:
@@ -95,10 +98,12 @@ jobs:
         run: gh api "repos/openai/codex/releases/tags/$TAG" >release.json
       - run: bash android/provider/assemble.sh arm64-v8a
       - env:
+          EXPECTED: ${{ needs.package.outputs.sha }}
           GENIE_QA_KEY: ${{ secrets.GENIE_QA_KEY }}
           GENIE_QA_PASS: ${{ secrets.GENIE_QA_PASS }}
         run: |
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          [[ $(unzip -p runtime.apk assets/runtime.sha256) == "$EXPECTED" ]]
           umask 077
           key=$(mktemp)
           trap 'rm -f "$key"' EXIT
