@@ -10,7 +10,7 @@
   const back=dockBtn('next',tr('חזרה','Back'),leave,'infoBack'),heading=node('h2','',title);
   const count=node('small','updateCount'),bar=node('div','updateSegments');
   const screen=statusScreen={revision:-1,refresh};
-  let groups=[],selected=null,groupKey="",seq=0,timeout,dispose=()=>{},previous=0;
+  let groups=[],selected=null,seq=0,timeout,dispose=()=>{},previous=0;
   const valid=()=>live&&screen===statusScreen&&list.isConnected&&!chatInfo.hidden;
   const name=p=>p.mine?tr('הסטטוס שלי','My status'):p.name||tr('איש קשר','Contact');
   const kind=p=>({audio:tr('שמע','Audio'),photo:tr('תמונה','Photo'),video:tr('וידאו','Video'),text:tr('טקסט','Text')})[p.kind];
@@ -53,23 +53,33 @@
   function show(g,i){
    if(!g[i]||g[i].expires<=Date.now()){refresh();return}
    dispose();dispose=()=>{};
-   const p=g[i];selected=p.id;groupKey=g.map(it=>it.id).join(",");
-   heading.textContent=name(p);switcher.hidden=true;count.hidden=false;count.textContent=(i+1)+' / '+g.length;
-   bar.replaceChildren(...g.map((o,k)=>node('i',k<=i?'lit':'')));
+   const p=g[i];switcher.hidden=true;count.hidden=false;
    list.classList.add('reading');list.replaceChildren();list.scrollTop=0;
    const panel=node('div','updateFrame'),body=node('div','scroll updateBody'),footer=node('div','updateFooter');
    const move=n=>{if(g[n])show(g,n);else leave()};
-   footer.append(button(tr('הקודם','Previous'),()=>move(i-1),'updateNav'),node('time','',displayTime(p.at)),button(i+1<g.length?tr('הבא','Next'):tr('סיום','Done'),()=>move(i+1),'updateNav'));
-   footer.firstChild.disabled=i===0;
+   const prev=button(tr('הקודם','Previous'),()=>move(i-1),'updateNav'),next=button('',()=>move(i+1),'updateNav');
+   footer.append(prev,node('time','',displayTime(p.at)),next);
+   // Keep the player and its transfer while neighbours change. Navigation
+   // always uses the latest order, including expiry of an earlier item.
+   function sync(items,index){
+    g=items;i=index;
+    heading.textContent=name(g[i]);
+    const label=(i+1)+' / '+g.length;
+    if(count.textContent===label)return;
+    count.textContent=label;
+    bar.replaceChildren(...g.map((o,k)=>node('i',k<=i?'lit':'')));
+    prev.disabled=i===0;next.textContent=i+1<g.length?tr('הבא','Next'):tr('סיום','Done')
+   }
+   selected={item:p,sync};sync(g,i);
    const copy=node('p',p.kind==='text'?'updateText':'updateCaption',p.text);copy.dir='auto';
    if(p.kind!=='text'){
     const target=node('div','updateAsset'),feedback=node('div','updateHint',tr('בטעינה…','Loading…'));
     body.append(target,feedback);
     let token='',el,aborted=false,recheck;
-    const stale=()=>aborted||!valid()||selected!==p.id||Date.now()>=p.expires;
+    const stale=()=>aborted||!valid()||selected?.item!==p||Date.now()>=p.expires;
     function stop(){
      clearTimeout(recheck);
-     if(el){if(el.pause)el.pause();el.removeAttribute('src');el.load?.();el.remove();el=null}
+     if(el){el.onerror=null;el.pause?.();el.removeAttribute('src');el.load?.();el.remove();el=null}
      if(token)ask('closeAudio',{id:token});token=''
     }
     function failed(){
@@ -104,26 +114,27 @@
   async function refresh(){
    const generation=++seq,reply=await ask('statusUpdates');
    if(!valid()||generation!==seq)return;
-   clearTimeout(timeout);
    if(!Array.isArray(reply.updates)){
-    selected=null;groups=[];showList();list.lastChild.replaceWith(button(tr('ניסיון נוסף','Retry'),refresh,'waLoad'));return
+    clearTimeout(timeout);selected=null;groups=[];showList();list.lastChild.replaceWith(button(tr('ניסיון נוסף','Retry'),refresh,'waLoad'));return
    }
-   screen.revision=reply.revision;const bySender=new Map(),now=Date.now();
+   screen.revision=reply.revision;apply(reply.updates)
+  }
+  function apply(updates){
+   clearTimeout(timeout);
+   const bySender=new Map(),now=Date.now();
    let next=Infinity;
-   for(const item of reply.updates){
+   for(const item of updates){
     if(!(item.expires>now))continue;
     next=Math.min(next,item.expires);
     if(!bySender.has(item.jid))bySender.set(item.jid,[]);
     bySender.get(item.jid).push(item)
    }
    groups=[...bySender.values()].sort((a,b)=>Number(b[0].mine)-Number(a[0].mine)||b.at(-1).at-a.at(-1).at);
-   if(next!==Infinity)timeout=setTimeout(()=>{if(valid()){selected=null;groups=[];showList();refresh()}},Math.max(0,next-Date.now()));
+   if(next!==Infinity)timeout=setTimeout(()=>{if(valid())apply(groups.flat())},Math.max(1,next-Date.now()));
    if(selected){
-    const g=groups.find(g=>g.some(o=>o.id===selected));
-    if(g){
-     if(g.map(it=>it.id).join(",")!==groupKey)show(g,g.findIndex(o=>o.id===selected));
-     return
-    }
+    const p=selected.item,g=bySender.get(p.jid);
+    const index=g?.findIndex(o=>o.id===p.id&&o.kind===p.kind&&o.mine===p.mine&&o.at===p.at&&o.expires===p.expires&&o.text===p.text);
+    if(index>=0){selected.sync(g,index);return}
    }
    if(!selected)previous=list.scrollTop;selected=null;showList()
   }
