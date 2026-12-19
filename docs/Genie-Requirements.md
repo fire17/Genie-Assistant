@@ -196,7 +196,7 @@ Rank 4 · P1 · 8/20 done · 94% complete · 6/20 good or verified
 - [ ] **R356 · P1 · #12 · 70% · Needs testing** — Open an event invitation from the attachment tray.
   - Editable text invitation with recipient, time zone, location, validation and draft protection tested in both directions. Native linked event objects and RSVP are unsupported.
 - [x] **R357 · P1 · #13 · 100% · Needs testing** — Scroll the conversation and jump to the latest message while the attachment tray stays docked. Let a tap on the message field return to typing.
-  - Build 149 keeps the tray docked during scrolling, jump and draft focus tests. One hosted tap during a fling timed out. The unchanged rerun, three more local runs and probes at five tap timings passed. Repeat on a handset.
+  - A touch during a fling produced a press and release without a click. Replaying that sequence failed on 149 and passed after handling a completed tap directly. Packaged tests cover settled and quick taps, a missing click, exactly one jump, cancellation, dragging, tray position and draft focus. Repeat on a handset.
 
 ### Wishes and call history
 

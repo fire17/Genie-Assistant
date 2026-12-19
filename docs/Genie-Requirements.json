@@ -622,7 +622,7 @@
               "progress": 100,
               "quality": "test",
               "priority": 1,
-              "note": "Build 149 keeps the tray docked during scrolling, jump and draft focus tests. One hosted tap during a fling timed out. The unchanged rerun, three more local runs and probes at five tap timings passed. Repeat on a handset."
+              "note": "A touch during a fling produced a press and release without a click. Replaying that sequence failed on 149 and passed after handling a completed tap directly. Packaged tests cover settled and quick taps, a missing click, exactly one jump, cancellation, dragging, tray position and draft focus. Repeat on a handset."
             }
           ]
         },

@@ -87,6 +87,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   // scroll and a quick tap independently, with one real tap in each case.
   await p.evaluate(()=>{
    const h=document.querySelector('#history'),jump=document.querySelector('#jumpLatest');
+   const scroll=h.scrollTo.bind(h);
+   h.scrollTo=(...args)=>{jumpTrace.calls++;return scroll(...args)};
    window.jumpTrace={};
    h.addEventListener('scrollend',()=>{
     if(h.scrollHeight-h.scrollTop-h.clientHeight>210)jumpTrace.end=Math.round(h.scrollTop)
@@ -94,21 +96,32 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    for(const type of ['pointerdown','pointercancel','pointerup','click'])
     jump.addEventListener(type,()=>jumpTrace[type]=Math.round(h.scrollTop),true)
   });
-  for(const mode of ['settled','quick']){
-   await p.evaluate(()=>{window.jumpTrace={}});
+  for(const mode of ['settled','quick','no-click']){
+   await p.evaluate(()=>{window.jumpTrace={calls:0}});
    await dragGrid(145,290);
    await one('#jumpLatest').waitFor();
-   if(mode==='settled')await p.waitForFunction(()=>Number.isFinite(jumpTrace.end));
-   else await p.waitForTimeout(250);
+   if(mode==='quick')await p.waitForTimeout(250);
+   else await p.waitForFunction(()=>Number.isFinite(jumpTrace.end));
    assert(await gap()>210);
    if(mode==='settled')await shot('jump');
-   await tap('#jumpLatest');
+   if(mode==='no-click'){
+    // Replay the WebView trace even on browsers that synthesize click.
+    await one('#jumpLatest').evaluate(async button=>{
+     const fire=(type,x=0)=>button.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'touch',isPrimary:true,clientX:x}));
+     fire('pointerdown');fire('pointercancel');fire('pointerup');
+     fire('pointerdown');fire('pointermove',45);fire('pointerup');
+     await new Promise(requestAnimationFrame);
+     if(jumpTrace.calls)throw Error('A cancelled tap or drag caused a jump');
+     fire('pointerdown');fire('pointerup')
+    })
+   }else await tap('#jumpLatest');
    try{
     await p.waitForFunction(()=>{const h=document.querySelector('#history');return h.scrollHeight-h.scrollTop-h.clientHeight<=1});
    }catch(err){
     console.error('Gallery jump',mode,await p.evaluate(()=>jumpTrace),'remaining',await gap());
     throw err
    }
+   assert.equal(await p.evaluate(()=>jumpTrace.calls),1,'one jump per tap');
    assert.equal(await tray.getAttribute('data-level'),'0');
   }
   await swipe(one('.gaHandle'),0,-94);
