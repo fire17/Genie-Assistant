@@ -300,6 +300,13 @@ function inboxAnchor(rows){
   if(box.scrollTop!==y+dy)box.scrollTop=y+dy
  }
 }
+// A closure created inside makeList must never retain the prior DOM.
+// Live buttons would otherwise keep every row from earlier refreshes.
+function sameInboxOrder(visible,prior){
+ if(visible.length!==prior.length)return false;
+ for(let i=0;i<visible.length;i++)if(visible[i].id!==prior[i].dataset.contact)return false;
+ return true
+}
 function makeList(){
  nameHints.cancel();
  const wa=window.waChat,feeds=window.chatFeeds;
@@ -320,7 +327,7 @@ function makeList(){
  else visible.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.pinned&&b.pinned&&((b.pinRank||0)-(a.pinRank||0)))||(b.posts.at(-1)?.at||0)-(a.posts.at(-1)?.at||0));
  // Keep decoded portraits and scroll anchors alive across sync and back.
  const prior=[...chatRows.children],current=new Map(prior.map(row=>[row.dataset.contact,row]));
- const restore=prior.length===visible.length&&visible.every((t,i)=>t.id===prior[i].dataset.contact)?null:inboxAnchor(prior);
+ const restore=sameInboxOrder(visible,prior)?null:inboxAnchor(prior);
  // Invalidate row labels on a new local day or after a possible time
  // zone change. No global cache of contacts or their timestamps.
  const today=new Date().setHours(0,0,0,0);
