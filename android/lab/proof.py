@@ -53,6 +53,12 @@ def receive(sock):
 def send(sock,body):
     sock.sendall(struct.pack('>I',len(body))+body)
 
+def start_test_timer(sock,action_id):
+    # Dismissing a timer card leaves its countdown running. Keep it beyond the
+    # 30-minute job timeout so it cannot ring over later inbox or dock checks.
+    args=dict(kind='timer',seconds=45*60,text='Start a 45 minute timer')
+    send(sock,b'J'+json.dumps(dict(type='phone_action',id=action_id,args=args)).encode())
+
 def wait_for(sock,tag):
     for _ in range(12):
         reply=receive(sock)
@@ -280,7 +286,7 @@ try:
         report['assistantOverlay']='Genie assistant voice' in adb('dumpsys','window','windows')
         stage='timer'
         timer_requested=time.monotonic()
-        send(s,b'J{"type":"phone_action","id":"fixture","args":{"kind":"timer","seconds":180,"text":"Start a three minute timer"}}')
+        start_test_timer(s,'fixture')
         time.sleep(1.4)
         ready=settled(s,'card')
         report['slideFrames']=ready['drawn']-health.get('drawn',0)
@@ -515,7 +521,7 @@ try:
         tap(w//2,center)
         wait_for(s,b'B')
         send(s,b'J{"type":"ready"}')
-        send(s,b'J{"type":"phone_action","id":"home","args":{"kind":"timer","seconds":180,"text":"Start a three minute timer"}}')
+        start_test_timer(s,'home')
         settled(s,'card')
         adb('input','swipe',str(w//2),str(round(h*.91)),str(w//2),str(round(h*.44)),'505')
         report['homeFromExpanded']=settled(s,'widget')['panels'].get('widget',False)
