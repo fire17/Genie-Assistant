@@ -9,12 +9,12 @@ const dates=(()=>{
  const locale=()=>stage.dir==='ltr'?'en-GB':'he-IL';
  const label=at=>new Date(at).toLocaleDateString(locale(),{day:'numeric',month:'short',year:'numeric'});
  const usable=p=>p?.wa&&p.id&&Number.isFinite(p.at)&&!['deleted','masked','once','ephemeral','notice','unavailable'].includes(p.kind);
- let frame=0,fade,stamp,armed=false;
+ let frame=0,fade,stamp,divider,armed=false;
  function hide(){
   clearTimeout(fade);cancelAnimationFrame(frame);frame=0;chip.hidden=true
  }
  function reset(t){
-  hide();armed=false;stamp=null;
+  hide();armed=false;stamp=null;divider=null;
   // Opening a conversation places its unread divider or scrolls to the end.
   // Neither move counts as a request to reveal the date.
   if(t?.wa)frame=requestAnimationFrame(()=>{frame=0;armed=active===t})
@@ -41,6 +41,12 @@ const dates=(()=>{
   // list. Yield until it has fully scrolled out, including during momentum.
   const first=stream.firstElementChild;
   if(first?.classList.contains('waLoad')&&first.getBoundingClientRect().bottom>stream.getBoundingClientRect().top)return hide();
+  // Both chips use the same horizontal center. Keep the unread boundary
+  // legible while it passes the floating date, without moving any rows.
+  if(divider?.isConnected){
+   const r=divider.getBoundingClientRect(),s=stream.getBoundingClientRect(),unit=s.height/stream.clientHeight;
+   if(r.bottom>s.top+4*unit&&r.top<s.top+46*unit)return hide()
+  }
   const post=postAt(stream.children[position()]);
   if(!Number.isFinite(post?.at))return hide();
   const at=day(post.at);
@@ -142,5 +148,5 @@ const dates=(()=>{
   };
   render();exit.focus({preventScroll:true})
  }
- return {reset,open,hide,origin}
+ return {reset,open,hide,origin,setDivider:el=>{divider=el}}
 })();

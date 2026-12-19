@@ -60,6 +60,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(first.jid,'111@s.whatsapp.net');
   assert(+first.id.slice(4)>=23&&+first.id.slice(4)<39,'opening at the divider must not consume unseen rows');
   await p.waitForFunction(n=>waChat.rows[0].unread===n,39-Number(first.id.slice(4)));
+  await p.locator('#history').evaluate(h=>{h.scrollTop+=1});
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  assert(await p.locator('#waScrollDate').isHidden(),'Floating date must yield to the unread boundary');
   const before=await p.locator('#history').evaluate(el=>el.scrollTop);
   await p.evaluate(()=>window.rev++);
   await p.locator('.waPending').waitFor();

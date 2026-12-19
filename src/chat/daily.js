@@ -105,7 +105,7 @@ function endDictation(){
  composePanel.reset();
  const liveNow=dictate.on&&call?.kind==='live';
  clearWriter(dictate);
- dictate=null;by('dictationBar').hidden=true;draft.placeholder='הודעה';updateDraft();saveChat();
+ dictate=null;by('dictationBar').hidden=true;syncDraftHint();updateDraft();saveChat();
  if(liveNow)stop();paintVoice()
 }
 function finishWriting(){
@@ -175,8 +175,8 @@ function startDictation(t,body='',listen=false){
  });
  if(before!==draft.value)d.editor.past.push(before);
  d.streamUnavailable=false;
- draft.placeholder='מה לכתוב?';
  by('dictationBar').hidden=false;
+ syncDraftHint();
  stream.scrollTop=stream.scrollHeight;
  if(call?.kind==='live'||listen)enableDictation();else paintVoice()
 }

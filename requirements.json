@@ -247,10 +247,10 @@
             {
               "id": "R321",
               "request": "Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.",
-              "progress": 98,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Check the idle position after tab changes and immediate Back against the computed center across four sizes. One hosted return assertion failed. Local replays passed, including portrait, compact and keyboard layouts."
+              "note": "The hosted return assertion was intermittent on one run. Its rerun and three local replays passed. Also check the computed idle center at four sizes after the screen dimensions settle, then measure right after each tab and Back tap."
             },
             {
               "id": "R023",
@@ -335,10 +335,10 @@
             {
               "id": "R343",
               "request": "Restore Genie Chat after a native upgrade only if it was in the foreground.",
-              "progress": 85,
+              "progress": 92,
               "quality": "test",
               "priority": 1,
-              "note": "Single-use foreground ticket and brief return notification if launch is blocked. Test on a subsequent self-update."
+              "note": "Track changes of window focus while an automatic install is in flight, including refocus after pause. JVM tests cover old, cancelled, locked and background sessions. A full-screen system review can leave only a return notification if permitted. Verify an actual replacement on a phone."
             }
           ]
         },
@@ -441,6 +441,14 @@
               "quality": "verified",
               "priority": 1,
               "note": "Shared control for chats and paired agents with a padded target, reduced motion and an unread count where available. Packaged checks exercised tap, remote reads, arrival and hide at bottom. Three native panel layouts tested layer order, bounds and scroll position."
+            },
+            {
+              "id": "R350",
+              "request": "Keep the unread message boundary readable while the floating date scrolls past it.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The date yields to the divider without shifting history. Tested in packaged unread and date-jump fixtures."
             }
           ]
         },
@@ -559,6 +567,14 @@
               "quality": "unrated",
               "priority": 1,
               "note": "The current media editor exports on send. Provide a separate local save action with no upload."
+            },
+            {
+              "id": "R351",
+              "request": "Use the interface language for empty message and dictation hints in both directions.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The field and accessible label use a shared hint. Checked Hebrew touch and English native-panel startup, plus start, edit, finish and restart in the packaged dictation test."
             }
           ]
         },

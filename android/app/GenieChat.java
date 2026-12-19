@@ -39,6 +39,7 @@ public final class GenieChat extends Genie {
     }
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);
+        AppUpdates.focus(this,focus);
         if(focus&&surface!=null)surface.chatFocused();
     }
     @Override protected void onRestart(){
@@ -53,6 +54,7 @@ public final class GenieChat extends Genie {
     }
     @Override protected void onResume(){super.onResume();AppUpdates.resume(this);}
     @Override public void onPause(){released=0;AppUpdates.pause(this);super.onPause();}
+    @Override protected void onStop(){AppUpdates.stopped(this);super.onStop();}
     @Override public void onCreate(android.os.Bundle state){
         restoring=state!=null;
         super.onCreate(state);

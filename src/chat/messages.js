@@ -366,7 +366,13 @@ function syncInboxSearch(){
  }
  search.setAttribute('aria-label',search.placeholder)
 }
+function syncDraftHint(){
+ const hint=by('dictationBar').hidden?inboxLabel('הודעה','Message'):inboxLabel('מה לכתוב?','What should I write?');
+ if(draft.placeholder!==hint)draft.placeholder=hint;
+ if(draft.getAttribute('aria-label')!==hint)draft.setAttribute('aria-label',hint)
+}
 function syncInboxTitle(){
+ syncDraftHint();
  const main=mode==='inbox',english=stage.dir==='ltr';
  by('boxTitle').textContent=main?(english?'Genie':'ג׳יני'):mode==='new'?inboxLabel('שיחה חדשה','New chat'):inboxLabel('ארכיון','Archive');
  by('compose').setAttribute('aria-label',inboxLabel('שיחה חדשה','New chat'));

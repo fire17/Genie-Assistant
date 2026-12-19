@@ -119,6 +119,7 @@
      const text=n>rows.length&&t.more?(stage.dir==='ltr'?'Unread messages':'הודעות שלא נקראו'):label(rows.length);
      const line=node('div','day waUnread',text);
      (rows[0].closest('.mediaAlbum')||rows[0]).before(line);
+    dates.setDivider(line);
      const r=stream.getBoundingClientRect();
      if(r.height)stream.scrollTop+=(line.getBoundingClientRect().top-r.top)*stream.clientHeight/r.height-22;
     }

@@ -66,9 +66,15 @@ final class AppUpdates {
     static void pause(Activity activity){
         if(screen!=activity)return;
         pausedEditing=!((GenieChat)activity).surface.updateSafe()||!keyboardClosed(activity);
-        UpdateReturn.paused(activity);
+        UpdateReturn.focus(activity,false);
         screen=null;
         main.removeCallbacks(tick);
+    }
+    static void focus(Activity activity,boolean focused){
+        if(screen==activity)UpdateReturn.focus(activity,focused);
+    }
+    static void stopped(Activity activity){
+        if(screen==null)UpdateReturn.stopped(activity);
     }
     private static boolean audioIdle(Context context){
         AudioManager audio=context.getSystemService(AudioManager.class);
@@ -186,7 +192,7 @@ final class AppUpdates {
                             if(!active.getAsBoolean()||!UpdateInstaller.canAttempt(app,feed,installSafe(app))){
                                 if(id>=0)UpdateInstaller.abandon(app,id);
                             }else{
-                                if(id>=0&&screen!=null)UpdateReturn.arm(app,feed.version,false);
+                                if(id>=0)UpdateReturn.arm(app,feed.version,false,screen!=null&&screen.hasWindowFocus());
                                 if(!UpdateInstaller.submit(app,feed,id))UpdateReturn.clear(app);
                             }
                             finish.run();
@@ -234,7 +240,7 @@ final class AppUpdates {
                             chat.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                     Uri.parse("package:"+chat.getPackageName())));
                         }else{
-                            UpdateReturn.arm(chat,feed.version,true);
+                            UpdateReturn.arm(chat,feed.version,true,true);
                             chat.startActivity(new Intent(Intent.ACTION_INSTALL_PACKAGE,UpdateProvider.uri(feed.name))
                                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
                         }

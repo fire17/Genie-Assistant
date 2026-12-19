@@ -41,6 +41,8 @@ async function check(browser,dir,native){
   await page.goto('https://appassets.androidplatform.net/index.html');
   await page.evaluate(d=>{deviceInsets(390,900,32,24,0);document.querySelector('#stage').dir=d},dir);
   await q('#chatRows').getByText('Example').first().click();await q('#history .post').last().waitFor();
+  assert.equal(await q('#draft').getAttribute('placeholder'),dir==='ltr'?'Message':'הודעה');
+  assert.equal(await q('#draft').getAttribute('aria-label'),dir==='ltr'?'Message':'הודעה');
   await q('#draft').fill('Unchanged');await q('#draft').blur();
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   const size=()=>q('#history').evaluate(el=>[el.clientHeight,el.scrollHeight]);

@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 141/350 done · 90% complete · 176/345 good or verified
+**Current work** · 144/352 done · 90% complete · 179/347 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,18 +85,18 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 39/181 done · 88% complete · 64/179 good or verified
+Rank 10 · P0 · 42/183 done · 89% complete · 67/181 good or verified
 
 ### Navigation and lists
 
-Rank 3 · P1 · 10/14 done · 98% complete · 11/14 good or verified
+Rank 3 · P1 · 11/14 done · 98% complete · 12/14 good or verified
 
 - [x] **R022 · P2 · #8 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
 - [x] **R325 · P2 · #9 · 100% · Looks good** — Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.
   - Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone.
-- [ ] **R321 · P1 · #1 · 98% · Needs testing** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
-  - Check the idle position after tab changes and immediate Back against the computed center across four sizes. One hosted return assertion failed. Local replays passed, including portrait, compact and keyboard layouts.
+- [x] **R321 · P1 · #4 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
+  - The hosted return assertion was intermittent on one run. Its rerun and three local replays passed. Also check the computed idle center at four sizes after the screen dimensions settle, then measure right after each tab and Back tap.
 - [x] **R023 · P1 · #5 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
   - Replaced the always-visible selector. Hebrew and English tests cover native and touch input, keyboard controls, per-view filters and restoring a saved view after the linked inbox reloads.
 - [x] **R316 · P1 · #6 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
@@ -111,18 +111,18 @@ Rank 3 · P1 · 10/14 done · 98% complete · 11/14 good or verified
   - The inbox includes the four filters and a search field.
 - [x] **R027 · P2 · #13 · 100% · Looks good** — Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.
   - Destinations are linked in the prototype using sample conversations and calls. They are not synced accounts.
-- [ ] **R326 · P1 · #4 · 90% · Looks good** — Scroll the filter rail horizontally, create and name chat lists, select people or groups and edit membership later.
+- [ ] **R326 · P1 · #3 · 90% · Looks good** — Scroll the filter rail horizontally, create and name chat lists, select people or groups and edit membership later.
   - Touch and native-panel checks cover both directions and persistence. Lists are local and limited to loaded conversations. Cross-device list sync and per-list preferences are open.
-- [ ] **R339 · P1 · #2 · 95% · Needs testing** — Load small contact portraits first, then progressively cache sharper images and crossfade without changing the crop.
+- [ ] **R339 · P1 · #1 · 95% · Needs testing** — Load small contact portraits first, then progressively cache sharper images and crossfade without changing the crop.
   - Packaged test covers the 780 ms fade and offline detail restore. Go tests cover unchanged thumbnail refresh, denial cooldown, eviction and persistence under a 4 MiB detail limit. Check real-device upgrades.
 - [x] **R342 · P1 · #7 · 100% · Verified** — Prefer signed automatic over-the-air UI updates without an APK prompt on compatible hosts.
   - Android run 50414304827 observed an automatic download and healthy cold start of UI 145 offline while APK 144 stayed installed. Native code still requires a package.
-- [ ] **R343 · P1 · #3 · 85% · Needs testing** — Restore Genie Chat after a native upgrade only if it was in the foreground.
-  - Single-use foreground ticket and brief return notification if launch is blocked. Test on a subsequent self-update.
+- [ ] **R343 · P1 · #2 · 92% · Needs testing** — Restore Genie Chat after a native upgrade only if it was in the foreground.
+  - Track changes of window focus while an automatic install is in flight, including refocus after pause. JVM tests cover old, cancelled, locked and background sessions. A full-screen system review can leave only a return notification if permitted. Verify an actual replacement on a phone.
 
 ### Inside a conversation
 
-Rank 2 · P0 · 5/12 done · 92% complete · 7/12 good or verified
+Rank 2 · P0 · 6/13 done · 93% complete · 8/13 good or verified
 
 - [ ] **R028 · P0 · #1 · 95% · Looks good** — Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.
   - The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones.
@@ -132,7 +132,7 @@ Rank 2 · P0 · 5/12 done · 92% complete · 7/12 good or verified
   - A WhatsApp thread can show a 90-second, local suggestion with a close control. Optional Android photo permission enables real thumbnails. Without permission, Android 14+ screenshot callbacks offer a photo picker. Synthetic tests covered a one-use handle, cancellation, expiry, chat changes, stable line geometry, draft captions and zero automatic sends. Confirm screenshot names, OEM callbacks and full-resolution file handoff on physical devices. Both text directions passed alignment checks for the dismiss control and its icon.
 - [ ] **R029 · P1 · #3 · 89% · Needs testing** — Open call details from a call event. Open the contact page from the name, and preview a photo from the avatar.
   - Name opens details. The later photo request supersedes the earlier header avatar behavior. Preserves call detail navigation. Test the physical tap targets.
-- [ ] **R030 · P2 · #12 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
+- [ ] **R030 · P2 · #13 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
   - Profiles expose identity, search, sharing and shared content. Contact-specific notifications and group metadata are incomplete.
 - [x] **R031 · P1 · #4 · 100% · Needs testing** — Mirror input order, buttons and directional icons in RTL. Allow LTR or RTL in settings. Preserve mixed-script message content.
   - Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices.
@@ -148,18 +148,20 @@ Rank 2 · P0 · 5/12 done · 92% complete · 7/12 good or verified
   - Edit opens a full-height emoji picker with a selected slot. Both directions tested for Back, Escape, Done, reset, persistence and no unintended sends. Selection and the composer draft survive.
 - [x] **R344 · P1 · #11 · 100% · Verified** — Float a dark round double-chevron control above messages to jump to the latest message. Keep the control visible and tappable over native history.
   - Shared control for chats and paired agents with a padded target, reduced motion and an unread count where available. Packaged checks exercised tap, remote reads, arrival and hide at bottom. Three native panel layouts tested layer order, bounds and scroll position.
+- [x] **R350 · P1 · #12 · 100% · Verified** — Keep the unread message boundary readable while the floating date scrolls past it.
+  - The date yields to the divider without shifting history. Tested in packaged unread and date-jump fixtures.
 
 ### Text composer and voice notes
 
-Rank 4 · P1 · 6/14 done · 84% complete · 5/13 good or verified
+Rank 4 · P1 · 7/15 done · 85% complete · 6/14 good or verified
 
-- [x] **R033 · P3 · #14 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
+- [x] **R033 · P3 · #15 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
   - The input row uses balanced insets. Check narrow device sizes with large system text.
-- [x] **R034 · P2 · #13 · 100% · Looks good** — Follow the supplied messaging references in the Genie style. Include emoji, attachment and camera controls. Show record when empty and a refined send icon with text. Hide the camera while typing.
+- [x] **R034 · P2 · #14 · 100% · Looks good** — Follow the supplied messaging references in the Genie style. Include emoji, attachment and camera controls. Show record when empty and a refined send icon with text. Hide the camera while typing.
   - The field includes emoji, camera and attachment controls and swaps the primary action with input.
 - [x] **R035 · P1 · #1 · 100% · Needs testing** — Support tap and hold to record without an abrupt cut. Animate into recording from the magic line. Keep recording send at exactly the normal send or record position.
   - Tap, hold and the line-led transition are implemented. Stress-test rapid presses across permission prompts on a phone.
-- [ ] **R036 · P2 · #12 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
+- [ ] **R036 · P2 · #13 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
   - The broken ring and live waveform are implemented. A pixel-level match and real recording startup need final review.
 - [x] **R037 · P1 · #9 · 100% · Looks good** — Include elapsed time, pause and resume, discard, one-time playback and explicit send. Keep preview and outgoing voice behavior consistent.
   - Pause, discard, local playback and sending are present. Single-play applies to this prototype only.
@@ -181,6 +183,8 @@ Rank 4 · P1 · 6/14 done · 84% complete · 5/13 good or verified
   - The Android picker supplies recent items, multiple selection and system albums. An in-camera strip and consistent app-owned folder navigation remain open.
 - [ ] **R349 · P1 · #8 · 0% · Unrated** — Save an edited copy of a photo or video independently of sending it.
   - The current media editor exports on send. Provide a separate local save action with no upload.
+- [x] **R351 · P1 · #12 · 100% · Verified** — Use the interface language for empty message and dictation hints in both directions.
+  - The field and accessible label use a shared hint. Checked Hebrew touch and English native-panel startup, plus start, edit, finish and restart in the packaged dictation test.
 
 ### Wishes and call history
 

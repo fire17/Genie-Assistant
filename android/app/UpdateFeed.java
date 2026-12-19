@@ -38,8 +38,11 @@ final class UpdateFeed {
     boolean automatic(int sdk,boolean enabled,boolean permitted,boolean idle,int manualVersion){
         return sdk>=31&&enabled&&permitted&&idle&&manualVersion!=version;
     }
+    static boolean fresh(long at,long now,boolean manual){
+        return at>0&&now>=at&&now-at<=(manual?120000L:30000L);
+    }
     static boolean restore(int expected,int installed,long at,long now,boolean manual,boolean interactive,boolean locked){
-        return expected>0&&expected==installed&&interactive&&!locked&&at>0&&now>=at&&now-at<=(manual?120000L:30000L);
+        return expected>0&&expected==installed&&interactive&&!locked&&fresh(at,now,manual);
     }
     boolean accepts(long installed,String packageName,long code,String signer){
         return version>installed&&version==code&&PACKAGE.equals(packageName)&&SIGNER.equals(signer);

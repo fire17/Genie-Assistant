@@ -208,15 +208,23 @@ class Channel(unittest.TestCase):
         source = (ROOT/'app/AppUpdates.java').read_text()
         installer = (ROOT/'app/UpdateInstaller.java').read_text()
         restore = (ROOT/'app/UpdateReturn.java').read_text()
-        self.assertIn('if(id>=0&&screen!=null)UpdateReturn.arm(app,feed.version,false)', source)
-        self.assertIn('UpdateReturn.paused(activity)', source)
+        activity = (ROOT/'app/GenieChat.java').read_text()
+        self.assertIn('if(id>=0)UpdateReturn.arm(app,feed.version,false,screen!=null&&screen.hasWindowFocus())', source)
+        self.assertIn('UpdateReturn.focus(activity,false)', source)
+        self.assertIn('if(screen==activity)UpdateReturn.focus(activity,focused)', source)
+        self.assertIn('AppUpdates.focus(this,focus)', activity)
+        self.assertIn('AppUpdates.stopped(this)', activity)
         self.assertIn('UpdateReturn.resumed(activity)', source)
-        self.assertIn('UpdateReturn.arm(chat,feed.version,true)', source)
+        self.assertIn('UpdateReturn.arm(chat,feed.version,true,true)', source)
+        self.assertIn('target<=UiUpdates.installed(c)', restore)
+        self.assertEqual(restore.count('putLong(AT,'), 1)
         self.assertIn('if(status!=PackageInstaller.STATUS_SUCCESS)UpdateReturn.clear(context)', installer)
         self.assertLess(installer.index('Intent.ACTION_MY_PACKAGE_REPLACED'), installer.index('UpdateReturn.replaced(context)'))
         body = restore.split('static void replaced(Context c){')[1]
         self.assertLess(body.index('clear(c)'), body.index('UpdateFeed.restore('))
         self.assertLess(body.index('UpdateFeed.restore('), body.index('startActivity('))
+        self.assertLess(body.index('!state.notifyUser()'), body.index('nm.notify('))
+        self.assertLess(body.index('if(state.launch())'), body.index('startActivity('))
         self.assertIn('PendingIntent.FLAG_IMMUTABLE', body)
         self.assertIn('new ComponentName(c,GenieChat.class)', body)
 
@@ -249,7 +257,7 @@ class Channel(unittest.TestCase):
 
     def test_policy(self):
         self.assertIn(updates.QA_CERT, (ROOT/'app/UpdateFeed.java').read_text())
-        subprocess.run(['javac', '--release', '8', '-d', self.root, ROOT/'app/UpdateFeed.java',
+        subprocess.run(['javac', '--release', '8', '-d', self.root, ROOT/'app/UpdateFeed.java', ROOT/'app/UpdateReturnState.java',
                         ROOT/'tests/UpdateFeedTest.java'], check=True)
         subprocess.run(['java', '-cp', self.root, 'io.akeyo.genie.qa.UpdateFeedTest'], check=True)
 

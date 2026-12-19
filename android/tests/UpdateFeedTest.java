@@ -12,7 +12,33 @@ public final class UpdateFeedTest {
     }
     private static void expect(boolean value){if(!value)throw new AssertionError();}
     private static InputStream input(String text){return new ByteArrayInputStream(text.getBytes(StandardCharsets.US_ASCII));}
+    private static void returnDuringInstall(){
+        UpdateReturnState state=UpdateReturnState.pending(false,false);
+        expect(!state.launch()&&!state.notifyUser());
+        // An automatic submission can be made by a job while Chat is stopped.
+        state=state.resume(false);
+        expect(!state.launch());
+        state=state.focus(true);
+        expect(state.launch()&&state.notifyUser());
+        // A transient blur, a pause + resume and switching back from Home.
+        expect(!state.focus(false).notifyUser());
+        expect(state.focus(false).focus(true).launch());
+        expect(state.focus(false).resume(true).launch());
+        expect(!state.stop().notifyUser());
+        expect(state.stop().resume(false).focus(true).launch());
+        // A system review always pauses the app. A full stop is ambiguous:
+        // let the user tap to return, even if window focus changes afterward.
+        state=UpdateReturnState.pending(true,true).focus(false);
+        expect(state.launch());
+        state=state.stop();
+        expect(!state.launch()&&state.notifyUser());
+        expect(!state.focus(true).launch());
+        state=state.resume(true);
+        expect(!state.notifyUser()&&!state.focus(true).launch());
+        expect(!UpdateReturnState.pending(true,true).resume(false).notifyUser());
+    }
     public static void main(String[] args)throws Exception{
+        returnDuringInstall();
         String sha="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         String feed="qa1 125 3 "+sha+" 4 "+UpdateFeed.SIGNER+"\n";
         UpdateFeed arm=UpdateFeed.parse(feed,true),all=UpdateFeed.parse(feed,false);
