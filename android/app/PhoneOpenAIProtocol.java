@@ -288,15 +288,28 @@ final class PhoneOpenAIProtocol {
     // text until response.completed. Some plan streams end with output: [].
     private static final class Reply {
         private final ReplyText items = new ReplyText(), parts = new ReplyText(), deltas = new ReplyText();
+        private final JSONArray output;
+        Reply(JSONArray output) { this.output = output; }
         private String completed(JSONObject response) throws Failure {
             ReplyText answer = new ReplyText();
             if (response != null) {
                 if (response.optJSONObject("error") != null) throw error(response, 0);
                 if (!"completed".equals(response.optString("status", "completed")))
                     throw new Failure("reply-incomplete");
-                JSONArray output = response.optJSONArray("output");
-                for (int i = 0; output != null && i < output.length(); i++)
-                    answer.message(output.optJSONObject(i));
+                JSONArray finalItems = response.optJSONArray("output");
+                if (output != null && finalItems != null && finalItems.length() != 0) {
+                    // The final snapshot and item.done events describe the same calls.
+                    while (output.length() > 0) output.remove(output.length() - 1);
+                    for (int i = 0; i < finalItems.length(); i++) output.put(finalItems.opt(i));
+                }
+                for (int i = 0; finalItems != null && i < finalItems.length(); i++)
+                    answer.message(finalItems.optJSONObject(i));
+            }
+            if (output != null) {
+                for (int i = 0; i < output.length(); i++) {
+                    JSONObject item = output.optJSONObject(i);
+                    if (item != null && "function_call".equals(item.opt("type"))) return "";
+                }
             }
             for (ReplyText candidate : new ReplyText[]{answer, items, parts, deltas}) {
                 if (!candidate.damaged && candidate.text.length() > 0) {
@@ -319,7 +332,10 @@ final class PhoneOpenAIProtocol {
                     deltas.append(msg, "delta"); break;
                 case "response.output_text.done": parts.append(msg, "text"); break;
                 case "response.refusal.done": parts.append(msg, "refusal"); break;
-                case "response.output_item.done": items.message(msg.optJSONObject("item")); break;
+                case "response.output_item.done":
+                    items.message(msg.optJSONObject("item"));
+                    if (output != null) output.put(msg.opt("item"));
+                    break;
                 case "response.completed":
                     if (msg.has("response") && msg.optJSONObject("response") == null) throw new Failure("reply-fields");
                     return completed(msg.optJSONObject("response"));
@@ -333,7 +349,10 @@ final class PhoneOpenAIProtocol {
         }
     }
     static String stream(BufferedSource source) throws IOException {
-        Reply reply = new Reply();
+        return stream(source, null);
+    }
+    static String stream(BufferedSource source, JSONArray output) throws IOException {
+        Reply reply = new Reply(output);
         StringBuilder data = new StringBuilder();
         String name = "";
         boolean framed = false;

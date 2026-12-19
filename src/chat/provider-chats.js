@@ -22,7 +22,7 @@ function createProviderChats(config){
     const read=op==='state'||op==='thread'||op==='manage'||op==='connect';
     resolve(read&&reply.error==='unknown'?{error:'unavailable'}:reply)
    };
-   const timer=op==='dictate'?null:setTimeout(()=>finish({error:'unknown'}),op==='models'?60000:15000);
+   const timer=(op==='dictate'||op==='agentSave')?null:setTimeout(()=>finish({error:'unknown'}),op==='models'?60000:15000);
    waiting.set(requestId,finish);
    try{
     const raw=JSON.stringify({op,...params});
@@ -92,6 +92,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    return t(he,en)+' '+t('כדאי לבדוק לפני שליחה חוזרת.','Check before resending.')+(code?' · '+code:'')
   }
   switch(reason){
+   case 'agent-limit':return t('הסוכן הגיע למגבלת העבודה. בדקו את הקבצים לפני שתמשיכו.','Agent work limit reached. Check Files before continuing.');
+   case 'invalid-path':return t('הקובץ כבר לא זמין','File no longer available.');
    case 'media-size':return t('הקובץ גדול מדי למודל הזה','This file exceeds the model’s input limit.');
    case 'media-expired':return t('תוקף הקובץ פג. צרפו אותו שוב','Attachment expired. Remove it and attach it again.');
    case 'audio-format':return t('להקלטות יש לבחור מודל שתומך בקול. אפשר גם להכתיב בלחיצה על המיקרופון.','Select a model marked Voice for recordings, or tap the mic to dictate.');
@@ -155,7 +157,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  const usingPlan=()=>t('שימוש במינוי ChatGPT','Using ChatGPT plan');
  const actionLabel=k=>k==='chatgpt'?t('ניהול השימוש','Manage usage'):t('ניהול','Manage');
  const disclosure=()=>t('למינוי אישי Plus או Pro · ההודעות נשלחות ל־OpenAI','Personal Plus or Pro · Messages go to OpenAI');
- let directLogin=false,chatTools=false,starting=null;
+ let directLogin=false,chatTools=false,agentTools=false,starting=null;
+ if(phone)window.genieAgentStep=(key,turn,tool)=>{
+  if(room?.id!==key||(room.wait!==turn&&attempts.get(key)?.params.id!==turn))return;
+  room.step={turn,tool};controls(room)
+ };
  function dismissSetup(){
   if(directLogin&&starting?.k==='chatgpt'&&!ready('chatgpt'))link.providers('dismissSetup',{});
   starting=null
@@ -270,7 +276,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    try{await done()}catch{if(card.isConnected){go.disabled=false;card.append(node('p','prHint',explain('offline')))}}
   });
   card.append(node('p','prHint',remove?
-   phone?t('השיחה תימחק מהטלפון. ייתכן שהספק שומר עותק.','This deletes the chat from your phone. The provider may keep a copy.'):
+   phone?t('השיחה וקובצי הסוכן יימחקו מהטלפון. ייתכן שהספק שומר עותק.','This deletes the chat and its agent files from your phone. The provider may keep a copy.'):
    t('היסטוריית השיחה תימחק מהמחשב. ייתכן שהספק שומר עותק.','This clears the chat from your host. The provider may keep its own history.'):
    t('הגישה מהטלפון תוסר. לניתוק קבוע יש להריץ revoke במחשב.','Removes access from this phone. Run revoke on your computer to clear the host.')),go)
  }
@@ -405,19 +411,21 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   hint.textContent=!online()?explain('offline'):sent?.uncertain?explain('unknown'):r.error?explain(r.error):
    size>11600?size.toLocaleString()+' / 12,000':
    r.loading?t('טוענים שיחה…','Loading chat…'):!ready(k)&&!phone?explain(state(k)?.reason):
-   r.wait?label(k)+t(' עובד…',' is working…'):sent?t('שולחים…','Sending…'):'';
+   r.wait?(r.step?.turn===r.wait?r.tools.stepName(r.step.tool)+'…':label(k)+t(' עובד…',' is working…')):sent?t('שולחים…','Sending…'):'';
   hint.hidden=!hint.textContent
  }
  function history(r,force=false){
   const box=r.stream,tail=r.messages.at(-1);
-  const key=[tail?.id,tail?.status,r.messages.length].join();
+  const key=[tail?.id,tail?.status,r.messages.length,r.tools.agent()].join();
   if(!force&&r.signature===key)return;
   r.signature=key;
   const end=box.scrollHeight-box.clientHeight-box.scrollTop<75||tail?.mine;
   const frag=document.createDocumentFragment();
   if(!tail&&!r.loading){
    const intro=node('div','prIntro');
-   intro.append(mark(r.k),node('h2','',label(r.k)),node('p','prHint',t('זו שיחה נפרדת. אפשר להחליף ספק דרך השם למעלה.','This is a separate chat. Tap the name above to switch providers.')));
+   intro.append(mark(r.k),node('h2','',label(r.k)),node('p','prHint',r.tools.agent()?
+    t('צרפו סרטון ובקשו לחתוך קטע או לחלץ את השמע. הקבצים זמינים לסוכן גם בהודעות הבאות.','Attach a video and ask me to trim a clip or extract the audio. I can reuse those files in later messages.'):
+    t('זו שיחה נפרדת. אפשר להחליף ספק דרך השם למעלה.','This is a separate chat. Tap the name above to switch providers.')));
    frag.append(intro)
   }
   for(const m of r.messages){
@@ -431,9 +439,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    }
    if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const item of m.extras.media){
     const row=node('div','prAttachment');
-    row.append(iconEl('clip'),node('bdi','',item.name),node('small','',r.tools.description(item.mode)));bubble.append(row)
+    row.append(iconEl('clip'),node('bdi','',item.name),node('small','',r.tools.description(item.mode,item.mime)));bubble.append(row)
    }
    const content=node('div','prContent',text);content.dir='auto';bubble.append(content);
+   if(phone&&m.mine)r.tools.activity(bubble,m);
    if(m.mine&&m.status!=='done'){
     const waiting=phone&&m.provider==='chatgpt'?t('ממתינים ל־ChatGPT','Waiting for ChatGPT'):t('בתור ל־','Queued for ')+label(m.provider);
     const ambiguous=m.status==='uncertain'&&!(phone&&Object.hasOwn(uncertainReplies,m.error));
@@ -538,7 +547,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   });
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
   const r=room={id:key,k,inline,saved,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
-  r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,enabled:()=>chatTools});
+  r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,enabled:()=>chatTools,agentEnabled:()=>agentTools,refresh:()=>history(r,true)});
   stream.id='providerHistory';stream.setAttribute('role','log');
   field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;field.value=drafts.get(key)?.text||'';
   field.placeholder=t('הודעה','Message');field.setAttribute('aria-label',field.placeholder);
@@ -565,7 +574,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(phone){
    const plan=node('div','prPlan');plan.id='providerPlan';
    r.status=node('span','');r.settings=btn(null,'prLink',()=>manage(r.k));
-   plan.append(r.status,r.settings);pane.append(plan)
+   plan.append(r.tools.workspace,r.status,r.settings);pane.append(plan)
   }
   pane.append(r.tools.tray,node('div','gcRule'),bar);
   ui.resize();controls(r);history(r);loadRoom(r)
@@ -596,7 +605,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     states=[];notice=explain(data.error)
    }else{
     states=data.providers.filter(s=>s&&known(s.id));notice='';
-    directLogin=phone&&data.directLogin===true;chatTools=phone&&data.chatTools===true;
+    directLogin=phone&&data.directLogin===true;chatTools=phone&&data.chatTools===true;agentTools=chatTools&&data.agentTools===true;
     rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256)
     if(phone)try{
      if(rooms.length||states.some(s=>['consent','ready'].includes(s.status)))localStorage.setItem('genie.chat.phoneAI','1');

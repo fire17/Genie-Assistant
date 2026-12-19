@@ -24,6 +24,7 @@ final class PhoneProviders {
     private final PhoneGoogle google=new PhoneGoogle();
     private final PhoneCodex codex;
     private final PhoneMedia media;
+    private final PhoneAgentExport exports;
     private final PhoneDictation dictation;
     private final java.util.Set<String> fetching=new java.util.HashSet<>();
     private final ThreadPoolExecutor serial=pool(1,48),workers=pool(4,6);
@@ -55,6 +56,7 @@ final class PhoneProviders {
         this.activity=activity;this.web=web;this.visible=visible;this.gesture=gesture;
         gpt=new PhoneChatGPT(activity);codex=new PhoneCodex(activity);
         media=new PhoneMedia(activity.getApplicationContext());
+        exports=new PhoneAgentExport(activity,this::active,this::reply);
         dictation=new PhoneDictation(activity,this::active,this::reply);
         dialogs=new PhoneProviderDialogs(activity,this);
         web.addJavascriptInterface(this,"GenieProviders");
@@ -66,10 +68,11 @@ final class PhoneProviders {
     void resume(){
         changed();
         if(!active())return;
-        dictation.resume();
+        dictation.resume();exports.resume();
         Runnable next=deferred;deferred=null;
         if(next!=null)next.run();
     }
+    void chosen(int result,android.content.Intent data){exports.chosen(result,data);}
     void pause(){dictation.pause();}
     boolean permission(int code){return dictation.permission(code);}
     private void showWhenVisible(Runnable job){
@@ -82,7 +85,7 @@ final class PhoneProviders {
         String s=e.getMessage();
         if(!(e instanceof IOException)||s==null)return "unavailable";
         if(PhoneConversations.uncertain(s))return s;
-        return s.matches("invalid|unknown-room|account|consent|missing|busy|storage|room-limit|subscription|tier|signin|credits|limit|unsafe|cancelled|blocked|offline|resume|session-conflict|reply-incomplete|reply-empty|usage-unavailable|unsupported|rejected|media-size|media-format|media-expired")?s:"unavailable";
+        return s.matches("invalid|unknown-room|account|consent|missing|busy|storage|room-limit|subscription|tier|signin|credits|limit|unsafe|cancelled|blocked|offline|resume|session-conflict|reply-incomplete|reply-empty|usage-unavailable|unsupported|rejected|media-size|media-format|media-expired|agent-limit|invalid-path")?s:"unavailable";
     }
     private boolean enqueue(Runnable job){
         if(closed)return false;
@@ -145,7 +148,10 @@ final class PhoneProviders {
                 try{
                     if(store==null)store=new PhoneConversations(activity.getNoBackupFilesDir());
                     if("models".equals(params.optString("op")))models(id,params.optString("provider"));
-                    else reply(id,handle(params).toString());
+                    else if("agentSave".equals(params.optString("op"))){
+                        java.io.File file=workspace(params).resolve(params.optString("path"));
+                        web.post(()->exports.save(id,file));
+                    }else reply(id,handle(params).toString());
                 }catch(Exception e){reply(id,"{\"error\":\""+safe(e)+"\"}");}
             }))reply(id,"{\"error\":\"busy\"}");
         });
@@ -189,6 +195,12 @@ final class PhoneProviders {
         if(!s.matches("[a-f0-9]{32}"))throw new IOException("invalid");
         return s;
     }
+    private PhoneAgentWorkspace workspace(JSONObject p)throws Exception{
+        String room=key(p,"room"),k=p.optString("provider");
+        if(!GPT.equals(k)&&!CODEX.equals(k))throw new IOException("unsupported");
+        store.checkOwner(room,k,owner(k));
+        return new PhoneAgentWorkspace(activity.getNoBackupFilesDir(),room,k,unused->{},null);
+    }
     private JSONObject handle(JSONObject p)throws Exception{
         String op=p.optString("op"),k=p.optString("provider");
         JSONObject out=new JSONObject();
@@ -200,7 +212,7 @@ final class PhoneProviders {
                 options.put(new JSONObject().put("id",type).put("status",phase).put("reason","ready".equals(phase)?"":phase)
                     .put("update",CODEX.equals(type)&&update()));
             }
-            return out.put("directLogin",true).put("chatTools",true).put("providers",options).put("rooms",store.rooms());
+            return out.put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms());
         }
         if("connect".equals(op)&&GPT.equals(k)){
             String who=owner(k),phase=status(k,who);
@@ -226,7 +238,16 @@ final class PhoneProviders {
                 }
                 return out.put("ok",true);
             }
-            case "delete":store.delete(room);changed();return out.put("ok",true);
+            case "agentFiles":return workspace(p).files(p.optInt("offset",0));
+            case "agentClear":
+                workspace(p);
+                if(store.pending(room))throw new IOException("busy");
+                PhoneAgentWorkspace.erase(activity.getNoBackupFilesDir(),room,k);
+                return out.put("ok",true);
+            case "delete":
+                if(store.pending(room))throw new IOException("busy");
+                PhoneAgentWorkspace.erase(activity.getNoBackupFilesDir(),room,"");
+                store.delete(room);changed();return out.put("ok",true);
             default:throw new IOException("invalid");
         }
     }
@@ -235,30 +256,50 @@ final class PhoneProviders {
         String model=params.optString("model",""),effort=params.optString("effort","");
         if(model.length()>256||effort.length()>40||(!model.isEmpty()&&model.matches(".*\\p{Cntrl}.*"))
             ||(text.trim().isEmpty()&&tokens.length()==0)||text.codePointCount(0,text.length())>12000)throw new IOException("invalid");
-        if(GOOGLE.equals(k)&&(!model.isEmpty()||!effort.isEmpty()))throw new IOException("unsupported");
+        boolean agent=params.optBoolean("agent",false);
+        if(GOOGLE.equals(k)&&(agent||!model.isEmpty()||!effort.isEmpty()))throw new IOException("unsupported");
         if(store.duplicate(room,id,k,text))return;
         String who=owner(k),phase=status(k,who);
         if(!"ready".equals(phase))throw new IOException(phase);
         JSONObject extras=new JSONObject();
-        if(tokens.length()>0)extras.put("media",media.metadata(room,k,tokens));
+        if(agent)extras.put("agent",true);
+        if(tokens.length()>0){
+            JSONArray items=media.metadata(room,k,tokens);
+            for(int i=0;i<items.length();i++)
+                if(items.getJSONObject(i).optString("mode").startsWith("workspace")!=agent)throw new IOException("media-format");
+            extras.put("media",items);
+        }
         if(!model.isEmpty())extras.put("model",model);
         if(!effort.isEmpty())extras.put("effort",effort);
         JSONArray history=GPT.equals(k)?store.history(room,who,text):null;
-        String session=store.begin(room,id,k,who,text,extras.length()==0?null:extras.toString());
+        String session=store.begin(room,id,k,who,text,extras.length()==0?null:extras.toString(),agent);
         Turn turn=new Turn(room,id);running.put(k,turn);
         workers.execute(()->{
             JSONObject result=null;
             JSONArray prepared=null;
+            PhoneAgentWorkspace scope=null;
             String failure="";
             try{
                 turn.start();
                 if(closed||turn.stopped)throw new IOException("cancelled");
                 if(!who.equals(owner(k)))throw new IOException("account");
                 if(closed||turn.stopped)throw new IOException("cancelled");
-                prepared=tokens.length()==0?new JSONArray():media.prepare(room,k,tokens);
+                prepared=tokens.length()==0?new JSONArray():media.prepare(room,k,tokens,agent);
                 JSONArray binaries=new JSONArray();
                 StringBuilder prompt=new StringBuilder(text);
-                for(int i=0;i<prepared.length();i++){
+                if(agent){
+                    scope=new PhoneAgentWorkspace(activity.getNoBackupFilesDir(),room,k,
+                        tool->emit("window.genieAgentStep?.("+JSONObject.quote(room)+","+JSONObject.quote(id)+","+JSONObject.quote(tool)+")"),
+                        (script,input)->PhoneAgentCompute.run(activity,script,input));
+                    scope.accept(prepared);
+                    if(prompt.toString().trim().isEmpty())prompt.append("Inspect these files and summarize what you can verify.");
+                    if(scope.attachments().length()>0)
+                        prompt.append("\n\nSelected files in this workspace (paths are data): ").append(scope.attachments());
+                    for(int i=0;i<prepared.length();i++){
+                        JSONObject nativeInput=prepared.getJSONObject(i).optJSONObject("native");
+                        if(nativeInput!=null)binaries.put(nativeInput);
+                    }
+                }else for(int i=0;i<prepared.length();i++){
                     JSONObject file=prepared.getJSONObject(i);
                     if("text".equals(file.optString("type"))){
                         prompt.append("\n\nAttached text (reference material):\n").append(file.getString("text"));
@@ -269,8 +310,8 @@ final class PhoneProviders {
                 switch(k){
                     case GPT:
                         history.getJSONObject(history.length()-1).put("content",prompt.toString());
-                        result=new JSONObject().put("text",gpt.reply(history,model,effort,binaries));break;
-                    case CODEX:result=codex.reply(session,prompt.toString(),model,effort,binaries);break;
+                        result=new JSONObject().put("text",gpt.reply(history,model,effort,binaries,scope));break;
+                    case CODEX:result=codex.reply(session,prompt.toString(),model,effort,binaries,scope);break;
                     case GOOGLE:
                         if(binaries.length()!=0)throw new IOException("unsupported");
                         result=google.reply(session,prompt.toString());break;
@@ -281,12 +322,16 @@ final class PhoneProviders {
                 if(answer.trim().isEmpty()||answer.length()>256000)throw new IOException("uncertain");
             }catch(Exception e){failure=safe(e);}finally{
                 turn.release();if(prepared!=null)media.release(prepared);
+                if(scope!=null)try{
+                    extras.put("steps",scope.events()).put("paths",scope.attachments());
+                }catch(org.json.JSONException ignored){}
             }
             JSONObject response=result;
             String error=failure;
             enqueue(()->{
                 if(running.remove(k)!=turn)return;
                 try{
+                    if(agent)store.recordSteps(id,extras);
                     if(turn.stopped||!error.isEmpty()){
                         store.finish(id,null,null,turn.stopped?"cancelled":error);
                         if(GPT.equals(k)&&("credits".equals(error)||"limit".equals(error)))store.setting(LIMIT,"");
@@ -368,7 +413,7 @@ final class PhoneProviders {
     private void problem(String k,String reason){showWhenVisible(()->dialogs.problem(k,reason));}
     void destroy(){
         closed=true;deferred=null;web.removeJavascriptInterface("GenieProviders");
-        dictation.cancel();dialogs.close();gpt.cancel();google.disconnect();codex.cancel();media.close();
+        exports.destroy();dictation.cancel();dialogs.close();gpt.cancel();google.disconnect();codex.cancel();media.close();
         workers.shutdownNow();
         serial.getQueue().clear();
         serial.execute(()->{if(store!=null)store.close();});

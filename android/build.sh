@@ -12,6 +12,7 @@ mkdir "$tmp/assets" "$tmp/classes"
 bash android/deps.sh
 bash android/telegram/build.sh "$tmp/assets/telegram.js"
 cp docs/device/irohman_web{.js,_bg.wasm} docs/device/LICENSE.txt "$tmp/assets/"
+cp android/app/PhoneAgentCompute-LICENSE.txt "$tmp/assets/LuaJ-LICENSE.txt"
 cp -R android/app/fonts "$tmp/assets/fonts"
 cp src/heebo/LICENSE "$tmp/assets/fonts/LICENSE"
 cp -R src/chat/photos "$tmp/assets/photos"

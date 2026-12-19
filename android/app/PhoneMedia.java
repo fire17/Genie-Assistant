@@ -99,6 +99,12 @@ final class PhoneMedia implements AutoCloseable {
     }
     private static String suffix(String mode,String mime,String provider) throws IOException {
         switch(mode){
+            case "workspaceVoice":return suffix("voice",mime,provider);
+            case "workspaceImage":return suffix("image",mime,provider);
+            case "workspaceDocument":return suffix("document",mime,provider);
+            case "workspace":
+                require("chatgpt".equals(provider)||"codex".equals(provider),"media-format");
+                return "blob";
             case "text":return "txt";
             case "document":
                 require("chatgpt".equals(provider),"media-format");
@@ -174,14 +180,14 @@ final class PhoneMedia implements AutoCloseable {
             String name=clean(p.optString("name","")),mode=p.optString("mode");
             String mime=mediaType(p.optString("mime",""),name);
             if("application/octet-stream".equals(mime)){
-                if("webm".equals(extension(name)))mime="voice".equals(mode)?"audio/webm":"video/webm";
+                if("webm".equals(extension(name)))mime=("voice".equals(mode)||"workspaceVoice".equals(mode))?"audio/webm":"video/webm";
                 else if("text".equals(mode)||extension(name).matches("txt|java|kt|ts|js|py|sh|css|c|cpp|go|rs|rb|yaml|yml|log"))mime="text/plain";
             }
             require(mime.length()<=255&&mime.matches("[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+"),"media-format");
             String ext=suffix(mode,mime,provider);
             long size=number(p,"size");
             require(size>0,"media-format");
-            if("document".equals(mode))require(size<DOCUMENT_BYTES,"media-size");
+            if("document".equals(mode)||"workspaceDocument".equals(mode))require(size<DOCUMENT_BYTES,"media-size");
             if("text".equals(mode))require(size<=4L*TEXT+3,"media-size");
             initialize(dir);space(dir,size);
             // Bound outstanding staging metadata even for abandoned tiny files.
@@ -235,7 +241,7 @@ final class PhoneMedia implements AutoCloseable {
             Part item=part(token,room,provider);
             require(item.offset==item.size&&item.file.length()==item.size&&
                     Files.isRegularFile(item.file.toPath(),LinkOption.NOFOLLOW_LINKS),"media-expired");
-            if("document".equals(item.mode)){
+            if("document".equals(item.mode)||"workspaceDocument".equals(item.mode)){
                 documents+=item.size;require(documents<=DOCUMENT_BYTES,"media-size");
             }
             selected.add(item);
@@ -301,12 +307,16 @@ final class PhoneMedia implements AutoCloseable {
     /** Worker only. A successful claim transfers file lifetime from the
      * cancellable draft to this send. release() receives the very same array. */
     JSONArray prepare(String room,String provider,JSONArray tokens) throws Exception {
+        return prepare(room,provider,tokens,false);
+    }
+    JSONArray prepare(String room,String provider,JSONArray tokens,boolean agent) throws Exception {
         JSONArray out=new JSONArray();
         if(tokens==null||tokens.length()==0)return out;
         List<Part> selected;
         List<File> owned=new ArrayList<>();
         synchronized(this){
             selected=select(room,provider,tokens);
+            for(Part p:selected)require(p.mode.startsWith("workspace")==agent,"media-format");
             for(int i=0;i<tokens.length();i++){
                 pending.remove(tokens.optString(i));owned.add(selected.get(i).file);
             }
@@ -318,6 +328,15 @@ final class PhoneMedia implements AutoCloseable {
             for(Part p:selected){
                 check();
                 switch(p.mode){
+                    case "workspaceVoice":case "workspaceImage":case "workspaceDocument":case "workspace":{
+                        JSONObject entry=p.metadata().put("mode","workspace").put("source",p.file);
+                        if(!"workspace".equals(p.mode)){
+                            if("workspaceImage".equals(p.mode))still(p);
+                            String kind="workspaceVoice".equals(p.mode)?"audio":"workspaceImage".equals(p.mode)?"image":"file";
+                            entry.put("native",descriptor(provider,kind,p.mime,p.name,p.file));
+                        }
+                        out.put(entry);break;
+                    }
                     case "image":
                         still(p);
                         out.put(descriptor(provider,"image",p.mime,p.name,p.file));break;

@@ -266,6 +266,79 @@ public final class PhoneChatGPTTest {
         rejects("unsupported", () -> PhoneOpenAIInput.create(models, "vision", "", history,
             new JSONArray().put(pdf.put("mime", "application/x-unknown"))));
     }
+    private static String completed(JSONArray items) throws Exception {
+        return event("response.completed", "response", new JSONObject().put("status", "completed").put("output", items));
+    }
+    private static void agent() throws Exception {
+        JSONArray models = catalog(new JSONObject().put("models", new JSONArray().put(
+            new JSONObject().put("visibility", "list").put("slug", "test"))));
+        JSONArray history = new JSONArray().put(new JSONObject().put("role", "user").put("content", "test"));
+        JSONArray image = new JSONArray().put(new JSONObject().put("type", "image").put("mime", "image/jpeg")
+            .put("data", "/9j/2Q=="));
+        String jpeg = "data:image/jpeg;base64,/9j/2Q==";
+        int[] calls = {0}, submissions = {0};
+        PhoneAgentTools tools = new PhoneAgentTools() {
+            public String instructions() { return "Test workspace"; }
+            public JSONArray specs() throws Exception {
+                return new JSONArray().put(new JSONObject().put("name", "read").put("description", "Inspect a file")
+                    .put("parameters", new JSONObject().put("type", "object")));
+            }
+            public JSONObject call(String name, JSONObject args) throws Exception {
+                check("read".equals(name) && args.getInt("n") == 1);
+                calls[0]++;
+                return new JSONObject().put("text", "result").put("success", true).put("image", jpeg);
+            }
+        };
+        JSONObject call = new JSONObject().put("type", "function_call").put("namespace", "genie")
+            .put("name", "read").put("arguments", "{\"n\":1}").put("call_id", "a").put("status", "completed");
+        JSONObject reasoning = new JSONObject().put("type", "reasoning").put("encrypted_content", "example");
+        String item = event("response.output_item.done", "item", call);
+        String empty = completed(new JSONArray());
+        String snapshot = completed(new JSONArray().put(reasoning).put(call));
+        for (JSONArray media : new JSONArray[]{null, image}) {
+            calls[0] = submissions[0] = 0;
+            String answer = PhoneOpenAIAgent.run(models, "", "", history, media, tools, () -> {}, (body, output) -> {
+                JSONObject request = sent(body), ns = request.getJSONArray("tools").getJSONObject(0);
+                check(!request.getBoolean("store") && request.getBoolean("stream") && !request.has("previous_response_id"));
+                check("namespace".equals(ns.getString("type")) && "genie".equals(ns.getString("name")));
+                JSONObject fn = ns.getJSONArray("tools").getJSONObject(0);
+                check("function".equals(fn.getString("type")) && "read".equals(fn.getString("name")) && !fn.getBoolean("strict"));
+                check(tools.instructions().equals(request.getString("instructions")));
+                JSONArray input = request.getJSONArray("input");
+                if (media != null) check(jpeg.equals(input.getJSONObject(0).getJSONArray("content").getJSONObject(1).getString("image_url")));
+                if (++submissions[0] == 1) {
+                    check(input.length() == 1 && calls[0] == 0);
+                    return stream(new Buffer().writeUtf8(item + snapshot), output);
+                }
+                check(input.length() == 4 && "example".equals(input.getJSONObject(1).getString("encrypted_content")));
+                check("a".equals(input.getJSONObject(2).getString("call_id")));
+                JSONObject result = input.getJSONObject(3);
+                check("function_call_output".equals(result.getString("type")) && "a".equals(result.getString("call_id")));
+                check(jpeg.equals(result.getJSONArray("output").getJSONObject(1).getString("image_url")));
+                return stream(new Buffer().writeUtf8(event("response.output_text.delta", "delta", "done") + empty), output);
+            });
+            check("done".equals(answer) && calls[0] == 1 && submissions[0] == 2);
+        }
+        calls[0] = 0;
+        rejects("reply-cutoff", () -> PhoneOpenAIAgent.run(models, "", "", history, null, tools, () -> {},
+            (body, output) -> stream(new Buffer().writeUtf8(item), output)));
+        for (JSONObject bad : new JSONObject[]{call, new JSONObject(call.toString()).put("call_id","b").put("name","other"),
+                new JSONObject(call.toString()).put("call_id","b").put("namespace","other"),
+                new JSONObject(call.toString()).put("call_id","b").put("arguments","[]")}) {
+            rejects("reply-fields", () -> PhoneOpenAIAgent.run(models, "", "", history, null, tools, () -> {},
+                (body, output) -> stream(new Buffer().writeUtf8(completed(new JSONArray().put(call).put(bad))), output)));
+        }
+        check(calls[0] == 0);
+        rejects("cancelled", () -> PhoneOpenAIAgent.run(models, "", "", history, null, tools,
+            () -> { if (calls[0] != 0) throw new Failure("cancelled"); },
+            (body, output) -> stream(new Buffer().writeUtf8(item + empty), output)));
+        check(calls[0] == 1);
+        calls[0] = 0;
+        rejects("agent-limit", () -> PhoneOpenAIAgent.run(models, "", "", history, null, tools, () -> {},
+            (body, output) -> stream(new Buffer().writeUtf8(completed(new JSONArray().put(
+                new JSONObject(call.toString()).put("call_id", "c" + calls[0])))), output)));
+        check(calls[0] == 24);
+    }
     private static void inference() throws Exception {
         JSONArray models = new JSONArray().put(new JSONObject().put("visibility", "hide").put("slug", "hidden"))
             .put(new JSONObject().put("visibility", "list").put("slug", "selected"));
@@ -346,6 +419,7 @@ public final class PhoneChatGPTTest {
         loopback();
         identityChecks();
         inference();
+        agent();
         pickerAndAttachments();
         transport();
         System.out.println("PhoneChatGPT passed " + checks + " offline checks");

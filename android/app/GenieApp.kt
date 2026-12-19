@@ -30,6 +30,7 @@ internal fun agentInbound() { agentCallback?.let { mainHandler.post(it) } }
 class GenieApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        if (android.os.Process.isIsolated()) return
         DebugStory.init(this)
         AgentInbox.start(this)
         CompanionLink.start(this)

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import okhttp3.MediaType;
 import okhttp3.RequestBody;
@@ -19,7 +20,8 @@ import static io.akeyo.genie.qa.PhoneOpenAIProtocol.*;
  * contents through the WebView, a JSON string and a second HTTP buffer. */
 final class PhoneOpenAIInput extends RequestBody {
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
-    private static final byte[] END = "\"}]}]}".getBytes(StandardCharsets.UTF_8);
+    private final byte[] user;
+    private final byte[][] replay;
     private final Part[] parts;
     private final long length;
 
@@ -28,22 +30,33 @@ final class PhoneOpenAIInput extends RequestBody {
         JSONObject selected = select(choices, id, effort);
         boolean attached = media != null && media.length() != 0;
         JSONObject body = request(selected.getString("id"), history, effort, attached);
-        if (!attached) return RequestBody.create(JSON, body.toString());
-        return new PhoneOpenAIInput(body, selected.getJSONArray("media"), media);
+        return create(body, selected.getJSONArray("media"), media, null);
     }
 
-    private PhoneOpenAIInput(JSONObject body, JSONArray allowed, JSONArray media) throws Exception {
+    static RequestBody create(JSONObject body, JSONArray allowed, JSONArray media, List<byte[]> replay) throws Exception {
+        if ((media == null || media.length() == 0) && (replay == null || replay.isEmpty()))
+            return RequestBody.create(JSON, body.toString());
+        return new PhoneOpenAIInput(body, allowed, media, replay);
+    }
+
+    private PhoneOpenAIInput(JSONObject body, JSONArray allowed, JSONArray media, List<byte[]> events) throws Exception {
         JSONArray turns = (JSONArray)body.remove("input");
         JSONObject current = (JSONObject)turns.remove(turns.length() - 1);
         String text = current.getString("content");
         String head = body.toString();
         StringBuilder prefix = new StringBuilder(head.substring(0, head.length() - 1)).append(",\"input\":[");
         for (int i = 0; i < turns.length(); i++) prefix.append(turns.getJSONObject(i)).append(',');
-        prefix.append("{\"role\":\"user\",\"content\":[");
-        if (!text.trim().isEmpty())
-            prefix.append(new JSONObject().put("type", "input_text").put("text", text)).append(',');
-        parts = new Part[media.length()];
-        long bytes = END.length;
+        parts = new Part[media == null ? 0 : media.length()];
+        if (parts.length == 0) user = prefix.append(current).toString().getBytes(StandardCharsets.UTF_8);
+        else {
+            prefix.append("{\"role\":\"user\",\"content\":[");
+            if (!text.trim().isEmpty())
+                prefix.append(new JSONObject().put("type", "input_text").put("text", text)).append(',');
+            user = "\"}]}".getBytes(StandardCharsets.UTF_8);
+        }
+        replay = events == null ? new byte[0][] : events.toArray(new byte[events.size()][]);
+        long bytes = user.length + 2L;
+        for (byte[] event : replay) bytes += event.length + 1;
         for (int i = 0; i < parts.length; i++) {
             if (i != 0) prefix.append("\"},");
             Part part = new Part(media.getJSONObject(i), allowed, prefix);
@@ -137,6 +150,8 @@ final class PhoneOpenAIInput extends RequestBody {
     @Override public long contentLength() { return length; }
     @Override public void writeTo(BufferedSink sink) throws IOException {
         for (Part part : parts) part.write(sink);
-        sink.write(END);
+        sink.write(user);
+        for (byte[] event : replay) sink.writeByte(',').write(event);
+        sink.writeUtf8("]}");
     }
 }

@@ -173,7 +173,7 @@ public final class PhoneCodex {
             op.child=process.start();
             op.check();
             op.server=new PhoneCodexProtocol(op.child.getInputStream(),op.child.getOutputStream(),
-                new File(activity.getCacheDir(),"phone-media"));
+                new File(activity.getCacheDir(),"phone-media"),op::check);
             op.server.initialize();
             T result=action.run(op,directory.getAbsolutePath());
             op.check();
@@ -240,11 +240,15 @@ public final class PhoneCodex {
         return reply(session,text,"","",null);
     }
     public JSONObject reply(String session, String text, String model, String effort, JSONArray media) throws IOException {
+        return reply(session,text,model,effort,media,null);
+    }
+    public JSONObject reply(String session, String text, String model, String effort, JSONArray media,
+                            PhoneAgentTools tools) throws IOException {
         synchronized (SESSION) {
             String key=binding();
             if (key.isEmpty()) throw new IOException("signin");
             return run(false,240,(op,cwd)->op.server.reply(key.substring(0,64),key.substring(65),
-                session,text,cwd,model,effort,media));
+                session,text,cwd,model,effort,media,tools));
         }
     }
     public void disconnect() throws IOException {

@@ -69,7 +69,10 @@ function phoneFixture(chatTools){
   const m=JSON.parse(raw),{room,provider,op,text,id}=m,r=rooms.get(room);
   phone.writes.push(m);
   const reply=value=>queueMicrotask(()=>genieProviderReply(ticket,JSON.stringify(value)));
-  if(op==='state')return reply({chatTools,directLogin:phone.directLogin,providers:Object.entries(phases).map(([id,status])=>({id,status,reason:status})),
+  if(phone.agentTools&&op==='agentFiles')return reply({files:phone.cleared?[]:[{path:'out/intro.mp4',bytes:125000}],count:phone.cleared?0:1});
+  if(phone.agentTools&&op==='agentSave')return reply({ok:true});
+  if(phone.agentTools&&op==='agentClear'){phone.cleared=true;return reply({ok:true})}
+  if(op==='state')return reply({chatTools,agentTools:phone.agentTools,directLogin:phone.directLogin,providers:Object.entries(phases).map(([id,status])=>({id,status,reason:status})),
    rooms:[...rooms.values()].map(({messages,...meta})=>meta)});
   if(chatTools&&op==='models'&&provider==='chatgpt')return reply({models:[
    {id:'first',name:'First',default:true,efforts:['low'],defaultEffort:'low',media:['image','file']},
@@ -84,6 +87,7 @@ function phoneFixture(chatTools){
   if(op==='thread')return reply(r?{messages:r.messages,pending:r.pending}:{error:'unknown-room'});
   if(op==='send'&&phases[provider]==='ready'&&!r?.pending){
    const extras={model:m.model,effort:m.effort};
+   if(m.agent)extras.steps=[{tool:'media_info'},{tool:'trim_video',path:'out/intro.mp4'}];
    if(m.media?.length){
     const parts=m.media.map(token=>staged.get(token));
     if(new Set(m.media).size!==parts.length||parts.some(p=>!p||p.room!==room||p.provider!==provider||p.offset!==p.meta.size))
@@ -242,6 +246,39 @@ async function exercise(browser,file,dir,chatTools){
   await tap('#providerModel');await wait('[data-effort="high"][aria-pressed=true]');
   await tap('[data-effort=""]');await tap('#providerApply');await tap('#providerModel');
   await wait('[data-effort=""][aria-pressed=true]');
+  await tap('#providerApply');
+  assert.ok(await q('#providerWorkspace').isHidden());
+  await page.evaluate(()=>{phoneMock.agentTools=true;genieProvidersChanged()});
+  await wait('#providerWorkspace:enabled');await layout('workspace');
+  await tap(bar+'.chatMic');await wait('#agentPanel .gcFinish');
+  await page.waitForFunction(()=>phoneMock.audio?.currentTime>.25);
+  await tap('#agentPanel .gcFinish');await wait('.prTray audio');await wait('#providerSend:enabled');
+  await page.evaluate(()=>phoneMock.audio.close());
+  await input.setInputFiles({name:'talk.mp4',mimeType:'video/mp4',buffer:Buffer.alloc(49153)});
+  await wait('.prTray video');await wait('#providerSend:enabled');
+  assert.ok(await q('#providerWorkspace').isDisabled());
+  const archived=await page.evaluate(()=>phoneMock.staging.filter(x=>x.op==='mediaStart').slice(-2));
+  assert.deepEqual(archived.map(x=>x.mode),['workspace','workspace']);
+  await q('#providerDraft').fill('Trim the video');await tap('#providerSend');await wait('#providerStop:enabled');
+  const job=(await sends()).at(-1);
+  assert.equal(job.agent,true);assert.equal(job.media.length,2);assert.equal(job.provider,'chatgpt');
+  await page.evaluate(({room,id})=>genieAgentStep(room,id,'trim_video'),job);
+  await q('#agentPanel .prStatus').filter({hasText:rtl?'חיתוך סרטון':'Trim video'}).waitFor();
+  await answer(job.room,'Clip ready');await tap('.prActivity summary');
+  await wait('.prActivity bdi');await tap('#providerWorkspace');await wait('.prFileRow');
+  await layout('files');await tap('.prFileRow button');
+  await q('.prFileName small').filter({hasText:rtl?'נשמר':'Saved'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>phoneMock.writes.filter(x=>x.op==='agentSave')),[{op:'agentSave',room:job.room,provider:'chatgpt',path:'out/intro.mp4'}]);
+  await tap('#providerFileSheet .prDelete');
+  assert.equal(await page.evaluate(()=>phoneMock.cleared),undefined);
+  await tap('.prSheet .prDelete');await q('#agentPanel .prMask').waitFor({state:'hidden'});
+  await tap('#providerWorkspace');await wait('.prFiles p');await tap('[data-agent="false"]');
+  await q('#providerDraft').fill('Just chat');await tap('#providerSend');await wait('#providerStop:enabled');
+  assert.equal((await sends()).at(-1).agent,undefined);await answer(job.room,'Normal chat');
+  await tap('#providerSwitch');await verb('codex',rtl?'בחירה':'Choose');await tap(card('codex'));
+  await tap('#providerWorkspace');await wait('[data-agent="true"][aria-pressed=true]');await tap('[data-agent="true"]');
+  await tap('#providerSwitch');await verb('chatgpt',rtl?'בחירה':'Choose');await tap(card('chatgpt'));
+  await tap('#providerWorkspace');await wait('[data-agent="false"][aria-pressed=true]');
   assert.deepEqual(errors,[]);await page.context().close();return
  }
  assert.equal(await q(gpt).textContent(),rtl?'המשך עם ChatGPT':'Continue with ChatGPT');
@@ -359,6 +396,6 @@ async function exercise(browser,file,dir,chatTools){
   browser=await chromium.launch({channel:'chrome'});
   for(const direction of ['ltr','rtl'])await exercise(browser,file,direction);
   for(const direction of ['ltr','rtl'])await exercise(browser,file,direction,true);
-  console.log('Provider setup, sign-in cancellation, errors, context, switching, stops, isolated computer chats, models, effort, emoji and media passed in LTR and RTL')
+  console.log('Provider setup, sign-in cancellation, errors, context, switching, stops, isolated computer chats, models, effort, emoji, media, agent workspace, activity, Save and clear passed in LTR and RTL')
  }finally{await browser?.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -12,7 +12,7 @@ There is no automatic provider selection, polling of other accounts, or switch o
 
 ## Runtime decisions
 
-Reviewed 19 December 2026. Recheck plan rules and the official interfaces before extending access, redistributing runtimes or offering a managed service. This implementation is for individual use on the subscriber's own computer.
+Reviewed 19 December 2026. Recheck plan rules and the official interfaces before extending access, redistributing runtimes or offering a managed service. This implementation is for individual use on the subscriber's own device. The [phone workspace](phone-providers.md#agent-mode-on-this-phone) runs tools locally when Agent mode is selected. The optional paired computer has its own permissions.
 
 | Interface | Decision and boundary |
 | --- | --- |

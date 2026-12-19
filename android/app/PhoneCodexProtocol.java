@@ -14,6 +14,9 @@ final class PhoneCodexProtocol {
         Blocked(String reason) { super(reason); }
     }
     interface DisplayCode { void show(String code) throws Exception; }
+    interface Guard { void check() throws Blocked; }
+    private static final String TOOL_CALL = "item/tool/call";
+    private static final String AGENT_PREFIX = "agent:v1:";
     private static final String[] OFF = {
         "shell_tool","unified_exec","shell_snapshot","multi_agent","plugins","hooks","apps","memories",
         "in_app_browser","view_image","goals","skill_mcp_dependency_install","remote_plugin",
@@ -28,6 +31,7 @@ final class PhoneCodexProtocol {
     private int pos, end;
     private final OutputStream out;
     private final File mediaRoot;
+    private final Guard guard;
     private final Queue<JSONObject> early = new ArrayDeque<>();
     private JSONObject account, overrides;
     private int seq;
@@ -37,9 +41,13 @@ final class PhoneCodexProtocol {
         this(in,out,null);
     }
     PhoneCodexProtocol(InputStream in, OutputStream out, File mediaRoot) {
+        this(in,out,mediaRoot,()->{});
+    }
+    PhoneCodexProtocol(InputStream in, OutputStream out, File mediaRoot, Guard guard) {
         this.in = in;
         this.out = out;
         this.mediaRoot = mediaRoot;
+        this.guard = guard;
     }
     static List<String> command(String executable) {
         List<String> command = new ArrayList<>(Arrays.asList(executable, "--listen", "stdio://"));
@@ -163,7 +171,8 @@ final class PhoneCodexProtocol {
             return true;
         }
         boolean mediaUrl() {
-            return ends("\"url\":\"data:image/") || ends("\"url\":\"data:audio/");
+            return ends("\"url\":\"data:image/") || ends("\"url\":\"data:audio/")
+                || ends("\"imageUrl\":\"data:image/");
         }
     }
     private JSONObject nextFrame() throws Exception {
@@ -191,29 +200,36 @@ final class PhoneCodexProtocol {
             }
         }
     }
-    private JSONObject receive() throws Exception {
+    private JSONObject receive(boolean agentTurn) throws Exception {
         while (true) {
             JSONObject data=nextFrame();
             String method=string(data,"method");
             if (data.has("id") && data.has("method")) {
-                // Never approve a tool, credential request or server-initiated operation.
+                if (agentTurn && TOOL_CALL.equals(method)) return data;
+                // No approvals, credentials, arbitrary RPCs or tool calls in plain chat.
                 send(obj("id",data.get("id"),"error",obj("code",-32601,"message","Not available")));
                 continue;
             }
             if (account!=null && method.equals("account/updated"))
                 throw new Blocked(started ? "uncertain" : "account");
-            if (account!=null && !started && method.equals("account/rateLimits/updated"))
-                checkAccount(account,data.getJSONObject("params"));
+            if (account!=null && (!started || agentTurn) && method.equals("account/rateLimits/updated")) {
+                try { checkAccount(account,data.getJSONObject("params")); }
+                catch (Blocked denied) { throw started ? new Blocked("uncertain") : denied; }
+            }
             return data;
         }
     }
     private JSONObject call(String method, JSONObject params) throws Exception {
+        return call(method,params,false);
+    }
+    private JSONObject call(String method, JSONObject params, boolean agentTurn) throws Exception {
         send(obj("id",++seq,"method",method,"params",params));
         while (true) {
-            JSONObject data=receive();
-            if (!Integer.valueOf(seq).equals(data.opt("id"))) {
+            JSONObject data=receive(agentTurn);
+            if (data.has("method") || !Integer.valueOf(seq).equals(data.opt("id"))) {
                 String name=string(data,"method");
-                if ((method.equals("turn/start") && (name.equals("item/completed") || name.equals("turn/completed")))
+                if ((agentTurn && TOOL_CALL.equals(name) && data.has("id"))
+                    || (method.equals("turn/start") && (name.equals("item/completed") || name.equals("turn/completed")))
                     || (method.equals("account/login/start") && name.equals("account/login/completed"))) {
                     require(early.size()<8, started ? "uncertain" : "unavailable");
                     early.add(data);
@@ -242,7 +258,7 @@ final class PhoneCodexProtocol {
             && DEVICE_PAGE.equals(login.opt("verificationUrl")) && code.matches("[A-Za-z0-9-]{6,32}"), "unsafe");
         display.show(code);
         while (true) {
-            JSONObject event=early.isEmpty() ? receive() : early.remove();
+            JSONObject event=early.isEmpty() ? receive(false) : early.remove();
             if (!"account/login/completed".equals(event.opt("method"))) continue;
             JSONObject params=event.getJSONObject("params");
             if (!id.equals(params.opt("loginId"))) continue;
@@ -335,33 +351,117 @@ final class PhoneCodexProtocol {
         try { return UUID.fromString(id).toString().equals(id); }
         catch (IllegalArgumentException invalid) { return false; }
     }
+    // The app-server persists dynamicTools on thread/start. On resume the
+    // server restores that catalog, but the authority to act must come from
+    // the current turn's native workspace and is checked again on each call.
+    private final class Workspace {
+        private final PhoneAgentTools tools;
+        private final JSONArray specs=new JSONArray();
+        private final Set<String> names=new HashSet<>(), calls=new HashSet<>();
+        private final Set<Object> requests=new HashSet<>();
+        private final boolean images;
+
+        Workspace(PhoneAgentTools tools, boolean images) throws Exception {
+            this.tools=tools;
+            this.images=images;
+            JSONArray functions=tools.specs();
+            for (int i=0;i<functions.length();i++) {
+                JSONObject spec=functions.getJSONObject(i);
+                String name=string(spec,"name");
+                require(name.matches("[A-Za-z0-9_-]{1,64}") && names.add(name),"unsafe");
+                specs.put(obj("type","function","name",name,"description",spec.getString("description"),
+                    "inputSchema",spec.getJSONObject("parameters")));
+            }
+            require(!names.isEmpty(),"unsafe");
+        }
+        private JSONObject invoke(String name, JSONObject args) throws Exception {
+            guard.check();
+            JSONObject value;
+            try { value=tools.call(name,args); }
+            catch (InterruptedException cancelled) {
+                Thread.currentThread().interrupt();
+                throw new Blocked("cancelled");
+            } catch (Exception error) {
+                if (error instanceof IOException && ("agent-limit".equals(error.getMessage())
+                    || "cancelled".equals(error.getMessage()))) throw new Blocked(error.getMessage());
+                // Exceptions can contain private paths. Only explicitly returned
+                // workspace content may be sent back to the server.
+                value=obj("success",false,"text","Workspace operation failed.");
+            }
+            guard.check();
+            String text=string(value,"text"), image=string(value,"image");
+            boolean success=value!=null && Boolean.TRUE.equals(value.opt("success"));
+            if (success && !image.isEmpty()) {
+                if (!images) {
+                    success=false;
+                    text="This model cannot receive images.";
+                } else require(image.matches("data:image/jpeg;base64,[A-Za-z0-9+/]++={0,2}"),"unsafe");
+            }
+            JSONArray items=new JSONArray().put(obj("type","inputText","text",text));
+            if (success && !image.isEmpty()) items.put(obj("type","inputImage","imageUrl",image));
+            return obj("contentItems",items,"success",success);
+        }
+        void dispatch(JSONObject event, String thread, String turn) throws Exception {
+            Object id=event.get("id");
+            JSONObject p=event.optJSONObject("params");
+            String name=string(p,"tool"), callId=string(p,"callId");
+            boolean validId=id instanceof Integer || id instanceof Long
+                || (id instanceof String && !((String)id).isEmpty() && ((String)id).length()<=512);
+            if (!validId || !thread.equals(string(p,"threadId")) || !turn.equals(string(p,"turnId"))
+                || !p.isNull("namespace") || !names.contains(name) || p.optJSONObject("arguments")==null
+                || callId.isEmpty() || callId.length()>512 || calls.contains(callId) || requests.contains(id)) {
+                send(obj("id",validId?id:JSONObject.NULL,"error",obj("code",-32602,"message","Invalid tool request")));
+                return;
+            }
+            require(calls.size()<24,"agent-limit");
+            calls.add(callId);
+            requests.add(id);
+            send(obj("id",id,"result",invoke(name,p.getJSONObject("arguments"))));
+        }
+    }
     JSONObject reply(String owner, String binding, String session, String text, String cwd) throws Exception {
         return reply(owner,binding,session,text,cwd,"","",null);
     }
     JSONObject reply(String owner, String binding, String session, String text, String cwd,
                      String model, String effort, JSONArray media) throws Exception {
+        return reply(owner,binding,session,text,cwd,model,effort,media,null);
+    }
+    JSONObject reply(String owner, String binding, String session, String text, String cwd,
+                     String model, String effort, JSONArray media, PhoneAgentTools tools) throws Exception {
         require(identity().equals(owner), "account");
         boolean resume=session!=null && !session.isEmpty();
+        String prefix=tools==null?"":AGENT_PREFIX;
+        if (resume) {
+            require(session.startsWith(prefix),"resume");
+            session=session.substring(prefix.length());
+            require(session.length()==101 && session.endsWith(":"+binding) && uuid(session.substring(0,36)), "resume");
+        }
         if (model==null) model="";
         if (effort==null) effort="";
         int count=media==null?0:media.length();
         JSONArray input=new JSONArray();
         if (text!=null && !text.trim().isEmpty()) input.put(obj("type","text","text",text));
         require(input.length()>0 || count>0,"invalid");
-        if (!model.isEmpty() || !effort.isEmpty() || count>0) {
+        Workspace workspace=null;
+        if (!model.isEmpty() || !effort.isEmpty() || count>0 || tools!=null) {
             JSONObject selected=choice(model,effort);
             model=selected.getString("id");
             if (effort.isEmpty()) effort=selected.getString("defaultEffort");
-            for (int i=0; i<count; i++) input.put(attachment(media.optJSONObject(i),selected.getJSONArray("media")));
+            JSONArray allowed=selected.getJSONArray("media");
+            for (int i=0; i<count; i++) input.put(attachment(media.optJSONObject(i),allowed));
+            if (tools!=null) workspace=new Workspace(tools,contains(allowed,"image"));
         }
         JSONObject options=obj("cwd",cwd,"modelProvider","openai","approvalPolicy","never",
             "sandbox","read-only","config",overrides,"developerInstructions",
-            "Answer directly using the message and any attached media. Do not invoke tools, open files or run commands.");
+            tools==null?"Answer directly using the message and any attached media. Do not invoke tools, open files or run commands."
+                :tools.instructions()+"\nUse only the supplied workspace functions. Never use shell, native file access or MCP.");
         if (!model.isEmpty()) options.put("model",model);
         if (resume) {
-            require(session.length()==101 && session.endsWith(":"+binding) && uuid(session.substring(0,36)), "resume");
             options.put("threadId",session.substring(0,36)).put("excludeTurns",true);
-        } else options.put("environments",new JSONArray());
+        } else {
+            options.put("environments",new JSONArray());
+            if (workspace!=null) options.put("dynamicTools",workspace.specs);
+        }
         JSONObject info=call(resume ? "thread/resume" : "thread/start",options);
         String thread=string(info.optJSONObject("thread"),"id");
         JSONObject policy=info.optJSONObject("sandbox");
@@ -384,11 +484,15 @@ final class PhoneCodexProtocol {
         if (!effort.isEmpty()) params.put("effort",effort);
         // No automatic retry after this point. Missing confirmation is an uncertain turn.
         started=true;
-        JSONObject ack=call("turn/start",params);
+        JSONObject ack=call("turn/start",params,workspace!=null);
         String turn=string(ack.optJSONObject("turn"),"id"), answer="";
         require(!turn.isEmpty(), "uncertain");
         while (true) {
-            JSONObject event=early.isEmpty() ? receive() : early.remove();
+            JSONObject event=early.isEmpty() ? receive(workspace!=null) : early.remove();
+            if (workspace!=null && event.has("id") && TOOL_CALL.equals(event.opt("method"))) {
+                workspace.dispatch(event,thread,turn);
+                continue;
+            }
             JSONObject data=event.optJSONObject("params");
             if (!thread.equals(string(data,"threadId"))) continue;
             if ("item/completed".equals(event.opt("method")) && turn.equals(data.opt("turnId"))) {
@@ -398,7 +502,7 @@ final class PhoneCodexProtocol {
             }
             if ("turn/completed".equals(event.opt("method")) && turn.equals(string(data.optJSONObject("turn"),"id"))) {
                 require("completed".equals(data.getJSONObject("turn").opt("status")) && !answer.trim().isEmpty(), "uncertain");
-                return obj("text",answer,"session",thread+":"+binding);
+                return obj("text",answer,"session",prefix+thread+":"+binding);
             }
         }
     }

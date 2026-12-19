@@ -43,6 +43,82 @@ public final class PhoneMediaTest {
         check(media.handle(chunk(provider,token,0,bytes)).getLong("offset")==bytes.length);
         return token;
     }
+    private static void workspace(PhoneMedia media,File cache)throws Exception{
+        byte[] bytes={4,3,2,1};
+        PhoneAgentWorkspace gpt=new PhoneAgentWorkspace(cache.getCanonicalFile(),ROOM,GPT,null,null);
+        PhoneAgentWorkspace codex=new PhoneAgentWorkspace(cache.getCanonicalFile(),ROOM,CODEX,null,null);
+        rejects("media-format",()->media.handle(start(GOOGLE,"workspace","a","text/plain",1)));
+        rejects("media-format",()->media.handle(start(GPT,"workspaceVoice","a.ogg","audio/ogg",1)));
+        rejects("media-format",()->media.handle(start(CODEX,"workspaceDocument","a.pdf","application/pdf",1)));
+        rejects("media-format",()->media.handle(start(CODEX,"workspaceImage","a.wav","audio/wav",1)));
+        rejects("media-format",()->media.handle(start(CODEX,"workspace","empty.bin","application/octet-stream",0)));
+        rejects("media-size",()->media.handle(start(GPT,"workspaceDocument","big.pdf","application/pdf",50000000)));
+        String clip=media.handle(start(GPT,"workspace","../movie.webm","video/webm",bytes.length)).getString("token");
+        rejects("media-expired",()->media.prepare(ROOM,GPT,ticket(clip),true));
+        rejects("invalid",()->media.handle(chunk(GPT,clip,0,new byte[5])));
+        check(media.handle(chunk(GPT,clip,0,bytes)).getInt("offset")==bytes.length);
+        rejects("media-expired",()->media.prepare(OTHER,GPT,ticket(clip),true));
+        rejects("media-expired",()->media.prepare(ROOM,CODEX,ticket(clip),true));
+        rejects("media-format",()->media.prepare(ROOM,GPT,ticket(clip)));
+        String normal=put(media,GPT,"text","readme.txt",new byte[]{65});
+        JSONArray mixed=ticket(clip).put(normal);
+        rejects("media-format",()->media.prepare(ROOM,GPT,mixed,true));
+        rejects("media-format",()->media.prepare(ROOM,GPT,mixed,false));
+        // A rejected multi-selection must consume neither ticket.
+        JSONArray plain=media.prepare(ROOM,GPT,ticket(normal));
+        check(plain.getJSONObject(0).getString("text").equals("A"));media.release(plain);
+        String pdf=put(media,GPT,"workspaceDocument","file.pdf",bytes);
+        String image=put(media,GPT,"workspaceImage","image.png",bytes);
+        JSONArray tickets=ticket(clip).put(pdf).put(image);
+        JSONArray labels=media.metadata(ROOM,GPT,tickets);
+        check(labels.length()==3&&labels.getJSONObject(1).getString("mode").equals("workspaceDocument")
+            &&!labels.toString().contains(clip)&&!labels.toString().contains("source"));
+        JSONArray batch=media.prepare(ROOM,GPT,tickets,true);
+        rejects("media-expired",()->media.prepare(ROOM,GPT,tickets,true));
+        check(batch.length()==3&&!batch.getJSONObject(0).has("native"));
+        for(int i=0;i<batch.length();i++){
+            JSONObject part=batch.getJSONObject(i);
+            check(part.getString("mode").equals("workspace")&&part.getInt("size")==bytes.length);
+            File original=(File)part.get("source");
+            check(Arrays.equals(bytes,Files.readAllBytes(original.toPath())));
+            if(i>0)check(part.getJSONObject("native").get("source")==original);
+        }
+        check(batch.getJSONObject(1).getJSONObject("native").getString("type").equals("file"));
+        check(batch.getJSONObject(2).getJSONObject("native").getString("type").equals("image"));
+        gpt.accept(batch);
+        check(gpt.attachments().length()==3&&!gpt.attachments().toString().contains(cache.toString()));
+        for(int i=1;i<batch.length();i++){
+            File held=(File)batch.getJSONObject(i).getJSONObject("native").get("source");
+            check(held.equals(gpt.resolve(gpt.attachments().getJSONObject(i).getString("path"))));
+        }
+        media.release(batch);
+        check(Arrays.equals(bytes,Files.readAllBytes(gpt.resolve("inbox/movie.webm").toPath())));
+        rejects("invalid-path",()->codex.resolve("inbox/movie.webm"));
+        String voice=put(media,CODEX,"workspaceVoice","note.webm",bytes);
+        String photo=put(media,CODEX,"workspaceImage","photo.png",bytes);
+        JSONArray files=media.prepare(ROOM,CODEX,ticket(voice).put(photo),true);
+        JSONObject sound=files.getJSONObject(0).getJSONObject("native");
+        check(sound.getString("mime").equals("audio/webm")&&sound.getString("type").equals("audio"));
+        check(files.getJSONObject(1).getJSONObject("native").getString("type").equals("image"));
+        codex.accept(files);
+        for(int i=0;i<files.length();i++){
+            File held=new File(files.getJSONObject(i).getJSONObject("native").getString("path"));
+            check(held.isFile()&&held.equals(files.getJSONObject(i).get("source")));
+        }
+        media.release(files);
+        for(int i=0;i<files.length();i++){
+            check(!((File)files.getJSONObject(i).get("source")).exists());
+            File saved=codex.resolve(codex.attachments().getJSONObject(i).getString("path"));
+            check(Arrays.equals(bytes,Files.readAllBytes(saved.toPath())));
+        }
+        // A rejected image must release all files claimed for this turn.
+        String first=put(media,CODEX,"workspace","local.bin",bytes);
+        String bad=put(media,CODEX,"workspaceImage","not-png.jpg",bytes);
+        rejects("media-format",()->media.prepare(ROOM,CODEX,ticket(first).put(bad),true));
+        PhoneAgentWorkspace.erase(cache.getCanonicalFile(),ROOM,CODEX);
+        check(gpt.resolve("inbox/file.pdf").isFile());
+        PhoneAgentWorkspace.erase(cache.getCanonicalFile(),ROOM,GPT);
+    }
     public static void main(String[] args) throws Exception {
         File cache=new File(args[0]),dir=new File(cache,"phone-media");
         check(dir.mkdir());
@@ -93,6 +169,8 @@ public final class PhoneMediaTest {
         check(docs.getJSONObject(1).getString("name").equals("notes.pdf")&&source.isFile());
         media.release(docs);
         check(!source.exists());
+        workspace(media,cache);
+        check(dir.list().length==1&&keep.exists());
         // Stub codecs test ownership, timeline and metadata, not actual decoding.
         String still=put(media,GPT,"image","photo.png",tail);
         JSONArray photo=media.prepare(ROOM,GPT,ticket(still));

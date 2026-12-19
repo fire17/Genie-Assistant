@@ -1934,10 +1934,34 @@
             {
               "id": "R378",
               "request": "Send original images, documents, videos and voice recordings to agents wherever supported. Show the exact alternative before sending on other routes.",
-              "progress": 82,
+              "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "Paired agents accept original files and recordings. Direct ChatGPT supports still images and eligible files. Codex accepts images and model-dependent audio. A video can supply four silent frames. Local dictation creates editable text. Google and computer provider chats remain text-based. Synthetic upload, recording, cleanup and draft tests passed. Check real phone codecs, permissions and live provider acceptance."
+              "note": "Paired agents accept original files. Phone agents retain original recordings and videos. Compatible images, ChatGPT documents and Codex audio also use native model inputs. Plain Chat keeps frame sampling and dictation. Google and computer provider chats remain text-based. Synthetic recording and file handoff passed. Confirm live acceptance on a phone."
+            },
+            {
+              "id": "R379",
+              "request": "Give each phone agent a persistent workspace where it can open selected original files by path and reuse them across turns.",
+              "progress": 90,
+              "quality": "test",
+              "priority": 1,
+              "note": "Private inbox and output paths are scoped to one room, provider and signed-in account. Users can inspect and export files or clear the workspace. Offline checks cover byte preservation after staging cleanup, isolation, path validation, duplicate names, cancellation and output limits. Confirm persistence and Android document export on a physical phone."
+            },
+            {
+              "id": "R380",
+              "request": "Let the selected subscription agent use tools over multiple steps to perform real work on the phone, with progress and a way to stop.",
+              "progress": 86,
+              "quality": "test",
+              "priority": 1,
+              "note": "ChatGPT uses scoped functions. Codex registers dynamic tools and resumes a dedicated agent thread. Users can switch to plain chat. Synthetic protocol tests cover dispatch, rejection and stop. An offline Codex process accepted all nine tools and resumed the thread. Confirm signed-in phone execution and continued tool availability."
+            },
+            {
+              "id": "R381",
+              "request": "Process original video and audio inside the agent environment and produce usable deliverables, including scripted work.",
+              "progress": 83,
+              "quality": "test",
+              "priority": 1,
+              "note": "Tools inspect metadata and video frames, measure audio levels, extract WAV, trim MP4, read and write text, and run restricted Lua in an isolated Android service. Synthetic codec and interpreter checks passed. Validate real phone codecs, isolated service startup and playable exports. Audio levels do not provide speech recognition."
             }
           ]
         }

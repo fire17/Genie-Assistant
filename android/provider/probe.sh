@@ -20,7 +20,7 @@ cat > AndroidManifest.xml <<'XML'
 </manifest>
 XML
 platform="$ANDROID_HOME/platforms/android-35/android.jar"
-javac --release 8 -classpath "$platform" -d . "$root"/android/{provider/Probe,app/CodexPackage,app/PhoneCodex*,app/PhoneConversations}.java
+javac --release 8 -classpath "$platform" -d . "$root"/android/{provider/Probe,app/CodexPackage,app/PhoneCodex*,app/PhoneAgentTools,app/PhoneConversations}.java
 d8 --min-api 29 --lib "$platform" --output . io/akeyo/genie/qa/*.class
 aapt2 link -I "$platform" --manifest AndroidManifest.xml -o probe.apk
 zip -q probe.apk classes.dex

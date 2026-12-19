@@ -77,6 +77,8 @@
   </activity>
   <activity android:name=".Microphone" android:exported="false" android:theme="@style/PermissionTheme" android:taskAffinity="io.akeyo.genie.qa.permission" android:excludeFromRecents="true"/>
   <service android:name=".GenieLinkService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
+  <service android:name=".PhoneAgentComputeService" android:exported="false" android:isolatedProcess="true"
+      android:process=":compute" android:stopWithTask="true" />
   <service android:name=".PairingService" android:exported="false" android:foregroundServiceType="shortService" android:stopWithTask="true"/>
   <service android:name=".ChatCallService" android:exported="false" android:foregroundServiceType="microphone"/>
   <service android:name=".ChatNotificationService" android:exported="false" android:foregroundServiceType="remoteMessaging"/>

@@ -199,6 +199,7 @@ final class GenieSurface extends ContextWrapper {
             if(providers!=null)providers.browserClosed(code);
             return;
         }
+        if(code==PhoneAgentExport.REQUEST&&providers!=null){providers.chosen(result,data);return;}
         if(code==ChatSaveCopy.REQUEST&&copies!=null){copies.chosen(result,data);return;}
         if(gmail!=null&&gmail.chosen(code,result,data))return;
         if(code>643&&whatsapp!=null){whatsapp.files.chosen(code,result,data);return;}

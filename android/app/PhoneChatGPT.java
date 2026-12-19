@@ -10,6 +10,7 @@ import okhttp3.Call;
 import okhttp3.FormBody;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
+import okhttp3.RequestBody;
 import okhttp3.Response;
 import okio.BufferedSource;
 import org.json.JSONArray;
@@ -235,13 +236,16 @@ final class PhoneChatGPT {
         return new Request.Builder().url(RESOURCE + path).header("Authorization", "Bearer " + field(p, "access"));
     }
     static String readReply(Response response) throws IOException {
+        return readReply(response, null);
+    }
+    private static String readReply(Response response, JSONArray output) throws IOException {
         // Plan responses can arrive chunked with no Content-Type. Validate the
         // actual stream and its completion instead. OkHttp removes gzip after
         // decoding it, so an encoding still present here hasn't been handled.
         String coding = response.header("Content-Encoding");
         if (coding != null && !coding.isEmpty() && !"identity".equalsIgnoreCase(coding))
             throw new Failure("reply-encoding");
-        return stream(response.body().source());
+        return stream(response.body().source(), output);
     }
     private interface PlanCall<T> { T run(Operation op, JSONObject account, JSONArray models) throws Exception; }
     private <T> T plan(PlanCall<T> work) throws IOException {
@@ -280,18 +284,27 @@ final class PhoneChatGPT {
     }
 
     String reply(JSONArray history, String model, String effort, JSONArray media) throws IOException {
+        return reply(history, model, effort, media, null);
+    }
+
+    String reply(JSONArray history, String model, String effort, JSONArray media, PhoneAgentTools tools) throws IOException {
         return plan((op, account, models) -> {
-            Request.Builder request = authorized("/responses", account).header("Accept", "text/event-stream")
-                .post(PhoneOpenAIInput.create(models, model, effort, history, media));
-            op.check();
-            op.submitted = true;
-            try (Response response = op.send(request)) {
-                op.status(response);
-                String result = readReply(response);
-                op.check();
-                return result;
-            }
+            if (tools != null) return PhoneOpenAIAgent.run(models, model, effort, history, media, tools,
+                op::check, (body, output) -> sendResponse(op, account, body, output));
+            return sendResponse(op, account, PhoneOpenAIInput.create(models, model, effort, history, media), null);
         });
+    }
+
+    private String sendResponse(Operation op, JSONObject account, RequestBody body, JSONArray output) throws Exception {
+        Request.Builder request = authorized("/responses", account).header("Accept", "text/event-stream").post(body);
+        op.check();
+        op.submitted = true;
+        try (Response response = op.send(request)) {
+            op.status(response);
+            String result = readReply(response, output);
+            op.check();
+            return result;
+        }
     }
 
     /** Always clear the local session. An unconfirmed remote revocation must be visible to the user. */

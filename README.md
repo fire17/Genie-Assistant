@@ -12,7 +12,11 @@ The public Pages build is a static preview of the Hebrew-first phone interface. 
 
 ## AI chats on your subscription
 
-In Genie Chat, choose **New chat → AI providers → Pair my computer**. Use the [host setup guide](scripts/genie-provider-host.md) on your own computer. Sign in through Codex or Antigravity. Never paste this pairing code into an AI conversation.
+On Android, choose **New chat → ChatGPT** or **Codex** and sign in with your subscription. Tap **Agent · Files** above the composer to see this provider’s workspace, save a result, clear the files, or switch to Chat. Agent mode runs tools on the phone. It sends the selected provider file names, requested content and tool results. Supported images, documents and voice inputs may also go directly to the model.
+
+Try attaching a video and asking “Check the duration, trim the first 12 seconds and save the audio from that clip.” In a follow-up, ask for a still from the clip. Files persist under `inbox/` and `out/` for this provider and conversation. Chat mode turns off the tools. The agent can also read and write text and run short Lua calculations in a separate isolated process. It has no general shell or access to other apps. Media processing depends on the phone’s codecs. Audio processing alone cannot transcribe speech.
+
+For the optional computer route, choose **New chat → AI providers → Pair my computer**. Use the [host setup guide](scripts/genie-provider-host.md) on your own computer. Sign in through Codex or Antigravity. Never paste this pairing code into an AI conversation.
 
 Tap the provider in a chat’s header to switch for the next message. Each provider keeps its own session. You can review and edit the last exchange before sharing it once. See [supported routes, limits and decisions](scripts/provider-routing.md).
 

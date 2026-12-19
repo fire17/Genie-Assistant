@@ -66,6 +66,11 @@ final class PhoneConversations implements AutoCloseable {
         if(items.isEmpty())throw new IOException("unknown-room");
         return new JSONObject().put("messages",new JSONArray(items)).put("pending",pending(room));
     }
+    void checkOwner(String room,String provider,String owner)throws IOException{
+        if(owner.isEmpty())throw new IOException("signin");
+        if(!one("SELECT id FROM turns WHERE room=? AND provider=? AND owner<>? LIMIT 1",room,provider,owner).isEmpty())
+            throw new IOException("account");
+    }
     boolean duplicate(String room,String id,String k,String text)throws IOException{
         try(Cursor c=db.rawQuery("SELECT room,provider,body FROM turns WHERE id=?",new String[]{id})){
             if(!c.moveToFirst())return false;
@@ -77,13 +82,17 @@ final class PhoneConversations implements AutoCloseable {
         return begin(room,id,k,owner,text,null);
     }
     String begin(String room,String id,String k,String owner,String text,String extras)throws Exception{
+        return begin(room,id,k,owner,text,extras,false);
+    }
+    String begin(String room,String id,String k,String owner,String text,String extras,boolean agent)throws Exception{
         if(owner.isEmpty())throw new IOException("signin");
         if(extras!=null&&extras.length()>128000)throw new IOException("media-size");
         if(pending(room))throw new IOException("busy");
         if(one("SELECT id FROM turns WHERE room=? LIMIT 1",room).isEmpty()&&
             Integer.parseInt(one("SELECT count(DISTINCT room) FROM turns"))>=256)throw new IOException("room-limit");
-        if(!one("SELECT id FROM turns WHERE room=? AND provider=? AND owner<>? LIMIT 1",room,k,owner).isEmpty())throw new IOException("account");
-        String handle=one("SELECT handle FROM turns WHERE room=? AND provider=? AND owner=? AND status='done' ORDER BY seq DESC LIMIT 1",room,k,owner);
+        checkOwner(room,k,owner);
+        String handle=one("SELECT handle FROM turns WHERE room=? AND provider=? AND owner=? AND status='done' AND "+
+            (agent?"handle LIKE 'agent:%'":"handle NOT LIKE 'agent:%'")+" ORDER BY seq DESC LIMIT 1",room,k,owner);
         db.execSQL("INSERT INTO turns(id,room,provider,owner,body,sent,status,extras) VALUES(?,?,?,?,?,?,'pending',?)",
             new Object[]{id,room,k,owner,text,System.currentTimeMillis(),extras});
         return handle;
@@ -112,6 +121,10 @@ final class PhoneConversations implements AutoCloseable {
                 return true;
             default:return false;
         }
+    }
+    void recordSteps(String id,JSONObject extras){
+        String value=extras.toString();
+        if(value.length()<=160000)db.execSQL("UPDATE turns SET extras=? WHERE id=? AND status='pending'",new Object[]{value,id});
     }
     void finish(String id,String answer,String handle,String error){
         String status=error.isEmpty()?"done":uncertain(error)?"uncertain":"cancelled".equals(error)?"cancelled":"failed";

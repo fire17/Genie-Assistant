@@ -110,7 +110,9 @@ if __name__ == "__main__":
         sdk = Path(os.environ["ANDROID_HOME"]) / "platforms/android-35/android.jar"
         cp = os.pathsep.join([tmp, jar, str(sdk)])
         compile_java = ["javac", "--release", "8", "-encoding", "UTF-8", "-cp", cp, "-d", tmp]
-        subprocess.run(compile_java + [ROOT / "app/PhoneMedia.java", ROOT / "app/PhoneDictation.java"], check=True)
+        subprocess.run(compile_java + [ROOT / "app/PhoneMedia.java", ROOT / "app/PhoneDictation.java",
+                                       ROOT / "app/PhoneAgentTools.java", ROOT / "app/PhoneAgentWorkspace.java",
+                                       ROOT / "app/PhoneAgentMedia.java"], check=True)
         sources = []
         for name, source in FAKES.items():
             package, _, cls = name.rpartition(".")

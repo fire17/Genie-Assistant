@@ -98,11 +98,11 @@
 #glass #agentPanel :is(.prTools,.prPlan) .prLink{flex:none;max-width:55%;min-height:40px;line-height:1.3}
 #glass #agentPanel :is(.prTools,.prPlan) .prLink:active{background:#c4fff218;border-radius:13px}
 #glass #agentPanel .prModel{
- min-width:0;max-width:42%;min-height:42px;border-radius:21px;padding:5px 12px;
+ flex:0 1 auto;min-width:0;max-width:42%;min-height:42px;border-radius:21px;padding:5px 12px;
  border:1px solid #a2fff03b;background:#96ffee12;color:var(--ice);
  text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:14px;font-weight:610
 }
-#glass #agentPanel .gcHead:has(.prModel:not([hidden])) .prSwitch{padding-inline:5px 10px;gap:6px;min-width:0}
+#glass #agentPanel .gcHead:has(.prModel:not([hidden])) .prSwitch{padding-inline:5px 10px;gap:6px;min-width:0;flex:0 1 auto}
 #agentPanel .prSwitch strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #agentPanel .prModelList{display:grid;gap:6px;overflow:auto;max-height:36vh;padding:2px}
 #glass #agentPanel .prModelRow{display:grid;gap:4px;text-align:start;padding:10px 14px;border-radius:15px;font-size:16px;overflow-wrap:anywhere}
@@ -119,3 +119,15 @@
 #agentPanel .prAttachment .prText small{max-width:100%}
 #agentPanel .prAttachment :is(img,video){width:49px;height:49px;object-fit:cover;border-radius:10px}
 #agentPanel .prAttachment audio{width:46%;height:44px}
+
+#glass #agentPanel .prWorkspace{flex:none;min-height:38px;font-size:13px;font-weight:630;white-space:nowrap;line-height:1.25;padding-inline:10px;border-radius:20px;color:var(--ice);background:#89ffec16;border:1px solid #a2fff043}
+#agentPanel .prPlan:has(.prWorkspace:not([hidden])){margin-inline:9px 6px;gap:8px;padding-block:3px}
+#glass #agentPanel .prPlan:has(.prWorkspace:not([hidden])) .prLink{max-width:31%;padding-inline:2px;font-size:13px}
+#agentPanel #providerFileSheet .prModes{margin:0}
+#agentPanel .prFiles{min-width:0;display:grid;gap:4px}
+#agentPanel .prFileRow{display:flex;align-items:center;gap:8px;background:#acdfff0d;border-radius:16px;padding:7px 10px}
+#agentPanel .prFileName{min-width:0;display:grid;gap:3px;font-size:15px;overflow-wrap:anywhere;user-select:text}
+#agentPanel .prFileName small{color:#cfdaee}
+#agentPanel .prFileRow button{flex:none}
+#agentPanel .prActivity summary{font-weight:620;cursor:pointer;padding-block:5px}
+#agentPanel .prActivity div{margin:3px 0}

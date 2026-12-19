@@ -115,6 +115,16 @@ public final class PhoneCodexTest {
             return server;
         }
         JSONObject reply(String session) throws Exception { return server().reply(owner(),BINDING,session,PROMPT,CWD); }
+        JSONObject agent(String session,PhoneAgentTools tools) throws Exception {
+            return server().reply(owner(),BINDING,session,PROMPT,CWD,"","",null,tools);
+        }
+        JSONObject response(Object id) throws Exception {
+            for (String line:output.toString("UTF-8").split("\n")) {
+                JSONObject frame=new JSONObject(line);
+                if (!frame.has("method") && id.equals(frame.opt("id"))) return frame;
+            }
+            throw new AssertionError("Missing response "+id);
+        }
         JSONObject sent(String method) throws Exception {
             for (String line : output.toString("UTF-8").split("\n")) {
                 JSONObject data=new JSONObject(line);
@@ -191,6 +201,107 @@ public final class PhoneCodexTest {
             .result(obj("data",new JSONArray().put(model("multimodal",true,"text","audio","image","video"))
                 .put(legacy).put(model("words",false,"text")),"nextCursor",JSONObject.NULL));
     }
+    private static final String IMAGE="data:image/jpeg;base64,/9j/2Q==";
+    private static final class Tools implements PhoneAgentTools {
+        int calls;
+        public JSONArray specs() throws Exception {
+            return new JSONArray().put(obj("name","workspace","description","Inspect workspace",
+                "parameters",obj("type","object","properties",obj("action",obj("type","string")))));
+        }
+        public String instructions(){return "Use the scoped workspace.";}
+        public JSONObject call(String name,JSONObject args) throws Exception {
+            check("workspace".equals(name));
+            calls++;
+            String action=args.getString("action");
+            if ("exception".equals(action)) throw new IOException("/private/example");
+            if ("limit".equals(action)) throw new IOException("agent-limit");
+            if ("url".equals(action)) return obj("success",true,"text","example","image","https://example.invalid/image");
+            return obj("success",true,"text",action,"image",IMAGE);
+        }
+    }
+    private static JSONObject invocation(Object id,String call,String action) throws Exception {
+        return event("item/tool/call",obj("threadId",THREAD,"turnId","current","callId",call,
+            "namespace",JSONObject.NULL,"tool","workspace","arguments",obj("action",action))).put("id",id);
+    }
+    private static Wire complete(Wire wire) throws Exception {
+        return wire.packet(answer(THREAD,"current","final_answer","finished")).packet(done("completed"));
+    }
+    private static void workspace() throws Exception {
+        String agent="agent:v1:"+SESSION;
+        for (String previous:new String[]{"",agent}) {
+            Tools tools=new Tools();
+            Wire wire=catalog().recheck(limits());
+            // Bidirectional RPC may reuse the same numeric ID as turn/start.
+            // Delay all side effects until the server confirms the active turn.
+            int collision=wire.seq+1;
+            wire.packet(invocation(collision,"a","inspect")).ack()
+                .packet(invocation("next","b","exception"))
+                .packet(invocation("duplicate","a","inspect"))
+                .packet(invocation(collision,"duplicate-id","inspect"))
+                .packet(event("item/commandExecution/requestApproval",obj()).put("id","approval"));
+            for (String key:new String[]{"tool","namespace","threadId","turnId","arguments","callId"}) {
+                JSONObject bad=invocation(key,"bad-"+key,"inspect");
+                bad.getJSONObject("params").put(key,key.equals("callId")?"":"other");
+                wire.packet(bad);
+            }
+            JSONObject result=complete(wire).agent(previous,tools);
+            check(agent.equals(result.getString("session")) && tools.calls==2);
+            check("finished".equals(result.getString("text")));
+            JSONObject start=wire.sent(previous.isEmpty()?"thread/start":"thread/resume");
+            check("read-only".equals(start.getString("sandbox")) && "never".equals(start.getString("approvalPolicy")));
+            check(start.getString("developerInstructions").contains(tools.instructions()));
+            check(wire.sent("turn/start").getJSONArray("environments").length()==0);
+            if (previous.isEmpty()) {
+                JSONObject spec=start.getJSONArray("dynamicTools").getJSONObject(0);
+                check("function".equals(spec.getString("type")) && "workspace".equals(spec.getString("name")));
+                check("object".equals(spec.getJSONObject("inputSchema").getString("type")) && spec.length()==4);
+            } else {
+                check(THREAD.equals(start.getString("threadId")) && !start.has("dynamicTools"));
+            }
+            JSONObject ok=wire.response(collision).getJSONObject("result");
+            JSONArray items=ok.getJSONArray("contentItems");
+            check(ok.getBoolean("success") && "inputText".equals(items.getJSONObject(0).opt("type"))
+                && "inspect".equals(items.getJSONObject(0).opt("text")));
+            check("inputImage".equals(items.getJSONObject(1).opt("type")) && IMAGE.equals(items.getJSONObject(1).opt("imageUrl")));
+            check(!wire.response("next").getJSONObject("result").getBoolean("success"));
+            String sent=wire.output.toString("UTF-8");
+            check(!sent.contains("private") && !sent.contains(BINDING) && !sent.contains("owner@example.invalid"));
+            check(wire.response("approval").getJSONObject("error").getInt("code")==-32601);
+            for (String id:new String[]{"duplicate","tool","namespace","threadId","turnId","arguments","callId"})
+                check(wire.response(id).getJSONObject("error").getInt("code")==-32602);
+        }
+        Wire classic=complete(new Wire().prepare().recheck(limits()).ack().packet(invocation(99,"a","inspect")));
+        classic.reply("");
+        check(!classic.sent("thread/start").has("dynamicTools") && classic.response(99).has("error"));
+        new Wire().prepare().refuse("resume",agent);
+        blocked("resume",()->new Wire().prepare().agent(SESSION,new Tools()));
+        Wire words=complete(catalog().recheck(limits()).ack().packet(invocation(78,"a","inspect")));
+        words.server().reply(owner(),BINDING,"",PROMPT,CWD,"words","",null,new Tools());
+        check(!words.response(78).getJSONObject("result").getBoolean("success"));
+        check(!words.output.toString("UTF-8").contains("base64"));
+        for (String action:new String[]{"limit","url"}) {
+            Wire denied=catalog().recheck(limits()).ack().packet(invocation(82,"a",action));
+            blocked("url".equals(action)?"unsafe":"agent-limit",()->denied.agent("",new Tools()));
+            check(!denied.output.toString("UTF-8").contains("https://example.invalid"));
+        }
+        Tools tools=new Tools();
+        Wire noAck=catalog().recheck(limits()).packet(invocation(7,"a","inspect"));
+        noAck.packet(obj("id",noAck.seq+1,"error",obj()));
+        blocked("uncertain",()->noAck.agent("",tools));
+        Wire credits=catalog().recheck(limits()).ack().packet(event("account/rateLimits/updated",
+            rates(limits().put("credits",credits().put("hasCredits",true))))).packet(invocation(7,"a","inspect"));
+        blocked("uncertain",()->credits.agent("",tools));
+        Wire stopped=catalog().recheck(limits()).ack().packet(invocation(7,"a","inspect"));
+        PhoneCodexProtocol cancelled=new PhoneCodexProtocol(bytes(stopped.input.toString()),stopped.output,
+            null,()->{throw new PhoneCodexProtocol.Blocked("cancelled");});
+        cancelled.initialize();
+        blocked("cancelled",()->cancelled.reply(owner(),BINDING,"",PROMPT,CWD,"","",null,tools));
+        check(tools.calls==0);
+        Wire bounded=catalog().recheck(limits()).ack();
+        for (int i=0;i<25;i++) bounded.packet(invocation(i,"call"+i,"inspect"));
+        blocked("agent-limit",()->bounded.agent("",tools));
+        check(tools.calls==24);
+    }
     private static void models() throws Exception {
         Wire wire=catalog();
         JSONArray rows=wire.server().models(owner());
@@ -226,6 +337,12 @@ public final class PhoneCodexTest {
             JSONObject photo=obj("name","private-name","type","image","path",image.toString(),"mime","image/jpeg");
             JSONObject voice=obj("name","private-name","type","audio","path",audio.toString(),"mime","audio/webm");
             JSONArray files=new JSONArray().put(photo).put(voice);
+            Wire agent=complete(catalog().recheck(limits()).ack().packet(invocation(7,"voice","inspect")));
+            agent.mediaRoot=cache.toFile();
+            agent.server().reply(owner(),BINDING,"agent:v1:"+SESSION,"",CWD,"multimodal","high",
+                new JSONArray().put(voice),new Tools());
+            check("localAudio".equals(agent.sent("turn/start").getJSONArray("input").getJSONObject(0).opt("type")));
+            check(agent.response(7).getJSONObject("result").getBoolean("success"));
             for (String previous:new String[]{"",SESSION}) {
                 Wire wire=catalog().recheck(limits()).ack()
                     .packet(answer(THREAD,"current","final_answer","ok")).packet(done("completed"));
@@ -293,7 +410,7 @@ public final class PhoneCodexTest {
         blocked("unsafe",()->PhoneCodexTunnel.destination(bytes("CONNECT chatgpt.com:443 HTTP/1.1\r\n\r\n"),secret));
     }
     public static void main(String[] args) throws Exception {
-        billing(); login(); conversations(); models(); media(); largeEcho(); transport();
-        System.out.println("Phone Codex checks passed for account, billing, login, session, tools, models, effort, images, audio, final message and transport");
+        billing(); login(); conversations(); models(); workspace(); media(); largeEcho(); transport();
+        System.out.println("Phone Codex checks passed for account, billing, login, session, workspace RPC, models, effort, images, audio, final message and transport");
     }
 }

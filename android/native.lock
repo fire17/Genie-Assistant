@@ -1,4 +1,5 @@
 89123221d62e1cc80167e1be3aad9f941c9db0690d3a4081ac322d5d219eaffb native/iroh.jar computer/iroh/iroh/1.1.0/iroh-1.1.0.jar
+5e28fce3ca7ff2f69f9c04e2614bad2c1563c8bae9a6ae6bf4740a4c0aa87448 native/luaj-jme.jar org/luaj/luaj-jme/3.0.1/luaj-jme-3.0.1.jar
 ed747f627da6dad314b25b9ff17d38232d8d75cb31e663af348368e6be845ab8 native/iroh-android.aar computer/iroh/iroh-android/1.1.0/iroh-android-1.1.0.aar
 3ca530b982fa7a31f060fc532c986a92beade90ce605c8df20a18a8b9ce85f8b native/jna.aar net/java/dev/jna/jna/5.15.0/jna-5.15.0.aar
 ad89c2892235e670f222d819cb3d81188143cb19a05b59df9889ae4269f5c70a native/kotlinx-coroutines-core-jvm.jar org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.9.0/kotlinx-coroutines-core-jvm-1.9.0.jar

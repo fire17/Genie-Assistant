@@ -23,7 +23,18 @@ Genie waits for the [completion event](https://developers.openai.com/siwc/token-
 
 In a ChatGPT or Codex chat, tap **Model & effort** beside the provider name. Choose a model and a reasoning level, then tap **Use in this chat**. The header shows the saved choice. Tap it again to change it. Genie remembers this per provider and chat. The account's catalog determines which levels are available.
 
-Use the paperclip for Gallery, Camera, Document or Audio. The camera shortcut takes a photo. Check each preview and tap **Send**. Remove pending attachments before switching providers or models. Files are staged in the app's private cache. Genie clears them after use, removes abandoned drafts and expires idle staging. The chat retains the names and types of sent files.
+Use the paperclip for Gallery, Camera, Document or Audio. The camera shortcut takes a photo. Check each preview and tap **Send**. Remove pending attachments before switching providers or models. Unsent files stay in a private cache with idle expiry. The chat retains the names and types of sent files.
+
+### Agent mode on this phone
+
+ChatGPT and Codex start in Agent mode. Tap **Agent · Files** near the composer to change modes or manage files. Genie remembers the mode per conversation and provider. Codex has separate runtime sessions for Agent and Chat. Direct ChatGPT uses prior completed messages for context in either mode.
+
+* Send a recording or video to keep the original under `inbox/` for the selected provider in this chat. Ask for a still, an MP4 clip or a WAV track. Ask a follow-up about the same file without uploading it again. Keyframe boundaries and Android codec support affect the result.
+* The provider receives the filenames and requested tool results, including text, media properties, audio levels or still images. Supported still images, documents and Codex recordings marked as model inputs also go directly to the model. Direct ChatGPT does not receive raw audio or video. Levels and extracted audio do not tell the model what was said.
+* The agent can read and write UTF-8 text, and run short calculations in an isolated Lua runtime with no network, shell or general file access. It can use up to 24 tools per turn. Generated media is limited to 64 MiB per file and 128 MiB per turn. These limits apply to output processing. Longer recordings can be processed in sections.
+* Expand **Agent activity** for the tool history. Use **Stop** to interrupt a running turn. Already completed files can remain. Open **Agent · Files** and tap **Save** to export an original or an `out/` file to a destination you choose. **Clear files** removes this provider’s working copies for the chat. Deleting the chat clears working copies for every provider in the room. Neither operation recalls exported copies or provider history.
+
+### Chat mode
 
 | Connection | What the recipient gets |
 | --- | --- |
@@ -32,7 +43,7 @@ Use the paperclip for Gallery, Camera, Document or Audio. The camera shortcut ta
 | Antigravity and computer providers | Text, including the contents of supported plain text files. |
 | Paired agent | The original file or recording. The agent's own tools determine which formats it can open. |
 
-On a phone model without voice input, tap the microphone to try on-device dictation. Review the resulting text and tap **Send**. This requires an available Android on-device recognizer for the language. Genie never sends the recording to a separate transcription service.
+In Chat mode on a phone model without voice input, tap the microphone to try on-device dictation. Review the resulting text and tap **Send**. This requires an available Android on-device recognizer for the language. Genie never sends the recording to a separate transcription service.
 
 ## Privacy and storage
 

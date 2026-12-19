@@ -13,7 +13,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         jar = deps["dependency"](deps["DESKTOP"][1], Path(tmp), "--ci" in sys.argv)
         subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8", "-cp", jar, "-d", tmp,
-                        ROOT / "app/PhoneCodexProtocol.java", ROOT / "app/PhoneCodexTunnel.java",
+                        ROOT / "app/PhoneAgentTools.java", ROOT / "app/PhoneCodexProtocol.java",
+                        ROOT / "app/PhoneCodexTunnel.java",
                         ROOT / "tests/PhoneCodexTest.java"], check=True)
         subprocess.run(["java", "-cp", os.pathsep.join([tmp, jar]), "io.akeyo.genie.qa.PhoneCodexTest"],
                        check=True, timeout=30)

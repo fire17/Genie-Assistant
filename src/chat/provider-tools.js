@@ -1,6 +1,6 @@
 // UI choices are hints only. Native code revalidates the account, catalog,
 // reasoning effort and file types at send time. No bytes in localStorage.
-function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,modelButton}){
+function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,agentEnabled,refresh,modelButton}){
  const tray=node('div','prTray'),items=[],storage='genie.providerChoices.v1';
  const title=t('מודל ורמת חשיבה','Model & effort');
  let disposed=false,cancelVoice,serial=Promise.resolve(),activeModel;
@@ -61,7 +61,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   }
   const apply=btn(t('החלה בשיחה הזו','Use in this chat'),'gcPrimary',()=>{
    if(!alive()||r.k!==k||modelButton.disabled)return;
-   const value={model:chosen.id,effort,name:chosen.name||chosen.id,media:chosen.media};
+   const value={agent:selection().agent,model:chosen.id,effort,name:chosen.name||chosen.id,media:chosen.media};
    activeModel={provider:k,...value};remember(value);r.error='';dismiss();controls(r)
   });
   apply.id='providerApply';
@@ -69,9 +69,100 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   refresh();body.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
  }
  modelButton.onclick=picker;
+ // Each provider gets its own files and its own mode, even when the
+ // conversation is shared. Older bridges never get an agent request.
+ const available=()=>agentEnabled()&&!!selection();
+ const agent=()=>available()&&selection().agent!==false;
+ const modeName=on=>on?t('סוכן','Agent'):t('צ׳אט','Chat');
+ const workspace=btn(null,'prWorkspace',()=>openFiles());
+ workspace.id='providerWorkspace';workspace.setAttribute('aria-haspopup','dialog');
+ function stepName(name){
+  return ({
+   list_files:t('רשימת קבצים','List files'),read_text:t('קריאת טקסט','Read text'),
+   write_text:t('כתיבת קובץ','Write file'),run_lua:t('הרצת קוד','Run code'),
+   media_info:t('בדיקת מדיה','Inspect media'),view_frame:t('צפייה בתמונה','View frame'),
+   audio_levels:t('בדיקת עוצמה','Measure audio'),extract_audio:t('חילוץ שמע','Extract audio'),
+   trim_video:t('חיתוך סרטון','Trim video')
+  })[name]||modeName(true)
+ }
+ function activity(bubble,message){
+  const steps=message.extras?.steps;
+  if(!Array.isArray(steps)||!steps.length)return;
+  const panel=node('details','prShared prActivity');
+  panel.append(node('summary','',t('פעולות הסוכן','Agent activity')+' · '+steps.length));
+  for(const step of steps){
+   const row=node('div','',stepName(step.tool));
+   if(step.error)row.append(' · '+t('נכשל','Failed'));
+   else if(step.path)row.append(' · ',node('bdi','',step.path));
+   panel.append(row)
+  }
+  bubble.append(panel)
+ }
+ async function openFiles(offset=0){
+  if(!alive()||!available()||workspace.disabled)return;
+  const target={room:r.id,provider:r.k},valid=()=>alive()&&target.provider===r.k&&card.isConnected;
+  const card=sheet(t('קבצים בשיחה','Chat files')),toggle=node('div','prModes'),list=node('div','prFiles');
+  card.id='providerFileSheet';
+  for(const on of [true,false]){
+   const b=btn(modeName(on),'',()=>{
+    if(!valid()||workspace.disabled)return;
+    const choice=selection();choice.agent=on;remember(choice);dismiss();controls(r);refresh()
+   });
+   b.dataset.agent=String(on);b.setAttribute('aria-pressed',String(agent()===on));toggle.append(b)
+  }
+  card.append(toggle,node('p','prHint',agent()?
+    t('הסוכן יכול לעבד את הקבצים של הספק הזה בשיחה. המקור נשמר בטלפון. טקסט, תמונות ותוצאות עשויים להישלח לספק.',
+      'This provider’s files stay available in this chat. The provider can receive text, frames, tool results and supported attachments.'):
+    t('בצ׳אט הקבצים השמורים אינם נגישים למודל.','In Chat mode the model has no tools to open saved files.')),
+    node('strong','',r.k==='codex'?'Codex':'ChatGPT'),list);
+  list.textContent=t('טוען…','Loading…');
+  const data=await link.providers('agentFiles',{...target,offset});
+  if(!valid())return;
+  if(!Array.isArray(data.files)){list.textContent=explain(data.error);return}
+  list.replaceChildren();
+  if(!data.files.length)list.append(node('p','prHint',t('קבצים מצורפים ותוצרים של הסוכן יופיעו כאן.','Files you send in Agent mode and results will appear here.')));
+  for(const f of data.files){
+   const row=node('div','prFileRow'),label=node('div','prFileName');
+   const size=f.bytes>=1048576?(f.bytes/1048576).toFixed(1)+' MB':Math.ceil(f.bytes/1024)+' KB';
+   const path=node('bdi','',f.path);path.dir='ltr';
+   const info=node('small','',size);
+   label.append(path,info);
+   const save=btn(t('שמירה','Save'),'prLink',async()=>{
+    if(!valid()||save.disabled)return;
+    save.disabled=true;
+    const result=await link.providers('agentSave',{...target,path:f.path});
+    if(!valid())return;
+    info.textContent=result.ok?t('נשמר','Saved'):result.error==='cancelled'?size:explain(result.error);
+    save.disabled=false
+   });
+   save.setAttribute('aria-label',save.textContent+' '+f.path);row.append(label,save);list.append(row)
+  }
+  const nav=node('div','prSplit');
+  if(offset)nav.append(btn(t('הקודם','Previous'),'prLink',()=>openFiles(Math.max(0,offset-40))));
+  if(offset+data.files.length<data.count)nav.append(btn(t('הבא','Next'),'prLink',()=>openFiles(offset+40)));
+  if(nav.childElementCount)card.append(nav);
+  const clearTitle=t('מחיקת הקבצים','Clear files');
+  if(data.count)card.append(btn(clearTitle,'prDelete',()=>{
+   if(!valid()||workspace.disabled)return;
+   const confirm=sheet(clearTitle);
+   const proceed=btn(clearTitle,'prDelete',async()=>{
+    proceed.disabled=true;
+    const out=await link.providers('agentClear',target);
+    if(!confirm.isConnected)return;
+    if(out.ok)dismiss();else{proceed.disabled=false;confirm.append(node('p','prHint',explain(out.error)))}
+   });
+   confirm.append(node('p','prHint',t('כל קבצי הספק הזה בשיחה יימחקו מהטלפון. ההודעות והעותקים שייצאת יישארו.','Delete this provider’s files in this chat from the phone? Messages and exported copies will remain.')),proceed)
+  }))
+ }
  function mode(file){
   const type=file.type.toLowerCase(),name=file.name.toLowerCase(),choice=selection();
   const can=kind=>choice&&(choice.model?supports(choice,kind):kind==='image'||(kind==='file'&&r.k==='chatgpt'));
+  if(agent()){
+   if(can('image')&&/^(image\/(jpeg|png|gif|webp))$/.test(type))return 'workspaceImage';
+   if(r.k==='codex'&&can('audio')&&/^audio\/(webm|ogg|mpeg|wav|mp4)(;|$)/.test(type))return 'workspaceVoice';
+   if(r.k==='chatgpt'&&can('file')&&file.size<50000000&&/\.(pdf|docx?|odt|rtf|xlsx?|pptx?)$/.test(name))return 'workspaceDocument';
+   return 'workspace'
+  }
   if(type.startsWith('image/')||/\.(jpe?g|png|webp|gif)$/.test(name))return can('image')?'image':'';
   if(type.startsWith('audio/')||/\.(mp3|m4a|wav|opus|ogg)$/.test(name))return can('audio')?'voice':'';
   if(type.startsWith('video/')||/\.(mp4|mov|m4v|webm)$/.test(name))return can('image')?'frames':'';
@@ -79,8 +170,13 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(can('file')&&(plain||/\.(pdf|docx?|odt|rtf|xlsx?|pptx?)$/.test(name)))return 'document';
   return plain?'text':''
  }
- function description(mode){
-  return ({frames:t('יישלחו 4 תמונות מהסרטון בלי קול','4 video frames only · No audio'),
+ function description(mode,mime=''){
+  if(mode==='workspace'&&!/^(video|audio)\//.test(mime))return t('מקור בתיקיית הסוכן','Original in workspace');
+  return ({workspace:t('מקור בתיקיית הסוכן · ללא תמלול','Original in workspace · No transcription'),
+   workspaceImage:t('תמונה למודל ולתיקיית הסוכן','Image to model + workspace'),
+   workspaceDocument:t('מסמך למודל ולתיקיית הסוכן','Document to model + workspace'),
+   workspaceVoice:t('הקלטה למודל ולתיקיית הסוכן','Recording to model + workspace'),
+   frames:t('יישלחו 4 תמונות מהסרטון בלי קול','4 video frames only · No audio'),
    voice:t('הקלטה מקורית','Original recording'),text:t('יישלח תוכן הטקסט','Text contents only'),
    image:t('תמונה','Image'),document:t('קובץ','File')})[mode]||''
  }
@@ -142,12 +238,13 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    const item={row,mode:type,target:{room:r.id,provider:r.k},progressLabel};
    const cancel=icon('x',t('הסרה','Remove'),()=>remove(item));
    item.cancel=cancel;
-   if(['image','frames','voice'].includes(type)){
-    const preview=node(type==='image'?'img':type==='frames'?'video':'audio','');
-    preview.src=item.url=URL.createObjectURL(file);preview.controls=type==='voice';preview.preload='metadata';preview.muted=type==='frames';
+   const kind=type.startsWith('workspace')?({image:'image',video:'frames',audio:'voice'})[file.type.split('/')[0]]:type;
+   if(['image','frames','voice'].includes(kind)){
+    const preview=node(kind==='image'?'img':kind==='frames'?'video':'audio','');
+    preview.src=item.url=URL.createObjectURL(file);preview.controls=kind==='voice';preview.preload='metadata';preview.muted=kind==='frames';
     row.append(preview)
    }
-   details.append(node('strong','',file.name),node('small','',description(type)));
+   details.append(node('strong','',file.name),node('small','',description(type,file.type)));
    row.append(details,progressLabel,cancel);items.push(item);tray.append(row);controls(r);
    serial=serial.then(()=>stage(item,file))
   }
@@ -173,7 +270,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  }
  function voice(){
   if(!alive()||cancelVoice)return;
-  if(supports(selection(),'audio')){
+  if(agent()||supports(selection(),'audio')){
    cancelVoice=chatVoiceRecorder({pane,t,icon,done(file){
     cancelVoice=null;if(!alive())return;
     controls(r);if(file)files([file])
@@ -189,13 +286,16 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(enabled()&&r.k==='codex')card.append(btn(title,'prLink',picker))
  }
  tray.hidden=true;
- return {tray,files,voice,description,clear,
+ return {tray,files,voice,description,clear,agent,workspace,stepName,activity,
   update(locked){
    const choice=selection();
    modelButton.hidden=!choice;
    modelButton.textContent=choice?.model?(choice.name||choice.model)+' · '+formatEffort(choice.effort):title;
    modelButton.setAttribute('aria-label',title+' · '+modelButton.textContent);
    modelButton.disabled=r.change.disabled=locked||!!items.length||!!cancelVoice;
+   workspace.hidden=!available();workspace.disabled=modelButton.disabled;
+   const caption=modeName(agent())+t(' · קבצים',' · Files');
+   if(workspace.textContent!==caption)workspace.textContent=caption;
    tray.hidden=!items.length;
    for(const item of items)item.cancel.disabled=locked;
    r.ui.update(!!items.length,!!r.wait,locked||!!cancelVoice);
@@ -204,6 +304,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   params(){
    const choice=selection(),params={};
    if(choice?.model){params.model=choice.model;params.effort=choice.effort}
+   if(agent())params.agent=true;
    if(items.length)params.media=items.map(item=>item.token);
    return params
   },
