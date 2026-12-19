@@ -81,10 +81,10 @@
 #glass #history .picked .waDocPanel button:active{background:transparent;opacity:1}
 #history .post[data-wa-id] .waDoc button:disabled{pointer-events:none}
 #history .bubble{touch-action:pan-y}
-#history .quoteCue{position:absolute;top:50%;margin-top:-16px;display:grid;place-items:center;background:#13263fbf;color:#d8edff;width:32px;height:32px;border-radius:50%;pointer-events:none}
-#history .quoteCue.ready{background:var(--ice);color:#162b42}
-#history .quoteCue svg{width:19px;height:19px}
-@media(prefers-reduced-motion:no-preference){#history .bubble:not(.dragQuote){transition:translate .28s cubic-bezier(.2,.85,.26,1.18),filter .12s}}
+:is(#history,.replySwipe) .quoteCue{position:absolute;top:50%;margin-top:-16px;display:grid;place-items:center;background:#13263fbf;color:#d8edff;width:32px;height:32px;border-radius:50%;pointer-events:none}
+:is(#history,.replySwipe) .quoteCue.ready{background:var(--ice);color:#162b42}
+:is(#history,.replySwipe) .quoteCue svg{width:19px;height:19px}
+@media(prefers-reduced-motion:no-preference){:is(#history,.replySwipe) .bubble:not(.dragQuote){transition:translate .28s cubic-bezier(.2,.85,.26,1.18),filter .12s}}
 #glass #composeArea:has(#quoteBox:not([hidden])){flex:none}
 #glass #quoteBox:not([hidden]){border-radius:15px;margin-bottom:4px;padding:2px 4px;gap:8px}
 #glass #quoteBox:not([hidden]):before{content:'';width:3px;flex:none;align-self:stretch;background:var(--ice);border-radius:3px;margin-block:6px;margin-inline-start:6px}
@@ -98,3 +98,5 @@
 #glass .selUndo .selClose{padding:0;background:none;color:#c7d2ed}
 #glass .selUndo .selClose svg{width:16px;height:16px}
 @media(prefers-reduced-motion:reduce){#glass .selUndo{animation:none}}
+
+#agentPanel .replySwipe{position:relative;touch-action:pan-y pinch-zoom}

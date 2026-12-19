@@ -84,14 +84,14 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
  let rec,clock,cancelled=false;
  const parts=[],edit=pane.querySelector('.gcEdit'),bar=node('div','gcFile'),timer=node('strong','','0:00');
  function visibility(){if(document.hidden)cancel()}
- function cancel(file){
+ function cancel(file,seconds){
   if(cancelled)return;
   cancelled=true;clearInterval(clock);document.removeEventListener('visibilitychange',visibility);
   if(rec){
    if(rec.state!=='inactive')rec.stop();
    rec.stream.getTracks().forEach(x=>x.stop())
   }
-  bar.remove();edit.hidden=false;parts.length=0;done(file)
+  bar.remove();edit.hidden=false;parts.length=0;done(file,seconds)
  }
  async function begin(){
   let media;
@@ -104,7 +104,7 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
    rec.onstop=()=>{
     if(cancelled)return;
     const mime=rec.mimeType||parts[0]?.type||'audio/webm',ext=mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm';
-    if(parts.length)cancel(new File(parts,['Voice.'+ext],{type:mime}));
+    if(parts.length)cancel(new File(parts,['Voice.'+ext],{type:mime}),Math.max(.1,(Date.now()-start)/1000));
     else{cancel();error()}
    };
    rec.onerror=()=>{if(!cancelled){cancel();error()}};

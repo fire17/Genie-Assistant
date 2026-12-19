@@ -319,5 +319,5 @@ window.waPlayback=(()=>{
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
- return {start,stop,pause,render,clearAccount(){stop();positions.clear();rate=1},closeViewer(){if(active?.visual&&active.opened)stop()}}
+ return {wave,clock,start,stop,pause,render,clearAccount(){stop();positions.clear();rate=1},closeViewer(){if(active?.visual&&active.opened)stop()}}
 })();

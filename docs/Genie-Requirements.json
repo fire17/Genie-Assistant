@@ -1584,10 +1584,10 @@
             {
               "id": "R281",
               "request": "Allow paired sessions to exchange reactions, voice notes, files and other supported message types without a manual polling job.",
-              "progress": 84,
+              "progress": 89,
               "quality": "verified",
               "priority": 1,
-              "note": "Two-way text and reactions, phone uploads and voice previews are supported. The paired worker now queues Ogg Opus notes for a capable foreground client. Browser and protocol tests cover playback, repeated frames, failed storage and acknowledgement only after persistence. Generic return attachments and hardware verification remain."
+              "note": "Phone uploads, text and reactions work in the paired channel. A compatible foreground client acknowledges an Opus note after persistence and can return a targeted voice reply. Synthetic playback and protocol tests cover interrupted storage and replay. Generic attachments from the agent remain separate work."
             },
             {
               "id": "R282",
@@ -1808,10 +1808,10 @@
             {
               "id": "R384",
               "request": "Deliver separate playable voice notes in an existing paired agent conversation and let the user reply to each by voice or text.",
-              "progress": 90,
+              "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Each note has an independent delivery ID and reply target. Browser checks in both directions stored and reopened five notes, decoded each and switched reply targets without replacing the draft. Protocol tests cover voice and text replies. Check physical receipt and reply on a compatible phone."
+              "note": "Confirmed delivery acknowledgements for five distinct notes on a paired phone and receipt of a voice reply targeting one note. Synthetic tests cover playback, duplicate frames, text replies and cancellation while retaining a draft. The new gesture is tracked separately."
             }
           ]
         },
@@ -1974,10 +1974,10 @@
             {
               "id": "R382",
               "request": "Start private agent work from selected chat content. Review the selection before sending it to a provider and bring a chosen result back as a draft for the original chat.",
-              "progress": 87,
+              "progress": 92,
               "quality": "verified",
               "priority": 0,
-              "note": "A single packaged test takes selected WhatsApp text and an MP4 into a fresh phone agent, checks the only submitted content and returns the chosen result to a separate preview without sending or replacing the original draft. Native endpoints are simulated. Photos and regular audio are selectable. Protected messages and voice notes are excluded. MP4, JPEG, WAV, TXT and CSV require the same account, thread and route. Verify on a signed-in phone."
+              "note": "The packaged UI tests take selected WhatsApp text and an MP4 through a phone agent, reopen the original task and review a result without sending or replacing the source draft. Photos and regular audio are selectable. Protected messages and voice notes stay excluded. Verify the signed phone round trip with a live provider."
             },
             {
               "id": "R383",
@@ -1986,6 +1986,22 @@
               "quality": "unrated",
               "priority": 0,
               "note": "Deferred. Do not grant ambient access. Before any implementation, decide how the user chooses conversations, sees active access, restricts purpose and retention, and revokes permission. An explicit selection is not a continuing permission."
+            },
+            {
+              "id": "R385",
+              "request": "Show a compact work status beneath each selected message, opposite emoji reactions. Tap it to revisit the same task, see outputs and continue with the agent.",
+              "progress": 94,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Draft, running, ready and error indicators link to the original room by account-scoped message identifiers. Browser checks cover multiple sources, repeat work, interruption, account changes, restart and result review. Sent links persist locally. Unsent drafts are in memory. Check the layout on a physical phone."
+            },
+            {
+              "id": "R386",
+              "request": "Use the regular conversation layout for paired agents and provider chats, including voice controls, bubble sizing and swipe to reply without a visible reply button.",
+              "progress": 91,
+              "quality": "verified",
+              "priority": 1,
+              "note": "RTL and LTR tests cover swipe replies, compact stamps, quote navigation, draft isolation and synthetic voice playback. Paired notes can replay after reopening. On-device provider rooms preview and replay recent local recordings while active. Previously stored filenames alone cannot restore audio. Check touch and playback on a physical phone."
             }
           ]
         }

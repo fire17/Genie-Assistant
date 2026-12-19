@@ -70,7 +70,7 @@
 #glass #room .mini{width:37px;height:37px}
 #glass #room .mini svg{width:20px;height:20px}
 #history{padding:8px 14px 20px;mask-image:linear-gradient(transparent,black 13px,black calc(100% - 10px),transparent)}
-#history .day{margin:10px auto 22px;background:#1019304a;color:#edf3ff;box-shadow:inset 0 0 0 1px #fff1;border-radius:15px;padding:5px 13px;font-weight:480;width:max-content;font-size:12.5px}
+:is(#history,#providerHistory) .day,#agentPanel .gcPeerRow[data-day]:before{margin:10px auto 22px;background:#1019304a;color:#edf3ff;box-shadow:inset 0 0 0 1px #fff1;border-radius:15px;padding:5px 13px;font-weight:480;width:max-content;font-size:12.5px}
 .post{position:relative;width:fit-content;max-width:83%;margin-top:12px;-webkit-tap-highlight-color:transparent}
 .post.mine{margin-inline-start:auto}
 .post.mine+.mine,.post.received+.received{margin-top:5px}

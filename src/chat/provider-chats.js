@@ -46,6 +46,12 @@ function createProviderChats(config){
   home:()=>active.home(),entry:phone.entry,dismissSetup:phone.dismissSetup,back:()=>active.back(),changed:host.changed,
   leave(){active.leave();active=phone},
   contacts:()=>phone.contacts().concat(host.contacts()),
+  workRuns:phone.workRuns,
+  resumeWork(source,key,onResult){
+   if(!phone.workRuns(source).some(run=>run.room===key))return false;
+   if(active!==phone){active.leave();active=phone}
+   return phone.resumeWork(source,key,onResult)
+  },
   openWork(request){
    if(active!==phone){active.leave();active=phone}
    return phone.openWork(request)
@@ -74,6 +80,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  const when=ms=>new Date(ms).toLocaleTimeString(t('he','en-GB'),{hour:'2-digit',minute:'2-digit'});
  // Keep drafts in this renderer only. A provider switch must not carry an
  // unsent draft, selected files or an earlier one-time handoff to a new account.
+ const work=phone?createWorkLinks():null;
  const drafts=new Map(),attempts=new Map(),deleting=new Set(),workReturns=new Map(),steps=new Map();
  function releaseFiles(key,k,draft){
   clearTimeout(draft.timer);
@@ -84,18 +91,19 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function forget(key){
   for(const [k,draft] of drafts.get(key)?.slots||[])releaseFiles(key,k,draft);
-  drafts.delete(key)
+  drafts.delete(key);work?.forget(key)
  }
  function park(r){
   const key=r.id,k=r.k,slots=drafts.get(key)?.slots||new Map();
-  const draft={text:r.field.value,brief:r.brief,parts:r.tools.snapshot()};
-  if(draft.text||draft.brief||draft.parts.length){
+  const draft={text:r.field.value,brief:r.brief,reply:r.reply,parts:r.tools.snapshot()};
+  if(draft.text||draft.brief||draft.reply||draft.parts.length){
    slots.set(k,draft);
    // Match the native staging lifetime. Keep a visible placeholder instead
    // of silently converting a captioned attachment to a text-only send.
    if(draft.parts.length)draft.timer=setTimeout(()=>releaseFiles(key,k,draft),30*60*1000)
   }
   drafts.delete(key);
+  if(!slots.has(k)&&!attempts.has(key)&&work?.params(key,k).workSources)work.forget(key);
   if(slots.size)drafts.set(key,{k:r.saved||slots.has(k)?k:slots.keys().next().value,slots});
   if(drafts.size>24)for(const old of drafts.keys())if(!attempts.has(old)){forget(old);break}
  }
@@ -105,7 +113,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    clearTimeout(draft.timer);slots.delete(k);
    if(!slots.size)drafts.delete(key)
   }
-  r.field.value=draft?.text||'';r.brief=draft?.brief||'';
+  r.field.value=draft?.text||'';r.brief=draft?.brief||'';r.reply=draft?.reply;
   if(draft?.parts.length)r.tools.restore(draft.parts,!!attempts.get(key));
   r.ui.resize()
  }
@@ -283,6 +291,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function leave(){
   if(room){
+   room.detachHistory?.();
    if(!room.deleted)park(room);
    room.tools.destroy(!room.deleted)
   }
@@ -319,10 +328,26 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    t('היסטוריית השיחה תימחק מהמחשב. ייתכן שהספק שומר עותק.','This clears the chat from your host. The provider may keep its own history.'):
    t('הגישה מהטלפון תוסר. לניתוק קבוע יש להריץ revoke במחשב.','Removes access from this phone. Run revoke on your computer to clear the host.')),go)
  }
+ function bindWork(key,provider,onResult){
+  workReturns.delete(key);
+  if(typeof onResult==='function'){
+   workReturns.set(key,{provider,onResult});
+   if(workReturns.size>24)workReturns.delete(workReturns.keys().next().value)
+  }
+ }
+ function resumeWork(source,key,onResult){
+  const run=work?.runs(source).find(x=>x.room===key),inflight=attempts.get(key);
+  if(!agentTools||!run||deleting.has(key)||inflight&&inflight.params.provider!==run.provider)return false;
+  const saved=!!roomInfo(key)||run.status==='running';
+  if(!saved&&!drafts.get(key)?.slots.has(run.provider)&&!inflight&&room?.id!==key)return false;
+  bindWork(key,run.provider,onResult);
+  openRoom(key,saved?undefined:run.provider,true,run.provider);
+  return room?.id===key&&room.k===run.provider
+ }
  // A selected message starts an isolated phone draft. Merely opening
  // this view never stages file bytes, contacts a model or selects a recipient.
- function openWork({text='',files=[],onResult}={}){
-  if(!phone||typeof text!=='string'||!Array.isArray(files)||files.some(f=>!(f instanceof File)||!f.size))return false;
+ function openWork({text='',files=[],onResult,sourceKeys=[]}={}){
+  if(!phone||!work.valid(sourceKeys)||typeof text!=='string'||!Array.isArray(files)||files.some(f=>!(f instanceof File)||!f.size))return false;
   leave();const head=show('providers'),view=node('div','prHome'),wrap=node('div','prWrap');
   const choices=node('div','prChoices');choices.id='providerWork';
   head.append(node('strong','prTitle',t('עבודה עם סוכן','Work on this')));
@@ -339,10 +364,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     const b=btn(null,'prRow',()=>{
      if(!b.isConnected||!agentTools||!ready(k))return;
      const key=id();
-     if(typeof onResult==='function'){
-      workReturns.set(key,{provider:k,onResult});
-      if(workReturns.size>24)workReturns.delete(workReturns.keys().next().value)
-     }
+     bindWork(key,k,onResult);work.draft(key,k,sourceKeys);
      openRoom(key,k,true);
      room.field.value=text;room.field.oninput();room.tools.files(files)
     });
@@ -431,8 +453,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(raw.startsWith(prefix)){
    const index=raw.indexOf(delimiter);
    if(index>0)try{
-    const brief=JSON.parse(raw.slice(prefix.length,index));
-    if(typeof brief==='string')return {brief,text:raw.slice(index+delimiter.length)}
+    const ref=JSON.parse(raw.slice(prefix.length,index)),text=raw.slice(index+delimiter.length);
+    if(typeof ref==='string')return {brief:ref,text};
+    if(typeof ref?.quote?.text==='string'&&(ref.quote.from==='user'||known(ref.quote.from))&&
+       (ref.brief==null||typeof ref.brief==='string'))return {brief:ref.brief,reply:ref.quote,text}
    }catch{}
   }
   return {text:raw}
@@ -467,10 +491,45 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   refreshChoices();
   if(phone)overlay.refreshChoices=refreshChoices
  }
- function envelope(r){return (r.brief?prefix+JSON.stringify(r.brief)+delimiter:'')+r.field.value.trim()}
+ function envelope(r){
+  const ref=r.reply?{quote:r.reply,brief:r.brief||undefined}:r.brief;
+  return (ref?prefix+JSON.stringify(ref)+delimiter:'')+r.field.value.trim()
+ }
+ const author=q=>q.from==='user'?t('אני','You'):label(q.from);
+ // Use only the selected visible body. Never recursively quote an earlier
+ // reference, a provider handoff, tool results, paths or attachment contents.
+ function replyText(m){
+  const text=(m.mine?split(m.text).text:m.text).trim();
+  return text||(m.extras?.media?.length?t('קובץ מצורף','Attachment'):'')
+ }
+ function replyTo(r,m){
+  if(room!==r||overlay||r.loading||r.ui.mic.disabled||attempts.has(r.id))return;
+  const current=r.messages.find(p=>p.id===m.id&&p.provider===m.provider&&p.mine===m.mine);
+  if(!current||current.text!==m.text||current.status!=='done')return;
+  const text=replyText(current);
+  if(!text)return;
+  r.reply={from:m.mine?'user':m.provider,text};
+  controls(r);r.field.focus({preventScroll:true})
+ }
+ function showReply(r){
+  const {reply,quote}=r;
+  quote.hidden=!reply;
+  if(!reply){if(quote.item){quote.item=null;quote.replaceChildren()}return}
+  if(quote.item!==reply){
+   quote.item=reply;
+   const preview=node('div',''),body=node('span','snippet',reply.text);body.dir='auto';
+   preview.append(node('bdi','',author(reply)),body);
+   const cancel=icon('x',t('ביטול תשובה','Cancel reply'),()=>{
+    if(room!==r||cancel.disabled)return;
+    r.reply=null;controls(r);r.field.focus({preventScroll:true})
+   });
+   quote.replaceChildren(preview,cancel)
+  }
+  quote.lastChild.disabled=r.ui.mic.disabled
+ }
  function controls(r){
   const {k,field,send,stop,change,hint,context,del}=r;
-  const step=steps.get(r.id),sent=attempts.get(r.id),size=!r.brief&&field.value.length<11600?0:Array.from(envelope(r)).length;
+  const step=steps.get(r.id),sent=attempts.get(r.id),size=!r.brief&&!r.reply&&field.value.length<11600?0:Array.from(envelope(r)).length;
   if(change.dataset.choice!==k){
    change.dataset.choice=k;change.replaceChildren(mark(k),node('strong','',label(k)),node('span','','⌄'))
   }
@@ -483,6 +542,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }
   stop.hidden=!r.wait;stop.disabled=r.busy||!online()||!!sent;
   const prepared=r.tools.update(change.disabled);
+  showReply(r);
   send.disabled=send.disabled||!prepared||!ready(k)||size>12000;
   r.review.hidden=!sent?.uncertain;
   context.hidden=!r.brief;context.textContent=t('עם הקשר להודעה אחת · הסרה ×','Sharing context once · Remove ×');
@@ -492,11 +552,48 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    r.wait?(step?.turn===r.wait&&step.tool?r.tools.stepName(step.tool)+'…':label(k)+t(' עובד…',' is working…')):sent?t('שולחים…','Sending…'):'';
   hint.hidden=!hint.textContent
  }
+ function bindHistory(r){
+  const box=r.stream,latest=latestButton(box,r.field),anchor=node('div','prLatest');
+  anchor.append(latest.jump);
+  let frame=0;
+  r.refreshJump=()=>{
+   if(!frame)frame=requestAnimationFrame(()=>{
+    frame=0;latest.update(box.scrollHeight-box.clientHeight-box.scrollTop)
+   })
+  };
+  const size=new ResizeObserver(r.refreshJump);size.observe(box);
+  box.addEventListener('scroll',r.refreshJump,{passive:true});
+  box.addEventListener('toggle',r.refreshJump,true);
+  r.detachHistory=()=>{
+   size.disconnect();cancelAnimationFrame(frame);clearTimeout(r.highlight);
+   box.removeEventListener('scroll',r.refreshJump);box.removeEventListener('toggle',r.refreshJump,true)
+  };
+  return anchor
+ }
+ function revealReply(r,quote,reply){
+  // Message identifiers stay out of the provider prompt. Navigate only to
+  // an unambiguous earlier match, otherwise expand the quoted excerpt.
+  let original=null;
+  for(let el=quote.closest('.post').previousElementSibling;el;el=el.previousElementSibling){
+   if(el.dataset.from!==reply.from||el.querySelector('.caption')?.textContent.trim()!==reply.text)continue;
+   if(original){original=null;break}
+   original=el
+  }
+  if(!original){
+   quote.setAttribute('aria-expanded',String(quote.classList.toggle('expanded')));r.refreshJump();return
+  }
+  clearTimeout(r.highlight);
+  r.stream.querySelector('[data-quote-focus]')?.removeAttribute('data-quote-focus');
+  original.dataset.quoteFocus='';
+  original.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  r.highlight=setTimeout(()=>original.removeAttribute('data-quote-focus'),2300)
+ }
  function history(r,force=false){
   const box=r.stream,tail=r.messages.at(-1);
   const key=[tail?.id,tail?.status,r.messages.length,r.tools.agent()].join();
   if(!force&&r.signature===key)return;
   r.signature=key;
+  r.tools.releasePlayers();
   const end=box.scrollHeight-box.clientHeight-box.scrollTop<75||tail?.mine;
   const frag=document.createDocumentFragment();
   if(!tail&&!r.loading){
@@ -506,36 +603,82 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     t('זו שיחה נפרדת. אפשר להחליף ספק דרך השם למעלה.','This is a separate chat. Tap the name above to switch providers.')));
    frag.append(intro)
   }
+  const mixed=r.messages.some(m=>m.provider!==r.k);
+  let day;
   for(const m of r.messages){
-   const bubble=node('article',m.mine?'prBubble prMine':'prBubble');
-   const {text,brief}=m.mine?split(m.text):m;
-   const by=node('header','',m.mine?t('אני','You'):label(m.provider));
-   by.append(node('time','',when(m.at)));bubble.append(by);
+   const date=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+   if(date!==day){day=date;frag.append(node('div','day',day))}
+   const row=node('div',m.mine?'post mine':'post received');
+   row.dataset.from=m.mine?'user':m.provider;
+   const bubble=node('article',m.mine?'bubble prBubble prMine':'bubble prBubble');
+   const {text,brief,reply}=m.mine?split(m.text):{text:m.text};
+   if(mixed)bubble.append(node('strong','waSender',(m.mine?t('אל ','To '):'')+label(m.provider)));
+   if(reply){
+    const quote=btn(null,'waQuote',()=>revealReply(r,quote,reply));
+    const body=node('span','snippet',reply.text);body.dir='auto';
+    quote.append(node('bdi','',author(reply)),body);bubble.append(quote)
+   }
    if(brief){
     const shared=node('details','prShared'),copy=node('div','',brief);copy.dir='auto';
     shared.append(node('summary','',t('הקשר שצורף','Shared context')),copy);bubble.append(shared)
    }
-   if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const item of m.extras.media){
+   let note;
+   if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const [index,item] of m.extras.media.entries()){
+    const recording=r.tools.sentVoice(m,item,index);
+    const details=r.tools.description(item.mode,item.mime);
+    if(recording){
+     bubble.classList.add('prWithVoice');
+     if(m.extras.media.length===1&&!text)note=recording.querySelector('.waPlayer');
+     bubble.append(recording,node('small','prVoiceInfo',details));
+     continue
+    }
+    const audio=item.mode==='voice'||item.mode==='workspaceVoice'||item.mime?.startsWith('audio/');
+    const info=audio?details+t(' · ההקלטה אינה זמינה להשמעה',' · Playback unavailable'):details;
     const row=node('div','prAttachment');
-    row.append(iconEl('clip'),node('bdi','',item.name),node('small','',r.tools.description(item.mode,item.mime)));bubble.append(row)
+    row.append(iconEl(audio?'mic':'clip'),node('bdi','',item.name),node('small','',info));bubble.append(row)
    }
-   const content=node('div','prContent',text);content.dir='auto';bubble.append(content);
+   if(text){
+    const content=node('div','caption prContent',text);content.dir='auto';
+    const count=window.genieEmoji?.emojiCount(text);
+    if(count)content.classList.add('onlyEmoji'+count);
+    else if(!bubble.firstElementChild||bubble.childElementCount===1&&bubble.firstChild.classList.contains('waSender'))bubble.classList.add('inlineStamp');
+    bubble.append(content)
+   }
+   const stamp=node('span','stamp');stamp.append(node('time','',displayTime(m.at)));
+   if(m.mine){
+    const state=m.status==='done'?3:m.status==='pending'?1:0;
+    const mark=window.waReceipts.mark({receipt:{status:state}});
+    if(m.status==='uncertain')mark.setAttribute('aria-label',t('מצב לא ידוע','Delivery unknown'));
+    if(m.status==='cancelled')mark.setAttribute('aria-label',t('בוטל','Cancelled'));
+    stamp.append(mark)
+   }
+   (note||bubble).append(stamp);
    if(phone&&m.mine)r.tools.activity(bubble,m);
    if(m.mine&&m.status!=='done'){
     const waiting=phone&&m.provider==='chatgpt'?t('ממתינים ל־ChatGPT','Waiting for ChatGPT'):t('בתור ל־','Queued for ')+label(m.provider);
     const ambiguous=m.status==='uncertain'&&!(phone&&Object.hasOwn(uncertainReplies,m.error));
     const status=m.status==='pending'?waiting:explain(ambiguous?'uncertain':m.error||m.status);
-    bubble.append(node('small','',status))
+    bubble.append(node('small','prDelivery',status))
    }
-   frag.append(bubble)
+   if(stamp!==bubble.lastChild)bubble.classList.remove('inlineStamp');
+   if(m.id&&m.status==='done'&&(text||m.extras?.media?.length)){
+    bubble.tabIndex=0;
+    bubble.setAttribute('aria-label',t('מענה ל','Reply to ')+(m.mine?t('הודעה שלי','your message'):label(m.provider)));
+    bubble.addEventListener('keydown',e=>{
+     if(e.target===bubble&&e.key==='Enter'){e.preventDefault();replyTo(r,m)}
+    });
+    window.chatSelection.bindReplySwipe(row,()=>replyTo(r,m),bubble)
+   }
+   row.append(bubble);frag.append(row)
   }
   box.replaceChildren(frag);
-  if(end)box.scrollTop=box.scrollHeight
+  if(end)box.scrollTop=box.scrollHeight;
+  r.refreshJump()
  }
  async function loadRoom(r){
   if((!r.saved&&!attempts.has(r.id))||room!==r||!online())return;
   const seq=++r.read;
-  const out=await link.providers('thread',{room:r.id});
+  const out=await link.providers('thread',{room:r.id,...(r.workProvider?{workProvider:r.workProvider}:{})});
   if(room!==r||seq!==r.read)return;
   if(!Array.isArray(out.messages)||out.messages.some(m=>!m||!known(m.provider)||typeof m.text!=='string')){
    if(out.error==='unknown-room'&&attempts.has(r.id)){r.saved=false;r.loading=false}
@@ -551,17 +694,21 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function accepted(a,discard=false){
   const {room:key,provider:k}=a.params;
+  if(a.params.workSources){
+   if(discard)work.forget(key);else work.outcome(key,k,true)
+  }
   attempts.delete(key);
   const parked=drafts.get(key),draft=parked?.slots.get(k);
   if(draft){
-   clearTimeout(draft.timer);draft.parts=[];draft.brief='';
+   clearTimeout(draft.timer);draft.parts=[];draft.brief='';draft.reply=null;
    if(draft.text===a.raw)parked.slots.delete(k);
    if(!parked.slots.size)drafts.delete(key);
    else parked.k=k
   }
-  if(room?.id===key){
+  if(room?.id===key&&room.k===k){
+   if(phone&&!discard)room.tools.rememberVoice(a.params.id);
    if(room.field.value===a.raw){room.field.value='';room.field.style.height='auto'}
-   room.brief='';room.saved=true;room.tools.clear(discard);
+   room.brief='';room.reply=null;room.saved=true;room.tools.clear(discard);
    if(overlay?.querySelector('#providerDelivery'))dismiss()
   }
  }
@@ -588,7 +735,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  function submit(r){
   if(room!==r||r.send.disabled||r.wait||!ready(r.k))return;
   if(attempts.size>=12){r.error='busy';controls(r);return}
-  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r),...r.tools.params()},raw:r.field.value,media:r.tools.metadata()})
+  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r),...r.tools.params(),...work?.params(r.id,r.k)},raw:r.field.value,media:r.tools.metadata()})
  }
  async function dispatch(r,a){
   const previous=a.uncertain;
@@ -604,13 +751,14 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    attempts.delete(r.id);steps.delete(r.id);
    if(current)current.error=out.error
   }
+  if(out.accepted!==true&&a.params.workSources)work.outcome(r.id,r.k,false);
   if(current){controls(current);if(out.accepted||a.uncertain)await loadRoom(current)}
   sync()
  }
- function openRoom(key,k,inline=false){
+ function openRoom(key,k,inline=false,workProvider){
   if(deleting.has(key))return;
   const saved=!k;
-  k=attempts.get(key)?.params.provider||drafts.get(key)?.k||k||roomInfo(key)?.provider;if(!known(k))return;
+  k=attempts.get(key)?.params.provider||workProvider||drafts.get(key)?.k||k||roomInfo(key)?.provider;if(!known(k))return;
   leave();
   const head=show('providers'),stream=node('div','prStream');
   const ui=createMessageBar({pane,t,multiple:true,submit:()=>submit(r),voice:()=>r.tools.voice(),files:files=>r.tools.files(files)});
@@ -624,7 +772,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const out=await link.providers('delete',{room:key});
    deleting.delete(key);r.busy=false;
    if(out.ok||out.error==='unknown'){
-    rooms=rooms.filter(x=>x.id!==key);r.deleted=true;forget(key);steps.delete(key);workReturns.delete(key);
+    rooms=rooms.filter(x=>x.id!==key);r.deleted=true;forget(key);steps.delete(key);workReturns.delete(key);work?.forget(key,true);
     if(room===r)home();else sync()
    }else if(room===r){
     dismiss();r.error=out.error||'unavailable';controls(r);loadRoom(r)
@@ -639,7 +787,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    r.busy=false;r.error=out.error||'';controls(r);await loadRoom(r);sync()
   });
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
-  const r=room={id:key,k,inline,saved,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
+  const r=room={id:key,k,inline,saved,workProvider,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
   r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,
    enabled:()=>chatTools,agentEnabled:()=>agentTools,refresh:()=>history(r,true),
    resultHandler:()=>workReturns.get(key)?.provider===r.k?workReturns.get(key).onResult:null});
@@ -665,20 +813,21 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(!e.shiftKey&&!e.isComposing&&e.keyCode!==229)submit(r)
   };
   hint.setAttribute('role','status');send.id='providerSend';stop.id='providerStop';
-  bar.append(stop);pane.append(stream,hint,review,context);
+  bar.append(stop);pane.append(stream,bindHistory(r),hint,review,context);
   if(phone){
    const plan=node('div','prPlan');plan.id='providerPlan';
    r.status=node('span','');r.settings=btn(null,'prLink',()=>manage(r.k));
    plan.append(r.tools.workspace,r.status,r.settings);pane.append(plan)
   }
-  pane.append(r.tools.tray,node('div','gcRule'),bar);
+  r.quote=node('div','prReply');r.quote.id='providerReply';r.quote.setAttribute('role','status');
+  pane.append(r.tools.tray,node('div','gcRule'),r.quote,bar);
   restore(r);controls(r);history(r);loadRoom(r)
  }
  function changed(event){
   if(event==='removed'){
    version++;states=[];rooms=[];for(const key of drafts.keys())forget(key);
    if(room)room.deleted=true;
-   attempts.clear();deleting.clear();steps.clear();workReturns.clear();notice='';
+   attempts.clear();deleting.clear();steps.clear();workReturns.clear();work?.clear();notice='';
    if(visible())home();list();return
   }
   if(event==='offline'){
@@ -696,6 +845,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   refresh=false;
   if(force)paint();
   try{
+   if(work)Object.assign(params,work.known());
    const data=await link.providers('state',params);
    if(seq!==version||p!==peer())return;
    if(!Array.isArray(data.providers)||!Array.isArray(data.rooms)){
@@ -703,7 +853,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    }else{
     states=data.providers.filter(s=>s&&known(s.id));notice='';
     directLogin=phone&&data.directLogin===true;chatTools=phone&&data.chatTools===true;agentTools=chatTools&&data.agentTools===true;
-    rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256)
+    rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256);
+    work?.sync(data.workLinks||[],rooms);
     if(phone)try{
      if(rooms.length||states.some(s=>['consent','ready'].includes(s.status)))localStorage.setItem('genie.chat.phoneAI','1');
      else if(!states.some(s=>s.status==='busy'))localStorage.removeItem('genie.chat.phoneAI')
@@ -731,5 +882,5 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(again){again=false;sync()}
   }
  }
- return {home,entry,dismissSetup,openRoom,openWork,changed,leave,back,contacts}
+ return {home,entry,dismissSetup,openRoom,openWork,resumeWork,workRuns:work?.runs||((...args)=>args.length?[]:false),changed,leave,back,contacts}
 }

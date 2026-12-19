@@ -215,12 +215,16 @@ final class PhoneProviders {
         if("state".equals(op)){
             discover();
             JSONArray options=new JSONArray();
+            String chatOwner="",codexOwner="";
             for(String type:TYPES){
-                String phase=status(type,owner(type));
+                String account=owner(type),phase=status(type,account);
+                if(GPT.equals(type))chatOwner=account;
+                if(CODEX.equals(type))codexOwner=account;
                 options.put(new JSONObject().put("id",type).put("status",phase).put("reason","ready".equals(phase)?"":phase)
                     .put("update",CODEX.equals(type)&&update()));
             }
-            return out.put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms());
+            return out.put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms())
+                .put("workLinks",store.workLinks(chatOwner,codexOwner,p.optJSONArray("workKnown")));
         }
         if("connect".equals(op)&&GPT.equals(k)){
             String who=owner(k),phase=status(k,who);
@@ -235,7 +239,13 @@ final class PhoneProviders {
         }
         String room=key(p,"room");
         switch(op){
-            case "thread":return store.thread(room);
+            case "thread":
+                if(p.has("workProvider")){
+                    String target=p.getString("workProvider");
+                    if(!GPT.equals(target)&&!CODEX.equals(target))throw new IOException("invalid");
+                    store.checkOwner(room,target,owner(target));
+                }
+                return store.thread(room);
             case "send":
                 send(k,room,key(p,"id"),p.getString("text"),p);return out.put("accepted",true);
             case "cancel":{
@@ -292,7 +302,8 @@ final class PhoneProviders {
         if(!model.isEmpty())extras.put("model",model);
         if(!effort.isEmpty())extras.put("effort",effort);
         JSONArray history=GPT.equals(k)?store.history(room,who,text):null;
-        String session=store.begin(room,id,k,who,text,extras.length()==0?null:extras.toString(),agent);
+        String session=store.begin(room,id,k,who,text,extras.length()==0?null:extras.toString(),agent,
+            params.has("workSources")?params.getJSONArray("workSources"):null);
         Turn turn=new Turn(room,id);running.put(k,turn);
         workers.execute(()->{
             JSONObject result=null;

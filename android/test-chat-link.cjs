@@ -669,11 +669,21 @@ test('paired voice notes persist once, after complete bytes, before acknowledgem
  await app.link.send(peer,{kind:'text',text:'A reply',replyTo:id});await turn();
  assert.equal(io.frames.at(-1).replyTo,id);
  assert.equal(peer.posts.at(-1).replyTitle,'Recording');
- const upload=app.link.send(peer,{voice:true,replyTo:id},{name:'voice.webm',size:1,slice:()=>new Blob(['x'])});
+ const textId=peer.posts.at(-1).id;
+ io.receive({kind:'receipt',id:textId,status:'stored'});await turn();
+ await app.link.send(peer,{kind:'text',text:'Another',replyTo:textId});await turn();
+ assert.equal(io.frames.at(-1).text,'↪ A reply\nAnother');
+ assert.equal(io.frames.at(-1).replyTo,textId);
+ assert.equal(peer.posts.at(-1).text,'Another');
+ io.receive({kind:'receipt',id:peer.posts.at(-1).id,status:'stored'});await turn();
+ const recording=Object.assign(new Blob(['x'],{type:'audio/webm'}),{name:'voice.webm'});
+ const upload=app.link.send(peer,{voice:true,replyTo:id},recording);
  await turn();const begin=io.frames.at(-1);
  assert.equal(begin.kind,'begin');assert.equal(begin.replyTo,id);
  io.receive({kind:'ready',id:begin.id});await upload;
  io.receive({kind:'receipt',id:begin.id,status:'stored'});await turn();
+ assert.equal(await app.records.get('p:'+agent).posts.at(-1).audio.text(),'x');
+ assert.equal(peer.posts.at(-1).voice,true);
  const next='6'.repeat(32);
  note(next);await turn();app.failWrite();io.receive({kind:'voiceEnd',id:next});await turn();
  assert(!io.frames.some(m=>m.id===next));assert(!app.records.get('p:'+agent).posts.some(m=>m.id===next))

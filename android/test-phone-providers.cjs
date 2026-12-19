@@ -53,6 +53,8 @@ function phoneFixture(chatTools){
  }};
  const phases={chatgpt:chatTools?'ready':'signin',codex:'missing',antigravity:'signin'},rooms=new Map(),staged=new Map();
  const phone=window.phoneMock={writes:[],staging:[],directLogin:chatTools,set(k,status){phases[k]=status;genieProvidersChanged()},
+  snapshot(){return [...rooms.entries()]},
+  restore(rows){for(const [id,r] of rows)rooms.set(id,r);genieProvidersChanged()},
   failures(key,reasons){
    const r=rooms.get(key);
    for(const error of reasons)r.messages.push({id:'test-'+error,provider:'chatgpt',text:'Example',mine:true,at:Date.now(),
@@ -75,7 +77,11 @@ function phoneFixture(chatTools){
   if(phone.agentTools&&op==='agentSave')return reply({ok:true});
   if(phone.agentTools&&op==='agentClear'){phone.cleared=true;return reply({ok:true})}
   if(op==='state')return reply({chatTools,agentTools:phone.agentTools,directLogin:phone.directLogin,providers:Object.entries(phases).map(([id,status])=>({id,status,reason:status})),
-   rooms:[...rooms.values()].map(({messages,...meta})=>meta)});
+   workLinks:[...rooms.values()].filter(r=>r.work&&!phone.hideLinks).map(({id:room,work,messages})=>{
+    const latest=messages.findLast(x=>x.mine&&x.provider===work.provider);
+    return {room,provider:work.provider,at:latest.at,status:latest.status,sources:m.workKnown?.includes(room)?undefined:work.sources}
+   }),
+   rooms:[...rooms.values()].map(({messages,work,...meta})=>meta)});
   if(chatTools&&op==='models'&&provider==='chatgpt')return reply({models:[
    {id:'first',name:'First',default:true,efforts:['low'],defaultEffort:'low',media:['image','file']},
    {id:'vision',name:'Vision',default:false,efforts:['low','high'],defaultEffort:'low',media:['image','file']}]});
@@ -97,6 +103,10 @@ function phoneFixture(chatTools){
     extras.media=parts.map(p=>p.meta);m.media.forEach(token=>staged.delete(token))
    }
    const row=r||{id:room,title:text.slice(0,60),messages:[]};
+   if(m.workSources){
+    if(row.work||!m.workSources.every(key=>/^[0-9a-f]{64}$/.test(key)))return reply({error:'invalid'});
+    row.work={provider,sources:m.workSources}
+   }
    Object.assign(row,{provider,at:Date.now(),pending:true});phases[provider]='busy';
    row.messages.push({id,provider,text,mine:true,at:row.at,status:'pending',extras:chatTools?extras:undefined});rooms.set(room,row);
    reply({accepted:true});return
@@ -239,7 +249,16 @@ async function exercise(browser,file,dir,chatTools){
   await tap('#providerModel');await tap('[data-model="voice"]');await tap('#providerApply');
   await tap(bar+'.chatMic');await wait('#agentPanel .gcFinish');
   await page.waitForFunction(()=>phoneMock.audio?.currentTime>.25);
-  await tap('#agentPanel .gcFinish');await wait('.prTray audio');await wait('#providerSend:enabled');
+  await tap('#agentPanel .gcFinish');await wait('.prTray .waPlayer .waDownload');await wait('#providerSend:enabled');
+  assert.equal(await q('.prTray audio[controls]').count(),0);
+  await wait('.prTray .waTrack input:not(:disabled)');
+  const playLocal=async selector=>{
+   await q(selector+' audio').evaluate(a=>{
+    window.played=false;window.lastPlayer=a;a.muted=true;a.addEventListener('playing',()=>window.played=true,{once:true})
+   });
+   await tap(selector+' .waDownload');await page.waitForFunction(()=>window.played)
+  };
+  await playLocal('.prTray .waPlayer');await layout('voice-draft');
   assert.equal(await page.evaluate(()=>phoneMock.track.readyState),'ended');
   await page.evaluate(()=>phoneMock.audio.close());
   assert.equal((await sends()).length,3);
@@ -247,8 +266,14 @@ async function exercise(browser,file,dir,chatTools){
   assert.equal(recording.mode,'voice');await tap('#providerSend');await wait('#providerStop:enabled');
   const voice=(await sends())[3];assert.equal(voice.provider,'codex');assert.equal(voice.model,'voice');
   assert.equal(voice.media.length,1);assert.equal(voice.room,first.room);assert.equal(voice.text,'');
+  assert(await page.evaluate(()=>lastPlayer.paused&&!lastPlayer.hasAttribute('src')&&!lastPlayer.isConnected));
   await answer(first.room,'Voice received.');
+  await wait('#providerHistory .waPlayer .stamp');await playLocal('#providerHistory .waPlayer');
+  await layout('voice-sent');
   await tap('#providerSwitch');await verb('chatgpt',rtl?'בחירה':'Choose');await tap(card('chatgpt'));
+  assert(await page.evaluate(()=>lastPlayer.paused&&!lastPlayer.hasAttribute('src')&&!lastPlayer.isConnected));
+  assert.equal(await q('#providerHistory .waPlayer').count(),0);
+  await q('#providerHistory .prAttachment').filter({hasText:rtl?'אינה זמינה להשמעה':'Playback unavailable'}).waitFor();
   await tap('#providerModel');await wait('[data-effort="high"][aria-pressed=true]');
   await tap('[data-effort=""]');await tap('#providerApply');await tap('#providerModel');
   await wait('[data-effort=""][aria-pressed=true]');
@@ -258,7 +283,7 @@ async function exercise(browser,file,dir,chatTools){
   await wait('#providerWorkspace:enabled');await layout('workspace');
   await tap(bar+'.chatMic');await wait('#agentPanel .gcFinish');
   await page.waitForFunction(()=>phoneMock.audio?.currentTime>.25);
-  await tap('#agentPanel .gcFinish');await wait('.prTray audio');await wait('#providerSend:enabled');
+  await tap('#agentPanel .gcFinish');await wait('.prTray .waPlayer .waDownload');await wait('#providerSend:enabled');
   await page.evaluate(()=>phoneMock.audio.close());
   await input.setInputFiles({name:'talk.mp4',mimeType:'video/mp4',buffer:Buffer.alloc(49153)});
   await wait('.prTray video');await wait('#providerSend:enabled');
@@ -271,6 +296,7 @@ async function exercise(browser,file,dir,chatTools){
   await page.evaluate(({room,id})=>genieAgentStep(room,id,'trim_video'),job);
   await q('#agentPanel .prStatus').filter({hasText:rtl?'חיתוך סרטון':'Trim video'}).waitFor();
   await answer(job.room,'Clip ready');await tap('.prActivity summary');
+  await wait('#providerHistory .waPlayer .waTrack');
   await wait('.prActivity bdi');await tap('#providerWorkspace');await wait('.prFileRow');
   await layout('files');await tap('.prFileRow button');
   await q('.prFileName small').filter({hasText:rtl?'נשמר':'Saved'}).waitFor();
@@ -278,6 +304,7 @@ async function exercise(browser,file,dir,chatTools){
   await tap('#providerFileSheet .prDelete');
   assert.equal(await page.evaluate(()=>phoneMock.cleared),undefined);
   await tap('.prSheet .prDelete');await q('#agentPanel .prMask').waitFor({state:'hidden'});
+  assert.equal(await q('#providerHistory .waPlayer').count(),0);
   await tap('#providerWorkspace');await wait('.prFiles p');await tap('[data-agent="false"]');
   await q('#providerDraft').fill('Just chat');await tap('#providerSend');await wait('#providerStop:enabled');
   assert.equal((await sends()).at(-1).agent,undefined);await answer(job.room,'Normal chat');
@@ -295,13 +322,13 @@ async function exercise(browser,file,dir,chatTools){
   // staging is reused. Their caption can never silently go on its own.
   await tap(bar+'.chatMic');await wait('#agentPanel .gcFinish');
   await page.waitForFunction(()=>phoneMock.audio?.currentTime>.25);
-  await tap('#agentPanel .gcFinish');await wait('.prTray audio');await wait('#providerSend:enabled');
+  await tap('#agentPanel .gcFinish');await wait('.prTray .waPlayer .waDownload');await wait('#providerSend:enabled');
   await page.evaluate(()=>phoneMock.audio.close());
   await input.setInputFiles(['saved.mp4','other.mp4'].map(name=>({name,mimeType:'video/mp4',buffer:Buffer.alloc(49153)})));
   await wait('#providerSend:enabled');await q('#providerDraft').fill('Trim the clip. '.repeat(14));
   const starts=()=>page.evaluate(()=>phoneMock.staging.filter(x=>x.op==='mediaStart').length);
   const before=await starts();await reopen();await wait('#providerSend:enabled');
-  assert.equal(await tray.count(),3);await wait('.prTray audio');assert.equal(await starts(),before);
+  assert.equal(await tray.count(),3);await wait('.prTray .waPlayer .waDownload');assert.equal(await starts(),before);
   assert.equal(await q('#providerDraft').inputValue(),'Trim the clip. '.repeat(14));
   const oldSize=page.viewportSize();await page.setViewportSize({width:320,height:304});
   await page.waitForFunction(()=>{
@@ -309,7 +336,7 @@ async function exercise(browser,file,dir,chatTools){
    return b.bottom<=innerHeight&&el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
   });
   await page.setViewportSize(oldSize);
-  await tray.first().locator('button').tap();await tray.last().locator('button').tap();
+  await tray.first().locator(':scope > .icon').tap();await tray.last().locator('button').tap();
   await q('#providerDraft').fill('');
   const drops=()=>page.evaluate(()=>phoneMock.staging.filter(x=>x.op==='mediaDrop').length),prior=await drops();
   await page.evaluate(()=>phoneMock.lost=true);await tap('#providerSend');await tap('#providerReview');
@@ -338,28 +365,76 @@ async function exercise(browser,file,dir,chatTools){
   // Work on this has no access to a real source chat, Android file or model.
   // A generated output returns as a reviewed File, never a chat send.
   const sent=(await sends()).length,stagedCount=await starts();
+  assert.equal(await page.evaluate(()=>agentPeer.workRuns()),false);
+  assert.equal(await page.evaluate(()=>agentPeer.openWork({text:'Invalid',sourceKeys:['raw ID']})),false);
   assert.ok(await page.evaluate(()=>{
    phoneMock.cleared=false;
    const selected=new File(['synthetic'],'notes.txt',{type:'text/plain'});
-   return agentPeer.openWork({text:'Draft from selected items',files:[selected],onResult:async result=>{
+   window.workReturn=async result=>{
     const output=await agentPeer.workFile(result),bytes=new Uint8Array(await output.arrayBuffer());
     let rejected=false;
     try{await agentPeer.workFile(result)}catch{rejected=true}
     phoneMock.output=[output.name,output.type,bytes.length,bytes[0],bytes.at(-1),rejected]
-   }})
+   };
+   return agentPeer.openWork({text:'Draft from selected items',files:[selected],sourceKeys:['a'.repeat(64),'b'.repeat(64)],onResult:workReturn})
   }));
   await wait('#providerWork');assert.equal(await starts(),stagedCount);
   assert.equal(await q('#providerWork [data-provider]').count(),2);
   await tap('#providerWork [data-provider=chatgpt]');await wait('#providerSend:enabled');
   assert.equal(await q('#providerDraft').inputValue(),'Draft from selected items');
   assert.equal((await sends()).length,sent);assert.equal(await starts(),stagedCount+1);
+  const task=await page.evaluate(()=>agentPeer.workRuns('a'.repeat(64))[0]);
+  assert.equal(task.status,'pending');assert.equal(task.provider,'chatgpt');
+  assert.deepEqual(Object.keys(task).sort(),['at','provider','room','status']);
+  await back();
+  assert.equal(await page.evaluate(key=>agentPeer.resumeWork('c'.repeat(64),key),task.room),false);
+  assert.ok(await page.evaluate(key=>agentPeer.resumeWork('b'.repeat(64),key,workReturn),task.room));
+  await wait('#providerSend:enabled');
+  assert.equal(await q('#providerDraft').inputValue(),'Draft from selected items');
   await tap('#providerSend');await wait('#providerStop:enabled');
   const work=(await sends()).at(-1);assert.notEqual(work.room,first.room);assert.equal(work.agent,true);
-  await answer(work.room,'File ready');await tap('#providerWorkspace');await wait('.prReturn');
+  assert.equal(work.room,task.room);assert.deepEqual(work.workSources,['a'.repeat(64),'b'.repeat(64)]);
+  assert.equal(work.text,'Draft from selected items');
+  const waitTask=status=>page.waitForFunction(value=>agentPeer.workRuns('a'.repeat(64))[0]?.status===value,status);
+  await waitTask('running');await answer(work.room,'File ready');await waitTask('ready');
+  await tap('#providerWorkspace');await wait('.prReturn');
   await layout('return');await tap('.prReturn');
   await page.waitForFunction(()=>phoneMock.output);
   assert.deepEqual(await page.evaluate(()=>phoneMock.output),['intro.mp4','video/mp4',125000,65,66,true]);
   assert.equal((await sends()).length,sent+1);
+  // Only the native fixture survives this restart. A new return handler
+  // can access the original room without resending or leaking another task.
+  const persisted=await page.evaluate(()=>phoneMock.snapshot());
+  await page.reload();await wait('#stage.in-chat');await q('#stage').evaluate((e,d)=>e.dir=d,dir);
+  await page.evaluate(rows=>{phoneMock.agentTools=true;phoneMock.restore(rows)},persisted);
+  await waitTask('ready');
+  assert.ok(await page.evaluate(key=>agentPeer.resumeWork('a'.repeat(64),key,async result=>{
+   const file=await agentPeer.workFile(result);phoneMock.output=[file.name,file.size,result.room]
+  }),task.room));
+  await history('File ready');await tap('#providerWorkspace');await tap('.prReturn');
+  await page.waitForFunction(()=>phoneMock.output);
+  assert.deepEqual(await page.evaluate(()=>phoneMock.output),['intro.mp4',125000,task.room]);
+  assert.equal((await sends()).length,0);
+  await phase('codex','ready');await tap('#providerSwitch');await verb('codex',rtl?'בחירה':'Choose');await tap(card('codex'));
+  await q('#providerDraft').fill('Unsent for another provider');await back();
+  assert.ok(await page.evaluate(key=>agentPeer.resumeWork('b'.repeat(64),key),task.room));
+  await history('File ready');assert.equal(await q('#providerDraft').inputValue(),'');
+  await q('#providerDraft').fill('Cancel this follow-up');await tap('#providerSend:enabled');
+  await waitTask('running');assert.equal((await sends())[0].workSources,undefined);
+  assert.equal((await sends())[0].provider,'chatgpt');
+  await tap('#providerStop:enabled');await waitTask('error');await back();
+  assert.ok(await page.evaluate(()=>agentPeer.openWork({text:'Another run',sourceKeys:['a'.repeat(64)]})));
+  await tap('#providerWork [data-provider=codex]');await wait('#providerSend:enabled');
+  assert.deepEqual(await page.evaluate(()=>agentPeer.workRuns('a'.repeat(64)).map(x=>x.status)),['pending','error']);
+  await q('#providerDraft').fill('');await back();
+  assert.equal(await page.evaluate(()=>agentPeer.workRuns('a'.repeat(64)).length),1);
+  await page.evaluate(()=>{phoneMock.hideLinks=true;genieProvidersChanged()});
+  await page.waitForFunction(()=>!agentPeer.workRuns());
+  assert.equal(await page.evaluate(key=>agentPeer.resumeWork('a'.repeat(64),key),task.room),false);
+  await page.evaluate(()=>{phoneMock.hideLinks=false;genieProvidersChanged()});await waitTask('error');
+  assert.ok(await page.evaluate(key=>agentPeer.resumeWork('b'.repeat(64),key),task.room));
+  await history('File ready');await tap('#agentPanel .gcHead button:last-child');await tap('.prDelete');
+  await page.waitForFunction(()=>!agentPeer.workRuns());
   assert.deepEqual(errors,[]);await page.context().close();return
  }
  assert.equal(await q(gpt).textContent(),rtl?'המשך עם ChatGPT':'Continue with ChatGPT');

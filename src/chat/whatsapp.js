@@ -513,7 +513,7 @@ window.waChat=(()=>{
   window.genieFriends?.stop();
   callFilter='all';scrollPlaces.calls=0;
   chatActivity.bind(null);
-  live=visualOnce=false;privacyRev=undefined;privacyPending=false;forgetContacts();
+  workStatus.bind('');live=visualOnce=false;privacyRev=undefined;privacyPending=false;forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa||active?.feed)leaveRoom();
   window.chatFeeds?.reset();
@@ -554,6 +554,7 @@ window.waChat=(()=>{
     pairWatch='';
     if(justPaired){await connected();if(id!==attempt)return}
     linked=live=true;visualOnce=state.visualOnce===true;
+    workStatus.bind(state.account);
     window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously
     // invalidated the entire native history on every idle heartbeat.
@@ -737,10 +738,11 @@ window.waChat=(()=>{
    throw Error('unavailable')
   }finally{await ask('closeAudio',{id:token})}
  }
+ WORK_STATUS
  // A result may outlive the source screen. Retain only the account epoch and
  // stable thread id, never a captured contact, its posts, or the selected files.
- function returnToThread(account,jid){
-  const here=()=>live&&account===attempt&&active?.wa&&active.jid===jid&&!document.hidden;
+ function returnToThread(account,jid,scope){
+  const here=()=>live&&account===attempt&&scope===workStatus.account&&active?.wa&&active.jid===jid&&!document.hidden;
   return async result=>{
    if(!here())throw Error('thread changed');
    const peer=window.agentPeer,contact=active,file=await peer.workFile(result);
@@ -748,8 +750,8 @@ window.waChat=(()=>{
   }
  }
  async function workOn(t,posts,signal){
-  const account=attempt,jid=t.jid,files=[],parts=[];
-  const current=()=>readWorkMedia&&!signal.aborted&&!document.hidden&&live&&account===attempt&&active===t&&t.jid===jid&&window.chatSelection.isWorkSelection(posts,signal);
+  const account=attempt,jid=t.jid,files=[],parts=[],scope=workStatus.account;
+  const current=()=>scope===workStatus.account&&readWorkMedia&&!signal.aborted&&!document.hidden&&live&&account===attempt&&active===t&&t.jid===jid&&window.chatSelection.isWorkSelection(posts,signal);
   async function allowed(){
    for(let i=0;i<posts.length;i+=128){
     if(!current())return false;
@@ -759,6 +761,8 @@ window.waChat=(()=>{
    return current()
   }
   if(!await allowed())return false;
+  const sourceKeys=await Promise.all(posts.map(p=>workStatus.source(jid,p.id)));
+  if(!current()||!sourceKeys.every(Boolean))return false;
   for(const p of posts){
    if(!current())return false;
    if(p.kind==='text')parts.push(p.text);
@@ -771,7 +775,7 @@ window.waChat=(()=>{
   // The native playback lease is exclusive. Check the entire original set
   // again after the last download, including earlier text and attachments.
   if(files.length&&!await allowed()||!current())return false;
-  return window.agentPeer.openWork({text:parts.join('\n\n'),files,onResult:returnToThread(account,jid)})
+  return window.agentPeer.openWork({text:parts.join('\n\n'),files,sourceKeys,onResult:returnToThread(account,jid,scope)})
  }
  function redact(t,blocked){
   const updates=new Map(blocked.map(p=>[p.id,p]));
@@ -1761,7 +1765,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,workOn,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});

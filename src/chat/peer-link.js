@@ -494,6 +494,8 @@ function createChatLink(events){
   if(!row)return;
   c.inflight=m.id;
   const message=m.kind==='reaction'?m:{...m,text:row.text};
+  // Older peers resolve voice IDs but do not retain an index of sent text.
+  if(m.kind==='text'&&row.replyTitle&&row.replyVoice===false)message.text='↪ '+row.replyTitle+'\n'+row.text;
   c.write(message).then(()=>{
    if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
    c.resend=setTimeout(()=>{
@@ -525,11 +527,11 @@ function createChatLink(events){
   if(request?.conn===c&&request.kind==='ready'){requests.delete(m.id);request.resolve(m)}
   if(c.inflight===m.id){clearTimeout(c.resend);c.inflight=null;flush(p)}
  }
- function voiceReply(peer,data){
+ function messageReply(peer,data){
   if(!data.replyTo)return {};
-  const note=peer.posts.find(m=>m.id===data.replyTo&&!m.mine&&m.audio instanceof Blob);
+  const note=peer.posts.find(m=>m.id===data.replyTo);
   if(!note)throw Error('quote');
-  return {replyTo:note.id,replyTitle:note.text}
+  return {replyTo:note.id,replyTitle:field(note.text,160),replyVoice:!!note.voice||note.audio instanceof Blob}
  }
  async function send(peer,data,file=null){
   if(peers.get(peer.key)!==peer||peer.scope!=='agent')throw Error('offline');
@@ -544,7 +546,8 @@ function createChatLink(events){
    const queue=peer.outbox??=[];
    if(kind==='text'){
     if(typeof text!=='string'||!text||Array.from(text).length>65536)throw Error('size');
-    const quote=voiceReply(peer,data);
+    const quote=messageReply(peer,data);
+    if(quote.replyVoice===false&&Array.from('↪ '+quote.replyTitle+'\n'+text).length>65536)throw Error('size');
     queue.push({kind,id:mid,...(quote.replyTo?{replyTo:quote.replyTo}:{})});
     try{await publish(peer,{id:mid,mine:true,at:Date.now(),text,status:'sending',...quote})}
     catch(e){queue.pop();throw e}
@@ -565,10 +568,22 @@ function createChatLink(events){
  async function transmit(peer,conn,data,file){
   if(sessions.get(peer.key)!==conn)throw Error('offline');
   const mid=id(),msg={kind:'begin',id:mid,name:field(file.name,180),size:file.size,voice:data.voice===true};
-  const quote=voiceReply(peer,data);
+  const quote=messageReply(peer,data);
   if(quote.replyTo)msg.replyTo=quote.replyTo;
   const row={id:mid,mine:true,at:Date.now(),text:msg.name,status:'sending',...quote};
-  await edit(peer,()=>publish(peer,row));
+  if(msg.voice){
+   row.voice=true;
+   if(Number.isFinite(data.seconds)&&data.seconds>0)row.seconds=data.seconds;
+   if(file instanceof Blob&&!globalThis.geniePeerStorage)row.audio=file
+  }
+  // A local replay copy is optional. Exhausted storage must not limit
+  // the size of a streamed outgoing voice note.
+  await edit(peer,async()=>{
+   try{await publish(peer,row)}catch(error){
+    if(!row.audio||error?.name!=='QuotaExceededError')throw error;
+    delete row.audio;await publish(peer,row)
+   }
+  });
   conn.pending.set(mid,null);
   events.changed(peer,'sending');
   try{

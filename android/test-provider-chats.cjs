@@ -100,6 +100,15 @@ async function exercise(browser,file,dir){
  const q=s=>page.locator(s),tap=s=>q(s).tap(),wait=s=>q(s).waitFor();
  const card=name=>'#agentPanel [data-provider="'+name+'"]';
  const history=text=>q('#providerHistory').getByText(text,{exact:false}).first().waitFor();
+ const dragReply=async selector=>{
+  const row=q('#providerHistory '+selector).last();
+  await row.scrollIntoViewIfNeeded();
+  const b=await row.locator('.bubble').boundingBox(),step=b.x+b.width/2<page.viewportSize().width/2?1:-1;
+  const x=b.x+b.width/2,y=b.y+b.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();
+  await page.mouse.move(x+step*76,y,{steps:8});await page.mouse.up();
+  await wait('#providerReply:not([hidden])')
+ };
  const send=async(text,n)=>{
   await q('#providerDraft').fill(text);await tap('#providerSend:enabled');
   await page.waitForFunction(i=>fixture.writes.filter(m=>m.op==='send').length>=i,n);
@@ -134,13 +143,22 @@ async function exercise(browser,file,dir){
  const a=await send('First private question',1);
  assert.equal(a.provider,'codex');assert.equal(a.text,'First private question');
  await reply(a.room,'First private answer');
+ assert.equal(await q('#providerHistory .day').count(),1);
+ assert.equal(await q('#providerHistory .post>.bubble.inlineStamp>.caption + .stamp time').count(),2);
+ assert.equal(await q('#providerHistory .mine .waReceipt[data-status="3"]').count(),1);
+ assert.equal(await q('#providerHistory header').count(),0);
+ await dragReply('.received');
+ assert.equal(await q('#providerReply .snippet').textContent(),'First private answer');
  await choose('antigravity');
+ assert(await q('#providerReply').isHidden(),'Changing providers must park the reply with its draft');
  const b=await send('New question only',2);
  assert.equal(b.room,a.room);assert.equal(b.provider,'antigravity');
  assert.equal(b.text,'New question only','No automatic disclosure of other provider messages');
  await reply(a.room,'Second answer');
  await history('First private answer');await within();
  await choose('codex',true);
+ assert.equal(await q('#providerReply .snippet').textContent(),'First private answer');
+ await tap('#providerReply button');
  const c=await send('Use that answer',3);
  assert.equal(c.room,a.room);assert.equal(c.provider,'codex');
  assert.match(c.text,/New question only/);assert.match(c.text,/Second answer/);
@@ -205,6 +223,30 @@ async function exercise(browser,file,dir){
  await page.waitForFunction(()=>fixture.writes.filter(m=>m.op==='send').length===7);
  assert.deepEqual(await page.evaluate(()=>fixture.writes.filter(m=>m.op==='send').at(-1).params),f);
  await reply(f.room,'After retry');
+ await dragReply('.mine');assert.equal(await q('#providerReply .snippet').textContent(),'Lost acknowledgement');
+ await tap('#providerReply button');
+ await dragReply('.received');
+ const g=await send('Review this',8);
+ assert.match(g.text,/"quote":\{"from":"codex","text":"After retry"\}/);
+ assert.doesNotMatch(g.text,/Lost acknowledgement/);
+ await reply(f.room,'Reviewed');
+ assert(await q('#providerReply').isHidden());
+ assert.equal(await q('#providerHistory .waQuote .snippet').textContent(),'After retry');
+ assert.equal(await q('#providerHistory .mine .caption').last().textContent(),'Review this');
+ await tap('#providerHistory .waQuote');
+ assert.equal(await q('#providerHistory [data-quote-focus] .caption').textContent(),'After retry');
+ await page.evaluate(key=>{
+  const messages=fixture.rooms.get(key).messages;
+  for(let i=0;i<25;i++)messages.push({...messages.at(-1),id:'answer-'+i,text:'Example '+i});
+  fixture.notify()
+ },f.room);
+ await history('Example 24');
+ await q('#providerHistory').evaluate(e=>e.scrollTop=0);
+ await tap('#agentPanel .waCatchUp:not([hidden])');
+ await page.waitForFunction(()=>{
+  const e=document.getElementById('providerHistory');return e.scrollHeight-e.clientHeight-e.scrollTop<2
+ });
+ await within();
  await q('#providerDraft').fill('x'.repeat(12001));
  assert.ok(await q('#providerSend').isDisabled());
  await q('#providerDraft').fill('Must not send while deleting');
@@ -215,7 +257,7 @@ async function exercise(browser,file,dir){
  assert.ok(await q('#providerSend').isDisabled());
  await page.evaluate(()=>fixture.finishDelete());
  await wait(card('codex'));assert.equal(await q('[data-room="'+f.room+'"]').count(),0);
- assert.equal(await page.evaluate(()=>fixture.writes.filter(m=>m.op==='send').length),7);
+ assert.equal(await page.evaluate(()=>fixture.writes.filter(m=>m.op==='send').length),8);
  assert.deepEqual(errors,[]);
  await page.context().close()
 }
@@ -227,6 +269,6 @@ async function exercise(browser,file,dir){
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:path.resolve(__dirname,'..')});
   browser=await chromium.launch({channel:'chrome'});
   for(const dir of ['ltr','rtl'])await exercise(browser,file,dir);
-  console.log('Provider pairing, room isolation, switching, opt-in context, cancellation and reconnect passed in both directions')
+  console.log('Provider pairing, swipe replies, quote navigation, latest, room isolation, switching, opt-in context, cancellation and reconnect passed in both directions')
  }finally{await browser?.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

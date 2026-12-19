@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 153/385 done · 91% complete · 202/380 good or verified
+**Current work** · 154/387 done · 91% complete · 204/382 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 51/216 done · 90% complete · 90/214 good or verified
+Rank 10 · P0 · 52/218 done · 90% complete · 92/216 good or verified
 
 ### Navigation and lists
 
@@ -221,11 +221,11 @@ Rank 6 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 17/139 done · 88% complete · 44/138 good or verified
+Rank 1 · P0 · 18/139 done · 88% complete · 44/138 good or verified
 
 - [ ] **V001 · P0 · #2 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
-- [x] **R174 · P1 · #123 · 100% · Verified** — Keep a single Continue with WhatsApp button on the welcome screen. Provide both linking methods through More on Android.
+- [x] **R174 · P1 · #122 · 100% · Verified** — Keep a single Continue with WhatsApp button on the welcome screen. Provide both linking methods through More on Android.
   - The main Android action now discloses code copying and starts phone linking. QR remains available in More. The packaged test exercises both choices.
 - [ ] **R175 · P0 · #3 · 87% · Needs testing** — Read actual individual chats, groups, older messages and live updates in the Genie Chat inbox.
   - A linked Android session reached the real inbox with synced individual and group chats. Verify history coverage and group names on more accounts.
@@ -237,21 +237,21 @@ Rank 1 · P0 · 17/139 done · 88% complete · 44/138 good or verified
   - Android, Apple Silicon, Windows and Linux builds passed. The desktop archives contain the shared chat page. The Mac local host opened in an isolated browser. Android APK 33 was delivered. The public site is preview-only and the iOS host is pending.
 - [ ] **R179 · P0 · #5 · 80% · Needs testing** — Keep WhatsApp account material on the linked device and separate from the public preview, demo data and automatic assistant actions.
   - Private database outside Android backups, view-once content omitted, unlink removes files. Test account revocation and reconnect on a phone. Chat history is separate from demo sessions.
-- [x] **R180 · P1 · #119 · 100% · Looks good** — Use the Genie Calls tab for WhatsApp contacts and calls placed through Genie, keeping demo calls separate.
+- [x] **R180 · P1 · #118 · 100% · Looks good** — Use the Genie Calls tab for WhatsApp contacts and calls placed through Genie, keeping demo calls separate.
   - Paged All, Missed and Contacts views with per-person and day detail. Linked and locally placed calls stay separate from demo calls. Packaged tests cover both directions, unknown callers, cancelled callbacks and switching filters.
 - [ ] **R181 · P1 · #49 · 86% · Needs testing** — Run the shared chat experience on a computer without sharing the account with the public website.
   - Loopback access checks and isolated macOS launch passed. A synthetic ten-second ring now keeps the local audio connection alive with silence. Capture reaches the local socket only after connection and is silent while muted. A real desktop test call is still needed.
-- [x] **R182 · P1 · #124 · 100% · Verified** — Show progress during linking and let Cancel stop the attempt. Back always exits to welcome.
+- [x] **R182 · P1 · #123 · 100% · Verified** — Show progress during linking and let Cancel stop the attempt. Back always exits to welcome.
   - Cancel once went to number entry, then to welcome. The selected Android destination now applies to every in-progress link. Tests exercised delayed callbacks, failure, scan, approval and Back.
-- [x] **R183 · P1 · #125 · 100% · Verified** — Listen for WhatsApp approval events and open the inbox after confirmation, without depending on push notifications.
+- [x] **R183 · P1 · #124 · 100% · Verified** — Listen for WhatsApp approval events and open the inbox after confirmation, without depending on push notifications.
   - On hardware, build 118 received approval while Genie was in the background. It then completed linking and entered the inbox. Tests also exercise cancellation without relying on a notification.
-- [x] **R184 · P1 · #126 · 100% · Verified** — Keep the Genie Chat label fixed across onboarding screens.
+- [x] **R184 · P1 · #125 · 100% · Verified** — Keep the Genie Chat label fixed across onboarding screens.
   - The header is outside the animated content. Browser tests checked the same node, bounds and absence of header animation throughout setup, including keyboard changes.
 - [x] **R185 · P0 · #39 · 100% · Verified** — Open the Android QR approval link after preparing the phone code. Keep a separate QR-only option in More and a scannable QR on desktop.
   - Build 118 completed the combined flow on hardware in order, preparing and copying a code before the WhatsApp handoff. Packaged tests separately cover the QR-only path and explicit fallback.
 - [ ] **R186 · P0 · #6 · 90% · Needs testing** — Return immediately to Genie Chat after the user approves in WhatsApp.
   - Build 118 needed a manual return after approval. Shipped in 119 and 120, Genie checks for an actual resume and offers a private notification if Android blocks the return and notifications are allowed. Lifecycle tests cover cancellation, locked screens and stale callbacks. Retest on hardware.
-- [x] **R187 · P1 · #127 · 100% · Verified** — Turn the spinner into a check in place on success, then show the inbox.
+- [x] **R187 · P1 · #126 · 100% · Verified** — Turn the spinner into a check in place on success, then show the inbox.
   - The packaged page verified stable ring bounds through approval and the check. The build 118 hardware test reached the connected state and then the inbox.
 - [ ] **R188 · P1 · #43 · 80% · Needs a fix** — Identify the new linked device as Genie Chat instead of an unnamed device in WhatsApp.
   - Android is confirmed on the QR approval sheet. Its QR field is a device type. Genie supplies Genie Chat during registration. WhatsApp offers renaming from Linked devices after approval. The separate code protocol also requires a browser display label.
@@ -261,7 +261,7 @@ Rank 1 · P0 · 17/139 done · 88% complete · 44/138 good or verified
   - The combined Android handoff verifies the code before launching the QR intent. The same session can be reopened. The check waits for approval.
 - [ ] **R194 · P3 · #139 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
   - The current handoff opens WhatsApp and prepares the clipboard. WhatsApp controls the choice of linking method, pasting and approval. No supported direct input handoff was found in the integration.
-- [x] **R195 · P1 · #128 · 100% · Verified** — Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.
+- [x] **R195 · P1 · #127 · 100% · Verified** — Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.
   - Packaged tests exercised both choices on More and number entry. The default restores an editable number. Changing the preference keeps edits intact and persists across reload. Late SIM callbacks cannot overwrite edits. Desktop keeps welcome.
 - [x] **R196 · P0 · #41 · 100% · Verified** — Keep the loading screen until the phone code arrives, then copy it as the WhatsApp QR flow opens. Allow pasting at the scanner without returning to Genie.
   - An earlier handoff expired without approval. Build 118 completed a first-tap link on hardware with a single request, verified copy, WhatsApp opening, background approval and inbox entry. Only the user controls pasting inside WhatsApp.
@@ -273,7 +273,7 @@ Rank 1 · P0 · 17/139 done · 88% complete · 44/138 good or verified
   - Background approval succeeded on a physical phone. Extend the temporary hold to 165 seconds and check for foreground return before ending it. Verify a late approval near the timeout on hardware.
 - [ ] **R298 · P0 · #25 · 97% · Looks good** — Connect to WhatsApp from the first tap. Recover from an interrupted connection before code dispatch without another tap, duplicate codes or a second number prompt.
   - First attempt succeeded on the second phone on build 118. Packaged tests cover one pre-dispatch retry and a second interruption. Recheck recovery after an Android process restart.
-- [x] **R202 · P1 · #129 · 100% · Verified** — Grow unread badges to fit every digit without shrinking the number or clipping the edge.
+- [x] **R202 · P1 · #128 · 100% · Verified** — Grow unread badges to fit every digit without shrinking the number or clipping the edge.
   - Packaged chat rendered 152 and 10926 with padding beside long previews. Emoji fallback initials retain the full first grapheme.
 - [ ] **R203 · P0 · #9 · 95% · Needs testing** — Show saved profile photos in their correct rows on the first inbox frame after launch or an APK update, even before reconnecting. Keep private storage bounded and respect revocations.
   - Previously expired after ten minutes. Retain authorized thumbnails up to seven days in private storage, with a ten-minute freshness window and 128-photo / 2 MiB cap. A synthetic 200-row inbox showed all first 12 portraits in their correct bounds before reconnect and preserved identity on reverse sort. A local photo outside the initial 32 appeared while all three network slots were blocked. Tested old data, clock boundaries, races, account isolation and revocation. Previously purged images need one download. Verify an upgrade on hardware.
@@ -301,7 +301,7 @@ Rank 1 · P0 · 17/139 done · 88% complete · 44/138 good or verified
   - Swipe follows the finger with an elastic return. Reply stays above the draft. Shared and bridge tests cover directions, vertical cancellation and protected rows. Check native feel and keyboard on device.
 - [ ] **R215 · P1 · #57 · 91% · Needs testing** — Long press to select, then multi-select with the top toolbar. Highlight selected message rows edge to edge without a tick or box.
   - Messages now use only a full-width highlight. The selection header and conversation checkmarks remain. Covered two simultaneous selections, cancel, Back and long press.
-- [x] **R323 · P1 · #120 · 100% · Looks good** — Select the whole file message on hold, including the download area and caption. Repeat after Back without opening or fetching the attachment.
+- [x] **R323 · P1 · #119 · 100% · Looks good** — Select the whole file message on hold, including the download area and caption. Repeat after Back without opening or fetching the attachment.
   - Android bridge and browser touch tests cover both directions, selecting at either edge, multi-selection, a repeat hold and an ordinary tap. Verify long presses on hardware.
 - [ ] **R216 · P1 · #58 · 93% · Needs testing** — Send images, video and documents with preview, progress, recovery and duplicate protection.
   - Staged file uploads now use a private spool without an app byte cap. Tests cover large files, cancellation, recipient checks and uncertain sends. Photo normalization and provider constraints still apply. Verify on device.
@@ -329,7 +329,7 @@ Rank 1 · P0 · 17/139 done · 88% complete · 44/138 good or verified
   - Stale reads are discarded after edits. Local undo restores single and bulk selections with the latest locally synced records, supports partial retry and respects revocation. A send with an uncertain result is never retried automatically.
 - [ ] **R226 · P0 · #12 · 96% · Needs testing** — Show linked attachments with their filename, type and size above the caption, including received APKs. Tap to open or save the original on Android, or download on desktop.
   - Tests cover a captioned 21 MiB APK, Android handoff, no viewer, saving, cancellation, expired links and desktop downloads. Previews for images sent as files and PDF thumbnails now preserve the full frame in both renderers. Missing keys and expired originals may require the primary phone. Verify real messages on hardware.
-- [x] **R322 · P1 · #121 · 100% · Looks good** — Run the file header to both sides and the top of a message. Keep its caption below, with the original text inset.
+- [x] **R322 · P1 · #120 · 100% · Looks good** — Run the file header to both sides and the top of a message. Keep its caption below, with the original text inset.
   - Measured zero gap at each of the three edges on a captioned APK. The open, save and cancel controls retain separate actions. Sender, quoted message and thumbnail can still precede the header.
 - [ ] **R227 · P1 · #66 · 87% · Needs testing** — Create a linked group from the inbox and review the name and exact participants before submitting.
   - Search existing direct conversations. The host displays the participant list before submission and reports partial additions without inviting anyone automatically. Large groups use paginated review. The linked library requires new names up to 25 characters. Verify against a real account.
@@ -345,7 +345,7 @@ Rank 1 · P0 · 17/139 done · 88% complete · 44/138 good or verified
   - Android supports an experimental foreground camera upgrade during a linked audio call. Separate one-use approval, peer acceptance, permission and AVC frame handling have offline tests. Real relay and device compatibility are unverified. Direct incoming video, group video and desktop camera support remain open.
 - [ ] **R233 · P1 · #72 · 84% · Needs testing** — Use stickers from chat, favorites and the picker.
   - Recent synced WebP stickers and favorites support keyboard navigation and focus recovery. Animated WebP uses the live renderer when motion is enabled. The shared viewer test passed. Verify real stickers and delivery. Lottie rendering remains open.
-- [x] **R320 · P1 · #122 · 100% · Looks good** — Show stickers directly on the conversation background without a message container.
+- [x] **R320 · P1 · #121 · 100% · Looks good** — Show stickers directly on the conversation background without a message container.
   - The WhatsApp and Genie Direct paths share the same sticker renderer. Checked transparent surfaces for incoming and sent WebP, sender, time, read checks, and unchanged text bubble styling.
 - [ ] **R234 · P1 · #73 · 78% · Needs testing** — Continue active calls in the background on Android with clear controls.
   - The foreground service holds confirmed connected audio while controls are allowed. Revocation and stale controls are guarded by per-call tokens. Verify interruption, screen lock and reconnection on physical hardware.
@@ -443,8 +443,8 @@ Rank 1 · P0 · 17/139 done · 88% complete · 44/138 good or verified
   - A physical Android update retained the paired agent and delivered another message into the current Codex session without a new code. Profile layouts tested separately in Chrome.
 - [ ] **R280 · P0 · #1 · 88% · Needs a fix** — Deliver the actual message to the intended live session with an event-driven peer or monitor, including mid-turn messages in Codex. Check compatibility with Claude and other harnesses.
   - An Android message reached the running Desktop session via the immediate hook. In an isolated two-server test, a queue also reached the owning server once while busy and while idle. An idle owner took about eight seconds in one run. Separate verification of a visible user bubble on Desktop and other harnesses remains.
-- [ ] **R281 · P1 · #114 · 84% · Verified** — Allow paired sessions to exchange reactions, voice notes, files and other supported message types without a manual polling job.
-  - Two-way text and reactions, phone uploads and voice previews are supported. The paired worker now queues Ogg Opus notes for a capable foreground client. Browser and protocol tests cover playback, repeated frames, failed storage and acknowledgement only after persistence. Generic return attachments and hardware verification remain.
+- [ ] **R281 · P1 · #114 · 89% · Verified** — Allow paired sessions to exchange reactions, voice notes, files and other supported message types without a manual polling job.
+  - Phone uploads, text and reactions work in the paired channel. A compatible foreground client acknowledges an Opus note after persistence and can return a targeted voice reply. Synthetic playback and protocol tests cover interrupted storage and replay. Generic attachments from the agent remain separate work.
 - [ ] **R282 · P2 · #136 · 65% · Needs testing** — Tap the agent profile to inspect supported metadata, capabilities and explicitly shared non-default settings. Refresh lazily. Later allow authorized edits with confirmation from the other side.
   - Device and short session identity are shared on reconnect. An optional user alias can be supplied. Browser-tested profile in Hebrew and English. Remote settings editing remains future work.
 - [ ] **R283 · P1 · #115 · 94% · Verified** — Maintain a short onboarding guide for a new agent with minimal setup, replies, reactions, reconnection and an honest account of harness compatibility.
@@ -469,7 +469,7 @@ Rank 1 · P0 · 17/139 done · 88% complete · 44/138 good or verified
   - Isolated Codex tests with real loopback Iroh endpoints passed for split and single servers. Approval denial left no pairing. The install is optional and requires the owner to enable the tool. Retest in an actual restricted session.
 - [ ] **R293 · P1 · #46 · 48% · Needs a fix** — Support connecting from a chat-only host when it provides an authorized messaging integration. Explain when the environment cannot receive phone messages.
   - The guide detects host tools first. A web reader without a connector, session route or approved runtime cannot act as a receiver. Verify tool availability in the intended chat-only client.
-- [x] **R301 · P1 · #130 · 100% · Verified** — Cover the full inbox above the dock when viewing Message sources, including on phones with three-button navigation.
+- [x] **R301 · P1 · #129 · 100% · Verified** — Cover the full inbox above the dock when viewing Message sources, including on phones with three-button navigation.
   - Delivered in builds 119 and 120. Message sources now meets the dock without exposing the conversation underneath it. The Android packaged-view test measured the edge with 0, 24 and 48 px navigation insets.
 - [ ] **R302 · P0 · #32 · 88% · Looks good** — Recognize friends using Genie in existing private WhatsApp chats and let both sides agree to a direct connection.
   - Build 120 recognizes friends through a seven-day invitation and explicit acceptance in a private WhatsApp conversation. A Genie badge identifies connected friends. Two packaged chat views with simulated WhatsApp tested phone and private ID matching, cancellation and altered invitations. There is no address book upload or automatic directory. Verify with two physical installations.
@@ -499,14 +499,14 @@ Rank 1 · P0 · 17/139 done · 88% complete · 44/138 good or verified
   - Incoming call style, Android 12+ ongoing CallStyle, timer, mute, unmute and hang up. Earlier hosts keep action buttons. One-use controls reject stale and repeated taps in JVM tests. Verify ringing and action behavior on handsets.
 - [ ] **R345 · P1 · #107 · 94% · Needs testing** — Restore pinned messages inside a conversation on initial sync, preserve their order and follow pin, unpin and expiry changes.
   - Separate from inbox rank. History and live event tests cover aliases, replays, expiry, private and removed rows, navigation and return. Existing installations need the source to resupply previously discarded pin events.
-- [ ] **R384 · P1 · #118 · 90% · Verified** — Deliver separate playable voice notes in an existing paired agent conversation and let the user reply to each by voice or text.
-  - Each note has an independent delivery ID and reply target. Browser checks in both directions stored and reopened five notes, decoded each and switched reply targets without replacing the draft. Protocol tests cover voice and text replies. Check physical receipt and reply on a compatible phone.
+- [x] **R384 · P1 · #130 · 100% · Verified** — Deliver separate playable voice notes in an existing paired agent conversation and let the user reply to each by voice or text.
+  - Confirmed delivery acknowledgements for five distinct notes on a paired phone and receipt of a voice reply targeting one note. Synthetic tests cover playback, duplicate frames, text replies and cancellation while retaining a draft. The new gesture is tracked separately.
 
 ### AI provider chats
 
-Rank 2 · P0 · 5/21 done · 90% complete · 14/20 good or verified
+Rank 2 · P0 · 5/23 done · 90% complete · 16/22 good or verified
 
-- [x] **R363 · P1 · #19 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
+- [x] **R363 · P1 · #21 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
   - Packaged phone flows exercised in both directions through real Python routing and a simulated transport. Real private loopback pairing and a live Codex turn passed separately. Physical phone pairing remains a user step.
 - [x] **R364 · P0 · #8 · 100% · Verified** — Use included plan capacity only. Never fall back to an API key, a headless prompt flag, a secondary account or another paid route.
   - Allowlisted runtime commands, plan and credit checks, blocked-account and changed-limit fixtures. Pairing requires the owner to disable automatic top-ups since a runtime may not expose them. No third-party provider is enabled solely from a sign-in.
@@ -516,7 +516,7 @@ Rank 2 · P0 · 5/21 done · 90% complete · 14/20 good or verified
   - An isolated installed runtime completed the sign-in-free handshake. Ten simulated process tests cover account restrictions, strict settings, sessions and interruption. Verify a real subscriber reply after local foreground sign-in. After a new login, use a new Google chat.
 - [ ] **R367 · P0 · #6 · 94% · Verified** — Bound provider resources and handle lost receipts, interrupted work, revocation and restart without silent resend.
   - Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates. A missing acknowledgement preserves the attachment name in review. Discard releases staging and no automatic retry was observed. Retest real transport loss.
-- [x] **R368 · P1 · #20 · 100% · Verified** — Document provider decisions and extension criteria for subscription-only routing across client surfaces.
+- [x] **R368 · P1 · #22 · 100% · Verified** — Document provider decisions and extension criteria for subscription-only routing across client surfaces.
   - Recorded approved interface choices and alternatives, account isolation, availability, remaining official sign-in and billing gates. No indirect automation of consumer chat subscriptions.
 - [ ] **R369 · P0 · #1 · 95% · Needs testing** — Make phone-local AI connections, new chats and provider changes the default. Keep computer pairing as an optional separate path.
   - Signed Android 156 showed all three phone providers. New chat now lists the phone options directly. Packaged English and Hebrew tests cover provider switching, context and separate computer rooms. Live phone responses still need confirmation.
@@ -526,7 +526,7 @@ Rank 2 · P0 · 5/21 done · 90% complete · 14/20 good or verified
   - Phone authorization reached the connected state. The new flow opens the browser directly and replaces the forced settings round trip with a native plan-only confirmation. A personal plan with app credit use and automatic purchases disabled is self-confirmed. Genie cannot read those preferences. Recheck after login on a phone.
 - [ ] **R372 · P1 · #11 · 80% · Needs testing** — Support official Google subscription chat on the same phone without redistributing the provider runtime.
   - Official Termux Android runtime with checked bootstrap and authenticated phone-local bridge. Synthetic JVM, Python, cancellation and billing checks passed. Requires personal Google AI Pro or Ultra. Device sign-in and live reply still pending.
-- [x] **R373 · P1 · #21 · 100% · Verified** — Show ChatGPT, Codex and Antigravity directly in New chat. Open the selected chat when setup succeeds while that screen is active.
+- [x] **R373 · P1 · #23 · 100% · Verified** — Show ChatGPT, Codex and Antigravity directly in New chat. Open the selected chat when setup succeeds while that screen is active.
   - Packaged tests at 320 and 390 px cover Hebrew and English, older Android bridges, cancellation, late authorization and separate management. Connecting never sends a message.
 - [ ] **R374 · P1 · #13 · 94% · Verified** — Return from the ChatGPT browser sign-in automatically and leave no stuck setup when the tab is closed.
   - Synthetic callback and tab-close races, cancellation, retry, and private bilingual fallback passed. Android requests closure of the matching tab only. Check browser-specific return behavior on a phone. A cancellation from the provider picker now dismisses host setup in the packaged test.
@@ -544,10 +544,14 @@ Rank 2 · P0 · 5/21 done · 90% complete · 14/20 good or verified
   - ChatGPT uses scoped functions. Codex registers dynamic tools and resumes a dedicated agent thread. Users can switch to plain chat. A synthetic provider used the real workspace to read a selected file, create an output and reopen it on the next turn. Protocol checks cover rejection and stop. An offline Codex process accepted all nine tools and resumed the thread. Confirm signed-in phone execution and continued tool availability. Reopening a running job restores the active tool step and provider in the packaged test.
 - [ ] **R381 · P1 · #18 · 94% · Verified** — Process original video and audio inside the agent environment and produce usable deliverables, including scripted work.
   - Tools inspect metadata and frames, measure levels, extract WAV, trim MP4, read and write text and run isolated Lua. Android 14 run 50524275377 calculated a result from a file, opened H.264 and AAC media, verified a still, measured a saved WAV and decoded a frame from a newly trimmed MP4. Confirm physical phone codecs and a signed-in turn. Audio levels do not transcribe speech.
-- [ ] **R382 · P0 · #7 · 87% · Verified** — Start private agent work from selected chat content. Review the selection before sending it to a provider and bring a chosen result back as a draft for the original chat.
-  - A single packaged test takes selected WhatsApp text and an MP4 into a fresh phone agent, checks the only submitted content and returns the chosen result to a separate preview without sending or replacing the original draft. Native endpoints are simulated. Photos and regular audio are selectable. Protected messages and voice notes are excluded. MP4, JPEG, WAV, TXT and CSV require the same account, thread and route. Verify on a signed-in phone.
+- [ ] **R382 · P0 · #7 · 92% · Verified** — Start private agent work from selected chat content. Review the selection before sending it to a provider and bring a chosen result back as a draft for the original chat.
+  - The packaged UI tests take selected WhatsApp text and an MP4 through a phone agent, reopen the original task and review a result without sending or replacing the source draft. Photos and regular audio are selectable. Protected messages and voice notes stay excluded. Verify the signed phone round trip with a live provider.
 - [ ] **R383 · P0 · #4 · 0% · Unrated** — Defer automatic agent monitoring of other conversations until access rules are explicitly approved.
   - Deferred. Do not grant ambient access. Before any implementation, decide how the user chooses conversations, sees active access, restricts purpose and retention, and revokes permission. An explicit selection is not a continuing permission.
+- [ ] **R385 · P1 · #19 · 94% · Verified** — Show a compact work status beneath each selected message, opposite emoji reactions. Tap it to revisit the same task, see outputs and continue with the agent.
+  - Draft, running, ready and error indicators link to the original room by account-scoped message identifiers. Browser checks cover multiple sources, repeat work, interruption, account changes, restart and result review. Sent links persist locally. Unsent drafts are in memory. Check the layout on a physical phone.
+- [ ] **R386 · P1 · #20 · 91% · Verified** — Use the regular conversation layout for paired agents and provider chats, including voice controls, bubble sizing and swipe to reply without a visible reply button.
+  - RTL and LTR tests cover swipe replies, compact stamps, quote navigation, draft isolation and synthetic voice playback. Paired notes can replay after reopening. On-device provider rooms preview and replay recent local recordings while active. Previously stored filenames alone cannot restore audio. Check touch and playback on a physical phone.
 
 ## Floating actions and phone utilities
 

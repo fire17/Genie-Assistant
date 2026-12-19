@@ -11,6 +11,7 @@ import org.json.JSONObject;
 // Single serial owner. One row per user turn, with its eventual outcome.
 // Provider account fingerprints, resume handles and consent never cross into JS.
 final class PhoneConversations implements AutoCloseable {
+    private static final java.util.regex.Pattern WORK_SOURCE=java.util.regex.Pattern.compile("[a-f0-9]{64}");
     private final SQLiteDatabase db;
     PhoneConversations(File directory) {
         db=SQLiteDatabase.openOrCreateDatabase(new File(directory,"provider-rooms.db"),null);
@@ -26,6 +27,17 @@ final class PhoneConversations implements AutoCloseable {
                 try{
                     db.execSQL("ALTER TABLE turns ADD COLUMN extras TEXT");
                     db.setVersion(1);
+                    db.setTransactionSuccessful();
+                }finally{db.endTransaction();}
+            }
+            // Persist links with their accepted turn. Never include them in
+            // display extras, provider context or cross-provider handoffs.
+            if(db.getVersion()==1){
+                db.beginTransaction();
+                try{
+                    db.execSQL("ALTER TABLE turns ADD COLUMN work_sources TEXT");
+                    db.execSQL("CREATE UNIQUE INDEX work_room ON turns(room) WHERE work_sources IS NOT NULL");
+                    db.setVersion(2);
                     db.setTransactionSuccessful();
                 }finally{db.endTransaction();}
             }
@@ -45,6 +57,27 @@ final class PhoneConversations implements AutoCloseable {
                 .put("provider",c.getString(2)).put("at",c.getLong(3)).put("pending",c.getString(4).equals("pending")));
         }
         return result;
+    }
+    // The latest turn of the original provider owns the badge. Switching to
+    // a different provider in the same room must not move the return target.
+    JSONArray workLinks(String chatOwner,String codexOwner,JSONArray known) throws Exception {
+        java.util.HashSet<String> seen=new java.util.HashSet<>();
+        if(known!=null)for(int i=0;i<Math.min(known.length(),256);i++)seen.add(known.optString(i));
+        JSONArray links=new JSONArray();
+        String sql="SELECT t.room,t.provider,t.status,coalesce(t.received,t.sent),w.work_sources FROM turns w "+
+            "JOIN turns t ON t.seq=(SELECT max(s.seq) FROM turns s WHERE s.room=w.room AND s.provider=w.provider) "+
+            "WHERE w.work_sources IS NOT NULL AND ((w.provider='chatgpt' AND w.owner=?) OR (w.provider='codex' AND w.owner=?)) "+
+            "ORDER BY t.seq DESC LIMIT 256";
+        try(Cursor c=db.rawQuery(sql,new String[]{chatOwner,codexOwner})){
+            while(c.moveToNext()){
+                String room=c.getString(0);
+                JSONObject entry=new JSONObject().put("room",room).put("provider",c.getString(1))
+                    .put("status",c.getString(2)).put("at",c.getLong(3));
+                if(!seen.contains(room))entry.put("sources",new JSONArray(c.getString(4)));
+                links.put(entry);
+            }
+        }
+        return links;
     }
     JSONObject thread(String room) throws Exception {
         ArrayDeque<JSONObject> items=new ArrayDeque<>();
@@ -85,6 +118,16 @@ final class PhoneConversations implements AutoCloseable {
         return begin(room,id,k,owner,text,extras,false);
     }
     String begin(String room,String id,String k,String owner,String text,String extras,boolean agent)throws Exception{
+        return begin(room,id,k,owner,text,extras,agent,null);
+    }
+    String begin(String room,String id,String k,String owner,String text,String extras,boolean agent,JSONArray sources)throws Exception{
+        if(sources!=null){
+            if((!"chatgpt".equals(k)&&!"codex".equals(k))||sources.length()<1||sources.length()>256)
+                throw new IOException("invalid");
+            for(int i=0;i<sources.length();i++)
+                if(!(sources.get(i) instanceof String)||!WORK_SOURCE.matcher(sources.getString(i)).matches())throw new IOException("invalid");
+            if(!one("SELECT id FROM turns WHERE room=? AND work_sources IS NOT NULL",room).isEmpty())throw new IOException("invalid");
+        }
         if(owner.isEmpty())throw new IOException("signin");
         if(extras!=null&&extras.length()>128000)throw new IOException("media-size");
         if(pending(room))throw new IOException("busy");
@@ -93,8 +136,8 @@ final class PhoneConversations implements AutoCloseable {
         checkOwner(room,k,owner);
         String handle=one("SELECT handle FROM turns WHERE room=? AND provider=? AND owner=? AND status='done' AND "+
             (agent?"handle LIKE 'agent:%'":"handle NOT LIKE 'agent:%'")+" ORDER BY seq DESC LIMIT 1",room,k,owner);
-        db.execSQL("INSERT INTO turns(id,room,provider,owner,body,sent,status,extras) VALUES(?,?,?,?,?,?,'pending',?)",
-            new Object[]{id,room,k,owner,text,System.currentTimeMillis(),extras});
+        db.execSQL("INSERT INTO turns(id,room,provider,owner,body,sent,status,extras,work_sources) VALUES(?,?,?,?,?,?,'pending',?,?)",
+            new Object[]{id,room,k,owner,text,System.currentTimeMillis(),extras,sources==null?null:sources.toString()});
         return handle;
     }
     JSONArray history(String room,String owner,String message)throws Exception{

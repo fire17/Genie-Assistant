@@ -211,16 +211,31 @@ window.agentPeer=(()=>{
   const caption=(reaction?t('תגובה · ','Reaction · '):'')+label;
   if(detail.firstChild.textContent===caption)return;
   detail.dataset.status=status;
-  detail.firstChild.textContent=caption;
+  const n=({sending:1,stored:2,queued:2,accepted:2,monitor:2,delivered:3,read:4})[status]??0;
+  const mark=window.waReceipts.mark({receipt:{status:n}});
+  mark.setAttribute('aria-hidden','true');
+  detail.firstChild.setAttribute('aria-label',caption);
+  detail.firstChild.replaceChildren(node('span','gcReceiptLabel',caption),mark);
   detail.lastChild.textContent=explanation
  }
  const players=new Map(),replyNotes=new WeakMap();
+ function quotation(m,stream){
+  const quote=btn((m.replyVoice===false?'↪ ':'↪ 🎙 ')+m.replyTitle,'gcNoteTitle',()=>{
+   const original=[...stream.children].find(row=>row.dataset.id===m.replyTo);
+   if(!original)return;
+   original.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+   const b=original.querySelector('.gcBubble');
+   b.focus({preventScroll:true});
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)b.animate([{filter:'brightness(1.4)'},{filter:'none'}],{duration:700})
+  });
+  quote.dir='auto';return quote
+ }
  function replyNote(p,note){
   if(note)replyNotes.set(p,note);else replyNotes.delete(p);
   if(p!==person||view!=='chat')return;
   pane.querySelector('.gcQuotedNote')?.remove();
   if(!note)return;
-  const banner=node('div','gcQuotedNote'),title=node('bdi','','↪ 🎙 '+note.text);
+  const banner=node('div','gcQuotedNote'),title=node('bdi','',(note.voice?'↪ 🎙 ':'↪ ')+note.text);
   banner.append(title,btn('×','gcUnquote',()=>replyNote(p,null)));
   banner.lastChild.setAttribute('aria-label',t('ביטול תגובה','Cancel reply'));
   pane.querySelector('.gcRule').after(banner)
@@ -234,36 +249,33 @@ window.agentPeer=(()=>{
  }
  function clearPlayer(b){
   const entry=players.get(b);if(!entry)return;
-  entry.audio.pause();entry.audio.removeAttribute('src');entry.audio.load();
-  URL.revokeObjectURL(entry.src);players.delete(b)
+  entry.dispose();players.delete(b)
  }
  function clearPlayers(){for(const b of players.keys())clearPlayer(b)}
- function voiceNote(b,m){
-  b.classList.add('gcVoice');
-  const audio=node('audio','');audio.controls=true;audio.preload='none';
-  audio.setAttribute('aria-label',m.text);
-  audio.src=URL.createObjectURL(m.audio);
-  players.set(b,{audio,src:audio.src});
-  audio.onplay=()=>{for(const item of players.values())if(item.audio!==audio)item.audio.pause()};
-  const reply=btn(t('תגובה להקלטה','Reply to voice note'),'gcReplyNote',()=>{
-   if(track||recording)return;
+ function addReply(row,b,m,to){
+  const voice=m.audio instanceof Blob||m.voice;
+  const reply=()=>{
    const editor=pane.querySelector('textarea');
-   if(!editor||!b.isConnected)return;
-   replyNote(person,{id:m.id,text:m.text});
+   if(track||recording||!editor||!b.isConnected||person!==to||view!=='chat')return;
+   replyNote(to,{id:m.id,text:m.text.slice(0,160),voice});
    editor.focus({preventScroll:true})
-  });
-  b.append(audio,reply)
+  };
+  window.chatSelection.bindReplySwipe(row,reply,b);
+  b.append(btn(voice?t('תגובה להקלטה','Reply to voice note'):t('תגובה להודעה','Reply to message'),'gcReplyNote',reply))
  }
  function timeline(jump=false){
   const stream=pane.querySelector('.gcStream');
   if(!stream)return;
   const near=stream.scrollHeight-stream.clientHeight-stream.scrollTop<55;
   const items=new Map([...stream.children].map(e=>[e.dataset.id,e]));
+  const present=new Set(person.posts.map(m=>m.id));
+  let previousDay;
   for(const m of person.posts){
-   let b=items.get(m.id);items.delete(m.id);
+   let b=items.get(m.id)?.querySelector('.gcBubble');items.delete(m.id);
    if(!b){
     const to=person;
-    b=node('article','gcBubble'+(m.mine?' gcMine':''));b.dataset.id=m.id;
+    const row=node('div','gcPeerRow '+(m.mine?'mine':'received'));row.dataset.id=m.id;
+    b=node('article','gcBubble bubble'+(m.mine?' gcMine':''));b.dataset.id=m.id;b.tabIndex=-1;
     const text=node('div','gcText',m.text);text.dir='auto';
     const stamp=node('div','gcStamp');
     stamp.append(node('time','',displayTime(m.at)));
@@ -276,17 +288,31 @@ window.agentPeer=(()=>{
      }));
      b.append(tray);b.scrollIntoView({block:'nearest'})
     });
-    emoji.setAttribute('aria-label',t('תגובה','React'));if(m.replyTitle)b.append(node('bdi','gcNoteTitle','↪ 🎙 '+m.replyTitle));
-    b.append(text);
-    if(!m.mine&&m.audio instanceof Blob)voiceNote(b,m);
-    b.append(stamp,emoji);stream.append(b)
+    emoji.setAttribute('aria-label',t('תגובה','React'));
+    if(m.replyTitle)b.append(quotation(m,stream));
+    if(m.audio instanceof Blob){
+     if(!m.mine&&m.text&&m.text!=='Voice note')b.append(text);
+     players.set(b,window.peerBubble.voice(b,m,{avatar:m.mine?glyph:agentPortrait(to)||glyph}))
+    }else if(m.voice||m.mine&&/^Voice\.(webm|ogg|m4a)$/.test(m.text)){
+     const unavailable=node('span','gcVoiceUnavailable',t('ההקלטה לא נשמרה במכשיר','Recording unavailable on this device'));
+     unavailable.prepend(iconEl('voiceMic'));b.append(unavailable)
+    }else b.append(text);
+    b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);stream.append(row)
    }
+   const row=b.parentElement,day=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+   if(previousDay!==day){
+    if(row.dataset.day!==day)row.dataset.day=day
+   }else if(row.dataset.day)delete row.dataset.day;
+   previousDay=day;
+   const quote=b.querySelector('.gcNoteTitle');
+   if(quote)quote.disabled=!present.has(m.replyTo);
    receipt(b,m.mine&&m.status);
    receipt(b,m.mineReactionStatus,true);
    const emoji=b.querySelector('.gcReact'),s=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
-   if(s)emoji.textContent=s;else if(!emoji.firstChild)emoji.append(iconEl('smile'))
+   emoji.toggleAttribute('data-reacted',!!s);
+   if(s)emoji.textContent=s;else if(!emoji.querySelector('svg'))emoji.replaceChildren(iconEl('smile'))
   }
-  for(const e of items.values()){clearPlayer(e);e.remove()}
+  for(const e of items.values()){clearPlayer(e.querySelector('.gcBubble'));e.remove()}
   if(near||jump)stream.scrollTop=stream.scrollHeight
  }
 
@@ -294,13 +320,15 @@ window.agentPeer=(()=>{
   try{await link.send(p,data,file);return true}
   catch{if(p===person)notice(t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));return false}
  }
+ let previewPlayer;
  function stop(){
+  previewPlayer?.dispose();previewPlayer=null;
   recording?.();recording=null;
   if(url)URL.revokeObjectURL(url);url=null;track=null;
   pane.querySelector('.gcFile')?.remove();
   const edit=pane.querySelector('.gcEdit');if(edit)edit.hidden=false
  }
- function preview(file,voice=false){
+ function preview(file,voice=false,seconds){
   const p=person;
   track=file;
   const strip=node('div','gcFile');
@@ -308,8 +336,7 @@ window.agentPeer=(()=>{
   const label=node('bdi','',file.name+' · '+new Intl.NumberFormat(undefined,{notation:'compact'}).format(file.size)+'B');
   strip.append(icon('trash',t('ביטול','Cancel'),stop));
   if(voice){
-   const player=node('audio','');player.controls=true;
-   player.src=url=URL.createObjectURL(file);strip.append(player)
+   previewPlayer=window.peerBubble.voice(strip,{audio:file,mine:true,seconds},{avatar:glyph})
   }else{
    if(/^(image|video)\//.test(file.type)){
     const preview=node(file.type.startsWith('video/')?'video':'img','');
@@ -318,13 +345,14 @@ window.agentPeer=(()=>{
    strip.append(label)
   }
   const submit=icon('dispatch',t('שליחה','Send'),'','pearl gcSend');
-  submit.disabled=!link.online(p);submit.onclick=()=>{if(track===file&&link.online(p)){stop();respond(p,{voice},file)}};
+  submit.disabled=!link.online(p);submit.onclick=()=>{if(track===file&&link.online(p)){stop();respond(p,{voice,seconds},file)}};
   strip.append(submit);pane.append(strip)
  }
  function record(){
   if(recording||track)return;
+  window.peerBubble.pause();
   recording=chatVoiceRecorder({pane,t,icon,
-   done(file){recording=null;if(file)preview(file,true)},
+   done(file,seconds){recording=null;if(file)preview(file,true,seconds)},
    error:()=>notice(t('המיקרופון אינו זמין','Microphone unavailable'))
   })
  }
@@ -392,7 +420,7 @@ window.agentPeer=(()=>{
   if(!approvedWork||approvedWork.result!==result||approvedWork.epoch!==epoch||view!=='providers'||pane.hidden)return false;
   approvedWork=null;close();return true
  }
- return {openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
+ return {workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
   contacts,connect,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}

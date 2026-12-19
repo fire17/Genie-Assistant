@@ -343,7 +343,7 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 #glass #room .mini{width:37px;height:37px}
 #glass #room .mini svg{width:20px;height:20px}
 #history{padding:8px 14px 20px;mask-image:linear-gradient(transparent,black 13px,black calc(100% - 10px),transparent)}
-#history .day{margin:10px auto 22px;background:#1019304a;color:#edf3ff;box-shadow:inset 0 0 0 1px #fff1;border-radius:15px;padding:5px 13px;font-weight:480;width:max-content;font-size:12.5px}
+:is(#history,#providerHistory) .day,#agentPanel .gcPeerRow[data-day]:before{margin:10px auto 22px;background:#1019304a;color:#edf3ff;box-shadow:inset 0 0 0 1px #fff1;border-radius:15px;padding:5px 13px;font-weight:480;width:max-content;font-size:12.5px}
 .post{position:relative;width:fit-content;max-width:83%;margin-top:12px;-webkit-tap-highlight-color:transparent}
 .post.mine{margin-inline-start:auto}
 .post.mine+.mine,.post.received+.received{margin-top:5px}
@@ -3298,10 +3298,10 @@ audio.waMedia[hidden]{display:none!important}
 #glass #history .picked .waDocPanel button:active{background:transparent;opacity:1}
 #history .post[data-wa-id] .waDoc button:disabled{pointer-events:none}
 #history .bubble{touch-action:pan-y}
-#history .quoteCue{position:absolute;top:50%;margin-top:-16px;display:grid;place-items:center;background:#13263fbf;color:#d8edff;width:32px;height:32px;border-radius:50%;pointer-events:none}
-#history .quoteCue.ready{background:var(--ice);color:#162b42}
-#history .quoteCue svg{width:19px;height:19px}
-@media(prefers-reduced-motion:no-preference){#history .bubble:not(.dragQuote){transition:translate .28s cubic-bezier(.2,.85,.26,1.18),filter .12s}}
+:is(#history,.replySwipe) .quoteCue{position:absolute;top:50%;margin-top:-16px;display:grid;place-items:center;background:#13263fbf;color:#d8edff;width:32px;height:32px;border-radius:50%;pointer-events:none}
+:is(#history,.replySwipe) .quoteCue.ready{background:var(--ice);color:#162b42}
+:is(#history,.replySwipe) .quoteCue svg{width:19px;height:19px}
+@media(prefers-reduced-motion:no-preference){:is(#history,.replySwipe) .bubble:not(.dragQuote){transition:translate .28s cubic-bezier(.2,.85,.26,1.18),filter .12s}}
 #glass #composeArea:has(#quoteBox:not([hidden])){flex:none}
 #glass #quoteBox:not([hidden]){border-radius:15px;margin-bottom:4px;padding:2px 4px;gap:8px}
 #glass #quoteBox:not([hidden]):before{content:'';width:3px;flex:none;align-self:stretch;background:var(--ice);border-radius:3px;margin-block:6px;margin-inline-start:6px}
@@ -3315,6 +3315,32 @@ audio.waMedia[hidden]{display:none!important}
 #glass .selUndo .selClose{padding:0;background:none;color:#c7d2ed}
 #glass .selUndo .selClose svg{width:16px;height:16px}
 @media(prefers-reduced-motion:reduce){#glass .selUndo{animation:none}}
+
+#agentPanel .replySwipe{position:relative;touch-action:pan-y pinch-zoom}
+/* Keep work opposite reactions, including when the interface is mirrored. */
+#history>.post:has(>.workBadge){padding-bottom:26px;min-width:min(106px,83%)}
+#history>.post:has(>.workBadge):has(.waReactions){min-width:min(220px,83%)}
+#glass #history>.post:has(>.workBadge) button.waReactions{max-width:calc(100% - 114px);overflow:hidden}
+#glass #history button.workBadge{
+ --work-ink:#b5e8ff;
+ position:absolute;z-index:1;inset-inline-end:6px;bottom:0;display:flex;align-items:center;
+ justify-content:center;gap:4px;height:29px;max-width:calc(100% - 8px);padding:0 9px;
+ border:1px solid #acf5ff33;border-radius:16px;background:#15273f;color:var(--work-ink);
+ box-shadow:0 2px 5px #070f232e;font-size:12px;line-height:1;font-weight:600;white-space:nowrap
+}
+#glass #history .mine>button.workBadge{inset-inline:6px auto}
+#glass #history button.workBadge:after{content:"";position:absolute;inset:-4px}
+#glass #history button.workBadge bdi{overflow:hidden;text-overflow:ellipsis}
+#glass #history button.workBadge svg{width:16px;height:16px;flex:none}
+#glass #history button.workBadge[data-status=ready]{--work-ink:#98ffe3;background:#133238}
+#glass #history button.workBadge[data-status=error]{--work-ink:#ffcfac;background:#38273a}
+#glass #history button.workBadge[data-status=pending]{--work-ink:#dbd2ff}
+#glass #history button.workBadge:active{filter:brightness(1.3)}
+#glass #history .mediaAlbum .post:has(>.workBadge){padding-bottom:31px}
+@media(prefers-reduced-motion:no-preference){
+ #glass #history button.workBadge[data-status=running] svg{animation:workingGlow 1.6s ease-in-out infinite alternate}
+ @keyframes workingGlow{to{opacity:.5;transform:scale(.87)}}
+}
 #glass #pickBar .selReact{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;min-width:0;flex:7 1 0}
 #glass #pickBar:has(.selReact)>button{flex:1 1 0}
 #glass #pickBar .selReact button{width:100%;border-radius:16px;touch-action:manipulation;user-select:none;-webkit-touch-callout:none}
@@ -3781,6 +3807,8 @@ audio.waMedia[hidden]{display:none!important}
 #stage[dir=ltr] #agentPanel{direction:ltr}
 @keyframes gcIn{from{opacity:.2}}
 #agentPanel .gcHead{display:flex;justify-content:flex-start;align-items:center;gap:6px;min-height:60px;flex-shrink:0;padding:5px 9px 9px;font-size:19px;border-bottom:1px solid #e0ebff19}
+#stage[data-peer=chat] #agentPanel .gcHead{gap:8px;padding:2px 14px 13px 10px;border-color:#eef7ff1f}
+#stage[data-peer=chat] #agentPanel .gcBack{width:34px}
 #agentPanel .icon span,#agentPanel .gcReact span{display:flex}
 #agentPanel:dir(rtl) .dispatch{transform:scaleX(-1)}
 #agentPanel :is(.gcPair,.gcProfile){display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;align-items:center;text-align:center;padding:22px;gap:14px;flex:1}
@@ -3807,12 +3835,15 @@ audio.waMedia[hidden]{display:none!important}
 #agentPanel .gcPrimary:disabled{opacity:.59}
 .gcManual,.gcCmd{grid-column:1/-1;padding:12px;color:var(--ice);font-size:13px;line-height:1.5;background:#080c296e;border-radius:12px;word-break:break-word;text-align:left;width:100%;user-select:text}
 #agentPanel .gcFine{font-size:14px;color:#ccd4ed;line-height:1.45;padding:0 16px}
-#agentPanel .gcWho{display:flex;align-items:center;max-width:315px;gap:12px;text-align:start;flex-shrink:1;min-width:0}
-#agentPanel .gcWho>div:last-child{min-width:0}
-#agentPanel .gcWho :is(strong,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#agentPanel .gcWho{display:flex;align-items:center;flex:1;gap:11px;text-align:start;min-width:0}
+#agentPanel .gcWho>div:last-child{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;align-items:baseline;flex:1}
+#agentPanel .gcWho :is(strong,small,.gcHealth){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #agentPanel .gcHealth{color:var(--ice);font-size:14px}
-#agentPanel .gcWho .gcHealth{display:block;font-size:13px}
-#agentPanel .gcWho strong{font-size:18px}
+#agentPanel .gcWho .gcHealth{font-size:13px;grid-row:2;grid-column:1}
+#agentPanel .gcWho strong{font-size:17.5px;letter-spacing:-.015em;font-weight:605;grid-column:1/-1}
+#agentPanel .gcWho .gcIdentity{grid-row:2;grid-column:2;direction:ltr;text-align:left}
+#agentPanel:dir(rtl) .gcWho .gcIdentity{text-align:right}
+#agentPanel .gcWho .gcIdentity:before{content:"· ";color:var(--quiet)}
 #agentPanel .gcWho .gcIdentity,#glass .about .gcIdentity{font-size:13px;line-height:18px;color:#cbd6ee}
 #glass .about:has(.gcIdentity){gap:1px}
 #glass .contact:has(.gcIdentity){min-height:84px}
@@ -3828,34 +3859,45 @@ audio.waMedia[hidden]{display:none!important}
 #agentPanel :is(.gcRemove,.gcCancel,.gcFinish){font-size:16px;font-weight:600;padding:12px 17px;border-radius:18px;background:#ffffff12}
 #agentPanel .gcRemove{color:#ffb5bf;background:#ff8da311;margin-inline:6px}
 .gcWarn p{margin:10px}
-#agentPanel .gcStream{min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;display:flex;flex-direction:column;gap:10px;padding:20px 14px}
-#agentPanel .gcBubble{flex:none;position:relative;border-radius:20px 20px 5px 20px;align-self:flex-start;padding:10px 14px 8px;max-width:86%;min-width:92px;background:#ffffff16;box-shadow:inset 0 0 0 1px #ffffff23}
-#agentPanel .gcMine{align-self:flex-end;background:var(--silica);color:#16243d;border-radius:20px 20px 20px 5px}
-#agentPanel:dir(ltr) .gcBubble:not(.gcMine){border-radius:20px 20px 20px 5px}
-#agentPanel:dir(ltr) .gcMine{border-radius:20px 20px 5px 20px}
-.gcText{font-size:17px;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.42}
-#agentPanel .gcStamp{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;column-gap:9px;font-size:12px;line-height:1.35}
-.gcStamp time{font-variant-numeric:tabular-nums;opacity:.78}
-.gcReceipt{max-width:100%;color:var(--ice)}
-.gcMine .gcReceipt{color:#144767}
+/* Keep the whole row available to swipe, but paint only the normal chat
+   bubble. The same room direction also controls the tail and voice portrait. */
+#agentPanel .gcStream{min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;scroll-padding-block:14px;flex:1;padding:8px 0 20px;mask-image:linear-gradient(transparent,black 13px,black calc(100% - 10px),transparent)}
+#agentPanel .gcPeerRow{position:relative;padding:12px 14px 0;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+#agentPanel .gcPeerRow.mine+.mine,#agentPanel .gcPeerRow.received+.received{padding-top:5px}
+#agentPanel .gcBubble{width:fit-content;max-width:83%;cursor:auto;white-space:normal}
+#agentPanel .gcMine{margin-inline-start:auto}
+#agentPanel .gcText{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;min-width:0;max-width:100%;user-select:text}
+#agentPanel .gcBubble:not(.gcVoice){display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:8px;padding:8px 12px 9px;line-height:1.25}
+#agentPanel .gcStamp{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-inline-start:auto;max-width:100%;column-gap:3px;font-size:12px;line-height:15px;letter-spacing:0;color:#d6dff2}
+#agentPanel .gcMine .gcStamp{color:#445478}
+#agentPanel .gcStamp time{direction:ltr;font-variant-numeric:tabular-nums;white-space:nowrap}
+#agentPanel .gcStamp:has(.gcReceipt[open]){flex-basis:100%;margin-top:4px}
+.gcReceipt{max-width:100%}
 .gcReceipt:is([data-status=unknown],[data-status=no-space]){color:#ffbdc6}
 .gcMine .gcReceipt:is([data-status=unknown],[data-status=no-space]){color:#8b2946}
-.gcReceipt summary{display:flex;align-items:center;justify-content:flex-end;gap:6px;cursor:pointer;list-style:none;min-height:30px;font-weight:580;-webkit-tap-highlight-color:transparent}
+.gcReceipt summary{display:flex;align-items:center;justify-content:flex-end;gap:4px;position:relative;cursor:pointer;list-style:none;font-weight:560;-webkit-tap-highlight-color:transparent}
 .gcReceipt summary::-webkit-details-marker{display:none}
-.gcReceipt summary:after{content:"";width:5px;height:5px;border-right:1.4px solid;border-bottom:1.4px solid;transform:rotate(45deg);margin:-3px 2px 0}
-.gcReceipt[open] summary:after{transform:rotate(225deg);margin-top:3px}
+.gcReceipt summary:before{content:"";position:absolute;inset:-6px -2px}
+.gcReceipt:not([open],[data-status=unknown],[data-status=no-space]) .gcReceiptLabel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#agentPanel .gcReceipt .waReceipt svg{width:18px;height:16px}
+#agentPanel .gcMine .waReceipt{color:inherit}
+#agentPanel .gcMine .waReceipt[data-status="4"]{color:#0066c0}
 .gcReceipt p{font-size:13px;line-height:1.45;margin:2px 0 6px;border-top:1px solid #adcae95e;padding-top:7px}
-.gcReactionReceipt{flex-basis:100%}
+.gcReactionReceipt:not([open]) summary:after{content:"";height:5px;width:5px;border-radius:50%;background:currentColor;opacity:.7}
 #agentPanel .gcFile .gcSend:disabled{opacity:.45}
 #agentPanel .gcReact{position:absolute;inset-inline-start:100%;bottom:1px;min-width:37px;height:36px;font-size:16px;color:white;display:grid;place-items:center;line-height:18px}
 .gcReact svg{height:17px;width:17px;opacity:.55}
 #agentPanel .gcMine .gcReact{inset-inline-start:auto;inset-inline-end:100%}
-.gcReactions{display:flex;justify-content:space-between;margin-top:10px;min-width:245px}
-#agentPanel .gcReactions button{width:38px;height:40px;font-size:23px}
+#agentPanel .gcPeerRow:has(.gcReact[data-reacted]){padding-bottom:25px}
+#agentPanel .gcBubble .gcReact[data-reacted]{top:calc(100% - 4px);inset-inline:8px auto;height:29px;min-width:31px;padding:0 6px;background:#202a30;border-radius:16px;white-space:nowrap;box-shadow:inset 0 0 0 1px #0d1319,0 1px 2px #0d131938;font:17px var(--glyphs);font-variant-emoji:emoji;z-index:1}
+#agentPanel .gcMine .gcReact[data-reacted]{inset-inline:auto 8px}
+#agentPanel .gcReactions{display:flex;justify-content:space-between;flex-basis:100%;margin-top:7px;min-width:245px;max-width:100%;padding:2px 5px;background:#202a30;border-radius:24px}
+#agentPanel .gcReactions button{flex:1;width:38px;height:40px;font:23px var(--glyphs);font-variant-emoji:emoji;border-radius:50%}
+#agentPanel .gcReactions button:active{background:#fff2}
 .gcRule{height:2px;flex:none;background:var(--silica);box-shadow:0 0 10px #adf6ff;margin:15px 0}
 #agentPanel .gcFile:not([hidden]){display:flex;flex:none;align-items:center;gap:6px;padding:0 9px}
 #agentPanel .chatBar{flex:none;--composer-inset:7px}
-#agentPanel .gcFile :is(img,video){width:68px;height:68px;object-fit:cover;border-radius:12px}
+#agentPanel .gcFile>:is(img,video){width:68px;height:68px;object-fit:cover;border-radius:12px}
 #agentPanel #emojis{flex:none;max-height:45%;margin:6px 7px 0}
 #agentPanel .gcSend{width:46px;height:46px}
 .gcFile :is(bdi,audio,strong){min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center}
@@ -3867,15 +3909,28 @@ audio.waMedia[hidden]{display:none!important}
 #stage[dir=ltr] #glass .gcForward svg{scale:none}
 #stage[dir=rtl] .gcForward svg{transform:scaleX(-1)}
 
-#agentPanel .gcBubble.gcVoice{width:min(86%,340px);padding:13px 13px 8px}
-#agentPanel .gcVoice .gcText{font-weight:600;font-size:16px}
-#agentPanel .gcVoice audio{display:block;max-width:100%;width:100%;height:46px;margin-block:9px 4px;color-scheme:dark}
-#agentPanel .gcReplyNote{display:block;color:var(--ice);font-weight:600;font-size:14px;padding:7px 2px;min-height:38px}
+#agentPanel .gcBubble.gcVoice{width:326px;max-width:90%;padding:8px}
+#agentPanel .gcVoice .gcText{margin:0 5px 5px;color:var(--ice);font-weight:560;font-size:14px;line-height:1.35}
+#agentPanel .gcMine.gcVoice .gcText{color:#19546c}
+#agentPanel .gcVoicePlayer{min-width:0;flex:1}
+#agentPanel .gcFile .gcVoicePlayer{background:#101d365e;border-radius:32px;padding:5px 9px}
+#agentPanel .gcVoice audio[hidden]{display:none}
+#agentPanel .gcVoice .gcStamp{margin-top:4px}
+#agentPanel .gcVoice:not(:has(.gcReceipt:is([open],[data-status=unknown],[data-status=no-space]),.gcReactions,.gcReplyNote:focus-visible)) .gcStamp{position:absolute;bottom:8px;inset-inline-end:var(--peer-stamp,67px);margin:0}
+#agentPanel .gcVoice.gcMine{--peer-stamp:8px}
+#agentPanel .gcVoiceUnavailable{display:flex;align-items:center;gap:6px;line-height:1.4;font-size:15px}
+#agentPanel .gcVoiceUnavailable svg{display:block;width:18px;height:18px;flex:none;stroke:none;fill:currentColor}
+#agentPanel .gcReplyNote:not(:focus-visible){position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;white-space:nowrap}
+#agentPanel .gcReplyNote:focus-visible{display:block;flex-basis:100%;color:var(--ice);font-weight:600;font-size:14px;padding:7px 2px;min-height:38px}
+#glass #agentPanel .gcMine .gcReplyNote:focus-visible{color:#19546c;outline-color:#19546c}
 
 #agentPanel .gcQuotedNote{flex:none;display:flex;align-items:center;gap:8px;background:#101d3699;border-inline-start:3px solid var(--ice);border-radius:10px;margin:0 10px 8px;padding-inline-start:10px;color:var(--ice);font-size:15px}
 #agentPanel .gcQuotedNote bdi{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #agentPanel .gcUnquote{color:inherit;font-size:22px;width:42px;height:40px}
-#agentPanel .gcNoteTitle{display:block;font-size:14px;border-inline-start:3px solid currentColor;padding-inline-start:6px;margin-bottom:4px;opacity:.8}
+#agentPanel .gcNoteTitle{display:block;flex-basis:100%;font-size:14px;border-inline-start:3px solid currentColor;background:#20315819;padding:7px 10px;border-radius:10px;margin-bottom:5px;opacity:.88}
+
+#agentPanel .gcPeerRow[data-day]:before{content:attr(data-day);display:block}
+#agentPanel button.gcNoteTitle{width:100%;text-align:start;color:inherit;white-space:normal;overflow-wrap:anywhere;line-height:1.32}
 #glass .contact.providerEntry .about{display:grid;gap:2px;align-content:center}
 #glass .contact.providerEntry small{font-size:14px;color:var(--dim)}
 #glass .contact.providerEntry .face{background:linear-gradient(135deg,#9cf4ed,#b5cfff 65%,#ffdbf1);color:#213055}
@@ -3930,18 +3985,32 @@ audio.waMedia[hidden]{display:none!important}
 #agentPanel .prSwitch span{color:var(--ice);line-height:1;font-size:21px;padding-bottom:7px}
 #agentPanel .prIntro{display:flex;flex-direction:column;min-height:100%}
 #agentPanel .prIntro img{width:67px;height:67px;box-shadow:0 8px 36px #91fbef2d}
-#agentPanel .prStream{padding:12px 13px 4px;display:flex;flex-direction:column;gap:10px}
-#agentPanel .prBubble{align-self:flex-start;flex:none;border:1px solid #e7efff30;border-radius:22px 22px 22px 6px;max-width:93%;min-width:135px;padding:10px 14px 13px;background:linear-gradient(140deg,#edf5ff29,#edf5ff10)}
-#agentPanel .prMine{align-self:flex-end;background:var(--silica);color:#142448;border-radius:22px 22px 6px 22px}
-#agentPanel:dir(rtl) .prBubble{border-radius:22px 22px 6px 22px}
-#agentPanel:dir(rtl) .prMine{border-radius:22px 22px 22px 6px}
-#agentPanel .prBubble header{display:flex;align-items:center;justify-content:space-between;gap:18px;font-size:13px;color:var(--ice);font-weight:660;margin-bottom:4px}
-#agentPanel .prMine header{color:#204466}
-#agentPanel .prBubble time,#agentPanel .prBubble small{font-size:12px;font-weight:500;opacity:.87}
-#agentPanel .prBubble small{display:block;margin-top:6px}
+/* Use the same post, bubble, caption and receipt rules as the main chat.
+   Reserve the last line's edge only for a matching writing direction. */
+#agentPanel .prStream{padding:8px 14px 10px;overflow-x:hidden;mask-image:linear-gradient(transparent,black 13px,black calc(100% - 10px),transparent)}
+#agentPanel .prLatest{position:relative;flex:none;z-index:1}
+#providerHistory .post{width:100%;max-width:none}
+#providerHistory .bubble{width:fit-content;max-width:83%}
+#providerHistory .mine .bubble{margin-inline-start:auto}
+#providerHistory .inlineStamp{display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:8px;padding:8px 12px 9px;line-height:1.25}
+#providerHistory .inlineStamp>.waSender{flex-basis:100%;min-width:0}
+#providerHistory .mine .waSender{color:#095b66}
+#providerHistory .inlineStamp>.caption{max-width:100%;min-width:0}
+#providerHistory .inlineStamp>.stamp{flex:none;position:var(--stamp-position,relative);inset-inline-end:var(--stamp-inset,auto);bottom:var(--stamp-bottom,-3px);padding-top:0;font-size:12px}
+#stage[dir=ltr] #providerHistory .inlineStamp:has(>.caption:dir(ltr)),
+#stage[dir=rtl] #providerHistory .inlineStamp:has(>.caption:dir(rtl)){display:block;--stamp-space:"";--stamp-bidi:isolate;--stamp-position:absolute;--stamp-inset:10px;--stamp-bottom:5px}
+#glass #providerHistory .inlineStamp>.caption{unicode-bidi:var(--stamp-bidi,plaintext)}
+#providerHistory .inlineStamp>.caption:after{content:var(--stamp-space,none);display:inline-block;width:var(--tail,41px);height:1px}
+#providerHistory .post.mine>.inlineStamp{--tail:62px}
+#providerHistory .prDelivery{display:block;margin-top:6px;font-size:12px;font-weight:500;opacity:.87}
+#providerHistory .waQuote.expanded .snippet{white-space:pre-wrap;overflow-wrap:anywhere}
+#agentPanel .prReply{display:flex;align-items:center;flex:none;justify-content:space-between;margin:0 8px 6px;padding:2px 4px;padding-inline-start:12px;background:#171f38da;border:1px solid #fff2;border-radius:22px}
+#agentPanel .prReply>div{min-width:0;border-inline-start:3px solid var(--ice);padding-inline-start:8px}
+#agentPanel .prReply bdi{display:block;color:var(--ice);font-weight:650;font-size:13px}
+#agentPanel .prReply .snippet{margin:0;padding:0;background:none;color:#d7deff;font-size:14px}
 #agentPanel .prShared{font-size:13px;margin:6px 0;max-height:160px;overflow:auto}
-#agentPanel :is(.prContent,.prShared div){user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.43}
-#agentPanel .prContent{font-size:17px}
+#agentPanel :is(.prContent,.prShared div){user-select:text;white-space:pre-wrap;overflow-wrap:anywhere}
+#agentPanel .prContent:not(.caption){font-size:17px;line-height:1.43}
 #agentPanel .prStatus{text-align:center;color:#e3ecfd;font-size:13px;padding:8px 16px 0}
 #glass #agentPanel .prContext{margin:4px auto 0}
 #agentPanel :is(#providerSend,.prSwitch):disabled{opacity:.5}
@@ -3992,11 +4061,19 @@ audio.waMedia[hidden]{display:none!important}
 #agentPanel .prTray{flex:none;max-height:25%;overflow:auto;padding-inline:9px}
 #agentPanel .prAttachment{display:flex;gap:9px;align-items:center;border-radius:16px;background:#08162d21;padding:7px 10px;margin:4px 0;font-size:13px;overflow-wrap:anywhere}
 #agentPanel .prAttachment bdi{flex:1;min-width:0}
-#agentPanel .prAttachment svg{height:19px;width:19px}
+#agentPanel .prAttachment:not(.prVoiceDraft) svg{height:19px;width:19px}
 #agentPanel .prAttachment small{margin:0;max-width:55%}
 #agentPanel .prAttachment .prText small{max-width:100%}
 #agentPanel .prAttachment :is(img,video){width:49px;height:49px;object-fit:cover;border-radius:10px}
-#agentPanel .prAttachment audio{width:46%;height:44px}
+#agentPanel .prVoiceDraft{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px 6px}
+#agentPanel .prVoiceDraft .gcVoicePlayer{grid-area:1/1/2/3}
+#agentPanel .prVoiceDraft .prText{grid-area:2/1;display:flex;gap:6px;min-width:0}
+#agentPanel .prVoiceDraft .prText strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:0 1 auto}
+#agentPanel .prVoiceDraft .prText small{flex:1}
+#agentPanel .prVoiceDraft>small{grid-area:2/2}
+#agentPanel .prVoiceDraft>.icon{grid-area:1/3/3}
+#providerHistory .prWithVoice{width:326px;max-width:90%;padding:8px}
+#providerHistory .prVoiceInfo{display:block;color:#445478;font-size:12px;margin:4px 5px}
 
 #glass #agentPanel .prWorkspace{flex:none;min-height:38px;font-size:13px;font-weight:630;white-space:nowrap;line-height:1.25;padding-inline:10px;border-radius:20px;color:var(--ice);background:#89ffec16;border:1px solid #a2fff043}
 #agentPanel .prPlan:has(.prWorkspace:not([hidden])){margin-inline:9px 6px;gap:8px;padding-block:3px}
@@ -6224,6 +6301,7 @@ function editInboxList(trigger,id){
 }
 renderInboxLists();
 function hideMenu(){
+ stream.querySelector('.workBadge[aria-expanded]')?.removeAttribute('aria-expanded');
  if(menu.classList.contains('kindOptions')){
   menu.classList.remove('kindOptions');menu.removeAttribute('role');menu.removeAttribute('aria-label');menu.replaceChildren();
   chatKinds.setAttribute('aria-expanded',false);chatKinds.focus({preventScroll:true})
@@ -6498,7 +6576,7 @@ function addPost(post,target=stream,replacing=false){
    if(compact)reactions.append(node('bdi','waReactionCount',String(total)));
    bubble.append(reactions)
   }
-  if(post.wa){row.append(bubble);target.append(row);return row}
+  if(post.wa){row.append(bubble);target.append(row);window.waChat.workBadge(row);return row}
  }
  bubble.title='לחיצה לתגובה';bubble.tabIndex=0;
  bubble.onclick=()=>{setReply(post.text||(post.note?'הודעה קולית':'תמונה'));draft.focus({preventScroll:true})};
@@ -9755,6 +9833,57 @@ const quickReactions=(()=>{
  function swipe(el){
   const s=find(el);if(s)replyTo(s)
  }
+ function moveReply(d,dx){
+  // Track the finger exactly up to the trigger, then increase resistance.
+  const x=d.distance=Math.abs(dx),progress=Math.min(1,x/48);
+  const shift=x<=48?x:48+26*(1-Math.exp((48-x)/26));
+  d.element.style.translate=Math.sign(dx)*shift+'px 0';
+  d.cue.style.left=dx>=0?'8px':'calc(100% - 40px)';
+  d.cue.style.opacity=progress;d.cue.style.scale=.55+.45*progress;
+  d.cue.classList.toggle('ready',x>=48)
+ }
+ // Agent rows share the same threshold, curve and cue as linked conversations.
+ function bindReplySwipe(row,reply,element){
+  row.classList.add('replySwipe');
+  let gesture=null,swiped=false;
+  function finish(commit){
+   const d=gesture;gesture=null;
+   if(!d?.locked)return;
+   d.cue.remove();element.style.removeProperty('translate');element.classList.remove('dragQuote');
+   if(commit&&d.distance>=48&&row.isConnected)reply()
+  }
+  row.addEventListener('pointerdown',e=>{
+   finish(false);swiped=false;
+   if(!e.isPrimary||e.button!==0||e.target.closest('input,textarea,audio,video,button,summary,[role="slider"],.waTrack'))return;
+   gesture={element,x:e.clientX,y:e.clientY,id:e.pointerId,scale:row.getBoundingClientRect().width/row.offsetWidth||1}
+  });
+  row.addEventListener('pointermove',e=>{
+   const d=gesture;if(!d||d.id!==e.pointerId)return;
+   const dx=(e.clientX-d.x)/d.scale,dy=Math.abs(e.clientY-d.y)/d.scale;
+   if(!d.locked){
+    if(dy>7&&dy>=Math.abs(dx))return finish(false);
+    if(Math.abs(dx)<7||Math.abs(dx)<dy*1.5)return;
+    if(!row.isConnected)return finish(false);
+    d.locked=swiped=true;
+    if(row.hasPointerCapture?.(e.pointerId)||e.buttons)try{row.setPointerCapture(e.pointerId)}catch{}
+    element.classList.add('dragQuote');
+    d.cue=iconEl('selReply','quoteCue');d.cue.setAttribute('aria-hidden','true');
+    element.before(d.cue)
+   }
+   moveReply(d,dx)
+  });
+  row.addEventListener('pointerup',e=>{
+   if(e.pointerId!==gesture?.id)return;
+   gesture.distance=Math.abs(e.clientX-gesture.x)/gesture.scale;
+   finish(true)
+  });
+  for(const event of ['pointercancel','lostpointercapture'])row.addEventListener(event,e=>{
+   if(e.pointerId===gesture?.id&&(event==='pointercancel'||e.target===row))finish(false)
+  });
+  row.addEventListener('click',e=>{
+   if(swiped&&e.detail){e.preventDefault();e.stopImmediatePropagation();swiped=false}
+  },true)
+ }
  let drag=null;
  function finishDrag(commit){
   const d=drag;drag=null;if(!d?.locked)return;
@@ -9780,13 +9909,7 @@ const quickReactions=(()=>{
    d.cue=iconEl('selReply','quoteCue');d.cue.setAttribute('aria-hidden','true');
    d.element.before(d.cue)
   }
-  // Track the finger exactly up to the trigger, then increase resistance.
-  const x=d.distance=Math.abs(dx),progress=Math.min(1,x/48);
-  const shift=x<=48?x:48+26*(1-Math.exp((48-x)/26));
-  d.element.style.translate=Math.sign(dx)*shift+'px 0';
-  d.cue.style.left=dx>=0?'8px':'calc(100% - 40px)';
-  d.cue.style.opacity=progress;d.cue.style.scale=.55+.45*progress;
-  d.cue.classList.toggle('ready',x>=48)
+  moveReply(d,dx)
  });
  stream.addEventListener('pointerup',e=>{
   if(e.pointerId!==drag?.id)return;
@@ -10035,7 +10158,7 @@ const quickReactions=(()=>{
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPress();finishDrag(false);if(preparing)resetBatch()}});
- return {invalidate,nativeHold,isWorkSelection,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
+ return {bindReplySwipe,invalidate,nativeHold,workAllowed,isWorkSelection,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 
 
@@ -16805,7 +16928,7 @@ window.waPlayback=(()=>{
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
- return {start,stop,pause,render,clearAccount(){stop();positions.clear();rate=1},closeViewer(){if(active?.visual&&active.opened)stop()}}
+ return {wave,clock,start,stop,pause,render,clearAccount(){stop();positions.clear();rate=1},closeViewer(){if(active?.visual&&active.opened)stop()}}
 })();
 
 // Additional sources never enter the WhatsApp or demo stores. A presentation
@@ -17970,6 +18093,8 @@ function createChatLink(events){
   if(!row)return;
   c.inflight=m.id;
   const message=m.kind==='reaction'?m:{...m,text:row.text};
+  // Older peers resolve voice IDs but do not retain an index of sent text.
+  if(m.kind==='text'&&row.replyTitle&&row.replyVoice===false)message.text='↪ '+row.replyTitle+'\n'+row.text;
   c.write(message).then(()=>{
    if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
    c.resend=setTimeout(()=>{
@@ -18001,11 +18126,11 @@ function createChatLink(events){
   if(request?.conn===c&&request.kind==='ready'){requests.delete(m.id);request.resolve(m)}
   if(c.inflight===m.id){clearTimeout(c.resend);c.inflight=null;flush(p)}
  }
- function voiceReply(peer,data){
+ function messageReply(peer,data){
   if(!data.replyTo)return {};
-  const note=peer.posts.find(m=>m.id===data.replyTo&&!m.mine&&m.audio instanceof Blob);
+  const note=peer.posts.find(m=>m.id===data.replyTo);
   if(!note)throw Error('quote');
-  return {replyTo:note.id,replyTitle:note.text}
+  return {replyTo:note.id,replyTitle:field(note.text,160),replyVoice:!!note.voice||note.audio instanceof Blob}
  }
  async function send(peer,data,file=null){
   if(peers.get(peer.key)!==peer||peer.scope!=='agent')throw Error('offline');
@@ -18020,7 +18145,8 @@ function createChatLink(events){
    const queue=peer.outbox??=[];
    if(kind==='text'){
     if(typeof text!=='string'||!text||Array.from(text).length>65536)throw Error('size');
-    const quote=voiceReply(peer,data);
+    const quote=messageReply(peer,data);
+    if(quote.replyVoice===false&&Array.from('↪ '+quote.replyTitle+'\n'+text).length>65536)throw Error('size');
     queue.push({kind,id:mid,...(quote.replyTo?{replyTo:quote.replyTo}:{})});
     try{await publish(peer,{id:mid,mine:true,at:Date.now(),text,status:'sending',...quote})}
     catch(e){queue.pop();throw e}
@@ -18041,10 +18167,22 @@ function createChatLink(events){
  async function transmit(peer,conn,data,file){
   if(sessions.get(peer.key)!==conn)throw Error('offline');
   const mid=id(),msg={kind:'begin',id:mid,name:field(file.name,180),size:file.size,voice:data.voice===true};
-  const quote=voiceReply(peer,data);
+  const quote=messageReply(peer,data);
   if(quote.replyTo)msg.replyTo=quote.replyTo;
   const row={id:mid,mine:true,at:Date.now(),text:msg.name,status:'sending',...quote};
-  await edit(peer,()=>publish(peer,row));
+  if(msg.voice){
+   row.voice=true;
+   if(Number.isFinite(data.seconds)&&data.seconds>0)row.seconds=data.seconds;
+   if(file instanceof Blob&&!globalThis.geniePeerStorage)row.audio=file
+  }
+  // A local replay copy is optional. Exhausted storage must not limit
+  // the size of a streamed outgoing voice note.
+  await edit(peer,async()=>{
+   try{await publish(peer,row)}catch(error){
+    if(!row.audio||error?.name!=='QuotaExceededError')throw error;
+    delete row.audio;await publish(peer,row)
+   }
+  });
   conn.pending.set(mid,null);
   events.changed(peer,'sending');
   try{
@@ -18335,14 +18473,14 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
  let rec,clock,cancelled=false;
  const parts=[],edit=pane.querySelector('.gcEdit'),bar=node('div','gcFile'),timer=node('strong','','0:00');
  function visibility(){if(document.hidden)cancel()}
- function cancel(file){
+ function cancel(file,seconds){
   if(cancelled)return;
   cancelled=true;clearInterval(clock);document.removeEventListener('visibilitychange',visibility);
   if(rec){
    if(rec.state!=='inactive')rec.stop();
    rec.stream.getTracks().forEach(x=>x.stop())
   }
-  bar.remove();edit.hidden=false;parts.length=0;done(file)
+  bar.remove();edit.hidden=false;parts.length=0;done(file,seconds)
  }
  async function begin(){
   let media;
@@ -18355,7 +18493,7 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
    rec.onstop=()=>{
     if(cancelled)return;
     const mime=rec.mimeType||parts[0]?.type||'audio/webm',ext=mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm';
-    if(parts.length)cancel(new File(parts,['Voice.'+ext],{type:mime}));
+    if(parts.length)cancel(new File(parts,['Voice.'+ext],{type:mime}),Math.max(.1,(Date.now()-start)/1000));
     else{cancel();error()}
    };
    rec.onerror=()=>{if(!cancelled){cancel();error()}};
@@ -18378,6 +18516,41 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  const title=t('מודל ורמת חשיבה','Model & effort');
  let disposed=false,cancelVoice,serial=Promise.resolve(),activeModel;
  const alive=()=>!disposed&&current();
+ // The active phone room can replay its own original recordings. Never
+ // reconstruct one from a server path, name, staging token or another room.
+ const originals=new Map(),players=new Set();
+ let voiceProvider=r.k;
+ function releasePlayers(){
+  for(const player of players)player.dispose();
+  players.clear()
+ }
+ function forgetVoice(){releasePlayers();originals.clear()}
+ function rememberVoice(id){
+  items.forEach((item,index)=>{
+   if(!item.player||!item.ready||!item.file||item.target.provider!==r.k)return;
+   const {file,seconds,mode}=item;
+   originals.set(id+':'+index,{file,seconds,mode});
+   // Evict older references first. Even a long note can be sent and
+   // played without copying it or imposing a recording size limit.
+   let bytes=0;
+   for(const [key,entry] of [...originals].reverse()){
+    bytes+=entry.file.size;
+    if(entry.file!==file&&bytes>12*1024*1024)originals.delete(key)
+   }
+   while(originals.size>8)originals.delete(originals.keys().next().value)
+  })
+ }
+ function playNote(wrapper,file,seconds){
+  return window.peerBubble.voice(wrapper,{audio:file,seconds,mine:true,text:t('הודעה קולית','Voice message')})
+ }
+ function sentVoice(m,media,index){
+  if(m.provider!==voiceProvider||m.provider!==r.k||!m.mine)return;
+  const entry=originals.get(m.id+':'+index);
+  if(!entry||entry.file.name!==media.name||entry.mode!==media.mode||entry.file.size!==media.size)return;
+  const wrapper=node('div','prVoice');
+  players.add(playNote(wrapper,entry.file,entry.seconds));
+  return wrapper
+ }
  function preferences(){
   const prefs=localRead(storage,[]);
   return Array.isArray(prefs)?prefs.filter(x=>x&&typeof x.model==='string'&&typeof x.effort==='string'):[]
@@ -18534,6 +18707,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    const proceed=btn(clearTitle,'prDelete',async()=>{
     proceed.disabled=true;
     const out=await link.providers('agentClear',target);
+    if(out.ok&&alive()&&target.provider===r.k){forgetVoice();refresh()}
     if(!confirm.isConnected)return;
     if(out.ok)dismiss();else{proceed.disabled=false;confirm.append(node('p','prHint',explain(out.error)))}
    });
@@ -18574,6 +18748,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(item.removed)return;
   item.removed=true;items.splice(items.indexOf(item),1);
   if(item.url)URL.revokeObjectURL(item.url);
+  item.player?.dispose();
   item.row.remove();if(discard)drop(item);
   if(alive())controls(r)
  }
@@ -18610,7 +18785,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  // File objects remain private to the active WebView. Reopening a draft
  // reuses staged tokens and rebuilds previews, never a stale DOM or blob URL.
  function snapshot(){
-  return items.map(({file,name,mime,mode,ready,token,at})=>({file,name,mime,mode,token:ready?token:null,at}))
+  return items.map(({file,name,mime,mode,ready,token,at,seconds})=>({file,name,mime,mode,token:ready?token:null,at,seconds}))
  }
  function restore(parts,pending){
   for(const part of parts){
@@ -18620,7 +18795,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    append(part)
   }
  }
- function files(list){
+ function files(list,seconds){
   if(!alive()||r.busy||r.wait||r.change.disabled&&!items.length)return;
   r.error='';
   for(const file of list){
@@ -18637,7 +18812,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
     continue
    }
    if(!type||!file.size){issue(file.type.startsWith('audio/')?'audio-format':'media-format');continue}
-   append({file,mode:type,name:file.name,mime:file.type})
+   append({file,mode:type,name:file.name,mime:file.type,seconds})
   }
  }
  function append(part){
@@ -18646,9 +18821,12 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   const item={...part,row,target:{room:r.id,provider:r.k},progressLabel,ready:!!token};
   item.cancel=icon('x',t('הסרה','Remove'),()=>remove(item));
   const kind=type.startsWith('workspace')?({image:'image',video:'frames',audio:'voice'})[mime.split('/')[0]]:type;
-  if(file&&['image','frames','voice'].includes(kind)){
-   const preview=node(kind==='image'?'img':kind==='frames'?'video':'audio','');
-   preview.src=item.url=URL.createObjectURL(file);preview.controls=kind==='voice';preview.preload='metadata';preview.muted=kind==='frames';
+  if(file&&kind==='voice'){
+   row.classList.add('prVoiceDraft');
+   item.player=playNote(row,file,item.seconds)
+  }else if(file&&['image','frames'].includes(kind)){
+   const preview=node(kind==='image'?'img':'video','');
+   preview.src=item.url=URL.createObjectURL(file);preview.preload='metadata';preview.muted=kind==='frames';
    row.append(preview)
   }
   details.append(node('strong','',name),node('small','',file?description(type,mime):explain('media-expired')));
@@ -18680,10 +18858,11 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  }
  function voice(){
   if(!alive()||cancelVoice)return;
+  window.peerBubble.pause();
   if(agent()||supports(selection(),'audio')){
-   cancelVoice=chatVoiceRecorder({pane,t,icon,done(file){
+   cancelVoice=chatVoiceRecorder({pane,t,icon,done(file,seconds){
     cancelVoice=null;if(!alive())return;
-    controls(r);if(file)files([file])
+    controls(r);if(file)files([file],seconds)
    },error:()=>issue('speech-denied')});controls(r);return
   }
   const card=sheet(t('הודעה קולית','Voice message'));
@@ -18696,9 +18875,10 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(enabled()&&r.k==='codex')card.append(btn(title,'prLink',picker))
  }
  tray.hidden=true;
- return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,
+ return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,rememberVoice,sentVoice,releasePlayers,
   metadata:()=>items.map(({name,mime,mode})=>({name,mime,mode})),
   update(locked){
+   if(voiceProvider!==r.k){forgetVoice();voiceProvider=r.k}
    const choice=selection();
    modelButton.hidden=!choice;
    modelButton.textContent=choice?.model?(choice.name||choice.model)+' · '+formatEffort(choice.effort):title;
@@ -18722,10 +18902,80 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   cancel(){if(!cancelVoice)return false;cancelVoice();return true},
   destroy(keepReady){
    disposed=true;
+   forgetVoice();
    cancelVoice?.();
    for(const item of [...items])remove(item,!keepReady||!item.ready)
   }
  }
+}
+
+// Source keys are opaque, account-scoped digests from the source surface.
+// Drafts live only as long as their existing room draft. Native storage owns
+// accepted links and filters them by the original provider account on refresh.
+function createWorkLinks(){
+ const drafts=new Map(),stored=new Map(),bySource=new Map();
+ const valid=keys=>Array.isArray(keys)&&keys.length<=256&&keys.every(key=>typeof key==='string'&&/^[a-f0-9]{64}$/.test(key));
+ let queued=false;
+ function changed(){
+  if(queued)return;
+  queued=true;queueMicrotask(()=>{queued=false;window.dispatchEvent(new Event('genie-work-changed'))})
+ }
+ function index(){
+  bySource.clear();
+  for(const table of [drafts,stored])for(const row of table.values())for(const key of row.sources){
+   if(!bySource.has(key))bySource.set(key,[]);
+   bySource.get(key).push(row)
+  }
+  changed()
+ }
+ function runs(key){
+  if(!arguments.length)return bySource.size>0;
+  return (bySource.get(key)||[]).map(({room,provider,status,at})=>({room,provider,status,at})).sort((a,b)=>b.at-a.at)
+ }
+ function draft(room,provider,sources){
+  if(!sources.length)return;
+  drafts.set(room,{room,provider,sources:[...new Set(sources)],at:Date.now(),status:'pending'});
+  index()
+ }
+ function params(room,k){
+  const row=drafts.get(room);
+  return row?.provider===k&&!row.accepted?{workSources:row.sources}:{}
+ }
+ function outcome(room,k,accepted){
+  const row=drafts.get(room);
+  if(row?.provider!==k)return;
+  row.status=accepted?'running':'error';row.accepted=accepted;row.at=Date.now();changed()
+ }
+ function forget(room,all=false){
+  const removed=all&&stored.delete(room);
+  if((all||!drafts.get(room)?.accepted)&&drafts.delete(room)||removed)index()
+ }
+ function clear(){
+  if(!bySource.size)return;
+  stored.clear();drafts.clear();index()
+ }
+ function known(){
+  return stored.size?{workKnown:[...stored.keys()]}:{}
+ }
+ function sync(links,rooms){
+  if(!Array.isArray(links))return;
+  const seen=new Set(),roomIds=new Set(rooms.map(r=>r.id));
+  let dirty=false;
+  for(const row of links.slice(0,256)){
+   if(!roomIds.has(row?.room)||!['chatgpt','codex'].includes(row.provider)||!Number.isSafeInteger(row.at))continue;
+   const {room,provider,at}=row,old=stored.get(room);
+   const sources=row.sources??(old?.provider===provider?old.sources:null);
+   if(!sources?.length||sources!==old?.sources&&!valid(sources))continue;
+   const status=row.status==='pending'?'running':row.status==='done'?'ready':'error';
+   seen.add(room);drafts.delete(room);
+   if(old&&old.provider===provider&&old.status===status&&old.at===at&&sources===old.sources)continue;
+   stored.set(room,{room,provider,at,status,sources});dirty=true
+  }
+  for(const room of stored.keys())if(!seen.has(room)){stored.delete(room);dirty=true}
+  for(const [room,row] of drafts)if(row.accepted&&roomIds.has(room)){drafts.delete(room);dirty=true}
+  if(dirty)index()
+ }
+ return {valid,runs,draft,params,outcome,forget,clear,known,sync}
 }
 
 // A phone and a paired host each own their rooms, drafts and pending sends.
@@ -18776,6 +19026,12 @@ function createProviderChats(config){
   home:()=>active.home(),entry:phone.entry,dismissSetup:phone.dismissSetup,back:()=>active.back(),changed:host.changed,
   leave(){active.leave();active=phone},
   contacts:()=>phone.contacts().concat(host.contacts()),
+  workRuns:phone.workRuns,
+  resumeWork(source,key,onResult){
+   if(!phone.workRuns(source).some(run=>run.room===key))return false;
+   if(active!==phone){active.leave();active=phone}
+   return phone.resumeWork(source,key,onResult)
+  },
   openWork(request){
    if(active!==phone){active.leave();active=phone}
    return phone.openWork(request)
@@ -18804,6 +19060,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  const when=ms=>new Date(ms).toLocaleTimeString(t('he','en-GB'),{hour:'2-digit',minute:'2-digit'});
  // Keep drafts in this renderer only. A provider switch must not carry an
  // unsent draft, selected files or an earlier one-time handoff to a new account.
+ const work=phone?createWorkLinks():null;
  const drafts=new Map(),attempts=new Map(),deleting=new Set(),workReturns=new Map(),steps=new Map();
  function releaseFiles(key,k,draft){
   clearTimeout(draft.timer);
@@ -18814,18 +19071,19 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function forget(key){
   for(const [k,draft] of drafts.get(key)?.slots||[])releaseFiles(key,k,draft);
-  drafts.delete(key)
+  drafts.delete(key);work?.forget(key)
  }
  function park(r){
   const key=r.id,k=r.k,slots=drafts.get(key)?.slots||new Map();
-  const draft={text:r.field.value,brief:r.brief,parts:r.tools.snapshot()};
-  if(draft.text||draft.brief||draft.parts.length){
+  const draft={text:r.field.value,brief:r.brief,reply:r.reply,parts:r.tools.snapshot()};
+  if(draft.text||draft.brief||draft.reply||draft.parts.length){
    slots.set(k,draft);
    // Match the native staging lifetime. Keep a visible placeholder instead
    // of silently converting a captioned attachment to a text-only send.
    if(draft.parts.length)draft.timer=setTimeout(()=>releaseFiles(key,k,draft),30*60*1000)
   }
   drafts.delete(key);
+  if(!slots.has(k)&&!attempts.has(key)&&work?.params(key,k).workSources)work.forget(key);
   if(slots.size)drafts.set(key,{k:r.saved||slots.has(k)?k:slots.keys().next().value,slots});
   if(drafts.size>24)for(const old of drafts.keys())if(!attempts.has(old)){forget(old);break}
  }
@@ -18835,7 +19093,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    clearTimeout(draft.timer);slots.delete(k);
    if(!slots.size)drafts.delete(key)
   }
-  r.field.value=draft?.text||'';r.brief=draft?.brief||'';
+  r.field.value=draft?.text||'';r.brief=draft?.brief||'';r.reply=draft?.reply;
   if(draft?.parts.length)r.tools.restore(draft.parts,!!attempts.get(key));
   r.ui.resize()
  }
@@ -19013,6 +19271,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function leave(){
   if(room){
+   room.detachHistory?.();
    if(!room.deleted)park(room);
    room.tools.destroy(!room.deleted)
   }
@@ -19049,10 +19308,26 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    t('היסטוריית השיחה תימחק מהמחשב. ייתכן שהספק שומר עותק.','This clears the chat from your host. The provider may keep its own history.'):
    t('הגישה מהטלפון תוסר. לניתוק קבוע יש להריץ revoke במחשב.','Removes access from this phone. Run revoke on your computer to clear the host.')),go)
  }
+ function bindWork(key,provider,onResult){
+  workReturns.delete(key);
+  if(typeof onResult==='function'){
+   workReturns.set(key,{provider,onResult});
+   if(workReturns.size>24)workReturns.delete(workReturns.keys().next().value)
+  }
+ }
+ function resumeWork(source,key,onResult){
+  const run=work?.runs(source).find(x=>x.room===key),inflight=attempts.get(key);
+  if(!agentTools||!run||deleting.has(key)||inflight&&inflight.params.provider!==run.provider)return false;
+  const saved=!!roomInfo(key)||run.status==='running';
+  if(!saved&&!drafts.get(key)?.slots.has(run.provider)&&!inflight&&room?.id!==key)return false;
+  bindWork(key,run.provider,onResult);
+  openRoom(key,saved?undefined:run.provider,true,run.provider);
+  return room?.id===key&&room.k===run.provider
+ }
  // A selected message starts an isolated phone draft. Merely opening
  // this view never stages file bytes, contacts a model or selects a recipient.
- function openWork({text='',files=[],onResult}={}){
-  if(!phone||typeof text!=='string'||!Array.isArray(files)||files.some(f=>!(f instanceof File)||!f.size))return false;
+ function openWork({text='',files=[],onResult,sourceKeys=[]}={}){
+  if(!phone||!work.valid(sourceKeys)||typeof text!=='string'||!Array.isArray(files)||files.some(f=>!(f instanceof File)||!f.size))return false;
   leave();const head=show('providers'),view=node('div','prHome'),wrap=node('div','prWrap');
   const choices=node('div','prChoices');choices.id='providerWork';
   head.append(node('strong','prTitle',t('עבודה עם סוכן','Work on this')));
@@ -19069,10 +19344,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     const b=btn(null,'prRow',()=>{
      if(!b.isConnected||!agentTools||!ready(k))return;
      const key=id();
-     if(typeof onResult==='function'){
-      workReturns.set(key,{provider:k,onResult});
-      if(workReturns.size>24)workReturns.delete(workReturns.keys().next().value)
-     }
+     bindWork(key,k,onResult);work.draft(key,k,sourceKeys);
      openRoom(key,k,true);
      room.field.value=text;room.field.oninput();room.tools.files(files)
     });
@@ -19161,8 +19433,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(raw.startsWith(prefix)){
    const index=raw.indexOf(delimiter);
    if(index>0)try{
-    const brief=JSON.parse(raw.slice(prefix.length,index));
-    if(typeof brief==='string')return {brief,text:raw.slice(index+delimiter.length)}
+    const ref=JSON.parse(raw.slice(prefix.length,index)),text=raw.slice(index+delimiter.length);
+    if(typeof ref==='string')return {brief:ref,text};
+    if(typeof ref?.quote?.text==='string'&&(ref.quote.from==='user'||known(ref.quote.from))&&
+       (ref.brief==null||typeof ref.brief==='string'))return {brief:ref.brief,reply:ref.quote,text}
    }catch{}
   }
   return {text:raw}
@@ -19197,10 +19471,45 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   refreshChoices();
   if(phone)overlay.refreshChoices=refreshChoices
  }
- function envelope(r){return (r.brief?prefix+JSON.stringify(r.brief)+delimiter:'')+r.field.value.trim()}
+ function envelope(r){
+  const ref=r.reply?{quote:r.reply,brief:r.brief||undefined}:r.brief;
+  return (ref?prefix+JSON.stringify(ref)+delimiter:'')+r.field.value.trim()
+ }
+ const author=q=>q.from==='user'?t('אני','You'):label(q.from);
+ // Use only the selected visible body. Never recursively quote an earlier
+ // reference, a provider handoff, tool results, paths or attachment contents.
+ function replyText(m){
+  const text=(m.mine?split(m.text).text:m.text).trim();
+  return text||(m.extras?.media?.length?t('קובץ מצורף','Attachment'):'')
+ }
+ function replyTo(r,m){
+  if(room!==r||overlay||r.loading||r.ui.mic.disabled||attempts.has(r.id))return;
+  const current=r.messages.find(p=>p.id===m.id&&p.provider===m.provider&&p.mine===m.mine);
+  if(!current||current.text!==m.text||current.status!=='done')return;
+  const text=replyText(current);
+  if(!text)return;
+  r.reply={from:m.mine?'user':m.provider,text};
+  controls(r);r.field.focus({preventScroll:true})
+ }
+ function showReply(r){
+  const {reply,quote}=r;
+  quote.hidden=!reply;
+  if(!reply){if(quote.item){quote.item=null;quote.replaceChildren()}return}
+  if(quote.item!==reply){
+   quote.item=reply;
+   const preview=node('div',''),body=node('span','snippet',reply.text);body.dir='auto';
+   preview.append(node('bdi','',author(reply)),body);
+   const cancel=icon('x',t('ביטול תשובה','Cancel reply'),()=>{
+    if(room!==r||cancel.disabled)return;
+    r.reply=null;controls(r);r.field.focus({preventScroll:true})
+   });
+   quote.replaceChildren(preview,cancel)
+  }
+  quote.lastChild.disabled=r.ui.mic.disabled
+ }
  function controls(r){
   const {k,field,send,stop,change,hint,context,del}=r;
-  const step=steps.get(r.id),sent=attempts.get(r.id),size=!r.brief&&field.value.length<11600?0:Array.from(envelope(r)).length;
+  const step=steps.get(r.id),sent=attempts.get(r.id),size=!r.brief&&!r.reply&&field.value.length<11600?0:Array.from(envelope(r)).length;
   if(change.dataset.choice!==k){
    change.dataset.choice=k;change.replaceChildren(mark(k),node('strong','',label(k)),node('span','','⌄'))
   }
@@ -19213,6 +19522,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }
   stop.hidden=!r.wait;stop.disabled=r.busy||!online()||!!sent;
   const prepared=r.tools.update(change.disabled);
+  showReply(r);
   send.disabled=send.disabled||!prepared||!ready(k)||size>12000;
   r.review.hidden=!sent?.uncertain;
   context.hidden=!r.brief;context.textContent=t('עם הקשר להודעה אחת · הסרה ×','Sharing context once · Remove ×');
@@ -19222,11 +19532,48 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    r.wait?(step?.turn===r.wait&&step.tool?r.tools.stepName(step.tool)+'…':label(k)+t(' עובד…',' is working…')):sent?t('שולחים…','Sending…'):'';
   hint.hidden=!hint.textContent
  }
+ function bindHistory(r){
+  const box=r.stream,latest=latestButton(box,r.field),anchor=node('div','prLatest');
+  anchor.append(latest.jump);
+  let frame=0;
+  r.refreshJump=()=>{
+   if(!frame)frame=requestAnimationFrame(()=>{
+    frame=0;latest.update(box.scrollHeight-box.clientHeight-box.scrollTop)
+   })
+  };
+  const size=new ResizeObserver(r.refreshJump);size.observe(box);
+  box.addEventListener('scroll',r.refreshJump,{passive:true});
+  box.addEventListener('toggle',r.refreshJump,true);
+  r.detachHistory=()=>{
+   size.disconnect();cancelAnimationFrame(frame);clearTimeout(r.highlight);
+   box.removeEventListener('scroll',r.refreshJump);box.removeEventListener('toggle',r.refreshJump,true)
+  };
+  return anchor
+ }
+ function revealReply(r,quote,reply){
+  // Message identifiers stay out of the provider prompt. Navigate only to
+  // an unambiguous earlier match, otherwise expand the quoted excerpt.
+  let original=null;
+  for(let el=quote.closest('.post').previousElementSibling;el;el=el.previousElementSibling){
+   if(el.dataset.from!==reply.from||el.querySelector('.caption')?.textContent.trim()!==reply.text)continue;
+   if(original){original=null;break}
+   original=el
+  }
+  if(!original){
+   quote.setAttribute('aria-expanded',String(quote.classList.toggle('expanded')));r.refreshJump();return
+  }
+  clearTimeout(r.highlight);
+  r.stream.querySelector('[data-quote-focus]')?.removeAttribute('data-quote-focus');
+  original.dataset.quoteFocus='';
+  original.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  r.highlight=setTimeout(()=>original.removeAttribute('data-quote-focus'),2300)
+ }
  function history(r,force=false){
   const box=r.stream,tail=r.messages.at(-1);
   const key=[tail?.id,tail?.status,r.messages.length,r.tools.agent()].join();
   if(!force&&r.signature===key)return;
   r.signature=key;
+  r.tools.releasePlayers();
   const end=box.scrollHeight-box.clientHeight-box.scrollTop<75||tail?.mine;
   const frag=document.createDocumentFragment();
   if(!tail&&!r.loading){
@@ -19236,36 +19583,82 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     t('זו שיחה נפרדת. אפשר להחליף ספק דרך השם למעלה.','This is a separate chat. Tap the name above to switch providers.')));
    frag.append(intro)
   }
+  const mixed=r.messages.some(m=>m.provider!==r.k);
+  let day;
   for(const m of r.messages){
-   const bubble=node('article',m.mine?'prBubble prMine':'prBubble');
-   const {text,brief}=m.mine?split(m.text):m;
-   const by=node('header','',m.mine?t('אני','You'):label(m.provider));
-   by.append(node('time','',when(m.at)));bubble.append(by);
+   const date=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+   if(date!==day){day=date;frag.append(node('div','day',day))}
+   const row=node('div',m.mine?'post mine':'post received');
+   row.dataset.from=m.mine?'user':m.provider;
+   const bubble=node('article',m.mine?'bubble prBubble prMine':'bubble prBubble');
+   const {text,brief,reply}=m.mine?split(m.text):{text:m.text};
+   if(mixed)bubble.append(node('strong','waSender',(m.mine?t('אל ','To '):'')+label(m.provider)));
+   if(reply){
+    const quote=btn(null,'waQuote',()=>revealReply(r,quote,reply));
+    const body=node('span','snippet',reply.text);body.dir='auto';
+    quote.append(node('bdi','',author(reply)),body);bubble.append(quote)
+   }
    if(brief){
     const shared=node('details','prShared'),copy=node('div','',brief);copy.dir='auto';
     shared.append(node('summary','',t('הקשר שצורף','Shared context')),copy);bubble.append(shared)
    }
-   if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const item of m.extras.media){
+   let note;
+   if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const [index,item] of m.extras.media.entries()){
+    const recording=r.tools.sentVoice(m,item,index);
+    const details=r.tools.description(item.mode,item.mime);
+    if(recording){
+     bubble.classList.add('prWithVoice');
+     if(m.extras.media.length===1&&!text)note=recording.querySelector('.waPlayer');
+     bubble.append(recording,node('small','prVoiceInfo',details));
+     continue
+    }
+    const audio=item.mode==='voice'||item.mode==='workspaceVoice'||item.mime?.startsWith('audio/');
+    const info=audio?details+t(' · ההקלטה אינה זמינה להשמעה',' · Playback unavailable'):details;
     const row=node('div','prAttachment');
-    row.append(iconEl('clip'),node('bdi','',item.name),node('small','',r.tools.description(item.mode,item.mime)));bubble.append(row)
+    row.append(iconEl(audio?'mic':'clip'),node('bdi','',item.name),node('small','',info));bubble.append(row)
    }
-   const content=node('div','prContent',text);content.dir='auto';bubble.append(content);
+   if(text){
+    const content=node('div','caption prContent',text);content.dir='auto';
+    const count=window.genieEmoji?.emojiCount(text);
+    if(count)content.classList.add('onlyEmoji'+count);
+    else if(!bubble.firstElementChild||bubble.childElementCount===1&&bubble.firstChild.classList.contains('waSender'))bubble.classList.add('inlineStamp');
+    bubble.append(content)
+   }
+   const stamp=node('span','stamp');stamp.append(node('time','',displayTime(m.at)));
+   if(m.mine){
+    const state=m.status==='done'?3:m.status==='pending'?1:0;
+    const mark=window.waReceipts.mark({receipt:{status:state}});
+    if(m.status==='uncertain')mark.setAttribute('aria-label',t('מצב לא ידוע','Delivery unknown'));
+    if(m.status==='cancelled')mark.setAttribute('aria-label',t('בוטל','Cancelled'));
+    stamp.append(mark)
+   }
+   (note||bubble).append(stamp);
    if(phone&&m.mine)r.tools.activity(bubble,m);
    if(m.mine&&m.status!=='done'){
     const waiting=phone&&m.provider==='chatgpt'?t('ממתינים ל־ChatGPT','Waiting for ChatGPT'):t('בתור ל־','Queued for ')+label(m.provider);
     const ambiguous=m.status==='uncertain'&&!(phone&&Object.hasOwn(uncertainReplies,m.error));
     const status=m.status==='pending'?waiting:explain(ambiguous?'uncertain':m.error||m.status);
-    bubble.append(node('small','',status))
+    bubble.append(node('small','prDelivery',status))
    }
-   frag.append(bubble)
+   if(stamp!==bubble.lastChild)bubble.classList.remove('inlineStamp');
+   if(m.id&&m.status==='done'&&(text||m.extras?.media?.length)){
+    bubble.tabIndex=0;
+    bubble.setAttribute('aria-label',t('מענה ל','Reply to ')+(m.mine?t('הודעה שלי','your message'):label(m.provider)));
+    bubble.addEventListener('keydown',e=>{
+     if(e.target===bubble&&e.key==='Enter'){e.preventDefault();replyTo(r,m)}
+    });
+    window.chatSelection.bindReplySwipe(row,()=>replyTo(r,m),bubble)
+   }
+   row.append(bubble);frag.append(row)
   }
   box.replaceChildren(frag);
-  if(end)box.scrollTop=box.scrollHeight
+  if(end)box.scrollTop=box.scrollHeight;
+  r.refreshJump()
  }
  async function loadRoom(r){
   if((!r.saved&&!attempts.has(r.id))||room!==r||!online())return;
   const seq=++r.read;
-  const out=await link.providers('thread',{room:r.id});
+  const out=await link.providers('thread',{room:r.id,...(r.workProvider?{workProvider:r.workProvider}:{})});
   if(room!==r||seq!==r.read)return;
   if(!Array.isArray(out.messages)||out.messages.some(m=>!m||!known(m.provider)||typeof m.text!=='string')){
    if(out.error==='unknown-room'&&attempts.has(r.id)){r.saved=false;r.loading=false}
@@ -19281,17 +19674,21 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function accepted(a,discard=false){
   const {room:key,provider:k}=a.params;
+  if(a.params.workSources){
+   if(discard)work.forget(key);else work.outcome(key,k,true)
+  }
   attempts.delete(key);
   const parked=drafts.get(key),draft=parked?.slots.get(k);
   if(draft){
-   clearTimeout(draft.timer);draft.parts=[];draft.brief='';
+   clearTimeout(draft.timer);draft.parts=[];draft.brief='';draft.reply=null;
    if(draft.text===a.raw)parked.slots.delete(k);
    if(!parked.slots.size)drafts.delete(key);
    else parked.k=k
   }
-  if(room?.id===key){
+  if(room?.id===key&&room.k===k){
+   if(phone&&!discard)room.tools.rememberVoice(a.params.id);
    if(room.field.value===a.raw){room.field.value='';room.field.style.height='auto'}
-   room.brief='';room.saved=true;room.tools.clear(discard);
+   room.brief='';room.reply=null;room.saved=true;room.tools.clear(discard);
    if(overlay?.querySelector('#providerDelivery'))dismiss()
   }
  }
@@ -19318,7 +19715,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  function submit(r){
   if(room!==r||r.send.disabled||r.wait||!ready(r.k))return;
   if(attempts.size>=12){r.error='busy';controls(r);return}
-  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r),...r.tools.params()},raw:r.field.value,media:r.tools.metadata()})
+  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r),...r.tools.params(),...work?.params(r.id,r.k)},raw:r.field.value,media:r.tools.metadata()})
  }
  async function dispatch(r,a){
   const previous=a.uncertain;
@@ -19334,13 +19731,14 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    attempts.delete(r.id);steps.delete(r.id);
    if(current)current.error=out.error
   }
+  if(out.accepted!==true&&a.params.workSources)work.outcome(r.id,r.k,false);
   if(current){controls(current);if(out.accepted||a.uncertain)await loadRoom(current)}
   sync()
  }
- function openRoom(key,k,inline=false){
+ function openRoom(key,k,inline=false,workProvider){
   if(deleting.has(key))return;
   const saved=!k;
-  k=attempts.get(key)?.params.provider||drafts.get(key)?.k||k||roomInfo(key)?.provider;if(!known(k))return;
+  k=attempts.get(key)?.params.provider||workProvider||drafts.get(key)?.k||k||roomInfo(key)?.provider;if(!known(k))return;
   leave();
   const head=show('providers'),stream=node('div','prStream');
   const ui=createMessageBar({pane,t,multiple:true,submit:()=>submit(r),voice:()=>r.tools.voice(),files:files=>r.tools.files(files)});
@@ -19354,7 +19752,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const out=await link.providers('delete',{room:key});
    deleting.delete(key);r.busy=false;
    if(out.ok||out.error==='unknown'){
-    rooms=rooms.filter(x=>x.id!==key);r.deleted=true;forget(key);steps.delete(key);workReturns.delete(key);
+    rooms=rooms.filter(x=>x.id!==key);r.deleted=true;forget(key);steps.delete(key);workReturns.delete(key);work?.forget(key,true);
     if(room===r)home();else sync()
    }else if(room===r){
     dismiss();r.error=out.error||'unavailable';controls(r);loadRoom(r)
@@ -19369,7 +19767,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    r.busy=false;r.error=out.error||'';controls(r);await loadRoom(r);sync()
   });
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
-  const r=room={id:key,k,inline,saved,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
+  const r=room={id:key,k,inline,saved,workProvider,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
   r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,
    enabled:()=>chatTools,agentEnabled:()=>agentTools,refresh:()=>history(r,true),
    resultHandler:()=>workReturns.get(key)?.provider===r.k?workReturns.get(key).onResult:null});
@@ -19395,20 +19793,21 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(!e.shiftKey&&!e.isComposing&&e.keyCode!==229)submit(r)
   };
   hint.setAttribute('role','status');send.id='providerSend';stop.id='providerStop';
-  bar.append(stop);pane.append(stream,hint,review,context);
+  bar.append(stop);pane.append(stream,bindHistory(r),hint,review,context);
   if(phone){
    const plan=node('div','prPlan');plan.id='providerPlan';
    r.status=node('span','');r.settings=btn(null,'prLink',()=>manage(r.k));
    plan.append(r.tools.workspace,r.status,r.settings);pane.append(plan)
   }
-  pane.append(r.tools.tray,node('div','gcRule'),bar);
+  r.quote=node('div','prReply');r.quote.id='providerReply';r.quote.setAttribute('role','status');
+  pane.append(r.tools.tray,node('div','gcRule'),r.quote,bar);
   restore(r);controls(r);history(r);loadRoom(r)
  }
  function changed(event){
   if(event==='removed'){
    version++;states=[];rooms=[];for(const key of drafts.keys())forget(key);
    if(room)room.deleted=true;
-   attempts.clear();deleting.clear();steps.clear();workReturns.clear();notice='';
+   attempts.clear();deleting.clear();steps.clear();workReturns.clear();work?.clear();notice='';
    if(visible())home();list();return
   }
   if(event==='offline'){
@@ -19426,6 +19825,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   refresh=false;
   if(force)paint();
   try{
+   if(work)Object.assign(params,work.known());
    const data=await link.providers('state',params);
    if(seq!==version||p!==peer())return;
    if(!Array.isArray(data.providers)||!Array.isArray(data.rooms)){
@@ -19433,7 +19833,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    }else{
     states=data.providers.filter(s=>s&&known(s.id));notice='';
     directLogin=phone&&data.directLogin===true;chatTools=phone&&data.chatTools===true;agentTools=chatTools&&data.agentTools===true;
-    rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256)
+    rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256);
+    work?.sync(data.workLinks||[],rooms);
     if(phone)try{
      if(rooms.length||states.some(s=>['consent','ready'].includes(s.status)))localStorage.setItem('genie.chat.phoneAI','1');
      else if(!states.some(s=>s.status==='busy'))localStorage.removeItem('genie.chat.phoneAI')
@@ -19461,7 +19862,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(again){again=false;sync()}
   }
  }
- return {home,entry,dismissSetup,openRoom,openWork,changed,leave,back,contacts}
+ return {home,entry,dismissSetup,openRoom,openWork,resumeWork,workRuns:work?.runs||((...args)=>args.length?[]:false),changed,leave,back,contacts}
 }
 
 // A user-selected result grants one read in the same open phone conversation.
@@ -19504,6 +19905,176 @@ async function workFile(result){
  if(!current())throw Error('unavailable');
  return new File(chunks,result.name,{type:result.mime})
 }
+
+// Local, paired media only. Reuse the conversation's waveform, icons and
+// playback layout without invoking the WhatsApp download or receipt paths.
+window.peerBubble=(()=>{
+ let active,rate=1;
+ const tr=(en,he)=>stage.dir==='ltr'?en:he;
+ const {wave,clock}=window.waPlayback;
+ // Older peers send no envelope. Generate one only for visible short clips,
+ // decoding one file at a time. Long recordings still play and seek normally
+ // and use the same neutral track as WhatsApp files without an envelope.
+ const envelopes=new WeakMap(),pending=new Set(),visible=new WeakMap();
+ let decoding=false;
+ async function pump(){
+  if(decoding)return;
+  decoding=true;
+  try{
+   for(const task of pending){
+    pending.delete(task);
+    if(!document.hidden)await task()
+   }
+  }finally{decoding=false}
+ }
+ const viewport=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+  for(const entry of entries)visible.get(entry.target)?.(entry.isIntersecting)
+ }):null;
+ function pause(){active?.pause();active=null}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+ window.addEventListener('pagehide',pause);
+ function voice(b,m,{avatar:portrait,onPlay}={}){
+  const audio=node('audio');
+  let src='',resume=0;
+  const row=node('div','waPlayer'),wrap=node('div','voiceBubble waVoiceNote gcVoicePlayer');
+  const track=node('label','waTrack'),seek=node('input'),time=node('time','waListenTime');
+  const mic=iconEl('voiceMic','waPlayedMic'),face=portrait?avatar({avatar:portrait,peer:true}):node('div','face');
+  const label=m.text||tr('Voice note','הודעה קולית');
+  let disposed=false,drag=false,inView=false,requested=false,seconds=Number.isFinite(m.seconds)&&m.seconds>0?m.seconds:0;
+  const cached=envelopes.get(m.audio),envelope=m.waveform||cached?.data;
+  if(!seconds&&cached)seconds=cached.seconds;
+  audio.hidden=true;audio.disableRemotePlayback=true;audio.preload='none';
+  audio.setAttribute('aria-label',label);
+  mic.setAttribute('aria-hidden','true');face.setAttribute('aria-hidden','true');
+  const key=btn('','waDownload',e=>{
+   e.stopPropagation();
+   if(disposed||document.hidden)return;
+   if(!audio.paused){audio.pause();return}
+   pause();stopNotePlayback();active=audio;attach();
+   audio.playbackRate=rate;
+   audio.play().catch(error=>{
+    if(disposed||error.name==='AbortError'||active!==audio)return;
+    pause();display();
+    notice(tr('Unable to play voice note','לא ניתן להשמיע את ההקלטה'))
+   })
+  });
+  const speed=btn('','waRate',e=>{
+   e.stopPropagation();
+   rate=rate===1?1.5:rate===1.5?2:1;
+   audio.playbackRate=rate;showRate()
+  });
+  function showRate(){
+   speed.textContent=rate+'×';
+   speed.setAttribute('aria-label',tr('Playback speed ','מהירות השמעה ')+speed.textContent)
+  }
+  function position(){
+   if(Number.isFinite(audio.duration)&&audio.duration>0)seconds=audio.duration;
+   const at=drag?seek.valueAsNumber:audio.ended?0:src?audio.currentTime:resume;
+   if(!drag){seek.max=seconds||1;seek.value=at}
+   seek.disabled=!seconds;
+   track.style.setProperty('--heard',(seconds?Math.min(100,100*at/seconds):0)+'%');
+   const elapsed=clock(at),length=seconds?clock(Math.ceil(seconds)):'–:––';
+   const text=at||!audio.paused||drag?elapsed:length;
+   if(time.textContent!==text)time.textContent=text;
+   seek.setAttribute('aria-valuetext',elapsed+' / '+length)
+  }
+  function display(){
+   const playing=!audio.paused&&!audio.ended;
+   row.toggleAttribute('data-listening',playing);
+   key.classList.toggle('running',playing);
+   key.setAttribute('aria-label',(playing?tr('Pause ','השהיית '):tr('Play ','השמעת '))+label);
+   key.replaceChildren(iconEl(playing?'notePause':'notePlay'));
+   showRate();position()
+  }
+  seek.type='range';seek.min='0';seek.step='any';
+  seek.setAttribute('aria-label',tr('Playback position','מיקום בהשמעה'));
+  function set(at){
+   drag=false;
+   if(seconds){attach();audio.currentTime=Math.max(0,Math.min(seconds,at))}
+   position()
+  }
+  seek.oninput=()=>{drag=true;position()};
+  seek.onchange=()=>set(seek.valueAsNumber);
+  seek.onpointercancel=()=>{drag=false;position()};
+  seek.onblur=()=>{if(drag)set(seek.valueAsNumber)};
+  seek.onkeydown=e=>{
+   const delta={ArrowRight:5,ArrowUp:5,ArrowLeft:-5,ArrowDown:-5,Home:-Infinity,End:Infinity}[e.key];
+   if(delta===undefined)return;
+   e.preventDefault();e.stopPropagation();set((src?audio.currentTime:resume)+delta)
+  };
+  track.onclick=e=>e.stopPropagation();
+  const svg=wave(envelope);
+  track.append(svg,svg.cloneNode(true),node('i'),seek);
+  async function preview(){
+   if(disposed||!inView||requested)return;
+   requested=true;
+   try{
+    const raw=await m.audio.arrayBuffer();
+    if(disposed||!inView){requested=false;return}
+    const decoded=await new OfflineAudioContext(1,1,8000).decodeAudioData(raw);
+    if(disposed)return;
+    const samples=decoded.getChannelData(0),peaks=new Uint8Array(64);
+    for(let i=0;i<samples.length;i++){
+     const bin=Math.floor(64*i/samples.length);
+     peaks[bin]=Math.max(peaks[bin],Math.min(255,Math.round(255*Math.abs(samples[i]))))
+    }
+    const data=btoa(String.fromCharCode(...peaks)),next=wave(data);
+    if(!seconds)seconds=decoded.duration;
+    envelopes.set(m.audio,{data,seconds});
+    svg.nextElementSibling.replaceWith(next.cloneNode(true));svg.replaceWith(next);position()
+   }catch{} // Some media codecs support element playback only.
+  }
+  function metadata(){
+   position();
+   if(inView&&!envelope&&!requested&&seconds>0&&seconds<=90&&m.audio.size<=2*1024*1024&&window.OfflineAudioContext){
+    pending.add(preview);pump()
+   }
+  }
+  // WebViews limit concurrent media elements, including metadata-only
+  // preloaders. Keep a paused, offscreen note as a Blob and a resume offset.
+  function attach(){
+   if(src||disposed)return;
+   audio.preload='metadata';
+   audio.src=src=URL.createObjectURL(m.audio);
+   if(resume)audio.currentTime=resume
+  }
+  function release(){
+   if(!src)return;
+   resume=audio.ended?0:audio.currentTime;
+   audio.removeAttribute('src');audio.load();URL.revokeObjectURL(src);src=''
+  }
+  function observe(shown){
+   inView=shown;
+   if(!shown){pending.delete(preview);if(audio.paused)release();return}
+   if(!seconds)attach();
+   if(seconds||audio.readyState)metadata()
+  }
+  audio.onplay=()=>{
+   if(disposed||document.hidden||!row.isConnected||audio.paused){audio.pause();return}
+   if(active!==audio){pause();active=audio}
+   onPlay?.(audio);display()
+  };
+  audio.onplaying=()=>{if(!m.mine)mic.dataset.played='true'};
+  audio.onpause=audio.onended=()=>{
+   if(audio.paused&&!inView)release();
+   display()
+  };
+  audio.onloadedmetadata=audio.ondurationchange=metadata;audio.ontimeupdate=position;
+  row.append(face,key,track,speed,time,mic,audio);wrap.append(row);
+  b.classList.add('gcVoice');b.append(wrap);display();
+  // Only visible notes should ask the browser to read local metadata.
+  if(viewport){visible.set(row,observe);viewport.observe(row)}else observe(true);
+  return {audio,get src(){return src},dispose(){
+   if(disposed)return;
+   disposed=true;if(active===audio)active=null;
+   pending.delete(preview);visible.delete(row);viewport?.unobserve(row);
+   audio.onplay=audio.onplaying=audio.onpause=audio.onended=null;
+   audio.onloadedmetadata=audio.ondurationchange=audio.ontimeupdate=null;
+   audio.pause();release()
+  }}
+ }
+ return {voice,pause}
+})();
 
 // A private room never borrows the active WhatsApp destination or draft.
 window.agentPeer=(()=>{
@@ -19718,16 +20289,31 @@ window.agentPeer=(()=>{
   const caption=(reaction?t('תגובה · ','Reaction · '):'')+label;
   if(detail.firstChild.textContent===caption)return;
   detail.dataset.status=status;
-  detail.firstChild.textContent=caption;
+  const n=({sending:1,stored:2,queued:2,accepted:2,monitor:2,delivered:3,read:4})[status]??0;
+  const mark=window.waReceipts.mark({receipt:{status:n}});
+  mark.setAttribute('aria-hidden','true');
+  detail.firstChild.setAttribute('aria-label',caption);
+  detail.firstChild.replaceChildren(node('span','gcReceiptLabel',caption),mark);
   detail.lastChild.textContent=explanation
  }
  const players=new Map(),replyNotes=new WeakMap();
+ function quotation(m,stream){
+  const quote=btn((m.replyVoice===false?'↪ ':'↪ 🎙 ')+m.replyTitle,'gcNoteTitle',()=>{
+   const original=[...stream.children].find(row=>row.dataset.id===m.replyTo);
+   if(!original)return;
+   original.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+   const b=original.querySelector('.gcBubble');
+   b.focus({preventScroll:true});
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)b.animate([{filter:'brightness(1.4)'},{filter:'none'}],{duration:700})
+  });
+  quote.dir='auto';return quote
+ }
  function replyNote(p,note){
   if(note)replyNotes.set(p,note);else replyNotes.delete(p);
   if(p!==person||view!=='chat')return;
   pane.querySelector('.gcQuotedNote')?.remove();
   if(!note)return;
-  const banner=node('div','gcQuotedNote'),title=node('bdi','','↪ 🎙 '+note.text);
+  const banner=node('div','gcQuotedNote'),title=node('bdi','',(note.voice?'↪ 🎙 ':'↪ ')+note.text);
   banner.append(title,btn('×','gcUnquote',()=>replyNote(p,null)));
   banner.lastChild.setAttribute('aria-label',t('ביטול תגובה','Cancel reply'));
   pane.querySelector('.gcRule').after(banner)
@@ -19741,36 +20327,33 @@ window.agentPeer=(()=>{
  }
  function clearPlayer(b){
   const entry=players.get(b);if(!entry)return;
-  entry.audio.pause();entry.audio.removeAttribute('src');entry.audio.load();
-  URL.revokeObjectURL(entry.src);players.delete(b)
+  entry.dispose();players.delete(b)
  }
  function clearPlayers(){for(const b of players.keys())clearPlayer(b)}
- function voiceNote(b,m){
-  b.classList.add('gcVoice');
-  const audio=node('audio','');audio.controls=true;audio.preload='none';
-  audio.setAttribute('aria-label',m.text);
-  audio.src=URL.createObjectURL(m.audio);
-  players.set(b,{audio,src:audio.src});
-  audio.onplay=()=>{for(const item of players.values())if(item.audio!==audio)item.audio.pause()};
-  const reply=btn(t('תגובה להקלטה','Reply to voice note'),'gcReplyNote',()=>{
-   if(track||recording)return;
+ function addReply(row,b,m,to){
+  const voice=m.audio instanceof Blob||m.voice;
+  const reply=()=>{
    const editor=pane.querySelector('textarea');
-   if(!editor||!b.isConnected)return;
-   replyNote(person,{id:m.id,text:m.text});
+   if(track||recording||!editor||!b.isConnected||person!==to||view!=='chat')return;
+   replyNote(to,{id:m.id,text:m.text.slice(0,160),voice});
    editor.focus({preventScroll:true})
-  });
-  b.append(audio,reply)
+  };
+  window.chatSelection.bindReplySwipe(row,reply,b);
+  b.append(btn(voice?t('תגובה להקלטה','Reply to voice note'):t('תגובה להודעה','Reply to message'),'gcReplyNote',reply))
  }
  function timeline(jump=false){
   const stream=pane.querySelector('.gcStream');
   if(!stream)return;
   const near=stream.scrollHeight-stream.clientHeight-stream.scrollTop<55;
   const items=new Map([...stream.children].map(e=>[e.dataset.id,e]));
+  const present=new Set(person.posts.map(m=>m.id));
+  let previousDay;
   for(const m of person.posts){
-   let b=items.get(m.id);items.delete(m.id);
+   let b=items.get(m.id)?.querySelector('.gcBubble');items.delete(m.id);
    if(!b){
     const to=person;
-    b=node('article','gcBubble'+(m.mine?' gcMine':''));b.dataset.id=m.id;
+    const row=node('div','gcPeerRow '+(m.mine?'mine':'received'));row.dataset.id=m.id;
+    b=node('article','gcBubble bubble'+(m.mine?' gcMine':''));b.dataset.id=m.id;b.tabIndex=-1;
     const text=node('div','gcText',m.text);text.dir='auto';
     const stamp=node('div','gcStamp');
     stamp.append(node('time','',displayTime(m.at)));
@@ -19783,17 +20366,31 @@ window.agentPeer=(()=>{
      }));
      b.append(tray);b.scrollIntoView({block:'nearest'})
     });
-    emoji.setAttribute('aria-label',t('תגובה','React'));if(m.replyTitle)b.append(node('bdi','gcNoteTitle','↪ 🎙 '+m.replyTitle));
-    b.append(text);
-    if(!m.mine&&m.audio instanceof Blob)voiceNote(b,m);
-    b.append(stamp,emoji);stream.append(b)
+    emoji.setAttribute('aria-label',t('תגובה','React'));
+    if(m.replyTitle)b.append(quotation(m,stream));
+    if(m.audio instanceof Blob){
+     if(!m.mine&&m.text&&m.text!=='Voice note')b.append(text);
+     players.set(b,window.peerBubble.voice(b,m,{avatar:m.mine?glyph:agentPortrait(to)||glyph}))
+    }else if(m.voice||m.mine&&/^Voice\.(webm|ogg|m4a)$/.test(m.text)){
+     const unavailable=node('span','gcVoiceUnavailable',t('ההקלטה לא נשמרה במכשיר','Recording unavailable on this device'));
+     unavailable.prepend(iconEl('voiceMic'));b.append(unavailable)
+    }else b.append(text);
+    b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);stream.append(row)
    }
+   const row=b.parentElement,day=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+   if(previousDay!==day){
+    if(row.dataset.day!==day)row.dataset.day=day
+   }else if(row.dataset.day)delete row.dataset.day;
+   previousDay=day;
+   const quote=b.querySelector('.gcNoteTitle');
+   if(quote)quote.disabled=!present.has(m.replyTo);
    receipt(b,m.mine&&m.status);
    receipt(b,m.mineReactionStatus,true);
    const emoji=b.querySelector('.gcReact'),s=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
-   if(s)emoji.textContent=s;else if(!emoji.firstChild)emoji.append(iconEl('smile'))
+   emoji.toggleAttribute('data-reacted',!!s);
+   if(s)emoji.textContent=s;else if(!emoji.querySelector('svg'))emoji.replaceChildren(iconEl('smile'))
   }
-  for(const e of items.values()){clearPlayer(e);e.remove()}
+  for(const e of items.values()){clearPlayer(e.querySelector('.gcBubble'));e.remove()}
   if(near||jump)stream.scrollTop=stream.scrollHeight
  }
 
@@ -19801,13 +20398,15 @@ window.agentPeer=(()=>{
   try{await link.send(p,data,file);return true}
   catch{if(p===person)notice(t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));return false}
  }
+ let previewPlayer;
  function stop(){
+  previewPlayer?.dispose();previewPlayer=null;
   recording?.();recording=null;
   if(url)URL.revokeObjectURL(url);url=null;track=null;
   pane.querySelector('.gcFile')?.remove();
   const edit=pane.querySelector('.gcEdit');if(edit)edit.hidden=false
  }
- function preview(file,voice=false){
+ function preview(file,voice=false,seconds){
   const p=person;
   track=file;
   const strip=node('div','gcFile');
@@ -19815,8 +20414,7 @@ window.agentPeer=(()=>{
   const label=node('bdi','',file.name+' · '+new Intl.NumberFormat(undefined,{notation:'compact'}).format(file.size)+'B');
   strip.append(icon('trash',t('ביטול','Cancel'),stop));
   if(voice){
-   const player=node('audio','');player.controls=true;
-   player.src=url=URL.createObjectURL(file);strip.append(player)
+   previewPlayer=window.peerBubble.voice(strip,{audio:file,mine:true,seconds},{avatar:glyph})
   }else{
    if(/^(image|video)\//.test(file.type)){
     const preview=node(file.type.startsWith('video/')?'video':'img','');
@@ -19825,13 +20423,14 @@ window.agentPeer=(()=>{
    strip.append(label)
   }
   const submit=icon('dispatch',t('שליחה','Send'),'','pearl gcSend');
-  submit.disabled=!link.online(p);submit.onclick=()=>{if(track===file&&link.online(p)){stop();respond(p,{voice},file)}};
+  submit.disabled=!link.online(p);submit.onclick=()=>{if(track===file&&link.online(p)){stop();respond(p,{voice,seconds},file)}};
   strip.append(submit);pane.append(strip)
  }
  function record(){
   if(recording||track)return;
+  window.peerBubble.pause();
   recording=chatVoiceRecorder({pane,t,icon,
-   done(file){recording=null;if(file)preview(file,true)},
+   done(file,seconds){recording=null;if(file)preview(file,true,seconds)},
    error:()=>notice(t('המיקרופון אינו זמין','Microphone unavailable'))
   })
  }
@@ -19899,7 +20498,7 @@ window.agentPeer=(()=>{
   if(!approvedWork||approvedWork.result!==result||approvedWork.epoch!==epoch||view!=='providers'||pane.hidden)return false;
   approvedWork=null;close();return true
  }
- return {openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
+ return {workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
   contacts,connect,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
@@ -21209,7 +21808,7 @@ window.genieFriends=(()=>{
   window.genieFriends?.stop();
   callFilter='all';scrollPlaces.calls=0;
   chatActivity.bind(null);
-  live=visualOnce=false;privacyRev=undefined;privacyPending=false;forgetContacts();
+  workStatus.bind('');live=visualOnce=false;privacyRev=undefined;privacyPending=false;forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa||active?.feed)leaveRoom();
   window.chatFeeds?.reset();
@@ -21250,6 +21849,7 @@ window.genieFriends=(()=>{
     pairWatch='';
     if(justPaired){await connected();if(id!==attempt)return}
     linked=live=true;visualOnce=state.visualOnce===true;
+    workStatus.bind(state.account);
     window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously
     // invalidated the entire native history on every idle heartbeat.
@@ -21433,10 +22033,108 @@ window.genieFriends=(()=>{
    throw Error('unavailable')
   }finally{await ask('closeAudio',{id:token})}
  }
+ // Join a local message to a phone task without copying chat content into
+// the index. The only input is the signed-in account and two stable IDs.
+const workStatus=(()=>{
+ let account='',frame=0;
+ const cache=new Map(),pending=new Set(),encoder=new TextEncoder();
+ let digests=new WeakMap();
+ function source(jid,id){
+  if(!account||!jid||!id||!window.crypto?.subtle)return Promise.resolve(null);
+  const data=JSON.stringify([account,jid,id]);
+  let key=cache.get(data);
+  if(!key){
+   key=crypto.subtle.digest('SHA-256',encoder.encode(data)).then(bytes=>
+    Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join(''));
+   if(cache.size>=512)cache.delete(cache.keys().next().value);
+   cache.set(data,key)
+  }
+  return key
+ }
+ const label=status=>({
+  pending:inboxLabel('טיוטה','Draft'),running:inboxLabel('בעבודה','Working'),
+  ready:inboxLabel('מוכן','Ready'),error:inboxLabel('דורש בדיקה','Check task')
+ })[status];
+ const owner=k=>k==='chatgpt'?'ChatGPT':'Codex';
+ function matches(row,p,scope){
+  return !!scope&&account===scope&&live&&active?.wa&&active.jid===p.jid&&row.chatPost===p&&
+   stream.contains(row)&&window.chatSelection.workAllowed(p)
+ }
+ function open(row,p,scope,key){
+  if(document.hidden||!matches(row,p,scope))return;
+  const runs=window.agentPeer.workRuns(key);
+  const resume=run=>{
+   if(document.hidden||!matches(row,p,scope))return;
+   if(!window.agentPeer.resumeWork(key,run.room,returnToThread(attempt,p.jid,scope)))
+    notice(inboxLabel('המשימה לא זמינה כעת','Task is no longer available'))
+  };
+  if(runs.length===1)resume(runs[0]);
+  else if(runs.length)popMenu(row.querySelector('.workBadge'),runs.map((run,i)=>[
+   'agents',(i+1)+'. '+owner(run.provider)+' · '+label(run.status)+' · '+displayTime(run.at),()=>resume(run)
+  ]))
+ }
+ function paint(row,p,scope,key){
+  if(!matches(row,p,scope))return;
+  const runs=key?window.agentPeer?.workRuns?.(key):null;
+  let button=row.querySelector(':scope > .workBadge');
+  if(!runs?.length){button?.remove();return}
+  if(!button){
+   button=btn('','workBadge',e=>{e.stopPropagation();open(row,p,scope,key)});
+   button.append(iconEl('agents'),node('bdi'));
+   row.append(button)
+  }
+  const first=runs[0],status=first.status,extra=runs.length>1?' +'+(runs.length-1):'';
+  button.dataset.status=status;
+  button.lastChild.textContent=label(status)+extra;
+  button.setAttribute('aria-label',inboxLabel('פתיחת עבודה עם סוכן','Open agent work')+' · '+owner(first.provider)+' · '+label(status)+extra)
+ }
+ async function flush(){
+  frame=0;
+  const scope=account,jobs=[];
+  for(const row of pending){
+   pending.delete(row);
+   const p=row.chatPost;
+   if(p&&matches(row,p,scope)){
+    if(!digests.has(p))digests.set(p,source(p.jid,p.id));
+    jobs.push({row,p,key:digests.get(p)})
+   }
+   if(jobs.length===24)break
+  }
+  if(pending.size)frame=requestAnimationFrame(flush);
+  if(!jobs.length)return;
+  const keys=await Promise.all(jobs.map(job=>job.key)).catch(()=>null);
+  if(!keys||account!==scope)return;
+  const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<8;
+  jobs.forEach(({row,p},i)=>paint(row,p,scope,keys[i]));
+  if(pinned)stream.scrollTop=stream.scrollHeight
+ }
+ function decorate(row){
+  if(!account||!window.agentPeer?.workRuns?.()||!window.chatSelection.workAllowed(row.chatPost))return;
+  pending.add(row);
+  if(!frame)frame=requestAnimationFrame(flush)
+ }
+ function refresh(){
+  if(!active?.wa)return;
+  if(!account||!window.agentPeer?.workRuns?.()){
+   stream.querySelectorAll('.workBadge').forEach(button=>button.remove());return
+  }
+  for(const row of stream.querySelectorAll('.post[data-wa-id]'))decorate(row)
+ }
+ function bind(id){
+  const next=typeof id==='string'&&/^[a-f0-9]{64}$/.test(id)?id:'';
+  if(account===next)return;
+  account=next;cache.clear();pending.clear();digests=new WeakMap();
+  stream.querySelectorAll('.workBadge').forEach(button=>button.remove());
+  if(account)refresh()
+ }
+ window.addEventListener('genie-work-changed',refresh);
+ return {source,decorate,bind,get account(){return account}}
+})();
+
  // A result may outlive the source screen. Retain only the account epoch and
  // stable thread id, never a captured contact, its posts, or the selected files.
- function returnToThread(account,jid){
-  const here=()=>live&&account===attempt&&active?.wa&&active.jid===jid&&!document.hidden;
+ function returnToThread(account,jid,scope){
+  const here=()=>live&&account===attempt&&scope===workStatus.account&&active?.wa&&active.jid===jid&&!document.hidden;
   return async result=>{
    if(!here())throw Error('thread changed');
    const peer=window.agentPeer,contact=active,file=await peer.workFile(result);
@@ -21444,8 +22142,8 @@ window.genieFriends=(()=>{
   }
  }
  async function workOn(t,posts,signal){
-  const account=attempt,jid=t.jid,files=[],parts=[];
-  const current=()=>readWorkMedia&&!signal.aborted&&!document.hidden&&live&&account===attempt&&active===t&&t.jid===jid&&window.chatSelection.isWorkSelection(posts,signal);
+  const account=attempt,jid=t.jid,files=[],parts=[],scope=workStatus.account;
+  const current=()=>scope===workStatus.account&&readWorkMedia&&!signal.aborted&&!document.hidden&&live&&account===attempt&&active===t&&t.jid===jid&&window.chatSelection.isWorkSelection(posts,signal);
   async function allowed(){
    for(let i=0;i<posts.length;i+=128){
     if(!current())return false;
@@ -21455,6 +22153,8 @@ window.genieFriends=(()=>{
    return current()
   }
   if(!await allowed())return false;
+  const sourceKeys=await Promise.all(posts.map(p=>workStatus.source(jid,p.id)));
+  if(!current()||!sourceKeys.every(Boolean))return false;
   for(const p of posts){
    if(!current())return false;
    if(p.kind==='text')parts.push(p.text);
@@ -21467,7 +22167,7 @@ window.genieFriends=(()=>{
   // The native playback lease is exclusive. Check the entire original set
   // again after the last download, including earlier text and attachments.
   if(files.length&&!await allowed()||!current())return false;
-  return window.agentPeer.openWork({text:parts.join('\n\n'),files,onResult:returnToThread(account,jid)})
+  return window.agentPeer.openWork({text:parts.join('\n\n'),files,sourceKeys,onResult:returnToThread(account,jid,scope)})
  }
  function redact(t,blocked){
   const updates=new Map(blocked.map(p=>[p.id,p]));
@@ -25089,7 +25789,7 @@ function openGroupCreator(){
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,workOn,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});

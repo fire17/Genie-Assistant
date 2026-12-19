@@ -153,15 +153,39 @@ async function run(browser,dir){
  });
  await q('#olderPosts').evaluate(el=>el.remove());
  await p.evaluate(()=>window.deliverNote());
- await q('.gcVoice audio[controls]').waitFor();
+ await q('.gcVoice .waPlayer .waDownload').waitFor();
+ assert.equal(await q('.gcVoice audio[controls]').count(),0);
+ assert.equal(await q('.gcVoice .waTrack input').count(),1);
+ const swipe=async (locator,sign=rtl?-1:1,vertical=0)=>{
+  const box=await locator.boundingBox(),x=box.x+box.width*.5,y=box.y+box.height*.5;
+  await p.mouse.move(x,y);await p.mouse.down();
+  await p.mouse.move(x+80*sign,y+vertical,{steps:8});await p.mouse.up()
+ };
+ const voice=q('.gcVoice .gcText');
+ assert(await q('.gcVoice .gcReplyNote').evaluate(el=>el.offsetWidth<=2));
+ await swipe(voice,0,42);
+ assert.equal(await q('.gcQuotedNote').count(),0);
  assert.equal(await q('.gcVoice audio').getAttribute('aria-label'),'Test note');
+ // Start a real touch sequence beside the text bubble.
+ const session=await p.context().newCDPSession(p);
+ const line=await q('.gcPeerRow.mine').first().boundingBox();
+ const y=line.y+line.height*.5,x=line.x+line.width*(rtl?.86:.14);
+ const fire=(type,distance)=>session.send('Input.dispatchTouchEvent',{
+  type,touchPoints:type==='touchEnd'?[]:[{x:x+(rtl?-1:1)*distance,y}]
+ });
+ await fire('touchStart',0);
+ for(const d of [12,30,64,86])await fire('touchMove',d);
+ await fire('touchEnd',0);await session.detach();
+ await q('.gcQuotedNote').waitFor();
+ assert.equal(await text('.gcQuotedNote bdi'),'↪ Sample text');
+ await tap('.gcUnquote');
  await q('.gcEdit textarea').fill('A draft');
- await tap('.gcReplyNote');await tap('.gcReplyNote');
+ await swipe(voice);await q('.gcQuotedNote').waitFor();
  assert.equal(await q('.gcEdit textarea').inputValue(),'A draft');
  assert.equal(await text('.gcQuotedNote bdi'),'↪ 🎙 Test note');
  await tap('.gcUnquote');assert.equal(await q('.gcQuotedNote').count(),0);
  await q('.gcEdit textarea').fill('');
- await tap('.gcReplyNote');
+ await swipe(voice,rtl?1:-1);await q('.gcQuotedNote').waitFor();
  assert(await q('.gcEdit .chatMic').isVisible());
  await q('.gcEdit input').setInputFiles({name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('sample')});
  await q('.gcFile .gcSend:enabled').waitFor();
@@ -169,10 +193,12 @@ async function run(browser,dir){
  assert.equal(await text('.gcWho .gcHealth'),label('ממתינים לחיבור מחדש','Waiting to reconnect'));
  await tap('.gcFile button:first-child');
  await sendText('Offline draft');await react();
- await q('.gcMine:last-child .gcReceipt[data-status=sending]').waitFor();
- assert.equal(await text('.gcMine:last-child .gcNoteTitle'),'↪ 🎙 Test note');
+ await q('.gcPeerRow:last-child .gcMine .gcReceipt[data-status=sending]').waitFor();
+ assert.equal(await text('.gcPeerRow:last-child .gcMine .gcNoteTitle'),'↪ 🎙 Test note');
+ await tap('.gcPeerRow:last-child .gcNoteTitle');
+ assert(await q('.gcVoice').evaluate(b=>document.activeElement===b));
  assert.equal(await q('.gcQuotedNote').count(),0);
- assert.equal(await text('.gcMine:last-child summary'),label('ממתין לחיבור','Waiting to send'));
+ assert.equal(await text('.gcPeerRow:last-child .gcMine summary'),label('ממתין לחיבור','Waiting to send'));
  await q(reaction+'[data-status="sending"]').waitFor();
  await tap('.gcBack');await q('.glass-content:not([inert]) #inbox').waitFor();
  const row='.agentRow[data-contact^=agent-]';

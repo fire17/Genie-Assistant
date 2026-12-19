@@ -555,6 +555,57 @@ window.chatSelection=(()=>{
  function swipe(el){
   const s=find(el);if(s)replyTo(s)
  }
+ function moveReply(d,dx){
+  // Track the finger exactly up to the trigger, then increase resistance.
+  const x=d.distance=Math.abs(dx),progress=Math.min(1,x/48);
+  const shift=x<=48?x:48+26*(1-Math.exp((48-x)/26));
+  d.element.style.translate=Math.sign(dx)*shift+'px 0';
+  d.cue.style.left=dx>=0?'8px':'calc(100% - 40px)';
+  d.cue.style.opacity=progress;d.cue.style.scale=.55+.45*progress;
+  d.cue.classList.toggle('ready',x>=48)
+ }
+ // Agent rows share the same threshold, curve and cue as linked conversations.
+ function bindReplySwipe(row,reply,element){
+  row.classList.add('replySwipe');
+  let gesture=null,swiped=false;
+  function finish(commit){
+   const d=gesture;gesture=null;
+   if(!d?.locked)return;
+   d.cue.remove();element.style.removeProperty('translate');element.classList.remove('dragQuote');
+   if(commit&&d.distance>=48&&row.isConnected)reply()
+  }
+  row.addEventListener('pointerdown',e=>{
+   finish(false);swiped=false;
+   if(!e.isPrimary||e.button!==0||e.target.closest('input,textarea,audio,video,button,summary,[role="slider"],.waTrack'))return;
+   gesture={element,x:e.clientX,y:e.clientY,id:e.pointerId,scale:row.getBoundingClientRect().width/row.offsetWidth||1}
+  });
+  row.addEventListener('pointermove',e=>{
+   const d=gesture;if(!d||d.id!==e.pointerId)return;
+   const dx=(e.clientX-d.x)/d.scale,dy=Math.abs(e.clientY-d.y)/d.scale;
+   if(!d.locked){
+    if(dy>7&&dy>=Math.abs(dx))return finish(false);
+    if(Math.abs(dx)<7||Math.abs(dx)<dy*1.5)return;
+    if(!row.isConnected)return finish(false);
+    d.locked=swiped=true;
+    if(row.hasPointerCapture?.(e.pointerId)||e.buttons)try{row.setPointerCapture(e.pointerId)}catch{}
+    element.classList.add('dragQuote');
+    d.cue=iconEl('selReply','quoteCue');d.cue.setAttribute('aria-hidden','true');
+    element.before(d.cue)
+   }
+   moveReply(d,dx)
+  });
+  row.addEventListener('pointerup',e=>{
+   if(e.pointerId!==gesture?.id)return;
+   gesture.distance=Math.abs(e.clientX-gesture.x)/gesture.scale;
+   finish(true)
+  });
+  for(const event of ['pointercancel','lostpointercapture'])row.addEventListener(event,e=>{
+   if(e.pointerId===gesture?.id&&(event==='pointercancel'||e.target===row))finish(false)
+  });
+  row.addEventListener('click',e=>{
+   if(swiped&&e.detail){e.preventDefault();e.stopImmediatePropagation();swiped=false}
+  },true)
+ }
  let drag=null;
  function finishDrag(commit){
   const d=drag;drag=null;if(!d?.locked)return;
@@ -580,13 +631,7 @@ window.chatSelection=(()=>{
    d.cue=iconEl('selReply','quoteCue');d.cue.setAttribute('aria-hidden','true');
    d.element.before(d.cue)
   }
-  // Track the finger exactly up to the trigger, then increase resistance.
-  const x=d.distance=Math.abs(dx),progress=Math.min(1,x/48);
-  const shift=x<=48?x:48+26*(1-Math.exp((48-x)/26));
-  d.element.style.translate=Math.sign(dx)*shift+'px 0';
-  d.cue.style.left=dx>=0?'8px':'calc(100% - 40px)';
-  d.cue.style.opacity=progress;d.cue.style.scale=.55+.45*progress;
-  d.cue.classList.toggle('ready',x>=48)
+  moveReply(d,dx)
  });
  stream.addEventListener('pointerup',e=>{
   if(e.pointerId!==drag?.id)return;
@@ -682,6 +727,6 @@ window.chatSelection=(()=>{
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPress();finishDrag(false);if(preparing)resetBatch()}});
- return {invalidate,nativeHold,isWorkSelection,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
+ return {bindReplySwipe,invalidate,nativeHold,workAllowed,isWorkSelection,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 

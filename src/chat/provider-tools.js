@@ -5,6 +5,41 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  const title=t('מודל ורמת חשיבה','Model & effort');
  let disposed=false,cancelVoice,serial=Promise.resolve(),activeModel;
  const alive=()=>!disposed&&current();
+ // The active phone room can replay its own original recordings. Never
+ // reconstruct one from a server path, name, staging token or another room.
+ const originals=new Map(),players=new Set();
+ let voiceProvider=r.k;
+ function releasePlayers(){
+  for(const player of players)player.dispose();
+  players.clear()
+ }
+ function forgetVoice(){releasePlayers();originals.clear()}
+ function rememberVoice(id){
+  items.forEach((item,index)=>{
+   if(!item.player||!item.ready||!item.file||item.target.provider!==r.k)return;
+   const {file,seconds,mode}=item;
+   originals.set(id+':'+index,{file,seconds,mode});
+   // Evict older references first. Even a long note can be sent and
+   // played without copying it or imposing a recording size limit.
+   let bytes=0;
+   for(const [key,entry] of [...originals].reverse()){
+    bytes+=entry.file.size;
+    if(entry.file!==file&&bytes>12*1024*1024)originals.delete(key)
+   }
+   while(originals.size>8)originals.delete(originals.keys().next().value)
+  })
+ }
+ function playNote(wrapper,file,seconds){
+  return window.peerBubble.voice(wrapper,{audio:file,seconds,mine:true,text:t('הודעה קולית','Voice message')})
+ }
+ function sentVoice(m,media,index){
+  if(m.provider!==voiceProvider||m.provider!==r.k||!m.mine)return;
+  const entry=originals.get(m.id+':'+index);
+  if(!entry||entry.file.name!==media.name||entry.mode!==media.mode||entry.file.size!==media.size)return;
+  const wrapper=node('div','prVoice');
+  players.add(playNote(wrapper,entry.file,entry.seconds));
+  return wrapper
+ }
  function preferences(){
   const prefs=localRead(storage,[]);
   return Array.isArray(prefs)?prefs.filter(x=>x&&typeof x.model==='string'&&typeof x.effort==='string'):[]
@@ -161,6 +196,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    const proceed=btn(clearTitle,'prDelete',async()=>{
     proceed.disabled=true;
     const out=await link.providers('agentClear',target);
+    if(out.ok&&alive()&&target.provider===r.k){forgetVoice();refresh()}
     if(!confirm.isConnected)return;
     if(out.ok)dismiss();else{proceed.disabled=false;confirm.append(node('p','prHint',explain(out.error)))}
    });
@@ -201,6 +237,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(item.removed)return;
   item.removed=true;items.splice(items.indexOf(item),1);
   if(item.url)URL.revokeObjectURL(item.url);
+  item.player?.dispose();
   item.row.remove();if(discard)drop(item);
   if(alive())controls(r)
  }
@@ -237,7 +274,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  // File objects remain private to the active WebView. Reopening a draft
  // reuses staged tokens and rebuilds previews, never a stale DOM or blob URL.
  function snapshot(){
-  return items.map(({file,name,mime,mode,ready,token,at})=>({file,name,mime,mode,token:ready?token:null,at}))
+  return items.map(({file,name,mime,mode,ready,token,at,seconds})=>({file,name,mime,mode,token:ready?token:null,at,seconds}))
  }
  function restore(parts,pending){
   for(const part of parts){
@@ -247,7 +284,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    append(part)
   }
  }
- function files(list){
+ function files(list,seconds){
   if(!alive()||r.busy||r.wait||r.change.disabled&&!items.length)return;
   r.error='';
   for(const file of list){
@@ -264,7 +301,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
     continue
    }
    if(!type||!file.size){issue(file.type.startsWith('audio/')?'audio-format':'media-format');continue}
-   append({file,mode:type,name:file.name,mime:file.type})
+   append({file,mode:type,name:file.name,mime:file.type,seconds})
   }
  }
  function append(part){
@@ -273,9 +310,12 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   const item={...part,row,target:{room:r.id,provider:r.k},progressLabel,ready:!!token};
   item.cancel=icon('x',t('הסרה','Remove'),()=>remove(item));
   const kind=type.startsWith('workspace')?({image:'image',video:'frames',audio:'voice'})[mime.split('/')[0]]:type;
-  if(file&&['image','frames','voice'].includes(kind)){
-   const preview=node(kind==='image'?'img':kind==='frames'?'video':'audio','');
-   preview.src=item.url=URL.createObjectURL(file);preview.controls=kind==='voice';preview.preload='metadata';preview.muted=kind==='frames';
+  if(file&&kind==='voice'){
+   row.classList.add('prVoiceDraft');
+   item.player=playNote(row,file,item.seconds)
+  }else if(file&&['image','frames'].includes(kind)){
+   const preview=node(kind==='image'?'img':'video','');
+   preview.src=item.url=URL.createObjectURL(file);preview.preload='metadata';preview.muted=kind==='frames';
    row.append(preview)
   }
   details.append(node('strong','',name),node('small','',file?description(type,mime):explain('media-expired')));
@@ -307,10 +347,11 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  }
  function voice(){
   if(!alive()||cancelVoice)return;
+  window.peerBubble.pause();
   if(agent()||supports(selection(),'audio')){
-   cancelVoice=chatVoiceRecorder({pane,t,icon,done(file){
+   cancelVoice=chatVoiceRecorder({pane,t,icon,done(file,seconds){
     cancelVoice=null;if(!alive())return;
-    controls(r);if(file)files([file])
+    controls(r);if(file)files([file],seconds)
    },error:()=>issue('speech-denied')});controls(r);return
   }
   const card=sheet(t('הודעה קולית','Voice message'));
@@ -323,9 +364,10 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(enabled()&&r.k==='codex')card.append(btn(title,'prLink',picker))
  }
  tray.hidden=true;
- return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,
+ return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,rememberVoice,sentVoice,releasePlayers,
   metadata:()=>items.map(({name,mime,mode})=>({name,mime,mode})),
   update(locked){
+   if(voiceProvider!==r.k){forgetVoice();voiceProvider=r.k}
    const choice=selection();
    modelButton.hidden=!choice;
    modelButton.textContent=choice?.model?(choice.name||choice.model)+' · '+formatEffort(choice.effort):title;
@@ -349,6 +391,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   cancel(){if(!cancelVoice)return false;cancelVoice();return true},
   destroy(keepReady){
    disposed=true;
+   forgetVoice();
    cancelVoice?.();
    for(const item of [...items])remove(item,!keepReady||!item.ready)
   }

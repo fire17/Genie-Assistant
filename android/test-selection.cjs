@@ -17,7 +17,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
-     case 'state':v={phase:'online',linked:true,rev:window.fakeRevision||1};break;
+     case 'state':v={phase:'online',linked:true,account:window.fakeAccount||'1'.repeat(64),rev:window.fakeRevision||1};break;
      case 'list':v.chats=[first,other];break;
      case 'thread':if(r.checkIDs)v.blocked=window.blockWork?[{id:'c',kind:'once'}]:[];else v.messages=rows;break;
      case 'openVisual':v.token='A'.repeat(26);break;
@@ -212,18 +212,46 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#providerSend:enabled').waitFor();
   assert.equal(await p.locator('#providerDraft').inputValue(),'ים\n\nקבענו לשבע?');
   assert.equal(await p.evaluate(()=>phoneMock.writes.filter(m=>m.op==='send').length),0);
+  const badge=id=>p.locator('#history [data-wa-id="'+id+'"] > .workBadge');
+  const status=(id,state)=>p.locator('#history [data-wa-id="'+id+'"] > .workBadge[data-status="'+state+'"]');
+  await status('a','pending').waitFor({state:'attached'});
+  await status('c','pending').waitFor({state:'attached'});
+  assert.equal(await p.locator('#history .workBadge').count(),2);
   await p.locator('#providerSend').tap();await p.locator('#providerStop:enabled').waitFor();
+  await status('a','running').waitFor({state:'attached'});
   const turns=await p.evaluate(()=>phoneMock.writes.filter(m=>m.op==='send'));
   assert.equal(turns.length,1);assert.equal(turns[0].agent,true);
   assert.equal(turns[0].text,'ים\n\nקבענו לשבע?');assert.equal(turns[0].media.length,1);
   await p.evaluate(key=>phoneMock.answer(key,'File ready'),turns[0].room);
   await p.locator('#providerHistory').getByText('File ready').waitFor();
+  assert.equal(turns[0].workSources.length,2);
+  assert(turns[0].workSources.every(key=>/^[a-f0-9]{64}$/.test(key)));
+  await status('c','ready').waitFor({state:'attached'});
+  await p.locator('#agentPanel .gcBack').tap();
+  await status('a','ready').waitFor();await shot('completed-work');
+  assert.equal(await p.locator('#draft').inputValue(),'Existing draft');
+  await badge('a').tap();
+  await p.locator('#providerHistory').getByText('File ready').waitFor();
+  assert.equal(await p.evaluate(()=>phoneMock.writes.filter(m=>m.op==='send').length),1);
   await p.locator('#providerWorkspace').tap();await p.locator('.prReturn').tap();
   await p.locator('#waUpload .selClose').waitFor();
   assert.equal(await p.locator('#waUpload textarea').inputValue(),'');
   await p.locator('#waUpload .selClose').tap();
   assert.equal(await p.locator('#draft').inputValue(),'Existing draft');
   assert.equal((await calls('send')).length+(await calls('upload')).length+(await calls('uploadPart')).length,0);
+  const saved=await p.evaluate(()=>phoneMock.snapshot());
+  // Simulate app restart. The phone host restores only the accepted link.
+  await p.reload();
+  await p.evaluate(rows=>{
+   deviceInsets(390,900,32,24,0);phoneMock.agentTools=true;phoneMock.restore(rows);genieProvidersChanged()
+  },saved);
+  await p.locator('#chatRows .contact').filter({hasText:'מאיה לוי'}).first().tap();
+  await status('a','ready').waitFor();
+  await badge('c').tap();await p.locator('#providerHistory').getByText('File ready').waitFor();
+  await p.locator('#agentPanel .gcBack').tap();
+  await p.evaluate(()=>{phoneMock.hideLinks=true;genieProvidersChanged()});
+  await badge('a').waitFor({state:'detached'});
+  assert.equal(await p.locator('#history .workBadge').count(),0);
   assert.deepEqual(errors,[]);await p.close();
   // Local/demo posts retain their position relative to one another and to calls.
   const local=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});

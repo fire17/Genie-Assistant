@@ -541,6 +541,7 @@ function editInboxList(trigger,id){
 }
 renderInboxLists();
 function hideMenu(){
+ stream.querySelector('.workBadge[aria-expanded]')?.removeAttribute('aria-expanded');
  if(menu.classList.contains('kindOptions')){
   menu.classList.remove('kindOptions');menu.removeAttribute('role');menu.removeAttribute('aria-label');menu.replaceChildren();
   chatKinds.setAttribute('aria-expanded',false);chatKinds.focus({preventScroll:true})
@@ -725,7 +726,7 @@ function addPost(post,target=stream,replacing=false){
    if(compact)reactions.append(node('bdi','waReactionCount',String(total)));
    bubble.append(reactions)
   }
-  if(post.wa){row.append(bubble);target.append(row);return row}
+  if(post.wa){row.append(bubble);target.append(row);window.waChat.workBadge(row);return row}
  }
  bubble.title='לחיצה לתגובה';bubble.tabIndex=0;
  bubble.onclick=()=>{setReply(post.text||(post.note?'הודעה קולית':'תמונה'));draft.focus({preventScroll:true})};

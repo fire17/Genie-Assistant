@@ -1,0 +1,24 @@
+/* Keep work opposite reactions, including when the interface is mirrored. */
+#history>.post:has(>.workBadge){padding-bottom:26px;min-width:min(106px,83%)}
+#history>.post:has(>.workBadge):has(.waReactions){min-width:min(220px,83%)}
+#glass #history>.post:has(>.workBadge) button.waReactions{max-width:calc(100% - 114px);overflow:hidden}
+#glass #history button.workBadge{
+ --work-ink:#b5e8ff;
+ position:absolute;z-index:1;inset-inline-end:6px;bottom:0;display:flex;align-items:center;
+ justify-content:center;gap:4px;height:29px;max-width:calc(100% - 8px);padding:0 9px;
+ border:1px solid #acf5ff33;border-radius:16px;background:#15273f;color:var(--work-ink);
+ box-shadow:0 2px 5px #070f232e;font-size:12px;line-height:1;font-weight:600;white-space:nowrap
+}
+#glass #history .mine>button.workBadge{inset-inline:6px auto}
+#glass #history button.workBadge:after{content:"";position:absolute;inset:-4px}
+#glass #history button.workBadge bdi{overflow:hidden;text-overflow:ellipsis}
+#glass #history button.workBadge svg{width:16px;height:16px;flex:none}
+#glass #history button.workBadge[data-status=ready]{--work-ink:#98ffe3;background:#133238}
+#glass #history button.workBadge[data-status=error]{--work-ink:#ffcfac;background:#38273a}
+#glass #history button.workBadge[data-status=pending]{--work-ink:#dbd2ff}
+#glass #history button.workBadge:active{filter:brightness(1.3)}
+#glass #history .mediaAlbum .post:has(>.workBadge){padding-bottom:31px}
+@media(prefers-reduced-motion:no-preference){
+ #glass #history button.workBadge[data-status=running] svg{animation:workingGlow 1.6s ease-in-out infinite alternate}
+ @keyframes workingGlow{to{opacity:.5;transform:scale(.87)}}
+}
