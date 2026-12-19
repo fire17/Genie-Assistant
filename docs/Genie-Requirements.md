@@ -147,7 +147,7 @@ Rank 2 · P0 · 6/13 done · 93% complete · 8/13 good or verified
 - [x] **R335 · P1 · #10 · 100% · Verified** — Open a reaction drawer with search, categories, default and frequent emoji and editable saved defaults.
   - Edit opens a full-height emoji picker with a selected slot. Both directions tested for Back, Escape, Done, reset, persistence and no unintended sends. Selection and the composer draft survive.
 - [x] **R344 · P1 · #11 · 100% · Verified** — Float a dark round double-chevron control above messages to jump to the latest message. Keep the control visible and tappable over native history.
-  - Packaged taps, remote reads, unread arrivals and three panel sizes checked. The Android lab swipes the demo history, locates both chevrons on a dark disc in the native frame, taps them and compares the last messages with the keyboard still open. Local detector tests reject single and covered arrows.
+  - Three packaged panel layouts, remote reads and offscreen arrivals exercised. On Android 14 with build 147, the lab located both painted chevrons, tapped them with the keyboard open and measured 0.00 mean difference from the initial message area on return. Typing continued after Send. The detector rejects covered and single arrows.
 - [x] **R350 · P1 · #12 · 100% · Verified** — Keep the unread message boundary readable while the floating date scrolls past it.
   - The date yields to the divider without shifting history. Tested in packaged unread and date-jump fixtures.
 

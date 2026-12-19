@@ -427,17 +427,17 @@ try:
             stage='jumpToLatest'
             top=round(typing['history'][1]*h/typing['height'])
             bottom=round(sum(typing['history'][1::2])*h/typing['height'])
-            start=Image.open('proof/typing.png').convert('RGB')
+            latest_image=Image.open('proof/typing.png').convert('RGB')
             if typing['panels'].get('returnJump'):raise AssertionError('Jump visible at bottom')
             adb('input','swipe',str(w//2),str(top+65),str(w//2),str(bottom-65),'280')
             scrolled=settled(s,'returnJump',True)
             if not scrolled['panels'].get('returnJump'):raise AssertionError('Missing native jump layer')
-            before=capture('jump')
-            point=jump_center(before,bottom)
-            result=report['jumpToLatest']=dict(center=point,scrolled=history_delta(start,before,top,bottom))
+            scrolled_image=capture('jump')
+            point=jump_center(scrolled_image,bottom)
+            result=report['jumpToLatest']=dict(center=point,scrolled=history_delta(latest_image,scrolled_image,top,bottom))
             tap(*point)
             latest=settled(s,'history',True,lambda v:not v['panels'].get('returnJump'))
-            result['returned']=history_delta(start,capture('jump-return'),top,bottom)
+            result['returned']=history_delta(latest_image,capture('jump-return'),top,bottom)
             result['keptKeyboard']=latest['typing'] and 'mInputShown=true' in adb('dumpsys','input_method')
             if (not result['keptKeyboard'] or not latest['panels'].get('history') or
                 latest['panels'].get('returnJump') or result['scrolled']<=8 or result['returned']>8):
