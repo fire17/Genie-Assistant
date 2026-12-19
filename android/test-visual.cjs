@@ -31,6 +31,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.ops=[];window.ready=false;
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);ops.push(r);
+    if(r.op==='media'){
+     const bytes=document.createElement('canvas').toDataURL().split(',')[1];
+     window.legacyDone=()=>waReply(id,JSON.stringify({mime:'image/png',bytes}));return
+    }
     if(r.op==='documentSave'){
      window.destination=()=>{window.eligible=window.waDocument.current(r.transfer);waReply(id,JSON.stringify(window.cancelSave?{error:'cancelled'}:{saved:true}));delete window.destination};
      return
@@ -173,6 +177,41 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.locator('#picture video').count(),0,'a different media revision must retire the old viewer');
   assert(urls.some(u=>u.endsWith('P'))&&urls.some(u=>u.endsWith('V')));
   assert(await p.evaluate(()=>ops.filter(r=>r.op==='openVisual').every(r=>r.before==='r1')&&!ops.some(r=>r.op==='media')));
+  // A late legacy response must not replace the newer viewer or reopen
+  // behind another screen. Direct clips must stop on hide, without a token.
+  await p.route('**/genie-direct/**',r=>r.request().url().endsWith('/preview')?
+   r.fulfill({contentType:'image/jpeg',body:read('opal1.jpg')}):r.fulfill({contentType:'video/mp4',body:read('opal.mp4')}));
+  await p.evaluate(()=>{
+   function item(post){
+    const row=document.createElement('div'),bubble=document.createElement('div');
+    row.className='post';bubble.className='bubble';row.append(bubble);
+    waChat.media(post,bubble);document.querySelector('#history').append(row);
+    return bubble.querySelector('.waPreview')
+   }
+   window.directKey=item({id:'direct:fixture',kind:'video',direct:true,token:'f'.repeat(64)});
+   window.legacyKey=item({jid:'test@example',id:'legacy',kind:'photo'});
+   legacyKey.click()
+  });
+  await p.waitForFunction(()=>!!window.legacyDone);
+  await clip.click();await p.locator('#picture video').waitFor();
+  await p.evaluate(()=>{window.liveVideo=document.querySelector('#picture video');legacyDone()});
+  assert(await p.evaluate(()=>liveVideo.isConnected&&!legacyKey.hasAttribute('aria-busy')));
+  await p.locator('#closePicture').click();
+  await p.evaluate(()=>{legacyKey.click();legacyDone()});
+  await p.waitForFunction(()=>document.querySelector('#picture:not([hidden]) img')?.src.startsWith('data:image/png'));
+  await p.locator('#closePicture').click();
+  await p.evaluate(()=>directKey.click());
+  await p.waitForFunction(()=>document.querySelector('#picture video')?.duration>0);
+  await p.evaluate(()=>document.querySelector('#picture video').play());
+  await p.evaluate(()=>{
+   window.localVideo=document.querySelector('#picture video');
+   Object.defineProperty(document,'hidden',{value:true,configurable:true});
+   document.dispatchEvent(new Event('visibilitychange'))
+  });
+  assert(await p.evaluate(()=>localVideo.paused&&!localVideo.isConnected&&!localVideo.hasAttribute('src')));
+  await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+  assert.equal(await nav.isVisible(),false);
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='closeAudio').length),7);
   assert.deepEqual(errors,[]);
   console.log('Large media playback, save, seek, zoom, pull dismissal, reduced motion, focus return and cleanup passed.')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

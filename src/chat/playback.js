@@ -241,11 +241,16 @@ window.waPlayback=(()=>{
    else stop()
   }
  }
+ function clearProgress(clip){
+  if(!clip.badge)return;
+  clip.badge.remove();clip.badge=null;
+  clip.key.removeAttribute('aria-busy');clip.key.setAttribute('aria-label',clip.label)
+ }
  function stop(){
   const clip=active;
   if(!clip)return;
   active=null;
-  const {token,key,el,ask,label,timer,observer,visual,badge,ui}=clip;
+  const {token,el,ask,timer,observer,visual,ui}=clip;
   clearTimeout(timer);clearTimeout(clip.idle);observer?.disconnect();
   if(el){
    if(el.readyState)ui.pos=el.ended?0:el.currentTime;
@@ -254,11 +259,10 @@ window.waPlayback=(()=>{
    el.pause();el.removeAttribute('src');el.load();el.remove()
   }
   if(visual){
-   badge.remove();if(clip.opened)visual.close();
-   key.removeAttribute('aria-busy');key.setAttribute('aria-label',label)
+   clearProgress(clip);if(clip.opened)visual.close()
   }else if(clip.endOnce){
    clip.endOnce();ui.consumed()
-  }else{display(ui,null);position(ui)}
+  }else if(!clip.claiming){display(ui,null);position(ui)}
   if(token)ask('closeAudio',{id:token})
  }
  function current(clip){
@@ -271,28 +275,50 @@ window.waPlayback=(()=>{
   if(cancel||!key.isConnected||document.hidden||ui&&interrupted(key))return;
   const progress=node('bdi','','…');
   const clip=active={key,label:key.getAttribute('aria-label'),ask,visual,ui,recover,progress,queue};
-  if(visual){
+  if(ui)display(ui,clip);
+  else if(!visual.local){
    key.setAttribute('aria-label','ביטול הורדת מדיה');key.setAttribute('aria-busy','true');
    const badge=clip.badge=node('span','waProgress');
    badge.append(iconEl('x'),progress);key.append(badge)
-  }else display(ui,clip);
+  }
   clip.observer=new MutationObserver(()=>current(clip));
   clip.observer.observe(by('history'),{childList:true,subtree:true});
   if(ui)for(const el of [by('room'),glass,stage])clip.observer.observe(el,{attributeFilter:['inert','hidden','data-recording','data-open']});
   // A private voice note never uses its history token for playback. Claim it
   // once on an explicit tap. Leaving the conversation retires the read lease.
   if(ui?.once){
+   clip.claiming=true;
    const lease=await ui.claim();
-   if(!current(clip)){lease.end?.();if(lease.end)ui.consumed();return}
+   clip.claiming=false;
+   if(!current(clip)){
+    lease.end?.();
+    // A played receipt may have replaced the row during the claim.
+    if(lease.end||lease.error==='played')clip.ui.consumed();
+    else display(clip.ui,null);
+    return
+   }
    if(!lease.src){
     stop();
-    if(lease.error==='played')ui.consumed();
+    if(lease.error==='played')clip.ui.consumed();
     else notice(tr('Voice note unavailable','ההודעה הקולית לא זמינה'));
     return
    }
    clip.endOnce=lease.end;clip.ui.local=lease.src
   }
   if(clip.ui?.local){attach(clip,fail);return}
+  // Direct and legacy media share the same viewer owner as streams.
+  // Discard a delayed result if another tap or a screen change won.
+  function show(src,transfer){
+   clip.opened=true;clearProgress(clip);
+   visual.open(src,()=>fail(),transfer)
+  }
+  if(visual?.local)return show(visual.local);
+  if(visual?.legacy){
+   const result=await visual.legacy();
+   if(!current(clip))return;
+   if(!result)return stop();
+   return result.src?show(result.src):fail(result.status)
+  }
   const {token}=await ask(visual?'openVisual':'openAudio',params);
   if(!current(clip)){
    if(token)ask('closeAudio',{id:token});
@@ -302,6 +328,7 @@ window.waPlayback=(()=>{
    if(!current(clip))return;
    stop();
    if(ui?.local)notice(tr('Audio unavailable','השמע לא זמין'));
+   else if(visual?.local)notice(tr('Media unavailable','המדיה לא זמינה'));
    else if(status==='expired'){clip.recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש')}
    else notice('לא ניתן לפתוח כעת. אפשר לנסות שוב או לפתוח ב־WhatsApp')
   }
@@ -320,11 +347,8 @@ window.waPlayback=(()=>{
     return
    }
    if(meta.status!=='ready')return fail(meta.status);
-   if(visual&&!clip.opened){
-    clip.opened=true;clip.badge.remove();
-    key.removeAttribute('aria-busy');key.setAttribute('aria-label',clip.label);
-    visual.open('/genie-audio/'+token,()=>fail(),token)
-   }else if(!visual&&!clip.el)attach(clip,fail);
+   if(visual&&!clip.opened)show('/genie-audio/'+token,token);
+   else if(!visual&&!clip.el)attach(clip,fail);
    if(current(clip))clip.timer=setTimeout(poll,30000)
   }
   await poll()

@@ -1738,32 +1738,21 @@ window.waChat=(()=>{
    by('closePicture').setAttribute('aria-label','סגירת '+label);
    by('closePicture').focus({preventScroll:true})
   }
-  const key=button('',async e=>{
-   e.stopPropagation();
-   if(local){
-    window.waPlayback.stop();
-    present(local,()=>{
-     if(viewerKey!==p.id)return;
-     viewer.hidden=true;notice(stage.dir==='ltr'?'Media unavailable':'המדיה לא זמינה')
-    });
-    return
-   }
-   const recover=()=>offerRecovery(key.closest('.bubble'),params);
-   if(p.streamMedia)return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
-    open:present,
-    close(){if(viewerKey===p.id){viewer.hidden=true;dismissMedia()}}
-   });
+  async function legacy(){
    // Legacy records without a complete authenticated file descriptor.
    const session=opening;
-   key.disabled=true;key.setAttribute('aria-busy','true');
    const r=await ask('media',params);
-   key.disabled=false;key.removeAttribute('aria-busy');
    if(session!==opening||!live||!key.isConnected||active?.jid!==p.jid)return;
-   if(r.status==='expired'){recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש');return}
-   if(!r.bytes||!(/^(image\/(jpeg|webp|png)|video\/mp4)$/.test(r.mime))){
-    notice('המדיה לא זמינה כאן. אפשר לפתוח אותה ב־WhatsApp');return
-   }
-   present('data:'+r.mime+';base64,'+r.bytes,()=>{viewer.hidden=true;notice('לא ניתן לפתוח את המדיה כאן')})
+   if(r.status==='expired'||!r.bytes||!(/^(image\/(jpeg|webp|png)|video\/mp4)$/.test(r.mime)))return {status:r.status};
+   return {src:'data:'+r.mime+';base64,'+r.bytes}
+  }
+  const key=button('',e=>{
+   e.stopPropagation();
+   const recover=()=>offerRecovery(key.closest('.bubble'),params);
+   return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
+    open:present,local,legacy:p.streamMedia?null:legacy,
+    close(){if(viewerKey===p.id){viewer.hidden=true;dismissMedia()}}
+   })
   },'waPreview');
   key.setAttribute('aria-label','פתיחת '+label);
   const mediaName=stage.dir==='ltr'?(gif?'GIF':video?'video':'photo'):label;

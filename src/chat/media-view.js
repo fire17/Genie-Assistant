@@ -30,9 +30,6 @@
   viewer.append(nav);nav.hidden=true;
   nav.onclick=e=>e.stopPropagation();
   const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker)')).filter(b=>!b.disabled);
-  new MutationObserver(()=>{
-   if(source?.direct&&!current?.isConnected){viewer.hidden=true;dismissMedia()}
-  }).observe(stream,{childList:true});
   function step(by){
    if(!current||viewer.hidden||glass.dataset.picking)return;
    const all=items(),index=all.indexOf(current),target=all[index+by];

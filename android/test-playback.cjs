@@ -218,6 +218,41 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.waitForFunction(()=>document.querySelector('audio.waMedia')?.currentTime>=6);
   await finish();await stopped();
   assert.equal(await order(),'+A-A+A-A');
+  // Losing foreground retires a Direct lease, even if a played receipt
+  // redrew the row while the host was authorizing the first and only tap.
+  for(const delayed of [true,false]){
+   await p.evaluate(delayed=>{
+    const history=document.querySelector('#history');
+    const note={id:'private',token:'private',kind:'audio',seconds:12,once:true};
+    window.showPrivate=played=>{
+     const bubble=document.createElement('div');
+     waPlayback.render({...note,played},bubble,null,null,'/never-play-this');
+     history.replaceChildren(bubble)
+    };
+    window.claims=window.releases=0;
+    window.genieFriends={playOnce:async()=>{
+     window.claims++;
+     if(delayed)await new Promise(resolve=>window.allowPrivate=resolve);
+     return {src:'/genie-direct/temporary',end:()=>window.releases++}
+    }};
+    showPrivate(false)
+   },delayed);
+   await p.locator('#history .waOncePlay').click();
+   if(!delayed)await p.waitForFunction(()=>document.querySelector('audio.waMedia')?.duration===12);
+   await p.evaluate(delayed=>{
+    showPrivate(true);
+    Object.defineProperty(document,'hidden',{value:true,configurable:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    if(delayed)allowPrivate()
+   },delayed);
+   await p.waitForFunction(()=>window.releases===1);
+   await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+   assert.equal(await p.locator('#history .waOncePlayed').count(),1,'do not leave an expired play target after return');
+   assert.equal(await p.locator('audio.waMedia,#history .waOncePlay').count(),0);
+   assert.deepEqual(await p.evaluate(()=>[claims,releases]),[1,1])
+  }
+  assert.equal(urls.filter(url=>url.endsWith('/genie-direct/temporary')).length,1);
+  assert(!urls.some(url=>url.includes('never-play-this')));
   assert.deepEqual(errors,[]);
   console.log('Long notes, consecutive playback, interruption, protection, cancellation, seek, speed, redraw and cleanup passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
