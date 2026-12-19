@@ -277,6 +277,28 @@ function inboxSource(){
 // A linked inbox search replaces the host's loaded page. Keep just the
 // identities for the independent list picker until the unfiltered page returns.
 let listRoster=null;
+// Track contacts, not a fixed pixel offset. A sync may promote one of the
+// anchors itself, so follow the median movement of up to three nearby rows.
+// Use layout coordinates here: the sheet may still be sliding back into view.
+function inboxAnchor(rows){
+ const y=box.scrollTop;
+ if(y<=0||!rows.length)return;
+ let lo=0,hi=rows.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>>1;
+  if(rows[mid].offsetTop<y)lo=mid+1;else hi=mid
+ }
+ const anchors=rows.slice(lo,lo+3).map(row=>({row,y:row.offsetTop}));
+ return ()=>{
+  const shifts=anchors.filter(a=>a.row.parentNode===chatRows).map(a=>a.row.offsetTop-a.y);
+  if(!shifts.length)return;
+  shifts.sort((a,b)=>a-b);
+  // When only two remain, prefer the smaller adjustment to avoid following
+  // a contact that moved all the way to the head of the inbox.
+  const dy=shifts.length===2&&Math.abs(shifts[0])<Math.abs(shifts[1])?shifts[0]:shifts[shifts.length>>1];
+  if(box.scrollTop!==y+dy)box.scrollTop=y+dy
+ }
+}
 function makeList(){
  const wa=window.waChat,feeds=window.chatFeeds;
  const source=inboxSource(),members=inboxLists.get(filter)?.members;
@@ -295,7 +317,8 @@ function makeList(){
  if(mode==='new')visible.sort((a,b)=>a.name.localeCompare(b.name,inboxLabel('he','en')));
  else visible.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.pinned&&b.pinned&&((b.pinRank||0)-(a.pinRank||0)))||(b.posts.at(-1)?.at||0)-(a.posts.at(-1)?.at||0));
  // Keep decoded portraits and scroll anchors alive across sync and back.
- const current=new Map([...chatRows.children].map(row=>[row.dataset.contact,row]));
+ const prior=[...chatRows.children],current=new Map(prior.map(row=>[row.dataset.contact,row]));
+ const restore=prior.length===visible.length&&visible.every((t,i)=>t.id===prior[i].dataset.contact)?null:inboxAnchor(prior);
  // Invalidate row labels on a new local day or after a possible time
  // zone change. No global cache of contacts or their timestamps.
  const today=new Date().setHours(0,0,0,0);
@@ -339,7 +362,7 @@ function makeList(){
  // Retire replaced previews before ordering. A stale first child would
  // otherwise move every following contact, including the focused one.
  const keep=new Set(desired);
- for(const row of [...chatRows.children])if(!keep.has(row))row.remove();
+ for(const row of prior)if(!keep.has(row))row.remove();
  let cursor=chatRows.firstElementChild;
  for(const row of desired){
   if(row===cursor)cursor=cursor.nextElementSibling;
@@ -366,6 +389,7 @@ function makeList(){
   copy.append(node('strong','',stage.dir==='ltr'?'Connect with my agent':'חיבור לסוכן שלי'),node('small','',stage.dir==='ltr'?'Codex, Claude or another agent':'Codex, Claude או סוכן אחר'));
   add.append(iconEl('agents','face'),copy,iconEl('next','gcForward'));chatRows.querySelector('.empty')?.remove();chatRows.prepend(ai,add)
  }
+ restore?.()
 }
 function syncInboxSearch(){
  const label=inboxLabel;
@@ -787,7 +811,7 @@ function leaveRoom(){
  }
  active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
  by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
- const y=box.scrollTop;makeList();box.scrollTop=y;if(!linkedRoom)saveChat();
+ makeList();if(!linkedRoom)saveChat();
  if(!glass.inert)focusInbox()
 }
 function backFromRoom(){

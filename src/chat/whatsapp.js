@@ -688,7 +688,7 @@ window.waChat=(()=>{
    // While reading a thread its inbox is inert. Leave rebuilds it once,
    // with current sort order and unread counts, before exposing it.
    if(!restore&&(!active||!glass.classList.contains('thread'))){
-    const y=box.scrollTop;makeList();box.scrollTop=y
+    makeList()
    }
    return true
   }finally{fetching=false;if(live&&search.value.trim()!==query)filterChanged()}

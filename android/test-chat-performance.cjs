@@ -80,6 +80,31 @@ async function run(){
   });
   console.log('One preview changed',edit);
   assert.deepEqual(edit,{removed:1,focus:true,preview:true,retained:199});
+  const anchoring=await p.evaluate(async()=>{
+   const box=document.querySelector('#contacts'),list=document.querySelector('#chatRows');
+   const settle=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+   box.scrollTop=list.children[45].offsetTop+10;
+   await settle();
+   const reader=list.children[46],top=()=>reader.getBoundingClientRect().top-box.getBoundingClientRect().top;
+   const y=top();
+   const contact=fixtureChats[172],saved=contact.at;
+   contact.at=fixtureChats[0].at+1000;rev++;await tick();await settle();
+   const promoted=list.firstElementChild.textContent.includes(contact.name),drift=top()-y;
+   contact.at=saved;rev++;await tick();await settle();
+   const restored=top()-y;
+   // If the user is reading the contact being promoted, the neighbours
+   // that did not move to the head should retain their screen position.
+   const neighbour=list.children[47],near=()=>neighbour.getBoundingClientRect().top-box.getBoundingClientRect().top,prior=near();
+   const inView=fixtureChats[46],at=inView.at;
+   inView.at=fixtureChats[0].at+1000;rev++;await tick();await settle();
+   const adjacent=near()-prior;
+   box.scrollTop=0;await settle();
+   inView.at=at;rev++;await tick();await settle();
+   return {promoted,drift,restored,adjacent,top:box.scrollTop}
+  });
+  console.log('Reader while a chat moves to the top',anchoring);
+  assert.ok(anchoring.promoted&&Math.abs(anchoring.drift)<1&&Math.abs(anchoring.restored)<1);
+  assert.ok(Math.abs(anchoring.adjacent)<1&&anchoring.top===0);
   const results=await p.evaluate(async()=>{
    const frames=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
    const timings=[];
