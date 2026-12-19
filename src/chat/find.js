@@ -130,8 +130,8 @@
   rail.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();exit.click()}};
   exit.focus({preventScroll:true})
  }
- function findLibrary(person=null,category='all',fromProfile=false){
-  if(!live||voiceNote)return;
+ function findLibrary(person=null,category='all',fromProfile=false,resume=null){
+  if(!live||voiceNote||resume&&resume.account!==attempt)return;
   hideMenu();hideEmojis();stopNotePlayback();
   const l=findLabel,scope=person?.name||l('כל השיחות','All chats'),title=()=> (category==='media'?l('מדיה','Media'):l('חיפוש','Search'))+' · '+scope;
   let seq=0,wait,jumping=false,ids=[],hasMore=false;
@@ -170,6 +170,11 @@
    author.value=date.value='';author.disabled=false;me.setAttribute('aria-pressed','false');refresh()
   },'waReset');
   filters.append(author,me,date,reset);filters.hidden=true;
+  if(resume){
+   text.value=resume.text;author.value=resume.author;date.value=resume.date;
+   author.disabled=resume.mine;me.setAttribute('aria-pressed',String(resume.mine));
+   filters.hidden=!resume.advanced;advanced.setAttribute('aria-expanded',String(resume.advanced))
+  }
   controls.append(top,chips,filters);
   if(chatInfo.hidden)chatInfo.restoreTo=person?who:by('inboxMore');
   chatInfo.replaceChildren(head,controls,body);chatInfo.hidden=false;chatInfo.back=close;chatInfo.setAttribute('aria-label',title());
@@ -183,7 +188,13 @@
    jumping=false;
    if(target===null){refresh();return}
    if(!target)return;
+   // Keep just the navigation state. Back re-queries the original result
+   // page so a revoked message or a different account can't reappear.
+   const returnTo=!person&&{account:attempt,category,text:text.value,author:author.value,
+    date:date.value,mine:author.disabled,advanced:!filters.hidden,offset:args.offset,
+    scroll:body.scrollTop,id:p.id,jid:p.jid};
    const row=showFind(t,target);
+   if(returnTo)inboxFindReturn=returnTo;
    focusFind(row,args.text);
    if(person&&args.text)findSteps(t,row,args,ids,hasMore);
    else setTimeout(()=>clearFind(row),2300)
@@ -204,7 +215,7 @@
    row.append(label,node('time','',stamp),caption);
    if(p.star)label.prepend('★ ');return row
   }
-  async function load(id,offset=0){
+  async function load(id,offset=0,restore=null){
    if(id!==seq||!valid())return;
    const args={category,offset,text:text.value.trim(),author:author.disabled?'@me':author.value.trim()};
    if(person)args.jid=person.jid;
@@ -216,27 +227,35 @@
    if(!valid()||id!==seq)return;
    body.querySelector('.waFindState')?.remove();body.removeAttribute('aria-busy');
    if(r.error||!r.matches)return body.append(button(l('טעינה מחדש','Retry'),()=>refresh(),'waLoad'));
+   if(restore&&offset&&!r.matches.length)return refresh();
    if(!offset&&!r.matches.length)return body.append(node('p','waFindState',l('לא נמצאו הודעות בהיסטוריה המסונכרנת','No matches in synced messages')));
    const page=document.createDocumentFragment();
+   let selected;
+   if(restore&&offset)page.append(button(l('לתחילת התוצאות','First results'),()=>refresh(),'waLoad'));
    for(const p of r.matches){
     if(person&&p.jid!==person.jid)continue;
     if(person&&args.text)ids.push(p.id);
-    page.append(result(p,args))
+    const item=result(p,args);page.append(item);
+    if(restore&&restore.id===p.id&&restore.jid===p.jid)selected=item
    }
    hasMore=!!r.more&&!!r.matches.length;
    if(hasMore){
     const more=button(l('תוצאות נוספות','More results'),()=>{more.remove();load(id,offset+r.matches.length)},'waLoad');page.append(more)
    }
-   body.append(page)
+   body.append(page);
+   if(restore){
+    body.scrollTop=restore.scroll;
+    selected?.focus({preventScroll:true});selected?.scrollIntoView({block:'nearest',behavior:'instant'})
+   }
   }
-  function refresh(delay=0){
+  function refresh(delay=0,restore=null){
    clearTimeout(wait);const id=++seq;
    jumping=false;ids=[];hasMore=false;
    body.classList.toggle('waGrid',category==='media');body.setAttribute('aria-busy','true');
    body.replaceChildren(node('p','waFindState',l('מחפש…','Searching…')));body.scrollTop=0;
-   wait=setTimeout(()=>load(id),delay)
+   wait=setTimeout(()=>load(id,restore?.offset||0,restore),delay)
   }
   body.addEventListener('restrictions',()=>refresh());
-  refresh();
-  if(category==='all')text.focus({preventScroll:true});
+  refresh(0,resume);
+  if(category==='all'&&!resume)text.focus({preventScroll:true});
  }

@@ -46,7 +46,8 @@ if __name__ == "__main__":
         mock = Path(tmp) / "PhoneAgentMedia.java"
         mock.write_text(MEDIA, encoding="utf-8")
         subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8", "-cp", jar, "-d", tmp,
-                        ROOT / "app/PhoneAgentTools.java", ROOT / "app/PhoneAgentWorkspace.java", mock,
+                        ROOT / "app/PhoneAgentTools.java", ROOT / "app/PhoneAgentWorkspace.java",
+                        ROOT / "app/PhoneAgentReturn.java", mock,
                         ROOT / "tests/PhoneAgentWorkspaceTest.java"], check=True)
         subprocess.run(["java", "-cp", os.pathsep.join([tmp, jar]),
                         "io.akeyo.genie.qa.PhoneAgentWorkspaceTest", tmp], check=True, timeout=25)

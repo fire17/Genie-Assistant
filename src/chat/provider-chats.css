@@ -131,3 +131,10 @@
 #agentPanel .prFileRow button{flex:none}
 #agentPanel .prActivity summary{font-weight:620;cursor:pointer;padding-block:5px}
 #agentPanel .prActivity div{margin:3px 0}
+#agentPanel .prWrap .prReview{overflow:auto;max-height:30vh;padding:12px;background:#11234280;border-radius:15px;margin:4px 0}
+#agentPanel .prFileRow:has(.prReturn){flex-wrap:wrap}
+#agentPanel .prFileRow:has(.prReturn) .prFileName{flex:1}
+#glass #agentPanel .prFileRow .prReturn{flex-basis:100%;border-top:1px solid #d4efff22}
+#agentPanel:has(#providerDraft) .gcRule{margin-block:clamp(4px,calc(var(--view-height,900px) / 10 - 40px),15px)}
+#agentPanel #providerDraft{max-height:clamp(30px,calc(var(--view-height,900px) / 2 - 146px),115px)}
+#agentPanel .prTray{max-height:clamp(54px,calc(var(--view-height,900px) - 350px),25%)}

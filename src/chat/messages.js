@@ -274,9 +274,15 @@ function inboxSource(){
  const wa=window.waChat,feeds=window.chatFeeds,peers=window.agentPeer?.contacts()||[];
  return [...(feeds?.rows(wa)|| (wa?.live?wa.rows:[])),...chats.filter(t=>t.agent||!wa?.live&&!feeds?.standalone),...peers];
 }
+// A linked inbox search replaces the host's loaded page. Keep just the
+// identities for the independent list picker until the unfiltered page returns.
+let listRoster=null;
 function makeList(){
  const wa=window.waChat,feeds=window.chatFeeds;
  const source=inboxSource(),members=inboxLists.get(filter)?.members;
+ if(!wa?.live||!wa.query&&!search.value.trim())listRoster=null;
+ else if(!wa.query&&!listRoster)listRoster=wa.rows.filter(t=>!t.archived)
+  .map(({id,jid,name})=>({id,jid,name,wa:true}));
  for(const button of kindButtons){
   button.unread=source.reduce((n,t)=>n+((button.dataset.kind==='both'||kindFor(t)===button.dataset.kind)&&!t.archived?t.unread:0),0);
   syncKindTitle(button)
@@ -406,7 +412,12 @@ function setMode(next,view){
  if(mode==='new')search.focus({preventScroll:true})
 }
 search.oninput=()=>{makeList();box.scrollTop=0};
-search.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();box.querySelector('.contact')?.click()}};
+search.onkeydown=e=>{
+ if(e.key!=='Enter'||e.isComposing)return;
+ e.preventDefault();
+ // An empty IME action must never open the first room and mark it read.
+ if(search.value.trim())box.querySelector('.contact')?.click()
+};
 const inboxRail=by('inbox').querySelector('.filters'),listKey='genie.inbox.lists';
 // Keep horizontal gestures outside the native vertical list, while still
 // giving its space back once the user scrolls past the filter strip.
@@ -425,7 +436,7 @@ if(Array.isArray(storedLists))for(const entry of storedLists){
   inboxLists.set(entry.id,{name:entry.name,members:new Set(entry.members)})
 }
 function clearInboxLists(){
- inboxLists.clear();kindViews={};filter='all';
+ listRoster=null;inboxLists.clear();kindViews={};filter='all';
  try{localStorage.removeItem(listKey)}catch{}
  renderInboxLists()
 }
@@ -458,7 +469,7 @@ function editInboxList(trigger,id){
  const head=node('div','infoBar listHeader'),body=node('div','listBody'),rows=node('div','listRows scroll');
  const name=node('input'),find=node('input'),hint=node('small'),error=node('small','listError');
  name.value=list?.name||'';name.placeholder=l('לדוגמה, עבודה או משפחה','Example, Work or Family');
- find.type='search';find.placeholder=l('חיפוש אנשים וקבוצות','Search people and groups');
+ find.type='search';find.placeholder=l('חיפוש אנשים, קבוצות וסוכנים','Search people, groups and agents');
  for(const input of [name,find]){input.dir='auto';input.autocomplete='off'}
  find.setAttribute('aria-label',find.placeholder);
  const label=node('label','',l('שם הרשימה','List name'));label.append(name);
@@ -466,9 +477,21 @@ function editInboxList(trigger,id){
  const save=btn('','listSave',()=>commit(false));
  head.append(dockBtn('x',l('סגירה','Close'),closeChatInfo),node('h2','',title));
  if(list)head.append(dockBtn('trash',l('מחיקת רשימה','Delete list'),()=>commit(true)));
- const choices=inboxSource().filter(t=>!t.archived).sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id)));
+ const available=new Map();
+ for(const t of listRoster||[])available.set(t.id,t);
+ for(const t of inboxSource())available.set(t.id,t);
+ const choices=[...available.values()].filter(t=>!t.archived).sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id)));
+ function targetKind(){
+  if(chatKind==='both')return chatKind;
+  const kinds=new Set();
+  for(const key of selected)if(available.has(key))kinds.add(kindFor(available.get(key)));
+  return kinds.size>1?'both':kinds.values().next().value||chatKind
+ }
  function submitState(){
-  save.textContent=(list?l('שמירה','Save'):l('יצירת רשימה','Create list'))+' · '+selected.size;
+  const kind=targetKind();
+  const open=kind===chatKind?'':kind==='agents'?l(' · הצגה בסוכנים',' · Open in Agents'):
+   kind==='people'?l(' · הצגה באנשים',' · Open in People'):l(' · הצגה ביחד',' · Open in Both');
+  save.textContent=(list?l('שמירה','Save'):l('יצירת רשימה','Create list'))+' · '+selected.size+open;
   save.disabled=!name.value.trim()||!selected.size
  }
  function refresh(){
@@ -500,9 +523,14 @@ function editInboxList(trigger,id){
    inboxLists.delete(key);
    for(const view of Object.values(kindViews))if(view.filter===key)view.filter='all'
   }else inboxLists.set(key,updated.get(key));
-  closeChatInfo();renderInboxLists();
+  closeChatInfo();
+  // This list is a temporary destination. Only the audience picker changes
+  // the user's remembered preference. Cancel keeps the original search.
+  if(!remove){selectChatKind(targetKind());search.value=''}
+  renderInboxLists();
   const target=remove?'all':key;
-  pickInboxFilter([...inboxRail.children].find(b=>b.dataset.filter===target))
+  const button=[...inboxRail.children].find(b=>b.dataset.filter===target);
+  pickInboxFilter(button);button.focus({preventScroll:true})
  }
  hint.textContent=l('הרשימה תופיע כמסנן בראש השיחות במכשיר הזה','Your list will appear as a chat filter on this device.');
  name.oninput=submitState;find.oninput=refresh;submitState();refresh();
@@ -704,7 +732,7 @@ function addPost(post,target=stream,replacing=false){
  bubble.onkeydown=e=>{if(e.target===bubble&&(e.key==='Enter'||e.key===' ')){e.preventDefault();bubble.click()}};
  row.append(bubble);target.append(row);return row
 }
-let retireHistory;
+let retireHistory,inboxFindReturn;
 function openRoom(t,match=null,loaded=false){
  window.chatSelection?.resetSwipe();
  if(t.peer)return window.agentPeer.open(t);
@@ -735,6 +763,7 @@ function openRoom(t,match=null,loaded=false){
  by('leaveRoom').focus({preventScroll:true});if(!t.wa)saveChat()
 }
 function leaveRoom(){
+ inboxFindReturn=null;
  window.chatSelection?.close();dismissChatExtras();
  if(!by("dictationBar").hidden)endDictation();
  if(!active)return;
@@ -754,6 +783,11 @@ function leaveRoom(){
  by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
  const y=box.scrollTop;makeList();box.scrollTop=y;if(!linkedRoom)saveChat();
  if(!glass.inert)focusInbox()
+}
+function backFromRoom(){
+ const resume=inboxFindReturn;
+ leaveRoom();
+ if(resume)window.waChat?.findLibrary(null,resume.category,false,resume)
 }
 // The textarea owns wrapping. The thread's ResizeObserver already preserves
 // a pinned bottom edge when the composer changes height.
@@ -856,11 +890,11 @@ function goBack(){
  if(!by('emojis').hidden)return hideEmojis();
  if(dockBack())return;
  if(active&&window.waChat?.quotes.restore())return;
- if(active)return leaveRoom();
+ if(active)return backFromRoom();
  if(mode!=='inbox')return setMode('inbox');
  closeMessages()
 }
-by('leaveRoom').onclick=leaveRoom;
+by('leaveRoom').onclick=backFromRoom;
 by('exitChat').onclick=goBack;
 // Home exits the whole presentation. Back still unwinds one level.
 const homeKey=by('gesture');

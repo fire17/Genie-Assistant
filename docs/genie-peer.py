@@ -100,6 +100,7 @@ def codex_input(ref,msg):
     if msg["kind"]=="text":body=msg["text"]
     elif msg["kind"]=="reaction":body="Reaction "+msg["emoji"]+" on "+msg["target"]
     else:body=("Voice note" if msg["voice"] else "Attachment")+" · "+msg["name"]
+    if msg.get("replyTitle"):body="↪ 🎙 "+msg["replyTitle"]+"\n"+body
     body=re.sub(r"GC1-[A-Za-z0-9_-]{64}|GENIE-ASSISTANT\s+\S+","[private pairing code]",body)
     return f"[Genie Chat · {ref} · {msg['id']}]\n{body}"
 
@@ -406,9 +407,11 @@ class Peer:
          CREATE TABLE IF NOT EXISTS routes(id TEXT PRIMARY KEY,attempt INTEGER DEFAULT 0);
          CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,token TEXT,status TEXT);
          CREATE TABLE IF NOT EXISTS outgoing(seq INTEGER PRIMARY KEY,body TEXT);
+         CREATE TABLE IF NOT EXISTS voice_notes(seq INTEGER PRIMARY KEY,id TEXT UNIQUE,title TEXT,delivered INTEGER DEFAULT 0);
         """)
         self.route=asyncio.Event();self.relay=False;self.route_state="idle";self.receipts=False
         self.handoff=None;self.handoff_timeout=None;self.rearm=None
+        self.voice=False
         self.phase="starting"
         self.stop=asyncio.Event();self.changed=asyncio.Event();self.online=False
         self.key=secrets.token_hex(32);self.reader=None;self.sender=None;self.upload=None
@@ -481,6 +484,10 @@ class Peer:
         elif kind=="file":
             event.update(name=clean(m["name"],180),path=str(self.dir/(mid+".blob")),size=m["size"],voice=m.get("voice") is True)
         else:raise ValueError("Unsupported event")
+        reply=m.get("replyTo")
+        if kind in ("text","file") and isinstance(reply,str) and re.fullmatch("[0-9a-f]{32}",reply):
+            note=self.db.execute("SELECT title FROM voice_notes WHERE id=?",(reply,)).fetchone()
+            if note:event.update(replyTo=reply,replyTitle=note[0])
         with self.db:
             self.db.execute("INSERT INTO messages(id,body,status) VALUES(?,?,'stored')",(mid,encode(event).decode()))
             if self.cfg["via"]=="codex":
@@ -515,6 +522,24 @@ class Peer:
         out.close();os.replace(path,self.dir/(mid+".blob"));self.upload=None
         status=await self.incoming(dict(info,kind="file"))
         await self.write(dict(kind="receipt",id=mid,status=status))
+    async def deliver_voice(self,mid,title):
+        # Only the full paired chat negotiates this feature. The notification
+        # inbox is deliberately text-only. Retries reuse the original ID.
+        path=self.dir/(mid+".out.ogg")
+        with path.open("rb") as audio:
+            size=os.fstat(audio.fileno()).st_size
+            await self.write(dict(kind="voiceStart",id=mid,text=title,size=size))
+            while chunk:=audio.read(49152):
+                await self.write(dict(kind="voicePart",id=mid,data=base64.b64encode(chunk).decode("ascii")))
+        self.ack=asyncio.Event()
+        self.last=mid
+        await self.write(dict(kind="voiceEnd",id=mid))
+        await asyncio.wait_for(self.ack.wait(),45)
+        with self.db:
+            self.db.execute("UPDATE voice_notes SET delivered=1 WHERE id=?",(mid,))
+            self.db.execute("DELETE FROM voice_notes WHERE delivered=1 AND seq NOT IN (SELECT seq FROM voice_notes WHERE delivered=1 ORDER BY seq DESC LIMIT 250)")
+        path.unlink(missing_ok=True)
+
     async def deliver(self):
         while not self.stop.is_set():
             self.changed.clear()
@@ -527,6 +552,11 @@ class Peer:
                     await self.write(dict(kind="receipt",id=mid,status=status,token=token))
                     await asyncio.wait_for(self.ack.wait(),25)
                     with self.db:self.db.execute("DELETE FROM receipts WHERE id=? AND token=?",(mid,token))
+                    continue
+            if not row and self.voice:
+                note=self.db.execute("SELECT id,title FROM voice_notes WHERE delivered=0 ORDER BY seq LIMIT 1").fetchone()
+                if note:
+                    await self.deliver_voice(*note)
                     continue
             if not row:
                 try:await asyncio.wait_for(self.changed.wait(),15)
@@ -679,7 +709,7 @@ class Peer:
             self.phase="handshake"
             stream=existing[1] if existing else await conn.open_bi()
             self.reader=stream.recv();self.sender=stream.send()
-            await self.write(dict(kind="hello",v=1,inbox=c["scope"]=="agent",receipts=c["scope"]=="agent",watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
+            await self.write(dict(kind="hello",v=1,voice=c["scope"]=="agent",inbox=c["scope"]=="agent",receipts=c["scope"]=="agent",watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
             reply=await asyncio.wait_for(receive(self.reader.read_exact),20)
             if reply.get("kind")!="welcome":raise ValueError("Not paired")
             if c.pop("claim",None):
@@ -693,6 +723,7 @@ class Peer:
             if reply.get("inbox"):self.set_inbox(reply["inbox"])
             self.presence=c['via']=='monitor' and reply.get('presence') is True
             self.receipts=c["scope"]=="agent" and reply.get("receipts") is True
+            self.voice=c["scope"]=="agent" and reply.get("voice") is True
             self.phase="connected"
             self.online=True;self.reached=True
             self.transport.set()
@@ -776,16 +807,30 @@ class Peer:
             if op=="status":
                 if m.get("id"):
                     row=self.db.execute("SELECT status FROM messages WHERE id=?",(m["id"],)).fetchone()
+                    if not row:
+                        row=self.db.execute("SELECT CASE delivered WHEN 1 THEN 'delivered' ELSE 'queued' END FROM voice_notes WHERE id=?",(m["id"],)).fetchone()
                     await respond(dict(id=m["id"],status=row[0]) if row else {"error":"unknown event"})
                 else:
                     pending=self.db.execute("SELECT COUNT(*) FROM routes").fetchone()[0]
                     await respond(dict(phase="background" if self.background and not self.online else self.phase,
                                        online=self.online or self.background,chat=self.online,inbox=self.background,
+                                       voice=self.online and self.voice,voiceSender=True,
                                        enrolled=bool(self.cfg.get("inbox")),paired="claim" not in self.cfg,
                                        via=self.cfg["via"],watching=self.monitor,route=self.route_state,pending=pending))
             elif op=="stop":
                 await respond({"stopped":True});self.stop.set()
             elif self.cfg["scope"]!="agent":return
+            elif op=="voice":
+                mid=m.get("id","")
+                if not re.fullmatch("[0-9a-f]{32}",mid) or "claim" in self.cfg or self.cfg.get("revoked"):raise ValueError()
+                path=self.dir/(mid+".out.ogg")
+                if path.is_symlink():raise ValueError()
+                with path.open("rb") as audio:
+                    if not opus_head(audio.read(36)):raise ValueError()
+                with self.db:
+                    self.db.execute("INSERT OR IGNORE INTO voice_notes(id,title) VALUES(?,?)",(mid,clean(m.get("title",""),160) or "Voice note"))
+                self.changed.set()
+                await respond(dict(id=mid,queued=True,voice=self.online and self.voice))
             elif op=="watch":
                 if self.monitor or self.handoff:return
                 if self.rearm:self.rearm.cancel();self.rearm=None
@@ -982,11 +1027,39 @@ async def start_pair(cfg, *, on_created=None):
             if load(root/"peer.json").get("claim")==cfg["claim"]:shutil.rmtree(root)
         raise
 
+def opus_head(data):
+    return data[:5]==b"OggS\x00" and data[28:36]==b"OpusHead"
+
+async def queue_voice(ref,title,source):
+    cfg=load(folder(ref)/"peer.json")
+    if cfg["scope"]!="agent" or "claim" in cfg or cfg.get("revoked"):raise ValueError("agent")
+    if not (await client(ref,"status")).get("voiceSender"):raise ValueError("upgrade peer")
+    mid=tag()
+    path=folder(ref)/(mid+".out.ogg")
+    first=source.read(36)
+    if not opus_head(first):raise ValueError("Ogg Opus required")
+    try:
+        with path.open("xb") as out:
+            out.write(first)
+            while chunk:=source.read(65536):
+                if shutil.disk_usage(path.parent).free<16*1024*1024:raise OSError("storage")
+                out.write(chunk)
+            out.flush();os.fsync(out.fileno())
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+    try:
+        return await client(ref,"voice",id=mid,title=title)
+    except Exception:
+        # The command may have reached the worker. Expose the ticket for
+        # reconciliation, never send a second copy automatically.
+        return dict(id=mid,status="unknown")
+
 async def main():
     os.umask(0o077)
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
-    for cmd in ("ack","autostart","doctor","pair","resume","profile","status","reply","react","read","watch","stop","forget","_run"):
+    for cmd in ("ack","autostart","doctor","pair","resume","profile","status","reply","voice","react","read","watch","stop","forget","_run"):
         p=sub.add_parser(cmd,help=cmd)
         if cmd not in ("pair","doctor"):p.add_argument("channel")
         if cmd in ("pair","profile"):
@@ -1001,6 +1074,7 @@ async def main():
         if cmd in ("read","react","ack"):p.add_argument("--id",required=True)
         if cmd=="ack":p.add_argument("--status",choices=("delivered","read"),default="read")
         if cmd=="status":p.add_argument("--id")
+        if cmd=="voice":p.add_argument("--title",default="Voice note")
         if cmd=="autostart":
             g=p.add_mutually_exclusive_group(required=True)
             for mode in ("status","enable","disable"):g.add_argument("--"+mode,dest="action",action="store_const",const=mode)
@@ -1059,6 +1133,7 @@ async def main():
             await asyncio.sleep(.05)
         if root.exists():shutil.rmtree(root)
         return {"forgotten":True}
+    if op=="voice":return await queue_voice(ref,args.title,sys.stdin.buffer)
     if op=="reply":return await client(ref,op,text=sys.stdin.read(65537).strip())
     if op=="profile":return await client(ref,op,name=clean(args.name,64),model=clean(args.model,60),
         about=clean(args.about,320),avatar=avatar(args.avatar),device=clean(args.device,60),

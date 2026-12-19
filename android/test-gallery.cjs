@@ -144,13 +144,41 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const tile=n=>one('.gaTile:has(img[src$="a'+n+'"])');
   await tile(2).tap();await tile(1).tap();
   assert.equal(await tile(2).innerText(),'1');assert.equal(await tile(1).innerText(),'2');
+  assert.match(await tile(2).getAttribute('aria-label'),/2.*1/);
   await one('.gaCaption').fill('Album');await shot('grid');
   await review('.gaEdit',[photo,photo]);
   assert.deepEqual(await p.evaluate(()=>selected.map(s=>s.slice(-1))),['2','1']);
   assert.equal(await one('.meReview textarea').inputValue(),'Album');
+  const reviewCaption=one('.meReview textarea'),caption=one('.gaCaption'),privateKey=one('.gaSingle');
+  await reviewCaption.fill('Edited first\nפריט ראשון');
+  await p.locator('.waFrame').nth(1).tap();
+  await p.waitForFunction(()=>document.querySelector('.meReview .selPrimary')?.disabled===false);
+  assert.equal(await reviewCaption.inputValue(),'');
+  await reviewCaption.fill('Second only');
   await close.tap();await one('.gaFoot').waitFor();assert.equal(await one('.gaReview bdi').textContent(),'2');
+  assert.equal(await caption.inputValue(),'Edited first\nפריט ראשון');
+  await tile(2).tap();assert.equal(await caption.inputValue(),'Second only');
+  await p.evaluate(()=>deviceBack());
+  await tile(4).tap();assert.equal(await caption.inputValue(),'','Cleared selections must not leak captions');
+  await tile(4).tap();await tile(2).tap();await tile(1).tap();
   await tile(1).tap();await tap('.gaSingle');
+  await tile(1).tap();
+  assert.equal(await one('.gaReview bdi').textContent(),'1','No silent downgrade to an ordinary album');
+  assert.equal(await privateKey.getAttribute('aria-pressed'),'true');
+  assert(await one('.gaWarning').isVisible());
   await review('.gaReview',[photo]);assert.equal(await key.getAttribute('aria-pressed'),'true');
+  assert.equal(await reviewCaption.inputValue(),'Edited first\nפריט ראשון');
+  await reviewCaption.fill('Private\ncaption');await key.tap();await close.tap();
+  assert.equal(await caption.inputValue(),'Private\ncaption');
+  assert.equal(await privateKey.getAttribute('aria-pressed'),'false');
+  await review('.gaReview',[photo]);await key.tap();await close.tap();
+  assert.equal(await privateKey.getAttribute('aria-pressed'),'true','Privacy changes in review must persist');
+  await p.evaluate(()=>deviceBack());await tile(4).tap();
+  assert.equal(await caption.inputValue(),'');
+  await tile(2).tap();assert.equal(await one('.gaReview bdi').textContent(),'1');
+  await tile(4).tap();await tile(2).tap();
+  await review('.gaReview',[photo]);assert.equal(await key.getAttribute('aria-pressed'),'true');
+  assert.equal(await reviewCaption.inputValue(),'Private\ncaption');
   const size=await one('.meOverlay').evaluate(c=>[c.width,c.height]);
   await tap('.meCrop');await tap('.meRotate');await p.waitForTimeout(90);
   await swipe(one('.meGuide'),59,0,true);await shot('crop');
@@ -175,6 +203,16 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await tap('#photo');await one('.gaTile').waitFor();
   await tap('#draft');await tray.waitFor({state:'hidden'});
   assert.equal(await p.evaluate(()=>document.activeElement.id),'draft');
+  // Inspect what the fake native bridge actually receives after abandoning
+  // and reselecting an item. A pressed icon by itself is not proof.
+  await tap('#photo');await tap('[data-attach=gallery]');
+  await tile(1).tap();await caption.fill('Private delivery');await privateKey.tap();
+  await tile(2).tap();await p.evaluate(()=>deviceBack());await tile(1).tap();
+  await review('.gaReview',[photo]);await reviewCaption.fill('Updated\ncaption');await close.tap();
+  await review('.gaReview',[photo]);await send.tap();await tray.waitFor({state:'hidden'});
+  const uploads=await p.evaluate(()=>requests.filter(r=>r.op.startsWith('upload')).map(r=>[r.op,r.flag,r.op==='uploadVisualOnce'?r.text:'']));
+  assert(uploads.length>1&&uploads.slice(0,-1).every(([op,flag])=>op==='uploadVisualPart'&&flag===true));
+  assert.deepEqual(uploads.at(-1),['uploadVisualOnce',true,'Updated\ncaption']);
   assert.deepEqual(errors,[]);
   console.log('Native gallery grant, paging, drag, order, return, one-view, crop, local image and video exports passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

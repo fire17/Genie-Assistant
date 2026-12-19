@@ -710,6 +710,69 @@ window.waChat=(()=>{
    if(result.error||rev===privacyRev)return result
   }
  }
+ // The selection gesture is the only entry point. Use the original authenticated
+ // stream, never a thumbnail, external URL or a quoted message's media.
+ const readWorkMedia=null;
+ const workTypes={'image/jpeg':'jpg','image/png':'png','image/webp':'webp',
+  'video/mp4':'mp4','video/webm':'webm','video/3gpp':'3gp',
+  'audio/mp4':'m4a','audio/mpeg':'mp3','audio/wav':'wav','audio/aac':'aac',
+  'audio/amr':'amr','audio/flac':'flac','audio/webm':'webm','audio/ogg':'ogg'};
+ async function workMedia(p,index,current,signal){
+  const audio=p.kind==='audio',params={jid:p.jid,id:p.id,before:p.thumbRev};
+  const {token}=await ask(audio?'openAudio':'openVisual',params);
+  if(typeof token!=='string'||!/^[A-Z2-7]{26,64}$/.test(token))throw Error('unavailable');
+  try{
+   while(current()){
+    const {status,mime,size}=await ask('pollAudio',{id:token});
+    if(!current())break;
+    if(status==='loading'){await new Promise(resolve=>setTimeout(resolve,350));continue}
+    const type=p.kind==='photo'?'image':p.kind;
+    if(status!=='ready'||!Object.hasOwn(workTypes,mime)||!mime.startsWith(type+'/')||!Number.isSafeInteger(size)||size<=0)break;
+    const response=await readWorkMedia(token,signal);
+    if(response.status!==200)break;
+    const blob=await response.blob();
+    if(!current()||blob.size!==size||blob.type!==mime)break;
+    return new File([blob],type+'-'+index+'.'+workTypes[mime],{type:mime})
+   }
+   throw Error('unavailable')
+  }finally{await ask('closeAudio',{id:token})}
+ }
+ // A result may outlive the source screen. Retain only the account epoch and
+ // stable thread id, never a captured contact, its posts, or the selected files.
+ function returnToThread(account,jid){
+  const here=()=>live&&account===attempt&&active?.wa&&active.jid===jid&&!document.hidden;
+  return async result=>{
+   if(!here())throw Error('thread changed');
+   const peer=window.agentPeer,contact=active,file=await peer.workFile(result);
+   if(!here()||active!==contact||!window.waUpload.reviewWork(contact,file,()=>peer.closeWork(result)))throw Error('thread changed')
+  }
+ }
+ async function workOn(t,posts,signal){
+  const account=attempt,jid=t.jid,files=[],parts=[];
+  const current=()=>readWorkMedia&&!signal.aborted&&!document.hidden&&live&&account===attempt&&active===t&&t.jid===jid&&window.chatSelection.isWorkSelection(posts,signal);
+  async function allowed(){
+   for(let i=0;i<posts.length;i+=128){
+    if(!current())return false;
+    const res=await readWindow('thread',{jid,checkIDs:posts.slice(i,i+128).map(p=>p.id)});
+    if(res.error||!Array.isArray(res.blocked)||res.blocked.length)return false
+   }
+   return current()
+  }
+  if(!await allowed())return false;
+  for(const p of posts){
+   if(!current())return false;
+   if(p.kind==='text')parts.push(p.text);
+   else{
+    if(!files.length)stopNotePlayback();
+    files.push(await workMedia(p,files.length+1,current,signal));
+    if(p.caption)parts.push(p.caption)
+   }
+  }
+  // The native playback lease is exclusive. Check the entire original set
+  // again after the last download, including earlier text and attachments.
+  if(files.length&&!await allowed()||!current())return false;
+  return window.agentPeer.openWork({text:parts.join('\n\n'),files,onResult:returnToThread(account,jid)})
+ }
  function redact(t,blocked){
   const updates=new Map(blocked.map(p=>[p.id,p]));
   if(!updates.size)return;
@@ -1698,7 +1761,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,workOn,
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});

@@ -58,6 +58,8 @@
 #pickBar strong{flex:auto;min-width:30px;font-size:20px;padding-inline:5px;font-variant-numeric:tabular-nums}
 #pickBar svg{width:21px;height:21px;display:block}
 #pickBar [data-act=more] svg{transform:rotate(90deg)}
+#glass #pickBar button[data-act=work]{display:flex;justify-content:center;gap:4px;flex-basis:110px;border-radius:21px;background:#85fff61a;color:#a5fff1;font-size:12px;font-weight:600}
+#pickBar [data-act=work] span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #glass #pickBar .selReact{margin-inline-start:auto;display:flex;flex:1 1 auto;gap:2px;padding:0;border:0}
 #glass #pickBar .selReact button{font-family:GenieEmoji,sans-serif;font-size:22px}
 #glass[data-picking=chats] #compose{visibility:hidden}

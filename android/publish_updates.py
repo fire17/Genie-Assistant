@@ -81,7 +81,7 @@ def release():
     return {item['name']: item for item in row['assets']}
 
 
-def publish(root, version):
+def publish(root, version, tested_apk):
     if not 0 < version <= 2147483647:
         raise ValueError('Invalid version')
     packages = []
@@ -89,6 +89,8 @@ def publish(root, version):
     for folder, suffix in (('arm64', '-arm64'), ('universal', '')):
         original = root/folder/f'Genie{suffix}.apk'
         sha, cert = verify(original, version, bool(suffix))
+        if folder == 'universal' and sha != tested_apk:
+            raise ValueError('Universal APK differs from the successful device lab')
         target = root/f'Genie-{version}{suffix}.apk'
         original.rename(target)
         fields.extend((str(target.stat().st_size), sha))
@@ -145,4 +147,4 @@ def publish(root, version):
 if __name__ == '__main__':
     if os.environ.get('GITHUB_REPOSITORY') != 'fire17/Genie-Assistant':
         raise SystemExit('Unexpected repository')
-    publish(Path(sys.argv[1]), int(sys.argv[2]))
+    publish(Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3])

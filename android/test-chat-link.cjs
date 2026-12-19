@@ -71,7 +71,7 @@ function phone(records=new Map(),GenieHost){
  }};
  const endpoint={nodeId:()=>'e'.repeat(64),accept:()=>incoming.take(),close:()=>incoming.push(null)};
  const create=vm.runInNewContext(source+'\ncreateChatLink',{
-  TextEncoder,TextDecoder,btoa,crypto:webcrypto,GenieHost,Date:{now:()=>now},
+  TextEncoder,TextDecoder,btoa,atob,Blob,crypto:webcrypto,GenieHost,Date:{now:()=>now},
   mockImport:async()=>({default:async()=>{},IrohLink:{bind:async()=>endpoint}}),
   indexedDB:{open(){const r={result:db};queueMicrotask(()=>r.onsuccess());return r}},
   localStorage:{getItem:()=>records.get('contacts')?.length,setItem(){},removeItem(){}},location:{hostname:'appassets.androidplatform.net'},
@@ -645,4 +645,36 @@ test('a failed native revoke keeps the contact visible and retryable',async()=>{
  assert.equal(a.link.peers.get(agent),peer);assert.ok(a.records.has('p:'+agent));
  host.agentRevoke=revoke;await a.link.unlink(peer);
  assert.ok(!a.link.peers.has(agent));assert.equal(host.pins.size,0)
+});
+
+test('paired voice notes persist once, after complete bytes, before acknowledgement',async()=>{
+ const app=phone(),code=await app.link.create('agent');
+ const claim=Buffer.from(code.split('GC1-')[1],'base64url').subarray(32).toString('hex');
+ const io=app.connect(agent);io.hello('agent',claim,{voice:true});await turn();
+ assert.equal(io.frames[0].voice,true);
+ const bytes=Buffer.alloc(50000);bytes.write('OggS');bytes.write('OpusHead',28);
+ const id='5'.repeat(32),note=(n=id)=>{
+  io.receive({kind:'voiceStart',id:n,text:'Recording',size:bytes.length});
+  for(let i=0;i<bytes.length;i+=49152)io.receive({kind:'voicePart',id:n,data:bytes.subarray(i,i+49152).toString('base64')})
+ };
+ note();await turn();assert.equal(io.frames.length,1);
+ io.receive({kind:'voiceEnd',id});await turn();
+ assert.deepEqual(io.frames.at(-1),{kind:'received',id});
+ note();io.receive({kind:'voiceEnd',id});await turn();
+ const posts=app.records.get('p:'+agent).posts.filter(r=>r.id===id);
+ assert.equal(posts.length,1);assert.equal(posts[0].text,'Recording');
+ assert.deepEqual(Buffer.from(await posts[0].audio.arrayBuffer()),bytes);
+ const peer=app.link.peers.get(agent);
+ await assert.rejects(app.link.send(peer,{kind:'text',text:'x',replyTo:'9'.repeat(32)}),/quote/);
+ await app.link.send(peer,{kind:'text',text:'A reply',replyTo:id});await turn();
+ assert.equal(io.frames.at(-1).replyTo,id);
+ assert.equal(peer.posts.at(-1).replyTitle,'Recording');
+ const upload=app.link.send(peer,{voice:true,replyTo:id},{name:'voice.webm',size:1,slice:()=>new Blob(['x'])});
+ await turn();const begin=io.frames.at(-1);
+ assert.equal(begin.kind,'begin');assert.equal(begin.replyTo,id);
+ io.receive({kind:'ready',id:begin.id});await upload;
+ io.receive({kind:'receipt',id:begin.id,status:'stored'});await turn();
+ const next='6'.repeat(32);
+ note(next);await turn();app.failWrite();io.receive({kind:'voiceEnd',id:next});await turn();
+ assert(!io.frames.some(m=>m.id===next));assert(!app.records.get('p:'+agent).posts.some(m=>m.id===next))
 });

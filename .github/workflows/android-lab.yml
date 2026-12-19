@@ -30,6 +30,8 @@ permissions:
   actions: read
 jobs:
   device:
+    outputs:
+      tested_apk: ${{ steps.proof.outputs.apk }}
     if: >-
       github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
       (github.event_name == 'workflow_dispatch' ||
@@ -80,6 +82,12 @@ jobs:
         env:
           GENIE_AGENT_PROOF: ${{ inputs.ticket && '0' || inputs.agent_only && 'only' || '1' }}
         run: bash android/lab/boot.sh
+      - name: Identify the universal APK exercised by the full lab
+        id: proof
+        if: github.event_name == 'workflow_run'
+        run: |
+          apk=$(jq -er '.apkSha256 | select(test("^[0-9a-f]{64}$"))' proof/checks.json)
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
       - name: Assemble the offline comparison
         if: always() && (!inputs.agent_only || inputs.ticket)
         run: python3 android/lab/compare.py
@@ -139,3 +147,63 @@ jobs:
         run: |
           "$ANDROID_HOME/platform-tools/adb" emu kill || true
           if [[ "$ISOLATED_ONLY" != true ]]; then python3 android/lab/report.py; fi
+
+  publish:
+    name: Public QA updates
+    needs: device
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: android-qa-updates
+      cancel-in-progress: false
+    # Only standard owner pushes, never a PR, fork, user-specific or manual build.
+    if: >-
+      needs.device.result == 'success' &&
+      github.event_name == 'workflow_run' &&
+      github.triggering_actor == github.repository_owner &&
+      github.repository == 'fire17/Genie-Assistant' &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.actor.login == github.repository_owner &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.path == '.github/workflows/android-build.yml'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Genie-APK-arm64
+          path: ${{ runner.temp }}/qa/arm64
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Genie-APK
+          path: ${{ runner.temp }}/qa/universal
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Genie-UI
+          path: ${{ runner.temp }}/qa/ui
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Verify public packages and advance the QA channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.event.workflow_run.run_number }}
+          BUILD_ID: ${{ github.event.workflow_run.id }}
+          BUILD_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          TESTED_APK: ${{ needs.device.outputs.tested_apk }}
+        run: |
+          # Re-running a build can replace artifacts under the same run ID.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID" |
+            jq -e --argjson attempt "$BUILD_ATTEMPT" '.run_attempt==$attempt and .conclusion=="success"'
+          python3 android/publish_updates.py "$RUNNER_TEMP/qa" "$VERSION" "$TESTED_APK"

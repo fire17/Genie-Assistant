@@ -9,6 +9,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
   const errors=[];p.on('pageerror',err=>errors.push(err.message));p.setDefaultTimeout(3900);
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
+  await p.route('**/genie-audio/'+'A'.repeat(26),r=>r.fulfill({contentType:'video/mp4',body:'clip'}));
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    window.requests=[];const at=Date.now(),first={jid:'test@example',name:'מאיה לוי',unread:152,text:'קבענו לשבע?',at},other={jid:'other@example',name:'יונתן',text:'היי',at:at-60000};
@@ -18,7 +19,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:window.fakeRevision||1};break;
      case 'list':v.chats=[first,other];break;
-     case 'thread':v.messages=rows;break;
+     case 'thread':if(r.checkIDs)v.blocked=window.blockWork?[{id:'c',kind:'once'}]:[];else v.messages=rows;break;
+     case 'openVisual':v.token='A'.repeat(26);break;
+     case 'pollAudio':if(window.restrictAfterDownload)window.blockWork=true;v={status:'ready',size:4,mime:'video/mp4'};break;
      case 'preview':v.status='expired';break;
      case 'forwardMedia':v=r.forwardItems?{error:'uncertain',sent:1,failed:2}:window.confirmMedia?{id:'ok',cached:true}:{error:'cancelled'};break;
      case 'recover':v.requested=true;break;
@@ -56,6 +59,60 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal((await calls('thread')).length,0);
   await action('pin').click();await p.locator('.selPinMark').waitFor();assert.equal((await calls('pin'))[0].flag,true);
   await contact.click();await post('a').waitFor();await p.waitForTimeout(310);
+  // Only an explicit selection goes into the agent draft. The original
+  // composer and the WhatsApp upload preview must remain separate.
+  await hold(post('a'));await action('more').click();
+  assert.equal(await action('work').count(),0);await action('cancel').click();
+  await p.evaluate(()=>{
+   window.GenieProviders={request(){}};
+   window.jobs=[];window.guard=true;
+   window.peerBefore=window.agentPeer;
+   window.agentPeer={...peerBefore,openWork(job){jobs.push(job);return true},
+    async workFile(){return new File(['review'],'result.txt',{type:'text/plain'})},
+    closeWork(){return window.guard}}
+  });
+  await hold(post('d'));await action('more').click();
+  assert.equal(await action('work').count(),0);await action('cancel').click();
+  await hold(post('a'));await action('more').click();await action('work').click();
+  await p.waitForFunction(()=>jobs.length===1);
+  assert.deepEqual(await p.evaluate(()=>[jobs[0].text,jobs[0].files.length]),['קבענו לשבע?',0]);
+  assert.equal((await calls('openVisual')).length,0);
+  await p.evaluate(()=>window.restrictAfterDownload=true);
+  await hold(post('c'));await action('more').click();await action('work').click();
+  await action('work').waitFor();assert.equal(await p.evaluate(()=>jobs.length),1);
+  assert.equal((await calls('closeAudio')).length,1);
+  await action('cancel').click();
+  await p.evaluate(()=>{window.restrictAfterDownload=window.blockWork=false});
+  await p.locator('#draft').fill('unrelated draft');
+  await hold(post('a'));await post('c').tap();await action('work').click();
+  await p.waitForFunction(()=>jobs.length===2);
+  assert.deepEqual(await p.evaluate(async()=>{
+   const {text,files}=jobs[1],f=files[0];
+   return [text,files.length,f instanceof File,f.name,f.type,await f.text()]
+  }),['ים\n\nקבענו לשבע?',1,true,'video-1.mp4','video/mp4','clip']);
+  assert.deepEqual((await calls('openVisual')).at(-1),{op:'openVisual',jid:'test@example',id:'c',before:'v1'});
+  assert.equal((await calls('closeAudio')).length,2);
+  assert.equal(await p.evaluate(async()=>{
+   window.guard=false;try{await jobs[1].onResult({});return false}catch{return true}finally{window.guard=true}
+  }),true);
+  assert(await p.locator('#waUpload').isHidden());
+  await p.evaluate(()=>jobs[1].onResult({}));
+  await p.locator('#waUpload .selPrimary:enabled').waitFor();
+  assert.equal(await p.locator('#waUpload textarea').inputValue(),'');
+  assert.equal(await p.locator('#draft').inputValue(),'unrelated draft');
+  assert.equal((await calls('send')).length+(await calls('upload')).length+(await calls('uploadPart')).length,0);
+  await p.locator('#waUpload .selClose').click();await p.locator('#draft').fill('');
+  // A result in flight must never follow the user into another chat.
+  await p.evaluate(()=>{
+   agentPeer.workFile=()=>new Promise(resolve=>{window.finishReturn=()=>resolve(new File(['x'],'safe.txt',{type:'text/plain'}))});
+   window.returnBlocked=jobs[1].onResult({}).then(()=>false,()=>true)
+  });
+  await p.locator('#leaveRoom').tap();await p.locator('#chatRows .contact').last().tap();
+  await post('a').waitFor();
+  assert.equal(await p.evaluate(()=>{finishReturn();return returnBlocked}),true);
+  assert(await p.locator('#waUpload').isHidden());
+  await p.evaluate(()=>{delete window.GenieProviders;window.agentPeer=peerBefore});
+  await p.locator('#leaveRoom').tap();await contact.tap();await post('a').waitFor();await p.waitForTimeout(310);
   await post('c').locator('.waRecover').click();await post('d').locator('.waRecover').click();
   assert.deepEqual((await calls('recover')).map(r=>r.id),['c','d']);
   // A captioned video must forward its media, never silently send just text.
@@ -154,6 +211,6 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await local.locator('[data-act=undoHide]').click();
   assert.deepEqual(await timeline.allTextContents(),before);
   assert.deepEqual(errors,[]);await local.close();
-  console.log('Linked chat options, quote, star, reaction, edit, forward cancellation, local hide and undo, expired media and history recovery passed')
+  console.log('Linked chat options, agent drafts and guarded returns, quote, star, reaction, edit, forward cancellation, local hide and undo, expired media and history recovery passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

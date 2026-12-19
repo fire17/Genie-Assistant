@@ -88,3 +88,13 @@
 #glass .gcForward svg{width:20px;height:20px;color:var(--ice)}
 #stage[dir=ltr] #glass .gcForward svg{scale:none}
 #stage[dir=rtl] .gcForward svg{transform:scaleX(-1)}
+
+#agentPanel .gcBubble.gcVoice{width:min(86%,340px);padding:13px 13px 8px}
+#agentPanel .gcVoice .gcText{font-weight:600;font-size:16px}
+#agentPanel .gcVoice audio{display:block;max-width:100%;width:100%;height:46px;margin-block:9px 4px;color-scheme:dark}
+#agentPanel .gcReplyNote{display:block;color:var(--ice);font-weight:600;font-size:14px;padding:7px 2px;min-height:38px}
+
+#agentPanel .gcQuotedNote{flex:none;display:flex;align-items:center;gap:8px;background:#101d3699;border-inline-start:3px solid var(--ice);border-radius:10px;margin:0 10px 8px;padding-inline-start:10px;color:var(--ice);font-size:15px}
+#agentPanel .gcQuotedNote bdi{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#agentPanel .gcUnquote{color:inherit;font-size:22px;width:42px;height:40px}
+#agentPanel .gcNoteTitle{display:block;font-size:14px;border-inline-start:3px solid currentColor;padding-inline-start:6px;margin-bottom:4px;opacity:.8}

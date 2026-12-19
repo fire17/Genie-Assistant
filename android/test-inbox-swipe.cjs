@@ -53,6 +53,7 @@ async function checkPicker(page,native,dir){
  await page.reload();await page.evaluate(()=>deviceInsets(390,900,32,24,0));
  await page.waitForFunction(()=>operations.includes('list')&&!document.querySelector('#stage').hasAttribute('data-wa-screen'));
  await page.locator('#chatRows .agentRow').first().waitFor();
+ const agentName=await page.locator('#chatRows .agentRow .meta strong').first().innerText();
  assert.equal(await picker.getAttribute('data-kind'),'agents');
  await page.locator('#compose').tap();await page.locator('#exitChat').waitFor();
  assert.equal(await picker.getAttribute('data-kind'),'agents');
@@ -63,9 +64,31 @@ async function checkPicker(page,native,dir){
  const list=page.locator('.customFilter');
  assert.equal(await list.textContent(),'Family');
  await list.tap();assert.equal(await page.locator('#chatRows .contact').count(),1);
+ const inboxSearch=page.locator('#searchBox'),memberSearch=page.locator('.listBody input[type=search]');
+ await inboxSearch.fill('Example 0');
+ await page.waitForFunction(()=>window.waChat.query==='Example 0'&&waChat.rows.length===1);
+ await list.tap();await memberSearch.fill('Example 1');
+ const member=page.locator('.listMember[aria-pressed=true]');
+ assert.match(await member.innerText(),/Example 1$/,'An inbox query must not hide a selected member');
+ await page.evaluate(()=>deviceBack());assert.equal(await inboxSearch.inputValue(),'Example 0');
+ await list.tap();await page.locator('.listSave').tap();
+ assert.equal(await inboxSearch.inputValue(),'');
+ await page.waitForFunction(()=>window.waChat.query==='');
+ assert.match(await page.locator('#chatRows .contact').innerText(),/Example 1/);
  await list.tap();await page.locator('.listHeader button').last().tap();
  assert.equal(await list.count(),0);
  const label=(he,en)=>dir==='ltr'?en:he;
+ await page.locator('#inbox .listAdd').tap();
+ await page.locator('.listBody label input').fill('Helpers');
+ await memberSearch.fill(agentName);
+ await page.locator('.listMember').first().tap();
+ assert((await page.locator('.listSave').innerText()).includes(label('הצגה בסוכנים','Open in Agents')));
+ await page.locator('.listSave').tap();
+ assert.equal(await picker.getAttribute('data-kind'),'agents');
+ assert.equal(await page.locator('#chatRows .agentRow').count(),1);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('genie.inbox'))),'people');
+ await list.tap();await page.locator('.listHeader button').last().tap();
+ await choose('people');
  const search=page.locator('#searchBox'),compose=page.locator('#compose'),title=page.locator('#boxTitle');
  assert.equal(await search.getAttribute('placeholder'),label('חיפוש בשיחות עם אנשים','Search'));
  assert.equal(await compose.getAttribute('aria-label'),label('שיחה חדשה','New chat'));
@@ -116,7 +139,7 @@ async function check(browser,html,native,dir){
    let result={};
    switch(req.op){
     case 'state':result={phase:'online',linked:true,rev:1};break;
-    case 'list':result.chats=people;break;
+    case 'list':result.chats=people.filter(p=>p.name.includes(req.text||''));break;
     case 'addressBook':result={self:'self@s.whatsapp.net',contacts:[]};break;
     case 'archive':case 'seen':{
      changes.push(req);

@@ -32,7 +32,7 @@ window.chatSelection=(()=>{
  function back(){
   if(quickReactions.editing)return window.genieEmoji.back();
   if(inboxSwipe.clear())return true;
-  if(!bar.hidden){if(section){section='';drawBatch()}else resetBatch();return true}
+  if(!bar.hidden){if(section&&!preparing){section='';drawBatch()}else resetBatch();return true}
   if(shade.hidden)return false;
   if(page&&valid(selected))main(selected);else close();
   return true
@@ -288,7 +288,39 @@ window.chatSelection=(()=>{
    if(a.token===token()&&button.contains(document.elementFromPoint(b.clientX,b.clientY)))activate()
   },{passive:false})
  }
+ let preparing=null;
+ function stopWork(){
+  preparing?.controller.abort();preparing=null
+ }
+ function workAllowed(p){
+  if(!active?.wa||!p.wa||p.jid!==active.jid||!p.id||p.direct||p.once||p.viewOnce||p.ephemeral||
+     p.expired||p.deleted||active.hiddenHere?.has(p.id))return false;
+  if(p.kind==='text')return !!p.text?.trim();
+  return !!p.thumbRev&&(p.kind==='photo'||p.kind==='video'||p.kind==='audio'&&p.fileAudio===true)
+ }
+ function isWorkSelection(posts,signal){
+  if(!preparing||preparing.posts!==posts||preparing.controller.signal!==signal||posts.length!==chosen.size)return false;
+  return posts.every(p=>{
+   const s=chosen.get(p.id);
+   return valid(s)&&workAllowed(s.post)&&s.post.kind===p.kind&&s.post.text===p.text&&
+    s.post.caption===p.caption&&s.post.thumbRev===p.thumbRev&&s.post.textRev===p.textRev
+  })
+ }
+ async function startWork(items){
+  if(preparing)return;
+  const posts=items.map(({post:{id,jid,kind,text,caption,textRev,thumbRev}})=>({id,jid,kind,text,caption,textRev,thumbRev}));
+  const job=preparing={posts,controller:new AbortController()};
+  drawBatch();
+  let opened=false;
+  try{opened=await window.waChat.workOn(active,posts,job.controller.signal)}catch{}
+  if(preparing!==job)return;
+  preparing=null;
+  if(opened)return resetBatch();
+  drawBatch();
+  notice(inboxLabel('לא ניתן לפתוח את הבחירה. יש לבדוק שההודעות והקבצים זמינים.','Couldn’t open the selection. Check that the messages and files are available.'))
+ }
  function resetBatch(){
+  stopWork();
   quickReactions.stop();
   for(const s of chosen.values())mark(s,false);
   chosen.clear();bar.hidden=true;bar.replaceChildren();section='';
@@ -319,6 +351,11 @@ window.chatSelection=(()=>{
   const cancel=action('cancel','ביטול בחירה','x',resetBatch,'selClose');
   afterSwipeTap(cancel,resetBatch);
   bar.replaceChildren(cancel,count);
+  if(preparing){
+   quickReactions.stop();
+   const status=node('span','',inboxLabel('הכנת טיוטה לסוכן…','Preparing agent draft…'));
+   status.setAttribute('role','status');bar.append(status);return
+  }
   if(!p){
    const batch=(op,title,undo,icon,cmd,prop)=>{
     const on=items.every(x=>!!x.chat[prop]);
@@ -337,6 +374,11 @@ window.chatSelection=(()=>{
   function enter(fn){resetBatch();selected=s;dialogItems=items;fn()}
   if(canReact&&section==='react'){quickReactions.draw(s,count);return}
   if(!canReact||section||!quickReactions.containsSelection(s))quickReactions.stop();
+  if((!single||section==='more')&&window.GenieProviders?.request&&window.agentPeer?.openWork&&values.every(workAllowed)){
+   const title=inboxLabel('עבודה עם סוכן','Work on this');
+   tool('work',title,'agents',()=>startWork(items));
+   bar.lastChild.append(node('span','',title))
+  }
   if(single&&section==='more'){
    if(canReact)tool('react','תגובה באימוג׳י','smile',()=>{section='react';drawBatch()});
    if(p.mine&&canText&&(!p.wa||p.kind==='text'&&Date.now()-p.at<900000))
@@ -376,6 +418,7 @@ window.chatSelection=(()=>{
  }
  function pick(s){
   if(!valid(s))return;
+  stopWork();
   quickReactions.stop();
   section='';
   const key=keyOf(s);
@@ -638,7 +681,7 @@ window.chatSelection=(()=>{
    const s=find(e.target);if(s){e.preventDefault();show(s)}
   }
  },true);
- document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPress();finishDrag(false)}});
- return {invalidate,nativeHold,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPress();finishDrag(false);if(preparing)resetBatch()}});
+ return {invalidate,nativeHold,isWorkSelection,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 

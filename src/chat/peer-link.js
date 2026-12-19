@@ -285,6 +285,47 @@ function createChatLink(events){
    throw e
   }
  }
+ // Voice travels only on the paired stream. Never put bytes into a push
+ // notification or ask a remote URL to serve an attachment.
+ async function voiceFrame(peer,conn,m){
+  const current=conn.note;
+  if(m.kind==='voiceStart'){
+   if(current||!Number.isSafeInteger(m.size)||m.size<36)throw Error('voice size');
+   const duplicate=peer.posts.some(row=>row.id===m.id);
+   if(!duplicate&&globalThis.navigator?.storage?.estimate){
+    const {quota,usage}=await navigator.storage.estimate().catch(()=>({}));
+    if(quota>0&&Number.isFinite(usage)&&m.size>quota-usage)throw Error('storage')
+   }
+   conn.note={id:m.id,text:field(m.text,160)||'Voice note',size:m.size,received:0,parts:[],duplicate};
+   return
+  }
+  if(!current||current.id!==m.id)throw Error('voice id');
+  if(m.kind==='voicePart'){
+   if(typeof m.data!=='string'||m.data.length>65536)throw Error('voice part');
+   const s=atob(m.data);
+   if(!s.length||current.received+s.length>current.size)throw Error('voice length');
+   if(!current.received&&(s.slice(0,5)!=='OggS\x00'||s.slice(28,36)!=='OpusHead'))throw Error('voice format');
+   current.received+=s.length;
+   if(!current.duplicate){
+    const bytes=new Uint8Array(s.length);
+    for(let i=0;i<s.length;i++)bytes[i]=s.charCodeAt(i);
+    current.parts.push(new Blob([bytes]));
+    if(current.parts.length>=128)current.parts=[new Blob(current.parts)]
+   }
+   return
+  }
+  if(m.kind!=='voiceEnd'||current.received!==current.size)throw Error('incomplete');
+  conn.note=null;
+  if(!current.duplicate){
+   const audio=new Blob(current.parts,{type:'audio/ogg'});
+   await edit(peer,async()=>{
+    if(sessions.get(peer.key)!==conn)throw Error('offline');
+    if(!peer.posts.some(row=>row.id===m.id))await publish(peer,{id:m.id,at:Date.now(),text:current.text,audio})
+   });
+   events.changed(peer,'voice')
+  }
+  await conn.write({kind:'received',id:m.id})
+ }
  const prMonitor=(p,m)=>p.scope==='agent'&&p.via==='monitor'&&m.presence===true;
  async function serve(io,ep){
   const key=io.remoteId();
@@ -311,6 +352,7 @@ function createChatLink(events){
   }finally{waiting--}
   if(peers.get(key)!==peer||ep!==endpoint)return;
   const presence=prMonitor(peer,greeting),receipts=peer.scope==='agent'&&greeting.receipts===true;
+  const voice=peer.scope==='agent'&&greeting.voice===true&&!globalThis.geniePeerStorage&&typeof Blob==='function'&&typeof indexedDB!=='undefined';
   const inbox=greeting.inbox===true&&inboxes.has(peer);
   const address=inbox&&inboxes.get(peer).address;
   const conn={io,inbox,address,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
@@ -330,7 +372,7 @@ function createChatLink(events){
   cancelDial(peer);
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1,...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
+   await conn.write({kind:'welcome',v:1,...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
    if(sessions.get(key)!==conn)return;
    conn.last=Date.now();conn.ready=true;
    if(inbox&&inboxes.get(peer)?.address!==address)allow(peer);
@@ -357,6 +399,9 @@ function createChatLink(events){
      requests.delete(m.id);request.resolve(m);continue
     }
     if(peer.scope!=='agent')continue;
+    if(voice&&['voiceStart','voicePart','voiceEnd'].includes(m.kind)){
+     await voiceFrame(peer,conn,m);continue
+    }
     await edit(peer,()=>incoming(peer,m));
     if(m.kind!=='receipt')await conn.write({kind:'received',id:m.id});
     else if(receipts&&valid(m.token))await conn.write({kind:'received',id:m.token})
@@ -480,6 +525,12 @@ function createChatLink(events){
   if(request?.conn===c&&request.kind==='ready'){requests.delete(m.id);request.resolve(m)}
   if(c.inflight===m.id){clearTimeout(c.resend);c.inflight=null;flush(p)}
  }
+ function voiceReply(peer,data){
+  if(!data.replyTo)return {};
+  const note=peer.posts.find(m=>m.id===data.replyTo&&!m.mine&&m.audio instanceof Blob);
+  if(!note)throw Error('quote');
+  return {replyTo:note.id,replyTitle:note.text}
+ }
  async function send(peer,data,file=null){
   if(peers.get(peer.key)!==peer||peer.scope!=='agent')throw Error('offline');
   if(file){
@@ -493,8 +544,9 @@ function createChatLink(events){
    const queue=peer.outbox??=[];
    if(kind==='text'){
     if(typeof text!=='string'||!text||Array.from(text).length>65536)throw Error('size');
-    queue.push({kind,id:mid});
-    try{await publish(peer,{id:mid,mine:true,at:Date.now(),text,status:'sending'})}
+    const quote=voiceReply(peer,data);
+    queue.push({kind,id:mid,...(quote.replyTo?{replyTo:quote.replyTo}:{})});
+    try{await publish(peer,{id:mid,mine:true,at:Date.now(),text,status:'sending',...quote})}
     catch(e){queue.pop();throw e}
    }else if(kind==='reaction'&&valid(target)&&typeof emoji==='string'&&Array.from(emoji).length<=32){
     const post=peer.posts.find(row=>row.id===target);
@@ -513,7 +565,9 @@ function createChatLink(events){
  async function transmit(peer,conn,data,file){
   if(sessions.get(peer.key)!==conn)throw Error('offline');
   const mid=id(),msg={kind:'begin',id:mid,name:field(file.name,180),size:file.size,voice:data.voice===true};
-  const row={id:mid,mine:true,at:Date.now(),text:msg.name,status:'sending'};
+  const quote=voiceReply(peer,data);
+  if(quote.replyTo)msg.replyTo=quote.replyTo;
+  const row={id:mid,mine:true,at:Date.now(),text:msg.name,status:'sending',...quote};
   await edit(peer,()=>publish(peer,row));
   conn.pending.set(mid,null);
   events.changed(peer,'sending');

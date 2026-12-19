@@ -1,6 +1,6 @@
 // UI choices are hints only. Native code revalidates the account, catalog,
 // reasoning effort and file types at send time. No bytes in localStorage.
-function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,agentEnabled,refresh,modelButton}){
+function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,agentEnabled,refresh,modelButton,resultHandler}){
  const tray=node('div','prTray'),items=[],storage='genie.providerChoices.v1';
  const title=t('מודל ורמת חשיבה','Model & effort');
  let disposed=false,cancelVoice,serial=Promise.resolve(),activeModel;
@@ -135,7 +135,20 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
     info.textContent=result.ok?t('נשמר','Saved'):result.error==='cancelled'?size:explain(result.error);
     save.disabled=false
    });
-   save.setAttribute('aria-label',save.textContent+' '+f.path);row.append(label,save);list.append(row)
+   save.setAttribute('aria-label',save.textContent+' '+f.path);row.append(label,save);
+   const onResult=resultHandler();
+   if(onResult&&f.offer&&workResultType(f.path)){
+    const name=f.path.slice(4);
+    const use=btn(t('החזרה כטיוטה','Return as draft'),'prLink prReturn',async()=>{
+     if(!valid()||workspace.disabled||use.disabled||save.disabled)return;
+     use.disabled=true;dismiss();
+     try{await returnWorkFile(link,target,f,()=>alive()&&r.k===target.provider&&resultHandler()===onResult,onResult)}
+     catch{if(alive())issue('unavailable')}
+    });
+    use.setAttribute('aria-label',use.textContent+' '+name);
+    row.append(use)
+   }
+   list.append(row)
   }
   const nav=node('div','prSplit');
   if(offset)nav.append(btn(t('הקודם','Previous'),'prLink',()=>openFiles(Math.max(0,offset-40))));
@@ -212,9 +225,26 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
     const pct=Math.floor(offset/file.size*100);
     if(item.progress!==pct){item.progress=pct;item.progressLabel.textContent=pct+'%'}
    }
-   item.ready=true;item.progressLabel.remove();controls(r)
+   item.ready=true;item.at=Date.now();item.progressLabel.remove();controls(r)
   }catch(e){
-   if(!item.removed){remove(item);issue(typeof e==='string'?e:'media-format')}
+   if(!item.removed){
+    drop(item);
+    item.progressLabel.textContent=t('נכשל','Failed');
+    issue(typeof e==='string'?e:'media-format')
+   }
+  }
+ }
+ // File objects remain private to the active WebView. Reopening a draft
+ // reuses staged tokens and rebuilds previews, never a stale DOM or blob URL.
+ function snapshot(){
+  return items.map(({file,name,mime,mode,ready,token,at})=>({file,name,mime,mode,token:ready?token:null,at}))
+ }
+ function restore(parts,pending){
+  for(const part of parts){
+   if(part.token&&!pending&&Date.now()-part.at>25*60*1000){
+    drop({...part,target:{room:r.id,provider:r.k}});part.token=null
+   }
+   append(part)
   }
  }
  function files(list){
@@ -234,20 +264,27 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
     continue
    }
    if(!type||!file.size){issue(file.type.startsWith('audio/')?'audio-format':'media-format');continue}
-   const row=node('div','prAttachment'),details=node('div','prText'),progressLabel=node('small','','0%');
-   const item={row,mode:type,target:{room:r.id,provider:r.k},progressLabel};
-   const cancel=icon('x',t('הסרה','Remove'),()=>remove(item));
-   item.cancel=cancel;
-   const kind=type.startsWith('workspace')?({image:'image',video:'frames',audio:'voice'})[file.type.split('/')[0]]:type;
-   if(['image','frames','voice'].includes(kind)){
-    const preview=node(kind==='image'?'img':kind==='frames'?'video':'audio','');
-    preview.src=item.url=URL.createObjectURL(file);preview.controls=kind==='voice';preview.preload='metadata';preview.muted=kind==='frames';
-    row.append(preview)
-   }
-   details.append(node('strong','',file.name),node('small','',description(type,file.type)));
-   row.append(details,progressLabel,cancel);items.push(item);tray.append(row);controls(r);
+   append({file,mode:type,name:file.name,mime:file.type})
+  }
+ }
+ function append(part){
+  const {file,mode:type,mime,name,token}=part;
+  const row=node('div','prAttachment'),details=node('div','prText'),progressLabel=node('small','','0%');
+  const item={...part,row,target:{room:r.id,provider:r.k},progressLabel,ready:!!token};
+  item.cancel=icon('x',t('הסרה','Remove'),()=>remove(item));
+  const kind=type.startsWith('workspace')?({image:'image',video:'frames',audio:'voice'})[mime.split('/')[0]]:type;
+  if(file&&['image','frames','voice'].includes(kind)){
+   const preview=node(kind==='image'?'img':kind==='frames'?'video':'audio','');
+   preview.src=item.url=URL.createObjectURL(file);preview.controls=kind==='voice';preview.preload='metadata';preview.muted=kind==='frames';
+   row.append(preview)
+  }
+  details.append(node('strong','',name),node('small','',file?description(type,mime):explain('media-expired')));
+  row.append(details);
+  if(file&&!token){
+   row.append(progressLabel);
    serial=serial.then(()=>stage(item,file))
   }
+  row.append(item.cancel);items.push(item);tray.append(row);controls(r)
  }
  function dictate(){
   dismiss();
@@ -286,7 +323,8 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(enabled()&&r.k==='codex')card.append(btn(title,'prLink',picker))
  }
  tray.hidden=true;
- return {tray,files,voice,description,clear,agent,workspace,stepName,activity,
+ return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,
+  metadata:()=>items.map(({name,mime,mode})=>({name,mime,mode})),
   update(locked){
    const choice=selection();
    modelButton.hidden=!choice;
@@ -309,9 +347,10 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    return params
   },
   cancel(){if(!cancelVoice)return false;cancelVoice();return true},
-  destroy(sending){
+  destroy(keepReady){
    disposed=true;
-   cancelVoice?.();clear(!sending)
+   cancelVoice?.();
+   for(const item of [...items])remove(item,!keepReady||!item.ready)
   }
  }
 }

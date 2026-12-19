@@ -25,6 +25,7 @@ final class PhoneProviders {
     private final PhoneCodex codex;
     private final PhoneMedia media;
     private final PhoneAgentExport exports;
+    private final PhoneAgentReturn drafts=new PhoneAgentReturn();
     private final PhoneDictation dictation;
     private final java.util.Set<String> fetching=new java.util.HashSet<>();
     private final ThreadPoolExecutor serial=pool(1,48),workers=pool(4,6);
@@ -73,7 +74,7 @@ final class PhoneProviders {
         if(next!=null)next.run();
     }
     void chosen(int result,android.content.Intent data){exports.chosen(result,data);}
-    void pause(){dictation.pause();}
+    void pause(){dictation.pause();enqueue(drafts::clear);}
     boolean permission(int code){return dictation.permission(code);}
     private void showWhenVisible(Runnable job){
         web.post(()->{if(active())job.run();else if(!closed)deferred=job;});
@@ -98,7 +99,14 @@ final class PhoneProviders {
         if(id<1||closed||raw==null||raw.length()>82000)return;
         web.post(()->{
             if(!active()||serial.getQueue().size()>=24||!enqueue(()->{
-                try{reply(id,media.handle(new JSONObject(raw)).toString());}
+                try{
+                    JSONObject params=new JSONObject(raw);
+                    if("mediaReturnChunk".equals(params.optString("op"))){
+                        String k=params.optString("provider");
+                        if(!GPT.equals(k)&&!CODEX.equals(k))throw new IOException("unsupported");
+                        reply(id,drafts.chunk(key(params,"room"),k,owner(k),key(params,"ticket"),params.getLong("offset")).toString());
+                    }else reply(id,media.handle(params).toString());
+                }
                 catch(Exception e){reply(id,"{\"error\":\""+safe(e)+"\"}");}
             }))reply(id,"{\"error\":\"busy\"}");
         });
@@ -238,14 +246,26 @@ final class PhoneProviders {
                 }
                 return out.put("ok",true);
             }
-            case "agentFiles":return workspace(p).files(p.optInt("offset",0));
+            case "agentFiles":{
+                String account=owner(k);
+                store.checkOwner(room,k,account);
+                return drafts.list(workspace(p),p.optInt("offset",0),room,k,account);
+            }
+            case "agentReturn":{
+                if(!GPT.equals(k)&&!CODEX.equals(k))throw new IOException("unsupported");
+                String account=owner(k);
+                store.checkOwner(room,k,account);
+                return drafts.begin(room,k,account,key(p,"offer"));
+            }
             case "agentClear":
                 workspace(p);
                 if(store.pending(room))throw new IOException("busy");
+                drafts.clear();
                 PhoneAgentWorkspace.erase(activity.getNoBackupFilesDir(),room,k);
                 return out.put("ok",true);
             case "delete":
                 if(store.pending(room))throw new IOException("busy");
+                drafts.clear();
                 PhoneAgentWorkspace.erase(activity.getNoBackupFilesDir(),room,"");
                 store.delete(room);changed();return out.put("ok",true);
             default:throw new IOException("invalid");
@@ -392,6 +412,7 @@ final class PhoneProviders {
                         turn.start();
                         if(closed||turn.stopped)throw new IOException("cancelled");
                         if("disconnect".equals(op)){
+                            drafts.clear();
                             if(GPT.equals(k))gpt.disconnect();else if(CODEX.equals(k))codex.disconnect();else google.disconnect();
                         }else if(GPT.equals(k))gpt.signIn();
                         else if(CODEX.equals(k))codex.signIn();

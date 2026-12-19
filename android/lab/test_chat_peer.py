@@ -74,6 +74,37 @@ class ChatPeer(unittest.IsolatedAsyncioTestCase):
         self.sent = []
         self.peer.sender = SimpleNamespace(write_all=self.record)
 
+    async def test_voice_waits_for_full_chat_and_receipt(self):
+        mid=chat.tag()
+        sample=b"OggS"+bytes(24)+b"OpusHead"+bytes(50000)
+        path=self.folder/(mid+".out.ogg")
+        path.write_bytes(sample)
+        with self.peer.db:
+            self.peer.db.execute("INSERT INTO voice_notes(id,title) VALUES(?,?)",(mid,"Take one"))
+        self.assertEqual(self.peer.background_packet(),(None,None))
+        task=asyncio.create_task(self.peer.deliver_voice(mid,"Take one"))
+        for _ in range(50):
+            if self.sent and self.sent[-1]["kind"]=="voiceEnd":break
+            await asyncio.sleep(.001)
+        self.assertTrue(path.exists())
+        self.assertEqual([row["kind"] for row in self.sent],["voiceStart","voicePart","voicePart","voiceEnd"])
+        self.assertEqual(b"".join(base64.b64decode(row["data"]) for row in self.sent[1:-1]),sample)
+        self.peer.ack.set()
+        await task
+        self.assertFalse(path.exists())
+        self.assertEqual(self.peer.db.execute("SELECT delivered FROM voice_notes WHERE id=?",(mid,)).fetchone(),(1,))
+
+    async def test_replies_resolve_titles_from_this_channel_only(self):
+        note=chat.tag()
+        with self.peer.db:
+            self.peer.db.execute("INSERT INTO voice_notes(id,title,delivered) VALUES(?,?,1)",(note,"Take one"))
+        for target in [note,chat.tag()]:
+            await self.peer.incoming(dict(kind="text",id=chat.tag(),text="A comment",replyTo=target,replyTitle="spoof"))
+        a,b=self.peer.inbox()
+        self.assertIn("Take one\nA comment",chat.codex_input(self.ref,a))
+        self.assertNotIn("replyTitle",b)
+        self.assertNotIn("spoof",chat.codex_input(self.ref,b))
+
     def open_peer(self):
         peer = chat.Peer(self.ref)
         self.addCleanup(peer.db.close)

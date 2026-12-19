@@ -55,7 +55,7 @@ class Channel(unittest.TestCase):
         else:
             self.fail('Unexpected operation')
 
-    def publish(self):
+    def publish(self, tested_apk=hashlib.sha256(b'universal').hexdigest()):
         def verify(apk, version, arm64):
             return hashlib.sha256(apk.read_bytes()).hexdigest(), 'test'
         def verify_ui(ui, version, cert, apks):
@@ -63,7 +63,50 @@ class Channel(unittest.TestCase):
             return hashlib.sha256(ui.read_bytes()).hexdigest()
         with patch.object(updates, 'gh', self.github), patch.object(updates, 'release', self.release), \
                 patch.object(updates, 'verify', verify), patch.object(updates, 'verify_ui', verify_ui):
-            updates.publish(self.root, 10)
+            updates.publish(self.root, 10, tested_apk)
+
+    def test_lab_exercised_different_bytes(self):
+        with self.assertRaisesRegex(ValueError, 'device lab'):
+            self.publish(hashlib.sha256(b'another attempt').hexdigest())
+        self.assertFalse(self.ops)
+        self.assertEqual(self.assets['update.txt'], b'prior')
+
+    def test_no_lab_result(self):
+        with self.assertRaisesRegex(ValueError, 'device lab'):
+            self.publish('')
+        self.assertFalse(self.ops)
+
+    def test_only_full_automatic_device_lab_can_publish(self):
+        workflows = ROOT.parent/'.github/workflows'
+        lab = workflows/'android-lab.yml'
+        publishers = [file for file in workflows.glob('*.y*ml') if 'android/publish_updates.py' in file.read_text()]
+        self.assertEqual(publishers, [lab])
+        device, publisher = lab.read_text().split('\n  publish:\n')
+        self.assertNotIn('contents: write', device)
+        self.assertIn('needs: device', publisher)
+        self.assertIn('tested_apk: ${{ steps.proof.outputs.apk }}', device)
+        self.assertIn('.apkSha256', device)
+        self.assertIn("inputs.ticket && '0' || inputs.agent_only && 'only' || '1'", device)
+        guard = publisher.split('if: >-')[1].split('runs-on:')[0]
+        self.assertNotIn('||', guard)
+        checks = {clause.strip() for clause in guard.split('&&')}
+        self.assertTrue({
+            "needs.device.result == 'success'",
+            "github.event_name == 'workflow_run'",
+            "github.repository == 'fire17/Genie-Assistant'",
+            "github.event.repository.private == false",
+            "github.ref == 'refs/heads/main'",
+            "github.event.workflow_run.actor.login == github.repository_owner",
+            "github.event.workflow_run.conclusion == 'success'",
+            "github.event.workflow_run.event == 'push'",
+            "github.event.workflow_run.head_repository.full_name == github.repository",
+            "github.event.workflow_run.head_branch == 'main'",
+            "github.event.workflow_run.path == '.github/workflows/android-build.yml'"
+        } <= checks)
+        self.assertEqual(publisher.count('run-id: ${{ github.event.workflow_run.id }}'), 3)
+        self.assertIn('TESTED_APK: ${{ needs.device.outputs.tested_apk }}', publisher)
+        self.assertLess(publisher.index('.run_attempt==$attempt'), publisher.index('android/publish_updates.py'))
+        self.assertIn('"$VERSION" "$TESTED_APK"', publisher)
 
     def test_publication(self):
         self.publish()

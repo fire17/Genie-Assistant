@@ -53,6 +53,16 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const calls=op=>p.evaluate(op=>requests.filter(r=>r.op===op),op);
   await p.locator('#chatRows .contact').first().waitFor();
   const menu=async (id,label)=>{await p.locator('#'+id).click();await p.locator('#menu').getByText(label,{exact:true}).click()};
+  const inboxSearch=p.locator('#searchBox');
+  for(const input of ['', '   ', 'מאיה']){
+   await inboxSearch.fill(input);
+   if(input.trim())await inboxSearch.fill('');
+   await inboxSearch.press('Enter');
+   assert(await inboxSearch.isVisible());
+  }
+  await p.waitForTimeout(260);
+  assert.deepEqual(await calls('thread'),[],'Empty search Enter cannot open the first chat');
+  assert.deepEqual(await calls('readThrough'),[],'Empty search Enter cannot acknowledge a message');
   await menu('inboxMore','חיפוש בכל ההודעות');
   const found=p.locator('.waFound').first();
   await found.waitFor();
@@ -70,6 +80,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.deepEqual(await calls('readThrough'),[],'historical search results must not consume unread messages');
   const original=await p.evaluate(()=>originalDraft);
   assert.equal(await p.locator('#draft').inputValue(),original);
+  await p.evaluate(()=>deviceBack());await found.locator('mark').waitFor();
+  assert.equal(await p.locator('.waFindTop input').inputValue(),'לשבע');
+  assert.equal(await p.locator('.waFindFields input[type=date]').inputValue(),'2026-01-15');
+  assert.equal(await p.locator('.waFindFields .waChip').getAttribute('aria-pressed'),'true');
+  assert.equal((await calls('findPosts')).at(-1).author,'@me');
+  assert.deepEqual(await calls('readThrough'),[]);
+  await found.click();await p.locator('#history [data-jump]').waitFor();
   await p.locator('.waLatest').click();await p.locator('.waLatest').waitFor({state:'hidden'});
   assert.equal(await p.locator('#draft').inputValue(),original);
   await p.locator('#draft').fill('להמשיך כאן');
@@ -131,6 +148,17 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#history [data-jump]').waitFor();
   assert.equal(await p.locator('#draft').inputValue(),original);
   assert.equal((await calls('saveDraft')).length,0);
+  await p.tap('#leaveRoom');await found.waitFor();
+  await query.fill('a.b');await p.locator('.waResults .waLoad').tap();
+  await p.locator('.waFound').nth(2).click();await p.locator('#history [data-jump]').waitFor();
+  await p.tap('#leaveRoom');await found.waitFor();
+  assert.equal(await query.inputValue(),'a.b');
+  assert.match(await found.innerText(),/שלישי/);
+  assert.equal((await calls('findPosts')).at(-1).offset,2,'Back should reload only the current result page');
+  await p.locator('.waResults .waLoad').tap();await found.waitFor();
+  assert.equal((await calls('findPosts')).at(-1).offset,0);
+  await p.evaluate(()=>deviceBack());await p.locator('#chatRows .contact').nth(1).click();
+  await p.tap('#leaveRoom');assert(await query.isHidden(),'Old search state cannot spill into a new room');
   assert.deepEqual(errors,[]);
   console.log('Local history, filters, profile gallery, RTL/LTR match navigation, paging, restrictions, stale replies and drafts passed');
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

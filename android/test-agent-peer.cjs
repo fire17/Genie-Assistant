@@ -14,7 +14,7 @@ const transport=`
   window.greet=()=>{
    const raw=atob(window.copied.split('GC1-')[1].replace(/-/g,'+').replace(/_/g,'/'));
    const claim=Array.from(raw.slice(32),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
-   const hello={kind:'hello',v:1,id:'1'.repeat(32),claim,greeting:'Sample greeting',
+   const hello={kind:'hello',v:1,voice:true,id:'1'.repeat(32),claim,greeting:'Sample greeting',
     profile:{name:'Sample agent',scope:'agent',harness:'Codex',model:'Sample model',via:'monitor',device:'Test Mac',session:'Draft',user:'Tester'}};
    const frame=data=>{
     const body=new TextEncoder().encode(JSON.stringify(data)),size=new Uint8Array(4);
@@ -24,6 +24,11 @@ const transport=`
    const push=(...parts)=>{frames.push(...parts);resume?.();resume=null};
    window.rename=()=>push(...frame({kind:'profile',id:'2'.repeat(32),profile:{...hello.profile,name:'Updated agent',harness:'Claude Code'}}));
    window.receipt=(kind,status)=>push(...frame({kind:'receipt',id:ids[kind],status}));
+   window.deliverNote=()=>{
+    const id='3'.repeat(32),body='OggS' + String.fromCharCode(0).repeat(24) + 'OpusHead';
+    push(...frame({kind:'voiceStart',id,text:'Test note',size:body.length}),
+     ...frame({kind:'voicePart',id,data:btoa(body)}),...frame({kind:'voiceEnd',id}))
+   };
    window.drop=()=>push(new Uint8Array(4));
    accept({remoteId:()=>'a'.repeat(64),async readExact(){
     if(!frames.length)await new Promise(resolve=>resume=resolve);
@@ -109,7 +114,7 @@ async function run(browser,dir){
  assert.equal(await q('.gcEdit textarea').inputValue(),'Local draft');
  assert.equal(await portrait('.gcWho'),claude);
  const sendText=async value=>{await q('.gcEdit textarea').fill(value);await tap('.gcEdit .gcSend')};
- const react=async()=>{await tap('.gcBubble:not(.gcMine) .gcReact');await q('.gcReactions button').first().tap()};
+ const react=async()=>{await q('.gcBubble:not(.gcMine) .gcReact').first().tap();await q('.gcReactions button').first().tap()};
  const message='.gcMessageReceipt',reaction='.gcReactionReceipt';
  const confirm=async(kind,status,expected)=>{
   const sel=kind==='text'?message:reaction;
@@ -147,6 +152,17 @@ async function run(browser,dir){
   return document.querySelector('#agentPanel .waCatchUp')?.hidden&&s.scrollHeight-s.scrollTop-s.clientHeight<2
  });
  await q('#olderPosts').evaluate(el=>el.remove());
+ await p.evaluate(()=>window.deliverNote());
+ await q('.gcVoice audio[controls]').waitFor();
+ assert.equal(await q('.gcVoice audio').getAttribute('aria-label'),'Test note');
+ await q('.gcEdit textarea').fill('A draft');
+ await tap('.gcReplyNote');await tap('.gcReplyNote');
+ assert.equal(await q('.gcEdit textarea').inputValue(),'A draft');
+ assert.equal(await text('.gcQuotedNote bdi'),'↪ 🎙 Test note');
+ await tap('.gcUnquote');assert.equal(await q('.gcQuotedNote').count(),0);
+ await q('.gcEdit textarea').fill('');
+ await tap('.gcReplyNote');
+ assert(await q('.gcEdit .chatMic').isVisible());
  await q('.gcEdit input').setInputFiles({name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('sample')});
  await q('.gcFile .gcSend:enabled').waitFor();
  await p.evaluate(()=>window.drop());await q('.gcFile .gcSend:disabled').waitFor();
@@ -154,6 +170,8 @@ async function run(browser,dir){
  await tap('.gcFile button:first-child');
  await sendText('Offline draft');await react();
  await q('.gcMine:last-child .gcReceipt[data-status=sending]').waitFor();
+ assert.equal(await text('.gcMine:last-child .gcNoteTitle'),'↪ 🎙 Test note');
+ assert.equal(await q('.gcQuotedNote').count(),0);
  assert.equal(await text('.gcMine:last-child summary'),label('ממתין לחיבור','Waiting to send'));
  await q(reaction+'[data-status="sending"]').waitFor();
  await tap('.gcBack');await q('.glass-content:not([inert]) #inbox').waitFor();
@@ -176,7 +194,7 @@ async function run(browser,dir){
  assert(await p.evaluate(()=>/^GC1-[\w-]{64}$/.test(window.copied)));
  assert.equal(await text('.gcState'),label('ממתינים לחיבור מהמחשב…','Waiting for your computer…'));
  await p.keyboard.press('Escape');await q('.glass-content:not([inert]) #inbox').waitFor();
- assert.deepEqual(await p.evaluate(()=>window.writes),['welcome','received','text','reaction']);
+ assert.deepEqual(await p.evaluate(()=>window.writes),['welcome','received','text','reaction','received']);
  assert.deepEqual(errors,[]);
  await p.context().close()
 }

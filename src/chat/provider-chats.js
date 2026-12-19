@@ -46,6 +46,10 @@ function createProviderChats(config){
   home:()=>active.home(),entry:phone.entry,dismissSetup:phone.dismissSetup,back:()=>active.back(),changed:host.changed,
   leave(){active.leave();active=phone},
   contacts:()=>phone.contacts().concat(host.contacts()),
+  openWork(request){
+   if(active!==phone){active.leave();active=phone}
+   return phone.openWork(request)
+  },
   openRoom(ref){
    const local=ref.startsWith('phone:'),key=local?ref.slice(6):ref;
    if(!/^[0-9a-f]{32}$/.test(key))return;
@@ -68,13 +72,44 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  const roomInfo=k=>rooms.find(r=>r.id===k);
  const label=k=>catalog[k].name;
  const when=ms=>new Date(ms).toLocaleTimeString(t('he','en-GB'),{hour:'2-digit',minute:'2-digit'});
- const drafts=new Map(),attempts=new Map(),deleting=new Set();
- function saveDraft(r){
-  drafts.delete(r.id);
-  if(r.field.value)drafts.set(r.id,{text:r.field.value,k:r.k,at:Date.now()});
-  if(drafts.size>24)drafts.delete(drafts.keys().next().value)
+ // Keep drafts in this renderer only. A provider switch must not carry an
+ // unsent draft, selected files or an earlier one-time handoff to a new account.
+ const drafts=new Map(),attempts=new Map(),deleting=new Set(),workReturns=new Map(),steps=new Map();
+ function releaseFiles(key,k,draft){
+  clearTimeout(draft.timer);
+  for(const item of draft.parts){
+   if(item.token)link.providers('mediaDrop',{room:key,provider:k,token:item.token});
+   item.file=null;item.token=null
+  }
  }
- let rooms=[],states=[],room=null,body,overlay,checking=false,again=false,refresh=false,syncTimer,version=0,notice='';
+ function forget(key){
+  for(const [k,draft] of drafts.get(key)?.slots||[])releaseFiles(key,k,draft);
+  drafts.delete(key)
+ }
+ function park(r){
+  const key=r.id,k=r.k,slots=drafts.get(key)?.slots||new Map();
+  const draft={text:r.field.value,brief:r.brief,parts:r.tools.snapshot()};
+  if(draft.text||draft.brief||draft.parts.length){
+   slots.set(k,draft);
+   // Match the native staging lifetime. Keep a visible placeholder instead
+   // of silently converting a captioned attachment to a text-only send.
+   if(draft.parts.length)draft.timer=setTimeout(()=>releaseFiles(key,k,draft),30*60*1000)
+  }
+  drafts.delete(key);
+  if(slots.size)drafts.set(key,{k:r.saved||slots.has(k)?k:slots.keys().next().value,slots});
+  if(drafts.size>24)for(const old of drafts.keys())if(!attempts.has(old)){forget(old);break}
+ }
+ function restore(r){
+  const {id:key,k}=r,slots=drafts.get(key)?.slots,draft=slots?.get(k);
+  if(draft){
+   clearTimeout(draft.timer);slots.delete(k);
+   if(!slots.size)drafts.delete(key)
+  }
+  r.field.value=draft?.text||'';r.brief=draft?.brief||'';
+  if(draft?.parts.length)r.tools.restore(draft.parts,!!attempts.get(key));
+  r.ui.resize()
+ }
+ let rooms=[],states=[],room=null,body,overlay,workPicker,checking=false,again=false,refresh=false,syncTimer,version=0,notice='';
  const state=k=>states.find(s=>s.id===k);
  const ready=k=>online()&&state(k)?.status==='ready';
  const uncertainReplies={
@@ -159,8 +194,9 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  const disclosure=()=>t('למינוי אישי Plus או Pro · ההודעות נשלחות ל־OpenAI','Personal Plus or Pro · Messages go to OpenAI');
  let directLogin=false,chatTools=false,agentTools=false,starting=null;
  if(phone)window.genieAgentStep=(key,turn,tool)=>{
-  if(room?.id!==key||(room.wait!==turn&&attempts.get(key)?.params.id!==turn))return;
-  room.step={turn,tool};controls(room)
+  if(![room?.id===key&&room.wait,attempts.get(key)?.params.id,steps.get(key)?.turn].includes(turn))return;
+  steps.set(key,{turn,tool});
+  if(room?.id===key)controls(room)
  };
  function dismissSetup(){
   if(directLogin&&starting?.k==='chatgpt'&&!ready('chatgpt'))link.providers('dismissSetup',{});
@@ -246,12 +282,15 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    posts:[{at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
  }
  function leave(){
-  if(room)room.tools.destroy(attempts.has(room.id));
-  dismissSetup();room=null;overlay=null;body=null
+  if(room){
+   if(!room.deleted)park(room);
+   room.tools.destroy(!room.deleted)
+  }
+  dismissSetup();room=null;overlay=null;body=null;workPicker=null
  }
  function dismiss(){
   if(!overlay)return;
-  if(overlay.id==='providerPicker')dismissSetup();
+  if(overlay.querySelector('#providerPicker'))dismissSetup();
   overlay.remove();overlay=null;
   for(const el of pane.children)el.inert=false
  }
@@ -280,6 +319,42 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    t('היסטוריית השיחה תימחק מהמחשב. ייתכן שהספק שומר עותק.','This clears the chat from your host. The provider may keep its own history.'):
    t('הגישה מהטלפון תוסר. לניתוק קבוע יש להריץ revoke במחשב.','Removes access from this phone. Run revoke on your computer to clear the host.')),go)
  }
+ // A selected message starts an isolated phone draft. Merely opening
+ // this view never stages file bytes, contacts a model or selects a recipient.
+ function openWork({text='',files=[],onResult}={}){
+  if(!phone||typeof text!=='string'||!Array.isArray(files)||files.some(f=>!(f instanceof File)||!f.size))return false;
+  leave();const head=show('providers'),view=node('div','prHome'),wrap=node('div','prWrap');
+  const choices=node('div','prChoices');choices.id='providerWork';
+  head.append(node('strong','prTitle',t('עבודה עם סוכן','Work on this')));
+  wrap.append(node('p','prHint',t('בחרו סוכן בטלפון לפתיחת טיוטה חדשה. רק לחיצה על שליחה תשתף את התוכן עם הספק.',
+   'Choose a phone agent for a new draft. Nothing is shared with the provider until you tap Send.')));
+  if(text){const preview=node('p','prReview prContent',text);preview.dir='auto';wrap.append(preview)}
+  for(const file of files){
+   const row=node('div','prAttachment');row.append(iconEl('clip'),node('bdi','',file.name));wrap.append(row)
+  }
+  wrap.append(choices);view.append(wrap);pane.append(view);
+  workPicker=()=>{
+   choices.replaceChildren();
+   if(agentTools)for(const k of ['chatgpt','codex'])if(ready(k)){
+    const b=btn(null,'prRow',()=>{
+     if(!b.isConnected||!agentTools||!ready(k))return;
+     const key=id();
+     if(typeof onResult==='function'){
+      workReturns.set(key,{provider:k,onResult});
+      if(workReturns.size>24)workReturns.delete(workReturns.keys().next().value)
+     }
+     openRoom(key,k,true);
+     room.field.value=text;room.field.oninput();room.tools.files(files)
+    });
+    b.dataset.provider=k;
+    b.append(mark(k),detail(label(k),usingPlan()),node('span','prChoice',t('טיוטה','Draft')));
+    choices.append(b)
+   }
+   if(!choices.childElementCount)choices.append(node('p','prHint',
+    t('כדי להתחיל, חברו את ChatGPT או Codex בצ׳אט חדש.','Connect ChatGPT or Codex in New chat to get started.')))
+  };
+  workPicker();sync();return true
+ }
  function home(){
   leave();const head=show('providers');
   head.append(node('strong','prTitle',title()));
@@ -298,6 +373,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function deviceLabel(local){return local?t('הטלפון הזה','This phone'):t('מחשב','Computer')}
  function paint(){
+  if(workPicker){workPicker();return}
   if(!body||room)return;
   const p=peer(),wrap=node('div','prWrap');
   if(!p){
@@ -384,7 +460,9 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const choices=node('div','prChoices');card.append(choices);
   const refreshChoices=()=>choices.replaceChildren(...keys.map(k=>option(k,()=>{
    if(room!==r||!ready(k)||r.wait||r.busy)return;
-   r.k=k;r.brief=check.checked?edit.value.trim():'';saveDraft(r);dismiss();controls(r);history(r,true)
+   if(k!==r.k){park(r);r.k=k;restore(r)}
+   if(check.checked)r.brief=edit.value.trim();
+   dismiss();controls(r);history(r,true)
   },r.k===k)));
   refreshChoices();
   if(phone)overlay.refreshChoices=refreshChoices
@@ -392,7 +470,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  function envelope(r){return (r.brief?prefix+JSON.stringify(r.brief)+delimiter:'')+r.field.value.trim()}
  function controls(r){
   const {k,field,send,stop,change,hint,context,del}=r;
-  const sent=attempts.get(r.id),size=!r.brief&&field.value.length<11600?0:Array.from(envelope(r)).length;
+  const step=steps.get(r.id),sent=attempts.get(r.id),size=!r.brief&&field.value.length<11600?0:Array.from(envelope(r)).length;
   if(change.dataset.choice!==k){
    change.dataset.choice=k;change.replaceChildren(mark(k),node('strong','',label(k)),node('span','','⌄'))
   }
@@ -411,7 +489,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   hint.textContent=!online()?explain('offline'):sent?.uncertain?explain('unknown'):r.error?explain(r.error):
    size>11600?size.toLocaleString()+' / 12,000':
    r.loading?t('טוענים שיחה…','Loading chat…'):!ready(k)&&!phone?explain(state(k)?.reason):
-   r.wait?(r.step?.turn===r.wait?r.tools.stepName(r.step.tool)+'…':label(k)+t(' עובד…',' is working…')):sent?t('שולחים…','Sending…'):'';
+   r.wait?(step?.turn===r.wait&&step.tool?r.tools.stepName(step.tool)+'…':label(k)+t(' עובד…',' is working…')):sent?t('שולחים…','Sending…'):'';
   hint.hidden=!hint.textContent
  }
  function history(r,force=false){
@@ -468,16 +546,23 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(['offline','unknown-room','unavailable','stale'].includes(r.error))r.error='';
   const a=attempts.get(r.id);
   if(a&&r.messages.some(m=>m.mine&&m.id===a.params.id))accepted(a);
+  if(!r.wait&&!attempts.has(r.id))steps.delete(r.id);
   controls(r);history(r)
  }
- function accepted(a){
-  const key=a.params.room;
+ function accepted(a,discard=false){
+  const {room:key,provider:k}=a.params;
   attempts.delete(key);
-  if(drafts.get(key)?.text===a.raw)drafts.delete(key);
+  const parked=drafts.get(key),draft=parked?.slots.get(k);
+  if(draft){
+   clearTimeout(draft.timer);draft.parts=[];draft.brief='';
+   if(draft.text===a.raw)parked.slots.delete(k);
+   if(!parked.slots.size)drafts.delete(key);
+   else parked.k=k
+  }
   if(room?.id===key){
    if(room.field.value===a.raw){room.field.value='';room.field.style.height='auto'}
-   room.brief='';room.saved=true;room.tools.clear(false);
-   if(overlay?.querySelector('.prReview'))dismiss()
+   room.brief='';room.saved=true;room.tools.clear(discard);
+   if(overlay?.querySelector('#providerDelivery'))dismiss()
   }
  }
  function reviewDelivery(r){
@@ -487,16 +572,23 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(attempts.get(r.id)===a&&a.uncertain&&ready(r.k)){dismiss();dispatch(r,a)}
   });
   retry.disabled=!ready(r.k);
-  card.append(preview,retry,btn(t('ביטול הניסיון ללא שליחה','Discard without resending'),'prLink',()=>{
+  card.id='providerDelivery';
+  if(preview.textContent)card.append(preview);
+  for(const m of a.media){
+   const item=node('div','prAttachment');
+   item.append(iconEl('clip'),node('bdi','',m.name),node('small','',r.tools.description(m.mode,m.mime)));
+   card.append(item)
+  }
+  card.append(retry,btn(t('ביטול הניסיון ללא שליחה','Discard without resending'),'prLink',()=>{
    if(attempts.get(r.id)===a){
-    accepted(a);r.saved=!!roomInfo(r.id)||!!r.messages.length;r.error='';r.loading=false;controls(r)
+    accepted(a,true);steps.delete(r.id);r.saved=!!roomInfo(r.id)||!!r.messages.length;r.error='';r.loading=false;controls(r)
    }
   }))
  }
  function submit(r){
   if(room!==r||r.send.disabled||r.wait||!ready(r.k))return;
   if(attempts.size>=12){r.error='busy';controls(r);return}
-  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r),...r.tools.params()},raw:r.field.value})
+  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r),...r.tools.params()},raw:r.field.value,media:r.tools.metadata()})
  }
  async function dispatch(r,a){
   const previous=a.uncertain;
@@ -505,10 +597,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(attempts.get(r.id)!==a)return;
   const current=room?.id===r.id?room:null;
   if(out.accepted===true){
-   accepted(a);if(current)current.wait=a.params.id
+   accepted(a);if(current)current.wait=a.params.id;
+   if(phone&&!steps.has(r.id))steps.set(r.id,{turn:a.params.id})
   }else if(previous||!out.error||out.error==='unknown')a.uncertain=true;
   else{
-   attempts.delete(r.id);
+   attempts.delete(r.id);steps.delete(r.id);
    if(current)current.error=out.error
   }
   if(current){controls(current);if(out.accepted||a.uncertain)await loadRoom(current)}
@@ -531,7 +624,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const out=await link.providers('delete',{room:key});
    deleting.delete(key);r.busy=false;
    if(out.ok||out.error==='unknown'){
-    rooms=rooms.filter(x=>x.id!==key);drafts.delete(key);
+    rooms=rooms.filter(x=>x.id!==key);r.deleted=true;forget(key);steps.delete(key);workReturns.delete(key);
     if(room===r)home();else sync()
    }else if(room===r){
     dismiss();r.error=out.error||'unavailable';controls(r);loadRoom(r)
@@ -547,12 +640,14 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   });
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
   const r=room={id:key,k,inline,saved,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
-  r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,enabled:()=>chatTools,agentEnabled:()=>agentTools,refresh:()=>history(r,true)});
+  r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,
+   enabled:()=>chatTools,agentEnabled:()=>agentTools,refresh:()=>history(r,true),
+   resultHandler:()=>workReturns.get(key)?.provider===r.k?workReturns.get(key).onResult:null});
   stream.id='providerHistory';stream.setAttribute('role','log');
-  field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;field.value=drafts.get(key)?.text||'';
+  field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;
   field.placeholder=t('הודעה','Message');field.setAttribute('aria-label',field.placeholder);
   field.oninput=()=>{
-   saveDraft(r);r.error='';
+   r.error='';
    ui.resize();controls(r)
   };
   // The phone verifies an unobscured key release before admitting a native send.
@@ -577,11 +672,13 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    plan.append(r.tools.workspace,r.status,r.settings);pane.append(plan)
   }
   pane.append(r.tools.tray,node('div','gcRule'),bar);
-  ui.resize();controls(r);history(r);loadRoom(r)
+  restore(r);controls(r);history(r);loadRoom(r)
  }
  function changed(event){
   if(event==='removed'){
-   version++;states=[];rooms=[];drafts.clear();attempts.clear();deleting.clear();notice='';
+   version++;states=[];rooms=[];for(const key of drafts.keys())forget(key);
+   if(room)room.deleted=true;
+   attempts.clear();deleting.clear();steps.clear();workReturns.clear();notice='';
    if(visible())home();list();return
   }
   if(event==='offline'){
@@ -634,5 +731,5 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(again){again=false;sync()}
   }
  }
- return {home,entry,dismissSetup,openRoom,changed,leave,back,contacts}
+ return {home,entry,dismissSetup,openRoom,openWork,changed,leave,back,contacts}
 }

@@ -13,19 +13,20 @@ window.genieGallery=(()=>{
   b.append(iconEl(icon));return b
  }
  function close(){if(supported)host.closeGallery()}
- function itemView(item,select){
+ function itemView(item,index,select){
   const key=btn(null,'gaTile',select),img=node('img'),order=node('span','gaIndex');
   img.alt='';img.draggable=false;img.decoding='async';
   img.onerror=()=>{img.hidden=true;key.classList.add('gaNoThumb')};
   img.src=item.thumb;key.append(img,order);order.hidden=true;
   const duration=item.video?noteClock(item.seconds||0):'';
-  key.setAttribute('aria-label',item.video?l('Video ','סרטון ')+duration:l('Photo','תמונה'));
+  const label=(item.video?l('Video ','סרטון '):l('Photo ','תמונה '))+(index+1)+(duration?' · '+duration:'');
   if(item.video){
    const clip=node('span','gaDuration',duration);clip.dir='ltr';
    clip.prepend(iconEl('previewVideo'));key.append(clip)
   }
   key.update=n=>{
    key.setAttribute('aria-pressed',String(n>0));
+   key.setAttribute('aria-label',label+(n?l(' · Selection ',' · בחירה ')+n:''));
    order.textContent=n||'';order.hidden=!n
   };
   key.oncontextmenu=e=>e.preventDefault();
@@ -60,7 +61,7 @@ window.genieGallery=(()=>{
    for(let i=start;i<end;i++){
     if(tiles.has(i))continue;
     const item=items[i];
-    const key=itemView(item,()=>select(item));
+    const key=itemView(item,i,()=>select(item));
     key.style.cssText='top:'+(strip?0:Math.floor(i/count)*size)+'px;left:'+(strip?i:i%count)*size+'px;width:'+size+'px;height:'+size+'px';
     key.update(choice.get(item.key));tiles.set(i,key);grid.append(key)
    }
@@ -126,37 +127,50 @@ window.genieGallery=(()=>{
   const more=btn(l('Choose from device','בחירה מהמכשיר'),'gaBrowse',system);
   const request=btn(l('Allow photo access','אישור גישה למדיה'),'gaBrowse',()=>host.requestGalleryAccess?.());
   const all=btn(l('More albums','אלבומים נוספים'),'gaBrowse',system);
-  const selected=new Map(),foot=node('div','gaFoot'),field=node('input','gaCaption');
-  let level=0,reduced=false,onceOn=false,reader,filter='recent',gesture,kept=false;
+  // Each selection keeps its own draft while this sheet is open, even across
+  // album changes, a trip into review, or a deselect and reselect.
+  const selected=new Map(),drafts=new Map(),foot=node('div','gaFoot'),field=node('textarea','gaCaption');
+  const warning=node('div','gaWarning');warning.setAttribute('role','status');warning.hidden=true;
+  let level=0,reduced=false,reader,filter='recent',gesture,kept=false;
+  const first=()=>drafts.get(selected.keys().next().value);
   function next(){
    const media=[...selected.values()];
    if(!media.length)return;
    kept=true;
-   choose(media.map(x=>x.id),{media,resume:true,caption:field.value,reduced,once:onceOn&&once&&media.length===1})
+   choose(media.map(x=>x.id),{media,resume:!!level,reduced,drafts:media.map(x=>drafts.get(x.key))})
   }
   const edit=control('write',l('Edit selection','עריכת הבחירה'),next,'gaEdit');
   const review=control('dispatch',l('Review before sending','בדיקה לפני שליחה'),next,'gaReview');
   const badge=node('bdi');review.append(badge);
   const single=btn(null,'gaSingle',()=>{
-   onceOn=!onceOn;single.setAttribute('aria-pressed',String(onceOn))
+   if(!once||selected.size!==1)return;
+   first().once=!first().once;sync()
   });
   single.setAttribute('aria-label',l('View once','צפייה חד־פעמית'));
   single.append(by('hearOnce').querySelector('svg').cloneNode(true));
-  field.type='text';field.maxLength=1024;field.placeholder=l('Add a caption…','הוספת כיתוב…');field.value=caption;
+  field.rows=1;field.maxLength=1024;field.placeholder=l('Add a caption…','הוספת כיתוב…');
+  field.oninput=()=>{if(first())first().caption=field.value};
   field.setAttribute('aria-label',field.placeholder);field.dir='auto';field.onfocus=()=>snap(2);
   function sync(){
    const n=selected.size;reader?.select([...selected.keys()]);
    foot.hidden=!n;openPicker.hidden=!!n;badge.textContent=n;
    single.hidden=!once||n!==1;
-   if(n!==1)onceOn=false;
-   single.setAttribute('aria-pressed',String(onceOn));
+   warning.hidden=true;
+   field.value=first()?.caption??'';
+   single.setAttribute('aria-pressed',String(!!first()?.once));
    edit.style.backgroundImage=n?'url("'+selected.values().next().value.thumb+'")':''
   }
   function toggle(m){
-   if(level===0){
-    kept=true;choose([m.id],{media:[m]});return
+   if(selected.has(m.key))selected.delete(m.key);
+   else{
+    if(selected.size&&(first().once||drafts.get(m.key)?.once)){
+     warning.textContent=l('View once works with one item. Turn it off to add more.','צפייה חד־פעמית זמינה לפריט אחד. כדי להוסיף עוד פריטים יש לכבות אותה.');
+     warning.hidden=false;return
+    }
+    if(!drafts.has(m.key))drafts.set(m.key,{caption:drafts.size?'':caption,fromDraft:!drafts.size,once:false});
+    selected.set(m.key,m)
    }
-   if(selected.has(m.key))selected.delete(m.key);else selected.set(m.key,m);
+   if(!level)return next();
    sync()
   }
   function pick(name){
@@ -172,7 +186,7 @@ window.genieGallery=(()=>{
   panel.dataset.origin=initial?'camera':'attach';
   header.append(closeBtn,title,quality);area.append(view,empty,openPicker);
   foot.append(edit,field,single,review);
-  panel.append(handle,actions,header,albums,area,foot);shade.replaceChildren(panel);
+  panel.append(handle,actions,header,albums,area,warning,foot);shade.replaceChildren(panel);
   const room=by('room');
   // A drag above the dock belongs to the conversation. A tap outside
   // dismisses the tray without also opening a link or starting a recording.
@@ -298,7 +312,7 @@ window.genieGallery=(()=>{
    return ()=>{
     shade.setAttribute('aria-label',l('Attach to chat','צירוף לשיחה'));
     room.inert=!!level;shade.dataset.level=level;shade.replaceChildren(panel);
-    view.scrollTop=scroll;reader?.schedule();closeBtn.focus({preventScroll:true})
+    sync();view.scrollTop=scroll;reader?.schedule();closeBtn.focus({preventScroll:true})
    }
   };
   state.drop=id=>{

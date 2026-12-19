@@ -167,6 +167,49 @@ public final class PhoneAgentWorkspaceTest {
         denied(ws,"agent-limit","extract_audio","path",clip,"name","excess");
         check(out.list((dir,name)->name.startsWith(".")).length==0 && ws.files(0).getInt("count")==before+3);
     }
+    private static void returnDraft() throws Exception {
+        PhoneAgentWorkspace ws=workspace(ROOM,"codex");
+        String path=ok(ws,"write_text","name","return.txt","text","test").getString("path");
+        byte[] original=new byte[100123];new Random(1).nextBytes(original);
+        File file=ws.resolve(path);Files.write(file.toPath(),original);
+        PhoneAgentReturn bridge=new PhoneAgentReturn();
+        JSONArray files=bridge.list(ws,0,ROOM,"codex","owner").getJSONArray("files");
+        Map<String,String> offers=new HashMap<>();
+        for(int i=0;i<files.length();i++){
+            JSONObject row=files.getJSONObject(i);
+            if(row.has("offer")){
+                check(row.getString("path").startsWith("out/"));
+                offers.put(row.getString("path"),row.getString("offer"));
+            }
+        }
+        String offer=offers.get(path);check(offer!=null);
+        rejects("invalid-path",()->bridge.begin(ROOM,"codex","owner","inbox/clip.mp4"));
+        rejects("media-expired",()->bridge.begin(OTHER,"codex","owner",offer));
+        rejects("media-expired",()->bridge.begin(ROOM,"chatgpt","owner",offer));
+        rejects("media-expired",()->bridge.begin(ROOM,"codex","other",offer));
+        JSONObject result=bridge.begin(ROOM,"codex","owner",offer);
+        check(result.getString("name").equals("return.txt") && result.getLong("size")==original.length);
+        String ticket=result.getString("ticket");
+        rejects("invalid-path",()->bridge.begin(ROOM,"codex","owner",offer));
+        rejects("media-expired",()->bridge.chunk(ROOM,"codex","owner",offer,0));
+        rejects("media-expired",()->bridge.chunk(ROOM,"codex","owner",ticket,5));
+        rejects("media-expired",()->bridge.chunk(ROOM,"codex","other",ticket,0));
+        ByteArrayOutputStream copy=new ByteArrayOutputStream();
+        int chunks=0;
+        while(copy.size()<original.length){
+            JSONObject data=bridge.chunk(ROOM,"codex","owner",ticket,copy.size());
+            copy.write(Base64.getDecoder().decode(data.getString("data")));
+            check(copy.size()==data.getLong("offset"));chunks++;
+        }
+        check(chunks>1&&Arrays.equals(original,copy.toByteArray()));
+        rejects("media-expired",()->bridge.chunk(ROOM,"codex","owner",ticket,original.length));
+        JSONArray rows=bridge.list(ws,0,ROOM,"codex","owner").getJSONArray("files");
+        for(int i=0;i<rows.length();i++)if(rows.getJSONObject(i).getString("path").equals(path)){
+            String stale=rows.getJSONObject(i).getString("offer");
+            Files.write(file.toPath(),new byte[]{4,2});
+            rejects("invalid-path",()->bridge.begin(ROOM,"codex","owner",stale));
+        }
+    }
     private static void limitsAndErase() throws Exception {
         PhoneAgentWorkspace ws=workspace(ROOM,"codex");
         Thread.currentThread().interrupt();
@@ -195,7 +238,7 @@ public final class PhoneAgentWorkspaceTest {
         PhoneAgentWorkspace.erase(alias.toFile(),ROOM,"");
         check(workspace(ROOM,"chatgpt").files(0).getInt("count")==0);
         Files.delete(alias);
-        originals();writing();isolation();media();limitsAndErase();
+        originals();writing();isolation();media();returnDraft();limitsAndErase();
         System.out.println("Phone agent workspace passed "+checks+" offline checks");
     }
 }

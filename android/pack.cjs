@@ -49,6 +49,9 @@ patch('</head>',`<script type="text/javascript">if(window.GenieHost?.overlay?.()
 patch('</style>',read('src/panels/native.css')+'\n'+read('android/app/home.css')+read('android/app/overlay.css')+'\n</style>');
 
 patch("connect-src https://api.open-meteo.com", "connect-src 'self' wss: https: https://api.open-meteo.com");
+// Read only a native, short-lived ChatPlayback lease in this WebView.
+patch("const readWorkMedia=null;",
+ "const readWorkMedia=(token,signal)=>fetch('/genie-audio/'+token,{signal,mode:'same-origin',cache:'no-store',credentials:'omit',redirect:'error'});");
 // Use the phone's own settings and pairing route in the expanded settings widget.
 patch("function home(message=''){\n   clear();",`function home(message=''){
    clear();

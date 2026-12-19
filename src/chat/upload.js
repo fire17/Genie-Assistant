@@ -154,6 +154,13 @@ window.waUpload=(()=>{
    showFile(u,file,name)
   }
  }
+ function reviewWork(contact,file,closeWork){
+  if(pending||!shade.hidden||!(file instanceof File)||!file.size||!matches(contact,'whatsapp')||!closeWork())return false;
+  // The returned attachment is its own draft. Keep any text or quoted
+  // reply already waiting in the original composer, including after Send.
+  open(contact,file,null,'whatsapp','',{work:true,drafts:[{caption:'',fromDraft:false}]});
+  return true
+ }
  async function open(contact,file,note=null,destination=route(contact),kind='',opts={}){
   if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
   const direct=destination!=='whatsapp';
@@ -167,18 +174,22 @@ window.waUpload=(()=>{
   const status=node('small','waFileStatus',l('הכנת תצוגה מקדימה…','Preparing preview…'));status.setAttribute('role','status');
   const caption=node('textarea');caption.maxLength=1024;caption.rows=2;caption.dir='auto';caption.placeholder=l('הוספת כיתוב','Add a caption');caption.setAttribute('aria-label',caption.placeholder);
   const progress=node('progress');progress.max=file.size;progress.hidden=true;progress.setAttribute('aria-label',l('הכנת קובץ לשליחה','Preparing attachment'));
-  const target=direct?null:note?note.target:replyTarget;
+  const target=direct||opts.work?null:note?note.target:replyTarget;
   const submit=btn(direct?viaGenie():l('שליחה ב־WhatsApp','Send via WhatsApp'),'selPrimary',()=>send(u));submit.disabled=true;
   submit.prepend(iconEl('dispatch'));
   const asFile=direct&&kind==='doc';
   const audio=!note&&!asFile&&(!!audioMime(file)||direct&&directAudio.includes(mime(file)));
-  const u=pending={contact,destination,meta:{},initial:draft.value,target,caption,preview,detail,submit,status,progress,close,note:!!note,audio,document:asFile};
+  const itemDraft=opts.drafts?.[0];
+  const u=pending={contact,destination,meta:{},initial:itemDraft&&!itemDraft.fromDraft?undefined:draft.value,target,caption,preview,detail,submit,status,progress,close,note:!!note,audio,document:asFile};
   list.append(preview);
   if(target?.id)list.append(node('div','waFileQuote',target.text));
   if(kind==='ptv'){u.initial=undefined;if(!direct)u.meta.ptv=true}
   if(!note&&!u.audio&&kind!=='ptv'){
-   caption.value=opts.caption??u.initial;list.append(caption);
-   caption.oninput=()=>{submit.disabled=!u.ready||caption.value.length>1024;status.textContent=caption.value.length>1024?'הכיתוב מוגבל ל־1,024 תווים':''}
+   caption.value=itemDraft?.caption??u.initial;list.append(caption);
+   caption.oninput=()=>{
+    if(itemDraft)itemDraft.caption=caption.value;
+    submit.disabled=!u.ready||caption.value.length>1024;status.textContent=caption.value.length>1024?'הכיתוב מוגבל ל־1,024 תווים':''
+   }
   }
   list.append(progress,status,submit);pane.append(head,list);shade.replaceChildren(pane);
   by('room').inert=true;shade.hidden=false;close.focus({preventScroll:true});
@@ -191,9 +202,9 @@ window.waUpload=(()=>{
    caption.oninput?.();
    if(kind==='ptv')return send(u);
    const onceAllowed=!direct&&window.waChat.visualOnce&&['photo','video'].includes(u.kind);
-   if(opts.once&&!onceAllowed)throw Error();
+   if(itemDraft?.once&&!onceAllowed)throw Error();
    reviewMedia(u,{reduced:opts.reduced});
-   if(onceAllowed){visualOnceToggle(u);if(opts.once)u.onceKey.click()}
+   if(onceAllowed)visualOnceToggle(u,itemDraft)
   }catch{
    if(!valid(u))return;
    submit.hidden=true;
@@ -372,16 +383,20 @@ window.waUpload=(()=>{
  // send(), and each submission still needs its own native recipient approval.
  // Offer only for one supported WhatsApp image or video. A separate
  // intent survives editor.apply(), which rebuilds the upload metadata.
- function visualOnceToggle(u){
+ function visualOnceToggle(u,itemDraft){
   const row=node('div','waVisualCaption'),label=l('צפייה חד־פעמית','View once');
   const key=u.onceKey=btn(null,'waVisualOnce',()=>{
    if(!valid(u)||!u.ready||key.disabled)return;
-   u.once=!u.once;
+   u.once=!u.once;if(itemDraft)itemDraft.once=u.once;
+   paint()
+  });
+  function paint(){
    key.setAttribute('aria-pressed',String(u.once));
    u.submit.replaceChildren(iconEl('dispatch'),u.once?l('שליחה לצפייה חד־פעמית','Send for one view'):l('שליחה ב־WhatsApp','Send via WhatsApp'))
-  });
+  }
   key.append(by('hearOnce').querySelector('svg').cloneNode(true));
-  key.title=label;key.setAttribute('aria-label',label);key.setAttribute('aria-pressed','false');
+  key.title=label;key.setAttribute('aria-label',label);
+  u.once=!!itemDraft?.once;paint();
   u.caption.before(row);row.append(u.caption,key)
  }
  // Native exports go to a document chosen by the user. One ack per
@@ -517,7 +532,7 @@ window.waUpload=(()=>{
    const type=mime(file),video=isVideo(type,destination);
    const key=btn('','waFrame',()=>{if(!pending?.transfer&&item!==current)show(item)});
    const badge=node('bdi','waIndex'),item={file,video,index,supported:file.size&&(video||isPhoto(type,destination)),
-    key,badge,first:index===0,text:index===0?(opts.caption??original):'',edits:{reduced:opts.reduced},state:'pending'};
+    key,badge,first:index===0,text:opts.drafts?.[index]?.caption??(index===0?original:''),edits:{reduced:opts.reduced},state:'pending'};
    key.fileItem=item;key.append(iconEl(video?'notePlay':'photo'),badge);rail.append(key);
    observer.observe(key);return item
   });
@@ -551,6 +566,7 @@ window.waUpload=(()=>{
    },
    mark,
    sent(cached){
+    paused?.tray.drop(opts.media?.[current.index]?.id);
     status.textContent=cached?labels.sent:l('נשלח. העותק המקומי לא נשמר','Sent. Local copy unavailable');
     mark('sent',true);
     const i=items.indexOf(current);
@@ -569,7 +585,9 @@ window.waUpload=(()=>{
    const target=item.first&&reply===replyTarget?reply:null;
    // Re-encoding a photo after a thumbnail switch creates a new Blob. Its
    // source File stays stable for deduplication across an uncertain retry.
-   const u=pending={album,contact,destination,retrySource:item.file,initial:item.first?original:undefined,target,meta:{},preview,caption,status,submit,close,detail,progress};
+   const itemDraft=opts.drafts?.[item.index];
+   const ownsDraft=itemDraft?itemDraft.fromDraft:item.first;
+   const u=pending={album,contact,destination,retrySource:item.file,initial:ownsDraft?original:undefined,target,meta:{},preview,caption,status,submit,close,detail,progress};
    preview.replaceChildren();detail.textContent=bytes(item.file.size);detail.dir='auto';
    caption.value=item.text;caption.disabled=!!item.locked;
    submit.disabled=true;submit.hidden=!!item.locked;
@@ -578,6 +596,7 @@ window.waUpload=(()=>{
    item.key.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
    const changed=()=>{
     item.text=caption.value;
+    if(itemDraft)itemDraft.caption=item.text;
     submit.disabled=!u.ready||item.text.length>1024;
     if(item.text.length>1024)status.textContent=l('הכיתוב מוגבל ל־1,024 תווים','Maximum 1,024 characters');
     else status.textContent=item.status||''
@@ -695,7 +714,7 @@ window.waUpload=(()=>{
    const chosen=Array.from(file.files||[]),ok=picker===file;file.oncancel();
    if(!ok||!chosen.length||contact!==active||!matches(contact,destination)){if(opts.accept)releaseGallery();return}
    if(opts.accept){
-    if(opts.media.length!==chosen.length){releaseGallery();return notice(l('יש לבחור שוב','Select the media again'))}
+    if(opts.media.length!==chosen.length||chosen.length>1&&opts.drafts?.some(d=>d.once)){releaseGallery();return notice(l('יש לבחור שוב','Select the media again'))}
     chosen.forEach((f,i)=>{
      if(!f.type)chosen[i]=new File([f],f.name,{type:opts.media[i].mime,lastModified:f.lastModified})
     })
@@ -840,5 +859,5 @@ window.waUpload=(()=>{
   }
  },true);
  window.addEventListener('pagehide',cancel);
- return {cameraFile:(contact,file,destination,kind)=>open(contact,file,null,destination,kind),gallery:showTray,galleryFiles,cancel,leaveReview,back,route,matches,directText,watchScreenshots:shots.watch,screenshotSuggestions:shots,note:(s,file)=>open(s.contact,file,s,s.route)}
+ return {reviewWork,cameraFile:(contact,file,destination,kind)=>open(contact,file,null,destination,kind),gallery:showTray,galleryFiles,cancel,leaveReview,back,route,matches,directText,watchScreenshots:shots.watch,screenshotSuggestions:shots,note:(s,file)=>open(s.contact,file,s,s.route)}
 })();
