@@ -300,6 +300,9 @@ function inboxAnchor(rows){
   if(box.scrollTop!==y+dy)box.scrollTop=y+dy
  }
 }
+function inboxOrder(a,b){
+ return Number(!!b.pinned)-Number(!!a.pinned)||(a.pinned&&b.pinned&&((b.pinRank||0)-(a.pinRank||0)))||(b.posts?.at(-1)?.at||0)-(a.posts?.at(-1)?.at||0)
+}
 // A closure created inside makeList must never retain the prior DOM.
 // Live buttons would otherwise keep every row from earlier refreshes.
 function sameInboxOrder(visible,prior){
@@ -310,7 +313,7 @@ function sameInboxOrder(visible,prior){
 function makeList(){
  nameHints.cancel();
  const wa=window.waChat,feeds=window.chatFeeds;
- const source=inboxSource(),members=inboxLists.get(filter)?.members;
+ const source=inboxSource(),list=inboxLists.get(filter),members=list?.members;
  if(!wa?.live||!wa.query&&!search.value.trim())listRoster=null;
  else if(!wa.query&&!listRoster)listRoster=wa.rows.filter(t=>!t.archived)
   .map(({id,jid,name})=>({id,jid,name,wa:true}));
@@ -324,7 +327,8 @@ function makeList(){
  .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group)||members?.has(t.id))
  .filter(t=>!query||(t.wa&&wa.query===search.value.trim())||normalized(t.name).includes(query)||t.feedTerms?.some(term=>normalized(term).includes(query))||agentProfiles[t.id]?.role.includes(query)||(mode!=='new'&&t.posts.some(p=>normalized(p.text).includes(query))));
  if(mode==='new')visible.sort((a,b)=>a.name.localeCompare(b.name,inboxLabel('he','en')));
- else visible.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.pinned&&b.pinned&&((b.pinRank||0)-(a.pinRank||0)))||(b.posts.at(-1)?.at||0)-(a.posts.at(-1)?.at||0));
+ else if(mode==='inbox'&&list?.rank)visible.sort((a,b)=>list.rank.get(a.id)-list.rank.get(b.id));
+ else visible.sort(inboxOrder);
  // Keep decoded portraits and scroll anchors alive across sync and back.
  const prior=[...chatRows.children],current=new Map(prior.map(row=>[row.dataset.contact,row]));
  const restore=sameInboxOrder(visible,prior)?null:inboxAnchor(prior);
@@ -476,10 +480,16 @@ box.addEventListener('scroll',()=>{
  }
 },{passive:true});
 const inboxLists=new Map();
+function inboxList(name,members,ordered){
+ // Build the index only when opening storage or saving the editor. A list
+ // order is private to this filter and never mutates a provider's pins.
+ const rank=ordered?new Map(Array.from(members,(id,i)=>[id,i])):null;
+ return {name,members,rank}
+}
 const storedLists=localRead(listKey,[]);
 if(Array.isArray(storedLists))for(const entry of storedLists){
  if(entry?.id?.startsWith?.('custom-')&&typeof entry.name==='string'&&Array.isArray(entry.members))
-  inboxLists.set(entry.id,{name:entry.name,members:new Set(entry.members)})
+  inboxLists.set(entry.id,inboxList(entry.name,new Set(entry.members),entry.ordered===true))
 }
 function clearInboxLists(){
  listRoster=null;inboxLists.clear();kindViews={};filter='all';
@@ -511,12 +521,17 @@ function renderInboxLists(){
 }
 function editInboxList(trigger,id){
  const l=(he,en)=>stage.dir==='ltr'?en:he,list=inboxLists.get(id),selected=new Set(list?.members);
+ let ordered=!!list?.rank,finishOrder;
  const title=list?l('עריכת רשימה','Edit list'):l('רשימה חדשה','New list');
  const head=node('div','infoBar listHeader'),body=node('div','listBody'),rows=node('div','listRows scroll');
  const name=node('input'),find=node('input'),hint=node('small'),error=node('small','listError');
  name.value=list?.name||'';name.placeholder=l('לדוגמה, עבודה או משפחה','Example, Work or Family');
  find.type='search';find.placeholder=l('חיפוש אנשים, קבוצות וסוכנים','Search people, groups and agents');
- for(const input of [name,find]){input.dir='auto';input.autocomplete='off'}
+ for(const input of [name,find]){
+  input.autocomplete='off';
+  const direction=()=>input.dir=input.value?'auto':stage.dir;
+  direction();input.addEventListener('input',direction)
+ }
  find.setAttribute('aria-label',find.placeholder);
  const label=node('label','',l('שם הרשימה','List name'));label.append(name);
  error.setAttribute('role','alert');
@@ -533,7 +548,11 @@ function editInboxList(trigger,id){
   for(const key of selected)if(available.has(key))kinds.add(kindFor(available.get(key)));
   return kinds.size>1?'both':kinds.values().next().value||chatKind
  }
+ const arrange=btn('','listArrange',openOrder);
  function submitState(){
+  arrange.disabled=selected.size<2&&!ordered;
+  const arrangeLabel=ordered?l('הסדר שלי','My order'):l('סידור שיחות','Arrange chats');
+  if(arrange.textContent!==arrangeLabel)arrange.replaceChildren(iconEl('pin'),document.createTextNode(arrangeLabel));
   const kind=targetKind();
   const open=kind===chatKind?'':kind==='agents'?l(' · הצגה בסוכנים',' · Open in Agents'):
    kind==='people'?l(' · הצגה באנשים',' · Open in People'):l(' · הצגה ביחד',' · Open in Both');
@@ -560,10 +579,89 @@ function editInboxList(trigger,id){
   if(!matches.length)rows.append(node('p','',l('לא נמצאו שיחות','No chats found')));
   rows.onscroll=()=>{if(next<matches.length&&rows.scrollTop+rows.clientHeight>rows.scrollHeight-180)more()}
  }
+ function openOrder(){
+  // Edits remain local to the draft. Keep unloaded or archived IDs in
+  // their original slots, and never let the search narrow membership.
+  const keys=[...selected],slots=[];
+  for(let i=0;i<keys.length;i++){
+   const t=available.get(keys[i]);
+   if(t&&!t.archived)slots.push(i)
+  }
+  const items=slots.map(i=>available.get(keys[i]));
+  if(!ordered)items.sort(inboxOrder);
+  const order=node('div','listOrder scroll'),edit=node('div','listOrderEdit');
+  const orderTitle=l('סידור שיחות','Arrange chats');
+  const heading=head.querySelector('h2');
+  heading.textContent=orderTitle;chatInfo.setAttribute('aria-label',orderTitle);
+  const help=node('small','',l('לחיצה על הסיכה מעבירה לראש הרשימה הזו בלבד. הנעיצות בוואטסאפ לא ישתנו.','Tap the pin to move a chat to the top of this list. WhatsApp pins stay as they are.'));
+  const announce=node('span','listAnnouncement');announce.setAttribute('role','status');
+  const done=btn(l('חזרה לבחירה','Back to chats'),'listArrange',finish);
+  const reset=btn(l('סדר התיבה','Use inbox order'),'listArrange',()=>{
+   ordered=false;items.sort(inboxOrder);draw();done.focus({preventScroll:true})
+  });
+  edit.append(done,reset);
+  const previous=rows.scrollTop;
+  function finish(){
+   if(ordered){
+    slots.forEach((slot,i)=>{keys[slot]=items[i].id});
+    selected.clear();for(const key of keys)selected.add(key)
+   }
+   finishOrder=null;chatInfo.back=closeChatInfo;
+   heading.textContent=title;chatInfo.setAttribute('aria-label',title);
+   body.replaceChildren(label,hint,arrange,find,rows,error,save);
+   rows.scrollTop=previous;submitState();arrange.focus({preventScroll:true})
+  }
+  function move(i,to,which){
+   if(to===i||to<0||to>=items.length)return;
+   const row=order.children[i];
+   items.splice(to,0,...items.splice(i,1));
+   order.insertBefore(row,order.children[to+(to>i?1:0)]||null);
+   ordered=true;reset.disabled=false;
+   for(let j=Math.min(i,to);j<=Math.max(i,to);j++)position(j);
+   const controls=row.querySelectorAll('button');
+   (controls[which].disabled?row.querySelector('button:enabled'):controls[which])?.focus({preventScroll:true});
+   row.scrollIntoView({block:'nearest'});
+   announce.textContent=items[to].name+' · '+(to+1)+' / '+items.length
+  }
+  function position(i){
+   const row=order.children[i];row.dataset.rank=i;
+   const controls=row.querySelectorAll('button');
+   controls[0].disabled=controls[1].disabled=i===0;
+   controls[2].disabled=i===items.length-1;
+   row.querySelector('small').textContent=i+1
+  }
+  function draw(){
+   order.replaceChildren();reset.disabled=!ordered;
+   let next=0;
+   function more(){
+    const stop=Math.min(next+40,items.length);
+    for(;next<stop;next++){
+     const t=items[next],row=node('div','listPosition');
+     row.append(node('small'),node('bdi','',t.name));
+     const labels=[l('לראש הרשימה','Move to top'),l('הזזה למעלה','Move up'),l('הזזה למטה','Move down')];
+     labels.forEach((label,n)=>{
+      const button=btn('','',()=>{
+       const i=Number(row.dataset.rank);
+       if(n===2&&i+1===next&&next<items.length)more();
+       move(i,n===0?0:n===1?i-1:i+1,n)
+      });
+      button.setAttribute('aria-label',label+' · '+t.name);
+      button.append(iconEl(n===0?'pin':'next'));row.append(button)
+     });
+     order.append(row);position(next)
+    }
+   }
+   more();order.scrollTop=0;
+   if(!items.length)order.append(node('p','',l('אין כרגע שיחות זמינות לסידור','No chats available to arrange right now.')));
+   order.onscroll=()=>{if(next<items.length&&order.scrollTop+order.clientHeight>order.scrollHeight-180)more()}
+  }
+  finishOrder=chatInfo.back=finish;body.replaceChildren(edit,help,order,announce,error,save);draw();done.focus({preventScroll:true})
+ }
  function commit(remove){
+  if(!remove)finishOrder?.();
   const key=id||'custom-'+Date.now(),updated=new Map(inboxLists);
-  if(remove)updated.delete(key);else updated.set(key,{name:name.value.trim(),members:selected});
-  try{localStorage.setItem(listKey,JSON.stringify(Array.from(updated,([id,v])=>({id,name:v.name,members:[...v.members]}))))}
+  if(remove)updated.delete(key);else updated.set(key,inboxList(name.value.trim(),selected,ordered));
+  try{localStorage.setItem(listKey,JSON.stringify(Array.from(updated,([id,v])=>({id,name:v.name,members:[...v.members],ordered:!!v.rank}))))}
   catch{error.textContent=l('לא ניתן לשמור במכשיר','Could not save on this device');return}
   if(remove){
    inboxLists.delete(key);
@@ -580,7 +678,7 @@ function editInboxList(trigger,id){
  }
  hint.textContent=l('הרשימה תופיע כמסנן בראש השיחות במכשיר הזה','Your list will appear as a chat filter on this device.');
  name.oninput=submitState;find.oninput=refresh;submitState();refresh();
- body.append(label,hint,find,rows,error,save);
+ body.append(label,hint,arrange,find,rows,error,save);
  chatInfo.restoreTo=trigger;chatInfo.back=closeChatInfo;chatInfo.setAttribute('aria-label',title);
  chatInfo.replaceChildren(head,body);chatInfo.hidden=false;by('inbox').inert=by('room').inert=true;
  name.focus({preventScroll:true})

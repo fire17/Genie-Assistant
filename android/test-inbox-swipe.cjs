@@ -6,6 +6,48 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright-core');
 
 // The header is a native target, but the open menu must own all three choices.
+async function checkOrder(page,list,dir){
+ const names=()=>page.locator('#chatRows .contact .meta strong').allTextContents();
+ const arrange=page.locator('.listBody>.listArrange'),ordered=page.locator('.listPosition');
+ const save=page.locator('.listSave');
+ const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('genie.inbox.lists'))[0]);
+ const initial=await stored();
+ await list.tap();
+ assert(await arrange.isDisabled());
+ for(const i of [3,2,4])await page.locator('.listMember').filter({hasText:new RegExp('Example '+i+'$')}).tap();
+ await arrange.tap();
+ const orderNames=()=>ordered.locator('bdi').allTextContents();
+ assert.deepEqual(await orderNames(),['Example 1','Example 2','Example 3','Example 4']);
+ assert(await ordered.first().getByRole('button').first().isDisabled());
+ const third=ordered.nth(2);
+ await third.getByRole('button').first().tap();
+ await page.keyboard.press('Enter'); // At the top, the next enabled control moves the same chat down.
+ assert.deepEqual(await orderNames(),['Example 1','Example 3','Example 2','Example 4']);
+ await ordered.last().getByRole('button').nth(1).tap();
+ const wanted=['Example 1','Example 3','Example 4','Example 2'];
+ assert.deepEqual(await orderNames(),wanted);
+ assert.deepEqual(await stored(),initial,'Editor changed device storage before Save');
+ assert(await page.evaluate(()=>[...document.querySelectorAll('.listPosition')].every(r=>r.scrollWidth<=r.clientWidth)));
+ await page.evaluate(()=>deviceBack());
+ assert.equal(await arrange.innerText(),dir==='rtl'?'הסדר שלי':'My order');
+ await arrange.tap();assert.deepEqual(await orderNames(),wanted);
+ await save.tap();
+ assert.deepEqual(await names(),wanted);assert.equal((await stored()).ordered,true);
+ assert(!JSON.stringify(await stored()).includes('Example'),'Stored names instead of stable keys');
+ await page.reload();await page.evaluate(()=>deviceInsets(390,900,32,24,0));
+ await page.waitForFunction(()=>operations.includes('list')&&waChat.rows.length===14);
+ await list.tap();assert.deepEqual(await names(),wanted);
+ await list.tap();await arrange.tap();
+ await page.locator('.listOrderEdit button').last().tap();
+ await page.locator('.listHeader button').first().tap();
+ assert.deepEqual(await names(),wanted);
+ assert.equal((await stored()).ordered,true,'Cancel must leave the order in place');
+ await list.tap();await arrange.tap();await page.locator('.listOrderEdit button').last().tap();
+ await save.tap();
+ assert.deepEqual(await names(),['Example 1','Example 2','Example 3','Example 4']);
+ assert.equal((await stored()).ordered,false);
+ assert.deepEqual(await page.evaluate(()=>operations.filter(k=>['pin','archive','seen','send'].includes(k))),[]);
+}
 async function checkPicker(page,native,dir){
  const picker=page.locator('#chatKinds'),menu=page.locator('#menu');
  const option=k=>menu.locator('[data-kind='+k+']');
@@ -75,6 +117,7 @@ async function checkPicker(page,native,dir){
  assert.equal(await inboxSearch.inputValue(),'');
  await page.waitForFunction(()=>window.waChat.query==='');
  assert.match(await page.locator('#chatRows .contact').innerText(),/Example 1/);
+ await checkOrder(page,list,dir);
  await list.tap();await page.locator('.listHeader button').last().tap();
  assert.equal(await list.count(),0);
  const label=(he,en)=>dir==='ltr'?en:he;
@@ -132,7 +175,9 @@ async function check(browser,html,native,dir){
    }
   });
   const now=Date.now();window.changes=[];window.fail=false;
-  const people=Array.from({length:14},(_,i)=>({jid:'test'+i+'@s.whatsapp.net',name:'Example '+i,text:'Fixture',at:now-i*1000,unread:i?0:6}));
+  const bulk=sessionStorage.getItem('many')==='true';
+  const people=Array.from({length:bulk?58:14},(_,i)=>({jid:'test'+i+'@s.whatsapp.net',name:'Example '+i,text:'Fixture',at:now-i*1000,unread:i?0:6}));
+  if(bulk){people[2].pinned=true;people[2].pinRank=4}
   people.at(-1).at=new Date(now).setHours(-12,0,0,0);
   window.GenieWhatsApp={request(id,raw){
    const req=JSON.parse(raw);operations.push(req.op);
@@ -259,6 +304,35 @@ async function check(browser,html,native,dir){
   await page.locator('#notice').waitFor();assert.equal(await first.locator('strong').textContent(),'Example 0');
   assert(await undo.isHidden());
   assert.deepEqual(await page.evaluate(()=>operations.filter(op=>!['avatar','state','list','archive','seen','addressBook'].includes(op))),[]);
+  if(native&&dir==='rtl'){
+   // Exercise an old saved list, an unavailable member and the 40-row boundary.
+   await page.evaluate(()=>{
+    const members=Array.from({length:58},(_,i)=>'wa-test'+i+'@s.whatsapp.net');
+    members.splice(8,0,'offline');
+    localStorage.setItem('genie.inbox.lists',JSON.stringify([{id:'custom-long',name:'Long',members}]));
+    sessionStorage.setItem('many','true')
+   });
+   await page.reload();await page.evaluate(()=>deviceInsets(390,900,32,24,0));
+   await page.waitForFunction(()=>window.waChat?.rows.length===58);
+   const allNames=()=>page.locator('#chatRows .meta strong').allTextContents();
+   const normal=await allNames();
+   const list=page.locator('.customFilter');
+   await list.tap();assert.deepEqual(await allNames(),normal);
+   await list.tap();await page.locator('.listBody>.listArrange').tap();
+   const rows=page.locator('.listPosition');
+   assert.equal(await rows.count(),40);
+   await rows.nth(39).getByRole('button').last().evaluate(b=>b.click());
+   assert.equal(await rows.count(),58);
+   const name=await rows.last().locator('bdi').innerText();
+   await rows.last().getByRole('button').first().tap();
+   assert.equal(await rows.first().locator('bdi').innerText(),name);
+   await page.locator('.listSave').tap();
+   const wanted=[...normal];[wanted[39],wanted[40]]=[wanted[40],wanted[39]];
+   wanted.unshift(wanted.pop());assert.deepEqual(await allNames(),wanted);
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('genie.inbox.lists'))[0].members[8]),'offline');
+   await page.locator('[data-filter=all]').tap();assert.deepEqual(await allNames(),normal);
+   assert.deepEqual(await page.evaluate(()=>operations.filter(k=>['pin','archive','seen','send'].includes(k))),[])
+  }
   assert.deepEqual(errors,[]);
   console.log('Inbox picker persistence, swipe reveal, guarded read, archive, undo, cancellation and offline errors passed',native?'native':'touch',dir)
  }finally{await page.close()}

@@ -141,12 +141,25 @@
 .listAdd span,.listAdd svg{display:block;width:17px;height:17px}
 #glass:has(.listHeader) #inbox{visibility:hidden}
 .listHeader h2{flex:1}
-.listBody{padding:8px 17px 14px;min-height:0;display:flex;flex-direction:column;gap:9px;flex:1}
+.listBody{overflow:auto;padding:8px 17px 14px;min-height:0;display:flex;flex-direction:column;gap:9px;flex:1}
 .listBody label,.listBody small{color:#d0d7eb;font-size:13px}
 .listBody input{display:block;background:#10183080;color:white;border:1px solid #ffffff36;border-radius:15px;width:100%;padding:9px 13px;font:inherit;font-size:16px}
 .listBody input:focus{outline:1px solid #acfff1}
 .listBody small:empty{display:none}
-.listBody .listRows{min-height:0;flex:1;overflow:auto}
+.listBody :is(.listRows,.listOrder){min-height:56px;flex:1;overflow:auto;overscroll-behavior:contain}
+#stage[dir=rtl] .listBody bdi{text-align:right}
+#glass .listArrange{display:flex;gap:7px;align-items:center;align-self:flex-start;color:#acfff1;font-size:14px;font-weight:600;background:#14203466;border-radius:20px;padding:8px 13px;min-height:40px}
+#glass .listArrange:disabled{opacity:.5}
+.listOrderEdit{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.listPosition{display:flex;align-items:center;min-height:52px;border-bottom:1px solid #ffffff12;gap:2px}
+.listPosition small{min-width:24px;text-align:center;font-variant-numeric:tabular-nums}
+.listPosition bdi{font-weight:550;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#glass .listPosition button{width:44px;height:44px;flex:none;border-radius:50%;color:#acfff1;display:grid;place-items:center}
+#glass .listPosition button:disabled{opacity:.25}
+#glass .listPosition button:enabled:is(:active,:focus-visible){background:#acfff12b;outline-offset:-2px}
+#chatInfo .listPosition button:nth-last-child(2) svg{transform:rotate(-90deg)}
+#chatInfo .listPosition button:last-child svg{transform:rotate(90deg)}
+.listAnnouncement{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 #glass .listMember{display:flex;align-items:center;width:100%;padding:7px 2px;gap:13px;font-size:16px}
 .listMember bdi{flex:1;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .listMember .face{width:38px;height:38px}
