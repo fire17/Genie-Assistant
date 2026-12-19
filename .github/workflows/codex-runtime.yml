@@ -1,0 +1,82 @@
+name: Android · Official Codex runtime
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '21 */6 * * *'
+  push:
+    branches: [main]
+    paths: ['android/provider/**', '.github/workflows/codex-runtime.yml']
+permissions:
+  contents: read
+concurrency: phone-codex-runtime
+jobs:
+  latest:
+    if: github.repository == 'fire17/Genie-Assistant' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/openai/codex/releases/latest --jq .tag_name)
+          [[ "$tag" =~ ^rust-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            version=$(curl -fsSL https://github.com/fire17/Genie-Assistant/releases/download/genie-codex/runtime-version.txt || true)
+            if [[ "$tag" == "rust-v$version" ]]; then exit 0; fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+  smoke:
+    needs: latest
+    if: needs.latest.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          TAG: ${{ needs.latest.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/openai/codex/releases/tags/$TAG" >release.json
+      - run: bash android/provider/assemble.sh x86_64
+      - uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+          key: genie-sdk-34-google-x64-v1
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pulseaudio pulseaudio-utils
+          bash android/provider/probe.sh
+  publish:
+    needs: [latest, smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          TAG: ${{ needs.latest.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/openai/codex/releases/tags/$TAG" >release.json
+      - run: bash android/provider/assemble.sh arm64-v8a
+      - env:
+          GENIE_QA_KEY: ${{ secrets.GENIE_QA_KEY }}
+          GENIE_QA_PASS: ${{ secrets.GENIE_QA_PASS }}
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf %s "$GENIE_QA_KEY" | base64 -d >"$key"
+          apksigner sign --ks "$key" --ks-pass env:GENIE_QA_PASS --out Genie-Codex-arm64.apk runtime.apk
+          apksigner verify --print-certs Genie-Codex-arm64.apk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view genie-codex >/dev/null || gh release create genie-codex --prerelease --title 'Optional Codex runtime for Genie on Android' --notes 'Unmodified OpenAI Codex App Server for ARM64, packaged separately. Requires Genie and Android approval. See runtime-version.txt for the verified upstream release.'
+          gh release upload genie-codex Genie-Codex-arm64.apk runtime-version.txt --clobber

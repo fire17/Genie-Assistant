@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 153/369 done · 91% complete · 187/365 good or verified
+**Current work** · 153/373 done · 90% complete · 187/369 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 51/200 done · 90% complete · 75/199 good or verified
+Rank 10 · P0 · 51/204 done · 88% complete · 75/203 good or verified
 
 ### Navigation and lists
 
@@ -122,7 +122,7 @@ Rank 4 · P1 · 11/14 done · 98% complete · 12/14 good or verified
 
 ### Inside a conversation
 
-Rank 2 · P0 · 9/19 done · 94% complete · 11/19 good or verified
+Rank 3 · P0 · 9/19 done · 94% complete · 11/19 good or verified
 
 - [ ] **R028 · P0 · #1 · 95% · Looks good** — Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.
   - The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones.
@@ -502,20 +502,28 @@ Rank 1 · P0 · 17/138 done · 88% complete · 40/137 good or verified
 
 ### AI provider chats
 
-Rank 3 · P0 · 5/6 done · 98% complete · 5/6 good or verified
+Rank 2 · P0 · 5/10 done · 62% complete · 5/10 good or verified
 
-- [x] **R363 · P1 · #4 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
+- [x] **R363 · P1 · #8 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
   - Packaged phone flows exercised in both directions through real Python routing and a simulated transport. Real private loopback pairing and a live Codex turn passed separately. Physical phone pairing remains a user step.
-- [x] **R364 · P0 · #1 · 100% · Verified** — Use included plan capacity only. Never fall back to an API key, a headless prompt flag, a secondary account or another paid route.
+- [x] **R364 · P0 · #3 · 100% · Verified** — Use included plan capacity only. Never fall back to an API key, a headless prompt flag, a secondary account or another paid route.
   - Allowlisted runtime commands, plan and credit checks, blocked-account and changed-limit fixtures. Pairing requires the owner to disable automatic top-ups since a runtime may not expose them. No third-party provider is enabled solely from a sign-in.
-- [x] **R365 · P1 · #5 · 100% · Verified** — Keep the same Genie chat when explicitly switching providers, preserve independent sessions and allow a one-time handoff with a preview.
+- [x] **R365 · P1 · #9 · 100% · Verified** — Keep the same Genie chat when explicitly switching providers, preserve independent sessions and allow a one-time handoff with a preview.
   - The packaged phone switched in both directions, kept draft ownership and text, tested an editable one-time exchange and isolated separate rooms. A live Codex session resumed after process exit.
-- [ ] **R366 · P1 · #3 · 85% · Needs testing** — Use the unmodified Google Antigravity agent over its supported protocol and block paid overage.
+- [ ] **R366 · P1 · #5 · 85% · Needs testing** — Use the unmodified Google Antigravity agent over its supported protocol and block paid overage.
   - An isolated installed runtime completed the sign-in-free handshake. Ten simulated process tests cover account restrictions, strict settings, sessions and interruption. Verify a real subscriber reply after local foreground sign-in. After a new login, use a new Google chat.
-- [x] **R367 · P0 · #2 · 100% · Verified** — Bound provider resources and handle lost receipts, interrupted work, revocation and restart without silent resend.
+- [x] **R367 · P0 · #4 · 100% · Verified** — Bound provider resources and handle lost receipts, interrupted work, revocation and restart without silent resend.
   - Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates.
-- [x] **R368 · P1 · #6 · 100% · Verified** — Document provider decisions and extension criteria for subscription-only routing across client surfaces.
+- [x] **R368 · P1 · #10 · 100% · Verified** — Document provider decisions and extension criteria for subscription-only routing across client surfaces.
   - Recorded approved interface choices and alternatives, account isolation, availability, remaining official sign-in and billing gates. No indirect automation of consumer chat subscriptions.
+- [ ] **R369 · P0 · #1 · 5% · Needs testing** — Make phone-local AI connections, new chats and provider changes the default. Keep computer pairing as an optional separate path.
+  - Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding.
+- [ ] **R370 · P0 · #2 · 20% · Needs testing** — Offer the unmodified official Codex runtime on Android, tracking the latest stable release independently of the core APK.
+  - Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding.
+- [ ] **R371 · P1 · #6 · 5% · Needs testing** — Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard.
+  - Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding.
+- [ ] **R372 · P1 · #7 · 5% · Needs testing** — Support official Google subscription chat on the same phone without redistributing the provider runtime.
+  - Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding.
 
 ## Floating actions and phone utilities
 

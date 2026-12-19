@@ -21,7 +21,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'list':v.chats=r.text?[]:[{...alice,at:Date.now()}];break;
      case 'thread':v.messages=r.jid!==alice.jid?[]:[
       {id:'card',kind:'contact',caption:'',shared:{contacts:[{name:'<img> Adam',phone:'+15550100124'}]},at:Date.now()},
-      {id:'coords',kind:'location',caption:'',shared:{place:{name:'Here',address:'Road',lat:-12,lon:0}},at:Date.now()}];break;
+      {id:'coords',kind:'location',caption:'',shared:{place:{name:'Here',address:'Road',lat:-12,lon:0}},at:Date.now()+1000}];break;
      case 'addressBook':v={contacts:[alice,{name:'חדש',jid:'15550100123@s.whatsapp.net'}],self:'123@s.whatsapp.net'};break;
      case 'startContact':v={jid:r.jid||'15550100124@s.whatsapp.net',name:r.phone||'חדש'};break
     }

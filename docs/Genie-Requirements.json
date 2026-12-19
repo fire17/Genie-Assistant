@@ -1858,6 +1858,38 @@
               "quality": "verified",
               "priority": 1,
               "note": "Recorded approved interface choices and alternatives, account isolation, availability, remaining official sign-in and billing gates. No indirect automation of consumer chat subscriptions."
+            },
+            {
+              "id": "R369",
+              "request": "Make phone-local AI connections, new chats and provider changes the default. Keep computer pairing as an optional separate path.",
+              "progress": 5,
+              "quality": "test",
+              "priority": 0,
+              "note": "Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding."
+            },
+            {
+              "id": "R370",
+              "request": "Offer the unmodified official Codex runtime on Android, tracking the latest stable release independently of the core APK.",
+              "progress": 20,
+              "quality": "test",
+              "priority": 0,
+              "note": "Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding."
+            },
+            {
+              "id": "R371",
+              "request": "Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard.",
+              "progress": 5,
+              "quality": "test",
+              "priority": 1,
+              "note": "Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding."
+            },
+            {
+              "id": "R372",
+              "request": "Support official Google subscription chat on the same phone without redistributing the provider runtime.",
+              "progress": 5,
+              "quality": "test",
+              "priority": 1,
+              "note": "Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding."
             }
           ]
         }
