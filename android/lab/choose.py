@@ -1,10 +1,11 @@
 """Exercise the real Settings screens. Never grant roles or write defaults via ADB."""
-import re, subprocess, time
+import json, re, subprocess, time
 from pathlib import Path
 from proof_capture import capture_png
 from hierarchy import hierarchy
-from launcher import PACKAGE, is_unified
-from linkcheck import assistant_page, back_to, choose as tap_label, present
+from launcher import LAUNCH, PACKAGE, is_unified
+from linkcheck import assistant_page, choose as tap_label, present
+from setup_return import return_to_demo
 
 def shell(*args):
     return subprocess.check_output(['adb','shell',*map(str,args)],text=True).strip()
@@ -28,7 +29,8 @@ def choose(nodes,*labels):
 
 def home():
     return shell('cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN','-c','android.intent.category.HOME')
-Path('proof/original-home').write_text(home())
+original=home()
+Path('proof/original-home').write_text(original)
 unified=is_unified()
 capture('welcome')
 if unified:
@@ -62,16 +64,17 @@ for step in range(7):
     print('Assistant',role,'voice',service,flush=True)
     if role.startswith(pkg+'/') and service.startswith(pkg+'/'):break
 else:raise RuntimeError('Android did not confirm the assistant')
-for _ in range(5):
-    if visible()[0].get('package')==pkg:break
-    shell('input','keyevent','4')
-    time.sleep(1)
 if unified:
-    # Exercise Back through the real stack. Continue with a synthetic inbox,
-    # never with a live phone number, pairing code, contact or conversation.
-    tap_label(back_to('Explore demo'),'Explore demo')
-    if not present(visible(),'אפשרויות'):raise RuntimeError('Demo inbox did not open')
+    route=return_to_demo(shell,visible,home,original)
+    print('Assistant setup return',route,flush=True)
+    launch=json.loads(LAUNCH.read_text())
+    launch.update(assistantSetupReturn=route,assistantSetupLauncherReentry=route=='launcher-reentry')
+    LAUNCH.write_text(json.dumps(launch))
 else:
+    for _ in range(5):
+        if visible()[0].get('package')==pkg:break
+        shell('input','keyevent','4')
+        time.sleep(1)
     capture('optional')
     if not choose(visible(),'skip for now'):raise RuntimeError('Optional link screen did not appear')
     # Only older builds offered a separate shortcut.
