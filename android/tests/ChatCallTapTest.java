@@ -30,5 +30,20 @@ public final class ChatCallTapTest {
         route.show("sixth");
         check(route.take("sixth",true).isEmpty());
         System.out.println("Incoming call prompts require one fresh unlocked action and matching live offer");
+
+        ChatCallTap.Ongoing active=new ChatCallTap.Ongoing();
+        String end=active.endTicket(),mute=active.microphoneTicket(false);
+        check(!end.equals(mute)&&active.take(null).isEmpty()&&active.take("").isEmpty());
+        check(active.take("hangup").isEmpty()&&active.take(route.ticket(true)).isEmpty());
+        check(active.take(mute).equals("mute")&&active.take(mute).isEmpty());
+        String staleUnmute=active.microphoneTicket(true);
+        active.microphoneTicket(false);
+        String unmute=active.microphoneTicket(true);
+        check(active.take(staleUnmute).isEmpty()&&active.take(unmute).equals("unmute"));
+        String pending=active.microphoneTicket(false);
+        check(active.take(end).equals("hangup")&&active.take(pending).isEmpty()&&active.take(end).isEmpty());
+        ChatCallTap.Ongoing next=new ChatCallTap.Ongoing();
+        check(next.take(end).isEmpty()&&next.take(pending).isEmpty());
+        System.out.println("Ongoing calls reject repeated, outdated and cross-call notification actions");
     }
 }

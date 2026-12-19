@@ -114,7 +114,7 @@ async function callsPanel(){
  }
  list.setAttribute('aria-busy','true');
  list.append(node('p','logEmpty',l('יומן השיחות נטען…','Loading calls…')));
- const scope=peer&&/@(s\.whatsapp\.net|lid|g\.us)$/.test(peer)?{jid:peer}:{};
+ const scope=peer&&/@(s\.whatsapp\.net|lid|g\.us)$/.test(peer)?{jid:peer}:!peer&&callFilter==='missed'?{flag:true}:{};
  const [log,initial]=await Promise.all([ask('calls',scope),peer||callFilter==='missed'?null:ask('list',{offset:0,text:''})]);
  if(!valid())return;
  list.setAttribute('aria-busy','false');list.replaceChildren();
@@ -182,7 +182,11 @@ async function callsPanel(){
  for(const [key,label] of [['all',l('הכול','All')],['missed',l('לא נענו','Missed')],['contacts',l('אנשי קשר','Contacts')]]){
   const b=button(label,()=>{
    if(!valid()||callFilter===key)return;
-   callFilter=key;scrollPlaces.calls=0;render()
+   callFilter=key;scrollPlaces.calls=0;
+   // A page of answered calls says nothing about older missed calls.
+   // Offset always belongs to one query, including when returning from detail.
+   if(scope.flag||(key==='missed'&&more)){renderDock();return}
+   render()
   },'');
   b.dataset.logFilter=key;filters.append(b)
  }

@@ -6,6 +6,8 @@ import android.content.pm.ServiceInfo;
 import android.os.*;
 import org.json.*;
 import java.util.*;
+import static io.akeyo.genie.qa.ChatNotifications.english;
+import static io.akeyo.genie.qa.ChatNotifications.label;
 
 /** An opt-in connection for the already linked device. No external push relay.
  * Pending intents identify a revision, never a phone number or message body. */
@@ -52,8 +54,6 @@ public final class ChatNotificationService extends Service {
     }
     private static final String REPLY="genie.reply";
     private static final String ACTION="genie.alert.action";
-    private boolean english(){return !"he".equals(Locale.getDefault().getLanguage())&&!"iw".equals(Locale.getDefault().getLanguage());}
-    private String label(String en,String he){return english()?en:he;}
     private boolean unlocked(){
         KeyguardManager k=getSystemService(KeyguardManager.class);
         return k!=null&&!k.isDeviceLocked()&&!k.isKeyguardLocked();
@@ -138,16 +138,7 @@ public final class ChatNotificationService extends Service {
             String name=p.optString("name"),body=p.optString("text");
             String author=p.optBoolean("group")?p.optString("sender"):name;
             if(author.isEmpty())author=name;
-            if(body.isEmpty()){
-                switch(p.optString("kind")){
-                    case "photo":body=label("Photo","תמונה");break;
-                    case "video":body=label("Video","סרטון");break;
-                    case "audio":body=label("Audio","שמע");break;
-                    case "sticker":body=label("Sticker","מדבקה");break;
-                    case "file":body=label("Document","מסמך");break;
-                    default:body=summary;
-                }
-            }
+            if(body.isEmpty())body=ChatAlertDelivery.attachment(p.optString("kind"),english(),summary);
             long when=p.optLong("time",System.currentTimeMillis());
             b.setContentTitle(name).setContentText(body).setWhen(when)
                 .setPublicVersion(base(ChatNotifications.CHANNEL,"Genie Chat",summary,tag).build());
@@ -187,7 +178,7 @@ public final class ChatNotificationService extends Service {
         manager=getSystemService(NotificationManager.class);
         try{
             ChatNotifications.channels(this);
-            Notification n=base(ChatNotifications.SYNC,"Genie Chat","חיבור WhatsApp ברקע פעיל","")
+            Notification n=base(ChatNotifications.SYNC,"Genie Chat",label("WhatsApp connected in the background","חיבור WhatsApp ברקע פעיל"),"")
                 .setCategory(Notification.CATEGORY_SERVICE).setOngoing(true).setAutoCancel(false).setShowWhen(false).build();
             if(Build.VERSION.SDK_INT>=34)startForeground(SYNC_ID,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
             else startForeground(SYNC_ID,n);

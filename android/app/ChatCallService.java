@@ -9,6 +9,7 @@ import android.os.*;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.*;
 import org.json.JSONObject;
+import static io.akeyo.genie.qa.ChatNotifications.label;
 
 /** Owns one connected call. No exported entry point, no restart on process
  * death and no access to incoming offers or to call initiation. */
@@ -20,6 +21,7 @@ public final class ChatCallService extends Service {
     private static String failed="";
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor();
+    private final ChatCallTap.Ongoing controls=new ChatCallTap.Ongoing();
     private String token="";
     private boolean muted,stopped;
     private long since;
@@ -43,7 +45,7 @@ public final class ChatCallService extends Service {
         if(!owner.isEmpty()||id.equals(failed))return false;
         try{
             if(!ChatNotifications.allowed(context))return false;
-            NotificationChannel calls=new NotificationChannel(CHANNEL,"Genie Chat · Active voice call",NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel calls=new NotificationChannel(CHANNEL,label("Genie Chat · Active voice call","Genie Chat · שיחה פעילה"),NotificationManager.IMPORTANCE_LOW);
             calls.setSound(null,null);calls.setShowBadge(false);
             context.getSystemService(NotificationManager.class).createNotificationChannel(calls);
             if(!permitted(context))return false;
@@ -56,32 +58,39 @@ public final class ChatCallService extends Service {
             owner="";failed=id;return false;
         }
     }
-    private PendingIntent control(String action){
-        Intent intent=new Intent(this,ChatCallService.class).setAction(action)
-            .setIdentifier(token+"."+action).putExtra("ticket",token);
-        return PendingIntent.getService(this,0,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+    private PendingIntent control(String ticket){
+        Intent intent=new Intent(this,ChatCallService.class).setAction("control").setIdentifier(ticket);
+        return PendingIntent.getService(this,0,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_ONE_SHOT);
     }
     private Notification notification(){
         Intent chat=new Intent(this,GenieChat.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open=PendingIntent.getActivity(this,NOTICE,chat,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        String title="Genie Chat · WhatsApp";
+        PendingIntent end=control(controls.endTicket());
         Notification.Builder b=new Notification.Builder(this,CHANNEL)
             .setSmallIcon(android.R.drawable.sym_action_call).setCategory(Notification.CATEGORY_CALL)
-            .setContentTitle("Genie Chat · WhatsApp").setContentText(muted?"Microphone muted":"Voice call in progress")
+            .setContentTitle(title).setContentText(muted?label("Microphone muted","המיקרופון מושתק"):label("Voice call in progress","שיחה פעילה"))
             .setWhen(since).setUsesChronometer(true).setShowWhen(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setLocalOnly(true).setOngoing(true)
             .setOnlyAlertOnce(true).setContentIntent(open)
-            .addAction(new Notification.Action.Builder(android.R.drawable.ic_btn_speak_now,muted?"Unmute":"Mute",control(muted?"unmute":"mute")).build())
-            .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"End call",control("hangup")).build());
-        if(Build.VERSION.SDK_INT>=31)b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+            .addAction(new Notification.Action.Builder(android.R.drawable.ic_btn_speak_now,
+                muted?label("Unmute","ביטול השתקה"):label("Mute","השתקה"),control(controls.microphoneTicket(muted))).build());
+        if(Build.VERSION.SDK_INT>=31){
+            // CallStyle supplies its own end button. Keep caller details out of System UI.
+            Person person=new Person.Builder().setName(title).build();
+            b.setStyle(Notification.CallStyle.forOngoingCall(person,end)).addPerson(person)
+                .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        }else b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,label("End call","סיום שיחה"),end).build());
         return b.build();
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        String id=intent==null?"":intent.getStringExtra("ticket");
+        boolean control=intent!=null&&"control".equals(intent.getAction());
+        String id=control?token:intent==null?"":intent.getStringExtra("ticket");
         if(stopped||!owns(id)){
             if(token.isEmpty())stopSelf(startId);
             return START_NOT_STICKY;
         }
-        String op=intent.getAction();
+        String op=control?controls.take(intent.getIdentifier()):intent.getAction();
         if("active".equals(op)&&token.isEmpty()){
             token=id;since=intent.getLongExtra("since",System.currentTimeMillis());muted=intent.getBooleanExtra("muted",false);
             try{
@@ -92,7 +101,7 @@ public final class ChatCallService extends Service {
             }catch(RuntimeException denied){
                 failed=id;finish(true);
             }
-        }else if(token.equals(id)){
+        }else if(control&&token.equals(id)){
             if("hangup".equals(op))finish(true);
             else if("mute".equals(op)||"unmute".equals(op))worker.execute(()->check(op));
         }
@@ -114,7 +123,7 @@ public final class ChatCallService extends Service {
                     audio=new WhatsApp.Sound(getApplicationContext(),token,()->finish(true));
                     audio.start();
                 }
-                if(muted!=status.optBoolean("muted")){
+                if(!"state".equals(op)||muted!=status.optBoolean("muted")){
                     muted=status.optBoolean("muted");
                     getSystemService(NotificationManager.class).notify(NOTICE,notification());
                 }

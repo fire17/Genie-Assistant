@@ -19,7 +19,12 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1};break;
      case 'list':v.chats=r.text?[]:[{...alice,at:Date.now()}];break;
-     case 'thread':v.messages=[];break;
+     case 'thread':
+      v.messages=[];
+      if(window.holdReopen&&r.phase==='recent'){
+       window.holdReopen=false;window.releaseReopen=()=>waReply(id,JSON.stringify(v));return
+      }
+      break;
      case 'sendContact':v=window.approve?{cached:true,id:'card',at:Date.now()}:{error:'cancelled'};break;
      case 'addressBook':if(window.cards){
       v={contacts:[{jid:'15550100123@s.whatsapp.net',name:'Sam'},ben,team,{name:'אור',jid:'15550100124@s.whatsapp.net'},{jid:'15550100125@s.whatsapp.net',name:'self'}],self:'15550100125@s.whatsapp.net'};break
@@ -33,22 +38,34 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.goto('https://appassets.androidplatform.net/index.html');
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   const search=p.locator('#searchBox'),calls=()=>p.evaluate(()=>requests.filter(r=>r.op==='startContact'));
+  // The outgoing room stays visible during its exit animation. Check the
+  // committed room and its recipient before inspecting the shared textarea.
+  const room=p.locator('#glass.thread #room:not([inert])'),draft=room.locator('#draft');
+  async function opened(name){
+   await draft.waitFor();
+   assert.equal(await room.locator('#who strong').textContent(),name)
+  }
   await p.locator('#chatRows .contact').first().waitFor();
   await p.locator('#compose').tap();
   await p.getByText('הודעות לעצמי',{exact:true}).waitFor();
   await p.getByText('חדש',{exact:true}).click();
-  await p.locator('#draft').fill('טיוטה');
+  await opened('חדש');await draft.fill('טיוטה');
   await p.locator('#leaveRoom').click();await p.locator('#compose').click();
+  assert.deepEqual(await p.evaluate(()=>requests.filter(r=>r.op==='saveDraft')),[{op:'saveDraft',jid:'15550100123@s.whatsapp.net',text:'טיוטה'}]);
   await search.fill('+1 (555) 010-0124');
   await p.waitForTimeout(410);assert.deepEqual(await calls(),[{op:'startContact',jid:'15550100123@s.whatsapp.net'}]);
   await p.locator('.waStart').filter({hasText:'פתיחת שיחה ב־WhatsApp'}).click();
-  await p.locator('#draft').waitFor();
-  assert.equal(await p.locator('#draft').inputValue(),'');
+  await opened('+15550100124');
+  assert.equal(await draft.inputValue(),'');
   assert.equal((await calls())[1].phone,'+15550100124');
   await p.locator('#leaveRoom').click();await p.locator('#compose').click();
+  await p.evaluate(()=>window.holdReopen=true);
   await p.getByText('חדש',{exact:true}).click();
-  await p.locator('#draft').waitFor();
-  assert.equal(await p.locator('#draft').inputValue(),'טיוטה');
+  await p.waitForFunction(()=>!!window.releaseReopen);
+  assert.equal(await draft.count(),0);
+  await p.evaluate(()=>window.releaseReopen());
+  await opened('חדש');
+  assert.equal(await draft.inputValue(),'טיוטה');
   await p.evaluate(()=>window.cards=true);
   const before=await calls();
   await p.locator('#photo').click();await p.locator('[data-attach=contact]').click();
@@ -66,7 +83,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const cards=await p.evaluate(()=>requests.filter(r=>r.op==='sendContact'));
   assert.equal(cards.length,2);assert.deepEqual(cards[1],{op:'sendContact',jid:'15550100123@s.whatsapp.net',id:'15550100124@s.whatsapp.net',text:'אור'});
   assert.deepEqual(await calls(),before);
-  assert.equal(await p.locator('#draft').inputValue(),'טיוטה');
+  assert.equal(await draft.inputValue(),'טיוטה');
   assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='send').length),0);
   assert.deepEqual(errors,[]);
   console.log('Synced contacts, explicit lookup, sharing with cancellation and draft isolation passed')

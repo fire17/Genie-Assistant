@@ -22,7 +22,8 @@
 
 /* Keep the original poster, caption, timestamp and reactions in the same hit target.
    A longer caption grows its grid row without stretching the adjacent bitmap. */
-#glass .mediaAlbum .waVisual>:is(.caption,.stamp,.waReactions){flex:none}
+#glass .mediaAlbum .waVisual>:is(.caption,.stamp,.waReactions,.waQuote,.snippet){flex:none}
+#glass .mediaAlbum .waQuote .snippet{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 #glass .mediaAlbum .waVisual>.caption{font-size:15px;line-height:1.32;overflow-wrap:anywhere}
 #glass .mediaAlbum .waVisual>.stamp{flex-wrap:wrap;max-width:calc(100% - 10px);margin-bottom:4px}
 #glass .mediaAlbum .waVisual>.waReactions{max-width:calc(100% - 6px);margin-bottom:4px}

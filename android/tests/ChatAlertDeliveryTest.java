@@ -3,6 +3,13 @@ package io.akeyo.genie.qa;
 public final class ChatAlertDeliveryTest {
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args){
+        for(int style=0;style<=3;style++)check(ChatAlertDelivery.style(style)==style);
+        check(ChatAlertDelivery.style(-1)==0&&ChatAlertDelivery.style(4)==0);
+        for(String kind:new String[]{"photo","video","audio","sticker","file","contact","location","poll"}){
+            String en=ChatAlertDelivery.attachment(kind,true,""),he=ChatAlertDelivery.attachment(kind,false,"");
+            check(!en.isEmpty()&&!he.isEmpty()&&!en.equals(he));
+        }
+        check(ChatAlertDelivery.attachment("other",true,"summary").equals("summary"));
         String event="00112233445566778899aabbccddeeff",next="11112233445566778899aabbccddeeff";
         ChatAlertDelivery receipt=new ChatAlertDelivery("","v1",2,event);
         check(receipt.fresh&&receipt.post(()->false));

@@ -120,26 +120,37 @@ func (s *session) restoreCallPeers() {
 // Reconcile the small set of flags after history and on an existing link.
 func (s *session) restoreLinkedHistory() {
 	s.restoreCallPeers()
-	rows, err := s.db.QueryContext(s.ctx, `SELECT jid,stamp,flag,until FROM chat_setting WHERE kind='pin' AND jid LIKE '%@lid'`)
+	rows, err := s.db.QueryContext(s.ctx, `SELECT jid,kind,id,stamp,flag,until FROM chat_setting WHERE kind IN ('pin','message_pin') AND jid LIKE '%@lid'`)
 	if err != nil {
 		return
 	}
 	type pin struct {
-		jid         string
-		stamp, rank int64
-		flag        bool
+		jid, kind, id string
+		stamp, rank   int64
+		flag          bool
 	}
 	var pins []pin
 	for rows.Next() {
 		var p pin
-		if rows.Scan(&p.jid, &p.stamp, &p.flag, &p.rank) == nil {
+		if rows.Scan(&p.jid, &p.kind, &p.id, &p.stamp, &p.flag, &p.rank) == nil {
 			pins = append(pins, p)
 		}
 	}
 	rows.Close()
 	for _, p := range pins {
 		j, err := types.ParseJID(p.jid)
-		if err == nil && s.address(j) != j {
+		if err != nil {
+			continue
+		}
+		peer := s.address(j)
+		if peer == j {
+			continue
+		}
+		if p.kind == "message_pin" {
+			if s.writeMessagePin(peer.String(), p.id, p.stamp, p.flag, p.rank) {
+				s.rev.Add(1)
+			}
+		} else {
 			_ = s.applySetting(j, time.UnixMilli(p.stamp), setting{kind: "pin", flag: p.flag, until: p.rank})
 		}
 	}

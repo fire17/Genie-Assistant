@@ -3,7 +3,7 @@
 window.waChat=(()=>{
  const host=window.GenieWhatsApp,preview=new URLSearchParams(location.search).get('view')==='whatsapp';
  const pending=new Map();
- let serial=0,screen='',live=false,linked=false,rows=[],more=false,version=-1,query='',busy=null,opening=0;
+ let serial=0,screen='',live=false,linked=false,visualOnce=false,rows=[],more=false,version=-1,query='',busy=null,opening=0;
  // A read started before a local write must never roll that write back.
  let mutation=0;
  function changed(){mutation++;version=-1;schedule(200)}
@@ -33,7 +33,7 @@ window.waChat=(()=>{
   if(!host)return Promise.resolve({error:'unavailable'});
   return new Promise(resolve=>{
    // A confirmed media upload can run for the entire linked session.
-   const id=++serial,timer=op==='upload'||op==='sendMention'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
+   const id=++serial,timer=op==='upload'||op==='uploadVisualOnce'||op==='sendMention'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
@@ -508,7 +508,7 @@ window.waChat=(()=>{
   window.genieFriends?.stop();
   callFilter='all';scrollPlaces.calls=0;
   chatActivity.bind(null);
-  live=false;privacyRev=undefined;privacyPending=false;forgetContacts();
+  live=visualOnce=false;privacyRev=undefined;privacyPending=false;forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa||active?.feed)leaveRoom();
   window.chatFeeds?.reset();
@@ -548,7 +548,7 @@ window.waChat=(()=>{
     const first=!linked,justPaired=first&&!!pairWatch;
     pairWatch='';
     if(justPaired){await connected();if(id!==attempt)return}
-    linked=live=true;
+    linked=live=true;visualOnce=state.visualOnce===true;
     window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously
     // invalidated the entire native history on every idle heartbeat.
@@ -592,7 +592,8 @@ window.waChat=(()=>{
     if(version!==state.rev){
      const before=mutation;
      if(await refresh()&&before===mutation)version=state.rev;
-     if(active?.wa&&!active.historical)await messages(active,'sync')
+     if(active?.wa&&!active.historical)await messages(active,'sync');
+     else if(active?.wa)await messagePins.refresh(active)
     }
    }else if(linked)disconnect();
    else if(state.phase==='qr'){
@@ -720,7 +721,7 @@ window.waChat=(()=>{
    if(params.jid===t.jid&&updates.has(params.id))evict(lane,key)
   }
   for(const job of lane.queue.values())if(job.params.jid===t.jid&&updates.has(job.params.id))job.revoked=true;
-  for(const id of updates.keys())quotes.invalidate(t,id);
+  for(const id of updates.keys()){quotes.invalidate(t,id);messagePins.invalidate(t,id)}
   for(const [i,p] of t.posts.entries()){
    const next=updates.get(p.id);
    if(!next||next.kind===p.kind)continue;
@@ -741,7 +742,7 @@ window.waChat=(()=>{
   }
   const t=active;
   if(!privacyPending||!t?.wa)return;
-  const account=attempt,ids=new Set();
+  const account=attempt,ids=new Set(messagePins.ids());
   if(viewerKey)ids.add(viewerKey);
   if(replyTarget?.id)ids.add(replyTarget.id);
   for(const p of t.posts){
@@ -786,7 +787,7 @@ window.waChat=(()=>{
   if(kind==='open'){
    t.lastInbound=result.lastInbound||0;
    const unread=t.unread;restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;
-   openRoom(t,null,true);catchUp.open(t,unread);historyTop=stream.scrollTop
+   openRoom(t,null,true);messagePins.show(t,result.pins);catchUp.open(t,unread);historyTop=stream.scrollTop
   }
   else{
    const existing=new Map(t.posts.map((p,i)=>[p.id,i])),lastAt=t.posts.at(-1)?.at||0;
@@ -839,7 +840,7 @@ window.waChat=(()=>{
    }
    if(window.chatFeeds?.mixed())window.chatFeeds.sync(t,batch,kind==='older'||batch.some(p=>!existing.has(p.id)));
    if(regroup)window.groupAlbums(stream);
-   if(kind==='sync')catchUp.append(t,batch,existing,pinned,lastAt);
+   if(kind==='sync'){messagePins.show(t,result.pins);catchUp.append(t,batch,existing,pinned,lastAt)}
    if(kind==='older'){
     older(t);
     stream.scrollTop=pos+stream.scrollHeight-old;
@@ -907,7 +908,7 @@ window.waChat=(()=>{
   stream.prepend(key)
  }
  function bind(t){
-  dates.reset(t);catchUp.reset();
+  dates.reset(t);catchUp.reset();messagePins.reset();
   if(t&&!t.wa)catchUp.open(t,0);
   chatActivity.bind(t);tagging.bind(t);
   quotes.reset();
@@ -1631,6 +1632,7 @@ window.waChat=(()=>{
  CHANNELS_SURFACE
  FIND_SURFACE
  QUOTE_JUMPS
+ PINNED_MESSAGES
  GROUP_SURFACE
  NEW_GROUP_VIEW
  function menuItems(){
@@ -1657,7 +1659,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});
@@ -1674,7 +1676,8 @@ window.waChat=(()=>{
    return result
   },
   async action(t,op,params={}){
-   if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','forwardMedia','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','forwardMedia','upload','uploadPart','uploadVisualOnce','uploadVisualPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   if((op==='uploadVisualOnce'||op==='uploadVisualPart')&&!visualOnce)return {error:'unavailable'};
    if(op==='forwardMedia'&&params.forwardItems){
     const wire=JSON.stringify({op,...params,jid:t.jid});
     if(new TextEncoder().encode(wire).length>100000)return {error:'reviewSize'};
@@ -1683,8 +1686,8 @@ window.waChat=(()=>{
     return result
    }
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});
-   if(op==='reactionPeople'||op==='receiptPeople'||op==='sendReadReceipt'||op==='uploadPart'||op==='uploadCancel')return r;
-   if(!r.error&&(op==='revoke'||op==='hide'&&params.flag))quotes.invalidate(t,params.id);
+   if(op==='reactionPeople'||op==='receiptPeople'||op==='sendReadReceipt'||op==='uploadPart'||op==='uploadVisualPart'||op==='uploadCancel')return r;
+   if(!r.error&&(op==='revoke'||op==='hide'&&params.flag)){quotes.invalidate(t,params.id);messagePins.invalidate(t,params.id)}
    if(!r.error&&op==='hide'){
     t.hiddenHere??=new Set();
     if(params.flag)t.hiddenHere.add(params.id);else t.hiddenHere.delete(params.id)

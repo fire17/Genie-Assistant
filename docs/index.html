@@ -2757,6 +2757,9 @@ audio.waMedia[hidden]{display:none!important}
 #glass #waUpload .meReview :is(.meTools,.meBar,.meTimeline){display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
 #glass #waUpload .meReview .meButton{display:grid;place-items:center;flex:none;min-width:37px;width:auto;min-height:37px;padding:0 8px;border-radius:20px;background:#202733;color:#fff;font:600 16px system-ui}
 #glass #waUpload .meReview .meButton[aria-pressed=true]{background:#a0f6e9;color:#102031}
+#glass #waUpload .meReview .meQuality{font-size:13px;font-weight:750;border:1px solid #8b9cb0;border-radius:12px}
+#glass #waUpload .meReview .meResolution{flex:1;gap:1px;min-height:52px;font-size:15px;border-radius:16px}
+#glass #waUpload .meReview .meResolution bdi{font-size:12px;font-weight:500;opacity:.84;white-space:nowrap}
 #glass #waUpload .meReview .meText{width:0;flex:1;min-width:95px;height:40px;border-radius:16px;background:#202733;color:white;font-size:17px;padding:4px 9px}
 #glass #waUpload .meReview .meColor{width:38px;height:38px;background:none;border:0;padding:2px;flex:none}
 #glass #waUpload .meReview .meColor::-webkit-color-swatch{border:2px solid white;border-radius:14px}
@@ -2877,6 +2880,12 @@ audio.waMedia[hidden]{display:none!important}
  #recentShot:not([hidden]){animation:shotIn .19s ease-out}
  @keyframes shotIn{from{opacity:0;transform:translateY(5px)}}
 }
+
+#glass #waUpload .waVisualCaption{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+#glass #waUpload .waVisualCaption textarea{flex:1;min-width:0;margin-bottom:0}
+#glass #waUpload .waVisualOnce{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#09183057;color:#f4f8ff}
+#glass #waUpload .waVisualOnce svg{width:24px;height:24px}
+#glass #waUpload .waVisualOnce[aria-pressed=true]{background:var(--ice);color:#142a39}
 #glass #waUpload.cameraOpen{padding:0;background:#05070b;backdrop-filter:none}
 #glass #waUpload.cameraOpen:has([data-mode=note]){background:#101c2adc}
 .genieCam{position:absolute;inset:var(--content-top,44px) 0 max(24px,var(--safe-end,0px));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
@@ -2991,6 +3000,19 @@ audio.waMedia[hidden]{display:none!important}
  #glass .post[data-quote-focus]{animation:quoteFlash 2.25s ease-out}
  @keyframes quoteFlash{from{filter:brightness(1.17)}to{filter:none}}
 }
+#glass #waPinned{
+ display:flex;align-items:center;gap:8px;height:44px;min-width:0;padding:0 16px;
+ color:#f4f8ff;background:#14213b61;border-bottom:1px solid #e3f7ff24;
+ text-align:start;font-size:14px;line-height:1.22
+}
+#glass #waPinned[hidden]{display:none}
+#glass #waPinned span:first-child{display:grid;place-items:center;color:#99f7e8}
+#glass #waPinned svg{width:17px;height:17px}
+#glass #waPinned span:nth-child(2){color:#a6fbef;font-weight:650;font-size:13px;white-space:nowrap}
+#glass #waPinned bdi:first-of-type{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#glass #waPinned bdi:last-child{margin-inline-start:auto;color:#cbd8ed;font-size:12px;font-variant-numeric:tabular-nums}
+#glass #waPinned:active,#glass #waPinned[aria-busy]{background:#263e5b99}
+#glass[data-picking] #waPinned,#room[data-recording] #waPinned{pointer-events:none}
 .waDateRail{height:0;flex:none;position:relative;z-index:2}
 #glass #waScrollDate{position:absolute;top:7px;inset-inline:0;margin:auto;width:max-content;min-height:35px;border-radius:22px;padding:0 14px;gap:7px;color:#f1f9ff;background:#192742f5;box-shadow:inset 0 0 0 1px #c7efff40,0 6px 16px #01081c40;font-size:13px;font-weight:560}
 #waScrollDate svg{width:16px;height:16px;display:block;color:#9ffff4}
@@ -3211,7 +3233,8 @@ audio.waMedia[hidden]{display:none!important}
 
 /* Keep the original poster, caption, timestamp and reactions in the same hit target.
    A longer caption grows its grid row without stretching the adjacent bitmap. */
-#glass .mediaAlbum .waVisual>:is(.caption,.stamp,.waReactions){flex:none}
+#glass .mediaAlbum .waVisual>:is(.caption,.stamp,.waReactions,.waQuote,.snippet){flex:none}
+#glass .mediaAlbum .waQuote .snippet{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 #glass .mediaAlbum .waVisual>.caption{font-size:15px;line-height:1.32;overflow-wrap:anywhere}
 #glass .mediaAlbum .waVisual>.stamp{flex-wrap:wrap;max-width:calc(100% - 10px);margin-bottom:4px}
 #glass .mediaAlbum .waVisual>.waReactions{max-width:calc(100% - 6px);margin-bottom:4px}
@@ -15774,7 +15797,9 @@ window.revealAlbumItem=function(item,focus=false){
 window.groupAlbums=function(root){
  const key=row=>{
   const p=row.chatPost;
-  if(!p?.wa||!p.album||!['photo','video'].includes(p.kind)||p.reply||p.replyBlocked)return;
+  // Only an explicit provider parent or a confirmed local gallery can
+  // establish membership. Two messages in the same second are ambiguous.
+  if(!p?.wa||!p.album||!['photo','video'].includes(p.kind))return;
   return JSON.stringify([p.jid,!!p.mine,p.albumSender||p.sender,p.album,row.dataset.date])
  };
  const ratio=({chatPost:p})=>p.width&&p.height?p.width/p.height:1;
@@ -18036,7 +18061,7 @@ window.agentPeer=(()=>{
 window.waChat=(()=>{
  const host=window.GenieWhatsApp,preview=new URLSearchParams(location.search).get('view')==='whatsapp';
  const pending=new Map();
- let serial=0,screen='',live=false,linked=false,rows=[],more=false,version=-1,query='',busy=null,opening=0;
+ let serial=0,screen='',live=false,linked=false,visualOnce=false,rows=[],more=false,version=-1,query='',busy=null,opening=0;
  // A read started before a local write must never roll that write back.
  let mutation=0;
  function changed(){mutation++;version=-1;schedule(200)}
@@ -18066,7 +18091,7 @@ window.waChat=(()=>{
   if(!host)return Promise.resolve({error:'unavailable'});
   return new Promise(resolve=>{
    // A confirmed media upload can run for the entire linked session.
-   const id=++serial,timer=op==='upload'||op==='sendMention'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
+   const id=++serial,timer=op==='upload'||op==='uploadVisualOnce'||op==='sendMention'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
@@ -19215,7 +19240,7 @@ window.genieFriends=(()=>{
   window.genieFriends?.stop();
   callFilter='all';scrollPlaces.calls=0;
   chatActivity.bind(null);
-  live=false;privacyRev=undefined;privacyPending=false;forgetContacts();
+  live=visualOnce=false;privacyRev=undefined;privacyPending=false;forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa||active?.feed)leaveRoom();
   window.chatFeeds?.reset();
@@ -19255,7 +19280,7 @@ window.genieFriends=(()=>{
     const first=!linked,justPaired=first&&!!pairWatch;
     pairWatch='';
     if(justPaired){await connected();if(id!==attempt)return}
-    linked=live=true;
+    linked=live=true;visualOnce=state.visualOnce===true;
     window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously
     // invalidated the entire native history on every idle heartbeat.
@@ -19299,7 +19324,8 @@ window.genieFriends=(()=>{
     if(version!==state.rev){
      const before=mutation;
      if(await refresh()&&before===mutation)version=state.rev;
-     if(active?.wa&&!active.historical)await messages(active,'sync')
+     if(active?.wa&&!active.historical)await messages(active,'sync');
+     else if(active?.wa)await messagePins.refresh(active)
     }
    }else if(linked)disconnect();
    else if(state.phase==='qr'){
@@ -19427,7 +19453,7 @@ window.genieFriends=(()=>{
    if(params.jid===t.jid&&updates.has(params.id))evict(lane,key)
   }
   for(const job of lane.queue.values())if(job.params.jid===t.jid&&updates.has(job.params.id))job.revoked=true;
-  for(const id of updates.keys())quotes.invalidate(t,id);
+  for(const id of updates.keys()){quotes.invalidate(t,id);messagePins.invalidate(t,id)}
   for(const [i,p] of t.posts.entries()){
    const next=updates.get(p.id);
    if(!next||next.kind===p.kind)continue;
@@ -19448,7 +19474,7 @@ window.genieFriends=(()=>{
   }
   const t=active;
   if(!privacyPending||!t?.wa)return;
-  const account=attempt,ids=new Set();
+  const account=attempt,ids=new Set(messagePins.ids());
   if(viewerKey)ids.add(viewerKey);
   if(replyTarget?.id)ids.add(replyTarget.id);
   for(const p of t.posts){
@@ -19493,7 +19519,7 @@ window.genieFriends=(()=>{
   if(kind==='open'){
    t.lastInbound=result.lastInbound||0;
    const unread=t.unread;restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;
-   openRoom(t,null,true);catchUp.open(t,unread);historyTop=stream.scrollTop
+   openRoom(t,null,true);messagePins.show(t,result.pins);catchUp.open(t,unread);historyTop=stream.scrollTop
   }
   else{
    const existing=new Map(t.posts.map((p,i)=>[p.id,i])),lastAt=t.posts.at(-1)?.at||0;
@@ -19546,7 +19572,7 @@ window.genieFriends=(()=>{
    }
    if(window.chatFeeds?.mixed())window.chatFeeds.sync(t,batch,kind==='older'||batch.some(p=>!existing.has(p.id)));
    if(regroup)window.groupAlbums(stream);
-   if(kind==='sync')catchUp.append(t,batch,existing,pinned,lastAt);
+   if(kind==='sync'){messagePins.show(t,result.pins);catchUp.append(t,batch,existing,pinned,lastAt)}
    if(kind==='older'){
     older(t);
     stream.scrollTop=pos+stream.scrollHeight-old;
@@ -19614,7 +19640,7 @@ window.genieFriends=(()=>{
   stream.prepend(key)
  }
  function bind(t){
-  dates.reset(t);catchUp.reset();
+  dates.reset(t);catchUp.reset();messagePins.reset();
   if(t&&!t.wa)catchUp.open(t,0);
   chatActivity.bind(t);tagging.bind(t);
   quotes.reset();
@@ -20590,7 +20616,7 @@ async function callsPanel(){
  }
  list.setAttribute('aria-busy','true');
  list.append(node('p','logEmpty',l('יומן השיחות נטען…','Loading calls…')));
- const scope=peer&&/@(s\.whatsapp\.net|lid|g\.us)$/.test(peer)?{jid:peer}:{};
+ const scope=peer&&/@(s\.whatsapp\.net|lid|g\.us)$/.test(peer)?{jid:peer}:!peer&&callFilter==='missed'?{flag:true}:{};
  const [log,initial]=await Promise.all([ask('calls',scope),peer||callFilter==='missed'?null:ask('list',{offset:0,text:''})]);
  if(!valid())return;
  list.setAttribute('aria-busy','false');list.replaceChildren();
@@ -20658,7 +20684,11 @@ async function callsPanel(){
  for(const [key,label] of [['all',l('הכול','All')],['missed',l('לא נענו','Missed')],['contacts',l('אנשי קשר','Contacts')]]){
   const b=button(label,()=>{
    if(!valid()||callFilter===key)return;
-   callFilter=key;scrollPlaces.calls=0;render()
+   callFilter=key;scrollPlaces.calls=0;
+   // A page of answered calls says nothing about older missed calls.
+   // Offset always belongs to one query, including when returning from detail.
+   if(scope.flag||(key==='missed'&&more)){renderDock();return}
+   render()
   },'');
   b.dataset.logFilter=key;filters.append(b)
  }
@@ -21889,7 +21919,7 @@ const stickers=(()=>{
   closeChatInfo();
   t.posts=batch;t.more=!!r.more;t.historical=!!r.historical;
   if(active!==t){
-   t.lastInbound=r.lastInbound||0;restoreDraft(t,r);openRoom(t,anchor,true);
+   t.lastInbound=r.lastInbound||0;restoreDraft(t,r);openRoom(t,anchor,true);messagePins.show(t,r.pins);
    return stream.querySelector('[data-jump]')
   }
   const history=document.createDocumentFragment();
@@ -21898,7 +21928,7 @@ const stickers=(()=>{
    const item=addPost(post,history);
    if(post===anchor)row=item
   }
-  window.groupAlbums(history);stream.replaceChildren(history);bind(t);
+  window.groupAlbums(history);stream.replaceChildren(history);bind(t);messagePins.show(t,r.pins);
   return row
  }
  // Only IDs and current filters survive the result sheet. Discard them when
@@ -22119,7 +22149,7 @@ const quotes=(()=>{
   if(!stack.length||!active?.wa)return false;
   navigate(stack.at(-1),true,back);return true
  }
- async function navigate(p,returning,key,dateID=null){
+ async function navigate(p,returning,key,dateID=null,pinValid=null){
   if(!live||!active?.wa||key.hasAttribute('aria-busy'))return;
   const t=active,origin=returning||dateID?p:{id:p.id,top:offset(key.closest('.post'))};
   const target=dateID||(returning?p.id:p.replyId);
@@ -22127,7 +22157,7 @@ const quotes=(()=>{
   key.setAttribute('aria-busy','true');
   const result=await readWindow('quoteWindow',{jid:t.jid,id:dateID||p.id,before:target,flag:returning||!!dateID});
   key.removeAttribute('aria-busy');
-  if(!live||active!==t||ticket!==serial||room!==opening||!key.isConnected)return;
+  if(!live||active!==t||ticket!==serial||room!==opening||!key.isConnected||pinValid&&!pinValid())return;
   const batch=(result.messages||[]).filter(v=>!t.hiddenHere?.has(v.id)).reverse().map(v=>({...v,wa:true,jid:t.jid}));
   const anchor=batch.find(v=>v.id===target&&v.id===result.anchor);
   if(!anchor||['deleted','ephemeral','masked','once','unavailable'].includes(anchor.kind)){
@@ -22136,7 +22166,7 @@ const quotes=(()=>{
    else if(result.error==='quoteWindow'||anchor)unavailableRow(p,key.parentElement);
    notice(unavailable());return
   }
-  if(dateID)closeChatInfo();
+  if(dateID&&!pinValid)closeChatInfo();
   dates.hide();
   let row=find(target),switched=false;
   if(!row||row.chatPost?.kind!==anchor.kind||row.chatPost?.text!==anchor.text){
@@ -22144,15 +22174,17 @@ const quotes=(()=>{
    t.posts=batch;t.more=!!result.more;t.historical=!!result.historical;
    const fragment=document.createDocumentFragment();
    for(const item of batch)addPost(item,fragment);
-   stream.replaceChildren(fragment);
+   window.groupAlbums(fragment);stream.replaceChildren(fragment);
    latest.hidden=!t.historical;older(t);window.chatFeeds?.sync(t,batch,true);row=find(target)
   }
   if(!row)return;
+  window.revealAlbumItem(row);
   if(returning)stack.pop();else if(origin){stack.push(origin);if(stack.length>16)stack.shift()}
   update();
   highlight(row,returning?origin.top:Math.max(12,(stream.clientHeight-row.offsetHeight)*.36),switched);return true
  }
- return {render,reset,restore,invalidate,jumpDate:(origin,key,id)=>navigate(origin,false,key,id)}
+ return {render,reset,restore,invalidate,jumpDate:(origin,key,id)=>navigate(origin,false,key,id),
+  jumpPin:(origin,key,id,valid)=>navigate(origin,false,key,id,valid)}
 })();
 
 // One geometry search per frame over existing rows. No dates, message IDs
@@ -22299,7 +22331,77 @@ const dates=(()=>{
   };
   render();exit.focus({preventScroll:true})
  }
- return {reset,open,hide}
+ return {reset,open,hide,origin}
+})();
+
+ // One compact bar for the active room only. Never put previews in the
+// inbox model, browser storage, or the jump-back stack.
+const messagePins=(()=>{
+ const bar=button('',jump,'waPinned'),label=node('span'),snippet=node('bdi'),index=node('bdi');
+ const l=(he,en)=>stage.dir==='ltr'?en:he;
+ const labels={photo:['תמונה','Photo'],video:['סרטון','Video'],sticker:['מדבקה','Sticker'],audio:['שמע','Audio'],file:['מסמך','Document'],poll:['סקר','Poll'],location:['מיקום','Location'],contact:['איש קשר','Contact']};
+ bar.hidden=true;bar.id='waPinned';index.dir='ltr';
+ bar.append(iconEl('selPin'),label,snippet,index);
+ by('room').querySelector('.roomHead').after(bar);
+ bar.onpointerdown=e=>{if(e.isPrimary&&e.button===0&&document.activeElement===draft)e.preventDefault()};
+ let pins=[],at=0,timer,epoch=0,available=false;
+ function paint(){
+  const pin=pins[at];
+  if(!pin){
+   if(bar.hidden)return;
+   bar.hidden=true;label.textContent=snippet.textContent=index.textContent='';
+   return
+  }
+  const text=pin.kind==='text'?pin.text:l(...labels[pin.kind]);
+  const title=l('הודעה מוצמדת','Pinned message');
+  const number=pins.length>1?(at+1)+'/'+pins.length:'';
+  if(label.textContent!==title)label.textContent=title;
+  if(snippet.textContent!==text)snippet.textContent=text;
+  if(index.textContent!==number)index.textContent=number;
+  if(bar.hidden)bar.hidden=false
+ }
+ function apply(items){
+  const now=Date.now(),previous=pins[at]?.id,first=pins[0]?.id;
+  pins=items.filter(p=>p?.id&&(p.kind==='text'||Object.hasOwn(labels,p.kind))&&(!p.until||p.until>now)&&!active?.hiddenHere?.has(p.id));
+  at=first===pins[0]?.id?Math.max(0,pins.findIndex(p=>p.id===previous)):0;
+  clearTimeout(timer);
+  let expiry=Infinity;
+  for(const p of pins)if(p.until)expiry=Math.min(expiry,p.until);
+  if(Number.isFinite(expiry))timer=setTimeout(()=>apply(pins),Math.min(2147483647,expiry-now));
+  paint()
+ }
+ function reset(){
+  epoch++;available=false;
+  if(pins.length)apply([])
+ }
+ function show(t,items){
+  if(active!==t||!t?.wa||!Array.isArray(items))return;
+  available=true;
+  if(!items.length&&!pins.length)return;
+  apply(items)
+ }
+ function invalidate(t,id){
+  if(t===active&&pins.some(p=>p.id===id)){epoch++;apply(pins.filter(p=>p.id!==id))}
+ }
+ async function refresh(t){
+  if(!available)return;
+  const ticket=epoch,room=opening;
+  const result=await readWindow('thread',{jid:t.jid,phase:'pins'});
+  if(epoch===ticket&&room===opening)show(t,result.pins)
+ }
+ async function jump(){
+  const t=active,pin=pins[at],ticket=epoch;
+  if(!pin||!t?.wa||glass.hasAttribute('data-picking')||by('room').hasAttribute('data-recording'))return;
+  const valid=()=>active===t&&epoch===ticket&&pins[at]?.id===pin.id&&(!pin.until||pin.until>Date.now());
+  if(!valid())return apply(pins);
+  // Reuse the bounded window reader and its validation, focus and return path.
+  const ok=await quotes.jumpPin(dates.origin(),bar,pin.id,valid);
+  if(!valid())return;
+  if(ok){at=(at+1)%pins.length;paint()}
+  else if(ok===false){invalidate(t,pin.id);notice(l('ההודעה אינה זמינה','Message unavailable'))}
+ }
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pins.length)apply(pins)});
+ return {show,reset,refresh,invalidate,ids:()=>pins.map(p=>p.id)}
 })();
 
  // Shared linked-group details. Every mutation uses the same reviewed version
@@ -22814,7 +22916,7 @@ function openGroupCreator(){
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});
@@ -22831,7 +22933,8 @@ function openGroupCreator(){
    return result
   },
   async action(t,op,params={}){
-   if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','forwardMedia','upload','uploadPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','forwardMedia','upload','uploadPart','uploadVisualOnce','uploadVisualPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   if((op==='uploadVisualOnce'||op==='uploadVisualPart')&&!visualOnce)return {error:'unavailable'};
    if(op==='forwardMedia'&&params.forwardItems){
     const wire=JSON.stringify({op,...params,jid:t.jid});
     if(new TextEncoder().encode(wire).length>100000)return {error:'reviewSize'};
@@ -22840,8 +22943,8 @@ function openGroupCreator(){
     return result
    }
    const r=await ask(op,{...params,jid:t.jid,name:String(t.name).slice(0,250)});
-   if(op==='reactionPeople'||op==='receiptPeople'||op==='sendReadReceipt'||op==='uploadPart'||op==='uploadCancel')return r;
-   if(!r.error&&(op==='revoke'||op==='hide'&&params.flag))quotes.invalidate(t,params.id);
+   if(op==='reactionPeople'||op==='receiptPeople'||op==='sendReadReceipt'||op==='uploadPart'||op==='uploadVisualPart'||op==='uploadCancel')return r;
+   if(!r.error&&(op==='revoke'||op==='hide'&&params.flag)){quotes.invalidate(t,params.id);messagePins.invalidate(t,params.id)}
    if(!r.error&&op==='hide'){
     t.hiddenHere??=new Set();
     if(params.flag)t.hiddenHere.add(params.id);else t.hiddenHere.delete(params.id)
@@ -22863,6 +22966,15 @@ function mediaEditor(u,state,l,current){
  const changed=()=>layers.length||state.filter||video&&(state.muted||state.start>0||state.end<media.duration);
  const mp4='video/mp4;codecs=avc1.42001f,mp4a.40.2';
  const editable=!video||!!(Number.isFinite(media.duration)&&window.MediaRecorder?.isTypeSupported(mp4)&&media.captureStream&&overlay.captureStream);
+ // Keep the existing quality by default, including original unedited video.
+ // Only a deliberate switch to Standard should trigger extra encoding.
+ const standard=video?854:1600;
+ function outputSize(reduced){
+  if(!reduced&&!changed())return [w,h];
+  const limit=reduced?standard:video?1280:2560,ratio=Math.min(1,limit/Math.max(w,h));
+  const dim=n=>video?Math.max(2,Math.round(n*ratio/2)*2):Math.max(1,Math.round(n*ratio));
+  return [dim(w),dim(h)]
+ }
  const title=(b,t)=>{b.setAttribute('aria-label',t);b.title=t;return b};
  function control(parent,label,value,click){
   const b=title(btn(null,'meButton',click),label);
@@ -22964,7 +23076,29 @@ function mediaEditor(u,state,l,current){
    });done()
   });
   control(tools,l('טקסט','Text'),'Aa',()=>textEdit());
-  control(tools,l('ציור','Draw'),['write'],pen)
+  control(tools,l('ציור','Draw'),['write'],pen);
+  if(Math.max(w,h)>standard){
+   const label=l('איכות המדיה','Media quality');
+   const quality=control(tools,label,'HD',()=>{
+    enter('quality');
+    for(const reduced of [true,false]){
+     const name=reduced?l('רגילה','Standard'):'HD';
+     const choice=control(bar,name,name,()=>{
+      state.reduced=reduced;syncQuality();finish();quality.focus({preventScroll:true})
+     });
+     choice.classList.add('meResolution');
+     choice.setAttribute('aria-pressed',String(reduced===!!state.reduced));
+     const size=node('bdi','',outputSize(reduced).join(' × '));size.dir='ltr';
+     choice.append(size);title(choice,name+' · '+size.textContent)
+    }
+    bar.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+   });
+   function syncQuality(){
+    quality.textContent=state.reduced?'SD':'HD';
+    title(quality,label+' · '+quality.textContent)
+   }
+   quality.classList.add('meQuality');syncQuality()
+  }
  }
  const trash=node('div','meTrash');trash.append(iconEl('trash'));preview.append(trash);
  const point=e=>{const r=overlay.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
@@ -23071,7 +23205,7 @@ function mediaEditor(u,state,l,current){
     if(!audio&&media.webkitAudioDecodedByteCount>0)throw Error();
     if(audio)stream.addTrack(audio)
    }
-   rec=new MediaRecorder(stream,{mimeType:mp4});
+   rec=new MediaRecorder(stream,{mimeType:mp4,...(state.reduced?{videoBitsPerSecond:1200000}:{})});
    await new Promise((resolve,reject)=>{
     let failed=false;
     const finish=()=>{cancelAnimationFrame(raf);if(rec.state!=='inactive')rec.stop()};
@@ -23110,9 +23244,9 @@ function mediaEditor(u,state,l,current){
   async apply(){
    if(mode)finish();
    u.meta={...original};u.blob=source;
-   if(!changed())return;
-   const c=node('canvas'),s=Math.min(1,(video?1280:2560)/Math.max(w,h));
-   c.width=Math.max(2,Math.round(w*s/2)*2);c.height=Math.max(2,Math.round(h*s/2)*2);
+   if(!changed()&&!state.reduced)return;
+   const c=node('canvas');
+   [c.width,c.height]=outputSize(state.reduced);
    const list=pane.querySelector('.selList');
    list.inert=tools.inert=true;
    try{
@@ -23121,7 +23255,7 @@ function mediaEditor(u,state,l,current){
      u.progress.hidden=false;u.progress.max=state.end-state.start;u.status.textContent=l('מכין סרטון…','Rendering video…');
      u.blob=await encode(c);u.meta.seconds=Math.ceil(state.end-state.start)
     }else{
-     render(c);u.blob=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(),'image/jpeg',.92))
+     render(c);u.blob=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(),'image/jpeg',state.reduced?.8:.92))
     }
     if(!current())throw Error();
     const thumb=node('canvas'),r=Math.min(1,180/Math.max(c.width,c.height));
@@ -23311,7 +23445,8 @@ window.waUpload=(()=>{
    progress.max=u.blob.size;submit.disabled=false;status.textContent='';
    caption.oninput?.();
    if(kind==='ptv')return send(u);
-   reviewMedia(u,{})
+   reviewMedia(u,{});
+   if(!direct&&window.waChat.visualOnce&&['photo','video'].includes(u.kind))visualOnceToggle(u)
   }catch{
    if(!valid(u))return;
    submit.hidden=true;
@@ -23570,6 +23705,20 @@ function showPlace(t,destination){
  }
  // Multiple files share a local review sheet. Only the selected item can enter
  // send(), and each submission still needs its own native recipient approval.
+ // Offer only for one supported WhatsApp image or video. A separate
+ // intent survives editor.apply(), which rebuilds the upload metadata.
+ function visualOnceToggle(u){
+  const row=node('div','waVisualCaption'),label=l('צפייה חד־פעמית','View once');
+  const key=u.onceKey=btn(null,'waVisualOnce',()=>{
+   if(!valid(u)||!u.ready||key.disabled)return;
+   u.once=!u.once;
+   key.setAttribute('aria-pressed',String(u.once));
+   u.submit.replaceChildren(iconEl('dispatch'),u.once?l('שליחה לצפייה חד־פעמית','Send for one view'):l('שליחה ב־WhatsApp','Send via WhatsApp'))
+  });
+  key.append(by('hearOnce').querySelector('svg').cloneNode(true));
+  key.title=label;key.setAttribute('aria-label',label);key.setAttribute('aria-pressed','false');
+  u.caption.before(row);row.append(u.caption,key)
+ }
  function reviewMedia(u,state){
   if(!['photo','video'].includes(u.kind)||u.meta.mime==='image/gif')return;
   u.editor=mediaEditor(u,state,l,()=>valid(u))
@@ -23606,6 +23755,9 @@ function showPlace(t,destination){
   shade.replaceChildren(pane);shade.setAttribute('aria-label',l('סקירת תמונות וסרטונים','Review photos and videos'));
   by('room').inert=true;shade.hidden=false;close.focus({preventScroll:true});
   let current,worker,disposed=false;
+  // One key per review sheet. Only a successful final upload stores
+  // it locally. Never group a possibly delivered item across a retry.
+  let galleryID=destination==='whatsapp'?crypto.randomUUID():null;
   const visible=new Set(),labels={
    pending:l('ממתין','Pending'),busy:l('בהכנה','Preparing'),sent:l('נשלח','Sent'),
    cancelled:l('בוטל','Cancelled'),failed:l('לא נשלח','Not sent'),uncertain:l('המסירה לא אושרה','Delivery unconfirmed')
@@ -23645,12 +23797,13 @@ function showPlace(t,destination){
   const items=files.map((file,index)=>{
    const type=mime(file),video=isVideo(type,destination);
    const key=btn('','waFrame',()=>{if(!pending?.transfer&&item!==current)show(item)});
-   const badge=node('bdi','waIndex'),item={file,video,supported:file.size&&(video||isPhoto(type,destination)),
+   const badge=node('bdi','waIndex'),item={file,video,index,supported:file.size&&(video||isPhoto(type,destination)),
     key,badge,first:index===0,text:index===0?original:'',state:'pending'};
    key.fileItem=item;key.append(iconEl(video?'notePlay':'photo'),badge);rail.append(key);
    observer.observe(key);return item
   });
   function mark(state,locked=false){
+   if(state==='uncertain'&&current.state!==state&&galleryID)galleryID=crypto.randomUUID();
    current.state=state;current.locked=locked;current.status=status.textContent;
    const n=items.indexOf(current)+1;
    count.textContent=n+' / '+items.length+'  ·  '+items.filter(x=>x.state==='sent').length+' '+labels.sent;
@@ -23671,6 +23824,7 @@ function showPlace(t,destination){
    if(u.url)URL.revokeObjectURL(u.url)
   }
   const album={
+   selection(){if(galleryID&&items.length>1)return {id:galleryID,index:current.index}},
    dispose(){disposed=true;observer.disconnect();visible.clear();worker?.cancelWait?.()},
    step(delta){
     const next=items[items.indexOf(current)+(stage.dir==='rtl'?-delta:delta)];
@@ -23845,11 +23999,14 @@ function showPlace(t,destination){
  async function send(u){
   if(!valid(u)||!u.ready||u.submit.disabled)return;
   if(!matches(u.contact,u.destination))return cancel();
+  const once=!!u.once;
+  if(once&&(u.destination!=='whatsapp'||u.album||!window.waChat.visualOnce))return cancel();
+  if(u.onceKey)u.onceKey.disabled=true;
   if(u.editor){
    const editor=u.editor;
    u.submit.disabled=true;
    try{await editor.apply()}catch{
-    if(valid(u)){u.status.textContent=l('העריכה נכשלה. הקובץ לא נשלח','Edit failed. Nothing sent.');u.submit.disabled=false}
+    if(valid(u)){u.status.textContent=l('העריכה נכשלה. הקובץ לא נשלח','Edit failed. Nothing sent.');u.submit.disabled=false;if(u.onceKey)u.onceKey.disabled=false}
     return
    }
    if(!valid(u))return;
@@ -23889,7 +24046,7 @@ function showPlace(t,destination){
      const text=await partData(blob.slice(offset,offset+part));
      if(!valid(u))return;
      const cursor={mime:u.meta.mime,cursor:offset};
-     const r=await window.waChat.action(contact,'uploadPart',{transfer,size,text,...cursor});
+     const r=await window.waChat.action(contact,once?'uploadVisualPart':'uploadPart',{transfer,size,text,...cursor,...(once?{flag:true}:{})});
      if(!valid(u))return;
      if(!r.staged)throw Error('staging');
      progress.value=Math.min(offset+part,size);
@@ -23899,7 +24056,9 @@ function showPlace(t,destination){
     if(document.hidden||!matches(contact,destination))return cancel();
     u.confirming=close.disabled=true;progress.removeAttribute('value');status.textContent=l('ממתינה לאישור השליחה…','Waiting for confirmation…');
     error='uncertain';
-    r=await window.waChat.action(contact,'upload',{...u.meta,transfer,size,text:caption.value.trim(),filename:u.filename,...(u.target?.id?{id:u.target.id}:{})});
+    const meta=once?{...u.meta,flag:true,thumbnail:undefined}:u.meta;
+    r=await window.waChat.action(contact,once?'uploadVisualOnce':'upload',{...meta,transfer,size,text:caption.value.trim(),filename:u.filename,
+     localAlbum:u.album?.selection(),...(u.target?.id?{id:u.target.id}:{})});
     if(!valid(u))return;
     if(r.error||!r.id){
      if(['cancelled','offline','format','quote','transfer'].includes(r.error))error=r.error;
@@ -23923,6 +24082,7 @@ function showPlace(t,destination){
    progress.hidden=true;
    const fatal=['uncertain','quote','format'].includes(error);
    u.ready=!fatal;caption.disabled=submit.disabled=fatal;
+   if(u.onceKey)u.onceKey.disabled=fatal;
    status.textContent=({
     cancelled:l('השליחה בוטלה','Sending cancelled'),
     storage:l('לא ניתן לשמור את הקובץ. בדקו את המקום הפנוי ונסו שוב.','Couldn’t save the file. Check available storage and retry.'),

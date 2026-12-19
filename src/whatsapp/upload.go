@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"image/jpeg"
 	"io"
@@ -27,6 +28,7 @@ import (
 const uploadPartBytes = 60 << 10
 
 type uploadSpec struct {
+	LocalAlbum               *localAlbum
 	Transfer, Filename, MIME string
 	Size, Cursor             int64
 	Seconds, Width, Height   uint32
@@ -43,6 +45,7 @@ type uploadBuffer struct {
 type pendingFile struct {
 	token, jid, mime string
 	size, written    int64
+	visualOnce       bool
 	spool            *os.File
 	expiry           *time.Timer
 }
@@ -59,6 +62,27 @@ func (u *uploadBuffer) discard() {
 	}
 }
 
+func (r request) visualOnceMedia() bool {
+	return r.Flag && (r.MIME == "image/jpeg" || r.MIME == "video/mp4") && !r.PTV && r.LocalAlbum == nil
+}
+
+// Only accept the host-confirmed final request. Mixed-case aliases must
+// not change the operation, destination or privacy of the reviewed item.
+func exactVisualApproval(data []byte, r request) bool {
+	var wire map[string]json.RawMessage
+	if !r.visualOnceMedia() || r.Phase != "confirmed" || json.Unmarshal(data, &wire) != nil {
+		return false
+	}
+	for k := range wire {
+		switch k {
+		case "op", "phase", "jid", "id", "name", "flag", "text", "filename", "mime", "width", "height", "seconds", "size", "transfer":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 func (u *uploadBuffer) stage(r request) (*pendingFile, error) {
 	if len(r.Transfer) != 36 || r.JID == "" {
 		return nil, invalid
@@ -70,7 +94,17 @@ func (u *uploadBuffer) stage(r request) (*pendingFile, error) {
 	if r.Cursor != 0 {
 		offset = r.Cursor
 	}
-	if r.Op == "uploadPart" && offset == 0 {
+	// Separate bridge operations keep older hosts from treating a
+	// one-time attachment as a normal file, even if optional fields vanish.
+	visualOnce := r.Op == "uploadVisualPart" || r.Op == "uploadVisualOnce"
+	if visualOnce && !r.visualOnceMedia() {
+		return nil, invalid
+	}
+	if r.Op == "uploadVisualOnce" && r.Phase != "confirmed" {
+		return nil, invalid
+	}
+	part := r.Op == "uploadPart" || r.Op == "uploadVisualPart"
+	if part && offset == 0 {
 		if r.Size < 1 || f != nil && r.Transfer == f.token {
 			return nil, invalid
 		}
@@ -79,7 +113,7 @@ func (u *uploadBuffer) stage(r request) (*pendingFile, error) {
 		if err != nil {
 			return nil, err
 		}
-		f = &pendingFile{token: r.Transfer, jid: r.JID, mime: r.MIME, size: r.Size, spool: staged}
+		f = &pendingFile{token: r.Transfer, jid: r.JID, mime: r.MIME, size: r.Size, spool: staged, visualOnce: visualOnce}
 		f.expiry = time.AfterFunc(3*time.Minute, func() {
 			u.mu.Lock()
 			defer u.mu.Unlock()
@@ -96,10 +130,10 @@ func (u *uploadBuffer) stage(r request) (*pendingFile, error) {
 		u.discard()
 		return nil, nil
 	}
-	if f.size != r.Size || r.MIME != f.mime {
+	if f.size != r.Size || r.MIME != f.mime || f.visualOnce != visualOnce {
 		return nil, invalid
 	}
-	if r.Op == "upload" {
+	if r.Op == "upload" || r.Op == "uploadVisualOnce" {
 		if f.written != r.Size {
 			return nil, invalid
 		}
@@ -107,7 +141,7 @@ func (u *uploadBuffer) stage(r request) (*pendingFile, error) {
 		u.active = nil
 		return f, nil
 	}
-	if r.Op != "uploadPart" || offset != f.written || len(r.Text) > 81920 {
+	if !part || offset != f.written || len(r.Text) > 81920 {
 		return nil, invalid
 	}
 	data, err := base64.StdEncoding.Strict().DecodeString(r.Text)
@@ -142,7 +176,11 @@ func readerKind(ctx context.Context, r request, source io.Reader) (wa.MediaType,
 	if r.PTV && (r.MIME != "video/mp4" || r.Width != r.Height || r.Text != "") {
 		return "", invalid
 	}
-	if r.Flag && !recordedVoice(r.MIME) {
+	if r.Op == "uploadVisualOnce" {
+		if !r.visualOnceMedia() {
+			return "", invalid
+		}
+	} else if r.Flag && !recordedVoice(r.MIME) {
 		return "", invalid
 	}
 	if len(r.Thumbnail) > 0 {
@@ -298,6 +336,19 @@ func uploadedMessage(kind wa.MediaType, r request, u wa.UploadResponse, reply *e
 			return &e2e.Message{ViewOnceMessageV2Extension: &e2e.FutureProofMessage{Message: m}}
 		}
 	}
+	if r.Op == "uploadVisualOnce" {
+		switch {
+		case m.ImageMessage != nil:
+			m.ImageMessage.ViewOnce = proto.Bool(true)
+			m.ImageMessage.JPEGThumbnail = nil
+		case m.VideoMessage != nil:
+			m.VideoMessage.ViewOnce = proto.Bool(true)
+			m.VideoMessage.JPEGThumbnail = nil
+		default:
+			return nil
+		}
+		return &e2e.Message{ViewOnceMessageV2: &e2e.FutureProofMessage{Message: m}}
+	}
 	return m
 }
 
@@ -310,7 +361,7 @@ func (s *session) uploadWith(ctx context.Context, r request, c mediaSender) (obj
 	if err != nil {
 		return nil, err
 	}
-	if r.Op != "upload" {
+	if r.Op != "upload" && r.Op != "uploadVisualOnce" {
 		return object{"staged": true}, nil
 	}
 	defer file.close()
@@ -357,6 +408,9 @@ func (s *session) uploadWith(ctx context.Context, r request, c mediaSender) (obj
 		return object{"error": "transfer"}, nil
 	}
 	m := uploadedMessage(kind, r, u, reply)
+	if m == nil {
+		return nil, invalid
+	}
 	res, err := s.sendWithReceipts(ctx, c, j, m)
 	if err != nil {
 		// No automatic retry. The recipient may have received the message before
@@ -368,7 +422,7 @@ func (s *session) uploadWith(ctx context.Context, r request, c mediaSender) (obj
 	if r.Flag {
 		body, k, quoted = privateLabel("once"), "once", ""
 	} else {
-		raw, _ = proto.Marshal(m)
+		raw, _ = proto.Marshal(cachedGalleryItem(m, r.LocalAlbum))
 	}
 	err = s.save(r.JID, res.ID, res.Timestamp.Unix(), true, "", body, k, raw, false)
 	if err == nil && quoted != "" {

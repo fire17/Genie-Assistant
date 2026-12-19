@@ -174,6 +174,7 @@ async function checkScreenshots(p,tray,close){
   assert.equal((await events('uploadCancel')).length,1);
   await p.evaluate(()=>window.failure='');await send.click();await tray.waitFor({state:'hidden'});
   const photo=(await events('upload')).at(-1);
+  assert(!photo.localAlbum,'A single attachment has no album');
   assert.equal(photo.id,'hello');assert.equal(photo.text,'תמונה');assert.equal(photo.mime,'image/jpeg');
   assert.ok(photo.thumbnail&&photo.width&&photo.height);assert.equal(photo.jid,'test@example');
   assert.equal(await p.locator('#draft').inputValue(),'');
@@ -301,6 +302,11 @@ async function checkScreenshots(p,tray,close){
   assert.deepEqual((await events('upload')).slice(6+editedCount).map(x=>[x.mime,x.text]),[
    ['image/jpeg','My first'],['image/jpeg','My first'],['video/mp4','סרטון'],['image/jpeg','Last']
   ]);
+  const [cancelled,first,uncertain,after]=(await events('upload')).slice(6+editedCount).map(x=>x.localAlbum);
+  assert.match(first.id,/^[a-f0-9-]{36}$/);
+  assert.equal(first.index,0);assert.equal(uncertain.index,1);assert.equal(after.index,2);
+  assert.equal(first.id,uncertain.id);
+  assert.notEqual(after.id,uncertain.id,'An uncertain send breaks the local album');
   await close.click();await tray.waitFor({state:'hidden'});
   await p.locator('#draft').fill('Retain if first is removed');
   await choose([{name:'empty.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(0)},image]);
@@ -309,7 +315,18 @@ async function checkScreenshots(p,tray,close){
   assert.equal(await frames.count(),1);assert.equal(await caption.inputValue(),'');
   await send.click();await tray.waitFor({state:'hidden'});await waitCount(5);
   assert.equal(await p.locator('#draft').inputValue(),'Retain if first is removed');
+  assert(!(await events('upload')).at(-1).localAlbum);
+  await choose([image,clip]);await waitReady();
+  await frames.nth(1).click();await waitReady();await send.click();
+  await tray.locator('.waFrame[data-state=sent]').waitFor();await waitReady();
+  await send.click();await tray.waitFor({state:'hidden'});await waitCount(7);
+  const [secondVideo,secondPhoto]=(await events('upload')).slice(-2).map(x=>x.localAlbum);
+  assert.equal(secondVideo.id,secondPhoto.id);
+  assert.deepEqual([secondVideo.index,secondPhoto.index],[1,0]);
+  assert(![cancelled,first,after].some(a=>a.id===secondPhoto.id),'Review selections must be independent');
+  assert((await events('uploadPart')).every(part=>!part.localAlbum),'Grouping applies only to confirmed uploads');
   assert.equal((await events('send')).length,0);
+  await require('./test-media-quality.cjs')({p,tray,choose,send,events});
   assert.deepEqual(errors,[]);
   console.log('Confirmed per-item gallery review, attachment previews, quote, chunks, cancel/retry, video, microphone simulation, listen once and uncertain result handling.')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

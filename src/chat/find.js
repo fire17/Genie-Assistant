@@ -68,7 +68,7 @@
   closeChatInfo();
   t.posts=batch;t.more=!!r.more;t.historical=!!r.historical;
   if(active!==t){
-   t.lastInbound=r.lastInbound||0;restoreDraft(t,r);openRoom(t,anchor,true);
+   t.lastInbound=r.lastInbound||0;restoreDraft(t,r);openRoom(t,anchor,true);messagePins.show(t,r.pins);
    return stream.querySelector('[data-jump]')
   }
   const history=document.createDocumentFragment();
@@ -77,7 +77,7 @@
    const item=addPost(post,history);
    if(post===anchor)row=item
   }
-  window.groupAlbums(history);stream.replaceChildren(history);bind(t);
+  window.groupAlbums(history);stream.replaceChildren(history);bind(t);messagePins.show(t,r.pins);
   return row
  }
  // Only IDs and current filters survive the result sheet. Discard them when

@@ -1,0 +1,13 @@
+#glass #waPinned{
+ display:flex;align-items:center;gap:8px;height:44px;min-width:0;padding:0 16px;
+ color:#f4f8ff;background:#14213b61;border-bottom:1px solid #e3f7ff24;
+ text-align:start;font-size:14px;line-height:1.22
+}
+#glass #waPinned[hidden]{display:none}
+#glass #waPinned span:first-child{display:grid;place-items:center;color:#99f7e8}
+#glass #waPinned svg{width:17px;height:17px}
+#glass #waPinned span:nth-child(2){color:#a6fbef;font-weight:650;font-size:13px;white-space:nowrap}
+#glass #waPinned bdi:first-of-type{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#glass #waPinned bdi:last-child{margin-inline-start:auto;color:#cbd8ed;font-size:12px;font-variant-numeric:tabular-nums}
+#glass #waPinned:active,#glass #waPinned[aria-busy]{background:#263e5b99}
+#glass[data-picking] #waPinned,#room[data-recording] #waPinned{pointer-events:none}

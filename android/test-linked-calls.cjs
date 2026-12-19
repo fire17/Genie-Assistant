@@ -30,7 +30,10 @@ async function test(browser,html,dir,width,height){
    let result={};
    switch(r.op){
     case 'state':result={phase:'online',linked:true,rev:1};break;
-    case 'calls':result=window.failLog?{error:'unavailable'}:{calls:log};break;
+    case 'calls':{
+     const rows=r.flag?log.filter(e=>e.direction==='missed'):log,start=r.offset||0;
+     result=window.failLog?{error:'unavailable'}:{calls:rows.slice(start,start+100),more:rows.length>start+100};break
+    }
     case 'list':result={chats:[a,b]};break;
     case 'group':result={members:[],version:'v1'};break;
     case 'thread':result={messages:[{id:'a',text:'Synthetic',at,kind:'text'}]};break;
@@ -53,7 +56,7 @@ async function test(browser,html,dir,width,height){
   assert.equal(await recent.first().locator('strong').innerText(),'A <b>One</b>');
   assert.equal(await q('.waLog b').count(),0);assert(await fits());
   await screenshot('linked-log');
-  await filter('missed').tap();await q('.logDirectory').waitFor({state:'detached'});
+  await filter('missed').tap();await q('.logDirectory').waitFor({state:'detached'});await recent.first().waitFor();
   assert.equal(await recent.count(),2);assert.equal(await q('.waLog > .callRow .callToChat').count(),1);
   await recent.last().tap();await q('.logCard').waitFor();
   assert.equal(await attempts.count(),1);assert.equal(await q('.logCard button').count(),0);
@@ -87,6 +90,23 @@ async function test(browser,html,dir,width,height){
   await q('.waLog .waLoad').waitFor();
   await p.evaluate(()=>window.failLog=false);await q('.waLog .waLoad').tap();await filter('missed').waitFor();
   assert.equal((await dials()).length,1);
+  // No missed calls in the latest hundred. Query across the whole log,
+  // then page the filtered results and switch back to the original view.
+  await p.evaluate(()=>{
+   const now=new Date().setHours(12,0,0,0);
+   window.log=Array.from({length:201},(_,i)=>({jid:'team@g.us',name:'Lakeside',at:now-1000*i,
+    direction:i<100?'incoming':'missed',seconds:i<100?12:0}))
+  });
+  await filter('all').tap();await recent.first().waitFor();
+  assert.equal(await recent.first().locator('.logCount').textContent(),'×100');
+  await filter('missed').tap();await recent.first().waitFor();
+  assert(await p.evaluate(()=>ops.filter(r=>r.op==='calls').at(-1).flag));
+  await q('.waLog > .waLoad').tap();
+  await p.waitForFunction(()=>document.querySelector('.waLog .logCount')?.textContent==='×101');
+  assert(await p.evaluate(()=>ops.some(r=>r.op==='calls'&&r.offset===100&&r.flag)));
+  await filter('all').tap();await recent.first().waitFor();
+  assert.equal(await recent.first().locator('.logCount').textContent(),'×100');
+  assert(await p.evaluate(()=>!ops.filter(r=>r.op==='calls').at(-1).flag));
   assert.deepEqual(errors,[]);
   console.log('Linked calls',dir,width,'grouping, missed, timeline, unknown, chat, cancelled callback, groups and retry passed')
  }catch(error){

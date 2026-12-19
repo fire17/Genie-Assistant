@@ -7,7 +7,7 @@ import android.provider.Settings;
 /** Android owns channel sound, vibration, badge, heads-up and lock-screen policy. */
 final class ChatAlertOptions {
     static int style(Context c){
-        return c.getSharedPreferences("chat.notifications",Context.MODE_PRIVATE).getInt("style",0);
+        return ChatAlertDelivery.style(c.getSharedPreferences("chat.notifications",Context.MODE_PRIVATE).getInt("style",0));
     }
     static void show(Activity c,boolean en){
         ChatNotifications.channels(c);

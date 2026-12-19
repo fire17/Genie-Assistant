@@ -247,10 +247,10 @@
             {
               "id": "R321",
               "request": "Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 98,
+              "quality": "test",
               "priority": 1,
-              "note": "The light and its touch target share an anchor. Measured the same center in inbox and chat at 528 × 1312 with a 39 px bottom inset. Packaged viewport tests also cover compact screens and keyboard transitions."
+              "note": "Check the idle position after tab changes and immediate Back against the computed center across four sizes. One hosted return assertion failed. Local replays passed, including portrait, compact and keyboard layouts."
             },
             {
               "id": "R023",
@@ -330,7 +330,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Hosted Android proof 50408926102 observed automatic signed UI 143 download on APK 142, then healthy activation with data and Wi-Fi disabled after a cold start. The installed package stayed at 142. Native changes still require an APK."
+              "note": "Android run 50414304827 observed an automatic download and healthy cold start of UI 145 offline while APK 144 stayed installed. Native code still requires a package."
             },
             {
               "id": "R343",
@@ -413,10 +413,10 @@
             {
               "id": "R333",
               "request": "Render sent-together photos and videos as one album. Support horizontal or stacked pairs, four orientations for three, a four-cell grid and an overflow count with access to every item.",
-              "progress": 95,
+              "progress": 96,
               "quality": "test",
               "priority": 1,
-              "note": "Both directions tested for captions and reactions inside the grid. Covered controls stay inactive until expansion. Geometry covers eight arrangements, sender boundaries, jumps and stable rerenders. Quoted replies stay separate. Missing album IDs need a replay."
+              "note": "All eight layouts and explicit album associations covered, including quoted media and replay. Confirmed gallery uploads group locally by selection. Each still sends separately over WhatsApp. Missing historical album links cannot be inferred safely from time alone."
             },
             {
               "id": "R334",
@@ -515,10 +515,10 @@
             {
               "id": "R330",
               "request": "Trim, mute and annotate video before sending. Review a thumbnail timeline and preserve the original file.",
-              "progress": 75,
+              "progress": 84,
               "quality": "test",
               "priority": 1,
-              "note": "Synthetic MP4 trim and overlay export tested with Chrome. Export is real-time and requires MP4 recording support. Check long clips and audio sync on hardware. HD selection, save and visual view-once controls remain open."
+              "note": "MP4 trim, mute and overlays exercised with synthetic clips in Chrome. Standard or HD available for eligible clips. Verify longer exports and audio sync on a device. Separate save remains open."
             },
             {
               "id": "R331",
@@ -527,6 +527,38 @@
               "quality": "good",
               "priority": 1,
               "note": "Overlay inherits the composer translation. Packaged test measures the message, history, line and input before, during and after dismissal."
+            },
+            {
+              "id": "R346",
+              "request": "Offer a per-item choice of Standard or HD quality with real output dimensions in photo and video review.",
+              "progress": 91,
+              "quality": "test",
+              "priority": 1,
+              "note": "Higher quality stays selected by default. Original unedited video passes through. Packaged tests confirm portrait output at 800 × 1600 and 1080 × 2160. Video resizing requires local MP4 encoding support. Verify hardware exports."
+            },
+            {
+              "id": "R347",
+              "request": "Offer view-once sending for a single photo or video through supported WhatsApp links.",
+              "progress": 90,
+              "quality": "test",
+              "priority": 1,
+              "note": "Separate host operations, approval, privacy envelope and local placeholder. Tests cover unavailable or revoked capability, cancel, replay and no fallback to regular sends. Check receipt on another device."
+            },
+            {
+              "id": "R348",
+              "request": "Browse recent camera media and gallery folders including camera, videos and screenshots from the attachment flow.",
+              "progress": 48,
+              "quality": "test",
+              "priority": 1,
+              "note": "The Android picker supplies recent items, multiple selection and system albums. An in-camera strip and consistent app-owned folder navigation remain open."
+            },
+            {
+              "id": "R349",
+              "request": "Save an edited copy of a photo or video independently of sending it.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "The current media editor exports on send. Provide a separate local save action with no upload."
             }
           ]
         },
@@ -624,9 +656,9 @@
             {
               "id": "R180",
               "request": "Use the Genie Calls tab for WhatsApp contacts and calls placed through Genie, keeping demo calls separate.",
-              "progress": 89,
-              "quality": "test",
-              "note": "The latest 100 calls observed by Genie have All, Missed and Contacts views, grouped per person and day. RTL and LTR tests covered call details, jump to chat, unknown callers, group selection and confirmation. Live durations and external device calls are unverified.",
+              "progress": 100,
+              "quality": "good",
+              "note": "Paged All, Missed and Contacts views with per-person and day detail. Linked and locally placed calls stay separate from demo calls. Packaged tests cover both directions, unknown callers, cancelled callbacks and switching filters.",
               "priority": 1
             },
             {
@@ -928,10 +960,10 @@
             {
               "id": "R219",
               "request": "Offer opt-in background notifications that respect muted chats and privacy.",
-              "progress": 77,
+              "progress": 85,
               "quality": "test",
               "priority": 1,
-              "note": "An optional Android messaging foreground service polls the linked engine. Notification taps use opaque one-time destinations. Message names and text stay private. Needs on-device background validation under battery restrictions."
+              "note": "Optional background delivery with one-time destinations. Count-only is the private default. Sender and text require a chosen preview style. Check device sleep and battery restrictions."
             },
             {
               "id": "R220",
@@ -1632,10 +1664,10 @@
             {
               "id": "R337",
               "request": "Load all available WhatsApp call history and show older calls.",
-              "progress": 90,
+              "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Tested 101 records and delayed phone mappings joining early calls to the correct chat. Only history supplied to the linked client is available."
+              "note": "Query missed calls across the linked log before paging. Tested 201 calls with no missed entries among the first 100 in LTR and RTL, older pages, switching filters and per-contact detail. Only records supplied by the linked client can be shown."
             },
             {
               "id": "R338",
@@ -1648,18 +1680,26 @@
             {
               "id": "R340",
               "request": "Support rich message notifications, style choices, custom sounds, buttons and inline replies.",
-              "progress": 75,
+              "progress": 80,
               "quality": "test",
               "priority": 1,
-              "note": "WhatsApp previews, channel controls, inline replies and read actions. Regression tests cover silent edit refresh, stale buttons and hidden messages. Other providers and physical checks remain."
+              "note": "Count-only, compact, conversation and expanded previews, contact, location and poll labels, channel settings, read and inline replies. JVM checks cover private defaults and stale actions. Verify system sounds and expand beyond WhatsApp."
             },
             {
               "id": "R341",
               "request": "Provide rich incoming and ongoing call notifications with call actions and custom sounds.",
-              "progress": 70,
+              "progress": 88,
               "quality": "test",
               "priority": 1,
-              "note": "Incoming Android call style and channel settings added. Confirm ongoing controls on a phone."
+              "note": "Incoming call style, Android 12+ ongoing CallStyle, timer, mute, unmute and hang up. Earlier hosts keep action buttons. One-use controls reject stale and repeated taps in JVM tests. Verify ringing and action behavior on handsets."
+            },
+            {
+              "id": "R345",
+              "request": "Restore pinned messages inside a conversation on initial sync, preserve their order and follow pin, unpin and expiry changes.",
+              "progress": 94,
+              "quality": "test",
+              "priority": 1,
+              "note": "Separate from inbox rank. History and live event tests cover aliases, replays, expiry, private and removed rows, navigation and return. Existing installations need the source to resupply previously discarded pin events."
             }
           ]
         }

@@ -63,7 +63,7 @@ final class WhatsApp {
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
         "friendSignals",
-        "earlier","saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","readThrough","played","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","sendMention","mentionRoster","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupInvite","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentOpen","documentText","uploadPart","uploadCancel","upload","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
+        "earlier","saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","readThrough","played","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","sendMention","mentionRoster","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupInvite","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentOpen","documentText","uploadPart","uploadCancel","upload","uploadVisualPart","uploadVisualOnce","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
         files=new ChatExport(host,web,tasks,this::invoke,this::noteBytes,this::reply,()->visible&&!destroyed);
@@ -298,14 +298,14 @@ final class WhatsApp {
                         }).show();
                     return;
                 }
-                boolean upload="upload".equals(op);
+                boolean visualOnce="uploadVisualOnce".equals(op),upload="upload".equals(op)||visualOnce;
                 boolean edit="revise".equals(op),revoke="revoke".equals(op),react="react".equals(op);
                 if(upload||"dial".equals(op)||"logout".equals(op)||edit||revoke||react){
                     if(prompting){error(id);return;}
                     prompting=true;
                     boolean dial="dial".equals(op),send=upload||edit||react;
                     String target=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
-                    String title=upload?(r.optBoolean("flag")?"Send a one-time voice note?":"Send attachment on WhatsApp?"):edit?"Edit this WhatsApp message?":revoke?"Delete for everyone on WhatsApp?":react?(r.optString("text").isEmpty()?"Remove your reaction?":"React on WhatsApp?"):dial?"Call on WhatsApp?":"Unlink WhatsApp?";
+                    String title=visualOnce?"Send view-once media on WhatsApp?":upload?(r.optBoolean("flag")?"Send a one-time voice note?":"Send attachment on WhatsApp?"):edit?"Edit this WhatsApp message?":revoke?"Delete for everyone on WhatsApp?":react?(r.optString("text").isEmpty()?"Remove your reaction?":"React on WhatsApp?"):dial?"Call on WhatsApp?":"Unlink WhatsApp?";
                     String body=dial||send||revoke?
                         target+"\n"+r.optString("name")+(upload?"\n"+r.optString("filename")+" · "+r.optLong("size")+" bytes":"")+(send?"\n\n"+r.optString("text"):""):
                         "Remove this linked device and its synced chats from Genie Chat.";
@@ -315,7 +315,9 @@ final class WhatsApp {
                         .setPositiveButton(revoke?"Delete":edit?"Save":react?"Confirm":dial?"Call":send?"Send":"Unlink",(d,w)->{
                             prompting=false;
                             if(!visible||destroyed){error(id);return;}
-                            if(dial)approveAudio(id,r);
+                            if(visualOnce){
+                                try{r.put("phase","confirmed");run(id,r);}catch(Exception invalid){error(id);}
+                            }else if(dial)approveAudio(id,r);
                             else run(id,r);
                         }).show();
                 }else run(id,r);

@@ -11,7 +11,9 @@ window.revealAlbumItem=function(item,focus=false){
 window.groupAlbums=function(root){
  const key=row=>{
   const p=row.chatPost;
-  if(!p?.wa||!p.album||!['photo','video'].includes(p.kind)||p.reply||p.replyBlocked)return;
+  // Only an explicit provider parent or a confirmed local gallery can
+  // establish membership. Two messages in the same second are ambiguous.
+  if(!p?.wa||!p.album||!['photo','video'].includes(p.kind))return;
   return JSON.stringify([p.jid,!!p.mine,p.albumSender||p.sender,p.album,row.dataset.date])
  };
  const ratio=({chatPost:p})=>p.width&&p.height?p.width/p.height:1;

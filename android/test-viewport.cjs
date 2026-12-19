@@ -35,14 +35,18 @@ async function stationaryDock(p){
   return center
  });
  const inbox=await line();
+ const checkLine=async action=>{
+  const center=await line();
+  assert(Math.abs(center-inbox)<.5,`${action} moved the Magic Line from ${inbox} to ${center} at ${p.viewportSize().width}px`)
+ };
  for(const key of ['projects','wishes','calls','chat']){
   await p.click('[data-dock='+key+']');
-  assert(Math.abs(await line()-inbox)<.5,key+' moved the Magic Line')
+  await checkLine(key)
  }
  await p.locator('#contacts .contact').first().click();
- assert(Math.abs(await line()-inbox)<.5,'Opening a chat moved the Magic Line');
+ await checkLine('Opening a chat');
  await p.click('#leaveRoom');
- assert(Math.abs(await line()-inbox)<.5,'Returning to the inbox moved the Magic Line');
+ await checkLine('Returning to the inbox');
  return inbox
 }
 
@@ -453,8 +457,14 @@ async function standaloneChat(browser,html){
   assert(!await page.evaluate(()=>window.pin));
   for(const [width,height,inset] of [[528,1312,39],[320,640,48],[390,900,0],[390,900,24]]){
    await page.setViewportSize({width,height});
+   // Establish the new physical screen before comparing the inbox to a
+   // conversation. The visual viewport resize can arrive a frame later.
+   await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h&&
+    Math.abs(visualViewport.height-h)<1&&Math.abs(visualViewport.width-w)<1,[width,height]);
    await page.evaluate(([w,h,b])=>deviceInsets(w,h,32,b,0),[width,height,inset]);
    const center=await stationaryDock(page);
+   const expected=height-Math.max(31*width/390,inset+7*width/390)-67*width/390;
+   assert(Math.abs(center-expected)<.5,`Unexpected dock center ${center} at ${width} × ${height}`);
    if(width===528)assert(Math.abs(center-1173)<1,'Tall phone composer moved')
   }
   // Older WebViews already shrink to the keyboard before reporting insets.

@@ -171,6 +171,8 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   await p.evaluate(()=>{
    const groups=[[1,1],[2,2],[.4,1,1],[1,1,.4],[2,1,1],[1,1,2],[1,1,1,1],[1,1,1,1,1,1]];
    window.albums=groups.flatMap((group,g)=>group.map((w,i)=>({id:g+'-'+i,album:'a'+g,kind:'video',caption:'',text:'Video',width:100*w,height:100,at:Date.now(),mine:true}))).reverse();
+   Object.assign(albums.find(p=>p.id==='0-0'),{reply:'Quoted text from another message',replyId:'original'});
+   Object.assign(albums.find(p=>p.id==='1-0'),{replyBlocked:true});
    Object.assign(albums.find(p=>p.id==='0-1'),{caption:'On the way to the beach · בדרך לים ☀️',reactions:[{emoji:'🔥',count:2}]});
    Object.assign(albums.find(p=>p.id==='6-0'),{reactions:[{emoji:'❤️',count:10},{emoji:'👍',count:12},{emoji:'✨',count:2}]});
    Object.assign(albums.find(p=>p.id==='7-3'),{caption:'Under the overflow'})
@@ -199,6 +201,10 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
    await p.evaluate(([w,d])=>{document.querySelector('#stage').dir=d;deviceInsets(w,980,32,24,0)},[width,dir]);
    const info=await p.evaluate(()=>{
     const cell=document.querySelector('[data-wa-id="0-1"]'),box=cell.closest('.mediaAlbum');
+    const quote=document.querySelector('[data-wa-id="0-0"] .waQuote');
+    const blocked=document.querySelector('[data-wa-id="1-0"] .snippet');
+    if(quote.closest('.mediaAlbum')!==box||quote.scrollWidth>quote.clientWidth+1||
+        !blocked.closest('.mediaAlbum')||blocked.closest('button'))throw Error('Lost or mislaid album quote');
     const parts=['.waPreview','.caption','.stamp','.waReactions'].map(sel=>cell.querySelector(sel).getBoundingClientRect());
     const reactions=document.querySelector('[data-wa-id="6-0"] .waReactions');
     return [!!box,parts[0].height>95,parts.slice(1).every((r,i)=>r.top>=parts[i].bottom-1&&r.bottom<=cell.getBoundingClientRect().bottom+1),
@@ -225,6 +231,20 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
    return [collapsed,expanded,split,hidden.closest('.mediaAlbum').firstElementChild===hidden]
   });
   assert.deepEqual(interactions,[true,true,true,true]);
+  // Two adjacent same-second videos alone are not an album. Preserve
+  // provider, recipient, author, direction and intervening message boundaries.
+  const boundaries=await p.evaluate(()=>{
+   const base={wa:true,kind:'video',jid:'one@example',mine:true,at:1000,album:'shared'};
+   return [{album:null},{jid:'two@example'},{mine:false},{wa:false},{album:'another'},{kind:'text'},{},{kind:'photo'}].map(change=>{
+    const fragment=document.createDocumentFragment();
+    for(const p of [change.album===null?{...base,album:null}:base,{...base,...change}]){
+     const row=document.createElement('div');row.chatPost=p;row.className='post';fragment.append(row)
+    }
+    window.groupAlbums(fragment);
+    return !!fragment.querySelector('.mediaAlbum')
+   })
+  });
+  assert.deepEqual(boundaries,[false,false,false,false,false,false,true,true]);
   assert.deepEqual(errors,[]);
   console.log('Chat media geometry, native drawing, progressive detail and late revocation passed')
  }finally{if(browser)await browser.close();fs.rmSync(tmp,{recursive:true,force:true})}

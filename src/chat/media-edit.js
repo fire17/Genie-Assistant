@@ -9,6 +9,15 @@ function mediaEditor(u,state,l,current){
  const changed=()=>layers.length||state.filter||video&&(state.muted||state.start>0||state.end<media.duration);
  const mp4='video/mp4;codecs=avc1.42001f,mp4a.40.2';
  const editable=!video||!!(Number.isFinite(media.duration)&&window.MediaRecorder?.isTypeSupported(mp4)&&media.captureStream&&overlay.captureStream);
+ // Keep the existing quality by default, including original unedited video.
+ // Only a deliberate switch to Standard should trigger extra encoding.
+ const standard=video?854:1600;
+ function outputSize(reduced){
+  if(!reduced&&!changed())return [w,h];
+  const limit=reduced?standard:video?1280:2560,ratio=Math.min(1,limit/Math.max(w,h));
+  const dim=n=>video?Math.max(2,Math.round(n*ratio/2)*2):Math.max(1,Math.round(n*ratio));
+  return [dim(w),dim(h)]
+ }
  const title=(b,t)=>{b.setAttribute('aria-label',t);b.title=t;return b};
  function control(parent,label,value,click){
   const b=title(btn(null,'meButton',click),label);
@@ -110,7 +119,29 @@ function mediaEditor(u,state,l,current){
    });done()
   });
   control(tools,l('טקסט','Text'),'Aa',()=>textEdit());
-  control(tools,l('ציור','Draw'),['write'],pen)
+  control(tools,l('ציור','Draw'),['write'],pen);
+  if(Math.max(w,h)>standard){
+   const label=l('איכות המדיה','Media quality');
+   const quality=control(tools,label,'HD',()=>{
+    enter('quality');
+    for(const reduced of [true,false]){
+     const name=reduced?l('רגילה','Standard'):'HD';
+     const choice=control(bar,name,name,()=>{
+      state.reduced=reduced;syncQuality();finish();quality.focus({preventScroll:true})
+     });
+     choice.classList.add('meResolution');
+     choice.setAttribute('aria-pressed',String(reduced===!!state.reduced));
+     const size=node('bdi','',outputSize(reduced).join(' × '));size.dir='ltr';
+     choice.append(size);title(choice,name+' · '+size.textContent)
+    }
+    bar.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+   });
+   function syncQuality(){
+    quality.textContent=state.reduced?'SD':'HD';
+    title(quality,label+' · '+quality.textContent)
+   }
+   quality.classList.add('meQuality');syncQuality()
+  }
  }
  const trash=node('div','meTrash');trash.append(iconEl('trash'));preview.append(trash);
  const point=e=>{const r=overlay.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
@@ -217,7 +248,7 @@ function mediaEditor(u,state,l,current){
     if(!audio&&media.webkitAudioDecodedByteCount>0)throw Error();
     if(audio)stream.addTrack(audio)
    }
-   rec=new MediaRecorder(stream,{mimeType:mp4});
+   rec=new MediaRecorder(stream,{mimeType:mp4,...(state.reduced?{videoBitsPerSecond:1200000}:{})});
    await new Promise((resolve,reject)=>{
     let failed=false;
     const finish=()=>{cancelAnimationFrame(raf);if(rec.state!=='inactive')rec.stop()};
@@ -256,9 +287,9 @@ function mediaEditor(u,state,l,current){
   async apply(){
    if(mode)finish();
    u.meta={...original};u.blob=source;
-   if(!changed())return;
-   const c=node('canvas'),s=Math.min(1,(video?1280:2560)/Math.max(w,h));
-   c.width=Math.max(2,Math.round(w*s/2)*2);c.height=Math.max(2,Math.round(h*s/2)*2);
+   if(!changed()&&!state.reduced)return;
+   const c=node('canvas');
+   [c.width,c.height]=outputSize(state.reduced);
    const list=pane.querySelector('.selList');
    list.inert=tools.inert=true;
    try{
@@ -267,7 +298,7 @@ function mediaEditor(u,state,l,current){
      u.progress.hidden=false;u.progress.max=state.end-state.start;u.status.textContent=l('מכין סרטון…','Rendering video…');
      u.blob=await encode(c);u.meta.seconds=Math.ceil(state.end-state.start)
     }else{
-     render(c);u.blob=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(),'image/jpeg',.92))
+     render(c);u.blob=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(),'image/jpeg',state.reduced?.8:.92))
     }
     if(!current())throw Error();
     const thumb=node('canvas'),r=Math.min(1,180/Math.max(c.width,c.height));

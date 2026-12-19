@@ -5,6 +5,7 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import java.util.Locale;
 import org.json.JSONObject;
 
 /** Only the installed Chat task offers background delivery. Android previews
@@ -20,6 +21,11 @@ final class ChatNotifications {
     private static volatile boolean visible, started;
 
     private static SharedPreferences options(Context c){return c.getSharedPreferences(PREFS,Context.MODE_PRIVATE);}
+    static boolean english(){
+        String language=Locale.getDefault().getLanguage();
+        return !"he".equals(language)&&!"iw".equals(language);
+    }
+    static String label(String en,String he){return english()?en:he;}
     static boolean enabled(Context c){return options(c).getBoolean("enabled",false);}
     static boolean allowed(Context c){
         if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return false;
@@ -43,9 +49,9 @@ final class ChatNotifications {
     }
     static void channels(Context c){
         NotificationManager m=c.getSystemService(NotificationManager.class);
-        m.createNotificationChannel(new NotificationChannel(CHANNEL,"הודעות · Genie Chat",NotificationManager.IMPORTANCE_DEFAULT));
-        m.createNotificationChannel(new NotificationChannel(CALLS,"שיחות · Genie Chat",NotificationManager.IMPORTANCE_HIGH));
-        m.createNotificationChannel(new NotificationChannel(SYNC,"חיבור ברקע · Genie Chat",NotificationManager.IMPORTANCE_LOW));
+        m.createNotificationChannel(new NotificationChannel(CHANNEL,label("Messages · Genie Chat","הודעות · Genie Chat"),NotificationManager.IMPORTANCE_DEFAULT));
+        m.createNotificationChannel(new NotificationChannel(CALLS,label("Incoming calls · Genie Chat","שיחות · Genie Chat"),NotificationManager.IMPORTANCE_HIGH));
+        m.createNotificationChannel(new NotificationChannel(SYNC,label("Background connection · Genie Chat","חיבור ברקע · Genie Chat"),NotificationManager.IMPORTANCE_LOW));
     }
     static void stopped(){started=false;}
     static void disable(Context c){

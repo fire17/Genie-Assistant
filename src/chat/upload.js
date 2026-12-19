@@ -174,7 +174,8 @@ window.waUpload=(()=>{
    progress.max=u.blob.size;submit.disabled=false;status.textContent='';
    caption.oninput?.();
    if(kind==='ptv')return send(u);
-   reviewMedia(u,{})
+   reviewMedia(u,{});
+   if(!direct&&window.waChat.visualOnce&&['photo','video'].includes(u.kind))visualOnceToggle(u)
   }catch{
    if(!valid(u))return;
    submit.hidden=true;
@@ -329,6 +330,20 @@ window.waUpload=(()=>{
  }
  // Multiple files share a local review sheet. Only the selected item can enter
  // send(), and each submission still needs its own native recipient approval.
+ // Offer only for one supported WhatsApp image or video. A separate
+ // intent survives editor.apply(), which rebuilds the upload metadata.
+ function visualOnceToggle(u){
+  const row=node('div','waVisualCaption'),label=l('צפייה חד־פעמית','View once');
+  const key=u.onceKey=btn(null,'waVisualOnce',()=>{
+   if(!valid(u)||!u.ready||key.disabled)return;
+   u.once=!u.once;
+   key.setAttribute('aria-pressed',String(u.once));
+   u.submit.replaceChildren(iconEl('dispatch'),u.once?l('שליחה לצפייה חד־פעמית','Send for one view'):l('שליחה ב־WhatsApp','Send via WhatsApp'))
+  });
+  key.append(by('hearOnce').querySelector('svg').cloneNode(true));
+  key.title=label;key.setAttribute('aria-label',label);key.setAttribute('aria-pressed','false');
+  u.caption.before(row);row.append(u.caption,key)
+ }
  function reviewMedia(u,state){
   if(!['photo','video'].includes(u.kind)||u.meta.mime==='image/gif')return;
   u.editor=mediaEditor(u,state,l,()=>valid(u))
@@ -365,6 +380,9 @@ window.waUpload=(()=>{
   shade.replaceChildren(pane);shade.setAttribute('aria-label',l('סקירת תמונות וסרטונים','Review photos and videos'));
   by('room').inert=true;shade.hidden=false;close.focus({preventScroll:true});
   let current,worker,disposed=false;
+  // One key per review sheet. Only a successful final upload stores
+  // it locally. Never group a possibly delivered item across a retry.
+  let galleryID=destination==='whatsapp'?crypto.randomUUID():null;
   const visible=new Set(),labels={
    pending:l('ממתין','Pending'),busy:l('בהכנה','Preparing'),sent:l('נשלח','Sent'),
    cancelled:l('בוטל','Cancelled'),failed:l('לא נשלח','Not sent'),uncertain:l('המסירה לא אושרה','Delivery unconfirmed')
@@ -404,12 +422,13 @@ window.waUpload=(()=>{
   const items=files.map((file,index)=>{
    const type=mime(file),video=isVideo(type,destination);
    const key=btn('','waFrame',()=>{if(!pending?.transfer&&item!==current)show(item)});
-   const badge=node('bdi','waIndex'),item={file,video,supported:file.size&&(video||isPhoto(type,destination)),
+   const badge=node('bdi','waIndex'),item={file,video,index,supported:file.size&&(video||isPhoto(type,destination)),
     key,badge,first:index===0,text:index===0?original:'',state:'pending'};
    key.fileItem=item;key.append(iconEl(video?'notePlay':'photo'),badge);rail.append(key);
    observer.observe(key);return item
   });
   function mark(state,locked=false){
+   if(state==='uncertain'&&current.state!==state&&galleryID)galleryID=crypto.randomUUID();
    current.state=state;current.locked=locked;current.status=status.textContent;
    const n=items.indexOf(current)+1;
    count.textContent=n+' / '+items.length+'  ·  '+items.filter(x=>x.state==='sent').length+' '+labels.sent;
@@ -430,6 +449,7 @@ window.waUpload=(()=>{
    if(u.url)URL.revokeObjectURL(u.url)
   }
   const album={
+   selection(){if(galleryID&&items.length>1)return {id:galleryID,index:current.index}},
    dispose(){disposed=true;observer.disconnect();visible.clear();worker?.cancelWait?.()},
    step(delta){
     const next=items[items.indexOf(current)+(stage.dir==='rtl'?-delta:delta)];
@@ -604,11 +624,14 @@ window.waUpload=(()=>{
  async function send(u){
   if(!valid(u)||!u.ready||u.submit.disabled)return;
   if(!matches(u.contact,u.destination))return cancel();
+  const once=!!u.once;
+  if(once&&(u.destination!=='whatsapp'||u.album||!window.waChat.visualOnce))return cancel();
+  if(u.onceKey)u.onceKey.disabled=true;
   if(u.editor){
    const editor=u.editor;
    u.submit.disabled=true;
    try{await editor.apply()}catch{
-    if(valid(u)){u.status.textContent=l('העריכה נכשלה. הקובץ לא נשלח','Edit failed. Nothing sent.');u.submit.disabled=false}
+    if(valid(u)){u.status.textContent=l('העריכה נכשלה. הקובץ לא נשלח','Edit failed. Nothing sent.');u.submit.disabled=false;if(u.onceKey)u.onceKey.disabled=false}
     return
    }
    if(!valid(u))return;
@@ -648,7 +671,7 @@ window.waUpload=(()=>{
      const text=await partData(blob.slice(offset,offset+part));
      if(!valid(u))return;
      const cursor={mime:u.meta.mime,cursor:offset};
-     const r=await window.waChat.action(contact,'uploadPart',{transfer,size,text,...cursor});
+     const r=await window.waChat.action(contact,once?'uploadVisualPart':'uploadPart',{transfer,size,text,...cursor,...(once?{flag:true}:{})});
      if(!valid(u))return;
      if(!r.staged)throw Error('staging');
      progress.value=Math.min(offset+part,size);
@@ -658,7 +681,9 @@ window.waUpload=(()=>{
     if(document.hidden||!matches(contact,destination))return cancel();
     u.confirming=close.disabled=true;progress.removeAttribute('value');status.textContent=l('ממתינה לאישור השליחה…','Waiting for confirmation…');
     error='uncertain';
-    r=await window.waChat.action(contact,'upload',{...u.meta,transfer,size,text:caption.value.trim(),filename:u.filename,...(u.target?.id?{id:u.target.id}:{})});
+    const meta=once?{...u.meta,flag:true,thumbnail:undefined}:u.meta;
+    r=await window.waChat.action(contact,once?'uploadVisualOnce':'upload',{...meta,transfer,size,text:caption.value.trim(),filename:u.filename,
+     localAlbum:u.album?.selection(),...(u.target?.id?{id:u.target.id}:{})});
     if(!valid(u))return;
     if(r.error||!r.id){
      if(['cancelled','offline','format','quote','transfer'].includes(r.error))error=r.error;
@@ -682,6 +707,7 @@ window.waUpload=(()=>{
    progress.hidden=true;
    const fatal=['uncertain','quote','format'].includes(error);
    u.ready=!fatal;caption.disabled=submit.disabled=fatal;
+   if(u.onceKey)u.onceKey.disabled=fatal;
    status.textContent=({
     cancelled:l('השליחה בוטלה','Sending cancelled'),
     storage:l('לא ניתן לשמור את הקובץ. בדקו את המקום הפנוי ונסו שוב.','Couldn’t save the file. Check available storage and retry.'),

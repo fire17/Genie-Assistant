@@ -28,4 +28,27 @@ final class ChatCallTap {
         pending="";
         return result;
     }
+
+    // One instance per active service call. End survives a mute refresh, but
+    // an old Unmute must never reopen a mic muted again later in the call.
+    static final class Ongoing {
+        private String end=UUID.randomUUID().toString(),mic="";
+        private boolean muted;
+        String endTicket(){return end;}
+        String microphoneTicket(boolean muted){
+            this.muted=muted;
+            mic=UUID.randomUUID().toString();
+            return mic;
+        }
+        String take(String key){
+            if(key==null||key.isEmpty()||end.isEmpty())return "";
+            if(key.equals(end)){
+                end=mic="";
+                return "hangup";
+            }
+            if(!key.equals(mic))return "";
+            mic="";
+            return muted?"unmute":"mute";
+        }
+    }
 }

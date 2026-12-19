@@ -103,6 +103,10 @@
    const target=String(r.jid||'').split('@')[0].replace(/[^0-9-]/g,'');
    const prompt={react:(r.text?'React with '+r.text:'Remove reaction')+' on WhatsApp?\n'+r.name,revise:'Edit WhatsApp message?\n'+r.name+'\n\n'+r.text,revoke:'Delete for everyone on WhatsApp?\n'+r.name,dial:'Call '+target+' on WhatsApp?\n'+r.name,send:'Send to '+target+' on WhatsApp?\n'+r.name+'\n\n'+r.text,logout:'Unlink and remove your synced chats from this computer?'};
    prompt.upload=(r.flag?'Send a one-time voice note':'Send this attachment')+' to '+target+' on WhatsApp?\n'+r.name+'\n'+r.filename+' · '+r.size+' bytes\n'+(r.text||'');
+   if(r.op==='uploadVisualOnce'){
+    if(!confirm('Send view-once media to '+target+' on WhatsApp?\n'+r.name+'\n'+r.filename+' · '+r.size+' bytes\n'+(r.text||'')))return reply({error:'cancelled'});
+    r.phase='confirmed'
+   }
    if(r.op==='createGroup'){
     const snapshot=await post({op:'describeGroup',id:r.id});
     if(!r.id||snapshot.id!==r.id||!snapshot.members?.length)return reply({error:'changed'});

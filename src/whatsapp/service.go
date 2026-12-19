@@ -660,6 +660,7 @@ func (s *session) state() object {
 			}
 		}
 		out["privacyRev"] = s.privacyRev.Load()
+		out["visualOnce"] = true
 		out["statusRev"] = s.broadcasts.rev.Load()
 		rev := s.pictures.revision.Load()
 		out["avatarRev"] = rev
@@ -806,8 +807,8 @@ func (e *Engine) action(r request) (object, error) {
 			out["hasAvatars"] = s.pictures.inbox(ctx, out["chats"].([]object))
 		}
 		return out, err
-	case "uploadPart", "uploadCancel", "upload":
-		if r.Op == "upload" {
+	case "uploadPart", "uploadCancel", "upload", "uploadVisualPart", "uploadVisualOnce":
+		if r.Op == "upload" || r.Op == "uploadVisualOnce" {
 			ctx = s.ctx
 		}
 		return s.uploadAction(ctx, r)
@@ -936,7 +937,7 @@ func (e *Engine) action(r request) (object, error) {
 // sanitized so library diagnostics can never publish IDs or message bodies.
 func (e *Engine) Request(data []byte) []byte {
 	var r request
-	if json.Unmarshal(data, &r) != nil || (r.Op == "earlier" && !approvedEarlier(data, r)) || (r.Op == "groupInvite" && !exactInviteApproval(data, r)) || ((r.Op == "forwardMedia" || r.Op == "sendContact" || r.Op == "sendPlace" || r.Op == "sendMention") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
+	if json.Unmarshal(data, &r) != nil || (r.Op == "uploadVisualOnce" && !exactVisualApproval(data, r)) || (r.Op == "earlier" && !approvedEarlier(data, r)) || (r.Op == "groupInvite" && !exactInviteApproval(data, r)) || ((r.Op == "forwardMedia" || r.Op == "sendContact" || r.Op == "sendPlace" || r.Op == "sendMention") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
 		return []byte("{\"error\":\"request\"}")
 	}
 	out, err := e.action(r)

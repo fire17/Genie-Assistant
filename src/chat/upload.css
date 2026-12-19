@@ -96,3 +96,9 @@
  #recentShot:not([hidden]){animation:shotIn .19s ease-out}
  @keyframes shotIn{from{opacity:0;transform:translateY(5px)}}
 }
+
+#glass #waUpload .waVisualCaption{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+#glass #waUpload .waVisualCaption textarea{flex:1;min-width:0;margin-bottom:0}
+#glass #waUpload .waVisualOnce{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#09183057;color:#f4f8ff}
+#glass #waUpload .waVisualOnce svg{width:24px;height:24px}
+#glass #waUpload .waVisualOnce[aria-pressed=true]{background:var(--ice);color:#142a39}

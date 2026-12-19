@@ -55,7 +55,7 @@ const quotes=(()=>{
   if(!stack.length||!active?.wa)return false;
   navigate(stack.at(-1),true,back);return true
  }
- async function navigate(p,returning,key,dateID=null){
+ async function navigate(p,returning,key,dateID=null,pinValid=null){
   if(!live||!active?.wa||key.hasAttribute('aria-busy'))return;
   const t=active,origin=returning||dateID?p:{id:p.id,top:offset(key.closest('.post'))};
   const target=dateID||(returning?p.id:p.replyId);
@@ -63,7 +63,7 @@ const quotes=(()=>{
   key.setAttribute('aria-busy','true');
   const result=await readWindow('quoteWindow',{jid:t.jid,id:dateID||p.id,before:target,flag:returning||!!dateID});
   key.removeAttribute('aria-busy');
-  if(!live||active!==t||ticket!==serial||room!==opening||!key.isConnected)return;
+  if(!live||active!==t||ticket!==serial||room!==opening||!key.isConnected||pinValid&&!pinValid())return;
   const batch=(result.messages||[]).filter(v=>!t.hiddenHere?.has(v.id)).reverse().map(v=>({...v,wa:true,jid:t.jid}));
   const anchor=batch.find(v=>v.id===target&&v.id===result.anchor);
   if(!anchor||['deleted','ephemeral','masked','once','unavailable'].includes(anchor.kind)){
@@ -72,7 +72,7 @@ const quotes=(()=>{
    else if(result.error==='quoteWindow'||anchor)unavailableRow(p,key.parentElement);
    notice(unavailable());return
   }
-  if(dateID)closeChatInfo();
+  if(dateID&&!pinValid)closeChatInfo();
   dates.hide();
   let row=find(target),switched=false;
   if(!row||row.chatPost?.kind!==anchor.kind||row.chatPost?.text!==anchor.text){
@@ -80,13 +80,15 @@ const quotes=(()=>{
    t.posts=batch;t.more=!!result.more;t.historical=!!result.historical;
    const fragment=document.createDocumentFragment();
    for(const item of batch)addPost(item,fragment);
-   stream.replaceChildren(fragment);
+   window.groupAlbums(fragment);stream.replaceChildren(fragment);
    latest.hidden=!t.historical;older(t);window.chatFeeds?.sync(t,batch,true);row=find(target)
   }
   if(!row)return;
+  window.revealAlbumItem(row);
   if(returning)stack.pop();else if(origin){stack.push(origin);if(stack.length>16)stack.shift()}
   update();
   highlight(row,returning?origin.top:Math.max(12,(stream.clientHeight-row.offsetHeight)*.36),switched);return true
  }
- return {render,reset,restore,invalidate,jumpDate:(origin,key,id)=>navigate(origin,false,key,id)}
+ return {render,reset,restore,invalidate,jumpDate:(origin,key,id)=>navigate(origin,false,key,id),
+  jumpPin:(origin,key,id,valid)=>navigate(origin,false,key,id,valid)}
 })();

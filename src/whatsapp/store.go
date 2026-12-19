@@ -172,6 +172,7 @@ func (s *session) history(h *events.HistorySync) {
 			s.muteUntil(j, time.Time{}, true, int64(c.GetMuteEndTime()))
 		}
 		for _, entry := range c.GetMessages() {
+			s.historyMessagePins(j, entry.GetMessage())
 			if entry.GetMessage() == nil || s.historyStub(j, entry.GetMessage()) {
 				continue
 			}
@@ -254,6 +255,17 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 		}
 	}
 	if env.private == "" {
+		if p := env.msg.GetPinInChatMessage(); p != nil {
+			if !live && id != p.GetKey().GetID() {
+				s.clearPlaceholder(jid, id)
+			}
+			duration := env.msg.GetMessageContextInfo().GetMessageAddOnDurationInSecs()
+			if duration == 0 {
+				duration = m.RawMessage.GetMessageContextInfo().GetMessageAddOnDurationInSecs()
+			}
+			s.saveMessagePin(j, p.GetKey(), p.GetType(), p.GetSenderTimestampMS(), i.Timestamp.UnixMilli(), duration)
+			return
+		}
 		if p := env.msg.GetProtocolMessage(); p != nil && p.GetType() == e2e.ProtocolMessage_REVOKE {
 			if !live && id != p.GetKey().GetID() {
 				s.clearPlaceholder(jid, id)
@@ -443,6 +455,10 @@ func (s *session) list(r request) (object, error) {
 	return object{"chats": out}, rows.Err()
 }
 func (s *session) thread(r request) (object, error) {
+	if r.Phase == "pins" {
+		pins, err := s.messagePins(r.JID)
+		return object{"pins": pins}, err
+	}
 	return s.threadWindow(r, r.Before == "" && r.Phase != "sync")
 }
 
@@ -450,6 +466,9 @@ func (s *session) thread(r request) (object, error) {
 // Ordinary pagination reuses the open composer and needs no copy of the draft.
 func (s *session) threadWindow(r request, withDraft bool) (object, error) {
 	result, err := s.readThread(r, "")
+	if err == nil && (withDraft || r.Phase == "sync") {
+		result["pins"], err = s.messagePins(r.JID)
+	}
 	if err != nil || !withDraft {
 		return result, err
 	}
