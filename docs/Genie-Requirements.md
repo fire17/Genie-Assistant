@@ -795,7 +795,7 @@ Rank 1 · P1 · 4/4 done · 100% complete · 4/4 good or verified
 - [x] **R102 · P1 · #2 · 100% · Verified** — Give every item a completion check, a progress bar and a quality assessment. Show how much is done, what is missing and what needs attention.
   - The browser checks cover independent filters, branch counts, progress bars and evidence on desktop and mobile.
 - [x] **R103 · P2 · #3 · 100% · Verified** — Estimate priority for each area, branch and individual request. Allow a ranked view without losing the original structure.
-  - Switch to priority order to see the estimated ranks. The scoring guide explains how ties are broken.
+  - At 360 and 1280 pixels, priority order matched all 400 ranked items and preserved their parent branches. Switching back restored the exact tree order. Filtering current work found 116 P0 items, including 10 marked Needs a fix. Priority estimates remain separate from release readiness.
 - [x] **R104 · P2 · #4 · 100% · Verified** — Create VISION.md with the future ideas as bullets. Wait for more detail before giving each idea its own heading.
   - The generator checks the original ordered bullets against the backlog. The additional near-future reflection passage follows those bullets verbatim.
 

@@ -2711,7 +2711,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "Switch to priority order to see the estimated ranks. The scoring guide explains how ties are broken."
+              "note": "At 360 and 1280 pixels, priority order matched all 400 ranked items and preserved their parent branches. Switching back restored the exact tree order. Filtering current work found 116 P0 items, including 10 marked Needs a fix. Priority estimates remain separate from release readiness."
             },
             {
               "id": "R104",
