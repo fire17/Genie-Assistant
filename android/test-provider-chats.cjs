@@ -183,9 +183,17 @@ async function exercise(browser,file,dir){
  assert.equal(writes.find(m=>m.op==='cancel').params.id,c.id);
  await choose('codex');
  await tap('#agentPanel .gcBack');await tap('#agentPanel [data-room="'+e.room+'"]');
+ // Choosing a provider is not permission to move the original draft.
+ await wait('#providerSwitch[data-choice=codex]:enabled');
+ assert.equal(await q('#providerDraft').inputValue(),'');
+ assert.equal(await q('#providerSend').isEnabled(),false);
+ await q('#providerDraft').fill('Codex only');
+ await choose('antigravity');
  await wait('#providerSend:enabled');
  assert.equal(await q('#providerDraft').inputValue(),'Draft survives reconnect');
- assert.equal(await q('#providerSwitch').getAttribute('data-choice'),'codex');
+ await choose('codex');
+ assert.equal(await q('#providerDraft').inputValue(),'Codex only');
+ assert.equal(await page.evaluate(()=>fixture.writes.filter(m=>m.op==='send').length),5);
  await tap('#agentPanel .gcBack');await tap(card('codex'));
  await q('#providerDraft').fill('Unsent draft');await tap('#agentPanel .gcBack');
  await q('#agentPanel [data-room]').first().tap();

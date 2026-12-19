@@ -108,6 +108,21 @@ jobs:
           node android/test-panel-navigation.cjs
           node android/test-panel-holds.cjs
           node scripts/home-return.cjs
+  agent-chats:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise paired and on-device agent chats with isolated fixtures
+        run: |
+          npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
+          export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
+          node android/test-agent-peer.cjs
+          node android/test-provider-chats.cjs
+          node android/test-phone-providers.cjs
+          node android/test-chat-link.cjs
   linked-chat:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
@@ -120,10 +135,6 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node android/test-selection.cjs
-          node android/test-agent-peer.cjs
-          node android/test-provider-chats.cjs
-          node android/test-phone-providers.cjs
-          node android/test-chat-link.cjs
           node android/test-feeds.cjs
           node android/test-gmail.cjs
           node android/test-telegram.cjs

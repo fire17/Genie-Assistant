@@ -64,14 +64,18 @@ async function run(){
   const results=await p.evaluate(async()=>{
    const frames=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
    const timings=[];
-   for(let i=0;i<6;i++){
+   for(let i=0;i<30;i++){
     const start=performance.now();
     await waChat.open(waChat.rows[i]);
     timings.push(performance.now()-start);
-    if(i<5)document.querySelector('#leaveRoom').click()
+    if(i<29)document.querySelector('#leaveRoom').click()
    }
    await frames();
-   return {medianOpenMs:+timings.sort((a,b)=>a-b)[3].toFixed(2),retained:waChat.rows.slice(0,5).reduce((n,t)=>n+t.posts.length,0)}
+   timings.sort((a,b)=>a-b);
+   // Measures the room-open promise, separately from drawing the next frame.
+   return {medianOpenMs:+((timings[14]+timings[15])/2).toFixed(2),
+    p95OpenMs:+timings[Math.ceil(timings.length*.95)-1].toFixed(2),
+    retained:waChat.rows.slice(0,29).reduce((n,t)=>n+t.posts.length,0)}
   });
   await p.waitForFunction(()=>hasLayer('history'));
   await p.waitForTimeout(330);
@@ -88,7 +92,7 @@ async function run(){
    for(let i=0;i<5;i++){rev++;await tick()}
    return {syncMs:+(performance.now()-begin).toFixed(2),localeCalls:stats.dates-before}
   }));
-  console.log('200 chats · 12,400 messages · 6 opens · 5 idle polls · 5 syncs',JSON.stringify(results));
+  console.log('200 chats · 12,400 messages · 30 opens · 5 idle polls · 5 syncs',JSON.stringify(results));
   assert.equal(results.states,5);
   assert.deepEqual(errors,[]);
   if(process.argv.includes('--measure'))return;
@@ -96,7 +100,7 @@ async function run(){
   assert.equal(results.idleScenes,0);
   assert.equal(await p.locator('#history .post').count(),24,'sync widened the initial window');
   assert.equal(await p.evaluate(()=>localPages.length),0,'opening should not page automatically');
-  assert(results.retained<=5,'Closed chats must release history');
+  assert(results.retained<=29,'Closed chats must release history');
   assert(results.localeCalls<20,'Repeated sync created per-row locale formatters');
   // A linked chat keeps its own drafts. No navigation or typing should
   // write the unrelated demo account or toggle unchanged input controls.
@@ -123,6 +127,32 @@ async function run(){
    }finally{Storage.prototype.setItem=save}
   });
   assert.deepEqual(draftWork,{demoWrites:0,changes:0,restored:'first draft 2'});
+  // Keep typing responsive and the draft intact while repeated incoming
+  // revisions, pending avatars, and a changing keyboard compete for frames.
+  const typing=await p.evaluate(async()=>{
+   const field=document.querySelector('#draft'),before=stats.thread;
+   const input=[],frames=[];
+   field.focus({preventScroll:true});
+   for(let i=0;i<30;i++){
+    const value='draft '+i+' שלום';
+    const start=performance.now();
+    field.value=value;
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+    input.push(performance.now()-start);
+    rev++;
+    deviceInsets(390,900,32,24,Math.min(300,30*(i+1)),0,0,-1,i<9);
+    await Promise.all([tick(),new Promise(done=>requestAnimationFrame(done))]);
+    frames.push(performance.now()-start);
+    if(field.value!==value||document.activeElement!==field)throw Error('sync interrupted typing')
+   }
+   deviceInsets(390,900,32,24,0);
+   const p95=items=>+items.sort((a,b)=>a-b)[Math.ceil(items.length*.95)-1].toFixed(2);
+   return {inputP95Ms:p95(input),syncAndFrameP95Ms:p95(frames),fetches:stats.thread-before,
+    visible:document.querySelectorAll('#history .post').length}
+  });
+  console.log('30 inputs during sync and keyboard motion',JSON.stringify(typing));
+  assert.equal(typing.visible,24);
+  assert.equal(await p.evaluate(()=>localPages.length),0,'typing must not request history');
   const reuse=await p.evaluate(async()=>{
    const t=waChat.rows[9],before=stats.thread;
    await Promise.all([waChat.open(t),waChat.open(t),waChat.open(t)]);
