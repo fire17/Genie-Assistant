@@ -99,6 +99,26 @@ class ChatLauncher(TestCase):
         self.assertNotIn('Iroh',note)
 
     @patch.dict(os.environ,{'GENIE_GUEST_TEST':'1'})
+    @patch('hierarchy.time.sleep')
+    def test_guest_returns_to_moving_app_during_settings_dump(self,delay):
+        app=[{'text':'Settings','package':PACKAGE},{'text':'Genie Assistant','package':PACKAGE}]
+        payload=base64.b64encode(json.dumps(app).encode()).decode()
+        shell=Mock(side_effect=['INSTRUMENTATION_CODE: 0','','ERROR: could not get idle state.','','',
+                                'INSTRUMENTATION_RESULT: layout='+payload])
+        self.assertEqual(hierarchy(shell,'picker.xml'),app)
+        self.assertEqual([c.args[0] for c in shell.call_args_list],['am','rm','uiautomator','cat','rm','am'])
+        delay.assert_called_once_with(1)
+
+    @patch.dict(os.environ,{'GENIE_GUEST_TEST':'0'})
+    @patch('hierarchy.time.sleep')
+    def test_empty_windows_still_fail_without_guest_controls(self,delay):
+        shell=Mock(return_value='')
+        with self.assertRaisesRegex(RuntimeError,'hierarchy unavailable'):
+            hierarchy(shell,'picker.xml')
+        self.assertFalse(any(c.args[0]=='am' for c in shell.call_args_list))
+        self.assertEqual(delay.call_count,3)
+
+    @patch.dict(os.environ,{'GENIE_GUEST_TEST':'1'})
     def test_guest_reads_live_app_then_android_picker(self):
         app=[{'text':'Settings','package':PACKAGE},{'text':'Genie Assistant','package':PACKAGE}]
         payload=base64.b64encode(json.dumps(app).encode()).decode()

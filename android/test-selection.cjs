@@ -196,6 +196,35 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await hold(post('a'));await action('delete').click();await action('hide').click();await undo.waitFor();
   await p.locator('#leaveRoom').click();await contact.click();await post('b').waitFor();
   assert(await undo.isHidden());assert.equal(await post('a').count(),0);assert.deepEqual(errors,[]);
+  // Exercise both real UI surfaces together. Only the native endpoints
+  // are simulated. A fresh load clears the earlier hidden-message fixture.
+  await p.addInitScript(require('./test-phone-providers.cjs').phoneFixture,true);
+  await p.evaluate(()=>localStorage.clear());
+  await p.reload();
+  await p.evaluate(()=>{deviceInsets(390,900,32,24,0);phoneMock.agentTools=true;genieProvidersChanged()});
+  await p.locator('#chatRows .contact').filter({hasText:'מאיה לוי'}).first().tap();
+  await post('a').waitFor();await p.waitForTimeout(310);
+  await p.locator('#draft').fill('Existing draft');
+  await hold(post('a'));await post('c').tap();await action('work').tap();
+  const provider=p.locator('#providerWork [data-provider=chatgpt]');
+  await provider.waitFor();assert.equal(await p.evaluate(()=>phoneMock.staging.length),0);
+  await provider.tap();
+  await p.locator('#providerSend:enabled').waitFor();
+  assert.equal(await p.locator('#providerDraft').inputValue(),'ים\n\nקבענו לשבע?');
+  assert.equal(await p.evaluate(()=>phoneMock.writes.filter(m=>m.op==='send').length),0);
+  await p.locator('#providerSend').tap();await p.locator('#providerStop:enabled').waitFor();
+  const turns=await p.evaluate(()=>phoneMock.writes.filter(m=>m.op==='send'));
+  assert.equal(turns.length,1);assert.equal(turns[0].agent,true);
+  assert.equal(turns[0].text,'ים\n\nקבענו לשבע?');assert.equal(turns[0].media.length,1);
+  await p.evaluate(key=>phoneMock.answer(key,'File ready'),turns[0].room);
+  await p.locator('#providerHistory').getByText('File ready').waitFor();
+  await p.locator('#providerWorkspace').tap();await p.locator('.prReturn').tap();
+  await p.locator('#waUpload .selClose').waitFor();
+  assert.equal(await p.locator('#waUpload textarea').inputValue(),'');
+  await p.locator('#waUpload .selClose').tap();
+  assert.equal(await p.locator('#draft').inputValue(),'Existing draft');
+  assert.equal((await calls('send')).length+(await calls('upload')).length+(await calls('uploadPart')).length,0);
+  assert.deepEqual(errors,[]);await p.close();
   // Local/demo posts retain their position relative to one another and to calls.
   const local=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
   local.on('pageerror',e=>errors.push(e.message));local.setDefaultTimeout(3900);

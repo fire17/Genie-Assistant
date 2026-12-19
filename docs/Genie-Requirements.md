@@ -499,12 +499,12 @@ Rank 1 · P0 · 17/139 done · 88% complete · 44/138 good or verified
   - Incoming call style, Android 12+ ongoing CallStyle, timer, mute, unmute and hang up. Earlier hosts keep action buttons. One-use controls reject stale and repeated taps in JVM tests. Verify ringing and action behavior on handsets.
 - [ ] **R345 · P1 · #107 · 94% · Needs testing** — Restore pinned messages inside a conversation on initial sync, preserve their order and follow pin, unpin and expiry changes.
   - Separate from inbox rank. History and live event tests cover aliases, replays, expiry, private and removed rows, navigation and return. Existing installations need the source to resupply previously discarded pin events.
-- [ ] **R384 · P1 · #118 · 87% · Verified** — Deliver separate playable voice notes in an existing paired agent conversation and let the user reply to each by voice or text.
-  - Each note has an independent delivery ID and a visible reply target. Text and voice responses refer to that note only in the paired channel. Hebrew and English browser tests exercised playback and quote cancellation without replacing draft text. Physical receipt and reply checks are pending.
+- [ ] **R384 · P1 · #118 · 90% · Verified** — Deliver separate playable voice notes in an existing paired agent conversation and let the user reply to each by voice or text.
+  - Each note has an independent delivery ID and reply target. Browser checks in both directions stored and reopened five notes, decoded each and switched reply targets without replacing the draft. Protocol tests cover voice and text replies. Check physical receipt and reply on a compatible phone.
 
 ### AI provider chats
 
-Rank 2 · P0 · 5/21 done · 89% complete · 14/20 good or verified
+Rank 2 · P0 · 5/21 done · 90% complete · 14/20 good or verified
 
 - [x] **R363 · P1 · #19 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
   - Packaged phone flows exercised in both directions through real Python routing and a simulated transport. Real private loopback pairing and a live Codex turn passed separately. Physical phone pairing remains a user step.
@@ -544,8 +544,8 @@ Rank 2 · P0 · 5/21 done · 89% complete · 14/20 good or verified
   - ChatGPT uses scoped functions. Codex registers dynamic tools and resumes a dedicated agent thread. Users can switch to plain chat. A synthetic provider used the real workspace to read a selected file, create an output and reopen it on the next turn. Protocol checks cover rejection and stop. An offline Codex process accepted all nine tools and resumed the thread. Confirm signed-in phone execution and continued tool availability. Reopening a running job restores the active tool step and provider in the packaged test.
 - [ ] **R381 · P1 · #18 · 94% · Verified** — Process original video and audio inside the agent environment and produce usable deliverables, including scripted work.
   - Tools inspect metadata and frames, measure levels, extract WAV, trim MP4, read and write text and run isolated Lua. Android 14 run 50524275377 calculated a result from a file, opened H.264 and AAC media, verified a still, measured a saved WAV and decoded a frame from a newly trimmed MP4. Confirm physical phone codecs and a signed-in turn. Audio levels do not transcribe speech.
-- [ ] **R382 · P0 · #7 · 83% · Verified** — Start private agent work from selected chat content. Review the selection before sending it to a provider and bring a chosen result back as a draft for the original chat.
-  - Android selection and provider tests cover text, photos, video and regular audio files from WhatsApp, fresh ChatGPT or Codex drafts and a one-use file return. Protected messages and voice notes are excluded. MP4, JPEG, WAV, TXT and CSV returns require the original account, chat and route. No automatic send. Verify the complete signed-in device flow and additional sources.
+- [ ] **R382 · P0 · #7 · 87% · Verified** — Start private agent work from selected chat content. Review the selection before sending it to a provider and bring a chosen result back as a draft for the original chat.
+  - A single packaged test takes selected WhatsApp text and an MP4 into a fresh phone agent, checks the only submitted content and returns the chosen result to a separate preview without sending or replacing the original draft. Native endpoints are simulated. Photos and regular audio are selectable. Protected messages and voice notes are excluded. MP4, JPEG, WAV, TXT and CSV require the same account, thread and route. Verify on a signed-in phone.
 - [ ] **R383 · P0 · #4 · 0% · Unrated** — Defer automatic agent monitoring of other conversations until access rules are explicitly approved.
   - Deferred. Do not grant ambient access. Before any implementation, decide how the user chooses conversations, sees active access, restricts purpose and retention, and revokes permission. An explicit selection is not a continuing permission.
 
@@ -870,7 +870,7 @@ Rank 2 · P0 · 4/8 done · 96% complete · 6/8 good or verified
 - [ ] **R122 · P1 · #5 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
 - [x] **R123 · P0 · #3 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
-  - Build and independent checks run concurrently. Signed public QA publication requires a passing Android lab and a matching tested universal APK. Offline publisher checks cover wrong digests and superseded attempts. Physical ARM64 operation requires separate confirmation.
+  - Build and independent checks run concurrently. QA publication requires a successful Android lab run and matching universal APK. Publisher tests reject mismatched digests and superseded attempts. A failed Android window read now checks the foreground again before retrying. Offline cases cover moving and persistently empty windows. ARM64 device behavior is a separate check.
 - [ ] **R124 · P1 · #4 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
   - Build 114 reported on the primary phone. Build 115 was sent after validation and is awaiting device confirmation. Delivery and installation are tracked separately for each phone.
 - [x] **R297 · P1 · #6 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.

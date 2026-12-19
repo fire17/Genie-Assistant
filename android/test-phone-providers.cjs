@@ -45,7 +45,7 @@ function phoneFixture(chatTools){
   overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},
   shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){},
   exportInvite(value,share){if(share!==false)throw Error('Unexpected sharing');window.invites++;window.invite=value;return true}};
- window.GenieWhatsApp={request(id,raw){
+ window.GenieWhatsApp??={request(id,raw){
   const {op}=JSON.parse(raw);
   if(op==='send')throw Error('Unexpected WhatsApp send');
   const reply={state:{phase:'online',linked:true,rev:1},list:{chats:[]}}[op]||{};
@@ -469,7 +469,8 @@ async function exercise(browser,file,dir,chatTools){
  assert.equal(await page.evaluate(()=>phoneMock.writes.filter(m=>m.op==='send').length),4);
  assert.deepEqual(errors,[]);await page.context().close()
 }
-(async()=>{
+module.exports={phoneFixture};
+if(require.main===module)(async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-phone-ui-'));let browser;
  try{
   const file=path.join(dir,'index.html');

@@ -1808,10 +1808,10 @@
             {
               "id": "R384",
               "request": "Deliver separate playable voice notes in an existing paired agent conversation and let the user reply to each by voice or text.",
-              "progress": 87,
+              "progress": 90,
               "quality": "verified",
               "priority": 1,
-              "note": "Each note has an independent delivery ID and a visible reply target. Text and voice responses refer to that note only in the paired channel. Hebrew and English browser tests exercised playback and quote cancellation without replacing draft text. Physical receipt and reply checks are pending."
+              "note": "Each note has an independent delivery ID and reply target. Browser checks in both directions stored and reopened five notes, decoded each and switched reply targets without replacing the draft. Protocol tests cover voice and text replies. Check physical receipt and reply on a compatible phone."
             }
           ]
         },
@@ -1974,10 +1974,10 @@
             {
               "id": "R382",
               "request": "Start private agent work from selected chat content. Review the selection before sending it to a provider and bring a chosen result back as a draft for the original chat.",
-              "progress": 83,
+              "progress": 87,
               "quality": "verified",
               "priority": 0,
-              "note": "Android selection and provider tests cover text, photos, video and regular audio files from WhatsApp, fresh ChatGPT or Codex drafts and a one-use file return. Protected messages and voice notes are excluded. MP4, JPEG, WAV, TXT and CSV returns require the original account, chat and route. No automatic send. Verify the complete signed-in device flow and additional sources."
+              "note": "A single packaged test takes selected WhatsApp text and an MP4 into a fresh phone agent, checks the only submitted content and returns the chosen result to a separate preview without sending or replacing the original draft. Native endpoints are simulated. Photos and regular audio are selectable. Protected messages and voice notes are excluded. MP4, JPEG, WAV, TXT and CSV require the same account, thread and route. Verify on a signed-in phone."
             },
             {
               "id": "R383",
@@ -2927,7 +2927,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 0,
-              "note": "Build and independent checks run concurrently. Signed public QA publication requires a passing Android lab and a matching tested universal APK. Offline publisher checks cover wrong digests and superseded attempts. Physical ARM64 operation requires separate confirmation."
+              "note": "Build and independent checks run concurrently. QA publication requires a successful Android lab run and matching universal APK. Publisher tests reject mismatched digests and superseded attempts. A failed Android window read now checks the foreground again before retrying. Offline cases cover moving and persistently empty windows. ARM64 device behavior is a separate check."
             },
             {
               "id": "R124",
