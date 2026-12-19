@@ -117,6 +117,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>
     if(delivery==='error')phoneToast('לא ניתן לשמור את התזמון במכשיר');
    }else sessionStorage.setItem(storage,JSON.stringify(model))
   }catch{delivery='error'}
+  syncClockTicks()
  }
  function clockHint(){
   if(!deviceClocks)return 'ההתראות פעילות כשהלשונית פתוחה';
@@ -125,10 +126,10 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>
  function deviceClockEvent(event){
   if(!deviceClocks)return;
   if(event==='pause'){
-   clockActive=false;for(const c of model.clocks)stopRing(c);return
+   clockActive=false;syncClockTicks();for(const c of model.clocks)stopRing(c);return
   }
   if(event==='clockResume'){
-   loadClocks();clockActive=true;
+   loadClocks();clockActive=true;syncClockTicks();
    if(root?.isConnected&&!draft)draw()
   }
   tick()
@@ -231,10 +232,22 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>
   },snooze:item.prefs?.snooze===0?null:()=>postpone(item)})
  }
  const notified=new Set();
+ const running=c=>c&&c.enabled!==false&&!c.paused&&!notified.has(c.id);
+ let clockTicks=null;
+ // Native alarms own delivery while the surface is paused. Browser clocks
+ // retain their existing cadence, even when the tab is temporarily hidden.
+ function syncClockTicks(){
+  if(clockActive&&model.clocks.some(running)){
+   clockTicks??=setInterval(tick,220)
+  }else if(clockTicks!==null){
+   clearInterval(clockTicks);clockTicks=null;
+   if(clockActive)paintClocks()
+  }
+ }
  function tick(){
   if(!clockActive)return;
   for(const c of model.clocks){
-   if(c.enabled===false||c.paused||notified.has(c.id))continue;
+   if(!running(c))continue;
    if(c.at>Date.now()){
     if(c.prefs?.before&&c.nudged!==c.at&&c.at-Date.now()<=c.prefs.before*60000){
      c.nudged=c.at;persist();phoneToast(c.title+' · '+hhmm(new Date(c.at)))
@@ -243,6 +256,9 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>
    }
    notified.add(c.id);trigger(c)
   }
+  paintClocks()
+ }
+ function paintClocks(){
   if(!root?.isConnected||!model.clocks.length)return;
   root.planner?.clockTick?.();
   root.querySelectorAll('[data-clock]').forEach(n=>{
@@ -253,7 +269,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>
    if(ring)ring.style.strokeDashoffset=String(100-100*Math.min(1,wait/c.span))
   })
  }
- setInterval(tick,220);document.addEventListener('visibilitychange',tick);
+ syncClockTicks();document.addEventListener('visibilitychange',tick);
  function clockAction(c,action){
   if(c.kind==='alarm'){
    if(action==='pause'||action==='resume')return toggleAlarm(c,action==='resume');
