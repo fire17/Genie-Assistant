@@ -4,6 +4,7 @@ from pathlib import Path
 from PIL import Image,ImageChops,ImageStat
 from launcher import LAUNCH, launch_args
 from dock import search_dock
+from magic_line import luminous, wave_at
 from jump import jump_center, history_delta
 
 def adb(*args):
@@ -12,12 +13,6 @@ def adb(*args):
 pkg='io.akeyo.genie.qa'
 img=Image.open('proof/home.png').convert('RGB')
 w,h=img.size
-def luminous(y,img=img):
-    left,right=img.getpixel((w//6,y)),img.getpixel((w*5//6,y))
-    # A white launcher search bar can otherwise pass the brightness test.
-    return left[1]-left[0]>20 and right[0]-right[1]>9 and left[1]>160 and left[2]>155 and right[0]>170 and right[2]>145 and sum(
-        max(img.getpixel((x,y)))>175 for x in range(4,w-4,4))>w*.21
-
 def line_near(image,center):
     # Look closest to the measured center first, allowing for the glow and
     # subpixel rounding between WebView coordinates and screen pixels.
@@ -37,7 +32,7 @@ unified=report['unifiedLauncher']
 if unified:
     report['chatFirst']=Path('proof/assistant-settings.png').exists()
 else:
-    report['magicLineY']=next((y for y in range(int(.74*h),int(.88*h)) if luminous(y)),None)
+    report['magicLineY']=next((y for y in range(int(.74*h),int(.88*h)) if luminous(y,img)),None)
 def receive(sock):
     def take(length):
         body=bytearray()
@@ -120,7 +115,7 @@ def capture_thread(name,view):
     for _ in range(12):
         time.sleep(.4)
         image=capture(name)
-        if line_near(image,y) is not None:
+        if wave_at(image,y):
             return True
     return False
 
