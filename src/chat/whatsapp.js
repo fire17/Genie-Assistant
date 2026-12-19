@@ -1880,7 +1880,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});

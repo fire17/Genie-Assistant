@@ -78,6 +78,10 @@
   if(fromThread){if(active.jid===t.jid)return;rememberDraft(fromThread)}
   messages(t,'open')
  }
+ function* contactNames(){
+  if(mode==='new'&&live&&chatKind!=='agents'&&book&&!book.error)
+   for(const c of book.entries)yield c.name
+ }
  function populateContacts(){
   if(mode!=='new'||!live||chatKind==='agents'){book=null;return}
   if(!book){

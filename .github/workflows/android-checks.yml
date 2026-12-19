@@ -172,6 +172,7 @@ jobs:
           node src/chat/test-motion-media.cjs
           node android/test-conference.cjs
           node android/test-contacts.cjs
+          node android/test-name-hints.cjs
           node android/test-create-group.cjs
           node android/test-receipt-details.cjs
           node android/test-find.cjs

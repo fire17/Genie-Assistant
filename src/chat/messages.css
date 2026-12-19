@@ -50,6 +50,11 @@
 .marker svg{width:14px;height:14px}
 .empty{display:grid;place-content:center;justify-items:center;text-align:center;min-height:260px;color:#f7fcff;gap:12px;font-size:17px}
 .empty span{font-size:14px;color:var(--quiet);max-width:260px}
+.empty .nameHints{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;max-width:min(86vw,340px);padding:3px 0}
+.empty .nameHints span{flex:0 0 100%;margin-bottom:2px}
+#glass .empty .nameHints button{min-height:48px;max-width:100%;border:1px solid #a4fff94a;background:#9ef9f21c;overflow-wrap:anywhere}
+@media(max-width:359px){#glass .empty .nameHints button{min-height:54px}}
+#glass .empty .nameHints button:active{background:#acfff13d}
 .empty svg{width:30px;height:30px;color:var(--ice);margin-bottom:3px}
 #glass .empty button{width:auto;padding:10px 15px;border-radius:22px;background:#eaffff19;color:var(--ice);font-weight:550}
 #glass #room,#glass #inbox{transition:transform .255s cubic-bezier(.22,.75,.24,1),visibility 0s .255s}

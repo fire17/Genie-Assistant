@@ -277,6 +277,7 @@ function inboxSource(){
 // A linked inbox search replaces the host's loaded page. Keep just the
 // identities for the independent list picker until the unfiltered page returns.
 let listRoster=null;
+NAME_HINTS
 // Track contacts, not a fixed pixel offset. A sync may promote one of the
 // anchors itself, so follow the median movement of up to three nearby rows.
 // Use layout coordinates here: the sheet may still be sliding back into view.
@@ -300,6 +301,7 @@ function inboxAnchor(rows){
  }
 }
 function makeList(){
+ nameHints.cancel();
  const wa=window.waChat,feeds=window.chatFeeds;
  const source=inboxSource(),members=inboxLists.get(filter)?.members;
  if(!wa?.live||!wa.query&&!search.value.trim())listRoster=null;
@@ -383,6 +385,14 @@ function makeList(){
   none.append(btn(inboxLabel('לכל השיחות','All chats'),'',()=>setMode('inbox')));chatRows.append(none)
  }
  wa?.decorate();feeds?.decorate();
+ if(query&&chatRows.querySelector('.empty')&&filter==='all'&&(!wa?.live||wa.query===search.value.trim())){
+  nameHints.suggest((function*(){
+   for(const t of source)if(inAudience(t)&&(mode==='new'||!!t.archived===(mode==='archive')))yield t.name;
+   if(chatKind==='agents'||mode==='archive')return;
+   for(const t of listRoster||[])yield t.name;
+   if(mode==='new'&&wa?.live)yield* wa.contactNames()
+  })())
+ }
  const ai=window.agentPeer?.providerEntry(mode==='new'&&!query);
  if(ai){
   const add=btn(null,'contact feedConnect',()=>window.agentPeer.connect()),copy=node('span','about');
