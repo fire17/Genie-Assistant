@@ -32,7 +32,7 @@ async function run(){
     panels(raw){measure.scenes++;layers=JSON.parse(raw).layers.map(l=>typeof l==='number'?layers.find(v=>v.id===l):l);return true}};
    window.hasLayer=k=>layers.some(l=>l.kind===k);
    const at=Date.now()-86400000*7;
-   const chats=Array.from({length:200},(_,i)=>({name:'Fixture '+i,jid:i+'@s.whatsapp.net',at:at-i*100000,text:'Preview '+i}));
+   const chats=window.fixtureChats=Array.from({length:200},(_,i)=>({name:'Fixture '+i,jid:i+'@s.whatsapp.net',at:at-i*100000,text:'Preview '+i}));
    window.rev=1;window.tail=12400;window.localPages=[];
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);let v={};
@@ -65,6 +65,21 @@ async function run(){
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   await p.waitForFunction(()=>window.waChat?.rows.length===200);
   await p.evaluate(()=>document.fonts.ready);
+  const edit=await p.evaluate(async()=>{
+   const list=document.querySelector('#chatRows');
+   const contacts=()=>[...list.querySelectorAll(':scope > .contact[data-contact]')];
+   const before=contacts(),focused=before[1];
+   focused.focus({preventScroll:true});
+   let removed=0;
+   const record=changes=>{for(const c of changes)for(const r of c.removedNodes)if(r.matches?.('.contact[data-contact]'))removed++};
+   const observer=new MutationObserver(record);
+   observer.observe(list,{childList:true});
+   fixtureChats[0].text='Revised preview';rev++;await tick();
+   record(observer.takeRecords());observer.disconnect();
+   return {removed,focus:document.activeElement===focused,preview:list.textContent.includes('Revised preview'),retained:before.slice(1).filter(r=>r.isConnected).length}
+  });
+  console.log('One preview changed',edit);
+  assert.deepEqual(edit,{removed:1,focus:true,preview:true,retained:199});
   const results=await p.evaluate(async()=>{
    const frames=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
    const timings=[];

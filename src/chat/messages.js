@@ -299,20 +299,16 @@ function makeList(){
  // Invalidate row labels on a new local day or after a possible time
  // zone change. No global cache of contacts or their timestamps.
  const today=new Date().setHours(0,0,0,0);
- let cursor=chatRows.firstElementChild;
- function place(row){
-  if(row===cursor)cursor=cursor.nextElementSibling;
-  else chatRows.insertBefore(row,cursor)
- }
+ const desired=[],focused=chatRows.contains(document.activeElement)?document.activeElement.dataset.contact:null;
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
   const reuseTime=t.wa&&old?.person===(t.root||t)&&old.timeAt===last?.at&&old.timeDay===today&&old.timeDir===stage.dir&&old.timeZoneRev===zoneRevision;
   const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,displayTime(last.at),inboxLabel('אתמול','Yesterday')));
-  const key=t.wa&&JSON.stringify([stage.dir,mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.kind,last?.at,last?.mine,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
+  const key=t.wa&&JSON.stringify([stage.dir,mode,query,t.name,t.group,t.friend,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
   const reuseRow=t.wa&&old?.person===(t.root||t)&&key===old.signature;
   if(reuseRow){
-   old.timeDay=today;old.timeZoneRev=zoneRevision;place(old);continue
+   old.timeDay=today;old.timeZoneRev=zoneRevision;desired.push(old);continue
   }
   const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t.root||t,match));
   row.chatPerson=t.root||t;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
@@ -338,9 +334,18 @@ function makeList(){
   if(t.peer&&mode!=='new'&&t.feedLabels)label.append(node('small','gcIdentity',t.feedLabels));
   label.append(summary);
   if(t.wa)Object.assign(row,{person:t.root||t,signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeDir:stage.dir,timeZoneRev:zoneRevision});
-  row.append(t.wa&&old?.person===(t.root||t)&&old.querySelector('.face')||avatar(t),label);place(row)
+  row.append(t.wa&&old?.person===(t.root||t)&&old.querySelector('.face')||avatar(t),label);desired.push(row)
  }
- while(cursor){const next=cursor.nextElementSibling;cursor.remove();cursor=next}
+ // Retire replaced previews before ordering. A stale first child would
+ // otherwise move every following contact, including the focused one.
+ const keep=new Set(desired);
+ for(const row of [...chatRows.children])if(!keep.has(row))row.remove();
+ let cursor=chatRows.firstElementChild;
+ for(const row of desired){
+  if(row===cursor)cursor=cursor.nextElementSibling;
+  else chatRows.insertBefore(row,cursor)
+ }
+ if(focused&&document.activeElement===document.body)desired.find(row=>row.dataset.contact===focused)?.focus({preventScroll:true});
  if(!wa?.live&&!feeds?.standalone&&mode==='new'&&chatKind!=='agents'&&query&&!chats.some(t=>!t.agent&&normalized(t.name)===query)){
   const name=search.value.trim().slice(0,48);
   const add=btn(null,'contact',()=>{
