@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 144/357 done · 91% complete · 179/353 good or verified
+**Current work** · 145/358 done · 91% complete · 180/354 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 42/188 done · 89% complete · 67/187 good or verified
+Rank 10 · P0 · 43/189 done · 89% complete · 68/188 good or verified
 
 ### Navigation and lists
 
@@ -155,15 +155,15 @@ Rank 2 · P0 · 6/14 done · 93% complete · 8/14 good or verified
 
 ### Text composer and voice notes
 
-Rank 4 · P1 · 7/19 done · 93% complete · 6/19 good or verified
+Rank 4 · P1 · 8/20 done · 94% complete · 7/20 good or verified
 
-- [x] **R033 · P3 · #19 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
+- [x] **R033 · P3 · #20 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
   - The input row uses balanced insets. Check narrow device sizes with large system text.
-- [x] **R034 · P2 · #18 · 100% · Looks good** — Follow the supplied messaging references in the Genie style. Include emoji, attachment and camera controls. Show record when empty and a refined send icon with text. Hide the camera while typing.
+- [x] **R034 · P2 · #19 · 100% · Looks good** — Follow the supplied messaging references in the Genie style. Include emoji, attachment and camera controls. Show record when empty and a refined send icon with text. Hide the camera while typing.
   - The field includes emoji, camera and attachment controls and swaps the primary action with input.
 - [x] **R035 · P1 · #1 · 100% · Needs testing** — Support tap and hold to record without an abrupt cut. Animate into recording from the magic line. Keep recording send at exactly the normal send or record position.
   - Tap, hold and the line-led transition are implemented. Stress-test rapid presses across permission prompts on a phone.
-- [ ] **R036 · P2 · #17 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
+- [ ] **R036 · P2 · #18 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
   - The broken ring and live waveform are implemented. A pixel-level match and real recording startup need final review.
 - [x] **R037 · P1 · #13 · 100% · Looks good** — Include elapsed time, pause and resume, discard, one-time playback and explicit send. Keep preview and outgoing voice behavior consistent.
   - Pause, discard, local playback and sending are present. Single-play applies to this prototype only.
@@ -187,14 +187,16 @@ Rank 4 · P1 · 7/19 done · 93% complete · 6/19 good or verified
   - Save a copy exports the current edit separately, using the Android document picker and acknowledged chunks. Packaged tests decoded a cropped JPEG, matched an MP4 byte count and checked cancellation with no upload. Device provider checks pending.
 - [x] **R351 · P1 · #16 · 100% · Verified** — Use the interface language for empty message and dictation hints in both directions.
   - The field and accessible label use a shared hint. Checked Hebrew touch and English native-panel startup, plus start, edit, finish and restart in the packaged dictation test.
-- [ ] **R353 · P1 · #9 · 94% · Needs testing** — Use a solid keyboard-height attachment tray with four columns, recent media, intermediate and full gallery heights, and drag to expand or collapse.
-  - Checked compact row positions and the two upward snaps with the packaged browser fixture. System picker remains available. Check drag feel over real media.
+- [ ] **R353 · P1 · #9 · 96% · Needs testing** — Use a solid keyboard-height attachment tray with four columns, recent media, intermediate and full gallery heights, and drag to expand or collapse.
+  - Compact rows, upward drags and downward pulls from the grid checked in a packaged touch fixture. A real phone check with Android media access is pending.
 - [ ] **R354 · P1 · #10 · 92% · Needs testing** — Improve circular video-note startup, slide to lock, recording progress and playback controls without a giant play image.
   - Packaged fake-camera checks cover quick release, lock, preview, pause, bounded controls and cleanup. Frame scheduling and a CSS progress ring replace repeated redraw work. Measure on physical phones.
 - [ ] **R355 · P1 · #11 · 75% · Needs testing** — Provide live camera effects and filters including monochrome and quick reset.
   - Live color transforms and frames are applied to capture. Synthetic checks cover effect changes and reset. Background replacement and tracked effects remain open.
 - [ ] **R356 · P1 · #12 · 70% · Needs testing** — Open an event invitation from the attachment tray.
   - Editable text invitation with recipient, time zone, location, validation and draft protection tested in both directions. Native linked event objects and RSVP are unsupported.
+- [x] **R357 · P1 · #17 · 100% · Verified** — Scroll the conversation and jump to the latest message while the attachment tray stays docked. Let a tap on the message field return to typing.
+  - Packaged touch test scrolled 50 messages, tapped the double chevron, checked the bottom and open tray, expanded and collapsed the gallery and checked focus on the draft.
 
 ### Wishes and call history
 

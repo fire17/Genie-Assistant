@@ -587,10 +587,10 @@
             {
               "id": "R353",
               "request": "Use a solid keyboard-height attachment tray with four columns, recent media, intermediate and full gallery heights, and drag to expand or collapse.",
-              "progress": 94,
+              "progress": 96,
               "quality": "test",
               "priority": 1,
-              "note": "Checked compact row positions and the two upward snaps with the packaged browser fixture. System picker remains available. Check drag feel over real media."
+              "note": "Compact rows, upward drags and downward pulls from the grid checked in a packaged touch fixture. A real phone check with Android media access is pending."
             },
             {
               "id": "R354",
@@ -615,6 +615,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Editable text invitation with recipient, time zone, location, validation and draft protection tested in both directions. Native linked event objects and RSVP are unsupported."
+            },
+            {
+              "id": "R357",
+              "request": "Scroll the conversation and jump to the latest message while the attachment tray stays docked. Let a tap on the message field return to typing.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Packaged touch test scrolled 50 messages, tapped the double chevron, checked the bottom and open tray, expanded and collapsed the gallery and checked focus on the draft."
             }
           ]
         },

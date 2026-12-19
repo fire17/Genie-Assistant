@@ -39,7 +39,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     const r=JSON.parse(raw);requests.push(r);
     const result=r.op==='state'?{phase:'online',linked:true,rev:1,visualOnce:window.supported}:
      r.op==='list'?{chats:[{jid:'111@s.whatsapp.net',name:'Example',text:'Hello',at}]}:
-     r.op==='thread'?{messages:[{id:'hello',text:'Hello',at,kind:'text'}]}:
+     r.op==='thread'?{messages:Array.from({length:50},(_,i)=>({id:'m'+i,text:'Message '+i,at:at-i*1000,kind:'text'}))}:
      r.op==='uploadVisualPart'?{staged:true}:
      r.op==='uploadVisualOnce'?window.failure?{error:window.failure}:{cached:true,id:'done'}:{};
     setTimeout(()=>waReply(id,JSON.stringify(result)),5)
@@ -70,11 +70,36 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.evaluate(()=>pages.length),2);
   const position=await p.locator('[data-attach]').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().x));
   assert.deepEqual(position.slice(0,4),position.slice(4,8));
-  await p.waitForTimeout(245);await swipe(one('.gaHandle'),0,-94);
+  await p.waitForTimeout(245);
+  const history=one('#history'),gap=()=>p.evaluate(()=>{
+   const h=document.querySelector('#history');return h.scrollHeight-h.scrollTop-h.clientHeight
+  });
+  await history.evaluate(h=>h.scrollTop=h.scrollHeight);
+  const cdp=await p.context().newCDPSession(p);
+  async function dragGrid(y,dy){
+   for(let i=0;i<10;i++){
+    await cdp.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[{x:160,y:y+dy*i/9}]});
+    await p.waitForTimeout(19)
+   }
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  }
+  await dragGrid(145,290);
+  await one('#jumpLatest').waitFor();await p.waitForTimeout(250);
+  assert(await gap()>210);
+  await shot('jump');await tap('#jumpLatest');
+  await p.waitForFunction(()=>{const h=document.querySelector('#history');return h.scrollHeight-h.scrollTop-h.clientHeight<3});
+  assert.equal(await tray.getAttribute('data-level'),'0');
+  await swipe(one('.gaHandle'),0,-94);
   await one('.gaSheet[data-level="1"]').waitFor();await p.waitForTimeout(290);
   await swipe(one('.gaHandle'),0,-105);
   await one('.gaSheet[data-level="2"]').waitFor();
-  await p.waitForTimeout(280);await tap('.gaTitle');await tap('.gaFolder[data-name=camera]');
+  await p.waitForTimeout(280);
+  assert(await p.locator('#room').evaluate(r=>r.inert));
+  await dragGrid(172,150);
+  await one('.gaSheet[data-level="1"]').waitFor();await p.waitForTimeout(280);
+  await dragGrid(605,-130);
+  await one('.gaSheet[data-level="2"]').waitFor();await p.waitForTimeout(280);
+  await tap('.gaTitle');await tap('.gaFolder[data-name=camera]');
   await p.waitForFunction(()=>pages.at(-1)[0]==='camera');
   await one('.gaScroll').evaluate(v=>{v.scrollTop=v.scrollHeight});
   await p.waitForFunction(()=>pages.at(-1)[1]==='36');
@@ -111,7 +136,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.waitForFunction(()=>window.exportMime==='video/mp4'&&blocks.length&&!document.querySelector('[data-saving]'));
   assert.equal(await p.evaluate(()=>blocks.reduce((n,b)=>n+atob(b).length,0)),fs.statSync(video).size);
   assert.equal(await p.evaluate(()=>requests.some(r=>r.op.startsWith('upload'))),false);
-  await close.tap();await tray.waitFor({state:'hidden'});assert.deepEqual(errors,[]);
+  await close.tap();await tray.waitFor({state:'hidden'});
+  await tap('#photo');await one('.gaTile').waitFor();
+  await tap('#draft');await tray.waitFor({state:'hidden'});
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'draft');
+  assert.deepEqual(errors,[]);
   console.log('Native gallery grant, paging, drag, order, return, one-view, crop, local image and video exports passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

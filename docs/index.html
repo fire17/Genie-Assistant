@@ -2961,6 +2961,12 @@ audio.waMedia[hidden]{display:none!important}
 #glass .gaSheet.gaPlain{height:auto}
 #glass .gaSheet.gaPlain .waAttachGrid{max-height:180px}
 @media(max-height:470px){#glass .gaSheet{height:min(100%,calc(144px + var(--ga-side,96px) + var(--safe-end,0px)))}#glass .gaSheet .waAttachGrid{grid-template-rows:60px 60px}}
+/* While the tray is docked, keep the existing history scroller and its
+   jump button interactive. Opening the full picker makes the room inert. */
+#glass #waUpload[data-level="0"]{pointer-events:none}
+#glass #waUpload[data-level="0"] .gaSheet{pointer-events:auto}
+#glass:has(#waUpload[data-level="0"]) #history{touch-action:pan-y}
+#glass:has(#waUpload[data-level="0"]) #composeArea{padding-top:4px}
 #chatInfo .infoBar:has(.eventAdd) h2{font-size:17px;min-width:0}
 #glass .eventAdd{margin-inline-start:auto;flex:none;font-size:14px;font-weight:640;border-radius:24px;min-height:42px;padding-inline:14px;color:var(--ink);background:var(--silica)}
 #glass .eventAdd:disabled{opacity:.48}
@@ -23384,6 +23390,23 @@ window.genieGallery=(()=>{
   header.append(closeBtn,title,quality);area.append(view,empty,openPicker);
   foot.append(edit,field,single,review);
   panel.append(handle,actions,header,albums,area,foot);shade.replaceChildren(panel);
+  const room=by('room');
+  // A drag above the dock belongs to the conversation. A tap outside
+  // dismisses the tray without also opening a link or starting a recording.
+  function outside(e){
+   if(level||!panel.isConnected||e.target.closest('#jumpLatest'))return;
+   e.stopImmediatePropagation();
+   if(e.type==='click'||e.type==='contextmenu'){
+    e.preventDefault();
+    if(e.type==='click'){
+     const focusDraft=e.target.id==='draft';
+     cancel();
+     if(focusDraft)draft.focus({preventScroll:true})
+    }
+   }else if(e.type==='pointerdown')e.preventDefault()
+  }
+  const guarded=['pointerdown','click','contextmenu'];
+  for(const event of guarded)room.addEventListener(event,outside,true);
   const state=scope={panel,back(){
    if(!albums.hidden){albums.hidden=true;title.setAttribute('aria-expanded','false');return true}
    if(selected.size){selected.clear();sync();return true}
@@ -23394,6 +23417,8 @@ window.genieGallery=(()=>{
    if(to<0)return cancel();
    level=selected.size&&to===0?1:to;panel.style.removeProperty('height');panel.removeAttribute('data-moving');
    panel.dataset.level=level;shade.dataset.level=level;
+   room.inert=!!level;
+   shade.setAttribute('aria-modal',String(!!level));
    actions.hidden=!!level;header.hidden=!level;view.classList.toggle('gaCompact',!level);
    albums.hidden=true;title.setAttribute('aria-expanded','false');
    handle.setAttribute('aria-label',level===2?l('Collapse','צמצום'):l('Expand gallery','הרחבת גלריה'));
@@ -23489,7 +23514,7 @@ window.genieGallery=(()=>{
    kept=false;
    return ()=>{
     shade.setAttribute('aria-label',l('Attach to chat','צירוף לשיחה'));
-    shade.dataset.level=level;shade.replaceChildren(panel);
+    room.inert=!!level;shade.dataset.level=level;shade.replaceChildren(panel);
     view.scrollTop=scroll;reader?.schedule();closeBtn.focus({preventScroll:true})
    }
   };
@@ -23498,6 +23523,8 @@ window.genieGallery=(()=>{
    sync()
   };
   state.dispose=()=>{
+   for(const event of guarded)room.removeEventListener(event,outside,true);
+   shade.setAttribute('aria-modal','true');
    reader?.dispose();dimensions.disconnect();window.removeEventListener('genieGalleryAccess',refresh);
    glass.style.removeProperty('--attach-height');shade.removeAttribute('data-level');
    if(!kept)close();

@@ -173,6 +173,23 @@ window.genieGallery=(()=>{
   header.append(closeBtn,title,quality);area.append(view,empty,openPicker);
   foot.append(edit,field,single,review);
   panel.append(handle,actions,header,albums,area,foot);shade.replaceChildren(panel);
+  const room=by('room');
+  // A drag above the dock belongs to the conversation. A tap outside
+  // dismisses the tray without also opening a link or starting a recording.
+  function outside(e){
+   if(level||!panel.isConnected||e.target.closest('#jumpLatest'))return;
+   e.stopImmediatePropagation();
+   if(e.type==='click'||e.type==='contextmenu'){
+    e.preventDefault();
+    if(e.type==='click'){
+     const focusDraft=e.target.id==='draft';
+     cancel();
+     if(focusDraft)draft.focus({preventScroll:true})
+    }
+   }else if(e.type==='pointerdown')e.preventDefault()
+  }
+  const guarded=['pointerdown','click','contextmenu'];
+  for(const event of guarded)room.addEventListener(event,outside,true);
   const state=scope={panel,back(){
    if(!albums.hidden){albums.hidden=true;title.setAttribute('aria-expanded','false');return true}
    if(selected.size){selected.clear();sync();return true}
@@ -183,6 +200,8 @@ window.genieGallery=(()=>{
    if(to<0)return cancel();
    level=selected.size&&to===0?1:to;panel.style.removeProperty('height');panel.removeAttribute('data-moving');
    panel.dataset.level=level;shade.dataset.level=level;
+   room.inert=!!level;
+   shade.setAttribute('aria-modal',String(!!level));
    actions.hidden=!!level;header.hidden=!level;view.classList.toggle('gaCompact',!level);
    albums.hidden=true;title.setAttribute('aria-expanded','false');
    handle.setAttribute('aria-label',level===2?l('Collapse','צמצום'):l('Expand gallery','הרחבת גלריה'));
@@ -278,7 +297,7 @@ window.genieGallery=(()=>{
    kept=false;
    return ()=>{
     shade.setAttribute('aria-label',l('Attach to chat','צירוף לשיחה'));
-    shade.dataset.level=level;shade.replaceChildren(panel);
+    room.inert=!!level;shade.dataset.level=level;shade.replaceChildren(panel);
     view.scrollTop=scroll;reader?.schedule();closeBtn.focus({preventScroll:true})
    }
   };
@@ -287,6 +306,8 @@ window.genieGallery=(()=>{
    sync()
   };
   state.dispose=()=>{
+   for(const event of guarded)room.removeEventListener(event,outside,true);
+   shade.setAttribute('aria-modal','true');
    reader?.dispose();dimensions.disconnect();window.removeEventListener('genieGalleryAccess',refresh);
    glass.style.removeProperty('--attach-height');shade.removeAttribute('data-level');
    if(!kept)close();

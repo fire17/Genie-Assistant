@@ -59,3 +59,9 @@
 #glass .gaSheet.gaPlain{height:auto}
 #glass .gaSheet.gaPlain .waAttachGrid{max-height:180px}
 @media(max-height:470px){#glass .gaSheet{height:min(100%,calc(144px + var(--ga-side,96px) + var(--safe-end,0px)))}#glass .gaSheet .waAttachGrid{grid-template-rows:60px 60px}}
+/* While the tray is docked, keep the existing history scroller and its
+   jump button interactive. Opening the full picker makes the room inert. */
+#glass #waUpload[data-level="0"]{pointer-events:none}
+#glass #waUpload[data-level="0"] .gaSheet{pointer-events:auto}
+#glass:has(#waUpload[data-level="0"]) #history{touch-action:pan-y}
+#glass:has(#waUpload[data-level="0"]) #composeArea{padding-top:4px}
