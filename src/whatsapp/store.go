@@ -432,16 +432,27 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 	return e
 }
 func (s *session) list(r request) (object, error) {
-	rows, e := s.db.QueryContext(s.ctx, `SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.kind,''),coalesce(m.mine,0),coalesce(cf.pinned,0),CASE WHEN cf.pinned THEN coalesce(nullif(pin.stamp,0),pin.until,0) ELSE 0 END AS pin_rank,coalesce(cf.muted,0),coalesce(substr(d.body,1,96),''),`+receiptColumn+`
-  FROM conversations c LEFT JOIN chat_drafts d ON d.jid=c.jid LEFT JOIN chat_flags cf ON cf.jid=c.jid
-  LEFT JOIN chat_setting pin ON pin.jid=c.jid AND pin.kind='pin' AND pin.id=''
+	// Rank and search first. Resolve the last visible message, draft and
+	// receipts only for this page (including one look-ahead row). Keep the
+	// outer order explicit so ties paginate identically on every host.
+	rows, e := s.db.QueryContext(s.ctx, `WITH page AS (
+    SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(cf.pinned,0) AS pinned,
+      CASE WHEN cf.pinned THEN coalesce(nullif(pin.stamp,0),pin.until,0) ELSE 0 END AS pin_rank,
+      coalesce(cf.muted,0) AS muted
+    FROM conversations c LEFT JOIN chat_flags cf ON cf.jid=c.jid
+    LEFT JOIN chat_setting pin ON pin.jid=c.jid AND pin.kind='pin' AND pin.id=''
+    WHERE (?='' OR instr(lower(c.name||c.jid),lower(?))>0 OR EXISTS(
+      SELECT 1 FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
+      WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 AND instr(lower(v.body),lower(?))>0))
+    ORDER BY pinned DESC,pin_rank DESC,c.ts DESC,c.jid LIMIT 201 OFFSET ?
+  )
+  SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.kind,''),coalesce(m.mine,0),
+    c.pinned,c.pin_rank,c.muted,coalesce(substr(d.body,1,96),''),`+receiptColumn+`
+  FROM page c LEFT JOIN chat_drafts d ON d.jid=c.jid
   LEFT JOIN messages m ON m.rowid=(
     SELECT v.rowid FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
     WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 ORDER BY v.ts DESC,v.id DESC LIMIT 1)
-  WHERE (?='' OR instr(lower(c.name||c.jid),lower(?))>0 OR EXISTS(
-    SELECT 1 FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
-    WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 AND instr(lower(v.body),lower(?))>0))
-  ORDER BY coalesce(cf.pinned,0) DESC,pin_rank DESC,c.ts DESC,c.jid LIMIT 201 OFFSET ?`, r.Text, r.Text, r.Text, max(r.Offset, 0))
+  ORDER BY c.pinned DESC,c.pin_rank DESC,c.ts DESC,c.jid`, r.Text, r.Text, r.Text, max(r.Offset, 0))
 	if e != nil {
 		return nil, e
 	}
