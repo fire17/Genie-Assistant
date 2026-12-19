@@ -789,7 +789,15 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }else if(previous||!out.error||out.error==='unknown')a.uncertain=true;
   else{
    attempts.delete(r.id);steps.delete(r.id);
-   if(current)current.error=out.error
+   // Only a definite rejection of this first attempt permits preparing
+   // fresh files. Unknown delivery keeps its exact original request.
+   if(phone&&out.error==='media-expired'&&a.params.media?.length){
+    if(current?.k===a.params.provider)current.tools.expire(a.params);
+    else{
+     const draft=drafts.get(r.id)?.slots.get(a.params.provider);
+     if(draft)r.tools.expire(a.params,draft.parts)
+    }
+   }else if(current)current.error=out.error
   }
   if(out.accepted!==true&&a.params.workSources)work.outcome(r.id,r.k,false);
   if(current){controls(current);if(out.accepted||a.uncertain)await loadRoom(current)}
@@ -829,7 +837,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
   const r=room={id:key,k,inline,saved,workProvider,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
   r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,
-   enabled:()=>chatTools,agentEnabled:()=>agentTools,refresh:()=>history(r),
+   enabled:()=>chatTools,agentEnabled:()=>agentTools,ready:()=>ready(r.k),refresh:()=>history(r),
    resultHandler:()=>workReturns.get(key)?.provider===r.k?workReturns.get(key).onResult:null});
   stream.id='providerHistory';stream.setAttribute('role','log');
   field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;
@@ -860,7 +868,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    plan.append(r.tools.workspace,r.status,r.settings);pane.append(plan)
   }
   r.quote=node('div','prReply');r.quote.id='providerReply';r.quote.setAttribute('role','status');
-  pane.append(r.tools.tray,node('div','gcRule'),r.quote,bar);
+  pane.append(r.tools.prepare,r.tools.tray,node('div','gcRule'),r.quote,bar);
   restore(r);controls(r);history(r);loadRoom(r)
  }
  function changed(event){

@@ -1,6 +1,6 @@
 // UI choices are hints only. Native code revalidates the account, catalog,
 // reasoning effort and file types at send time. No bytes in localStorage.
-function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,agentEnabled,refresh,modelButton,resultHandler}){
+function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,agentEnabled,ready,refresh,modelButton,resultHandler}){
  const tray=node('div','prTray'),items=[],storage='genie.providerChoices.v1';
  const title=t('מודל ורמת חשיבה','Model & effort');
  let disposed=false,cancelVoice,serial=Promise.resolve(),activeModel;
@@ -241,6 +241,32 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(!item.token)return;
   link.providers('mediaDrop',{...item.target,token:item.token});item.token=null
  }
+ // Native preflight rejects the entire batch without naming the missing
+ // token. Keep the originals under the existing room draft lifetime only.
+ function expire({room,provider,media},parts=items){
+  for(const item of parts){
+   if(!item.token||!media.includes(item.token))continue;
+   link.providers('mediaDrop',{room,provider,token:item.token});
+   item.token=null;item.ready=false;item.expired=true
+  }
+ }
+ const prepare=btn(t('פג תוקף הקבצים · הכנה מחדש','Attachments expired · Prepare again'),'prLink',()=>{
+  if(!alive()||document.hidden||prepare.disabled||!enabled()||!ready())return;
+  const stale=items.filter(item=>item.expired&&item.file);
+  if(!stale.length)return;
+  for(const item of stale){
+   if(item.review||item.target.room!==r.id||item.target.provider!==r.k)return;
+   if(mode(item.file)!==item.mode)return issue('media-format')
+  }
+  r.error='';
+  for(const item of stale){
+   item.expired=false;item.progress=0;item.progressLabel.textContent='0%';
+   item.cancel.before(item.progressLabel);
+   serial=serial.then(()=>stage(item,item.file))
+  }
+  controls(r)
+ });
+ prepare.id='providerPrepare';prepare.hidden=true;
  function remove(item,discard=true){
   if(item.removed)return;
   item.removed=true;items.splice(items.indexOf(item),1);
@@ -274,6 +300,9 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   }catch(e){
    if(!item.removed){
     drop(item);
+    if(e==='media-expired'){
+     item.expired=true;item.progressLabel.remove();controls(r);return
+    }
     item.progressLabel.textContent=t('נכשל','Failed');
     issue(typeof e==='string'?e:'media-format')
    }
@@ -282,7 +311,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  // File objects remain private to the active WebView. Reopening a draft
  // reuses staged tokens and rebuilds previews, never a stale DOM or blob URL.
  function snapshot(){
-  return items.map(({file,name,mime,mode,ready,token,at,seconds,review})=>({file,name,mime,mode,token:ready?token:null,at,seconds,review}))
+  return items.map(({file,name,mime,mode,ready,token,at,seconds,review,expired})=>({file,name,mime,mode,token:ready?token:null,at,seconds,review,expired}))
  }
  function restore(parts,pending){
   for(const part of parts){
@@ -338,7 +367,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
     serial=serial.then(()=>stage(item,file))
    });
    item.use=use;row.append(use)
-  }else if(file&&!token){
+  }else if(file&&!token&&!item.expired){
    row.append(progressLabel);
    serial=serial.then(()=>stage(item,file))
   }
@@ -388,7 +417,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(enabled()&&r.k==='codex')card.append(btn(title,'prLink',picker))
  }
  tray.hidden=true;
- return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,rememberVoice,sentVoice,voiceSlots,releasePlayers,
+ return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,prepare,expire,rememberVoice,sentVoice,voiceSlots,releasePlayers,
   metadata:()=>items.map(({name,mime,mode})=>({name,mime,mode})),
   update(locked){
    if(voiceProvider!==r.k){forgetVoice();voiceProvider=r.k}
@@ -403,6 +432,8 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    const caption=modeName(agent())+t(' · קבצים',' · Files');
    if(workspace.textContent!==caption)workspace.textContent=caption;
    tray.hidden=!items.length;
+   prepare.hidden=!items.some(item=>item.expired&&item.file);
+   prepare.disabled=prepare.hidden||locked||!!cancelVoice||!enabled()||!ready();
    for(const item of items){
     item.cancel.disabled=locked;
     if(item.use)item.use.disabled=locked

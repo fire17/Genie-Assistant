@@ -53,6 +53,7 @@ function phoneFixture(chatTools){
  }};
  const phases={chatgpt:chatTools?'ready':'signin',codex:'missing',antigravity:'signin'},rooms=new Map(),staged=new Map();
  const phone=window.phoneMock={writes:[],staging:[],directLogin:chatTools,set(k,status){phases[k]=status;genieProvidersChanged()},
+  expire(){staged.clear()},
   snapshot(){return [...rooms.entries()]},
   restore(rows){for(const [id,r] of rows)rooms.set(id,r);genieProvidersChanged()},
   failures(key,reasons){
@@ -364,10 +365,26 @@ async function exercise(browser,file,dir,chatTools){
   await tap('#agentPanel .gcFinish');await wait('.prTray .waPlayer .waDownload');await wait('#providerSend:enabled');
   await page.evaluate(()=>phoneMock.audio.close());
   await input.setInputFiles(['saved.mp4','other.mp4'].map(name=>({name,mimeType:'video/mp4',buffer:Buffer.alloc(49153)})));
-  await wait('#providerSend:enabled');await q('#providerDraft').fill('Trim the clip. '.repeat(14));
+  const caption='Trim the clip. '.repeat(14);
+  await wait('#providerSend:enabled');await q('#providerDraft').fill(caption);
   const before=await starts();await reopen();await wait('#providerSend:enabled');
   assert.equal(await tray.count(),3);await wait('.prTray .waPlayer .waDownload');assert.equal(await starts(),before);
-  assert.equal(await q('#providerDraft').inputValue(),'Trim the clip. '.repeat(14));
+  assert.equal(await q('#providerDraft').inputValue(),caption);
+  // Native staging can expire while the original recording is still on
+  // screen. No stale token retries, implicit re-preparation or silent sends.
+  await page.evaluate(()=>phoneMock.expire());
+  await tap('#providerSend');await wait('#providerPrepare:enabled');
+  const refused=await sends(),stale=refused.at(-1);
+  assert.equal(stale.media.length,3);assert.ok(await q('#providerSend').isDisabled());
+  await reopen();await wait('#providerPrepare:enabled');
+  assert.equal(await starts(),before);assert.equal(await tray.count(),3);
+  assert.equal(await q('#providerDraft').inputValue(),caption);
+  await wait('.prTray .waPlayer .waDownload');await layout('expired');
+  await phase('chatgpt','signin');await wait('#providerPrepare:disabled');
+  await phase('chatgpt','ready');await tap('#providerPrepare:enabled');
+  await wait('#providerSend:enabled');assert.ok(await q('#providerPrepare').isHidden());
+  assert.equal(await starts(),before+3);assert.deepEqual(await sends(),refused);
+  assert.equal(await q('#providerDraft').inputValue(),caption);
   const oldSize=page.viewportSize();await page.setViewportSize({width:320,height:304});
   await page.waitForFunction(()=>{
    const el=document.querySelector('#providerSend'),b=el.getBoundingClientRect();
@@ -378,6 +395,10 @@ async function exercise(browser,file,dir,chatTools){
   await q('#providerDraft').fill('');
   const drops=()=>page.evaluate(()=>phoneMock.staging.filter(x=>x.op==='mediaDrop').length),prior=await drops();
   await page.evaluate(()=>phoneMock.lost=true);await tap('#providerSend');await tap('#providerReview');
+  assert.ok(await q('#providerPrepare').isHidden());
+  const retry=(await sends()).at(-1);
+  assert.equal(retry.room,stale.room);assert.equal(retry.provider,stale.provider);
+  assert.equal(retry.media.length,1);assert.ok(!stale.media.includes(retry.media[0]));
   await wait('.prSheet .prAttachment');assert.match(await q('.prSheet').innerText(),/saved\.mp4/);
   await tap('.prSheet > .prLink:last-child');await wait('#providerWorkspace:enabled');
   assert.equal(await drops(),prior+1);assert.equal(await tray.count(),0);
