@@ -50,6 +50,7 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
     if(r.op==='state')v={phase:'online',linked:true,rev:removed?2:1,privacyRev:+removed};
     if(r.op==='list')v={chats};
     if(r.op==='openVisual')v={token:'V'.repeat(26)};
+    if(r.op==='media'&&r.id.startsWith('7-'))v={mime:'image/jpeg',bytes:sample(120,120)};
     if(r.op==='pollAudio')v={status:'loading',size:6081741,received:3040871};
     if(r.op==='thread'){
      if(window.albums)v.messages=albums;
@@ -170,7 +171,7 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   assert.deepEqual(requests.filter(r=>!r.phase).map(r=>r.id).sort(),['landscape','page','portrait','recording','scan','screen']);
   await p.evaluate(()=>{
    const groups=[[1,1],[2,2],[.4,1,1],[1,1,.4],[2,1,1],[1,1,2],[1,1,1,1],[1,1,1,1,1,1]];
-   window.albums=groups.flatMap((group,g)=>group.map((w,i)=>({id:g+'-'+i,album:'a'+g,kind:'video',caption:'',text:'Video',width:100*w,height:100,at:Date.now(),mine:true}))).reverse();
+   window.albums=groups.flatMap((group,g)=>group.map((w,i)=>({id:g+'-'+i,album:'a'+g,kind:g===7?'photo':'video',caption:'',text:'Video',width:100*w,height:100,at:Date.now(),mine:true}))).reverse();
    Object.assign(albums.find(p=>p.id==='0-0'),{reply:'Quoted text from another message',replyId:'original'});
    Object.assign(albums.find(p=>p.id==='1-0'),{replyBlocked:true});
    Object.assign(albums.find(p=>p.id==='0-1'),{caption:'On the way to the beach · בדרך לים ☀️',reactions:[{emoji:'🔥',count:2}]});
@@ -213,6 +214,21 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
    });
    assert.deepEqual(info,[true,true,true,true,true,true],dir+' album captions and reactions fit their own tile')
   }
+  // Navigate into the covered and hidden items from the viewer. Closing
+  // should return focus to the file we just opened, even in an overflow row.
+  await p.evaluate(()=>{
+   const h=document.querySelector('#history');
+   delete h.querySelector('.mediaAlbum:last-of-type').dataset.expanded;
+   window.groupAlbums(h)
+  });
+  await p.locator('[data-wa-id="7-2"] .waPreview').click();
+  for(const id of ['7-3','7-4']){
+   await p.locator('.waViewNav button').nth(1).click();
+   await p.waitForFunction(id=>ops.some(o=>o.op==='media'&&o.id===id),id)
+  }
+  await p.locator('#closePicture').click();
+  const returned=p.locator('[data-wa-id="7-4"] .waPreview');
+  assert(await returned.isVisible()&&await returned.evaluate(el=>el===document.activeElement),'reveal the active overflow item before focus returns');
   const interactions=await p.evaluate(()=>{
    const history=document.querySelector('#history'),last=history.querySelector('.mediaAlbum:last-of-type');
    delete last.dataset.expanded;

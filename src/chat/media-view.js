@@ -38,24 +38,38 @@
    const all=items(),index=all.indexOf(current),target=all[index+by];
    if(index<0||!target)return;
    viewer.hidden=true;window.waPlayback.closeViewer();dismissMedia();
+   window.revealAlbumItem(target.closest('.post'));
    target.scrollIntoView({block:'nearest'});target.click()
   }
+  // CSS transforms don't change the image's layout box. Keep the geometry
+  // for this gesture only, including the stage's scale on desktop.
+  let gestureBox=null;
+  function measure(){
+   const r=viewer.getBoundingClientRect();
+   return {cx:r.left+r.width/2,cy:r.top+r.height/2,width:r.width,height:r.height,
+    sx:viewer.offsetWidth/r.width||1,sy:viewer.offsetHeight/r.height||1,
+    photoWidth:still.offsetWidth,photoHeight:still.offsetHeight}
+  }
+  function invalidate(){gestureBox=null}
+  still.addEventListener('load',invalidate);
+  window.addEventListener('resize',invalidate);
   function paint(){
-   const bounds=viewer.getBoundingClientRect();
-   const dx=Math.max(0,(still.offsetWidth*scale*(bounds.width/viewer.offsetWidth)-bounds.width)/2);
-   const dy=Math.max(0,(still.offsetHeight*scale*(bounds.height/viewer.offsetHeight)-bounds.height)/2);
+   const box=gestureBox||measure();
+   const dx=Math.max(0,(box.photoWidth*scale/box.sx-box.width)/2);
+   const dy=Math.max(0,(box.photoHeight*scale/box.sy-box.height)/2);
    x=Math.max(-dx,Math.min(x,dx))||0;y=Math.max(-dy,Math.min(y,dy))||0;
-   still.style.transform='translate3d('+(x*viewer.offsetWidth/bounds.width)+'px,'+(y*viewer.offsetHeight/bounds.height)+'px,0) scale('+scale+')';
-   zoom.textContent=scale>1?'−':'+';
-   zoom.setAttribute('aria-label',scale>1?(en()?'Reset zoom':'איפוס תקריב'):(en()?'Zoom in':'הגדלה'))
+   still.style.transform='translate3d('+(x*box.sx)+'px,'+(y*box.sy)+'px,0) scale('+scale+')';
+   const glyph=scale>1?'−':'+',label=scale>1?(en()?'Reset zoom':'איפוס תקריב'):(en()?'Zoom in':'הגדלה');
+   if(zoom.textContent!==glyph)zoom.textContent=glyph;
+   if(zoom.getAttribute('aria-label')!==label)zoom.setAttribute('aria-label',label)
   }
   function toggle(cx,cy){
    still.classList.remove('waReturning');
    const z=scale>1?1:2.5;x=cx*(1-z);y=cy*(1-z);scale=z;paint()
   }
   function pos(e){
-   const r=viewer.getBoundingClientRect();
-   return {x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2}
+   gestureBox??=measure();
+   return {x:e.clientX-gestureBox.cx,y:e.clientY-gestureBox.cy}
   }
   function pair(){
    const [a,b]=points.values();
@@ -71,7 +85,7 @@
    if(points.size===2){
     if(start?.pull)paint();
     pinch={...pair(),tx:x,ty:y,scale};start=lastTap=null
-   }else start={...p,tx:x,ty:y,time:performance.now(),ratio:viewer.offsetHeight/viewer.getBoundingClientRect().height}
+   }else start={...p,tx:x,ty:y,time:performance.now()}
   });
   // Draw only the open photo. A vertical pull must never open a neighbour,
   // even when the finger drifts sideways or a second finger starts a pinch.
@@ -91,15 +105,16 @@
     }
     if(start.pull){
      const drop=Math.max(0,dy);
-     still.style.transform='translate3d(0,'+drop*start.ratio+'px,0) scale('+(1-Math.min(.12,drop/1000))+')'
+     still.style.transform='translate3d(0,'+drop*gestureBox.sy+'px,0) scale('+(1-Math.min(.12,drop/1000))+')'
     }
    }
   });
   function end(e){
    if(!points.delete(e.pointerId))return;
-   const a=start;start=pinch=null;
-   if(!a||viewer.hidden)return;
-   const b=pos(e),dx=b.x-a.x,dy=b.y-a.y,time=performance.now();
+   const a=start,b=a&&!viewer.hidden&&pos(e);start=pinch=null;
+   if(!points.size)invalidate();
+   if(!b)return;
+   const dx=b.x-a.x,dy=b.y-a.y,time=performance.now();
    if(a.pull){
     if(e.type==='pointerup'&&scale===1&&dy>75&&downward(dx,dy))viewer.hidden=true;
     else{still.classList.add('waReturning');paint()}
@@ -138,7 +153,7 @@
    },
    reset(){
     if(viewer.hidden&&viewer.contains(document.activeElement))current?.focus({preventScroll:true});
-    source=current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();
+    source=current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();invalidate();
     still.classList.remove('waReturning');still.style.transform='';nav.hidden=true;viewer.classList.remove('waViewing')
    }
   }

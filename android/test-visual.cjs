@@ -36,9 +36,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      return
     }
     const v=r.op==='document'?{token:'D'.repeat(26),size:10000000,filename:'Genie-test.jpg'}:
-     r.op==='state'?{phase:'online',linked:true,rev:2}:
+     r.op==='state'?{phase:'online',linked:true,rev:window.rev||2}:
      r.op==='list'?{chats:[{...clip,jid:'test@example',name:'אור'}]}:
-     r.op==='thread'?{messages:[clip,{...clip,id:'P',kind:'photo',at:at-2000}]}:
+     r.op==='thread'?{messages:[{...clip,star:!!window.starV,thumbRev:window.versionV||'r1'},{...clip,id:'P',kind:'photo',at:at-2000}]}:
      r.op==='preview'?{status:'too_large'}:
      r.op==='openVisual'?{token:r.id.repeat(26)}:
      r.op==='pollAudio'?{status:ready?'ready':'loading',size:10000000,received:6200000}:{};
@@ -49,13 +49,27 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   await p.locator('#chatRows').getByText('אור').first().click();
   const clip=p.locator('[data-wa-id=V] .waPreview'),photoButton=p.locator('[data-wa-id=P] .waPreview');
-  await clip.click();await clip.getByText('62%').waitFor();await clip.click();
+  const refresh=async(star,versionV='r1')=>{
+   await p.evaluate(({star,versionV})=>{
+    window.rev=(window.rev||2)+1;window.starV=star;window.versionV=versionV;
+    document.dispatchEvent(new Event('visibilitychange'))
+   },{star,versionV});
+   await clip.locator('.messageStar').waitFor({state:star?'attached':'detached'});
+   assert.equal(await clip.locator('.stamp').count(),1)
+  };
+  await clip.click();await clip.getByText('62%').waitFor();
+  await refresh(true);
+  assert.equal(await clip.getAttribute('aria-busy'),'true','a star must not abort the current download');
+  await clip.click();
   await p.waitForFunction(()=>ops.some(r=>r.op==='closeAudio'));assert.equal(urls.length,0);
   await p.evaluate(()=>window.ready=true);
   await clip.click();
   await p.waitForFunction(()=>document.querySelector('#picture video')?.duration>0);
   await p.evaluate(()=>{const video=document.querySelector('#picture video');video.pause();video.currentTime=video.duration*.8});
   await p.waitForFunction(()=>{const v=document.querySelector('#picture video');return v.currentTime>v.duration*.75&&!v.seeking});
+  await p.evaluate(()=>window.movie=document.querySelector('#picture video'));
+  await refresh(false);
+  assert(await p.evaluate(()=>movie.isConnected&&movie.paused&&movie.currentTime>movie.duration*.75),'metadata changes must keep the open decoder and offset');
   const save=p.locator('.waViewerSave');
   assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='document').length),0);
   await save.evaluate(el=>el.click());
@@ -104,7 +118,20 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await pull(110);await touch('touchCancel');await settled();
   await pull(28);await touch('touchMove',finger(1,100,20));await touch('touchEnd');await settled();
   await touch('touchStart',finger(1,-18),finger(2,18));
-  await touch('touchMove',finger(1,-50),finger(2,50));
+  // Pinching should transform only the photo, without repeated layout
+  // reads or rewriting the zoom button for every touch sample.
+  await p.evaluate(()=>{
+   const view=document.querySelector('#picture'),zoom=view.querySelector('.waViewNav button:last-child');
+   const rect=view.getBoundingClientRect;
+   let reads=0,labels=0;
+   view.getBoundingClientRect=function(){reads++;return rect.call(view)};
+   const observer=new MutationObserver(records=>labels+=records.length);
+   observer.observe(zoom,{childList:true,attributeFilter:['aria-label']});
+   window.endProbe=()=>{delete view.getBoundingClientRect;observer.disconnect();return {reads,labels}}
+  });
+  for(let x=22;x<=50;x+=4)await touch('touchMove',finger(1,-x),finger(2,x));
+  const probe=await p.evaluate(()=>endProbe());
+  assert(probe.reads<=1&&probe.labels<=2,JSON.stringify(probe));
   await touch('touchEnd');
   assert(await image.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a>2));
   await nav.locator('button').last().click();
@@ -140,6 +167,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.waitForFunction(()=>ops.filter(r=>r.op==='closeAudio').length===5);
   assert.equal(await nav.isVisible(),false);
   assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='openVisual').length),5);
+  await clip.click();await p.locator('#picture video').waitFor();
+  await refresh(true,'r2');
+  await p.waitForFunction(()=>ops.filter(r=>r.op==='closeAudio').length===6);
+  assert.equal(await p.locator('#picture video').count(),0,'a different media revision must retire the old viewer');
   assert(urls.some(u=>u.endsWith('P'))&&urls.some(u=>u.endsWith('V')));
   assert(await p.evaluate(()=>ops.filter(r=>r.op==='openVisual').every(r=>r.before==='r1')&&!ops.some(r=>r.op==='media')));
   assert.deepEqual(errors,[]);
