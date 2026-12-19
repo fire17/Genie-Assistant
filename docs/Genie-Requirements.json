@@ -1862,18 +1862,18 @@
             {
               "id": "R369",
               "request": "Make phone-local AI connections, new chats and provider changes the default. Keep computer pairing as an optional separate path.",
-              "progress": 92,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Native phone mode is the default. English and Hebrew mobile tests verify isolated rooms, drafts and one-turn handoff. ARM64 Android SQLite tests passed. Live authenticated switching is still pending."
+              "note": "Installed signed build 156 on a clean ARM64 Android emulator. Verified welcome entry and the phone tab with all three routes. English and Hebrew browser fixtures cover switching and handoff. Live signed-in replies still need a personal device."
             },
             {
               "id": "R370",
               "request": "Offer the unmodified official Codex runtime on Android, tracking the latest stable release independently of the core APK.",
-              "progress": 90,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Published verified upstream 0.179.0 for ARM64 separately. ARM64 Android 14 reached the official sign-in prompt with a temporary profile. Intel emulator exited before initialization. Six-hour release checks and an Android-approved update path. Account completion and replies still need a personal device."
+              "note": "OpenAI 0.179.0 is packaged separately and the production signing identities match. ARM64 Android 14 reached the device authorization prompt under a temporary signer. Intel exited before initialization. Six-hour release checks. Account completion and replies remain unverified."
             },
             {
               "id": "R371",

@@ -502,7 +502,7 @@ Rank 1 · P0 · 17/138 done · 88% complete · 40/137 good or verified
 
 ### AI provider chats
 
-Rank 2 · P0 · 5/10 done · 93% complete · 5/10 good or verified
+Rank 2 · P0 · 5/10 done · 94% complete · 5/10 good or verified
 
 - [x] **R363 · P1 · #8 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
   - Packaged phone flows exercised in both directions through real Python routing and a simulated transport. Real private loopback pairing and a live Codex turn passed separately. Physical phone pairing remains a user step.
@@ -516,10 +516,10 @@ Rank 2 · P0 · 5/10 done · 93% complete · 5/10 good or verified
   - Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates.
 - [x] **R368 · P1 · #10 · 100% · Verified** — Document provider decisions and extension criteria for subscription-only routing across client surfaces.
   - Recorded approved interface choices and alternatives, account isolation, availability, remaining official sign-in and billing gates. No indirect automation of consumer chat subscriptions.
-- [ ] **R369 · P0 · #1 · 92% · Needs testing** — Make phone-local AI connections, new chats and provider changes the default. Keep computer pairing as an optional separate path.
-  - Native phone mode is the default. English and Hebrew mobile tests verify isolated rooms, drafts and one-turn handoff. ARM64 Android SQLite tests passed. Live authenticated switching is still pending.
-- [ ] **R370 · P0 · #2 · 90% · Needs testing** — Offer the unmodified official Codex runtime on Android, tracking the latest stable release independently of the core APK.
-  - Published verified upstream 0.179.0 for ARM64 separately. ARM64 Android 14 reached the official sign-in prompt with a temporary profile. Intel emulator exited before initialization. Six-hour release checks and an Android-approved update path. Account completion and replies still need a personal device.
+- [ ] **R369 · P0 · #1 · 95% · Needs testing** — Make phone-local AI connections, new chats and provider changes the default. Keep computer pairing as an optional separate path.
+  - Installed signed build 156 on a clean ARM64 Android emulator. Verified welcome entry and the phone tab with all three routes. English and Hebrew browser fixtures cover switching and handoff. Live signed-in replies still need a personal device.
+- [ ] **R370 · P0 · #2 · 92% · Needs testing** — Offer the unmodified official Codex runtime on Android, tracking the latest stable release independently of the core APK.
+  - OpenAI 0.179.0 is packaged separately and the production signing identities match. ARM64 Android 14 reached the device authorization prompt under a temporary signer. Intel exited before initialization. Six-hour release checks. Account completion and replies remain unverified.
 - [ ] **R371 · P1 · #6 · 83% · Needs testing** — Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard.
   - Native browser, PKCE, loopback callback, encrypted token storage and usage-settings gate. 52 offline checks passed. The personal plan and app limit below 100% require user confirmation. No provider readback of that setting. Live login still pending.
 - [ ] **R372 · P1 · #7 · 80% · Needs testing** — Support official Google subscription chat on the same phone without redistributing the provider runtime.
