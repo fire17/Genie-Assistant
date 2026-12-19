@@ -333,13 +333,31 @@ final class NativePanels extends FrameLayout {
             final ViewTreeObserver tree=getViewTreeObserver();
             tree.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
                 @Override public boolean onPreDraw(){
+                    boolean takeOver=false,needsLayout=false;
                     synchronized(lock){
-                        if(!destroyed&&ticket==transaction&&queued!=null&&android.os.SystemClock.uptimeMillis()<deadline){
-                            postInvalidateOnAnimation();
-                            return false;
+                        if(!destroyed&&ticket==transaction){
+                            if(queued!=null&&android.os.SystemClock.uptimeMillis()<deadline){
+                                postInvalidateOnAnimation();
+                                return false;
+                            }
+                            // The DOM can already be masked when the WebView
+                            // callback runs late. Never draw that empty frame.
+                            // For a release, keep the old controls until the
+                            // shared surface confirms it can draw again.
+                            if(accepted.size()!=0){
+                                takeOver=queued!=null;
+                                needsLayout=isLayoutRequested();
+                            }
                         }
                     }
                     if(tree.isAlive())tree.removeOnPreDrawListener(this);
+                    // drain rechecks the ticket. The new views need one
+                    // layout before draw, even if the callback just ran.
+                    if(takeOver)drain(ticket);
+                    if(takeOver||needsLayout){
+                        postInvalidateOnAnimation();
+                        return false;
+                    }
                     return true;
                 }
             });
@@ -499,12 +517,19 @@ final class NativePanels extends FrameLayout {
         LayoutParams p=new LayoutParams(Math.max(1,Math.round(b.right*scale)-x),Math.max(1,Math.round(b.bottom*scale)-y),Gravity.TOP|Gravity.LEFT);
         p.leftMargin=x;p.topMargin=y;return p;
     }
+    private static float panelScale(float width,float paintWidth,float density){
+        // WebView reports an integer CSS width but paints with the actual
+        // pixel ratio. Ignore stale widths during rotation or resizing.
+        if(paintWidth>0&&Math.abs(width-paintWidth)<density)width=paintWidth;
+        return width/390f;
+    }
     private void apply(JSONObject scene)throws JSONException{
         if(scene.getInt("rev")<=revision)return;
         revision=scene.getInt("rev");
 
         if(getWidth()<1){web.evaluateJavascript("window.panelClient?.refresh()",null);return;}
-        float ratio=getWidth()/390f;
+        float ratio=panelScale(getWidth(),(float)scene.optDouble("cssWidthPx",getWidth()),
+            getResources().getDisplayMetrics().density);
         if(ratio!=scale){clear();scale=ratio;}
         JSONArray layers=scene.getJSONArray("layers");
         Set<Integer> obsolete=new HashSet<>(active.keySet());

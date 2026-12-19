@@ -489,6 +489,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Hold an incoming message and use More → Message info → Reload reply buttons. Tests cover requesting a single message and restoring choices in place without duplicate messages or unread counts. Recovery depends on WhatsApp returning the original."
+            },
+            {
+              "id": "R362",
+              "request": "Keep message outlines, colored reply edges, the last message and the usual composer steady when opening the conversation menu, selecting a message or closing either overlay.",
+              "progress": 97,
+              "quality": "test",
+              "priority": 1,
+              "note": "Packaged tests compare both writing directions across two menu cycles and a long press. Android uses the same reply side and inset outline, and a scale check covers fractional display widths. Confirm perceived continuity on a handset."
             }
           ]
         },
@@ -928,9 +936,9 @@
             {
               "id": "R206",
               "request": "Eliminate flashes, overlapping ink and empty frames when entering, leaving and reopening a conversation.",
-              "progress": 94,
+              "progress": 97,
               "quality": "test",
-              "note": "One slide moves both surfaces. Native frames release at navigation and resume after settling. Synthetic reversal, LTR and RTL pass. Recheck on hardware during live sync.",
+              "note": "A delayed WebView callback could leave both the messages and composer blank at entry. A deterministic Android handoff test reproduced the gap and now covers delayed layout, cancellation, fallback and resize. Both navigation directions pass. Verify on a handset during live sync.",
               "priority": 1
             },
             {

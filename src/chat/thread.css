@@ -70,6 +70,7 @@
 #glass #messageField .icon svg{height:22px;width:22px}
 #glass #draft{padding:0 5px;align-self:center;display:block}
 #glass #send,#glass #record,#glass #voiceNote .icon{width:46px;height:46px}
+#glass #sendForm .icon.pearl:enabled{box-shadow:inset 0 0 0 1px #fff9,0 4px 15px #14204450}
 #glass #send svg,#glass #sendNote svg{fill:currentColor;stroke-width:.6;transform:none}
 #glass #record{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #record svg{pointer-events:none;stroke-width:2}

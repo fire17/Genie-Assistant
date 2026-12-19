@@ -17,6 +17,7 @@ jobs:
       - name: Validate app integration and QA scripts
         run: |
           python3 android/test-ship.py
+          python3 android/test-panel-handoff.py
           bash -n android/core.sh
           node src/core/test.cjs
           bash -n android/build.sh
@@ -99,6 +100,7 @@ jobs:
           node android/test-whatsapp.cjs
           node android/test-viewport.cjs
           node android/test-panels.cjs
+          node android/test-chat-continuity.cjs
           node android/test-panel-navigation.cjs
           node android/test-panel-holds.cjs
           node scripts/home-return.cjs

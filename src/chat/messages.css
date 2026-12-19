@@ -74,10 +74,10 @@
 .post{position:relative;width:fit-content;max-width:83%;margin-top:12px;-webkit-tap-highlight-color:transparent}
 .post.mine{margin-inline-start:auto}
 .post.mine+.mine,.post.received+.received{margin-top:5px}
-.bubble{font-size:16.6px;padding:10px 13px 7px;position:relative;letter-spacing:-.007em;line-height:1.44;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:21px 21px 6px 21px;background:linear-gradient(135deg,#ebf7ff2a,#cfdbff19);box-shadow:inset 0 1px #fff2,inset 0 0 0 1px #ecf5ff20,0 4px 10px #10112616;cursor:pointer;transition:filter .12s;min-width:78px}
+.bubble{font-size:16.6px;padding:10px 13px 7px;position:relative;letter-spacing:-.007em;line-height:1.44;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:21px 21px 6px 21px;background:linear-gradient(135deg,#ebf7ff2a,#cfdbff19);box-shadow:inset 0 0 0 1px #ecf5ff37,0 4px 10px #10112616;cursor:pointer;transition:filter .12s;min-width:78px}
 .bubble:hover{filter:brightness(1.08)}
 .post[data-jump] .bubble{outline:1.5px solid #bdfff6af;outline-offset:2px}
-.mine .bubble{border-radius:21px 21px 21px 6px;background:linear-gradient(120deg,#a9f4f1f2,#c7e7fff7 47%,#dbd4fffa);color:#121b37;box-shadow:inset 0 1px 1px #fff9,0 4px 10px #1011262a}
+.mine .bubble{border-radius:21px 21px 21px 6px;background:linear-gradient(120deg,#a9f4f1f2,#c7e7fff7 47%,#dbd4fffa);color:#121b37;box-shadow:inset 0 0 0 1px #ffffff8c,0 4px 10px #1011262a}
 /* Follow the bubble's inline end. Media overlays already place this row
    on the right, opposite their download badge, in both writing directions. */
 .bubble .stamp{display:flex;justify-content:flex-end;align-items:center;gap:3px;font-size:11px;line-height:1.1;letter-spacing:0;color:#d6dff2;padding-top:4px;width:fit-content;margin-inline-start:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -95,7 +95,7 @@
 #composeArea{margin:0 13px 0;padding:4px 0 1px}
 #sendForm,#messageField,#quoteBox,#emojis{display:flex;align-items:center;gap:7px}
 #sendForm{align-items:flex-end}
-#messageField{flex:1;min-width:0;background:linear-gradient(115deg,#e5e8ff20,#d3e9ff13);border-radius:24px;min-height:46px;padding:3px 13px 3px 4px;box-shadow:inset 0 1px #ffffff24,inset 0 0 0 1px #f6faff22}
+#messageField{flex:1;min-width:0;background:linear-gradient(115deg,#e5e8ff20,#d3e9ff13);border-radius:24px;min-height:46px;padding:3px 13px 3px 4px;box-shadow:inset 0 0 0 1px #f6faff26}
 #draft{resize:none;font-family:Heebo,sans-serif;line-height:23px;max-height:115px;min-height:23px;scrollbar-width:thin;scrollbar-color:#cfdefc99 transparent;white-space:pre-wrap}
 #draft:placeholder-shown{direction:inherit}
 #glass #happy{width:36px;height:36px;color:#e9ecff}

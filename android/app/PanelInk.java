@@ -90,6 +90,26 @@ final class PanelInk {
         return new LinearGradient(cx-v*dx,cy-v*dy,cx+v*dx,cy+v*dy,colors,stops,Shader.TileMode.CLAMP);
     }
     interface Draw {void draw(Canvas c);}
+    // Match a single CSS border-inline-start on a rounded reply. The outer
+    // and inner arcs meet at the top and bottom, on either writing side.
+    private static Path quoteRail(RectF r,float radius){
+        float width=r.width(),height=r.height();
+        float cap=Math.min(Math.abs(radius),height/2);
+        boolean left=radius>0;
+        if(left)r.right=r.left+cap;else r.left=r.right-cap;
+        float[] radii=new float[8];
+        Path rail=new Path();
+        RectF arc=new RectF(r);
+        int top=left?0:2,bottom=left?6:4;
+        radii[top]=radii[bottom]=radii[top+1]=radii[bottom+1]=cap;
+        rail.addRoundRect(arc,radii,Path.Direction.CW);
+        if(cap>width){
+            if(left)arc.left+=width;else arc.right-=width;
+            radii[top]=radii[bottom]=cap-width;
+            rail.addRoundRect(arc,radii,Path.Direction.CCW);
+        }
+        return rail;
+    }
     private Draw item(JSONObject o)throws JSONException{
         RectF r=rect(o.getJSONArray("b"));
         int color=o.optInt("color"),stroke=o.optInt("stroke");
@@ -142,10 +162,28 @@ final class PanelInk {
                 brush.setColor(color);c.drawCircle(r.centerX(),r.centerY(),r.width()/2-2,brush);
             };
             default:{
+                float rail=(float)o.optDouble("rail",0);
+                if(rail!=0){
+                    Path accent=quoteRail(r,rail);
+                    return c->{
+                        if(c.quickReject(r,Canvas.EdgeType.AA))return;
+                        brush.setColor(color);c.drawPath(accent,brush);
+                    };
+                }
                 JSONArray a=o.optJSONArray("radii");
                 float[] rad=new float[8];
                 if(a!=null)for(int j=0;j<4;j++)rad[j*2]=rad[j*2+1]=(float)a.getDouble(j);
                 Path shape=new Path();shape.addRoundRect(r,rad,Path.Direction.CW);
+                // CSS inset rings paint entirely inside the measured box.
+                // Centering a stroke on the edge enlarges the button and
+                // clips the top and bottom of the composer in its tray.
+                boolean inset=stroke!=0&&o.optBoolean("inset")&&r.width()>1&&r.height()>1;
+                Path outline=inset?new Path():shape;
+                if(inset){
+                    RectF inner=new RectF(r);inner.inset(.5f,.5f);
+                    for(int j=0;j<rad.length;j++)rad[j]=Math.max(0,rad[j]-.5f);
+                    outline.addRoundRect(inner,rad,Path.Direction.CW);
+                }
                 Shader material=o.optJSONArray("gradient")==null?null:gradient(r,o.getJSONArray("gradient"));
                 return c->{
                     if(c.quickReject(r,Canvas.EdgeType.AA))return;
@@ -153,7 +191,7 @@ final class PanelInk {
                     if(material!=null){brush.setColor(Color.WHITE);brush.setShader(material);c.drawPath(shape,brush);brush.setShader(null);}
                     if(stroke!=0){
                         brush.setColor(stroke);brush.setStyle(Paint.Style.STROKE);brush.setStrokeWidth(1);
-                        c.drawPath(shape,brush);brush.setStyle(Paint.Style.FILL);
+                        c.drawPath(outline,brush);brush.setStyle(Paint.Style.FILL);
                     }
                 };
             }

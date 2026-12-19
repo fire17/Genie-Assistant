@@ -255,7 +255,20 @@ function geniePanels(host){
      const stroke=c.boxShadow.match(/rgba?\([^)]+\)(?=[^,]*?inset)/)?.[0];
      const radius=x=>x.includes('%')?Math.min(b[2],b[3])/2:px(x);
      const radii=[c.borderTopLeftRadius,c.borderTopRightRadius,c.borderBottomRightRadius,c.borderBottomLeftRadius].map(radius);
-     if(color||gradient||stroke)add('box',b,{color,gradient,radii,stroke:stroke?alpha(stroke):0});
+     if(color||gradient||stroke){
+      const inset=stroke&&(tray||kind==='history'&&e.matches('.bubble'));
+      add('box',b,{color,gradient,radii,stroke:stroke?alpha(stroke):0,inset:inset||undefined})
+     }
+     // The quote rail is a logical CSS border, independent of the reply's
+     // own text direction. Use the resolved side, including on mixed rows.
+     if(kind==='history'&&e.matches('.waQuote,.bubble > .snippet')){
+      const left=px(c.borderLeftWidth),w=left||px(c.borderRightWidth);
+      if(w){
+       const x=left?b[0]:round(b[0]+b[2]-w);
+       add('box',[x,b[1],w,b[3]],{color:alpha(left?c.borderLeftColor:c.borderRightColor),
+        rail:left?radii[0]:-radii[1],radii:[w/2,w/2,w/2,w/2]})
+      }
+     }
      if(e.matches('.contact:not(:last-child)')){
       const d=getComputedStyle(e,'::after');
       add('box',[b[0]+px(d.left),b[1]+b[3]-1,b[2]-px(d.left)-px(d.right),1],{color:alpha(d.backgroundColor),gradient:fill(d)})
@@ -431,7 +444,9 @@ function geniePanels(host){
    records.set(layer.id,{layer,wire,resized:!!(resize&&(!same||prior.resized))})
   }
   if(!changed)return;
-  const raw='{"rev":'+(version+1)+',"base":'+(previous.size?version:0)+',"layers":['+parts.join(',')+']}';
+  // innerWidth is rounded to CSS pixels by WebView. Carry the scale it
+  // actually paints at so the bottom of the screen doesn't jump on handoff.
+  const raw='{"rev":'+(version+1)+',"base":'+(previous.size?version:0)+',"cssWidthPx":'+(innerWidth*devicePixelRatio)+',"layers":['+parts.join(',')+']}';
   expose(next);
   if(length>767940||host.show(raw)===false){fallback();return}
   version++;previous=records;targets=nodes

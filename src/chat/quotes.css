@@ -1,3 +1,5 @@
+#glass .bubble > .snippet{border-inline-start:3px solid #9cffee}
+#glass .mine .bubble > .snippet{border-color:#147987}
 #glass .bubble button.waQuote{
  display:block;max-width:100%;width:100%;padding:7px 11px;margin-bottom:7px;text-align:start;line-height:1.3;
  border-inline-start:3px solid #9cffee;border-radius:10px;color:inherit;background:#111d364a;font-size:14px
