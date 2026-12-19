@@ -1,0 +1,98 @@
+package io.akeyo.genie.qa;
+
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayDeque;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+// Single serial owner. One row per user turn, with its eventual outcome.
+// Provider account fingerprints, resume handles and consent never cross into JS.
+final class PhoneConversations implements AutoCloseable {
+    private final SQLiteDatabase db;
+    PhoneConversations(File directory) {
+        db=SQLiteDatabase.openOrCreateDatabase(new File(directory,"provider-rooms.db"),null);
+        try {
+            db.setMaximumSize(48L*1024*1024);
+            db.execSQL("CREATE TABLE IF NOT EXISTS turns(seq INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, room TEXT NOT NULL, provider TEXT NOT NULL, owner TEXT NOT NULL, body TEXT NOT NULL, sent INTEGER NOT NULL, reply TEXT, received INTEGER, status TEXT NOT NULL, error TEXT, handle TEXT)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS by_room ON turns(room,seq)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS policy(name TEXT PRIMARY KEY,value TEXT NOT NULL)");
+            db.execSQL("UPDATE turns SET status='uncertain',error='uncertain' WHERE status='pending'");
+        } catch(RuntimeException e){db.close();throw e;}
+    }
+    private String one(String query,String... args){
+        try(Cursor c=db.rawQuery(query,args)){return c.moveToFirst()&&!c.isNull(0)?c.getString(0):"";}
+    }
+    String setting(String key){return one("SELECT value FROM policy WHERE name=?",key);}
+    void setting(String key,String value){db.execSQL("INSERT OR REPLACE INTO policy VALUES (?,?)",new Object[]{key,value});}
+    boolean pending(String room){return !one("SELECT id FROM turns WHERE room=? AND status='pending'",room).isEmpty();}
+    JSONArray rooms() throws Exception {
+        JSONArray result=new JSONArray();
+        try(Cursor c=db.rawQuery("SELECT t.room,substr(first.body,1,65),t.provider,coalesce(t.received,t.sent),t.status FROM (SELECT min(seq) AS lo,max(seq) AS hi FROM turns GROUP BY room) r JOIN turns first ON first.seq=r.lo JOIN turns t ON t.seq=r.hi ORDER BY 4 DESC,t.seq DESC LIMIT 256",null)){
+            while(c.moveToNext())result.put(new JSONObject().put("id",c.getString(0)).put("title",c.getString(1).replaceAll("\\s+"," "))
+                .put("provider",c.getString(2)).put("at",c.getLong(3)).put("pending",c.getString(4).equals("pending")));
+        }
+        return result;
+    }
+    JSONObject thread(String room) throws Exception {
+        ArrayDeque<JSONObject> items=new ArrayDeque<>();
+        int chars=0;
+        try(Cursor c=db.rawQuery("SELECT id,provider,body,sent,status,error,reply,received FROM turns WHERE room=? ORDER BY seq DESC LIMIT 80",new String[]{room})){
+            while(c.moveToNext()){
+                String id=c.getString(0),k=c.getString(1),text=c.getString(2),answer=c.getString(6);
+                chars+=text.length()+(answer==null?0:answer.length());
+                if(!items.isEmpty()&&chars>450000)break;
+                if(answer!=null)items.addFirst(new JSONObject().put("id","a-"+id).put("provider",k).put("mine",false)
+                    .put("text",answer).put("at",c.getLong(7)).put("status","done"));
+                items.addFirst(new JSONObject().put("id",id).put("provider",k).put("mine",true)
+                    .put("text",text).put("at",c.getLong(3)).put("status",c.getString(4)).put("error",c.getString(5)));
+            }
+        }
+        if(items.isEmpty())throw new IOException("unknown-room");
+        return new JSONObject().put("messages",new JSONArray(items)).put("pending",pending(room));
+    }
+    boolean duplicate(String room,String id,String k,String text)throws IOException{
+        try(Cursor c=db.rawQuery("SELECT room,provider,body FROM turns WHERE id=?",new String[]{id})){
+            if(!c.moveToFirst())return false;
+            if(!room.equals(c.getString(0))||!k.equals(c.getString(1))||!text.equals(c.getString(2)))throw new IOException("invalid");
+            return true;
+        }
+    }
+    String begin(String room,String id,String k,String owner,String text)throws Exception{
+        if(owner.isEmpty())throw new IOException("signin");
+        if(pending(room))throw new IOException("busy");
+        if(one("SELECT id FROM turns WHERE room=? LIMIT 1",room).isEmpty()&&
+            Integer.parseInt(one("SELECT count(DISTINCT room) FROM turns"))>=256)throw new IOException("room-limit");
+        if(!one("SELECT id FROM turns WHERE room=? AND provider=? AND owner<>? LIMIT 1",room,k,owner).isEmpty())throw new IOException("account");
+        String handle=one("SELECT handle FROM turns WHERE room=? AND provider=? AND owner=? AND status='done' ORDER BY seq DESC LIMIT 1",room,k,owner);
+        db.execSQL("INSERT INTO turns(id,room,provider,owner,body,sent,status) VALUES(?,?,?,?,?,?,'pending')",
+            new Object[]{id,room,k,owner,text,System.currentTimeMillis()});
+        return handle;
+    }
+    JSONArray history(String room,String owner,String message)throws Exception{
+        ArrayDeque<JSONObject> input=new ArrayDeque<>();
+        int chars=message.length();
+        try(Cursor c=db.rawQuery("SELECT body,reply FROM turns WHERE room=? AND owner=? AND provider='chatgpt' AND status='done' ORDER BY seq DESC LIMIT 40",new String[]{room,owner})){
+            while(c.moveToNext()){
+                String q=c.getString(0),a=c.getString(1);
+                chars+=q.length()+a.length();
+                if(chars>120000)break;
+                input.addFirst(new JSONObject().put("role","assistant").put("content",a));
+                input.addFirst(new JSONObject().put("role","user").put("content",q));
+            }
+        }
+        return new JSONArray(input).put(new JSONObject().put("role","user").put("content",message));
+    }
+    void finish(String id,String answer,String handle,String error){
+        String status=error.isEmpty()?"done":error.equals("cancelled")||error.equals("uncertain")?error:"failed";
+        db.execSQL("UPDATE turns SET reply=?,handle=?,received=?,status=?,error=? WHERE id=? AND status='pending'",
+            new Object[]{error.isEmpty()?answer:null,error.isEmpty()?handle:null,System.currentTimeMillis(),status,error,id});
+    }
+    void delete(String room)throws IOException{
+        if(pending(room))throw new IOException("busy");
+        db.delete("turns","room=?",new String[]{room});
+    }
+    public void close(){db.close();}
+}

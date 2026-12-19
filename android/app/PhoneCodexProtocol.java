@@ -1,0 +1,271 @@
+package io.akeyo.genie.qa;
+
+import java.io.*;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
+import org.json.*;
+
+/** One stdio connection to an unmodified Codex App Server. No shell or HTTP API client. */
+final class PhoneCodexProtocol {
+    static final String DEVICE_PAGE = "https://auth.openai.com/codex/device";
+    static final class Blocked extends IOException {
+        Blocked(String reason) { super(reason); }
+    }
+    interface DisplayCode { void show(String code) throws Exception; }
+    private static final String[] OFF = {
+        "shell_tool","unified_exec","shell_snapshot","multi_agent","plugins","hooks","apps","memories",
+        "in_app_browser","view_image","goals","skill_mcp_dependency_install","remote_plugin",
+        "mcp_connection_sharing","tool_suggest","code_mode","code_mode_host","apply_patch_freeform",
+        "computer_use","browser_use","js_repl","image_generation","remote_control","multi_agent_v2",
+        "connectors","request_permissions_tool","memory_tool","enable_mcp_apps","standalone_web_search"
+    };
+    private static final String[] EXPORTS = {"exporter","trace_exporter","metrics_exporter"};
+    private static final int FRAME_MAX = 2 * 1024 * 1024;
+    private final BufferedInputStream in;
+    private final OutputStream out;
+    private final Queue<JSONObject> early = new ArrayDeque<>();
+    private JSONObject account, overrides;
+    private int seq;
+    boolean started;
+
+    PhoneCodexProtocol(InputStream in, OutputStream out) {
+        this.in = new BufferedInputStream(in);
+        this.out = out;
+    }
+    static List<String> command(String executable) {
+        List<String> command = new ArrayList<>(Arrays.asList(executable, "--listen", "stdio://"));
+        for (String option : new String[]{
+              "model_provider=\"openai\"", "forced_login_method=\"chatgpt\"", "cli_auth_credentials_store=\"file\"",
+              "analytics.enabled=false", "notify=[]", "web_search=\"disabled\"", "approval_policy=\"never\"",
+              "sandbox_mode=\"read-only\"", "otel.log_user_prompt=false", "otel.log_agent_responses=false",
+              "check_for_update_on_startup=false", "project_doc_max_bytes=0", "include_environment_context=false"
+        }) Collections.addAll(command, "-c", option);
+        for (String name : OFF) Collections.addAll(command, "-c", "features." + name + "=false");
+        for (String name : EXPORTS) Collections.addAll(command, "-c", "otel." + name + "=\"none\"");
+        return command;
+    }
+    private static void require(boolean ok, String slug) throws Blocked {
+        if (!ok) throw new Blocked(slug);
+    }
+    private static JSONObject obj(Object... kv) throws JSONException {
+        JSONObject value = new JSONObject();
+        for (int i=0; i<kv.length; i+=2) value.put((String)kv[i], kv[i+1]);
+        return value;
+    }
+    private static String string(JSONObject value, String name) {
+        return value != null && value.opt(name) instanceof String ? (String)value.opt(name) : "";
+    }
+    private static boolean empty(Object x) {
+        return x == null || x == JSONObject.NULL || "".equals(x)
+            || (x instanceof JSONObject && ((JSONObject)x).length() == 0)
+            || (x instanceof JSONArray && ((JSONArray)x).length() == 0);
+    }
+    // Object member order can differ between rateLimits and rateLimitsByLimitId.codex.
+    private static boolean same(Object a, Object b) {
+        if (a instanceof JSONObject && b instanceof JSONObject) {
+            JSONObject x=(JSONObject)a, y=(JSONObject)b;
+            if (x.length()!=y.length()) return false;
+            for (Iterator<String> it=x.keys(); it.hasNext();) {
+                String k=it.next();
+                if (!y.has(k) || !same(x.opt(k), y.opt(k))) return false;
+            }
+            return true;
+        }
+        if (a instanceof JSONArray && b instanceof JSONArray) {
+            JSONArray x=(JSONArray)a, y=(JSONArray)b;
+            if (x.length()!=y.length()) return false;
+            for (int i=0;i<x.length();i++) if (!same(x.opt(i), y.opt(i))) return false;
+            return true;
+        }
+        return Objects.equals(a,b);
+    }
+    static String checkAccount(JSONObject account, JSONObject rates) throws Exception {
+        require("chatgpt".equals(string(account,"type")), "signin");
+        String email=string(account,"email").trim().toLowerCase(Locale.ROOT);
+        String plan=string(account,"planType");
+        require(!email.isEmpty() && Arrays.asList("plus","pro","prolite","promax").contains(plan), "subscription");
+        JSONObject limit=rates.optJSONObject("rateLimits");
+        if (!rates.isNull("rateLimitsByLimitId")) {
+            JSONObject buckets=rates.optJSONObject("rateLimitsByLimitId");
+            JSONObject codex=buckets==null ? null : buckets.optJSONObject("codex");
+            require(codex!=null && (rates.isNull("rateLimits") || same(limit,codex)), "unavailable");
+            limit=codex;
+        }
+        require(limit!=null && (limit.isNull("limitId") || "codex".equals(limit.opt("limitId")))
+            && plan.equals(limit.opt("planType")), "unavailable");
+        JSONObject credits=limit.optJSONObject("credits");
+        require(credits!=null && Boolean.FALSE.equals(credits.opt("hasCredits"))
+            && Boolean.FALSE.equals(credits.opt("unlimited")), "credits");
+        try {
+            require(new BigDecimal(credits.optString("balance","")).signum()==0, "credits");
+        } catch (NumberFormatException invalid) { throw new Blocked("credits"); }
+        require(empty(limit.opt("rateLimitReachedType")) && (limit.isNull("spendControlReached")
+            || Boolean.FALSE.equals(limit.opt("spendControlReached"))), "limit");
+        for (String window : new String[]{"primary","secondary"}) {
+            if (window.equals("secondary") && limit.isNull(window)) continue;
+            JSONObject w=limit.optJSONObject(window);
+            Object used=w==null ? null : w.opt("usedPercent");
+            require(used instanceof Number && ((Number)used).doubleValue()>=0
+                && ((Number)used).doubleValue()<100, "limit");
+        }
+        StringBuilder owner=new StringBuilder();
+        for (byte b : MessageDigest.getInstance("SHA-256").digest(email.getBytes(StandardCharsets.UTF_8)))
+            owner.append(String.format(Locale.ROOT,"%02x",b & 255));
+        return owner.toString();
+    }
+    static JSONObject checkConfig(JSONObject c) throws Exception {
+        JSONObject features=c.optJSONObject("features"), otel=c.optJSONObject("otel"), analytics=c.optJSONObject("analytics");
+        require("openai".equals(c.opt("model_provider")) && "chatgpt".equals(c.opt("forced_login_method"))
+            && "file".equals(c.opt("cli_auth_credentials_store"))
+            && "https://chatgpt.com/backend-api".equals(string(c,"chatgpt_base_url").replaceFirst("/+$",""))
+            && "read-only".equals(c.opt("sandbox_mode")) && "never".equals(c.opt("approval_policy"))
+            && "disabled".equals(c.opt("web_search")) && features!=null && otel!=null && analytics!=null
+            && Boolean.FALSE.equals(analytics.opt("enabled")) && empty(otel.opt("headers_helper"))
+            && Boolean.FALSE.equals(otel.opt("log_user_prompt")) && Boolean.FALSE.equals(otel.opt("log_agent_responses")), "unsafe");
+        for (String key : new String[]{"model_providers","openai_base_url","model_catalog_json","notify"})
+            require(empty(c.opt(key)), "unsafe");
+        for (String name : OFF) require(Boolean.FALSE.equals(features.opt(name)), "unsafe");
+        for (String name : EXPORTS) require("none".equals(otel.opt(name)), "unsafe");
+        JSONObject overrides=obj();
+        if (!c.isNull("mcp_servers")) {
+            JSONObject mcp=c.optJSONObject("mcp_servers");
+            require(mcp!=null, "unsafe");
+            for (Iterator<String> it=mcp.keys(); it.hasNext();) {
+                String name=it.next();
+                require(name.matches("[A-Za-z0-9_-]{1,100}"), "unsafe");
+                overrides.put("mcp_servers."+name+".enabled",false);
+            }
+        }
+        return overrides;
+    }
+    private void send(JSONObject data) throws Exception {
+        out.write(data.toString().getBytes(StandardCharsets.UTF_8));
+        out.write('\n');
+        out.flush();
+    }
+    private JSONObject receive() throws Exception {
+        while (true) {
+            ByteArrayOutputStream frame=new ByteArrayOutputStream();
+            int value;
+            while ((value=in.read())!='\n') {
+                if (value<0 || frame.size()>=FRAME_MAX) throw new EOFException();
+                frame.write(value);
+            }
+            JSONObject data=new JSONObject(frame.toString("UTF-8"));
+            String method=string(data,"method");
+            if (data.has("id") && data.has("method")) {
+                // Never approve a tool, credential request or server-initiated operation.
+                send(obj("id",data.get("id"),"error",obj("code",-32601,"message","Not available")));
+                continue;
+            }
+            if (account!=null && method.equals("account/updated"))
+                throw new Blocked(started ? "uncertain" : "account");
+            if (account!=null && !started && method.equals("account/rateLimits/updated"))
+                checkAccount(account,data.getJSONObject("params"));
+            return data;
+        }
+    }
+    private JSONObject call(String method, JSONObject params) throws Exception {
+        send(obj("id",++seq,"method",method,"params",params));
+        while (true) {
+            JSONObject data=receive();
+            if (!Integer.valueOf(seq).equals(data.opt("id"))) {
+                String name=string(data,"method");
+                if ((method.equals("turn/start") && (name.equals("item/completed") || name.equals("turn/completed")))
+                    || (method.equals("account/login/start") && name.equals("account/login/completed"))) {
+                    require(early.size()<8, started ? "uncertain" : "unavailable");
+                    early.add(data);
+                }
+                continue;
+            }
+            if (data.has("error")) throw new Blocked(started ? "uncertain"
+                : method.equals("thread/resume") ? "resume"
+                : method.equals("account/login/start") ? "signin" : "unavailable");
+            return data.getJSONObject("result");
+        }
+    }
+    void initialize() throws Exception {
+        call("initialize",obj("clientInfo",obj("name","genie_chat","title","Genie Chat","version","1.0"),
+            "capabilities",obj("experimentalApi",true)));
+        send(obj("method","initialized","params",obj()));
+        overrides=checkConfig(call("config/read",obj()).getJSONObject("config"));
+    }
+    JSONObject readAccount() throws Exception {
+        return call("account/read",obj("refreshToken",false)).optJSONObject("account");
+    }
+    void login(DisplayCode display) throws Exception {
+        JSONObject login=call("account/login/start",obj("type","chatgptDeviceCode"));
+        String id=string(login,"loginId"), code=string(login,"userCode");
+        require("chatgptDeviceCode".equals(login.opt("type")) && !id.isEmpty()
+            && DEVICE_PAGE.equals(login.opt("verificationUrl")) && code.matches("[A-Za-z0-9-]{6,32}"), "unsafe");
+        display.show(code);
+        while (true) {
+            JSONObject event=early.isEmpty() ? receive() : early.remove();
+            if (!"account/login/completed".equals(event.opt("method"))) continue;
+            JSONObject params=event.getJSONObject("params");
+            if (!id.equals(params.opt("loginId"))) continue;
+            require(Boolean.TRUE.equals(params.opt("success")), "signin");
+            return;
+        }
+    }
+    void logout() throws Exception { call("account/logout",obj()); }
+    String identity() throws Exception {
+        account=readAccount();
+        require("chatgpt".equals(string(account,"type")), "signin");
+        return checkAccount(account,call("account/rateLimits/read",obj()));
+    }
+    private static boolean uuid(String id) {
+        try { return UUID.fromString(id).toString().equals(id); }
+        catch (IllegalArgumentException invalid) { return false; }
+    }
+    JSONObject reply(String owner, String binding, String session, String text, String cwd) throws Exception {
+        require(identity().equals(owner), "account");
+        boolean resume=session!=null && !session.isEmpty();
+        JSONObject options=obj("cwd",cwd,"modelProvider","openai","approvalPolicy","never",
+            "sandbox","read-only","config",overrides,"developerInstructions",
+            "Text conversation only. Answer directly. Do not invoke tools, open files or run commands.");
+        if (resume) {
+            require(session.length()==101 && session.endsWith(":"+binding) && uuid(session.substring(0,36)), "resume");
+            options.put("threadId",session.substring(0,36)).put("excludeTurns",true);
+        } else options.put("environments",new JSONArray());
+        JSONObject info=call(resume ? "thread/resume" : "thread/start",options);
+        String thread=string(info.optJSONObject("thread"),"id");
+        JSONObject policy=info.optJSONObject("sandbox");
+        require(uuid(thread) && (!resume || session.equals(thread+":"+binding))
+            && "openai".equals(info.opt("modelProvider")) && "never".equals(info.opt("approvalPolicy"))
+            && "readOnly".equals(string(policy,"type")) && Boolean.FALSE.equals(policy.opt("networkAccess"))
+            && empty(info.opt("instructionSources")), "unsafe");
+        JSONObject mcp=call("mcpServerStatus/list",obj("threadId",thread,"limit",100));
+        JSONArray servers=mcp.optJSONArray("data");
+        require(servers!=null && empty(mcp.opt("nextCursor")), "unsafe");
+        for (int i=0;i<servers.length();i++) {
+            JSONObject server=servers.optJSONObject(i);
+            require("disabled".equals(string(server,"runtimeStatus")) && empty(server.opt("tools"))
+                && empty(server.opt("resources")) && empty(server.opt("resourceTemplates")), "unsafe");
+        }
+        require(identity().equals(owner), "account");
+        // No automatic retry after this point. Missing confirmation is an uncertain turn.
+        started=true;
+        JSONObject ack=call("turn/start",obj("threadId",thread,"approvalPolicy","never",
+            "environments",new JSONArray(),"sandboxPolicy",obj("type","readOnly","networkAccess",false),
+            "input",new JSONArray().put(obj("type","text","text",text))));
+        String turn=string(ack.optJSONObject("turn"),"id"), answer="";
+        require(!turn.isEmpty(), "uncertain");
+        while (true) {
+            JSONObject event=early.isEmpty() ? receive() : early.remove();
+            JSONObject data=event.optJSONObject("params");
+            if (!thread.equals(string(data,"threadId"))) continue;
+            if ("item/completed".equals(event.opt("method")) && turn.equals(data.opt("turnId"))) {
+                JSONObject item=data.getJSONObject("item");
+                if ("agentMessage".equals(item.opt("type")) && "final_answer".equals(item.opt("phase")))
+                    answer=string(item,"text");
+            }
+            if ("turn/completed".equals(event.opt("method")) && turn.equals(string(data.optJSONObject("turn"),"id"))) {
+                require("completed".equals(data.getJSONObject("turn").opt("status")) && !answer.trim().isEmpty(), "uncertain");
+                return obj("text",answer,"session",thread+":"+binding);
+            }
+        }
+    }
+}

@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 153/373 done · 90% complete · 187/369 good or verified
+**Current work** · 153/373 done · 91% complete · 187/369 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 51/204 done · 88% complete · 75/203 good or verified
+Rank 10 · P0 · 51/204 done · 90% complete · 75/203 good or verified
 
 ### Navigation and lists
 
@@ -502,7 +502,7 @@ Rank 1 · P0 · 17/138 done · 88% complete · 40/137 good or verified
 
 ### AI provider chats
 
-Rank 2 · P0 · 5/10 done · 62% complete · 5/10 good or verified
+Rank 2 · P0 · 5/10 done · 93% complete · 5/10 good or verified
 
 - [x] **R363 · P1 · #8 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
   - Packaged phone flows exercised in both directions through real Python routing and a simulated transport. Real private loopback pairing and a live Codex turn passed separately. Physical phone pairing remains a user step.
@@ -516,14 +516,14 @@ Rank 2 · P0 · 5/10 done · 62% complete · 5/10 good or verified
   - Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates.
 - [x] **R368 · P1 · #10 · 100% · Verified** — Document provider decisions and extension criteria for subscription-only routing across client surfaces.
   - Recorded approved interface choices and alternatives, account isolation, availability, remaining official sign-in and billing gates. No indirect automation of consumer chat subscriptions.
-- [ ] **R369 · P0 · #1 · 5% · Needs testing** — Make phone-local AI connections, new chats and provider changes the default. Keep computer pairing as an optional separate path.
-  - Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding.
-- [ ] **R370 · P0 · #2 · 20% · Needs testing** — Offer the unmodified official Codex runtime on Android, tracking the latest stable release independently of the core APK.
-  - Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding.
-- [ ] **R371 · P1 · #6 · 5% · Needs testing** — Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard.
-  - Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding.
-- [ ] **R372 · P1 · #7 · 5% · Needs testing** — Support official Google subscription chat on the same phone without redistributing the provider runtime.
-  - Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding.
+- [ ] **R369 · P0 · #1 · 92% · Needs testing** — Make phone-local AI connections, new chats and provider changes the default. Keep computer pairing as an optional separate path.
+  - Native phone mode is the default. English and Hebrew mobile tests verify isolated rooms, drafts and one-turn handoff. ARM64 Android SQLite tests passed. Live authenticated switching is still pending.
+- [ ] **R370 · P0 · #2 · 90% · Needs testing** — Offer the unmodified official Codex runtime on Android, tracking the latest stable release independently of the core APK.
+  - Published verified upstream 0.179.0 for ARM64 separately. ARM64 Android 14 reached the official sign-in prompt with a temporary profile. Intel emulator exited before initialization. Six-hour release checks and an Android-approved update path. Account completion and replies still need a personal device.
+- [ ] **R371 · P1 · #6 · 83% · Needs testing** — Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard.
+  - Native browser, PKCE, loopback callback, encrypted token storage and usage-settings gate. 52 offline checks passed. The personal plan and app limit below 100% require user confirmation. No provider readback of that setting. Live login still pending.
+- [ ] **R372 · P1 · #7 · 80% · Needs testing** — Support official Google subscription chat on the same phone without redistributing the provider runtime.
+  - Official Termux Android runtime with checked bootstrap and authenticated phone-local bridge. Synthetic JVM, Python, cancellation and billing checks passed. Requires personal Google AI Pro or Ultra. Device sign-in and live reply still pending.
 
 ## Floating actions and phone utilities
 

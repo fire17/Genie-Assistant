@@ -98,6 +98,11 @@ window.waChat=(()=>{
   });
   start.prepend(iconEl('waPhone'));
   page.append(start);
+  if(window.GenieProviders?.request&&window.agentPeer?.providers)page.append(button('AI providers',()=>{
+   if(linked)return;
+   ++attempt;sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();
+   defaultChatKind('both');setMode('inbox');window.agentPeer.providers()
+  },'waText'));
   if(window.chatFeeds?.available)page.append(button('Other message sources',()=>{
    if(linked)return;
    ++attempt;sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();

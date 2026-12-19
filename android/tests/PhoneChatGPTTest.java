@@ -1,0 +1,168 @@
+package io.akeyo.genie.qa;
+
+import java.io.IOException;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
+import java.security.Signature;
+import java.security.interfaces.RSAPublicKey;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import okhttp3.FormBody;
+import okhttp3.HttpUrl;
+import okio.Buffer;
+import okio.Okio;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import static io.akeyo.genie.qa.PhoneOpenAIProtocol.*;
+
+/** No sign-in, credentials, phone, or external network. Ephemeral test keys and local sockets only. */
+public final class PhoneChatGPTTest {
+    private static int checks;
+    private interface Action { void run() throws Exception; }
+    private static void check(boolean condition) {
+        if (!condition) throw new AssertionError("failed check " + (checks + 1));
+        checks++;
+    }
+    private static void rejects(String reason, Action action) throws Exception {
+        try { action.run(); } catch (Failure error) { check(reason.equals(error.getMessage())); return; }
+        throw new AssertionError("expected " + reason);
+    }
+    private static String get(FormBody form, String key) {
+        for (int i = 0; i < form.size(); i++) if (key.equals(form.name(i))) return form.value(i);
+        return "";
+    }
+    private static byte[] bytes(String text) { return text.getBytes(StandardCharsets.UTF_8); }
+    private static void registration() throws Exception {
+        Attempt first = new Attempt(47811, "");
+        HttpUrl url = HttpUrl.get(first.authorize("urn:uuid:synthetic", false));
+        check(url.toString().startsWith(ISSUER + "/api/accounts/authorize?"));
+        check(REGISTER.equals(url.queryParameter("client_id")) && "Genie Chat".equals(url.queryParameter("agent_name_hint")));
+        check(url.queryParameter("redirect_uri").equals("http://127.0.0.1:47811/auth/callback"));
+        check(SCOPES.equals(url.queryParameter("scope")) && RESOURCE.equals(url.queryParameter("resource")));
+        check(!url.toString().contains(first.verifier) && !url.toString().contains("client_secret"));
+        check("S256".equals(url.queryParameter("code_challenge_method")) && url.queryParameter("code_challenge")
+            .equals(encode(MessageDigest.getInstance("SHA-256").digest(bytes(first.verifier)))));
+        check(first.callback("/auth/callback?state=other&error=access_denied") == null);
+        check(first.callback("/callback?state=" + first.state) == null);
+        String callback = "/auth/callback?state=" + first.state;
+        rejects("cancelled", () -> first.callback(callback + "&error=access_denied&code=ignored"));
+        rejects("unsafe", () -> first.callback(callback + "&code=sample"));
+        rejects("unsafe", () -> first.callback(callback + "&code=sample&client_id=" + REGISTER));
+        rejects("unsafe", () -> first.callback(callback + "&code=sample&client_id=issued&state=another"));
+        FormBody exchange = first.callback(callback + "&code=sample&client_id=issued");
+        check("issued".equals(get(exchange, "client_id")) && first.verifier.equals(get(exchange, "code_verifier")));
+        check(first.redirect.equals(get(exchange, "redirect_uri")) && RESOURCE.equals(get(exchange, "resource")));
+        Attempt again = new Attempt(47812, "issued");
+        check(!again.nonce.equals(first.nonce) && !again.state.equals(first.state) && !again.verifier.equals(first.verifier));
+        HttpUrl reauth = HttpUrl.get(again.authorize("urn:uuid:synthetic", false));
+        check("issued".equals(reauth.queryParameter("client_id")) && reauth.queryParameter("agent_name_hint") == null);
+        String next = "/auth/callback?state=" + again.state + "&code=second";
+        check(get(again.callback(next), "client_id").equals("issued"));
+        rejects("unsafe", () -> again.callback(next + "&client_id=swapped"));
+        check(direct(SCOPES) && !direct("openid resource.invoke") && !direct(DIRECT + ".extra resource.invoke"));
+        check(!owner("issued", "same").equals(owner("other", "same")));
+        check(!owner("issued", "one").equals(owner("issued", "two")));
+    }
+    private static String send(int port, String host, String path) throws Exception {
+        try (Socket socket = new Socket("127.0.0.1", port)) {
+            socket.setSoTimeout(2000);
+            socket.getOutputStream().write(bytes("GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\n\r\n"));
+            return Okio.buffer(Okio.source(socket)).readUtf8();
+        }
+    }
+    private static void loopback() throws Exception {
+        try (PhoneOpenAILoopback listener = new PhoneOpenAILoopback("")) {
+            FutureTask<FormBody> pending = new FutureTask<>(listener::receive);
+            new Thread(pending).start();
+            int port = HttpUrl.get(listener.attempt.redirect).port();
+            String host = "127.0.0.1:" + port;
+            String target = "/auth/callback?code=sample&client_id=issued&state=" + listener.attempt.state;
+            check(send(port, "untrusted.invalid", target).contains("400 Bad Request"));
+            check(send(port, host, "/favicon.ico").contains("400 Bad Request"));
+            check(send(port, host, target + "X").contains("400 Bad Request"));
+            String result = send(port, host, target);
+            check(result.contains("200 OK") && result.contains("no-store") && !result.contains("sample")
+                && !result.contains(listener.attempt.state));
+            check("issued".equals(get(pending.get(2, TimeUnit.SECONDS), "client_id")));
+        }
+        PhoneOpenAILoopback listener = new PhoneOpenAILoopback("");
+        FutureTask<Boolean> cancelled = new FutureTask<>(() -> {
+            try { listener.receive(); return false; } catch (IOException stopped) { return true; }
+        });
+        new Thread(cancelled).start();
+        listener.close();
+        check(cancelled.get(2, TimeUnit.SECONDS));
+    }
+    private static String sign(KeyPair pair, JSONObject claims) throws Exception {
+        String payload = encode(bytes(new JSONObject().put("alg", "RS256").put("kid", "sample").toString()))
+            + "." + encode(bytes(claims.toString()));
+        Signature signer = Signature.getInstance("SHA256withRSA");
+        signer.initSign(pair.getPrivate());
+        signer.update(bytes(payload));
+        return payload + "." + encode(signer.sign());
+    }
+    private static void identityChecks() throws Exception {
+        JSONObject discovery = new JSONObject().put("issuer", ISSUER).put("jwks_uri", ISSUER + "/keys");
+        check(discoveryEndpoint(discovery, "jwks_uri").equals(ISSUER + "/keys"));
+        rejects("unsafe", () -> discoveryEndpoint(discovery.put("jwks_uri", ISSUER + ".invalid/keys"), "jwks_uri"));
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        KeyPair pair = generator.generateKeyPair();
+        RSAPublicKey key = (RSAPublicKey) pair.getPublic();
+        JSONObject jwk = new JSONObject().put("kty", "RSA").put("kid", "sample")
+            .put("n", encode(key.getModulus().toByteArray())).put("e", encode(key.getPublicExponent().toByteArray()));
+        JSONArray keys = new JSONArray().put(jwk);
+        JSONObject claims = new JSONObject().put("sub", "synthetic").put("iat", 1000).put("exp", 1300)
+            .put("iss", ISSUER).put("aud", "issued").put("nonce", "unique");
+        String token = sign(pair, claims);
+        check(identity(token, keys, "issued", "unique", 1100).equals("synthetic"));
+        rejects("unsafe", () -> identity(token, keys, "other", "unique", 1100));
+        rejects("unsafe", () -> identity(token, keys, "issued", "mismatch", 1100));
+        rejects("unsafe", () -> identity(token, keys, "issued", "unique", 1300));
+        rejects("unsafe", () -> identity(token, keys, "issued", "unique", 500));
+        rejects("unsafe", () -> identity(token, new JSONArray().put(jwk).put(jwk), "issued", "unique", 1100));
+        rejects("unsafe", () -> identity(sign(generator.generateKeyPair(), claims), keys, "issued", "unique", 1100));
+        rejects("unsafe", () -> identity(sign(pair, claims.put("iss", "other")), keys, "issued", "unique", 1100));
+        rejects("unsafe", () -> identity(sign(pair, claims.put("iss", ISSUER).put("sub", " ")), keys, "issued", "unique", 1100));
+    }
+    private static String event(String type, String key, Object value) throws Exception {
+        JSONObject body = new JSONObject().put("type", type);
+        if (key != null) body.put(key, value);
+        return "event: " + type + "\r\ndata: " + body + "\r\n\r\n";
+    }
+    private static void inference() throws Exception {
+        JSONArray models = new JSONArray().put(new JSONObject().put("visibility", "hide").put("slug", "hidden"))
+            .put(new JSONObject().put("visibility", "list").put("slug", "selected"));
+        check("selected".equals(model(new JSONObject().put("models", models))));
+        rejects("subscription", () -> model(new JSONObject().put("data", models)));
+        JSONObject question = new JSONObject().put("role", "user").put("content", "sample").put("tools", "untrusted");
+        JSONObject answer = new JSONObject().put("role", "assistant").put("content", "answer");
+        JSONObject body = request("selected", new JSONArray().put(question).put(answer).put(question));
+        check(body.length() == 4 && !body.getBoolean("store") && body.getBoolean("stream"));
+        check(body.getJSONArray("input").length() == 3 && !body.toString().contains("untrusted"));
+        rejects("unsafe", () -> request("selected", new JSONArray().put(answer)));
+        rejects("unsafe", () -> request("selected", new JSONArray().put(question.put("role", "system"))));
+        String text = event("response.output_text.delta", "delta", "שלום ") + event("response.output_text.delta", "delta", "עולם");
+        check("שלום עולם".equals(stream(new Buffer().writeUtf8(text + event("response.completed", null, null)))));
+        rejects("uncertain", () -> stream(new Buffer().writeUtf8(text)));
+        rejects("uncertain", () -> stream(new Buffer().writeUtf8(text + "data: [DONE]\n\n")));
+        rejects("uncertain", () -> stream(new Buffer().writeUtf8(text + event("response.incomplete", null, null))));
+        JSONObject error = new JSONObject().put("code", "subscription_sharing_usage_limit_exceeded")
+            .put("message", "sensitive details");
+        rejects("limit", () -> stream(new Buffer().writeUtf8(text +
+            event("response.failed", "response", new JSONObject().put("error", error)))));
+        rejects("subscription", () -> stream(new Buffer().writeUtf8(event("error", "code", "subscription_sharing_user_not_eligible"))));
+        check("signin".equals(error(new JSONObject().put("error", "invalid_grant"), 400).getMessage()));
+        check("unavailable".equals(error(new JSONObject().put("detail", "sensitive details"), 503).getMessage()));
+    }
+    public static void main(String[] args) throws Exception {
+        registration();
+        loopback();
+        identityChecks();
+        inference();
+        System.out.println("PhoneChatGPT passed " + checks + " offline checks");
+    }
+}

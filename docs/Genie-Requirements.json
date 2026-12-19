@@ -1862,34 +1862,34 @@
             {
               "id": "R369",
               "request": "Make phone-local AI connections, new chats and provider changes the default. Keep computer pairing as an optional separate path.",
-              "progress": 5,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding."
+              "note": "Native phone mode is the default. English and Hebrew mobile tests verify isolated rooms, drafts and one-turn handoff. ARM64 Android SQLite tests passed. Live authenticated switching is still pending."
             },
             {
               "id": "R370",
               "request": "Offer the unmodified official Codex runtime on Android, tracking the latest stable release independently of the core APK.",
-              "progress": 20,
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding."
+              "note": "Published verified upstream 0.179.0 for ARM64 separately. ARM64 Android 14 reached the official sign-in prompt with a temporary profile. Intel emulator exited before initialization. Six-hour release checks and an Android-approved update path. Account completion and replies still need a personal device."
             },
             {
               "id": "R371",
               "request": "Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard.",
-              "progress": 5,
+              "progress": 83,
               "quality": "test",
               "priority": 1,
-              "note": "Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding."
+              "note": "Native browser, PKCE, loopback callback, encrypted token storage and usage-settings gate. 52 offline checks passed. The personal plan and app limit below 100% require user confirmation. No provider readback of that setting. Live login still pending."
             },
             {
               "id": "R372",
               "request": "Support official Google subscription chat on the same phone without redistributing the provider runtime.",
-              "progress": 5,
+              "progress": 80,
               "quality": "test",
               "priority": 1,
-              "note": "Release and emulator checks in progress. Phone sign-in and physical ARM64 testing still outstanding."
+              "note": "Official Termux Android runtime with checked bootstrap and authenticated phone-local bridge. Synthetic JVM, Python, cancellation and billing checks passed. Requires personal Google AI Pro or Ultra. Device sign-in and live reply still pending."
             }
           ]
         }

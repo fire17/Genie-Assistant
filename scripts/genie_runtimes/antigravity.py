@@ -36,6 +36,14 @@ def _paths():
     return executable, env, home
 
 
+def _unique_fields(pairs):
+    # Different JSON parsers may merge or replace duplicate settings.
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError
+    return data
+
+
 def _json(path):
     if path.is_symlink():
         raise RuntimeBlocked("unsafe")
@@ -44,7 +52,7 @@ def _json(path):
     if not path.is_file() or path.stat().st_size > 65536:
         raise RuntimeBlocked("unsafe")
     try:
-        data = json.loads(path.read_text(encoding="utf-8") or "{}")
+        data = json.loads(path.read_text(encoding="utf-8") or "{}", object_pairs_hook=_unique_fields)
     except (ValueError, RecursionError):
         raise RuntimeBlocked("unsafe") from None
     if not isinstance(data, dict):
@@ -60,7 +68,7 @@ def _seed(home):
     settings = root / "antigravity-cli"
     settings.mkdir(mode=0o700)
     with (settings / "settings.json").open("x", encoding="utf-8") as stream:
-        json.dump({"toolPermission": "strict", "useG1Credits": False}, stream)
+        json.dump({"toolPermission": "strict", "agentMode": "", "useG1Credits": False}, stream)
 
 
 def _check(home):
@@ -76,6 +84,15 @@ def _check(home):
     # agy omits defaults from settings.json. Google's documented default for
     # useG1Credits is false. Reject unknown overrides, API/Cloud configuration,
     # hook commands and pre-approved tools, including case-variant keys.
+    # The shared configuration can enable Application Default Credentials
+    # independently of the CLI provider and the process environment.
+    for section, values in _json(config / "config.json").items():
+        if section.casefold().replace("_", "") == "usersettings":
+            if not isinstance(values, dict) or any(
+                key.casefold().replace("_", "") == "enableadc" and value is not False
+                for key, value in values.items()
+            ):
+                raise RuntimeBlocked("unsafe")
     opts = _json(settings / "settings.json")
     if opts.get("useG1Credits", False) is not False:
         raise RuntimeBlocked("credits")

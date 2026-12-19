@@ -42,6 +42,7 @@ function storyRoute(){
   return
  }
  if(stage.hasAttribute('data-wa-screen'))return;
+ if(stage.dataset.peer==='providers'){deviceStory('assistant','screen');return}
  if(!floatLayer.hidden&&floatPill.hidden){
   const tool=floatLayer.dataset.tool;
   if(['settings','actions','agenda','timer','alarm','event','reminder','message','weather','app','calculator'].includes(tool)){
@@ -56,7 +57,7 @@ function storyRoute(){
 }
 if(GenieHost.story){
  const route=new MutationObserver(storyRoute);
- for(const [element,attributeFilter] of [[stage,['class','data-wa-screen']],[deviceUI,['data-page']],
+ for(const [element,attributeFilter] of [[stage,['class','data-wa-screen','data-peer']],[deviceUI,['data-page']],
    [glass,['class','data-page']],[floatLayer,['hidden','data-tool']],[floatPill,['hidden']]])
   route.observe(element,{attributes:true,attributeFilter})
 }

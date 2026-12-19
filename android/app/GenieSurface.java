@@ -34,6 +34,7 @@ final class GenieSurface extends ContextWrapper {
     private boolean firstChatReady;
     private final Runnable revealChat=this::revealChatFrame;
     private final WhatsApp whatsapp;
+    private final PhoneProviders providers;
     private final ChatSms sms;
     private final ChatScreenshots screenshots;
     private final ChatGallery gallery;
@@ -249,6 +250,8 @@ final class GenieSurface extends ContextWrapper {
             FriendLink.init(((GenieChat)context).getApplication(),()->main.post(GenieSurface::friendsChanged));
         }else web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
+        providers=overlay==null&&context instanceof GenieChat?new PhoneProviders((GenieChat)context,web,
+            ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
         screenshots=overlay==null&&context instanceof GenieChat?new ChatScreenshots((GenieChat)context,web,
             ()->foreground&&chatOrigin()&&"thread".equals(storyScreen)):null;
         gallery=screenshots==null?null:new ChatGallery((GenieChat)context,web,
@@ -319,6 +322,7 @@ final class GenieSurface extends ContextWrapper {
                 });
                 if(overlay==null&&whatsapp==null)view.setBackgroundColor(0xff0b1122);
                 loaded = true;
+                if(providers!=null)providers.resume();
                 if(screenshots!=null)screenshots.update();
                 if(sms!=null){sms.focused();if(foreground)sms.refresh();}
                 if (Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") || Build.PRODUCT.startsWith("sdk_gphone")) {
@@ -502,6 +506,7 @@ final class GenieSurface extends ContextWrapper {
         if(gallery!=null)gallery.resume();
         if(copies!=null)copies.resume();
         if(gmail!=null)gmail.resume();
+        if(providers!=null)providers.resume();
         if(pendingPhoto)launchPhoto();
         if(loaded)ready();
     }
@@ -530,6 +535,7 @@ final class GenieSurface extends ContextWrapper {
     }
     void destroy(){
         pause();destroyed=true;loaded=false;
+        if(providers!=null)providers.destroy();
         if(whatsapp!=null)FriendLink.endPlayback();
         if(chooser!=null)chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);
         discardCapture();

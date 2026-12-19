@@ -62,3 +62,23 @@
 #agentPanel .prPreview{display:block;width:100%;font:inherit;color:white;border:1px solid #daedff38;border-radius:14px;padding:10px;background:#172440;resize:none;height:132px;user-select:text}
 #glass #agentPanel :is(.prDelete,.prStop){color:#ffd3cf;padding:12px 17px;background:#ff87781e;border-radius:28px;font-size:16px;font-weight:630}
 @media(prefers-reduced-motion:no-preference){.prSheet{animation:prSlide .18s ease-out}@keyframes prSlide{from{transform:translateY(18px);opacity:.5}}}
+/* Phone and computer are independent sources. Keep the active device above the scrolling list. */
+#agentPanel .prModes{display:flex;flex:none;margin:12px 16px 0;padding:4px;border-radius:18px;background:#0717326b;border:1px solid #e6f2ff1b}
+#glass #agentPanel .prModes button{flex:1;min-height:42px;padding:5px 8px;border-radius:14px;font-size:15px;font-weight:620;color:#dbe9ff}
+#glass #agentPanel .prModes [aria-pressed=true]{background:var(--silica);color:#18274b;box-shadow:0 2px 8px #040c2230}
+#agentPanel .prPhone{padding:15px 16px 24px;gap:11px}
+#agentPanel .prPhone h3:first-child{margin:0;font-size:20px}
+#agentPanel .prPhone h3:first-child+small{margin-top:-6px;margin-bottom:2px;font-size:14px}
+#agentPanel .prChoices{display:flex;flex-direction:column;gap:10px}
+#agentPanel .prPhoneCard{flex:none;border:1px solid #eff8ff26;border-radius:21px;overflow:hidden;background:linear-gradient(125deg,#ddf7ff20,#dee0ff0b);box-shadow:inset 0 1px 0 #fff1}
+#glass #agentPanel .prPhoneCard .prRow{border:0;background:none;box-shadow:none;min-height:65px;padding:12px 13px 5px;border-radius:0}
+#glass #agentPanel .prPhoneCard .prRow:active:not(:disabled){background:#d7eeff17}
+#agentPanel .prPhoneCard .prChoice{flex:none;max-width:35%;text-align:center;overflow-wrap:anywhere}
+#agentPanel .prPhoneCard .prText small{line-height:1.35;overflow-wrap:anywhere}
+#agentPanel :is(.prTools,.prPlan){display:flex;align-items:center;gap:6px;font-size:13px;line-height:1.35;color:#d5e1f4}
+#agentPanel .prTools{padding-inline:13px 7px}
+#agentPanel .prUpdate{font-weight:600;color:#ffe5ad}
+#agentPanel .prPlan{flex:none;margin-inline:15px 9px}
+#agentPanel .prPlan span{min-width:0;overflow-wrap:anywhere}
+#glass #agentPanel :is(.prTools,.prPlan) .prLink{flex:none;max-width:55%;min-height:40px;line-height:1.3}
+#glass #agentPanel :is(.prTools,.prPlan) .prLink:active{background:#c4fff218;border-radius:13px}

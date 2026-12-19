@@ -20,7 +20,7 @@ assert sys.argv[1:] == ["acp", "--sandbox", "--include-default-customizations=fa
                          "--disable-telemetry", "--log-file", os.devnull]
 assert pathlib.Path.home() == root / ".genie-antigravity"
 settings = pathlib.Path.home() / ".gemini/antigravity-cli/settings.json"
-assert json.loads(settings.read_text()) == {"toolPermission": "strict", "useG1Credits":False}
+assert json.loads(settings.read_text()) == {"toolPermission": "strict", "agentMode": "", "useG1Credits":False}
 assert not any(k.startswith(("AGY_", "GOOGLE_", "GEMINI_")) for k in os.environ)
 assert not list(pathlib.Path.cwd().iterdir())
 def emit(**packet):
@@ -45,6 +45,9 @@ for line in sys.stdin:
     elif method == "authenticate":
         assert params == dict(methodId="oauth-personal")
         tier = dict(name="Google AI Pro", id="g1-pro-tier")
+        if case == "ultra": tier = dict(name="Google AI Ultra", id="g1-ultra-tier")
+        if case == "ultra-lite": tier = dict(name="Google AI Ultra", id="g1-ultra-lite-tier")
+        if case == "plus": tier = dict(name="Google AI Plus", id="g1-plus-tier")
         if case == "free": tier = dict(name="Google AI Pro", id="free-tier")
         if case == "business": tier = dict(name="Gemini Enterprise", id="g1-pro-tier")
         if case != "unknown":
@@ -176,8 +179,33 @@ class GoogleACP(unittest.IsolatedAsyncioTestCase):
                 await ag.respond(sid, "wrong account", self.room)
         self.assertEqual(self.methods().count("session/prompt"), 2)
 
+    async def test_supported_ultra_tiers(self):
+        for case in ("ultra", "ultra-lite"):
+            self.case.write_text(case)
+            async with ag.connected():
+                self.assertEqual((await ag.respond(None, "hello", self.room))[0], "Test reply")
+
+    async def test_shared_cloud_auth_disabled_before_prompt(self):
+        async with ag.connected():
+            config = self.profile / ".gemini/config"
+            config.mkdir()
+            path = config / "config.json"
+            for settings in (
+                '{"userSettings":{"enableAdc":true}}',
+                '{"user_settings":{"enable_adc":true}}',
+                '{"USERSETTINGS":{"enableADC":"false"}}',
+                '{"userSettings":{"enableAdc":true},"userSettings":{}}',
+                '{"userSettings":[]}',
+            ):
+                path.write_text(settings)
+                with self.assertRaisesRegex(ag.RuntimeBlocked, "unsafe"):
+                    await ag.respond(None, "blocked", self.room)
+            self.assertNotIn("session/new", self.methods())
+            path.write_text('{"userSettings":{"enableAdc":false}}')
+            self.assertEqual((await ag.respond(None, "hello", self.room))[0], "Test reply")
+
     async def test_fail_closed_without_plan(self):
-        for case in ("old", "free", "unknown", "business"):
+        for case in ("old", "free", "plus", "unknown", "business"):
             self.case.write_text(case)
             with self.subTest(case=case), self.assertRaises(ag.RuntimeBlocked):
                 async with ag.connected():

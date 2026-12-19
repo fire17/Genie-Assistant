@@ -1,49 +1,55 @@
-package io.akeyo.genie.check;
+package io.akeyo.genie.qa;
+
 import android.app.Activity;
-import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
 import android.util.Log;
 import java.io.*;
-import org.json.JSONObject;
+import org.json.*;
 
-// Only installed on the disposable test emulator. No login or prompt.
+// Disposable ARM64 Android test. Never uses an account or sends a prompt.
 public final class Probe extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         new Thread(()->{
-            try { probe(); Log.i("GenieProbe","PASS"); }
-            catch(Exception error) { Log.e("GenieProbe","FAIL",error); }
-            finally { finish(); }
+            try {
+                database();
+                Log.i("GenieProbe","Room tests passed");
+                if(CodexPackage.executable(this)==null)throw new IOException("Unsigned or missing");
+                Log.i("GenieProbe","Signed package "+CodexPackage.installed(this));
+                new PhoneCodex(this).probe();
+                Log.i("GenieProbe","PASS");
+            }
+            catch(Exception error){Log.e("GenieProbe","FAIL",error);}
+            finally{finish();}
         }).start();
     }
-    void probe() throws Exception {
-        ApplicationInfo info=getPackageManager().getApplicationInfo("io.akeyo.genie.codex",0);
-        File binary=new File(info.nativeLibraryDir,"libcodex_app_server.so");
-        Log.i("GenieProbe","Executable "+binary.canExecute()+" bytes "+binary.length());
-        File home=getNoBackupFilesDir();
-        ProcessBuilder pb=new ProcessBuilder(binary.getPath(),"--listen","stdio://").directory(home);
-        pb.environment().clear();
-        pb.environment().put("HOME",home.getPath());
-        pb.environment().put("TMPDIR",getCacheDir().getPath());
-        pb.environment().put("PATH","/system/bin");
-        pb.redirectErrorStream(true);
-        java.lang.Process proc=pb.start();
-        try(BufferedReader reader=new BufferedReader(new InputStreamReader(proc.getInputStream(),"UTF-8"));
-            PrintWriter writer=new PrintWriter(proc.getOutputStream(),true)) {
-            writer.println("{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"genie\",\"title\":\"Genie\",\"version\":\"1\"}}}");
-            writer.println("{\"method\":\"initialized\",\"params\":{}}");
-            writer.println("{\"id\":2,\"method\":\"account/read\",\"params\":{\"refreshToken\":false}}");
-            boolean initialized=false;
-            for(int n=0;n<100;n++){
-                String line=reader.readLine();
-                if(line==null)throw new IOException("Exited "+proc.waitFor());
-                if(!line.startsWith("{")){Log.i("GenieProbe",line.substring(0,Math.min(280,line.length())));continue;}
-                JSONObject response=new JSONObject(line);
-                if(response.has("error"))throw new IOException("RPC error");
-                if(response.optInt("id")==1)initialized=response.has("result");
-                if(initialized&&response.optInt("id")==2&&response.getJSONObject("result").isNull("account"))return;
-            }
-            throw new IOException("No reply");
-        } finally {proc.destroyForcibly();}
+    static void check(boolean ok)throws IOException{if(!ok)throw new IOException("Unexpected state");}
+    void database()throws Exception{
+        File dir=java.nio.file.Files.createTempDirectory(getCacheDir().toPath(),"room-test").toFile();
+        try(PhoneConversations s=new PhoneConversations(dir)){
+            check(s.begin("one","1","chatgpt","alice","Hello").isEmpty());
+            check(s.pending("one"));
+            check(s.duplicate("one","1","chatgpt","Hello"));
+            try{s.begin("one","2","codex","bob","Stop");throw new IllegalStateException();}
+            catch(IOException e){check(e.getMessage().equals("busy"));}
+            s.finish("1","Hi","","");
+            check(s.begin("one","2","codex","bob","private").isEmpty());
+            s.finish("2","Secret","xyz","");
+            JSONArray a=s.history("one","alice","test");
+            check(a.length()==3&&!a.toString().contains("Secret"));
+            try{s.begin("one","3","codex","carol","Stop");throw new IllegalStateException();}
+            catch(IOException e){check(e.getMessage().equals("account"));}
+            check(s.begin("one","3","codex","bob","Back").equals("xyz"));
+            check(s.rooms().getJSONObject(0).getString("title").equals("Hello"));
+            check(!s.thread("one").toString().contains("xyz"));
+            s.finish("3",null,null,"cancelled");
+            s.begin("two","4","chatgpt","alice","pending");
+        }
+        try(PhoneConversations s=new PhoneConversations(dir)){
+            check(!s.pending("two"));
+            check(s.thread("two").getJSONArray("messages").getJSONObject(0).getString("status").equals("uncertain"));
+            s.delete("one");s.delete("two");
+            check(s.rooms().length()==0);
+        }
     }
 }

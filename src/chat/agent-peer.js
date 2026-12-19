@@ -360,6 +360,7 @@ window.agentPeer=(()=>{
   open:()=>connect(id),paired:()=>!!link.proof(id),request:(op,data)=>link.feed(id,op,data)
  };
  return {contacts,connect,providers:providers.home,open,back,resume:link.resume,async hasSaved(){
+  if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
  }}
 })();

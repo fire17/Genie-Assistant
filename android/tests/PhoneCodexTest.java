@@ -1,0 +1,191 @@
+package io.akeyo.genie.qa;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.json.*;
+
+/** Synthetic protocol only. No account, provider request, browser, or executable. */
+public final class PhoneCodexTest {
+    private static final String THREAD="00000000-0000-4000-8000-000000000001";
+    private static final String OTHER="00000000-0000-4000-8000-000000000002";
+    private static final String BINDING=String.join("",Collections.nCopies(64,"a"));
+    private static final String SESSION=THREAD+":"+BINDING;
+    private static final String PROMPT="שלום\n\"-p\"";
+    private static final String CWD="/empty";
+    private interface Attempt { void run() throws Exception; }
+    private static void check(boolean value) { if (!value) throw new AssertionError(); }
+    private static void blocked(String reason, Attempt attempt) throws Exception {
+        try { attempt.run(); throw new AssertionError("Expected "+reason); }
+        catch (IOException failure) { check(reason.equals(failure.getMessage())); }
+    }
+    private static JSONObject obj(Object... kv) throws JSONException {
+        JSONObject value=new JSONObject();
+        for (int i=0;i<kv.length;i+=2) value.put((String)kv[i],kv[i+1]);
+        return value;
+    }
+    private static InputStream bytes(String value) {
+        return new ByteArrayInputStream(value.getBytes(StandardCharsets.UTF_8));
+    }
+    private static JSONObject config() throws Exception {
+        List<String> flags=PhoneCodexProtocol.command("executable");
+        check(flags.subList(0,3).equals(Arrays.asList("executable","--listen","stdio://")));
+        JSONObject off=obj();
+        for (String option : flags) if (option.startsWith("features.") && option.endsWith("=false"))
+            off.put(option.substring(9,option.indexOf('=')),false);
+        check(off.has("shell_tool") && off.has("unified_exec") && off.has("code_mode") && off.has("plugins"));
+        check(flags.contains("forced_login_method=\"chatgpt\"") && flags.contains("web_search=\"disabled\""));
+        return obj("model_provider","openai","forced_login_method","chatgpt","cli_auth_credentials_store","file",
+            "chatgpt_base_url","https://chatgpt.com/backend-api/","sandbox_mode","read-only",
+            "approval_policy","never","web_search","disabled","features",off,
+            "analytics",obj("enabled",false),"mcp_servers",obj("example",obj("enabled",false)),
+            "otel",obj("exporter","none","trace_exporter","none","metrics_exporter","none",
+                "log_user_prompt",false,"log_agent_responses",false));
+    }
+    private static JSONObject account() throws Exception {
+        return obj("type","chatgpt","email","owner@example.invalid","planType","plus");
+    }
+    private static JSONObject credits() throws Exception { return obj("balance","0.00","hasCredits",false,"unlimited",false); }
+    private static JSONObject limits() throws Exception {
+        return obj("limitId","codex","planType","plus","credits",credits(),"primary",obj("usedPercent",10),
+            "secondary",obj("usedPercent",90),"spendControlReached",false);
+    }
+    private static JSONObject rates(JSONObject limit) throws Exception {
+        return obj("rateLimits",limit,"rateLimitsByLimitId",obj("codex",limit));
+    }
+    private static String owner() throws Exception { return PhoneCodexProtocol.checkAccount(account(),rates(limits())); }
+    private static void billing() throws Exception {
+        check(owner().matches("[0-9a-f]{64}") && !owner().equals(BINDING));
+        for (String plan : new String[]{"plus","pro","prolite","promax"})
+            check(PhoneCodexProtocol.checkAccount(account().put("planType",plan),rates(limits().put("planType",plan))).equals(owner()));
+        blocked("signin",()->PhoneCodexProtocol.checkAccount(account().put("type","apiKey"),rates(limits())));
+        for (String plan : new String[]{"free","team","enterprise",""})
+            blocked("subscription",()->PhoneCodexProtocol.checkAccount(account().put("planType",plan),rates(limits())));
+        for (Object money : new Object[]{JSONObject.NULL,obj(),credits().put("balance","0.01"),
+                credits().put("balance","bad"),credits().put("hasCredits",true),credits().put("unlimited",true),
+                credits().put("unlimited","false")})
+            blocked("credits",()->PhoneCodexProtocol.checkAccount(account(),rates(limits().put("credits",money))));
+        for (JSONObject limit : new JSONObject[]{limits().put("primary",JSONObject.NULL),
+                limits().put("secondary",obj("usedPercent",100)),limits().put("primary",obj("usedPercent",-1)),
+                limits().put("primary",obj("usedPercent","10")),limits().put("spendControlReached",true),
+                limits().put("rateLimitReachedType","limit")})
+            blocked("limit",()->PhoneCodexProtocol.checkAccount(account(),rates(limit)));
+        for (Object buckets : new Object[]{obj(),new JSONArray(),obj("codex",limits().put("planType","pro")),
+                obj("codex",limits().put("credits",credits().put("balance","1")))})
+            blocked("unavailable",()->PhoneCodexProtocol.checkAccount(account(),rates(limits()).put("rateLimitsByLimitId",buckets)));
+        blocked("unavailable",()->PhoneCodexProtocol.checkAccount(account(),rates(limits().put("limitId","other"))));
+        blocked("unsafe",()->PhoneCodexProtocol.checkConfig(config().put("model_provider","other")));
+        blocked("unsafe",()->PhoneCodexProtocol.checkConfig(config().put("notify",new JSONArray().put("example"))));
+        JSONObject unsafe=config();
+        unsafe.getJSONObject("features").put("shell_tool",true);
+        blocked("unsafe",()->PhoneCodexProtocol.checkConfig(unsafe));
+    }
+    private static JSONObject event(String method, JSONObject params) throws Exception {
+        return obj("method",method,"params",params);
+    }
+    private static JSONObject answer(String thread, String turn, String phase, String text) throws Exception {
+        return event("item/completed",obj("threadId",thread,"turnId",turn,
+            "item",obj("type","agentMessage","phase",phase,"text",text)));
+    }
+    private static JSONObject done(String status) throws Exception {
+        return event("turn/completed",obj("threadId",THREAD,"turn",obj("id","current","status",status)));
+    }
+    private static final class Wire {
+        final StringBuilder input=new StringBuilder();
+        final ByteArrayOutputStream output=new ByteArrayOutputStream();
+        int seq;
+        Wire packet(JSONObject frame) { input.append(frame).append('\n'); return this; }
+        Wire result(JSONObject data) throws Exception { return packet(obj("id",++seq,"result",data)); }
+        Wire init() throws Exception { return result(obj()).result(obj("config",config())); }
+        Wire prepare() throws Exception { return init().result(obj("account",account())).result(rates(limits())); }
+        Wire thread(String id) throws Exception {
+            return result(obj("thread",obj("id",id),"approvalPolicy","never","modelProvider","openai",
+                "sandbox",obj("type","readOnly","networkAccess",false)));
+        }
+        Wire recheck(JSONObject limit) throws Exception {
+            return thread(THREAD).result(obj("data",new JSONArray())).result(obj("account",account())).result(rates(limit));
+        }
+        Wire ack() throws Exception { return result(obj("turn",obj("id","current"))); }
+        PhoneCodexProtocol server() throws Exception {
+            PhoneCodexProtocol server=new PhoneCodexProtocol(bytes(input.toString()),output);
+            server.initialize();
+            return server;
+        }
+        JSONObject reply(String session) throws Exception { return server().reply(owner(),BINDING,session,PROMPT,CWD); }
+        JSONObject sent(String method) throws Exception {
+            for (String line : output.toString("UTF-8").split("\n")) {
+                JSONObject data=new JSONObject(line);
+                if (method.equals(data.opt("method"))) return data.getJSONObject("params");
+            }
+            return null;
+        }
+        void refuse(String reason, String session) throws Exception {
+            blocked(reason,()->reply(session));
+            check(sent("turn/start")==null);
+        }
+    }
+    private static void login() throws Exception {
+        JSONObject login=obj("type","chatgptDeviceCode","verificationUrl",PhoneCodexProtocol.DEVICE_PAGE,
+            "loginId","example","userCode","DEMO-ONLY");
+        JSONObject done=event("account/login/completed",obj("loginId","example","success",true));
+        Wire wire=new Wire().init().result(login).packet(done);
+        StringBuilder shown=new StringBuilder();
+        wire.server().login(shown::append);
+        check(shown.toString().equals("DEMO-ONLY") && !wire.output.toString("UTF-8").contains("DEMO-ONLY"));
+        check("chatgptDeviceCode".equals(wire.sent("account/login/start").opt("type")));
+        login.put("verificationUrl","https://auth.openai.com.example.invalid/codex/device");
+        blocked("unsafe",()->new Wire().init().result(login).packet(done).server().login(code->{ throw new AssertionError(); }));
+        Wire probe=new Wire().init().result(obj("account",JSONObject.NULL));
+        check(probe.server().readAccount()==null && probe.sent("account/login/start")==null && probe.sent("thread/start")==null);
+    }
+    private static void conversations() throws Exception {
+        for (String previous : new String[]{"",SESSION}) {
+            Wire wire=new Wire().prepare().recheck(limits())
+                .packet(event("item/commandExecution/requestApproval",obj()).put("id",50))
+                .packet(event("account/chatgptAuthTokens/refresh",obj()).put("id",51))
+                .packet(answer(THREAD,"current","final_answer","Answer")).ack()
+                .packet(answer(OTHER,"current","final_answer","other"))
+                .packet(answer(THREAD,"old","final_answer","old"))
+                .packet(answer(THREAD,"current","commentary","commentary")).packet(done("completed"));
+            JSONObject response=wire.reply(previous);
+            check(response.getString("text").equals("Answer") && response.getString("session").equals(SESSION));
+            check(!wire.output.toString("UTF-8").contains("owner@example.invalid"));
+            check(wire.output.toString("UTF-8").split("-32601").length==3);
+            JSONObject thread=wire.sent(previous.isEmpty()?"thread/start":"thread/resume");
+            if (!previous.isEmpty()) check(THREAD.equals(thread.opt("threadId")) && wire.sent("thread/start")==null);
+            check(Boolean.FALSE.equals(thread.getJSONObject("config").opt("mcp_servers.example.enabled")));
+            JSONObject turn=wire.sent("turn/start");
+            check(turn.getJSONArray("environments").length()==0 && "never".equals(turn.opt("approvalPolicy")));
+            check(turn.getJSONArray("input").getJSONObject(0).getString("text").equals(PROMPT));
+        }
+        new Wire().prepare().refuse("resume",THREAD+":"+owner());
+        new Wire().prepare().thread(OTHER).refuse("unsafe",SESSION);
+        new Wire().prepare().packet(obj("id",5,"error",obj("message","private"))).refuse("resume",SESSION);
+        new Wire().prepare().packet(event("account/updated",obj())).refuse("account","");
+        new Wire().prepare().thread(THREAD).result(obj("data",new JSONArray().put(obj("runtimeStatus","ready")))).refuse("unsafe","");
+        new Wire().prepare().recheck(limits().put("credits",credits().put("balance","2"))).refuse("credits","");
+        new Wire().prepare().packet(event("account/rateLimits/updated",rates(limits().put("spendControlReached",true)))).refuse("limit","");
+        for (JSONObject event : new JSONObject[]{event("account/updated",obj()),done("failed"),done("completed")}) {
+            Wire wire=new Wire().prepare().recheck(limits()).ack().packet(event);
+            blocked("uncertain",()->wire.reply(""));
+            check(wire.output.toString("UTF-8").split("turn/start").length==2);
+        }
+    }
+    private static void transport() throws Exception {
+        String secret="local:test", end="\r\nProxy-Authorization: Basic "+
+            Base64.getEncoder().encodeToString(secret.getBytes(StandardCharsets.US_ASCII))+"\r\n\r\n";
+        for (String host : new String[]{"auth.openai.com","chatgpt.com"}) {
+            InputStream input=bytes("CONNECT "+host+":443 HTTP/1.1"+end+"payload");
+            check(host.equals(PhoneCodexTunnel.destination(input,secret)) && input.read()=='p');
+        }
+        for (String target : new String[]{"127.0.0.1:443","chatgpt.com:80","chatgpt.com.example.invalid:443",
+                "auth.openai.com@other.invalid:443","api.openai.com:443"})
+            blocked("unsafe",()->PhoneCodexTunnel.destination(bytes("CONNECT "+target+" HTTP/1.1"+end),secret));
+        blocked("unsafe",()->PhoneCodexTunnel.destination(bytes("CONNECT chatgpt.com:443 HTTP/1.1"+end),"mismatch"));
+        blocked("unsafe",()->PhoneCodexTunnel.destination(bytes("CONNECT chatgpt.com:443 HTTP/1.1\r\n\r\n"),secret));
+    }
+    public static void main(String[] args) throws Exception {
+        billing(); login(); conversations(); transport();
+        System.out.println("Phone Codex checks passed for account, billing, login, session, tools, final message and transport");
+    }
+}
