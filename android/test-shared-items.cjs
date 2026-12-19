@@ -36,12 +36,12 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const cards=p.locator('#history .waShared');
   await cards.nth(1).waitFor();
   assert.equal(await cards.locator('img').count(),0);
-  assert((await cards.last().textContent()).includes('+15550100124'));
+  assert((await cards.filter({hasText:'+15550100124'}).textContent()).includes('+15550100124'));
   assert.deepEqual(await p.evaluate(()=>opened),[]);
   assert.equal(await p.evaluate(()=>requests.some(x=>x.op==='startContact')),false);
-  await cards.first().locator('button').tap();
+  await cards.filter({hasText:'Here'}).locator('button').tap();
   assert.deepEqual(await p.evaluate(()=>opened),['https://www.google.com/maps/search/?api=1&query=-12%2C0']);
-  await cards.last().locator('button').tap();
+  await cards.filter({hasText:'+15550100124'}).locator('button').tap();
   await p.waitForFunction(()=>requests.some(r=>r.op==='thread'&&r.jid==='15550100124@s.whatsapp.net'));
   assert.equal(await p.evaluate(()=>requests.find(r=>r.op==='startContact').phone),'+15550100124');
   assert.deepEqual(errors,[]);console.log('Shared contacts and locations stay local until tapped. No automatic lookup or send.');

@@ -27,7 +27,7 @@ jobs:
             if [[ "$tag" == "rust-v$version" ]]; then exit 0; fi
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-  smoke:
+  package:
     needs: latest
     if: needs.latest.outputs.tag != ''
     runs-on: ubuntu-24.04
@@ -40,16 +40,46 @@ jobs:
           TAG: ${{ needs.latest.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: gh api "repos/openai/codex/releases/tags/$TAG" >release.json
-      - run: bash android/provider/assemble.sh x86_64
-      - uses: actions/cache@v4
+      - run: bash android/provider/assemble.sh arm64-v8a
+      - uses: actions/upload-artifact@v4
         with:
-          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
-          key: genie-sdk-34-google-x64-v1
+          name: codex-arm64
+          path: runtime.apk
+          retention-days: 1
+  smoke:
+    needs: package
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: codex-arm64
       - run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq pulseaudio pulseaudio-utils
-          bash android/provider/probe.sh
+          unzip -p runtime.apk lib/arm64-v8a/libcodex_app_server.so > server
+          chmod 755 server
+          export HOME="$RUNNER_TEMP/user"
+          mkdir -p "$HOME"
+          timeout 30 python3 - <<'PY'
+          import json,subprocess
+          p=subprocess.Popen(['./server','--listen','stdio://'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+          try:
+              for line in (dict(id=1,method='initialize',params=dict(clientInfo=dict(name='genie',title='Genie',version='1'))),dict(method='initialized',params={}),dict(id=2,method='account/read',params=dict(refreshToken=False))):
+                  print(json.dumps(line),file=p.stdin,flush=True)
+              seen=set()
+              for line in p.stdout:
+                  result=json.loads(line)
+                  if 'id' in result:
+                      assert 'result' in result
+                      if result['id']==2: assert result['result']['account'] is None
+                      seen.add(result['id'])
+                      if seen=={1,2}: break
+              assert seen=={1,2}
+          finally:
+              p.kill()
+              p.wait()
+          PY
   publish:
+    if: false # Pending local ARM64 Android validation
     needs: [latest, smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
