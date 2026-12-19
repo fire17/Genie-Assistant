@@ -968,17 +968,17 @@
             {
               "id": "R209",
               "request": "Reply with a quote, copy, react, star, forward, edit, inspect and delete from the selected message.",
-              "progress": 88,
+              "progress": 91,
               "quality": "test",
-              "note": "Selection supports text and single media forwarding with native approval. Verify linked-device sync, received captions and availability of older media on a real account.",
+              "note": "English and Hebrew delete and forward dialogs focus Close first and contain keyboard navigation. Verify actual delivery and older media availability on a linked device.",
               "priority": 1
             },
             {
               "id": "R210",
               "request": "Long press conversations to pin, mute, favorite, archive and mark read or unread.",
-              "progress": 93,
+              "progress": 94,
               "quality": "good",
-              "note": "Pin, mute, archive and read flags use WhatsApp app state. Swipe and undo tests protect newer arrivals. Inbox flags alone do not claim individual reads or playback. Favorites stay local. Confirm cross-device behavior on phones.",
+              "note": "Pin, mute, archive and read flags use WhatsApp app state. Swipe and undo tests protect newer arrivals. Inbox flags alone do not claim individual reads or playback. Favorites stay local. Confirm cross-device behavior on phones. Both language directions cover localized selection actions.",
               "priority": 1
             },
             {
@@ -1016,10 +1016,10 @@
             {
               "id": "R215",
               "request": "Long press to select, then multi-select with the top toolbar. Highlight selected message rows edge to edge without a tick or box.",
-              "progress": 91,
-              "quality": "test",
+              "progress": 94,
+              "quality": "verified",
               "priority": 1,
-              "note": "Messages now use only a full-width highlight. The selection header and conversation checkmarks remain. Covered two simultaneous selections, cancel, Back and long press."
+              "note": "Tests cover two simultaneous selections, long press and Back. The bilingual toolbar retains batch selection and returns focus from the recipient list or dialog. Confirm on phones."
             },
             {
               "id": "R323",
@@ -1216,10 +1216,10 @@
             {
               "id": "R235",
               "request": "Open and seek large shared media and show previews wherever possible.",
-              "progress": 93,
+              "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Verified full-size photos, videos and WebP stickers use local streams. Shared viewer tests covered large video seeking, zoom, sharper posters, muted GIF playback and reduced motion. Small GIF files get first-frame previews. Storage, supported codecs and the availability of the original still matter. Packaged tests keep a running download and an open player through a reaction or star. Changed media revisions release the stale preview."
+              "note": "Packaged tests cover local streams, media seeking, reduced motion and revision invalidation. Stars and reactions preserve transfers. Android asks for a small preview before serializing full video fallbacks. Offscreen desktop fallback calls dropped from one to zero. A hidden request recovers after resume. Verify physical codecs and large files."
             },
             {
               "id": "R236",
@@ -1288,10 +1288,10 @@
             {
               "id": "R244",
               "request": "Forward eligible messages and media from selection with the correct destination, order and captions.",
-              "progress": 88,
+              "progress": 91,
               "quality": "test",
               "priority": 1,
-              "note": "Mixed batches send in thread order after host review. Go and bridge fixtures check changed content, private sources and stopping after an uncertain result. Confirm delivery with a linked recipient."
+              "note": "Mixed batches send in thread order after host review. Go and bridge fixtures check changed content, private sources and stopping after an uncertain result. Confirm delivery with a linked recipient. Back and Escape restore filtered recipients, scroll and selection without triggering a send."
             },
             {
               "id": "R245",
@@ -1392,10 +1392,10 @@
             {
               "id": "R257",
               "request": "Show the unread boundary and jump to new arrivals without losing the current reading position.",
-              "progress": 95,
+              "progress": 96,
               "quality": "verified",
               "priority": 2,
-              "note": "Tests cover partial visibility, remote reads, jump to latest, preserved drafts and new arrivals. When three replies shifted an 80-post agent window, scroll drift fell from over 120 px to under 1 px in both directions in desktop Chrome. Recheck with physical touch and long histories."
+              "note": "Synthetic provider drift while receiving replies is below 1 px in both directions. Tests cover partial reads, remote reads, drafts and catch-up jumps. Mixed feeds count only new inbound items per source, including ties. Paging, repeats and local sends are excluded. These badges do not change service receipts. Confirm on phones."
             },
             {
               "id": "R258",
@@ -1448,18 +1448,18 @@
             {
               "id": "R265",
               "request": "Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.",
-              "progress": 92,
+              "progress": 93,
               "quality": "test",
               "priority": 1,
-              "note": "Packaged Chrome with 200 chats and 12,400 posts opened 24 at a time. One 30-open run measured 12.5 ms median and 16.4 ms p95 to resolve. Five unchanged polls did no range reads or scene redraws. Editing the top preview detached 1 row instead of 200 and kept focus. All 12 receipts painted before a stalled list returned, with no message replacements. Measure physical frames and power."
+              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power."
             },
             {
               "id": "R266",
               "request": "Bound app memory, storage and background work while keeping useful data ready.",
-              "progress": 83,
+              "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "The mock client held 4,746 DOM nodes and 556 listeners through 120 visits. Closed threads release full posts. Queued images withdraw on scroll and background loading pauses. Tests cover 128 voice offsets without limiting audio, retiring paused decoders after a minute and coalescing 50 partial read updates into one save. Check long device sessions and disk usage."
+              "note": "Pressure reduced mounted preview images from 37 to 6 with no fixture drift. Distant tiles reload on return. Retire idle decoders after one minute without limiting voice length. Tests cover 128 resume offsets and one save for 50 partial reads. A 120-visit simulation held steady. Measure long device sessions, battery and disk use."
             },
             {
               "id": "R267",
@@ -1664,10 +1664,10 @@
             {
               "id": "R290",
               "request": "Receive replies, reactions and receipt upgrades when the Android chat view sleeps. Persist only for previously paired agents and merge without duplicates on return.",
-              "progress": 95,
+              "progress": 96,
               "quality": "test",
               "priority": 0,
-              "note": "Build 114 passed Android emulator checks. A physical upgrade retained the pairing, registered the private native inbox and cleared the pending reply queue while chat was active. Real Iroh test endpoints handed off to the background, acknowledged a reply, returned without duplicate delivery and unlinked. Receiving during actual phone suspension still needs verification."
+              "note": "Build 114 passed Android emulator checks. A physical upgrade retained the pairing, registered the private native inbox and cleared the pending reply queue while chat was active. Real Iroh test endpoints handed off to the background, acknowledged a reply, returned without duplicate delivery and unlinked. Receiving during actual phone suspension still needs verification. Twelve synthetic background posts persisted with zero hidden transcript edits. A tab change held updates until return and still applied removals."
             },
             {
               "id": "R291",
@@ -1862,10 +1862,10 @@
             {
               "id": "R367",
               "request": "Bound provider resources and handle lost receipts, interrupted work, revocation and restart without silent resend.",
-              "progress": 94,
+              "progress": 95,
               "quality": "verified",
               "priority": 0,
-              "note": "Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates. A missing acknowledgement preserves the attachment name in review. Discard releases staging and no automatic retry was observed. Retest real transport loss."
+              "note": "Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates. A missing acknowledgement preserves the attachment name in review. Discard releases staging and no automatic retry was observed. Retest real transport loss. A synthetic mid-request hide and a room switch each avoided a redundant provider thread read. In-flight revocations still take effect."
             },
             {
               "id": "R368",
@@ -2080,7 +2080,7 @@
               "progress": 100,
               "quality": "good",
               "priority": 2,
-              "note": "A physical navigation key opts into visible focus. Grip focus is skipped on touch. The packaged test checks the expanded handle."
+              "note": "A physical navigation key opts into visible focus. Grip focus is skipped on touch. The packaged test checks the expanded handle. Keyboard checks also cover selection toolbar entry, dialog focus containment and return to the selected message."
             },
             {
               "id": "R164",
@@ -2959,7 +2959,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The two test devices last reported builds 162 and 156. Build 164 is available through the signed QA channel. A forwarding receipt confirms package delivery only. Verify each installation separately."
+              "note": "The two test devices last reported builds 162 and 156. Build 165 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
             },
             {
               "id": "R297",
@@ -2967,7 +2967,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Build 164 from run 50545689043 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50545916656 verified the package and the QA feed includes a signed UI update. Check installation separately."
+              "note": "Build 165 from run 50551527178 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50551784081 verified the package and published a signed UI update. Check installation separately."
             },
             {
               "id": "R189",
