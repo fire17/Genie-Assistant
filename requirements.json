@@ -298,7 +298,7 @@
               "progress": 100,
               "quality": "good",
               "priority": 2,
-              "note": "The inbox includes the four filters and a search field."
+              "note": "The inbox includes the four filters and a search field. A paired-agent inbox hit now opens on its original message, including Hebrew punctuation and literal search characters. Back restores the search. A stale hit cannot open or mark a different reply."
             },
             {
               "id": "R027",
@@ -648,7 +648,7 @@
               "progress": 97,
               "quality": "test",
               "priority": 1,
-              "note": "Compact rows, upward drags and downward pulls from the grid checked in a packaged touch fixture. A real phone check with Android media access is pending. Only four visible cells are mounted in the compact tray, down from 16. Hidden cells cannot take keyboard focus."
+              "note": "Compact rows, upward drags and downward pulls from the grid checked in a packaged touch fixture. A real phone check with Android media access is pending. Only four visible cells are mounted in the compact tray, down from 16. Hidden cells cannot take keyboard focus. An extra pixel of keyboard-induced scrolling in a short compact tray was reproduced and fixed. Fractional-height and expanded views passed locally."
             },
             {
               "id": "R354",
@@ -954,9 +954,9 @@
             {
               "id": "R205",
               "request": "Show WhatsApp photos, screenshots and videos in their original proportions with all edges visible. Show a soft thumbnail and available download size before opening, then a sharp preview, measured duration and HD indicator for HD video. Keep the message time readable and the frame stable through playback and cancellation.",
-              "progress": 97,
+              "progress": 98,
               "quality": "test",
-              "note": "Packaged tests cover portrait recordings, landscape and photo bounds, native drawing, transfer cancellation, opening, late thumbnails, chat re-entry and revocation. A synthetic recording with a white intro yielded a clear frame during playback. The bounded cache retains posters. Verify matching live WhatsApp media on both phones.",
+              "note": "Packaged tests cover portrait recordings, landscape and photo bounds, native drawing, transfer cancellation, opening, late thumbnails, chat re-entry and revocation. A synthetic recording with a white intro yielded a clear frame during playback. The bounded cache retains posters. Verify matching live WhatsApp media on both phones. Automatic retirement of distant thumbnails reduced 37 mounted images to 25 in a synthetic thread. Reverse scroll restored the preview with no bridge request and no geometry change.",
               "priority": 0
             },
             {
@@ -1410,10 +1410,10 @@
             {
               "id": "R257",
               "request": "Show the unread boundary and jump to new arrivals without losing the current reading position.",
-              "progress": 96,
+              "progress": 97,
               "quality": "verified",
               "priority": 2,
-              "note": "Synthetic provider drift while receiving replies is below 1 px in both directions. Tests cover partial reads, remote reads, drafts and catch-up jumps. Mixed feeds count only new inbound items per source, including ties. Paging, repeats and local sends are excluded. These badges do not change service receipts. Confirm on phones."
+              "note": "Synthetic provider drift while receiving replies is below 1 px in both directions. Tests cover partial reads, remote reads, drafts and catch-up jumps. Mixed feeds count only new inbound items per source, including ties. Paging, repeats and local sends are excluded. These badges do not change service receipts. Confirm on phones. A search in a 250-item peer chat kept 12 unread. A new arrival raised the count to 13. Partial scrolling left eight, then an explicit jump cleared it. Covered replies stayed unread."
             },
             {
               "id": "R258",
@@ -1466,10 +1466,10 @@
             {
               "id": "R265",
               "request": "Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.",
-              "progress": 93,
+              "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts."
+              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared."
             },
             {
               "id": "R266",
@@ -2024,10 +2024,10 @@
             {
               "id": "R386",
               "request": "Use the regular conversation layout for paired agents and provider chats, including voice controls, bubble sizing and swipe to reply without a visible reply button.",
-              "progress": 93,
+              "progress": 94,
               "quality": "verified",
               "priority": 1,
-              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone."
+              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions."
             }
           ]
         }
@@ -2977,15 +2977,15 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The two test devices last reported builds 162 and 156. Build 165 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
+              "note": "The two test devices last reported builds 162 and 156. Build 168 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
             },
             {
               "id": "R297",
               "request": "Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.",
-              "progress": 98,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Signed builds 166 and 167 were delivered as documents. The device lab blocked public promotion on incomplete screenshot transfers in run 50552812131 and a return to Home after role selection in 50554402207. The last promoted build is 165."
+              "note": "Build 168 from run 50555444059 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50555655951 verified the package and published a signed UI update. Check installation separately."
             },
             {
               "id": "R189",
@@ -3028,10 +3028,10 @@
             {
               "id": "R125",
               "request": "Install the signed build on a GitHub Android runner. Prove normal digital assistant selection, unchanged Home and visible magic line.",
-              "progress": 97,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Android 14 run 49951991445 installed build 14, selected Genie through the system picker, preserved Home and located the tappable launcher line. Lab screenshot validation rejects incomplete frames or bad checksums before writing. Tests verify that broken transfers retry, valid frames never retry, and disconnected hosts still fail. A return to the launcher after role confirmation blocked run 50554402207. Eight tests cover system return and only one explicit launcher re-entry after confirming unchanged Home, assistant selection and no crash. Real emulator verification pending."
+              "note": "Run 50555655951 installed build 168, confirmed assistant selection through Android settings, preserved Home and tested the Magic Line. Recovery used the system Back path with no launcher re-entry. Eight transition tests cover Home return, re-entry safeguards and crashes. Truncated screenshot transfers retry independently of UI assertions."
             },
             {
               "id": "R126",
@@ -3306,8 +3306,8 @@
               "request": "Use native controls and scrolling for the chat inbox, conversation history, message entry and search.",
               "priority": 0,
               "quality": "good",
-              "progress": 91,
-              "note": "Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured. In a synthetic 120-post room, 10 hidden inbox changes dropped from 7240 geometry reads and 2420 text range reads to zero. Visible edits and resume still repaint."
+              "progress": 92,
+              "note": "Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured. In a synthetic 120-post room, 10 hidden inbox changes dropped from 7240 geometry reads and 2420 text range reads to zero. Visible edits and resume still repaint. Deep plain-text windows check the native drawing budget before measuring their glyphs. Shared rows remain interactive and small rooms resume native drawing."
             },
             {
               "id": "R155",

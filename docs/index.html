@@ -2965,7 +2965,7 @@ audio.waMedia[hidden]{display:none!important}
 :is(#waUpload,.chatAttachmentSheet) [data-attach=event]{--ink:#fb7dab}
 #glass .gaArea{position:relative;flex:1;min-height:0;background:#0a0e11}
 #glass .gaScroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
-#glass .gaCompact{overflow:hidden;touch-action:none}
+#glass .gaCompact{overflow:hidden;overflow:clip;touch-action:none}
 #glass .gaStrip{position:relative;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none}
 #glass .gaTiles{position:relative;width:100%;height:100%;overflow-anchor:none}
 #glass .gaTile{position:absolute;display:block;overflow:hidden;background:#20272d;border:1px solid #0c1014;padding:0}
@@ -3903,6 +3903,8 @@ audio.waMedia[hidden]{display:none!important}
 #agentPanel .gcBubble{width:fit-content;max-width:83%;cursor:auto;white-space:normal}
 #agentPanel .gcMine{margin-inline-start:auto}
 #agentPanel .gcText{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;min-width:0;max-width:100%;user-select:text}
+#agentPanel .gcBubble[data-search-hit]{outline:2px solid var(--ice,#a1fff5);outline-offset:2px}
+#agentPanel .gcText mark.waHit{color:#17223d;background:#ffdf8e;border-radius:3px}
 #agentPanel .gcBubble:not(.gcVoice){display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:8px;padding:8px 12px 9px;line-height:1.25}
 #agentPanel .gcStamp{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-inline-start:auto;max-width:100%;column-gap:3px;font-size:12px;line-height:15px;letter-spacing:0;color:#d6dff2}
 #agentPanel .gcMine .gcStamp{color:#445478}
@@ -6733,11 +6735,15 @@ function formatLinkedText(caption,text,mentions,preview){
  return card
 }
 
+// A playback job or selection can outlive a row. Never let a long-lived
+// post keep a detached subtree alive just to speed up receipt changes.
+const mountedWhatsAppRows=new WeakMap();
 function addPost(post,target=stream,replacing=false){
  const previous=target.lastElementChild?.dataset.date,date=dayLabel(post.at);
  if(!replacing&&date!==previous)target.append(node('div','day',date));
  const row=node('div','post '+(post.mine?'mine':'received'));row.dataset.date=date;
  row.chatPost=post;
+ if(post.wa&&typeof WeakRef==='function')mountedWhatsAppRows.set(post,new WeakRef(row));
  if(post.wa&&post.kind==='notice'){
   row.className='post waHistoryNotice';row.dataset.waId=post.id;
   const label=node('span','',post.text);label.dir='auto';
@@ -6846,7 +6852,7 @@ function addPost(post,target=stream,replacing=false){
 let retireHistory,inboxFindReturn;
 function openRoom(t,match=null,loaded=false){
  window.chatSelection?.resetSwipe();
- if(t.peer)return window.agentPeer.open(t);
+ if(t.peer)return window.agentPeer.open(t,!t.providerRoom&&mode!=='new'&&match?.id?{id:match.id,term:search.value.trim()}:null);
  if(t.wa&&!loaded)return window.waChat.open(t);
  if(active&&active!==t)leaveRoom();
  if(!inAudience(t))defaultChatKind(kindFor(t));
@@ -18948,6 +18954,21 @@ function latestTracker(history,field,seen){
  const gap=()=>history.scrollHeight-history.clientHeight-history.scrollTop;
  const key=row=>row?.dataset.id?(row.classList.contains('mine')?'m':'r')+row.dataset.id:'';
  let frame=0,closed=false,atEnd=true,lastTop=0;
+ const visible=()=>!closed&&!document.hidden&&history.isConnected&&!history.inert&&history.clientHeight>0;
+ function queueTail(until,limit=Infinity){
+  const added=[];
+  for(let el=history.lastElementChild;el&&key(el)!==until&&added.length<limit;el=el.previousElementSibling)
+   if(el.classList.contains('received')&&el.dataset.id)added.push(el);
+  for(let i=added.length-1;i>=0;i--)pending.set(key(added[i]),added[i])
+ }
+ function openAt(target,unread){
+  // Seed only already-unread incoming replies. Set this before the first
+  // resize callback, which would otherwise follow the end of a new room.
+  atEnd=false;
+  if(unread>0)queueTail(null,unread);
+  target.scrollIntoView({behavior:'instant',block:'center',inline:'nearest'});
+  refresh()
+ }
  function before(){
   const tail=key(history.lastElementChild);
   if(!tail||!history.clientHeight||gap()<36)return {tail,follow:true};
@@ -18981,16 +19002,13 @@ function latestTracker(history,field,seen){
     const delta=(target.getBoundingClientRect().top-rect.top)*history.offsetHeight/rect.height-offset;
     if(Math.abs(delta)>.5)history.scrollTop+=delta
    }else if(anchor)history.scrollTop=0;
-   const added=[];
-   for(let el=tail;el&&key(el)!==view.tail;el=el.previousElementSibling)
-    if(el.classList.contains('received')&&el.dataset.id)added.push(el);
-   for(let i=added.length-1;i>=0;i--)pending.set(key(added[i]),added[i])
+   queueTail(view.tail)
   }
   refresh()
  }
  function paint(){
   frame=0;
-  if(document.hidden||!history.isConnected||!history.clientHeight)return;
+  if(!visible())return;
   const remaining=gap(),previous=pending.size;
   lastTop=history.scrollTop;atEnd=remaining<36;
   if(atEnd)pending.clear();
@@ -19017,7 +19035,7 @@ function latestTracker(history,field,seen){
  size.observe(history);
  // A prepended history page can change scrollHeight without a resize or scroll.
  const pages=new MutationObserver(refresh);
- pages.observe(history,{childList:true});
+ pages.observe(history,{childList:true,attributeFilter:['inert']});
  history.addEventListener('scroll',refresh,{passive:true});
  history.addEventListener('toggle',refresh,true);
  document.addEventListener('visibilitychange',refresh);
@@ -19026,7 +19044,7 @@ function latestTracker(history,field,seen){
   history.removeEventListener('scroll',refresh);history.removeEventListener('toggle',refresh,true);
   document.removeEventListener('visibilitychange',refresh)
  }
- return {jump,before,after,refresh,dispose,following:()=>!closed&&!document.hidden&&history.isConnected&&history.clientHeight>0&&gap()<36}
+ return {jump,before,after,openAt,refresh,dispose,following:()=>visible()&&gap()<36}
 }
 
 // Keep one encoder and one output track across pauses. A new microphone
@@ -21021,6 +21039,12 @@ window.agentPeer=(()=>{
   if(view==='pair'&&scope==='assistants'){epoch++;line='';link.cancel();providers.home();return true}
   if(recording){recording.back();return true}
   if(track&&voiceDrafts.get(person)?.file!==track){stop();return true}
+  if(view==='chat'&&pane.querySelector('[data-search-hit]')){
+   const id='agent-'+person.key;
+   close();
+   [...chatRows.children].find(el=>el.dataset.contact===id)?.focus({preventScroll:true});
+   return true
+  }
   if(view==='profile'&&person?.scope==='agent')open(person);
   else close();
   return true
@@ -21295,7 +21319,35 @@ window.agentPeer=(()=>{
   emoji.toggleAttribute('data-reacted',!!reactions);
   if(reactions)emoji.textContent=reactions;else emoji.replaceChildren(iconEl('smile'))
  }
- function timeline(jump=false){
+ function revealSearch(stream,b,term){
+  b.dataset.searchHit='';
+  b.setAttribute('aria-description',t('תוצאת חיפוש','Search result'));
+  // Use the visible caption only. Never reconstruct missing media or
+  // fetch another transcript for a local inbox hit.
+  const body=b.querySelector('.gcText'),text=body?.textContent;
+  let target=b;
+  if(text&&term){
+   // Search literally, including punctuation. Translate folded offsets back
+   // to the original so the highlight keeps any Hebrew apostrophes.
+   const fold=s=>s.replace(/[׳’']/g,''),lower=text.toLocaleLowerCase();
+   const needle=fold(term.toLocaleLowerCase()),index=fold(lower).indexOf(needle);
+   if(needle&&index>=0&&lower.length===text.length){
+    let first=-1,last=0,n=0;
+    for(;last<text.length&&n<index+needle.length;last++){
+     if("׳’'".includes(text[last]))continue;
+     if(n===index)first=last;
+     n++
+    }
+    if(first>=0){
+     target=node('mark','waHit',text.slice(first,last));
+     body.replaceChildren(text.slice(0,first),target,text.slice(last))
+    }
+   }
+  }
+  b.focus({preventScroll:true});
+  stream.latest.openAt(target,person.unread)
+ }
+ function timeline(jump=false,hit=null){
   const stream=pane.querySelector('.gcStream');
   if(!stream)return;
   const view=stream.latest.before();
@@ -21351,7 +21403,8 @@ window.agentPeer=(()=>{
   }
   for(const [id,e] of items)if(!present.has(id)){clearPlayer(e.b);e.row.remove();items.delete(id)}
   if(fragment.childNodes.length)stream.append(fragment);
-  stream.latest.after(view,jump)
+  if(hit)revealSearch(stream,items.get(hit.id).b,hit.term);
+  else stream.latest.after(view,jump)
  }
 
  async function send(p,data,file){
@@ -21410,9 +21463,17 @@ window.agentPeer=(()=>{
    error:()=>notice(t('המיקרופון אינו זמין','Microphone unavailable'))
   })
  }
- function open(ref){
+ function open(ref,hit=null){
   if(ref.providerRoom)return providers.openRoom(ref.providerRoom);
   const p=link.peers.get(ref.key);if(p?.scope!=='agent')return;
+  if(hit){
+   if(document.hidden||!pane.hidden||inbox.hidden||inbox.inert)return;
+   // The bounded peer window may have advanced between render and tap.
+   // A stale result must not fall through to a read of the latest messages.
+   if(!p.posts.some(m=>m.id===hit.id)){
+    refreshInbox();notice(t('ההודעה כבר אינה זמינה','Message unavailable'));return
+   }
+  }
   const head=show('chat',p),who=btn('','gcWho',()=>{if(recording)return recording.back();stop();profile(p)});
   head.append(who);
   const stream=node('div','gcStream');stream.setAttribute('role','log');
@@ -21445,7 +21506,7 @@ window.agentPeer=(()=>{
   const saved=voiceDrafts.get(p);
   if(saved){clearTimeout(saved.timer);preview(saved.file,true,saved.seconds)}
   detachJump=latest.dispose;
-  header();update();timeline(true)
+  header();update();timeline(true,hit)
  }
  new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});
  window.genieProviders??={};
@@ -23185,6 +23246,7 @@ const workStatus=(()=>{
    if(!next||next.kind===p.kind)continue;
    const post={wa:true,jid:t.jid,id:p.id,mine:p.mine,at:p.at,sender:p.sender,kind:next.kind,text:next.text};
    t.posts[i]=post;
+   historyIndexes.delete(t.posts);
    nodes.get(p.id)?.replaceWith(addPost(post,document.createDocumentFragment(),true))
   }
   window.groupAlbums(stream);
@@ -23226,6 +23288,22 @@ const workStatus=(()=>{
   promise.then(release,release);
   return promise
  }
+ // Each open, page, jump or removal replaces the posts array. A live
+ // array only grows at its tail. Its index needs no history of closed rooms.
+ // Keep the pre-sync IDs intact until unread and mixed-feed work is done.
+ const historyIndexes=new WeakMap();
+ function indexHistory(posts){
+  let index=historyIndexes.get(posts);
+  if(!index||index.size>posts.length){
+   index={size:0,byId:new Map(),gaps:new Set()};historyIndexes.set(posts,index)
+  }
+  for(let i=index.size;i<posts.length;i++){
+   const post=posts[i];index.byId.set(post.id,i);
+   if(post.kind==='unavailable')index.gaps.add(i)
+  }
+  index.size=posts.length;
+  return index
+ }
  async function messages(t,kind,loaded=null){
   const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
   const phase=kind==='open'?'recent':kind==='older'?'page':'sync';
@@ -23248,7 +23326,8 @@ const workStatus=(()=>{
    openRoom(t,null,true);messagePins.show(t,result.pins);catchUp.open(t,unread);historyTop=stream.scrollTop
   }
   else{
-   const existing=new Map(t.posts.map((p,i)=>[p.id,i])),lastAt=t.posts.at(-1)?.at||0;
+   let {byId:existing,gaps}=indexHistory(t.posts);
+   const lastAt=t.posts.at(-1)?.at||0;
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
    // Skip album walks on heartbeats, text updates and ordinary receipts.
    let regroup=false;
@@ -23263,9 +23342,14 @@ const workStatus=(()=>{
    }else{
     // A later history replay can identify a placeholder as metadata. Drop
     // only gaps known to be inside the refreshed time window.
-    const present=new Set(batch.map(p=>p.id));
-    const retired=new Set(t.posts.filter(p=>p.kind==='unavailable'&&!present.has(p.id)&&
-      (!floor&&!result.more||p.at>batch[0]?.at)).map(p=>p.id));
+    const retired=new Set();
+    if(gaps.size){
+     const present=new Set(batch.map(p=>p.id));
+     for(const i of gaps){
+      const p=t.posts[i];
+      if(!present.has(p.id)&&(!floor&&!result.more||p.at>batch[0]?.at))retired.add(p.id)
+     }
+    }
     if(retired.size){
      regroup=true;
      t.posts=t.posts.filter(p=>!retired.has(p.id));
@@ -23275,13 +23359,16 @@ const workStatus=(()=>{
       row.remove()
      }
     }
-    // Index once per window, and only index DOM rows if something changed.
+    // A replaced or detached row must not receive the next message's status.
+    // Older WebViews without WeakRef use one lookup table per changed batch.
     let nodes;
-    const rowFor=id=>{
-     nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
-     return nodes.get(id)
+    const rowFor=post=>{
+     const row=mountedWhatsAppRows.get(post)?.deref();
+     if(row?.isConnected&&row.chatPost===post&&row.dataset.waId===post.id&&stream.contains(row))return row;
+     nodes??=new Map([...stream.querySelectorAll('.post[data-wa-id]')].map(e=>[e.dataset.waId,e]));
+     return nodes.get(post.id)
     };
-    if(retired.size)t.posts.forEach((p,i)=>existing.set(p.id,i));
+    if(retired.size)({byId:existing,gaps}=indexHistory(t.posts));
     for(const p of batch){
      if(!existing.has(p.id)){t.posts.push(p);addPost(p);if(p.album)regroup=true}
      else{
@@ -23298,7 +23385,7 @@ const workStatus=(()=>{
        const micChanged=previous.incomingPlayed!==p.incomingPlayed;
        previous.receipt=p.receipt;previous.incomingPlayed=p.incomingPlayed;
        if(statusChanged||micChanged){
-        const el=rowFor(p.id);
+        const el=rowFor(previous);
         if(statusChanged)el?.querySelector('.stamp .waReceipt')?.replaceWith(window.waReceipts.mark(previous));
         if(previous.kind==='audio'){
          const player=el?.querySelector('.waPlayer');
@@ -23307,9 +23394,10 @@ const workStatus=(()=>{
        }
        continue
       }
-      const el=rowFor(p.id);
+      const el=rowFor(previous);
       if(previous.album||p.album)regroup=true;
       t.posts[index]=p;
+      if(p.kind==='unavailable')gaps.add(index);else gaps.delete(index);
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
       if(viewerKey===p.id&&(p.kind!==previous.kind||p.thumbRev!==previous.thumbRev))viewer.hidden=true;
       if(el){
@@ -23596,6 +23684,7 @@ const workStatus=(()=>{
      if(cached.original||cached.opened)showOriginal(el,cached.opened);
      el.querySelector('.waFallback')?.remove();el.querySelector('.waThumb')?.remove();el.prepend(img);
      el.classList.remove('waNoPreview');el.classList.add('waReady');
+     if(stream.contains(el))posterMargin.observe(el);
      if(lane.cache.get(key)?.upgrade&&entry.version)detailObserver.observe(el)
     }
    }
@@ -23900,8 +23989,58 @@ const workStatus=(()=>{
   }
   visibleImages.observe(el)
  }
+ // A cache eviction cannot release an image still mounted in a long thread.
+ // Keep a wide margin on both sides plus a few recently departed posters.
+ // Only crossings feed this queue. No scroll listener or per-tile timers.
+ const distantPosters=new Map(),posterBatch=12;
+ let reclaimTimer=0;
+ const posterMargin=new IntersectionObserver(rows=>{
+  const now=performance.now();
+  for(const {target:el,isIntersecting} of rows){
+   if(isIntersecting||!stream.contains(el)||!el.classList.contains('waReady'))distantPosters.delete(el);
+   else distantPosters.set(el,now)
+  }
+  scheduleReclaim()
+ },{root:stream,rootMargin:'1400px 0px'});
+ function scheduleReclaim(){
+  if(!reclaimTimer&&distantPosters.size>posterBatch&&live&&!document.hidden&&!stage.imeSliding)
+   reclaimTimer=setTimeout(reclaimPosters,900)
+ }
+ function untrackPoster(el){
+  posterMargin.unobserve(el);distantPosters.delete(el);
+  if(!distantPosters.size&&reclaimTimer){clearTimeout(reclaimTimer);reclaimTimer=0}
+ }
+ function releasePoster(el,img,job){
+  untrackPoster(el);
+  detailObserver.unobserve(el);withdraw(el);
+  if(!job.targets.size&&detailQueue.get(job.key)===job)detailQueue.delete(job.key);
+  img.remove();el.classList.remove('waReady');visibleImages.observe(el)
+ }
+ function reclaimPosters(){
+  reclaimTimer=0;
+  if(distantPosters.size<=posterBatch||!live||document.hidden||stage.imeSliding)return;
+  // Once over budget, leave up to half a batch in reserve. A single
+  // additional crossing should not immediately start another sweep.
+  const limit=Math.min(posterBatch,distantPosters.size-posterBatch/2),cutoff=performance.now()-800;
+  const bounds=stream.getBoundingClientRect(),ready=[];
+  let pending=false;
+  for(const [el,since] of distantPosters){
+   if(since>cutoff){pending=true;break}
+   const job=jobs.get(el),img=el.querySelector('.waThumb');
+   if(!img||!stream.contains(el)||job?.op!=='preview'||job.revoked){untrackPoster(el);continue}
+   if(job.busy||job.params.id===viewerKey||el.matches(':active,:focus-within,[data-unmeasured]')||
+      el.closest('.post.picked')||el.closest('.post')?.querySelector('[aria-busy=true]'))continue;
+   // The reader may have reversed before the next intersection delivery.
+   const rect=el.getBoundingClientRect();
+   if(rect.height&&rect.bottom>=bounds.top-120&&rect.top<=bounds.bottom+120)continue;
+   ready.push({el,img,job});
+   if(ready.length===limit)break
+  }
+  for(const {el,img,job} of ready)releasePoster(el,img,job);
+  if(ready.length||pending)scheduleReclaim()
+ }
  function resumeImages(){
-  if(!document.hidden&&live){pump('preview');pump('avatar');refine()}
+  if(!document.hidden&&live){pump('preview');pump('avatar');refine();scheduleReclaim()}
  }
  stage.addEventListener('imeend',()=>{
   if(stage.imeSliding)return;
@@ -23926,11 +24065,7 @@ const workStatus=(()=>{
    const r=el.getBoundingClientRect();
    if(!r.height||r.bottom<bounds.top-120||r.top>bounds.bottom+120)distant.push({el,img,job})
   }
-  for(const {el,img,job} of distant){
-   detailObserver.unobserve(el);withdraw(el);
-   if(!job.targets.size&&detailQueue.get(job.key)===job)detailQueue.delete(job.key);
-   img.remove();el.classList.remove('waReady');visibleImages.observe(el)
-  }
+  for(const {el,img,job} of distant)releasePoster(el,img,job)
  }
  new MutationObserver(changes=>{
   for(const change of changes)for(const removed of change.removedNodes){
@@ -23938,6 +24073,7 @@ const workStatus=(()=>{
    const detach=el=>{
     visibleImages.unobserve(el);detailObserver.unobserve(el);
     const job=jobs.get(el);
+    if(job?.op==='preview')untrackPoster(el);
     if(job&&detailQueue.get(job.key)===job)detailQueue.delete(job.key);
     withdraw(el);jobs.delete(el)
    };
@@ -27065,7 +27201,7 @@ window.genieGallery=(()=>{
    const target=tiles.get(i+delta);
    if(target){
     target.focus({preventScroll:true});
-    target.scrollIntoView({block:'nearest',inline:'nearest'})
+    if(!view.classList.contains('gaCompact'))target.scrollIntoView({block:'nearest',inline:'nearest'})
    }
   }
   function render(){
