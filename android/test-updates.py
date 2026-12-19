@@ -247,6 +247,23 @@ class Channel(unittest.TestCase):
             self.assertIn(required, installer)
         self.assertNotIn('startActivity(', installer + job)
 
+    def test_idle_snapshot_only_defers_cached_work(self):
+        source = (ROOT/'app/AppUpdates.java').read_text()
+        prepare = source.split('private static UpdateFeed prepare(')[1].split('static boolean background(')[0]
+        self.assertNotIn('installSafe(', prepare)
+        self.assertLess(prepare.index('UpdateFeed.latest('), prepare.index('feed.deferCachedScan('))
+        self.assertIn('eligible=idleForCache&&UpdateInstaller.canAttempt(app,feed,idleForCache)', prepare)
+        self.assertIn('feed.deferCachedScan(cached,apk.length(),eligible)', prepare)
+        self.assertLess(prepare.index('feed.deferCachedScan('), prepare.index('feed.verify(apk)'))
+        self.assertLess(prepare.index('validate(pm,apk,feed,current)'), prepare.index('return feed;'))
+        start = source.split('private static void start(')[1].split('private static boolean quiet(')[0]
+        self.assertLess(start.index('idleForCache=ready!=null&&installSafe(app)'), start.index('worker.execute('))
+        self.assertIn('prepare(app,active,idleForCache)', start)
+        before, after = start.split('UpdateInstaller.write(')
+        verify = 'UpdateInstaller.canAttempt(app,feed,installSafe(app))'
+        self.assertIn(verify, before)
+        self.assertLess(after.index(verify), after.index('UpdateInstaller.submit('))
+
     def test_resume_only_after_foreground_replacement(self):
         source = (ROOT/'app/AppUpdates.java').read_text()
         installer = (ROOT/'app/UpdateInstaller.java').read_text()

@@ -35,6 +35,12 @@ final class UpdateFeed {
     boolean newer(long installed,int staged){
         return version>Math.max(installed,staged);
     }
+    boolean sameApk(UpdateFeed other){
+        return other!=null&&name.equals(other.name)&&bytes==other.bytes&&sha.equals(other.sha);
+    }
+    boolean deferCachedScan(UpdateFeed verified,long length,boolean eligible){
+        return !eligible&&length==bytes&&sameApk(verified);
+    }
     boolean automatic(int sdk,boolean enabled,boolean permitted,boolean idle,int manualVersion){
         return sdk>=31&&enabled&&permitted&&idle&&manualVersion!=version;
     }

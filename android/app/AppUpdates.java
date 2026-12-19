@@ -115,7 +115,7 @@ final class AppUpdates {
         PackageInfo info=pm.getPackageArchiveInfo(file.getPath(),PackageManager.GET_SIGNING_CERTIFICATES);
         if(info==null||!feed.accepts(current,info.packageName,info.getLongVersionCode(),signer(info)))throw new IOException();
     }
-    private static UpdateFeed prepare(Context app,BooleanSupplier active)throws Exception{
+    private static UpdateFeed prepare(Context app,BooleanSupplier active,boolean idleForCache)throws Exception{
         PackageManager pm=app.getPackageManager();
         if(!UpdateFeed.PACKAGE.equals(app.getPackageName()))return null;
         PackageInfo installed=pm.getPackageInfo(app.getPackageName(),PackageManager.GET_SIGNING_CERTIFICATES);
@@ -128,15 +128,16 @@ final class AppUpdates {
         if(!active.getAsBoolean())return null;
         if(!feed.newer(current,UiUpdates.version(app))){ready=null;clear(dir,null);return null;}
         UpdateFeed cached=ready;
-        if(cached!=null&&(cached.version!=feed.version||!cached.sha.equals(feed.sha)))ready=null;
+        if(cached!=null&&!feed.sameApk(cached))ready=null;
         if(deferred(app,feed))return null;
         if(!dir.isDirectory()&&!dir.mkdir())throw new IOException();
         File apk=new File(dir,feed.name);
         clear(dir,feed.name);
         if(apk.isFile()){
-            // A blocked installer needs no repeated full-file scan. Always verify
-            // again immediately before staging or opening a verified package.
-            if(ready!=null&&apk.length()==feed.bytes&&!UpdateInstaller.canAttempt(app,feed,true))return null;
+            // Wait without re-reading an unchanged, already verified download.
+            // An actual attempt still requires a fresh digest and signer check.
+            boolean eligible=idleForCache&&UpdateInstaller.canAttempt(app,feed,idleForCache);
+            if(feed.deferCachedScan(cached,apk.length(),eligible))return null;
             try{
                 feed.verify(apk);
                 validate(pm,apk,feed,current);
@@ -171,13 +172,16 @@ final class AppUpdates {
         return !pausedEditing&&audioIdle(app)&&!GenieSurface.synthetic();
     }
     private static void start(Context app,BooleanSupplier running,Runnable done){
+        // Only the main thread reads the editor and keyboard state. This hint
+        // can postpone work, never authorize staging or submitting a session.
+        boolean idleForCache=ready!=null&&installSafe(app);
         busy=true;
         int version=generation;
         BooleanSupplier active=()->generation==version&&running.getAsBoolean();
         Runnable finish=()->{busy=false;done.run();};
         worker.execute(()->{
             try{
-                UpdateFeed feed=prepare(app,active);
+                UpdateFeed feed=prepare(app,active,idleForCache);
                 main.post(()->{
                     if(feed==null||!active.getAsBoolean()){finish.run();return;}
                     ready=feed;
