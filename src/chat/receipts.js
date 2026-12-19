@@ -13,9 +13,10 @@ window.waReceipts=(()=>{
   el.setAttribute('role','img');el.setAttribute('aria-label',statusLabel(status));
   return el
  }
+ lineArt.voiceMic='M8 5a4 4 0 1 1 8 0v7a4 4 0 0 1-8 0Zm-4 6h2.5v1a5.5 5.5 0 0 0 11 0v-1H20v1a8 8 0 0 1-6.75 7.9V23h-2.5v-3.1A8 8 0 0 1 4 12Z';
  function voice(p,row){
   if(!p.wa||p.direct||p.kind!=='audio'||p.fileAudio)return;
-  const mic=row.querySelector('.waPlayedMic')||iconEl('mic','waPlayedMic');
+  const mic=row.querySelector('.waPlayedMic')||iconEl('voiceMic','waPlayedMic');
   const played=p.mine?p.receipt?.status===5:p.incomingPlayed===true;
   mic.dataset.played=String(played);
   mic.setAttribute('role','img');

@@ -50,6 +50,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const played=()=>p.evaluate(()=>ops.filter(r=>r.op==='played'));
   await key.waitFor();assert.equal(await key.count(),1);
   const seek=p.locator('#history .waTrack input'),speed=p.locator('#history .waRate');
+  const face=p.locator('#history .waPlayer .face'),mic=p.locator('#history .waPlayedMic');
+  assert(await face.isVisible()&&await mic.isVisible()&&await speed.isHidden());
+  assert.equal(await p.locator('#history .waListenTime').innerText(),'4:55');
   assert.equal(await seek.getAttribute('aria-valuetext'),'0:00 / 4:55');
   assert.match(await p.locator('#history .waTrack path').first().getAttribute('d'),/v26/);
   await seek.press('ArrowRight');assert.equal(await seek.inputValue(),'5');
@@ -65,7 +68,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.waitForFunction(()=>{const a=document.querySelector('audio.waMedia');return !a.paused&&a.currentTime>=5});
   await p.waitForFunction(()=>ops.some(r=>r.op==='played'));
   assert.deepEqual(await played(),[{op:'played',jid:'test@example',id:'1',transfer:'T'.repeat(26)}]);
-  await p.locator('#history .waPlayedMic[data-played=true]').waitFor();
+  await p.locator('#history .waPlayedMic[data-played=true]').waitFor({state:'attached'});
+  assert(await face.isHidden()&&await speed.isVisible());
   for(const rate of [1.5,2,1,1.5]){
    await speed.click();
    assert.equal(await p.evaluate(()=>document.querySelector('audio.waMedia').playbackRate),rate)

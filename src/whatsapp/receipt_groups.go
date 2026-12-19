@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	wa "github.com/polymorfa/hypermeow"
 	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
@@ -23,6 +24,7 @@ type receiptAudience struct {
 type receiptGroupCache struct {
 	mu         sync.Mutex
 	generation uint64
+	observed   time.Time
 	groups     map[types.JID]receiptAudience
 }
 
@@ -86,7 +88,20 @@ func (s *session) cacheReceiptGroups(version uint64, groups []*types.GroupInfo) 
 	defer c.mu.Unlock()
 	if version == c.generation {
 		c.groups = next
+		c.observed = time.Now()
 	}
+}
+
+// A live send mirrored from another linked device skips sendWithReceipts.
+// Only use a full roster that was already known when the send occurred.
+// Reconnection and membership changes invalidate these snapshots.
+func (c *receiptGroupCache) mirrored(j types.JID, sent time.Time) receiptAudience {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.observed.IsZero() || !sent.After(c.observed) || sent.After(time.Now()) {
+		return receiptAudience{}
+	}
+	return c.groups[j]
 }
 
 type receiptSender interface {
@@ -102,13 +117,20 @@ func (s *session) sendWithReceipts(ctx context.Context, c receiptSender, j types
 	if sent.PHashMismatch {
 		s.receiptGroups.invalidate(j)
 	} else if err == nil && sent.ID != "" && audience.count > 0 && s.receiptGroups.get(j) == audience {
-		if _, e := s.db.ExecContext(s.ctx, `INSERT OR IGNORE INTO chat_receipt_audiences(jid,id,expected,digest)
-    SELECT jid,?,?,? FROM conversations WHERE jid=?`, sent.ID, audience.count, audience.hash[:], j.String()); e == nil {
-			// Some devices acknowledge before SendMessage has returned.
-			s.confirmGroupReceipts(j.String(), sent.ID)
-		}
+		s.rememberAudience(j, sent.ID, audience)
 	}
 	return sent, err
+}
+
+func (s *session) rememberAudience(j types.JID, id string, audience receiptAudience) {
+	if audience.count == 0 {
+		return
+	}
+	if _, err := s.db.ExecContext(s.ctx, `INSERT OR IGNORE INTO chat_receipt_audiences(jid,id,expected,digest)
+    SELECT jid,?,?,? FROM conversations WHERE jid=?`, id, audience.count, audience.hash[:], j.String()); err == nil {
+		// A device may acknowledge before the send callback or its mirror.
+		s.confirmGroupReceipts(j.String(), id)
+	}
 }
 
 func (s *session) confirmGroupReceipts(jid, id string) {

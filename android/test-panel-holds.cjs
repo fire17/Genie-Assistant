@@ -45,7 +45,7 @@ async function check(browser,html,native,dir){
     case 'state':result={phase:'online',linked:true,rev:1};break;
     case 'list':result.chats=Array.from({length:12},(_,i)=>({jid:(i?'test'+i:'15550100001')+'@s.whatsapp.net',name:'Example '+i,text:'Fixture',at:now-i*1000}));break;
     case 'thread':result.messages=[
-     {id:'msg',text:'Example text 🧑🏽‍🚀 🧑🏽‍🚀',kind:'text',at:now},
+     {id:'msg',text:'Example text 🧑🏽‍🚀 🧑🏽‍🚀',kind:'text',at:now,reactions:[{emoji:'👍',count:1}]},
      {id:'file',kind:'file',at:now-200,mine:document.getElementById('stage').dir==='ltr',filename:'Sample.apk',text:'Sample.apk',caption:'One caption\nwith two lines',size:2048,canSave:true,thumbRev:'fixture'},
      {id:'clip',kind:'video',text:'Video',caption:'',at:now-1000,width:640,height:360,seconds:8}
     ];break;
@@ -61,8 +61,10 @@ async function check(browser,html,native,dir){
    const layer=window.layer(name),el=document.querySelector(selector);
    if(!layer||!el)return null;
    const {left,top,width,height}=el.getBoundingClientRect();
+   const badge=el.matches('.bubble')&&el.querySelector('.waReactions')?.getBoundingClientRect();
+   const hitHeight=badge?Math.max(height,badge.bottom-top):height;
    return layer.taps.find(({b})=>Math.abs(b[0]+layer.b[0]-left)<1&&Math.abs(b[1]+layer.b[1]-layer.top-top)<1&&
-    Math.abs(b[2]-width)<1&&Math.abs(b[3]-height)<1)
+    Math.abs(b[2]-width)<1&&Math.abs(b[3]-hitHeight)<1)
   }
  },{native,mixed});
  const chat='#chatRows .contact',bubble='[data-wa-id=msg] .bubble',media='[data-wa-id=clip] .waPreview';
@@ -207,6 +209,8 @@ async function check(browser,html,native,dir){
     const l=layer('history'),card=hit('history',selector);
     const gutter=l.taps.find(t=>t.bubble===card.id&&t.b[0]===0&&t.b[2]===l.b[2]&&t.hold);
     if(!gutter)throw Error('Missing full-width gesture target');
+    const badge=hit('history',selector+' .waReactions');
+    if(!badge||badge.b[1]+badge.b[3]>gutter.b[1]+gutter.b[3]+1)throw Error('Reaction detached from swipe area');
     panelClient.action(gutter.id,action,0)
    },[bubble,action])
   }

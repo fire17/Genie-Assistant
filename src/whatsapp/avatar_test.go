@@ -121,6 +121,81 @@ func TestAvatarScopeAndInvalidation(t *testing.T) {
 	}
 }
 
+func TestAvatarVoiceAuthor(t *testing.T) {
+	e, s := local(t)
+	me := types.NewJID("1001", types.DefaultUserServer)
+	me.Device = 7
+	peer := types.NewJID("1002", types.HiddenUserServer)
+	group := types.NewJID("500-600", types.GroupServer)
+	key := "voice:" + group.String() + ":"
+	s.client.Store.ID = &me
+	lookup := func(id string) (object, error) {
+		return e.action(request{Op: "avatar", Phase: "cached", JID: id})
+	}
+	if _, err := lookup("self"); err == nil {
+		t.Fatal("unpaired account")
+	}
+	s.handle(&events.PairSuccess{ID: me})
+	if err := s.upsert(group, "Group", 1, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"note", "second", "outgoing", "text", "missing", "invalid"} {
+		kind := "audio"
+		if id == "text" {
+			kind = "text"
+		}
+		if err := s.save(group.String(), id, 1, id == "outgoing", "Display", "", kind, nil, false); err != nil {
+			t.Fatal(err)
+		}
+		if id != "missing" {
+			author := peer
+			if id == "invalid" {
+				author = group
+			}
+			if _, err := s.db.Exec("INSERT INTO message_peers VALUES(?,?,?)", group.String(), id, author.String()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	selfPhoto, peerPhoto := syntheticAvatar(t, 40), syntheticAvatar(t, 48)
+	for jid, data := range map[types.JID][]byte{me.ToNonAD(): selfPhoto, peer: peerPhoto} {
+		s.pictures.get(t.Context(), jid, func(context.Context, types.JID, bool) ([]byte, error) { return data, nil })
+	}
+	for alias, want := range map[string][]byte{"self": selfPhoto, key + "note": peerPhoto, key + "second": peerPhoto} {
+		r, err := lookup(alias)
+		data, _ := r["bytes"].([]byte)
+		if err != nil || !bytes.Equal(data, want) || (alias != "self" && r["upgrade"] != nil) {
+			t.Fatal("incorrect voice portrait", alias)
+		}
+	}
+	if r, err := e.action(request{Op: "avatar", JID: key + "second", Phase: "detail"}); err != nil || len(r) != 0 {
+		t.Fatal("per-note detail request")
+	}
+	for _, alias := range []string{me.ToNonAD().String(), peer.String(), key, key + "outgoing", key + "text", key + "missing", key + "invalid", "voice:999@g.us:note", "voice:" + peer.String() + ":note"} {
+		if _, err := lookup(alias); err == nil {
+			t.Fatal("unauthorized portrait", alias)
+		}
+	}
+	if _, err := s.db.Exec("INSERT INTO post_flags(jid,id,hidden) VALUES(?,?,1)", group.String(), "note"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lookup(key + "note"); err == nil {
+		t.Fatal("hidden voice note")
+	}
+	s.handle(&events.Picture{JID: peer, Remove: true})
+	if r, err := lookup(key + "second"); err != nil || r["error"] != "miss" {
+		t.Fatal("removed portrait survived in alias cache")
+	}
+	s.clearPictures(events.BlocklistChange{JID: peer, Action: events.BlocklistChangeActionBlock})
+	if r, err := e.action(request{Op: "avatar", JID: key + "second"}); err != nil || r["missing"] != true {
+		t.Fatal("blocked author")
+	}
+	s.client.Store.ID = nil
+	if _, err := lookup("self"); err == nil {
+		t.Fatal("returned previous profile without account identity")
+	}
+}
+
 func TestAvatarCacheAndConcurrency(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()

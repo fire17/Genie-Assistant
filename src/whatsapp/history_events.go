@@ -21,7 +21,7 @@ func (s *session) clearPlaceholder(jid, id string) {
 // No message body is needed for these events. Never interpret free-form
 // stub parameters (which may include addresses, invite tokens or old text).
 func (s *session) historyStub(j types.JID, web *waWeb.WebMessageInfo) bool {
-	if web == nil || web.MessageStubType == nil {
+	if web == nil || web.MessageStubType == nil && web.GetMessage() != nil {
 		return false
 	}
 	id := web.GetKey().GetID()
@@ -33,6 +33,10 @@ func (s *session) historyStub(j types.JID, web *waWeb.WebMessageInfo) bool {
 		if err != nil || !supported(peer) || s.address(peer) != j {
 			return true
 		}
+	}
+	if web.MessageStubType == nil {
+		s.historyReceiptOnly(j, web)
+		return true
 	}
 	jid, ts := j.String(), int64(web.GetMessageTimestamp())
 	switch web.GetMessageStubType() {

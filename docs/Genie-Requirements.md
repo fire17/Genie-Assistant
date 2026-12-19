@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 145/358 done · 91% complete · 179/354 good or verified
+**Current work** · 147/360 done · 91% complete · 181/356 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 43/189 done · 89% complete · 67/188 good or verified
+Rank 10 · P0 · 45/191 done · 90% complete · 69/190 good or verified
 
 ### Navigation and lists
 
@@ -122,7 +122,7 @@ Rank 3 · P1 · 11/14 done · 98% complete · 12/14 good or verified
 
 ### Inside a conversation
 
-Rank 2 · P0 · 6/14 done · 93% complete · 8/14 good or verified
+Rank 2 · P0 · 8/16 done · 94% complete · 10/16 good or verified
 
 - [ ] **R028 · P0 · #1 · 95% · Looks good** — Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.
   - The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones.
@@ -132,14 +132,14 @@ Rank 2 · P0 · 6/14 done · 93% complete · 8/14 good or verified
   - A WhatsApp thread can show a 90-second, local suggestion with a close control. Optional Android photo permission enables real thumbnails. Without permission, Android 14+ screenshot callbacks offer a photo picker. Synthetic tests covered a one-use handle, cancellation, expiry, chat changes, stable line geometry, draft captions and zero automatic sends. Confirm screenshot names, OEM callbacks and full-resolution file handoff on physical devices. Both text directions passed alignment checks for the dismiss control and its icon.
 - [ ] **R029 · P1 · #3 · 89% · Needs testing** — Open call details from a call event. Open the contact page from the name, and preview a photo from the avatar.
   - Name opens details. The later photo request supersedes the earlier header avatar behavior. Preserves call detail navigation. Test the physical tap targets.
-- [ ] **R030 · P2 · #14 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
+- [ ] **R030 · P2 · #16 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
   - Profiles expose identity, search, sharing and shared content. Contact-specific notifications and group metadata are incomplete.
 - [x] **R031 · P1 · #4 · 100% · Needs testing** — Mirror input order, buttons and directional icons in RTL. Allow LTR or RTL in settings. Preserve mixed-script message content.
   - Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices.
 - [ ] **R032 · P1 · #5 · 64% · Needs testing** — Reference details for contact pages include business hours, category, website, shared media counts and previews, storage, starred messages, chat lock, restrictions, disappearing messages, language and translation, common groups, add to list, block and report. Show only genuine available capabilities and verified security claims.
   - Profile enters from above. Added shared content by type, scoped search, jump to date, pin, mute, favorite and group actions. Business, moderation, retention and privacy features still need backing services.
-- [x] **R332 · P1 · #9 · 100% · Verified** — Place the timestamp, platform and receipt beside short messages when space permits in either direction.
-  - Short text with sender names or reactions keeps its stamp inline in both directions. Long, quoted, media and multiline content keeps its fallback layout.
+- [x] **R332 · P1 · #9 · 100% · Verified** — Place time, platform and receipt beside short messages and fit the timestamp and checks beside the last line of WhatsApp text when space permits.
+  - Packaged tests measure glyphs and timestamps on short, multiline and mixed Hebrew and English messages in both layouts. A change of script after a line break reproduced an overlap before the fix. Extra indicators and opposing text directions can wrap.
 - [ ] **R333 · P1 · #6 · 96% · Needs testing** — Render sent-together photos and videos as one album. Support horizontal or stacked pairs, four orientations for three, a four-cell grid and an overflow count with access to every item.
   - All eight layouts and explicit album associations covered, including quoted media and replay. Confirmed gallery uploads group locally by selection. Each still sends separately over WhatsApp. Missing historical album links cannot be inferred safely from time alone.
 - [x] **R334 · P1 · #10 · 100% · Verified** — Select or swipe a message across its full row. Show six quick reactions, eight more on scroll and a fixed circular plus button.
@@ -152,6 +152,10 @@ Rank 2 · P0 · 6/14 done · 93% complete · 8/14 good or verified
   - The date yields to the divider without shifting history. Tested in packaged unread and date-jump fixtures.
 - [ ] **R352 · P1 · #7 · 95% · Needs testing** — Show compact separate video and voice actions in the WhatsApp chat header and keep favorites in the menu.
   - Packaged phone tests cover both directions and group and private call actions. Video hands off to the installed WhatsApp client. Verify the final handoff on Android.
+- [x] **R358 · P1 · #14 · 100% · Verified** — Show WhatsApp voice notes as a compact player with a round speaker photo, a microphone badge, play control, waveform, duration and inline time and checks. Show speed during playback.
+  - Packaged playback and layout tests cover both directions, speaker choice, duration, seeking, speed and played color. Go tests check self and group portrait lookup. A missing photo uses a silhouette. Check actual photo availability on a phone.
+- [x] **R359 · P1 · #15 · 100% · Verified** — Float reaction badges below the outer edge of the message and keep them attached during a swipe.
+  - Packaged tests check incoming and outgoing badges on text and voice notes in both directions, clearance from the next row, and native swipe bounds. More than three distinct reactions show a total. Tap for the full list.
 
 ### Text composer and voice notes
 
@@ -297,8 +301,8 @@ Rank 1 · P0 · 17/138 done · 88% complete · 40/137 good or verified
   - Staged file uploads now use a private spool without an app byte cap. Tests cover large files, cancellation, recipient checks and uncertain sends. Photo normalization and provider constraints still apply. Verify on device.
 - [ ] **R217 · P1 · #60 · 93% · Needs testing** — Send and play voice notes of any size or duration, without app-imposed limits.
   - Recording, staged send and incoming audio have no Genie size or duration cap. Synthetic tests include a 2,500-second WebM over 10 MB, UI timing beyond one hour, and playback and seeking on a 9 MiB recording. Incoming files are verified before playback and require free local storage. Pending live device validation.
-- [ ] **R218 · P0 · #27 · 95% · Looks good** — Show delivery and read times, grey double checks for delivered messages, blue double checks for reads, and a blue microphone for played voice notes. Place checks at the outer edge, followed inward by the time and a centered miniature platform logo.
-  - Browser and Go tests cover separate delivery, read and playback events. Group checks use a complete send-time audience or an aggregate confirmation. Missing participants stay unconfirmed. Verify live group and voice receipts on phones. Hebrew and English tests cover the WhatsApp mark, mirrored message stamps, captions and the right-hand stamp on uncaptioned media.
+- [ ] **R218 · P0 · #27 · 97% · Looks good** — Show delivery and read times, grey double checks for delivered messages, blue double checks for reads, and a blue microphone for played voice notes. Place checks at the outer edge, followed inward by the time and a centered miniature platform logo.
+  - Go tests cover group sends mirrored from another linked device and receipt-only history updates. Group checks require the full known audience at send time or WhatsApp confirmation. Older incomplete history can stay unconfirmed. Packaged tests check the edge, color and separate played state in both directions. Verify live group and voice receipts on phones.
 - [x] **R324 · P2 · #137 · 100% · Looks good** — Show Android-style file and media icons beside inbox previews and align the delivery checks. Keep the existing WhatsApp route icon.
   - The linked inbox carries only the attachment type with the preview. Tested filename versus plain text, caption preservation, read checks and hidden messages. Exact visual parity still needs a side-by-side phone review.
 - [ ] **R314 · P0 · #28 · 93% · Looks good** — Sync visible reads, unread counts and cleared notifications both ways between Genie and linked WhatsApp clients in direct chats and groups.

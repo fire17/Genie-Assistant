@@ -7,7 +7,9 @@ import (
 	"time"
 
 	wa "github.com/polymorfa/hypermeow"
+	"github.com/polymorfa/hypermeow/proto/waCommon"
 	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
+	"github.com/polymorfa/hypermeow/proto/waHistorySync"
 	"github.com/polymorfa/hypermeow/proto/waWeb"
 	"github.com/polymorfa/hypermeow/types"
 	"github.com/polymorfa/hypermeow/types/events"
@@ -111,6 +113,98 @@ func TestGroupHistoryPartialAndAggregateReceipts(t *testing.T) {
 	s.historyReceipts(j, "1", item)
 	if v = fetchReceipt(t, s, j, "1"); v["status"] != 4 || v["read"] != 2 {
 		t.Fatal(v)
+	}
+}
+
+func TestGroupReceiptsOnLiveMirrors(t *testing.T) {
+	_, s := local(t)
+	j := types.NewJID("111", types.GroupServer)
+	self := types.NewJID("1", types.DefaultUserServer)
+	s.client.Store.ID = &self
+	a := types.NewJID("2", types.DefaultUserServer)
+	b := types.NewJID("3", types.DefaultUserServer)
+	g := &types.GroupInfo{JID: j, Participants: []types.GroupParticipant{{JID: self}, {JID: a}, {JID: b}}}
+	if err := s.upsert(j, "group", 0, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	s.cacheReceiptGroups(s.receiptGroups.version(), []*types.GroupInfo{g})
+	now := time.Now().Unix()
+	s.receiptGroups.observed = time.Unix(now-30, 0)
+	send := func(id string, at int64) {
+		m := sample(j, id, at, &e2e.Message{AudioMessage: &e2e.AudioMessage{PTT: proto.Bool(true), Seconds: proto.Uint32(18)}})
+		m.Info.Sender, m.Info.IsGroup, m.Info.IsFromMe = self, true, true
+		s.handle(m)
+	}
+	emit := func(id string, peer types.JID, kind types.ReceiptType) {
+		s.handle(&events.Receipt{MessageSource: types.MessageSource{Chat: j, Sender: peer, IsGroup: true}, Type: kind, Timestamp: time.Unix(now, 0), MessageIDs: []string{id}})
+	}
+	want := func(id string, status int64) {
+		t.Helper()
+		if r := fetchReceipt(t, s, j, id); r["status"] != status {
+			t.Fatalf("%s got %v, want %d", id, r, status)
+		}
+	}
+	emit("live", a, types.ReceiptTypePlayed)
+	send("live", now-3)
+	want("live", 2)
+	emit("live", b, types.ReceiptTypeDelivered)
+	want("live", 3)
+	emit("live", b, types.ReceiptTypeRead)
+	want("live", 4)
+	send("backlog", now-60)
+	s.handle(&events.GroupInfo{JID: j, Leave: []types.JID{a}})
+	emit("live", b, types.ReceiptTypePlayed)
+	want("live", 5)
+	send("changed", now-1)
+	for _, id := range []string{"backlog", "changed"} {
+		emit(id, a, types.ReceiptTypeRead)
+		emit(id, b, types.ReceiptTypeRead)
+		want(id, 2)
+	}
+}
+
+func TestHistoryReceiptOnlyOnExistingRows(t *testing.T) {
+	_, s := local(t)
+	j := types.NewJID("111", types.GroupServer)
+	if err := s.upsert(j, "group", 0, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"out", "in", "other"} {
+		if err := s.save(j.String(), id, 10, id != "in", "", "sample", "audio", nil, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	update := func(id, jid string, status waWeb.WebMessageInfo_Status) *waHistorySync.HistorySyncMsg {
+		return &waHistorySync.HistorySyncMsg{Message: &waWeb.WebMessageInfo{Key: &waCommon.MessageKey{
+			ID: proto.String(id), RemoteJID: proto.String(jid), FromMe: proto.Bool(id != "in"),
+		}, Status: status.Enum()}}
+	}
+	history := &events.HistorySync{Data: &waHistorySync.HistorySync{Conversations: []*waHistorySync.Conversation{
+		{ID: proto.String(j.String()), Messages: []*waHistorySync.HistorySyncMsg{
+			update("out", j.String(), waWeb.WebMessageInfo_READ),
+			update("in", j.String(), waWeb.WebMessageInfo_PLAYED),
+			update("unknown", j.String(), waWeb.WebMessageInfo_PLAYED),
+			update("other", "222@g.us", waWeb.WebMessageInfo_READ),
+		}},
+	}}}
+	s.handle(history)
+	if r := fetchReceipt(t, s, j, "out"); r["status"] != 4 || r["playedAt"] != 0 {
+		t.Fatal(r)
+	}
+	history.Data.Conversations[0].Messages = []*waHistorySync.HistorySyncMsg{
+		update("out", j.String(), waWeb.WebMessageInfo_PLAYED), update("out", j.String(), waWeb.WebMessageInfo_SERVER_ACK),
+	}
+	s.handle(history)
+	if r := fetchReceipt(t, s, j, "out"); r["status"] != 5 {
+		t.Fatal(r)
+	}
+	rows := messagesByID(t, s, j)
+	if len(rows) != 3 || rows["in"]["incomingPlayed"] != true || rows["out"]["text"] != "sample" {
+		t.Fatal(rows)
+	}
+	var count int
+	if err := s.db.QueryRow("SELECT count(*) FROM chat_receipts").Scan(&count); err != nil || count != 1 {
+		t.Fatal(err, count)
 	}
 }
 

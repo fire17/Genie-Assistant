@@ -60,16 +60,20 @@ window.waPlayback=(()=>{
   ui.seek.disabled=ui.once||!end;
   ui.seek.max=end||1;ui.seek.value=at;
   ui.track.style.setProperty('--heard',(end?100*at/end:0)+'%');
-  if(ui.time.textContent!==text){
-   ui.time.textContent=text;
-   ui.seek.setAttribute('aria-valuetext',text)
-  }
+  const shown=ui.note?(at||ui.playing||ui.dragging?clock(at):end?clock(Math.ceil(end)):'–:––'):text;
+  if(ui.time.textContent!==shown)ui.time.textContent=shown;
+  if(ui.seek.getAttribute('aria-valuetext')!==text)ui.seek.setAttribute('aria-valuetext',text)
  }
  function display(ui,clip){
   const pending=clip&&!clip.el,playing=clip?.el&&!clip.el.paused;
   ui.key.setAttribute('aria-label',pending?tr('Cancel download','ביטול הורדת שמע'):
    (playing?tr('Pause ','השהיית '):tr('Play ','השמעת '))+ui.label);
   ui.key.classList.toggle('running',!!playing);
+  if(ui.note){
+   ui.playing=!!playing;
+   ui.key.parentElement.toggleAttribute('data-listening',!!clip?.el);
+   position(ui)
+  }
   if(pending){
    ui.key.setAttribute('aria-busy','true');
    ui.key.replaceChildren(clip.progress)
@@ -113,7 +117,17 @@ window.waPlayback=(()=>{
    b.setAttribute('aria-label',tr('Playback speed ','מהירות השמעה ')+rate+'×')
   }
   showRate(speed);
-  const ui={id,label,key,track,time,seek,local,once,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  const note=p.wa&&!p.direct&&p.kind==='audio'&&!p.fileAudio;
+  const ui={id,label,key,track,time,seek,local,once,note,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  if(note){
+   bubble.classList.add('waVoiceNote');
+   const group=p.jid?.endsWith('@g.us');
+   const jid=p.mine?'self':group?'voice:'+p.jid+':'+p.id:p.jid;
+   const face=node('div','face');
+   face.setAttribute('aria-hidden','true');
+   if(jid)window.waChat.portrait({jid},face);
+   row.append(face)
+  }
   if(once){
    key.classList.add('waOncePlay');track.inert=true;
    ui.claim=()=>window.genieFriends.playOnce(p.peer,p.token);

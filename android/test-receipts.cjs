@@ -12,18 +12,26 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    const at=Date.now(),out={id:'1',kind:'audio',mine:true,text:'',seconds:5,at};
-   const first={jid:'test@example',name:'אור',...out};
+   const first={jid:'100-200@g.us',group:true,name:'אור',...out};
+   window.portraits=[];
+   const sample=document.createElement('canvas');sample.width=sample.height=32;
+   const photo=sample.toDataURL('image/jpeg').split(',')[1];
    window.statusCode=2;
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw),receipt={status:statusCode};
     if(statusCode>2)receipt.deliveredAt=at+1500;
     if(statusCode>3)receipt.readAt=at+2500;
     if(statusCode>4)receipt.playedAt=at+3100;
-    const v=r.op==='state'?{phase:'online',linked:true,rev:statusCode}:
+    if(r.op==='avatar')portraits.push(r.jid);
+    const v=r.op==='avatar'?{mime:'image/jpeg',bytes:photo,ttl:120}:
+     r.op==='state'?{phase:'online',linked:true,rev:statusCode}:
      r.op==='list'?{chats:[{...first,receipt}]}:
-     r.op==='thread'?{messages:[{...out,receipt},
+     r.op==='thread'?{messages:[{...out,receipt,reactions:[{emoji:'👂',count:1}]},
       {...out,id:'2',mine:false,incomingPlayed:statusCode===5,at:at-1500},
       {...out,id:'3',mine:false,fileAudio:true,at:at-2500},
+      ...['All good?','A second question\nwith a short end','שאלה אחת\nעוד משהו','Second line\nעוד משהו','שורה שניה\nLast line'].map((text,i)=>({
+       id:'sent'+i,kind:'text',text,mine:true,receipt,at:at-3000-i*100,reactions:[{emoji:'📩',count:1}]
+      })),
       ...['group','reacted','both','long','break'].map((key,i)=>({
        id:key,kind:'text',text:i===3?'A longer message that cannot fit inside a single chat line.':i===4?'Line 1\nLine 2':'עוד פעם',mine:false,
        sender:i===0||i===2?'Sample group member':'',at:at-3500-i*1000,
@@ -34,27 +42,48 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   });
   await p.goto('https://appassets.androidplatform.net/index.html');
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
-  const check=status=>p.locator('#history .waReceipt[data-status="'+status+'"]').waitFor();
+  const check=status=>p.locator('#history .waPlayer .waReceipt[data-status="'+status+'"]').waitFor();
   await p.locator('#chatRows .waReceipt[data-status="2"]').click();
   await check(2);
-  assert.equal(await p.locator('#history .waReceipt').count(),1);
+  assert.equal(await p.locator('#history .waReceipt').count(),6);
+  await p.locator('[data-wa-id="1"] .waPlayer .face img').waitFor();
+  await p.locator('[data-wa-id="2"] .waPlayer .face img').waitFor();
+  assert(await p.evaluate(()=>portraits.includes('self')&&portraits.includes('voice:100-200@g.us:2')));
   // A sender heading and a reaction badge belong on separate lines.
   // Neither forces the time below a short text.
   for(const dir of ['ltr','rtl']){
    const result=await p.evaluate(dir=>{
     document.querySelector('#stage').dir=dir;
-    return ['group','reacted','both','long','break'].map(id=>{
+    return ['group','reacted','both','long','break','sent0','sent1','sent2','sent3','sent4','1'].map(id=>{
      const bubble=document.querySelector('[data-wa-id="'+id+'"] .bubble');
      const box=q=>bubble.querySelector(q)?.getBoundingClientRect();
-     const text=box('.caption'),time=box('.stamp'),sender=box('.waSender'),reaction=box('.waReactions');
-     const inline=time.top<text.bottom&&(dir==='rtl'?time.right<=text.left:time.left>=text.right);
-     return (!sender||sender.bottom<=text.top+1)&&(!reaction||reaction.top>=Math.max(text.bottom,time.bottom)-1)&&
-      (id==='long'||id==='break'?time.top>=text.bottom-1:inline)&&bubble.scrollWidth<=bubble.clientWidth+1
+     const outer=bubble.getBoundingClientRect(),time=box('.stamp'),sender=box('.waSender'),reaction=box('.waReactions');
+     const mine=bubble.parentElement.classList.contains('mine');
+     if(reaction){
+      const end=mine===(dir==='ltr')?outer.right-reaction.right:reaction.left-outer.left;
+      if(end<5||end>11||reaction.top<time.bottom-1||reaction.bottom<outer.bottom+18||
+         reaction.bottom>bubble.parentElement.getBoundingClientRect().bottom+1)return id+' badge'
+     }
+     if(id==='1'){
+      const portrait=box('.face'),mic=box('.waPlayedMic'),play=box('.waDownload'),wave=box('.waTrack'),elapsed=box('.waListenTime');
+      const order=[portrait.x,play.x,wave.x];if(dir==='rtl')order.reverse();
+      if(outer.height>70||portrait.width<48||mic.bottom<portrait.bottom||mic.top>=portrait.bottom||
+        !(order[0]<order[1]&&order[1]<order[2])||wave.width<150||Math.abs(elapsed.top-time.top)>3||
+        bubble.querySelector('.waListenTime').textContent!=='0:05')return id+' voice';
+      return true
+     }
+     const range=new Range();range.selectNodeContents(bubble.querySelector('.caption'));
+     const lines=[...range.getClientRects()].filter(r=>r.width>0),last=lines.at(-1);
+     const sameLine=time.top<last.bottom;
+     const mustFit=!['long','break','sent1','sent2','sent3','sent4'].includes(id)||id==='sent1'&&dir==='ltr'||id==='sent2'&&dir==='rtl';
+     if(mustFit&&!sameLine||sender&&sender.bottom>lines[0].top+4||bubble.scrollWidth>bubble.clientWidth+1)return id+' format';
+     if(lines.some(r=>r.bottom>time.top+3&&r.right>time.left&&r.left<time.right))return id+' overlap';
+     return true
     })
    },dir);
-   assert.deepEqual(result,[true,true,true,true,true],dir+' stamp layout for groups, reactions and long messages')
+   assert.deepEqual(result,Array(11).fill(true),dir+' stamp layout for groups, reactions, voice and long messages')
   }
-  const mic=p.locator('#history .waPlayedMic'),tick=p.locator('#history .waReceipt');
+  const mic=p.locator('#history .waPlayedMic'),tick=p.locator('#history .waPlayer .waReceipt');
   const color=el=>el.evaluate(n=>getComputedStyle(n).color);
   assert.equal(await mic.count(),2);
   const initial=await color(tick),single=await tick.innerHTML();

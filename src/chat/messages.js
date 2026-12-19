@@ -637,9 +637,8 @@ function addPost(post,target=stream,replacing=false){
    const preview=formatLinkedText(caption,body,post.mentions,post.linkPreview);
    if(preview)bubble.append(preview)
   }
-  // Group names and reaction badges sit outside the text line. Media,
-  // quoted replies, emoji-only posts and explicit breaks keep their footer.
-  if(!count&&!/[\r\n]/.test(body)&&(!bubble.firstElementChild||
+  // Plain text reserves room for its receipt at the end of the last line.
+  if(!count&&(!bubble.firstElementChild||
      bubble.childElementCount===1&&bubble.firstElementChild.classList.contains('waSender')))bubble.classList.add('inlineStamp');
   bubble.append(caption)}
  if((post.wa||post.feed==='genie')&&post.poll)window.waChat.renderPoll(post,bubble);
@@ -663,7 +662,8 @@ function addPost(post,target=stream,replacing=false){
  // Keep captions and their receipts together. Bare photos and videos carry
  // the same live timestamp, source and receipt over the bottom of the frame.
  const mediaMeta=(post.wa||post.media)&&!body&&bubble.querySelector('.waMediaMeta');
- (mediaMeta||bubble).append(stamp);
+ const player=!body&&bubble.classList.contains('waVoiceNote')&&bubble.querySelector('.waPlayer');
+ (player||mediaMeta||bubble).append(stamp);
  if(post.feed){
   row.dataset.feed=post.feed;bubble.removeAttribute('aria-haspopup');bubble.removeAttribute('tabindex');
   row.append(bubble);target.append(row);return row
@@ -682,12 +682,17 @@ function addPost(post,target=stream,replacing=false){
     const emoji=window.genieEmoji.canonical(r.emoji)||r.emoji;
     grouped.set(emoji,(grouped.get(emoji)||0)+r.count)
    }
+   const compact=grouped.size>3;
+   let total=0;
    for(const [emoji,count] of grouped){
+    total+=count;
+    if(compact&&reactions.childElementCount===3)continue;
     const item=node('span',emoji===(window.genieEmoji.canonical(post.ownReaction)||post.ownReaction)?'myReaction':'');
     item.append(node('bdi','',emoji));
-    if(count>1)item.append(String(count));
+    if(!compact&&count>1)item.append(String(count));
     reactions.append(item)
    }
+   if(compact)reactions.append(node('bdi','waReactionCount',String(total)));
    bubble.append(reactions)
   }
   if(post.wa){row.append(bubble);target.append(row);return row}

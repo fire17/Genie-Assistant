@@ -1,16 +1,49 @@
 #glass .waReceipt{display:inline-flex;flex:none;align-items:center;color:#d8def1;line-height:1}
 #glass .waReceipt svg{display:block;width:18px;height:18px;color:inherit}
 #glass .stamp .waReceipt{color:#455d78}
-#glass .stamp .waReceipt svg{width:16px;height:16px}
+#glass .stamp .waReceipt svg{width:18px;height:16px}
 #glass .waReceipt:is([data-status="4"],[data-status="5"]){color:#6fcaff}
 #glass .stamp .waReceipt:is([data-status="4"],[data-status="5"]){color:#0066c0}
-#glass .waPlayer:has(.waPlayedMic) .waListenTime{grid-column:2}
-#glass .waPlayedMic{display:inline-flex;grid-area:2/3;place-self:center;pointer-events:none;color:#c5cddf}
-#glass .waPlayedMic svg{width:14px;height:14px;stroke-width:2.2}
+/* A voice note has one control strip. Only the waveform and its metadata
+   share a column. A playing note swaps the portrait for the speed control. */
+#glass .post:has(>.waVoiceNote){width:326px;max-width:90%}
+#glass .bubble.waVoiceNote{padding:8px}
+#glass .waVoiceNote .waPlayer{
+ width:100%;grid-template:"play wave portrait" 36px "play meta portrait" 15px / 42px minmax(0,1fr) 51px;column-gap:8px
+}
+#glass .mine .waVoiceNote .waPlayer{
+ grid-template:"portrait play wave" 36px "portrait play meta" 15px / 51px 46px minmax(0,1fr)
+}
+#glass .waVoiceNote .waPlayer>.face{grid-area:portrait;width:51px;height:51px;pointer-events:none}
+#glass .waVoiceNote .waPlayer>.face:empty{
+ background:radial-gradient(circle at 50% 38%,#c4e6ee 0 9px,transparent 10px),radial-gradient(ellipse 20px 17px at 50% 97%,#c4e6ee 95%,transparent),#496980
+}
+#glass .waVoiceNote .waPlayer>.waRate{grid-area:portrait;display:none}
+#glass .waVoiceNote [data-listening]>.waRate{display:block}
+#glass .waVoiceNote [data-listening]>:is(.face,.waPlayedMic){display:none}
+#glass .waVoiceNote .waPlayer>.waDownload{
+ grid-area:play;place-self:center;margin-bottom:4px;background:none;box-shadow:none;color:#c9d6df
+}
+#glass .mine .waVoiceNote .waPlayer>.waDownload{color:#516782}
+#glass .waVoiceNote .waPlayer>.waDownload svg{width:29px;height:29px;stroke-width:2.4px}
+#glass .waVoiceNote .waPlayer>.waDownload.running svg{stroke-width:4px}
+#glass .waVoiceNote .waTrack{grid-area:wave;margin-inline-end:10px;align-self:center}
+#glass .waVoiceNote .waTrack svg{height:27px;top:13px;stroke-width:1.8}
+#glass .waVoiceNote .waTrack i{width:13px;height:13px;top:20px;box-shadow:none}
+#glass .waVoiceNote .waPlayer:has(.waPlayedMic[data-played=true]) .waTrack i{background:#50bce6}
+#glass .waVoiceNote .waListenTime,#glass .waVoiceNote .waPlayer>.stamp{
+ grid-area:meta;align-self:center;font-size:12px;line-height:15px;margin:0;padding:0
+}
+#glass .waVoiceNote .waListenTime{justify-self:start;color:#d6dff2}
+#glass .mine .waVoiceNote .waListenTime{color:#445478}
+#glass .waVoiceNote .waPlayer>.stamp{justify-self:end}
+#glass .waVoiceNote .waSender{margin:0 5px 4px}
+#glass .waVoiceNote .waPlayer~:is(.waQuote,.snippet){margin:6px 0 0}
+#glass .waPlayedMic{display:inline-flex;grid-area:portrait;place-self:end end;margin-inline-end:-7px;margin-block-end:-1px;position:relative;pointer-events:none;color:#d6dff2;filter:drop-shadow(0 1px 1px #0e1c3e80)}
+#glass .waPlayedMic svg{width:21px;height:21px;stroke:none;fill:currentColor}
 #glass .mine .waPlayedMic{color:#455d78}
 #glass .waPlayedMic[data-played=true]{color:#6fcaff}
 #glass .mine .waPlayedMic[data-played=true]{color:#0066c0}
-#glass .waPlayedMic[data-played=true] svg{fill:currentColor}
 #glass .waReceipt[data-status="0"]{color:#be4356}
 #glass .waTimeline{display:grid;gap:0;margin:0 10px 5px}
 #glass .waReceiptHint{display:block;margin:0 10px 8px;color:#c6d6ed;font-size:13px;line-height:1.45}
@@ -34,4 +67,16 @@
 #history .inlineStamp>.waSender{flex-basis:100%;min-width:0}
 #history .inlineStamp>.caption{max-width:100%;min-width:0}
 #history .inlineStamp>.stamp{flex:none}
-#history .inlineStamp>.waReactions{flex-basis:calc(100% - 6px)}
+#history .post[data-wa-id]>.inlineStamp>.stamp{position:var(--time-position,relative);inset-inline-end:var(--time-inset,auto);bottom:var(--time-bottom,-3px);padding-top:0;font-size:12px}
+#history .post[data-wa-id]>.bubble.inlineStamp:has(>.caption + .stamp){padding:8px 12px 9px;line-height:1.25}
+/* When the paragraph and interface agree, reserve only the last line's
+   trailing space. Mixed-direction text and extra indicators use flex wrap. */
+#history .post.mine>.inlineStamp{--tail:62px}
+/* Keep the spacer on the timestamp side even when the last paragraph
+   switches scripts. Let the caption's dir=auto choose the base direction. */
+#glass #history .post[data-wa-id]>.inlineStamp>.caption{unicode-bidi:var(--tail-bidi,plaintext)}
+#history .inlineStamp>.caption:after{content:var(--tail-spacer,none);display:inline-block;width:var(--tail,41px);height:1px}
+#stage[dir=ltr] #history .post[data-wa-id]>.inlineStamp:has(>.caption:dir(ltr) + .stamp):not(:has(.feedMark,small,.messageStar,.wishLink,.waTextLink)),
+#stage[dir=rtl] #history .post[data-wa-id]>.inlineStamp:has(>.caption:dir(rtl) + .stamp):not(:has(.feedMark,small,.messageStar,.wishLink,.waTextLink)){
+ display:block;--tail-bidi:isolate;--tail-spacer:"";--time-position:absolute;--time-inset:10px;--time-bottom:5px
+}

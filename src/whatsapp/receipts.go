@@ -152,6 +152,26 @@ func (s *session) receipt(r *events.Receipt) {
 		s.rev.Add(1)
 	}
 }
+
+// A receipt-only history replay has no message for ParseWebMessage to
+// unwrap. Only attach its status to an existing row in this conversation.
+func (s *session) historyReceiptOnly(j types.JID, m *waWeb.WebMessageInfo) {
+	key := m.GetKey()
+	if key.FromMe == nil || (m.Status == nil && len(m.UserReceipt) == 0) {
+		return
+	}
+	if !key.GetFromMe() {
+		if m.GetStatus() == waWeb.WebMessageInfo_PLAYED {
+			_, _ = s.db.ExecContext(s.ctx, recordIncomingPlayed, j.String(), key.GetID())
+		}
+		return
+	}
+	var exists int
+	if err := s.db.QueryRowContext(s.ctx, `SELECT 1 FROM messages WHERE jid=? AND id=? AND mine=1 AND kind!='deleted'`, j.String(), key.GetID()).Scan(&exists); err == nil {
+		s.historyReceipts(j, key.GetID(), m)
+	}
+}
+
 func (s *session) historyReceipts(j types.JID, id string, m *waWeb.WebMessageInfo) {
 	if m == nil {
 		return

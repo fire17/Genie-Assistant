@@ -3098,6 +3098,20 @@ audio.waMedia[hidden]{display:none!important}
 #glass button.waReactions .myReaction{box-shadow:inset 0 0 0 1.5px #9ffbf4;background:#253b5cea}
 #glass button.waReactions bdi,.reactionIcon{font-family:var(--glyphs);font-variant-emoji:emoji;font-weight:400;letter-spacing:0}
 #glass button.waReactions bdi{font-size:17px}
+/* Standalone messages keep the reaction outside the painted bubble. Reserve
+   the overhang in the row so a swipe, selection or following post clears it. */
+#history>.post:has(>.bubble>.waReactions){padding-bottom:25px}
+#history>.post:has(>.bubble>.waReactions>span:nth-child(2)){min-width:min(145px,83%)}
+#glass #history>.post>.bubble>button.waReactions{
+ position:absolute;top:calc(100% - 4px);inset-inline-start:8px;margin:0;z-index:1;
+ display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:nowrap;
+ height:29px;min-width:31px;max-width:calc(100% - 10px);padding:0 6px;background:#202a30;
+ color:#eee;box-shadow:inset 0 0 0 1px #0d1319,0 1px 2px #0d131938;white-space:nowrap
+}
+#glass #history>.post.mine>.bubble>button.waReactions{inset-inline:auto 8px}
+#glass #history>.post>.bubble>button.waReactions span{background:none;box-shadow:none;padding:0;font-size:13px;gap:2px}
+#glass #history>.post>.bubble>button.waReactions:has(.myReaction){box-shadow:inset 0 0 0 1px #77cbc1}
+#glass #history>.post>.bubble>button.waReactions .waReactionCount{font:13px Heebo,sans-serif}
 #glass .reactionFilter{display:flex;align-items:center;gap:5px;overflow:auto;touch-action:pan-x;scrollbar-width:none;padding:3px 2px 9px}
 #glass .selPane .reactionFilter button{display:flex;min-height:37px;flex:none;gap:6px;width:auto;background:#e1faff0f;padding:0 12px;border-radius:19px}
 #glass .selPane .reactionFilter button[aria-pressed=true]{background:#95fff529;color:#adfff5;box-shadow:inset 0 0 0 1px #a4fff160}
@@ -3393,16 +3407,49 @@ audio.waMedia[hidden]{display:none!important}
 #glass .waReceipt{display:inline-flex;flex:none;align-items:center;color:#d8def1;line-height:1}
 #glass .waReceipt svg{display:block;width:18px;height:18px;color:inherit}
 #glass .stamp .waReceipt{color:#455d78}
-#glass .stamp .waReceipt svg{width:16px;height:16px}
+#glass .stamp .waReceipt svg{width:18px;height:16px}
 #glass .waReceipt:is([data-status="4"],[data-status="5"]){color:#6fcaff}
 #glass .stamp .waReceipt:is([data-status="4"],[data-status="5"]){color:#0066c0}
-#glass .waPlayer:has(.waPlayedMic) .waListenTime{grid-column:2}
-#glass .waPlayedMic{display:inline-flex;grid-area:2/3;place-self:center;pointer-events:none;color:#c5cddf}
-#glass .waPlayedMic svg{width:14px;height:14px;stroke-width:2.2}
+/* A voice note has one control strip. Only the waveform and its metadata
+   share a column. A playing note swaps the portrait for the speed control. */
+#glass .post:has(>.waVoiceNote){width:326px;max-width:90%}
+#glass .bubble.waVoiceNote{padding:8px}
+#glass .waVoiceNote .waPlayer{
+ width:100%;grid-template:"play wave portrait" 36px "play meta portrait" 15px / 42px minmax(0,1fr) 51px;column-gap:8px
+}
+#glass .mine .waVoiceNote .waPlayer{
+ grid-template:"portrait play wave" 36px "portrait play meta" 15px / 51px 46px minmax(0,1fr)
+}
+#glass .waVoiceNote .waPlayer>.face{grid-area:portrait;width:51px;height:51px;pointer-events:none}
+#glass .waVoiceNote .waPlayer>.face:empty{
+ background:radial-gradient(circle at 50% 38%,#c4e6ee 0 9px,transparent 10px),radial-gradient(ellipse 20px 17px at 50% 97%,#c4e6ee 95%,transparent),#496980
+}
+#glass .waVoiceNote .waPlayer>.waRate{grid-area:portrait;display:none}
+#glass .waVoiceNote [data-listening]>.waRate{display:block}
+#glass .waVoiceNote [data-listening]>:is(.face,.waPlayedMic){display:none}
+#glass .waVoiceNote .waPlayer>.waDownload{
+ grid-area:play;place-self:center;margin-bottom:4px;background:none;box-shadow:none;color:#c9d6df
+}
+#glass .mine .waVoiceNote .waPlayer>.waDownload{color:#516782}
+#glass .waVoiceNote .waPlayer>.waDownload svg{width:29px;height:29px;stroke-width:2.4px}
+#glass .waVoiceNote .waPlayer>.waDownload.running svg{stroke-width:4px}
+#glass .waVoiceNote .waTrack{grid-area:wave;margin-inline-end:10px;align-self:center}
+#glass .waVoiceNote .waTrack svg{height:27px;top:13px;stroke-width:1.8}
+#glass .waVoiceNote .waTrack i{width:13px;height:13px;top:20px;box-shadow:none}
+#glass .waVoiceNote .waPlayer:has(.waPlayedMic[data-played=true]) .waTrack i{background:#50bce6}
+#glass .waVoiceNote .waListenTime,#glass .waVoiceNote .waPlayer>.stamp{
+ grid-area:meta;align-self:center;font-size:12px;line-height:15px;margin:0;padding:0
+}
+#glass .waVoiceNote .waListenTime{justify-self:start;color:#d6dff2}
+#glass .mine .waVoiceNote .waListenTime{color:#445478}
+#glass .waVoiceNote .waPlayer>.stamp{justify-self:end}
+#glass .waVoiceNote .waSender{margin:0 5px 4px}
+#glass .waVoiceNote .waPlayer~:is(.waQuote,.snippet){margin:6px 0 0}
+#glass .waPlayedMic{display:inline-flex;grid-area:portrait;place-self:end end;margin-inline-end:-7px;margin-block-end:-1px;position:relative;pointer-events:none;color:#d6dff2;filter:drop-shadow(0 1px 1px #0e1c3e80)}
+#glass .waPlayedMic svg{width:21px;height:21px;stroke:none;fill:currentColor}
 #glass .mine .waPlayedMic{color:#455d78}
 #glass .waPlayedMic[data-played=true]{color:#6fcaff}
 #glass .mine .waPlayedMic[data-played=true]{color:#0066c0}
-#glass .waPlayedMic[data-played=true] svg{fill:currentColor}
 #glass .waReceipt[data-status="0"]{color:#be4356}
 #glass .waTimeline{display:grid;gap:0;margin:0 10px 5px}
 #glass .waReceiptHint{display:block;margin:0 10px 8px;color:#c6d6ed;font-size:13px;line-height:1.45}
@@ -3426,7 +3473,19 @@ audio.waMedia[hidden]{display:none!important}
 #history .inlineStamp>.waSender{flex-basis:100%;min-width:0}
 #history .inlineStamp>.caption{max-width:100%;min-width:0}
 #history .inlineStamp>.stamp{flex:none}
-#history .inlineStamp>.waReactions{flex-basis:calc(100% - 6px)}
+#history .post[data-wa-id]>.inlineStamp>.stamp{position:var(--time-position,relative);inset-inline-end:var(--time-inset,auto);bottom:var(--time-bottom,-3px);padding-top:0;font-size:12px}
+#history .post[data-wa-id]>.bubble.inlineStamp:has(>.caption + .stamp){padding:8px 12px 9px;line-height:1.25}
+/* When the paragraph and interface agree, reserve only the last line's
+   trailing space. Mixed-direction text and extra indicators use flex wrap. */
+#history .post.mine>.inlineStamp{--tail:62px}
+/* Keep the spacer on the timestamp side even when the last paragraph
+   switches scripts. Let the caption's dir=auto choose the base direction. */
+#glass #history .post[data-wa-id]>.inlineStamp>.caption{unicode-bidi:var(--tail-bidi,plaintext)}
+#history .inlineStamp>.caption:after{content:var(--tail-spacer,none);display:inline-block;width:var(--tail,41px);height:1px}
+#stage[dir=ltr] #history .post[data-wa-id]>.inlineStamp:has(>.caption:dir(ltr) + .stamp):not(:has(.feedMark,small,.messageStar,.wishLink,.waTextLink)),
+#stage[dir=rtl] #history .post[data-wa-id]>.inlineStamp:has(>.caption:dir(rtl) + .stamp):not(:has(.feedMark,small,.messageStar,.wishLink,.waTextLink)){
+ display:block;--tail-bidi:isolate;--tail-spacer:"";--time-position:absolute;--time-inset:10px;--time-bottom:5px
+}
 #emojis[data-stickers] :is(#emojiTabs,#emojiGrid,#emojiFavorite,#emojiLookup,#emojiErase){display:none!important}
 #emojis[data-stickers] #emojiFooter{justify-content:center}
 #glass #emojis #stickerSwitch[aria-expanded=true]{color:var(--ice);background:#aefbf412}
@@ -6171,9 +6230,8 @@ function addPost(post,target=stream,replacing=false){
    const preview=formatLinkedText(caption,body,post.mentions,post.linkPreview);
    if(preview)bubble.append(preview)
   }
-  // Group names and reaction badges sit outside the text line. Media,
-  // quoted replies, emoji-only posts and explicit breaks keep their footer.
-  if(!count&&!/[\r\n]/.test(body)&&(!bubble.firstElementChild||
+  // Plain text reserves room for its receipt at the end of the last line.
+  if(!count&&(!bubble.firstElementChild||
      bubble.childElementCount===1&&bubble.firstElementChild.classList.contains('waSender')))bubble.classList.add('inlineStamp');
   bubble.append(caption)}
  if((post.wa||post.feed==='genie')&&post.poll)window.waChat.renderPoll(post,bubble);
@@ -6197,7 +6255,8 @@ function addPost(post,target=stream,replacing=false){
  // Keep captions and their receipts together. Bare photos and videos carry
  // the same live timestamp, source and receipt over the bottom of the frame.
  const mediaMeta=(post.wa||post.media)&&!body&&bubble.querySelector('.waMediaMeta');
- (mediaMeta||bubble).append(stamp);
+ const player=!body&&bubble.classList.contains('waVoiceNote')&&bubble.querySelector('.waPlayer');
+ (player||mediaMeta||bubble).append(stamp);
  if(post.feed){
   row.dataset.feed=post.feed;bubble.removeAttribute('aria-haspopup');bubble.removeAttribute('tabindex');
   row.append(bubble);target.append(row);return row
@@ -6216,12 +6275,17 @@ function addPost(post,target=stream,replacing=false){
     const emoji=window.genieEmoji.canonical(r.emoji)||r.emoji;
     grouped.set(emoji,(grouped.get(emoji)||0)+r.count)
    }
+   const compact=grouped.size>3;
+   let total=0;
    for(const [emoji,count] of grouped){
+    total+=count;
+    if(compact&&reactions.childElementCount===3)continue;
     const item=node('span',emoji===(window.genieEmoji.canonical(post.ownReaction)||post.ownReaction)?'myReaction':'');
     item.append(node('bdi','',emoji));
-    if(count>1)item.append(String(count));
+    if(!compact&&count>1)item.append(String(count));
     reactions.append(item)
    }
+   if(compact)reactions.append(node('bdi','waReactionCount',String(total)));
    bubble.append(reactions)
   }
   if(post.wa){row.append(bubble);target.append(row);return row}
@@ -16055,9 +16119,10 @@ window.waReceipts=(()=>{
   el.setAttribute('role','img');el.setAttribute('aria-label',statusLabel(status));
   return el
  }
+ lineArt.voiceMic='M8 5a4 4 0 1 1 8 0v7a4 4 0 0 1-8 0Zm-4 6h2.5v1a5.5 5.5 0 0 0 11 0v-1H20v1a8 8 0 0 1-6.75 7.9V23h-2.5v-3.1A8 8 0 0 1 4 12Z';
  function voice(p,row){
   if(!p.wa||p.direct||p.kind!=='audio'||p.fileAudio)return;
-  const mic=row.querySelector('.waPlayedMic')||iconEl('mic','waPlayedMic');
+  const mic=row.querySelector('.waPlayedMic')||iconEl('voiceMic','waPlayedMic');
   const played=p.mine?p.receipt?.status===5:p.incomingPlayed===true;
   mic.dataset.played=String(played);
   mic.setAttribute('role','img');
@@ -16191,16 +16256,20 @@ window.waPlayback=(()=>{
   ui.seek.disabled=ui.once||!end;
   ui.seek.max=end||1;ui.seek.value=at;
   ui.track.style.setProperty('--heard',(end?100*at/end:0)+'%');
-  if(ui.time.textContent!==text){
-   ui.time.textContent=text;
-   ui.seek.setAttribute('aria-valuetext',text)
-  }
+  const shown=ui.note?(at||ui.playing||ui.dragging?clock(at):end?clock(Math.ceil(end)):'–:––'):text;
+  if(ui.time.textContent!==shown)ui.time.textContent=shown;
+  if(ui.seek.getAttribute('aria-valuetext')!==text)ui.seek.setAttribute('aria-valuetext',text)
  }
  function display(ui,clip){
   const pending=clip&&!clip.el,playing=clip?.el&&!clip.el.paused;
   ui.key.setAttribute('aria-label',pending?tr('Cancel download','ביטול הורדת שמע'):
    (playing?tr('Pause ','השהיית '):tr('Play ','השמעת '))+ui.label);
   ui.key.classList.toggle('running',!!playing);
+  if(ui.note){
+   ui.playing=!!playing;
+   ui.key.parentElement.toggleAttribute('data-listening',!!clip?.el);
+   position(ui)
+  }
   if(pending){
    ui.key.setAttribute('aria-busy','true');
    ui.key.replaceChildren(clip.progress)
@@ -16244,7 +16313,17 @@ window.waPlayback=(()=>{
    b.setAttribute('aria-label',tr('Playback speed ','מהירות השמעה ')+rate+'×')
   }
   showRate(speed);
-  const ui={id,label,key,track,time,seek,local,once,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  const note=p.wa&&!p.direct&&p.kind==='audio'&&!p.fileAudio;
+  const ui={id,label,key,track,time,seek,local,once,note,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  if(note){
+   bubble.classList.add('waVoiceNote');
+   const group=p.jid?.endsWith('@g.us');
+   const jid=p.mine?'self':group?'voice:'+p.jid+':'+p.id:p.jid;
+   const face=node('div','face');
+   face.setAttribute('aria-hidden','true');
+   if(jid)window.waChat.portrait({jid},face);
+   row.append(face)
+  }
   if(once){
    key.classList.add('waOncePlay');track.inert=true;
    ui.claim=()=>window.genieFriends.playOnce(p.peer,p.token);
@@ -20345,14 +20424,25 @@ window.genieFriends=(()=>{
    changed.every(jid=>typeof jid==='string'&&jid)?new Set(changed):null;
   avatarRev=revision;
   if(!affected)resetLane('avatar');
-  else for(const jid of affected){
+  else{
+   // Voice portraits use opaque aliases. A revision names the real JIDs,
+   // so retire aliases too, including detached and in-flight entries.
+   const lane=lanes.avatar;
+   for(const collection of [lane.cache,lane.queue])for(const key of collection.keys()){
+    const jid=JSON.parse(key)[0].jid;
+    if(jid==='self'||jid?.startsWith('voice:'))affected.add(jid)
+   }
+  }
+  if(affected)for(const jid of affected){
    const lane=lanes.avatar,key=JSON.stringify([{jid},0]),job=lane.queue.get(key);
    if(job){job.revoked=true;lane.queue.delete(key)}
    evict(lane,key)
   }
   glass.querySelectorAll('.face').forEach(el=>{
    const entry=jobs.get(el);
-   if(entry?.op!=='avatar'||affected&&!affected.has(entry.params.jid))return;
+   if(entry?.op!=='avatar')return;
+   const jid=entry.params.jid;
+   if(affected&&jid!=='self'&&!jid.startsWith('voice:')&&!affected.has(jid))return;
    entry.revoked=true;el.textContent=el.initial;
    lazyImage(el,'avatar',entry.params)
   })

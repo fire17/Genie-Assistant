@@ -3,6 +3,20 @@
 #glass button.waReactions .myReaction{box-shadow:inset 0 0 0 1.5px #9ffbf4;background:#253b5cea}
 #glass button.waReactions bdi,.reactionIcon{font-family:var(--glyphs);font-variant-emoji:emoji;font-weight:400;letter-spacing:0}
 #glass button.waReactions bdi{font-size:17px}
+/* Standalone messages keep the reaction outside the painted bubble. Reserve
+   the overhang in the row so a swipe, selection or following post clears it. */
+#history>.post:has(>.bubble>.waReactions){padding-bottom:25px}
+#history>.post:has(>.bubble>.waReactions>span:nth-child(2)){min-width:min(145px,83%)}
+#glass #history>.post>.bubble>button.waReactions{
+ position:absolute;top:calc(100% - 4px);inset-inline-start:8px;margin:0;z-index:1;
+ display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:nowrap;
+ height:29px;min-width:31px;max-width:calc(100% - 10px);padding:0 6px;background:#202a30;
+ color:#eee;box-shadow:inset 0 0 0 1px #0d1319,0 1px 2px #0d131938;white-space:nowrap
+}
+#glass #history>.post.mine>.bubble>button.waReactions{inset-inline:auto 8px}
+#glass #history>.post>.bubble>button.waReactions span{background:none;box-shadow:none;padding:0;font-size:13px;gap:2px}
+#glass #history>.post>.bubble>button.waReactions:has(.myReaction){box-shadow:inset 0 0 0 1px #77cbc1}
+#glass #history>.post>.bubble>button.waReactions .waReactionCount{font:13px Heebo,sans-serif}
 #glass .reactionFilter{display:flex;align-items:center;gap:5px;overflow:auto;touch-action:pan-x;scrollbar-width:none;padding:3px 2px 9px}
 #glass .selPane .reactionFilter button{display:flex;min-height:37px;flex:none;gap:6px;width:auto;background:#e1faff0f;padding:0 12px;border-radius:19px}
 #glass .selPane .reactionFilter button[aria-pressed=true]{background:#95fff529;color:#adfff5;box-shadow:inset 0 0 0 1px #a4fff160}

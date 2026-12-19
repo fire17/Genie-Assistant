@@ -274,10 +274,16 @@ function geniePanels(host){
      const bubble=kind==='history'&&canHold(e)&&window.chatSelection?.canSwipe(e)?e.closest('.bubble'):null;
      // Put a hold/swipe-only target behind the original controls. A tap
      // in the gutter must never activate a media or download button.
+     let hit=b;
      if(kind==='history'&&e.matches('.bubble')&&bubble&&!e.closest('[data-album]')){
-      layer.taps.push({id:bind(e.closest('.post')),b:[0,b[1],bounds[2],b[3]],hold:true,bubble:bind(bubble)})
+      // The reaction hangs below the fill but travels with it during a swipe.
+      if(e.lastElementChild?.classList.contains('waReactions')){
+       const badge=box(frame(e.lastElementChild));
+       hit=[...b];hit[3]=Math.max(b[3],badge[1]+badge[3]-b[1])
+      }
+      layer.taps.push({id:bind(e.closest('.post')),b:[0,b[1],bounds[2],hit[3]],hold:true,bubble:bind(bubble)})
      }
-     layer.taps.push({id:bind(e),b,hold:canHold(e)||undefined,bubble:bubble?bind(bubble):undefined,
+     layer.taps.push({id:bind(e),b:hit,hold:canHold(e)||undefined,bubble:bubble?bind(bubble):undefined,
       label:portrait?(stage.dir==='ltr'?'Profile photo':'תמונת פרופיל'):(e.getAttribute('aria-label')||e.innerText||e.title||'').slice(0,220),
       checked:e.getAttribute('aria-pressed')||e.getAttribute('aria-checked')})
     }

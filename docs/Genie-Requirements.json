@@ -404,11 +404,11 @@
             },
             {
               "id": "R332",
-              "request": "Place the timestamp, platform and receipt beside short messages when space permits in either direction.",
+              "request": "Place time, platform and receipt beside short messages and fit the timestamp and checks beside the last line of WhatsApp text when space permits.",
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Short text with sender names or reactions keeps its stamp inline in both directions. Long, quoted, media and multiline content keeps its fallback layout."
+              "note": "Packaged tests measure glyphs and timestamps on short, multiline and mixed Hebrew and English messages in both layouts. A change of script after a line break reproduced an overlap before the fix. Extra indicators and opposing text directions can wrap."
             },
             {
               "id": "R333",
@@ -457,6 +457,22 @@
               "quality": "test",
               "priority": 1,
               "note": "Packaged phone tests cover both directions and group and private call actions. Video hands off to the installed WhatsApp client. Verify the final handoff on Android."
+            },
+            {
+              "id": "R358",
+              "request": "Show WhatsApp voice notes as a compact player with a round speaker photo, a microphone badge, play control, waveform, duration and inline time and checks. Show speed during playback.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Packaged playback and layout tests cover both directions, speaker choice, duration, seeking, speed and played color. Go tests check self and group portrait lookup. A missing photo uses a silhouette. Check actual photo availability on a phone."
+            },
+            {
+              "id": "R359",
+              "request": "Float reaction badges below the outer edge of the message and keep them attached during a swipe.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Packaged tests check incoming and outgoing badges on text and voice notes in both directions, clearance from the next row, and native swipe bounds. More than three distinct reactions show a total. Tap for the full list."
             }
           ]
         },
@@ -1000,10 +1016,10 @@
             {
               "id": "R218",
               "request": "Show delivery and read times, grey double checks for delivered messages, blue double checks for reads, and a blue microphone for played voice notes. Place checks at the outer edge, followed inward by the time and a centered miniature platform logo.",
-              "progress": 95,
+              "progress": 97,
               "quality": "good",
               "priority": 0,
-              "note": "Browser and Go tests cover separate delivery, read and playback events. Group checks use a complete send-time audience or an aggregate confirmation. Missing participants stay unconfirmed. Verify live group and voice receipts on phones. Hebrew and English tests cover the WhatsApp mark, mirrored message stamps, captions and the right-hand stamp on uncaptioned media."
+              "note": "Go tests cover group sends mirrored from another linked device and receipt-only history updates. Group checks require the full known audience at send time or WhatsApp confirmation. Older incomplete history can stay unconfirmed. Packaged tests check the edge, color and separate played state in both directions. Verify live group and voice receipts on phones."
             },
             {
               "id": "R324",

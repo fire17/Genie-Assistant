@@ -1417,14 +1417,25 @@ window.waChat=(()=>{
    changed.every(jid=>typeof jid==='string'&&jid)?new Set(changed):null;
   avatarRev=revision;
   if(!affected)resetLane('avatar');
-  else for(const jid of affected){
+  else{
+   // Voice portraits use opaque aliases. A revision names the real JIDs,
+   // so retire aliases too, including detached and in-flight entries.
+   const lane=lanes.avatar;
+   for(const collection of [lane.cache,lane.queue])for(const key of collection.keys()){
+    const jid=JSON.parse(key)[0].jid;
+    if(jid==='self'||jid?.startsWith('voice:'))affected.add(jid)
+   }
+  }
+  if(affected)for(const jid of affected){
    const lane=lanes.avatar,key=JSON.stringify([{jid},0]),job=lane.queue.get(key);
    if(job){job.revoked=true;lane.queue.delete(key)}
    evict(lane,key)
   }
   glass.querySelectorAll('.face').forEach(el=>{
    const entry=jobs.get(el);
-   if(entry?.op!=='avatar'||affected&&!affected.has(entry.params.jid))return;
+   if(entry?.op!=='avatar')return;
+   const jid=entry.params.jid;
+   if(affected&&jid!=='self'&&!jid.startsWith('voice:')&&!affected.has(jid))return;
    entry.revoked=true;el.textContent=el.initial;
    lazyImage(el,'avatar',entry.params)
   })

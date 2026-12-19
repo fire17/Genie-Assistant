@@ -358,6 +358,10 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
   ON CONFLICT(jid,id) DO UPDATE SET reply=excluded.reply WHERE post_flags.reply='' AND excluded.reply!=''`, m.SourceWebMsg.GetStarred(), reply, jid, id)
 	}
 	if i.IsFromMe {
+		if live && j.Server == types.GroupServer && m.SourceWebMsg == nil && m.RetryCount == 0 &&
+			!env.edited && !m.IsEdit && i.Edit == types.EditAttributeEmpty {
+			s.rememberAudience(j, id, s.receiptGroups.mirrored(j, i.Timestamp))
+		}
 		s.historyReceipts(j, id, m.SourceWebMsg)
 	} else if kind == "audio" && m.SourceWebMsg.GetStatus() == waWeb.WebMessageInfo_PLAYED {
 		_, _ = s.db.ExecContext(s.ctx, recordIncomingPlayed, jid, id)

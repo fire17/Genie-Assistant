@@ -29,33 +29,69 @@ const (
 	avatarRetry     = 12 * time.Second
 )
 
-// Only linked conversations can request pictures. A page can never pass a
-// download URL, token, or an arbitrary number to the image loader.
-func (s *session) avatar(ctx context.Context, r request) (object, error) {
-	j, err := types.ParseJID(r.JID)
-	if err != nil || !supported(j) || j.ToNonAD().String() != r.JID {
-		return nil, invalid
+// Resolve a voice note to the paired account or its actual author. Never
+// accept a participant number from the page or use a sender's display name.
+func (s *session) avatarSubject(ctx context.Context, key string) (types.JID, error) {
+	if key == "self" {
+		if self := s.client.Store.GetJID().ToNonAD(); phoneJID(self) {
+			return self, nil
+		}
+		return types.JID{}, invalid
+	}
+	raw, voice := strings.CutPrefix(key, "voice:")
+	var id string
+	if voice {
+		raw, id, _ = strings.Cut(raw, ":")
+		if id == "" {
+			return types.JID{}, invalid
+		}
+	}
+	j, err := types.ParseJID(raw)
+	if err != nil || !supported(j) || j.ToNonAD().String() != raw || (voice && j.Server != types.GroupServer) {
+		return types.JID{}, invalid
 	}
 	var exists int
-	if s.db.QueryRowContext(ctx, "SELECT 1 FROM conversations WHERE jid=?", r.JID).Scan(&exists) != nil {
-		return nil, invalid
+	if s.db.QueryRowContext(ctx, "SELECT 1 FROM conversations WHERE jid=?", raw).Scan(&exists) != nil {
+		return types.JID{}, invalid
+	}
+	if !voice {
+		return j, nil
+	}
+	row, err := s.selected(ctx, j, id)
+	if err != nil || row.mine || row.kind != "audio" || row.sender.IsEmpty() || !groupIdentity.MatchString(row.sender.User) {
+		return types.JID{}, invalid
+	}
+	return s.address(row.sender), nil
+}
+
+func (s *session) avatar(ctx context.Context, r request) (object, error) {
+	j, err := s.avatarSubject(ctx, r.JID)
+	if err != nil {
+		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	if r.Phase == "cached" {
-		if r.Flag {
-			return s.pictures.detail(ctx, j, nil), nil
+	// Messages from the same group author share one bounded thumbnail. Their
+	// page keys are per-message, so avoid a separate HD request for each note.
+	voice := strings.HasPrefix(r.JID, "voice:")
+	detail := r.Phase == "detail" || (r.Phase == "cached" && r.Flag)
+	if voice && detail {
+		return object{}, nil
+	}
+	var fetch func(context.Context, types.JID, bool) ([]byte, error)
+	if r.Phase != "cached" {
+		fetch = func(ctx context.Context, j types.JID, community bool) ([]byte, error) {
+			return s.fetchAvatar(ctx, j, community, !detail)
 		}
-		return s.pictures.get(ctx, j, nil), nil
 	}
-	if r.Phase == "detail" {
-		return s.pictures.detail(ctx, j, func(ctx context.Context, j types.JID, community bool) ([]byte, error) {
-			return s.fetchAvatar(ctx, j, community, false)
-		}), nil
+	if detail {
+		return s.pictures.detail(ctx, j, fetch), nil
 	}
-	return s.pictures.get(ctx, j, func(ctx context.Context, j types.JID, community bool) ([]byte, error) {
-		return s.fetchAvatar(ctx, j, community, true)
-	}), nil
+	result := s.pictures.get(ctx, j, fetch)
+	if voice {
+		delete(result, "upgrade")
+	}
+	return result, nil
 }
 
 // Request both sizes under the linked account's normal visibility rules.
