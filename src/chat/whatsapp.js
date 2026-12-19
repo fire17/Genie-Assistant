@@ -528,6 +528,32 @@ window.waChat=(()=>{
   const result=await ask('logout');
   if(!result.error){event('wa_unlink');disconnect()}else if(result.error!=='cancelled')notice('לא ניתן לנתק כרגע. אפשר לנתק גם ב־WhatsApp')
  }
+ // Only the native bridge resolves a one-use notification tap to a chat.
+ // A new revision, a background alert or an ordinary resume never jumps.
+ async function openNotification(target,rev){
+  const here=active?.wa&&active.jid===target.jid&&!active.historical&&
+   glass.dataset.page==='chat'&&glass.classList.contains('thread')&&stage.classList.contains('in-chat');
+  if(voiceNote||previewURL||dictate?.on||sending||(!here&&replyTarget)||glass.dataset.picking||
+    ['waUpload','agentPanel','chatActions'].some(id=>by(id)?.hidden===false)||
+    by('send').getAttribute('aria-busy')==='true'||!chatInfo.hidden&&chatInfo.querySelector('input,textarea,[contenteditable=true]')){
+   notice(inboxLabel('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה','Finish the current action before opening the notification.'));
+   return
+  }
+  if(here){
+   // Keep the editor, draft, reply target and loaded history intact. Pin
+   // once, before sync. A subsequent user scroll wins over a delayed reply.
+   hideMenu();closeChatInfo();by('notice').hidden=viewer.hidden=true;
+   quotes.reset();by('room').querySelector('.waFindExit')?.click();
+   stream.scrollTop=stream.scrollHeight;
+   // A changed revision already schedules a sync in the caller. Visible
+   // reads still go through catchUp and its foreground / coverage checks.
+   if(version===rev)await messages(active,'sync');
+   return
+  }
+  const t=rows.find(row=>row.jid===target.jid)||{wa:true,id:'wa-'+target.jid,jid:target.jid,name:target.name,group:target.group?inboxLabel('WhatsApp · קבוצה','WhatsApp · Group'):'',posts:[]};
+  window.chatSelection?.close();openMessages();switchDock('chat',true);setMode('inbox');
+  await messages(t,'open')
+ }
  async function poll(){
   const id=attempt;
   if(busy===id)return;
@@ -588,14 +614,9 @@ window.waChat=(()=>{
      if(!restored)notice(stage.dir==='ltr'?'Retrying local chat history…':'מנסים שוב לטעון את השיחות…')
     }
     syncCall(state.call);
-    if(state.alertChat&&host?.alertsEnabled&&!state.call&&!document.hidden){
-     const target=state.alertChat;
-     if(voiceNote||previewURL||dictate?.on||sending||by('waUpload')?.hidden===false)notice('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה');
-     else if(active?.jid!==target.jid){
-      const t=rows.find(row=>row.jid===target.jid)||{wa:true,id:'wa-'+target.jid,jid:target.jid,name:target.name,group:target.group?'WhatsApp · קבוצה':'',posts:[]};
-      window.chatSelection?.close();openMessages();switchDock('chat',true);setMode('inbox');
-      await messages(t,'open')
-     }
+    if(state.alertChat?.jid&&!state.call&&!document.hidden&&host?.alertsEnabled?.()){
+     await openNotification(state.alertChat,state.rev);
+     if(id!==attempt||!live)return
     }
     if(version!==state.rev){
      // A list refresh can page through hundreds of unrelated chats. Issue

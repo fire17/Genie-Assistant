@@ -13,13 +13,28 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    let enabled=false;
    const at=Date.now(),chat={jid:'test@example',name:'אור',at,text:'צילום'},second={jid:'other@example',name:'בר',at,text:'קפה'};
-   window.operations=[];
+   window.operations=[];window.receipts=[];window.rev=1;window.taps=0;
+   // Only an explicit fixture tap issues a one-use destination, just like
+   // the native foreground bridge. Revisions alone carry no navigation.
+   function takeAlert(){
+    if(!window.alertTap)return;
+    const row=window.alertTap==='same'?chat:second;
+    window.alertTap=null;window.taps++;return row
+   }
+   Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+    const ctx=new AudioContext(),out=ctx.createMediaStreamDestination();
+    const tone=ctx.createOscillator();tone.connect(out);tone.start();await ctx.resume();
+    window.track=out.stream.getAudioTracks()[0];return out.stream
+   }});
    window.GenieWhatsApp={notificationOptions:en=>window.openedAlertOptions=en,alertsEnabled:()=>enabled,alertFocus:jid=>window.focused=jid,request(id,raw){
     const r=JSON.parse(raw);operations.push(r.op);
     if(r.op==='alertSettings')enabled=!enabled;
-    const v=r.op==='state'?{phase:'online',linked:true,rev:1,alertChat:window.alertTap?second:undefined}:
-     r.op==='list'?{chats:[chat]}:
-     r.op==='thread'?{messages:[{id:'1',kind:'text',text:r.jid===second.jid?second.text:chat.text,at}]}:{};
+    if(r.op==='readThrough')receipts.push([r.jid,r.id]);
+    const v=r.op==='state'?{phase:'online',linked:true,rev,alertChat:takeAlert()}:
+     r.op==='list'?{chats:[{...chat,unread:rev-1}]}:
+     r.op==='thread'?{messages:r.jid===second.jid?[{id:'other',kind:'text',text:second.text,at}]:
+      Array.from({length:64+rev},(_,i)=>({id:String(i+1),kind:'text',text:'Note '+i,at:at+i*1000})).reverse()}:
+     r.op==='readThrough'?{ok:true,unread:0}:{};
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
    }}
   });
@@ -42,13 +57,73 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#menu').waitFor({state:'hidden'});
   await p.locator('#chatRows .contact').first().click();
   await p.locator('#history [data-wa-id="1"]').waitFor();
-  await p.locator('#draft').fill('טיוטה');
-  await p.evaluate(()=>{window.alertTap=true;document.dispatchEvent(new Event('visibilitychange'))});
+  const history=p.locator('#history'),draft=p.locator('#draft'),anchor=p.locator('[data-wa-id="37"] .bubble');
+  const receipt=id=>p.waitForFunction(id=>receipts.some(([,key])=>key===id),id);
+  const tap=async destination=>{
+   const n=await p.evaluate(destination=>{
+    window.alertTap=destination;
+    document.dispatchEvent(new Event('visibilitychange'));return taps
+   },destination);
+   await p.waitForFunction(n=>taps>n,n);
+   await p.waitForTimeout(220)
+  };
+  await receipt('65');
+  // This is an oscillator. Alert taps during capture must not end a recording.
+  await p.locator('#record').press('Enter');await p.waitForSelector('#sendNote:enabled');
+  await tap('other');
+  assert(await p.evaluate(()=>track.readyState==='live'));
+  await p.tap('#trashNote');await p.waitForFunction(()=>track.readyState==='ended'&&document.querySelector('#voiceNote').hidden);
+  await draft.fill('טיוטה');
+  await anchor.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await p.locator('#jumpLatest').waitFor();
+  const y=(await anchor.boundingBox()).y;
+  const unchanged=async()=>{
+   assert(Math.abs((await anchor.boundingBox()).y-y)<2);
+   assert.equal(await draft.inputValue(),'טיוטה');
+   assert(!await p.evaluate(()=>receipts.some(([,key])=>key==='66')))
+  };
+  // Ordinary arrival while reading history must neither jump nor acknowledge.
+  await p.evaluate(()=>{rev++;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.locator('[data-wa-id="66"]').waitFor();await p.waitForTimeout(220);await unchanged();
+  await anchor.dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
+  await p.locator('#pickBar').waitFor();await tap('same');await unchanged();
+  assert(await p.locator('#pickBar').isVisible());
+  await p.evaluate(()=>deviceBack());await p.locator('#pickBar').waitFor({state:'hidden'});
+  await tap('same');await receipt('66');
+  assert(await history.evaluate(el=>el.scrollHeight-el.scrollTop-el.clientHeight<2));
+  assert.equal(await draft.inputValue(),'טיוטה');
+  // The transient notice covers the last row, not the whole room. Recheck
+  // its visibility on dismissal without issuing a read behind the notice.
+  const received=()=>p.evaluate(()=>receipts.length);
+  const previous=await received();
+  await p.evaluate(()=>{
+   const n=document.querySelector('#notice');n.textContent='Finish the current action before opening the notification.';n.hidden=false;
+   rev++;document.dispatchEvent(new Event('visibilitychange'))
+  });
+  const last=p.locator('[data-wa-id="67"]');await last.waitFor();await p.waitForTimeout(220);
+  assert(await last.evaluate(row=>{
+   const box=row.getBoundingClientRect();
+   return document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)?.id==='notice'
+  }));
+  assert.equal(await received(),previous);
+  await p.evaluate(()=>{document.querySelector('#notice').hidden=true});
+  await receipt('67');
+  await p.evaluate(()=>{
+   const n=document.querySelector('#notice');n.hidden=false;n.hidden=true
+  });
+  await p.waitForTimeout(240);
+  assert.equal(await received(),previous+1);
+  assert.equal((await p.evaluate(()=>operations)).filter(op=>op==='alertSettings').length,1);
+  await p.evaluate(()=>deviceBack());
+  await p.locator('#inbox:not([inert])').waitFor();
+  await p.locator('#chatRows .contact').first().tap();
+  await p.waitForFunction(()=>document.querySelector('#draft').value==='טיוטה');
+  await tap('other');
   await p.waitForFunction(()=>window.focused==='other@example');
   assert((await p.locator('#history').innerText()).includes('קפה'));
   assert.equal(await p.locator('#draft').inputValue(),'');
-  assert(!(await p.evaluate(()=>operations)).includes('send'));
+  assert(!await p.evaluate(()=>operations.some(op=>op==='send'||op.startsWith('upload'))));
   assert.deepEqual(errors,[]);
-  console.log('Opt-in, notification route outside loaded page and no draft cross-over passed')
+  console.log('Opt-in, deliberate same-room and new-room taps, ambient arrivals, recording, selection, Back and draft safety passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

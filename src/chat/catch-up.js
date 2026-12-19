@@ -115,6 +115,9 @@
    reading={account:attempt,covers};
    for(const el of [glass,stage,by('room'),...covers])
     observer.observe(el,{attributeFilter:['inert','hidden','data-picking','data-page','class']});
+   // A toast can hide just the last row. Reuse the normal exposure check
+   // on dismissal, including the same foreground and duplicate guards.
+   observer.observe(by('notice'),{attributeFilter:['hidden']});
    observer.observe(stream,{childList:true});
    if(n>0){
     const rows=Array.from(stream.querySelectorAll('.post')).filter(el=>el.chatPost?.wa&&incoming(el.chatPost)).slice(-n);
