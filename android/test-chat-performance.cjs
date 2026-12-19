@@ -37,7 +37,10 @@ async function run(){
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);let v={};
     if(r.op==='state'){measure.states++;v={phase:'online',linked:true,rev:window.rev,privacyRev:window.revokedPhoto?1:0,avatarRev:window.avatarRev}}
-    if(r.op==='list')v={chats};
+    if(r.op==='list'){
+     v={chats};
+     if(window.delayList){window.finishList=()=>waReply(id,JSON.stringify(v));return}
+    }
     if(r.op==='avatar'&&window.avatarQueue){
      window.avatarQueue.push({id,jid:r.jid});return
     }
@@ -50,6 +53,7 @@ async function run(){
      const limit=r.phase==='recent'?24:r.phase==='page'?32:80;
      const size=Math.min(limit,end-(r.id?Number(r.id.slice(1))-1:0));
      v={messages:Array.from({length:size},(_,i)=>({id:'m'+(end-i),kind:'text',at:at+(end-i)*1000,text:'Message '+(end-i),mine:(end-i)%2===1})),more:end>size};
+     if(window.receiptStage)for(const item of v.messages)if(item.mine)item.receipt={status:receiptStage};
      if(window.previewQueue)for(const item of v.messages.slice(0,5))Object.assign(item,{kind:'photo',text:'',width:400,height:220,thumbRev:'test'});
      if(r.before){localPages.push(r);window.finishPage=()=>{waReply(id,JSON.stringify(v));delete window.finishPage};return}
     }
@@ -153,6 +157,20 @@ async function run(){
   console.log('30 inputs during sync and keyboard motion',JSON.stringify(typing));
   assert.equal(typing.visible,24);
   assert.equal(await p.evaluate(()=>localPages.length),0,'typing must not request history');
+  // A busy inbox query may still be loading older pages when a receipt arrives.
+  // The foreground thread should have applied it before that query completes.
+  const delivery=await p.evaluate(async()=>{
+   window.delayList=true;window.receiptStage=3;rev++;
+   const rows=[...document.querySelectorAll('#history .post')];
+   const receiptCount=()=>document.querySelectorAll('#history .waReceipt[data-status="3"]').length;
+   const run=tick();
+   await new Promise(done=>requestAnimationFrame(done));
+   const visibleBeforeList=receiptCount();
+   window.delayList=false;window.finishList();await run;
+   return {visibleBeforeList,total:receiptCount(),rebuilt:rows.filter(row=>!row.isConnected).length}
+  });
+  console.log('Foreground receipts during a blocked inbox read',JSON.stringify(delivery));
+  assert.deepEqual(delivery,{visibleBeforeList:12,total:12,rebuilt:0});
   const reuse=await p.evaluate(async()=>{
    const t=waChat.rows[9],before=stats.thread;
    await Promise.all([waChat.open(t),waChat.open(t),waChat.open(t)]);

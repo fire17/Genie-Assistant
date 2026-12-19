@@ -598,11 +598,15 @@ window.waChat=(()=>{
      }
     }
     if(version!==state.rev){
-     const before=mutation;
-     if(await refresh()&&before===mutation)version=state.rev;
-     if(active?.wa&&!active.historical)await messages(active,'sync');
-     else if(active?.wa)await messagePins.refresh(active)
-     if(awaitingButtons&&active?.wa)await recoverButtons(active)
+     // A list refresh can page through hundreds of unrelated chats. Issue
+     // the visible read first, after the privacy check, and let each paint
+     // as soon as its own result arrives. Keep one poll in flight.
+     const before=mutation,t=active;
+     const foreground=t?.wa?(t.historical?messagePins.refresh(t):messages(t,'sync')):null;
+     const [,updated]=await Promise.all([foreground,refresh()]);
+     if(id!==attempt||!live)return;
+     if(updated&&before===mutation)version=state.rev;
+     if(awaitingButtons&&active===t&&t?.wa)await recoverButtons(t)
     }
    }else if(linked)disconnect();
    else if(state.phase==='qr'){
@@ -894,6 +898,10 @@ window.waChat=(()=>{
     }
     // Index once per window, and only index DOM rows if something changed.
     let nodes;
+    const rowFor=id=>{
+     nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
+     return nodes.get(id)
+    };
     if(retired.size)t.posts.forEach((p,i)=>existing.set(p.id,i));
     for(const p of batch){
      if(!existing.has(p.id)){t.posts.push(p);addPost(p);if(p.album)regroup=true}
@@ -901,11 +909,26 @@ window.waChat=(()=>{
       const index=existing.get(p.id),previous=t.posts[index];
       previous.readEdge=p.readEdge;
       const sameOptions=previous.quickReplyRevision===p.quickReplyRevision;
-      if(previous.albumSender===p.albumSender&&previous.albumIndex===p.albumIndex&&previous.album===p.album&&previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&previous.incomingPlayed===p.incomingPlayed&&
+      if(previous.mine===p.mine&&previous.at===p.at&&previous.sender===p.sender&&previous.fileAudio===p.fileAudio&&
+         previous.albumSender===p.albumSender&&previous.albumIndex===p.albumIndex&&previous.album===p.album&&previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
-         sameOptions&&JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
-      nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
-      const el=nodes.get(p.id);
+         sameOptions&&JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions)){
+       // Keep the original post reference for selection, media playback
+       // and the receipt details view. Group counts can change silently.
+       const statusChanged=(previous.receipt?.status??2)!==(p.receipt?.status??2);
+       const micChanged=previous.incomingPlayed!==p.incomingPlayed;
+       previous.receipt=p.receipt;previous.incomingPlayed=p.incomingPlayed;
+       if(statusChanged||micChanged){
+        const el=rowFor(p.id);
+        if(statusChanged)el?.querySelector('.stamp .waReceipt')?.replaceWith(window.waReceipts.mark(previous));
+        if(previous.kind==='audio'){
+         const player=el?.querySelector('.waPlayer');
+         if(player)window.waReceipts.voice(previous,player)
+        }
+       }
+       continue
+      }
+      const el=rowFor(p.id);
       if(previous.album||p.album)regroup=true;
       t.posts[index]=p;
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);

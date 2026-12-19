@@ -87,9 +87,19 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const color=el=>el.evaluate(n=>getComputedStyle(n).color);
   assert.equal(await mic.count(),2);
   const initial=await color(tick),single=await tick.innerHTML();
+  // An acknowledgement must not replace a message that's being read,
+  // an active voice player or its portrait, playback controls or reaction.
+  await p.evaluate(()=>{
+   window.stable=[...document.querySelectorAll('#history :is(.post,.waPlayer,.waTrack,.face img,.waReactions)')];
+   window.lastMic=document.querySelector('[data-wa-id="1"] .waPlayedMic')
+  });
   for(const status of [3,4,5]){
    await p.evaluate(n=>{window.statusCode=n;document.dispatchEvent(new Event('visibilitychange'))},status);
    await check(status);
+   const replaced=await p.evaluate(()=>stable.filter(el=>!el.isConnected).length);
+   assert.equal(replaced,0,'receipt replaced message contents');
+   assert(await p.evaluate(()=>lastMic.isConnected));
+   assert.equal(await p.evaluate(()=>document.querySelector('[data-wa-id="1"]').chatPost.receipt.status),status);
    assert.notEqual(await tick.innerHTML(),single);
    assert.equal((await color(tick))===initial,status===3);
    assert.equal(await p.locator('#history .waPlayedMic[data-played=true]').count(),status===5?2:0)
