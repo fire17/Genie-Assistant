@@ -482,6 +482,7 @@ final class GenieSurface extends ContextWrapper {
     // native clip has finished, including the pre-dismissal IME geometry.
     void prepareHome(){
         if(!foreground)return;
+        if(providers!=null)providers.pause();
         viewport.stop();
         panels.flushEdit();
         if(loaded)web.evaluateJavascript("window.prepareOverlayHome?.()",null);
@@ -520,6 +521,7 @@ final class GenieSurface extends ContextWrapper {
     }
     void pause(){
         if(!foreground)return;
+        if(providers!=null)providers.pause();
         if(launchCover!=null)web.removeCallbacks(revealChat);
         if(sms!=null)sms.pause();
         if(screenshots!=null)screenshots.pause();
@@ -596,6 +598,7 @@ final class GenieSurface extends ContextWrapper {
         GenieLinkService.choose(this,enable);
     }
     void permission(int code,int[] grants){
+        if(providers!=null&&providers.permission(code))return;
         if(code==ChatGallery.PERMISSION&&gallery!=null){
             if(chatOrigin()){gallery.permissionChanged();screenshots.permissionChanged();screenshots.update();}
             return;

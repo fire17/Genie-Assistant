@@ -75,10 +75,10 @@
 .gcReactions{display:flex;justify-content:space-between;margin-top:10px;min-width:245px}
 #agentPanel .gcReactions button{width:38px;height:40px;font-size:23px}
 .gcRule{height:2px;flex:none;background:var(--silica);box-shadow:0 0 10px #adf6ff;margin:15px 0}
-#agentPanel :is(.gcFile,.gcEdit):not([hidden]){display:flex;flex:none;align-items:center;gap:6px;padding:0 9px}
-#agentPanel .gcEdit textarea{display:block;flex:1;resize:none;background:#e7f4ff15;font:inherit;font-size:17px;line-height:23px;color:#fff;min-width:0;padding:11px 16px;min-height:47px;border-radius:23px;border:1px solid #e6f3ff35;outline:none}
-#agentPanel .gcEdit textarea:focus{border-color:#9effe8}
-.gcEdit textarea::placeholder{color:#d2d8ee}
+#agentPanel .gcFile:not([hidden]){display:flex;flex:none;align-items:center;gap:6px;padding:0 9px}
+#agentPanel .chatBar{flex:none;--composer-inset:7px}
+#agentPanel .gcFile :is(img,video){width:68px;height:68px;object-fit:cover;border-radius:12px}
+#agentPanel #emojis{flex:none;max-height:45%;margin:6px 7px 0}
 #agentPanel .gcSend{width:46px;height:46px}
 .gcFile :is(bdi,audio,strong){min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center}
 #agentPanel .gcFile strong{font-variant-numeric:tabular-nums;color:#ffcdc7}

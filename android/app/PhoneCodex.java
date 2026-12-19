@@ -12,6 +12,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.security.SecureRandom;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import io.akeyo.genie.qa.PhoneCodexProtocol.Blocked;
 
@@ -171,7 +172,8 @@ public final class PhoneCodex {
             op.check();
             op.child=process.start();
             op.check();
-            op.server=new PhoneCodexProtocol(op.child.getInputStream(),op.child.getOutputStream());
+            op.server=new PhoneCodexProtocol(op.child.getInputStream(),op.child.getOutputStream(),
+                new File(activity.getCacheDir(),"phone-media"));
             op.server.initialize();
             T result=action.run(op,directory.getAbsolutePath());
             op.check();
@@ -227,11 +229,22 @@ public final class PhoneCodex {
             }
         }
     }
+    public JSONArray models() throws IOException {
+        synchronized (SESSION) {
+            String who=owner();
+            if (who.isEmpty()) throw new IOException("signin");
+            return run(false,30,(op,cwd)->op.server.models(who));
+        }
+    }
     public JSONObject reply(String session, String text) throws IOException {
+        return reply(session,text,"","",null);
+    }
+    public JSONObject reply(String session, String text, String model, String effort, JSONArray media) throws IOException {
         synchronized (SESSION) {
             String key=binding();
             if (key.isEmpty()) throw new IOException("signin");
-            return run(false,240,(op,cwd)->op.server.reply(key.substring(0,64),key.substring(65),session,text,cwd));
+            return run(false,240,(op,cwd)->op.server.reply(key.substring(0,64),key.substring(65),
+                session,text,cwd,model,effort,media));
         }
     }
     public void disconnect() throws IOException {

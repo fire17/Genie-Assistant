@@ -63,18 +63,18 @@
 #stage.in-chat:has(#glass.typing) #gesture{display:none}
 #glass #composeArea{position:relative;margin:0;padding:42px 0 0;flex:none}
 #composeArea{--composer-inset:7px}
-#sendForm,.noteActions{padding-inline:var(--composer-inset)}
-#sendForm{gap:5px}
-#messageField{gap:1px;padding:3px 4px;height:auto;align-items:flex-end;background:linear-gradient(115deg,#dce6ff24,#d2e3ff18)}
-#glass #messageField .icon{width:37px;height:40px;color:#dfe5f8}
-#glass #messageField .icon svg{height:22px;width:22px}
-#glass #draft{padding:0 5px;align-self:center;display:block}
-#glass #send,#glass #record,#glass #voiceNote .icon{width:46px;height:46px}
-#glass #sendForm .icon.pearl:enabled{box-shadow:inset 0 0 0 1px #fff9,0 4px 15px #14204450}
-#glass #send svg,#glass #sendNote svg{fill:currentColor;stroke-width:.6;transform:none}
-#glass #record{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#record svg{pointer-events:none;stroke-width:2}
-#glass #record:active{opacity:1}
+:is(#sendForm,.chatBar),.noteActions{padding-inline:var(--composer-inset)}
+:is(#sendForm,.chatBar){gap:5px}
+:is(#messageField,.chatField){gap:1px;padding:3px 4px;height:auto;align-items:flex-end;background:linear-gradient(115deg,#dce6ff24,#d2e3ff18)}
+#glass :is(#messageField,.chatField) .icon{width:37px;height:40px;color:#dfe5f8}
+#glass :is(#messageField,.chatField) .icon svg{height:22px;width:22px}
+#glass :is(#draft,.chatDraft){padding:0 5px;align-self:center;display:block}
+#glass :is(#send,.chatSend),#glass :is(#record,.chatMic),#glass #voiceNote .icon{width:46px;height:46px}
+#glass :is(#sendForm,.chatBar) .icon.pearl:enabled{box-shadow:inset 0 0 0 1px #fff9,0 4px 15px #14204450}
+#glass :is(#send,.chatSend) svg,#glass #sendNote svg{fill:currentColor;stroke-width:.6;transform:none}
+#glass :is(#record,.chatMic){touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+:is(#record,.chatMic) svg{pointer-events:none;stroke-width:2}
+#glass :is(#record,.chatMic):active{opacity:1}
 #room[data-recording] #composeArea{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #stage.in-chat:has(#room[data-recording]) :is(#voiceStrip,#stripe){transition:none}
 /* Both gestures occupy one tray. Only the controls inside its two rows change. */
@@ -174,14 +174,14 @@ main #stage[dir=ltr]{direction:ltr}
 #glass .noteOnce{display:inline-flex;align-items:center;gap:6px}
 #glass .noteAudio{direction:inherit}
 .noteAudio :is(time,input){direction:ltr}
-#glass .caption,#glass #draft,#quoteBox span,.snippet{unicode-bidi:plaintext;text-align:start}
-#glass #draft:placeholder-shown,#glass .lookup input:placeholder-shown{direction:inherit}
+#glass .caption,#glass :is(#draft,.chatDraft),#quoteBox span,.snippet{unicode-bidi:plaintext;text-align:start}
+#glass :is(#draft,.chatDraft):placeholder-shown,#glass .lookup input:placeholder-shown{direction:inherit}
 /* Bidi auto-detection belongs to typed text. Keep the empty hint aligned
    with the handset even when its translation uses the other alphabet. */
-#stage[dir=rtl] :is(#draft,#searchBox):placeholder-shown{text-align:right;unicode-bidi:normal}
-#stage[dir=ltr] :is(#draft,#searchBox):placeholder-shown{text-align:left;unicode-bidi:normal}
+#stage[dir=rtl] :is(:is(#draft,.chatDraft),#searchBox):placeholder-shown{text-align:right;unicode-bidi:normal}
+#stage[dir=ltr] :is(:is(#draft,.chatDraft),#searchBox):placeholder-shown{text-align:left;unicode-bidi:normal}
 #glass :is(time,bdi,.count){unicode-bidi:isolate}
-#stage[dir=rtl] #glass :is(#send,#sendNote) .dispatch{transform:scaleX(-1)}
+#stage[dir=rtl] #glass :is(:is(#send,.chatSend),#sendNote) .dispatch{transform:scaleX(-1)}
 #stage[dir=ltr] #glass .contact:after{left:79px;right:19px}
 #stage[dir=ltr] #glass #compose{left:auto;right:15px}
 #stage[dir=ltr] #menu{left:auto;right:17px}
@@ -205,7 +205,7 @@ main #stage[dir=ltr]{direction:ltr}
 /* The light leads the reveal. Both forms stay bottom-aligned until the
    outgoing one is hidden, so the mic and send targets never travel. */
 #stage.in-chat:has(#glass #composeArea[data-morph]) :is(#voiceStrip,#stripe){transition:none}
-#composeArea[data-morph] :is(#sendForm,#voiceNote){position:absolute;inset:auto 0 0}
+#composeArea[data-morph] :is(:is(#sendForm,.chatBar),#voiceNote){position:absolute;inset:auto 0 0}
 #composeArea[data-morph=closing] #voiceNote{pointer-events:none}
 #composeArea[data-morph] #voiceNote:before{
  opacity:var(--tray-alpha);
@@ -221,11 +221,11 @@ main #stage[dir=ltr]{direction:ltr}
  opacity:var(--actions-alpha);transform:translateY(calc(7px * (1 - var(--actions-alpha))))
 }
 #composeArea[data-morph] #noteHint{opacity:var(--actions-alpha);animation:none}
-#composeArea[data-morph] :is(#messageField,#quoteBox){
+#composeArea[data-morph] :is(:is(#messageField,.chatField),#quoteBox){
  opacity:var(--input-alpha);transform:scaleX(calc(.94 + .06 * var(--input-alpha)));
  transform-origin:center
 }
-#composeArea[data-morph] #record{opacity:0}
+#composeArea[data-morph] :is(#record,.chatMic){opacity:0}
 #glass #composeArea[data-morph] #voiceNote #sendNote{opacity:1}
 #glass #sendNote{position:relative;--swap:var(--actions-alpha,1)}
 #glass .holding #sendNote{--swap:0}

@@ -4,6 +4,7 @@ function hideEmojis(){window.genieEmoji.hide()}
 window.genieEmoji=(()=>{
  // [category, glyph, English name, Hebrew name, aliases, tone variants?]
  const data=EMOJI_CATALOG;
+ let external=null;
  const panel=by('emojis'),toggle=by('happy'),tabs=by('emojiTabs'),grid=by('emojiGrid');
  const input=by('emojiSearch'),star=by('emojiFavorite'),erase=by('emojiErase'),options=by('emojiOptions');
  const categories=[
@@ -127,6 +128,7 @@ window.genieEmoji=(()=>{
   if(storage==='genie.emoji.v1.wa'){hide();storage=null;counts.clear();recent=[];favorites=[];tones={};presets=null}
  }
  function insert(char){
+  const draft=external?.field||by('draft');
   const {selectionStart:start,selectionEnd:end,value,maxLength}=draft;
   if(maxLength>=0&&value.length-(end-start)+char.length>maxLength){
    notice(l('Your message is full','ההודעה הגיעה לאורך המרבי'));return false
@@ -135,6 +137,7 @@ window.genieEmoji=(()=>{
   draft.dispatchEvent(new Event('input',{bubbles:true}));return true
  }
  function eraseLast(){
+  const draft=external?.field||by('draft');
   if(recipient){hide();return}
   const {selectionStart:start,selectionEnd:end,value}=draft;
   if(!end)return;
@@ -284,8 +287,10 @@ window.genieEmoji=(()=>{
   const fn=recipient;recipient=null;choosingPreset=false;window.waChat?.stickers?.close();
   stopHolding();dismissOptions();input.blur();panel.hidden=true;
   grid.replaceChildren();input.value=query='';blockClick=false;
-  toggle.setAttribute('aria-expanded','false');toggle.innerHTML=graphic('smile');
-  label(toggle,l('Emoji','אימוג׳י'));syncThread();
+  const button=external?.button||toggle;
+  button.setAttribute('aria-expanded','false');button.innerHTML=graphic('smile');
+  label(button,l('Emoji','אימוג׳י'));
+  if(external){external.marker.replaceWith(panel);external=null}else syncThread();
   if(fn)fn(typeof char==='string'?char:null)
  }
  function back(){
@@ -297,15 +302,19 @@ window.genieEmoji=(()=>{
   else hide();
   return true
  }
- function open(callback,customizing=false,asDrawer=false){
-  if(!active||!glass.classList.contains('thread')){callback?.(null);return}
+ function open(callback,customizing=false,asDrawer=false,target=null){
+  if(!target&&(!active||!glass.classList.contains('thread'))){callback?.(null);return}
   hide();initialize();load();
   rtl=stage.dir!=='ltr';recipient=callback||null;choosingPreset=customizing&&!!recipient;
-  dismissChatMenus();window.waChat?.stickers?.prepare(!recipient);
-  panel.hidden=false;toggle.setAttribute('aria-expanded','true');
+  if(target){
+   target.field.blur();target.marker=document.createComment('emoji');
+   panel.before(target.marker);target.host.append(panel);external=target
+  }else dismissChatMenus();
+  window.waChat?.stickers?.prepare(!recipient&&!external);
+  panel.hidden=false;(external?.button||toggle).setAttribute('aria-expanded','true');
   const mode=choosingPreset?l('Replace quick reaction','החלפת תגובה מהירה'):recipient?l('Choose a reaction','בחירת תגובה'):l('Emoji','אימוג׳י');
   label(panel,mode);label(tabs,l('Categories','קטגוריות'));icon(star,categories[9][2],title(9));
-  icon(toggle,recipient?close:keyboard,recipient?l('Cancel','ביטול'):l('Keyboard','מקלדת'));
+  icon(external?.button||toggle,recipient?close:keyboard,recipient?l('Cancel','ביטול'):l('Keyboard','מקלדת'));
   input.placeholder=recipient?mode:l('Search emoji','חיפוש אימוג׳י');label(input,input.placeholder);
   icon(erase,recipient?close:del,recipient?l('Cancel','ביטול'):l('Backspace','מחיקת תו'));
   erase.toggleAttribute('data-delete',!recipient);
@@ -316,7 +325,8 @@ window.genieEmoji=(()=>{
    input.placeholder=l('Search with text or emoji','חיפוש בטקסט או באימוג׳י');label(input,input.placeholder);
    drawDefaults()
   }
-  select(drawer||recent.length?0:1);syncThread();
+  select(drawer||recent.length?0:1);if(external)return;
+  syncThread();
   if(!recipient)stream.scrollTop=stream.scrollHeight
  }
  function dismissChatMenus(){hideMenu();draft.blur()}
@@ -371,6 +381,10 @@ window.genieEmoji=(()=>{
   }
   return n
  }
- return {open,hide,back,clearAccount,emojiCount,canonical,quick,frequent,recordReaction,setQuick,resetQuick}
+ function openFor(field,button,host){
+  if(external?.field===field){hide();field.focus({preventScroll:true});return}
+  open(null,false,false,{field,button,host})
+ }
+ return {open,openFor,hide,back,clearAccount,emojiCount,canonical,quick,frequent,recordReaction,setQuick,resetQuick}
 })();
 

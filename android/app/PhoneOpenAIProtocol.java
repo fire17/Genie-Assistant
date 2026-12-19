@@ -11,8 +11,11 @@ import java.security.Signature;
 import java.security.spec.RSAPublicKeySpec;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import okhttp3.FormBody;
 import okhttp3.HttpUrl;
 import okio.BufferedSource;
@@ -157,28 +160,76 @@ final class PhoneOpenAIProtocol {
         return scopes.contains(DIRECT) && scopes.contains("resource.invoke");
     }
 
-    static String model(JSONObject catalog) throws Exception {
+    // Strip instructions, internal fields and hidden models before exposing the
+    // account-specific picker. Preserve server order, including future efforts.
+    static JSONArray catalog(JSONObject catalog) throws Exception {
         JSONArray models = catalog.optJSONArray("models");
         if (models == null) throw new Failure("subscription");
+        JSONArray choices = new JSONArray();
+        Set<String> seen = new HashSet<>();
         for (int i = 0; i < models.length(); i++) {
-            JSONObject entry = models.getJSONObject(i);
-            if ("list".equals(entry.optString("visibility"))) return field(entry, "slug");
+            JSONObject entry = models.optJSONObject(i);
+            if (entry == null || !"list".equals(entry.opt("visibility"))) continue;
+            String id = field(entry, "slug");
+            if (!seen.add(id)) continue;
+            String name = entry.opt("display_name") instanceof String ? entry.getString("display_name").trim() : "";
+            JSONArray levels = entry.optJSONArray("supported_reasoning_levels");
+            Set<String> efforts = new LinkedHashSet<>();
+            for (int j = 0; levels != null && j < levels.length(); j++) {
+                Object level = levels.opt(j);
+                if (level instanceof JSONObject) level = ((JSONObject)level).opt("effort");
+                if (level instanceof String && ((String)level).matches("[a-z][a-z0-9_-]*"))
+                    efforts.add((String)level);
+            }
+            String standard = entry.optString("default_reasoning_level");
+            // The catalog describes underlying model modalities. This particular
+            // plan route accepts images and document inputs, never audio/video.
+            JSONArray modalities = entry.optJSONArray("input_modalities");
+            JSONArray media = new JSONArray();
+            if (modalities == null || contains(modalities, "image")) media.put("image");
+            if (modalities == null || contains(modalities, "text") || contains(modalities, "file")) media.put("file");
+            choices.put(new JSONObject().put("id", id).put("name", name.isEmpty() ? id : name)
+                .put("default", choices.length() == 0).put("efforts", new JSONArray(efforts))
+                .put("defaultEffort", efforts.contains(standard) ? standard : "").put("media", media));
         }
-        throw new Failure("subscription");
+        if (choices.length() == 0) throw new Failure("subscription");
+        return choices;
     }
-    static JSONObject request(String model, JSONArray history) throws Exception {
+    static boolean contains(JSONArray names, String value) {
+        for (int i = 0; i < names.length(); i++) if (value.equals(names.opt(i))) return true;
+        return false;
+    }
+    static JSONObject select(JSONArray choices, String id, String effort) throws Exception {
+        for (int i = 0; i < choices.length(); i++) {
+            JSONObject model = choices.getJSONObject(i);
+            if (!id.isEmpty() && !id.equals(model.getString("id"))) continue;
+            if (!effort.isEmpty() && !contains(model.getJSONArray("efforts"), effort)) break;
+            return model;
+        }
+        throw new Failure("unsupported");
+    }
+    static JSONObject request(String model, JSONArray history, String effort, boolean attached) throws Exception {
         require(history != null && history.length() > 0 && history.length() <= 512);
         JSONArray input = new JSONArray();
         int size = 0;
         for (int i = 0; i < history.length(); i++) {
             JSONObject row = history.getJSONObject(i);
-            String role = field(row, "role"), content = field(row, "content");
+            String role = field(row, "role");
             require("user".equals(role) || ("assistant".equals(role) && i < history.length() - 1));
+            require(row.opt("content") instanceof String);
+            String content = row.getString("content");
+            if (content.trim().isEmpty()) {
+                require("user".equals(role));
+                if (i < history.length() - 1) content = "[Earlier attachment omitted]";
+                else require(attached);
+            }
             size += content.length();
             require(size <= 256000);
             input.put(new JSONObject().put("role", role).put("content", content));
         }
-        return new JSONObject().put("model", model).put("input", input).put("store", false).put("stream", true);
+        JSONObject body = new JSONObject().put("model", model).put("input", input).put("store", false).put("stream", true);
+        if (!effort.isEmpty()) body.put("reasoning", new JSONObject().put("effort", effort));
+        return body;
     }
     static Failure error(JSONObject body, int status) {
         JSONObject detail = body.optJSONObject("error");

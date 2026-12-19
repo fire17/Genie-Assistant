@@ -19,6 +19,16 @@ final class PhoneConversations implements AutoCloseable {
             db.execSQL("CREATE TABLE IF NOT EXISTS turns(seq INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, room TEXT NOT NULL, provider TEXT NOT NULL, owner TEXT NOT NULL, body TEXT NOT NULL, sent INTEGER NOT NULL, reply TEXT, received INTEGER, status TEXT NOT NULL, error TEXT, handle TEXT)");
             db.execSQL("CREATE INDEX IF NOT EXISTS by_room ON turns(room,seq)");
             db.execSQL("CREATE TABLE IF NOT EXISTS policy(name TEXT PRIMARY KEY,value TEXT NOT NULL)");
+            // Keep only local display metadata. Neither upload handles nor file
+            // contents belong in the transcript or another provider's history.
+            if(db.getVersion()==0){
+                db.beginTransaction();
+                try{
+                    db.execSQL("ALTER TABLE turns ADD COLUMN extras TEXT");
+                    db.setVersion(1);
+                    db.setTransactionSuccessful();
+                }finally{db.endTransaction();}
+            }
             db.execSQL("UPDATE turns SET status='uncertain',error='uncertain' WHERE status='pending'");
         } catch(RuntimeException e){db.close();throw e;}
     }
@@ -30,7 +40,7 @@ final class PhoneConversations implements AutoCloseable {
     boolean pending(String room){return !one("SELECT id FROM turns WHERE room=? AND status='pending'",room).isEmpty();}
     JSONArray rooms() throws Exception {
         JSONArray result=new JSONArray();
-        try(Cursor c=db.rawQuery("SELECT t.room,substr(first.body,1,65),t.provider,coalesce(t.received,t.sent),t.status FROM (SELECT min(seq) AS lo,max(seq) AS hi FROM turns GROUP BY room) r JOIN turns first ON first.seq=r.lo JOIN turns t ON t.seq=r.hi ORDER BY 4 DESC,t.seq DESC LIMIT 256",null)){
+        try(Cursor c=db.rawQuery("SELECT t.room,coalesce(nullif(substr(first.body,1,65),''),'📎'),t.provider,coalesce(t.received,t.sent),t.status FROM (SELECT min(seq) AS lo,max(seq) AS hi FROM turns GROUP BY room) r JOIN turns first ON first.seq=r.lo JOIN turns t ON t.seq=r.hi ORDER BY 4 DESC,t.seq DESC LIMIT 256",null)){
             while(c.moveToNext())result.put(new JSONObject().put("id",c.getString(0)).put("title",c.getString(1).replaceAll("\\s+"," "))
                 .put("provider",c.getString(2)).put("at",c.getLong(3)).put("pending",c.getString(4).equals("pending")));
         }
@@ -39,15 +49,18 @@ final class PhoneConversations implements AutoCloseable {
     JSONObject thread(String room) throws Exception {
         ArrayDeque<JSONObject> items=new ArrayDeque<>();
         int chars=0;
-        try(Cursor c=db.rawQuery("SELECT id,provider,body,sent,status,error,reply,received FROM turns WHERE room=? ORDER BY seq DESC LIMIT 80",new String[]{room})){
+        try(Cursor c=db.rawQuery("SELECT id,provider,body,sent,status,error,reply,received,extras FROM turns WHERE room=? ORDER BY seq DESC LIMIT 80",new String[]{room})){
             while(c.moveToNext()){
                 String id=c.getString(0),k=c.getString(1),text=c.getString(2),answer=c.getString(6);
-                chars+=text.length()+(answer==null?0:answer.length());
+                String extras=c.getString(8);
+                chars+=text.length()+(answer==null?0:answer.length())+(extras==null?0:extras.length());
                 if(!items.isEmpty()&&chars>450000)break;
                 if(answer!=null)items.addFirst(new JSONObject().put("id","a-"+id).put("provider",k).put("mine",false)
                     .put("text",answer).put("at",c.getLong(7)).put("status","done"));
-                items.addFirst(new JSONObject().put("id",id).put("provider",k).put("mine",true)
-                    .put("text",text).put("at",c.getLong(3)).put("status",c.getString(4)).put("error",c.getString(5)));
+                JSONObject mine=new JSONObject().put("id",id).put("provider",k).put("mine",true)
+                    .put("text",text).put("at",c.getLong(3)).put("status",c.getString(4)).put("error",c.getString(5));
+                if(extras!=null)mine.put("extras",new JSONObject(extras));
+                items.addFirst(mine);
             }
         }
         if(items.isEmpty())throw new IOException("unknown-room");
@@ -61,14 +74,18 @@ final class PhoneConversations implements AutoCloseable {
         }
     }
     String begin(String room,String id,String k,String owner,String text)throws Exception{
+        return begin(room,id,k,owner,text,null);
+    }
+    String begin(String room,String id,String k,String owner,String text,String extras)throws Exception{
         if(owner.isEmpty())throw new IOException("signin");
+        if(extras!=null&&extras.length()>128000)throw new IOException("media-size");
         if(pending(room))throw new IOException("busy");
         if(one("SELECT id FROM turns WHERE room=? LIMIT 1",room).isEmpty()&&
             Integer.parseInt(one("SELECT count(DISTINCT room) FROM turns"))>=256)throw new IOException("room-limit");
         if(!one("SELECT id FROM turns WHERE room=? AND provider=? AND owner<>? LIMIT 1",room,k,owner).isEmpty())throw new IOException("account");
         String handle=one("SELECT handle FROM turns WHERE room=? AND provider=? AND owner=? AND status='done' ORDER BY seq DESC LIMIT 1",room,k,owner);
-        db.execSQL("INSERT INTO turns(id,room,provider,owner,body,sent,status) VALUES(?,?,?,?,?,?,'pending')",
-            new Object[]{id,room,k,owner,text,System.currentTimeMillis()});
+        db.execSQL("INSERT INTO turns(id,room,provider,owner,body,sent,status,extras) VALUES(?,?,?,?,?,?,'pending',?)",
+            new Object[]{id,room,k,owner,text,System.currentTimeMillis(),extras});
         return handle;
     }
     JSONArray history(String room,String owner,String message)throws Exception{
@@ -77,6 +94,7 @@ final class PhoneConversations implements AutoCloseable {
         try(Cursor c=db.rawQuery("SELECT body,reply FROM turns WHERE room=? AND owner=? AND provider='chatgpt' AND status='done' ORDER BY seq DESC LIMIT 40",new String[]{room,owner})){
             while(c.moveToNext()){
                 String q=c.getString(0),a=c.getString(1);
+                if(q.isEmpty())q="[Previous attachment omitted]";
                 chars+=q.length()+a.length();
                 if(chars>120000)break;
                 input.addFirst(new JSONObject().put("role","assistant").put("content",a));

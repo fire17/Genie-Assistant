@@ -14,10 +14,25 @@ You can start with any single connection. Codex and direct ChatGPT have separate
 
 Genie waits for the [completion event](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) before showing an answer. If the stream cuts out, the request may already have reached ChatGPT. Genie shows the interruption and never resends it automatically. A new message starts a new request. Previous incomplete requests stay out of the conversation history sent to ChatGPT.
 
-1. Tap a connected provider to start a text chat. A new chat creates a fresh session.
+1. Tap a connected provider to start a chat. A new chat creates a fresh session.
 2. Tap the name at the top to change who answers. Each provider sees its own history. The new provider gets your next message. To include the last exchange, select the checkbox, review the excerpt and edit it before choosing the provider. You can still remove it before sending.
 3. The chat stays on this phone. Reopen it in **Recent chats** or in the Agents inbox. An interrupted turn remains marked uncertain. Check before sending it again. A cancel request cannot recall information the provider has already received.
 4. Use **Manage** or **Manage usage** to disconnect. A different account cannot reuse an old session. After a new Google helper session or a Codex logout, start a fresh chat with that provider. Delete a room with the trash icon. Provider history and local runtime data have separate retention.
+
+## Models, effort and attachments
+
+In a ChatGPT or Codex chat, tap **Model & effort** beside the provider name. Choose a model and a reasoning level, then tap **Use in this chat**. The header shows the saved choice. Tap it again to change it. Genie remembers this per provider and chat. The account's catalog determines which levels are available.
+
+Use the paperclip for Gallery, Camera, Document or Audio. The camera shortcut takes a photo. Check each preview and tap **Send**. Remove pending attachments before switching providers or models. Files are staged in the app's private cache. Genie clears them after use, removes abandoned drafts and expires idle staging. The chat retains the names and types of sent files.
+
+| Connection | What the recipient gets |
+| --- | --- |
+| ChatGPT | Original still images and supported documents. For video, four still frames without sound. The [plan connection](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) excludes audio, video and transcription. |
+| Codex | Images when supported, four still frames for video, text file contents and original recordings on models marked **Voice**. |
+| Antigravity and computer providers | Text, including the contents of supported plain text files. |
+| Paired agent | The original file or recording. The agent's own tools determine which formats it can open. |
+
+On a phone model without voice input, tap the microphone to try on-device dictation. Review the resulting text and tap **Send**. This requires an available Android on-device recognizer for the language. Genie never sends the recording to a separate transcription service.
 
 ## Privacy and storage
 

@@ -8,10 +8,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import okhttp3.Call;
 import okhttp3.FormBody;
-import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
-import okhttp3.RequestBody;
 import okhttp3.Response;
 import okio.BufferedSource;
 import org.json.JSONArray;
@@ -43,6 +41,10 @@ final class PhoneChatGPT {
     private final Activity activity;
     private final PhoneOpenAIVault vault;
     private volatile Operation current;
+    // Keep only the reduced picker fields. Discard on credential rotation.
+    private JSONArray choices;
+    private String choicesOwner;
+    private long choicesTime;
 
     PhoneChatGPT(Activity activity) {
         this.activity = activity;
@@ -53,6 +55,7 @@ final class PhoneChatGPT {
         synchronized (VAULT) { return vault.read(); }
     }
     private void save(JSONObject record) throws Exception {
+        choices = null;
         synchronized (VAULT) { vault.save(record); }
     }
     private static JSONObject registration(JSONObject p) throws Exception {
@@ -240,7 +243,8 @@ final class PhoneChatGPT {
             throw new Failure("reply-encoding");
         return stream(response.body().source());
     }
-    String reply(JSONArray history) throws IOException {
+    private interface PlanCall<T> { T run(Operation op, JSONObject account, JSONArray models) throws Exception; }
+    private <T> T plan(PlanCall<T> work) throws IOException {
         synchronized (SESSION) {
             Operation op = current = new Operation();
             JSONObject account = null;
@@ -248,19 +252,17 @@ final class PhoneChatGPT {
                 account = profile();
                 if (!enabled(account)) throw new Failure("signin");
                 account = renew(op, account);
-                String model = model(op.json(authorized("/models", account)));
-                String body = request(model, history).toString();
-                Request.Builder request = authorized("/responses", account).header("Accept", "text/event-stream")
-                    .post(RequestBody.create(MediaType.get("application/json; charset=utf-8"), body));
                 op.check();
-                op.submitted = true;
-                try (Response response = op.send(request)) {
-                    op.status(response);
-                    String result = readReply(response);
-                    op.check();
-                    return result;
+                String accountId = PhoneOpenAIProtocol.owner(field(account, "client"), field(account, "subject"));
+                if (choices == null || !accountId.equals(choicesOwner)
+                        || System.nanoTime() - choicesTime >= TimeUnit.MINUTES.toNanos(5)) {
+                    choices = catalog(op.json(authorized("/models", account)));
+                    choicesTime = System.nanoTime();
+                    choicesOwner = accountId;
                 }
+                return work.run(op, account, choices);
             } catch (Exception e) {
+                if (e instanceof Failure) choices = null;
                 if (account != null && e instanceof Failure && "signin".equals(e.getMessage())) {
                     try { save(registration(account)); } catch (Exception ignored) {}
                 }
@@ -269,10 +271,34 @@ final class PhoneChatGPT {
         }
     }
 
+    JSONArray models() throws IOException {
+        return plan((op, account, models) -> new JSONArray(models.toString()));
+    }
+
+    String reply(JSONArray history) throws IOException {
+        return reply(history, "", "", null);
+    }
+
+    String reply(JSONArray history, String model, String effort, JSONArray media) throws IOException {
+        return plan((op, account, models) -> {
+            Request.Builder request = authorized("/responses", account).header("Accept", "text/event-stream")
+                .post(PhoneOpenAIInput.create(models, model, effort, history, media));
+            op.check();
+            op.submitted = true;
+            try (Response response = op.send(request)) {
+                op.status(response);
+                String result = readReply(response);
+                op.check();
+                return result;
+            }
+        });
+    }
+
     /** Always clear the local session. An unconfirmed remote revocation must be visible to the user. */
     void disconnect() throws IOException {
         cancel();
         synchronized (SESSION) {
+            choices = null;
             Operation op = current = new Operation();
             boolean confirmed = false;
             JSONObject p = null;

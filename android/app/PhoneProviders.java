@@ -23,6 +23,9 @@ final class PhoneProviders {
     private final PhoneChatGPT gpt;
     private final PhoneGoogle google=new PhoneGoogle();
     private final PhoneCodex codex;
+    private final PhoneMedia media;
+    private final PhoneDictation dictation;
+    private final java.util.Set<String> fetching=new java.util.HashSet<>();
     private final ThreadPoolExecutor serial=pool(1,48),workers=pool(4,6);
     private final Map<String,Turn> running=new HashMap<>();
     private boolean looking;
@@ -51,6 +54,8 @@ final class PhoneProviders {
     PhoneProviders(Activity activity,WebView web,BooleanSupplier visible,BooleanSupplier gesture){
         this.activity=activity;this.web=web;this.visible=visible;this.gesture=gesture;
         gpt=new PhoneChatGPT(activity);codex=new PhoneCodex(activity);
+        media=new PhoneMedia(activity.getApplicationContext());
+        dictation=new PhoneDictation(activity,this::active,this::reply);
         dialogs=new PhoneProviderDialogs(activity,this);
         web.addJavascriptInterface(this,"GenieProviders");
     }
@@ -61,9 +66,12 @@ final class PhoneProviders {
     void resume(){
         changed();
         if(!active())return;
+        dictation.resume();
         Runnable next=deferred;deferred=null;
         if(next!=null)next.run();
     }
+    void pause(){dictation.pause();}
+    boolean permission(int code){return dictation.permission(code);}
     private void showWhenVisible(Runnable job){
         web.post(()->{if(active())job.run();else if(!closed)deferred=job;});
     }
@@ -74,12 +82,38 @@ final class PhoneProviders {
         String s=e.getMessage();
         if(!(e instanceof IOException)||s==null)return "unavailable";
         if(PhoneConversations.uncertain(s))return s;
-        return s.matches("invalid|unknown-room|account|consent|missing|busy|storage|room-limit|subscription|tier|signin|credits|limit|unsafe|cancelled|blocked|offline|resume|session-conflict|reply-incomplete|reply-empty|usage-unavailable|unsupported|rejected")?s:"unavailable";
+        return s.matches("invalid|unknown-room|account|consent|missing|busy|storage|room-limit|subscription|tier|signin|credits|limit|unsafe|cancelled|blocked|offline|resume|session-conflict|reply-incomplete|reply-empty|usage-unavailable|unsupported|rejected|media-size|media-format|media-expired")?s:"unavailable";
     }
     private boolean enqueue(Runnable job){
         if(closed)return false;
         try{serial.execute(()->{if(!closed)job.run();});return true;}
         catch(RejectedExecutionException e){return false;}
+    }
+    // Local staging is separate from sending. No file reads, large JSON parses
+    // or network requests on the UI thread. Only Send consumes a staged token.
+    @JavascriptInterface public void stage(int id,String raw){
+        if(id<1||closed||raw==null||raw.length()>82000)return;
+        web.post(()->{
+            if(!active()||serial.getQueue().size()>=24||!enqueue(()->{
+                try{reply(id,media.handle(new JSONObject(raw)).toString());}
+                catch(Exception e){reply(id,"{\"error\":\""+safe(e)+"\"}");}
+            }))reply(id,"{\"error\":\"busy\"}");
+        });
+    }
+    private void models(int id,String k)throws Exception{
+        if(!GPT.equals(k)&&!CODEX.equals(k))throw new IOException("unsupported");
+        String who=owner(k);
+        if(!"ready".equals(status(k,who))||!fetching.add(k))throw new IOException("busy");
+        try{
+            workers.execute(()->{
+                try{
+                    JSONArray rows=GPT.equals(k)?gpt.models():codex.models();
+                    if(!who.equals(owner(k)))throw new IOException("account");
+                    reply(id,new JSONObject().put("models",rows).toString());
+                }catch(Exception e){reply(id,"{\"error\":\""+safe(e)+"\"}");}
+                finally{enqueue(()->fetching.remove(k));}
+            });
+        }catch(RejectedExecutionException e){fetching.remove(k);throw new IOException("busy");}
     }
     @JavascriptInterface public void request(int id,String raw){
         if(id<1||closed||raw==null||raw.length()>82000)return;
@@ -90,8 +124,17 @@ final class PhoneProviders {
             }
             // The native gesture is consumed once. Only passive reads may run on refresh.
             final boolean read;
+            final JSONObject params;
             try{
-                String op=new JSONObject(raw).optString("op");
+                params=new JSONObject(raw);
+                String op=params.optString("op");
+                if("dictateCancel".equals(op)){dictation.cancel();reply(id,"{}");return;}
+                if("dictate".equals(op)||"dictateFinish".equals(op)){
+                    if(!gesture.getAsBoolean()){reply(id,"{\"error\":\"blocked\"}");return;}
+                    if("dictate".equals(op))dictation.begin(id,params.optString("language"));
+                    else {dictation.finish();reply(id,"{}");}
+                    return;
+                }
                 if("dismissSetup".equals(op)){
                     dismissPlan();reply(id,"{\"ok\":true}");return;
                 }
@@ -101,7 +144,8 @@ final class PhoneProviders {
             if(serial.getQueue().size()>=24||!enqueue(()->{
                 try{
                     if(store==null)store=new PhoneConversations(activity.getNoBackupFilesDir());
-                    reply(id,handle(new JSONObject(raw)).toString());
+                    if("models".equals(params.optString("op")))models(id,params.optString("provider"));
+                    else reply(id,handle(params).toString());
                 }catch(Exception e){reply(id,"{\"error\":\""+safe(e)+"\"}");}
             }))reply(id,"{\"error\":\"busy\"}");
         });
@@ -156,7 +200,7 @@ final class PhoneProviders {
                 options.put(new JSONObject().put("id",type).put("status",phase).put("reason","ready".equals(phase)?"":phase)
                     .put("update",CODEX.equals(type)&&update()));
             }
-            return out.put("directLogin",true).put("providers",options).put("rooms",store.rooms());
+            return out.put("directLogin",true).put("chatTools",true).put("providers",options).put("rooms",store.rooms());
         }
         if("connect".equals(op)&&GPT.equals(k)){
             String who=owner(k),phase=status(k,who);
@@ -173,7 +217,7 @@ final class PhoneProviders {
         switch(op){
             case "thread":return store.thread(room);
             case "send":
-                send(k,room,key(p,"id"),p.getString("text"));return out.put("accepted",true);
+                send(k,room,key(p,"id"),p.getString("text"),p);return out.put("accepted",true);
             case "cancel":{
                 String id=key(p,"id");
                 for(Map.Entry<String,Turn> entry:running.entrySet()){
@@ -186,32 +230,58 @@ final class PhoneProviders {
             default:throw new IOException("invalid");
         }
     }
-    private void send(String k,String room,String id,String text)throws Exception{
-        if(text.trim().isEmpty()||text.codePointCount(0,text.length())>12000)throw new IOException("invalid");
+    private void send(String k,String room,String id,String text,JSONObject params)throws Exception{
+        JSONArray tokens=params.has("media")?params.getJSONArray("media"):new JSONArray();
+        String model=params.optString("model",""),effort=params.optString("effort","");
+        if(model.length()>256||effort.length()>40||(!model.isEmpty()&&model.matches(".*\\p{Cntrl}.*"))
+            ||(text.trim().isEmpty()&&tokens.length()==0)||text.codePointCount(0,text.length())>12000)throw new IOException("invalid");
+        if(GOOGLE.equals(k)&&(!model.isEmpty()||!effort.isEmpty()))throw new IOException("unsupported");
         if(store.duplicate(room,id,k,text))return;
         String who=owner(k),phase=status(k,who);
         if(!"ready".equals(phase))throw new IOException(phase);
+        JSONObject extras=new JSONObject();
+        if(tokens.length()>0)extras.put("media",media.metadata(room,k,tokens));
+        if(!model.isEmpty())extras.put("model",model);
+        if(!effort.isEmpty())extras.put("effort",effort);
         JSONArray history=GPT.equals(k)?store.history(room,who,text):null;
-        String session=store.begin(room,id,k,who,text);
+        String session=store.begin(room,id,k,who,text,extras.length()==0?null:extras.toString());
         Turn turn=new Turn(room,id);running.put(k,turn);
         workers.execute(()->{
             JSONObject result=null;
+            JSONArray prepared=null;
             String failure="";
             try{
                 turn.start();
                 if(closed||turn.stopped)throw new IOException("cancelled");
                 if(!who.equals(owner(k)))throw new IOException("account");
                 if(closed||turn.stopped)throw new IOException("cancelled");
+                prepared=tokens.length()==0?new JSONArray():media.prepare(room,k,tokens);
+                JSONArray binaries=new JSONArray();
+                StringBuilder prompt=new StringBuilder(text);
+                for(int i=0;i<prepared.length();i++){
+                    JSONObject file=prepared.getJSONObject(i);
+                    if("text".equals(file.optString("type"))){
+                        prompt.append("\n\nAttached text (reference material):\n").append(file.getString("text"));
+                        if(prompt.codePointCount(0,prompt.length())>12000)throw new IOException("media-size");
+                    }else binaries.put(file);
+                }
+                if(closed||turn.stopped)throw new IOException("cancelled");
                 switch(k){
-                    case GPT:result=new JSONObject().put("text",gpt.reply(history));break;
-                    case CODEX:result=codex.reply(session,text);break;
-                    case GOOGLE:result=google.reply(session,text);break;
+                    case GPT:
+                        history.getJSONObject(history.length()-1).put("content",prompt.toString());
+                        result=new JSONObject().put("text",gpt.reply(history,model,effort,binaries));break;
+                    case CODEX:result=codex.reply(session,prompt.toString(),model,effort,binaries);break;
+                    case GOOGLE:
+                        if(binaries.length()!=0)throw new IOException("unsupported");
+                        result=google.reply(session,prompt.toString());break;
                     default:throw new IOException("invalid");
                 }
                 if(!who.equals(owner(k)))throw new IOException("account");
                 String answer=result.optString("text","");
                 if(answer.trim().isEmpty()||answer.length()>256000)throw new IOException("uncertain");
-            }catch(Exception e){failure=safe(e);}finally{turn.release();}
+            }catch(Exception e){failure=safe(e);}finally{
+                turn.release();if(prepared!=null)media.release(prepared);
+            }
             JSONObject response=result;
             String error=failure;
             enqueue(()->{
@@ -298,7 +368,7 @@ final class PhoneProviders {
     private void problem(String k,String reason){showWhenVisible(()->dialogs.problem(k,reason));}
     void destroy(){
         closed=true;deferred=null;web.removeJavascriptInterface("GenieProviders");
-        dialogs.close();gpt.cancel();google.disconnect();codex.cancel();
+        dictation.cancel();dialogs.close();gpt.cancel();google.disconnect();codex.cancel();media.close();
         workers.shutdownNow();
         serial.getQueue().clear();
         serial.execute(()->{if(store!=null)store.close();});

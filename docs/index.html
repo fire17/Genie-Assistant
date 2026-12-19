@@ -288,10 +288,10 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 .titlebar h2{font-size:31px;line-height:1.35;font-weight:660;flex:1;letter-spacing:-.03em}
 .lookup{margin:5px 19px 0;min-height:43px;border-radius:16px;display:flex;align-items:center;gap:9px;padding:0 13px;background:#0b122d40;box-shadow:inset 0 0 0 1px #eff4ff26,inset 0 2px 7px #030f2424;color:var(--quiet)}
 .lookup svg{height:19px;width:19px}
-.lookup input,#draft{width:100%;min-width:0;background:transparent;outline:none;border:0;font:inherit;font-size:16px;color:inherit;padding:0;caret-color:var(--ice)}
-.lookup input::placeholder,#draft::placeholder{color:var(--quiet);opacity:1}
+.lookup input,:is(#draft,.chatDraft){width:100%;min-width:0;background:transparent;outline:none;border:0;font:inherit;font-size:16px;color:inherit;padding:0;caret-color:var(--ice)}
+.lookup input::placeholder,:is(#draft,.chatDraft)::placeholder{color:var(--quiet);opacity:1}
 .lookup input{color:white}
-.lookup:focus-within,#messageField:focus-within{box-shadow:inset 0 0 0 1.3px #a1f7eaaf}
+.lookup:focus-within,:is(#messageField,.chatField):focus-within{box-shadow:inset 0 0 0 1.3px #a1f7eaaf}
 .filters{display:flex;padding:14px 19px 11px;gap:7px;align-items:center;flex-shrink:0}
 #glass .filters button{min-height:34px;padding:0 15px;white-space:nowrap;border-radius:30px;box-shadow:inset 0 0 0 1px #e2efff24;background:#ffffff0b;color:#e7e9fb;line-height:1;font-size:14px;font-weight:490;transition:background .16s}
 #glass .filters button:hover{background:#ffffff20}
@@ -366,15 +366,15 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 .bubble:has(.picture) .caption{padding:2px 8px}
 .snippet{padding:8px;background:#20315821;border-radius:10px;font-size:14px;margin-bottom:5px;opacity:.85}
 #composeArea{margin:0 13px 0;padding:4px 0 1px}
-#sendForm,#messageField,#quoteBox,#emojis{display:flex;align-items:center;gap:7px}
-#sendForm{align-items:flex-end}
-#messageField{flex:1;min-width:0;background:linear-gradient(115deg,#e5e8ff20,#d3e9ff13);border-radius:24px;min-height:46px;padding:3px 13px 3px 4px;box-shadow:inset 0 0 0 1px #f6faff26}
-#draft{resize:none;font-family:Heebo,sans-serif;line-height:23px;max-height:115px;min-height:23px;scrollbar-width:thin;scrollbar-color:#cfdefc99 transparent;white-space:pre-wrap}
-#draft:placeholder-shown{direction:inherit}
-#glass #happy{width:36px;height:36px;color:#e9ecff}
-#glass #photo{width:36px;height:46px}
-#glass #send{width:46px;height:46px}
-#glass #send svg{width:23px;transform:rotate(-9deg)}
+:is(#sendForm,.chatBar),:is(#messageField,.chatField),#quoteBox,#emojis{display:flex;align-items:center;gap:7px}
+:is(#sendForm,.chatBar){align-items:flex-end}
+:is(#messageField,.chatField){flex:1;min-width:0;background:linear-gradient(115deg,#e5e8ff20,#d3e9ff13);border-radius:24px;min-height:46px;padding:3px 13px 3px 4px;box-shadow:inset 0 0 0 1px #f6faff26}
+:is(#draft,.chatDraft){resize:none;font-family:Heebo,sans-serif;line-height:23px;max-height:115px;min-height:23px;scrollbar-width:thin;scrollbar-color:#cfdefc99 transparent;white-space:pre-wrap}
+:is(#draft,.chatDraft):placeholder-shown{direction:inherit}
+#glass :is(#happy,.chatEmoji){width:36px;height:36px;color:#e9ecff}
+#glass :is(#photo,.chatFile){width:36px;height:46px}
+#glass :is(#send,.chatSend){width:46px;height:46px}
+#glass :is(#send,.chatSend) svg{width:23px;transform:rotate(-9deg)}
 #emojis,#quoteBox{padding:5px 9px;margin-bottom:6px;background:#171f38da;border:1px solid #fff2;box-shadow:0 5px 24px #070c282f;border-radius:22px;justify-content:space-between;gap:0}
 #glass #emojis button{width:11.5%;height:38px;font-size:23px}
 #quoteBox span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#d7deff;font-size:14px;padding-inline-start:7px}
@@ -390,7 +390,7 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 #glass .bubble:focus-visible{outline:2px solid #b2fff7}
 #glass .empty svg{height:32px;width:32px}
 #glass .contact>strong{min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-#messageField:focus-within{background-color:#13233c38}
+:is(#messageField,.chatField):focus-within{background-color:#13233c38}
 #glass #inbox .filters{padding-block:11px 8px}
 #glass #inbox .filters button{flex:1;padding-inline:11px}
 #glass .bubble .wishLink{border-radius:13px;font-size:14.5px;font-weight:560;gap:7px;padding:9px 11px;margin:9px 0 2px;width:100%;background:linear-gradient(114deg,#b1f9ff16,#d9bcff18);box-shadow:inset 0 0 0 1px #c1f4fa36;color:#c2fff7;justify-content:flex-start;white-space:nowrap}
@@ -1887,18 +1887,18 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 #stage.in-chat:has(#glass.typing) #gesture{display:none}
 #glass #composeArea{position:relative;margin:0;padding:42px 0 0;flex:none}
 #composeArea{--composer-inset:7px}
-#sendForm,.noteActions{padding-inline:var(--composer-inset)}
-#sendForm{gap:5px}
-#messageField{gap:1px;padding:3px 4px;height:auto;align-items:flex-end;background:linear-gradient(115deg,#dce6ff24,#d2e3ff18)}
-#glass #messageField .icon{width:37px;height:40px;color:#dfe5f8}
-#glass #messageField .icon svg{height:22px;width:22px}
-#glass #draft{padding:0 5px;align-self:center;display:block}
-#glass #send,#glass #record,#glass #voiceNote .icon{width:46px;height:46px}
-#glass #sendForm .icon.pearl:enabled{box-shadow:inset 0 0 0 1px #fff9,0 4px 15px #14204450}
-#glass #send svg,#glass #sendNote svg{fill:currentColor;stroke-width:.6;transform:none}
-#glass #record{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#record svg{pointer-events:none;stroke-width:2}
-#glass #record:active{opacity:1}
+:is(#sendForm,.chatBar),.noteActions{padding-inline:var(--composer-inset)}
+:is(#sendForm,.chatBar){gap:5px}
+:is(#messageField,.chatField){gap:1px;padding:3px 4px;height:auto;align-items:flex-end;background:linear-gradient(115deg,#dce6ff24,#d2e3ff18)}
+#glass :is(#messageField,.chatField) .icon{width:37px;height:40px;color:#dfe5f8}
+#glass :is(#messageField,.chatField) .icon svg{height:22px;width:22px}
+#glass :is(#draft,.chatDraft){padding:0 5px;align-self:center;display:block}
+#glass :is(#send,.chatSend),#glass :is(#record,.chatMic),#glass #voiceNote .icon{width:46px;height:46px}
+#glass :is(#sendForm,.chatBar) .icon.pearl:enabled{box-shadow:inset 0 0 0 1px #fff9,0 4px 15px #14204450}
+#glass :is(#send,.chatSend) svg,#glass #sendNote svg{fill:currentColor;stroke-width:.6;transform:none}
+#glass :is(#record,.chatMic){touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+:is(#record,.chatMic) svg{pointer-events:none;stroke-width:2}
+#glass :is(#record,.chatMic):active{opacity:1}
 #room[data-recording] #composeArea{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #stage.in-chat:has(#room[data-recording]) :is(#voiceStrip,#stripe){transition:none}
 /* Both gestures occupy one tray. Only the controls inside its two rows change. */
@@ -1998,14 +1998,14 @@ main #stage[dir=ltr]{direction:ltr}
 #glass .noteOnce{display:inline-flex;align-items:center;gap:6px}
 #glass .noteAudio{direction:inherit}
 .noteAudio :is(time,input){direction:ltr}
-#glass .caption,#glass #draft,#quoteBox span,.snippet{unicode-bidi:plaintext;text-align:start}
-#glass #draft:placeholder-shown,#glass .lookup input:placeholder-shown{direction:inherit}
+#glass .caption,#glass :is(#draft,.chatDraft),#quoteBox span,.snippet{unicode-bidi:plaintext;text-align:start}
+#glass :is(#draft,.chatDraft):placeholder-shown,#glass .lookup input:placeholder-shown{direction:inherit}
 /* Bidi auto-detection belongs to typed text. Keep the empty hint aligned
    with the handset even when its translation uses the other alphabet. */
-#stage[dir=rtl] :is(#draft,#searchBox):placeholder-shown{text-align:right;unicode-bidi:normal}
-#stage[dir=ltr] :is(#draft,#searchBox):placeholder-shown{text-align:left;unicode-bidi:normal}
+#stage[dir=rtl] :is(:is(#draft,.chatDraft),#searchBox):placeholder-shown{text-align:right;unicode-bidi:normal}
+#stage[dir=ltr] :is(:is(#draft,.chatDraft),#searchBox):placeholder-shown{text-align:left;unicode-bidi:normal}
 #glass :is(time,bdi,.count){unicode-bidi:isolate}
-#stage[dir=rtl] #glass :is(#send,#sendNote) .dispatch{transform:scaleX(-1)}
+#stage[dir=rtl] #glass :is(:is(#send,.chatSend),#sendNote) .dispatch{transform:scaleX(-1)}
 #stage[dir=ltr] #glass .contact:after{left:79px;right:19px}
 #stage[dir=ltr] #glass #compose{left:auto;right:15px}
 #stage[dir=ltr] #menu{left:auto;right:17px}
@@ -2029,7 +2029,7 @@ main #stage[dir=ltr]{direction:ltr}
 /* The light leads the reveal. Both forms stay bottom-aligned until the
    outgoing one is hidden, so the mic and send targets never travel. */
 #stage.in-chat:has(#glass #composeArea[data-morph]) :is(#voiceStrip,#stripe){transition:none}
-#composeArea[data-morph] :is(#sendForm,#voiceNote){position:absolute;inset:auto 0 0}
+#composeArea[data-morph] :is(:is(#sendForm,.chatBar),#voiceNote){position:absolute;inset:auto 0 0}
 #composeArea[data-morph=closing] #voiceNote{pointer-events:none}
 #composeArea[data-morph] #voiceNote:before{
  opacity:var(--tray-alpha);
@@ -2045,11 +2045,11 @@ main #stage[dir=ltr]{direction:ltr}
  opacity:var(--actions-alpha);transform:translateY(calc(7px * (1 - var(--actions-alpha))))
 }
 #composeArea[data-morph] #noteHint{opacity:var(--actions-alpha);animation:none}
-#composeArea[data-morph] :is(#messageField,#quoteBox){
+#composeArea[data-morph] :is(:is(#messageField,.chatField),#quoteBox){
  opacity:var(--input-alpha);transform:scaleX(calc(.94 + .06 * var(--input-alpha)));
  transform-origin:center
 }
-#composeArea[data-morph] #record{opacity:0}
+#composeArea[data-morph] :is(#record,.chatMic){opacity:0}
 #glass #composeArea[data-morph] #voiceNote #sendNote{opacity:1}
 #glass #sendNote{position:relative;--swap:var(--actions-alpha,1)}
 #glass .holding #sendNote{--swap:0}
@@ -2916,19 +2916,19 @@ audio.waMedia[hidden]{display:none!important}
 #glass .gaSheet .gaHandle{display:grid;place-items:center;flex:none;width:100%;height:24px;touch-action:none}
 #glass .gaHandle:after{content:'';width:36px;height:4px;background:#868f93;border-radius:6px}
 #glass .waAttachGrid{display:grid;grid-template-rows:76px 76px;grid-auto-flow:column dense;grid-auto-columns:25%;grid-template-columns:repeat(4,25%);overflow:auto;scrollbar-width:none;flex:none;padding-inline:6px;touch-action:pan-x}
-#glass #waUpload .waAttachGrid button{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-size:13px;color:#eff5f6}
-#glass #waUpload .waAttachGrid button>span:first-child{color:var(--ink);display:grid;place-items:center;width:51px;height:39px;border:1px solid #394046;border-radius:15px}
-#glass #waUpload .waAttachGrid button svg{width:23px;height:23px;color:inherit}
+#glass :is(#waUpload,.chatAttachmentSheet) .waAttachGrid button{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-size:13px;color:#eff5f6}
+#glass :is(#waUpload,.chatAttachmentSheet) .waAttachGrid button>span:first-child{color:var(--ink);display:grid;place-items:center;width:51px;height:39px;border:1px solid #394046;border-radius:15px}
+#glass :is(#waUpload,.chatAttachmentSheet) .waAttachGrid button svg{width:23px;height:23px;color:inherit}
 #glass .gaSheet button:active{background-color:#ffffff14}
-#waUpload [data-attach=gallery]{--ink:#75b7ff}
-#waUpload [data-attach=camera]{--ink:#ff759a}
-#waUpload [data-attach=place]{--ink:#3fda8f}
-#waUpload [data-attach=contact]{--ink:#5bd5ef}
-#waUpload [data-attach=doc]{--ink:#aa97ff}
-#waUpload [data-attach=audio]{--ink:#ffaa59}
-#waUpload [data-attach=stickers]{--ink:#fada89}
-#waUpload [data-attach=poll]{--ink:#ffd55a}
-#waUpload [data-attach=event]{--ink:#fb7dab}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=gallery]{--ink:#75b7ff}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=camera]{--ink:#ff759a}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=place]{--ink:#3fda8f}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=contact]{--ink:#5bd5ef}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=doc]{--ink:#aa97ff}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=audio]{--ink:#ffaa59}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=stickers]{--ink:#fada89}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=poll]{--ink:#ffd55a}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=event]{--ink:#fb7dab}
 #glass .gaArea{position:relative;flex:1;min-height:0;background:#0a0e11}
 #glass .gaScroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #glass .gaCompact{overflow:hidden;touch-action:none}
@@ -2971,6 +2971,11 @@ audio.waMedia[hidden]{display:none!important}
 #glass #waUpload[data-level="0"] .gaSheet{pointer-events:auto}
 #glass:has(#waUpload[data-level="0"]) #history{touch-action:pan-y}
 #glass:has(#waUpload[data-level="0"]) #composeArea{padding-top:4px}
+
+#agentPanel .chatAttachMask{position:absolute;inset:0;background:#070d2175;z-index:3;display:flex;align-items:end}
+#agentPanel .chatAttachmentSheet{width:100%;display:grid;gap:10px;justify-items:center;background:linear-gradient(140deg,#2b405f,#20223e);border-top:1px solid #fff3;border-radius:24px 24px 0 0;padding:16px 0 max(14px,var(--safe-end,30px))}
+#glass .chatAttachmentSheet .waAttachGrid{grid-template-rows:76px;width:100%}
+#glass #agentPanel .chatAttachmentSheet .waAttachGrid button>span:first-child{border-color:#ffffff2b;background:#11203e66}
 #chatInfo .infoBar:has(.eventAdd) h2{font-size:17px;min-width:0}
 #glass .eventAdd{margin-inline-start:auto;flex:none;font-size:14px;font-weight:640;border-radius:24px;min-height:42px;padding-inline:14px;color:var(--ink);background:var(--silica)}
 #glass .eventAdd:disabled{opacity:.48}
@@ -3845,10 +3850,10 @@ audio.waMedia[hidden]{display:none!important}
 .gcReactions{display:flex;justify-content:space-between;margin-top:10px;min-width:245px}
 #agentPanel .gcReactions button{width:38px;height:40px;font-size:23px}
 .gcRule{height:2px;flex:none;background:var(--silica);box-shadow:0 0 10px #adf6ff;margin:15px 0}
-#agentPanel :is(.gcFile,.gcEdit):not([hidden]){display:flex;flex:none;align-items:center;gap:6px;padding:0 9px}
-#agentPanel .gcEdit textarea{display:block;flex:1;resize:none;background:#e7f4ff15;font:inherit;font-size:17px;line-height:23px;color:#fff;min-width:0;padding:11px 16px;min-height:47px;border-radius:23px;border:1px solid #e6f3ff35;outline:none}
-#agentPanel .gcEdit textarea:focus{border-color:#9effe8}
-.gcEdit textarea::placeholder{color:#d2d8ee}
+#agentPanel .gcFile:not([hidden]){display:flex;flex:none;align-items:center;gap:6px;padding:0 9px}
+#agentPanel .chatBar{flex:none;--composer-inset:7px}
+#agentPanel .gcFile :is(img,video){width:68px;height:68px;object-fit:cover;border-radius:12px}
+#agentPanel #emojis{flex:none;max-height:45%;margin:6px 7px 0}
 #agentPanel .gcSend{width:46px;height:46px}
 .gcFile :is(bdi,audio,strong){min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center}
 #agentPanel .gcFile strong{font-variant-numeric:tabular-nums;color:#ffcdc7}
@@ -3957,6 +3962,28 @@ audio.waMedia[hidden]{display:none!important}
 #agentPanel .prPlan span{min-width:0;overflow-wrap:anywhere}
 #glass #agentPanel :is(.prTools,.prPlan) .prLink{flex:none;max-width:55%;min-height:40px;line-height:1.3}
 #glass #agentPanel :is(.prTools,.prPlan) .prLink:active{background:#c4fff218;border-radius:13px}
+#glass #agentPanel .prModel{
+ min-width:0;max-width:42%;min-height:42px;border-radius:21px;padding:5px 12px;
+ border:1px solid #a2fff03b;background:#96ffee12;color:var(--ice);
+ text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:14px;font-weight:610
+}
+#glass #agentPanel .gcHead:has(.prModel:not([hidden])) .prSwitch{padding-inline:5px 10px;gap:6px;min-width:0}
+#agentPanel .prSwitch strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#agentPanel .prModelList{display:grid;gap:6px;overflow:auto;max-height:36vh;padding:2px}
+#glass #agentPanel .prModelRow{display:grid;gap:4px;text-align:start;padding:10px 14px;border-radius:15px;font-size:16px;overflow-wrap:anywhere}
+#agentPanel .prModelRow small{font-size:13px;color:#c6d4ed}
+#agentPanel .prEfforts{display:flex;flex-wrap:wrap;gap:7px}
+#glass #agentPanel .prEfforts button{min-height:40px;padding:6px 13px;font-size:14px;border-radius:22px}
+#glass #agentPanel :is(.prModelRow,.prEfforts button){color:white;background:#ebf8ff0c;border:1px solid #eff8ff22}
+#glass #agentPanel :is(.prModelRow,.prEfforts button)[aria-pressed=true]{color:var(--ice);background:#86fdef1a;border-color:#91fcefbb}
+#agentPanel .prTray{flex:none;max-height:25%;overflow:auto;padding-inline:9px}
+#agentPanel .prAttachment{display:flex;gap:9px;align-items:center;border-radius:16px;background:#08162d21;padding:7px 10px;margin:4px 0;font-size:13px;overflow-wrap:anywhere}
+#agentPanel .prAttachment bdi{flex:1;min-width:0}
+#agentPanel .prAttachment svg{height:19px;width:19px}
+#agentPanel .prAttachment small{margin:0;max-width:55%}
+#agentPanel .prAttachment .prText small{max-width:100%}
+#agentPanel .prAttachment :is(img,video){width:49px;height:49px;object-fit:cover;border-radius:10px}
+#agentPanel .prAttachment audio{width:46%;height:44px}
 /* Noto Color Emoji has the same origin as Android's default emoji artwork.
    Keep the original Unicode message, selection offsets and accessibility tree. */
 @font-face{
@@ -8484,6 +8511,7 @@ window.genieEmoji=(()=>{
 [8,"🏴󠁧󠁢󠁷󠁬󠁳󠁿","flag: Wales","דגל: ויילס","gbwls"]
 ]
 ;
+ let external=null;
  const panel=by('emojis'),toggle=by('happy'),tabs=by('emojiTabs'),grid=by('emojiGrid');
  const input=by('emojiSearch'),star=by('emojiFavorite'),erase=by('emojiErase'),options=by('emojiOptions');
  const categories=[
@@ -8607,6 +8635,7 @@ window.genieEmoji=(()=>{
   if(storage==='genie.emoji.v1.wa'){hide();storage=null;counts.clear();recent=[];favorites=[];tones={};presets=null}
  }
  function insert(char){
+  const draft=external?.field||by('draft');
   const {selectionStart:start,selectionEnd:end,value,maxLength}=draft;
   if(maxLength>=0&&value.length-(end-start)+char.length>maxLength){
    notice(l('Your message is full','ההודעה הגיעה לאורך המרבי'));return false
@@ -8615,6 +8644,7 @@ window.genieEmoji=(()=>{
   draft.dispatchEvent(new Event('input',{bubbles:true}));return true
  }
  function eraseLast(){
+  const draft=external?.field||by('draft');
   if(recipient){hide();return}
   const {selectionStart:start,selectionEnd:end,value}=draft;
   if(!end)return;
@@ -8764,8 +8794,10 @@ window.genieEmoji=(()=>{
   const fn=recipient;recipient=null;choosingPreset=false;window.waChat?.stickers?.close();
   stopHolding();dismissOptions();input.blur();panel.hidden=true;
   grid.replaceChildren();input.value=query='';blockClick=false;
-  toggle.setAttribute('aria-expanded','false');toggle.innerHTML=graphic('smile');
-  label(toggle,l('Emoji','אימוג׳י'));syncThread();
+  const button=external?.button||toggle;
+  button.setAttribute('aria-expanded','false');button.innerHTML=graphic('smile');
+  label(button,l('Emoji','אימוג׳י'));
+  if(external){external.marker.replaceWith(panel);external=null}else syncThread();
   if(fn)fn(typeof char==='string'?char:null)
  }
  function back(){
@@ -8777,15 +8809,19 @@ window.genieEmoji=(()=>{
   else hide();
   return true
  }
- function open(callback,customizing=false,asDrawer=false){
-  if(!active||!glass.classList.contains('thread')){callback?.(null);return}
+ function open(callback,customizing=false,asDrawer=false,target=null){
+  if(!target&&(!active||!glass.classList.contains('thread'))){callback?.(null);return}
   hide();initialize();load();
   rtl=stage.dir!=='ltr';recipient=callback||null;choosingPreset=customizing&&!!recipient;
-  dismissChatMenus();window.waChat?.stickers?.prepare(!recipient);
-  panel.hidden=false;toggle.setAttribute('aria-expanded','true');
+  if(target){
+   target.field.blur();target.marker=document.createComment('emoji');
+   panel.before(target.marker);target.host.append(panel);external=target
+  }else dismissChatMenus();
+  window.waChat?.stickers?.prepare(!recipient&&!external);
+  panel.hidden=false;(external?.button||toggle).setAttribute('aria-expanded','true');
   const mode=choosingPreset?l('Replace quick reaction','החלפת תגובה מהירה'):recipient?l('Choose a reaction','בחירת תגובה'):l('Emoji','אימוג׳י');
   label(panel,mode);label(tabs,l('Categories','קטגוריות'));icon(star,categories[9][2],title(9));
-  icon(toggle,recipient?close:keyboard,recipient?l('Cancel','ביטול'):l('Keyboard','מקלדת'));
+  icon(external?.button||toggle,recipient?close:keyboard,recipient?l('Cancel','ביטול'):l('Keyboard','מקלדת'));
   input.placeholder=recipient?mode:l('Search emoji','חיפוש אימוג׳י');label(input,input.placeholder);
   icon(erase,recipient?close:del,recipient?l('Cancel','ביטול'):l('Backspace','מחיקת תו'));
   erase.toggleAttribute('data-delete',!recipient);
@@ -8796,7 +8832,8 @@ window.genieEmoji=(()=>{
    input.placeholder=l('Search with text or emoji','חיפוש בטקסט או באימוג׳י');label(input,input.placeholder);
    drawDefaults()
   }
-  select(drawer||recent.length?0:1);syncThread();
+  select(drawer||recent.length?0:1);if(external)return;
+  syncThread();
   if(!recipient)stream.scrollTop=stream.scrollHeight
  }
  function dismissChatMenus(){hideMenu();draft.blur()}
@@ -8851,7 +8888,11 @@ window.genieEmoji=(()=>{
   }
   return n
  }
- return {open,hide,back,clearAccount,emojiCount,canonical,quick,frequent,recordReaction,setQuick,resetQuick}
+ function openFor(field,button,host){
+  if(external?.field===field){hide();field.focus({preventScroll:true});return}
+  open(null,false,false,{field,button,host})
+ }
+ return {open,openFor,hide,back,clearAccount,emojiCount,canonical,quick,frequent,recordReaction,setQuick,resetQuick}
 })();
 
 
@@ -18045,6 +18086,345 @@ function latestButton(history,field){
  return {jump,update}
 }
 
+// One source of markup and sizing. Each chat owns its draft, input handlers
+// and destination. Never reuse a live form with its original send listeners.
+const createMessageBar=(()=>{
+ const template=by('sendForm').cloneNode(true);
+ return function({pane,t,files,voice,submit,multiple=false}){
+  const bar=node('div','gcEdit chatBar'),input=node('input','');
+  const copy=template.cloneNode(true);
+  function control(name,style,label,click){
+   const el=copy.querySelector('#'+name);
+   el.removeAttribute('id');el.classList.add(style);
+   el.setAttribute('aria-label',label);el.removeAttribute('title');
+   if(el.tagName==='BUTTON'){
+    el.type='button';el.innerHTML=graphic(el.dataset.i);el.onclick=click
+   }
+   return el
+  }
+  const field=control('draft','chatDraft',t('הודעה','Message'));
+  field.placeholder=field.getAttribute('aria-label');
+  const emoji=control('happy','chatEmoji',t('אימוג׳י','Emoji'),()=>window.genieEmoji.openFor(field,emoji,pane));
+  const attach=control('photo','chatFile',t('צירוף קובץ','Attach file'),openAttachments);
+  const camera=control('camera','chatCamera',t('צילום תמונה','Take photo'),()=>choose('camera'));
+  const send=control('send','chatSend',t('שליחה','Send'),submit);
+  send.classList.add('gcSend');
+  const mic=control('record','chatMic',t('הקלטת הודעה קולית','Record voice note'),()=>{hideEmojis();voice()});
+  const wrap=copy.querySelector('#messageField');wrap.removeAttribute('id');wrap.classList.add('chatField');
+  input.hidden=true;input.type='file';input.multiple=multiple;input.accept='*/*';
+  function openAttachments(){
+   if(attach.disabled||pane.querySelector('.chatAttachMask'))return;
+   field.blur();hideEmojis();
+   const mask=node('div','chatAttachMask'),card=node('div','chatAttachmentSheet'),grid=node('div','waAttachGrid');
+   card.setAttribute('role','dialog');card.setAttribute('aria-label',attach.getAttribute('aria-label'));
+   const siblings=Array.from(pane.children).filter(el=>!el.inert);
+   function close(){
+    mask.remove();attach.setAttribute('aria-expanded','false');
+    for(const el of siblings)el.inert=false;
+    attach.focus({preventScroll:true})
+   }
+   mask.dismiss=close;
+   mask.onclick=e=>{if(e.target===mask)close()};
+   mask.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
+   for(const [kind,symbol,label] of [
+    ['gallery','photo',t('גלריה','Gallery')],['camera','snap',t('מצלמה','Camera')],
+    ['doc','waFile',t('מסמך','Document')],['audio','waMusic',t('שמע','Audio')]
+   ]){
+    const b=btn(null,'',()=>{close();choose(kind)});
+    b.dataset.attach=kind;b.append(iconEl(symbol),node('span','',label));grid.append(b)
+   }
+   card.append(grid,btn(t('ביטול','Cancel'),'gcFinish',close));mask.append(card);
+   attach.setAttribute('aria-expanded','true');
+   for(const el of siblings)el.inert=true;
+   pane.append(mask);grid.firstChild.focus({preventScroll:true})
+  }
+  function choose(kind){
+   const photo=kind==='camera';
+   hideEmojis();input.multiple=multiple&&!photo;
+   input.accept=({camera:'image/*',gallery:'image/*,video/*',audio:'audio/*'})[kind]||'*/*';
+   if(photo)input.setAttribute('capture','environment');else input.removeAttribute('capture');
+   input.click()
+  }
+  input.onchange=()=>{
+   const picked=Array.from(input.files||[]);input.value='';
+   if(picked.length&&bar.isConnected&&!attach.disabled)files(picked)
+  };
+  keepTypingOnSend(send,field);
+  field.addEventListener('focus',hideEmojis);
+  bar.append(input,wrap,send,mic);
+  function update(hasMedia=false,stop=false,locked=false){
+   const sending=!!field.value.trim()||hasMedia;
+   send.hidden=stop||!sending;mic.hidden=stop||sending;
+   attach.disabled=camera.disabled=mic.disabled=locked;
+   send.disabled=locked||!sending
+  }
+  function resize(){
+   field.style.height='auto';
+   if(field.value)field.style.height=Math.min(115,field.scrollHeight)+'px'
+  }
+  return {bar,field,send,mic,update,resize}
+ }
+})();
+
+// Hold the stream only while recording. A completed note always goes to
+// the destination's preview, never straight to a provider.
+function chatVoiceRecorder({pane,t,icon,done,error}){
+ let rec,clock,cancelled=false;
+ const parts=[],edit=pane.querySelector('.gcEdit'),bar=node('div','gcFile'),timer=node('strong','','0:00');
+ function visibility(){if(document.hidden)cancel()}
+ function cancel(file){
+  if(cancelled)return;
+  cancelled=true;clearInterval(clock);document.removeEventListener('visibilitychange',visibility);
+  if(rec){
+   if(rec.state!=='inactive')rec.stop();
+   rec.stream.getTracks().forEach(x=>x.stop())
+  }
+  bar.remove();edit.hidden=false;parts.length=0;done(file)
+ }
+ async function begin(){
+  let media;
+  try{
+   media=await navigator.mediaDevices.getUserMedia({audio:true});
+   if(cancelled||!bar.isConnected||document.hidden){media.getTracks().forEach(x=>x.stop());cancel();return}
+   rec=new MediaRecorder(media);
+   const start=Date.now();
+   rec.ondataavailable=e=>{if(!cancelled&&e.data.size)parts.push(e.data)};
+   rec.onstop=()=>{
+    if(cancelled)return;
+    const mime=rec.mimeType||parts[0]?.type||'audio/webm',ext=mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm';
+    if(parts.length)cancel(new File(parts,['Voice.'+ext],{type:mime}));
+    else{cancel();error()}
+   };
+   rec.onerror=()=>{if(!cancelled){cancel();error()}};
+   rec.start(1000);
+   clock=setInterval(()=>{const s=Math.floor((Date.now()-start)/1000);timer.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500)
+  }catch{media?.getTracks().forEach(x=>x.stop());if(!cancelled){cancel();error()}}
+ }
+ bar.append(icon('trash',t('ביטול','Discard'),()=>cancel()),timer,btn(t('סיום הקלטה','Stop recording'),'gcFinish',()=>{
+  if(rec?.state==='recording')rec.stop()
+ }));
+ edit.hidden=true;pane.append(bar);document.addEventListener('visibilitychange',visibility);
+ queueMicrotask(begin);
+ return ()=>cancel()
+}
+
+// UI choices are hints only. Native code revalidates the account, catalog,
+// reasoning effort and file types at send time. No bytes in localStorage.
+function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,modelButton}){
+ const tray=node('div','prTray'),items=[],storage='genie.providerChoices.v1';
+ const title=t('מודל ורמת חשיבה','Model & effort');
+ let disposed=false,cancelVoice,serial=Promise.resolve(),activeModel;
+ const alive=()=>!disposed&&current();
+ function preferences(){
+  const prefs=localRead(storage,[]);
+  return Array.isArray(prefs)?prefs.filter(x=>x&&typeof x.model==='string'&&typeof x.effort==='string'):[]
+ }
+ function remember(value){
+  const entries=preferences().filter(x=>x.room!==r.id||x.provider!==r.k);
+  try{localStorage.setItem(storage,JSON.stringify([{room:r.id,provider:r.k,...value},...entries].slice(0,512)))}catch{}
+ }
+ function selection(){
+  if(!enabled()||r.k==='antigravity')return null;
+  if(activeModel?.provider!==r.k){
+   const saved=preferences().find(x=>x.room===r.id&&x.provider===r.k);
+   activeModel={provider:r.k,model:'',effort:'',...saved}
+  }
+  return activeModel
+ }
+ function issue(code){if(alive()){r.error=code;controls(r)}}
+ function formatEffort(e){
+  return ({minimal:t('מזערית','Minimal'),low:t('נמוכה','Low'),medium:t('בינונית','Medium'),
+   high:t('גבוהה','High'),xhigh:t('גבוהה מאוד','Extra high'),none:t('ללא','None')})[e]||e||t('ברירת מחדל','Default')
+ }
+ const supports=(m,type)=>Array.isArray(m?.media)&&m.media.includes(type);
+ async function picker(){
+  if(modelButton.disabled||!selection())return;
+  const k=r.k,card=sheet(title),body=node('div','prModelList'),choices=node('div','prEfforts');
+  const loading=node('p','prHint',t('בודקים אילו מודלים זמינים…','Checking available models…'));
+  card.append(loading);
+  const out=await link.providers('models',{provider:k});
+  if(!alive()||!card.isConnected||k!==r.k)return;
+  const rows=Array.isArray(out.models)?out.models.filter(m=>m?.id&&Array.isArray(m.efforts)):[];
+  if(!rows.length){loading.textContent=explain(out.error||'unsupported');return}
+  loading.remove();
+  const saved=selection();
+  let chosen=rows.find(m=>m.id===saved.model)||rows.find(m=>m.default)||rows[0];
+  let effort=chosen.id===saved.model&&(!saved.effort||chosen.efforts.includes(saved.effort))?saved.effort:chosen.defaultEffort||'';
+  function refresh(){
+   for(const b of body.children)b.setAttribute('aria-pressed',String(b.dataset.model===chosen.id));
+   choices.replaceChildren();
+   for(const value of ['',...chosen.efforts.filter(Boolean)]){
+    const b=btn(formatEffort(value),'',()=>{effort=value;refresh()});
+    b.dataset.effort=value;b.setAttribute('aria-pressed',String(value===effort));
+    choices.append(b)
+   }
+   if(!chosen.efforts.length)choices.replaceChildren(node('small','prHint',t('רמת החשיבה נקבעת על ידי המודל','This model sets its own effort.')))
+  }
+  for(const m of rows){
+   const b=btn(null,'prModelRow',()=>{chosen=m;effort=m.defaultEffort||'';refresh()});
+   b.dataset.model=m.id;
+   const types=[t('טקסט','Text')];
+   if(supports(m,'image'))types.push(t('תמונות','Images'));
+   if(supports(m,'file'))types.push(t('קבצים','Files'));
+   if(supports(m,'audio'))types.push(t('קול','Voice'));
+   b.append(node('strong','',m.name||m.id),node('small','',types.join(' · ')));body.append(b)
+  }
+  const apply=btn(t('החלה בשיחה הזו','Use in this chat'),'gcPrimary',()=>{
+   if(!alive()||r.k!==k||modelButton.disabled)return;
+   const value={model:chosen.id,effort,name:chosen.name||chosen.id,media:chosen.media};
+   activeModel={provider:k,...value};remember(value);r.error='';dismiss();controls(r)
+  });
+  apply.id='providerApply';
+  card.append(body,node('strong','',t('רמת חשיבה','Reasoning effort')),choices,apply);
+  refresh();body.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
+ }
+ modelButton.onclick=picker;
+ function mode(file){
+  const type=file.type.toLowerCase(),name=file.name.toLowerCase(),choice=selection();
+  const can=kind=>choice&&(choice.model?supports(choice,kind):kind==='image'||(kind==='file'&&r.k==='chatgpt'));
+  if(type.startsWith('image/')||/\.(jpe?g|png|webp|gif)$/.test(name))return can('image')?'image':'';
+  if(type.startsWith('audio/')||/\.(mp3|m4a|wav|opus|ogg)$/.test(name))return can('audio')?'voice':'';
+  if(type.startsWith('video/')||/\.(mp4|mov|m4v|webm)$/.test(name))return can('image')?'frames':'';
+  const plain=type.startsWith('text/')||/\.(txt|md|log|csv|json|xml|html?|tsv|js|ts|py|java|css|sh|cpp|kt|go|rb|ya?ml)$/.test(name);
+  if(can('file')&&(plain||/\.(pdf|docx?|odt|rtf|xlsx?|pptx?)$/.test(name)))return 'document';
+  return plain?'text':''
+ }
+ function description(mode){
+  return ({frames:t('יישלחו 4 תמונות מהסרטון בלי קול','4 video frames only · No audio'),
+   voice:t('הקלטה מקורית','Original recording'),text:t('יישלח תוכן הטקסט','Text contents only'),
+   image:t('תמונה','Image'),document:t('קובץ','File')})[mode]||''
+ }
+ function drop(item){
+  if(!item.token)return;
+  link.providers('mediaDrop',{...item.target,token:item.token});item.token=null
+ }
+ function remove(item,discard=true){
+  if(item.removed)return;
+  item.removed=true;items.splice(items.indexOf(item),1);
+  if(item.url)URL.revokeObjectURL(item.url);
+  item.row.remove();if(discard)drop(item);
+  if(alive())controls(r)
+ }
+ function clear(discard){for(const item of [...items])remove(item,discard)}
+ async function stage(item,file){
+  if(item.removed)return;
+  try{
+   const result=await link.providers('mediaStart',{...item.target,name:file.name,mime:file.type,size:file.size,mode:item.mode});
+   if(result.error||!result.token)throw result.error||'unavailable';
+   item.token=result.token;
+   if(item.removed){drop(item);return}
+   let offset=0;
+   while(offset<file.size){
+    const chunk=new Uint8Array(await file.slice(offset,offset+49152).arrayBuffer());
+    if(item.removed)return;
+    let data='';
+    for(let i=0;i<chunk.length;i+=8192)data+=String.fromCharCode(...chunk.subarray(i,i+8192));
+    const response=await link.providers('mediaChunk',{...item.target,token:item.token,offset,data:btoa(data)});
+    if(item.removed)return;
+    if(response.error||response.offset!==offset+chunk.length||!chunk.length)throw response.error||'unavailable';
+    offset=response.offset;
+    const pct=Math.floor(offset/file.size*100);
+    if(item.progress!==pct){item.progress=pct;item.progressLabel.textContent=pct+'%'}
+   }
+   item.ready=true;item.progressLabel.remove();controls(r)
+  }catch(e){
+   if(!item.removed){remove(item);issue(typeof e==='string'?e:'media-format')}
+  }
+ }
+ function files(list){
+  if(!alive()||r.busy||r.wait||r.change.disabled&&!items.length)return;
+  r.error='';
+  for(const file of list){
+   const type=mode(file);
+   if(!enabled()){
+    if(type==='text'&&file.size<=48000){
+     const k=r.k;
+     file.text().then(text=>{
+      if(!alive()||r.k!==k)return;
+      if(r.field.value.length+text.length>12000||text.includes('\u0000'))return issue('media-size');
+      r.field.value+=(r.field.value?'\n':'')+text;r.field.oninput()
+     }).catch(()=>issue('media-format'))
+    }else issue('media-format');
+    continue
+   }
+   if(!type||!file.size){issue(file.type.startsWith('audio/')?'audio-format':'media-format');continue}
+   const row=node('div','prAttachment'),details=node('div','prText'),progressLabel=node('small','','0%');
+   const item={row,mode:type,target:{room:r.id,provider:r.k},progressLabel};
+   const cancel=icon('x',t('הסרה','Remove'),()=>remove(item));
+   item.cancel=cancel;
+   if(['image','frames','voice'].includes(type)){
+    const preview=node(type==='image'?'img':type==='frames'?'video':'audio','');
+    preview.src=item.url=URL.createObjectURL(file);preview.controls=type==='voice';preview.preload='metadata';preview.muted=type==='frames';
+    row.append(preview)
+   }
+   details.append(node('strong','',file.name),node('small','',description(type)));
+   row.append(details,progressLabel,cancel);items.push(item);tray.append(row);controls(r);
+   serial=serial.then(()=>stage(item,file))
+  }
+ }
+ function dictate(){
+  dismiss();
+  const strip=node('div','gcFile');
+  const stop=()=>{if(cancelVoice===stop){link.providers('dictateCancel',{});reset()}};
+  function reset(){
+   cancelVoice=null;strip.remove();r.ui.bar.hidden=false;
+   if(alive())controls(r)
+  }
+  cancelVoice=stop;
+  strip.append(icon('trash',t('ביטול','Discard'),stop),node('strong','',t('מקשיב…','Listening…')),
+   btn(t('סיום','Finish'),'gcFinish',()=>link.providers('dictateFinish',{})));
+  r.ui.bar.hidden=true;pane.append(strip);controls(r);
+  link.providers('dictate',{language:t('he-IL','en-US')}).then(out=>{
+   if(!alive()||cancelVoice!==stop)return;
+   reset();
+   if(out.error||!out.text){if(out.error!=='cancelled')issue(out.error||'speech-empty');return}
+   r.field.value+=(r.field.value?' ':'')+out.text;r.field.oninput();r.field.focus({preventScroll:true})
+  })
+ }
+ function voice(){
+  if(!alive()||cancelVoice)return;
+  if(supports(selection(),'audio')){
+   cancelVoice=chatVoiceRecorder({pane,t,icon,done(file){
+    cancelVoice=null;if(!alive())return;
+    controls(r);if(file)files([file])
+   },error:()=>issue('speech-denied')});controls(r);return
+  }
+  const card=sheet(t('הודעה קולית','Voice message'));
+  const copy=enabled()?t('המודל הזה לא מקבל הקלטות. אפשר להכתיב במכשיר ולבדוק את הטקסט לפני השליחה.','This model doesn’t accept recordings. Dictate on this phone and review the text before sending.'):
+   t('החיבור הזה תומך בטקסט. אפשר להכתיב באמצעות המקלדת.','This connection accepts text. Use the microphone on your keyboard to dictate.');
+  const unknownAudio=enabled()&&r.k==='codex'&&!selection().model;
+  card.append(node('p','prHint',unknownAudio?
+   t('להקלטה יש לבחור מודל שתומך בקול. אפשר גם להכתיב במכשיר.','Choose a model marked Voice to send a recording, or dictate on this phone.'):copy));
+  if(enabled())card.append(btn(t('הכתבה במכשיר','Dictate on device'),'gcPrimary',dictate));
+  if(enabled()&&r.k==='codex')card.append(btn(title,'prLink',picker))
+ }
+ tray.hidden=true;
+ return {tray,files,voice,description,clear,
+  update(locked){
+   const choice=selection();
+   modelButton.hidden=!choice;
+   modelButton.textContent=choice?.model?(choice.name||choice.model)+' · '+formatEffort(choice.effort):title;
+   modelButton.setAttribute('aria-label',title+' · '+modelButton.textContent);
+   modelButton.disabled=r.change.disabled=locked||!!items.length||!!cancelVoice;
+   tray.hidden=!items.length;
+   for(const item of items)item.cancel.disabled=locked;
+   r.ui.update(!!items.length,!!r.wait,locked||!!cancelVoice);
+   return items.every(i=>i.ready)
+  },
+  params(){
+   const choice=selection(),params={};
+   if(choice?.model){params.model=choice.model;params.effort=choice.effort}
+   if(items.length)params.media=items.map(item=>item.token);
+   return params
+  },
+  cancel(){if(!cancelVoice)return false;cancelVoice();return true},
+  destroy(sending){
+   disposed=true;
+   cancelVoice?.();clear(!sending)
+  }
+ }
+}
+
 // A phone and a paired host each own their rooms, drafts and pending sends.
 // Keep the room prefix in inbox references only. Never reroute a failed send.
 function createProviderChats(config){
@@ -18069,9 +18449,13 @@ function createProviderChats(config){
     const read=op==='state'||op==='thread'||op==='manage'||op==='connect';
     resolve(read&&reply.error==='unknown'?{error:'unavailable'}:reply)
    };
-   const timer=setTimeout(()=>finish({error:'unknown'}),15000);
+   const timer=op==='dictate'?null:setTimeout(()=>finish({error:'unknown'}),op==='models'?60000:15000);
    waiting.set(requestId,finish);
-   try{bridge.request(requestId,JSON.stringify({op,...params}))}catch{finish({error:'unknown'})}
+   try{
+    const raw=JSON.stringify({op,...params});
+    if(op.startsWith('media'))bridge.stage(requestId,raw);
+    else bridge.request(requestId,raw)
+   }catch{finish({error:'unknown'})}
   })
  };
  function switchTo(target){
@@ -18134,6 +18518,15 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const [he,en,code]=uncertainReplies[reason];
    return t(he,en)+' '+t('כדאי לבדוק לפני שליחה חוזרת.','Check before resending.')+(code?' · '+code:'')
   }
+  switch(reason){
+   case 'media-size':return t('הקובץ גדול מדי למודל הזה','This file exceeds the model’s input limit.');
+   case 'media-expired':return t('תוקף הקובץ פג. צרפו אותו שוב','Attachment expired. Remove it and attach it again.');
+   case 'audio-format':return t('להקלטות יש לבחור מודל שתומך בקול. אפשר גם להכתיב בלחיצה על המיקרופון.','Select a model marked Voice for recordings, or tap the mic to dictate.');
+   case 'media-format':return t('המודל לא מקבל את הקובץ הזה. בחרו מודל או קובץ אחר','This model can’t accept this file. Choose another model or file.');
+   case 'speech-unavailable':return t('הכתבה במכשיר לא זמינה בשפה הזו','On-device dictation isn’t available for this language.');
+   case 'speech-denied':return t('יש לאפשר גישה למיקרופון בהגדרות','Allow microphone access in Android settings.');
+   case 'speech-empty':return t('לא זוהה דיבור','No speech detected. Try again.');
+  }
   if(phone)switch(reason){
    case 'signin':return t('נדרשת כניסה לחשבון','Sign in to connect');
    case 'account':return t('החשבון השתנה. יש לבדוק את החיבור','Account changed. Check the connection');
@@ -18189,7 +18582,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  const usingPlan=()=>t('שימוש במינוי ChatGPT','Using ChatGPT plan');
  const actionLabel=k=>k==='chatgpt'?t('ניהול השימוש','Manage usage'):t('ניהול','Manage');
  const disclosure=()=>t('למינוי אישי Plus או Pro · ההודעות נשלחות ל־OpenAI','Personal Plus or Pro · Messages go to OpenAI');
- let directLogin=false,starting=null;
+ let directLogin=false,chatTools=false,starting=null;
  function dismissSetup(){
   if(directLogin&&starting?.k==='chatgpt'&&!ready('chatgpt'))link.providers('dismissSetup',{});
   starting=null
@@ -18273,7 +18666,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    online:ready(r.provider),unread:0,feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
    posts:[{at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
  }
- function leave(){dismissSetup();room=null;overlay=null;body=null}
+ function leave(){
+  if(room)room.tools.destroy(attempts.has(room.id));
+  dismissSetup();room=null;overlay=null;body=null
+ }
  function dismiss(){
   if(!overlay)return;
   if(overlay.id==='providerPicker')dismissSetup();
@@ -18281,11 +18677,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   for(const el of pane.children)el.inert=false
  }
  function back(){
-  if(room&&deleting.has(room.id))return;
+  if(room?.tools.cancel()||room&&deleting.has(room.id))return;
   if(overlay)dismiss();else if(room&&!room.inline)home();else close()
  }
  function sheet(name){
-  dismiss();
+  hideEmojis();dismiss();
   const mask=node('div','prMask'),card=node('section','prSheet');
   card.setAttribute('role','dialog');card.setAttribute('aria-label',name);
   const header=node('div','prSplit');
@@ -18428,8 +18824,9 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    settings.dataset.manage=k;settings.textContent=actionLabel(k);
    settings.setAttribute('aria-label',actionLabel(k)+' · '+label(k))
   }
-  send.hidden=!!r.wait;stop.hidden=!r.wait;stop.disabled=r.busy||!online()||!!sent;
-  send.disabled=change.disabled||!ready(k)||!field.value.trim()||size>12000;
+  stop.hidden=!r.wait;stop.disabled=r.busy||!online()||!!sent;
+  const prepared=r.tools.update(change.disabled);
+  send.disabled=send.disabled||!prepared||!ready(k)||size>12000;
   r.review.hidden=!sent?.uncertain;
   context.hidden=!r.brief;context.textContent=t('עם הקשר להודעה אחת · הסרה ×','Sharing context once · Remove ×');
   hint.textContent=!online()?explain('offline'):sent?.uncertain?explain('unknown'):r.error?explain(r.error):
@@ -18458,6 +18855,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(brief){
     const shared=node('details','prShared'),copy=node('div','',brief);copy.dir='auto';
     shared.append(node('summary','',t('הקשר שצורף','Shared context')),copy);bubble.append(shared)
+   }
+   if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const item of m.extras.media){
+    const row=node('div','prAttachment');
+    row.append(iconEl('clip'),node('bdi','',item.name),node('small','',r.tools.description(item.mode)));bubble.append(row)
    }
    const content=node('div','prContent',text);content.dir='auto';bubble.append(content);
    if(m.mine&&m.status!=='done'){
@@ -18493,7 +18894,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(drafts.get(key)?.text===a.raw)drafts.delete(key);
   if(room?.id===key){
    if(room.field.value===a.raw){room.field.value='';room.field.style.height='auto'}
-   room.brief='';room.saved=true;
+   room.brief='';room.saved=true;room.tools.clear(false);
    if(overlay?.querySelector('.prReview'))dismiss()
   }
  }
@@ -18513,7 +18914,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  function submit(r){
   if(room!==r||r.send.disabled||r.wait||!ready(r.k))return;
   if(attempts.size>=12){r.error='busy';controls(r);return}
-  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r)},raw:r.field.value})
+  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r),...r.tools.params()},raw:r.field.value})
  }
  async function dispatch(r,a){
   const previous=a.uncertain;
@@ -18536,7 +18937,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const saved=!k;
   k=attempts.get(key)?.params.provider||drafts.get(key)?.k||k||roomInfo(key)?.provider;if(!known(k))return;
   leave();
-  const head=show('providers'),stream=node('div','prStream'),field=node('textarea',''),bar=node('div','gcEdit');
+  const head=show('providers'),stream=node('div','prStream');
+  const ui=createMessageBar({pane,t,multiple:true,submit:()=>submit(r),voice:()=>r.tools.voice(),files:files=>r.tools.files(files)});
+  const {field,bar,send}=ui,modelButton=btn(null,'prModel',null);
+  modelButton.id='providerModel';modelButton.setAttribute('aria-haspopup','dialog');
   const change=btn(null,'prSwitch',()=>picker(r)),hint=node('small','prStatus'),context=btn(null,'prLink prContext',()=>{r.brief='';controls(r)});
   change.id='providerSwitch';change.setAttribute('aria-haspopup','dialog');
   const del=icon('trash',t('מחיקת שיחה','Delete chat'),()=>confirmOp(true,async()=>{
@@ -18551,8 +18955,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     dismiss();r.error=out.error||'unavailable';controls(r);loadRoom(r)
    }
   }));
-  head.append(change,del);
-  const send=icon('dispatch',t('שליחה','Send'),()=>submit(r),'pearl gcSend');
+  head.append(change,modelButton,del);
   const stop=btn(t('עצירה','Stop'),'prStop',async()=>{
    if(r.busy||!r.wait)return;
    r.busy=true;r.read++;controls(r);
@@ -18561,15 +18964,15 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    r.busy=false;r.error=out.error||'';controls(r);await loadRoom(r);sync()
   });
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
-  const r=room={id:key,k,inline,saved,stream,field,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
+  const r=room={id:key,k,inline,saved,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
+  r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,enabled:()=>chatTools});
   stream.id='providerHistory';stream.setAttribute('role','log');
   field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;field.value=drafts.get(key)?.text||'';
   field.placeholder=t('הודעה','Message');field.setAttribute('aria-label',field.placeholder);
   field.oninput=()=>{
    saveDraft(r);r.error='';
-   field.style.height='auto';field.style.height=Math.min(130,field.scrollHeight)+'px';controls(r)
+   ui.resize();controls(r)
   };
-  keepTypingOnSend(send,field);
   // The phone verifies an unobscured key release before admitting a native send.
   let armed=false;
   field.onkeydown=e=>{
@@ -18585,14 +18988,14 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(!e.shiftKey&&!e.isComposing&&e.keyCode!==229)submit(r)
   };
   hint.setAttribute('role','status');send.id='providerSend';stop.id='providerStop';
-  bar.append(field,send,stop);pane.append(stream,hint,review,context);
+  bar.append(stop);pane.append(stream,hint,review,context);
   if(phone){
    const plan=node('div','prPlan');plan.id='providerPlan';
    r.status=node('span','');r.settings=btn(null,'prLink',()=>manage(r.k));
    plan.append(r.status,r.settings);pane.append(plan)
   }
-  pane.append(node('div','gcRule'),bar);
-  controls(r);history(r);loadRoom(r)
+  pane.append(r.tools.tray,node('div','gcRule'),bar);
+  ui.resize();controls(r);history(r);loadRoom(r)
  }
  function changed(event){
   if(event==='removed'){
@@ -18620,7 +19023,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     states=[];notice=explain(data.error)
    }else{
     states=data.providers.filter(s=>s&&known(s.id));notice='';
-    directLogin=phone&&data.directLogin===true;
+    directLogin=phone&&data.directLogin===true;chatTools=phone&&data.chatTools===true;
     rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256)
     if(phone)try{
      if(rooms.length||states.some(s=>['consent','ready'].includes(s.status)))localStorage.setItem('genie.chat.phoneAI','1');
@@ -18659,7 +19062,7 @@ window.agentPeer=(()=>{
  const source=s=>({telegram:'Telegram',gmail:'Gmail',assistants:t('ספקי AI','AI providers')}[s]);
  const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
  const link=createChatLink({changed,reading:p=>view==='chat'&&person===p&&!document.hidden,expired:()=>fail(true),failed:()=>fail(false)});
- let person=null,view='',scope,epoch=0,line='',recording,track,url,revision=0,preparing=false;
+ let person=null,view='',scope,epoch=0,line='',recording,track,url;
  const drafts=new Map(),pendingRefresh=new Map();
  function refresh(p){
   clearTimeout(pendingRefresh.get(p.scope));
@@ -18678,6 +19081,7 @@ window.agentPeer=(()=>{
  }
  let detachJump;
  function show(v,p=null){
+  hideEmojis();
   if(v!=='providers')providers.dismissSetup();
   detachJump?.();detachJump=null;
   view=v;person=p;pane.dir=stage.dir||"rtl";pane.hidden=false;stage.dataset.peer=v;
@@ -18687,7 +19091,7 @@ window.agentPeer=(()=>{
   pane.replaceChildren(head);return head
  }
  function close(){
-  providers.leave();
+  hideEmojis();providers.leave();
   detachJump?.();detachJump=null;
   epoch++;line='';stop();link.cancel();view='';person=null;pane.hidden=true;
   delete stage.dataset.peer;glass.querySelector('.glass-content').inert=false;
@@ -18695,9 +19099,12 @@ window.agentPeer=(()=>{
  }
  function back(){
   if(pane.hidden)return false;
+  const attachments=pane.querySelector('.chatAttachMask');
+  if(attachments){attachments.dismiss();return true}
+  if(pane.querySelector('#emojis')&&window.genieEmoji.back())return true;
   if(view==='providers'){providers.back();return true}
   if(view==='pair'&&scope==='assistants'){epoch++;line='';link.cancel();providers.home();return true}
-  if(preparing||recording||track){stop();return true}
+  if(recording||track){stop();return true}
   if(view==='profile'&&person?.scope==='agent')open(person);
   else close();
   return true
@@ -18902,12 +19309,7 @@ window.agentPeer=(()=>{
   catch{if(p===person)notice(t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));return false}
  }
  function stop(){
-  preparing=false;revision++;
-  if(recording){
-   const rec=recording;recording=null;
-   if(rec.state!=='inactive')rec.stop();
-   rec.stream.getTracks().forEach(x=>x.stop())
-  }
+  recording?.();recording=null;
   if(url)URL.revokeObjectURL(url);url=null;track=null;
   pane.querySelector('.gcFile')?.remove();
   const edit=pane.querySelector('.gcEdit');if(edit)edit.hidden=false
@@ -18922,36 +19324,23 @@ window.agentPeer=(()=>{
   if(voice){
    const player=node('audio','');player.controls=true;
    player.src=url=URL.createObjectURL(file);strip.append(player)
-  }else strip.append(label);
+  }else{
+   if(/^(image|video)\//.test(file.type)){
+    const preview=node(file.type.startsWith('video/')?'video':'img','');
+    preview.src=url=URL.createObjectURL(file);preview.controls=true;strip.append(preview)
+   }
+   strip.append(label)
+  }
   const submit=icon('dispatch',t('שליחה','Send'),'','pearl gcSend');
   submit.disabled=!link.online(p);submit.onclick=()=>{if(track===file&&link.online(p)){stop();send(p,{voice},file)}};
   strip.append(submit);pane.append(strip)
  }
- async function record(){
-  if(preparing||recording||track)return;
-  preparing=true;
-  const n=++revision,parts=[];
-  let media;
-  try{
-   media=await navigator.mediaDevices.getUserMedia({audio:true});
-   if(n===revision)preparing=false;
-   if(n!==revision||view!=='chat'||document.hidden||track){media.getTracks().forEach(x=>x.stop());return}
-   const rec=recording=new MediaRecorder(media),start=Date.now();
-   const bar=node('div','gcFile'),timer=node('strong','','0:00');
-   rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
-   rec.onstop=()=>{
-    clearInterval(rec.clock);
-    if(n!==revision)return;
-    const mime=rec.mimeType||parts[0]?.type||'audio/webm',ext=mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm';
-    stop();
-    if(parts.length)preview(new File(parts,['Voice.'+ext],{type:mime}),true)
-   };
-   rec.onerror=()=>{if(recording===rec)stop()};
-   rec.start(1000);
-   rec.clock=setInterval(()=>{const s=Math.floor((Date.now()-start)/1000);timer.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500);
-   bar.append(icon('trash',t('ביטול','Discard'),stop),timer,btn(t('סיום הקלטה','Stop recording'),'gcFinish',()=>{if(rec.state==='recording')rec.stop()}));
-   pane.querySelector('.gcEdit').hidden=true;pane.append(bar)
-  }catch{media?.getTracks().forEach(x=>x.stop());if(n===revision){stop();notice(t('המיקרופון אינו זמין','Microphone unavailable'))}}
+ function record(){
+  if(recording||track)return;
+  recording=chatVoiceRecorder({pane,t,icon,
+   done(file){recording=null;if(file)preview(file,true)},
+   error:()=>notice(t('המיקרופון אינו זמין','Microphone unavailable'))
+  })
  }
  function open(ref){
   if(ref.providerRoom)return providers.openRoom(ref.providerRoom);
@@ -18959,25 +19348,18 @@ window.agentPeer=(()=>{
   const head=show('chat',p),who=btn('','gcWho',()=>{stop();profile(p)});
   head.append(who);
   const stream=node('div','gcStream');stream.setAttribute('role','log');
-  const field=node('textarea',''),edit=node('div','gcEdit'),input=node('input','');
-  input.type='file';input.hidden=true;input.accept='*/*';input.onchange=()=>{
-   const file=input.files?.[0];input.value='';if(file&&person===p&&view==='chat')preview(file)
-  };
-  const attach=icon('clip',t('צירוף קובץ','Attach file'),()=>input.click());
-  field.placeholder=t('הודעה','Message');field.setAttribute('aria-label',field.placeholder);
-  field.rows=1;field.dir='auto';field.value=drafts.get(p.key)||'';
-  const submit=icon('mic','','','pearl gcSend');
-  keepTypingOnSend(submit,field);
+  const ui=createMessageBar({pane,t,voice:record,submit:sendText,files:([file])=>{
+   if(person===p&&view==='chat'&&!recording&&!track)preview(file)
+  }});
+  const {field,bar:edit,send:submit}=ui;
+  field.value=drafts.get(p.key)||'';
   const update=()=>{
-   const text=field.value.trim();
    if(field.value)drafts.set(p.key,field.value);else drafts.delete(p.key);
-   submit.replaceChildren(iconEl(text?'dispatch':'mic'));
-   submit.setAttribute('aria-label',text?t('שליחה','Send'):t('הקלטת הודעה','Record voice note'));
-   field.style.height='auto';field.style.height=Math.min(136,field.scrollHeight)+'px'
+   ui.update();ui.resize()
   };
-  submit.onclick=async()=>{
+  async function sendText(){
    const text=field.value.trim();
-   if(!text)return record();
+   if(!text)return;
    const value=field.value;field.value='';update();
    if(!await send(p,{kind:'text',text})&&!drafts.has(p.key)){
     drafts.set(p.key,value);if(field.isConnected){field.value=value;update()}
@@ -18987,7 +19369,6 @@ window.agentPeer=(()=>{
   field.onkeydown=e=>{
    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&field.value.trim()){e.preventDefault();submit.click()}
   };
-  edit.append(attach,field,submit,input);
   const rule=node('div','gcRule'),latest=latestButton(stream,field);
   rule.append(latest.jump);pane.append(stream,rule,edit);
   let frame=0;
@@ -19006,7 +19387,6 @@ window.agentPeer=(()=>{
   if(p.unread)link.seen(p);header();update();timeline(true)
  }
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&(recording||preparing))stop();
   if(!document.hidden&&view==='chat'&&person.unread)link.seen(person)
  });
  new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});

@@ -10,19 +10,19 @@
 #glass .gaSheet .gaHandle{display:grid;place-items:center;flex:none;width:100%;height:24px;touch-action:none}
 #glass .gaHandle:after{content:'';width:36px;height:4px;background:#868f93;border-radius:6px}
 #glass .waAttachGrid{display:grid;grid-template-rows:76px 76px;grid-auto-flow:column dense;grid-auto-columns:25%;grid-template-columns:repeat(4,25%);overflow:auto;scrollbar-width:none;flex:none;padding-inline:6px;touch-action:pan-x}
-#glass #waUpload .waAttachGrid button{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-size:13px;color:#eff5f6}
-#glass #waUpload .waAttachGrid button>span:first-child{color:var(--ink);display:grid;place-items:center;width:51px;height:39px;border:1px solid #394046;border-radius:15px}
-#glass #waUpload .waAttachGrid button svg{width:23px;height:23px;color:inherit}
+#glass :is(#waUpload,.chatAttachmentSheet) .waAttachGrid button{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-size:13px;color:#eff5f6}
+#glass :is(#waUpload,.chatAttachmentSheet) .waAttachGrid button>span:first-child{color:var(--ink);display:grid;place-items:center;width:51px;height:39px;border:1px solid #394046;border-radius:15px}
+#glass :is(#waUpload,.chatAttachmentSheet) .waAttachGrid button svg{width:23px;height:23px;color:inherit}
 #glass .gaSheet button:active{background-color:#ffffff14}
-#waUpload [data-attach=gallery]{--ink:#75b7ff}
-#waUpload [data-attach=camera]{--ink:#ff759a}
-#waUpload [data-attach=place]{--ink:#3fda8f}
-#waUpload [data-attach=contact]{--ink:#5bd5ef}
-#waUpload [data-attach=doc]{--ink:#aa97ff}
-#waUpload [data-attach=audio]{--ink:#ffaa59}
-#waUpload [data-attach=stickers]{--ink:#fada89}
-#waUpload [data-attach=poll]{--ink:#ffd55a}
-#waUpload [data-attach=event]{--ink:#fb7dab}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=gallery]{--ink:#75b7ff}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=camera]{--ink:#ff759a}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=place]{--ink:#3fda8f}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=contact]{--ink:#5bd5ef}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=doc]{--ink:#aa97ff}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=audio]{--ink:#ffaa59}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=stickers]{--ink:#fada89}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=poll]{--ink:#ffd55a}
+:is(#waUpload,.chatAttachmentSheet) [data-attach=event]{--ink:#fb7dab}
 #glass .gaArea{position:relative;flex:1;min-height:0;background:#0a0e11}
 #glass .gaScroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #glass .gaCompact{overflow:hidden;touch-action:none}
@@ -65,3 +65,8 @@
 #glass #waUpload[data-level="0"] .gaSheet{pointer-events:auto}
 #glass:has(#waUpload[data-level="0"]) #history{touch-action:pan-y}
 #glass:has(#waUpload[data-level="0"]) #composeArea{padding-top:4px}
+
+#agentPanel .chatAttachMask{position:absolute;inset:0;background:#070d2175;z-index:3;display:flex;align-items:end}
+#agentPanel .chatAttachmentSheet{width:100%;display:grid;gap:10px;justify-items:center;background:linear-gradient(140deg,#2b405f,#20223e);border-top:1px solid #fff3;border-radius:24px 24px 0 0;padding:16px 0 max(14px,var(--safe-end,30px))}
+#glass .chatAttachmentSheet .waAttachGrid{grid-template-rows:76px;width:100%}
+#glass #agentPanel .chatAttachmentSheet .waAttachGrid button>span:first-child{border-color:#ffffff2b;background:#11203e66}

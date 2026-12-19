@@ -15,10 +15,10 @@
 .titlebar h2{font-size:31px;line-height:1.35;font-weight:660;flex:1;letter-spacing:-.03em}
 .lookup{margin:5px 19px 0;min-height:43px;border-radius:16px;display:flex;align-items:center;gap:9px;padding:0 13px;background:#0b122d40;box-shadow:inset 0 0 0 1px #eff4ff26,inset 0 2px 7px #030f2424;color:var(--quiet)}
 .lookup svg{height:19px;width:19px}
-.lookup input,#draft{width:100%;min-width:0;background:transparent;outline:none;border:0;font:inherit;font-size:16px;color:inherit;padding:0;caret-color:var(--ice)}
-.lookup input::placeholder,#draft::placeholder{color:var(--quiet);opacity:1}
+.lookup input,:is(#draft,.chatDraft){width:100%;min-width:0;background:transparent;outline:none;border:0;font:inherit;font-size:16px;color:inherit;padding:0;caret-color:var(--ice)}
+.lookup input::placeholder,:is(#draft,.chatDraft)::placeholder{color:var(--quiet);opacity:1}
 .lookup input{color:white}
-.lookup:focus-within,#messageField:focus-within{box-shadow:inset 0 0 0 1.3px #a1f7eaaf}
+.lookup:focus-within,:is(#messageField,.chatField):focus-within{box-shadow:inset 0 0 0 1.3px #a1f7eaaf}
 .filters{display:flex;padding:14px 19px 11px;gap:7px;align-items:center;flex-shrink:0}
 #glass .filters button{min-height:34px;padding:0 15px;white-space:nowrap;border-radius:30px;box-shadow:inset 0 0 0 1px #e2efff24;background:#ffffff0b;color:#e7e9fb;line-height:1;font-size:14px;font-weight:490;transition:background .16s}
 #glass .filters button:hover{background:#ffffff20}
@@ -93,15 +93,15 @@
 .bubble:has(.picture) .caption{padding:2px 8px}
 .snippet{padding:8px;background:#20315821;border-radius:10px;font-size:14px;margin-bottom:5px;opacity:.85}
 #composeArea{margin:0 13px 0;padding:4px 0 1px}
-#sendForm,#messageField,#quoteBox,#emojis{display:flex;align-items:center;gap:7px}
-#sendForm{align-items:flex-end}
-#messageField{flex:1;min-width:0;background:linear-gradient(115deg,#e5e8ff20,#d3e9ff13);border-radius:24px;min-height:46px;padding:3px 13px 3px 4px;box-shadow:inset 0 0 0 1px #f6faff26}
-#draft{resize:none;font-family:Heebo,sans-serif;line-height:23px;max-height:115px;min-height:23px;scrollbar-width:thin;scrollbar-color:#cfdefc99 transparent;white-space:pre-wrap}
-#draft:placeholder-shown{direction:inherit}
-#glass #happy{width:36px;height:36px;color:#e9ecff}
-#glass #photo{width:36px;height:46px}
-#glass #send{width:46px;height:46px}
-#glass #send svg{width:23px;transform:rotate(-9deg)}
+:is(#sendForm,.chatBar),:is(#messageField,.chatField),#quoteBox,#emojis{display:flex;align-items:center;gap:7px}
+:is(#sendForm,.chatBar){align-items:flex-end}
+:is(#messageField,.chatField){flex:1;min-width:0;background:linear-gradient(115deg,#e5e8ff20,#d3e9ff13);border-radius:24px;min-height:46px;padding:3px 13px 3px 4px;box-shadow:inset 0 0 0 1px #f6faff26}
+:is(#draft,.chatDraft){resize:none;font-family:Heebo,sans-serif;line-height:23px;max-height:115px;min-height:23px;scrollbar-width:thin;scrollbar-color:#cfdefc99 transparent;white-space:pre-wrap}
+:is(#draft,.chatDraft):placeholder-shown{direction:inherit}
+#glass :is(#happy,.chatEmoji){width:36px;height:36px;color:#e9ecff}
+#glass :is(#photo,.chatFile){width:36px;height:46px}
+#glass :is(#send,.chatSend){width:46px;height:46px}
+#glass :is(#send,.chatSend) svg{width:23px;transform:rotate(-9deg)}
 #emojis,#quoteBox{padding:5px 9px;margin-bottom:6px;background:#171f38da;border:1px solid #fff2;box-shadow:0 5px 24px #070c282f;border-radius:22px;justify-content:space-between;gap:0}
 #glass #emojis button{width:11.5%;height:38px;font-size:23px}
 #quoteBox span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#d7deff;font-size:14px;padding-inline-start:7px}
@@ -117,7 +117,7 @@
 #glass .bubble:focus-visible{outline:2px solid #b2fff7}
 #glass .empty svg{height:32px;width:32px}
 #glass .contact>strong{min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-#messageField:focus-within{background-color:#13233c38}
+:is(#messageField,.chatField):focus-within{background-color:#13233c38}
 #glass #inbox .filters{padding-block:11px 8px}
 #glass #inbox .filters button{flex:1;padding-inline:11px}
 #glass .bubble .wishLink{border-radius:13px;font-size:14.5px;font-weight:560;gap:7px;padding:9px 11px;margin:9px 0 2px;width:100%;background:linear-gradient(114deg,#b1f9ff16,#d9bcff18);box-shadow:inset 0 0 0 1px #c1f4fa36;color:#c2fff7;justify-content:flex-start;white-space:nowrap}

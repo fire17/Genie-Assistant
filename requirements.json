@@ -1910,10 +1910,34 @@
             {
               "id": "R375",
               "request": "Show a complete ChatGPT answer after the first phone send and explain interruptions without automatic resubmission.",
-              "progress": 86,
-              "quality": "issue",
+              "progress": 100,
+              "quality": "verified",
               "priority": 0,
-              "note": "Reproduced a false rejection of successful chunked plan streams when Content-Type is absent. The Android client now checks the actual events, recovers completed assistant output and identifies unreadable replies without resending. The offline HTTP test uses fragmented mixed-script text and empty final output. A signed-in phone reply still needs confirmation."
+              "note": "The owner confirmed successful replies on a signed-in phone in 158. The Android client validates actual stream events, including replies without Content-Type. Synthetic tests cover fragmented and interrupted replies without automatic resubmission."
+            },
+            {
+              "id": "R376",
+              "request": "Choose the model and reasoning effort directly in a phone chat, independently for each provider and conversation.",
+              "progress": 95,
+              "quality": "test",
+              "priority": 1,
+              "note": "The header opens the account catalog in ChatGPT and Codex. Android validates selections at send time. Bilingual browser tests cover selection and provider changes. Confirm the available choices and a live reply on a signed-in device."
+            },
+            {
+              "id": "R377",
+              "request": "Use the normal message bar in people, paired agent and provider chats, including emoji, attachment, camera, mic and Send controls.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The normal form supplies the shared layout and styles. Paired and provider chats share the emoji picker and attachment controls with isolated drafts. Packaged Hebrew and English tests cover emoji insertion, Send, the file tray and model selection."
+            },
+            {
+              "id": "R378",
+              "request": "Send original images, documents, videos and voice recordings to agents wherever supported. Show the exact alternative before sending on other routes.",
+              "progress": 82,
+              "quality": "test",
+              "priority": 1,
+              "note": "Paired agents accept original files and recordings. Direct ChatGPT supports still images and eligible files. Codex accepts images and model-dependent audio. A video can supply four silent frames. Local dictation creates editable text. Google and computer provider chats remain text-based. Synthetic upload, recording, cleanup and draft tests passed. Check real phone codecs, permissions and live provider acceptance."
             }
           ]
         }

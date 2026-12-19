@@ -183,18 +183,101 @@ public final class PhoneChatGPTTest {
             }
         }
     }
+    private static JSONObject sent(okhttp3.RequestBody request) throws Exception {
+        Buffer sink = new Buffer();
+        request.writeTo(sink);
+        check(request.contentLength() == sink.size());
+        return new JSONObject(sink.readUtf8());
+    }
+    private static void pickerAndAttachments() throws Exception {
+        JSONObject first = new JSONObject().put("slug", "fast").put("visibility", "list")
+            .put("input_modalities", new JSONArray().put("text")).put("instructions", "internal");
+        JSONObject second = new JSONObject().put("slug", "vision").put("visibility", "list")
+            .put("display_name", "Model Two").put("default_reasoning_level", "high")
+            .put("supported_reasoning_levels", new JSONArray().put(new JSONObject().put("effort", "low"))
+                .put("high").put("high").put("max").put("ultra"))
+            .put("input_modalities", new JSONArray().put("text").put("image").put("audio"));
+        JSONArray models = catalog(new JSONObject().put("models", new JSONArray().put(
+            new JSONObject().put("slug", "hidden").put("visibility", "hide")).put(first).put(second).put(first)));
+        check(models.length() == 2 && !models.toString().contains("internal"));
+        check("fast".equals(select(models, "", "").getString("name")) && models.getJSONObject(0).getBoolean("default"));
+        JSONObject vision = select(models, "vision", "ultra");
+        check("Model Two".equals(vision.getString("name")) && !vision.getBoolean("default"));
+        check("high".equals(vision.getString("defaultEffort")) && vision.getJSONArray("efforts").length() == 4);
+        check(!contains(vision.getJSONArray("media"), "audio") && contains(vision.getJSONArray("media"), "image"));
+        rejects("unsupported", () -> select(models, "hidden", ""));
+        rejects("unsupported", () -> select(models, "vision", "medium"));
+        rejects("unsupported", () -> select(models, "", "high"));
+        JSONObject prompt = new JSONObject().put("role", "user").put("content", "שלום \"hello\"");
+        JSONArray history = new JSONArray().put(prompt);
+        JSONObject text = sent(PhoneOpenAIInput.create(models, "", "", history, null));
+        check("fast".equals(text.getString("model")) && !text.has("reasoning"));
+        check(!text.getBoolean("store") && text.getBoolean("stream"));
+        JSONObject image = new JSONObject().put("type", "image").put("mime", "image/jpeg").put("data", "/9j/2Q==");
+        JSONObject pdf = new JSONObject().put("type", "file").put("mime", "application/pdf")
+            .put("name", "שלום \"file\".pdf").put("data", "JVBERg==");
+        JSONArray both = new JSONArray().put(image).put(pdf);
+        rejects("unsupported", () -> PhoneOpenAIInput.create(models, "fast", "", history, both));
+        rejects("unsupported", () -> PhoneOpenAIInput.create(models, "fast", "", history, new JSONArray().put(pdf)));
+        for (String type : new String[]{"audio", "video"})
+            rejects("unsupported", () -> PhoneOpenAIInput.create(models, "vision", "", history, new JSONArray().put(
+                new JSONObject().put("type", type).put("mime", type + "/mp4").put("data", "YQ=="))));
+        JSONObject request = sent(PhoneOpenAIInput.create(models, "vision", "max", history, both));
+        check("max".equals(request.getJSONObject("reasoning").getString("effort")));
+        check(request.getBoolean("stream") && !request.getBoolean("store") && "vision".equals(request.getString("model")));
+        JSONArray input = request.getJSONArray("input").getJSONObject(0).getJSONArray("content");
+        check(input.length() == 3 && prompt.getString("content").equals(input.getJSONObject(0).getString("text")));
+        check("data:image/jpeg;base64,/9j/2Q==".equals(input.getJSONObject(1).getString("image_url")));
+        check("auto".equals(input.getJSONObject(1).getString("detail")));
+        check("input_file".equals(input.getJSONObject(2).getString("type"))
+            && pdf.getString("name").equals(input.getJSONObject(2).getString("filename"))
+            && "data:application/pdf;base64,JVBERg==".equals(input.getJSONObject(2).getString("file_data")));
+        JSONObject empty = new JSONObject().put("role", "user").put("content", "");
+        JSONArray mediaOnly = new JSONArray().put(empty);
+        rejects("unsafe", () -> PhoneOpenAIInput.create(models, "vision", "", mediaOnly, new JSONArray()));
+        java.nio.file.Path fixture = java.nio.file.Files.createTempFile("genie-synthetic-", ".txt");
+        try {
+            byte[] data = new byte[3*8192+17];
+            for (int i=0; i<data.length; i++) data[i]=(byte)(i%96+30);
+            java.nio.file.Files.write(fixture, data);
+            JSONObject file = new JSONObject().put("type", "file").put("name","example.txt").put("mime", "text/plain")
+                .put("source", fixture.toFile());
+            JSONArray attachment = new JSONArray().put(file);
+            JSONObject body = sent(PhoneOpenAIInput.create(models, "fast", "", mediaOnly, attachment));
+            JSONArray content = body.getJSONArray("input").getJSONObject(0).getJSONArray("content");
+            check(content.length() == 1 && ("data:text/plain;base64,"+java.util.Base64.getEncoder().encodeToString(data))
+                .equals(content.getJSONObject(0).getString("file_data")));
+            check(!body.toString().contains(fixture.getFileName().toString()));
+            file.put("source", fixture.toString());
+            rejects("unsafe", () -> PhoneOpenAIInput.create(models, "fast", "", mediaOnly, attachment));
+        } finally {
+            java.nio.file.Files.deleteIfExists(fixture);
+        }
+        JSONArray followUp = new JSONArray().put(empty.put("media", both))
+            .put(new JSONObject().put("role", "assistant").put("content", "Answer")).put(prompt);
+        JSONObject next = sent(PhoneOpenAIInput.create(models, "vision", "low", followUp, null));
+        check(!next.toString().contains("base64") && next.getJSONArray("input").length() == 3);
+        JSONObject captioned = sent(PhoneOpenAIInput.create(models, "vision", "high", followUp, both));
+        check(captioned.getJSONArray("input").getJSONObject(2).getJSONArray("content").length() == 3);
+        rejects("unsafe", () -> PhoneOpenAIInput.create(models, "vision", "", history,
+            new JSONArray().put(image.put("data", "bad\"text"))));
+        rejects("unsupported", () -> PhoneOpenAIInput.create(models, "vision", "", history,
+            new JSONArray().put(image.put("mime", "image/jpeg;evil"))));
+        rejects("unsupported", () -> PhoneOpenAIInput.create(models, "vision", "", history,
+            new JSONArray().put(pdf.put("mime", "application/x-unknown"))));
+    }
     private static void inference() throws Exception {
         JSONArray models = new JSONArray().put(new JSONObject().put("visibility", "hide").put("slug", "hidden"))
             .put(new JSONObject().put("visibility", "list").put("slug", "selected"));
-        check("selected".equals(model(new JSONObject().put("models", models))));
-        rejects("subscription", () -> model(new JSONObject().put("data", models)));
+        check("selected".equals(catalog(new JSONObject().put("models", models)).getJSONObject(0).getString("id")));
+        rejects("subscription", () -> catalog(new JSONObject().put("data", models)));
         JSONObject question = new JSONObject().put("role", "user").put("content", "sample").put("tools", "untrusted");
         JSONObject answer = new JSONObject().put("role", "assistant").put("content", "answer");
-        JSONObject body = request("selected", new JSONArray().put(question).put(answer).put(question));
+        JSONObject body = request("selected", new JSONArray().put(question).put(answer).put(question), "", false);
         check(body.length() == 4 && !body.getBoolean("store") && body.getBoolean("stream"));
         check(body.getJSONArray("input").length() == 3 && !body.toString().contains("untrusted"));
-        rejects("unsafe", () -> request("selected", new JSONArray().put(answer)));
-        rejects("unsafe", () -> request("selected", new JSONArray().put(question.put("role", "system"))));
+        rejects("unsafe", () -> request("selected", new JSONArray().put(answer), "", false));
+        rejects("unsafe", () -> request("selected", new JSONArray().put(question.put("role", "system")), "", false));
         String text = event("response.output_text.delta", "delta", "שלום ") + event("response.output_text.delta", "delta", "עולם");
         check("שלום עולם".equals(stream(new Buffer().writeUtf8(text + event("response.completed", null, null)))));
         rejects("reply-cutoff", () -> stream(new Buffer().writeUtf8(text)));
@@ -263,6 +346,7 @@ public final class PhoneChatGPTTest {
         loopback();
         identityChecks();
         inference();
+        pickerAndAttachments();
         transport();
         System.out.println("PhoneChatGPT passed " + checks + " offline checks");
     }

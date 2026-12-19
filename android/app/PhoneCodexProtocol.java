@@ -23,16 +23,23 @@ final class PhoneCodexProtocol {
     };
     private static final String[] EXPORTS = {"exporter","trace_exporter","metrics_exporter"};
     private static final int FRAME_MAX = 2 * 1024 * 1024;
-    private final BufferedInputStream in;
+    private final InputStream in;
+    private final byte[] incoming=new byte[16384];
+    private int pos, end;
     private final OutputStream out;
+    private final File mediaRoot;
     private final Queue<JSONObject> early = new ArrayDeque<>();
     private JSONObject account, overrides;
     private int seq;
     boolean started;
 
     PhoneCodexProtocol(InputStream in, OutputStream out) {
-        this.in = new BufferedInputStream(in);
+        this(in,out,null);
+    }
+    PhoneCodexProtocol(InputStream in, OutputStream out, File mediaRoot) {
+        this.in = in;
         this.out = out;
+        this.mediaRoot = mediaRoot;
     }
     static List<String> command(String executable) {
         List<String> command = new ArrayList<>(Arrays.asList(executable, "--listen", "stdio://"));
@@ -145,15 +152,48 @@ final class PhoneCodexProtocol {
         out.write('\n');
         out.flush();
     }
+    // The app-server can echo an attachment as a data URL on a user item.
+    // Discard its base64 while reading. The complete envelope, text, request
+    // IDs and safety checks still go through the normal bounded JSON parser.
+    private static final class Frame extends ByteArrayOutputStream {
+        private boolean ends(String suffix) {
+            int offset=count-suffix.length();
+            if (offset<0) return false;
+            for (int i=0;i<suffix.length();i++) if (buf[offset+i]!=suffix.charAt(i)) return false;
+            return true;
+        }
+        boolean mediaUrl() {
+            return ends("\"url\":\"data:image/") || ends("\"url\":\"data:audio/");
+        }
+    }
+    private JSONObject nextFrame() throws Exception {
+        Frame frame=new Frame();
+        boolean inMedia=false;
+        while (true) {
+            if (pos==end) {
+                end=in.read(incoming);
+                if (end<0) throw new EOFException();
+                pos=0;
+            }
+            while (pos<end) {
+                byte value=incoming[pos++];
+                if (value=='\n') {
+                    if (inMedia) throw new EOFException();
+                    return new JSONObject(frame.toString("UTF-8"));
+                }
+                if (inMedia) {
+                    if (value!='"') continue;
+                    inMedia=false;
+                }
+                if (frame.size()>=FRAME_MAX) throw new EOFException();
+                frame.write(value);
+                if (value=='/' && frame.mediaUrl()) inMedia=true;
+            }
+        }
+    }
     private JSONObject receive() throws Exception {
         while (true) {
-            ByteArrayOutputStream frame=new ByteArrayOutputStream();
-            int value;
-            while ((value=in.read())!='\n') {
-                if (value<0 || frame.size()>=FRAME_MAX) throw new EOFException();
-                frame.write(value);
-            }
-            JSONObject data=new JSONObject(frame.toString("UTF-8"));
+            JSONObject data=nextFrame();
             String method=string(data,"method");
             if (data.has("id") && data.has("method")) {
                 // Never approve a tool, credential request or server-initiated operation.
@@ -216,16 +256,108 @@ final class PhoneCodexProtocol {
         require("chatgpt".equals(string(account,"type")), "signin");
         return checkAccount(account,call("account/rateLimits/read",obj()));
     }
+    JSONArray models(String owner) throws Exception {
+        require(identity().equals(owner),"account");
+        return catalog();
+    }
+    private static boolean contains(JSONArray values, String value) {
+        for (int i=0; i<values.length(); i++) if (value.equals(values.opt(i))) return true;
+        return false;
+    }
+    // Only expose picker metadata. Do not forward account details, descriptions,
+    // access-program offers or service tiers to the chat WebView.
+    private JSONArray catalog() throws Exception {
+        JSONArray rows=new JSONArray();
+        Set<String> ids=new HashSet<>(), cursors=new HashSet<>();
+        JSONObject params=obj("limit",100,"includeHidden",false);
+        boolean hasDefault=false;
+        while (true) {
+            JSONObject result=call("model/list",params);
+            JSONArray data=result.getJSONArray("data");
+            for (int i=0; i<data.length(); i++) {
+                JSONObject m=data.optJSONObject(i);
+                if (m==null || (m.has("hidden") && !Boolean.FALSE.equals(m.opt("hidden")))) continue;
+                String id=string(m,"model"), label=string(m,"displayName");
+                if (id.isEmpty()) id=string(m,"id");
+                if (id.trim().isEmpty() || !ids.add(id)) continue;
+                JSONArray efforts=new JSONArray(), media=new JSONArray();
+                JSONArray levels=m.optJSONArray("supportedReasoningEfforts");
+                for (int j=0; levels!=null && j<levels.length(); j++) {
+                    String effort=string(levels.optJSONObject(j),"reasoningEffort");
+                    if (!effort.isEmpty() && !contains(efforts,effort)) efforts.put(effort);
+                }
+                String preferred=string(m,"defaultReasoningEffort");
+                if (!contains(efforts,preferred)) preferred="";
+                JSONArray modalities=m.optJSONArray("inputModalities");
+                // Older app-servers default to text + image. Audio needs an explicit grant.
+                if (!m.has("inputModalities") || (modalities!=null && contains(modalities,"image"))) media.put("image");
+                if (modalities!=null && contains(modalities,"audio")) media.put("audio");
+                boolean first=!hasDefault && Boolean.TRUE.equals(m.opt("isDefault"));
+                hasDefault|=first;
+                rows.put(obj("id",id,"name",label.trim().isEmpty()?id:label,"efforts",efforts,
+                    "defaultEffort",preferred,"default",first,"media",media));
+            }
+            String next=string(result,"nextCursor");
+            if (next.isEmpty()) break;
+            require(cursors.size()<16 && cursors.add(next),"unavailable");
+            params.put("cursor",next);
+        }
+        require(rows.length()>0,"unavailable");
+        if (!hasDefault) rows.getJSONObject(0).put("default",true);
+        return rows;
+    }
+    private JSONObject choice(String model, String effort) throws Exception {
+        JSONArray rows=catalog();
+        for (int i=0; i<rows.length(); i++) {
+            JSONObject row=rows.getJSONObject(i);
+            if (model.isEmpty() ? row.getBoolean("default") : model.equals(row.opt("id"))) {
+                require(effort.isEmpty() || contains(row.getJSONArray("efforts"),effort),"unsupported");
+                return row;
+            }
+        }
+        throw new Blocked("unsupported");
+    }
+    // The bridge resolves picker tokens to private files. Reject arbitrary
+    // paths, traversal, symlinks, URLs and mismatched types before turn/start.
+    private JSONObject attachment(JSONObject file, JSONArray allowed) throws Exception {
+        String type=string(file,"type"), path=string(file,"path");
+        require(mediaRoot!=null && contains(allowed,type) && !path.isEmpty(),"unsupported");
+        File src=new File(path);
+        String name=src.getName();
+        boolean audio="audio".equals(type);
+        require(mediaRoot.equals(src.getParentFile()) && name.matches(audio
+            ? "[0-9a-f]{32}\\.(wav|webm|mp3|m4a|ogg)" : "[0-9a-f]{32}\\.(jpg|png|gif|webp)")
+            && src.getCanonicalFile().equals(new File(mediaRoot.getCanonicalFile(),name))
+            && src.isFile() && src.length()>0,"invalid");
+        return obj("type",audio?"localAudio":"localImage","path",src.getAbsolutePath());
+    }
     private static boolean uuid(String id) {
         try { return UUID.fromString(id).toString().equals(id); }
         catch (IllegalArgumentException invalid) { return false; }
     }
     JSONObject reply(String owner, String binding, String session, String text, String cwd) throws Exception {
+        return reply(owner,binding,session,text,cwd,"","",null);
+    }
+    JSONObject reply(String owner, String binding, String session, String text, String cwd,
+                     String model, String effort, JSONArray media) throws Exception {
         require(identity().equals(owner), "account");
         boolean resume=session!=null && !session.isEmpty();
+        if (model==null) model="";
+        if (effort==null) effort="";
+        int count=media==null?0:media.length();
+        JSONArray input=new JSONArray();
+        if (text!=null && !text.trim().isEmpty()) input.put(obj("type","text","text",text));
+        require(input.length()>0 || count>0,"invalid");
+        if (!model.isEmpty() || !effort.isEmpty() || count>0) {
+            JSONObject selected=choice(model,effort);
+            model=selected.getString("id");
+            if (effort.isEmpty()) effort=selected.getString("defaultEffort");
+            for (int i=0; i<count; i++) input.put(attachment(media.optJSONObject(i),selected.getJSONArray("media")));
+        }
         JSONObject options=obj("cwd",cwd,"modelProvider","openai","approvalPolicy","never",
             "sandbox","read-only","config",overrides,"developerInstructions",
-            "Text conversation only. Answer directly. Do not invoke tools, open files or run commands.");
+            "Answer directly using the message and any attached media. Do not invoke tools, open files or run commands.");
+        if (!model.isEmpty()) options.put("model",model);
         if (resume) {
             require(session.length()==101 && session.endsWith(":"+binding) && uuid(session.substring(0,36)), "resume");
             options.put("threadId",session.substring(0,36)).put("excludeTurns",true);
@@ -246,11 +378,13 @@ final class PhoneCodexProtocol {
                 && empty(server.opt("resources")) && empty(server.opt("resourceTemplates")), "unsafe");
         }
         require(identity().equals(owner), "account");
+        JSONObject params=obj("threadId",thread,"approvalPolicy","never","environments",new JSONArray(),
+            "sandboxPolicy",obj("type","readOnly","networkAccess",false),"input",input);
+        if (!model.isEmpty()) params.put("model",model);
+        if (!effort.isEmpty()) params.put("effort",effort);
         // No automatic retry after this point. Missing confirmation is an uncertain turn.
         started=true;
-        JSONObject ack=call("turn/start",obj("threadId",thread,"approvalPolicy","never",
-            "environments",new JSONArray(),"sandboxPolicy",obj("type","readOnly","networkAccess",false),
-            "input",new JSONArray().put(obj("type","text","text",text))));
+        JSONObject ack=call("turn/start",params);
         String turn=string(ack.optJSONObject("turn"),"id"), answer="";
         require(!turn.isEmpty(), "uncertain");
         while (true) {

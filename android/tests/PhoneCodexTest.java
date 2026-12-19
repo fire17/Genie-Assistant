@@ -2,6 +2,8 @@ package io.akeyo.genie.qa;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import org.json.*;
 
@@ -93,6 +95,7 @@ public final class PhoneCodexTest {
     private static final class Wire {
         final StringBuilder input=new StringBuilder();
         final ByteArrayOutputStream output=new ByteArrayOutputStream();
+        File mediaRoot;
         int seq;
         Wire packet(JSONObject frame) { input.append(frame).append('\n'); return this; }
         Wire result(JSONObject data) throws Exception { return packet(obj("id",++seq,"result",data)); }
@@ -107,7 +110,7 @@ public final class PhoneCodexTest {
         }
         Wire ack() throws Exception { return result(obj("turn",obj("id","current"))); }
         PhoneCodexProtocol server() throws Exception {
-            PhoneCodexProtocol server=new PhoneCodexProtocol(bytes(input.toString()),output);
+            PhoneCodexProtocol server=new PhoneCodexProtocol(bytes(input.toString()),output,mediaRoot);
             server.initialize();
             return server;
         }
@@ -168,8 +171,113 @@ public final class PhoneCodexTest {
         for (JSONObject event : new JSONObject[]{event("account/updated",obj()),done("failed"),done("completed")}) {
             Wire wire=new Wire().prepare().recheck(limits()).ack().packet(event);
             blocked("uncertain",()->wire.reply(""));
-            check(wire.output.toString("UTF-8").split("turn/start").length==2);
+            int sent=0;
+            for (String line:wire.output.toString("UTF-8").split("\n"))
+                if ("turn/start".equals(new JSONObject(line).opt("method"))) sent++;
+            check(sent==1);
         }
+    }
+    private static JSONObject model(String id, boolean preferred, String... inputs) throws Exception {
+        return obj("id","picker-"+id,"model",id,"displayName","Model "+id,"isDefault",preferred,"hidden",false,
+            "defaultReasoningEffort","medium","supportedReasoningEfforts",new JSONArray()
+                .put(obj("reasoningEffort","medium")).put(obj("reasoningEffort","high")).put(obj("reasoningEffort","high")),
+            "inputModalities",new JSONArray(Arrays.asList(inputs)),"accessProgram","private");
+    }
+    private static Wire catalog() throws Exception {
+        JSONObject legacy=model("old",false);
+        legacy.remove("inputModalities");
+        return new Wire().prepare().result(obj("data",new JSONArray()
+            .put(model("hidden",true).put("hidden",true)).put(model("words",false,"text")),"nextCursor","next"))
+            .result(obj("data",new JSONArray().put(model("multimodal",true,"text","audio","image","video"))
+                .put(legacy).put(model("words",false,"text")),"nextCursor",JSONObject.NULL));
+    }
+    private static void models() throws Exception {
+        Wire wire=catalog();
+        JSONArray rows=wire.server().models(owner());
+        check(rows.length()==3 && !rows.toString().contains("private") && !rows.toString().contains("picker-"));
+        check("words".equals(rows.getJSONObject(0).getString("id")) && rows.getJSONObject(0).getJSONArray("media").length()==0);
+        JSONObject m=rows.getJSONObject(1);
+        check(m.getBoolean("default") && "Model multimodal".equals(m.getString("name")));
+        check(m.getJSONArray("efforts").toString().equals("[\"medium\",\"high\"]") && "medium".equals(m.getString("defaultEffort")));
+        check(m.getJSONArray("media").toString().equals("[\"image\",\"audio\"]"));
+        check(rows.getJSONObject(2).getJSONArray("media").toString().equals("[\"image\"]"));
+        check(!wire.sent("model/list").getBoolean("includeHidden") && wire.sent("thread/start")==null);
+        check(wire.output.toString("UTF-8").contains("\"cursor\":\"next\""));
+        for (String[] args:new String[][]{{"unlisted","high"},{"hidden","high"},{"words","other"}}) {
+            Wire invalid=catalog();
+            blocked("unsupported",()->invalid.server().reply(owner(),BINDING,"",PROMPT,CWD,args[0],args[1],null));
+            check(invalid.sent("thread/start")==null && invalid.sent("turn/start")==null);
+        }
+        Wire denied=catalog().recheck(limits().put("credits",credits().put("hasCredits",true)));
+        blocked("credits",()->denied.server().reply(owner(),BINDING,SESSION,PROMPT,CWD,"words","medium",null));
+        check(denied.sent("turn/start")==null);
+        JSONObject page=obj("data",new JSONArray(),"nextCursor","stuck");
+        blocked("unavailable",()->new Wire().prepare().result(page).result(page).server().models(owner()));
+    }
+    private static void media() throws Exception {
+        Path cache=Files.createTempDirectory("codex-attachments");
+        Path image=cache.resolve("abcabcabcabcabcabcabcabcabcabcab.jpg");
+        Path audio=cache.resolve("abcabcabcabcabcabcabcabcabcabcab.webm");
+        Path symlink=cache.resolve("abcabcabcabcabcabcabcabcabcabcac.jpg");
+        try {
+            Files.write(image,new byte[]{1});
+            Files.write(audio,new byte[]{2});
+            Files.createSymbolicLink(symlink,image);
+            JSONObject photo=obj("name","private-name","type","image","path",image.toString(),"mime","image/jpeg");
+            JSONObject voice=obj("name","private-name","type","audio","path",audio.toString(),"mime","audio/webm");
+            JSONArray files=new JSONArray().put(photo).put(voice);
+            for (String previous:new String[]{"",SESSION}) {
+                Wire wire=catalog().recheck(limits()).ack()
+                    .packet(answer(THREAD,"current","final_answer","ok")).packet(done("completed"));
+                wire.mediaRoot=cache.toFile();
+                boolean fresh=previous.isEmpty();
+                JSONObject result=wire.server().reply(owner(),BINDING,previous,fresh?"":PROMPT,CWD,
+                    fresh?"":"multimodal",fresh?"":"high",files);
+                check("ok".equals(result.getString("text")) && result.getString("session").equals(SESSION));
+                JSONObject start=wire.sent(fresh?"thread/start":"thread/resume"), turn=wire.sent("turn/start");
+                check("multimodal".equals(start.getString("model")) && "multimodal".equals(turn.getString("model")));
+                check((fresh?"medium":"high").equals(turn.opt("effort")));
+                JSONArray input=turn.getJSONArray("input");
+                int first=fresh?0:1;
+                check(input.length()==first+2 && !turn.toString().contains("private-name"));
+                check("localImage".equals(input.getJSONObject(first).opt("type"))
+                    && image.toString().equals(input.getJSONObject(first).opt("path")));
+                check("localAudio".equals(input.getJSONObject(first+1).opt("type"))
+                    && audio.toString().equals(input.getJSONObject(first+1).opt("path")));
+            }
+            for (JSONObject bad:new JSONObject[]{obj("type","audio","path",image.toString()),
+                    obj("type","image","path","https://example.invalid/offer.jpg"),
+                    obj("type","image","path",symlink.toString()),obj("type","image","path",cache.resolve("..").resolve(image.getFileName()).toString())}) {
+                Wire refused=catalog();
+                refused.mediaRoot=cache.toFile();
+                blocked("invalid",()->refused.server().reply(owner(),BINDING,"",PROMPT,CWD,"","",new JSONArray().put(bad)));
+                check(refused.sent("thread/start")==null && refused.sent("turn/start")==null);
+            }
+            for (String id:new String[]{"words","old"}) {
+                Wire refused=catalog();
+                refused.mediaRoot=cache.toFile();
+                blocked("unsupported",()->refused.server().reply(owner(),BINDING,"",PROMPT,CWD,id,"",files));
+                check(refused.sent("turn/start")==null);
+            }
+        } finally {
+            for (Path p:new Path[]{symlink,image,audio,cache}) Files.deleteIfExists(p);
+        }
+    }
+    private static void largeEcho() throws Exception {
+        String encoded=new String(new char[2*1024*1024]).replace('\0','A');
+        String expected="The text data:audio/webm;base64,xyz is preserved";
+        Wire wire=new Wire().prepare().recheck(limits()).ack();
+        // Keep the same compact serde_json framing as the App Server.
+        for (String mime:new String[]{"audio/webm","image/jpeg"})
+            wire.input.append("{\"method\":\"item/completed\",\"params\":{\"threadId\":\"").append(THREAD)
+                .append("\",\"turnId\":\"current\",\"item\":{\"type\":\"userMessage\",\"content\":[{\"url\":\"data:")
+                .append(mime).append(";base64,").append(encoded).append("\"}]}}}\n");
+        wire.packet(answer(THREAD,"current","final_answer",expected)).packet(done("completed"));
+        check(expected.equals(wire.reply("").getString("text")));
+        Wire excessive=new Wire().prepare().recheck(limits()).ack()
+            .packet(answer(THREAD,"current","final_answer",encoded)).packet(done("completed"));
+        try { excessive.reply(""); throw new AssertionError("Expected a bounded frame"); }
+        catch (EOFException expectedLimit) {}
     }
     private static void transport() throws Exception {
         String secret="local:test", end="\r\nProxy-Authorization: Basic "+
@@ -185,7 +293,7 @@ public final class PhoneCodexTest {
         blocked("unsafe",()->PhoneCodexTunnel.destination(bytes("CONNECT chatgpt.com:443 HTTP/1.1\r\n\r\n"),secret));
     }
     public static void main(String[] args) throws Exception {
-        billing(); login(); conversations(); transport();
-        System.out.println("Phone Codex checks passed for account, billing, login, session, tools, final message and transport");
+        billing(); login(); conversations(); models(); media(); largeEcho(); transport();
+        System.out.println("Phone Codex checks passed for account, billing, login, session, tools, models, effort, images, audio, final message and transport");
     }
 }

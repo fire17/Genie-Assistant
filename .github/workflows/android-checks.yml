@@ -70,7 +70,7 @@ jobs:
           python3 -B -m unittest discover -s scripts/tests -p 'test_genie_*.py'
           PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 android/test-friend-native.py --ci
           PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 android/test-workspace.py --ci
-          for suite in ChatGPT Codex Google; do
+          for suite in ChatGPT Codex Google Media; do
             PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 -B "android/tests/Phone${suite}Check.py" --ci
           done
           python3 -m unittest discover -s android/lab

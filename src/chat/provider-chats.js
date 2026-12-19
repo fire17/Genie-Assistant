@@ -22,9 +22,13 @@ function createProviderChats(config){
     const read=op==='state'||op==='thread'||op==='manage'||op==='connect';
     resolve(read&&reply.error==='unknown'?{error:'unavailable'}:reply)
    };
-   const timer=setTimeout(()=>finish({error:'unknown'}),15000);
+   const timer=op==='dictate'?null:setTimeout(()=>finish({error:'unknown'}),op==='models'?60000:15000);
    waiting.set(requestId,finish);
-   try{bridge.request(requestId,JSON.stringify({op,...params}))}catch{finish({error:'unknown'})}
+   try{
+    const raw=JSON.stringify({op,...params});
+    if(op.startsWith('media'))bridge.stage(requestId,raw);
+    else bridge.request(requestId,raw)
+   }catch{finish({error:'unknown'})}
   })
  };
  function switchTo(target){
@@ -87,6 +91,15 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const [he,en,code]=uncertainReplies[reason];
    return t(he,en)+' '+t('כדאי לבדוק לפני שליחה חוזרת.','Check before resending.')+(code?' · '+code:'')
   }
+  switch(reason){
+   case 'media-size':return t('הקובץ גדול מדי למודל הזה','This file exceeds the model’s input limit.');
+   case 'media-expired':return t('תוקף הקובץ פג. צרפו אותו שוב','Attachment expired. Remove it and attach it again.');
+   case 'audio-format':return t('להקלטות יש לבחור מודל שתומך בקול. אפשר גם להכתיב בלחיצה על המיקרופון.','Select a model marked Voice for recordings, or tap the mic to dictate.');
+   case 'media-format':return t('המודל לא מקבל את הקובץ הזה. בחרו מודל או קובץ אחר','This model can’t accept this file. Choose another model or file.');
+   case 'speech-unavailable':return t('הכתבה במכשיר לא זמינה בשפה הזו','On-device dictation isn’t available for this language.');
+   case 'speech-denied':return t('יש לאפשר גישה למיקרופון בהגדרות','Allow microphone access in Android settings.');
+   case 'speech-empty':return t('לא זוהה דיבור','No speech detected. Try again.');
+  }
   if(phone)switch(reason){
    case 'signin':return t('נדרשת כניסה לחשבון','Sign in to connect');
    case 'account':return t('החשבון השתנה. יש לבדוק את החיבור','Account changed. Check the connection');
@@ -142,7 +155,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  const usingPlan=()=>t('שימוש במינוי ChatGPT','Using ChatGPT plan');
  const actionLabel=k=>k==='chatgpt'?t('ניהול השימוש','Manage usage'):t('ניהול','Manage');
  const disclosure=()=>t('למינוי אישי Plus או Pro · ההודעות נשלחות ל־OpenAI','Personal Plus or Pro · Messages go to OpenAI');
- let directLogin=false,starting=null;
+ let directLogin=false,chatTools=false,starting=null;
  function dismissSetup(){
   if(directLogin&&starting?.k==='chatgpt'&&!ready('chatgpt'))link.providers('dismissSetup',{});
   starting=null
@@ -226,7 +239,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    online:ready(r.provider),unread:0,feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
    posts:[{at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
  }
- function leave(){dismissSetup();room=null;overlay=null;body=null}
+ function leave(){
+  if(room)room.tools.destroy(attempts.has(room.id));
+  dismissSetup();room=null;overlay=null;body=null
+ }
  function dismiss(){
   if(!overlay)return;
   if(overlay.id==='providerPicker')dismissSetup();
@@ -234,11 +250,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   for(const el of pane.children)el.inert=false
  }
  function back(){
-  if(room&&deleting.has(room.id))return;
+  if(room?.tools.cancel()||room&&deleting.has(room.id))return;
   if(overlay)dismiss();else if(room&&!room.inline)home();else close()
  }
  function sheet(name){
-  dismiss();
+  hideEmojis();dismiss();
   const mask=node('div','prMask'),card=node('section','prSheet');
   card.setAttribute('role','dialog');card.setAttribute('aria-label',name);
   const header=node('div','prSplit');
@@ -381,8 +397,9 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    settings.dataset.manage=k;settings.textContent=actionLabel(k);
    settings.setAttribute('aria-label',actionLabel(k)+' · '+label(k))
   }
-  send.hidden=!!r.wait;stop.hidden=!r.wait;stop.disabled=r.busy||!online()||!!sent;
-  send.disabled=change.disabled||!ready(k)||!field.value.trim()||size>12000;
+  stop.hidden=!r.wait;stop.disabled=r.busy||!online()||!!sent;
+  const prepared=r.tools.update(change.disabled);
+  send.disabled=send.disabled||!prepared||!ready(k)||size>12000;
   r.review.hidden=!sent?.uncertain;
   context.hidden=!r.brief;context.textContent=t('עם הקשר להודעה אחת · הסרה ×','Sharing context once · Remove ×');
   hint.textContent=!online()?explain('offline'):sent?.uncertain?explain('unknown'):r.error?explain(r.error):
@@ -411,6 +428,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(brief){
     const shared=node('details','prShared'),copy=node('div','',brief);copy.dir='auto';
     shared.append(node('summary','',t('הקשר שצורף','Shared context')),copy);bubble.append(shared)
+   }
+   if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const item of m.extras.media){
+    const row=node('div','prAttachment');
+    row.append(iconEl('clip'),node('bdi','',item.name),node('small','',r.tools.description(item.mode)));bubble.append(row)
    }
    const content=node('div','prContent',text);content.dir='auto';bubble.append(content);
    if(m.mine&&m.status!=='done'){
@@ -446,7 +467,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(drafts.get(key)?.text===a.raw)drafts.delete(key);
   if(room?.id===key){
    if(room.field.value===a.raw){room.field.value='';room.field.style.height='auto'}
-   room.brief='';room.saved=true;
+   room.brief='';room.saved=true;room.tools.clear(false);
    if(overlay?.querySelector('.prReview'))dismiss()
   }
  }
@@ -466,7 +487,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  function submit(r){
   if(room!==r||r.send.disabled||r.wait||!ready(r.k))return;
   if(attempts.size>=12){r.error='busy';controls(r);return}
-  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r)},raw:r.field.value})
+  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r),...r.tools.params()},raw:r.field.value})
  }
  async function dispatch(r,a){
   const previous=a.uncertain;
@@ -489,7 +510,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const saved=!k;
   k=attempts.get(key)?.params.provider||drafts.get(key)?.k||k||roomInfo(key)?.provider;if(!known(k))return;
   leave();
-  const head=show('providers'),stream=node('div','prStream'),field=node('textarea',''),bar=node('div','gcEdit');
+  const head=show('providers'),stream=node('div','prStream');
+  const ui=createMessageBar({pane,t,multiple:true,submit:()=>submit(r),voice:()=>r.tools.voice(),files:files=>r.tools.files(files)});
+  const {field,bar,send}=ui,modelButton=btn(null,'prModel',null);
+  modelButton.id='providerModel';modelButton.setAttribute('aria-haspopup','dialog');
   const change=btn(null,'prSwitch',()=>picker(r)),hint=node('small','prStatus'),context=btn(null,'prLink prContext',()=>{r.brief='';controls(r)});
   change.id='providerSwitch';change.setAttribute('aria-haspopup','dialog');
   const del=icon('trash',t('מחיקת שיחה','Delete chat'),()=>confirmOp(true,async()=>{
@@ -504,8 +528,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     dismiss();r.error=out.error||'unavailable';controls(r);loadRoom(r)
    }
   }));
-  head.append(change,del);
-  const send=icon('dispatch',t('שליחה','Send'),()=>submit(r),'pearl gcSend');
+  head.append(change,modelButton,del);
   const stop=btn(t('עצירה','Stop'),'prStop',async()=>{
    if(r.busy||!r.wait)return;
    r.busy=true;r.read++;controls(r);
@@ -514,15 +537,15 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    r.busy=false;r.error=out.error||'';controls(r);await loadRoom(r);sync()
   });
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
-  const r=room={id:key,k,inline,saved,stream,field,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
+  const r=room={id:key,k,inline,saved,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
+  r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,enabled:()=>chatTools});
   stream.id='providerHistory';stream.setAttribute('role','log');
   field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;field.value=drafts.get(key)?.text||'';
   field.placeholder=t('הודעה','Message');field.setAttribute('aria-label',field.placeholder);
   field.oninput=()=>{
    saveDraft(r);r.error='';
-   field.style.height='auto';field.style.height=Math.min(130,field.scrollHeight)+'px';controls(r)
+   ui.resize();controls(r)
   };
-  keepTypingOnSend(send,field);
   // The phone verifies an unobscured key release before admitting a native send.
   let armed=false;
   field.onkeydown=e=>{
@@ -538,14 +561,14 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(!e.shiftKey&&!e.isComposing&&e.keyCode!==229)submit(r)
   };
   hint.setAttribute('role','status');send.id='providerSend';stop.id='providerStop';
-  bar.append(field,send,stop);pane.append(stream,hint,review,context);
+  bar.append(stop);pane.append(stream,hint,review,context);
   if(phone){
    const plan=node('div','prPlan');plan.id='providerPlan';
    r.status=node('span','');r.settings=btn(null,'prLink',()=>manage(r.k));
    plan.append(r.status,r.settings);pane.append(plan)
   }
-  pane.append(node('div','gcRule'),bar);
-  controls(r);history(r);loadRoom(r)
+  pane.append(r.tools.tray,node('div','gcRule'),bar);
+  ui.resize();controls(r);history(r);loadRoom(r)
  }
  function changed(event){
   if(event==='removed'){
@@ -573,7 +596,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     states=[];notice=explain(data.error)
    }else{
     states=data.providers.filter(s=>s&&known(s.id));notice='';
-    directLogin=phone&&data.directLogin===true;
+    directLogin=phone&&data.directLogin===true;chatTools=phone&&data.chatTools===true;
     rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256)
     if(phone)try{
      if(rooms.length||states.some(s=>['consent','ready'].includes(s.status)))localStorage.setItem('genie.chat.phoneAI','1');
