@@ -70,19 +70,26 @@ for i in {1..30}; do
   sleep 1
 done
 sleep 5
-trap 'adb logcat -d -s Genie:I AndroidRuntime:E RoleManagerService:I RoleControllerService:I VoiceInteractionManagerService:I VoiceInteractionServiceInfo:I | tail -25' EXIT
+trap 'timeout 8 adb logcat -d -s Genie:I AndroidRuntime:E RoleManagerService:I RoleControllerService:I VoiceInteractionManagerService:I VoiceInteractionServiceInfo:I | tail -25 || true' EXIT
 bash android/lab/fixture/install.sh
 export GENIE_GUEST_TEST=1
 python3 android/lab/choose.py
 adb shell dumpsys role > "$RUNNER_TEMP/roles"
 adb shell settings get secure assistant
 adb logcat -d -s Genie:I |tail -12
-trap 'adb logcat -d -s Genie:I AndroidRuntime:E | tail -24' EXIT
+trap 'timeout 8 adb logcat -d -s Genie:I AndroidRuntime:E | tail -24 || true' EXIT
 result=0
 python3 android/lab/proof.py || result=1
+# adb logcat waits for a replacement device following an emulator crash.
+# There is no second guest in this job. Fail closed and retain proof logs.
+if ! kill -0 "$(cat "$RUNNER_TEMP/avd.pid")" 2>/dev/null || ! timeout 8 adb get-state | grep -qx device; then
+  trap - EXIT
+  echo "::error::Android lab guest disconnected during proof"
+  exit 1
+fi
 if [[ $result != 0 ]]; then
-  adb shell dumpsys activity activities |grep -E 'mResumedActivity|topResumedActivity|io.akeyo.genie' |head -20 || true
-  adb logcat -d -s ActivityTaskManager:I VoiceInteractionManagerService:I |grep -E 'genie|assistant'|tail -14 || true
+  timeout 8 adb shell dumpsys activity activities |grep -E 'mResumedActivity|topResumedActivity|io.akeyo.genie' |head -20 || true
+  timeout 8 adb logcat -d -s ActivityTaskManager:I VoiceInteractionManagerService:I |grep -E 'genie|assistant'|tail -14 || true
 fi
 # Only explicit settings navigation should reopen the activity.
 python3 android/lab/linkcheck.py

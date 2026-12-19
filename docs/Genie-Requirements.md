@@ -874,11 +874,11 @@ Rank 2 · P0 · 4/8 done · 96% complete · 6/8 good or verified
 - [ ] **R122 · P1 · #5 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
 - [x] **R123 · P0 · #3 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
-  - Build and independent checks run concurrently. QA publication requires a successful Android lab run and matching universal APK. Publisher tests reject mismatched digests and superseded attempts. A failed Android window read now checks the foreground again before retrying. Offline cases cover moving and persistently empty windows. ARM64 device behavior is a separate check.
+  - Build and independent checks run concurrently. QA publication requires a successful Android lab run and matching universal APK. Publisher tests reject mismatched digests and superseded attempts. Moving Android windows are retried. Five simulated guest states check that a disconnected emulator fails the job and avoids blocking diagnostics.
 - [ ] **R124 · P1 · #4 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
-  - Build 114 reported on the primary phone. Build 115 was sent after validation and is awaiting device confirmation. Delivery and installation are tracked separately for each phone.
+  - The paired phone reported build 162. Routine updates follow the signed QA channel. A forwarded package receipt for build 163 confirms delivery only. Check installation separately on each device.
 - [x] **R297 · P1 · #6 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
-  - Build 162 used the signer-checked ARM64 package from run 50535624238. WhatsApp reported document delivery. The QA device feed is separate and waits for the device lab. Neither a download nor a delivery receipt proves installation.
+  - Build 163 used the signer-checked ARM64 package from run 50540172346. WhatsApp confirmed document delivery. The signed QA feed advances separately after Android lab verification. Delivery and installation are separate.
 - [x] **R189 · P1 · #7 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
 - [x] **R260 · P1 · #8 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
