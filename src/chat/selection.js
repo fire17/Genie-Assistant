@@ -13,12 +13,13 @@ window.chatSelection=(()=>{
  const shade=node('div');shade.id='chatActions';shade.hidden=true;
  shade.setAttribute('role','dialog');shade.setAttribute('aria-modal','true');
  glass.querySelector('.glass-content').append(shade);
- let selected=null,dialogItems=null,press=null,suppress=null,page=0;
+ const l=inboxLabel;
+ let selected=null,dialogItems=null,returnStep=null,press=null,suppress=null,page=0;
  function stopPress(){if(press)clearTimeout(press.timer);press=null}
  function close(){
   resetBatch();finishDrag(false);
   stopPress();if(shade.hidden)return;
-  const old=selected;selected=dialogItems=null;page=0;shade.hidden=true;shade.replaceChildren();
+  const old=selected;selected=dialogItems=returnStep=null;page=0;shade.hidden=true;shade.replaceChildren();
   old?.element.classList.remove('held');
   if(old?.element.isConnected)old.element.focus({preventScroll:true})
  }
@@ -32,9 +33,9 @@ window.chatSelection=(()=>{
  function back(){
   if(quickReactions.editing)return window.genieEmoji.back();
   if(inboxSwipe.clear())return true;
-  if(!bar.hidden){if(section&&!preparing){section='';drawBatch()}else resetBatch();return true}
+  if(!bar.hidden){if(section&&!preparing){section='';drawBatch();focusBar()}else cancelBatch();return true}
   if(shade.hidden)return false;
-  if(page&&valid(selected))main(selected);else close();
+  if(returnStep)returnStep();else if(page&&valid(selected))main(selected);else close();
   return true
  }
  function valid(s){
@@ -58,16 +59,19 @@ window.chatSelection=(()=>{
   return el
  }
  const content=p=>p.caption??p.text??'';
- const summary=p=>content(p)||p.text||(p.note?'הודעה קולית':'תמונה');
+ const summary=p=>content(p)||p.text||(p.note?l('הודעה קולית','voice message'):l('תמונה','photo'));
  function frame(s,title,info,sub=false){
-  page=+sub;
+  page=+sub;returnStep=null;
   const pane=node('div','selPane'),list=node('div','selList'),header=node('div','selHead');
   shade.setAttribute('aria-label',title);
   const description=node('div','selDescription');
   const small=node('small','',info);small.dir='auto';
   description.append(node('strong','',title),small);
-  header.append(avatar(s.chat),description,action('cancel','סגירה','x',close,'selClose'));
+  const dismiss=action('cancel',l('סגירה','Close'),'x',close,'selClose');
+  header.append(avatar(s.chat),description,dismiss);
   pane.append(header,list);shade.replaceChildren(pane);shade.hidden=false;
+  // The first keyboard action must never delete or forward a message.
+  dismiss.focus({preventScroll:true});
   return {pane,list,header}
  }
  function repaint(s){
@@ -81,14 +85,14 @@ window.chatSelection=(()=>{
   if(pinned)stream.scrollTop=stream.scrollHeight
  }
  async function apply(s,op,params={}){
-  if(!valid(s)){notice('הפריט השתנה. יש לבחור אותו שוב');return false}
+  if(!valid(s)){notice(l('הפריט השתנה. יש לבחור אותו שוב','The item changed. Select it again.'));return false}
   if(!s.chat.wa)return true;
   const result=await window.waChat.action(s.chat,op,{...params,...(s.post?{id:s.post.id}:{})});
   if(result.error){
-   if(result.error!=='cancelled')notice(result.error==='offline'?'אין כרגע חיבור ל־WhatsApp':'הפעולה לא הושלמה ב־WhatsApp');
+   if(result.error!=='cancelled')notice(result.error==='offline'?l('אין כרגע חיבור ל־WhatsApp','WhatsApp is offline.'):l('הפעולה לא הושלמה ב־WhatsApp','WhatsApp couldn’t complete the action.'));
    return false
   }
-  if(result.cached===false)notice('הפעולה הושלמה. העדכון המקומי ממתין לסנכרון');
+  if(result.cached===false)notice(l('הפעולה הושלמה. העדכון המקומי ממתין לסנכרון','Done. Waiting for the local copy to sync.'));
   return true
  }
  async function reaction(s,emoji){
@@ -106,17 +110,17 @@ window.chatSelection=(()=>{
  }
  async function copy(s,text=content(s.post)){
   close();
-  try{await navigator.clipboard.writeText(text);notice('הטקסט הועתק')}
+  try{await navigator.clipboard.writeText(text);notice(l('הטקסט הועתק','Text copied'))}
   catch{
    const input=node('textarea');input.value=text;input.style.cssText='position:fixed;opacity:0;top:0';
    glass.append(input);input.select();let ok=false;try{ok=document.execCommand('copy')}catch{}
-   input.remove();notice(ok?'הטקסט הועתק':'לא ניתן להעתיק כרגע')
+   input.remove();notice(ok?l('הטקסט הועתק','Text copied'):l('לא ניתן להעתיק כרגע','Couldn’t copy the text.'))
   }
  }
  function edit(s){
-  const {list}=frame(s,'עריכת הודעה',s.chat.name,true);
-  const field=node('textarea','selEdit');field.maxLength=draft.maxLength;field.dir='auto';field.value=content(s.post);
-  const save=action('save','שמירה','selSave',async()=>{
+  const {list}=frame(s,l('עריכת הודעה','Edit message'),s.chat.name,true);
+  const field=node('textarea','selEdit');field.setAttribute('aria-label',shade.getAttribute('aria-label'));field.maxLength=draft.maxLength;field.dir='auto';field.value=content(s.post);
+  const save=action('save',l('שמירה','Save'),'selSave',async()=>{
    const text=field.value.trim();if(!text||text===content(s.post)||!valid(s))return;
    save.disabled=true;
    if(!await apply(s,'revise',{text})){save.disabled=false;return}
@@ -127,21 +131,21 @@ window.chatSelection=(()=>{
   list.append(field,save);field.focus({preventScroll:true});field.setSelectionRange(field.value.length,field.value.length)
  }
  function remove(s){
-  const {list}=frame(s,'מחיקת הודעה',summary(s.post),true);
-  list.append(action('hide','הסרה אצלי בג׳יני','selDelete',async()=>{
+  const {list}=frame(s,l('מחיקת הודעה','Delete message'),summary(s.post),true);
+  list.append(action('hide',l('הסרה אצלי בג׳יני','Remove for me in Genie'),'selDelete',async()=>{
    close();await processBatch([s],'hide',true)
   },'selDanger'));
   if(s.chat.wa&&s.post.mine&&!['deleted','once','masked','ephemeral','unavailable'].includes(s.post.kind)){
-   list.append(action('revoke','מחיקה אצל כולם','selDelete',async()=>{
+   list.append(action('revoke',l('מחיקה אצל כולם','Delete for everyone'),'selDelete',async()=>{
     close();if(!await apply(s,'revoke'))return;
-    Object.assign(s.post,{text:'הודעה זו נמחקה',kind:'deleted',caption:null,edited:false,reactions:[],star:false,reply:''});repaint(s)
+    Object.assign(s.post,{text:l('הודעה זו נמחקה','This message was deleted'),kind:'deleted',caption:null,edited:false,reactions:[],star:false,reply:''});repaint(s)
    },'selDanger'))
   }
-  list.append(action('return','ביטול','x',()=>main(s)))
+  list.append(action('return',l('ביטול','Cancel'),'x',()=>main(s)))
  }
  function mediaLabel(p){
   if(!p.wa||!p.thumbRev||protectedPost(p))return '';
-  return ({photo:'תמונה',video:'סרטון',audio:p.fileAudio?'קובץ שמע':'הודעה קולית',sticker:'מדבקה',file:p.canSave&&p.canForward!==false?'מסמך':''})[p.kind]||''
+  return ({photo:l('תמונה','photo'),video:l('סרטון','video'),audio:p.fileAudio?l('קובץ שמע','audio file'):l('הודעה קולית','voice message'),sticker:l('מדבקה','sticker'),file:p.canSave&&p.canForward!==false?l('מסמך','document'):''})[p.kind]||''
  }
  let forwardPending=false;
  function mixedItems(values){
@@ -152,88 +156,103 @@ window.chatSelection=(()=>{
   const uncertain=['uncertain','connection','timeout'].includes(result.error);
   const known=Number.isInteger(result.sent)&&Number.isInteger(result.failed);
   const count=known?result.sent:0;
-  const headline=known?'הועברו '+count+' מתוך '+rows.length:uncertain?'מצב ההעברה לא ידוע':'ההודעות לא הועברו';
-  const info=uncertain?'יש לבדוק את השיחה לפני ניסיון נוסף':result.error==='changed'?'הבחירה השתנתה':result.error==='reviewSize'?'יש לבחור פחות הודעות בכל העברה':'לא בוצע ניסיון חוזר';
+  const headline=known?l('הועברו '+count+' מתוך '+rows.length,'Forwarded '+count+' of '+rows.length):uncertain?l('מצב ההעברה לא ידוע','Forwarding status unknown'):l('ההודעות לא הועברו','Messages weren’t forwarded');
+  const info=uncertain?l('יש לבדוק את השיחה לפני ניסיון נוסף','Check the chat before trying again.'):result.error==='changed'?l('הבחירה השתנתה','Selection changed'):result.error==='reviewSize'?l('יש לבחור פחות הודעות בכל העברה','Select fewer messages at a time.'):l('לא בוצע ניסיון חוזר','No retry was attempted.');
   if(selected!==s||shade.hidden)return notice(headline+' · '+info);
   const {list}=frame(s,headline,info);
   if(known){
    for(const [i,row] of rows.entries()){
     const failed=i+1===result.failed;
-    const status=i<count?'נשלח':failed?(uncertain?'אישור המסירה לא התקבל':'ההעברה נכשלה'):'לא נשלח';
+    const status=i<count?l('נשלח','Sent'):failed?(uncertain?l('אישור המסירה לא התקבל','Delivery unconfirmed'):l('ההעברה נכשלה','Forwarding failed')):l('לא נשלח','Not sent');
     const el=node('div','selText',(i+1)+'. '+row+' · '+status);
     el.dataset.forwardState=i<count?'sent':failed?(uncertain?'uncertain':'failed'):'skipped';
     list.append(el)
    }
   }
-  list.append(action('done','סיום','x',close,'selPrimary'))
+  list.append(action('done',l('סיום','Done'),'x',close,'selPrimary'))
  }
- function forward(s,text=content(s.post),items=[s]){
+ function forward(s,text=content(s.post),items=[s],resume){
   const values=items.map(x=>x.post),mixed=mixedItems(values);
-  const labels=values.map(p=>mediaLabel(p)||'טקסט');
-  const label=mixed?items.length+' הודעות':items.length===1&&mediaLabel(s.post);
+  const labels=values.map(p=>mediaLabel(p)||l('טקסט','Text'));
+  const label=mixed?l(items.length+' הודעות',items.length+' messages'):items.length===1&&mediaLabel(s.post);
   const original=mixed?{before:s.chat.jid,forwardItems:values.map(p=>({id:p.id,revision:p.textRev||p.thumbRev}))}:
    label&&{before:s.chat.jid,id:s.post.id,revision:s.post.thumbRev};
-  const {list}=frame(s,label?'העברת '+label:'העברת טקסט',summary(s.post),true);
-  const field=node('input','selQuery');field.placeholder='חיפוש שיחה';field.type='search';field.dir='auto';
+  const {list}=frame(s,label?l('העברת '+label,'Forward '+label):l('העברת טקסט','Forward text'),summary(s.post),true);
+  const field=node('input','selQuery');field.placeholder=l('חיפוש שיחה','Search chats');field.type='search';field.dir='auto';
+  field.setAttribute('aria-label',field.placeholder);field.value=resume?.query||'';
   const choices=node('div','selChoices');list.append(field,choices);
   const source=s.chat.wa?window.waChat.rows:chats;
   field.oninput=()=>{
    choices.replaceChildren();
    for(const recipient of source.filter(t=>t.name.toLowerCase().includes(field.value.trim().toLowerCase()))){
     const option=btn('','selPerson',()=>{
-     const {list}=frame(s,'העברה אל '+recipient.name,label||'הטקסט בלבד',true);
+     const state={query:field.value,top:list.scrollTop,recipient};
+     const {list:review}=frame(s,l('העברה אל ','Forward to ')+recipient.name,label||l('הטקסט בלבד','Text only'),true);
+     const restore=()=>{
+      if(!items.every(valid)){close();return notice(l('הבחירה השתנתה','Selection changed'))}
+      forward(s,text,items,state)
+     };
+     const previous=action('return',l('חזרה','Back'),null,restore);
+     returnStep=restore;
      const preview=node('div','selText',mixed?values.map((p,i)=>{
       const detail=p.kind==='text'?p.text:[p.filename,p.caption].filter(Boolean).join(' · ');
       return (i+1)+'. '+labels[i]+(detail?' · '+detail:'')
      }).join('\n'):label?[s.post.filename,s.post.caption].filter(Boolean).join(' · ')||s.post.text||label:text);
      preview.dir='auto';
-     const confirm=action('submit','העברה','selForward',async()=>{
+     const confirm=action('submit',l('העברה','Forward'),'selForward',async()=>{
       if(!items.every(valid)||label&&(!recipient.wa||(mixed?items.some(({post},i)=>{
        const ref=original.forwardItems[i];
        return post.id!==ref.id||(post.textRev||post.thumbRev)!==ref.revision||post.text!==values[i].text
-      }):s.post.thumbRev!==original.revision))){close();return notice('הבחירה השתנתה')}
-      if(label&&forwardPending)return notice('העברה כבר מתבצעת');
-      confirm.disabled=true;
+      }):s.post.thumbRev!==original.revision))){close();return notice(l('הבחירה השתנתה','Selection changed'))}
+      if(label&&forwardPending)return notice(l('העברה כבר מתבצעת','Forwarding is in progress.'));
+      confirm.disabled=previous.disabled=true;returnStep=null;page=0;
       if(label){
-       confirm.querySelector('span:last-child').textContent='ממתין לאישור ולהעברה…';
+       confirm.querySelector('span:last-child').textContent=l('ממתין לאישור ולהעברה…','Waiting for approval…');
        forwardPending=true;
        let result;
        try{result=await window.waChat.action(recipient,'forwardMedia',original)}
        finally{forwardPending=false}
        if(mixed&&result.error&&result.error!=='cancelled')return forwardResult(s,labels,result);
        if(selected===s&&confirm.isConnected)close();
-       if(!result.error)return notice(result.cached===false?'הועבר, העותק המקומי לא נשמר':mixed?'הועברו '+items.length+' הודעות':'ההודעה הועברה');
+       if(!result.error)return notice(result.cached===false?l('הועבר, העותק המקומי לא נשמר','Forwarded. Couldn’t save a local copy.'):mixed?l('הועברו '+items.length+' הודעות','Forwarded '+items.length+' messages'):l('ההודעה הועברה','Message forwarded'));
        if(result.error==='cancelled')return;
-       if(['uncertain','connection','timeout'].includes(result.error))return notice('מצב ההעברה לא ידוע. יש לבדוק את השיחה לפני ניסיון נוסף');
-       if(result.error==='changed')return notice('הבחירה השתנתה. יש לבחור שוב');
-       if(result.error==='expired')return notice('תוקף המדיה פג. אפשר לבקש אותה מחדש');
-       return notice('לא ניתן להעביר את המדיה כעת')
+       if(['uncertain','connection','timeout'].includes(result.error))return notice(l('מצב ההעברה לא ידוע. יש לבדוק את השיחה לפני ניסיון נוסף','Forwarding status unknown. Check the chat before trying again.'));
+       if(result.error==='changed')return notice(l('הבחירה השתנתה. יש לבחור שוב','Selection changed. Select again.'));
+       if(result.error==='expired')return notice(l('תוקף המדיה פג. אפשר לבקש אותה מחדש','Media expired. Request it again.'));
+       return notice(l('לא ניתן להעביר את המדיה כעת','Couldn’t forward the media.'))
       }
       if(recipient.wa){
        const result=await window.waChat.action(recipient,'send',{text,flag:true});
-       if(result.error){confirm.disabled=false;if(result.error!=='cancelled')notice('ההעברה נכשלה');return}
+       if(!confirm.isConnected)return;
+       if(result.error){
+        confirm.disabled=previous.disabled=false;returnStep=restore;page=1;
+        if(result.error!=='cancelled')notice(l('ההעברה נכשלה','Forwarding failed'));return
+       }
       }else{
        const p={text,at:Date.now(),mine:true,local:true};recipient.posts.push(p);
        if(active===recipient)addPost(p);
        saveChat()
       }
-      close();notice('הטקסט הועבר')
+      close();notice(l('הטקסט הועבר','Text forwarded'))
      },'selPrimary');
-     list.append(preview,confirm,action('return','חזרה',null,()=>forward(s,text,items)))
+     review.append(preview,confirm,previous)
     });
-    option.append(avatar(recipient),node('span','',recipient.name));choices.append(option)
+    const name=node('span','',recipient.name);name.dir='auto';
+    option.append(avatar(recipient),name);choices.append(option);
+    if(resume?.recipient===recipient)option.focus({preventScroll:true})
    }
-   if(!choices.children.length)choices.append(node('div','selText','לא נמצאו שיחות ברשימה'))
+   if(!choices.children.length)choices.append(node('div','selText',l('לא נמצאו שיחות ברשימה','No chats found')))
   };
-  field.oninput()
+  field.oninput();
+  if(resume){list.scrollTop=resume.top;resume=null}
  }
  REACTION_ROSTER
  function info(s){
   const p=s.post;
-  const {list}=frame(s,'פרטי הודעה',s.chat.name,true);
-  const details=[p.mine?'נשלחה על ידך':p.sender||s.chat.name,new Date(p.at).toLocaleString('he-IL')];
-  if(p.edited)details.push('נערכה');
-  if(p.star)details.push('מסומנת בכוכב');
+  const {list}=frame(s,l('פרטי הודעה','Message info'),s.chat.name,true);
+  const details=[p.mine?l('נשלחה על ידך','Sent by you'):p.sender||s.chat.name,new Date(p.at).toLocaleString(l('he-IL','en-US'))];
+  if(p.edited)details.push(l('נערכה','Edited'));
+  if(p.star)details.push(l('מסומנת בכוכב','Starred'));
   if(p.reactions?.length)details.push(p.reactions.map(r=>r.emoji+' × '+r.count).join('   '));
   list.append(node('div','selText',details.join('\n')));window.waReceipts.describe(list,p,!!s.chat.group);
   if(!protectedPost(p))window.waReceipts.options(list,s,valid,action);
@@ -254,7 +273,7 @@ window.chatSelection=(()=>{
    reload.dataset.waRefresh=p.id;reload.dataset.waChat=s.chat.jid;
    list.append(reload)
   }
-  list.append(action('return','חזרה',null,()=>main(s)))
+  list.append(action('return',l('חזרה','Back'),null,()=>main(s)))
  }
  // The normal header stays in layout. Selection only replaces its contents visually.
  const bar=node('div');bar.id='pickBar';bar.hidden=true;bar.setAttribute('role','toolbar');
@@ -327,10 +346,22 @@ window.chatSelection=(()=>{
   head?.classList.remove('picking');head=null;
   glass.removeAttribute('data-picking')
  }
- function main(s){close();if(s&&valid(s))pick(s)}
+ function focusBar(){bar.querySelector('[data-act=cancel]')?.focus({preventScroll:true})}
+ function cancelBatch(){
+  const first=chosen.values().next().value;
+  resetBatch();
+  if(valid(first))first.element.focus({preventScroll:true})
+ }
+ function main(s){
+  const items=dialogItems||[s];
+  close();
+  if(!items.every(valid))return;
+  for(const item of items){chosen.set(keyOf(item),item);mark(item,true)}
+  drawBatch();focusBar()
+ }
  function ensure(items){
   if(items.length&&items.length===chosen.size&&items.every(valid))return true;
-  resetBatch();notice('הבחירה השתנתה');return false
+  resetBatch();notice(l('הבחירה השתנתה','Selection changed'));return false
  }
  QUICK_REACTIONS
  function drawBatch(){
@@ -342,15 +373,17 @@ window.chatSelection=(()=>{
   if(head!==next){head?.classList.remove('picking');head=next;head.append(bar)}
   bar.hidden=false;head.classList.add('picking');glass.dataset.picking=p?'posts':'chats';
   const count=node('strong','',String(chosen.size));count.setAttribute('aria-live','polite');
-  count.setAttribute('aria-label',chosen.size+(p?' הודעות נבחרו':' שיחות נבחרו'));
-  bar.setAttribute('aria-label',p?'פעולות על הודעות':'פעולות על שיחות');
+  count.setAttribute('aria-label',chosen.size+(p?l(' הודעות נבחרו',single?' message selected':' messages selected'):l(' שיחות נבחרו',single?' chat selected':' chats selected')));
+  bar.setAttribute('aria-label',p?l('פעולות על הודעות','Message actions'):l('פעולות על שיחות','Chat actions'));
   function tool(op,title,icon,fn,checked=false){
    const b=action(op,title,icon,()=>{if(ensure(items))fn()},'selClose');
    b.title=title;if(checked)b.setAttribute('aria-pressed','true');bar.append(b)
   }
-  const cancel=action('cancel','ביטול בחירה','x',resetBatch,'selClose');
-  afterSwipeTap(cancel,resetBatch);
+  const cancel=action('cancel',l('ביטול בחירה','Cancel selection'),'x',cancelBatch,'selClose');
+  afterSwipeTap(cancel,cancelBatch);
+  const refocus=bar.contains(document.activeElement);
   bar.replaceChildren(cancel,count);
+  if(refocus)focusBar();
   if(preparing){
    quickReactions.stop();
    const status=node('span','',inboxLabel('הכנת טיוטה לסוכן…','Preparing agent draft…'));
@@ -359,13 +392,13 @@ window.chatSelection=(()=>{
   if(!p){
    const batch=(op,title,undo,icon,cmd,prop)=>{
     const on=items.every(x=>!!x.chat[prop]);
-    tool(op,(on?undo:title)+(cmd==='archive'&&items.some(x=>x.chat.wa)?' ב־WhatsApp':''),icon,()=>changeChats(items,cmd,prop,!on),on)
+    tool(op,(on?undo:title)+(cmd==='archive'&&items.some(x=>x.chat.wa)?l(' ב־WhatsApp',' in WhatsApp'):''),icon,()=>changeChats(items,cmd,prop,!on),on)
    };
-   batch('pin','הצמדה','ביטול הצמדה','selPin','pin','pinned');
-   batch('mute','השתקה','ביטול השתקה','selMute','chatmute','muted');
-   batch('archive','העברה לארכיון','הוצאה מהארכיון','archive','archive','archived');
-   batch('seen','סימון כלא נקרא','סימון כנקרא','seen','seen','unread');
-   batch('fav','הוספה למועדפים','הסרה מהמועדפים','star','fav','fav');
+   batch('pin',l('הצמדה','Pin'),l('ביטול הצמדה','Unpin'),'selPin','pin','pinned');
+   batch('mute',l('השתקה','Mute'),l('ביטול השתקה','Unmute'),'selMute','chatmute','muted');
+   batch('archive',l('העברה לארכיון','Archive'),l('הוצאה מהארכיון','Unarchive'),'archive','archive','archived');
+   batch('seen',l('סימון כלא נקרא','Mark as unread'),l('סימון כנקרא','Mark as read'),'seen','seen','unread');
+   batch('fav',l('הוספה למועדפים','Add to favorites'),l('הסרה מהמועדפים','Remove from favorites'),'star','fav','fav');
    return
   }
   const canReact=single&&!protectedPost(p)&&p.hasPeer!==false;
@@ -380,28 +413,28 @@ window.chatSelection=(()=>{
    bar.lastChild.append(node('span','',title))
   }
   if(single&&section==='more'){
-   if(canReact)tool('react','תגובה באימוג׳י','smile',()=>{section='react';drawBatch()});
+   if(canReact)tool('react',l('תגובה באימוג׳י','React with emoji'),'smile',()=>{section='react';drawBatch()});
    if(p.mine&&canText&&(!p.wa||p.kind==='text'&&Date.now()-p.at<900000))
-    tool('edit','עריכה','write',()=>enter(()=>edit(s)));
-   tool('info','פרטי הודעה','selInfo',()=>enter(()=>info(s)));
-   tool('less','חזרה לפעולות','next',()=>{section='';drawBatch()});return
+    tool('edit',l('עריכה','Edit'),'write',()=>enter(()=>edit(s)));
+   tool('info',l('פרטי הודעה','Message info'),'selInfo',()=>enter(()=>info(s)));
+   tool('less',l('חזרה לפעולות','Back to actions'),'next',()=>{section='';drawBatch()});return
   }
-  if(canReact)tool('quick','תגובה מהירה','smile',()=>{section='react';drawBatch()});
-  if(canReact)tool('reply','תשובה','selReply',()=>{resetBatch();replyTo(s)});
+  if(canReact)tool('quick',l('תגובה מהירה','Quick reaction'),'smile',()=>{section='react';drawBatch()});
+  if(canReact)tool('reply',l('תשובה','Reply'),'selReply',()=>{resetBatch();replyTo(s)});
   if(values.every(x=>!protectedPost(x)&&x.hasPeer!==false)){
    const star=values.every(x=>x.star);
-   tool('star',star?'הסרת כוכב':'סימון בכוכב','star',()=>processBatch(items,'star',!star),star)
+   tool('star',star?l('הסרת כוכב','Unstar'):l('סימון בכוכב','Star'),'star',()=>processBatch(items,'star',!star),star)
   }
-  tool('delete','מחיקה','selDelete',()=>enter(()=>{
+  tool('delete',l('מחיקה','Delete'),'selDelete',()=>enter(()=>{
    if(single)return remove(s);
-   const {list}=frame(s,'הסרה אצלי בג׳יני',items.length+' הודעות יוסרו רק מהתצוגה שלך');
-   list.append(action('confirmHide','הסרה אצלי','selDelete',()=>{close();processBatch(items,'hide',true)},'selDanger'),
-    action('cancelHide','ביטול','x',close))
+   const {list}=frame(s,l('הסרה אצלי בג׳יני','Remove for me in Genie'),l(items.length+' הודעות יוסרו רק מהתצוגה שלך',items.length+' messages will be removed only from your view.'),true);
+   list.append(action('confirmHide',l('הסרה אצלי','Remove for me'),'selDelete',()=>{close();processBatch(items,'hide',true)},'selDanger'),
+    action('cancelHide',l('ביטול','Cancel'),'x',close))
   }));
-  if(canText)tool('copy','העתקה','selCopy',()=>{resetBatch();copy(s,combined)});
-  const media=single?mediaLabel(p):mixedItems(values)&&'הודעות';
-  if(media||canText&&!values.some(x=>mediaLabel(x)))tool('forward',media?'העברת '+media:single?'העברת טקסט':'העברת טקסט כהודעה אחת','selForward',()=>enter(()=>forward(s,combined,items)));
-  if(single)tool('more','פעולות נוספות','more',()=>{section='more';drawBatch()})
+  if(canText)tool('copy',l('העתקה','Copy'),'selCopy',()=>{resetBatch();copy(s,combined)});
+  const media=single?mediaLabel(p):mixedItems(values)&&l('הודעות','messages');
+  if(media||canText&&!values.some(x=>mediaLabel(x)))tool('forward',media?l('העברת '+media,'Forward '+media):single?l('העברת טקסט','Forward text'):l('העברת טקסט כהודעה אחת','Forward as one text message'),'selForward',()=>enter(()=>forward(s,combined,items)));
+  if(single)tool('more',l('פעולות נוספות','More actions'),'more',()=>{section='more';drawBatch()})
  }
  async function changeChats(items,op,prop,flag){
   resetBatch();
@@ -414,7 +447,7 @@ window.chatSelection=(()=>{
   }
   if(!items[0].chat.wa||items.some(x=>!x.chat.wa))saveChat();
   makeList();
-  if(done!==items.length)notice('עודכנו '+done+' מתוך '+items.length)
+  if(done!==items.length)notice(l('עודכנו '+done+' מתוך '+items.length,'Updated '+done+' of '+items.length))
  }
  function pick(s){
   if(!valid(s))return;
@@ -437,10 +470,10 @@ window.chatSelection=(()=>{
  // Local-only hides. Keep linked IDs, never snapshots of hidden WhatsApp text
  // or media. A restore comes directly from the account's current thread.
  const undoBar=node('div','selUndo'),undoText=node('span');
- const undoButton=btn('ביטול','',restoreHidden);
- undoButton.dataset.act='undoHide';undoButton.setAttribute('aria-label','ביטול ההסרה');
+ const undoButton=btn('','',restoreHidden);
+ undoButton.dataset.act='undoHide';
  undoBar.id='localHideUndo';undoBar.hidden=true;undoText.setAttribute('role','status');
- undoBar.append(undoText,undoButton,action('dismissUndo','סגירה','x',clearUndo,'selClose'));
+ undoBar.append(undoText,undoButton,action('dismissUndo',l('סגירה','Close'),'x',clearUndo,'selClose'));
  by('composeArea').append(undoBar);
  let undo=null,undoTimer,roomGeneration=0;
  function clearUndo(){
@@ -457,8 +490,10 @@ window.chatSelection=(()=>{
   const partial=total!==rows.length;
   if(undo?.chat===chat&&!undo.pending)rows=undo.rows.concat(rows);
   undo={chat,rows};
-  undoText.textContent=failed?'השחזור לא הושלם':partial?'הוסרו חלק מההודעות בג׳יני':rows.length===1?'ההודעה הוסרה מג׳יני':rows.length+' הודעות הוסרו מג׳יני';
-  undoButton.textContent=failed?'לנסות שוב':'ביטול';
+  undoText.textContent=failed?l('השחזור לא הושלם','Couldn’t finish restoring messages'):partial?l('הוסרו חלק מההודעות בג׳יני','Some messages were removed from Genie'):rows.length===1?l('ההודעה הוסרה מג׳יני','Message removed from Genie'):l(rows.length+' הודעות הוסרו מג׳יני',rows.length+' messages removed from Genie');
+  undoButton.textContent=failed?l('לנסות שוב','Retry'):l('ביטול','Undo');
+  undoButton.setAttribute('aria-label',failed?l('לנסות שוב','Retry'):l('ביטול ההסרה','Undo removal'));
+  undoBar.lastElementChild.setAttribute('aria-label',l('סגירה','Dismiss'));
   undoButton.disabled=undoBar.lastElementChild.disabled=false;undoBar.hidden=false;expireUndo()
  }
  function restoreRow(chat,post,index){
@@ -485,7 +520,7 @@ window.chatSelection=(()=>{
  async function restoreHidden(){
   const job=undo;if(!job||job.pending||active!==job.chat)return;
   job.pending=true;clearTimeout(undoTimer);undoButton.disabled=undoBar.lastElementChild.disabled=true;
-  undoText.textContent='השחזור מתבצע…';
+  undoText.textContent=l('השחזור מתבצע…','Restoring…');
   const {chat,rows}=job;
   const failed=[];
   // Local positions were captured as each item was removed, so invert the
@@ -511,7 +546,7 @@ window.chatSelection=(()=>{
  }
  async function processBatch(items,op,flag){
   resetBatch();
-  if(op==='hide'&&undo?.pending){notice('יש להמתין לסיום השחזור');return}
+  if(op==='hide'&&undo?.pending){notice(l('יש להמתין לסיום השחזור','Wait for the restore to finish.'));return}
   const generation=roomGeneration,chat=items[0].chat,removed=[];
   let done=0;
   for(const s of items){
@@ -529,7 +564,7 @@ window.chatSelection=(()=>{
    if(!chat.wa)saveChat();
    offerUndo(chat,removed,items.length);return
   }
-  notice(done===items.length?(flag?'סומנו בכוכב':'הכוכבים הוסרו'):'עודכנו '+done+' מתוך '+items.length)
+  notice(done===items.length?(flag?l('סומנו בכוכב','Starred'):l('הכוכבים הוסרו','Unstarred')):l('עודכנו '+done+' מתוך '+items.length,'Updated '+done+' of '+items.length))
  }
  function hideRow(s){
   const {chat,post,element}=s;
@@ -714,16 +749,18 @@ window.chatSelection=(()=>{
  shade.onclick=e=>{if(e.target===shade)close()};
  document.addEventListener('keydown',e=>{
   if(e.defaultPrevented)return;
-  if(e.key==='Escape'&&!bar.hidden){back();e.stopImmediatePropagation();return}
+  if(e.key==='Escape'&&!bar.hidden){e.preventDefault();back();e.stopImmediatePropagation();return}
   if(!shade.hidden){
    if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();back()}
    else if(e.key==='Tab'){
-    const all=[...shade.querySelectorAll('button:enabled,input,textarea')];
-    if(e.shiftKey&&e.target===all[0]){e.preventDefault();all.at(-1).focus()}
-    else if(!e.shiftKey&&e.target===all.at(-1)){e.preventDefault();all[0].focus()}
+    const all=[...shade.querySelectorAll('button:enabled,input:enabled,textarea:enabled,summary,[tabindex="0"]')].filter(el=>el.getClientRects().length);
+    if(!all.length)return;
+    if(!all.includes(e.target)||e.target===(e.shiftKey?all[0]:all.at(-1))){
+     e.preventDefault();(e.shiftKey?all.at(-1):all[0]).focus()
+    }
    }
   }else if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey){
-   const s=find(e.target);if(s){e.preventDefault();show(s)}
+   const s=find(e.target);if(s){e.preventDefault();show(s);focusBar()}
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPress();finishDrag(false);if(preparing)resetBatch()}});

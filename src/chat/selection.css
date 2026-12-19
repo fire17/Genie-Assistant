@@ -14,13 +14,14 @@
 .selDescription>*{display:block;text-align:start;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .selDescription strong{font-size:17px;font-weight:630}
 .selDescription small{font-size:14px;color:#c4d3ed}
-#glass .selPane button{display:flex;justify-content:flex-start;align-items:center;gap:16px;width:100%;min-height:47px;padding:0 14px;border-radius:15px;font-size:16px;font-weight:500;letter-spacing:-.1px;text-align:start;color:inherit;background:transparent;touch-action:manipulation}
+#glass .selPane button{display:flex;justify-content:flex-start;align-items:center;gap:16px;width:100%;min-height:48px;padding:0 14px;border-radius:15px;font-size:16px;font-weight:500;letter-spacing:-.1px;text-align:start;color:inherit;background:transparent;touch-action:manipulation}
 #glass .selPane button:is(:hover,:focus-visible){background-color:#effdff10}
 #glass .selPane button:active{background-color:#91efef29;transform:scale(.98)}
 #glass .selPane button>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #glass .selPane button>span:has(svg){display:flex;flex:none}
 #glass .selPane button svg{width:21px;height:21px;color:#a9f4f1;flex:none}
-#glass .selPane button.selClose{background:#e7f4ff14;border-radius:50%;width:36px;height:36px;min-height:36px;padding:0;justify-content:center}
+#glass .selPane button.selClose{background:radial-gradient(circle,#e7f4ff14 17px,transparent 18px);border-radius:50%;width:48px;height:48px;min-height:48px;flex:none;padding:0;justify-content:center}
+#glass .selPane button:focus-visible,#glass #pickBar button:focus-visible{outline:2px solid #a5fff1;outline-offset:-3px}
 #glass .selPane .selHead .selClose svg{color:#dce5fa;width:17px;height:17px}
 #glass .selPane .selDanger,#glass .selPane .selDanger svg{color:#ffb6bf}
 #glass .selPane .selPrimary{color:#132640;background:linear-gradient(105deg,#94f3ec,#c3dfff 51%,#ead1ff);justify-content:center;font-weight:680}

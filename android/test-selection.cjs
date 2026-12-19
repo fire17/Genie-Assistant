@@ -196,6 +196,59 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await hold(post('a'));await action('delete').click();await action('hide').click();await undo.waitFor();
   await p.locator('#leaveRoom').click();await contact.click();await post('b').waitFor();
   assert(await undo.isHidden());assert.equal(await post('a').count(),0);assert.deepEqual(errors,[]);
+  // Keep the real Android Back route and hardware keyboard on the same
+  // selection. No service receives an action while reviewing or cancelling.
+  const jumpBack=()=>p.evaluate(()=>deviceBack());
+  const settleDialog=()=>p.locator('#chatActions .selPane').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+  const focused=el=>el.evaluate(e=>document.activeElement===e);
+  const query=p.locator('#chatActions .selQuery'),list=p.locator('#chatActions .selList');
+  for(const dir of ['ltr','rtl']){
+   const label=(he,en)=>dir==='ltr'?en:he;
+   await p.evaluate(dir=>localStorage.setItem('genie.ui.direction',JSON.stringify(dir)),dir);
+   await p.reload();await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+   await contact.waitFor();await p.waitForTimeout(280);await contact.focus();await p.keyboard.press('Shift+F10');
+   await action('pin').waitFor();
+   assert.equal(await action('pin').getAttribute('aria-label'),label('הצמדה','Pin'));
+   assert(await focused(action('cancel')));await jumpBack();assert(await focused(contact));
+   await contact.click();await post('a').waitFor();await p.waitForTimeout(310);
+   await post('a').focus();await p.keyboard.press('Shift+F10');await action('delete').waitFor();
+   assert(await focused(action('cancel')));
+   assert.equal(await action('delete').getAttribute('aria-label'),label('מחיקה','Delete'));
+   await action('delete').tap();await action('hide').waitFor();
+   assert.equal(await action('hide').getAttribute('aria-label'),label('הסרה אצלי בג׳יני','Remove for me in Genie'));
+   assert(await focused(action('cancel')));
+   assert(await action('cancel').evaluate(el=>el.offsetHeight>=48&&el.offsetWidth>=48));
+   await p.keyboard.press('Shift+Tab');assert(await focused(action('return')));
+   await p.keyboard.press('Tab');assert(await focused(action('cancel')));
+   await p.keyboard.press('Enter');assert(await focused(post('a')));assert.equal((await calls('hide')).length,0);
+   await hold(post('a'));await post('b').tap();await action('delete').tap();await action('confirmHide').waitFor();
+   await p.keyboard.press('Escape');
+   assert.equal(await p.locator('#history .picked').count(),2);
+   await p.evaluate(()=>waChat.rows.push(...Array.from({length:40},(_,i)=>({
+    id:'to'+i,jid:'to'+i+'@example',wa:true,name:'Example '+i,posts:[]
+   }))));
+   await action('forward').tap();
+   assert.equal(await query.getAttribute('placeholder'),label('חיפוש שיחה','Search chats'));
+   await query.fill('Examp');await settleDialog();
+   const recipient=p.locator('#chatActions .selPerson').filter({hasText:'Example 23'});
+   await recipient.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   const top=await list.evaluate(el=>el.scrollTop);assert(top>40);
+   for(const undo of [()=>action('return').tap(),jumpBack,()=>p.keyboard.press('Escape')]){
+    const pos=await recipient.boundingBox();await p.touchscreen.tap(pos.x+pos.width/2,pos.y+pos.height/2);await action('submit').waitFor();assert(await focused(action('cancel')));
+    await undo();await query.waitFor();await settleDialog();assert.equal(await query.inputValue(),'Examp');
+    assert(await focused(recipient));
+    assert(Math.abs(await list.evaluate(el=>el.scrollTop)-top)<2)
+   }
+   await jumpBack();
+   assert.equal(await p.locator('#history .picked').count(),2);
+   assert(await focused(action('cancel')));
+   await p.keyboard.press('Escape');
+   assert.equal(await p.locator('#history .picked').count(),0);
+   assert(await p.evaluate(()=>document.activeElement.matches('#history .bubble')));
+   assert.equal((await calls('send')).length,0);assert.equal((await calls('forwardMedia')).length,0);
+   assert.deepEqual(errors,[])
+  }
+  console.log('Bilingual selection, safe keyboard focus and scroll-preserving Back passed');
   // Exercise both real UI surfaces together. Only the native endpoints
   // are simulated. A fresh load clears the earlier hidden-message fixture.
   await p.addInitScript(require('./test-phone-providers.cjs').phoneFixture,true);
