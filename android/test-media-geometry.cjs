@@ -64,6 +64,31 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
       [removed?deleted:row('screen','photo',1080,2400,0),row('expired','ephemeral',1,1,1),row('protected','once',1,1,2)]
     }
     if(r.op==='preview'){
+     if(r.id.startsWith('phone-')){
+      const reply=v=>queueMicrotask(()=>waReply(id,JSON.stringify(v)));
+      // A legacy Android host can return canFrame after a failed extraction.
+      // Only an explicit deferral from a new host warrants a second request.
+      if(r.id==='phone-old')return reply({canFrame:true,status:'missing'});
+      if(r.flag)return reply({canFrame:true,deferredFrame:true});
+      if(r.id==='phone-sleep'&&!window.suspendFrame){
+       window.suspendFrame=()=>reply({canFrame:true,status:'missing'});
+       return
+      }
+      const frame=()=>reply({mime:'image/jpeg',bytes:tiny.landscape,source:'frame'});
+      if(!window.releaseFrame){window.releaseFrame=frame;return}
+      return frame()
+     }
+     if(r.id.startsWith('budget-')){
+      // A desktop preview can offer a full MP4 as a fallback. Hold the
+      // response until this video has scrolled out of the visible window.
+      const poster={mime:'image/jpeg',bytes:tiny.landscape,source:'embedded'};
+      if(r.id==='budget-0'&&!window.posterHeld){
+       window.posterHeld=true;
+       window.releasePoster=()=>waReply(id,JSON.stringify({status:'missing',canFrame:true}));
+       return
+      }
+      return queueMicrotask(()=>waReply(id,JSON.stringify(poster)))
+     }
      if(r.id==='recording'){
       window.showPoster=()=>waReply(id,JSON.stringify({mime:'image/jpeg',source:'embedded',bytes:sample(36,78)}));
       return
@@ -261,6 +286,68 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
    })
   });
   assert.deepEqual(boundaries,[false,false,false,false,false,false,true,true]);
+  await p.evaluate(()=>{
+   window.GenieWhatsApp.desktop=true;
+   window.albums=Array.from({length:40},(_,i)=>({
+    id:'budget-'+i,kind:i?'photo':'video',width:320,height:180,thumbRev:'r1',text:'',at:Date.now()-i*1000
+   }))
+  });
+  await open('b@example');
+  const budgetPoster=i=>p.locator('[data-wa-id="budget-'+i+'"] .waThumb');
+  const visit=async i=>{
+   await p.locator('[data-wa-id="budget-'+i+'"]').evaluate(el=>el.scrollIntoView({block:'center'}));
+   await budgetPoster(i).waitFor()
+  };
+  await p.waitForFunction(()=>!!window.releasePoster);
+  await budgetPoster(1).waitFor();
+  await visit(39);
+  await p.evaluate(()=>releasePoster());
+  for(const i of [34,29,24,19,14,9])await visit(i);
+  const budget=await p.evaluate(()=>{
+   const h=document.querySelector('#history'),photo=h.querySelector('[data-wa-id="budget-9"] .waThumb');
+   const count=()=>h.querySelectorAll('.waThumb').length;
+   const before=count(),y=h.scrollTop;
+   waChat.trimImages();
+   return {before,after:count(),visible:photo.isConnected,shift:Math.abs(y-h.scrollTop),
+    full:ops.filter(r=>r.op==='media'&&r.id==='budget-0').length}
+  });
+  console.log('Preview pressure and offscreen full media',JSON.stringify(budget));
+  assert.equal(budget.full,0,'a delayed poster should not trigger an offscreen MP4 read');
+  assert(budget.before>10&&budget.after<budget.before/2&&budget.visible&&budget.shift<1);
+  await visit(1);
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='preview'&&r.id==='budget-1').length),2,'released images reload on demand');
+  // The Android bridge can defer a whole-file fallback. While one decoder
+  // works, other previews can run and a second video can scroll out of scope.
+  await p.evaluate(()=>{
+   window.GenieWhatsApp.desktop=false;
+   for(const [i,id] of ['phone-a','phone-b','phone-old'].entries())Object.assign(albums[i],{id,kind:'video'})
+  });
+  await open('a@example');
+  const nativeFrames=()=>p.evaluate(()=>ops.filter(r=>r.op==='preview'&&/^phone-[ab]$/.test(r.id)&&!r.flag).map(r=>r.id));
+  await p.waitForFunction(()=>!!window.releaseFrame);
+  await p.locator('[data-wa-id="phone-old"] .waNoPreview').waitFor();
+  const initial=await nativeFrames();
+  assert.equal(initial.length,1,'only one full video fallback may use the bridge');
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='preview'&&r.id==='phone-old').length),1);
+  await visit(39);
+  await p.evaluate(()=>releaseFrame());
+  await visit(24);
+  assert.deepEqual(await nativeFrames(),initial,'a queued offscreen fallback must be withdrawn');
+  await p.locator('[data-wa-id="phone-a"]').evaluate(el=>el.scrollIntoView({block:'center'}));
+  for(const id of ['phone-a','phone-b'])await p.locator('[data-wa-id="'+id+'"] .waThumb').waitFor();
+  assert.deepEqual((await nativeFrames()).sort(),['phone-a','phone-b']);
+  assert(await p.evaluate(()=>ops.filter(r=>r.op==='preview'&&r.id.startsWith('phone-')).every(r=>r.before==='r1')));
+  // A backgrounded native worker may decline to decode. Don't turn this
+  // transient result into a permanent missing-poster state.
+  await p.evaluate(()=>window.albums=[{...albums[0],id:'phone-sleep'}]);
+  await open('d@example');
+  await p.waitForFunction(()=>!!window.suspendFrame);
+  await p.evaluate(()=>{
+   Object.defineProperty(document,'hidden',{configurable:true,value:true});
+   document.dispatchEvent(new Event('visibilitychange'));suspendFrame()
+  });
+  await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.locator('[data-wa-id="phone-sleep"] .waThumb').waitFor();
   assert.deepEqual(errors,[]);
   console.log('Chat media geometry, native drawing, progressive detail and late revocation passed')
  }finally{if(browser)await browser.close();fs.rmSync(tmp,{recursive:true,force:true})}

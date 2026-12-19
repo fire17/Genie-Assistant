@@ -1266,9 +1266,15 @@ window.waChat=(()=>{
   }
   return Math.max(black,white)>250
  }
- async function framePreview(result,params){
-  if(!result.canFrame||!host?.desktop)return result;
-  const media=await ask('media',params);
+ async function framePreview(result,entry){
+  if(!host?.desktop)return result;
+  // The fallback reads the whole clip. A fling, keyboard transition or
+  // revocation can retire the last interested tile during either request.
+  const wanted=()=>live&&!document.hidden&&!stage.imeSliding&&!entry.revoked&&
+   lanes.preview.queue.get(entry.key)===entry&&[...entry.targets].some(el=>el.isConnected&&jobs.get(el)===entry);
+  if(!wanted())return result;
+  const media=await ask('media',entry.params);
+  if(!wanted())return result;
   if(media.status==='expired')return media;
   if(media.mime!=='video/mp4'||!media.bytes||media.bytes.length>11200000)return result;
   const player=document.createElement('video');
@@ -1280,6 +1286,7 @@ window.waChat=(()=>{
     player.onerror=()=>end(result);
     let attempts=0;
     player.onloadeddata=player.onseeked=()=>{
+     if(!wanted())return end(result);
      try{
       // Only this detached desktop decoder seeks, in its existing data URL.
       if(blankVideoFrame(player)){
@@ -1385,20 +1392,43 @@ window.waChat=(()=>{
    // One independent local read can pass three slow downloads, even
    // while scrolling. No new worker or per-row timer is needed.
    if(local?lane.reading:offline||lane.busy>=lane.limit)continue;
+   // Android has two thumbnail workers but only one full-video decoder.
+   // Leave the second worker free for small previews as the user scrolls.
+   if(entry.frame&&lane.framing)continue;
+   if(entry.frame)lane.framing=true;
    if(local){entry.probed=true;lane.reading=true}
    else{
     lane.busy++;
-    for(const target of entry.targets)visibleImages.unobserve(target)
+    // Track exits until the preview response lands. Offscreen tiles may
+    // still reuse the small response later, without decoding it now.
+    if(op==='avatar')for(const target of entry.targets)visibleImages.unobserve(target)
    }
    entry.busy=true;
-   ask(op,local?{...entry.params,phase:'cached'}:entry.params).then(r=>op==='preview'&&r.canFrame&&!document.hidden&&entry.targets.size&&!entry.revoked&&lane===lanes[op]?framePreview(r,entry.params):r)
+   const request={...entry.params};
+   if(local)request.phase='cached';
+   if(op==='preview'){
+    if(entry.version)request.before=entry.version;
+    if(!host?.desktop&&!entry.frame)request.flag=true
+   }
+   ask(op,request).then(r=>op==='preview'&&r.canFrame?framePreview(r,entry):r)
     .catch(()=>({error:'decode'})).then(r=>{
     if(lane!==lanes[op])return;
+    if(entry.frame)lane.framing=false;
     if(local)lane.reading=false;else lane.busy--;
     entry.busy=false;
     if(entry.revoked||lane.queue.get(key)!==entry){pump(op);return}
+    // Older hosts return canFrame on a failed extraction too. Only retry
+    // when the host explicitly deferred, once, through the visibility queue.
+    if(op==='preview'&&request.flag&&r.canFrame&&r.deferredFrame===true){
+     entry.frame=true;pump(op);return
+    }
+    // A suspended fallback isn't a missing poster. Leave the visible
+    // request queued for resumeImages instead of caching a failure.
+    if(op==='preview'&&!r.bytes&&(entry.frame||r.canFrame)&&(stage.imeSliding||document.hidden))return;
     // A fast tap can decode the full file before the inline preview replies.
     if(op==='preview'&&lane.cache.get(key)?.original&&lane.cache.get(key)!==cached){
+     if(stage.imeSliding||document.hidden)return;
+     for(const el of entry.targets)visibleImages.unobserve(el);
      lane.queue.delete(key);pump(op);return
     }
     const src=/^image\/(jpeg|png|webp)$/.test(r.mime)&&r.bytes?.length<(r.source==='sticker'?700000:400000)?'data:'+r.mime+';base64,'+r.bytes:'';
@@ -1456,8 +1486,8 @@ window.waChat=(()=>{
    if(!isIntersecting){withdraw(el);continue}
    const entry=lane.queue.get(key)||{op,key,params,version,targets:new Set()};
    entry.targets.add(el);jobs.set(el,entry);
-   if(entry.busy)visibleImages.unobserve(el);
-   else lane.queue.set(key,entry)
+   if(!entry.busy)lane.queue.set(key,entry);
+   else if(op==='avatar')visibleImages.unobserve(el)
   }
   // Process exits and arrivals together, before occupying a network slot.
   pump('preview');pump('avatar')
@@ -1502,6 +1532,26 @@ window.waChat=(()=>{
  document.addEventListener('visibilitychange',resumeImages);
  function trimImages(){
   for(const lane of Object.values(lanes)){lane.cache.clear();lane.size=0}
+  // A mounted data URL retains its bytes even after cache eviction. Keep
+  // the viewport and its margin warm, and leave measured tile sizes intact.
+  const bounds=stream.getBoundingClientRect(),distant=[];
+  for(const el of stream.querySelectorAll('.waPreview,.waDocImage')){
+   const job=jobs.get(el);
+   if(job?.op!=='preview'||job.revoked||job.params.id===viewerKey)continue;
+   const img=el.querySelector('.waThumb');
+   if(!img){
+    // A decode may still be waiting on the cache entry just evicted.
+    if(!el.classList.contains('waNoPreview')&&!lanes.preview.queue.has(job.key))visibleImages.observe(el);
+    continue
+   }
+   const r=el.getBoundingClientRect();
+   if(!r.height||r.bottom<bounds.top-120||r.top>bounds.bottom+120)distant.push({el,img,job})
+  }
+  for(const {el,img,job} of distant){
+   detailObserver.unobserve(el);withdraw(el);
+   if(!job.targets.size&&detailQueue.get(job.key)===job)detailQueue.delete(job.key);
+   img.remove();el.classList.remove('waReady');visibleImages.observe(el)
+  }
  }
  new MutationObserver(changes=>{
   for(const change of changes)for(const removed of change.removedNodes){

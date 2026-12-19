@@ -41,8 +41,8 @@ final class WhatsApp {
     final ChatExport files;
     private final WebView web;
     private final String path;
-    private volatile boolean destroyed;
-    private boolean visible,prompting,dialing,resumeNumber,started;
+    private volatile boolean destroyed,visible;
+    private boolean prompting,dialing,resumeNumber,started;
     private int pending;
     private volatile int handoff;
     private long pairingToken;
@@ -691,14 +691,18 @@ final class WhatsApp {
     private String preview(JSONObject req){
         String raw=invoke(req.toString());
         if(Build.VERSION.SDK_INT<27||raw.indexOf("\"canFrame\":true")<0)return raw;
+        // New clients first ask for just the thumbnail. Give the viewport
+        // a chance to drop this item before downloading the entire video.
+        // Old clients omit the flag and still get the original behavior.
+        if(req.optBoolean("flag"))return "{\"canFrame\":true,\"deferredFrame\":true}";
         synchronized(thumbnails){
+            if(destroyed||!visible)return raw;
             MediaMetadataRetriever reader=new MediaMetadataRetriever();
             android.graphics.Bitmap bitmap=null;
             try{
-                if(destroyed||!visible)return raw;
                 JSONObject source=new JSONObject(invoke(new JSONObject().put("op","media")
                     .put("jid",req.getString("jid")).put("id",req.getString("id")).toString()));
-                if(!"video/mp4".equals(source.optString("mime")))return raw;
+                if(destroyed||!visible||!"video/mp4".equals(source.optString("mime")))return raw;
                 byte[] movie=android.util.Base64.decode(source.getString("bytes"),android.util.Base64.DEFAULT);
                 if(movie.length==0||movie.length>8*1024*1024)return raw;
                 reader.setDataSource(new MediaDataSource(){
