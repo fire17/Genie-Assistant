@@ -307,14 +307,22 @@ window.chatFeeds=(()=>{
   }
   return rows[low]
  }
- function merge(){
+ function merge(update){
   if(!room||room.t.historical)return;
   const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<36;
   const anchor=pinned?null:firstVisible();
   const offset=()=>anchor.getBoundingClientRect().top-stream.getBoundingClientRect().top;
   const top=anchor&&offset();
   const wa=[...stream.querySelectorAll('.post[data-wa-id]')];
-  const extra=[...room.pages].flatMap(([t,page])=>t.feed==='genie'?window.waChat.directPolls.fold(page.items,t.address):page.items);
+  const arrivals=[];
+  const extra=[...room.pages].flatMap(([t,page])=>{
+   const posts=t.feed==='genie'?window.waChat.directPolls.fold(page.items,t.address):page.items;
+   // Compare only this source's live tail. History paging, edits and ballots
+   // folded into an existing poll must not become new arrival notifications.
+   if(!pinned&&page===update?.page)for(const p of posts)
+    if(!p.mine&&p.at>=update.after&&!update.cached.has(p.key))arrivals.push(p);
+   return posts
+  });
   const items=extra.sort((a,b)=>a.at-b.at);
   stream.querySelectorAll('.feedEarlier').forEach(el=>el.remove());
   stream.querySelectorAll('.post[data-feed],.day:not(.waUnread)').forEach(el=>el.remove());
@@ -355,6 +363,7 @@ window.chatFeeds=(()=>{
    const height=stream.getBoundingClientRect().height;
    if(height)stream.scrollTop+=(offset()-top)*stream.clientHeight/height
   }
+  stream.dispatchEvent(new CustomEvent('feedmerge',{detail:arrivals.map(p=>room.rendered.get(p))}))
  }
  async function load(t,older=false){
   const owner=room,page=owner.pages.get(t)||{items:[]},ticket=++serial;
@@ -381,9 +390,10 @@ window.chatFeeds=(()=>{
   }while(before&&items.length<page.items.length);
   const unique=[...new Map(items.map(p=>[p.key,p])).values()];
   const repaint=page.error||page.before!==before||unique.length!==page.items.length||unique.some((p,i)=>p!==page.items[i]);
-  page.error=false;page.before=before;page.items=unique;
+  const update=repaint&&page.loaded&&!older?{page,cached,after:page.items.reduce((at,p)=>Math.max(at,p.at),0)}:null;
+  page.loaded=true;page.error=false;page.before=before;page.items=unique;
   for(const p of page.items)if(!p.mine)t.lastInbound=Math.max(inbound(t),p.at);
-  route();if(repaint)merge();
+  route();if(repaint)merge(update);
   if(t.feed==='genie'&&t.unread>0&&!document.hidden&&!glass.inert&&!owner.t.historical&&chatInfo.hidden&&page.items.length){
    const result=await ask('genie','read',request);
    const peer=pair(owner.t);

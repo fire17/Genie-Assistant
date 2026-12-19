@@ -38,7 +38,7 @@ const markup=require('../src/chat/build.cjs')();
    window.genieProviders={gmail:{open(){},async request(op,data){
     if(op==='state')return {enabled:true};
     if(op==='list')return {chats:[{jid:'mail',address:'alex@example.invalid',name:'Alex',at,text:'Inbox',canSend:true}]};
-    if(op==='thread')return {messages:[{at,text:'Example mail',id:'a'}]};
+    if(op==='thread')return {messages:[{at,text:'Example mail',id:'a'},...(window.incomingMail||[])]};
     if(op==='send'){sent.push(data);return {sent:true}}
    }}}
   });
@@ -126,7 +126,24 @@ const markup=require('../src/chat/build.cjs')();
   await p.waitForFunction(()=>document.querySelector('.feedRoute').textContent.includes('SMS'));
   await leave();await open('Read only');await draft.fill('draft');await send.tap();
   assert.equal((await sent()).length,2);
-  await leave();await open('Inbox');await draft.fill('email draft');await send.tap();
+  await leave();
+  await p.evaluate(()=>{window.incomingMail=Array.from({length:35},(_,i)=>({at:Date.now()-30000+i,text:'Mail '+i,id:'m'+i}))});
+  await open('Inbox');
+  const jump=p.locator('#jumpLatest'),pending=jump.locator('.waPending');
+  await p.getByText('Mail 12',{exact:true}).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await jump.waitFor();
+  assert(await pending.isHidden());
+  await p.evaluate(()=>{
+   incomingMail.push({at:Date.now(),text:'Latest mail',id:'newmail'});
+   return chatFeeds.changed('gmail')
+  });
+  await pending.waitFor();
+  assert.equal(await pending.textContent(),'1');
+  await jump.tap();
+  await jump.waitFor({state:'hidden'});
+  await p.evaluate(()=>{window.incomingMail=[];return chatFeeds.changed('gmail')});
+  await p.getByText('Latest mail',{exact:true}).waitFor({state:'detached'});
+  await draft.fill('email draft');await send.tap();
   await p.locator('.feedReview').waitFor();assert.equal((await sent()).length,2);
   await choice('gmail').tap();assert.equal((await sent())[2].address,'alex@example.invalid');
   // The subject matches a phone contact. It still requires both a target
@@ -236,6 +253,21 @@ const markup=require('../src/chat/build.cjs')();
   });
   await thread.filter({hasText:'Earlier'}).waitFor();
   assert(Math.abs((await anchor.boundingBox()).y-beforeY)<=1);
+  await jump.waitFor();
+  assert(await pending.isHidden(),'an older insert must not count');
+  await p.evaluate(()=>{
+   const at=Date.now()+5000;
+   peerMessages.push({id:'first-new',text:'First arrival',at,mine:false},
+    {id:'second-new',text:'Second arrival',at,mine:false},
+    {id:'own',at:at+1,text:'Sent from another device',mine:true});
+   return chatFeeds.changed('genie')
+  });
+  await pending.waitFor();
+  assert.equal(await pending.textContent(),'2');
+  await p.evaluate(()=>chatFeeds.changed('genie'));
+  assert.equal(await pending.textContent(),'2');
+  assert(Math.abs((await anchor.boundingBox()).y-beforeY)<=1);
+  await jump.tap();await jump.waitFor({state:'hidden'});
   await p.evaluate(()=>{window.failPeer=true});
   await draft.fill('Do not fall back');await send.tap();
   await p.locator('.feedRoute[aria-busy=true]').waitFor();
@@ -270,6 +302,6 @@ const markup=require('../src/chat/build.cjs')();
   assert.equal(await p.locator('#appDock').isVisible(),false);
   await open('SMS preview');assert.match(await route.textContent(),/SMS/);
   assert.deepEqual(errors,[]);
-  console.log('Distinct identities, mixed timeline, reply choice, Genie pairing, persisted routing, scroll anchoring and revocation passed')
+  console.log('Distinct identities, mixed timeline, reply choice, Genie pairing, persisted routing, standalone and mixed arrival badges, scroll anchoring and revocation passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

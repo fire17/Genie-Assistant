@@ -1,7 +1,7 @@
 // A thread fetch is never a read. Only a normal open arms this viewport.
 // Search results, profile sheets and old rooms cannot acknowledge a message.
  const catchUp=(()=>{
-  const unread=new Set(),control=latestButton(stream,draft),jump=control.jump;
+  const unread=new Set(),feedRows=new Set(),control=latestButton(stream,draft),jump=control.jump;
   jump.id='jumpLatest';
   by('composeArea').append(jump);
   const incoming=p=>!p.mine&&!['deleted','notice'].includes(p.kind);
@@ -85,7 +85,7 @@
   by('room').addEventListener('transitionend',e=>{if(e.target===by('room'))settle()});
   function reset(){
    observer.disconnect();clearTimeout(timer);reading=null;focus('');
-   owner=null;unread.clear();jump.hidden=true;
+   owner=null;unread.clear();feedRows.clear();jump.hidden=true;
    cancelAnimationFrame(frame);frame=0
   }
   function update(){
@@ -93,7 +93,11 @@
    if(!owner||active!==owner||active.historical){jump.hidden=true;return}
    settle();
    const gap=stream.scrollHeight-stream.clientHeight-stream.scrollTop;
-   if(gap<36)unread.clear();
+   if(gap<36){unread.clear();feedRows.clear()}
+   else if(feedRows.size){
+    const rect=stream.getBoundingClientRect(),edge=rect.bottom-10*rect.height/stream.clientHeight;
+    for(const row of feedRows)if(!row.isConnected||row.getBoundingClientRect().bottom<=edge)feedRows.delete(row)
+   }
    // Another linked client may have read part or all of the pending tail.
    if(Number.isInteger(owner.unread)&&owner.unread>=0&&unread.size>owner.unread){
     for(const id of unread){
@@ -101,7 +105,7 @@
      if(unread.size===owner.unread)break
     }
    }
-   control.update(gap,unread.size)
+   control.update(gap,unread.size+feedRows.size)
   }
   function schedule(){if(owner&&!frame)frame=requestAnimationFrame(update)}
   function open(t,n){
@@ -133,6 +137,13 @@
    }
    schedule()
   }
+  // The WhatsApp read count only covers WhatsApp. Extra feed rows use a
+  // local viewport count, even if two services use identical message IDs.
+  stream.addEventListener('feedmerge',e=>{
+   if(!owner||active!==owner)return;
+   for(const row of e.detail)feedRows.add(row);
+   schedule()
+  });
   stream.addEventListener('albumexpand',schedule);
   stream.addEventListener('scroll',schedule,{passive:true});
   new ResizeObserver(schedule).observe(stream);
