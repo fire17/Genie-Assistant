@@ -73,6 +73,9 @@ jobs:
           python3 -m pip install --quiet Pillow cryptography iroh==1.1.0 imageio-ffmpeg==0.6.0
       - name: Boot, install, select and measure
         run: bash android/lab/boot.sh
+      - name: Exercise isolated phone agent tools with synthetic media
+        if: ${{ !inputs.ticket }}
+        run: bash android/tests/phone-agent-lab/run.sh
       - name: Assemble the offline comparison
         if: always()
         run: python3 android/lab/compare.py
