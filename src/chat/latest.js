@@ -1,6 +1,8 @@
 // One control for message history, standalone feeds and paired agents.
 // Keep the whole badge and the extra touch padding inside the native layer.
 lineArt.jumpLatest='M6.5 5.5 12 11l5.5-5.5M6.5 12.5 12 18l5.5-5.5';
+const latestUnreadLabel=n=>stage.dir==='ltr'?
+ (n===1?'1 unread message':n+' unread messages'):(n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו');
 function latestButton(history,field){
  function go(){
   if(jump.hidden||!history.isConnected)return;
@@ -38,16 +40,105 @@ function latestButton(history,field){
   touch=null;handled=true;
   if(tap)requestAnimationFrame(go)
  });
- function update(gap,n=0,description=''){
+ function update(gap,n=0){
   const hidden=gap<36||(!n&&gap<Math.min(history.clientHeight*.6,210));
   if(jump.hidden!==hidden)jump.hidden=hidden;
-  if(hidden)return;
-  const text=n>99?'99+':n?String(n):'';
+  const text=n?String(n):'';
   if(count.textContent!==text)count.textContent=text;
   if(count.hidden===!!n)count.hidden=!n;
+  if(hidden)return;
   const label=stage.dir==='ltr'?'Jump to latest':'להודעות האחרונות';
-  const name=description?label+' · '+description:label;
+  const name=n?label+' · '+latestUnreadLabel(n):label;
   if(jump.getAttribute('aria-label')!==name)jump.setAttribute('aria-label',name)
  }
  return {jump,update}
+}
+
+// Agent windows can discard old rows as replies arrive. Preserve the visible
+// message and its offset, rather than a scrollTop relative to the old window.
+// Only the room's bounded render window is referenced, never message contents.
+function latestTracker(history,field,seen){
+ const {jump,update}=latestButton(history,field),pending=new Map();
+ const gap=()=>history.scrollHeight-history.clientHeight-history.scrollTop;
+ const key=row=>row?.dataset.id?(row.classList.contains('mine')?'m':'r')+row.dataset.id:'';
+ let frame=0,closed=false,atEnd=true,lastTop=0;
+ function before(){
+  const tail=key(history.lastElementChild);
+  if(!tail||!history.clientHeight||gap()<36)return {tail,follow:true};
+  const rows=history.children,rect=history.getBoundingClientRect();
+  let lo=0,hi=rows.length;
+  while(lo<hi){
+   const mid=(lo+hi)>>>1;
+   if(rows[mid].getBoundingClientRect().bottom<=rect.top)lo=mid+1;else hi=mid
+  }
+  while(lo<rows.length&&!key(rows[lo]))lo++;
+  const anchor=rows[lo];
+  const offset=anchor?(anchor.getBoundingClientRect().top-rect.top)*history.offsetHeight/rect.height:0;
+  return {tail,anchor,offset}
+ }
+ function after(view,follow=false){
+  const tail=history.lastElementChild;
+  if(follow||view.follow||key(tail)!==view.tail&&tail?.classList.contains('mine')){
+   history.scrollTop=history.scrollHeight
+  }else{
+   const {anchor,offset}=view;
+   // Existing nodes usually survive. Resolve by id only after replacement.
+   let replaced=anchor&&!anchor.isConnected;
+   if(!replaced)for(const row of pending.values())if(!row.isConnected){replaced=true;break}
+   const rows=replaced?new Map(Array.from(history.children,row=>[key(row),row])):null;
+   if(rows)for(const id of pending.keys()){
+    if(rows.has(id))pending.set(id,rows.get(id));else pending.delete(id)
+   }
+   const target=anchor?.isConnected?anchor:rows?.get(key(anchor));
+   if(target){
+    const rect=history.getBoundingClientRect();
+    const delta=(target.getBoundingClientRect().top-rect.top)*history.offsetHeight/rect.height-offset;
+    if(Math.abs(delta)>.5)history.scrollTop+=delta
+   }else if(anchor)history.scrollTop=0;
+   const added=[];
+   for(let el=tail;el&&key(el)!==view.tail;el=el.previousElementSibling)
+    if(el.classList.contains('received')&&el.dataset.id)added.push(el);
+   for(let i=added.length-1;i>=0;i--)pending.set(key(added[i]),added[i])
+  }
+  refresh()
+ }
+ function paint(){
+  frame=0;
+  if(document.hidden||!history.isConnected||!history.clientHeight)return;
+  const remaining=gap(),previous=pending.size;
+  lastTop=history.scrollTop;atEnd=remaining<36;
+  if(atEnd)pending.clear();
+  else if(previous){
+   const rect=history.getBoundingClientRect(),edge=rect.bottom-10*rect.height/history.offsetHeight;
+   // Once the lower edge of a new reply is visible, it stays read even
+   // if the user scrolls back up. Skip day labels, edits and receipts.
+   for(const [id,row] of pending){
+    if(row.isConnected&&row.getBoundingClientRect().bottom>edge)break;
+    pending.delete(id)
+   }
+  }
+  update(remaining,pending.size);
+  if(atEnd||previous>pending.size)seen?.(pending.size)
+ }
+ function refresh(){
+  if(!frame&&!closed)frame=requestAnimationFrame(paint)
+ }
+ const size=new ResizeObserver(()=>{
+  // The keyboard can shorten the viewport without a scroll event.
+  if(atEnd&&history.scrollTop>=lastTop-1)history.scrollTop=history.scrollHeight;
+  refresh()
+ });
+ size.observe(history);
+ // A prepended history page can change scrollHeight without a resize or scroll.
+ const pages=new MutationObserver(refresh);
+ pages.observe(history,{childList:true});
+ history.addEventListener('scroll',refresh,{passive:true});
+ history.addEventListener('toggle',refresh,true);
+ document.addEventListener('visibilitychange',refresh);
+ function dispose(){
+  closed=true;size.disconnect();pages.disconnect();cancelAnimationFrame(frame);pending.clear();
+  history.removeEventListener('scroll',refresh);history.removeEventListener('toggle',refresh,true);
+  document.removeEventListener('visibilitychange',refresh)
+ }
+ return {jump,before,after,refresh,dispose,following:()=>!closed&&!document.hidden&&history.isConnected&&history.clientHeight>0&&gap()<36}
 }

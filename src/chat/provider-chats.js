@@ -486,7 +486,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(room!==r||!ready(k)||r.wait||r.busy)return;
    if(k!==r.k){park(r);r.k=k;restore(r)}
    if(check.checked)r.brief=edit.value.trim();
-   dismiss();controls(r);history(r,true)
+   dismiss();controls(r);history(r)
   },r.k===k)));
   refreshChoices();
   if(phone)overlay.refreshChoices=refreshChoices
@@ -553,21 +553,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   hint.hidden=!hint.textContent
  }
  function bindHistory(r){
-  const box=r.stream,latest=latestButton(box,r.field),anchor=node('div','prLatest');
-  anchor.append(latest.jump);
-  let frame=0;
-  r.refreshJump=()=>{
-   if(!frame)frame=requestAnimationFrame(()=>{
-    frame=0;latest.update(box.scrollHeight-box.clientHeight-box.scrollTop)
-   })
-  };
-  const size=new ResizeObserver(r.refreshJump);size.observe(box);
-  box.addEventListener('scroll',r.refreshJump,{passive:true});
-  box.addEventListener('toggle',r.refreshJump,true);
-  r.detachHistory=()=>{
-   size.disconnect();cancelAnimationFrame(frame);clearTimeout(r.highlight);
-   box.removeEventListener('scroll',r.refreshJump);box.removeEventListener('toggle',r.refreshJump,true)
-  };
+  const box=r.stream,anchor=node('div','prLatest');
+  box.latest=latestTracker(box,r.field);
+  anchor.append(box.latest.jump);
+  r.refreshJump=box.latest.refresh;
+  r.detachHistory=()=>{box.latest.dispose();clearTimeout(r.highlight)};
   return anchor
  }
  function revealReply(r,quote,reply){
@@ -588,92 +578,134 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   original.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   r.highlight=setTimeout(()=>original.removeAttribute('data-quote-focus'),2300)
  }
- function history(r,force=false){
-  const box=r.stream,tail=r.messages.at(-1);
-  const key=[tail?.id,tail?.status,r.messages.length,r.tools.agent()].join();
-  if(!force&&r.signature===key)return;
-  r.signature=key;
-  r.tools.releasePlayers();
-  const end=box.scrollHeight-box.clientHeight-box.scrollTop<75||tail?.mine;
-  const frag=document.createDocumentFragment();
-  if(!tail&&!r.loading){
-   const intro=node('div','prIntro');
-   intro.append(mark(r.k),node('h2','',label(r.k)),node('p','prHint',r.tools.agent()?
-    t('צרפו סרטון ובקשו לחתוך קטע או לחלץ את השמע. הקבצים זמינים לסוכן גם בהודעות הבאות.','Attach a video and ask me to trim a clip or extract the audio. I can reuse those files in later messages.'):
-    t('זו שיחה נפרדת. אפשר להחליף ספק דרך השם למעלה.','This is a separate chat. Tap the name above to switch providers.')));
-   frag.append(intro)
+ function historyPost(r,m,mixed,time){
+  const row=node('div',m.mine?'post mine':'post received');
+  if(m.id)row.dataset.id=m.id;
+  row.dataset.from=m.mine?'user':m.provider;
+  const bubble=node('article',m.mine?'bubble prBubble prMine':'bubble prBubble');
+  const {text,brief,reply}=m.mine?split(m.text):{text:m.text};
+  if(mixed)bubble.append(node('strong','waSender',(m.mine?t('אל ','To '):'')+label(m.provider)));
+  if(reply){
+   const quote=btn(null,'waQuote',()=>revealReply(r,quote,reply));
+   const body=node('span','snippet',reply.text);body.dir='auto';
+   quote.append(node('bdi','',author(reply)),body);bubble.append(quote)
   }
-  const mixed=r.messages.some(m=>m.provider!==r.k);
+  if(brief){
+   const shared=node('details','prShared'),copy=node('div','',brief);copy.dir='auto';
+   shared.append(node('summary','',t('הקשר שצורף','Shared context')),copy);bubble.append(shared)
+  }
+  let note;
+  if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const [index,item] of m.extras.media.entries()){
+   const recording=r.tools.sentVoice(m,item,index);
+   const details=r.tools.description(item.mode,item.mime);
+   if(recording){
+    bubble.classList.add('prWithVoice');
+    if(m.extras.media.length===1&&!text)note=recording.querySelector('.waPlayer');
+    bubble.append(recording,node('small','prVoiceInfo',details));
+    continue
+   }
+   const audio=item.mode==='voice'||item.mode==='workspaceVoice'||item.mime?.startsWith('audio/');
+   const info=audio?details+t(' · ההקלטה אינה זמינה להשמעה',' · Playback unavailable'):details;
+   const row=node('div','prAttachment');
+   row.append(iconEl(audio?'mic':'clip'),node('bdi','',item.name),node('small','',info));bubble.append(row)
+  }
+  if(text){
+   const content=node('div','caption prContent',text);content.dir='auto';
+   const count=window.genieEmoji?.emojiCount(text);
+   if(count)content.classList.add('onlyEmoji'+count);
+   else if(!bubble.firstElementChild||bubble.childElementCount===1&&bubble.firstChild.classList.contains('waSender'))bubble.classList.add('inlineStamp');
+   bubble.append(content)
+  }
+  const stamp=node('span','stamp');stamp.append(node('time','',time));
+  (note||bubble).append(stamp);
+  if(phone&&m.mine)r.tools.activity(bubble,m);
+  row.append(bubble);
+  return {row,bubble,stamp,text,inline:bubble.classList.contains('inlineStamp')}
+ }
+ function historyStatus(r,entry,m){
+  const {row,bubble,stamp,text,inline}=entry;
+  if(m.mine){
+   const state=m.status==='done'?3:m.status==='pending'?1:0;
+   const mark=window.waReceipts.mark({receipt:{status:state}});
+   if(m.status==='uncertain')mark.setAttribute('aria-label',t('מצב לא ידוע','Delivery unknown'));
+   if(m.status==='cancelled')mark.setAttribute('aria-label',t('בוטל','Cancelled'));
+   if(stamp.childElementCount>1)stamp.lastChild.replaceWith(mark);else stamp.append(mark)
+  }
+  bubble.querySelector('.prDelivery')?.remove();
+  if(m.mine&&m.status!=='done'){
+   const waiting=phone&&m.provider==='chatgpt'?t('ממתינים ל־ChatGPT','Waiting for ChatGPT'):t('בתור ל־','Queued for ')+label(m.provider);
+   const ambiguous=m.status==='uncertain'&&!(phone&&Object.hasOwn(uncertainReplies,m.error));
+   const status=m.status==='pending'?waiting:explain(ambiguous?'uncertain':m.error||m.status);
+   bubble.append(node('small','prDelivery',status))
+  }
+  bubble.classList.toggle('inlineStamp',inline&&stamp===bubble.lastChild);
+  if(!entry.replyBound&&m.id&&m.status==='done'&&(text||m.extras?.media?.length)){
+   entry.replyBound=true;
+   bubble.tabIndex=0;
+   bubble.setAttribute('aria-label',t('מענה ל','Reply to ')+(m.mine?t('הודעה שלי','your message'):label(m.provider)));
+   bubble.addEventListener('keydown',e=>{
+    if(e.target===bubble&&e.key==='Enter'){e.preventDefault();replyTo(r,m)}
+   });
+   window.chatSelection.bindReplySwipe(row,()=>replyTo(r,m),bubble)
+  }
+ }
+ // Thread snapshots use new objects even for unchanged messages. A tail-only
+ // signature misses corrections, while a full repaint interrupts playback,
+ // selection, expanded tool details and swipe gestures anywhere in the room.
+ function history(r){
+  const box=r.stream,old=r.posts||new Map(),posts=new Map(),nodes=[],updates=[];
+  const today=new Date().setHours(0,0,0,0),mixed=r.messages.some(m=>m.provider!==r.k);
+  const sameClock=r.zone===zoneRevision&&r.direction===stage.dir;
+  if(!r.messages.length&&!r.loading){
+   const key=r.k+':'+r.tools.agent()+':'+stage.dir;
+   if(r.intro?.key!==key){
+    const intro=node('div','prIntro');
+    intro.append(mark(r.k),node('h2','',label(r.k)),node('p','prHint',r.tools.agent()?
+     t('צרפו סרטון ובקשו לחתוך קטע או לחלץ את השמע. הקבצים זמינים לסוכן גם בהודעות הבאות.','Attach a video and ask me to trim a clip or extract the audio. I can reuse those files in later messages.'):
+     t('זו שיחה נפרדת. אפשר להחליף ספק דרך השם למעלה.','This is a separate chat. Tap the name above to switch providers.')));
+    r.intro={key,el:intro}
+   }
+   nodes.push(r.intro.el)
+  }else r.intro=null;
   let day;
   for(const m of r.messages){
-   const date=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
-   if(date!==day){day=date;frag.append(node('div','day',day))}
-   const row=node('div',m.mine?'post mine':'post received');
-   row.dataset.from=m.mine?'user':m.provider;
-   const bubble=node('article',m.mine?'bubble prBubble prMine':'bubble prBubble');
-   const {text,brief,reply}=m.mine?split(m.text):{text:m.text};
-   if(mixed)bubble.append(node('strong','waSender',(m.mine?t('אל ','To '):'')+label(m.provider)));
-   if(reply){
-    const quote=btn(null,'waQuote',()=>revealReply(r,quote,reply));
-    const body=node('span','snippet',reply.text);body.dir='auto';
-    quote.append(node('bdi','',author(reply)),body);bubble.append(quote)
-   }
-   if(brief){
-    const shared=node('details','prShared'),copy=node('div','',brief);copy.dir='auto';
-    shared.append(node('summary','',t('הקשר שצורף','Shared context')),copy);bubble.append(shared)
-   }
-   let note;
-   if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const [index,item] of m.extras.media.entries()){
-    const recording=r.tools.sentVoice(m,item,index);
-    const details=r.tools.description(item.mode,item.mime);
-    if(recording){
-     bubble.classList.add('prWithVoice');
-     if(m.extras.media.length===1&&!text)note=recording.querySelector('.waPlayer');
-     bubble.append(recording,node('small','prVoiceInfo',details));
-     continue
-    }
-    const audio=item.mode==='voice'||item.mode==='workspaceVoice'||item.mime?.startsWith('audio/');
-    const info=audio?details+t(' · ההקלטה אינה זמינה להשמעה',' · Playback unavailable'):details;
-    const row=node('div','prAttachment');
-    row.append(iconEl(audio?'mic':'clip'),node('bdi','',item.name),node('small','',info));bubble.append(row)
-   }
-   if(text){
-    const content=node('div','caption prContent',text);content.dir='auto';
-    const count=window.genieEmoji?.emojiCount(text);
-    if(count)content.classList.add('onlyEmoji'+count);
-    else if(!bubble.firstElementChild||bubble.childElementCount===1&&bubble.firstChild.classList.contains('waSender'))bubble.classList.add('inlineStamp');
-    bubble.append(content)
-   }
-   const stamp=node('span','stamp');stamp.append(node('time','',displayTime(m.at)));
-   if(m.mine){
-    const state=m.status==='done'?3:m.status==='pending'?1:0;
-    const mark=window.waReceipts.mark({receipt:{status:state}});
-    if(m.status==='uncertain')mark.setAttribute('aria-label',t('מצב לא ידוע','Delivery unknown'));
-    if(m.status==='cancelled')mark.setAttribute('aria-label',t('בוטל','Cancelled'));
-    stamp.append(mark)
-   }
-   (note||bubble).append(stamp);
-   if(phone&&m.mine)r.tools.activity(bubble,m);
-   if(m.mine&&m.status!=='done'){
-    const waiting=phone&&m.provider==='chatgpt'?t('ממתינים ל־ChatGPT','Waiting for ChatGPT'):t('בתור ל־','Queued for ')+label(m.provider);
-    const ambiguous=m.status==='uncertain'&&!(phone&&Object.hasOwn(uncertainReplies,m.error));
-    const status=m.status==='pending'?waiting:explain(ambiguous?'uncertain':m.error||m.status);
-    bubble.append(node('small','prDelivery',status))
-   }
-   if(stamp!==bubble.lastChild)bubble.classList.remove('inlineStamp');
-   if(m.id&&m.status==='done'&&(text||m.extras?.media?.length)){
-    bubble.tabIndex=0;
-    bubble.setAttribute('aria-label',t('מענה ל','Reply to ')+(m.mine?t('הודעה שלי','your message'):label(m.provider)));
-    bubble.addEventListener('keydown',e=>{
-     if(e.target===bubble&&e.key==='Enter'){e.preventDefault();replyTo(r,m)}
-    });
-    window.chatSelection.bindReplySwipe(row,()=>replyTo(r,m),bubble)
-   }
-   row.append(bubble);frag.append(row)
+   // Do not alias missing IDs, repeated IDs or the two sides of a turn.
+   let key=m.provider+(m.mine?':mine:':':reply:')+m.id;
+   if(!m.id||posts.has(key))key=Symbol();
+   const prev=old.get(key),was=prev?.message,sameTime=sameClock&&was&&was.at===m.at;
+   const date=sameTime&&r.today===today?prev.date:dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+   const time=sameTime?prev.time:displayTime(m.at);
+   const extras=m.extras&&JSON.stringify(m.extras),voices=r.tools.voiceSlots(m);
+   const reuse=prev&&was.text===m.text&&prev.extras===extras&&prev.voices===voices&&
+    prev.time===time&&r.mixed===mixed&&r.direction===stage.dir&&!(was.status==='done'&&m.status!=='done');
+   const entry=reuse?prev:historyPost(r,m,mixed,time);
+   if(!reuse)historyStatus(r,entry,m);
+   else if(was.status!==m.status||was.error!==m.error)updates.push(entry);
+   entry.marker=day===date?null:prev?.marker&&prev.date===date?prev.marker:node('div','day',date);
+   if(entry.marker)nodes.push(entry.marker);
+   day=date;
+   Object.assign(entry,{message:m,date,time,extras,voices});
+   posts.set(key,entry);nodes.push(entry.row)
   }
-  box.replaceChildren(frag);
-  if(end)box.scrollTop=box.scrollHeight;
-  r.refreshJump()
+  r.today=today;r.zone=zoneRevision;r.direction=stage.dir;r.mixed=mixed;r.posts=posts;
+  const before=r.historyNodes||[];
+  if(!updates.length&&nodes.length===before.length&&nodes.every((el,i)=>el===before[i]))return;
+  const view=box.latest.before();
+  for(const entry of updates)historyStatus(r,entry,entry.message);
+  // Detach stale rows first so a sliding history window doesn't move every
+  // surviving element. Append the new tail in one write.
+  const kept=new Set(nodes),tail=document.createDocumentFragment();
+  for(const el of before)if(!kept.has(el))el.remove();
+  let cursor=box.firstChild;
+  for(const el of nodes){
+   if(!cursor)tail.append(el);
+   else if(cursor===el)cursor=cursor.nextSibling;
+   else box.insertBefore(el,cursor)
+  }
+  if(tail.childNodes.length)box.append(tail);
+  r.historyNodes=nodes;
+  r.tools.releasePlayers(true);
+  box.latest.after(view)
  }
  async function loadRoom(r){
   if((!r.saved&&!attempts.has(r.id))||room!==r||!online())return;
@@ -789,7 +821,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
   const r=room={id:key,k,inline,saved,workProvider,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
   r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,
-   enabled:()=>chatTools,agentEnabled:()=>agentTools,refresh:()=>history(r,true),
+   enabled:()=>chatTools,agentEnabled:()=>agentTools,refresh:()=>history(r),
    resultHandler:()=>workReturns.get(key)?.provider===r.k?workReturns.get(key).onResult:null});
   stream.id='providerHistory';stream.setAttribute('role','log');
   field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;

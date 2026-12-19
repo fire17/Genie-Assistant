@@ -1,10 +1,10 @@
 /* The circular face sits inside a 48-unit tap target. Android clips the
    native layer to the button bounds, so the badge must stay inside too. */
-#glass .waCatchUp{position:absolute;inset-inline-end:5px;bottom:calc(100% + 2px);z-index:3;display:flex;justify-content:center;align-items:flex-end;width:48px;height:53px;box-sizing:border-box;padding:0 0 4px;border:0;border-radius:24px;background:none;touch-action:manipulation}
-#glass .waCatchUp .waDown{display:grid;place-items:center;border-radius:50%;width:34px;height:34px;color:#b5c0c5;background:#263439;box-shadow:0 2px 6px #050f2273;pointer-events:none}
+#glass .waCatchUp{position:absolute;inset-inline-end:5px;bottom:calc(100% + 2px);z-index:3;display:grid;grid-template-rows:15px 34px;justify-items:center;align-items:start;width:max-content;min-width:48px;height:53px;box-sizing:border-box;padding:0 0 4px;border:0;border-radius:24px;background:none;touch-action:manipulation}
+#glass .waCatchUp .waDown{grid-area:2/1;display:grid;place-items:center;border-radius:50%;width:34px;height:34px;color:#b5c0c5;background:#263439;box-shadow:0 2px 6px #050f2273;pointer-events:none}
 #glass .waDown svg{display:block;width:22px;height:22px;stroke-width:2.8}
 #glass .waCatchUp:active .waDown{background:#3b4d54}
-#glass .waPending{position:absolute;top:0;min-width:20px;line-height:20px;white-space:nowrap;padding-inline:5px;background:#9ffff0;color:#152538;border-radius:12px;font-size:12px;font-weight:700;direction:ltr;pointer-events:none}
+#glass .waPending{grid-area:1/1;z-index:1;font-variant-numeric:tabular-nums;min-width:20px;line-height:20px;white-space:nowrap;padding-inline:5px;background:#9ffff0;color:#152538;border-radius:12px;font-size:12px;font-weight:700;direction:ltr;pointer-events:none}
 #glass .waCatchUp[hidden],#glass .waPending[hidden],#glass[data-picking] .waCatchUp,#room[data-recording] .waCatchUp,#composeArea:has(#waQuoteBack:not([hidden]),.selUndo:not([hidden])) .waCatchUp{display:none}
 #glass #composeArea:has(#recentShot:not([hidden])) .waCatchUp{bottom:calc(100% + 44px)}
 #glass #history .day.waUnread{margin-block:14px;background:#162343d6;border:1px solid #8cfbeb4f;color:#b1fff2;font-weight:600}

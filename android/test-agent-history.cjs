@@ -1,0 +1,112 @@
+// Exercise the real receipt drain and provider snapshots without any network,
+// device, account or persistent data. Assert work counts, not machine timings.
+const assert=require('node:assert/strict'),{chromium}=require('playwright-core');
+const html=require('../src/chat/build.cjs')();
+function fixture(){
+ const key='a'.repeat(64),room='b'.repeat(32),at=Date.now()-250000;
+ const id=n=>n.toString(16).padStart(32,'0');
+ const post=(n,extra={})=>({id:id(n+1),at:at+n*1000,mine:n%2===0,text:'Message '+n+' · '+'sample '.repeat(8),...extra});
+ const peer={key,scope:'agent',name:'Paired',harness:'Codex',unread:0,posts:Array.from({length:250},(_,n)=>
+  post(n,{status:n%2===0?'stored':undefined,reaction:n%4===1?'👍':''}))};
+ const queue=[];
+ window.geniePeerStorage={async item(k,value){
+  if(k==='p:'+key&&value)sample.savedUnread=value.unread;
+  if(k==='contacts')return [key];
+  if(k==='p:'+key)return peer
+ }};
+ window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,
+  agentAllow:()=>key,agentNext:()=>queue.length?JSON.stringify(queue[0]):'',
+  agentConfirm(){queue.shift();return true},agentRevoke(){}};
+ const message=n=>post(n,{provider:'codex',status:'done'});
+ const messages=Array.from({length:158},(_,n)=>message(n));
+ messages[42].extras={steps:[{tool:'media_info'}]};
+ let done;
+ window.GenieProviders={request(ticket,raw){
+  const {op}=JSON.parse(raw);
+  const result=op==='state'?{chatTools:true,agentTools:true,
+   providers:[{id:'codex',status:'ready'}],
+   rooms:[{id:room,provider:'codex',title:'Phone',at:messages.at(-1).at}]}:
+   op==='thread'?{messages,pending:false}:{error:'unexpected'};
+  queueMicrotask(()=>{
+   genieProviderReply(ticket,JSON.stringify(result));
+   if(op==='thread'&&done){requestAnimationFrame(done);done=null}
+  })
+ }};
+ window.sample={messages,message,async refresh(){
+  await new Promise(resolve=>{done=resolve;genieProvidersChanged()})
+ },async drain(entries){
+  queue.push(...entries);agentPeer.resume();
+  while(queue.length)await new Promise(requestAnimationFrame)
+ },id};
+}
+async function run(browser,dir){
+ const page=await browser.newPage({viewport:{width:375,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(5500);
+ await page.route('**/*',route=>route.request().resourceType()==='document'?
+  route.fulfill({contentType:'text/html',body:html}):route.abort());
+ await page.addInitScript(fixture);await page.goto('https://example.invalid/?phone&messages');
+ await page.locator('#stage.in-chat').evaluate((el,d)=>el.dir=d,dir);
+ await page.locator('.agentRow[data-contact^="agent-a"]').tap();
+ const paired=await page.locator('.gcStream').evaluate(async box=>{
+  const {id,drain}=sample,header=document.querySelector('.gcWho').firstChild;
+  box.scrollTop=box.scrollHeight/3;
+  const top=box.scrollTop;
+  let edits=0;
+  const observer=new MutationObserver(records=>edits+=records.filter(r=>r.target.closest?.('.gcReact')).length);
+  observer.observe(box,{childList:true,subtree:true});
+  const start=performance.now();
+  await drain(Array.from({length:24},(_,n)=>({kind:'receipt',id:id(n*2+1),token:id(300+n),status:'delivered'})));
+  const ms=Math.round(performance.now()-start);
+  observer.disconnect();
+  const delivered=box.querySelectorAll('.gcMessageReceipt[data-status="delivered"]').length;
+  const drift=Math.abs(box.scrollTop-top);
+  await drain([{kind:'reaction',id:id(500),target:id(249),emoji:'🎉'}]);
+  const reaction=box.querySelector('[data-id="'+id(249)+'"] .gcReact').textContent;
+  await drain([{kind:'text',id:id(501),text:'New arrival'}]);
+  return {ms,delivered,edits,drift,reaction,rows:box.children.length,tail:box.lastChild.dataset.id,
+   retainedHeader:header.isConnected}
+ });
+ await page.waitForFunction(()=>sample.savedUnread===1&&document.querySelector('.gcRule .waPending')?.textContent==='1');
+ await page.locator('.gcRule .waCatchUp').tap();
+ await page.waitForFunction(()=>sample.savedUnread===0&&document.querySelector('.gcRule .waCatchUp')?.hidden);
+ await page.locator('#agentPanel .gcBack').tap();
+ await page.locator('.agentRow[data-contact^="pr-phone-"]').tap();
+ await page.locator('#providerHistory .post').nth(157).waitFor();
+ const provider=await page.locator('#providerHistory').evaluate(async box=>{
+  const {messages,message,refresh}=sample,rows=()=>[...box.querySelectorAll('.post')];
+  const initial=rows(),activity=initial[42].querySelector('details');
+  activity.open=true;activity.scrollIntoView({block:'center'});
+  await new Promise(requestAnimationFrame);
+  const top=initial[42].getBoundingClientRect().top;
+  messages.push(message(158),message(159));await refresh();
+  const retained=initial.filter(row=>row.isConnected).length;
+  const open=!!box.querySelector('details[open]');
+  const drift=Math.abs(rows()[42].getBoundingClientRect().top-top);
+  const previous=rows();
+  messages[159].text='Edited in place';messages[110].status='cancelled';
+  await refresh();
+  const edited=rows().at(-1).querySelector('.caption').textContent==='Edited in place';
+  const status=!!rows()[110].querySelector('.prDelivery');
+  const replaced=previous.filter(row=>!row.isConnected).length;
+  const prior=rows(),oldTop=prior[42].getBoundingClientRect().top;
+  messages.splice(0,2);messages.push(message(160),message(161));await refresh();
+  return {retained,open,drift,edited,status,replaced,afterTrim:prior.filter(row=>row.isConnected).length,
+   trimDrift:Math.abs(rows()[40].getBoundingClientRect().top-oldTop),rows:rows().length,days:box.querySelectorAll('.day').length}
+ });
+ console.log(dir,JSON.stringify({paired,provider}));
+ await page.context().close();
+ assert.deepEqual(errors,[]);
+ assert.equal(paired.delivered,24);assert.equal(paired.edits,0);
+ assert.equal(paired.reaction,'🎉');assert.equal(paired.rows,250);
+ assert.equal(paired.tail,(501).toString(16).padStart(32,'0'));
+ assert(paired.retainedHeader&&paired.drift<=1);
+ assert.equal(provider.retained,158);assert(provider.open&&provider.drift<=1);
+ assert(provider.edited&&provider.status);assert(provider.replaced<=2);
+ assert.equal(provider.afterTrim,158);assert(provider.trimDrift<=1);
+ assert.equal(provider.rows,160);assert(provider.days>=1&&provider.days<=2)
+}
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome'});
+ try{for(const dir of ['ltr','rtl'])await run(browser,dir)}
+ finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

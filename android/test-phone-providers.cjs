@@ -267,7 +267,11 @@ async function exercise(browser,file,dir,chatTools){
   const voice=(await sends())[3];assert.equal(voice.provider,'codex');assert.equal(voice.model,'voice');
   assert.equal(voice.media.length,1);assert.equal(voice.room,first.room);assert.equal(voice.text,'');
   assert(await page.evaluate(()=>lastPlayer.paused&&!lastPlayer.hasAttribute('src')&&!lastPlayer.isConnected));
+  const sentPlayer=await q('#providerHistory .waPlayer audio').elementHandle();
   await answer(first.room,'Voice received.');
+  assert(await sentPlayer.evaluate(el=>el.isConnected&&el===document.querySelector('#providerHistory .waPlayer audio')),
+   'A delivery receipt and provider reply should preserve the original voice player');
+  await sentPlayer.dispose();
   await wait('#providerHistory .waPlayer .stamp');await playLocal('#providerHistory .waPlayer');
   await layout('voice-sent');
   await tap('#providerSwitch');await verb('chatgpt',rtl?'בחירה':'Choose');await tap(card('chatgpt'));

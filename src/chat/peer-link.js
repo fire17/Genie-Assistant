@@ -413,10 +413,11 @@ function createChatLink(events){
  async function incoming(peer,m){
   if(m.kind==='receipt')return receipt(peer,m);
   if(peer.posts.some(row=>row.id===m.id)||peer.recent?.includes(m.id))return;
+  let target;
   if(m.kind==='text'&&typeof m.text==='string'&&Array.from(m.text).length<=65536){
    await publish(peer,{id:m.id,at:Date.now(),text:m.text})
   }else{
-   let target,previous;
+   let previous;
    if(m.kind==='reaction'&&valid(m.target)&&typeof m.emoji==='string'){
     target=peer.posts.find(row=>row.id===m.target);
     if(target){previous=target.reaction;target.reaction=field(m.emoji,32)}
@@ -429,7 +430,7 @@ function createChatLink(events){
     peer.recent=recent;if(target)target.reaction=previous;throw e
    }
   }
-  events.changed(peer,m.kind)
+  events.changed(peer,m.kind,target)
  }
  async function ask(conn,msg,kind,ms){
   const p=new Promise((resolve,reject)=>requests.set(msg.id,{conn,resolve,reject,kind}));
@@ -485,6 +486,23 @@ function createChatLink(events){
   });
   edits.set(p,task.catch(()=>{}));return task
  }
+ // Reading through a backlog can expose several rows per animation frame.
+ // Update the count immediately, but coalesce partial whole-thread saves.
+ const partialReads=new Map();
+ function forgetRead(p){
+  clearTimeout(partialReads.get(p));partialReads.delete(p)
+ }
+ function persistRead(p){
+  forgetRead(p);
+  edit(p,()=>save(p)).catch(()=>{})
+ }
+ function flushReads(){for(const p of partialReads.keys())persistRead(p)}
+ function seen(p,remaining=0){
+  if(peers.get(p.key)!==p||remaining>=p.unread)return;
+  p.unread=remaining;
+  if(!remaining)persistRead(p);
+  else if(!partialReads.has(p))partialReads.set(p,setTimeout(()=>persistRead(p),180))
+ }
  // One outstanding durable event preserves order even across reconnects.
  // The peer deduplicates on id, including when only the ACK was lost.
  function flush(p){
@@ -518,7 +536,7 @@ function createChatLink(events){
    try{await save(p)}catch(e){
     p.outbox=outbox;if(advance)row[key]=before;throw e
    }
-   events.changed(p,'receipt')
+   events.changed(p,'receipt',row)
   }
   const c=sessions.get(p.key);
   if(!c)return;
@@ -541,6 +559,7 @@ function createChatLink(events){
    const pending=(conn.upload||Promise.resolve()).then(()=>transmit(peer,conn,data,file));
    conn.upload=pending.catch(()=>{});return pending
   }
+  let reaction;
   await edit(peer,async()=>{
    const mid=id(),{kind,text,target,emoji}=data;
    const queue=peer.outbox??=[];
@@ -554,6 +573,7 @@ function createChatLink(events){
    }else if(kind==='reaction'&&valid(target)&&typeof emoji==='string'&&Array.from(emoji).length<=32){
     const post=peer.posts.find(row=>row.id===target);
     if(!post)throw Error('target');
+    reaction=post;
     const {mineReaction,mineReactionId,mineReactionStatus}=post;
     queue.push({kind,id:mid,target,emoji});
     Object.assign(post,{mineReaction:emoji,mineReactionId:mid,mineReactionStatus:'sending'});
@@ -562,7 +582,7 @@ function createChatLink(events){
     }
    }else throw Error('kind')
   });
-  events.changed(peer,'sending');
+  events.changed(peer,'sending',reaction);
   flush(peer)
  }
  async function transmit(peer,conn,data,file){
@@ -596,12 +616,12 @@ function createChatLink(events){
    await conn.write({kind:'finish',id:mid});
    if(conn.pending.has(mid))conn.pending.set(mid,setTimeout(()=>{
     conn.pending.delete(mid);
-    if(row.status==='sending'){row.status='unknown';edit(peer,()=>save(peer)).catch(()=>{});events.changed(peer,'receipt')}
+    if(row.status==='sending'){row.status='unknown';edit(peer,()=>save(peer)).catch(()=>{});events.changed(peer,'receipt',row)}
    },30000))
   }catch(e){
    conn.pending.delete(mid);
    if(row.status==='sending')row.status='unknown';
-   await edit(peer,()=>save(peer));events.changed(peer,'receipt');throw e
+   await edit(peer,()=>save(peer));events.changed(peer,'receipt',row);throw e
   }
  }
  async function unlink(p){
@@ -612,7 +632,7 @@ function createChatLink(events){
    if(host.agentRevoke(p.key)!==true)throw Error('revoke');
    inboxes.delete(p);clearTimeout(box.bind);clearTimeout(box.retry)
   }
-  cancelDial(p);
+  cancelDial(p);forgetRead(p);
   const conn=sessions.get(p.key);
   peers.delete(p.key);
   if(conn)release(p,conn);
@@ -646,7 +666,7 @@ function createChatLink(events){
   }
  }
  if(typeof window!=='undefined'){
-  window.addEventListener('pagehide',()=>{suspended=true;shutdown()});
+  window.addEventListener('pagehide',()=>{flushReads();suspended=true;shutdown()});
   window.addEventListener('pageshow',()=>{suspended=false;resume()});
   window.addEventListener('online',resume)
  }
@@ -657,6 +677,7 @@ function createChatLink(events){
   const next=foreground();
   if(next===visible)return;
   visible=next;
+  if(!visible)flushReads();
   for(const [key,c] of sessions)if(c.watch&&c.ready){
    c.write({kind:'foreground',enabled:visible}).catch(()=>{});
    if(visible)events.changed(peers.get(key),'refresh')
@@ -666,5 +687,5 @@ function createChatLink(events){
  new MutationObserver(visibility).observe(stage,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',visibility);
  resume();
- return {create,cancel,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;edit(p,()=>save(p)).catch(()=>{})}}
+ return {create,cancel,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen}
 }

@@ -5,7 +5,6 @@
   jump.id='jumpLatest';
   by('composeArea').append(jump);
   const incoming=p=>!p.mine&&!['deleted','notice'].includes(p.kind);
-  const label=n=>stage.dir==='ltr'?(n===1?'1 unread message':n+' unread messages'):(n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו');
   let owner=null,frame=0,reading,timer,focused='';
   function focus(jid){
    if(focused!==jid){focused=jid;host?.alertFocus?.(jid)}
@@ -102,7 +101,7 @@
      if(unread.size===owner.unread)break
     }
    }
-   control.update(gap,unread.size,unread.size?label(unread.size):'')
+   control.update(gap,unread.size)
   }
   function schedule(){if(owner&&!frame)frame=requestAnimationFrame(update)}
   function open(t,n){
@@ -116,7 +115,7 @@
    if(n>0){
     const rows=Array.from(stream.querySelectorAll('.post')).filter(el=>el.chatPost?.wa&&incoming(el.chatPost)).slice(-n);
     if(rows.length){
-     const text=n>rows.length&&t.more?(stage.dir==='ltr'?'Unread messages':'הודעות שלא נקראו'):label(rows.length);
+     const text=n>rows.length&&t.more?(stage.dir==='ltr'?'Unread messages':'הודעות שלא נקראו'):latestUnreadLabel(rows.length);
      const line=node('div','day waUnread',text);
      (rows[0].closest('.mediaAlbum')||rows[0]).before(line);
     dates.setDivider(line);

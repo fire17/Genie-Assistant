@@ -121,6 +121,7 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node android/test-agent-peer.cjs
           node android/test-paired-playback.cjs
+          node android/test-agent-history.cjs
           node android/test-provider-chats.cjs
           node android/test-phone-providers.cjs
           node android/test-chat-link.cjs
@@ -148,6 +149,7 @@ jobs:
           node android/test-linked-calls.cjs
           node android/test-earlier.cjs
           node android/test-catch-up.cjs
+          node android/test-latest.cjs
           node android/test-quick-reactions.cjs
           node android/test-visibility.cjs
           node android/test-activity.cjs

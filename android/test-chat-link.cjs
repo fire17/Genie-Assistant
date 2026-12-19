@@ -444,6 +444,21 @@ test('failed storage neither sends an unsaved message nor acknowledges unsaved r
  assert.equal(records.get('p:'+agent).outbox.length,0)
 });
 
+test('partial reading coalesces full-record writes, flushes on hide and never revives an unlinked room',async()=>{
+ const {link,pair,records,advance,hidden}=phone(),{peer}=await pair(agent,'agent');
+ const writes=[],set=records.set.bind(records);
+ records.set=(k,v)=>{if(k==='p:'+agent)writes.push(v.unread);return set(k,v)};
+ peer.unread=80;
+ for(let count=79;count>=30;count--)link.seen(peer,count);
+ await turn();assert.equal(peer.unread,30);assert.deepEqual(writes,[]);
+ advance(200);await turn();assert.deepEqual(writes,[30]);
+ link.seen(peer,20);hidden(true);await turn();assert.deepEqual(writes,[30,20]);
+ hidden(false);link.seen(peer,12);link.seen(peer);await turn();
+ advance(200);await turn();assert.deepEqual(writes,[30,20,0]);
+ peer.unread=10;link.seen(peer,5);await link.unlink(peer);
+ advance(200);await turn();assert.equal(records.has('p:'+agent),false)
+});
+
 test('a full timeline preserves pending messages and can receive the reply that precedes an ACK',async()=>{
  const {pair,link,connect,records}=phone(),{peer,io}=await pair(agent,'agent');
  io.close();await turn();

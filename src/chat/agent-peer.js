@@ -4,7 +4,7 @@ window.agentPeer=(()=>{
  const pane=node('section','');pane.id='agentPanel';pane.hidden=true;glass.append(pane);
  const source=s=>({telegram:'Telegram',gmail:'Gmail',assistants:t('ספקי AI','AI providers')}[s]);
  const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
- const link=createChatLink({changed,reading:p=>view==='chat'&&person===p&&!document.hidden,expired:()=>fail(true),failed:()=>fail(false)});
+ const link=createChatLink({changed,reading:p=>view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
  let person=null,view='',scope,epoch=0,line='',recording,track,url;
  const drafts=new Map(),pendingRefresh=new Map(),voiceDrafts=new WeakMap();
  function forgetVoice(p){
@@ -63,7 +63,7 @@ window.agentPeer=(()=>{
   else close();
   return true
  }
- function changed(p,event){
+ function changed(p,event,target){
   if(event==='removed')forgetVoice(p);
   if(p?.scope==='assistants'){
    if(event==='paired'&&view==='pair'&&scope===p.scope){
@@ -85,7 +85,18 @@ window.agentPeer=(()=>{
    epoch++;line='';setMode('inbox');if(chatKind==='people')defaultChatKind('both');open(p);return
   }
   if(person&&person===p){
-   if(view==='chat'){header();if(event!=='profile'&&event!=='presence')timeline(event==='sending')}
+   if(view==='chat'){
+    if(['profile','presence','online','offline','removed'].includes(event))header();
+    if(event==='profile'||event==='presence'||event==='refresh')return;
+    // A receipt/reaction targets one committed post. Do no scroll measurement,
+    // avatar work or reconciliation of unrelated rows on this hot path.
+    if(target||event==='receipt'||event==='reaction'){
+     const entry=timelineRows.get(pane.querySelector('.gcStream'))?.get(target?.id);
+     if(entry?.post===target&&target)updatePost(entry,link.online(p));
+     return
+    }
+    timeline(event==='sending')
+   }
    else if(view==='profile'&&event!=='removed')profile(p)
   }else if(!active&&pane.hidden)makeList()
  }
@@ -275,19 +286,37 @@ window.agentPeer=(()=>{
   window.chatSelection.bindReplySwipe(row,reply,b);
   b.append(btn(voice?t('תגובה להקלטה','Reply to voice note'):t('תגובה להודעה','Reply to message'),'gcReplyNote',reply))
  }
+ const timelineRows=new WeakMap();
+ function updatePost(entry,online){
+  const {post:m,b,emoji}=entry;
+  if(m.mine&&(m.status!==entry.status||m.status==='sending'&&online!==entry.online)){
+   receipt(b,m.status);entry.status=m.status
+  }
+  if(m.mineReactionStatus!==entry.reactionStatus||m.mineReactionStatus==='sending'&&online!==entry.online){
+   receipt(b,m.mineReactionStatus,true);entry.reactionStatus=m.mineReactionStatus
+  }
+  entry.online=online;
+  if(entry.iconReady&&entry.received===m.reaction&&entry.sent===m.mineReaction)return;
+  entry.iconReady=true;entry.received=m.reaction;entry.sent=m.mineReaction;
+  const reactions=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
+  emoji.toggleAttribute('data-reacted',!!reactions);
+  if(reactions)emoji.textContent=reactions;else emoji.replaceChildren(iconEl('smile'))
+ }
  function timeline(jump=false){
   const stream=pane.querySelector('.gcStream');
   if(!stream)return;
-  const near=stream.scrollHeight-stream.clientHeight-stream.scrollTop<55;
-  const items=new Map([...stream.children].map(e=>[e.dataset.id,e]));
+  const view=stream.latest.before();
+  const items=timelineRows.get(stream)||new Map(),online=link.online(person);
+  timelineRows.set(stream,items);
   const present=new Set(person.posts.map(m=>m.id));
+  const today=new Date().setHours(0,0,0,0),fragment=document.createDocumentFragment();
   let previousDay;
   for(const m of person.posts){
-   let b=items.get(m.id)?.querySelector('.gcBubble');items.delete(m.id);
-   if(!b){
+   let entry=items.get(m.id);
+   if(!entry){
     const to=person;
     const row=node('div','gcPeerRow '+(m.mine?'mine':'received'));row.dataset.id=m.id;
-    b=node('article','gcBubble bubble'+(m.mine?' gcMine':''));b.dataset.id=m.id;b.tabIndex=-1;
+    const b=node('article','gcBubble bubble'+(m.mine?' gcMine':''));b.dataset.id=m.id;b.tabIndex=-1;
     const text=node('div','gcText',m.text);text.dir='auto';
     const stamp=node('div','gcStamp');
     stamp.append(node('time','',displayTime(m.at)));
@@ -301,7 +330,8 @@ window.agentPeer=(()=>{
      b.append(tray);b.scrollIntoView({block:'nearest'})
     });
     emoji.setAttribute('aria-label',t('תגובה','React'));
-    if(m.replyTitle)b.append(quotation(m,stream));
+    const quote=m.replyTitle&&quotation(m,stream);
+    if(quote)b.append(quote);
     if(m.audio instanceof Blob){
      if(!m.mine&&m.text&&m.text!=='Voice note')b.append(text);
      players.set(b,window.peerBubble.voice(b,m,{avatar:m.mine?glyph:agentPortrait(to)||glyph}))
@@ -309,23 +339,26 @@ window.agentPeer=(()=>{
      const unavailable=node('span','gcVoiceUnavailable',t('ההקלטה לא נשמרה במכשיר','Recording unavailable on this device'));
      unavailable.prepend(iconEl('voiceMic'));b.append(unavailable)
     }else b.append(text);
-    b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);stream.append(row)
+    b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);fragment.append(row);
+    entry={post:m,row,b,emoji,quote,stamp};items.set(m.id,entry)
    }
-   const row=b.parentElement,day=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
-   if(previousDay!==day){
-    if(row.dataset.day!==day)row.dataset.day=day
-   }else if(row.dataset.day)delete row.dataset.day;
-   previousDay=day;
-   const quote=b.querySelector('.gcNoteTitle');
-   if(quote)quote.disabled=!present.has(m.replyTo);
-   receipt(b,m.mine&&m.status);
-   receipt(b,m.mineReactionStatus,true);
-   const emoji=b.querySelector('.gcReact'),s=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
-   emoji.toggleAttribute('data-reacted',!!s);
-   if(s)emoji.textContent=s;else if(!emoji.querySelector('svg'))emoji.replaceChildren(iconEl('smile'))
+   if(entry.today!==today||entry.zone!==zoneRevision){
+    if(entry.zone!=null&&entry.zone!==zoneRevision)entry.stamp.firstChild.textContent=displayTime(m.at);
+    entry.day=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+    entry.today=today;entry.zone=zoneRevision
+   }
+   const label=previousDay!==entry.day?entry.day:undefined;
+   if(entry.label!==label){
+    if(label)entry.row.dataset.day=label;else delete entry.row.dataset.day;
+    entry.label=label
+   }
+   previousDay=entry.day;
+   if(entry.quote&&entry.quote.disabled===present.has(m.replyTo))entry.quote.disabled=!entry.quote.disabled;
+   updatePost(entry,online)
   }
-  for(const e of items.values()){clearPlayer(e.querySelector('.gcBubble'));e.remove()}
-  if(near||jump)stream.scrollTop=stream.scrollHeight
+  for(const [id,e] of items)if(!present.has(id)){clearPlayer(e.b);e.row.remove();items.delete(id)}
+  if(fragment.childNodes.length)stream.append(fragment);
+  stream.latest.after(view,jump)
  }
 
  async function send(p,data,file){
@@ -411,28 +444,16 @@ window.agentPeer=(()=>{
   field.onkeydown=e=>{
    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&field.value.trim()){e.preventDefault();submit.click()}
   };
-  const rule=node('div','gcRule'),latest=latestButton(stream,field);
+  const rule=node('div','gcRule'),latest=latestTracker(stream,field,remaining=>{
+   if(view==='chat'&&person===p&&p.unread>remaining)link.seen(p,remaining)
+  });
+  stream.latest=latest;
   rule.append(latest.jump);pane.append(stream,rule,edit);replyNote(p,replyNotes.get(p));
   const saved=voiceDrafts.get(p);
   if(saved){clearTimeout(saved.timer);preview(saved.file,true,saved.seconds)}
-  let frame=0;
-  const refreshJump=()=>{
-   if(!frame)frame=requestAnimationFrame(()=>{
-    frame=0;latest.update(stream.scrollHeight-stream.clientHeight-stream.scrollTop)
-   })
-  };
-  const size=new ResizeObserver(refreshJump),rows=new MutationObserver(refreshJump);
-  size.observe(stream);rows.observe(stream,{childList:true});
-  stream.addEventListener('scroll',refreshJump,{passive:true});
-  detachJump=()=>{
-   size.disconnect();rows.disconnect();stream.removeEventListener('scroll',refreshJump);
-   cancelAnimationFrame(frame)
-  };
-  if(p.unread)link.seen(p);header();update();timeline(true)
+  detachJump=latest.dispose;
+  header();update();timeline(true)
  }
- document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&view==='chat'&&person.unread)link.seen(person)
- });
  new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});
  window.genieProviders??={};
  for(const id of ['telegram','gmail'])window.genieProviders[id]??={

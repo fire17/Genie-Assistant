@@ -7,11 +7,13 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  const alive=()=>!disposed&&current();
  // The active phone room can replay its own original recordings. Never
  // reconstruct one from a server path, name, staging token or another room.
- const originals=new Map(),players=new Set();
+ const originals=new Map(),players=new Map();
  let voiceProvider=r.k;
- function releasePlayers(){
-  for(const player of players)player.dispose();
-  players.clear()
+ function releasePlayers(detachedOnly=false){
+  for(const [wrapper,player] of players){
+   if(detachedOnly&&wrapper.isConnected)continue;
+   player.dispose();players.delete(wrapper)
+  }
  }
  function forgetVoice(){releasePlayers();originals.clear()}
  function rememberVoice(id){
@@ -32,12 +34,18 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  function playNote(wrapper,file,seconds){
   return window.peerBubble.voice(wrapper,{audio:file,seconds,mine:true,text:t('הודעה קולית','Voice message')})
  }
+ // An original can age out while its message is still in the transcript.
+ // Invalidate just that row, without a second cache of the File handles.
+ function voiceSlots(m){
+  if(m.provider!==voiceProvider||m.provider!==r.k||!m.mine||!Array.isArray(m.extras?.media))return '';
+  return m.extras.media.map((_,i)=>originals.has(m.id+':'+i)?1:0).join('')
+ }
  function sentVoice(m,media,index){
   if(m.provider!==voiceProvider||m.provider!==r.k||!m.mine)return;
   const entry=originals.get(m.id+':'+index);
   if(!entry||entry.file.name!==media.name||entry.mode!==media.mode||entry.file.size!==media.size)return;
   const wrapper=node('div','prVoice');
-  players.add(playNote(wrapper,entry.file,entry.seconds));
+  players.set(wrapper,playNote(wrapper,entry.file,entry.seconds));
   return wrapper
  }
  function preferences(){
@@ -380,7 +388,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(enabled()&&r.k==='codex')card.append(btn(title,'prLink',picker))
  }
  tray.hidden=true;
- return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,rememberVoice,sentVoice,releasePlayers,
+ return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,rememberVoice,sentVoice,voiceSlots,releasePlayers,
   metadata:()=>items.map(({name,mime,mode})=>({name,mime,mode})),
   update(locked){
    if(voiceProvider!==r.k){forgetVoice();voiceProvider=r.k}
