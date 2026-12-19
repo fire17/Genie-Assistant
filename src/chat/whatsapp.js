@@ -933,7 +933,17 @@ window.waChat=(()=>{
       t.posts[index]=p;
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
       if(viewerKey===p.id&&(p.kind!==previous.kind||p.thumbRev!==previous.thumbRev))viewer.hidden=true;
-      if(el)el.replaceWith(addPost(p,document.createDocumentFragment(),true))
+      if(el){
+       // A star, reaction or receipt changes the surrounding row, not its
+       // verified media. Move the original preview so that active transfers,
+       // focus return and the viewer keep their exact target.
+       if(p.streamMedia&&previous.streamMedia&&p.thumbRev&&previous.thumbRev===p.thumbRev&&
+          p.kind===previous.kind&&p.kind!=='audio'&&p.jid===previous.jid){
+        const key=el.querySelector('.waPreview');
+        if(key&&!jobs.get(key)?.revoked)previewMoves.set(p,key)
+       }
+       el.replaceWith(addPost(p,document.createDocumentFragment(),true))
+      }
      }
     }
    }
@@ -1566,6 +1576,7 @@ window.waChat=(()=>{
   },'waRecover');
   bubble.append(retry)
  }
+ const previewMoves=new WeakMap();
  function media(p,bubble){
   if(p.sender)bubble.append(node('strong','waSender',p.sender));
   if(p.shared)return sharedItems(p,bubble);
@@ -1591,6 +1602,15 @@ window.waChat=(()=>{
   const local=p.direct?'/genie-direct/'+p.token:null;
   if(p.kind==='audio')return window.waPlayback.render(p,bubble,ask,()=>offerRecovery(bubble,params),local);
   if(!label)return;
+  bubble.classList.add('waVisual');
+  const existing=previewMoves.get(p);
+  if(existing){
+   previewMoves.delete(p);
+   existing.querySelector('.waMediaMeta>.stamp')?.remove();
+   bubble.append(existing)
+  }else bubble.append(visualPreview(p,label,gif,video,params,local))
+ }
+ function visualPreview(p,label,gif,video,params,local){
   // Reuse a sharper poster after an explicit open, without another download.
   // Never replace an animated sticker with a flattened frame.
   function frame(media,retry=0,info){
@@ -1657,7 +1677,7 @@ window.waChat=(()=>{
     });
     return
    }
-   const recover=()=>offerRecovery(bubble,params);
+   const recover=()=>offerRecovery(key.closest('.bubble'),params);
    if(p.streamMedia)return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
     open:present,
     close(){if(viewerKey===p.id){viewer.hidden=true;dismissMedia()}}
@@ -1675,7 +1695,6 @@ window.waChat=(()=>{
    present('data:'+r.mime+';base64,'+r.bytes,()=>{viewer.hidden=true;notice('לא ניתן לפתוח את המדיה כאן')})
   },'waPreview');
   key.setAttribute('aria-label','פתיחת '+label);
-  bubble.classList.add('waVisual');
   const mediaName=stage.dir==='ltr'?(gif?'GIF':video?'video':'photo'):label;
   if(p.kind==='sticker'){
    key.style.aspectRatio='1';key.classList.add('waSticker');
@@ -1727,7 +1746,7 @@ window.waChat=(()=>{
    img.src=local+(p.kind==='sticker'?'':'/preview');
    key.prepend(img)
   }else lazyImage(key,'preview',params,p.thumbRev)
-  bubble.append(key)
+  return key
  }
  // Keep the same header during the exit slide. The room becomes inert on
  // close, and its call targets are rebound before the next chat appears.

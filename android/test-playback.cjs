@@ -193,6 +193,31 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    return [...before,seekFor(149).valueAsNumber,seekFor(22).valueAsNumber]
   });
   assert.deepEqual(offsets,[0,0,7230,7230,0,0]);
+  // A quick pause keeps the decoder. After an idle minute, only a resume
+  // offset survives. An idle note must not keep the host token warm forever.
+  await p.clock.install();
+  await thread({incomingPlayed:true});
+  const first=button('A');
+  const paused=()=>p.waitForFunction(()=>document.querySelector('audio.waMedia')?.paused&&!document.querySelector('.waDownload.running'));
+  await first.click();
+  await p.waitForFunction(()=>document.querySelector('audio.waMedia')?.duration===12);
+  await first.click();await paused();
+  await p.clock.fastForward(5000);
+  assert.equal(await order(),'+A');
+  await first.click();await p.waitForFunction(()=>!document.querySelector('audio.waMedia').paused);
+  await first.click();await paused();
+  await p.evaluate(()=>document.querySelector('audio.waMedia').currentTime=6);
+  await p.clock.fastForward(62000);
+  assert.equal(await order(),'+A-A','release paused audio after the grace period');
+  assert.equal(await p.locator('audio.waMedia').count(),0);
+  const polls=()=>p.evaluate(()=>ops.filter(r=>r.op==='pollAudio').length);
+  const count=await polls();
+  await p.clock.fastForward(62000);
+  assert.equal(await polls(),count,'released tokens stop polling');
+  await first.click();
+  await p.waitForFunction(()=>document.querySelector('audio.waMedia')?.currentTime>=6);
+  await finish();await stopped();
+  assert.equal(await order(),'+A-A+A-A');
   assert.deepEqual(errors,[]);
   console.log('Long notes, consecutive playback, interruption, protection, cancellation, seek, speed, redraw and cleanup passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

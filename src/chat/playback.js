@@ -168,13 +168,23 @@ window.waPlayback=(()=>{
   if(existing)Object.assign(existing,{key,ui,recover});
   position(ui);display(ui,existing)
  }
+ // Keep quick resumes instant, but don't keep a decoder and a native
+ // transfer alive indefinitely. A one-listen lease cannot be reopened.
+ function retirePaused(clip){
+  clearTimeout(clip.idle);
+  if(clip.ui.once||!clip.el.paused||clip.el.ended)return;
+  clip.idle=setTimeout(()=>{
+   if(active===clip&&clip.el.paused)stop()
+  },60000)
+ }
  function play(clip,queue=clip.queue){
   if(!current(clip))return;
   stopNotePlayback();
+  clearTimeout(clip.idle);
   clip.queue=queue;
   clip.el.playbackRate=rate;
   clip.el.play().catch(()=>{
-   if(current(clip))display(clip.ui,clip) // Permit another tap after an autoplay restriction.
+   if(current(clip)){retirePaused(clip);display(clip.ui,clip)} // Permit another tap after an autoplay restriction.
   })
  }
  function attach(clip,fail){
@@ -194,6 +204,7 @@ window.waPlayback=(()=>{
   };
   el.onplay=el.onpause=()=>{
    if(!current(clip))return;
+   retirePaused(clip);
    if(el.paused&&!el.ended)clip.queue=[];
    display(clip.ui,clip)
   };
@@ -235,11 +246,12 @@ window.waPlayback=(()=>{
   if(!clip)return;
   active=null;
   const {token,key,el,ask,label,timer,observer,visual,badge,ui}=clip;
-  clearTimeout(timer);observer?.disconnect();
+  clearTimeout(timer);clearTimeout(clip.idle);observer?.disconnect();
   if(el){
    if(el.readyState)ui.pos=el.ended?0:el.currentTime;
    rememberPosition(ui);
-   el.onerror=null;el.pause();el.removeAttribute('src');el.load();el.remove()
+   el.onerror=el.ondurationchange=el.onloadedmetadata=el.onplay=el.onpause=el.onplaying=el.ontimeupdate=el.onended=null;
+   el.pause();el.removeAttribute('src');el.load();el.remove()
   }
   if(visual){
    badge.remove();if(clip.opened)visual.close();
