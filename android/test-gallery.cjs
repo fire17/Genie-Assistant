@@ -213,7 +213,64 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const uploads=await p.evaluate(()=>requests.filter(r=>r.op.startsWith('upload')).map(r=>[r.op,r.flag,r.op==='uploadVisualOnce'?r.text:'']));
   assert(uploads.length>1&&uploads.slice(0,-1).every(([op,flag])=>op==='uploadVisualPart'&&flag===true));
   assert.deepEqual(uploads.at(-1),['uploadVisualOnce',true,'Updated\ncaption']);
+  // The keyboard must meet the same recent media as touch, even after
+  // recycling earlier rows, changing width and reopening a different album.
+  const view=one('.gaScroll'),focused=b=>b.evaluate(el=>el===document.activeElement);
+  for(const dir of ['ltr','rtl']){
+   const forward=dir==='rtl'?'ArrowLeft':'ArrowRight';
+   await p.locator('#stage').evaluate((s,dir)=>s.dir=dir,dir);
+   // Mount only the horizontal recents strip. No camera access.
+   await p.evaluate(()=>{
+    const box=document.createElement('div');
+    box.style.cssText='height:80px;width:320px;position:absolute;top:180px';
+    document.getElementById('glass').append(box);
+    const end=genieGallery.mount(box,{open(){},choose(){}});
+    window.removeStrip=()=>{end();box.remove()}
+   });
+   const strip=one('.gaStrip');
+   await tile(1).waitFor();
+   await strip.evaluate((v,x)=>v.scrollLeft=x,dir==='rtl'?-480:480);
+   await tile(1).waitFor({state:'detached'});
+   await tile(7).press(forward);assert(await focused(tile(8)));
+   await strip.evaluate(v=>v.scrollLeft=0);await tile(1).waitFor();
+   assert(await strip.evaluate(v=>v.querySelector('img').src.endsWith('a1')));
+   await p.evaluate(()=>removeStrip());
+   await tap('#photo');await tile(4).waitFor();
+   const x=await view.locator('.gaTile').evaluateAll(list=>list.map(b=>b.getBoundingClientRect().x));
+   assert.equal(x.length,4,'only the visible dock row can receive focus');
+   assert.equal(x[0]<x[1],dir==='ltr');
+   await tile(1).press(forward);assert(await focused(tile(2)));
+   await tile(4).press('Tab');assert(await focused(one('.gaHandle')));
+   assert.equal(await view.evaluate(v=>v.scrollTop),0);
+   await tap('[data-attach=gallery]');await tile(17).waitFor();
+   await view.evaluate(v=>v.scrollTop=320);await tile(1).waitFor({state:'detached'});
+   await tile(17).tap();await tile(17).press('ArrowDown');await p.keyboard.press(forward);
+   assert(await focused(tile(22)));
+   assert.equal(await tile(17).locator('.gaIndex').evaluate(b=>b.offsetLeft>b.parentElement.clientWidth/2),dir==='ltr');
+   const firstVisible=()=>view.evaluate(v=>v.scrollTop*4/v.clientWidth);
+   const before=await firstVisible();
+   for(const width of ['320px','']){
+    await view.evaluate((v,w)=>v.style.width=w,width);
+    await p.waitForFunction(()=>parseFloat(document.querySelector('.gaTile').style.width)*4===document.querySelector('.gaScroll').clientWidth);
+    assert.equal(await view.evaluate(v=>v.scrollLeft),0);
+    assert(Math.abs(await firstVisible()-before)<.02,'keep the same row in view');
+    assert(await focused(tile(22)),'resizing must not replace the active tile')
+   }
+   await view.evaluate(v=>v.scrollTop=0);await tile(1).waitFor();
+   assert(await view.evaluate(v=>v.querySelector('.gaTile img').src.endsWith('a1')),'earlier rows return in reading order');
+   await tile(1).press('Tab');assert(await focused(tile(2)));
+   await tile(1).tap();
+   await one('.gaTitle').press('Enter');assert(await focused(one('.gaFolder[data-name=recent]')));
+   await p.keyboard.press('Tab');await p.keyboard.press('Enter');
+   await p.waitForFunction(()=>pages.at(-1)[0]==='camera');await tile(1).waitFor();
+   assert(await focused(one('.gaTitle')));
+   assert.equal(await tile(17).innerText(),'1');assert.equal(await tile(1).innerText(),'2');
+   await tile(17).tap();assert.equal(await tile(1).innerText(),'1');
+   await one('.gaReview').press('Escape');assert(await focused(one('.gaTitle')));
+   await p.keyboard.press('Escape');assert(await focused(one('[data-attach=gallery]')));
+   await p.keyboard.press('Escape');await tray.waitFor({state:'hidden'})
+  }
   assert.deepEqual(errors,[]);
-  console.log('Native gallery grant, paging, drag, order, return, one-view, crop, local image and video exports passed')
+  console.log('Native gallery grant, paging, drag, RTL/LTR keyboard and touch order, resize, return, one-view, crop, local image and video exports passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

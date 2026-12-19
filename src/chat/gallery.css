@@ -27,13 +27,14 @@
 #glass .gaScroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #glass .gaCompact{overflow:hidden;touch-action:none}
 #glass .gaStrip{position:relative;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none}
-#glass .gaTiles{position:relative;width:100%;height:100%}
+#glass .gaTiles{position:relative;width:100%;height:100%;overflow-anchor:none}
 #glass .gaTile{position:absolute;display:block;overflow:hidden;background:#20272d;border:1px solid #0c1014;padding:0}
 #glass .gaTile img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
 #glass .gaTile[aria-pressed=true] img{opacity:.56;transform:scale(.94)}
 #glass .gaTile[aria-pressed=true]{background:#ebf6f7}
 #glass .gaTile.gaNoThumb:before{content:'…';position:absolute;inset:40%}
-#glass .gaTile .gaIndex{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:26px;height:26px;color:#022f24;background:#42de93;border:1px solid white;border-radius:50%;font:bold 14px system-ui}
+#glass .gaTile .gaIndex{position:absolute;top:6px;inset-inline-end:6px;display:grid;place-items:center;width:26px;height:26px;color:#022f24;background:#42de93;border:1px solid white;border-radius:50%;font:bold 14px system-ui}
+#glass :is(.gaTile,.gaTitle,.gaFolder):focus-visible{outline:3px solid var(--ice,#a1fff5);outline-offset:-3px}
 #glass .gaDuration{position:absolute;inset:auto 0 0;display:flex;gap:3px;align-items:center;padding:12px 5px 4px;color:white;font:600 12px system-ui;background:linear-gradient(transparent,#000a)}
 #glass .gaDuration svg{width:14px;height:14px}
 #glass .gaHeader,#glass .gaFoot{display:flex;justify-content:space-between;align-items:center;padding:0 12px 8px;gap:10px;touch-action:none}

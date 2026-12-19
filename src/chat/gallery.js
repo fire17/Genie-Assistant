@@ -36,7 +36,7 @@ window.genieGallery=(()=>{
  // or closing the sheet invalidates all late responses from that request.
  function browse(view,strip,select,onAccess){
   const grid=node('div','gaTiles'),tiles=new Map(),items=[],known=new Set();
-  view.append(grid);
+  view.dir=stage.dir;view.append(grid);
   let filter='recent',cursor='',waiting=0,frame=0,done=false,timeout,disposed=false;
   let columns=0,size=0,choice=new Map();
   function page(){
@@ -45,25 +45,51 @@ window.genieGallery=(()=>{
    timeout=setTimeout(()=>{if(waiting){waiting=0;done=true;onAccess('error',items.length)}},6500);
    host.galleryPage(waiting,filter,cursor)
   }
+  function move(e,i){
+   if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+   const right=view.dir==='rtl'?-1:1;
+   const delta={ArrowRight:right,ArrowLeft:-right,ArrowUp:!strip&&-columns,ArrowDown:!strip&&columns}[e.key];
+   if(!delta)return;
+   e.preventDefault();
+   if(!strip&&Math.abs(delta)===1&&Math.floor(i/columns)!==Math.floor((i+delta)/columns))return;
+   const target=tiles.get(i+delta);
+   if(target){
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'nearest',inline:'nearest'})
+   }
+  }
   function render(){
    frame=0;
    if(disposed||!view.clientWidth||!view.clientHeight)return;
-   const count=strip?1:view.classList.contains('gaCompact')||view.closest('[data-origin=attach]')?4:3;
+   const compact=view.classList.contains('gaCompact');
+   const count=strip?1:compact||view.closest('[data-origin=attach]')?4:3;
    const side=strip?view.clientHeight:view.clientWidth/count;
-   if(side!==size||columns!==count){
-    grid.replaceChildren();tiles.clear();columns=count;size=side
-   }
-   const pos=strip?view.scrollLeft:view.scrollTop;
+   const resized=side!==size||columns!==count;
+   // Resize in place so focus and the first visible row survive rotation.
+   // In an RTL strip, the browser reports negative offsets from the right.
+   let pos=strip?Math.abs(view.scrollLeft):compact?0:view.scrollTop;
+   if(resized&&size&&columns===count)pos=Math.round(pos*side/size);
+   size=side;columns=count;
    const start=Math.max(0,Math.floor(pos/size)-1)*count;
-   const end=Math.min(items.length,(Math.ceil((pos+(strip?view.clientWidth:view.clientHeight))/size)+2)*count);
-   grid.style[strip?'width':'height']=Math.ceil(items.length/count)*size+'px';
+   // The dock shows exactly one row. Extra focusable tiles would make Tab
+   // scroll through hidden rows without expanding the gallery.
+   const end=Math.min(items.length,compact?count:(Math.ceil((pos+(strip?view.clientWidth:view.clientHeight))/size)+2)*count);
+   grid.style[strip?'width':'height']=(compact?1:Math.ceil(items.length/count))*size+'px';
+   if(resized){
+    if(strip)view.scrollLeft=view.dir==='rtl'?-pos:pos;
+    else view.scrollTop=pos
+   }
    for(const [i,key] of tiles)if(i<start||i>=end){key.remove();tiles.delete(i)}
    for(let i=start;i<end;i++){
-    if(tiles.has(i))continue;
-    const item=items[i];
-    const key=itemView(item,i,()=>select(item));
-    key.style.cssText='top:'+(strip?0:Math.floor(i/count)*size)+'px;left:'+(strip?i:i%count)*size+'px;width:'+size+'px;height:'+size+'px';
-    key.update(choice.get(item.key));tiles.set(i,key);grid.append(key)
+    let key=tiles.get(i);
+    if(!key){
+     const item=items[i];
+     key=itemView(item,i,()=>select(item));
+     key.update(choice.get(item.key));key.onkeydown=e=>move(e,i);tiles.set(i,key);
+     // Prepend recycled rows in reading order on a reverse scroll.
+     grid.insertBefore(key,grid.children[i-start]||null)
+    }else if(!resized)continue;
+    key.style.cssText='top:'+(strip?0:Math.floor(i/count)*size)+'px;inset-inline-start:'+(strip?i:i%count)*size+'px;width:'+size+'px;height:'+size+'px'
    }
    if(end+count>=items.length)page()
   }
@@ -99,7 +125,7 @@ window.genieGallery=(()=>{
   }}
  }
  function mount(parent,{open,choose}){
-  const row=node('div','gaStrip');row.dir='ltr';parent.append(row);
+  const row=node('div','gaStrip');parent.append(row);
   let keep=false,reader;
   const empty=btn(l('Open gallery','פתיחת גלריה'),'gaBrowse',open);
   row.append(empty);empty.hidden=supported;
@@ -113,7 +139,8 @@ window.genieGallery=(()=>{
  function sheet(shade,actions,{cancel,choose,system,initial,caption,once}){
   const panel=node('section','gaSheet'),handle=btn(null,'gaHandle',()=>snap(level===2?1:2));
   const header=node('div','gaHeader'),albums=node('div','gaAlbums'),title=btn('','gaTitle',()=>{
-   albums.hidden=!albums.hidden;title.setAttribute('aria-expanded',String(!albums.hidden))
+   albums.hidden=!albums.hidden;title.setAttribute('aria-expanded',String(!albums.hidden));
+   if(!albums.hidden)albums.querySelector('[aria-pressed=true]')?.focus()
   });
   const quality=btn('HD','gaHD',()=>{
    reduced=!reduced;quality.textContent=reduced?'SD':'HD';quality.setAttribute('aria-pressed',String(!reduced))
@@ -175,6 +202,7 @@ window.genieGallery=(()=>{
   }
   function pick(name){
    filter=name;title.textContent=folders[name];
+   if(albums.contains(document.activeElement))title.focus({preventScroll:true});
    albums.hidden=true;title.setAttribute('aria-expanded','false');
    for(const b of albums.querySelectorAll('[data-name]'))b.setAttribute('aria-pressed',String(name===b.dataset.name));
    empty.hidden=true;reader?.reload(name)
@@ -187,6 +215,16 @@ window.genieGallery=(()=>{
   header.append(closeBtn,title,quality);area.append(view,empty,openPicker);
   foot.append(edit,field,single,review);
   panel.append(handle,actions,header,albums,area,warning,foot);shade.replaceChildren(panel);
+  // Hidden header/footer buttons remain mounted as the sheet changes size.
+  // Cycle through the currently visible controls, including the folder menu.
+  panel.addEventListener('keydown',e=>{
+   if(e.key!=='Tab')return;
+   const scope=albums.hidden?panel:albums;
+   const keys=[...scope.querySelectorAll('button:enabled,textarea:enabled')].filter(b=>b.getClientRects().length);
+   if(e.target===keys.at(e.shiftKey?0:-1)){
+    e.preventDefault();keys.at(e.shiftKey?-1:0).focus()
+   }
+  });
   const room=by('room');
   // A drag above the dock belongs to the conversation. A tap outside
   // dismisses the tray without also opening a link or starting a recording.
@@ -205,8 +243,11 @@ window.genieGallery=(()=>{
   const guarded=['pointerdown','click','contextmenu'];
   for(const event of guarded)room.addEventListener(event,outside,true);
   const state=scope={panel,back(){
-   if(!albums.hidden){albums.hidden=true;title.setAttribute('aria-expanded','false');return true}
-   if(selected.size){selected.clear();sync();return true}
+   if(!albums.hidden){albums.hidden=true;title.setAttribute('aria-expanded','false');title.focus({preventScroll:true});return true}
+   if(selected.size){
+    if(foot.contains(document.activeElement))title.focus({preventScroll:true});
+    selected.clear();sync();return true
+   }
    if(level&&!initial){snap(level-1);return true}
    return false
   }};
@@ -216,7 +257,10 @@ window.genieGallery=(()=>{
    panel.dataset.level=level;shade.dataset.level=level;
    room.inert=!!level;
    shade.setAttribute('aria-modal',String(!!level));
+   const focused=document.activeElement;
    actions.hidden=!!level;header.hidden=!level;view.classList.toggle('gaCompact',!level);
+   if(level&&actions.contains(focused))closeBtn.focus({preventScroll:true});
+   if(!level&&(header.contains(focused)||view.contains(focused)))actions.firstElementChild?.focus({preventScroll:true});
    albums.hidden=true;title.setAttribute('aria-expanded','false');
    handle.setAttribute('aria-label',level===2?l('Collapse','צמצום'):l('Expand gallery','הרחבת גלריה'));
    if(!level){
@@ -235,7 +279,7 @@ window.genieGallery=(()=>{
    if(!reader||scope!==state)return;
    selected.clear();sync();reader.reload(filter)
   }
-  sync();snap(initial?2:0);view.dir='ltr';
+  sync();snap(initial?2:0);
   if(supported)reader=browse(view,false,toggle,access);
   else{area.hidden=true;handle.disabled=true;panel.classList.add('gaPlain')}
   window.addEventListener('genieGalleryAccess',refresh);
