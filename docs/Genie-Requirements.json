@@ -1865,7 +1865,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Installed signed build 156 on a clean ARM64 Android emulator. Verified welcome entry and the phone tab with all three routes. English and Hebrew browser fixtures cover switching and handoff. Live signed-in replies still need a personal device."
+              "note": "Signed Android 156 showed all three phone providers. New chat now lists the phone options directly. Packaged English and Hebrew tests cover provider switching, context and separate computer rooms. Live phone responses still need confirmation."
             },
             {
               "id": "R370",
@@ -1878,10 +1878,10 @@
             {
               "id": "R371",
               "request": "Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard.",
-              "progress": 83,
+              "progress": 92,
               "quality": "test",
-              "priority": 1,
-              "note": "Native browser, PKCE, loopback callback, encrypted token storage and usage-settings gate. 52 offline checks passed. The personal plan and app limit below 100% require user confirmation. No provider readback of that setting. Live login still pending."
+              "priority": 0,
+              "note": "Phone authorization reached the connected state. The new flow opens the browser directly and replaces the forced settings round trip with a native plan-only confirmation. A personal plan with app credit use and automatic purchases disabled is self-confirmed. Genie cannot read those preferences. Recheck after login on a phone."
             },
             {
               "id": "R372",
@@ -1890,6 +1890,30 @@
               "quality": "test",
               "priority": 1,
               "note": "Official Termux Android runtime with checked bootstrap and authenticated phone-local bridge. Synthetic JVM, Python, cancellation and billing checks passed. Requires personal Google AI Pro or Ultra. Device sign-in and live reply still pending."
+            },
+            {
+              "id": "R373",
+              "request": "Show ChatGPT, Codex and Antigravity directly in New chat. Open the selected chat when setup succeeds while that screen is active.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Packaged tests at 320 and 390 px cover Hebrew and English, older Android bridges, cancellation, late authorization and separate management. Connecting never sends a message."
+            },
+            {
+              "id": "R374",
+              "request": "Return from the ChatGPT browser sign-in automatically and leave no stuck setup when the tab is closed.",
+              "progress": 91,
+              "quality": "test",
+              "priority": 0,
+              "note": "Synthetic callback and tab-close races, cancellation, retry, and private bilingual fallback passed. Android requests closure of the matching tab only. Check browser-specific return behavior on a phone."
+            },
+            {
+              "id": "R375",
+              "request": "Show a complete ChatGPT answer after the first phone send and explain interruptions without automatic resubmission.",
+              "progress": 86,
+              "quality": "test",
+              "priority": 0,
+              "note": "Reproduced missing and truncated answers with synthetic completion events. Native checks cover final output, finished parts, streaming text, keepalives, failures and early disconnects. Packaged tests cover error states in both directions. The original live delivery failure still needs a signed-in phone retest."
             }
           ]
         }

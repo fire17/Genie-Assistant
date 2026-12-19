@@ -86,7 +86,8 @@ final class PhoneConversations implements AutoCloseable {
         return new JSONArray(input).put(new JSONObject().put("role","user").put("content",message));
     }
     void finish(String id,String answer,String handle,String error){
-        String status=error.isEmpty()?"done":error.equals("cancelled")||error.equals("uncertain")?error:"failed";
+        boolean unknown="reply-cutoff".equals(error)||"reply-format".equals(error)||"uncertain".equals(error);
+        String status=error.isEmpty()?"done":unknown?"uncertain":"cancelled".equals(error)?"cancelled":"failed";
         db.execSQL("UPDATE turns SET reply=?,handle=?,received=?,status=?,error=? WHERE id=? AND status='pending'",
             new Object[]{error.isEmpty()?answer:null,error.isEmpty()?handle:null,System.currentTimeMillis(),status,error,id});
     }

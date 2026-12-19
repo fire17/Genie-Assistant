@@ -24,6 +24,7 @@ window.agentPeer=(()=>{
  }
  let detachJump;
  function show(v,p=null){
+  if(v!=='providers')providers.dismissSetup();
   detachJump?.();detachJump=null;
   view=v;person=p;pane.dir=stage.dir||"rtl";pane.hidden=false;stage.dataset.peer=v;
   document.activeElement?.blur();glass.querySelector('.glass-content').inert=true;
@@ -359,7 +360,7 @@ window.agentPeer=(()=>{
  for(const id of ['telegram','gmail'])window.genieProviders[id]??={
   open:()=>connect(id),paired:()=>!!link.proof(id),request:(op,data)=>link.feed(id,op,data)
  };
- return {contacts,connect,providers:providers.home,open,back,resume:link.resume,async hasSaved(){
+ return {contacts,connect,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
  }}

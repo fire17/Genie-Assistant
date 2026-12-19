@@ -15,7 +15,7 @@ import org.json.JSONObject;
 final class PhoneProviders {
     static final String GPT="chatgpt",CODEX="codex",GOOGLE="antigravity";
     private static final String[] TYPES={GPT,CODEX,GOOGLE};
-    private static final String LIMIT="limit-v1",VISITED="usage-v1";
+    private static final String LIMIT="limit-v1";
     private final Activity activity;
     private final WebView web;
     private final BooleanSupplier visible,gesture;
@@ -28,7 +28,7 @@ final class PhoneProviders {
     private boolean looking;
     private long nextLookup;
     private Runnable deferred;
-    private boolean needsConsent;
+    private volatile boolean awaitingPlan;
     private volatile boolean closed;
     private PhoneConversations store;
     private static ThreadPoolExecutor pool(int n,int backlog){
@@ -56,15 +56,13 @@ final class PhoneProviders {
     }
     private boolean active(){return !closed&&visible.getAsBoolean()&&!activity.isFinishing()&&!activity.isDestroyed();}
     private void emit(String js){web.post(()->{if(active())web.evaluateJavascript(js,null);});}
+    void browserClosed(int request){gpt.browserClosed(request);}
+    boolean signingIn(){return awaitingPlan||gpt.signingIn();}
     void resume(){
         changed();
         if(!active())return;
         Runnable next=deferred;deferred=null;
         if(next!=null)next.run();
-        else if(needsConsent){
-            needsConsent=false;
-            enqueue(()->{if(store!=null&&"consent".equals(status(GPT,owner(GPT))))manage(GPT);});
-        }
     }
     private void showWhenVisible(Runnable job){
         web.post(()->{if(active())job.run();else if(!closed)deferred=job;});
@@ -74,7 +72,7 @@ final class PhoneProviders {
     private static String safe(Exception e){
         if(e instanceof android.database.sqlite.SQLiteException)return "storage";
         String s=e.getMessage();
-        return e instanceof IOException&&s!=null&&s.matches("invalid|unknown-room|account|consent|missing|busy|storage|room-limit|subscription|tier|signin|credits|limit|unsafe|cancelled|uncertain|blocked|offline|resume|session-conflict")?s:"unavailable";
+        return e instanceof IOException&&s!=null&&s.matches("invalid|unknown-room|account|consent|missing|busy|storage|room-limit|subscription|tier|signin|credits|limit|unsafe|cancelled|uncertain|blocked|offline|resume|session-conflict|reply-cutoff|reply-format|reply-incomplete|reply-empty|usage-unavailable|unsupported|rejected")?s:"unavailable";
     }
     private boolean enqueue(Runnable job){
         if(closed)return false;
@@ -92,6 +90,9 @@ final class PhoneProviders {
             final boolean read;
             try{
                 String op=new JSONObject(raw).optString("op");
+                if("dismissSetup".equals(op)){
+                    dismissPlan();reply(id,"{\"ok\":true}");return;
+                }
                 read="state".equals(op)||"thread".equals(op);
             }catch(Exception e){reply(id,"{\"error\":\"invalid\"}");return;}
             if(!read&&!gesture.getAsBoolean()){reply(id,"{\"error\":\"blocked\"}");return;}
@@ -153,7 +154,14 @@ final class PhoneProviders {
                 options.put(new JSONObject().put("id",type).put("status",phase).put("reason","ready".equals(phase)?"":phase)
                     .put("update",CODEX.equals(type)&&update()));
             }
-            return out.put("providers",options).put("rooms",store.rooms());
+            return out.put("directLogin",true).put("providers",options).put("rooms",store.rooms());
+        }
+        if("connect".equals(op)&&GPT.equals(k)){
+            String who=owner(k),phase=status(k,who);
+            if("busy".equals(phase))throw new IOException("busy");
+            if(!"ready".equals(phase))manage(k);
+            else changed();
+            return out.put("ok",true);
         }
         if("manage".equals(op)||"send".equals(op)){
             if(!GPT.equals(k)&&!CODEX.equals(k)&&!GOOGLE.equals(k))throw new IOException("invalid");
@@ -209,7 +217,7 @@ final class PhoneProviders {
                 try{
                     if(turn.stopped||!error.isEmpty()){
                         store.finish(id,null,null,turn.stopped?"cancelled":error);
-                        if(GPT.equals(k)&&"credits".equals(error)){store.setting(LIMIT,"");store.setting(VISITED,"");}
+                        if(GPT.equals(k)&&("credits".equals(error)||"limit".equals(error)))store.setting(LIMIT,"");
                     }else store.finish(id,response.optString("text"),response.optString("session"),"");
                 }catch(RuntimeException e){
                     try{store.finish(id,null,null,"uncertain");}catch(RuntimeException ignored){}
@@ -223,11 +231,19 @@ final class PhoneProviders {
     }
     private void manage(String k){
         String who=owner(k),phase=status(k,who);
-        boolean visited=!who.isEmpty()&&who.equals(store.setting(VISITED)),upgrade=CODEX.equals(k)&&update();
+        boolean upgrade=CODEX.equals(k)&&update();
         Turn turn=running.get(k);
         boolean unreadable=GPT.equals(k)&&"signin".equals(phase)&&gpt.unreadable();
-        showWhenVisible(()->dialogs.show(k,unreadable?"recovery":phase,who,visited,upgrade,turn!=null&&turn.room.isEmpty()));
+        if(GPT.equals(k)&&"consent".equals(phase)){awaitingPlan=true;plan(who);return;}
+        if(GPT.equals(k)&&"signin".equals(phase)&&!unreadable){
+            showWhenVisible(()->action(k,who,"signin",""));return;
+        }
+        showWhenVisible(()->dialogs.show(k,unreadable?"recovery":phase,who,upgrade,turn!=null&&turn.room.isEmpty()));
     }
+    private void plan(String who){
+        showWhenVisible(()->{if(awaitingPlan)dialogs.plan(who);});
+    }
+    void dismissPlan(){awaitingPlan=false;dialogs.hidePlan();}
     // These methods are deliberately inaccessible to JavaScript. Only native choices grant consent.
     void action(String k,String who,String op,String secret){
         if(!active())return;
@@ -240,21 +256,18 @@ final class PhoneProviders {
                 }
                 if(running.containsKey(k))throw new IOException("busy");
                 if("usage".equals(op)){
-                    if(GPT.equals(k)&&!who.isEmpty()){
-                        store.setting(LIMIT,"");store.setting(VISITED,"");changed();
-                    }
+                    if(GPT.equals(k)&&!who.isEmpty()){store.setting(LIMIT,"");changed();}
                     web.post(()->{
-                        if(active()&&dialogs.usage()&&GPT.equals(k)&&!who.isEmpty()){
-                            needsConsent=true;
-                            enqueue(()->{if(who.equals(owner(k)))store.setting(VISITED,who);});
-                        }
+                        if(!active())return;
+                        if(GPT.equals(k)&&!who.isEmpty()){awaitingPlan=true;dialogs.plan(who);}
+                        dialogs.usage();
                     });return;
                 }
                 if("consent".equals(op)){
-                    if(!GPT.equals(k)||who.isEmpty()||!who.equals(store.setting(VISITED)))throw new IOException("blocked");
-                    store.setting(LIMIT,who);store.setting(VISITED,"");changed();return;
+                    if(!GPT.equals(k)||who.isEmpty()||!"consent".equals(status(k,who)))throw new IOException("blocked");
+                    store.setting(LIMIT,who);awaitingPlan=false;changed();return;
                 }
-                if(GPT.equals(k)){store.setting(LIMIT,"");store.setting(VISITED,"");}
+                if(GPT.equals(k)){store.setting(LIMIT,"");awaitingPlan="signin".equals(op);}
                 Turn turn=new Turn("","");running.put(k,turn);changed();
                 workers.execute(()->{
                     String issue="";
@@ -270,8 +283,11 @@ final class PhoneProviders {
                     String failure=issue;
                     enqueue(()->{
                         running.remove(k);changed();
+                        if(GPT.equals(k)){
+                            if(failure.isEmpty()&&"consent".equals(status(k,owner(k))))plan(owner(k));
+                            else awaitingPlan=false;
+                        }
                         if(!failure.isEmpty()&&!"cancelled".equals(failure))problem(k,failure);
-                        else if(GPT.equals(k)&&"consent".equals(status(k,owner(k))))manage(k);
                     });
                 });
             }catch(Exception e){problem(k,safe(e));changed();}

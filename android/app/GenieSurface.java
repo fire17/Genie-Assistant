@@ -133,10 +133,14 @@ final class GenieSurface extends ContextWrapper {
     // The loaded page can differ from both the APK and a newer staged download.
     private int healthyPage=-1;
     boolean inSettings(){return foreground&&loaded&&"preferences".equals(storyScreen);}
-    boolean idleInbox(){return loaded&&!destroyed&&"inbox".equals(storyScreen)&&chooser==null&&!requesting&&noteMic==null;}
+    boolean idleInbox(){return loaded&&!destroyed&&"inbox".equals(storyScreen)&&chooser==null&&!requesting&&
+        noteMic==null&&(providers==null||!providers.signingIn());}
     int currentPage(){return pageVersion;}
     boolean updateSafe(){
-        return foreground&&loaded&&("inbox".equals(storyScreen)||"settings".equals(storyScreen)||"preferences".equals(storyScreen));
+        // The browser covers the provider panel during sign-in. A staged page
+        // must not destroy its pending connection or replace the return screen.
+        return foreground&&loaded&&(providers==null||!providers.signingIn())&&
+            ("inbox".equals(storyScreen)||"settings".equals(storyScreen)||"preferences".equals(storyScreen));
     }
     private volatile long storyGesture;
     private final String asset = "https://appassets.androidplatform.net/index.html";
@@ -191,6 +195,10 @@ final class GenieSurface extends ContextWrapper {
         return picks.isEmpty()?null:picks.toArray(new Uri[0]);
     }
     void chosen(int code,int result,Intent data){
+        if(PhoneOpenAILoopback.browserRequest(code)){
+            if(providers!=null)providers.browserClosed(code);
+            return;
+        }
         if(code==ChatSaveCopy.REQUEST&&copies!=null){copies.chosen(result,data);return;}
         if(gmail!=null&&gmail.chosen(code,result,data))return;
         if(code>643&&whatsapp!=null){whatsapp.files.chosen(code,result,data);return;}

@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 153/373 done · 91% complete · 187/369 good or verified
+**Current work** · 154/376 done · 91% complete · 188/372 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 51/204 done · 90% complete · 75/203 good or verified
+Rank 10 · P0 · 52/207 done · 90% complete · 76/206 good or verified
 
 ### Navigation and lists
 
@@ -502,28 +502,34 @@ Rank 1 · P0 · 17/138 done · 88% complete · 40/137 good or verified
 
 ### AI provider chats
 
-Rank 2 · P0 · 5/10 done · 94% complete · 5/10 good or verified
+Rank 2 · P0 · 6/13 done · 94% complete · 6/13 good or verified
 
-- [x] **R363 · P1 · #8 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
+- [x] **R363 · P1 · #10 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
   - Packaged phone flows exercised in both directions through real Python routing and a simulated transport. Real private loopback pairing and a live Codex turn passed separately. Physical phone pairing remains a user step.
-- [x] **R364 · P0 · #3 · 100% · Verified** — Use included plan capacity only. Never fall back to an API key, a headless prompt flag, a secondary account or another paid route.
+- [x] **R364 · P0 · #6 · 100% · Verified** — Use included plan capacity only. Never fall back to an API key, a headless prompt flag, a secondary account or another paid route.
   - Allowlisted runtime commands, plan and credit checks, blocked-account and changed-limit fixtures. Pairing requires the owner to disable automatic top-ups since a runtime may not expose them. No third-party provider is enabled solely from a sign-in.
-- [x] **R365 · P1 · #9 · 100% · Verified** — Keep the same Genie chat when explicitly switching providers, preserve independent sessions and allow a one-time handoff with a preview.
+- [x] **R365 · P1 · #11 · 100% · Verified** — Keep the same Genie chat when explicitly switching providers, preserve independent sessions and allow a one-time handoff with a preview.
   - The packaged phone switched in both directions, kept draft ownership and text, tested an editable one-time exchange and isolated separate rooms. A live Codex session resumed after process exit.
-- [ ] **R366 · P1 · #5 · 85% · Needs testing** — Use the unmodified Google Antigravity agent over its supported protocol and block paid overage.
+- [ ] **R366 · P1 · #8 · 85% · Needs testing** — Use the unmodified Google Antigravity agent over its supported protocol and block paid overage.
   - An isolated installed runtime completed the sign-in-free handshake. Ten simulated process tests cover account restrictions, strict settings, sessions and interruption. Verify a real subscriber reply after local foreground sign-in. After a new login, use a new Google chat.
-- [x] **R367 · P0 · #4 · 100% · Verified** — Bound provider resources and handle lost receipts, interrupted work, revocation and restart without silent resend.
+- [x] **R367 · P0 · #7 · 100% · Verified** — Bound provider resources and handle lost receipts, interrupted work, revocation and restart without silent resend.
   - Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates.
-- [x] **R368 · P1 · #10 · 100% · Verified** — Document provider decisions and extension criteria for subscription-only routing across client surfaces.
+- [x] **R368 · P1 · #12 · 100% · Verified** — Document provider decisions and extension criteria for subscription-only routing across client surfaces.
   - Recorded approved interface choices and alternatives, account isolation, availability, remaining official sign-in and billing gates. No indirect automation of consumer chat subscriptions.
 - [ ] **R369 · P0 · #1 · 95% · Needs testing** — Make phone-local AI connections, new chats and provider changes the default. Keep computer pairing as an optional separate path.
-  - Installed signed build 156 on a clean ARM64 Android emulator. Verified welcome entry and the phone tab with all three routes. English and Hebrew browser fixtures cover switching and handoff. Live signed-in replies still need a personal device.
+  - Signed Android 156 showed all three phone providers. New chat now lists the phone options directly. Packaged English and Hebrew tests cover provider switching, context and separate computer rooms. Live phone responses still need confirmation.
 - [ ] **R370 · P0 · #2 · 92% · Needs testing** — Offer the unmodified official Codex runtime on Android, tracking the latest stable release independently of the core APK.
   - OpenAI 0.179.0 is packaged separately and the production signing identities match. ARM64 Android 14 reached the device authorization prompt under a temporary signer. Intel exited before initialization. Six-hour release checks. Account completion and replies remain unverified.
-- [ ] **R371 · P1 · #6 · 83% · Needs testing** — Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard.
-  - Native browser, PKCE, loopback callback, encrypted token storage and usage-settings gate. 52 offline checks passed. The personal plan and app limit below 100% require user confirmation. No provider readback of that setting. Live login still pending.
-- [ ] **R372 · P1 · #7 · 80% · Needs testing** — Support official Google subscription chat on the same phone without redistributing the provider runtime.
+- [ ] **R371 · P0 · #3 · 92% · Needs testing** — Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard.
+  - Phone authorization reached the connected state. The new flow opens the browser directly and replaces the forced settings round trip with a native plan-only confirmation. A personal plan with app credit use and automatic purchases disabled is self-confirmed. Genie cannot read those preferences. Recheck after login on a phone.
+- [ ] **R372 · P1 · #9 · 80% · Needs testing** — Support official Google subscription chat on the same phone without redistributing the provider runtime.
   - Official Termux Android runtime with checked bootstrap and authenticated phone-local bridge. Synthetic JVM, Python, cancellation and billing checks passed. Requires personal Google AI Pro or Ultra. Device sign-in and live reply still pending.
+- [x] **R373 · P1 · #13 · 100% · Verified** — Show ChatGPT, Codex and Antigravity directly in New chat. Open the selected chat when setup succeeds while that screen is active.
+  - Packaged tests at 320 and 390 px cover Hebrew and English, older Android bridges, cancellation, late authorization and separate management. Connecting never sends a message.
+- [ ] **R374 · P0 · #4 · 91% · Needs testing** — Return from the ChatGPT browser sign-in automatically and leave no stuck setup when the tab is closed.
+  - Synthetic callback and tab-close races, cancellation, retry, and private bilingual fallback passed. Android requests closure of the matching tab only. Check browser-specific return behavior on a phone.
+- [ ] **R375 · P0 · #5 · 86% · Needs testing** — Show a complete ChatGPT answer after the first phone send and explain interruptions without automatic resubmission.
+  - Reproduced missing and truncated answers with synthetic completion events. Native checks cover final output, finished parts, streaming text, keepalives, failures and early disconnects. Packaged tests cover error states in both directions. The original live delivery failure still needs a signed-in phone retest.
 
 ## Floating actions and phone utilities
 

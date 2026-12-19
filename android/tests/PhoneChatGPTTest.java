@@ -147,9 +147,37 @@ public final class PhoneChatGPTTest {
         rejects("unsafe", () -> request("selected", new JSONArray().put(question.put("role", "system"))));
         String text = event("response.output_text.delta", "delta", "שלום ") + event("response.output_text.delta", "delta", "עולם");
         check("שלום עולם".equals(stream(new Buffer().writeUtf8(text + event("response.completed", null, null)))));
-        rejects("uncertain", () -> stream(new Buffer().writeUtf8(text)));
-        rejects("uncertain", () -> stream(new Buffer().writeUtf8(text + "data: [DONE]\n\n")));
-        rejects("uncertain", () -> stream(new Buffer().writeUtf8(text + event("response.incomplete", null, null))));
+        rejects("reply-cutoff", () -> stream(new Buffer().writeUtf8(text)));
+        rejects("reply-cutoff", () -> stream(new Buffer().writeUtf8(text + "data: [DONE]\n\n")));
+        rejects("reply-incomplete", () -> stream(new Buffer().writeUtf8(text + event("response.incomplete", null, null))));
+        String hello = "Hello 👋";
+        JSONObject part = new JSONObject().put("type", "output_text").put("text", hello);
+        JSONObject message = new JSONObject().put("type", "message").put("role", "assistant")
+            .put("content", new JSONArray().put(part));
+        JSONObject internal = new JSONObject().put("type", "reasoning").put("content", new JSONArray().put(part));
+        JSONObject result = new JSONObject().put("status", "completed").put("output", new JSONArray().put(internal).put(message));
+        String full = event("response.completed", "response", result);
+        String done = event("response.output_text.done", "text", hello);
+        String completed = event("response.completed", null, null);
+        check(hello.equals(stream(new Buffer().writeUtf8(full))));
+        check(hello.equals(stream(new Buffer().writeUtf8(text + full))));
+        check(hello.equals(stream(new Buffer().writeUtf8(done + completed))));
+        check(hello.equals(stream(new Buffer().writeUtf8(done + full))));
+        check(hello.equals(stream(new Buffer().writeUtf8("\ufeff: hello\n\nevent: ping\ndata: {}\n\ndata:\n\n"
+            + "event: response.output_text.delta\ndata: {\"delta\":\"H\"}\n\n" + full.trim()))));
+        check(hello.equals(stream(new Buffer().writeUtf8("event: response.output_text.done\ndata: {\"text\":\ndata: \""
+            + hello + "\"}\n\nevent: response.completed\ndata: {}\n\n"))));
+        check("decline".equals(stream(new Buffer().writeUtf8(event("response.refusal.done", "refusal", "decline")+completed))));
+        part.put("type", "refusal").put("refusal", "cancel");
+        check("cancel".equals(stream(new Buffer().writeUtf8(event("response.completed","response",result)))));
+        message.put("role","user");
+        rejects("reply-empty", () -> stream(new Buffer().writeUtf8(event("response.completed","response",result))));
+        rejects("reply-cutoff", () -> stream(new Buffer().writeUtf8(done)));
+        rejects("reply-format", () -> stream(new Buffer().writeUtf8("data: {broken}\n\n"+full)));
+        rejects("reply-empty", () -> stream(new Buffer().writeUtf8(completed)));
+        rejects("limit", () -> stream(new Buffer().writeUtf8("event: error\ndata: {\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}\n\n"+full)));
+        rejects("usage-unavailable", () -> stream(new Buffer().writeUtf8(event("error","code","subscription_sharing_usage_unavailable"))));
+        rejects("unsupported", () -> stream(new Buffer().writeUtf8(event("error","code","subscription_sharing_unsupported_capability"))));
         JSONObject error = new JSONObject().put("code", "subscription_sharing_usage_limit_exceeded")
             .put("message", "sensitive details");
         rejects("limit", () -> stream(new Buffer().writeUtf8(text +

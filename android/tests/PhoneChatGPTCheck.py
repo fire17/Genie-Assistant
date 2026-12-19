@@ -23,8 +23,9 @@ with tempfile.TemporaryDirectory() as tmp:
         lib = Path(tmp) / "build/lib"
     compile_path = os.pathsep.join(map(str, [sdk, lib / "okhttp.jar", lib / "okio.jar"]))
     sources = [ROOT / "app/PhoneChatGPT.java", *sorted((ROOT / "app").glob("PhoneOpenAI*.java")),
-               ROOT / "tests/PhoneChatGPTTest.java"]
+               ROOT / "tests/PhoneChatGPTTest.java", ROOT / "tests/PhoneOpenAIReturnTest.java"]
     subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8",
                     "-cp", compile_path, "-d", tmp, *sources], check=True)
-    subprocess.run(["java", "-cp", os.pathsep.join([json, compile_path, tmp]),
-                    "io.akeyo.genie.qa.PhoneChatGPTTest"], timeout=30, check=True)
+    for test in ("PhoneOpenAIReturnTest", "PhoneChatGPTTest"):
+        subprocess.run(["java", "-cp", os.pathsep.join([json, compile_path, tmp]),
+                        "io.akeyo.genie.qa." + test], timeout=30, check=True)

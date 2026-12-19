@@ -67,6 +67,13 @@
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/>
    </intent-filter>
+   <!-- Navigation only. The OAuth redirect stays on the per-attempt loopback socket. -->
+   <intent-filter>
+    <action android:name="android.intent.action.VIEW"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <category android:name="android.intent.category.BROWSABLE"/>
+    <data android:scheme="io.akeyo.genie.qa" android:host="return" android:path="/chatgpt"/>
+   </intent-filter>
   </activity>
   <activity android:name=".Microphone" android:exported="false" android:theme="@style/PermissionTheme" android:taskAffinity="io.akeyo.genie.qa.permission" android:excludeFromRecents="true"/>
   <service android:name=".GenieLinkService" android:exported="false" android:foregroundServiceType="connectedDevice"/>

@@ -6,6 +6,9 @@ public final class GenieChat extends Genie {
     private final java.util.concurrent.atomic.AtomicBoolean linkSettings=new java.util.concurrent.atomic.AtomicBoolean();
     private final java.util.concurrent.atomic.AtomicBoolean chatLaunch=new java.util.concurrent.atomic.AtomicBoolean();
     private void route(android.content.Intent intent){
+        // The browser fallback only brings the existing screen forward. Ignore
+        // the URI and all extras, including any purported notification ticket.
+        if(android.content.Intent.ACTION_VIEW.equals(intent.getAction()))return;
         ChatNotifications.accept(intent);
         boolean link="io.akeyo.genie.qa.LINK_SETTINGS".equals(intent.getAction());
         linkSettings.set(link);

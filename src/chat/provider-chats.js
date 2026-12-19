@@ -19,7 +19,7 @@ function createProviderChats(config){
    const requestId=++serial;
    const finish=reply=>{
     clearTimeout(timer);waiting.delete(requestId);
-    const read=op==='state'||op==='thread'||op==='manage';
+    const read=op==='state'||op==='thread'||op==='manage'||op==='connect';
     resolve(read&&reply.error==='unknown'?{error:'unavailable'}:reply)
    };
    const timer=setTimeout(()=>finish({error:'unknown'}),15000);
@@ -39,7 +39,7 @@ function createProviderChats(config){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)phone.changed('refresh')});
  phone.changed('refresh');
  return {
-  home:()=>active.home(),back:()=>active.back(),changed:host.changed,
+  home:()=>active.home(),entry:phone.entry,dismissSetup:phone.dismissSetup,back:()=>active.back(),changed:host.changed,
   leave(){active.leave();active=phone},
   contacts:()=>phone.contacts().concat(host.contacts()),
   openRoom(ref){
@@ -82,6 +82,13 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    case 'update':return t('נדרש עדכון של Codex','Update Codex to continue');
    case 'busy':return t('בתהליך…','In progress…');
    case 'limit':return t('הגעת למגבלת שימוש','Usage limit reached');
+   case 'reply-cutoff':return t('התשובה נקטעה. ייתכן שההודעה הגיעה ל־ChatGPT. כדאי לבדוק לפני שליחה חוזרת.','Reply interrupted. Your message may have reached ChatGPT. Check before resending.');
+   case 'reply-format':return t('לא ניתן לקרוא את התשובה של ChatGPT. כדאי לבדוק לפני שליחה חוזרת.','Couldn’t read ChatGPT’s reply. Check before resending.');
+   case 'reply-empty':return t('ChatGPT סיים בלי להחזיר טקסט.','ChatGPT finished without text.');
+   case 'reply-incomplete':return t('ChatGPT הפסיק לפני שהשלים את התשובה.','ChatGPT stopped before finishing the reply.');
+   case 'usage-unavailable':return t('לא ניתן לבדוק כרגע את מכסת המינוי ב־ChatGPT. כדאי לנסות שוב מאוחר יותר.','ChatGPT couldn’t check plan usage. Try again later.');
+   case 'unsupported':return t('המודל או הבקשה אינם זמינים במינוי הזה.','This model or request is unavailable on your plan.');
+   case 'rejected':return t('ChatGPT דחה את הבקשה.','ChatGPT rejected the request.');
    case 'offline':case 'unavailable':return t('החיבור אינו זמין כרגע','Connection unavailable');
    case 'storage':case 'room-limit':return t('יש לפנות מקום בטלפון','Free up space on this phone');
    case 'unsafe':case 'blocked':return t('יש לבדוק את הגדרות החיבור','Check connection settings')
@@ -123,13 +130,63 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  const usingPlan=()=>t('שימוש במינוי ChatGPT','Using ChatGPT plan');
  const actionLabel=k=>k==='chatgpt'?t('ניהול השימוש','Manage usage'):t('ניהול','Manage');
- async function manage(k){
+ const disclosure=()=>t('למינוי אישי Plus או Pro · ההודעות נשלחות ל־OpenAI','Personal Plus or Pro · Messages go to OpenAI');
+ let directLogin=false,starting=null;
+ function dismissSetup(){
+  if(directLogin&&starting?.k==='chatgpt'&&!ready('chatgpt'))link.providers('dismissSetup',{});
+  starting=null
+ }
+ async function manage(k,op='manage',next={k}){
   if(!phone||!known(k))return;
-  const result=await link.providers('manage',{provider:k});
-  if(!result.ok&&visible()){
+  if(starting&&starting.k!==k)dismissSetup();
+  starting=next;
+  const result=await link.providers(op,{provider:k});
+  if(!result.ok&&starting===next){
+   starting=null;
    if(room?.k===k){room.error=result.error||'unavailable';controls(room)}
-   else{notice=explain(result.error||'unavailable');paint()}
+   else if(visible()||next.inline){notice=explain(result.error||'unavailable');if(visible())paint();else list()}
   }
+ }
+ function start(k,inline=false){
+  if(ready(k))return openRoom(id(),k,inline);
+  const setup=['signin','consent'].includes(state(k)?.status);
+  const op=setup&&k==='chatgpt'&&directLogin?'connect':'manage';
+  // A provider switch inside a chat still needs a separate, explicit choice.
+  manage(k,op,{k,inline,open:setup&&!room})
+ }
+ function entry(display){
+  if(!display){if(starting?.inline)dismissSetup();return}
+  if(!phone){
+   const ai=btn(null,'contact providerEntry',home),details=node('span','about');
+   ai.id='providerChats';
+   details.append(node('strong','',title()),node('small','',t('שיחה חדשה דרך המינוי שלך','New chat with your subscription')));
+   ai.append(iconEl('agents','face'),details,iconEl('next','gcForward'));
+   return ai
+  }
+  const group=node('section','prQuick'),head=node('div','prQuickHead');
+  group.setAttribute('aria-label',title());
+  const settings=btn(t('ניהול','Manage'),'',home),computer=btn(deviceLabel(false),'',switchMode);
+  settings.id='providerChats';computer.id='providerComputerLink';
+  head.append(node('strong','',title()),computer,settings);group.append(head);
+  for(const k of keys){
+   const s=state(k),phase=s?.status,b=btn(null,'prQuickChoice',()=>start(k,true));
+   b.dataset.provider=k;b.disabled=!s;
+   if(k==='chatgpt'){
+    const text=ready(k)?t('שיחה עם ChatGPT','Chat with ChatGPT'):
+     phase==='busy'?t('ניהול ChatGPT','Manage ChatGPT'):
+     phase==='consent'?t('אישור שימוש במינוי ChatGPT','Review ChatGPT usage'):
+     t('המשך עם ChatGPT','Continue with ChatGPT');
+    b.append(mark(k),node('span','',text));
+    const info=node('small','prQuickInfo',notice||(phase==='signin'?disclosure():providerState(k)));
+    info.id='providerInfo';info.setAttribute('role','status');b.setAttribute('aria-describedby',info.id);
+    group.append(b,info)
+   }else{
+    const verb=ready(k)?t('שיחה','Chat'):phase==='signin'?t('כניסה','Sign in'):
+     phase==='missing'?t('התקנה','Set up'):phase==='busy'?t('ניהול','Manage'):providerState(k);
+    b.append(mark(k),detail(label(k),verb));group.append(b)
+   }
+  }
+  return group
  }
  function providerState(k){
   const s=state(k);
@@ -139,11 +196,12 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function phoneOption(k,action,current){
   const s=state(k),ok=ready(k),card=node('div','prPhoneCard');
-  const b=btn(null,'prRow',()=>{if(ready(k))action();else manage(k)});
+  const b=btn(null,'prRow',()=>{if(ready(k))action();else start(k)});
   b.dataset.provider=k;b.disabled=!s||s.status==='busy';
   const verb=ok?(current?t('נוכחי','Current'):room?t('בחירה','Choose'):t('שיחה','Chat')):
    ({signin:t('כניסה','Sign in'),missing:t('התקנה','Set up'),consent:t('אישור','Review'),busy:t('בהמתנה','Wait')})[s?.status]||t('בדיקה','Check');
-  b.append(mark(k),detail(label(k),providerState(k)),node('span','prChoice',verb));
+  const sub=k==='chatgpt'&&s?.status==='signin'?disclosure():providerState(k);
+  b.append(mark(k),detail(label(k),sub),node('span','prChoice',verb));
   const tools=node('div','prTools'),settings=btn(actionLabel(k),'prLink',()=>manage(k));
   settings.dataset.manage=k;
   settings.setAttribute('aria-label',actionLabel(k)+' · '+label(k));
@@ -157,15 +215,16 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    online:ready(r.provider),unread:0,feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
    posts:[{at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
  }
- function leave(){room=null;overlay=null;body=null}
+ function leave(){dismissSetup();room=null;overlay=null;body=null}
  function dismiss(){
   if(!overlay)return;
+  if(overlay.id==='providerPicker')dismissSetup();
   overlay.remove();overlay=null;
   for(const el of pane.children)el.inert=false
  }
  function back(){
   if(room&&deleting.has(room.id))return;
-  if(overlay)dismiss();else if(room)home();else close()
+  if(overlay)dismiss();else if(room&&!room.inline)home();else close()
  }
  function sheet(name){
   dismiss();
@@ -344,7 +403,9 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    }
    const content=node('div','prContent',text);content.dir='auto';bubble.append(content);
    if(m.mine&&m.status!=='done'){
-    const status=m.status==='pending'?t('בתור ל־','Queued for ')+label(m.provider):explain(m.status==='uncertain'?'uncertain':m.error||m.status);
+    const waiting=phone&&m.provider==='chatgpt'?t('ממתינים ל־ChatGPT','Waiting for ChatGPT'):t('בתור ל־','Queued for ')+label(m.provider);
+    const ambiguous=m.status==='uncertain'&&!(phone&&['reply-cutoff','reply-format'].includes(m.error));
+    const status=m.status==='pending'?waiting:explain(ambiguous?'uncertain':m.error||m.status);
     bubble.append(node('small','',status))
    }
    frag.append(bubble)
@@ -412,7 +473,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(current){controls(current);if(out.accepted||a.uncertain)await loadRoom(current)}
   sync()
  }
- function openRoom(key,k){
+ function openRoom(key,k,inline=false){
   if(deleting.has(key))return;
   const saved=!k;
   k=attempts.get(key)?.params.provider||drafts.get(key)?.k||k||roomInfo(key)?.provider;if(!known(k))return;
@@ -442,7 +503,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    r.busy=false;r.error=out.error||'';controls(r);await loadRoom(r);sync()
   });
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
-  const r=room={id:key,k,saved,stream,field,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
+  const r=room={id:key,k,inline,saved,stream,field,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
   stream.id='providerHistory';stream.setAttribute('role','log');
   field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;field.value=drafts.get(key)?.text||'';
   field.placeholder=t('הודעה','Message');field.setAttribute('aria-label',field.placeholder);
@@ -501,6 +562,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     states=[];notice=explain(data.error)
    }else{
     states=data.providers.filter(s=>s&&known(s.id));notice='';
+    directLogin=phone&&data.directLogin===true;
     rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256)
     if(phone)try{
      if(rooms.length||states.some(s=>['consent','ready'].includes(s.status)))localStorage.setItem('genie.chat.phoneAI','1');
@@ -510,6 +572,15 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }finally{
    checking=false;
    if(seq===version&&p===peer()){
+    if(starting){
+     const {k,inline,open}=starting;
+     const here=inline?pane.hidden&&!glass.inert&&!by('inbox').inert:visible();
+     if(!here||!state(k))dismissSetup();
+     else if(ready(k)&&!document.hidden){
+      starting=null;
+      if(open&&!room)openRoom(id(),k,inline)
+     }
+    }
     if(room){
      controls(room);
      overlay?.refreshChoices?.();
@@ -520,5 +591,5 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(again){again=false;sync()}
   }
  }
- return {home,openRoom,changed,leave,back,contacts}
+ return {home,entry,dismissSetup,openRoom,changed,leave,back,contacts}
 }

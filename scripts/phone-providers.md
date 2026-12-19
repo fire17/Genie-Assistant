@@ -1,16 +1,18 @@
 # AI conversations on an Android phone
 
-Use **New chat → AI providers → This phone**. A new install also has **AI providers** below WhatsApp on the welcome screen. An Internet connection is necessary. The computer option is separate and uses separate conversations.
+Open **New chat** and choose ChatGPT, Codex or Antigravity. **Manage** opens the full provider list and recent chats. A new install also has **AI providers** below WhatsApp on the welcome screen. An internet connection is necessary. The optional computer connection has its own conversations.
 
 | Choice | What runs on the phone | First connection |
 | --- | --- | --- |
 | Codex | OpenAI’s unmodified ARM64 Codex App Server, installed as a signed add-on without a launcher icon | Tap **Set up**, download and open the add-on, approve Android’s installer, then return to Genie and tap **Sign in**. Use the device code only on the OpenAI page Genie opens. Use a personal Plus or Pro account with device-code authorization enabled. Turn off automatic purchases. A positive or unverifiable extra credit balance stops this route. |
-| ChatGPT | A direct [ChatGPT plan connection for open-source apps](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) | Use your personal Plus or Pro account in the system browser. Authorize plan sharing. In [usage settings](https://chatgpt.com/settings/usage), set the Genie connection’s limit **below 100%** and disable credit use and automatic purchases. Return to Genie and confirm. |
+| ChatGPT | A direct [ChatGPT plan connection for open-source apps](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) | Tap **Continue with ChatGPT** and authorize plan sharing in the system browser. Genie asks Android to close the sign-in tab. If your browser stays open, tap **Open Genie Chat**. Confirm your personal Plus or Pro plan only when app credit use and automatic purchases are off. [Usage settings](https://chatgpt.com/settings/usage) is available if you need to check. |
 | Antigravity | Google’s official Android CLI inside Termux on this same phone | Use **Sign in** to get Termux, copy the setup command, complete Google sign-in and paste the local pairing code into the protected Genie field. Keep Termux running. [Google walkthrough](phone-google.md) |
 
 You can start with any single connection. Codex and direct ChatGPT have separate authorizations. A ChatGPT login in another app does not authorize Genie. Usage counts toward your provider's plan. No Genie API key or cloud worker is involved. The direct route relies on your accurate confirmation and continued settings. OpenAI documents that an [app limit below 100% blocks credit use](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites). Genie cannot independently read your tier or that preference on the direct route. Leave it disconnected if the controls are missing. Review settings again before changing your account, plan or spending limits.
 
 ## Continue a conversation
+
+Genie waits for the [completion event](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) before showing an answer. If the stream cuts out, the request may already have reached ChatGPT. Genie shows the interruption and never resends it automatically. A new message starts a new request. Previous incomplete requests stay out of the conversation history sent to ChatGPT.
 
 1. Tap a connected provider to start a text chat. A new chat creates a fresh session.
 2. Tap the name at the top to change who answers. Each provider sees its own history. The new provider gets your next message. To include the last exchange, select the checkbox, review the excerpt and edit it before choosing the provider. You can still remove it before sending.

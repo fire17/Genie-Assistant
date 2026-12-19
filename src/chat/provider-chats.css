@@ -2,6 +2,21 @@
 #glass .contact.providerEntry small{font-size:14px;color:var(--dim)}
 #glass .contact.providerEntry .face{background:linear-gradient(135deg,#9cf4ed,#b5cfff 65%,#ffdbf1);color:#213055}
 #glass .contact.providerEntry .gcForward{display:flex;align-items:center;margin-inline-start:auto}
+#glass .prQuick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 16px 5px;padding-bottom:13px;border-bottom:1px solid #e2ebff22}
+#glass .prQuickHead{display:flex;align-items:center;grid-column:1/-1;margin-bottom:-5px}
+#glass .prQuickHead strong{font-size:17px;font-weight:640;margin-inline-end:auto}
+#glass .prQuickHead button{color:var(--ice);font-size:14px;font-weight:570;min-height:44px;padding:0 11px;border-radius:14px}
+#glass .prQuickHead button:last-child{padding-inline-end:2px}
+#glass .prQuickHead button:active{background:#acfff21c}
+#glass .prQuickChoice{display:flex;align-items:center;gap:10px;text-align:start;padding:9px 12px;min-height:58px;border-radius:18px;background:linear-gradient(125deg,#ddf7ff20,#dee0ff0b);box-shadow:inset 0 1px 0 #fff1,inset 0 0 0 1px #eff8ff26}
+#glass .prQuickChoice .prMark{width:34px;height:34px;flex:none;border-radius:50%}
+#glass .prQuickChoice .prText{display:grid;gap:1px;font-size:15px;min-width:0;overflow-wrap:anywhere}
+#glass .prQuickChoice strong{font-weight:620;text-align:match-parent}
+#glass .prQuickChoice small{font-size:13px;color:var(--quiet)}
+#glass .prQuickChoice[data-provider=chatgpt]{grid-column:1/-1;justify-content:center;background:var(--silica);box-shadow:inset 0 1px 1px #ffffff9c,0 6px 18px #06092038;color:#151934;font-size:17px;font-weight:640;letter-spacing:-.2px}
+#glass .prQuickInfo{grid-column:1/-1;text-align:center;font-size:13px;color:var(--quiet);line-height:1.4;margin:-2px 0 3px;text-wrap:balance}
+#glass .prQuickChoice:active:not(:disabled){filter:brightness(.92)}
+#glass .prQuickChoice:disabled{opacity:.65}
 #agentPanel .prTitle{flex:1}
 #agentPanel :is(.prHome,.prStream){overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;scrollbar-width:none}
 #agentPanel .prWrap{padding:20px 18px;display:flex;flex-direction:column;gap:9px;min-height:100%}

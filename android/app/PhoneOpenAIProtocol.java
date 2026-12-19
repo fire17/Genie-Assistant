@@ -185,7 +185,11 @@ final class PhoneOpenAIProtocol {
         String code = detail != null ? detail.optString("code") : body.optString("code", body.optString("error"));
         switch (code) {
             case "subscription_sharing_usage_limit_exceeded": return new Failure("limit");
+            case "subscription_sharing_usage_unavailable": return new Failure("usage-unavailable");
+            case "subscription_sharing_unsupported_capability":
+            case "subscription_sharing_route_not_supported": return new Failure("unsupported");
             case "subscription_sharing_user_not_eligible":
+            case "chatpass_v2_invalid_authorization_context":
             case "chatpass_v2_scope_not_authorized": return new Failure("subscription");
             case "invalid_grant": case "invalid_refresh_token": case "token_expired":
             case "refresh_token_expired": case "refresh_token_invalidated": case "refresh_token_reused":
@@ -195,38 +199,97 @@ final class PhoneOpenAIProtocol {
                 if (status == 401) return new Failure("signin");
                 if (status == 403) return new Failure("subscription");
                 if (status == 429) return new Failure("limit");
+                if (status == 400 || status == 422 || status == 0) return new Failure("rejected");
                 return new Failure("unavailable");
         }
     }
-    static String stream(BufferedSource source) throws Exception {
-        StringBuilder text = new StringBuilder(), event = new StringBuilder();
-        int remaining = 16 * 1024 * 1024;
-        while (remaining > 0 && !source.exhausted()) {
-            String line = source.readUtf8LineStrict(4 * 1024 * 1024);
-            remaining -= line.length() + 1;
-            if (line.startsWith("data:")) {
-                event.append(line.substring(5).trim()).append('\n');
-            } else if (line.isEmpty() && event.length() > 0) {
-                if (event.toString().trim().equals("[DONE]")) break;
-                JSONObject message = new JSONObject(event.toString());
-                event.setLength(0);
-                switch (message.getString("type")) {
-                    case "response.output_text.delta":
-                    case "response.refusal.delta":
-                        text.append(message.getString("delta"));
-                        if (text.length() > 256000) throw new Failure("uncertain");
-                        break;
-                    case "response.completed":
-                        if (text.toString().trim().isEmpty()) throw new Failure("uncertain");
-                        return text.toString();
-                    case "response.failed":
-                        throw error(message.optJSONObject("response") == null ? message : message.getJSONObject("response"), 0);
-                    case "response.incomplete": throw new Failure("uncertain");
-                    case "error": throw error(message, 0);
-                    default: break;
+
+    // The final snapshot, finished parts and deltas can all describe the same
+    // answer. Never concatenate the three or publish text before completion.
+    private static final class Reply {
+        private final StringBuilder deltas = new StringBuilder(), parts = new StringBuilder();
+        private static void append(StringBuilder out, String value) throws Failure {
+            if (value.length() > 256000 - out.length()) throw new Failure("reply-format");
+            out.append(value);
+        }
+        private String completed(JSONObject response) throws Exception {
+            StringBuilder answer = new StringBuilder();
+            if (response != null) {
+                if (response.optJSONObject("error") != null) throw error(response, 0);
+                if (!"completed".equals(response.optString("status", "completed")))
+                    throw new Failure("reply-incomplete");
+                JSONArray output = response.optJSONArray("output");
+                for (int i = 0; output != null && i < output.length(); i++) {
+                    JSONObject item = output.optJSONObject(i);
+                    if (item == null || !"message".equals(item.optString("type"))
+                        || !"assistant".equals(item.optString("role"))) continue;
+                    JSONArray content = item.optJSONArray("content");
+                    for (int j = 0; content != null && j < content.length(); j++) {
+                        JSONObject part = content.optJSONObject(j);
+                        if (part == null) continue;
+                        String type = part.optString("type");
+                        if ("output_text".equals(type)) append(answer, part.getString("text"));
+                        if ("refusal".equals(type)) append(answer, part.getString("refusal"));
+                    }
                 }
             }
+            String result = (answer.length() > 0 ? answer : parts.length() > 0 ? parts : deltas).toString();
+            if (result.trim().isEmpty()) throw new Failure("reply-empty");
+            return result;
         }
-        throw new Failure("uncertain");
+        String accept(String name, String raw) throws Exception {
+            if (raw.isEmpty() || "ping".equals(name) || "keepalive".equals(name)) return null;
+            if ("[DONE]".equals(raw)) throw new Failure("reply-cutoff");
+            JSONObject msg = new JSONObject(raw);
+            String type = msg.optString("type", name);
+            if (type.isEmpty() && msg.has("error")) type = "error";
+            switch (type) {
+                case "response.output_text.delta": case "response.refusal.delta":
+                    append(deltas, msg.getString("delta")); break;
+                case "response.output_text.done": append(parts, msg.getString("text")); break;
+                case "response.refusal.done": append(parts, msg.getString("refusal")); break;
+                case "response.completed": return completed(msg.optJSONObject("response"));
+                case "response.failed":
+                    throw error(msg.optJSONObject("response") == null ? msg : msg.getJSONObject("response"), 0);
+                case "response.incomplete": throw new Failure("reply-incomplete");
+                case "error": throw error(msg, 0);
+                default: break;
+            }
+            return null;
+        }
+    }
+    static String stream(BufferedSource source) throws IOException {
+        Reply reply = new Reply();
+        StringBuilder data = new StringBuilder();
+        String name = "";
+        int remaining = 16 * 1024 * 1024;
+        try {
+            while (remaining > 0) {
+                // Also process a final, complete JSON event at clean EOF, without
+                // accepting a bare [DONE], a partial frame or a truncated reply.
+                long end = source.indexOf((byte)'\n', 0, Math.min(remaining, 4 * 1024 * 1024));
+                boolean eof = end == -1;
+                if (eof && source.getBuffer().size() >= Math.min(remaining, 4 * 1024 * 1024))
+                    throw new Failure("reply-format");
+                String line = eof ? source.readUtf8() : source.readUtf8LineStrict(end);
+                if (remaining == 16 * 1024 * 1024 && line.startsWith("\ufeff")) line = line.substring(1);
+                remaining -= eof ? line.length() : (int)end + 1;
+                if (line.startsWith("event:")) name = line.substring(6).trim();
+                if (line.startsWith("data:")) {
+                    if (data.length() + line.length() > 4 * 1024 * 1024) throw new Failure("reply-format");
+                    data.append(line.substring(5)).append('\n');
+                }
+                if (eof || line.isEmpty()) {
+                    String result = reply.accept(name, data.toString().trim());
+                    if (result != null) return result;
+                    name = "";
+                    data.setLength(0);
+                }
+                if (eof) break;
+            }
+        } catch (Failure e) { throw e; }
+        catch (IOException e) { throw new Failure("reply-cutoff"); }
+        catch (Exception e) { throw new Failure("reply-format"); }
+        throw new Failure("reply-cutoff");
     }
 }

@@ -349,14 +349,11 @@ function makeList(){
   none.append(btn(inboxLabel('לכל השיחות','All chats'),'',()=>setMode('inbox')));chatRows.append(none)
  }
  wa?.decorate();feeds?.decorate();
- if(mode==='new'&&!query&&window.agentPeer){
+ const ai=window.agentPeer?.providerEntry(mode==='new'&&!query);
+ if(ai){
   const add=btn(null,'contact feedConnect',()=>window.agentPeer.connect()),copy=node('span','about');
   copy.append(node('strong','',stage.dir==='ltr'?'Connect with my agent':'חיבור לסוכן שלי'),node('small','',stage.dir==='ltr'?'Codex, Claude or another agent':'Codex, Claude או סוכן אחר'));
-  const ai=btn(null,'contact providerEntry',()=>window.agentPeer.providers()),details=node('span','about');
-  ai.id='providerChats';
-  details.append(node('strong','',stage.dir==='ltr'?'AI providers':'ספקי AI'),node('small','',stage.dir==='ltr'?'New chat with your subscription':'שיחה חדשה דרך המינוי שלך'));
-  ai.append(iconEl('agents','face'),details,iconEl('next','gcForward'));
-  add.append(iconEl('agents','face'),copy,iconEl('next','gcForward'));chatRows.querySelector('.empty')?.remove();chatRows.prepend(add,ai)
+  add.append(iconEl('agents','face'),copy,iconEl('next','gcForward'));chatRows.querySelector('.empty')?.remove();chatRows.prepend(ai,add)
  }
 }
 function syncInboxSearch(){

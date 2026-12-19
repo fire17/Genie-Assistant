@@ -6,8 +6,10 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntConsumer;
 import okhttp3.FormBody;
 import okio.BufferedSource;
 import okio.Okio;
@@ -15,6 +17,12 @@ import static io.akeyo.genie.qa.PhoneOpenAIProtocol.*;
 
 /** Per-attempt listener. The browser only receives a static acknowledgement, never tokens or details. */
 final class PhoneOpenAILoopback implements Closeable {
+    // Export and Drive pickers use codes through 65000. Never reuse a recent
+    // tab's code when an old result may still arrive after a retry.
+    private static final AtomicInteger sequence = new AtomicInteger(65000);
+    static boolean browserRequest(int code) { return code > 65000 && code <= 65535; }
+    final int request = sequence.updateAndGet(n -> n == 65535 ? 65001 : n + 1);
+    private final AtomicBoolean waiting = new AtomicBoolean(true);
     private final ServerSocket listener;
     private volatile Socket peer;
     final Attempt attempt;
@@ -23,7 +31,11 @@ final class PhoneOpenAILoopback implements Closeable {
         listener = new ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"));
         attempt = new Attempt(listener.getLocalPort(), client);
     }
+    boolean dismissed(int code, boolean focused) {
+        return focused && code == request && waiting.compareAndSet(true, false);
+    }
     @Override public void close() {
+        waiting.set(false);
         try { listener.close(); } catch (IOException ignored) {}
         Socket current = peer;
         if (current != null) try { current.close(); } catch (IOException ignored) {}
@@ -48,16 +60,8 @@ final class PhoneOpenAILoopback implements Closeable {
         }
         return null;
     }
-    private static void respond(Socket socket, boolean accepted) {
-        String page = "HTTP/1.1 " + (accepted ? "200 OK" : "400 Bad Request")
-            + "\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n"
-            + "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'\r\n"
-            + "Referrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
-            + (accepted ? "חזרו אל Genie Chat להשלמת החיבור.\nReturn to Genie Chat to finish signing in."
-                        : "Return to Genie Chat to check the connection.");
-        try { socket.getOutputStream().write(page.getBytes(StandardCharsets.UTF_8)); } catch (IOException ignored) {}
-    }
-    FormBody receive() throws IOException {
+    FormBody receive() throws IOException { return receive(code -> {}); }
+    FormBody receive(IntConsumer finishTab) throws IOException {
         long end = System.nanoTime() + TimeUnit.MINUTES.toNanos(5);
         while (System.nanoTime() < end) {
             listener.setSoTimeout((int)Math.max(1, TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime())));
@@ -65,16 +69,29 @@ final class PhoneOpenAILoopback implements Closeable {
                 peer = socket;
                 if (listener.isClosed()) throw new Failure("cancelled");
                 FormBody result = null;
+                Failure denied = null;
                 try {
                     result = parse(socket);
                 } catch (Failure e) {
-                    throw e;
+                    // A state-checked provider denial also returns to Genie.
+                    // A malformed callback must never drive the browser or app.
+                    if (!"cancelled".equals(e.getMessage()) && !"signin".equals(e.getMessage())) {
+                        PhoneOpenAILanding.INVALID.send(socket);
+                        throw e;
+                    }
+                    denied = e;
                 } catch (IOException ignored) {
                     // An unrelated pre-connect or incomplete request must not consume a sign-in.
-                } finally {
-                    respond(socket, result != null);
                 }
-                if (result != null) return result;
+                if (result == null && denied == null) {
+                    PhoneOpenAILanding.INVALID.send(socket);
+                    continue;
+                }
+                if (!waiting.compareAndSet(true, false)) throw new Failure("cancelled");
+                (denied == null ? PhoneOpenAILanding.RETURNING : PhoneOpenAILanding.DENIED).send(socket);
+                finishTab.accept(request);
+                if (denied != null) throw denied;
+                return result;
             } catch (SocketTimeoutException e) {
                 break;
             } finally {

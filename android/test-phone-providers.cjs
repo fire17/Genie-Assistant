@@ -53,6 +53,12 @@ function phoneFixture(){
  }};
  const phases={chatgpt:'signin',codex:'missing',antigravity:'signin'},rooms=new Map();
  const phone=window.phoneMock={writes:[],set(k,status){phases[k]=status;genieProvidersChanged()},
+  failures(key,reasons){
+   const r=rooms.get(key);
+   for(const error of reasons)r.messages.push({id:'test-'+error,provider:'chatgpt',text:'Example',mine:true,at:Date.now(),
+    status:['reply-cutoff','reply-format','uncertain'].includes(error)?'uncertain':'failed',error});
+   genieProvidersChanged()
+  },
   answer(key,text){
    const r=rooms.get(key);r.pending=false;r.messages.at(-1).status='done';phases[r.provider]='ready';
    r.messages.push({id:'a-'+r.messages.at(-1).id,provider:r.provider,text,mine:false,at:Date.now(),status:'done'});
@@ -62,9 +68,9 @@ function phoneFixture(){
   const m=JSON.parse(raw),{room,provider,op,text,id}=m,r=rooms.get(room);
   phone.writes.push(m);
   const reply=value=>queueMicrotask(()=>genieProviderReply(ticket,JSON.stringify(value)));
-  if(op==='state')return reply({providers:Object.entries(phases).map(([id,status])=>({id,status,reason:status})),
+  if(op==='state')return reply({directLogin:phone.directLogin,providers:Object.entries(phases).map(([id,status])=>({id,status,reason:status})),
    rooms:[...rooms.values()].map(({messages,...meta})=>meta)});
-  if(op==='manage')return reply({ok:true});
+  if(op==='manage'||op==='dismissSetup'||op==='connect'&&phone.directLogin&&provider==='chatgpt')return reply({ok:true});
   if(op==='thread')return reply(r?{messages:r.messages,pending:r.pending}:{error:'unknown-room'});
   if(op==='send'&&phases[provider]==='ready'&&!r?.pending){
    const row=r||{id:room,title:text.slice(0,60),messages:[]};
@@ -94,16 +100,17 @@ async function exercise(browser,file,dir){
  await page.addInitScript(phoneFixture);
  const q=s=>page.locator(s),tap=s=>q(s).tap(),wait=s=>q(s).waitFor(),back=()=>tap('#agentPanel .gcBack');
  const card=k=>'#agentPanel [data-provider="'+k+'"]';
+ const quick=k=>'.prQuick [data-provider="'+k+'"]',gpt=quick('chatgpt');
  const history=text=>q('#providerHistory').getByText(text,{exact:true}).waitFor();
  const phase=(k,v)=>page.evaluate(([k,v])=>phoneMock.set(k,v),[k,v]);
  const verb=(k,s)=>q(card(k)+' .prChoice').filter({hasText:s}).waitFor();
  async function layout(name){
-  assert.deepEqual(await q('#agentPanel').evaluate(root=>
-   [root,...root.querySelectorAll('.prHome,.prModes,.prPhoneCard,.prPlan,.prTools,.prStream,.prSheet,.prChoices')]
+  assert.deepEqual(await q('#glass').evaluate(root=>
+   [...root.querySelectorAll('#agentPanel,.prQuick,.prQuick *,.prHome,.prModes,.prPhoneCard,.prPlan,.prTools,.prStream,.prSheet,.prChoices')]
     .filter(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+1).map(el=>el.className||el.id)),[],dir+' overflow');
-  if(name&&screen&&!rtl){
+  if(name&&screen){
    fs.mkdirSync(screen,{recursive:true});
-   await page.screenshot({path:path.join(screen,'Genie-phone-'+name+'.png'),animations:'disabled'})
+   await page.screenshot({path:path.join(screen,'Genie-phone-'+name+(rtl?'-rtl':'')+'.png'),animations:'disabled'})
   }
  }
  async function send(text,n){
@@ -121,21 +128,57 @@ async function exercise(browser,file,dir){
  };
  await page.goto(url+'index.html');
  await wait('#stage.in-chat');await q('#stage').evaluate((e,d)=>e.dir=d,dir);
- await tap('#compose');await tap('#providerChats');await wait('#providerPhone[aria-pressed=true]');
+ await tap('#compose');await wait(gpt+':enabled');
+ assert.equal(await q(gpt).textContent(),rtl?'המשך עם ChatGPT':'Continue with ChatGPT');
+ assert.match(await q('#providerInfo').textContent(),/Plus.*Pro.*OpenAI/);
+ await wait(quick('codex'));await wait(quick('antigravity'));await layout('new');
+ await q('#searchBox').fill('Search');assert.equal(await q('.prQuick').count(),0);
+ await q('#searchBox').fill('');await tap('#providerComputerLink');await wait('#providerPair');await back();
+ // Old bridge without directLogin still owns sign-in. Leaving cancels navigation.
+ await tap(gpt);await page.waitForFunction(()=>phoneMock.writes.some(m=>m.op==='manage'&&m.provider==='chatgpt'));
+ await tap('#exitChat');await page.evaluate(()=>phoneMock.directLogin=true);
+ assert.equal(await page.evaluate(()=>phoneMock.writes.some(m=>m.op==='dismissSetup')),false);
+ await phase('chatgpt','ready');await tap('#compose');
+ await q(gpt).filter({hasText:rtl?'שיחה עם':'Chat with'}).waitFor();
+ assert.equal(await q('#providerDraft').count(),0);
+ await phase('chatgpt','signin');await q(gpt).filter({hasText:rtl?'המשך':'Continue'}).waitFor();
+ await tap(gpt);
+ assert.deepEqual(await page.evaluate(()=>phoneMock.writes.filter(m=>m.op==='connect')),[{op:'connect',provider:'chatgpt'}]);
+ await phase('chatgpt','busy');await q(gpt).filter({hasText:rtl?'ניהול':'Manage'}).waitFor();
+ await tap(gpt);await page.waitForFunction(()=>phoneMock.writes.filter(m=>m.op==='manage').length===2);
+ await phase('chatgpt','consent');await q(gpt).filter({hasText:rtl?'אישור':'Review'}).waitFor();
+ await tap(gpt);await page.waitForFunction(()=>phoneMock.writes.filter(m=>m.op==='connect').length===2);
+ assert.equal(await q('#providerDraft').count(),0);
+ await tap('#exitChat');
+ assert.deepEqual(await page.evaluate(()=>phoneMock.writes.filter(m=>m.op==='dismissSetup')),[{op:'dismissSetup'}]);
+ await tap('#compose');await wait(gpt);
+ await phase('chatgpt','ready');await q(gpt).filter({hasText:rtl?'שיחה עם':'Chat with'}).waitFor();
+ assert.equal(await q('#providerDraft').count(),0);
+ // Returning from the browser and confirming in native UI opens one empty room.
+ await phase('chatgpt','signin');await q(gpt).filter({hasText:rtl?'המשך':'Continue'}).waitFor();await tap(gpt);
+ await phase('chatgpt','consent');await q(gpt).filter({hasText:rtl?'אישור':'Review'}).waitFor();
+ assert.equal(await q('#providerDraft').count(),0);
+ await phase('chatgpt','ready');await wait('#providerSwitch[data-choice=chatgpt]');
+ await back();await wait(gpt);await tap(gpt);await wait('#providerSwitch[data-choice=chatgpt]');
+ await back();await wait(gpt);await tap(quick('antigravity'));
+ await page.waitForFunction(()=>phoneMock.writes.some(m=>m.op==='manage'&&m.provider==='antigravity'));
+ await phase('antigravity','ready');await wait('#providerSwitch[data-choice=antigravity]');
+ await back();await wait(gpt);await tap('#providerChats');await wait('#providerPhone[aria-pressed=true]');
  await wait(card('chatgpt')+':enabled');assert.equal(await q('#agentPanel').getAttribute('dir'),dir);
- assert.equal(await q('#providerPair').count(),0);await layout();
+ assert.equal(await q('#providerPair').count(),0);await layout('lobby');
+ await phase('chatgpt','signin');await verb('chatgpt',rtl?'כניסה':'Sign in');
  await tap(card('chatgpt'));
- await page.waitForFunction(()=>phoneMock.writes.some(m=>m.op==='manage'&&m.provider==='chatgpt'));
+ await page.waitForFunction(()=>phoneMock.writes.filter(m=>m.op==='connect').length===4);
  assert.equal(await q('#providerDraft').count(),0);
  await phase('chatgpt','consent');await verb('chatgpt',rtl?'אישור':'Review');
- await tap(card('chatgpt'));await page.waitForFunction(()=>phoneMock.writes.filter(m=>m.op==='manage').length===2);
  assert.equal(await q('#providerDraft').count(),0);
  assert.equal(await page.evaluate(()=>phoneMock.writes.filter(m=>m.op==='send').length),0);
- await phase('chatgpt','ready');await verb('chatgpt',rtl?'שיחה':'Chat');
- await layout('lobby');await tap(card('chatgpt'));await wait('#providerPlan [data-manage=chatgpt]');
+ await phase('chatgpt','ready');await wait('#providerPlan [data-manage=chatgpt]');
+ assert.equal(await page.evaluate(()=>phoneMock.writes.filter(m=>m.op==='dismissSetup').length),1);
  assert.match(await q('#providerPlan').textContent(),rtl?/שימוש במינוי ChatGPT/:/Using ChatGPT plan/);
  await layout();const first=await send('Plan a hiking trip',1);
- assert.equal(first.provider,'chatgpt');await answer(first.room,'What season are you considering?');
+ assert.equal(first.provider,'chatgpt');await history(rtl?'ממתינים ל־ChatGPT':'Waiting for ChatGPT');
+ await answer(first.room,'What season are you considering?');
  await tap('#providerSwitch');await wait('#providerPicker');
  assert.equal(await q('#providerContext').isChecked(),false);
  await tap(card('codex'));await page.waitForFunction(()=>phoneMock.writes.some(m=>m.op==='manage'&&m.provider==='codex'));
@@ -173,7 +216,12 @@ async function exercise(browser,file,dir){
  const ids=await page.evaluate(()=>agentPeer.contacts().map(c=>c.providerRoom));
  assert.deepEqual(ids.sort(),[first.room,'phone:'+first.room].sort());
  await page.evaluate(room=>agentPeer.open(agentPeer.contacts().find(c=>c.providerRoom==='phone:'+room)),first.room);
- await history('Phone answer');await tap('#agentPanel .gcHead button:last-child');await tap('.prDelete');
+ await history('Phone answer');
+ await page.evaluate(room=>phoneMock.failures(room,['reply-cutoff','reply-format','reply-empty','reply-incomplete','usage-unavailable','unsupported','rejected','uncertain']),first.room);
+ for(const message of rtl?['התשובה נקטעה','לא ניתן לקרוא','בלי להחזיר טקסט','לפני שהשלים','מכסת המינוי','אינם זמינים','דחה את הבקשה','המסירה לא ודאית']:
+  ['Reply interrupted','Couldn’t read','finished without text','stopped before finishing','couldn’t check plan usage','unavailable on your plan','rejected the request','Delivery uncertain'])
+  await q('#providerHistory small').filter({hasText:message}).waitFor();
+ await layout();await tap('#agentPanel .gcHead button:last-child');await tap('.prDelete');
  await wait('#providerPhone[aria-pressed=true]');assert.equal(await q(row).count(),0);
  await tap('#providerComputer');await tap(row);await history('Computer message');
  assert.equal(await q('#providerDraft').inputValue(),'Other draft');
@@ -188,6 +236,6 @@ async function exercise(browser,file,dir){
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:path.resolve(__dirname,'..')});
   browser=await chromium.launch({channel:'chrome'});
   for(const direction of ['ltr','rtl'])await exercise(browser,file,direction);
-  console.log('Phone-first provider setup, explicit context, switching, stops and isolated computer chats passed in LTR and RTL')
+  console.log('Inline provider setup, sign-in cancellation, reply errors, explicit context, switching, stops and isolated computer chats passed in LTR and RTL')
  }finally{await browser?.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

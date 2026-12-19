@@ -34,7 +34,11 @@ final class PhoneChatGPT {
             // Also prevent HTTP follow-ups, including a 503 with Retry-After: 0.
             AtomicBoolean sent = chain.request().tag(AtomicBoolean.class);
             if (sent == null || !sent.compareAndSet(false, true)) throw new Failure("uncertain");
-            return chain.proceed(chain.request());
+            Response result = chain.proceed(chain.request());
+            // OkHttp 3 can repeat a 503 with Retry-After: 0 even with retries
+            // disabled. Deliver that first error to the account policy instead.
+            return result.code() == 503 && result.header("Retry-After") != null
+                ? result.newBuilder().removeHeader("Retry-After").build() : result;
         }).build();
     private final Activity activity;
     private final PhoneOpenAIVault vault;
@@ -76,6 +80,20 @@ final class PhoneChatGPT {
         Operation operation = current;
         if (operation != null) operation.stop();
     }
+    boolean signingIn() {
+        Operation op = current;
+        return op != null && op.listener != null;
+    }
+    void browserClosed(int request) {
+        Operation op = current;
+        if (op == null || op.listener == null) return;
+        PhoneOpenAILoopback listener = op.listener;
+        // A separate-task browser may report cancellation immediately on launch.
+        // Only count a dismissal after Genie actually regained focus.
+        activity.getWindow().getDecorView().postDelayed(() -> {
+            if (current == op && listener.dismissed(request, activity.hasWindowFocus())) op.stop();
+        }, 350);
+    }
 
     private static final class Operation {
         volatile boolean stopped;
@@ -96,7 +114,7 @@ final class PhoneChatGPT {
         IOException safe(Exception cause) {
             if (stopped) return new IOException("cancelled");
             if (cause instanceof Failure) return new IOException(cause.getMessage());
-            return new IOException(submitted ? "uncertain" : "unavailable");
+            return new IOException(submitted ? "reply-cutoff" : "unavailable");
         }
         Response send(Request.Builder request) throws IOException {
             call = HTTPS.newCall(request.tag(AtomicBoolean.class, new AtomicBoolean()).build());
@@ -155,10 +173,16 @@ final class PhoneChatGPT {
                             android.os.Bundle extras = new android.os.Bundle();
                             extras.putBinder("android.support.customtabs.extra.SESSION", null);
                             browser.putExtras(extras).addCategory(Intent.CATEGORY_BROWSABLE);
-                            activity.startActivity(browser);
+                            activity.startActivityForResult(browser, listener.request);
                         } catch (RuntimeException ignored) { op.stop(); }
                     });
-                    grant = listener.receive();
+                    grant = listener.receive(request -> activity.runOnUiThread(() -> {
+                        if (op.stopped || activity.isFinishing() || activity.isDestroyed()) return;
+                        // Only dismiss our own sign-in tab. No new task, chat navigation or
+                        // background launch. Detached browsers retain a tap-to-return link.
+                        try { activity.finishActivity(request); }
+                        catch (RuntimeException ignored) {}
+                    }));
                 }
                 op.check();
                 String client = grant.value(0);
@@ -223,8 +247,9 @@ final class PhoneChatGPT {
                 op.submitted = true;
                 try (Response response = op.send(request)) {
                     op.status(response);
-                    if (!response.header("Content-Type", "").startsWith("text/event-stream"))
-                        throw new Failure("uncertain");
+                    MediaType type = response.body().contentType();
+                    if (type == null || !"text".equals(type.type()) || !"event-stream".equals(type.subtype()))
+                        throw new Failure("reply-format");
                     String result = stream(response.body().source());
                     op.check();
                     return result;

@@ -4,10 +4,17 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.*;
 import android.net.Uri;
+import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 import static io.akeyo.genie.qa.PhoneProviders.*;
 
@@ -15,6 +22,7 @@ final class PhoneProviderDialogs {
     private final Activity activity;
     private final PhoneProviders api;
     private AlertDialog dialog;
+    private View plan;
     private static final String SETUP="(set -eu; t=$(mktemp); trap 'rm -f -- \"$t\"' EXIT; "+
         "curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 45 --max-filesize 16384 "+
         "https://raw.githubusercontent.com/fire17/Genie-Assistant/main/scripts/phone-google.sh -o \"$t\"; "+
@@ -27,7 +35,74 @@ final class PhoneProviderDialogs {
         catch(RuntimeException e){Toast.makeText(activity,t("Open a web browser to continue","נדרש דפדפן להמשך"),Toast.LENGTH_LONG).show();return false;}
     }
     boolean usage(){return open("https://chatgpt.com/settings/usage");}
-    void close(){if(dialog!=null)dialog.dismiss();dialog=null;}
+    void close(){if(dialog!=null)dialog.dismiss();dialog=null;hidePlan();}
+    void hidePlan(){
+        if(plan!=null&&plan.getParent() instanceof ViewGroup)((ViewGroup)plan.getParent()).removeView(plan);
+        plan=null;
+    }
+    private int dp(int n){return Math.round(n*activity.getResources().getDisplayMetrics().density);}
+    private TextView label(String text,int size,int color){
+        TextView v=new TextView(activity);
+        v.setText(text);v.setTextSize(size);v.setTextColor(color);
+        v.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+        return v;
+    }
+    private TextView choice(String title,Runnable action){
+        TextView v=label(title,14,0xff9df6e5);
+        v.setGravity(Gravity.CENTER);v.setMinHeight(dp(48));v.setPadding(dp(6),dp(4),dp(6),dp(4));
+        v.setFocusable(true);v.setFilterTouchesWhenObscured(true);
+        v.setAccessibilityDelegate(new View.AccessibilityDelegate(){
+            @Override public void onInitializeAccessibilityNodeInfo(View view,android.view.accessibility.AccessibilityNodeInfo info){
+                super.onInitializeAccessibilityNodeInfo(view,info);info.setClassName("android.widget.Button");
+            }
+        });
+        v.setOnClickListener(view->{if(view.isAttachedToWindow()&&activity.hasWindowFocus())action.run();});
+        return v;
+    }
+    // Keep the plan-only choice in the activity, outside the JS bridge. No
+    // forced settings round trip. Only a native tap can confirm this account.
+    void plan(String who){
+        close();
+        FrameLayout parent=activity.findViewById(android.R.id.content);
+        ScrollView card=new ScrollView(activity);
+        plan=card;
+        GradientDrawable bg=new GradientDrawable();
+        bg.setColor(0xff17263e);bg.setCornerRadius(dp(22));bg.setStroke(dp(1),0xff50637b);
+        card.setBackground(bg);card.setElevation(dp(12));card.setClickable(true);
+        LinearLayout body=new LinearLayout(activity);body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(18),dp(10),dp(18),dp(10));card.addView(body);
+        LinearLayout top=new LinearLayout(activity);top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=label(t("ChatGPT · Plan only","ChatGPT · מינוי בלבד"),18,0xffffffff);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView later=choice("×",api::dismissPlan);later.setTextSize(24);
+        later.setContentDescription(t("Close","סגירה"));top.addView(later,dp(48),dp(48));body.addView(top);
+        body.addView(label(t("Continue only if you use personal Plus or Pro with app credits and automatic purchases off. Genie can’t check these settings.",
+            "ממשיכים רק עם מינוי אישי Plus או Pro, כשהשימוש בקרדיטים באפליקציות ורכישה אוטומטית כבויים. ג׳יני לא יכולה לבדוק את ההגדרות האלה."),15,0xffdce7f6));
+        LinearLayout links=new LinearLayout(activity);
+        links.addView(choice(t("Usage settings","הגדרות שימוש"),this::usage),new LinearLayout.LayoutParams(0,-2,1));
+        links.addView(choice(t("Disconnect","ניתוק"),()->disconnect(GPT,who)),new LinearLayout.LayoutParams(0,-2,1));
+        body.addView(links);
+        TextView accept=choice(t("Confirm and continue","אישור והמשך"),()->{
+            hidePlan();api.action(GPT,who,"consent","");
+        });
+        GradientDrawable fill=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xffa3f3ef,0xffd8d3ff});
+        fill.setCornerRadius(dp(24));accept.setBackground(fill);
+        accept.setTextColor(0xff11223b);accept.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        body.addView(accept);
+        FrameLayout.LayoutParams pos=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
+        int gap=dp(12);
+        pos.setMargins(gap,gap,gap,gap);
+        card.setOnApplyWindowInsetsListener((v,insets)->{
+            int bottom=gap+insets.getSystemWindowInsetBottom(),topInset=gap+insets.getSystemWindowInsetTop();
+            if(pos.bottomMargin!=bottom||pos.topMargin!=topInset){
+                pos.bottomMargin=bottom;pos.topMargin=topInset;v.setLayoutParams(pos);
+            }
+            return insets;
+        });
+        parent.addView(card,pos);card.requestApplyInsets();
+        card.post(()->{if(plan==card)card.announceForAccessibility(title.getText());});
+    }
     private void present(AlertDialog.Builder builder){
         close();
         dialog=builder.create();
@@ -45,7 +120,7 @@ final class PhoneProviderDialogs {
             .setPositiveButton(t("Disconnect","ניתוק"),(d,w)->api.action(k,who,"disconnect",""));
         present(b);
     }
-    void show(String k,String phase,String who,boolean visited,boolean update,boolean canStop){
+    void show(String k,String phase,String who,boolean update,boolean canStop){
         AlertDialog.Builder b=new AlertDialog.Builder(activity).setTitle(name(k))
             .setNegativeButton(android.R.string.cancel,null);
         if("busy".equals(phase)){
@@ -68,21 +143,11 @@ final class PhoneProviderDialogs {
             if(!who.isEmpty())b.setNeutralButton(t("Disconnect","ניתוק"),(d,w)->disconnect(k,who));
         }else if("signin".equals(phase)){
             if(GOOGLE.equals(k)){google();return;}
-            boolean direct=GPT.equals(k);
             b.setMessage(t("Use only your personal Plus or Pro plan. Sign in through OpenAI in your browser. Genie keeps this connection on this phone. The messages you send and any context you choose go to OpenAI. ",
                 "החיבור מיועד למינוי אישי Plus או Pro בלבד. הכניסה מתבצעת בדפדפן דרך OpenAI. החיבור נשמר בטלפון הזה. ההודעות וההקשר שנבחר ישותפו עם OpenAI. ")+
-                (direct?t("Allow ChatGPT plan sharing, then set Genie’s limit below 100% before your first message.",
-                    "יש לאשר שימוש במינוי ולהגדיר לג׳יני מגבלה נמוכה מ־100% לפני שליחת הודעה."):
-                    t("Turn off automatic credit purchases. Codex requires no available extra credits and device code login enabled.",
-                    "יש לכבות רכישה אוטומטית של קרדיטים ולאפשר כניסה עם קוד מכשיר. נדרשת יתרה של אפס קרדיטים נוספים.")))
+                t("Turn off automatic credit purchases. Codex requires no available extra credits and device code login enabled.",
+                    "יש לכבות רכישה אוטומטית של קרדיטים ולאפשר כניסה עם קוד מכשיר. נדרשת יתרה של אפס קרדיטים נוספים."))
                 .setPositiveButton(t("Continue","המשך"),(d,w)->api.action(k,who,"signin",""));
-        }else if(GPT.equals(k)&&"consent".equals(phase)){
-            b.setTitle(t("Use included ChatGPT usage","שימוש במכסת ChatGPT"))
-                .setMessage(t("In ChatGPT usage settings, set Genie below 100% and disable extra credits and automatic purchases. Return here and confirm. Genie can’t read these settings. Keep them in place while connected.",
-                "בהגדרות השימוש של ChatGPT יש להגביל את ג׳יני לפחות מ־100% ולכבות קרדיטים נוספים ורכישה אוטומטית. יש לחזור לכאן ולאשר. ג׳יני לא יכולה לקרוא את ההגדרות האלה. יש להשאירן כך בזמן החיבור."))
-                .setNeutralButton(t("Disconnect","ניתוק"),(d,w)->disconnect(k,who))
-                .setPositiveButton(t("Usage settings","הגדרות שימוש"),(d,w)->api.action(k,who,"usage",""));
-            if(visited)b.setNegativeButton(t("I set it below 100%","הגדרתי פחות מ־100%"),(d,w)->api.action(k,who,"consent",""));
         }else{
             b.setMessage(GOOGLE.equals(k)?t("Connected to Termux on this phone. Keep its session running.","מחובר ל־Termux במכשיר זה. יש להשאיר אותו פעיל."):
                 t("Using ChatGPT plan. Review your usage and keep additional spending off.","שימוש במינוי ChatGPT. יש לוודא שחיוב נוסף כבוי."))
