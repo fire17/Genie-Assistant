@@ -78,7 +78,8 @@ function phone(records=new Map(),GenieHost){
   window,document,MutationObserver:class{observe(){}},stage,glass:{isConnected:true},
   setTimeout(fn,ms){timers.set(fn,ms);return fn},clearTimeout(fn){timers.delete(fn)}
  });
- const link=create({changed(){},reading:()=>false,failed:()=>assert.fail('storage failure')});
+ const changes=[];
+ const link=create({changed(p,event){changes.push([p?.scope,event])},reading:()=>false,expired(){changes.push([null,'expired'])},failed:()=>assert.fail('storage failure')});
  function connect(key){const io=socket(key);incoming.push(io);return io}
  async function pair(key,scope){
   const code=await link.create(scope);
@@ -88,7 +89,7 @@ function phone(records=new Map(),GenieHost){
   const peer=link.peers.get(key);assert.ok(link.online(peer));
   return {io,peer}
  }
- return {link,records,connect,pair,endpoint,handlers,fire,advance,hidden,failWrite(){failed=true},rejectHandshake:()=>incoming.push(Promise.reject(Error('lost stream')))}
+ return {link,records,connect,pair,endpoint,handlers,fire,advance,hidden,changes,failWrite(){failed=true},rejectHandshake:()=>incoming.push(Promise.reject(Error('lost stream')))}
 }
 
 test('a failed incoming handshake does not close an established room or stop the listener',async()=>{
@@ -182,6 +183,116 @@ test('provider send requires explicit boolean confirmation before writing',async
  assert.deepEqual(frame.params,{text:'sample'});
  io.receive({kind:'result',id:frame.id,response:{ok:true}});
  assert.equal((await sending).ok,true)
+});
+
+const assistantProfile={scope:'assistants',via:'provider',name:'Sample Mac'};
+const prompt={room:'2'.repeat(32),id:'3'.repeat(32),provider:'codex',text:'שלום 🧑🏽‍🚀'};
+async function inviteHost(link){
+ const code=await link.create('assistants');
+ assert.match(code,/^GC1-[A-Za-z0-9_-]{64}$/);
+ return Buffer.from(code.slice(4),'base64url').subarray(32).toString('hex')
+}
+async function pairHost(app,claim){
+ claim??=await inviteHost(app.link);
+ const io=app.connect(provider);
+ io.hello('assistants',claim,{profile:assistantProfile,watch:true,inbox:true,receipts:true});await turn();
+ assert.deepEqual(io.frames,[{kind:'welcome',v:1},{kind:'foreground',enabled:true}]);
+ const peer=app.link.proof('assistants');
+ assert.equal(peer?.key,provider);assert.ok(app.link.online(peer));
+ return {io,peer}
+}
+
+test('only a fresh assistants invitation grants host scope, never a background pin or agent outbox',async()=>{
+ const native=receiver(),app=phone(new Map(),native),{link,connect,fire}=app;
+ const ordinary=await app.pair(agent,'agent');
+ const claim=await inviteHost(link);
+ for(const [key,profile] of [
+  [agent,assistantProfile],[provider,{...assistantProfile,scope:'agent'}],
+  [provider,{...assistantProfile,scope:'gmail'}],[provider,{...assistantProfile,via:'monitor'}]
+ ]){
+  const bad=connect(key);bad.hello('assistants',claim,{profile});await turn();
+  assert.ok(bad.closed);assert.deepEqual(bad.frames,[]);assert.equal(link.proof('assistants'),undefined)
+ }
+ assert.ok(link.online(ordinary.peer));
+ const {io,peer}=await pairHost(app,claim);
+ assert.deepEqual(native.allowed,[agent]);
+ await assert.rejects(link.create('assistants'),/paired/);
+ await assert.rejects(link.send(peer,{kind:'text',text:'late'}));
+ assert.equal((await link.feed('assistants','send',{confirmed:true})).error,'scope');
+ io.receive({kind:'text',id:prompt.id,text:'ignored'});await turn();assert.equal(peer.posts.length,0);
+ const wrong=connect(provider);wrong.hello('agent');await turn();
+ assert.ok(wrong.closed);assert.ok(link.online(peer));
+ await link.unlink(peer);assert.equal(io.frames.at(-1).kind,'unlink');
+ assert.equal((await link.providers('state')).error,'offline');
+ assert.deepEqual(native.revoked,[]);assert.deepEqual(app.records.get('contacts'),[agent]);
+ const old=connect(provider);old.hello('assistants',claim,{profile:assistantProfile});await turn();
+ assert.ok(old.closed);
+ const expired=await inviteHost(link);fire(300000);
+ const stale=connect(provider);stale.hello('assistants',expired,{profile:assistantProfile});await turn();
+ assert.ok(stale.closed);assert.equal(link.proof('assistants'),undefined)
+});
+
+test('assistant RPCs restrict exact parameters, preserve separate send IDs, and accept only same-session answers',async()=>{
+ const app=phone(),{link}=app;
+ const mail=await app.pair(agent,'gmail');
+ const {io}=await pairHost(app);
+ for(const [op,params] of [
+  ['feed',{}],['list',{}],['state',null],['state',[]],['thread',{}],['cancel',{room:'?'}],
+  ['cancel',{room:prompt.room}],['cancel',{room:prompt.room,id:'?'}],
+  ['state',{refresh:false}],['state',{refresh:1}],['state',{refresh:true,confirmed:true}],
+  ['delete',{room:prompt.room,confirmed:true}],['state',{room:prompt.room}],['send',{...prompt,id:'invalid'}],
+  ['send',{...prompt,provider:'other'}],['send',{...prompt,model:'url'}],['send',{...prompt,command:'run'}],
+  ['send',{...prompt,text:' '}],['send',{...prompt,text:'\ud800'}],['send',{...prompt,text:'bad\0'}],
+  ['send',{...prompt,text:'😀'.repeat(12001)}]
+ ])assert.match((await link.providers(op,params)).error,/^(invalid|scope)$/);
+ assert.equal(io.frames.length,2);
+ for(const [op,params,response] of [
+  ['state',{},{providers:[],rooms:[]}],['state',{refresh:true},{providers:[],rooms:[]}],
+  ['thread',{room:prompt.room},{messages:[],pending:false}],
+  ['send',prompt,{accepted:true}],['send',{...prompt,id:'4'.repeat(32),provider:'antigravity',text:'😀'.repeat(12000)},{accepted:true}],
+  ['cancel',{room:prompt.room,id:prompt.id},{ok:true}],['delete',{room:prompt.room},{ok:true}]
+ ]){
+  const result=link.providers(op,params);await turn();
+  const m=io.frames.at(-1);
+  assert.match(m.id,/^[a-f0-9]{32}$/);assert.notEqual(m.id,params.id);
+  assert.deepEqual(m,{kind:'feed',op,id:m.id,params,confirmed:!['state','thread'].includes(op)});
+  mail.io.receive({kind:'result',id:m.id,response:{error:'wrong'}});await turn();
+  io.receive({kind:'result',id:m.id,response});
+  assert.deepEqual(structuredClone(await result),response)
+ }
+ const saved=app.records.get('p:'+provider);
+ assert.equal(saved.posts.length,0);assert.equal(saved.outbox,undefined);
+ assert.ok(!JSON.stringify(saved).includes(prompt.text))
+});
+
+test('assistant watches run only in foreground, suppress late writes and never replay lost sends',async()=>{
+ const app=phone(),{link,hidden,changes}=app,{io}=await pairHost(app);
+ const count=()=>changes.filter(([scope,e])=>scope==='assistants'&&e==='refresh').length;
+ io.receive({kind:'changed'});await turn();assert.equal(count(),1);
+ hidden(true);await turn();assert.deepEqual(io.frames.at(-1),{kind:'foreground',enabled:false});
+ io.receive({kind:'changed'});await turn();assert.equal(count(),1);
+ assert.equal((await link.providers('send',prompt)).error,'offline');
+ hidden(false);await turn();assert.equal(count(),2);
+ let release;
+ io.onWrite=m=>m.op==='state'?new Promise(done=>release=done):undefined;
+ const read=link.providers('state'),skipped=link.providers('send',prompt);await turn();
+ const id=io.frames.at(-1).id;
+ hidden(true);release();io.receive({kind:'result',id,response:{rooms:[]}});
+ assert.ok((await read).rooms);assert.equal((await skipped).error,'unknown');
+ assert.equal(io.frames.filter(m=>m.op==='send').length,0);
+ hidden(false);await turn();
+ const pending=link.providers('send',prompt);await turn();
+ assert.equal(io.frames.at(-1).op,'send');
+ io.close();await turn();assert.equal((await pending).error,'unknown');
+ const other=app.connect(provider);other.hello('assistants',undefined,{profile:assistantProfile});await turn();
+ assert.deepEqual(other.frames,[{kind:'welcome',v:1}]);
+ const before=count();other.receive({kind:'changed'});await turn();assert.equal(count(),before);
+ const stalled=Array.from({length:8},()=>link.providers('state'));await turn();
+ assert.equal((await link.providers('state')).error,'busy');
+ app.fire(35000);await Promise.all(stalled);
+ const final=link.providers('state');await turn();
+ other.receive({kind:'result',id:other.frames.at(-1).id,response:{rooms:[]}});
+ assert.ok((await final).rooms)
 });
 
 test('unlink during an outstanding file offer leaves no saved peer',async()=>{

@@ -1,0 +1,64 @@
+#glass .contact.providerEntry .about{display:grid;gap:2px;align-content:center}
+#glass .contact.providerEntry small{font-size:14px;color:var(--dim)}
+#glass .contact.providerEntry .face{background:linear-gradient(135deg,#9cf4ed,#b5cfff 65%,#ffdbf1);color:#213055}
+#glass .contact.providerEntry .gcForward{display:flex;align-items:center;margin-inline-start:auto}
+#agentPanel .prTitle{flex:1}
+#agentPanel :is(.prHome,.prStream){overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;scrollbar-width:none}
+#agentPanel .prWrap{padding:20px 18px;display:flex;flex-direction:column;gap:9px;min-height:100%}
+#agentPanel .prWelcome,#agentPanel .prIntro{align-items:center;justify-content:center;text-align:center;padding:30px;gap:14px}
+#agentPanel .prWelcome h2{font-size:30px;max-width:280px;text-wrap:balance}
+#agentPanel .prHint{font-size:15px;line-height:1.48;margin:0;color:#d5e1f4;text-wrap:pretty}
+#agentPanel small.prHint{font-size:13px}
+#agentPanel .prLogos{display:flex;align-items:center;isolation:isolate;position:relative;padding:32px}
+#agentPanel .prLogos:before{content:"";position:absolute;inset:-40px;background:radial-gradient(ellipse,#61ffe633,transparent 70%);z-index:-1}
+#agentPanel .prLogos img{width:78px;height:78px;border:5px solid #3c4a67;box-shadow:0 9px 30px #05081a46}
+#agentPanel .prLogos img+img{margin-inline-start:-13px;margin-top:24px}
+#agentPanel .prMark{width:42px;height:42px;border-radius:50%;flex:none}
+#agentPanel :is(.prHost,.prRow,.prSplit,.prSwitch,.prToggle){display:flex;align-items:center;gap:12px}
+#agentPanel .prHost strong{font-weight:610;font-size:17px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#agentPanel .prHost i{width:9px;height:9px;border-radius:50%;background:#adb8cd;flex:none}
+#agentPanel .prHost .prOn{background:var(--ice);box-shadow:0 0 10px #81ffe181}
+#glass #agentPanel .prLink{font-size:14px;font-weight:590;color:var(--ice);min-height:40px;padding-inline:7px;margin-inline-start:auto}
+#agentPanel .prWrap h3{font-size:17px;font-weight:660;margin:20px 0 4px}
+#glass #agentPanel .prRow{width:100%;min-height:76px;padding:13px 15px;text-align:start;border-radius:21px;border:1px solid #eff8ff26;background:linear-gradient(125deg,#ddf7ff20,#dee0ff0b);box-shadow:inset 0 1px 0 #fff1}
+#glass #agentPanel .prRecent{border:0;border-radius:0;box-shadow:none;background:none;border-bottom:1px solid #eff8ff1c;min-height:60px;padding:8px 2px}
+#glass #agentPanel .prRow:active:not(:disabled){background:#d7eeff28}
+#agentPanel .prText{display:grid;min-width:0;gap:3px;flex:1}
+#agentPanel .prText strong{font-size:17px;font-weight:630;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#agentPanel .prText small,#agentPanel .prRow time{font-size:13px;color:#d5e1f4}
+#agentPanel .prRow:disabled img{opacity:.6}
+#agentPanel .prChoice{font-size:13px;padding:7px 12px;border-radius:30px;background:#89ffec19;color:var(--ice);font-weight:630}
+#agentPanel .prHelp{font-size:14px;margin:6px;color:var(--ice)}
+#agentPanel .prHelp code{display:block;margin-top:8px}
+#agentPanel .prHelp .gcCmd{white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere}
+#agentPanel .prSheet .prReview{overflow:auto;max-height:38vh;margin:0;padding:10px;background:#122442;border-radius:14px}
+#glass #agentPanel .prSwitch{padding:5px 15px 5px 6px;color:white;font-size:17px;gap:9px;background:#09182d5c;border-radius:28px;margin-inline-end:auto}
+#agentPanel .prSwitch .prMark{width:32px;height:32px}
+#agentPanel .prSwitch span{color:var(--ice);line-height:1;font-size:21px;padding-bottom:7px}
+#agentPanel .prIntro{display:flex;flex-direction:column;min-height:100%}
+#agentPanel .prIntro img{width:67px;height:67px;box-shadow:0 8px 36px #91fbef2d}
+#agentPanel .prStream{padding:12px 13px 4px;display:flex;flex-direction:column;gap:10px}
+#agentPanel .prBubble{align-self:flex-start;flex:none;border:1px solid #e7efff30;border-radius:22px 22px 22px 6px;max-width:93%;min-width:135px;padding:10px 14px 13px;background:linear-gradient(140deg,#edf5ff29,#edf5ff10)}
+#agentPanel .prMine{align-self:flex-end;background:var(--silica);color:#142448;border-radius:22px 22px 6px 22px}
+#agentPanel:dir(rtl) .prBubble{border-radius:22px 22px 6px 22px}
+#agentPanel:dir(rtl) .prMine{border-radius:22px 22px 22px 6px}
+#agentPanel .prBubble header{display:flex;align-items:center;justify-content:space-between;gap:18px;font-size:13px;color:var(--ice);font-weight:660;margin-bottom:4px}
+#agentPanel .prMine header{color:#204466}
+#agentPanel .prBubble time,#agentPanel .prBubble small{font-size:12px;font-weight:500;opacity:.87}
+#agentPanel .prBubble small{display:block;margin-top:6px}
+#agentPanel .prShared{font-size:13px;margin:6px 0;max-height:160px;overflow:auto}
+#agentPanel :is(.prContent,.prShared div){user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.43}
+#agentPanel .prContent{font-size:17px}
+#agentPanel .prStatus{text-align:center;color:#e3ecfd;font-size:13px;padding:8px 16px 0}
+#glass #agentPanel .prContext{margin:4px auto 0}
+#agentPanel :is(#providerSend,.prSwitch):disabled{opacity:.5}
+#agentPanel [hidden]{display:none!important}
+#agentPanel .prMask{position:absolute;inset:0;background:#05091c85;display:flex;align-items:end;z-index:2}
+#agentPanel .prSheet{display:flex;flex-direction:column;gap:12px;max-height:96%;width:100%;overflow:auto;padding:16px 20px max(22px,var(--safe-end,30px));background:linear-gradient(140deg,#2b405f,#20223e);border-radius:28px 28px 0 0;border-top:1px solid #d4efff44;box-shadow:0 -8px 42px #0003}
+#agentPanel .prSheet>*{flex-shrink:0}
+#agentPanel .prSplit strong{font-size:20px}
+#agentPanel .prToggle{font-size:15px;min-height:40px}
+#agentPanel .prToggle input{appearance:auto;accent-color:var(--ice);width:21px;height:21px;flex:none}
+#agentPanel .prPreview{display:block;width:100%;font:inherit;color:white;border:1px solid #daedff38;border-radius:14px;padding:10px;background:#172440;resize:none;height:132px;user-select:text}
+#glass #agentPanel :is(.prDelete,.prStop){color:#ffd3cf;padding:12px 17px;background:#ff87781e;border-radius:28px;font-size:16px;font-weight:630}
+@media(prefers-reduced-motion:no-preference){.prSheet{animation:prSlide .18s ease-out}@keyframes prSlide{from{transform:translateY(18px);opacity:.5}}}

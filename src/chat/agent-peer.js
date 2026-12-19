@@ -2,7 +2,7 @@
 window.agentPeer=(()=>{
  const t=(he,en)=>stage.dir==='ltr'?en:he;
  const pane=node('section','');pane.id='agentPanel';pane.hidden=true;glass.append(pane);
- const source=s=>({telegram:'Telegram',gmail:'Gmail'}[s]);
+ const source=s=>({telegram:'Telegram',gmail:'Gmail',assistants:t('ספקי AI','AI providers')}[s]);
  const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
  const link=createChatLink({changed,reading:p=>view==='chat'&&person===p&&!document.hidden,expired:()=>fail(true),failed:()=>fail(false)});
  let person=null,view='',scope,epoch=0,line='',recording,track,url,revision=0,preparing=false;
@@ -17,7 +17,8 @@ window.agentPeer=(()=>{
  const subtitle=p=>[...new Set(identity(p))].join(' · ');
  const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:agentPortrait(p)||glyph,posts:p.posts,unread:p.unread,
   online:link.online(p),agent:true,feedLabels:subtitle(p),feedTerms:identity(p)});
- const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row);
+ const providers=createProviderChats({t,pane,link,icon,connect,show,close,visible:()=>view==='providers',list:()=>{if(!active&&pane.hidden)makeList()}});
+ const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row).concat(providers.contacts());
  function icon(name,label,click,cls=''){
   const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
  }
@@ -31,6 +32,7 @@ window.agentPeer=(()=>{
   pane.replaceChildren(head);return head
  }
  function close(){
+  providers.leave();
   detachJump?.();detachJump=null;
   epoch++;line='';stop();link.cancel();view='';person=null;pane.hidden=true;
   delete stage.dataset.peer;glass.querySelector('.glass-content').inert=false;
@@ -38,12 +40,20 @@ window.agentPeer=(()=>{
  }
  function back(){
   if(pane.hidden)return false;
+  if(view==='providers'){providers.back();return true}
+  if(view==='pair'&&scope==='assistants'){epoch++;line='';link.cancel();providers.home();return true}
   if(preparing||recording||track){stop();return true}
   if(view==='profile'&&person?.scope==='agent')open(person);
   else close();
   return true
  }
  function changed(p,event){
+  if(p?.scope==='assistants'){
+   if(event==='paired'&&view==='pair'&&scope===p.scope){
+    epoch++;line='';setMode('inbox');if(chatKind==='people')defaultChatKind('both');providers.home();return
+   }
+   providers.changed(event);return
+  }
   if(p&&p.scope!=='agent'){
    if(event==='paired'&&view==='pair'&&scope===p.scope){
     close();setMode('inbox');defaultChatKind('both');
@@ -73,19 +83,20 @@ window.agentPeer=(()=>{
  async function connect(id='agent'){
   scope=id;
   const existing=link.proof(id);
-  if(id!=='agent'&&existing)return profile(existing);
+  if(id!=='agent'&&existing)return id==='assistants'?providers.home():profile(existing);
   const action=++epoch;
   line='';
   const head=show('pair'),agent=id==='agent';
-  head.append(node('strong','',agent?t('שיחה חדשה','New chat'):t('מקורות הודעות','Message sources')));
+  head.append(node('strong','',agent||id==='assistants'?t('שיחה חדשה','New chat'):t('מקורות הודעות','Message sources')));
   const body=node('div','gcPair'),art=node('div','gcArt'),orbit=node('div','gcOrbit');
   orbit.append(iconEl('agents'));art.append(orbit);
   const title=agent?t('חיבור לסוכן שלי','Connect with my agent'):t('חיבור ל־','Connect ')+source(id);
   body.append(art,node('h2','',title),node('p','gcLead',agent?
    t('מעתיקים את ההזמנה ומדביקים בשיחה עם הסוכן. כשהוא יתחבר, הצ׳אט ייפתח כאן.','Paste the invitation into your agent’s session. This chat opens as soon as it connects.'):
+   id==='assistants'?t('במחשב שלך מכבים חיובים נוספים. במק פותחים את connect-providers.command ובוחרים 1, או מריצים את הפקודה בתיקיית הפרויקט.','Turn off extra spending first. On Mac, open connect-providers.command and choose 1, or run this from the project folder.'):
    t('אחרי התחברות לחשבון במחשב, מריצים את הפקודה בתיקיית הפרויקט ומדביקים את הקוד במסוף.','Sign in on your computer. Run this in the project folder, then paste the code into the terminal.')));
   if(!agent){
-   const cmd=node('code','gcCmd',(id==='telegram'?"uv run --with 'Telethon>=1.40,<2' --script ":'uv run --script ')+'docs/genie-peer.py pair --scope '+id);
+   const cmd=node('code','gcCmd',id==='assistants'?'uv run --script scripts/genie_providers.py pair':(id==='telegram'?"uv run --with 'Telethon>=1.40,<2' --script ":'uv run --script ')+'docs/genie-peer.py pair --scope '+id);
    cmd.dir='ltr';body.append(cmd)
   }
   const pass=node('div','gcPass'),badge=node('span','gcPulse'),label=node('strong','',agent?t('הזמנה חד־פעמית','One-time invitation'):t('קוד חיבור אישי','Private pairing code'));
@@ -288,6 +299,7 @@ window.agentPeer=(()=>{
   }catch{media?.getTracks().forEach(x=>x.stop());if(n===revision){stop();notice(t('המיקרופון אינו זמין','Microphone unavailable'))}}
  }
  function open(ref){
+  if(ref.providerRoom)return providers.openRoom(ref.providerRoom);
   const p=link.peers.get(ref.key);if(p?.scope!=='agent')return;
   const head=show('chat',p),who=btn('','gcWho',()=>{stop();profile(p)});
   head.append(who);
@@ -347,7 +359,7 @@ window.agentPeer=(()=>{
  for(const id of ['telegram','gmail'])window.genieProviders[id]??={
   open:()=>connect(id),paired:()=>!!link.proof(id),request:(op,data)=>link.feed(id,op,data)
  };
- return {contacts,connect,open,back,resume:link.resume,async hasSaved(){
+ return {contacts,connect,providers:providers.home,open,back,resume:link.resume,async hasSaved(){
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
  }}
 })();

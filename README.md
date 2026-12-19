@@ -10,6 +10,12 @@ The public Pages build is a static preview of the Hebrew-first phone interface. 
 
 [Set up Genie on your phone](android/README.md#set-up-your-phone). Choose Genie under **Default digital assistant app** and keep your existing launcher. Pair with **Settings → Genie Link** to enable direct Realtime voice. Copy or share the code from your phone. Approve the matching fingerprint on the local computer under **More → Genie Link · Android**. The trusted pair reconnects automatically. Tap the line to speak over your launcher. In **Settings → Magic line**, choose **Android assistant** (default) or **Direct overlay**. Both use the same floating widgets.
 
+## AI chats on your subscription
+
+In Genie Chat, choose **New chat → AI providers → Pair my computer**. Use the [host setup guide](scripts/genie-provider-host.md) on your own computer. Sign in through Codex or Antigravity. Never paste this pairing code into an AI conversation.
+
+Tap the provider in a chat’s header to switch for the next message. Each provider keeps its own session. You can review and edit the last exchange before sharing it once. See [supported routes, limits and decisions](docs/provider-routing.md).
+
 ## Codex connector
 
 In Genie Chat, choose **New conversation → Connect with my agent**. Paste the single invitation line as its own message in the intended Codex thread. Keep the invitation private. If the host already exposes `genie_connect`, the agent can pair without sending the code as a tool argument.

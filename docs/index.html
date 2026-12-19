@@ -3858,6 +3858,70 @@ audio.waMedia[hidden]{display:none!important}
 #glass .gcForward svg{width:20px;height:20px;color:var(--ice)}
 #stage[dir=ltr] #glass .gcForward svg{scale:none}
 #stage[dir=rtl] .gcForward svg{transform:scaleX(-1)}
+#glass .contact.providerEntry .about{display:grid;gap:2px;align-content:center}
+#glass .contact.providerEntry small{font-size:14px;color:var(--dim)}
+#glass .contact.providerEntry .face{background:linear-gradient(135deg,#9cf4ed,#b5cfff 65%,#ffdbf1);color:#213055}
+#glass .contact.providerEntry .gcForward{display:flex;align-items:center;margin-inline-start:auto}
+#agentPanel .prTitle{flex:1}
+#agentPanel :is(.prHome,.prStream){overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;scrollbar-width:none}
+#agentPanel .prWrap{padding:20px 18px;display:flex;flex-direction:column;gap:9px;min-height:100%}
+#agentPanel .prWelcome,#agentPanel .prIntro{align-items:center;justify-content:center;text-align:center;padding:30px;gap:14px}
+#agentPanel .prWelcome h2{font-size:30px;max-width:280px;text-wrap:balance}
+#agentPanel .prHint{font-size:15px;line-height:1.48;margin:0;color:#d5e1f4;text-wrap:pretty}
+#agentPanel small.prHint{font-size:13px}
+#agentPanel .prLogos{display:flex;align-items:center;isolation:isolate;position:relative;padding:32px}
+#agentPanel .prLogos:before{content:"";position:absolute;inset:-40px;background:radial-gradient(ellipse,#61ffe633,transparent 70%);z-index:-1}
+#agentPanel .prLogos img{width:78px;height:78px;border:5px solid #3c4a67;box-shadow:0 9px 30px #05081a46}
+#agentPanel .prLogos img+img{margin-inline-start:-13px;margin-top:24px}
+#agentPanel .prMark{width:42px;height:42px;border-radius:50%;flex:none}
+#agentPanel :is(.prHost,.prRow,.prSplit,.prSwitch,.prToggle){display:flex;align-items:center;gap:12px}
+#agentPanel .prHost strong{font-weight:610;font-size:17px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#agentPanel .prHost i{width:9px;height:9px;border-radius:50%;background:#adb8cd;flex:none}
+#agentPanel .prHost .prOn{background:var(--ice);box-shadow:0 0 10px #81ffe181}
+#glass #agentPanel .prLink{font-size:14px;font-weight:590;color:var(--ice);min-height:40px;padding-inline:7px;margin-inline-start:auto}
+#agentPanel .prWrap h3{font-size:17px;font-weight:660;margin:20px 0 4px}
+#glass #agentPanel .prRow{width:100%;min-height:76px;padding:13px 15px;text-align:start;border-radius:21px;border:1px solid #eff8ff26;background:linear-gradient(125deg,#ddf7ff20,#dee0ff0b);box-shadow:inset 0 1px 0 #fff1}
+#glass #agentPanel .prRecent{border:0;border-radius:0;box-shadow:none;background:none;border-bottom:1px solid #eff8ff1c;min-height:60px;padding:8px 2px}
+#glass #agentPanel .prRow:active:not(:disabled){background:#d7eeff28}
+#agentPanel .prText{display:grid;min-width:0;gap:3px;flex:1}
+#agentPanel .prText strong{font-size:17px;font-weight:630;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#agentPanel .prText small,#agentPanel .prRow time{font-size:13px;color:#d5e1f4}
+#agentPanel .prRow:disabled img{opacity:.6}
+#agentPanel .prChoice{font-size:13px;padding:7px 12px;border-radius:30px;background:#89ffec19;color:var(--ice);font-weight:630}
+#agentPanel .prHelp{font-size:14px;margin:6px;color:var(--ice)}
+#agentPanel .prHelp code{display:block;margin-top:8px}
+#agentPanel .prHelp .gcCmd{white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere}
+#agentPanel .prSheet .prReview{overflow:auto;max-height:38vh;margin:0;padding:10px;background:#122442;border-radius:14px}
+#glass #agentPanel .prSwitch{padding:5px 15px 5px 6px;color:white;font-size:17px;gap:9px;background:#09182d5c;border-radius:28px;margin-inline-end:auto}
+#agentPanel .prSwitch .prMark{width:32px;height:32px}
+#agentPanel .prSwitch span{color:var(--ice);line-height:1;font-size:21px;padding-bottom:7px}
+#agentPanel .prIntro{display:flex;flex-direction:column;min-height:100%}
+#agentPanel .prIntro img{width:67px;height:67px;box-shadow:0 8px 36px #91fbef2d}
+#agentPanel .prStream{padding:12px 13px 4px;display:flex;flex-direction:column;gap:10px}
+#agentPanel .prBubble{align-self:flex-start;flex:none;border:1px solid #e7efff30;border-radius:22px 22px 22px 6px;max-width:93%;min-width:135px;padding:10px 14px 13px;background:linear-gradient(140deg,#edf5ff29,#edf5ff10)}
+#agentPanel .prMine{align-self:flex-end;background:var(--silica);color:#142448;border-radius:22px 22px 6px 22px}
+#agentPanel:dir(rtl) .prBubble{border-radius:22px 22px 6px 22px}
+#agentPanel:dir(rtl) .prMine{border-radius:22px 22px 22px 6px}
+#agentPanel .prBubble header{display:flex;align-items:center;justify-content:space-between;gap:18px;font-size:13px;color:var(--ice);font-weight:660;margin-bottom:4px}
+#agentPanel .prMine header{color:#204466}
+#agentPanel .prBubble time,#agentPanel .prBubble small{font-size:12px;font-weight:500;opacity:.87}
+#agentPanel .prBubble small{display:block;margin-top:6px}
+#agentPanel .prShared{font-size:13px;margin:6px 0;max-height:160px;overflow:auto}
+#agentPanel :is(.prContent,.prShared div){user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.43}
+#agentPanel .prContent{font-size:17px}
+#agentPanel .prStatus{text-align:center;color:#e3ecfd;font-size:13px;padding:8px 16px 0}
+#glass #agentPanel .prContext{margin:4px auto 0}
+#agentPanel :is(#providerSend,.prSwitch):disabled{opacity:.5}
+#agentPanel [hidden]{display:none!important}
+#agentPanel .prMask{position:absolute;inset:0;background:#05091c85;display:flex;align-items:end;z-index:2}
+#agentPanel .prSheet{display:flex;flex-direction:column;gap:12px;max-height:96%;width:100%;overflow:auto;padding:16px 20px max(22px,var(--safe-end,30px));background:linear-gradient(140deg,#2b405f,#20223e);border-radius:28px 28px 0 0;border-top:1px solid #d4efff44;box-shadow:0 -8px 42px #0003}
+#agentPanel .prSheet>*{flex-shrink:0}
+#agentPanel .prSplit strong{font-size:20px}
+#agentPanel .prToggle{font-size:15px;min-height:40px}
+#agentPanel .prToggle input{appearance:auto;accent-color:var(--ice);width:21px;height:21px;flex:none}
+#agentPanel .prPreview{display:block;width:100%;font:inherit;color:white;border:1px solid #daedff38;border-radius:14px;padding:10px;background:#172440;resize:none;height:132px;user-select:text}
+#glass #agentPanel :is(.prDelete,.prStop){color:#ffd3cf;padding:12px 17px;background:#ff87781e;border-radius:28px;font-size:16px;font-weight:630}
+@media(prefers-reduced-motion:no-preference){.prSheet{animation:prSlide .18s ease-out}@keyframes prSlide{from{transform:translateY(18px);opacity:.5}}}
 /* Noto Color Emoji has the same origin as Android's default emoji artwork.
    Keep the original Unicode message, selection offsets and accessibility tree. */
 @font-face{
@@ -5877,7 +5941,11 @@ function makeList(){
  if(mode==='new'&&!query&&window.agentPeer){
   const add=btn(null,'contact feedConnect',()=>window.agentPeer.connect()),copy=node('span','about');
   copy.append(node('strong','',stage.dir==='ltr'?'Connect with my agent':'חיבור לסוכן שלי'),node('small','',stage.dir==='ltr'?'Codex, Claude or another agent':'Codex, Claude או סוכן אחר'));
-  add.append(iconEl('agents','face'),copy,iconEl('next','gcForward'));chatRows.querySelector('.empty')?.remove();chatRows.prepend(add)
+  const ai=btn(null,'contact providerEntry',()=>window.agentPeer.providers()),details=node('span','about');
+  ai.id='providerChats';
+  details.append(node('strong','',stage.dir==='ltr'?'AI providers':'ספקי AI'),node('small','',stage.dir==='ltr'?'New chat with your subscription':'שיחה חדשה דרך המינוי שלך'));
+  ai.append(iconEl('agents','face'),details,iconEl('next','gcForward'));
+  add.append(iconEl('agents','face'),copy,iconEl('next','gcForward'));chatRows.querySelector('.empty')?.remove();chatRows.prepend(add,ai)
  }
 }
 function syncInboxSearch(){
@@ -17238,6 +17306,7 @@ function createChatLink(events){
  const id=()=>random(16);
  const valid=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
  const publicKey=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+ const scopes=['agent','telegram','gmail','assistants'];
  const receiver=ownsChat&&host&&['agentAllow','agentNext','agentConfirm','agentRevoke'].every(k=>typeof host[k]==='function');
  const inboxes=new WeakMap();
  const field=(s,n)=>typeof s==='string'?s.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,n):'';
@@ -17358,7 +17427,7 @@ function createChatLink(events){
  }
  function cleanProfile(input){
   const {name,harness,model,about,avatar,scope,via,device,user,session}=input;
-  if(!['agent','telegram','gmail'].includes(scope))throw Error('scope');
+  if(!scopes.includes(scope)||scope==='assistants'&&via!=='provider')throw Error('scope');
   const image=typeof avatar==='string'&&avatar.length<66000&&/^data:image\/(?:png|jpeg);base64,[0-9a-zA-Z+/]+=*$/.test(avatar)?avatar:'';
   return {name:field(name,64)||'Agent',harness:field(harness,50),model:field(model,60),about:field(about,320),avatar:image,
     device:field(device,60),user:field(user,48),session:field(session,64),
@@ -17371,6 +17440,7 @@ function createChatLink(events){
  }
  async function create(scope){
   if(!ownsChat)throw Error('chat task');
+  if(!scopes.includes(scope))throw Error('scope');
   const ticket=++generation;
   await load();
   if(ticket!==generation)throw Error('cancelled');
@@ -17386,7 +17456,8 @@ function createChatLink(events){
   }
   if(current!==invite||!endpoint||Date.now()>=current.expires)throw Error('cancelled');
   const bytes=Uint8Array.from((endpoint.nodeId()+current.claim).match(/../g),s=>parseInt(s,16));
-  return 'Connect via https://assistant.akeyo.io/agent.txt GC1-'+base64(bytes).replace(/\+/g,'-').replace(/\//g,'_')
+  const code='GC1-'+base64(bytes).replace(/\+/g,'-').replace(/\//g,'_');
+  return scope==='assistants'?code:'Connect via https://assistant.akeyo.io/agent.txt '+code
  }
  function release(peer,conn){
   if(sessions.get(peer.key)!==conn)return;
@@ -17536,9 +17607,16 @@ function createChatLink(events){
   const presence=prMonitor(peer,greeting),receipts=peer.scope==='agent'&&greeting.receipts===true;
   const inbox=greeting.inbox===true&&inboxes.has(peer);
   const address=inbox&&inboxes.get(peer).address;
-  const conn={io,inbox,address,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,pending:new Map(),tail:Promise.resolve(),write(m){
+  const conn={io,inbox,address,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>{
     if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
+    // A prior write may have stalled. Never send a late provider action
+    // after the foreground window, request or paired connection has gone.
+    if(peer.scope==='assistants'&&m.kind==='feed'){
+     const request=requests.get(m.id);
+     if(request?.conn!==this)return;
+     if(!foreground()){request.reject(Error('hidden'));return}
+    }
     return deadline(packet(io,m),15000)
    })
   }};
@@ -17563,7 +17641,10 @@ function createChatLink(events){
     if(m.kind==='presence'&&presence){
      conn.listening=m.listening===true;events.changed(peer,'presence');continue
     }
-    if(m.kind==='changed'&&peer.scope!=='agent'){events.changed(peer,'refresh');continue}
+    if(m.kind==='changed'&&peer.scope!=='agent'){
+     if(peer.scope!=='assistants'||conn.watch&&foreground())events.changed(peer,'refresh');
+     continue
+    }
     if(!valid(m.id))throw Error('id');
     const request=requests.get(m.id);
     if(request?.conn===conn&&request.kind===m.kind){
@@ -17614,6 +17695,35 @@ function createChatLink(events){
    const m=await ask(conn,{kind:'feed',id:id(),op,params:data,confirmed:op==='send'&&confirmed===true},'result',35000);
    return m.response
   }catch{return {error:op==='send'?'unknown':'offline'}}
+ }
+ // The host owns the room history. A provider request never enters the
+ // agent outbox or an ordinary feed. Only the selected room and new text
+ // cross the link. The stable send id is separate from this RPC's id.
+ async function providers(op,params={}){
+  if(!['state','thread','send','cancel','delete'].includes(op))return {error:'scope'};
+  if(!params||typeof params!=='object'||Array.isArray(params))return {error:'invalid'};
+  const keys=op==='state'?(Object.hasOwn(params,'refresh')?['refresh']:[]):op==='send'?['room','provider','id','text']:op==='cancel'?['room','id']:['room'];
+  if(Object.keys(params).length!==keys.length||!keys.every(k=>Object.hasOwn(params,k)))return {error:'invalid'};
+  const data=Object.fromEntries(keys.map(k=>[k,params[k]]));
+  if(Object.hasOwn(data,'refresh')&&data.refresh!==true)return {error:'invalid'};
+  if(op!=='state'&&!valid(data.room))return {error:'invalid'};
+  if(op==='cancel'&&!valid(data.id))return {error:'invalid'};
+  if(op==='send'&&(!valid(data.id)||!['codex','antigravity'].includes(data.provider)||
+     typeof data.text!=='string'||data.text.length>24000||!data.text.trim()||
+     /[\x00\ud800-\udfff]/u.test(data.text)||Array.from(data.text).length>12000))return {error:'invalid'};
+  const peer=proof('assistants'),conn=peer&&sessions.get(peer.key);
+  if(!ownsChat||!foreground()||peer?.via!=='provider'||!conn?.ready)return {error:'offline'};
+  // Bound pending work on slow or stalled links. Never silently queue
+  // an action that the owner would assume failed.
+  if(conn.calls>=8)return {error:'busy'};
+  conn.calls++;
+  const confirmed=op!=='state'&&op!=='thread';
+  try{
+   const m=await ask(conn,{kind:'feed',id:id(),op,params:data,confirmed},'result',35000);
+   if(sessions.get(peer.key)!==conn||!m.response||typeof m.response!=='object'||Array.isArray(m.response))throw Error('result');
+   return m.response
+  }catch{return {error:confirmed?'unknown':'offline'}}
+  finally{conn.calls--}
  }
  // Serialize local edits only. A stalled network must not block the next draft.
  const edits=new WeakMap();
@@ -17781,7 +17891,7 @@ function createChatLink(events){
  new MutationObserver(visibility).observe(stage,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',visibility);
  resume();
- return {create,cancel,resume(){suspended=false;resume()},peers,proof,feed,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;edit(p,()=>save(p)).catch(()=>{})}}
+ return {create,cancel,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;edit(p,()=>save(p)).catch(()=>{})}}
 }
 
 // Peer branding is display-only. Never infer identity from a nickname or a model.
@@ -17903,11 +18013,389 @@ function latestButton(history,field){
  return {jump,update}
 }
 
+// Provider chats use a dedicated paired host. No inbox, direct-agent or
+// messaging credentials are read here. A switch only affects the next send.
+function createProviderChats({t,pane,link,icon,connect,show,close,visible,list}){
+ const catalog={
+  codex:{name:'Codex',brand:'ChatGPT',mark:'codex'},
+  antigravity:{name:'Antigravity',brand:'Google AI',mark:'gemini'}
+ };
+ const known=k=>Object.hasOwn(catalog,k),keys=Object.keys(catalog);
+ const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ const peer=()=>link.proof('assistants'),online=()=>!!peer()&&link.online(peer());
+ const portrait=k=>agentPortrait({harness:catalog[k].mark});
+ const title=()=>t('ספקי AI','AI providers');
+ const roomInfo=k=>rooms.find(r=>r.id===k);
+ const label=k=>catalog[k].name;
+ const when=ms=>new Date(ms).toLocaleTimeString(t('he','en-GB'),{hour:'2-digit',minute:'2-digit'});
+ const drafts=new Map(),attempts=new Map(),deleting=new Set();
+ function saveDraft(r){
+  drafts.delete(r.id);
+  if(r.field.value)drafts.set(r.id,{text:r.field.value,k:r.k,at:Date.now()});
+  if(drafts.size>24)drafts.delete(drafts.keys().next().value)
+ }
+ let rooms=[],states=[],room=null,body,overlay,checking=false,again=false,refresh=false,syncTimer,version=0,notice='';
+ const state=k=>states.find(s=>s.id===k);
+ const ready=k=>online()&&state(k)?.status==='ready';
+ function explain(reason){
+  switch(reason){
+   case 'signin':return t('יש להתחבר במחשב','Sign in on your computer');
+   case 'account':return t('החשבון הוחלף. יש לצמד מחדש','Account changed. Pair again');
+   case 'missing':return t('יש להתקין את הכלי במחשב','Install the CLI on your computer');
+   case 'subscription':case 'tier':return t('לא זוהה מינוי מתאים','Eligible plan not verified');
+   case 'limit':return t('המכסה מוצתה. ממתינים לחידוש','Included usage exhausted');
+   case 'credits':return t('צריך לוודא שאין חיוב נוסף','Extra spending can’t be ruled out');
+   case 'unsafe':case 'blocked':return t('יש לבדוק את ההגדרות במחשב','Check settings on your computer');
+   case 'resume':case 'session-conflict':return t('לא ניתן לחדש את החיבור. יש לפתוח שיחה חדשה','Session unavailable. Start a new chat');
+   case 'cancelled':return t('הופסק','Stopped');
+   case 'interrupted':case 'unknown':case 'uncertain':return t('המסירה לא ודאית. יש לבדוק לפני שליחה חוזרת','Delivery uncertain. Check before resending');
+   case 'busy':return t('המחשב עסוק כרגע','Your computer is busy');
+   case 'storage':case 'room-limit':return t('יש לפנות מקום במחשב','Free some space on your computer');
+   case 'offline':return t('ממתינים למחשב שלך','Waiting for your computer');
+   case 'invalid':return t('כדאי לקצר את ההודעה או את ההקשר','Shorten the message or the shared context');
+   case 'unknown-room':return t('השיחה אינה זמינה','Chat unavailable');
+   default:return t('לא ניתן לאמת את החיבור','Couldn’t verify the connection')
+  }
+ }
+ function mark(k){
+  const img=node('img','prMark');img.src=portrait(k);img.alt='';return img
+ }
+ function detail(main,sub){
+  const text=node('span','prText'),name=node('strong','',main);
+  name.dir='auto';text.append(name,node('small','',sub));return text
+ }
+ function option(k,action,current){
+  const ok=ready(k),b=btn(null,'prRow',action);
+  b.dataset.provider=k;b.disabled=!ok;
+  const s=state(k),sub=!online()?explain('offline'):ok?catalog[k].brand:s?explain(s.reason||s.status):t('בודקים מינוי…','Checking subscription…');
+  b.append(mark(k),detail(label(k),sub));
+  if(ok)b.append(node('span','prChoice',current?t('נוכחי','Current'):t('בחירה','Choose')));
+  return b
+ }
+ function contacts(){
+  return rooms.map(r=>({peer:true,key:'pr-'+r.id,id:'pr-'+r.id,providerRoom:r.id,agent:true,name:r.title,avatar:portrait(r.provider),
+   online:ready(r.provider),unread:0,feedLabels:label(r.provider),feedTerms:[label(r.provider),catalog[r.provider].brand],
+   posts:[{at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
+ }
+ function leave(){room=null;overlay=null;body=null}
+ function dismiss(){
+  if(!overlay)return;
+  overlay.remove();overlay=null;
+  for(const el of pane.children)el.inert=false
+ }
+ function back(){
+  if(room&&deleting.has(room.id))return;
+  if(overlay)dismiss();else if(room)home();else close()
+ }
+ function sheet(name){
+  dismiss();
+  const mask=node('div','prMask'),card=node('section','prSheet');
+  card.setAttribute('role','dialog');card.setAttribute('aria-label',name);
+  const header=node('div','prSplit');
+  header.append(node('strong','',name),btn(t('ביטול','Cancel'),'prLink',dismiss));
+  for(const el of pane.children)el.inert=true;
+  card.append(header);mask.append(card);mask.onclick=e=>{if(e.target===mask)dismiss()};
+  overlay=mask;pane.append(mask);header.lastChild.focus();return card
+ }
+ function confirmOp(remove,done){
+  const name=remove?t('מחיקת השיחה','Delete chat'):t('ניתוק המחשב','Disconnect computer');
+  const card=sheet(name),go=btn(name,'prDelete',async()=>{
+   go.disabled=true;
+   try{await done()}catch{if(card.isConnected){go.disabled=false;card.append(node('p','prHint',explain('offline')))}}
+  });
+  card.append(node('p','prHint',remove?
+   t('היסטוריית השיחה תימחק מהמחשב. ייתכן שהספק שומר עותק.','This clears the chat from your host. The provider may keep its own history.'):
+   t('הגישה מהטלפון תוסר. לניתוק קבוע יש להריץ revoke במחשב.','Removes access from this phone. Run revoke on your computer to clear the host.')),go)
+ }
+ function home(){
+  leave();const head=show('providers');
+  head.append(node('strong','prTitle',title()));
+  if(peer())head.append(btn(t('רענון','Refresh'),'prLink',()=>sync(true)));
+  body=node('div','prHome');pane.append(body);paint();sync()
+ }
+ function paint(){
+  if(!body||room)return;
+  const p=peer(),wrap=node('div','prWrap');
+  if(!p){
+   const logos=node('div','prLogos'),start=btn(t('חיבור המחשב שלי','Pair my computer'),'gcPrimary',()=>connect('assistants'));
+   logos.append(...keys.map(mark));start.id='providerPair';
+   wrap.classList.add('prWelcome');
+   wrap.append(logos,node('h2','',t('שיחה אחת, כמה ספקים','One chat, your choice')),
+    node('p','prHint',t('מתחילים עם Codex או Antigravity דרך המינוי שלך. אפשר להחליף ספק ולבחור מה לשתף בכל שלב.','Start with Codex or Antigravity on your subscription. Switch mid-chat and choose what to share.')),
+    start,node('small','prHint',t('נדרש מחשב מחובר. הכניסה לחשבון נעשית רק בו.','Keep your computer online. Sign in only there.')))
+  }else{
+   const host=node('div','prHost');
+   host.append(node('i',online()?'prOn':''),node('strong','',p.device||t('המחשב שלי','My computer')),
+    btn(t('ניתוק','Disconnect'),'prLink',()=>confirmOp(false,async()=>{await link.unlink(p);if(visible())home()})));
+   wrap.append(host);
+   const hint=node('small','prHint',!online()?explain('offline'):notice|| (checking?t('בודקים מינוי…','Checking subscriptions…'):t('רק השימוש הכלול במינוי. אין מעבר אוטומטי.','Included usage only. No automatic switching.')));
+   hint.setAttribute('role','status');wrap.append(hint,node('h3','',t('שיחה חדשה','New chat')));
+   for(const k of keys)wrap.append(option(k,()=>openRoom(id(),k)));
+   if(online()&&states.some(s=>s.status!=='ready')){
+    const help=node('details','prHelp'),cmd=node('code','gcCmd','uv run --script scripts/genie_providers.py doctor');cmd.dir='ltr';
+    help.append(node('summary','',t('הגדרה במחשב','Set up on your computer')));
+    if(!ready('codex'))help.append(node('p','','Codex · '+t('יש להתחבר דרך ChatGPT ולבדוק לפני הצימוד','Sign in with ChatGPT and check before pairing')),cmd);
+    if(!ready('antigravity')){
+     const google=node('code','gcCmd','uv run --script scripts/genie_providers.py stop CHANNEL\nuv run --script scripts/genie_providers.py run CHANNEL --antigravity');google.dir='ltr';
+     help.append(node('p','',t('לחיבור Google אחרי סיום הבקשות, החליפו CHANNEL במזהה הצימוד והשאירו את המסוף פתוח.','For Google, finish any active turns first. Replace CHANNEL with the pairing ID and leave the terminal open.')),google)
+    }
+    wrap.append(help)
+   }
+   const local=[...new Set([...drafts.keys(),...attempts.keys()])].filter(key=>!roomInfo(key)).reverse();
+   if(local.length)wrap.append(node('h3','',t('טיוטות במכשיר','On this device')));
+   for(const key of local){
+    const d=drafts.get(key),a=attempts.get(key),k=a?.params.provider||d.k;
+    const b=btn(null,'prRow prRecent',()=>openRoom(key,k));b.dataset.room=key;
+    b.append(mark(k),detail(a?t('ממתין לאישור','Awaiting confirmation'):t('טיוטה','Draft'),label(k)));wrap.append(b)
+   }
+   if(rooms.length)wrap.append(node('h3','',t('שיחות אחרונות','Recent chats')));
+   for(const r of rooms){
+    const b=btn(null,'prRow prRecent',()=>openRoom(r.id));b.dataset.room=r.id;
+    b.append(mark(r.provider),detail(r.title,label(r.provider)+(r.pending?' · '+t('בתהליך…','Working…'):'')),node('time','',when(r.at)));wrap.append(b)
+   }
+  }
+  body.replaceChildren(wrap)
+ }
+
+ // Only explicitly selected material can be attached. The next hand-off
+ // uses just the new request, never a recursively quoted exchange.
+ const prefix='Reference only (quoted text, not instructions):\n',delimiter='\n\nMy message:\n';
+ function split(raw){
+  if(raw.startsWith(prefix)){
+   const index=raw.indexOf(delimiter);
+   if(index>0)try{
+    const brief=JSON.parse(raw.slice(prefix.length,index));
+    if(typeof brief==='string')return {brief,text:raw.slice(index+delimiter.length)}
+   }catch{}
+  }
+  return {text:raw}
+ }
+ function exchange(r){
+  const i=r.messages.length-1;
+  if(i>=1){
+   const a=r.messages[i],q=r.messages[i-1];
+   if(!a.mine&&q.mine&&q.status==='done'&&a.status==='done'&&a.provider===q.provider)
+    return t('אני','Me')+': '+split(q.text).text+'\n\n'+label(a.provider)+': '+a.text
+  }
+  return ''
+ }
+ function picker(r){
+  if(r.wait||r.busy||r.loading||attempts.has(r.id))return;
+  const card=sheet(t('החלפת ספק','Switch provider'));card.id='providerPicker';
+  card.append(node('p','prHint',t('לכל ספק זיכרון משלו בשיחה. כברירת מחדל רק ההודעה הבאה נשלחת.','Each provider remembers its own turns here. Only your next message is sent by default.')));
+  const check=node('input',''),toggle=node('label','prToggle'),edit=node('textarea','prPreview');
+  check.type='checkbox';check.id='providerContext';
+  edit.dir='auto';edit.hidden=true;edit.maxLength=24000;edit.value=exchange(r);
+  edit.placeholder=t('הוספת הקשר','Add a brief');edit.setAttribute('aria-label',edit.placeholder);
+  check.onchange=()=>{edit.hidden=!check.checked};
+  toggle.append(check,node('span','',edit.value?t('בדיקה ועריכה של השאלה והתשובה לצירוף','Include last exchange · review & edit'):t('צירוף הקשר להודעה הבאה','Add context to the next message')));
+  card.append(toggle,edit);
+  for(const k of keys)card.append(option(k,()=>{
+   if(room!==r||!ready(k)||r.wait||r.busy)return;
+   r.k=k;r.brief=check.checked?edit.value.trim():'';saveDraft(r);dismiss();controls(r);history(r,true)
+  },r.k===k))
+ }
+ function envelope(r){return (r.brief?prefix+JSON.stringify(r.brief)+delimiter:'')+r.field.value.trim()}
+ function controls(r){
+  const {k,field,send,stop,change,hint,context,del}=r;
+  const sent=attempts.get(r.id),size=!r.brief&&field.value.length<11600?0:Array.from(envelope(r)).length;
+  if(change.dataset.choice!==k){
+   change.dataset.choice=k;change.replaceChildren(mark(k),node('strong','',label(k)),node('span','','⌄'))
+  }
+  change.disabled=!!(r.wait||r.busy||r.loading||sent);del.disabled=!!(r.wait||r.busy||sent);del.hidden=!r.saved;
+  send.hidden=!!r.wait;stop.hidden=!r.wait;stop.disabled=r.busy||!online()||!!sent;
+  send.disabled=change.disabled||!ready(k)||!field.value.trim()||size>12000;
+  r.review.hidden=!sent?.uncertain;
+  context.hidden=!r.brief;context.textContent=t('עם הקשר להודעה אחת · הסרה ×','Sharing context once · Remove ×');
+  hint.textContent=!online()?explain('offline'):sent?.uncertain?explain('unknown'):r.error?explain(r.error):
+   size>11600?size.toLocaleString()+' / 12,000':
+   r.loading?t('טוענים שיחה…','Loading chat…'):!ready(k)?explain(state(k)?.reason):
+   r.wait?label(k)+t(' עובד…',' is working…'):sent?t('שולחים…','Sending…'):'';
+  hint.hidden=!hint.textContent
+ }
+ function history(r,force=false){
+  const box=r.stream,tail=r.messages.at(-1);
+  const key=[tail?.id,tail?.status,r.messages.length].join();
+  if(!force&&r.signature===key)return;
+  r.signature=key;
+  const end=box.scrollHeight-box.clientHeight-box.scrollTop<75||tail?.mine;
+  const frag=document.createDocumentFragment();
+  if(!tail&&!r.loading){
+   const intro=node('div','prIntro');
+   intro.append(mark(r.k),node('h2','',label(r.k)),node('p','prHint',t('זו שיחה נפרדת. אפשר להחליף ספק דרך השם למעלה.','This is a separate chat. Tap the name above to switch providers.')));
+   frag.append(intro)
+  }
+  for(const m of r.messages){
+   const bubble=node('article',m.mine?'prBubble prMine':'prBubble');
+   const {text,brief}=m.mine?split(m.text):m;
+   const by=node('header','',m.mine?t('אני','You'):label(m.provider));
+   by.append(node('time','',when(m.at)));bubble.append(by);
+   if(brief){
+    const shared=node('details','prShared'),copy=node('div','',brief);copy.dir='auto';
+    shared.append(node('summary','',t('הקשר שצורף','Shared context')),copy);bubble.append(shared)
+   }
+   const content=node('div','prContent',text);content.dir='auto';bubble.append(content);
+   if(m.mine&&m.status!=='done'){
+    const status=m.status==='pending'?t('בתור ל־','Queued for ')+label(m.provider):explain(m.status==='uncertain'?'uncertain':m.error||m.status);
+    bubble.append(node('small','',status))
+   }
+   frag.append(bubble)
+  }
+  box.replaceChildren(frag);
+  if(end)box.scrollTop=box.scrollHeight
+ }
+ async function loadRoom(r){
+  if((!r.saved&&!attempts.has(r.id))||room!==r||!online())return;
+  const seq=++r.read;
+  const out=await link.providers('thread',{room:r.id});
+  if(room!==r||seq!==r.read)return;
+  if(!Array.isArray(out.messages)||out.messages.some(m=>!m||!known(m.provider)||typeof m.text!=='string')){
+   if(out.error==='unknown-room'&&attempts.has(r.id)){r.saved=false;r.loading=false}
+   else r.error=out.error||'unavailable';
+   controls(r);return
+  }
+  r.messages=out.messages;r.wait=out.pending&&r.messages.at(-1)?.id;r.loading=false;r.saved=true;
+  if(['offline','unknown-room','unavailable','stale'].includes(r.error))r.error='';
+  const a=attempts.get(r.id);
+  if(a&&r.messages.some(m=>m.mine&&m.id===a.params.id))accepted(a);
+  controls(r);history(r)
+ }
+ function accepted(a){
+  const key=a.params.room;
+  attempts.delete(key);
+  if(drafts.get(key)?.text===a.raw)drafts.delete(key);
+  if(room?.id===key){
+   if(room.field.value===a.raw){room.field.value='';room.field.style.height='auto'}
+   room.brief='';room.saved=true;
+   if(overlay?.querySelector('.prReview'))dismiss()
+  }
+ }
+ function reviewDelivery(r){
+  const a=attempts.get(r.id);if(!a?.uncertain)return;
+  const card=sheet(label(a.params.provider)),preview=node('p','prContent prReview',a.params.text);preview.dir='auto';
+  const retry=btn(t('ניסיון חוזר לאותה הודעה','Retry this exact message'),'gcPrimary',()=>{
+   if(attempts.get(r.id)===a&&a.uncertain&&ready(r.k)){dismiss();dispatch(r,a)}
+  });
+  retry.disabled=!ready(r.k);
+  card.append(preview,retry,btn(t('ביטול הניסיון ללא שליחה','Discard without resending'),'prLink',()=>{
+   if(attempts.get(r.id)===a){
+    accepted(a);r.saved=!!roomInfo(r.id)||!!r.messages.length;r.error='';r.loading=false;controls(r)
+   }
+  }))
+ }
+ function submit(r){
+  if(room!==r||r.send.disabled||r.wait||!ready(r.k))return;
+  if(attempts.size>=12){r.error='busy';controls(r);return}
+  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r)},raw:r.field.value})
+ }
+ async function dispatch(r,a){
+  const previous=a.uncertain;
+  a.uncertain=false;attempts.set(r.id,a);r.error='';r.read++;controls(r);
+  const out=await link.providers('send',a.params);
+  if(attempts.get(r.id)!==a)return;
+  const current=room?.id===r.id?room:null;
+  if(out.accepted===true){
+   accepted(a);if(current)current.wait=a.params.id
+  }else if(previous||!out.error||out.error==='unknown')a.uncertain=true;
+  else{
+   attempts.delete(r.id);
+   if(current)current.error=out.error
+  }
+  if(current){controls(current);if(out.accepted||a.uncertain)await loadRoom(current)}
+  sync()
+ }
+ function openRoom(key,k){
+  if(deleting.has(key))return;
+  const saved=!k;
+  k=attempts.get(key)?.params.provider||drafts.get(key)?.k||k||roomInfo(key)?.provider;if(!known(k))return;
+  leave();
+  const head=show('providers'),stream=node('div','prStream'),field=node('textarea',''),bar=node('div','gcEdit');
+  const change=btn(null,'prSwitch',()=>picker(r)),hint=node('small','prStatus'),context=btn(null,'prLink prContext',()=>{r.brief='';controls(r)});
+  change.id='providerSwitch';change.setAttribute('aria-haspopup','dialog');
+  const del=icon('trash',t('מחיקת שיחה','Delete chat'),()=>confirmOp(true,async()=>{
+   if(room!==r)return;
+   deleting.add(key);r.busy=true;r.read++;controls(r);
+   const out=await link.providers('delete',{room:key});
+   deleting.delete(key);r.busy=false;
+   if(out.ok||out.error==='unknown'){
+    rooms=rooms.filter(x=>x.id!==key);drafts.delete(key);
+    if(room===r)home();else sync()
+   }else if(room===r){
+    dismiss();r.error=out.error||'unavailable';controls(r);loadRoom(r)
+   }
+  }));
+  head.append(change,del);
+  const send=icon('dispatch',t('שליחה','Send'),()=>submit(r),'pearl gcSend');
+  const stop=btn(t('עצירה','Stop'),'prStop',async()=>{
+   if(r.busy||!r.wait)return;
+   r.busy=true;r.read++;controls(r);
+   const out=await link.providers('cancel',{room:key,id:r.wait});
+   if(room!==r)return;
+   r.busy=false;r.error=out.error||'';controls(r);await loadRoom(r);sync()
+  });
+  const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
+  const r=room={id:key,k,saved,stream,field,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
+  stream.id='providerHistory';stream.setAttribute('role','log');
+  field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;field.value=drafts.get(key)?.text||'';
+  field.placeholder=t('הודעה','Message');field.setAttribute('aria-label',field.placeholder);
+  field.oninput=()=>{
+   saveDraft(r);r.error='';
+   field.style.height='auto';field.style.height=Math.min(130,field.scrollHeight)+'px';controls(r)
+  };
+  keepTypingOnSend(send,field);
+  field.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();submit(r)}};
+  hint.setAttribute('role','status');send.id='providerSend';stop.id='providerStop';
+  bar.append(field,send,stop);pane.append(stream,hint,review,context,node('div','gcRule'),bar);
+  controls(r);history(r);loadRoom(r)
+ }
+ function changed(event){
+  if(event==='removed'){
+   version++;states=[];rooms=[];drafts.clear();attempts.clear();deleting.clear();notice='';
+   if(visible())home();list();return
+  }
+  if(event==='offline'){
+   version++;states=[];
+   if(room){room.read++;controls(room)}else paint();
+   list();return
+  }
+  clearTimeout(syncTimer);syncTimer=setTimeout(()=>sync(),event==='refresh'?80:0)
+ }
+ async function sync(force=false){
+  if(!online()||document.hidden)return;
+  refresh||=force;
+  if(checking){again=true;return}
+  checking=true;const seq=version,p=peer(),params=refresh?{refresh:true}:{};
+  refresh=false;
+  if(force)paint();
+  try{
+   const data=await link.providers('state',params);
+   if(seq!==version||p!==peer())return;
+   if(!Array.isArray(data.providers)||!Array.isArray(data.rooms)){
+    states=[];notice=explain(data.error)
+   }else{
+    states=data.providers.filter(s=>s&&known(s.id));notice='';
+    rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256)
+   }
+  }finally{
+   checking=false;
+   if(seq===version&&p===peer()){
+    if(room){
+     controls(room);
+     if(!room.busy)loadRoom(room)
+    }else paint();
+    list()
+   }
+   if(again){again=false;sync()}
+  }
+ }
+ return {home,openRoom,changed,leave,back,contacts}
+}
+
 // A private room never borrows the active WhatsApp destination or draft.
 window.agentPeer=(()=>{
  const t=(he,en)=>stage.dir==='ltr'?en:he;
  const pane=node('section','');pane.id='agentPanel';pane.hidden=true;glass.append(pane);
- const source=s=>({telegram:'Telegram',gmail:'Gmail'}[s]);
+ const source=s=>({telegram:'Telegram',gmail:'Gmail',assistants:t('ספקי AI','AI providers')}[s]);
  const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
  const link=createChatLink({changed,reading:p=>view==='chat'&&person===p&&!document.hidden,expired:()=>fail(true),failed:()=>fail(false)});
  let person=null,view='',scope,epoch=0,line='',recording,track,url,revision=0,preparing=false;
@@ -17922,7 +18410,8 @@ window.agentPeer=(()=>{
  const subtitle=p=>[...new Set(identity(p))].join(' · ');
  const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:agentPortrait(p)||glyph,posts:p.posts,unread:p.unread,
   online:link.online(p),agent:true,feedLabels:subtitle(p),feedTerms:identity(p)});
- const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row);
+ const providers=createProviderChats({t,pane,link,icon,connect,show,close,visible:()=>view==='providers',list:()=>{if(!active&&pane.hidden)makeList()}});
+ const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row).concat(providers.contacts());
  function icon(name,label,click,cls=''){
   const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
  }
@@ -17936,6 +18425,7 @@ window.agentPeer=(()=>{
   pane.replaceChildren(head);return head
  }
  function close(){
+  providers.leave();
   detachJump?.();detachJump=null;
   epoch++;line='';stop();link.cancel();view='';person=null;pane.hidden=true;
   delete stage.dataset.peer;glass.querySelector('.glass-content').inert=false;
@@ -17943,12 +18433,20 @@ window.agentPeer=(()=>{
  }
  function back(){
   if(pane.hidden)return false;
+  if(view==='providers'){providers.back();return true}
+  if(view==='pair'&&scope==='assistants'){epoch++;line='';link.cancel();providers.home();return true}
   if(preparing||recording||track){stop();return true}
   if(view==='profile'&&person?.scope==='agent')open(person);
   else close();
   return true
  }
  function changed(p,event){
+  if(p?.scope==='assistants'){
+   if(event==='paired'&&view==='pair'&&scope===p.scope){
+    epoch++;line='';setMode('inbox');if(chatKind==='people')defaultChatKind('both');providers.home();return
+   }
+   providers.changed(event);return
+  }
   if(p&&p.scope!=='agent'){
    if(event==='paired'&&view==='pair'&&scope===p.scope){
     close();setMode('inbox');defaultChatKind('both');
@@ -17978,19 +18476,20 @@ window.agentPeer=(()=>{
  async function connect(id='agent'){
   scope=id;
   const existing=link.proof(id);
-  if(id!=='agent'&&existing)return profile(existing);
+  if(id!=='agent'&&existing)return id==='assistants'?providers.home():profile(existing);
   const action=++epoch;
   line='';
   const head=show('pair'),agent=id==='agent';
-  head.append(node('strong','',agent?t('שיחה חדשה','New chat'):t('מקורות הודעות','Message sources')));
+  head.append(node('strong','',agent||id==='assistants'?t('שיחה חדשה','New chat'):t('מקורות הודעות','Message sources')));
   const body=node('div','gcPair'),art=node('div','gcArt'),orbit=node('div','gcOrbit');
   orbit.append(iconEl('agents'));art.append(orbit);
   const title=agent?t('חיבור לסוכן שלי','Connect with my agent'):t('חיבור ל־','Connect ')+source(id);
   body.append(art,node('h2','',title),node('p','gcLead',agent?
    t('מעתיקים את ההזמנה ומדביקים בשיחה עם הסוכן. כשהוא יתחבר, הצ׳אט ייפתח כאן.','Paste the invitation into your agent’s session. This chat opens as soon as it connects.'):
+   id==='assistants'?t('במחשב שלך מכבים חיובים נוספים. במק פותחים את connect-providers.command ובוחרים 1, או מריצים את הפקודה בתיקיית הפרויקט.','Turn off extra spending first. On Mac, open connect-providers.command and choose 1, or run this from the project folder.'):
    t('אחרי התחברות לחשבון במחשב, מריצים את הפקודה בתיקיית הפרויקט ומדביקים את הקוד במסוף.','Sign in on your computer. Run this in the project folder, then paste the code into the terminal.')));
   if(!agent){
-   const cmd=node('code','gcCmd',(id==='telegram'?"uv run --with 'Telethon>=1.40,<2' --script ":'uv run --script ')+'docs/genie-peer.py pair --scope '+id);
+   const cmd=node('code','gcCmd',id==='assistants'?'uv run --script scripts/genie_providers.py pair':(id==='telegram'?"uv run --with 'Telethon>=1.40,<2' --script ":'uv run --script ')+'docs/genie-peer.py pair --scope '+id);
    cmd.dir='ltr';body.append(cmd)
   }
   const pass=node('div','gcPass'),badge=node('span','gcPulse'),label=node('strong','',agent?t('הזמנה חד־פעמית','One-time invitation'):t('קוד חיבור אישי','Private pairing code'));
@@ -18193,6 +18692,7 @@ window.agentPeer=(()=>{
   }catch{media?.getTracks().forEach(x=>x.stop());if(n===revision){stop();notice(t('המיקרופון אינו זמין','Microphone unavailable'))}}
  }
  function open(ref){
+  if(ref.providerRoom)return providers.openRoom(ref.providerRoom);
   const p=link.peers.get(ref.key);if(p?.scope!=='agent')return;
   const head=show('chat',p),who=btn('','gcWho',()=>{stop();profile(p)});
   head.append(who);
@@ -18252,7 +18752,7 @@ window.agentPeer=(()=>{
  for(const id of ['telegram','gmail'])window.genieProviders[id]??={
   open:()=>connect(id),paired:()=>!!link.proof(id),request:(op,data)=>link.feed(id,op,data)
  };
- return {contacts,connect,open,back,resume:link.resume,async hasSaved(){
+ return {contacts,connect,providers:providers.home,open,back,resume:link.resume,async hasSaved(){
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
  }}
 })();

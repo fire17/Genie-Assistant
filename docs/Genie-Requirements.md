@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 148/363 done · 91% complete · 182/359 good or verified
+**Current work** · 153/369 done · 91% complete · 187/365 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,11 +85,11 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 46/194 done · 90% complete · 70/193 good or verified
+Rank 10 · P0 · 51/200 done · 90% complete · 75/199 good or verified
 
 ### Navigation and lists
 
-Rank 3 · P1 · 11/14 done · 98% complete · 12/14 good or verified
+Rank 4 · P1 · 11/14 done · 98% complete · 12/14 good or verified
 
 - [x] **R022 · P2 · #8 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
@@ -165,7 +165,7 @@ Rank 2 · P0 · 9/19 done · 94% complete · 11/19 good or verified
 
 ### Text composer and voice notes
 
-Rank 4 · P1 · 8/20 done · 94% complete · 6/20 good or verified
+Rank 5 · P1 · 8/20 done · 94% complete · 6/20 good or verified
 
 - [x] **R033 · P3 · #20 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
   - The input row uses balanced insets. Check narrow device sizes with large system text.
@@ -210,7 +210,7 @@ Rank 4 · P1 · 8/20 done · 94% complete · 6/20 good or verified
 
 ### Wishes and call history
 
-Rank 5 · P1 · 1/3 done · 70% complete · 1/3 good or verified
+Rank 6 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 - [x] **R038 · P2 · #3 · 100% · Looks good** — Organize wishes by type and distinguish agent work from finished assets. Include images, video, generated apps and a library.
   - Wish views include types, tasks, apps and a media library with sample content.
@@ -499,6 +499,23 @@ Rank 1 · P0 · 17/138 done · 88% complete · 40/137 good or verified
   - Incoming call style, Android 12+ ongoing CallStyle, timer, mute, unmute and hang up. Earlier hosts keep action buttons. One-use controls reject stale and repeated taps in JVM tests. Verify ringing and action behavior on handsets.
 - [ ] **R345 · P1 · #110 · 94% · Needs testing** — Restore pinned messages inside a conversation on initial sync, preserve their order and follow pin, unpin and expiry changes.
   - Separate from inbox rank. History and live event tests cover aliases, replays, expiry, private and removed rows, navigation and return. Existing installations need the source to resupply previously discarded pin events.
+
+### AI provider chats
+
+Rank 3 · P0 · 5/6 done · 98% complete · 5/6 good or verified
+
+- [x] **R363 · P1 · #4 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
+  - Packaged phone flows exercised in both directions through real Python routing and a simulated transport. Real private loopback pairing and a live Codex turn passed separately. Physical phone pairing remains a user step.
+- [x] **R364 · P0 · #1 · 100% · Verified** — Use included plan capacity only. Never fall back to an API key, a headless prompt flag, a secondary account or another paid route.
+  - Allowlisted runtime commands, plan and credit checks, blocked-account and changed-limit fixtures. Pairing requires the owner to disable automatic top-ups since a runtime may not expose them. No third-party provider is enabled solely from a sign-in.
+- [x] **R365 · P1 · #5 · 100% · Verified** — Keep the same Genie chat when explicitly switching providers, preserve independent sessions and allow a one-time handoff with a preview.
+  - The packaged phone switched in both directions, kept draft ownership and text, tested an editable one-time exchange and isolated separate rooms. A live Codex session resumed after process exit.
+- [ ] **R366 · P1 · #3 · 85% · Needs testing** — Use the unmodified Google Antigravity agent over its supported protocol and block paid overage.
+  - An isolated installed runtime completed the sign-in-free handshake. Ten simulated process tests cover account restrictions, strict settings, sessions and interruption. Verify a real subscriber reply after local foreground sign-in. After a new login, use a new Google chat.
+- [x] **R367 · P0 · #2 · 100% · Verified** — Bound provider resources and handle lost receipts, interrupted work, revocation and restart without silent resend.
+  - Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates.
+- [x] **R368 · P1 · #6 · 100% · Verified** — Document provider decisions and extension criteria for subscription-only routing across client surfaces.
+  - Recorded approved interface choices and alternatives, account isolation, availability, remaining official sign-in and billing gates. No indirect automation of consumer chat subscriptions.
 
 ## Floating actions and phone utilities
 

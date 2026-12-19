@@ -67,6 +67,7 @@ jobs:
       - name: Check pinned identities, bounds, audio gating and diagnostics
         run: |
           python3 -m pip install --quiet iroh==1.1.0 cryptography Pillow websockets==13.1
+          python3 -B -m unittest discover -s scripts/tests -p 'test_genie_*.py'
           PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 android/test-friend-native.py --ci
           PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 android/test-workspace.py --ci
           python3 -m unittest discover -s android/lab
@@ -117,6 +118,7 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node android/test-selection.cjs
           node android/test-agent-peer.cjs
+          node android/test-provider-chats.cjs
           node android/test-chat-link.cjs
           node android/test-feeds.cjs
           node android/test-gmail.cjs

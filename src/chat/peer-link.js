@@ -12,6 +12,7 @@ function createChatLink(events){
  const id=()=>random(16);
  const valid=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
  const publicKey=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+ const scopes=['agent','telegram','gmail','assistants'];
  const receiver=ownsChat&&host&&['agentAllow','agentNext','agentConfirm','agentRevoke'].every(k=>typeof host[k]==='function');
  const inboxes=new WeakMap();
  const field=(s,n)=>typeof s==='string'?s.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,n):'';
@@ -132,7 +133,7 @@ function createChatLink(events){
  }
  function cleanProfile(input){
   const {name,harness,model,about,avatar,scope,via,device,user,session}=input;
-  if(!['agent','telegram','gmail'].includes(scope))throw Error('scope');
+  if(!scopes.includes(scope)||scope==='assistants'&&via!=='provider')throw Error('scope');
   const image=typeof avatar==='string'&&avatar.length<66000&&/^data:image\/(?:png|jpeg);base64,[0-9a-zA-Z+/]+=*$/.test(avatar)?avatar:'';
   return {name:field(name,64)||'Agent',harness:field(harness,50),model:field(model,60),about:field(about,320),avatar:image,
     device:field(device,60),user:field(user,48),session:field(session,64),
@@ -145,6 +146,7 @@ function createChatLink(events){
  }
  async function create(scope){
   if(!ownsChat)throw Error('chat task');
+  if(!scopes.includes(scope))throw Error('scope');
   const ticket=++generation;
   await load();
   if(ticket!==generation)throw Error('cancelled');
@@ -160,7 +162,8 @@ function createChatLink(events){
   }
   if(current!==invite||!endpoint||Date.now()>=current.expires)throw Error('cancelled');
   const bytes=Uint8Array.from((endpoint.nodeId()+current.claim).match(/../g),s=>parseInt(s,16));
-  return 'Connect via https://assistant.akeyo.io/agent.txt GC1-'+base64(bytes).replace(/\+/g,'-').replace(/\//g,'_')
+  const code='GC1-'+base64(bytes).replace(/\+/g,'-').replace(/\//g,'_');
+  return scope==='assistants'?code:'Connect via https://assistant.akeyo.io/agent.txt '+code
  }
  function release(peer,conn){
   if(sessions.get(peer.key)!==conn)return;
@@ -310,9 +313,16 @@ function createChatLink(events){
   const presence=prMonitor(peer,greeting),receipts=peer.scope==='agent'&&greeting.receipts===true;
   const inbox=greeting.inbox===true&&inboxes.has(peer);
   const address=inbox&&inboxes.get(peer).address;
-  const conn={io,inbox,address,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,pending:new Map(),tail:Promise.resolve(),write(m){
+  const conn={io,inbox,address,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>{
     if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
+    // A prior write may have stalled. Never send a late provider action
+    // after the foreground window, request or paired connection has gone.
+    if(peer.scope==='assistants'&&m.kind==='feed'){
+     const request=requests.get(m.id);
+     if(request?.conn!==this)return;
+     if(!foreground()){request.reject(Error('hidden'));return}
+    }
     return deadline(packet(io,m),15000)
    })
   }};
@@ -337,7 +347,10 @@ function createChatLink(events){
     if(m.kind==='presence'&&presence){
      conn.listening=m.listening===true;events.changed(peer,'presence');continue
     }
-    if(m.kind==='changed'&&peer.scope!=='agent'){events.changed(peer,'refresh');continue}
+    if(m.kind==='changed'&&peer.scope!=='agent'){
+     if(peer.scope!=='assistants'||conn.watch&&foreground())events.changed(peer,'refresh');
+     continue
+    }
     if(!valid(m.id))throw Error('id');
     const request=requests.get(m.id);
     if(request?.conn===conn&&request.kind===m.kind){
@@ -388,6 +401,35 @@ function createChatLink(events){
    const m=await ask(conn,{kind:'feed',id:id(),op,params:data,confirmed:op==='send'&&confirmed===true},'result',35000);
    return m.response
   }catch{return {error:op==='send'?'unknown':'offline'}}
+ }
+ // The host owns the room history. A provider request never enters the
+ // agent outbox or an ordinary feed. Only the selected room and new text
+ // cross the link. The stable send id is separate from this RPC's id.
+ async function providers(op,params={}){
+  if(!['state','thread','send','cancel','delete'].includes(op))return {error:'scope'};
+  if(!params||typeof params!=='object'||Array.isArray(params))return {error:'invalid'};
+  const keys=op==='state'?(Object.hasOwn(params,'refresh')?['refresh']:[]):op==='send'?['room','provider','id','text']:op==='cancel'?['room','id']:['room'];
+  if(Object.keys(params).length!==keys.length||!keys.every(k=>Object.hasOwn(params,k)))return {error:'invalid'};
+  const data=Object.fromEntries(keys.map(k=>[k,params[k]]));
+  if(Object.hasOwn(data,'refresh')&&data.refresh!==true)return {error:'invalid'};
+  if(op!=='state'&&!valid(data.room))return {error:'invalid'};
+  if(op==='cancel'&&!valid(data.id))return {error:'invalid'};
+  if(op==='send'&&(!valid(data.id)||!['codex','antigravity'].includes(data.provider)||
+     typeof data.text!=='string'||data.text.length>24000||!data.text.trim()||
+     /[\x00\ud800-\udfff]/u.test(data.text)||Array.from(data.text).length>12000))return {error:'invalid'};
+  const peer=proof('assistants'),conn=peer&&sessions.get(peer.key);
+  if(!ownsChat||!foreground()||peer?.via!=='provider'||!conn?.ready)return {error:'offline'};
+  // Bound pending work on slow or stalled links. Never silently queue
+  // an action that the owner would assume failed.
+  if(conn.calls>=8)return {error:'busy'};
+  conn.calls++;
+  const confirmed=op!=='state'&&op!=='thread';
+  try{
+   const m=await ask(conn,{kind:'feed',id:id(),op,params:data,confirmed},'result',35000);
+   if(sessions.get(peer.key)!==conn||!m.response||typeof m.response!=='object'||Array.isArray(m.response))throw Error('result');
+   return m.response
+  }catch{return {error:confirmed?'unknown':'offline'}}
+  finally{conn.calls--}
  }
  // Serialize local edits only. A stalled network must not block the next draft.
  const edits=new WeakMap();
@@ -555,5 +597,5 @@ function createChatLink(events){
  new MutationObserver(visibility).observe(stage,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',visibility);
  resume();
- return {create,cancel,resume(){suspended=false;resume()},peers,proof,feed,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;edit(p,()=>save(p)).catch(()=>{})}}
+ return {create,cancel,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;edit(p,()=>save(p)).catch(()=>{})}}
 }
