@@ -55,7 +55,7 @@ window.genieGallery=(()=>{
    const target=tiles.get(i+delta);
    if(target){
     target.focus({preventScroll:true});
-    target.scrollIntoView({block:'nearest',inline:'nearest'})
+    if(!view.classList.contains('gaCompact'))target.scrollIntoView({block:'nearest',inline:'nearest'})
    }
   }
   function render(){

@@ -239,9 +239,12 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    const x=await view.locator('.gaTile').evaluateAll(list=>list.map(b=>b.getBoundingClientRect().x));
    assert.equal(x.length,4,'only the visible dock row can receive focus');
    assert.equal(x[0]<x[1],dir==='ltr');
+   // A fractional viewport can leave the dock one pixel shorter than a tile.
+   await view.evaluate(v=>v.style.height=(Math.floor(v.clientWidth/4)-1)+'px');
    await tile(1).press(forward);assert(await focused(tile(2)));
    await tile(4).press('Tab');assert(await focused(one('.gaHandle')));
    assert.equal(await view.evaluate(v=>v.scrollTop),0);
+   await view.evaluate(v=>v.style.removeProperty('height'));
    await tap('[data-attach=gallery]');await tile(17).waitFor();
    await view.evaluate(v=>v.scrollTop=320);await tile(1).waitFor({state:'detached'});
    await tile(17).tap();await tile(17).press('ArrowDown');await p.keyboard.press(forward);
