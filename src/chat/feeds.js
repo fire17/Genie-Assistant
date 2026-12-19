@@ -325,7 +325,9 @@ window.chatFeeds=(()=>{
   });
   const items=extra.sort((a,b)=>a.at-b.at);
   stream.querySelectorAll('.feedEarlier').forEach(el=>el.remove());
-  stream.querySelectorAll('.post[data-feed],.day:not(.waUnread)').forEach(el=>el.remove());
+  // Keep existing nodes in place. Detaching every feed post on append
+  // interrupts focus, selection and media even if the data is unchanged.
+  const stale=new Set(stream.querySelectorAll('.post[data-feed]')),positions=[];
   let i=0;
   for(const item of items){
    while(i<wa.length&&wa[i].chatPost.at<=item.at)i++;
@@ -336,7 +338,16 @@ window.chatFeeds=(()=>{
    }
    const unit=wa[i]?.closest('.mediaAlbum')||wa[i];
    const next=unit?.previousElementSibling?.matches('.waUnread')?unit.previousElementSibling:unit;
-   stream.insertBefore(row,next||null)
+   stale.delete(row);positions.push({row,next})
+  }
+  for(const row of stale)row.remove();
+  stream.querySelectorAll('.day:not(.waUnread)').forEach(el=>el.remove());
+  // Work backwards within a run of posts before the same WhatsApp row.
+  // Inserting a new tail then leaves every previous neighbour intact.
+  for(let k=positions.length-1;k>=0;k--){
+   const {row,next}=positions[k],following=positions[k+1];
+   const anchor=following&&following.next===next?following.row:next||null;
+   if(row.parentNode!==stream||row.nextElementSibling!==anchor)stream.insertBefore(row,anchor)
   }
   let date;
   for(const row of stream.querySelectorAll('.post')){

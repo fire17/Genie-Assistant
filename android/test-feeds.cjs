@@ -133,11 +133,22 @@ const markup=require('../src/chat/build.cjs')();
   await p.getByText('Mail 12',{exact:true}).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await jump.waitFor();
   assert(await pending.isHidden());
-  await p.evaluate(()=>{
+  await p.evaluate(async()=>{
+   const stream=document.querySelector('#history');
+   let removed=0;
+   const track=changes=>{
+    for(const c of changes)for(const r of c.removedNodes)if(r.matches?.('.post[data-feed]'))removed++
+   };
+   const observer=new MutationObserver(track);
+   observer.observe(stream,{childList:true});
    incomingMail.push({at:Date.now(),text:'Latest mail',id:'newmail'});
-   return chatFeeds.changed('gmail')
+   window.detachedFeedRows=()=>{track(observer.takeRecords());observer.disconnect();return removed};
+   await chatFeeds.changed('gmail')
   });
   await pending.waitFor();
+  const detached=await p.evaluate(()=>detachedFeedRows());
+  console.log('Prior feed rows detached during append:',detached);
+  assert.equal(detached,0);
   assert.equal(await pending.textContent(),'1');
   await jump.tap();
   await jump.waitFor({state:'hidden'});
