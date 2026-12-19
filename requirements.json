@@ -312,9 +312,9 @@
               "id": "R326",
               "request": "Scroll the filter rail horizontally, create and name chat lists, select people or groups and edit membership later.",
               "progress": 90,
-              "quality": "good",
+              "quality": "issue",
               "priority": 1,
-              "note": "Touch and native-panel checks cover both directions and persistence. Lists are local and limited to loaded conversations. Cross-device list sync and per-list preferences are open."
+              "note": "Touch and native-panel checks cover both directions and persistence. Lists are local and limited to loaded conversations. Cross-device list sync and per-list preferences are open. Packaged UI with offline fixtures. The list editor could hide a selected member under a previous inbox query. An agent-only list appeared empty after creation in the People filter."
             },
             {
               "id": "R339",
@@ -564,9 +564,9 @@
               "id": "R329",
               "request": "Review selected media full screen with numbered thumbnails, captions, swipe navigation, filters, drawing, stickers and movable styled text with alignment guides.",
               "progress": 91,
-              "quality": "test",
+              "quality": "issue",
               "priority": 1,
-              "note": "Numbered selection, return to gallery, swipe, captions, filters, draggable overlays, emoji, four pen widths, hue slider and crop grid. Packaged tests decoded a rotated crop. Sending still requires review per item."
+              "note": "Numbered selection, return to gallery, swipe, captions, filters, draggable overlays, emoji, four pen widths, hue slider and crop grid. Packaged tests decoded a rotated crop. Sending still requires review per item. Packaged UI with offline fixtures. A caption change in full review reverted on Back without warning. Similar gallery thumbnails also lacked distinct accessible names and selection order."
             },
             {
               "id": "R330",
@@ -596,9 +596,9 @@
               "id": "R347",
               "request": "Offer view-once sending for a single photo or video through supported WhatsApp links.",
               "progress": 90,
-              "quality": "test",
-              "priority": 1,
-              "note": "Separate host operations, approval, privacy envelope and local placeholder. Tests cover unavailable or revoked capability, cancel, replay and no fallback to regular sends. Check receipt on another device."
+              "quality": "issue",
+              "priority": 0,
+              "note": "Separate host operations, approval, privacy envelope and local placeholder. Tests cover unavailable or revoked capability, cancel, replay and no fallback to regular sends. Check receipt on another device. Packaged UI with offline fixtures. Adding and removing a second photo silently cleared the first photo’s view-once selection before sending. Verify the selection or an explicit change before sending. No live delivery was tested."
             },
             {
               "id": "R348",
@@ -1073,9 +1073,9 @@
               "id": "R220",
               "request": "Search across chat history by text, date, sender and message type, and jump to the original.",
               "progress": 93,
-              "quality": "test",
-              "priority": 1,
-              "note": "In-chat text matches are highlighted and can be stepped through in either direction. Verified paging, RTL, LTR, drafts, stale search and restricted targets with synthetic chats."
+              "quality": "issue",
+              "priority": 0,
+              "note": "In-chat text matches are highlighted and can be stepped through in either direction. Verified paging, RTL, LTR, drafts, stale search and restricted targets with synthetic chats. Packaged UI with offline fixtures. Submitting an empty inbox search opened the first thread and requested read-through. Back from a global result lost the query. Verify deliberate navigation only and preserve the search context."
             },
             {
               "id": "R221",
@@ -1409,9 +1409,9 @@
               "id": "R261",
               "request": "Review multiple selected photos and videos in order with independent captions and removal.",
               "progress": 87,
-              "quality": "test",
-              "priority": 1,
-              "note": "The Android picker and shared tray support photo and MP4 review and one confirmed send per item. Browser and picker fixtures covered cancel, errors and uncertain results. Device provider behavior is unverified."
+              "quality": "issue",
+              "priority": 0,
+              "note": "The Android picker and shared tray support photo and MP4 review and one confirmed send per item. Browser and picker fixtures covered cancel, errors and uncertain results. Device provider behavior is unverified. Packaged UI with offline fixtures. Back after captioning one gallery item allowed the next selection to inherit the previous caption. Check that captions follow the selected item."
             },
             {
               "id": "R262",
@@ -1830,10 +1830,10 @@
             {
               "id": "R365",
               "request": "Keep the same Genie chat when explicitly switching providers, preserve independent sessions and allow a one-time handoff with a preview.",
-              "progress": 100,
-              "quality": "verified",
-              "priority": 1,
-              "note": "The packaged phone switched in both directions, kept draft ownership and text, tested an editable one-time exchange and isolated separate rooms. A live Codex session resumed after process exit."
+              "progress": 90,
+              "quality": "issue",
+              "priority": 0,
+              "note": "The packaged phone switched in both directions, kept draft ownership and text, tested an editable one-time exchange and isolated separate rooms. A live Codex session resumed after process exit. Packaged UI with offline fixtures. Back and reopen after switching providers discarded an edited one-time excerpt while retaining the prompt. Unsent text also followed a provider switch. Verify the preview and destination before submission."
             },
             {
               "id": "R366",
@@ -1846,10 +1846,10 @@
             {
               "id": "R367",
               "request": "Bound provider resources and handle lost receipts, interrupted work, revocation and restart without silent resend.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 90,
+              "quality": "issue",
               "priority": 0,
-              "note": "Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates."
+              "note": "Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates. Packaged UI with offline fixtures. A simulated lost acknowledgement on a video-only turn produced an empty retry preview. No automatic resend was observed. Verify that review identifies the precise attachment and discard releases staging."
             },
             {
               "id": "R368",
@@ -1903,9 +1903,9 @@
               "id": "R374",
               "request": "Return from the ChatGPT browser sign-in automatically and leave no stuck setup when the tab is closed.",
               "progress": 91,
-              "quality": "test",
+              "quality": "issue",
               "priority": 0,
-              "note": "Synthetic callback and tab-close races, cancellation, retry, and private bilingual fallback passed. Android requests closure of the matching tab only. Check browser-specific return behavior on a phone."
+              "note": "Synthetic callback and tab-close races, cancellation, retry, and private bilingual fallback passed. Android requests closure of the matching tab only. Check browser-specific return behavior on a phone. Packaged UI with offline fixtures. Cancelling ChatGPT setup opened from the Codex provider picker did not signal dismissal to the simulated host. Check stale callbacks and real browser return separately."
             },
             {
               "id": "R375",
@@ -1926,18 +1926,18 @@
             {
               "id": "R377",
               "request": "Use the normal message bar in people, paired agent and provider chats, including emoji, attachment, camera, mic and Send controls.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 90,
+              "quality": "issue",
               "priority": 1,
-              "note": "The normal form supplies the shared layout and styles. Paired and provider chats share the emoji picker and attachment controls with isolated drafts. Packaged Hebrew and English tests cover emoji insertion, Send, the file tray and model selection."
+              "note": "The normal form supplies the shared layout and styles. Paired and provider chats share the emoji picker and attachment controls with isolated drafts. Packaged Hebrew and English tests cover emoji insertion, Send, the file tray and model selection. Packaged UI with offline fixtures. At a simulated 320 by 304 viewport, three videos and a multiline draft pushed Send partly off-screen and the center missed hit testing. Verify compact layouts with the physical keyboard area reduced."
             },
             {
               "id": "R378",
               "request": "Send original images, documents, videos and voice recordings to agents wherever supported. Show the exact alternative before sending on other routes.",
               "progress": 90,
-              "quality": "test",
-              "priority": 1,
-              "note": "Paired agents accept original files. Phone agents retain original recordings and videos. Compatible images, ChatGPT documents and Codex audio also use native model inputs. Plain Chat keeps frame sampling and dictation. Google and computer provider chats remain text-based. Synthetic recording and file handoff passed. Confirm live acceptance on a phone."
+              "quality": "issue",
+              "priority": 0,
+              "note": "Paired agents accept original files. Phone agents retain original recordings and videos. Compatible images, ChatGPT documents and Codex audio also use native model inputs. Plain Chat keeps frame sampling and dictation. Google and computer provider chats remain text-based. Synthetic recording and file handoff passed. Confirm live acceptance on a phone. Packaged UI with offline fixtures. Back and reopen before sending dropped a finished recording or pending video. The video caption survived with Send enabled. Previously sent workspace files are a separate path."
             },
             {
               "id": "R379",
@@ -1951,9 +1951,9 @@
               "id": "R380",
               "request": "Let the selected subscription agent use tools over multiple steps to perform real work on the phone, with progress and a way to stop.",
               "progress": 90,
-              "quality": "test",
+              "quality": "issue",
               "priority": 1,
-              "note": "ChatGPT uses scoped functions. Codex registers dynamic tools and resumes a dedicated agent thread. Users can switch to plain chat. A synthetic provider used the real workspace to read a selected file, create an output and reopen it on the next turn. Protocol checks cover rejection and stop. An offline Codex process accepted all nine tools and resumed the thread. Confirm signed-in phone execution and continued tool availability."
+              "note": "ChatGPT uses scoped functions. Codex registers dynamic tools and resumes a dedicated agent thread. Users can switch to plain chat. A synthetic provider used the real workspace to read a selected file, create an output and reopen it on the next turn. Protocol checks cover rejection and stop. An offline Codex process accepted all nine tools and resumed the thread. Confirm signed-in phone execution and continued tool availability. Packaged UI with offline fixtures. Returning to a running job replaced the active tool step with generic progress. Verify step restoration on resume."
             },
             {
               "id": "R381",
@@ -2711,7 +2711,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "At 360 and 1280 pixels, priority order matched all 400 ranked items and preserved their parent branches. Switching back restored the exact tree order. Filtering current work found 116 P0 items, including 10 marked Needs a fix. Priority estimates remain separate from release readiness."
+              "note": "At 360 and 1280 pixels, priority order matched all 400 ranked items and preserved their parent branches. Switching back restored the exact tree order. The combined priority and Needs a fix filters matched the current source counts. Priority estimates remain separate from release readiness."
             },
             {
               "id": "R104",
