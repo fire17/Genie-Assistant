@@ -47,14 +47,15 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
    window.ops=[];window.removed=false;
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);ops.push(r);let v={};
-    if(r.op==='state')v={phase:'online',linked:true,rev:removed?2:1,privacyRev:+removed};
+    if(r.op==='state')v={phase:'online',linked:true,rev:removed?2:1,privacyRev:window.withdrawn?2:+removed};
     if(r.op==='list')v={chats};
     if(r.op==='openVisual')v={token:'V'.repeat(26)};
     if(r.op==='media'&&r.id.startsWith('7-'))v={mime:'image/jpeg',bytes:sample(120,120)};
     if(r.op==='pollAudio')v={status:'loading',size:6081741,received:3040871};
     if(r.op==='thread'){
-     if(window.albums)v.messages=albums;
-     else if(r.checkIDs)v.blocked=removed?[deleted]:[];
+     if(r.checkIDs)v.blocked=window.withdrawn&&r.jid==='b@example'&&r.checkIDs.includes('budget-39')?
+      [{...deleted,id:'budget-39'}]:removed?[deleted]:[];
+     else if(window.albums)v.messages=albums;
      else if(r.jid===chats[3].jid)v.messages=[
       {...row('recording','video',1080,2340,0),streamMedia:true,size:6081741,seconds:33}];
      else if(r.jid===chats[2].jid)v.messages=[
@@ -82,6 +83,11 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
       // A desktop preview can offer a full MP4 as a fallback. Hold the
       // response until this video has scrolled out of the visible window.
       const poster={mime:'image/jpeg',bytes:tiny.landscape,source:'embedded'};
+      if(r.id==='budget-39'&&window.holdReload){
+       window.holdReload=false;
+       window.reloadPoster=()=>waReply(id,JSON.stringify(poster));
+       return
+      }
       if(r.id==='budget-0'&&!window.posterHeld){
        window.posterHeld=true;
        window.releasePoster=()=>waReply(id,JSON.stringify({status:'missing',canFrame:true}));
@@ -302,7 +308,50 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   await budgetPoster(1).waitFor();
   await visit(39);
   await p.evaluate(()=>releasePoster());
+  for(const i of [36,37,38])await budgetPoster(i).waitFor();
+  // Revisit immediately. A brief direction reversal keeps the same decoded
+  // image, even though the entire history is much taller than the screen.
+  await p.evaluate(()=>{
+   const key=i=>document.querySelector('[data-wa-id="budget-'+i+'"] .waPreview');
+   window.firstPoster=key(39).querySelector('.waThumb');
+   key(38).setAttribute('aria-busy','true');
+   key(37).closest('.post').classList.add('picked');
+   key(36).focus({preventScroll:true})
+  });
+  await visit(9);await visit(39);
+  assert(await budgetPoster(39).evaluate(img=>img===firstPoster));
+  await p.evaluate(()=>delete window.firstPoster);
   for(const i of [34,29,24,19,14,9])await visit(i);
+  const mounted=()=>p.evaluate(()=>{
+   const h=document.getElementById('history');
+   return {count:h.querySelectorAll('.waThumb').length,top:h.scrollTop,height:h.scrollHeight,
+    fetches:ops.filter(r=>r.op==='preview'&&r.id==='budget-39').length}
+  });
+  const warm=await mounted();
+  await p.evaluate(()=>{
+   Object.defineProperty(document,'hidden',{configurable:true,value:true});
+   document.dispatchEvent(new Event('visibilitychange'))
+  });
+  await p.waitForTimeout(1050);
+  assert.equal(await budgetPoster(39).count(),1,'background reclaim should wait for resume');
+  await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.waitForFunction(()=>!document.querySelector('[data-wa-id="budget-39"] .waThumb'));
+  const cooled=await mounted();
+  assert(cooled.count<warm.count&&cooled.count>0);
+  assert.equal(cooled.height,warm.height);
+  assert.equal(cooled.top,warm.top);
+  for(const i of [9,36,37,38])assert.equal(await budgetPoster(i).count(),1,'visible or protected preview was dropped');
+  await p.evaluate(()=>{
+   document.querySelector('[data-wa-id="budget-38"] .waPreview').removeAttribute('aria-busy');
+   document.querySelector('[data-wa-id="budget-37"]').classList.remove('picked');
+   document.activeElement.blur()
+  });
+  await visit(39);
+  const back=await mounted();
+  assert.equal(back.fetches,warm.fetches,'recently retired previews should restore from cache');
+  assert.equal(back.height,warm.height);
+  console.log('Automatic preview retirement',JSON.stringify({before:warm.count,after:cooled.count,shift:cooled.top-warm.top,refetches:back.fetches-warm.fetches}));
+  await visit(9);
   const budget=await p.evaluate(()=>{
    const h=document.querySelector('#history'),photo=h.querySelector('[data-wa-id="budget-9"] .waThumb');
    const count=()=>h.querySelectorAll('.waThumb').length;
@@ -316,6 +365,18 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   assert(budget.before>10&&budget.after<budget.before/2&&budget.visible&&budget.shift<1);
   await visit(1);
   assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='preview'&&r.id==='budget-1').length),2,'released images reload on demand');
+  // Reclaiming an image never entitles a late response to resurrect it.
+  // The original message is revoked while a cold-cache read is in flight.
+  await p.evaluate(()=>{
+   window.holdReload=true;
+   document.querySelector('[data-wa-id="budget-39"]').scrollIntoView({block:'center'})
+  });
+  await p.waitForFunction(()=>!!window.reloadPoster);
+  await p.evaluate(()=>{window.withdrawn=true;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.waitForFunction(()=>document.querySelector('[data-wa-id="budget-39"]')?.textContent.includes('Message deleted'));
+  await p.evaluate(()=>{reloadPoster();delete window.reloadPoster});
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  assert.equal(await p.locator('[data-wa-id="budget-39"] .waPreview').count(),0);
   // The Android bridge can defer a whole-file fallback. While one decoder
   // works, other previews can run and a second video can scroll out of scope.
   await p.evaluate(()=>{
@@ -348,6 +409,14 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   });
   await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
   await p.locator('[data-wa-id="phone-sleep"] .waThumb').waitFor();
+  // A handful of tall photos can span several screens. Don't churn these
+  // bitmaps when the set is small enough to remain warm.
+  await p.evaluate(()=>window.albums=Array.from({length:10},(_,i)=>({
+   id:'budget-'+(50+i),kind:'photo',width:320,height:600,thumbRev:'r1',text:'',at:Date.now()-i*1000
+  })));
+  await open('d@example');await budgetPoster(50).waitFor();await visit(59);
+  await p.waitForTimeout(1050);
+  assert.equal(await budgetPoster(50).count(),1,'a small room should keep its first poster');
   assert.deepEqual(errors,[]);
   console.log('Chat media geometry, native drawing, progressive detail and late revocation passed')
  }finally{if(browser)await browser.close();fs.rmSync(tmp,{recursive:true,force:true})}

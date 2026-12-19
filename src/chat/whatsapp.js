@@ -1265,6 +1265,7 @@ window.waChat=(()=>{
      if(cached.original||cached.opened)showOriginal(el,cached.opened);
      el.querySelector('.waFallback')?.remove();el.querySelector('.waThumb')?.remove();el.prepend(img);
      el.classList.remove('waNoPreview');el.classList.add('waReady');
+     if(stream.contains(el))posterMargin.observe(el);
      if(lane.cache.get(key)?.upgrade&&entry.version)detailObserver.observe(el)
     }
    }
@@ -1569,8 +1570,58 @@ window.waChat=(()=>{
   }
   visibleImages.observe(el)
  }
+ // A cache eviction cannot release an image still mounted in a long thread.
+ // Keep a wide margin on both sides plus a few recently departed posters.
+ // Only crossings feed this queue. No scroll listener or per-tile timers.
+ const distantPosters=new Map(),posterBatch=12;
+ let reclaimTimer=0;
+ const posterMargin=new IntersectionObserver(rows=>{
+  const now=performance.now();
+  for(const {target:el,isIntersecting} of rows){
+   if(isIntersecting||!stream.contains(el)||!el.classList.contains('waReady'))distantPosters.delete(el);
+   else distantPosters.set(el,now)
+  }
+  scheduleReclaim()
+ },{root:stream,rootMargin:'1400px 0px'});
+ function scheduleReclaim(){
+  if(!reclaimTimer&&distantPosters.size>posterBatch&&live&&!document.hidden&&!stage.imeSliding)
+   reclaimTimer=setTimeout(reclaimPosters,900)
+ }
+ function untrackPoster(el){
+  posterMargin.unobserve(el);distantPosters.delete(el);
+  if(!distantPosters.size&&reclaimTimer){clearTimeout(reclaimTimer);reclaimTimer=0}
+ }
+ function releasePoster(el,img,job){
+  untrackPoster(el);
+  detailObserver.unobserve(el);withdraw(el);
+  if(!job.targets.size&&detailQueue.get(job.key)===job)detailQueue.delete(job.key);
+  img.remove();el.classList.remove('waReady');visibleImages.observe(el)
+ }
+ function reclaimPosters(){
+  reclaimTimer=0;
+  if(distantPosters.size<=posterBatch||!live||document.hidden||stage.imeSliding)return;
+  // Once over budget, leave up to half a batch in reserve. A single
+  // additional crossing should not immediately start another sweep.
+  const limit=Math.min(posterBatch,distantPosters.size-posterBatch/2),cutoff=performance.now()-800;
+  const bounds=stream.getBoundingClientRect(),ready=[];
+  let pending=false;
+  for(const [el,since] of distantPosters){
+   if(since>cutoff){pending=true;break}
+   const job=jobs.get(el),img=el.querySelector('.waThumb');
+   if(!img||!stream.contains(el)||job?.op!=='preview'||job.revoked){untrackPoster(el);continue}
+   if(job.busy||job.params.id===viewerKey||el.matches(':active,:focus-within,[data-unmeasured]')||
+      el.closest('.post.picked')||el.closest('.post')?.querySelector('[aria-busy=true]'))continue;
+   // The reader may have reversed before the next intersection delivery.
+   const rect=el.getBoundingClientRect();
+   if(rect.height&&rect.bottom>=bounds.top-120&&rect.top<=bounds.bottom+120)continue;
+   ready.push({el,img,job});
+   if(ready.length===limit)break
+  }
+  for(const {el,img,job} of ready)releasePoster(el,img,job);
+  if(ready.length||pending)scheduleReclaim()
+ }
  function resumeImages(){
-  if(!document.hidden&&live){pump('preview');pump('avatar');refine()}
+  if(!document.hidden&&live){pump('preview');pump('avatar');refine();scheduleReclaim()}
  }
  stage.addEventListener('imeend',()=>{
   if(stage.imeSliding)return;
@@ -1595,11 +1646,7 @@ window.waChat=(()=>{
    const r=el.getBoundingClientRect();
    if(!r.height||r.bottom<bounds.top-120||r.top>bounds.bottom+120)distant.push({el,img,job})
   }
-  for(const {el,img,job} of distant){
-   detailObserver.unobserve(el);withdraw(el);
-   if(!job.targets.size&&detailQueue.get(job.key)===job)detailQueue.delete(job.key);
-   img.remove();el.classList.remove('waReady');visibleImages.observe(el)
-  }
+  for(const {el,img,job} of distant)releasePoster(el,img,job)
  }
  new MutationObserver(changes=>{
   for(const change of changes)for(const removed of change.removedNodes){
@@ -1607,6 +1654,7 @@ window.waChat=(()=>{
    const detach=el=>{
     visibleImages.unobserve(el);detailObserver.unobserve(el);
     const job=jobs.get(el);
+    if(job?.op==='preview')untrackPoster(el);
     if(job&&detailQueue.get(job.key)===job)detailQueue.delete(job.key);
     withdraw(el);jobs.delete(el)
    };
