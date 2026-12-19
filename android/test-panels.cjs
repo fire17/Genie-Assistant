@@ -3,6 +3,84 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright-core');
 const tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'panel-test-'));
+// Long conversations should survive unrelated inbox work without losing
+// keyboard outlines or overlooking real receipt, overlay and resume changes.
+async function checkListCache(p){
+ const rich='#history .post:last-child';
+ await p.evaluate(()=>{
+  const row=document.querySelector('#history .post:last-child');
+  const quote=document.createElement('button');
+  quote.className='waQuote';quote.textContent='Earlier message';
+  row.querySelector('.bubble').prepend(quote);
+  row.querySelector('.stamp').append(waReceipts.mark({receipt:{status:3}}))
+ });
+ await p.waitForFunction(()=>ui('history')?.taps.some(t=>t.label==='Earlier message'));
+ await p.keyboard.press('Tab');
+ const cost=await p.evaluate(async()=>{
+  const h=document.getElementById('history'),other=document.createElement('span');
+  const paint=ui('history').paint,rects=Range.prototype.getClientRects,stringify=JSON.stringify;
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  let ranges=0,writes=0,visible=true;
+  Range.prototype.getClientRects=function(){
+   if(h.contains(this.startContainer))ranges++;
+   return rects.call(this)
+  };
+  JSON.stringify=function(...args){
+   if(args[0]?.kind==='history'&&args[0].paint)writes++;
+   return stringify(...args)
+  };
+  try{
+   document.getElementById('contacts').append(other);
+   for(let i=0;i<4;i++){
+    other.textContent='Inbox '+i;
+    other.dispatchEvent(new Event('load'));
+    other.dispatchEvent(new Event('animationend'));
+    await frame()
+   }
+   const reused=ui('history')?.paint===paint;
+   for(const target of [...h.querySelectorAll('.post .bubble')].slice(-4).concat(h.querySelector('.post:last-child .waQuote'))){
+    target.focus({preventScroll:true});await frame();
+    visible&&=target.matches(':focus-visible')&&getComputedStyle(target).outlineStyle!=='none'&&
+     getComputedStyle(h).opacity==='1'&&!ui('history')
+   }
+   return {ranges,writes,reused,visible}
+  }finally{
+   other.remove();Range.prototype.getClientRects=rects;JSON.stringify=stringify;
+   document.activeElement.blur()
+  }
+ });
+ assert.deepEqual(cost,{ranges:0,writes:0,reused:true,visible:true});
+ const before=await p.waitForFunction(()=>ui('history')?.paint.filter(t=>t.k==='image').at(-1)?.src);
+ await p.locator(rich+' .waReceipt').last().evaluate(el=>el.replaceWith(waReceipts.mark({receipt:{status:4}})));
+ await p.waitForFunction(old=>{
+  const image=ui('history')?.paint.filter(t=>t.k==='image').at(-1);
+  return image&&image.src!==old
+ },await before.jsonValue());
+ await p.locator(rich).evaluate(row=>row.dataset.quoteFocus='');
+ await p.waitForFunction(()=>!ui('history')&&getComputedStyle(document.getElementById('history')).opacity==='1');
+ await p.locator(rich).evaluate(row=>row.removeAttribute('data-quote-focus'));
+ await p.waitForFunction(()=>!!ui('history'));
+ await p.evaluate(()=>document.getElementById('notice').hidden=false);
+ await p.waitForFunction(()=>!ui('history'));
+ await p.locator(rich+' .caption').evaluate(el=>el.textContent='Updated behind overlay');
+ await p.evaluate(()=>document.getElementById('notice').hidden=true);
+ await p.waitForFunction(()=>ui('history')?.paint.some(t=>t.value==='Updated behind overlay'));
+ await p.evaluate(async()=>{
+  Object.defineProperty(document,'hidden',{configurable:true,value:true});
+  document.dispatchEvent(new Event('visibilitychange'));
+  document.querySelector('#history .post:last-child .caption').textContent='Updated while hidden';
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  delete document.hidden;
+  document.dispatchEvent(new Event('visibilitychange'))
+ });
+ await p.waitForFunction(()=>ui('history')?.paint.some(t=>t.value==='Updated while hidden'));
+ await p.locator(rich).evaluate(row=>{
+  row.querySelector('.waQuote').remove();
+  [...row.querySelectorAll('.waReceipt')].at(-1).remove();
+  row.querySelector('.caption').textContent='שלום · message 114'
+ });
+ await p.waitForFunction(()=>ui('history')?.paint.some(t=>t.value?.includes('message 114')))
+}
 async function check(browser,html,width,height,dir){
  const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:2.625,reducedMotion:'reduce'});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(6000);
@@ -317,6 +395,7 @@ async function check(browser,html,width,height,dir){
    h.scrollTop=h.scrollHeight
   });
   await p.waitForFunction(()=>ui('history')?.paint.some(t=>t.value?.includes('message 114')));
+  await checkListCache(p);
   // An HTML-only jump can be painted under native history and its tap is
   // swallowed by the last row. Exercise the actual native tap above the IME.
   await p.evaluate(()=>panelClient.action(ui('history').id,'scroll',125));

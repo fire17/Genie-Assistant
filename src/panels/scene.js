@@ -192,6 +192,13 @@ function geniePanels(host){
    // List items use coordinates relative to their own scroll surface.
    // An IME frame changes the viewport, not the size of the rows.
    const key=kind==='history'||kind==='contacts'?JSON.stringify([kind,layer.id,bounds[2],layer.content,stage.dir,innerWidth]):null;
+   // A native list hides the DOM outline. Hand the list back for keyboard
+   // focus, keeping its geometry only until a real mutation or resize.
+   const focused=document.activeElement;
+   if(key&&root.contains(focused)&&focused.matches(':focus-visible:not(input,textarea)')){
+    if(key===listCache?.key)measured=listCache;
+    return
+   }
    if(key&&key===listCache?.key){
     measured=listCache;
     if(measured.shared)return;
@@ -350,7 +357,7 @@ function geniePanels(host){
   const q=s=>document.querySelector(s);
   // CSS transitions can start a frame later on a busy renderer. Never
   // transfer coordinates from a sheet that is still sliding in.
-  let moving=false;
+  let moving=false,nativeHistory=false;
   if(stage.classList.contains('in-chat')&&glass.dataset.page==='chat'){
    const sheet=by(glass.classList.contains('thread')?'room':'inbox');
    // The content can reach final bounds before the background clip opens.
@@ -388,7 +395,10 @@ function geniePanels(host){
     if(glass.classList.contains('thread')){
      layer(q('#room .roomHead'),'header');
      const history=by('history');
-     if(hidden('recentShot')&&history.querySelectorAll('.waPreview .waThumb').length<=16&&!history.querySelector('audio,canvas,.mediaAlbum,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]'))layer(history,'history',true,true);
+     // A highlighted quote or search result needs the browser's real outline.
+     nativeHistory=hidden('recentShot')&&history.querySelectorAll('.waPreview .waThumb').length<=16&&
+      !history.querySelector('audio,canvas,.mediaAlbum,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump],[data-quote-focus]');
+     if(nativeHistory)layer(history,'history',true,true);
      if(!hidden('waScrollDate'))layer(by('waScrollDate'),'dateChip',true);
      // Native history renders above the WebView. Give the latest button
      // the same overlay and keyboard movement as the reply return target.
@@ -418,7 +428,7 @@ function geniePanels(host){
   // Keep the previous renderer for the entire thread until all of the
   // local artwork is decoded. Do not expose half of a conversation.
   if(layers.some(l=>l.kind==='draft')&&!layers.some(l=>l.kind==='history')&&
-     by('history').querySelectorAll('.waPreview .waThumb').length<=16&&!by('history').querySelector('audio,canvas,.mediaAlbum,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump]')&&
+     nativeHistory&&
      by('history').querySelector('img[src^="data:"]')&&[...images.values()].some(x=>x===null)){
     layers.length=0;nodes.clear();next.clear()
   }
@@ -491,6 +501,11 @@ function geniePanels(host){
   settling=performance.now()+time;clearTimeout(timer);
   timer=setTimeout(schedule,time+18);schedule()
  }
+ // Only one scroll surface can own the measured list. Switching pages
+ // already releases it. Background sync in the other list must not force
+ // a fresh layout and serialization of every row in the visible one.
+ const measuredHistory=by('history'),contacts=by('contacts');
+ const inactiveList=()=>glass.classList.contains('thread')?contacts:measuredHistory;
  const observer=new MutationObserver(records=>{
   // An unlink may change the page and the session marker in the same turn.
   // Purge before any navigation branch can return early.
@@ -499,8 +514,9 @@ function geniePanels(host){
    host.asset('purge','');return
   }
   let dirty=false;
+  const inactive=inactiveList();
   for(const m of records){
-   if(m.attributeName==='data-platform-paint')continue;
+   if(m.attributeName==='data-platform-paint'||inactive?.contains(m.target))continue;
    if(m.type==='attributes'&&m.target.getAttribute(m.attributeName)===m.oldValue)continue;
    // Focus and the keyboard only move the viewport. A true list change
    // still invalidates this cache below, including text and media loads.
@@ -508,7 +524,7 @@ function geniePanels(host){
       (m.oldValue||'').split(/\s+/).filter(x=>x!=='typing').join(' ')===
       [...glass.classList].filter(x=>x!=='typing').join(' ')){schedule();continue}
    if(m.target===glass||m.target===by('room')||m.target===by('inbox')||
-    by('contacts')?.contains(m.target)||by('history')?.contains(m.target))listCache=null;
+    contacts?.contains(m.target)||measuredHistory?.contains(m.target))listCache=null;
    if(m.target===stage){
     if(m.attributeName==='data-ime'){schedule();continue}
     if(!['class','data-setup','data-wa-screen','dir','data-compact'].includes(m.attributeName))continue;
@@ -527,12 +543,11 @@ function geniePanels(host){
  observer.observe(stage,{attributes:true,attributeOldValue:true});
  for(const el of [glass,floatLayer,by('clockAlert'),by('phoneToast'),by('gcLayer')]){
   if(el)observer.observe(el,{attributes:true,childList:true,characterData:true,subtree:true,attributeOldValue:true,
-   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa','data-feed-route']})
+   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-jump','data-quote-focus','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa','data-feed-route']})
  }
  function remeasure(){trayCache=null;listCache=null;schedule()}
  // A keyboard inset can settle after the last animation frame. Commit
  // final thread bounds and the pinned scroll offset together after layout.
- const measuredHistory=by('history');
  const layoutObserver=new ResizeObserver(()=>{
   if(!disabled&&measuredHistory?.isConnected&&painted.has(measuredHistory)){
    if(raf){cancelAnimationFrame(raf);raf=0}
@@ -551,18 +566,20 @@ function geniePanels(host){
    try{publish()}catch{fallback()}
   }else schedule()
  });
- by('history')?.addEventListener('load',remeasure,true);
+ measuredHistory?.addEventListener('load',()=>{if(inactiveList()!==measuredHistory)remeasure()},true);
  // A portrait fills an already measured square. Its insertion changed the
  // scene once, and decoding the same pixels cannot change list geometry.
- by('contacts')?.addEventListener('load',e=>{if(!e.target.matches('.face img.waPortrait'))remeasure()},true);
+ contacts?.addEventListener('load',e=>{if(inactiveList()!==contacts&&!e.target.matches('.face img.waPortrait'))remeasure()},true);
  document.fonts.addEventListener('loadingdone',remeasure);
  stage.addEventListener('scroll',e=>{if(!['contacts','history'].includes(e.target.id))schedule()},true);
  for(const type of ['input','change','focusin','focusout','transitionend','animationend'])stage.addEventListener(type,e=>{
-  if(by('history')?.contains(e.target)||by('contacts')?.contains(e.target))listCache=null;
+  if(inactiveList()?.contains(e.target))return;
+  const focusOnly=(type==='focusin'||type==='focusout')&&!e.target.matches?.('input,textarea');
+  if(!focusOnly&&(measuredHistory?.contains(e.target)||contacts?.contains(e.target)))listCache=null;
   schedule()
  },true);
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){cancelAnimationFrame(raf);raf=0}else remeasure()
+  if(document.hidden){cancelAnimationFrame(raf);raf=0;listCache=null}else remeasure()
  });
  document.fonts.ready.then(remeasure);
  return {action,input,fallback,trimImages(){
