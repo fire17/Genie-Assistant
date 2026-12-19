@@ -85,9 +85,18 @@ final class PhoneConversations implements AutoCloseable {
         }
         return new JSONArray(input).put(new JSONObject().put("role","user").put("content",message));
     }
+    // Only these fixed reasons may identify a reply we could not safely read.
+    // The provider may already have processed the request.
+    static boolean uncertain(String error){
+        switch(error){
+            case "uncertain":case "reply-cutoff":case "reply-format":
+            case "reply-media":case "reply-encoding":case "reply-json":case "reply-fields":case "reply-size":
+                return true;
+            default:return false;
+        }
+    }
     void finish(String id,String answer,String handle,String error){
-        boolean unknown="reply-cutoff".equals(error)||"reply-format".equals(error)||"uncertain".equals(error);
-        String status=error.isEmpty()?"done":unknown?"uncertain":"cancelled".equals(error)?"cancelled":"failed";
+        String status=error.isEmpty()?"done":uncertain(error)?"uncertain":"cancelled".equals(error)?"cancelled":"failed";
         db.execSQL("UPDATE turns SET reply=?,handle=?,received=?,status=?,error=? WHERE id=? AND status='pending'",
             new Object[]{error.isEmpty()?answer:null,error.isEmpty()?handle:null,System.currentTimeMillis(),status,error,id});
     }

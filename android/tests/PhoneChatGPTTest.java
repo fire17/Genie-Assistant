@@ -1,7 +1,12 @@
 package io.akeyo.genie.qa;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -133,6 +138,51 @@ public final class PhoneChatGPTTest {
         if (key != null) body.put(key, value);
         return "event: " + type + "\r\ndata: " + body + "\r\n\r\n";
     }
+    // Exercise the actual OkHttp response boundary. The plan route can return a
+    // chunked event stream with no Content-Type and an empty final output array.
+    private static void transport() throws Exception {
+        String expected = "שלום 👋 Hello";
+        String events = event("response.created", null, null)
+            + event("response.output_text.delta", "delta", expected)
+            + event("response.metadata", null, null)
+            + event("response.output_text.done", "text", expected)
+            + event("response.completed", "response", new JSONObject().put("status", "completed").put("output", new JSONArray()));
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            server.setSoTimeout(4000);
+            FutureTask<Void> send = new FutureTask<>(() -> {
+                try (Socket socket = server.accept()) {
+                    socket.setSoTimeout(4000);
+                    okio.BufferedSource input = Okio.buffer(Okio.source(socket));
+                    while (!input.readUtf8LineStrict(8192).isEmpty()) { /* read request headers */ }
+                    okio.BufferedSink output = Okio.buffer(Okio.sink(socket));
+                    output.writeUtf8("HTTP/1.1 200 OK\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n");
+                    for (byte b : bytes(events)) output.writeUtf8("1\r\n").writeByte(b).writeUtf8("\r\n");
+                    output.writeUtf8("0\r\n\r\n").flush();
+                }
+                return null;
+            });
+            new Thread(send).start();
+            OkHttpClient client = new OkHttpClient.Builder().proxy(java.net.Proxy.NO_PROXY)
+                .callTimeout(5, TimeUnit.SECONDS).retryOnConnectionFailure(false).build();
+            Request req = new Request.Builder().url("http://127.0.0.1:" + server.getLocalPort() + "/responses")
+                .post(okhttp3.RequestBody.create(null, new byte[0])).build();
+            try (Response res = client.newCall(req).execute()) {
+                check(res.code() == 200 && res.body().contentType() == null);
+                check(expected.equals(PhoneChatGPT.readReply(res)));
+                try (Response plain = res.newBuilder().header("Content-Type", "text/plain")
+                        .body(okhttp3.ResponseBody.create(okhttp3.MediaType.get("text/plain"), events)).build()) {
+                    check(expected.equals(PhoneChatGPT.readReply(plain)));
+                }
+                try (Response encoded = res.newBuilder().header("Content-Encoding", "unknown")
+                        .body(okhttp3.ResponseBody.create(null, bytes(events))).build()) {
+                    rejects("reply-encoding", () -> PhoneChatGPT.readReply(encoded));
+                }
+            } finally {
+                client.connectionPool().evictAll();
+                send.get(5, TimeUnit.SECONDS);
+            }
+        }
+    }
     private static void inference() throws Exception {
         JSONArray models = new JSONArray().put(new JSONObject().put("visibility", "hide").put("slug", "hidden"))
             .put(new JSONObject().put("visibility", "list").put("slug", "selected"));
@@ -159,6 +209,28 @@ public final class PhoneChatGPTTest {
         String full = event("response.completed", "response", result);
         String done = event("response.output_text.done", "text", hello);
         String completed = event("response.completed", null, null);
+        String item = event("response.output_item.done", "item", message);
+        String emptyFinal = event("response.completed", "response", new JSONObject().put("output", new JSONArray()));
+        check(hello.equals(stream(new Buffer().writeUtf8(item + emptyFinal))));
+        String brokenItem = event("response.output_item.done", "item", JSONObject.NULL);
+        check("complete".equals(stream(new Buffer().writeUtf8(item + brokenItem
+            + event("response.output_text.done", "text", "complete") + emptyFinal))));
+        rejects("reply-fields", () -> stream(new Buffer().writeUtf8(
+            event("response.output_item.done", "item", new JSONObject(message.toString()).put("status","incomplete")) + emptyFinal)));
+        check(hello.equals(stream(new Buffer().writeUtf8("data: ping\n\n" + done + item + full))));
+        rejects("reply-cutoff", () -> stream(new Buffer().writeUtf8(item + done)));
+        String missing = event("response.output_text.delta", "delta", JSONObject.NULL);
+        String invalid = event("response.output_text.done", "text", new JSONObject().put("note", "internal"));
+        rejects("reply-fields", () -> stream(new Buffer().writeUtf8(text + missing + completed)));
+        rejects("reply-fields", () -> stream(new Buffer().writeUtf8(invalid + completed)));
+        check(hello.equals(stream(new Buffer().writeUtf8(missing + invalid + full))));
+        check("שלום עולם".equals(stream(new Buffer().writeUtf8(text + invalid + emptyFinal))));
+        rejects("reply-media", () -> stream(new Buffer().writeUtf8("<html>Sign in</html>\n\n" + full)));
+        rejects("reply-media", () -> stream(new Buffer().writeUtf8(result.toString())));
+        rejects("reply-empty", () -> stream(new Buffer().writeUtf8(
+            event("response.output_item.done", "item", internal) + emptyFinal)));
+        String oversize = event("response.output_text.delta", "delta", new String(new char[256001]).replace('\0', 'a'));
+        rejects("reply-size", () -> stream(new Buffer().writeUtf8(oversize + completed)));
         check(hello.equals(stream(new Buffer().writeUtf8(full))));
         check(hello.equals(stream(new Buffer().writeUtf8(text + full))));
         check(hello.equals(stream(new Buffer().writeUtf8(done + completed))));
@@ -173,7 +245,7 @@ public final class PhoneChatGPTTest {
         message.put("role","user");
         rejects("reply-empty", () -> stream(new Buffer().writeUtf8(event("response.completed","response",result))));
         rejects("reply-cutoff", () -> stream(new Buffer().writeUtf8(done)));
-        rejects("reply-format", () -> stream(new Buffer().writeUtf8("data: {broken}\n\n"+full)));
+        rejects("reply-json", () -> stream(new Buffer().writeUtf8("data: {broken}\n\n"+full)));
         rejects("reply-empty", () -> stream(new Buffer().writeUtf8(completed)));
         rejects("limit", () -> stream(new Buffer().writeUtf8("event: error\ndata: {\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}\n\n"+full)));
         rejects("usage-unavailable", () -> stream(new Buffer().writeUtf8(event("error","code","subscription_sharing_usage_unavailable"))));
@@ -191,6 +263,7 @@ public final class PhoneChatGPTTest {
         loopback();
         identityChecks();
         inference();
+        transport();
         System.out.println("PhoneChatGPT passed " + checks + " offline checks");
     }
 }

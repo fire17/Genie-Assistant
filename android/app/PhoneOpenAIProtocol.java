@@ -204,53 +204,76 @@ final class PhoneOpenAIProtocol {
         }
     }
 
-    // The final snapshot, finished parts and deltas can all describe the same
-    // answer. Never concatenate the three or publish text before completion.
-    private static final class Reply {
-        private final StringBuilder deltas = new StringBuilder(), parts = new StringBuilder();
-        private static void append(StringBuilder out, String value) throws Failure {
-            if (value.length() > 256000 - out.length()) throw new Failure("reply-format");
-            out.append(value);
+    // Android's JSONObject.getString coerces nulls and objects into text. Never
+    // show that metadata as an answer, or join around a missing fragment.
+    private static final class ReplyText {
+        final StringBuilder text = new StringBuilder();
+        boolean damaged;
+        void append(JSONObject part, String key) throws Failure {
+            Object value = part.opt(key);
+            if (!(value instanceof String)) { damaged = true; return; }
+            String s = (String)value;
+            if (s.length() > 256000 - text.length()) throw new Failure("reply-size");
+            text.append(s);
         }
-        private String completed(JSONObject response) throws Exception {
-            StringBuilder answer = new StringBuilder();
+        void message(JSONObject item) throws Failure {
+            if (item == null || !(item.opt("type") instanceof String)) { damaged = true; return; }
+            if (!"message".equals(item.opt("type"))) return;
+            if (!(item.opt("role") instanceof String)) { damaged = true; return; }
+            if (!"assistant".equals(item.opt("role"))) return;
+            if (item.has("status") && !"completed".equals(item.opt("status"))) { damaged = true; return; }
+            JSONArray content = item.optJSONArray("content");
+            if (content == null) { damaged = true; return; }
+            for (int i = 0; i < content.length(); i++) {
+                JSONObject part = content.optJSONObject(i);
+                if (part == null || !(part.opt("type") instanceof String)) { damaged = true; continue; }
+                if ("output_text".equals(part.opt("type"))) append(part, "text");
+                if ("refusal".equals(part.opt("type"))) append(part, "refusal");
+            }
+        }
+    }
+
+    // These sources overlap. Prefer an intact final answer and never publish
+    // text until response.completed. Some plan streams end with output: [].
+    private static final class Reply {
+        private final ReplyText items = new ReplyText(), parts = new ReplyText(), deltas = new ReplyText();
+        private String completed(JSONObject response) throws Failure {
+            ReplyText answer = new ReplyText();
             if (response != null) {
                 if (response.optJSONObject("error") != null) throw error(response, 0);
                 if (!"completed".equals(response.optString("status", "completed")))
                     throw new Failure("reply-incomplete");
                 JSONArray output = response.optJSONArray("output");
-                for (int i = 0; output != null && i < output.length(); i++) {
-                    JSONObject item = output.optJSONObject(i);
-                    if (item == null || !"message".equals(item.optString("type"))
-                        || !"assistant".equals(item.optString("role"))) continue;
-                    JSONArray content = item.optJSONArray("content");
-                    for (int j = 0; content != null && j < content.length(); j++) {
-                        JSONObject part = content.optJSONObject(j);
-                        if (part == null) continue;
-                        String type = part.optString("type");
-                        if ("output_text".equals(type)) append(answer, part.getString("text"));
-                        if ("refusal".equals(type)) append(answer, part.getString("refusal"));
-                    }
+                for (int i = 0; output != null && i < output.length(); i++)
+                    answer.message(output.optJSONObject(i));
+            }
+            for (ReplyText candidate : new ReplyText[]{answer, items, parts, deltas}) {
+                if (!candidate.damaged && candidate.text.length() > 0) {
+                    String result = candidate.text.toString();
+                    if (!result.trim().isEmpty()) return result;
                 }
             }
-            String result = (answer.length() > 0 ? answer : parts.length() > 0 ? parts : deltas).toString();
-            if (result.trim().isEmpty()) throw new Failure("reply-empty");
-            return result;
+            throw new Failure(answer.damaged || items.damaged || parts.damaged || deltas.damaged
+                ? "reply-fields" : "reply-empty");
         }
         String accept(String name, String raw) throws Exception {
-            if (raw.isEmpty() || "ping".equals(name) || "keepalive".equals(name)) return null;
+            if (raw.isEmpty() || "ping".equals(name) || "keepalive".equals(name)
+                || (name.isEmpty() && ("ping".equals(raw) || "keepalive".equals(raw)))) return null;
             if ("[DONE]".equals(raw)) throw new Failure("reply-cutoff");
             JSONObject msg = new JSONObject(raw);
-            String type = msg.optString("type", name);
+            String type = msg.opt("type") instanceof String ? (String)msg.opt("type") : name;
             if (type.isEmpty() && msg.has("error")) type = "error";
             switch (type) {
                 case "response.output_text.delta": case "response.refusal.delta":
-                    append(deltas, msg.getString("delta")); break;
-                case "response.output_text.done": append(parts, msg.getString("text")); break;
-                case "response.refusal.done": append(parts, msg.getString("refusal")); break;
-                case "response.completed": return completed(msg.optJSONObject("response"));
+                    deltas.append(msg, "delta"); break;
+                case "response.output_text.done": parts.append(msg, "text"); break;
+                case "response.refusal.done": parts.append(msg, "refusal"); break;
+                case "response.output_item.done": items.message(msg.optJSONObject("item")); break;
+                case "response.completed":
+                    if (msg.has("response") && msg.optJSONObject("response") == null) throw new Failure("reply-fields");
+                    return completed(msg.optJSONObject("response"));
                 case "response.failed":
-                    throw error(msg.optJSONObject("response") == null ? msg : msg.getJSONObject("response"), 0);
+                    throw error(msg.optJSONObject("response") == null ? msg : msg.optJSONObject("response"), 0);
                 case "response.incomplete": throw new Failure("reply-incomplete");
                 case "error": throw error(msg, 0);
                 default: break;
@@ -262,6 +285,7 @@ final class PhoneOpenAIProtocol {
         Reply reply = new Reply();
         StringBuilder data = new StringBuilder();
         String name = "";
+        boolean framed = false;
         int remaining = 16 * 1024 * 1024;
         try {
             while (remaining > 0) {
@@ -270,13 +294,18 @@ final class PhoneOpenAIProtocol {
                 long end = source.indexOf((byte)'\n', 0, Math.min(remaining, 4 * 1024 * 1024));
                 boolean eof = end == -1;
                 if (eof && source.getBuffer().size() >= Math.min(remaining, 4 * 1024 * 1024))
-                    throw new Failure("reply-format");
+                    throw new Failure("reply-size");
                 String line = eof ? source.readUtf8() : source.readUtf8LineStrict(end);
                 if (remaining == 16 * 1024 * 1024 && line.startsWith("\ufeff")) line = line.substring(1);
                 remaining -= eof ? line.length() : (int)end + 1;
+                if (!framed && !line.trim().isEmpty()) {
+                    if (line.startsWith("event:") || line.startsWith("data:")) framed = true;
+                    else if (!line.startsWith(":") && !line.startsWith("id:") && !line.startsWith("retry:"))
+                        throw new Failure("reply-media");
+                }
                 if (line.startsWith("event:")) name = line.substring(6).trim();
                 if (line.startsWith("data:")) {
-                    if (data.length() + line.length() > 4 * 1024 * 1024) throw new Failure("reply-format");
+                    if (data.length() + line.length() > 4 * 1024 * 1024) throw new Failure("reply-size");
                     data.append(line.substring(5)).append('\n');
                 }
                 if (eof || line.isEmpty()) {
@@ -289,7 +318,8 @@ final class PhoneOpenAIProtocol {
             }
         } catch (Failure e) { throw e; }
         catch (IOException e) { throw new Failure("reply-cutoff"); }
+        catch (org.json.JSONException e) { throw new Failure("reply-json"); }
         catch (Exception e) { throw new Failure("reply-format"); }
-        throw new Failure("reply-cutoff");
+        throw new Failure(remaining <= 0 ? "reply-size" : "reply-cutoff");
     }
 }

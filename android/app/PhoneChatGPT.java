@@ -231,6 +231,15 @@ final class PhoneChatGPT {
         if (!enabled(p) || p.optLong("expires") <= now()) throw new Failure("signin");
         return new Request.Builder().url(RESOURCE + path).header("Authorization", "Bearer " + field(p, "access"));
     }
+    static String readReply(Response response) throws IOException {
+        // Plan responses can arrive chunked with no Content-Type. Validate the
+        // actual stream and its completion instead. OkHttp removes gzip after
+        // decoding it, so an encoding still present here hasn't been handled.
+        String coding = response.header("Content-Encoding");
+        if (coding != null && !coding.isEmpty() && !"identity".equalsIgnoreCase(coding))
+            throw new Failure("reply-encoding");
+        return stream(response.body().source());
+    }
     String reply(JSONArray history) throws IOException {
         synchronized (SESSION) {
             Operation op = current = new Operation();
@@ -247,10 +256,7 @@ final class PhoneChatGPT {
                 op.submitted = true;
                 try (Response response = op.send(request)) {
                     op.status(response);
-                    MediaType type = response.body().contentType();
-                    if (type == null || !"text".equals(type.type()) || !"event-stream".equals(type.subtype()))
-                        throw new Failure("reply-format");
-                    String result = stream(response.body().source());
+                    String result = readReply(response);
                     op.check();
                     return result;
                 }

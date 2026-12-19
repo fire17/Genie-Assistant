@@ -1911,9 +1911,9 @@
               "id": "R375",
               "request": "Show a complete ChatGPT answer after the first phone send and explain interruptions without automatic resubmission.",
               "progress": 86,
-              "quality": "test",
+              "quality": "issue",
               "priority": 0,
-              "note": "Reproduced missing and truncated answers with synthetic completion events. Native checks cover final output, finished parts, streaming text, keepalives, failures and early disconnects. Packaged tests cover error states in both directions. The original live delivery failure still needs a signed-in phone retest."
+              "note": "Reproduced a false rejection of successful chunked plan streams when Content-Type is absent. The Android client now checks the actual events, recovers completed assistant output and identifies unreadable replies without resending. The offline HTTP test uses fragmented mixed-script text and empty final output. A signed-in phone reply still needs confirmation."
             }
           ]
         }

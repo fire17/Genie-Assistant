@@ -56,7 +56,7 @@ function phoneFixture(){
   failures(key,reasons){
    const r=rooms.get(key);
    for(const error of reasons)r.messages.push({id:'test-'+error,provider:'chatgpt',text:'Example',mine:true,at:Date.now(),
-    status:['reply-cutoff','reply-format','uncertain'].includes(error)?'uncertain':'failed',error});
+    status:['reply-cutoff','reply-format','reply-media','reply-encoding','reply-json','reply-fields','reply-size','uncertain'].includes(error)?'uncertain':'failed',error});
    genieProvidersChanged()
   },
   answer(key,text){
@@ -217,11 +217,18 @@ async function exercise(browser,file,dir){
  assert.deepEqual(ids.sort(),[first.room,'phone:'+first.room].sort());
  await page.evaluate(room=>agentPeer.open(agentPeer.contacts().find(c=>c.providerRoom==='phone:'+room)),first.room);
  await history('Phone answer');
- await page.evaluate(room=>phoneMock.failures(room,['reply-cutoff','reply-format','reply-empty','reply-incomplete','usage-unavailable','unsupported','rejected','uncertain']),first.room);
+ await page.evaluate(room=>phoneMock.failures(room,['reply-cutoff','reply-format','reply-empty','reply-incomplete','usage-unavailable','unsupported','rejected','uncertain',
+  'reply-media','reply-encoding','reply-json','reply-fields','reply-size']),first.room);
  for(const message of rtl?['התשובה נקטעה','לא ניתן לקרוא','בלי להחזיר טקסט','לפני שהשלים','מכסת המינוי','אינם זמינים','דחה את הבקשה','המסירה לא ודאית']:
   ['Reply interrupted','Couldn’t read','finished without text','stopped before finishing','couldn’t check plan usage','unavailable on your plan','rejected the request','Delivery uncertain'])
   await q('#providerHistory small').filter({hasText:message}).waitFor();
- await layout();await tap('#agentPanel .gcHead button:last-child');await tap('.prDelete');
+ const issues=rtl?['מענה לא צפוי','שיטת הדחיסה','רצף הנתונים','חסרים פרטים','גדולה מדי']:
+  ['unexpected page','unsupported compression','decode ChatGPT','reply were missing','too large to read'];
+ for(const [i,phrase] of issues.entries()){
+  const bubble=q('#providerHistory small').filter({hasText:phrase});
+  assert.ok((await bubble.textContent()).endsWith((rtl?'כדאי לבדוק לפני שליחה חוזרת.':'Check before resending.')+' · G'+(i+1)))
+ }
+ await layout('reply-errors');await tap('#agentPanel .gcHead button:last-child');await tap('.prDelete');
  await wait('#providerPhone[aria-pressed=true]');assert.equal(await q(row).count(),0);
  await tap('#providerComputer');await tap(row);await history('Computer message');
  assert.equal(await q('#providerDraft').inputValue(),'Other draft');

@@ -18120,7 +18120,20 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  let rooms=[],states=[],room=null,body,overlay,checking=false,again=false,refresh=false,syncTimer,version=0,notice='';
  const state=k=>states.find(s=>s.id===k);
  const ready=k=>online()&&state(k)?.status==='ready';
+ const uncertainReplies={
+  'reply-cutoff':['התשובה נקטעה. ייתכן שההודעה הגיעה ל־ChatGPT.','Reply interrupted. Your message may have reached ChatGPT.'],
+  'reply-format':['לא ניתן לקרוא את התשובה של ChatGPT.','Couldn’t read ChatGPT’s reply.'],
+  'reply-media':['התקבל עמוד או מענה לא צפוי מ־ChatGPT.','ChatGPT returned an unexpected page or response.','G1'],
+  'reply-encoding':['שיטת הדחיסה של תשובת ChatGPT אינה נתמכת.','ChatGPT used an unsupported compression format.','G2'],
+  'reply-json':['לא ניתן לפענח את רצף הנתונים מ־ChatGPT.','Couldn’t decode ChatGPT’s response stream.','G3'],
+  'reply-fields':['חסרים פרטים בתשובה של ChatGPT.','Parts of ChatGPT’s reply were missing.','G4'],
+  'reply-size':['התשובה של ChatGPT גדולה מדי לקריאה.','ChatGPT’s reply was too large to read.','G5']
+ };
  function explain(reason){
+  if(phone&&Object.hasOwn(uncertainReplies,reason)){
+   const [he,en,code]=uncertainReplies[reason];
+   return t(he,en)+' '+t('כדאי לבדוק לפני שליחה חוזרת.','Check before resending.')+(code?' · '+code:'')
+  }
   if(phone)switch(reason){
    case 'signin':return t('נדרשת כניסה לחשבון','Sign in to connect');
    case 'account':return t('החשבון השתנה. יש לבדוק את החיבור','Account changed. Check the connection');
@@ -18129,8 +18142,6 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    case 'update':return t('נדרש עדכון של Codex','Update Codex to continue');
    case 'busy':return t('בתהליך…','In progress…');
    case 'limit':return t('הגעת למגבלת שימוש','Usage limit reached');
-   case 'reply-cutoff':return t('התשובה נקטעה. ייתכן שההודעה הגיעה ל־ChatGPT. כדאי לבדוק לפני שליחה חוזרת.','Reply interrupted. Your message may have reached ChatGPT. Check before resending.');
-   case 'reply-format':return t('לא ניתן לקרוא את התשובה של ChatGPT. כדאי לבדוק לפני שליחה חוזרת.','Couldn’t read ChatGPT’s reply. Check before resending.');
    case 'reply-empty':return t('ChatGPT סיים בלי להחזיר טקסט.','ChatGPT finished without text.');
    case 'reply-incomplete':return t('ChatGPT הפסיק לפני שהשלים את התשובה.','ChatGPT stopped before finishing the reply.');
    case 'usage-unavailable':return t('לא ניתן לבדוק כרגע את מכסת המינוי ב־ChatGPT. כדאי לנסות שוב מאוחר יותר.','ChatGPT couldn’t check plan usage. Try again later.');
@@ -18451,7 +18462,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const content=node('div','prContent',text);content.dir='auto';bubble.append(content);
    if(m.mine&&m.status!=='done'){
     const waiting=phone&&m.provider==='chatgpt'?t('ממתינים ל־ChatGPT','Waiting for ChatGPT'):t('בתור ל־','Queued for ')+label(m.provider);
-    const ambiguous=m.status==='uncertain'&&!(phone&&['reply-cutoff','reply-format'].includes(m.error));
+    const ambiguous=m.status==='uncertain'&&!(phone&&Object.hasOwn(uncertainReplies,m.error));
     const status=m.status==='pending'?waiting:explain(ambiguous?'uncertain':m.error||m.status);
     bubble.append(node('small','',status))
    }

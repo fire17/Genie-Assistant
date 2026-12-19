@@ -72,7 +72,9 @@ final class PhoneProviders {
     private static String safe(Exception e){
         if(e instanceof android.database.sqlite.SQLiteException)return "storage";
         String s=e.getMessage();
-        return e instanceof IOException&&s!=null&&s.matches("invalid|unknown-room|account|consent|missing|busy|storage|room-limit|subscription|tier|signin|credits|limit|unsafe|cancelled|uncertain|blocked|offline|resume|session-conflict|reply-cutoff|reply-format|reply-incomplete|reply-empty|usage-unavailable|unsupported|rejected")?s:"unavailable";
+        if(!(e instanceof IOException)||s==null)return "unavailable";
+        if(PhoneConversations.uncertain(s))return s;
+        return s.matches("invalid|unknown-room|account|consent|missing|busy|storage|room-limit|subscription|tier|signin|credits|limit|unsafe|cancelled|blocked|offline|resume|session-conflict|reply-incomplete|reply-empty|usage-unavailable|unsupported|rejected")?s:"unavailable";
     }
     private boolean enqueue(Runnable job){
         if(closed)return false;
