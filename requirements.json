@@ -667,10 +667,10 @@
             {
               "id": "R387",
               "request": "Let Back while recording a voice note either save a draft quietly or offer to continue. Keep interruptions private and return the draft to its original conversation.",
-              "progress": 97,
+              "progress": 98,
               "quality": "verified",
               "priority": 1,
-              "note": "Save draft is the initial setting. Packaged tests cover both choices, native pause, mute, denied and delayed permissions, re-entry, microphone release and provider review before staging. Synthetic audio decodes across a resume. Drafts stay in memory for this session and expire after 30 minutes outside a room. WebViews without resume keep a playable draft. Verify a real incoming call and choose the preferred behavior on a phone."
+              "note": "Build 164 defaults to saving. Packaged tests cover both choices, native pause, mute, denied and delayed permissions, re-entry, microphone release and provider review before staging. Decoded audio contains both tones across a resume. Inactive drafts expire after 30 minutes and closing the process clears memory. Unsupported WebViews keep a playable draft. Verify incoming calls and try both choices on a phone."
             }
           ]
         },
@@ -2959,7 +2959,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The paired phone reported build 162. Routine updates follow the signed QA channel. A forwarded package receipt for build 163 confirms delivery only. Check installation separately on each device."
+              "note": "The two test devices last reported builds 162 and 156. Build 164 is available through the signed QA channel. A forwarding receipt confirms package delivery only. Verify each installation separately."
             },
             {
               "id": "R297",
@@ -2967,7 +2967,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Build 163 used the signer-checked ARM64 package from run 50540172346. WhatsApp confirmed document delivery. The signed QA feed advances separately after Android lab verification. Delivery and installation are separate."
+              "note": "Build 164 from run 50545689043 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50545916656 verified the package and the QA feed includes a signed UI update. Check installation separately."
             },
             {
               "id": "R189",

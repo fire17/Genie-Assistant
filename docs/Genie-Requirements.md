@@ -207,8 +207,8 @@ Rank 4 · P0 · 8/21 done · 94% complete · 9/21 good or verified
   - Editable text invitation with recipient, time zone, location, validation and draft protection tested in both directions. Native linked event objects and RSVP are unsupported.
 - [x] **R357 · P1 · #12 · 100% · Needs testing** — Scroll the conversation and jump to the latest message while the attachment tray stays docked. Let a tap on the message field return to typing.
   - A touch during a fling produced a press and release without a click. Replaying that sequence failed on 149 and passed after handling a completed tap directly. Packaged tests cover settled and quick taps, a missing click, exactly one jump, cancellation, dragging, tray position and draft focus. Repeat on a handset.
-- [ ] **R387 · P1 · #13 · 97% · Verified** — Let Back while recording a voice note either save a draft quietly or offer to continue. Keep interruptions private and return the draft to its original conversation.
-  - Save draft is the initial setting. Packaged tests cover both choices, native pause, mute, denied and delayed permissions, re-entry, microphone release and provider review before staging. Synthetic audio decodes across a resume. Drafts stay in memory for this session and expire after 30 minutes outside a room. WebViews without resume keep a playable draft. Verify a real incoming call and choose the preferred behavior on a phone.
+- [ ] **R387 · P1 · #13 · 98% · Verified** — Let Back while recording a voice note either save a draft quietly or offer to continue. Keep interruptions private and return the draft to its original conversation.
+  - Build 164 defaults to saving. Packaged tests cover both choices, native pause, mute, denied and delayed permissions, re-entry, microphone release and provider review before staging. Decoded audio contains both tones across a resume. Inactive drafts expire after 30 minutes and closing the process clears memory. Unsupported WebViews keep a playable draft. Verify incoming calls and try both choices on a phone.
 
 ### Wishes and call history
 
@@ -878,9 +878,9 @@ Rank 2 · P0 · 4/8 done · 96% complete · 6/8 good or verified
 - [x] **R123 · P0 · #3 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
   - Build and independent checks run concurrently. QA publication requires a successful Android lab run and matching universal APK. Publisher tests reject mismatched digests and superseded attempts. Moving Android windows are retried. Five simulated guest states check that a disconnected emulator fails the job and avoids blocking diagnostics.
 - [ ] **R124 · P1 · #4 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
-  - The paired phone reported build 162. Routine updates follow the signed QA channel. A forwarded package receipt for build 163 confirms delivery only. Check installation separately on each device.
+  - The two test devices last reported builds 162 and 156. Build 164 is available through the signed QA channel. A forwarding receipt confirms package delivery only. Verify each installation separately.
 - [x] **R297 · P1 · #6 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
-  - Build 163 used the signer-checked ARM64 package from run 50540172346. WhatsApp confirmed document delivery. The signed QA feed advances separately after Android lab verification. Delivery and installation are separate.
+  - Build 164 from run 50545689043 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50545916656 verified the package and the QA feed includes a signed UI update. Check installation separately.
 - [x] **R189 · P1 · #7 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
 - [x] **R260 · P1 · #8 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
