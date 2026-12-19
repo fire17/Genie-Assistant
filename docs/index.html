@@ -414,12 +414,25 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 .listAdd span,.listAdd svg{display:block;width:17px;height:17px}
 #glass:has(.listHeader) #inbox{visibility:hidden}
 .listHeader h2{flex:1}
-.listBody{padding:8px 17px 14px;min-height:0;display:flex;flex-direction:column;gap:9px;flex:1}
+.listBody{overflow:auto;padding:8px 17px 14px;min-height:0;display:flex;flex-direction:column;gap:9px;flex:1}
 .listBody label,.listBody small{color:#d0d7eb;font-size:13px}
 .listBody input{display:block;background:#10183080;color:white;border:1px solid #ffffff36;border-radius:15px;width:100%;padding:9px 13px;font:inherit;font-size:16px}
 .listBody input:focus{outline:1px solid #acfff1}
 .listBody small:empty{display:none}
-.listBody .listRows{min-height:0;flex:1;overflow:auto}
+.listBody :is(.listRows,.listOrder){min-height:56px;flex:1;overflow:auto;overscroll-behavior:contain}
+#stage[dir=rtl] .listBody bdi{text-align:right}
+#glass .listArrange{display:flex;gap:7px;align-items:center;align-self:flex-start;color:#acfff1;font-size:14px;font-weight:600;background:#14203466;border-radius:20px;padding:8px 13px;min-height:40px}
+#glass .listArrange:disabled{opacity:.5}
+.listOrderEdit{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.listPosition{display:flex;align-items:center;min-height:52px;border-bottom:1px solid #ffffff12;gap:2px}
+.listPosition small{min-width:24px;text-align:center;font-variant-numeric:tabular-nums}
+.listPosition bdi{font-weight:550;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#glass .listPosition button{width:44px;height:44px;flex:none;border-radius:50%;color:#acfff1;display:grid;place-items:center}
+#glass .listPosition button:disabled{opacity:.25}
+#glass .listPosition button:enabled:is(:active,:focus-visible){background:#acfff12b;outline-offset:-2px}
+#chatInfo .listPosition button:nth-last-child(2) svg{transform:rotate(-90deg)}
+#chatInfo .listPosition button:last-child svg{transform:rotate(90deg)}
+.listAnnouncement{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 #glass .listMember{display:flex;align-items:center;width:100%;padding:7px 2px;gap:13px;font-size:16px}
 .listMember bdi{flex:1;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .listMember .face{width:38px;height:38px}
@@ -2954,13 +2967,14 @@ audio.waMedia[hidden]{display:none!important}
 #glass .gaScroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #glass .gaCompact{overflow:hidden;touch-action:none}
 #glass .gaStrip{position:relative;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none}
-#glass .gaTiles{position:relative;width:100%;height:100%}
+#glass .gaTiles{position:relative;width:100%;height:100%;overflow-anchor:none}
 #glass .gaTile{position:absolute;display:block;overflow:hidden;background:#20272d;border:1px solid #0c1014;padding:0}
 #glass .gaTile img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
 #glass .gaTile[aria-pressed=true] img{opacity:.56;transform:scale(.94)}
 #glass .gaTile[aria-pressed=true]{background:#ebf6f7}
 #glass .gaTile.gaNoThumb:before{content:'…';position:absolute;inset:40%}
-#glass .gaTile .gaIndex{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:26px;height:26px;color:#022f24;background:#42de93;border:1px solid white;border-radius:50%;font:bold 14px system-ui}
+#glass .gaTile .gaIndex{position:absolute;top:6px;inset-inline-end:6px;display:grid;place-items:center;width:26px;height:26px;color:#022f24;background:#42de93;border:1px solid white;border-radius:50%;font:bold 14px system-ui}
+#glass :is(.gaTile,.gaTitle,.gaFolder):focus-visible{outline:3px solid var(--ice,#a1fff5);outline-offset:-3px}
 #glass .gaDuration{position:absolute;inset:auto 0 0;display:flex;gap:3px;align-items:center;padding:12px 5px 4px;color:white;font:600 12px system-ui;background:linear-gradient(transparent,#000a)}
 #glass .gaDuration svg{width:14px;height:14px}
 #glass .gaHeader,#glass .gaFoot{display:flex;justify-content:space-between;align-items:center;padding:0 12px 8px;gap:10px;touch-action:none}
@@ -6162,10 +6176,20 @@ function inboxAnchor(rows){
   if(box.scrollTop!==y+dy)box.scrollTop=y+dy
  }
 }
+function inboxOrder(a,b){
+ return Number(!!b.pinned)-Number(!!a.pinned)||(a.pinned&&b.pinned&&((b.pinRank||0)-(a.pinRank||0)))||(b.posts?.at(-1)?.at||0)-(a.posts?.at(-1)?.at||0)
+}
+// A closure created inside makeList must never retain the prior DOM.
+// Live buttons would otherwise keep every row from earlier refreshes.
+function sameInboxOrder(visible,prior){
+ if(visible.length!==prior.length)return false;
+ for(let i=0;i<visible.length;i++)if(visible[i].id!==prior[i].dataset.contact)return false;
+ return true
+}
 function makeList(){
  nameHints.cancel();
  const wa=window.waChat,feeds=window.chatFeeds;
- const source=inboxSource(),members=inboxLists.get(filter)?.members;
+ const source=inboxSource(),list=inboxLists.get(filter),members=list?.members;
  if(!wa?.live||!wa.query&&!search.value.trim())listRoster=null;
  else if(!wa.query&&!listRoster)listRoster=wa.rows.filter(t=>!t.archived)
   .map(({id,jid,name})=>({id,jid,name,wa:true}));
@@ -6179,10 +6203,11 @@ function makeList(){
  .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group)||members?.has(t.id))
  .filter(t=>!query||(t.wa&&wa.query===search.value.trim())||normalized(t.name).includes(query)||t.feedTerms?.some(term=>normalized(term).includes(query))||agentProfiles[t.id]?.role.includes(query)||(mode!=='new'&&t.posts.some(p=>normalized(p.text).includes(query))));
  if(mode==='new')visible.sort((a,b)=>a.name.localeCompare(b.name,inboxLabel('he','en')));
- else visible.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.pinned&&b.pinned&&((b.pinRank||0)-(a.pinRank||0)))||(b.posts.at(-1)?.at||0)-(a.posts.at(-1)?.at||0));
+ else if(mode==='inbox'&&list?.rank)visible.sort((a,b)=>list.rank.get(a.id)-list.rank.get(b.id));
+ else visible.sort(inboxOrder);
  // Keep decoded portraits and scroll anchors alive across sync and back.
  const prior=[...chatRows.children],current=new Map(prior.map(row=>[row.dataset.contact,row]));
- const restore=prior.length===visible.length&&visible.every((t,i)=>t.id===prior[i].dataset.contact)?null:inboxAnchor(prior);
+ const restore=sameInboxOrder(visible,prior)?null:inboxAnchor(prior);
  // Invalidate row labels on a new local day or after a possible time
  // zone change. No global cache of contacts or their timestamps.
  const today=new Date().setHours(0,0,0,0);
@@ -6331,10 +6356,16 @@ box.addEventListener('scroll',()=>{
  }
 },{passive:true});
 const inboxLists=new Map();
+function inboxList(name,members,ordered){
+ // Build the index only when opening storage or saving the editor. A list
+ // order is private to this filter and never mutates a provider's pins.
+ const rank=ordered?new Map(Array.from(members,(id,i)=>[id,i])):null;
+ return {name,members,rank}
+}
 const storedLists=localRead(listKey,[]);
 if(Array.isArray(storedLists))for(const entry of storedLists){
  if(entry?.id?.startsWith?.('custom-')&&typeof entry.name==='string'&&Array.isArray(entry.members))
-  inboxLists.set(entry.id,{name:entry.name,members:new Set(entry.members)})
+  inboxLists.set(entry.id,inboxList(entry.name,new Set(entry.members),entry.ordered===true))
 }
 function clearInboxLists(){
  listRoster=null;inboxLists.clear();kindViews={};filter='all';
@@ -6366,12 +6397,17 @@ function renderInboxLists(){
 }
 function editInboxList(trigger,id){
  const l=(he,en)=>stage.dir==='ltr'?en:he,list=inboxLists.get(id),selected=new Set(list?.members);
+ let ordered=!!list?.rank,finishOrder;
  const title=list?l('עריכת רשימה','Edit list'):l('רשימה חדשה','New list');
  const head=node('div','infoBar listHeader'),body=node('div','listBody'),rows=node('div','listRows scroll');
  const name=node('input'),find=node('input'),hint=node('small'),error=node('small','listError');
  name.value=list?.name||'';name.placeholder=l('לדוגמה, עבודה או משפחה','Example, Work or Family');
  find.type='search';find.placeholder=l('חיפוש אנשים, קבוצות וסוכנים','Search people, groups and agents');
- for(const input of [name,find]){input.dir='auto';input.autocomplete='off'}
+ for(const input of [name,find]){
+  input.autocomplete='off';
+  const direction=()=>input.dir=input.value?'auto':stage.dir;
+  direction();input.addEventListener('input',direction)
+ }
  find.setAttribute('aria-label',find.placeholder);
  const label=node('label','',l('שם הרשימה','List name'));label.append(name);
  error.setAttribute('role','alert');
@@ -6388,7 +6424,11 @@ function editInboxList(trigger,id){
   for(const key of selected)if(available.has(key))kinds.add(kindFor(available.get(key)));
   return kinds.size>1?'both':kinds.values().next().value||chatKind
  }
+ const arrange=btn('','listArrange',openOrder);
  function submitState(){
+  arrange.disabled=selected.size<2&&!ordered;
+  const arrangeLabel=ordered?l('הסדר שלי','My order'):l('סידור שיחות','Arrange chats');
+  if(arrange.textContent!==arrangeLabel)arrange.replaceChildren(iconEl('pin'),document.createTextNode(arrangeLabel));
   const kind=targetKind();
   const open=kind===chatKind?'':kind==='agents'?l(' · הצגה בסוכנים',' · Open in Agents'):
    kind==='people'?l(' · הצגה באנשים',' · Open in People'):l(' · הצגה ביחד',' · Open in Both');
@@ -6415,10 +6455,89 @@ function editInboxList(trigger,id){
   if(!matches.length)rows.append(node('p','',l('לא נמצאו שיחות','No chats found')));
   rows.onscroll=()=>{if(next<matches.length&&rows.scrollTop+rows.clientHeight>rows.scrollHeight-180)more()}
  }
+ function openOrder(){
+  // Edits remain local to the draft. Keep unloaded or archived IDs in
+  // their original slots, and never let the search narrow membership.
+  const keys=[...selected],slots=[];
+  for(let i=0;i<keys.length;i++){
+   const t=available.get(keys[i]);
+   if(t&&!t.archived)slots.push(i)
+  }
+  const items=slots.map(i=>available.get(keys[i]));
+  if(!ordered)items.sort(inboxOrder);
+  const order=node('div','listOrder scroll'),edit=node('div','listOrderEdit');
+  const orderTitle=l('סידור שיחות','Arrange chats');
+  const heading=head.querySelector('h2');
+  heading.textContent=orderTitle;chatInfo.setAttribute('aria-label',orderTitle);
+  const help=node('small','',l('לחיצה על הסיכה מעבירה לראש הרשימה הזו בלבד. הנעיצות בוואטסאפ לא ישתנו.','Tap the pin to move a chat to the top of this list. WhatsApp pins stay as they are.'));
+  const announce=node('span','listAnnouncement');announce.setAttribute('role','status');
+  const done=btn(l('חזרה לבחירה','Back to chats'),'listArrange',finish);
+  const reset=btn(l('סדר התיבה','Use inbox order'),'listArrange',()=>{
+   ordered=false;items.sort(inboxOrder);draw();done.focus({preventScroll:true})
+  });
+  edit.append(done,reset);
+  const previous=rows.scrollTop;
+  function finish(){
+   if(ordered){
+    slots.forEach((slot,i)=>{keys[slot]=items[i].id});
+    selected.clear();for(const key of keys)selected.add(key)
+   }
+   finishOrder=null;chatInfo.back=closeChatInfo;
+   heading.textContent=title;chatInfo.setAttribute('aria-label',title);
+   body.replaceChildren(label,hint,arrange,find,rows,error,save);
+   rows.scrollTop=previous;submitState();arrange.focus({preventScroll:true})
+  }
+  function move(i,to,which){
+   if(to===i||to<0||to>=items.length)return;
+   const row=order.children[i];
+   items.splice(to,0,...items.splice(i,1));
+   order.insertBefore(row,order.children[to+(to>i?1:0)]||null);
+   ordered=true;reset.disabled=false;
+   for(let j=Math.min(i,to);j<=Math.max(i,to);j++)position(j);
+   const controls=row.querySelectorAll('button');
+   (controls[which].disabled?row.querySelector('button:enabled'):controls[which])?.focus({preventScroll:true});
+   row.scrollIntoView({block:'nearest'});
+   announce.textContent=items[to].name+' · '+(to+1)+' / '+items.length
+  }
+  function position(i){
+   const row=order.children[i];row.dataset.rank=i;
+   const controls=row.querySelectorAll('button');
+   controls[0].disabled=controls[1].disabled=i===0;
+   controls[2].disabled=i===items.length-1;
+   row.querySelector('small').textContent=i+1
+  }
+  function draw(){
+   order.replaceChildren();reset.disabled=!ordered;
+   let next=0;
+   function more(){
+    const stop=Math.min(next+40,items.length);
+    for(;next<stop;next++){
+     const t=items[next],row=node('div','listPosition');
+     row.append(node('small'),node('bdi','',t.name));
+     const labels=[l('לראש הרשימה','Move to top'),l('הזזה למעלה','Move up'),l('הזזה למטה','Move down')];
+     labels.forEach((label,n)=>{
+      const button=btn('','',()=>{
+       const i=Number(row.dataset.rank);
+       if(n===2&&i+1===next&&next<items.length)more();
+       move(i,n===0?0:n===1?i-1:i+1,n)
+      });
+      button.setAttribute('aria-label',label+' · '+t.name);
+      button.append(iconEl(n===0?'pin':'next'));row.append(button)
+     });
+     order.append(row);position(next)
+    }
+   }
+   more();order.scrollTop=0;
+   if(!items.length)order.append(node('p','',l('אין כרגע שיחות זמינות לסידור','No chats available to arrange right now.')));
+   order.onscroll=()=>{if(next<items.length&&order.scrollTop+order.clientHeight>order.scrollHeight-180)more()}
+  }
+  finishOrder=chatInfo.back=finish;body.replaceChildren(edit,help,order,announce,error,save);draw();done.focus({preventScroll:true})
+ }
  function commit(remove){
+  if(!remove)finishOrder?.();
   const key=id||'custom-'+Date.now(),updated=new Map(inboxLists);
-  if(remove)updated.delete(key);else updated.set(key,{name:name.value.trim(),members:selected});
-  try{localStorage.setItem(listKey,JSON.stringify(Array.from(updated,([id,v])=>({id,name:v.name,members:[...v.members]}))))}
+  if(remove)updated.delete(key);else updated.set(key,inboxList(name.value.trim(),selected,ordered));
+  try{localStorage.setItem(listKey,JSON.stringify(Array.from(updated,([id,v])=>({id,name:v.name,members:[...v.members],ordered:!!v.rank}))))}
   catch{error.textContent=l('לא ניתן לשמור במכשיר','Could not save on this device');return}
   if(remove){
    inboxLists.delete(key);
@@ -6435,7 +6554,7 @@ function editInboxList(trigger,id){
  }
  hint.textContent=l('הרשימה תופיע כמסנן בראש השיחות במכשיר הזה','Your list will appear as a chat filter on this device.');
  name.oninput=submitState;find.oninput=refresh;submitState();refresh();
- body.append(label,hint,find,rows,error,save);
+ body.append(label,hint,arrange,find,rows,error,save);
  chatInfo.restoreTo=trigger;chatInfo.back=closeChatInfo;chatInfo.setAttribute('aria-label',title);
  chatInfo.replaceChildren(head,body);chatInfo.hidden=false;by('inbox').inert=by('room').inert=true;
  name.focus({preventScroll:true})
@@ -26927,7 +27046,7 @@ window.genieGallery=(()=>{
  // or closing the sheet invalidates all late responses from that request.
  function browse(view,strip,select,onAccess){
   const grid=node('div','gaTiles'),tiles=new Map(),items=[],known=new Set();
-  view.append(grid);
+  view.dir=stage.dir;view.append(grid);
   let filter='recent',cursor='',waiting=0,frame=0,done=false,timeout,disposed=false;
   let columns=0,size=0,choice=new Map();
   function page(){
@@ -26936,25 +27055,51 @@ window.genieGallery=(()=>{
    timeout=setTimeout(()=>{if(waiting){waiting=0;done=true;onAccess('error',items.length)}},6500);
    host.galleryPage(waiting,filter,cursor)
   }
+  function move(e,i){
+   if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+   const right=view.dir==='rtl'?-1:1;
+   const delta={ArrowRight:right,ArrowLeft:-right,ArrowUp:!strip&&-columns,ArrowDown:!strip&&columns}[e.key];
+   if(!delta)return;
+   e.preventDefault();
+   if(!strip&&Math.abs(delta)===1&&Math.floor(i/columns)!==Math.floor((i+delta)/columns))return;
+   const target=tiles.get(i+delta);
+   if(target){
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'nearest',inline:'nearest'})
+   }
+  }
   function render(){
    frame=0;
    if(disposed||!view.clientWidth||!view.clientHeight)return;
-   const count=strip?1:view.classList.contains('gaCompact')||view.closest('[data-origin=attach]')?4:3;
+   const compact=view.classList.contains('gaCompact');
+   const count=strip?1:compact||view.closest('[data-origin=attach]')?4:3;
    const side=strip?view.clientHeight:view.clientWidth/count;
-   if(side!==size||columns!==count){
-    grid.replaceChildren();tiles.clear();columns=count;size=side
-   }
-   const pos=strip?view.scrollLeft:view.scrollTop;
+   const resized=side!==size||columns!==count;
+   // Resize in place so focus and the first visible row survive rotation.
+   // In an RTL strip, the browser reports negative offsets from the right.
+   let pos=strip?Math.abs(view.scrollLeft):compact?0:view.scrollTop;
+   if(resized&&size&&columns===count)pos=Math.round(pos*side/size);
+   size=side;columns=count;
    const start=Math.max(0,Math.floor(pos/size)-1)*count;
-   const end=Math.min(items.length,(Math.ceil((pos+(strip?view.clientWidth:view.clientHeight))/size)+2)*count);
-   grid.style[strip?'width':'height']=Math.ceil(items.length/count)*size+'px';
+   // The dock shows exactly one row. Extra focusable tiles would make Tab
+   // scroll through hidden rows without expanding the gallery.
+   const end=Math.min(items.length,compact?count:(Math.ceil((pos+(strip?view.clientWidth:view.clientHeight))/size)+2)*count);
+   grid.style[strip?'width':'height']=(compact?1:Math.ceil(items.length/count))*size+'px';
+   if(resized){
+    if(strip)view.scrollLeft=view.dir==='rtl'?-pos:pos;
+    else view.scrollTop=pos
+   }
    for(const [i,key] of tiles)if(i<start||i>=end){key.remove();tiles.delete(i)}
    for(let i=start;i<end;i++){
-    if(tiles.has(i))continue;
-    const item=items[i];
-    const key=itemView(item,i,()=>select(item));
-    key.style.cssText='top:'+(strip?0:Math.floor(i/count)*size)+'px;left:'+(strip?i:i%count)*size+'px;width:'+size+'px;height:'+size+'px';
-    key.update(choice.get(item.key));tiles.set(i,key);grid.append(key)
+    let key=tiles.get(i);
+    if(!key){
+     const item=items[i];
+     key=itemView(item,i,()=>select(item));
+     key.update(choice.get(item.key));key.onkeydown=e=>move(e,i);tiles.set(i,key);
+     // Prepend recycled rows in reading order on a reverse scroll.
+     grid.insertBefore(key,grid.children[i-start]||null)
+    }else if(!resized)continue;
+    key.style.cssText='top:'+(strip?0:Math.floor(i/count)*size)+'px;inset-inline-start:'+(strip?i:i%count)*size+'px;width:'+size+'px;height:'+size+'px'
    }
    if(end+count>=items.length)page()
   }
@@ -26990,7 +27135,7 @@ window.genieGallery=(()=>{
   }}
  }
  function mount(parent,{open,choose}){
-  const row=node('div','gaStrip');row.dir='ltr';parent.append(row);
+  const row=node('div','gaStrip');parent.append(row);
   let keep=false,reader;
   const empty=btn(l('Open gallery','פתיחת גלריה'),'gaBrowse',open);
   row.append(empty);empty.hidden=supported;
@@ -27004,7 +27149,8 @@ window.genieGallery=(()=>{
  function sheet(shade,actions,{cancel,choose,system,initial,caption,once}){
   const panel=node('section','gaSheet'),handle=btn(null,'gaHandle',()=>snap(level===2?1:2));
   const header=node('div','gaHeader'),albums=node('div','gaAlbums'),title=btn('','gaTitle',()=>{
-   albums.hidden=!albums.hidden;title.setAttribute('aria-expanded',String(!albums.hidden))
+   albums.hidden=!albums.hidden;title.setAttribute('aria-expanded',String(!albums.hidden));
+   if(!albums.hidden)albums.querySelector('[aria-pressed=true]')?.focus()
   });
   const quality=btn('HD','gaHD',()=>{
    reduced=!reduced;quality.textContent=reduced?'SD':'HD';quality.setAttribute('aria-pressed',String(!reduced))
@@ -27066,6 +27212,7 @@ window.genieGallery=(()=>{
   }
   function pick(name){
    filter=name;title.textContent=folders[name];
+   if(albums.contains(document.activeElement))title.focus({preventScroll:true});
    albums.hidden=true;title.setAttribute('aria-expanded','false');
    for(const b of albums.querySelectorAll('[data-name]'))b.setAttribute('aria-pressed',String(name===b.dataset.name));
    empty.hidden=true;reader?.reload(name)
@@ -27078,6 +27225,16 @@ window.genieGallery=(()=>{
   header.append(closeBtn,title,quality);area.append(view,empty,openPicker);
   foot.append(edit,field,single,review);
   panel.append(handle,actions,header,albums,area,warning,foot);shade.replaceChildren(panel);
+  // Hidden header/footer buttons remain mounted as the sheet changes size.
+  // Cycle through the currently visible controls, including the folder menu.
+  panel.addEventListener('keydown',e=>{
+   if(e.key!=='Tab')return;
+   const scope=albums.hidden?panel:albums;
+   const keys=[...scope.querySelectorAll('button:enabled,textarea:enabled')].filter(b=>b.getClientRects().length);
+   if(e.target===keys.at(e.shiftKey?0:-1)){
+    e.preventDefault();keys.at(e.shiftKey?-1:0).focus()
+   }
+  });
   const room=by('room');
   // A drag above the dock belongs to the conversation. A tap outside
   // dismisses the tray without also opening a link or starting a recording.
@@ -27096,8 +27253,11 @@ window.genieGallery=(()=>{
   const guarded=['pointerdown','click','contextmenu'];
   for(const event of guarded)room.addEventListener(event,outside,true);
   const state=scope={panel,back(){
-   if(!albums.hidden){albums.hidden=true;title.setAttribute('aria-expanded','false');return true}
-   if(selected.size){selected.clear();sync();return true}
+   if(!albums.hidden){albums.hidden=true;title.setAttribute('aria-expanded','false');title.focus({preventScroll:true});return true}
+   if(selected.size){
+    if(foot.contains(document.activeElement))title.focus({preventScroll:true});
+    selected.clear();sync();return true
+   }
    if(level&&!initial){snap(level-1);return true}
    return false
   }};
@@ -27107,7 +27267,10 @@ window.genieGallery=(()=>{
    panel.dataset.level=level;shade.dataset.level=level;
    room.inert=!!level;
    shade.setAttribute('aria-modal',String(!!level));
+   const focused=document.activeElement;
    actions.hidden=!!level;header.hidden=!level;view.classList.toggle('gaCompact',!level);
+   if(level&&actions.contains(focused))closeBtn.focus({preventScroll:true});
+   if(!level&&(header.contains(focused)||view.contains(focused)))actions.firstElementChild?.focus({preventScroll:true});
    albums.hidden=true;title.setAttribute('aria-expanded','false');
    handle.setAttribute('aria-label',level===2?l('Collapse','צמצום'):l('Expand gallery','הרחבת גלריה'));
    if(!level){
@@ -27126,7 +27289,7 @@ window.genieGallery=(()=>{
    if(!reader||scope!==state)return;
    selected.clear();sync();reader.reload(filter)
   }
-  sync();snap(initial?2:0);view.dir='ltr';
+  sync();snap(initial?2:0);
   if(supported)reader=browse(view,false,toggle,access);
   else{area.hidden=true;handle.disabled=true;panel.classList.add('gaPlain')}
   window.addEventListener('genieGalleryAccess',refresh);

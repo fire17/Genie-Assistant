@@ -311,10 +311,10 @@
             {
               "id": "R326",
               "request": "Scroll the filter rail horizontally, create and name chat lists, select people or groups and edit membership later.",
-              "progress": 94,
+              "progress": 96,
               "quality": "verified",
               "priority": 2,
-              "note": "Touch and native-panel checks cover both directions and persistence. Lists are local and limited to loaded conversations. Cross-device list sync and per-list preferences are open. The editor includes loaded members during inbox searches. Saving an agent-only list names the destination and opens Agents without changing the saved audience. Touch and simulated native callbacks passed in both directions."
+              "note": "Touch and native-panel checks cover both directions and persistence. Lists are local and limited to loaded conversations. Cross-device list sync and per-list preferences are open. The editor includes loaded members during inbox searches. Saving an agent-only list names the destination and opens Agents without changing the saved audience. Touch and simulated native callbacks passed in both directions. Arrangement supports both directions, explicit save, reset and an old list without rank data. Moving across the 40-row boundary preserves hidden members."
             },
             {
               "id": "R339",
@@ -348,6 +348,15 @@
               "priority": 2,
               "note": "Empty results can offer up to three local name suggestions for spelling, Hebrew and English keyboard layouts or diacritics. A tap searches again without opening a chat, marking it read or sending. Packaged tests cover both directions, numeric queries, archives, unread filters and rapid changes. Only available names are considered. Semantic search and optional AI remain deferred until the user chooses a scope.",
               "vision": 3
+            },
+            {
+              "id": "V002",
+              "request": "Pins+ and how to handle many pins.",
+              "progress": 65,
+              "quality": "test",
+              "priority": 2,
+              "note": "A custom list can keep a local order. Move a chat to the top or one place at a time, cancel edits or restore inbox order. The All filter and WhatsApp pins stay unchanged. Verified with a 58-chat list and one unavailable member. Additional pin management and device checks remain open.",
+              "vision": 2
             }
           ]
         },
@@ -401,7 +410,7 @@
               "progress": 100,
               "quality": "test",
               "priority": 1,
-              "note": "Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices."
+              "note": "Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices. Recents mirror tiles, selection badges and arrow navigation. Custom list arrangement passed in both directions."
             },
             {
               "id": "R032",
@@ -612,10 +621,10 @@
             {
               "id": "R348",
               "request": "Browse recent camera media and gallery folders including camera, videos and screenshots from the attachment flow.",
-              "progress": 94,
+              "progress": 96,
               "quality": "test",
               "priority": 1,
-              "note": "Android in-camera strip, pull-up gallery, paged folders, selected-only access and a system picker fallback. Ordered selection and Back tested in the packaged UI. Check real MediaStore grants and folders on a handset."
+              "note": "Android in-camera strip, pull-up gallery, paged folders, selected-only access and a system picker fallback. Ordered selection and Back tested in the packaged UI. Check real MediaStore grants and folders on a handset. RTL media order and the camera strip mirror correctly in both directions. Focus, order and the visible row survive resize, reverse scrolling and album changes."
             },
             {
               "id": "R349",
@@ -636,10 +645,10 @@
             {
               "id": "R353",
               "request": "Use a solid keyboard-height attachment tray with four columns, recent media, intermediate and full gallery heights, and drag to expand or collapse.",
-              "progress": 96,
+              "progress": 97,
               "quality": "test",
               "priority": 1,
-              "note": "Compact rows, upward drags and downward pulls from the grid checked in a packaged touch fixture. A real phone check with Android media access is pending."
+              "note": "Compact rows, upward drags and downward pulls from the grid checked in a packaged touch fixture. A real phone check with Android media access is pending. Only four visible cells are mounted in the compact tray, down from 16. Hidden cells cannot take keyboard focus."
             },
             {
               "id": "R354",
@@ -1460,15 +1469,15 @@
               "progress": 93,
               "quality": "test",
               "priority": 1,
-              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power."
+              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts."
             },
             {
               "id": "R266",
               "request": "Bound app memory, storage and background work while keeping useful data ready.",
-              "progress": 85,
+              "progress": 89,
               "quality": "test",
               "priority": 0,
-              "note": "Pressure reduced mounted preview images from 37 to 6 with no fixture drift. Distant tiles reload on return. Retire idle decoders after one minute without limiting voice length. Tests cover 128 resume offsets and one save for 50 partial reads. A 120-visit simulation held steady. Measure long device sessions, battery and disk use."
+              "note": "Pressure reduced mounted preview images from 37 to 6 with no fixture drift. Distant tiles reload on return. Retire idle decoders after one minute without limiting voice length. Tests cover 128 resume offsets and one save for 50 partial reads. A 120-visit simulation held steady. Measure long device sessions, battery and disk use. Eight open, page and close cycles previously retained 160 nodes and 16 listeners. Both counts stayed flat with no sampled retired contacts after collection. A longer soak and device measurements remain."
             },
             {
               "id": "R267",
@@ -2089,7 +2098,7 @@
               "progress": 100,
               "quality": "good",
               "priority": 2,
-              "note": "A physical navigation key opts into visible focus. Grip focus is skipped on touch. The packaged test checks the expanded handle. Keyboard checks also cover selection toolbar entry, dialog focus containment and return to the selected message. Keyboard focus on rich bubbles uses visible browser outlines across three synthetic screen sizes."
+              "note": "A physical navigation key opts into visible focus. Grip focus is skipped on touch. The packaged test checks the expanded handle. Keyboard checks also cover selection toolbar entry, dialog focus containment and return to the selected message. Keyboard focus on rich bubbles uses visible browser outlines across three synthetic screen sizes. Touch cancellation restores the native history. Keyboard navigation alone reveals the browser focus layer. Packaged continuity and panel tests cover both directions."
             },
             {
               "id": "R164",
@@ -2973,10 +2982,10 @@
             {
               "id": "R297",
               "request": "Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 98,
+              "quality": "test",
               "priority": 1,
-              "note": "Build 165 from run 50551527178 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50551784081 verified the package and published a signed UI update. Check installation separately. The signed build 166 from run 50552619281 was delivered by WhatsApp. Two truncated screenshot transfers blocked publication in lab run 50552812131. The signed channel remains on 165 pending a complete run."
+              "note": "Signed builds 166 and 167 were delivered as documents. The device lab blocked public promotion on incomplete screenshot transfers in run 50552812131 and a return to Home after role selection in 50554402207. The last promoted build is 165."
             },
             {
               "id": "R189",
@@ -2997,10 +3006,10 @@
             {
               "id": "R308",
               "request": "Keep automatic Android updates on by default over mobile data and Wi-Fi. Check every minute while active and periodically in the background. Never interrupt users with an update banner, permission page or install prompt.",
-              "progress": 96,
+              "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "The signed updater checks for compatible UI first. Both APK and UI downloads allow cellular data. Upgrading replaces the old Wi-Fi-only job. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Tests cover network selection, verification, cancellation, deferred retries and opt-out. Clients through 133 may need one install over Wi-Fi or by hand. Verify cellular delivery and native installer eligibility on physical devices."
+              "note": "The signed updater checks for compatible UI first. Both APK and UI downloads allow cellular data. Upgrading replaces the old Wi-Fi-only job. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Tests cover network selection, verification, cancellation, deferred retries and opt-out. Clients through 133 may need one install over Wi-Fi or by hand. Verify cellular delivery and native installer eligibility on physical devices. A synthetic hour kept all 60 update checks while skipping repeat verification reads of a cached APK during editing. The first eligible attempt verifies again. Cellular policy is unchanged."
             },
             {
               "id": "R309",
@@ -3019,10 +3028,10 @@
             {
               "id": "R125",
               "request": "Install the signed build on a GitHub Android runner. Prove normal digital assistant selection, unchanged Home and visible magic line.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 97,
+              "quality": "test",
               "priority": 1,
-              "note": "Android 14 run 49951991445 installed build 14, selected Genie through the system picker, preserved Home and located the tappable launcher line. Lab screenshot validation rejects incomplete frames or bad checksums before writing. Tests verify that broken transfers retry, valid frames never retry, and disconnected hosts still fail."
+              "note": "Android 14 run 49951991445 installed build 14, selected Genie through the system picker, preserved Home and located the tappable launcher line. Lab screenshot validation rejects incomplete frames or bad checksums before writing. Tests verify that broken transfers retry, valid frames never retry, and disconnected hosts still fail. A return to the launcher after role confirmation blocked run 50554402207. Eight tests cover system return and only one explicit launcher re-entry after confirming unchanged Home, assistant selection and no crash. Real emulator verification pending."
             },
             {
               "id": "R126",
@@ -3435,15 +3444,6 @@
           "id": "G10-1",
           "name": "Messaging and discovery",
           "items": [
-            {
-              "id": "V002",
-              "request": "Pins+ and how to handle many pins.",
-              "progress": 0,
-              "quality": "unrated",
-              "priority": 2,
-              "note": "Saved in VISION.md for a later design pass. The estimate covers the requested future capability.",
-              "vision": 2
-            },
             {
               "id": "V004",
               "request": "Ladder of abstraction and a Peter-Pen timeline for chats, both WhatsApp and agent conversations. A one-time permission pill for a wider search or a search within a chat.",
