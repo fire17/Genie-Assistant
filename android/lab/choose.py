@@ -1,6 +1,7 @@
 """Exercise the real Settings screens. Never grant roles or write defaults via ADB."""
 import re, subprocess, time
 from pathlib import Path
+from proof_capture import capture_png
 from hierarchy import hierarchy
 from launcher import PACKAGE, is_unified
 from linkcheck import assistant_page, back_to, choose as tap_label, present
@@ -9,7 +10,7 @@ def shell(*args):
     return subprocess.check_output(['adb','shell',*map(str,args)],text=True).strip()
 def capture(name):
     time.sleep(1)
-    Path('proof/'+name+'.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
+    capture_png(Path('proof/'+name+'.png'))
 def tap(x,y):
     shell('input','tap',x,y)
     time.sleep(1)

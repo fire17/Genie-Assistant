@@ -1,6 +1,7 @@
 """Run before accepting a peer. Only synthetic evidence can be published."""
 import hashlib, json, math, re, socket, struct, subprocess, time
 from pathlib import Path
+from proof_capture import capture_png
 from PIL import Image,ImageChops,ImageStat
 from launcher import LAUNCH, launch_args
 from dock import search_dock
@@ -104,9 +105,7 @@ def tap_box(view,key):
     tap(round(w*(x+width/2)/view['width']), round(h*(y+height/2)/view['height']))
 
 def capture(name):
-    path=Path('proof/'+name+'.png')
-    path.write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
-    return Image.open(path).convert('RGB')
+    return capture_png(Path('proof/'+name+'.png'))
 
 def capture_thread(name,view):
     # The software emulator may present the previous WebView frame even after
