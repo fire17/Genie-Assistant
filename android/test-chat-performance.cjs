@@ -246,6 +246,46 @@ async function run(){
   assert.deepEqual(await p.evaluate(()=>localPages.map(r=>[r.before,r.flag,r.phase])),[['m12377',false,'page']]);
   const ids=await history.locator('.post').evaluateAll(els=>els.map(el=>el.dataset.waId));
   assert.deepEqual(ids,Array.from({length:57},(_,i)=>'m'+(12345+i)));
+  // A narrow sync must not rebuild an ID map or traverse the whole DOM
+  // after a reader has loaded many pages into the same conversation.
+  const deep=await p.evaluate(async()=>{
+   const h=document.getElementById('history'),t=waChat.rows[10];
+   const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   for(let i=0;i<10;i++){
+    h.scrollTop=42;
+    const then=performance.now();
+    while(!window.finishPage){
+     if(performance.now()-then>3000)throw Error('Missing older page '+i);
+     await frames()
+    }
+    finishPage();await frames()
+   }
+   let reads=0,walks=0,ranges=0;
+   const q=h.querySelectorAll,r=Range.prototype.getClientRects;
+   t.posts=new Proxy(t.posts,{get(o,key){
+    if(typeof key==='string'&&/^\d+$/.test(key)&&Number(key)<o.length-80)reads++;
+    return Reflect.get(o,key)
+   }});
+   h.querySelectorAll=function(s){if(s==='.post'||s==='.post[data-wa-id]')walks++;return q.call(this,s)};
+   Range.prototype.getClientRects=function(){
+    if(h.contains(this.startContainer))ranges++;
+    return r.call(this)
+   };
+   try{
+    rev++;await tick();await frames(); // warm any new index
+    reads=walks=ranges=0;
+    for(let i=0;i<3;i++){rev++;await tick();await frames()}
+    const idleReads=reads;
+    for(const level of [2,3,4]){receiptStage=level;rev++;await tick();await frames()}
+    return {length:t.posts.length,idleReads,reads,walks,ranges,
+     same:h.querySelectorAll('[data-wa-id]').length===t.posts.length,
+     following:t.posts.at(-1).receipt?.status,blue:h.querySelectorAll('.waReceipt[data-status="4"]').length}
+   }finally{h.querySelectorAll=q;Range.prototype.getClientRects=r}
+  });
+  console.log('Deep scroll, 3 unchanged syncs and 3 receipt batches',deep);
+  assert.equal(deep.length,377);
+  assert(deep.same);assert.equal(deep.following,4);
+  assert.equal(deep.blue,40);assert.equal(deep.walks,0);assert(deep.idleReads<=6);
   await history.evaluate(el=>el.scrollTop=0);
   await p.waitForFunction(()=>!!window.finishPage);
   await p.evaluate(async()=>{

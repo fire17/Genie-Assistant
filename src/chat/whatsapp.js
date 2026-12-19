@@ -827,6 +827,7 @@ window.waChat=(()=>{
    if(!next||next.kind===p.kind)continue;
    const post={wa:true,jid:t.jid,id:p.id,mine:p.mine,at:p.at,sender:p.sender,kind:next.kind,text:next.text};
    t.posts[i]=post;
+   historyIndexes.delete(t.posts);
    nodes.get(p.id)?.replaceWith(addPost(post,document.createDocumentFragment(),true))
   }
   window.groupAlbums(stream);
@@ -868,6 +869,22 @@ window.waChat=(()=>{
   promise.then(release,release);
   return promise
  }
+ // Each open, page, jump or removal replaces the posts array. A live
+ // array only grows at its tail. Its index needs no history of closed rooms.
+ // Keep the pre-sync IDs intact until unread and mixed-feed work is done.
+ const historyIndexes=new WeakMap();
+ function indexHistory(posts){
+  let index=historyIndexes.get(posts);
+  if(!index||index.size>posts.length){
+   index={size:0,byId:new Map(),gaps:new Set()};historyIndexes.set(posts,index)
+  }
+  for(let i=index.size;i<posts.length;i++){
+   const post=posts[i];index.byId.set(post.id,i);
+   if(post.kind==='unavailable')index.gaps.add(i)
+  }
+  index.size=posts.length;
+  return index
+ }
  async function messages(t,kind,loaded=null){
   const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
   const phase=kind==='open'?'recent':kind==='older'?'page':'sync';
@@ -890,7 +907,8 @@ window.waChat=(()=>{
    openRoom(t,null,true);messagePins.show(t,result.pins);catchUp.open(t,unread);historyTop=stream.scrollTop
   }
   else{
-   const existing=new Map(t.posts.map((p,i)=>[p.id,i])),lastAt=t.posts.at(-1)?.at||0;
+   let {byId:existing,gaps}=indexHistory(t.posts);
+   const lastAt=t.posts.at(-1)?.at||0;
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
    // Skip album walks on heartbeats, text updates and ordinary receipts.
    let regroup=false;
@@ -905,9 +923,14 @@ window.waChat=(()=>{
    }else{
     // A later history replay can identify a placeholder as metadata. Drop
     // only gaps known to be inside the refreshed time window.
-    const present=new Set(batch.map(p=>p.id));
-    const retired=new Set(t.posts.filter(p=>p.kind==='unavailable'&&!present.has(p.id)&&
-      (!floor&&!result.more||p.at>batch[0]?.at)).map(p=>p.id));
+    const retired=new Set();
+    if(gaps.size){
+     const present=new Set(batch.map(p=>p.id));
+     for(const i of gaps){
+      const p=t.posts[i];
+      if(!present.has(p.id)&&(!floor&&!result.more||p.at>batch[0]?.at))retired.add(p.id)
+     }
+    }
     if(retired.size){
      regroup=true;
      t.posts=t.posts.filter(p=>!retired.has(p.id));
@@ -917,13 +940,16 @@ window.waChat=(()=>{
       row.remove()
      }
     }
-    // Index once per window, and only index DOM rows if something changed.
+    // A replaced or detached row must not receive the next message's status.
+    // Older WebViews without WeakRef use one lookup table per changed batch.
     let nodes;
-    const rowFor=id=>{
-     nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
-     return nodes.get(id)
+    const rowFor=post=>{
+     const row=mountedWhatsAppRows.get(post)?.deref();
+     if(row?.isConnected&&row.chatPost===post&&row.dataset.waId===post.id&&stream.contains(row))return row;
+     nodes??=new Map([...stream.querySelectorAll('.post[data-wa-id]')].map(e=>[e.dataset.waId,e]));
+     return nodes.get(post.id)
     };
-    if(retired.size)t.posts.forEach((p,i)=>existing.set(p.id,i));
+    if(retired.size)({byId:existing,gaps}=indexHistory(t.posts));
     for(const p of batch){
      if(!existing.has(p.id)){t.posts.push(p);addPost(p);if(p.album)regroup=true}
      else{
@@ -940,7 +966,7 @@ window.waChat=(()=>{
        const micChanged=previous.incomingPlayed!==p.incomingPlayed;
        previous.receipt=p.receipt;previous.incomingPlayed=p.incomingPlayed;
        if(statusChanged||micChanged){
-        const el=rowFor(p.id);
+        const el=rowFor(previous);
         if(statusChanged)el?.querySelector('.stamp .waReceipt')?.replaceWith(window.waReceipts.mark(previous));
         if(previous.kind==='audio'){
          const player=el?.querySelector('.waPlayer');
@@ -949,9 +975,10 @@ window.waChat=(()=>{
        }
        continue
       }
-      const el=rowFor(p.id);
+      const el=rowFor(previous);
       if(previous.album||p.album)regroup=true;
       t.posts[index]=p;
+      if(p.kind==='unavailable')gaps.add(index);else gaps.delete(index);
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
       if(viewerKey===p.id&&(p.kind!==previous.kind||p.thumbRev!==previous.thumbRev))viewer.hidden=true;
       if(el){

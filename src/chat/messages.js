@@ -767,11 +767,15 @@ function refreshWishLink(post){
  if(post.wishId)link.append(iconEl('next'))
 }
 LINKED_FORMATTER
+// A playback job or selection can outlive a row. Never let a long-lived
+// post keep a detached subtree alive just to speed up receipt changes.
+const mountedWhatsAppRows=new WeakMap();
 function addPost(post,target=stream,replacing=false){
  const previous=target.lastElementChild?.dataset.date,date=dayLabel(post.at);
  if(!replacing&&date!==previous)target.append(node('div','day',date));
  const row=node('div','post '+(post.mine?'mine':'received'));row.dataset.date=date;
  row.chatPost=post;
+ if(post.wa&&typeof WeakRef==='function')mountedWhatsAppRows.set(post,new WeakRef(row));
  if(post.wa&&post.kind==='notice'){
   row.className='post waHistoryNotice';row.dataset.waId=post.id;
   const label=node('span','',post.text);label.dir='auto';
