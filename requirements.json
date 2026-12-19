@@ -339,6 +339,15 @@
               "quality": "test",
               "priority": 1,
               "note": "Track changes of window focus while an automatic install is in flight, including refocus after pause. JVM tests cover old, cancelled, locked and background sessions. A full-screen system review can leave only a return notification if permitted. Verify an actual replacement on a phone."
+            },
+            {
+              "id": "V003",
+              "request": "Fuzzy and semantic search, with “Didn’t find it? Ask AI…”",
+              "progress": 38,
+              "quality": "test",
+              "priority": 2,
+              "note": "Empty results can offer up to three local name suggestions for spelling, Hebrew and English keyboard layouts or diacritics. A tap searches again without opening a chat, marking it read or sending. Packaged tests cover both directions, numeric queries, archives, unread filters and rapid changes. Only available names are considered. Semantic search and optional AI remain deferred until the user chooses a scope.",
+              "vision": 3
             }
           ]
         },
@@ -1064,18 +1073,18 @@
             {
               "id": "R314",
               "request": "Sync visible reads, unread counts and cleared notifications both ways between Genie and linked WhatsApp clients in direct chats and groups.",
-              "progress": 93,
+              "progress": 94,
               "quality": "good",
               "priority": 0,
-              "note": "Two synthetic linked stores exchanged read ranges and playback events. Group alerts dropped from two to one to zero. Tests cover same-second arrivals, background and search views, reconnect retries, privacy and no echo. Live phone confirmation is pending."
+              "note": "Two synthetic linked stores exchanged read ranges and playback events. Group alerts dropped from two to one to zero. Tests cover same-second arrivals, background and search views, reconnect retries, privacy and no echo. Live phone confirmation is pending. A transient notice defers a covered read. A synthetic visibility test confirmed exactly one read after dismissal."
             },
             {
               "id": "R219",
               "request": "Offer opt-in background notifications that respect muted chats and privacy.",
-              "progress": 85,
+              "progress": 87,
               "quality": "test",
               "priority": 1,
-              "note": "Optional background delivery with one-time destinations. Count-only is the private default. Sender and text require a chosen preview style. Check device sleep and battery restrictions."
+              "note": "Optional background delivery with one-time destinations. Count-only is the private default. Sender and text require a chosen preview style. Check device sleep and battery restrictions. A deliberate notification tap now catches up the open chat while preserving the draft. Ordinary updates leave the reader in place."
             },
             {
               "id": "R220",
@@ -1216,10 +1225,10 @@
             {
               "id": "R235",
               "request": "Open and seek large shared media and show previews wherever possible.",
-              "progress": 94,
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Packaged tests cover local streams, media seeking, reduced motion and revision invalidation. Stars and reactions preserve transfers. Android asks for a small preview before serializing full video fallbacks. Offscreen desktop fallback calls dropped from one to zero. A hidden request recovers after resume. Verify physical codecs and large files."
+              "note": "Packaged tests cover local streams, media seeking, reduced motion and revision invalidation. Stars and reactions preserve transfers. Android asks for a small preview before serializing full video fallbacks. Offscreen desktop fallback calls dropped from one to zero. A hidden request recovers after resume. Verify physical codecs and large files. Legacy and Direct viewers share a single playback owner. A delayed photo cannot displace a newer video, and hiding the app releases the viewer."
             },
             {
               "id": "R236",
@@ -1272,10 +1281,10 @@
             {
               "id": "R242",
               "request": "Read synced WhatsApp Status updates separately from conversations and discard expired or removed updates.",
-              "progress": 81,
+              "progress": 87,
               "quality": "test",
               "priority": 1,
-              "note": "In-memory text, photo, video and audio viewer for synced Status. Synthetic tests cover grouped updates, expiration, revocation, media revalidation and no message receipts. No publishing yet. Live account and device compatibility remain unverified."
+              "note": "Grouped Status tests cover text and media, expiry, revocation and no message receipts. A same-contact addition or an unrelated expiry preserves the selected media handle. Expiry of the active item releases the player locally. Check device compatibility and real synchronization."
             },
             {
               "id": "R243",
@@ -1523,7 +1532,7 @@
               "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Android paints the ordinary composer tray, editor and eligible message list in one native view hierarchy. With the native line also present, only movement start and settlement need the shared renderer. Media, quote and dictation layouts retain their shared fallback where needed. Compare the tray separately in the Android lab and verify fast reversals on hardware."
+              "note": "Android paints the ordinary composer tray, editor and eligible message list in one native view hierarchy. With the native line also present, only movement start and settlement need the shared renderer. Media, quote and dictation layouts retain their shared fallback where needed. Compare the tray separately in the Android lab and verify fast reversals on hardware. Three packed panel sizes retained zero text reads through eleven keyboard frames."
             },
             {
               "id": "R274",
@@ -1731,7 +1740,7 @@
               "progress": 97,
               "quality": "verified",
               "priority": 0,
-              "note": "Two packaged chats tested all eight tray actions, photo and video albums, open and save controls, real audio decoding, interactive poll updates and withdrawal, tap-to-open contact and map cards, channel changes and retry without duplicates. Real loopback Iroh and SQLite tests covered receipts, corruption, cancellation, revocation and single-play enforcement across restart and mixed versions. Verify cross-network delivery, microphone, camera and the Android viewer on two physical phones."
+              "note": "Two packaged chats tested all eight tray actions, photo and video albums, open and save controls, real audio decoding, interactive poll updates and withdrawal, tap-to-open contact and map cards, channel changes and retry without duplicates. Real loopback Iroh and SQLite tests covered receipts, corruption, cancellation, revocation and single-play enforcement across restart and mixed versions. Verify cross-network delivery, microphone, camera and the Android viewer on two physical phones. A pending single-listen claim cannot leave a reusable control after a redraw or interruption."
             },
             {
               "id": "R304",
@@ -1792,10 +1801,10 @@
             {
               "id": "R340",
               "request": "Support rich message notifications, style choices, custom sounds, buttons and inline replies.",
-              "progress": 80,
+              "progress": 82,
               "quality": "test",
               "priority": 1,
-              "note": "Count-only, compact, conversation and expanded previews, contact, location and poll labels, channel settings, read and inline replies. JVM checks cover private defaults and stale actions. Verify system sounds and expand beyond WhatsApp."
+              "note": "Count-only, compact, conversation and expanded previews, contact, location and poll labels, channel settings, read and inline replies. JVM checks cover private defaults and stale actions. Verify system sounds and expand beyond WhatsApp. Tests distinguish an explicit tap on the open thread from a background alert and protect pending recording or selection state."
             },
             {
               "id": "R341",
@@ -1865,7 +1874,7 @@
               "progress": 95,
               "quality": "verified",
               "priority": 0,
-              "note": "Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates. A missing acknowledgement preserves the attachment name in review. Discard releases staging and no automatic retry was observed. Retest real transport loss. A synthetic mid-request hide and a room switch each avoided a redundant provider thread read. In-flight revocations still take effect."
+              "note": "Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates. A missing acknowledgement preserves the attachment name in review. Discard releases staging and no automatic retry was observed. Retest real transport loss. A synthetic mid-request hide and a room switch each avoided a redundant provider thread read. In-flight revocations still take effect. Recovery from explicit attachment expiry is separate from an uncertain delivery and cannot resubmit a turn by itself."
             },
             {
               "id": "R368",
@@ -1950,10 +1959,10 @@
             {
               "id": "R378",
               "request": "Send original images, documents, videos and voice recordings to agents wherever supported. Show the exact alternative before sending on other routes.",
-              "progress": 94,
+              "progress": 95,
               "quality": "verified",
               "priority": 1,
-              "note": "Paired agents accept original recordings and files. Phone agents retain originals and use compatible native inputs. Plain Chat uses sampling or dictation. Interrupted audio stays local until explicitly attached or sent. Packaged tests cover draft isolation, playback and consent before staging. Google and desktop provider chats remain text-based. Verify live acceptance and recovery after process death."
+              "note": "Paired agents accept original recordings and files. Phone agents retain originals and use compatible native inputs. Plain Chat uses sampling or dictation. Interrupted audio stays local until explicitly attached or sent. Packaged tests cover draft isolation, playback and consent before staging. Google and desktop provider chats remain text-based. Verify live acceptance and recovery after process death. Original files retained in a draft can be prepared again after a confirmed expiry. LTR and RTL checks retained a recording, two clips and the caption through Back without automatic sends. Recovery ends when local originals are unavailable."
             },
             {
               "id": "R379",
@@ -2080,7 +2089,7 @@
               "progress": 100,
               "quality": "good",
               "priority": 2,
-              "note": "A physical navigation key opts into visible focus. Grip focus is skipped on touch. The packaged test checks the expanded handle. Keyboard checks also cover selection toolbar entry, dialog focus containment and return to the selected message."
+              "note": "A physical navigation key opts into visible focus. Grip focus is skipped on touch. The packaged test checks the expanded handle. Keyboard checks also cover selection toolbar entry, dialog focus containment and return to the selected message. Keyboard focus on rich bubbles uses visible browser outlines across three synthetic screen sizes."
             },
             {
               "id": "R164",
@@ -2185,10 +2194,10 @@
             {
               "id": "R052",
               "request": "Support reminders and timers by voice, including start, pause, resume and cancellation. Keep their compact views legible and their expanded views useful.",
-              "progress": 90,
+              "progress": 92,
               "quality": "test",
               "priority": 1,
-              "note": "The timer and reminder flows are implemented in the browser. Verify the full lifecycle by voice on device."
+              "note": "Synthetic phone controls check the timer outcome and response, pause, resume and cancellation. A delayed wake triggers once after handoff, snooze rearms delivery and disabled alarms stay idle. Verify the complete lifecycle on a physical phone."
             },
             {
               "id": "R053",
@@ -2887,10 +2896,10 @@
             {
               "id": "R120",
               "request": "Keep startup, idle resource use and capture overhead low.",
-              "progress": 90,
+              "progress": 92,
               "quality": "good",
               "priority": 1,
-              "note": "The native shell loads WebKit on demand, releases empty panels and forwards PCM outside the UI. Longer CPU and battery measurements on several devices remain open."
+              "note": "The native shell defers WebKit and releases empty panels. A virtual minute now schedules zero timer callbacks while empty, paused or owned by Android, down from 272. An active timer retains its original cadence. Measure physical power and CPU use separately."
             }
           ]
         },
@@ -2967,7 +2976,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Build 165 from run 50551527178 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50551784081 verified the package and published a signed UI update. Check installation separately."
+              "note": "Build 165 from run 50551527178 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50551784081 verified the package and published a signed UI update. Check installation separately. The signed build 166 from run 50552619281 was delivered by WhatsApp. Two truncated screenshot transfers blocked publication in lab run 50552812131. The signed channel remains on 165 pending a complete run."
             },
             {
               "id": "R189",
@@ -3013,7 +3022,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Android 14 run 49951991445 installed build 14, selected Genie through the system picker, preserved Home and located the tappable launcher line."
+              "note": "Android 14 run 49951991445 installed build 14, selected Genie through the system picker, preserved Home and located the tappable launcher line. Lab screenshot validation rejects incomplete frames or bad checksums before writing. Tests verify that broken transfers retry, valid frames never retry, and disconnected hosts still fail."
             },
             {
               "id": "R126",
@@ -3288,8 +3297,8 @@
               "request": "Use native controls and scrolling for the chat inbox, conversation history, message entry and search.",
               "priority": 0,
               "quality": "good",
-              "progress": 88,
-              "note": "Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured."
+              "progress": 91,
+              "note": "Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured. In a synthetic 120-post room, 10 hidden inbox changes dropped from 7240 geometry reads and 2420 text range reads to zero. Visible edits and resume still repaint."
             },
             {
               "id": "R155",
@@ -3434,15 +3443,6 @@
               "priority": 2,
               "note": "Saved in VISION.md for a later design pass. The estimate covers the requested future capability.",
               "vision": 2
-            },
-            {
-              "id": "V003",
-              "request": "Fuzzy and semantic search, with “Didn’t find it? Ask AI…”",
-              "progress": 0,
-              "quality": "unrated",
-              "priority": 2,
-              "note": "Saved in VISION.md for a later design pass. The estimate covers the requested future capability.",
-              "vision": 3
             },
             {
               "id": "V004",

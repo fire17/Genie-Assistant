@@ -323,6 +323,11 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 .marker svg{width:14px;height:14px}
 .empty{display:grid;place-content:center;justify-items:center;text-align:center;min-height:260px;color:#f7fcff;gap:12px;font-size:17px}
 .empty span{font-size:14px;color:var(--quiet);max-width:260px}
+.empty .nameHints{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;max-width:min(86vw,340px);padding:3px 0}
+.empty .nameHints span{flex:0 0 100%;margin-bottom:2px}
+#glass .empty .nameHints button{min-height:48px;max-width:100%;border:1px solid #a4fff94a;background:#9ef9f21c;overflow-wrap:anywhere}
+@media(max-width:359px){#glass .empty .nameHints button{min-height:54px}}
+#glass .empty .nameHints button:active{background:#acfff13d}
 .empty svg{width:30px;height:30px;color:var(--ice);margin-bottom:3px}
 #glass .empty button{width:auto;padding:10px 15px;border-radius:22px;background:#eaffff19;color:var(--ice);font-weight:550}
 #glass #room,#glass #inbox{transition:transform .255s cubic-bezier(.22,.75,.24,1),visibility 0s .255s}
@@ -6063,6 +6068,78 @@ function inboxSource(){
 // A linked inbox search replaces the host's loaded page. Keep just the
 // identities for the independent list picker until the unfiltered page returns.
 let listRoster=null;
+// Suggest a new search, never a recipient. No message bodies, external
+// services or persistent search index. Only scan a settled empty result.
+const nameHints=(()=>{
+ const fold=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[׳’']/g,'').replace(/[^a-zא-ת]+/g,' ').trim();
+ const en='ertyuiopasdfghjkl;zxcvbnm,.',he='קראטוןםפשדגכעיחלךףזסבהנמצתץ';
+ function swap(q){
+  const [keys,out]=/[א-ת]/.test(q)?[he,en]:[en,he];
+  let word='';
+  for(const c of q){
+   if(c===' '){word+=c;continue}
+   const i=keys.indexOf(c);
+   if(i<0)return '';
+   word+=out[i]
+  }
+  return fold(word)
+ }
+ // One dropped, added, replaced or transposed character. Linear in the
+ // shorter word with no edit-distance matrix on the UI thread.
+ function close(a,b){
+  if(a.length<4||Math.abs(a.length-b.length)>1)return false;
+  if(a.length>b.length)[a,b]=[b,a];
+  let i=0;
+  while(i<a.length&&a[i]===b[i])i++;
+  if(a.length!==b.length)return a.slice(i)===b.slice(i+1);
+  return a.slice(i+1)===b.slice(i+1)||
+   a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2)
+ }
+ let frame=0;
+ function cancel(){cancelAnimationFrame(frame);frame=0}
+ function suggest(candidates){
+  const empty=chatRows.querySelector('.empty'),raw=search.value.trim(),q=fold(raw);
+  if(!empty||q.length<3||!/^[a-zA-Zא-ת\p{M}׳’';,.\s-]+$/u.test(raw))return;
+  const alternate=swap(raw.toLowerCase()),results=[],words=q.includes(' ');
+  function check(name){
+   if(!name||(search.maxLength>0&&name.length>search.maxLength)||results.some(r=>r.name===name))return;
+   const normal=fold(name);
+   if(!normal)return;
+   const tokens=words?[normal]:normal.split(' ');
+   const score=normal===q||tokens.includes(q)?0:alternate&&tokens.includes(alternate)?1:tokens.some(s=>close(q,s))?2:3;
+   if(score>=3||name.trim()===raw)return;
+   results.push({name,score});results.sort((a,b)=>a.score-b.score);
+   if(results.length>3)results.pop()
+  }
+  function step(){
+   frame=0;
+   if(!empty.isConnected||document.hidden||active||search.value.trim()!==raw)return;
+   const start=performance.now();
+   for(let i=0;;i++){
+    const next=candidates.next();
+    if(next.done)break;
+    check(next.value);
+    if(i%32===31&&performance.now()-start>2){frame=requestAnimationFrame(step);return}
+   }
+   if(!results.length)return;
+   const hints=node('div','nameHints'),label=inboxLabel('אולי התכוונת ל…','Did you mean…');
+   hints.setAttribute('role','group');hints.setAttribute('aria-live','polite');hints.setAttribute('aria-label',label);
+   hints.append(node('span','',label));
+   for(const {name} of results){
+    const option=btn(null,'',()=>{
+     if(!option.isConnected||search.value.trim()!==raw)return;
+     search.value=name;search.focus({preventScroll:true});
+     search.dispatchEvent(new Event('input',{bubbles:true}))
+    });
+    option.append(node('bdi','',name));hints.append(option)
+   }
+   empty.lastElementChild.before(hints)
+  }
+  frame=requestAnimationFrame(step)
+ }
+ return {cancel,suggest}
+})();
+
 // Track contacts, not a fixed pixel offset. A sync may promote one of the
 // anchors itself, so follow the median movement of up to three nearby rows.
 // Use layout coordinates here: the sheet may still be sliding back into view.
@@ -6086,6 +6163,7 @@ function inboxAnchor(rows){
  }
 }
 function makeList(){
+ nameHints.cancel();
  const wa=window.waChat,feeds=window.chatFeeds;
  const source=inboxSource(),members=inboxLists.get(filter)?.members;
  if(!wa?.live||!wa.query&&!search.value.trim())listRoster=null;
@@ -6169,6 +6247,14 @@ function makeList(){
   none.append(btn(inboxLabel('לכל השיחות','All chats'),'',()=>setMode('inbox')));chatRows.append(none)
  }
  wa?.decorate();feeds?.decorate();
+ if(query&&chatRows.querySelector('.empty')&&filter==='all'&&(!wa?.live||wa.query===search.value.trim())){
+  nameHints.suggest((function*(){
+   for(const t of source)if(inAudience(t)&&(mode==='new'||!!t.archived===(mode==='archive')))yield t.name;
+   if(chatKind==='agents'||mode==='archive')return;
+   for(const t of listRoster||[])yield t.name;
+   if(mode==='new'&&wa?.live)yield* wa.contactNames()
+  })())
+ }
  const ai=window.agentPeer?.providerEntry(mode==='new'&&!query);
  if(ai){
   const add=btn(null,'contact feedConnect',()=>window.agentPeer.connect()),copy=node('span','about');
@@ -12460,6 +12546,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>
     if(delivery==='error')phoneToast('לא ניתן לשמור את התזמון במכשיר');
    }else sessionStorage.setItem(storage,JSON.stringify(model))
   }catch{delivery='error'}
+  syncClockTicks()
  }
  function clockHint(){
   if(!deviceClocks)return 'ההתראות פעילות כשהלשונית פתוחה';
@@ -12468,10 +12555,10 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>
  function deviceClockEvent(event){
   if(!deviceClocks)return;
   if(event==='pause'){
-   clockActive=false;for(const c of model.clocks)stopRing(c);return
+   clockActive=false;syncClockTicks();for(const c of model.clocks)stopRing(c);return
   }
   if(event==='clockResume'){
-   loadClocks();clockActive=true;
+   loadClocks();clockActive=true;syncClockTicks();
    if(root?.isConnected&&!draft)draw()
   }
   tick()
@@ -12574,10 +12661,22 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>
   },snooze:item.prefs?.snooze===0?null:()=>postpone(item)})
  }
  const notified=new Set();
+ const running=c=>c&&c.enabled!==false&&!c.paused&&!notified.has(c.id);
+ let clockTicks=null;
+ // Native alarms own delivery while the surface is paused. Browser clocks
+ // retain their existing cadence, even when the tab is temporarily hidden.
+ function syncClockTicks(){
+  if(clockActive&&model.clocks.some(running)){
+   clockTicks??=setInterval(tick,220)
+  }else if(clockTicks!==null){
+   clearInterval(clockTicks);clockTicks=null;
+   if(clockActive)paintClocks()
+  }
+ }
  function tick(){
   if(!clockActive)return;
   for(const c of model.clocks){
-   if(c.enabled===false||c.paused||notified.has(c.id))continue;
+   if(!running(c))continue;
    if(c.at>Date.now()){
     if(c.prefs?.before&&c.nudged!==c.at&&c.at-Date.now()<=c.prefs.before*60000){
      c.nudged=c.at;persist();phoneToast(c.title+' · '+hhmm(new Date(c.at)))
@@ -12586,6 +12685,9 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>
    }
    notified.add(c.id);trigger(c)
   }
+  paintClocks()
+ }
+ function paintClocks(){
   if(!root?.isConnected||!model.clocks.length)return;
   root.planner?.clockTick?.();
   root.querySelectorAll('[data-clock]').forEach(n=>{
@@ -12596,7 +12698,7 @@ const {parseWhen,showSchedule,scheduleState,previewAlarm,deviceClockEvent}=(()=>
    if(ring)ring.style.strokeDashoffset=String(100-100*Math.min(1,wait/c.span))
   })
  }
- setInterval(tick,220);document.addEventListener('visibilitychange',tick);
+ syncClockTicks();document.addEventListener('visibilitychange',tick);
  function clockAction(c,action){
   if(c.kind==='alarm'){
    if(action==='pause'||action==='resume')return toggleAlarm(c,action==='resume');
@@ -17102,11 +17204,16 @@ window.waPlayback=(()=>{
    else stop()
   }
  }
+ function clearProgress(clip){
+  if(!clip.badge)return;
+  clip.badge.remove();clip.badge=null;
+  clip.key.removeAttribute('aria-busy');clip.key.setAttribute('aria-label',clip.label)
+ }
  function stop(){
   const clip=active;
   if(!clip)return;
   active=null;
-  const {token,key,el,ask,label,timer,observer,visual,badge,ui}=clip;
+  const {token,el,ask,timer,observer,visual,ui}=clip;
   clearTimeout(timer);clearTimeout(clip.idle);observer?.disconnect();
   if(el){
    if(el.readyState)ui.pos=el.ended?0:el.currentTime;
@@ -17115,11 +17222,10 @@ window.waPlayback=(()=>{
    el.pause();el.removeAttribute('src');el.load();el.remove()
   }
   if(visual){
-   badge.remove();if(clip.opened)visual.close();
-   key.removeAttribute('aria-busy');key.setAttribute('aria-label',label)
+   clearProgress(clip);if(clip.opened)visual.close()
   }else if(clip.endOnce){
    clip.endOnce();ui.consumed()
-  }else{display(ui,null);position(ui)}
+  }else if(!clip.claiming){display(ui,null);position(ui)}
   if(token)ask('closeAudio',{id:token})
  }
  function current(clip){
@@ -17132,28 +17238,50 @@ window.waPlayback=(()=>{
   if(cancel||!key.isConnected||document.hidden||ui&&interrupted(key))return;
   const progress=node('bdi','','…');
   const clip=active={key,label:key.getAttribute('aria-label'),ask,visual,ui,recover,progress,queue};
-  if(visual){
+  if(ui)display(ui,clip);
+  else if(!visual.local){
    key.setAttribute('aria-label','ביטול הורדת מדיה');key.setAttribute('aria-busy','true');
    const badge=clip.badge=node('span','waProgress');
    badge.append(iconEl('x'),progress);key.append(badge)
-  }else display(ui,clip);
+  }
   clip.observer=new MutationObserver(()=>current(clip));
   clip.observer.observe(by('history'),{childList:true,subtree:true});
   if(ui)for(const el of [by('room'),glass,stage])clip.observer.observe(el,{attributeFilter:['inert','hidden','data-recording','data-open']});
   // A private voice note never uses its history token for playback. Claim it
   // once on an explicit tap. Leaving the conversation retires the read lease.
   if(ui?.once){
+   clip.claiming=true;
    const lease=await ui.claim();
-   if(!current(clip)){lease.end?.();if(lease.end)ui.consumed();return}
+   clip.claiming=false;
+   if(!current(clip)){
+    lease.end?.();
+    // A played receipt may have replaced the row during the claim.
+    if(lease.end||lease.error==='played')clip.ui.consumed();
+    else display(clip.ui,null);
+    return
+   }
    if(!lease.src){
     stop();
-    if(lease.error==='played')ui.consumed();
+    if(lease.error==='played')clip.ui.consumed();
     else notice(tr('Voice note unavailable','ההודעה הקולית לא זמינה'));
     return
    }
    clip.endOnce=lease.end;clip.ui.local=lease.src
   }
   if(clip.ui?.local){attach(clip,fail);return}
+  // Direct and legacy media share the same viewer owner as streams.
+  // Discard a delayed result if another tap or a screen change won.
+  function show(src,transfer){
+   clip.opened=true;clearProgress(clip);
+   visual.open(src,()=>fail(),transfer)
+  }
+  if(visual?.local)return show(visual.local);
+  if(visual?.legacy){
+   const result=await visual.legacy();
+   if(!current(clip))return;
+   if(!result)return stop();
+   return result.src?show(result.src):fail(result.status)
+  }
   const {token}=await ask(visual?'openVisual':'openAudio',params);
   if(!current(clip)){
    if(token)ask('closeAudio',{id:token});
@@ -17163,6 +17291,7 @@ window.waPlayback=(()=>{
    if(!current(clip))return;
    stop();
    if(ui?.local)notice(tr('Audio unavailable','השמע לא זמין'));
+   else if(visual?.local)notice(tr('Media unavailable','המדיה לא זמינה'));
    else if(status==='expired'){clip.recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש')}
    else notice('לא ניתן לפתוח כעת. אפשר לנסות שוב או לפתוח ב־WhatsApp')
   }
@@ -17181,11 +17310,8 @@ window.waPlayback=(()=>{
     return
    }
    if(meta.status!=='ready')return fail(meta.status);
-   if(visual&&!clip.opened){
-    clip.opened=true;clip.badge.remove();
-    key.removeAttribute('aria-busy');key.setAttribute('aria-label',clip.label);
-    visual.open('/genie-audio/'+token,()=>fail(),token)
-   }else if(!visual&&!clip.el)attach(clip,fail);
+   if(visual&&!clip.opened)show('/genie-audio/'+token,token);
+   else if(!visual&&!clip.el)attach(clip,fail);
    if(current(clip))clip.timer=setTimeout(poll,30000)
   }
   await poll()
@@ -19014,7 +19140,7 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
 
 // UI choices are hints only. Native code revalidates the account, catalog,
 // reasoning effort and file types at send time. No bytes in localStorage.
-function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,agentEnabled,refresh,modelButton,resultHandler}){
+function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,agentEnabled,ready,refresh,modelButton,resultHandler}){
  const tray=node('div','prTray'),items=[],storage='genie.providerChoices.v1';
  const title=t('מודל ורמת חשיבה','Model & effort');
  let disposed=false,cancelVoice,serial=Promise.resolve(),activeModel;
@@ -19255,6 +19381,32 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(!item.token)return;
   link.providers('mediaDrop',{...item.target,token:item.token});item.token=null
  }
+ // Native preflight rejects the entire batch without naming the missing
+ // token. Keep the originals under the existing room draft lifetime only.
+ function expire({room,provider,media},parts=items){
+  for(const item of parts){
+   if(!item.token||!media.includes(item.token))continue;
+   link.providers('mediaDrop',{room,provider,token:item.token});
+   item.token=null;item.ready=false;item.expired=true
+  }
+ }
+ const prepare=btn(t('פג תוקף הקבצים · הכנה מחדש','Attachments expired · Prepare again'),'prLink',()=>{
+  if(!alive()||document.hidden||prepare.disabled||!enabled()||!ready())return;
+  const stale=items.filter(item=>item.expired&&item.file);
+  if(!stale.length)return;
+  for(const item of stale){
+   if(item.review||item.target.room!==r.id||item.target.provider!==r.k)return;
+   if(mode(item.file)!==item.mode)return issue('media-format')
+  }
+  r.error='';
+  for(const item of stale){
+   item.expired=false;item.progress=0;item.progressLabel.textContent='0%';
+   item.cancel.before(item.progressLabel);
+   serial=serial.then(()=>stage(item,item.file))
+  }
+  controls(r)
+ });
+ prepare.id='providerPrepare';prepare.hidden=true;
  function remove(item,discard=true){
   if(item.removed)return;
   item.removed=true;items.splice(items.indexOf(item),1);
@@ -19288,6 +19440,9 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   }catch(e){
    if(!item.removed){
     drop(item);
+    if(e==='media-expired'){
+     item.expired=true;item.progressLabel.remove();controls(r);return
+    }
     item.progressLabel.textContent=t('נכשל','Failed');
     issue(typeof e==='string'?e:'media-format')
    }
@@ -19296,7 +19451,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  // File objects remain private to the active WebView. Reopening a draft
  // reuses staged tokens and rebuilds previews, never a stale DOM or blob URL.
  function snapshot(){
-  return items.map(({file,name,mime,mode,ready,token,at,seconds,review})=>({file,name,mime,mode,token:ready?token:null,at,seconds,review}))
+  return items.map(({file,name,mime,mode,ready,token,at,seconds,review,expired})=>({file,name,mime,mode,token:ready?token:null,at,seconds,review,expired}))
  }
  function restore(parts,pending){
   for(const part of parts){
@@ -19352,7 +19507,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
     serial=serial.then(()=>stage(item,file))
    });
    item.use=use;row.append(use)
-  }else if(file&&!token){
+  }else if(file&&!token&&!item.expired){
    row.append(progressLabel);
    serial=serial.then(()=>stage(item,file))
   }
@@ -19402,7 +19557,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(enabled()&&r.k==='codex')card.append(btn(title,'prLink',picker))
  }
  tray.hidden=true;
- return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,rememberVoice,sentVoice,voiceSlots,releasePlayers,
+ return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,prepare,expire,rememberVoice,sentVoice,voiceSlots,releasePlayers,
   metadata:()=>items.map(({name,mime,mode})=>({name,mime,mode})),
   update(locked){
    if(voiceProvider!==r.k){forgetVoice();voiceProvider=r.k}
@@ -19417,6 +19572,8 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    const caption=modeName(agent())+t(' · קבצים',' · Files');
    if(workspace.textContent!==caption)workspace.textContent=caption;
    tray.hidden=!items.length;
+   prepare.hidden=!items.some(item=>item.expired&&item.file);
+   prepare.disabled=prepare.hidden||locked||!!cancelVoice||!enabled()||!ready();
    for(const item of items){
     item.cancel.disabled=locked;
     if(item.use)item.use.disabled=locked
@@ -20301,7 +20458,15 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }else if(previous||!out.error||out.error==='unknown')a.uncertain=true;
   else{
    attempts.delete(r.id);steps.delete(r.id);
-   if(current)current.error=out.error
+   // Only a definite rejection of this first attempt permits preparing
+   // fresh files. Unknown delivery keeps its exact original request.
+   if(phone&&out.error==='media-expired'&&a.params.media?.length){
+    if(current?.k===a.params.provider)current.tools.expire(a.params);
+    else{
+     const draft=drafts.get(r.id)?.slots.get(a.params.provider);
+     if(draft)r.tools.expire(a.params,draft.parts)
+    }
+   }else if(current)current.error=out.error
   }
   if(out.accepted!==true&&a.params.workSources)work.outcome(r.id,r.k,false);
   if(current){controls(current);if(out.accepted||a.uncertain)await loadRoom(current)}
@@ -20341,7 +20506,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
   const r=room={id:key,k,inline,saved,workProvider,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
   r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,
-   enabled:()=>chatTools,agentEnabled:()=>agentTools,refresh:()=>history(r),
+   enabled:()=>chatTools,agentEnabled:()=>agentTools,ready:()=>ready(r.k),refresh:()=>history(r),
    resultHandler:()=>workReturns.get(key)?.provider===r.k?workReturns.get(key).onResult:null});
   stream.id='providerHistory';stream.setAttribute('role','log');
   field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;
@@ -20372,7 +20537,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    plan.append(r.tools.workspace,r.status,r.settings);pane.append(plan)
   }
   r.quote=node('div','prReply');r.quote.id='providerReply';r.quote.setAttribute('role','status');
-  pane.append(r.tools.tray,node('div','gcRule'),r.quote,bar);
+  pane.append(r.tools.prepare,r.tools.tray,node('div','gcRule'),r.quote,bar);
   restore(r);controls(r);history(r);loadRoom(r)
  }
  function changed(event){
@@ -22505,6 +22670,32 @@ window.genieFriends=(()=>{
   const result=await ask('logout');
   if(!result.error){event('wa_unlink');disconnect()}else if(result.error!=='cancelled')notice('לא ניתן לנתק כרגע. אפשר לנתק גם ב־WhatsApp')
  }
+ // Only the native bridge resolves a one-use notification tap to a chat.
+ // A new revision, a background alert or an ordinary resume never jumps.
+ async function openNotification(target,rev){
+  const here=active?.wa&&active.jid===target.jid&&!active.historical&&
+   glass.dataset.page==='chat'&&glass.classList.contains('thread')&&stage.classList.contains('in-chat');
+  if(voiceNote||previewURL||dictate?.on||sending||(!here&&replyTarget)||glass.dataset.picking||
+    ['waUpload','agentPanel','chatActions'].some(id=>by(id)?.hidden===false)||
+    by('send').getAttribute('aria-busy')==='true'||!chatInfo.hidden&&chatInfo.querySelector('input,textarea,[contenteditable=true]')){
+   notice(inboxLabel('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה','Finish the current action before opening the notification.'));
+   return
+  }
+  if(here){
+   // Keep the editor, draft, reply target and loaded history intact. Pin
+   // once, before sync. A subsequent user scroll wins over a delayed reply.
+   hideMenu();closeChatInfo();by('notice').hidden=viewer.hidden=true;
+   quotes.reset();by('room').querySelector('.waFindExit')?.click();
+   stream.scrollTop=stream.scrollHeight;
+   // A changed revision already schedules a sync in the caller. Visible
+   // reads still go through catchUp and its foreground / coverage checks.
+   if(version===rev)await messages(active,'sync');
+   return
+  }
+  const t=rows.find(row=>row.jid===target.jid)||{wa:true,id:'wa-'+target.jid,jid:target.jid,name:target.name,group:target.group?inboxLabel('WhatsApp · קבוצה','WhatsApp · Group'):'',posts:[]};
+  window.chatSelection?.close();openMessages();switchDock('chat',true);setMode('inbox');
+  await messages(t,'open')
+ }
  async function poll(){
   const id=attempt;
   if(busy===id)return;
@@ -22565,14 +22756,9 @@ window.genieFriends=(()=>{
      if(!restored)notice(stage.dir==='ltr'?'Retrying local chat history…':'מנסים שוב לטעון את השיחות…')
     }
     syncCall(state.call);
-    if(state.alertChat&&host?.alertsEnabled&&!state.call&&!document.hidden){
-     const target=state.alertChat;
-     if(voiceNote||previewURL||dictate?.on||sending||by('waUpload')?.hidden===false)notice('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה');
-     else if(active?.jid!==target.jid){
-      const t=rows.find(row=>row.jid===target.jid)||{wa:true,id:'wa-'+target.jid,jid:target.jid,name:target.name,group:target.group?'WhatsApp · קבוצה':'',posts:[]};
-      window.chatSelection?.close();openMessages();switchDock('chat',true);setMode('inbox');
-      await messages(t,'open')
-     }
+    if(state.alertChat?.jid&&!state.call&&!document.hidden&&host?.alertsEnabled?.()){
+     await openNotification(state.alertChat,state.rev);
+     if(id!==attempt||!live)return
     }
     if(version!==state.rev){
      // A list refresh can page through hundreds of unrelated chats. Issue
@@ -23707,9 +23893,6 @@ const workStatus=(()=>{
   viewer.append(nav);nav.hidden=true;
   nav.onclick=e=>e.stopPropagation();
   const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker)')).filter(b=>!b.disabled);
-  new MutationObserver(()=>{
-   if(source?.direct&&!current?.isConnected){viewer.hidden=true;dismissMedia()}
-  }).observe(stream,{childList:true});
   function step(by){
    if(!current||viewer.hidden||glass.dataset.picking)return;
    const all=items(),index=all.indexOf(current),target=all[index+by];
@@ -23952,32 +24135,21 @@ const workStatus=(()=>{
    by('closePicture').setAttribute('aria-label','סגירת '+label);
    by('closePicture').focus({preventScroll:true})
   }
-  const key=button('',async e=>{
-   e.stopPropagation();
-   if(local){
-    window.waPlayback.stop();
-    present(local,()=>{
-     if(viewerKey!==p.id)return;
-     viewer.hidden=true;notice(stage.dir==='ltr'?'Media unavailable':'המדיה לא זמינה')
-    });
-    return
-   }
-   const recover=()=>offerRecovery(key.closest('.bubble'),params);
-   if(p.streamMedia)return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
-    open:present,
-    close(){if(viewerKey===p.id){viewer.hidden=true;dismissMedia()}}
-   });
+  async function legacy(){
    // Legacy records without a complete authenticated file descriptor.
    const session=opening;
-   key.disabled=true;key.setAttribute('aria-busy','true');
    const r=await ask('media',params);
-   key.disabled=false;key.removeAttribute('aria-busy');
    if(session!==opening||!live||!key.isConnected||active?.jid!==p.jid)return;
-   if(r.status==='expired'){recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש');return}
-   if(!r.bytes||!(/^(image\/(jpeg|webp|png)|video\/mp4)$/.test(r.mime))){
-    notice('המדיה לא זמינה כאן. אפשר לפתוח אותה ב־WhatsApp');return
-   }
-   present('data:'+r.mime+';base64,'+r.bytes,()=>{viewer.hidden=true;notice('לא ניתן לפתוח את המדיה כאן')})
+   if(r.status==='expired'||!r.bytes||!(/^(image\/(jpeg|webp|png)|video\/mp4)$/.test(r.mime)))return {status:r.status};
+   return {src:'data:'+r.mime+';base64,'+r.bytes}
+  }
+  const key=button('',e=>{
+   e.stopPropagation();
+   const recover=()=>offerRecovery(key.closest('.bubble'),params);
+   return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
+    open:present,local,legacy:p.streamMedia?null:legacy,
+    close(){if(viewerKey===p.id){viewer.hidden=true;dismissMedia()}}
+   })
   },'waPreview');
   key.setAttribute('aria-label','פתיחת '+label);
   const mediaName=stage.dir==='ltr'?(gif?'GIF':video?'video':'photo'):label;
@@ -24369,6 +24541,9 @@ async function callsPanel(){
    reading={account:attempt,covers};
    for(const el of [glass,stage,by('room'),...covers])
     observer.observe(el,{attributeFilter:['inert','hidden','data-picking','data-page','class']});
+   // A toast can hide just the last row. Reuse the normal exposure check
+   // on dismissal, including the same foreground and duplicate guards.
+   observer.observe(by('notice'),{attributeFilter:['hidden']});
    observer.observe(stream,{childList:true});
    if(n>0){
     const rows=Array.from(stream.querySelectorAll('.post')).filter(el=>el.chatPost?.wa&&incoming(el.chatPost)).slice(-n);
@@ -24797,7 +24972,7 @@ function renderQuickReplies(post,bubble){
   const back=dockBtn('next',tr('חזרה','Back'),leave,'infoBack'),heading=node('h2','',title);
   const count=node('small','updateCount'),bar=node('div','updateSegments');
   const screen=statusScreen={revision:-1,refresh};
-  let groups=[],selected=null,groupKey="",seq=0,timeout,dispose=()=>{},previous=0;
+  let groups=[],selected=null,seq=0,timeout,dispose=()=>{},previous=0;
   const valid=()=>live&&screen===statusScreen&&list.isConnected&&!chatInfo.hidden;
   const name=p=>p.mine?tr('הסטטוס שלי','My status'):p.name||tr('איש קשר','Contact');
   const kind=p=>({audio:tr('שמע','Audio'),photo:tr('תמונה','Photo'),video:tr('וידאו','Video'),text:tr('טקסט','Text')})[p.kind];
@@ -24840,23 +25015,33 @@ function renderQuickReplies(post,bubble){
   function show(g,i){
    if(!g[i]||g[i].expires<=Date.now()){refresh();return}
    dispose();dispose=()=>{};
-   const p=g[i];selected=p.id;groupKey=g.map(it=>it.id).join(",");
-   heading.textContent=name(p);switcher.hidden=true;count.hidden=false;count.textContent=(i+1)+' / '+g.length;
-   bar.replaceChildren(...g.map((o,k)=>node('i',k<=i?'lit':'')));
+   const p=g[i];switcher.hidden=true;count.hidden=false;
    list.classList.add('reading');list.replaceChildren();list.scrollTop=0;
    const panel=node('div','updateFrame'),body=node('div','scroll updateBody'),footer=node('div','updateFooter');
    const move=n=>{if(g[n])show(g,n);else leave()};
-   footer.append(button(tr('הקודם','Previous'),()=>move(i-1),'updateNav'),node('time','',displayTime(p.at)),button(i+1<g.length?tr('הבא','Next'):tr('סיום','Done'),()=>move(i+1),'updateNav'));
-   footer.firstChild.disabled=i===0;
+   const prev=button(tr('הקודם','Previous'),()=>move(i-1),'updateNav'),next=button('',()=>move(i+1),'updateNav');
+   footer.append(prev,node('time','',displayTime(p.at)),next);
+   // Keep the player and its transfer while neighbours change. Navigation
+   // always uses the latest order, including expiry of an earlier item.
+   function sync(items,index){
+    g=items;i=index;
+    heading.textContent=name(g[i]);
+    const label=(i+1)+' / '+g.length;
+    if(count.textContent===label)return;
+    count.textContent=label;
+    bar.replaceChildren(...g.map((o,k)=>node('i',k<=i?'lit':'')));
+    prev.disabled=i===0;next.textContent=i+1<g.length?tr('הבא','Next'):tr('סיום','Done')
+   }
+   selected={item:p,sync};sync(g,i);
    const copy=node('p',p.kind==='text'?'updateText':'updateCaption',p.text);copy.dir='auto';
    if(p.kind!=='text'){
     const target=node('div','updateAsset'),feedback=node('div','updateHint',tr('בטעינה…','Loading…'));
     body.append(target,feedback);
     let token='',el,aborted=false,recheck;
-    const stale=()=>aborted||!valid()||selected!==p.id||Date.now()>=p.expires;
+    const stale=()=>aborted||!valid()||selected?.item!==p||Date.now()>=p.expires;
     function stop(){
      clearTimeout(recheck);
-     if(el){if(el.pause)el.pause();el.removeAttribute('src');el.load?.();el.remove();el=null}
+     if(el){el.onerror=null;el.pause?.();el.removeAttribute('src');el.load?.();el.remove();el=null}
      if(token)ask('closeAudio',{id:token});token=''
     }
     function failed(){
@@ -24891,26 +25076,27 @@ function renderQuickReplies(post,bubble){
   async function refresh(){
    const generation=++seq,reply=await ask('statusUpdates');
    if(!valid()||generation!==seq)return;
-   clearTimeout(timeout);
    if(!Array.isArray(reply.updates)){
-    selected=null;groups=[];showList();list.lastChild.replaceWith(button(tr('ניסיון נוסף','Retry'),refresh,'waLoad'));return
+    clearTimeout(timeout);selected=null;groups=[];showList();list.lastChild.replaceWith(button(tr('ניסיון נוסף','Retry'),refresh,'waLoad'));return
    }
-   screen.revision=reply.revision;const bySender=new Map(),now=Date.now();
+   screen.revision=reply.revision;apply(reply.updates)
+  }
+  function apply(updates){
+   clearTimeout(timeout);
+   const bySender=new Map(),now=Date.now();
    let next=Infinity;
-   for(const item of reply.updates){
+   for(const item of updates){
     if(!(item.expires>now))continue;
     next=Math.min(next,item.expires);
     if(!bySender.has(item.jid))bySender.set(item.jid,[]);
     bySender.get(item.jid).push(item)
    }
    groups=[...bySender.values()].sort((a,b)=>Number(b[0].mine)-Number(a[0].mine)||b.at(-1).at-a.at(-1).at);
-   if(next!==Infinity)timeout=setTimeout(()=>{if(valid()){selected=null;groups=[];showList();refresh()}},Math.max(0,next-Date.now()));
+   if(next!==Infinity)timeout=setTimeout(()=>{if(valid())apply(groups.flat())},Math.max(1,next-Date.now()));
    if(selected){
-    const g=groups.find(g=>g.some(o=>o.id===selected));
-    if(g){
-     if(g.map(it=>it.id).join(",")!==groupKey)show(g,g.findIndex(o=>o.id===selected));
-     return
-    }
+    const p=selected.item,g=bySender.get(p.jid);
+    const index=g?.findIndex(o=>o.id===p.id&&o.kind===p.kind&&o.mine===p.mine&&o.at===p.at&&o.expires===p.expires&&o.text===p.text);
+    if(index>=0){selected.sync(g,index);return}
    }
    if(!selected)previous=list.scrollTop;selected=null;showList()
   }
@@ -24996,6 +25182,10 @@ function renderQuickReplies(post,bubble){
   const t=rows.find(t=>t.jid===r.jid)||{wa:true,id:'wa-'+r.jid,jid:r.jid,name:r.name,posts:[],draft:drafts.get(r.jid)};
   if(fromThread){if(active.jid===t.jid)return;rememberDraft(fromThread)}
   messages(t,'open')
+ }
+ function* contactNames(){
+  if(mode==='new'&&live&&chatKind!=='agents'&&book&&!book.error)
+   for(const c of book.entries)yield c.name
  }
  function populateContacts(){
   if(mode!=='new'||!live||chatKind==='agents'){book=null;return}
@@ -26590,7 +26780,7 @@ function openGroupCreator(){
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});
