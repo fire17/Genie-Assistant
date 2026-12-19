@@ -63,6 +63,8 @@
 #agentPanel .gcBubble{width:fit-content;max-width:83%;cursor:auto;white-space:normal}
 #agentPanel .gcMine{margin-inline-start:auto}
 #agentPanel .gcText{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;min-width:0;max-width:100%;user-select:text}
+#agentPanel .gcBubble[data-search-hit]{outline:2px solid var(--ice,#a1fff5);outline-offset:2px}
+#agentPanel .gcText mark.waHit{color:#17223d;background:#ffdf8e;border-radius:3px}
 #agentPanel .gcBubble:not(.gcVoice){display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:8px;padding:8px 12px 9px;line-height:1.25}
 #agentPanel .gcStamp{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-inline-start:auto;max-width:100%;column-gap:3px;font-size:12px;line-height:15px;letter-spacing:0;color:#d6dff2}
 #agentPanel .gcMine .gcStamp{color:#445478}

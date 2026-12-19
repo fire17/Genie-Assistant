@@ -884,7 +884,7 @@ function addPost(post,target=stream,replacing=false){
 let retireHistory,inboxFindReturn;
 function openRoom(t,match=null,loaded=false){
  window.chatSelection?.resetSwipe();
- if(t.peer)return window.agentPeer.open(t);
+ if(t.peer)return window.agentPeer.open(t,!t.providerRoom&&mode!=='new'&&match?.id?{id:match.id,term:search.value.trim()}:null);
  if(t.wa&&!loaded)return window.waChat.open(t);
  if(active&&active!==t)leaveRoom();
  if(!inAudience(t))defaultChatKind(kindFor(t));

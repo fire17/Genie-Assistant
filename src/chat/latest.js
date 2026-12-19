@@ -62,6 +62,21 @@ function latestTracker(history,field,seen){
  const gap=()=>history.scrollHeight-history.clientHeight-history.scrollTop;
  const key=row=>row?.dataset.id?(row.classList.contains('mine')?'m':'r')+row.dataset.id:'';
  let frame=0,closed=false,atEnd=true,lastTop=0;
+ const visible=()=>!closed&&!document.hidden&&history.isConnected&&!history.inert&&history.clientHeight>0;
+ function queueTail(until,limit=Infinity){
+  const added=[];
+  for(let el=history.lastElementChild;el&&key(el)!==until&&added.length<limit;el=el.previousElementSibling)
+   if(el.classList.contains('received')&&el.dataset.id)added.push(el);
+  for(let i=added.length-1;i>=0;i--)pending.set(key(added[i]),added[i])
+ }
+ function openAt(target,unread){
+  // Seed only already-unread incoming replies. Set this before the first
+  // resize callback, which would otherwise follow the end of a new room.
+  atEnd=false;
+  if(unread>0)queueTail(null,unread);
+  target.scrollIntoView({behavior:'instant',block:'center',inline:'nearest'});
+  refresh()
+ }
  function before(){
   const tail=key(history.lastElementChild);
   if(!tail||!history.clientHeight||gap()<36)return {tail,follow:true};
@@ -95,16 +110,13 @@ function latestTracker(history,field,seen){
     const delta=(target.getBoundingClientRect().top-rect.top)*history.offsetHeight/rect.height-offset;
     if(Math.abs(delta)>.5)history.scrollTop+=delta
    }else if(anchor)history.scrollTop=0;
-   const added=[];
-   for(let el=tail;el&&key(el)!==view.tail;el=el.previousElementSibling)
-    if(el.classList.contains('received')&&el.dataset.id)added.push(el);
-   for(let i=added.length-1;i>=0;i--)pending.set(key(added[i]),added[i])
+   queueTail(view.tail)
   }
   refresh()
  }
  function paint(){
   frame=0;
-  if(document.hidden||!history.isConnected||!history.clientHeight)return;
+  if(!visible())return;
   const remaining=gap(),previous=pending.size;
   lastTop=history.scrollTop;atEnd=remaining<36;
   if(atEnd)pending.clear();
@@ -131,7 +143,7 @@ function latestTracker(history,field,seen){
  size.observe(history);
  // A prepended history page can change scrollHeight without a resize or scroll.
  const pages=new MutationObserver(refresh);
- pages.observe(history,{childList:true});
+ pages.observe(history,{childList:true,attributeFilter:['inert']});
  history.addEventListener('scroll',refresh,{passive:true});
  history.addEventListener('toggle',refresh,true);
  document.addEventListener('visibilitychange',refresh);
@@ -140,5 +152,5 @@ function latestTracker(history,field,seen){
   history.removeEventListener('scroll',refresh);history.removeEventListener('toggle',refresh,true);
   document.removeEventListener('visibilitychange',refresh)
  }
- return {jump,before,after,refresh,dispose,following:()=>!closed&&!document.hidden&&history.isConnected&&history.clientHeight>0&&gap()<36}
+ return {jump,before,after,openAt,refresh,dispose,following:()=>visible()&&gap()<36}
 }

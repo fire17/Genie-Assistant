@@ -60,6 +60,12 @@ window.agentPeer=(()=>{
   if(view==='pair'&&scope==='assistants'){epoch++;line='';link.cancel();providers.home();return true}
   if(recording){recording.back();return true}
   if(track&&voiceDrafts.get(person)?.file!==track){stop();return true}
+  if(view==='chat'&&pane.querySelector('[data-search-hit]')){
+   const id='agent-'+person.key;
+   close();
+   [...chatRows.children].find(el=>el.dataset.contact===id)?.focus({preventScroll:true});
+   return true
+  }
   if(view==='profile'&&person?.scope==='agent')open(person);
   else close();
   return true
@@ -334,7 +340,35 @@ window.agentPeer=(()=>{
   emoji.toggleAttribute('data-reacted',!!reactions);
   if(reactions)emoji.textContent=reactions;else emoji.replaceChildren(iconEl('smile'))
  }
- function timeline(jump=false){
+ function revealSearch(stream,b,term){
+  b.dataset.searchHit='';
+  b.setAttribute('aria-description',t('תוצאת חיפוש','Search result'));
+  // Use the visible caption only. Never reconstruct missing media or
+  // fetch another transcript for a local inbox hit.
+  const body=b.querySelector('.gcText'),text=body?.textContent;
+  let target=b;
+  if(text&&term){
+   // Search literally, including punctuation. Translate folded offsets back
+   // to the original so the highlight keeps any Hebrew apostrophes.
+   const fold=s=>s.replace(/[׳’']/g,''),lower=text.toLocaleLowerCase();
+   const needle=fold(term.toLocaleLowerCase()),index=fold(lower).indexOf(needle);
+   if(needle&&index>=0&&lower.length===text.length){
+    let first=-1,last=0,n=0;
+    for(;last<text.length&&n<index+needle.length;last++){
+     if("׳’'".includes(text[last]))continue;
+     if(n===index)first=last;
+     n++
+    }
+    if(first>=0){
+     target=node('mark','waHit',text.slice(first,last));
+     body.replaceChildren(text.slice(0,first),target,text.slice(last))
+    }
+   }
+  }
+  b.focus({preventScroll:true});
+  stream.latest.openAt(target,person.unread)
+ }
+ function timeline(jump=false,hit=null){
   const stream=pane.querySelector('.gcStream');
   if(!stream)return;
   const view=stream.latest.before();
@@ -390,7 +424,8 @@ window.agentPeer=(()=>{
   }
   for(const [id,e] of items)if(!present.has(id)){clearPlayer(e.b);e.row.remove();items.delete(id)}
   if(fragment.childNodes.length)stream.append(fragment);
-  stream.latest.after(view,jump)
+  if(hit)revealSearch(stream,items.get(hit.id).b,hit.term);
+  else stream.latest.after(view,jump)
  }
 
  async function send(p,data,file){
@@ -449,9 +484,17 @@ window.agentPeer=(()=>{
    error:()=>notice(t('המיקרופון אינו זמין','Microphone unavailable'))
   })
  }
- function open(ref){
+ function open(ref,hit=null){
   if(ref.providerRoom)return providers.openRoom(ref.providerRoom);
   const p=link.peers.get(ref.key);if(p?.scope!=='agent')return;
+  if(hit){
+   if(document.hidden||!pane.hidden||inbox.hidden||inbox.inert)return;
+   // The bounded peer window may have advanced between render and tap.
+   // A stale result must not fall through to a read of the latest messages.
+   if(!p.posts.some(m=>m.id===hit.id)){
+    refreshInbox();notice(t('ההודעה כבר אינה זמינה','Message unavailable'));return
+   }
+  }
   const head=show('chat',p),who=btn('','gcWho',()=>{if(recording)return recording.back();stop();profile(p)});
   head.append(who);
   const stream=node('div','gcStream');stream.setAttribute('role','log');
@@ -484,7 +527,7 @@ window.agentPeer=(()=>{
   const saved=voiceDrafts.get(p);
   if(saved){clearTimeout(saved.timer);preview(saved.file,true,saved.seconds)}
   detachJump=latest.dispose;
-  header();update();timeline(true)
+  header();update();timeline(true,hit)
  }
  new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});
  window.genieProviders??={};

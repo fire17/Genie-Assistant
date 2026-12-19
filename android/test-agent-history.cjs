@@ -8,6 +8,7 @@ function fixture(){
  const post=(n,extra={})=>({id:id(n+1),at:at+n*1000,mine:n%2===0,text:'Message '+n+' · '+'sample '.repeat(8),...extra});
  const peer={key,scope:'agent',name:'Paired',harness:'Codex',unread:0,posts:Array.from({length:250},(_,n)=>
   post(n,{status:n%2===0?'stored':undefined,reaction:n%4===1?'👍':''}))};
+ peer.posts[42].text='Long message. '.repeat(120)+'Target [4.2] · ג׳יני [4.2]';
  const queue=[];
  window.geniePeerStorage={async item(k,value){
   if(k==='p:'+key&&value)sample.savedUnread=value.unread;
@@ -46,6 +47,52 @@ function fixture(){
   queue.push(...entries);agentPeer.resume();
   while(queue.length)await new Promise(requestAnimationFrame)
  },id};
+}
+async function pairedSearch(page,dir){
+ const row=page.locator('.agentRow[data-contact^="agent-a"]'),search=page.locator('#searchBox');
+ const term=dir==='ltr'?'target [4.2]':'גיני [4.2]',hit=page.locator('.gcBubble[data-search-hit]');
+ const jump=page.locator('.gcRule .waCatchUp'),back=page.locator('#agentPanel .gcBack');
+ const count=n=>page.waitForFunction(n=>sample.savedUnread===n&&
+  document.querySelector('.gcRule .waPending:not([hidden])')?.textContent===String(n),n);
+ const centered=()=>hit.evaluate(el=>{
+  const box=el.closest('.gcStream').getBoundingClientRect(),mark=el.querySelector('mark').getBoundingClientRect();
+  return Math.abs(mark.top+mark.height/2-box.top-box.height/2)<8
+ });
+ await search.fill(term);
+ await row.tap();await count(12);
+ assert(await centered(),'open at the matching words even inside a tall message');
+ assert.equal(await hit.locator('mark').textContent(),dir==='ltr'?'Target [4.2]':'ג׳יני [4.2]');
+ assert(await hit.evaluate(b=>b===document.activeElement&&b.dataset.id===sample.id(43)));
+ assert.equal(await hit.getAttribute('aria-description'),dir==='ltr'?'Search result':'תוצאת חיפוש');
+ await page.evaluate(()=>sample.drain([{kind:'text',id:sample.id(710),text:'Later arrival'}]));
+ await count(13);assert(await centered(),'a new arrival must not replace the search anchor');
+ await back.tap();
+ assert.equal(await hit.count(),0);assert.equal(await search.inputValue(),term);
+ assert(await row.evaluate(el=>el===document.activeElement));
+ await search.press('Enter');await count(13);assert(await centered());
+ await page.locator('.gcText').getByText('Hidden 4',{exact:true}).evaluate(el=>{
+  el.closest('.gcPeerRow').scrollIntoView({block:'end'});el.closest('.gcStream').scrollTop+=13
+ });
+ await count(8);
+ await jump.tap();await page.waitForFunction(()=>sample.savedUnread===0);
+ // The attachment sheet makes history inert even at the latest message.
+ await page.locator('#agentPanel .chatFile').tap();await page.locator('.chatAttachMask').waitFor();
+ await page.evaluate(()=>sample.drain([{kind:'text',id:sample.id(711),text:'While covered'}]));
+ await page.locator('.gcPeerRow').last().filter({hasText:'While covered'}).waitFor();
+ assert.equal(await page.evaluate(()=>sample.savedUnread),1);
+ await page.locator('.chatAttachMask .gcFinish').tap();await page.waitForFunction(()=>sample.savedUnread===0);
+ await back.tap();
+ // The oldest result can be evicted by an arrival between render and tap.
+ const oldest=await row.evaluate(el=>el.chatPerson.posts[0].text.split(' · ')[0]+' ·');
+ await search.fill(oldest);
+ const stale=await row.elementHandle();
+ await page.evaluate(()=>sample.drain([{kind:'text',id:sample.id(712),text:'Window advanced'}]));
+ await row.waitFor({state:'detached'});
+ await stale.evaluate(el=>el.click());await stale.dispose();
+ assert(await page.locator('#agentPanel').isHidden());
+ assert.equal(await page.evaluate(()=>sample.savedUnread),1,'a stale hit must not read new arrivals');
+ assert.deepEqual(await page.evaluate(()=>sample.reads),[],'local hits never fetch provider history');
+ await search.fill('')
 }
 async function run(browser,dir){
  const page=await browser.newPage({viewport:{width:375,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
@@ -93,6 +140,7 @@ async function run(browser,dir){
  });
  await page.waitForFunction(()=>document.querySelector('.gcStream .gcPeerRow:last-child').textContent.includes('Hidden 11'));
  await page.locator('#agentPanel .gcBack').tap();
+ await pairedSearch(page,dir);
  await page.locator('.agentRow[data-contact^="pr-phone-b"]').tap();
  await page.locator('#providerHistory .post').nth(157).waitFor();
  const provider=await page.locator('#providerHistory').evaluate(async box=>{
