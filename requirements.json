@@ -1942,15 +1942,15 @@
             {
               "id": "R379",
               "request": "Give each phone agent a persistent workspace where it can open selected original files by path and reuse them across turns.",
-              "progress": 85,
-              "quality": "issue",
+              "progress": 96,
+              "quality": "verified",
               "priority": 1,
-              "note": "Android lab exposed rejection of an OS alias for the private app directory in 160. The fix resolves the trusted app base, then rejects workspace links. A new alias regression passed with isolation, clear, persistence and path validation. Verify on Android, then confirm document export on a physical phone."
+              "note": "Build 161 resolves the Android storage alias rejected in 160 and still rejects links inside a workspace. Android 14 instrumentation reopened the original and outputs after staging cleanup, denied cross-provider access, and verified deletion. PhoneAgentWorkspace passed 119 offline checks. Confirm the Android Save picker on a physical phone."
             },
             {
               "id": "R380",
               "request": "Let the selected subscription agent use tools over multiple steps to perform real work on the phone, with progress and a way to stop.",
-              "progress": 86,
+              "progress": 90,
               "quality": "test",
               "priority": 1,
               "note": "ChatGPT uses scoped functions. Codex registers dynamic tools and resumes a dedicated agent thread. Users can switch to plain chat. A synthetic provider used the real workspace to read a selected file, create an output and reopen it on the next turn. Protocol checks cover rejection and stop. An offline Codex process accepted all nine tools and resumed the thread. Confirm signed-in phone execution and continued tool availability."
@@ -1958,10 +1958,10 @@
             {
               "id": "R381",
               "request": "Process original video and audio inside the agent environment and produce usable deliverables, including scripted work.",
-              "progress": 83,
-              "quality": "test",
+              "progress": 94,
+              "quality": "verified",
               "priority": 1,
-              "note": "Tools inspect metadata and video frames, measure audio levels, extract WAV, trim MP4, read and write text, and run restricted Lua in an isolated Android service. Synthetic codec and interpreter checks passed. Validate real phone codecs, isolated service startup and playable exports. Audio levels do not provide speech recognition."
+              "note": "Tools inspect metadata and frames, measure levels, extract WAV, trim MP4, read and write text and run isolated Lua. Android 14 run 50524275377 calculated a result from a file, opened H.264 and AAC media, verified a still, measured a saved WAV and decoded a frame from a newly trimmed MP4. Confirm physical phone codecs and a signed-in turn. Audio levels do not transcribe speech."
             }
           ]
         }
