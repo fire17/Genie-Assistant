@@ -171,6 +171,6 @@ function switchDock(next,home=false){
  });
  if(!chat){
   renderDock();const area=page.querySelector('.pageList');if(area)area.scrollTop=scrollPlaces[tab]||0
- }else if(active){requestAnimationFrame(()=>{if(active&&tab==='chat')updateDraft()})}
+ }else if(active){restoreNote(active);requestAnimationFrame(()=>{if(active&&tab==='chat')updateDraft()})}
 }
 for(const button of dockKeys)button.onclick=()=>switchDock(button.dataset.dock);

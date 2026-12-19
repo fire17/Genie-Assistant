@@ -169,7 +169,11 @@ html[data-chat-task] #deviceUI #deviceBody{animation:settingsArrive .19s ease-ou
 @keyframes settingsArrive{from{opacity:.35;transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){html[data-chat-task] #deviceUI #deviceBody{animation:none}}
 html[data-chat-task] #deviceUI :is(#updateEntry,#shotEntry){grid-template-columns:38px minmax(0,1fr) 42px}
-#updateEntry b,#shotEntry b,#shotAccess b,#systemUpdate b{font-weight:inherit}
+#updateEntry b,#shotEntry b,#shotAccess b,#systemUpdate b,#recordingBackEntry b{font-weight:inherit}
+#recordingBackEntry{background:#deeaff0c;box-shadow:inset 0 -1px #e7eaff12;padding:12px 14px;font:530 16px/1.35 Heebo,system-ui,sans-serif}
+#recordingBackEntry .recordingBack{column-gap:14px}
+#recordingBackEntry .recordingBackChoices{background:#0e132b7a}
+#recordingBackEntry input:checked+span{color:#122742;background:#95f6e4}
 :is(#updateEntry,#shotEntry) i{display:flex;width:42px;height:24px;align-items:center;padding:3px;box-sizing:border-box;border-radius:14px;background:#66718a;transition:background .18s}
 :is(#updateEntry,#shotEntry) i::after{content:"";background:#edf1ff;width:18px;height:18px;border-radius:50%;transition:transform .18s}
 :is(#updateEntry,#shotEntry)[aria-checked=true] i{background:#95f6e4}

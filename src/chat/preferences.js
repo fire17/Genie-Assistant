@@ -21,6 +21,39 @@ const geniePrefs=(()=>{
    localStorage.setItem(logKey,JSON.stringify([entry,...localRead(logKey,[])].slice(0,10)))
   }catch{}
  }
+ // The Back key alone uses this preference. Closing the app, interruptions
+ // and other recording controls must keep their existing behavior.
+ const recordingBackKey='genie.chat.recordingBack';
+ window.recordingBackMode=()=>localRead(recordingBackKey,'save')==='ask'?'ask':'save';
+ function recordingBackControls(phone=false){
+  const he=stage.dir==='rtl',current=window.recordingBackMode();
+  const title=he?'חזרה בזמן הקלטה':'Back while recording';
+  const row=node('div','recordingBack'),choices=node('div','recordingBackChoices'),error=node('div');
+  // Keep the section's icon column aligned with adjacent settings. The
+  // segmented choices follow the user's reading direction in both hosts.
+  row.lang=he?'he':'en';row.dataset.preference='recordingBack';choices.dir=stage.dir;
+  choices.setAttribute('role','radiogroup');choices.setAttribute('aria-label',title);
+  error.setAttribute('role','status');error.hidden=true;
+  for(const [mode,label] of [['save',he?'לשמור טיוטה':'Save draft'],['ask',he?'לשאול אם להמשיך':'Ask to continue']]){
+   const option=node('label'),radio=node('input');
+   radio.type='radio';radio.name=phone?'recordingBackPhone':'recordingBackWidget';
+   radio.value=mode;radio.checked=mode===current;
+   radio.onclick=e=>{
+    if(!e.isTrusted){e.preventDefault();return}
+    try{
+     localStorage.setItem(recordingBackKey,JSON.stringify(mode));
+     error.hidden=true
+    }catch{
+     e.preventDefault();
+     error.textContent=he?'לא ניתן לשמור את הבחירה במכשיר הזה.':'Couldn’t save this setting on this device.';
+     error.hidden=false
+    }
+   };
+   option.append(radio,node('span','',label));choices.append(option)
+  }
+  row.append(iconEl('mic',phone?'deviceSymbol':''),node('b','',title),choices,error);
+  return row
+ }
  const directionKey='genie.ui.direction';
  stage.dir=localRead(directionKey,'rtl')==='ltr'?'ltr':'rtl';
  Object.assign(lineArt,{
@@ -112,6 +145,7 @@ const geniePrefs=(()=>{
     }
     el.append(seg);group.append(el)
    }
+   group.append(recordingBackControls());
    const lab=btn(null,'gpSecurity streamSetting',()=>review('streaming',streaming()?'off':'on',false));
    lab.dataset.preference='streaming';
    const label=node('div','');
@@ -209,5 +243,5 @@ const geniePrefs=(()=>{
   requestAnimationFrame(()=>{if(widgetHost===host&&widgetOpen()&&!expansion)showDetails()});
   return proposed?{status:'confirm',summary:'נדרש אישור במסך ההגדרות. לא בוצע שינוי.'}:{status:'shown',summary:'מסך ההגדרות נפתח. לא בוצע שינוי.'}
  }
- return {open,volume,streaming,streamLanguage,previewLanguage,saveStream,matches:t=>!/(?:הודעה|שלח|תזכיר|פגישה|טיימר|remind|message|send |timer|event)/i.test(t)&&(/settings|הגדרות/i.test(t)||keys.some(k=>defs[k][4].test(t)))}
+ return {open,volume,streaming,streamLanguage,previewLanguage,saveStream,recordingBackControls,matches:t=>!/(?:הודעה|שלח|תזכיר|פגישה|טיימר|remind|message|send |timer|event)/i.test(t)&&(/settings|הגדרות/i.test(t)||keys.some(k=>defs[k][4].test(t)))}
 })();

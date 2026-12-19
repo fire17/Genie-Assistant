@@ -81,41 +81,111 @@ const createMessageBar=(()=>{
 // Hold the stream only while recording. A completed note always goes to
 // the destination's preview, never straight to a provider.
 function chatVoiceRecorder({pane,t,icon,done,error}){
- let rec,clock,cancelled=false;
+ let rec,clock,media,source,finished=false,stopping=false,review=true,since,elapsed=0;
  const parts=[],edit=pane.querySelector('.gcEdit'),bar=node('div','gcFile'),timer=node('strong','','0:00');
- function visibility(){if(document.hidden)cancel()}
- function cancel(file,seconds){
-  if(cancelled)return;
-  cancelled=true;clearInterval(clock);document.removeEventListener('visibilitychange',visibility);
-  if(rec){
-   if(rec.state!=='inactive')rec.stop();
-   rec.stream.getTracks().forEach(x=>x.stop())
+ const discard=icon('trash',t('ביטול','Discard'),cancel);
+ const finish=btn(t('סיום הקלטה','Stop recording'),'gcFinish',()=>end(false));
+ function stopClock(){
+  clearInterval(clock);
+  if(since!=null){elapsed+=performance.now()-since;since=null}
+ }
+ function release(){
+  stopClock();
+  for(const track of media?.getTracks()||[]){
+   track.onended=track.onmute=null;
+   if(!source)track.stop()
   }
-  bar.remove();edit.hidden=false;parts.length=0;done(file,seconds)
+  source?.release();
+  media=null
+ }
+ function watchInput(){
+  for(const track of media.getTracks())track.onended=track.onmute=background
+ }
+ function visibility(){if(document.hidden)end(true)}
+ function background(){end(true)}
+ function settle(file){
+  if(finished)return;
+  finished=true;release();source?.dispose();
+  document.removeEventListener('visibilitychange',visibility);
+  window.removeEventListener('pagehide',background);
+  window.removeEventListener('genieRecordingInterrupted',background);
+  bar.remove();edit.hidden=false;parts.length=0;
+  done(file,Math.max(.1,elapsed/1000),review)
+ }
+ function cancel(){
+  if(finished)return;
+  settle();
+  if(rec&&rec.state!=='inactive')try{rec.stop()}catch{}
+ }
+ function ready(){
+  if(finished)return;
+  const mime=rec.mimeType||parts[0]?.type||'audio/webm',ext=mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm';
+  if(parts.length)settle(new File(parts,'Voice.'+ext,{type:mime}));
+  else{settle();error()}
+ }
+ function end(local){
+  if(finished)return;
+  if(local)review=true;
+  if(stopping)return;
+  if(!rec)return cancel();
+  stopping=true;review=local||document.hidden;
+  // Cache the reason now. The recorder may post its final data later.
+  bar.inert=true;stopClock();
+  try{if(rec.state!=='inactive')rec.stop()}catch{ready()}
+  release()
+ }
+ function running(){
+  since=performance.now();bar.classList.remove('gcRecordingChoice');
+  bar.replaceChildren(discard,timer,finish);
+  clock=setInterval(()=>{
+   const s=Math.floor((elapsed+performance.now()-since)/1000);
+   timer.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+  },500)
+ }
+ function back(){
+  if(finished||stopping)return;
+  if(document.hidden||rec?.state!=='recording'||!source?.resumable||!rec.pause||!rec.resume||window.recordingBackMode?.()!=='ask')return end(true);
+  try{rec.pause()}catch{return end(true)}
+  release();
+  const resume=btn(t('המשך הקלטה','Continue recording'),'gcContinueRecording',async()=>{
+   if(finished||stopping||document.hidden||!resume.isConnected||resume.disabled||rec.state!=='paused')return;
+   resume.disabled=true;
+   try{
+    const next=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(finished||stopping||document.hidden||!resume.isConnected||rec.state!=='paused'){
+     next.getTracks().forEach(track=>track.stop());end(true);return
+    }
+    source.attach(next);media=next;
+    watchInput();
+    rec.resume();running()
+   }catch{if(!finished&&!stopping){end(true);error()}}
+  });
+  const save=btn(t('שמירת טיוטה','Save draft'),'gcSaveVoice',()=>end(true));
+  bar.classList.add('gcRecordingChoice');
+  bar.replaceChildren(node('strong','',t('ההקלטה מושהית','Recording paused')),save,resume);
+  resume.focus({preventScroll:true})
  }
  async function begin(){
-  let media;
+  if(finished||document.hidden||!bar.isConnected)return cancel();
   try{
    media=await navigator.mediaDevices.getUserMedia({audio:true});
-   if(cancelled||!bar.isConnected||document.hidden){media.getTracks().forEach(x=>x.stop());cancel();return}
-   rec=new MediaRecorder(media);
-   const start=Date.now();
-   rec.ondataavailable=e=>{if(!cancelled&&e.data.size)parts.push(e.data)};
-   rec.onstop=()=>{
-    if(cancelled)return;
-    const mime=rec.mimeType||parts[0]?.type||'audio/webm',ext=mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm';
-    if(parts.length)cancel(new File(parts,['Voice.'+ext],{type:mime}),Math.max(.1,(Date.now()-start)/1000));
-    else{cancel();error()}
+   if(finished||!bar.isConnected||document.hidden){release();cancel();return}
+   if(window.recordingBackMode?.()==='ask')source=window.createRecordingSource(null,media);
+   rec=new MediaRecorder(source?.stream||media);
+   rec.ondataavailable=e=>{
+    if(finished||!e.data.size)return;
+    parts.push(e.data);
+    if(parts.length>=128)parts.splice(0,parts.length,new Blob(parts,{type:rec.mimeType||e.data.type}))
    };
-   rec.onerror=()=>{if(!cancelled){cancel();error()}};
-   rec.start(1000);
-   clock=setInterval(()=>{const s=Math.floor((Date.now()-start)/1000);timer.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500)
-  }catch{media?.getTracks().forEach(x=>x.stop());if(!cancelled){cancel();error()}}
+   rec.onstop=ready;rec.onerror=()=>end(true);
+   watchInput();
+   rec.start(1000);running()
+  }catch{if(!finished){cancel();error()}}
  }
- bar.append(icon('trash',t('ביטול','Discard'),()=>cancel()),timer,btn(t('סיום הקלטה','Stop recording'),'gcFinish',()=>{
-  if(rec?.state==='recording')rec.stop()
- }));
+ bar.append(discard,timer,finish);
  edit.hidden=true;pane.append(bar);document.addEventListener('visibilitychange',visibility);
+ window.addEventListener('pagehide',background);
+ window.addEventListener('genieRecordingInterrupted',background);
  queueMicrotask(begin);
- return ()=>cancel()
+ cancel.back=back;return cancel
 }

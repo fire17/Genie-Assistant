@@ -96,6 +96,12 @@
 #voiceNote.paused #hearOnce{order:2}
 #glass #voiceNote.paused #pauseNote{color:var(--ice);background:#64ffe31f}
 #voiceNote .noteLock{display:none}
+#noteChoice:not([hidden]){display:flex;gap:8px;padding-inline:var(--composer-inset)}
+#glass #noteChoice button{flex:1;border-radius:24px;background:#ffffff18;min-height:44px;color:white;font-size:14px;font-weight:600;gap:6px}
+#glass #noteChoice #continueNote{background:var(--silica);color:var(--ink)}
+#noteChoice svg{width:17px;height:17px}
+#voiceNote.sealed .noteActions:after{content:attr(data-saved);order:1;color:var(--ice);font-size:14px}
+#voiceNote.sealed #sendNote{order:2}
 #voiceNote.holding .noteLock{display:grid;place-items:center;position:absolute;bottom:72px;inset-inline-end:calc(var(--composer-inset) + 4px);width:38px;height:calc(68px - 20px * var(--lockLift,0));border-radius:22px;background:#223146;box-shadow:0 3px 10px #0002;pointer-events:none;color:white}
 #voiceNote.holding .noteLock svg{width:22px;height:40px}
 #voiceNote.holding .noteLock{opacity:var(--actions-alpha,1)}

@@ -19,7 +19,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
    await play.click();
    await p.locator('.noteTrack input').evaluate(el=>{el.value=.8;el.dispatchEvent(new Event('input'))});
    await p.waitForFunction(()=>+document.querySelector('.noteTrack input').value>.7);
-   await pause.click();assert(!await play.isVisible());
+   await pause.click();await play.waitFor({state:'hidden'}); // Resume waits for new microphone permission.
    await p.waitForTimeout(700)
   }
   await p.locator('#trashNote').click();await mic.waitFor();await p.waitForTimeout(550);

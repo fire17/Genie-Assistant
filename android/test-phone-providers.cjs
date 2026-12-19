@@ -318,6 +318,41 @@ async function exercise(browser,file,dir,chatTools){
    await page.evaluate(room=>agentPeer.open(agentPeer.contacts().find(c=>c.providerRoom==='phone:'+room)),first.room);
    await wait('#providerDraft')
   };
+  // Interrupted recordings stay on this phone until an explicit review.
+  // A real MediaRecorder encodes a synthetic tone, with no physical input.
+  const starts=()=>page.evaluate(()=>phoneMock.staging.filter(x=>x.op==='mediaStart').length);
+  const initialStarts=await starts(),initialSends=(await sends()).length;
+  const record=async()=>{
+   await tap(bar+'.chatMic');await wait('#agentPanel .gcFinish');
+   await page.waitForFunction(()=>phoneMock.audio?.currentTime>.25)
+  };
+  const micReleased=async()=>{
+   assert.equal(await page.evaluate(()=>phoneMock.track.readyState),'ended');
+   await page.evaluate(()=>phoneMock.audio.close())
+  };
+  const localDraft=async()=>{
+   await wait('.prTray .gcUseVoice');await wait('.prTray .waPlayer .waDownload');
+   assert.equal(await starts(),initialStarts);assert.equal((await sends()).length,initialSends);
+   assert(await q('#providerSend').isDisabled());assert(await q('#providerSwitch').isDisabled())
+  };
+  await record();await back();await micReleased();await localDraft();
+  await reopen();await localDraft();
+  await tray.first().locator(':scope > .icon').tap();await wait(bar+'.chatMic:enabled');
+  await page.evaluate(()=>localStorage.setItem('genie.chat.recordingBack',JSON.stringify('ask')));
+  await record();await back();await wait('.gcContinueRecording');await micReleased();
+  await tap('.gcContinueRecording');await wait('.gcFinish');
+  await page.waitForFunction(()=>phoneMock.audio?.currentTime>.25);
+  await page.evaluate(()=>{
+   Object.defineProperty(document,'hidden',{value:true,configurable:true});
+   document.dispatchEvent(new Event('visibilitychange'));
+   delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
+   localStorage.removeItem('genie.chat.recordingBack')
+  });
+  await micReleased();await localDraft();
+  await tap('.prTray .waPlayer .waDownload');await wait('.prTray .waRate');
+  await tap('.prTray .gcUseVoice');await wait('#providerSend:enabled');
+  assert.equal(await starts(),initialStarts+1);assert.equal((await sends()).length,initialSends);
+  await tray.first().locator(':scope > .icon').tap();await wait(bar+'.chatMic:enabled');
   // A completed, unsent voice recording and its video survive Back. Native
   // staging is reused. Their caption can never silently go on its own.
   await tap(bar+'.chatMic');await wait('#agentPanel .gcFinish');
@@ -326,7 +361,6 @@ async function exercise(browser,file,dir,chatTools){
   await page.evaluate(()=>phoneMock.audio.close());
   await input.setInputFiles(['saved.mp4','other.mp4'].map(name=>({name,mimeType:'video/mp4',buffer:Buffer.alloc(49153)})));
   await wait('#providerSend:enabled');await q('#providerDraft').fill('Trim the clip. '.repeat(14));
-  const starts=()=>page.evaluate(()=>phoneMock.staging.filter(x=>x.op==='mediaStart').length);
   const before=await starts();await reopen();await wait('#providerSend:enabled');
   assert.equal(await tray.count(),3);await wait('.prTray .waPlayer .waDownload');assert.equal(await starts(),before);
   assert.equal(await q('#providerDraft').inputValue(),'Trim the clip. '.repeat(14));

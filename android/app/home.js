@@ -143,6 +143,7 @@ function showDevice(page){
  by('roleValue').textContent=selected?'Genie is the default':'Set as assistant';
  by('chooseRole').setAttribute('aria-label',selected?'Digital assistant':'Set as assistant');
  if(page==='hub'){
+  by('recordingBackEntry').replaceChildren(geniePrefs.recordingBackControls(true));
   renderUpdatePreference();renderShotPreference();
   by('assistantSummary').textContent=selected?'Your digital assistant':'Set up voice and the Magic line';
   by('linkEntry').querySelector('small').textContent=GenieHost.paired()?'Manage your paired computer':'Connect to your computer';
@@ -168,7 +169,12 @@ function showDevice(page){
  if(ready)deviceStatus()
 }
 function roleState(){
- if(inChatTask&&devicePage==='hub'){renderUpdatePreference();renderShotPreference()}
+ if(inChatTask&&devicePage==='hub'){
+  renderUpdatePreference();renderShotPreference();
+  // Genie preferences can change in the assistant window while the hub is open.
+  const mode=window.recordingBackMode();
+  for(const radio of by('recordingBackEntry').querySelectorAll('input'))radio.checked=radio.value===mode
+ }
  if(askedRole&&GenieHost.selected()){
   askedRole=false;localStorage.removeItem(rolePending);deviceStory('role_ok');
   if(devicePage==='welcome'){showDevice('link');return}

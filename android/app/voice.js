@@ -35,6 +35,8 @@ async function toggle(kind,origin=195){
 }
 window.deviceEvent=(type,data)=>{
  const s=call;
+ // Incoming calls may pause the activity before WebView visibility changes.
+ if(type==='pause'||type==='home')window.dispatchEvent(new Event('genieRecordingInterrupted'));
  if(type==='tool'){receiveChatTool(data);return}
  if(type==='toolResult'){resolveChatTool(data);return}
  if(type==='chatCover'){document.documentElement.toggleAttribute('data-chat-cover',data==='1');return}

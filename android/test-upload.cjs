@@ -107,15 +107,24 @@ async function checkScreenshots(p,tray,close){
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    Object.assign(window.GenieHost,{watchScreenshots:room=>window.shotRoom=room,dismissScreenshot:id=>window.dismissedShot=id,screenshotAccess:()=>true});
+   if(sessionStorage.nativeGallery)Object.assign(window.GenieHost,{
+    galleryPage(ticket){
+     const id='a'.repeat(92);
+     const items=[{id,mime:'image/jpeg',thumb:'https://appassets.androidplatform.net/genie-gallery/'+id}];
+     setTimeout(()=>dispatchEvent(new CustomEvent('genieGalleryPage',{detail:{ticket,items,access:'images'}})),4)
+    },
+    galleryPick:()=>'application/x-genie-gallery-'+'a'.repeat(32),closeGallery(){}
+   });
    const at=Date.now(),chat={jid:'test@example',name:'Test',text:'Hello',at};
    window.requests=[];
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
-     case 'state':v={phase:'online',linked:true,rev:1};break;
+     case 'state':v={phase:'online',linked:true,rev:1,visualOnce:!!sessionStorage.nativeGallery};break;
      case 'list':v.chats=[chat];break;
      case 'thread':v.messages=[{id:'hello',text:'Hello',at,kind:'text'}];break;
-     case 'uploadPart':v={staged:true};break;
+     case 'uploadPart':case 'uploadVisualPart':v={staged:true};break;
+     case 'uploadVisualOnce':v={cached:true,id:'private',at:Date.now()};break;
      case 'upload':v=window.failure?{error:window.failure}:{cached:true,id:'new',at:Date.now()};break;
     }
     if(r.op==='upload'&&window.hold)window.confirmItem=()=>{window.hold=false;waReply(id,JSON.stringify(v))};
@@ -327,6 +336,61 @@ async function checkScreenshots(p,tray,close){
   assert((await events('uploadPart')).every(part=>!part.localAlbum),'Grouping applies only to confirmed uploads');
   assert.equal((await events('send')).length,0);
   await require('./test-media-quality.cjs')({p,tray,choose,send,events});
+  // Native gallery handoff may return no file when an asset was deleted
+  // or its permission was withdrawn. Keep the review attached to its item.
+  await p.evaluate(()=>sessionStorage.nativeGallery='1');
+  await p.reload();await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+  await p.locator('#chatRows .contact').first().click();
+  await p.locator('#photo').tap();await tray.locator('[data-attach=gallery]').tap();
+  await tray.locator('.gaTile').tap();
+  const nativeCaption=tray.locator('.gaCaption'),once=tray.locator('.gaSingle');
+  await nativeCaption.fill('Only this photo');await once.tap();
+  const pick=async files=>{
+   const [chooser]=await Promise.all([p.waitForEvent('filechooser'),tray.locator('.gaReview').tap()]);
+   await chooser.setFiles(files)
+  };
+  for(const files of [[],[{...image,buffer:Buffer.alloc(0)}],[image,clip],[clip]]){
+   await pick(files);await nativeCaption.waitFor();
+   assert.equal(await nativeCaption.inputValue(),'Only this photo');
+   assert.equal(await once.getAttribute('aria-pressed'),'true');
+   assert(!await p.evaluate(()=>requests.some(r=>r.op.startsWith('upload'))))
+  }
+  await pick(image);await waitReady();
+  assert.equal(await tray.locator('.waVisualOnce').getAttribute('aria-pressed'),'true');
+  await send.tap();await tray.waitFor({state:'hidden'});
+  assert.equal((await events('uploadVisualOnce')).at(-1).text,'Only this photo');
+  // A two-item review reduced to one is eligible for view once, even if
+  // the removed file was unavailable. Its caption stays with that file.
+  await p.locator('#draft').fill('First photo only');
+  await p.locator('#photo').tap();await tray.locator('[data-attach=gallery]').tap();
+  const [chooser]=await Promise.all([p.waitForEvent('filechooser'),tray.locator('.gaBrowseFiles').tap()]);
+  await chooser.setFiles([{...image,buffer:Buffer.alloc(0)},image]);
+  await tray.locator('.waFrame[data-state=failed]').waitFor();
+  await tray.locator('.waDrop').tap();await waitReady();
+  assert.equal(await caption.inputValue(),'');
+  await tray.locator('.waVisualOnce').tap();await send.tap();await tray.waitFor({state:'hidden'});
+  const privatePhotos=await events('uploadVisualOnce');
+  assert.equal(privatePhotos.length,2);
+  assert(privatePhotos.every(item=>item.flag&&!item.thumbnail&&!item.localAlbum));
+  assert.equal(privatePhotos.at(-1).text,'');
+  assert.equal(await p.locator('#draft').inputValue(),'First photo only');
+  assert.equal((await events('upload')).length,0);
+  assert.equal((await events('uploadPart')).length,0);
+  // A route change during the first local staging ACK must stop subsequent
+  // chunks, even if the old route is eventually selected again.
+  await p.evaluate(()=>{
+   const request=GenieWhatsApp.request;
+   GenieWhatsApp.request=(id,raw)=>{
+    if(JSON.parse(raw).op==='uploadPart')chatFeeds.attachmentRoute=()=>null;
+    request(id,raw)
+   }
+  });
+  await choose({name:'test.txt',mimeType:'text/plain',buffer:Buffer.alloc(131073,65)},'doc');
+  await send.tap();await tray.waitFor({state:'hidden'});
+  assert.equal((await events('uploadPart')).length,1);
+  assert.equal((await events('uploadCancel')).length,1);
+  assert.equal((await events('upload')).length,0);
+  assert.equal(await p.locator('#draft').inputValue(),'First photo only');
   assert.deepEqual(errors,[]);
   console.log('Confirmed per-item gallery review, attachment previews, quote, chunks, cancel/retry, video, microphone simulation, listen once and uncertain result handling.')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

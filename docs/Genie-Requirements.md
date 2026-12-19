@@ -1,8 +1,8 @@
 # Genie Assistant requirements
 
-Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
+Reviewed 2026-12-20 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 154/387 done · 91% complete · 204/382 good or verified
+**Current work** · 154/388 done · 91% complete · 205/383 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 52/218 done · 90% complete · 92/216 good or verified
+Rank 10 · P0 · 52/219 done · 90% complete · 93/217 good or verified
 
 ### Navigation and lists
 
@@ -165,23 +165,23 @@ Rank 3 · P0 · 9/19 done · 94% complete · 11/19 good or verified
 
 ### Text composer and voice notes
 
-Rank 4 · P0 · 8/20 done · 94% complete · 8/20 good or verified
+Rank 4 · P0 · 8/21 done · 94% complete · 9/21 good or verified
 
-- [x] **R033 · P3 · #20 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
+- [x] **R033 · P3 · #21 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
   - The input row uses balanced insets. Check narrow device sizes with large system text.
-- [x] **R034 · P2 · #19 · 100% · Looks good** — Follow the supplied messaging references in the Genie style. Include emoji, attachment and camera controls. Show record when empty and a refined send icon with text. Hide the camera while typing.
+- [x] **R034 · P2 · #20 · 100% · Looks good** — Follow the supplied messaging references in the Genie style. Include emoji, attachment and camera controls. Show record when empty and a refined send icon with text. Hide the camera while typing.
   - The field includes emoji, camera and attachment controls and swaps the primary action with input.
 - [x] **R035 · P1 · #2 · 100% · Needs testing** — Support tap and hold to record without an abrupt cut. Animate into recording from the magic line. Keep recording send at exactly the normal send or record position.
   - Tap, hold and the line-led transition are implemented. Stress-test rapid presses across permission prompts on a phone.
-- [ ] **R036 · P2 · #17 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
+- [ ] **R036 · P2 · #18 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
   - The broken ring and live waveform are implemented. A pixel-level match and real recording startup need final review.
-- [x] **R037 · P1 · #13 · 100% · Looks good** — Include elapsed time, pause and resume, discard, one-time playback and explicit send. Keep preview and outgoing voice behavior consistent.
+- [x] **R037 · P1 · #14 · 100% · Looks good** — Include elapsed time, pause and resume, discard, one-time playback and explicit send. Keep preview and outgoing voice behavior consistent.
   - Pause, discard, local playback and sending are present. Single-play applies to this prototype only.
-- [x] **R327 · P1 · #14 · 100% · Looks good** — Show the lock gesture while holding the mic. Pause, play and scrub the unsent note, resume recording or discard it.
-  - Simulated microphone checks cover locking, two resumes, scrubbing, tap, cancellation and discard. Confirm transitions on a handset.
+- [x] **R327 · P1 · #16 · 100% · Verified** — Show the lock gesture while holding the mic. Pause, play and scrub the unsent note, resume recording or discard it.
+  - Synthetic capture covered lock, two resumes, scrubbing, cancellation and discard. Resuming reopens the microphone only on request. Verify the transitions on a phone.
 - [ ] **R328 · P1 · #3 · 95% · Needs testing** — Open an in-chat camera with photo, video and circular video notes, lens switching, hold, lock, playback and discard.
   - Packaged synthetic camera checks cover the three modes, lens change, shutter hold, lock, playback, discard, gallery return, matched framing and track release. Verify flash and audio on physical phones.
-- [ ] **R329 · P2 · #18 · 94% · Verified** — Review selected media full screen with numbered thumbnails, captions, swipe navigation, filters, drawing, stickers and movable styled text with alignment guides.
+- [ ] **R329 · P2 · #19 · 94% · Verified** — Review selected media full screen with numbered thumbnails, captions, swipe navigation, filters, drawing, stickers and movable styled text with alignment guides.
   - Numbered selection, return to gallery, swipe, captions, filters, draggable overlays, emoji, four pen widths, hue slider and crop grid. Packaged tests decoded a rotated crop. Sending still requires review per item. Multiline caption edits survive Back. Gallery controls announce item position and selection order. Check a device screen reader and live editing.
 - [ ] **R330 · P1 · #4 · 90% · Needs testing** — Trim, mute and annotate video before sending. Review a thumbnail timeline and preserve the original file.
   - Packaged synthetic MP4 trim, mute, overlays, timeline and local export checks. Crop and rotation use the same transform in preview and output. Confirm long exports and audio sync on Android.
@@ -190,12 +190,12 @@ Rank 4 · P0 · 8/20 done · 94% complete · 8/20 good or verified
 - [ ] **R346 · P1 · #5 · 91% · Needs testing** — Offer a per-item choice of Standard or HD quality with real output dimensions in photo and video review.
   - Higher quality stays selected by default. Original unedited video passes through. Packaged tests confirm portrait output at 800 × 1600 and 1080 × 2160. Video resizing requires local MP4 encoding support. Verify hardware exports.
 - [ ] **R347 · P0 · #1 · 95% · Verified** — Offer view-once sending for a single photo or video through supported WhatsApp links.
-  - Separate host operations, approval, privacy envelope and local placeholder. Tests cover unavailable or revoked capability, cancel, replay and no fallback to regular sends. Check receipt on another device. The picker refuses a second selection until view once is explicitly turned off. Synthetic upload used the protected operation with the updated caption. Confirm delivery on a linked device.
+  - A protected item cannot gain a second selection. Removing other items restores the single-item control. Packaged tests cover protected staging, updated captions, approval cancellation and revoked capability without sending as regular media. Confirm receipt on another phone.
 - [ ] **R348 · P1 · #6 · 94% · Needs testing** — Browse recent camera media and gallery folders including camera, videos and screenshots from the attachment flow.
   - Android in-camera strip, pull-up gallery, paged folders, selected-only access and a system picker fallback. Ordered selection and Back tested in the packaged UI. Check real MediaStore grants and folders on a handset.
 - [ ] **R349 · P1 · #7 · 94% · Needs testing** — Save an edited copy of a photo or video independently of sending it.
   - Save a copy exports the current edit separately, using the Android document picker and acknowledged chunks. Packaged tests decoded a cropped JPEG, matched an MP4 byte count and checked cancellation with no upload. Device provider checks pending.
-- [x] **R351 · P1 · #16 · 100% · Verified** — Use the interface language for empty message and dictation hints in both directions.
+- [x] **R351 · P1 · #17 · 100% · Verified** — Use the interface language for empty message and dictation hints in both directions.
   - The field and accessible label use a shared hint. Checked Hebrew touch and English native-panel startup, plus start, edit, finish and restart in the packaged dictation test.
 - [ ] **R353 · P1 · #8 · 96% · Needs testing** — Use a solid keyboard-height attachment tray with four columns, recent media, intermediate and full gallery heights, and drag to expand or collapse.
   - Compact rows, upward drags and downward pulls from the grid checked in a packaged touch fixture. A real phone check with Android media access is pending.
@@ -207,6 +207,8 @@ Rank 4 · P0 · 8/20 done · 94% complete · 8/20 good or verified
   - Editable text invitation with recipient, time zone, location, validation and draft protection tested in both directions. Native linked event objects and RSVP are unsupported.
 - [x] **R357 · P1 · #12 · 100% · Needs testing** — Scroll the conversation and jump to the latest message while the attachment tray stays docked. Let a tap on the message field return to typing.
   - A touch during a fling produced a press and release without a click. Replaying that sequence failed on 149 and passed after handling a completed tap directly. Packaged tests cover settled and quick taps, a missing click, exactly one jump, cancellation, dragging, tray position and draft focus. Repeat on a handset.
+- [ ] **R387 · P1 · #13 · 97% · Verified** — Let Back while recording a voice note either save a draft quietly or offer to continue. Keep interruptions private and return the draft to its original conversation.
+  - Save draft is the initial setting. Packaged tests cover both choices, native pause, mute, denied and delayed permissions, re-entry, microphone release and provider review before staging. Synthetic audio decodes across a resume. Drafts stay in memory for this session and expire after 30 minutes outside a room. WebViews without resume keep a playable draft. Verify a real incoming call and choose the preferred behavior on a phone.
 
 ### Wishes and call history
 
@@ -400,7 +402,7 @@ Rank 1 · P0 · 18/139 done · 88% complete · 44/138 good or verified
 - [ ] **R259 · P1 · #91 · 87% · Needs testing** — Save an open photo or video to a chosen file from Genie Chat.
   - The viewer reuses the verified media stream and rechecks the source as the export proceeds. The device or browser confirms file selection. No save for restricted media or Status. Tests cover cancellation and stale data. Real storage providers need verification.
 - [ ] **R261 · P1 · #113 · 93% · Verified** — Review multiple selected photos and videos in order with independent captions and removal.
-  - The Android picker and shared tray support photo and MP4 review and one confirmed send per item. Browser and picker fixtures covered cancel, errors and uncertain results. Device provider behavior is unverified. Gallery captions follow their own item when editing, removing or reopening a selection. The mocked upload received only the reviewed item and caption.
+  - Gallery review retains each caption through removal and reopening. Missing, empty, wrong-count and wrong-type results return to selection. The packaged upload tests check cancellation, item order, recipient and route changes during staging. Verify live device providers.
 - [ ] **R262 · P1 · #92 · 86% · Needs testing** — Tag group participants by name with @ while composing a text message or reply.
   - Group membership, displayed names, quoted text and tags are rechecked for a single confirmed send. Synthetic tests covered edits, draft restoration and stale members. Live WhatsApp mentions need device testing.
 - [ ] **R263 · P1 · #93 · 89% · Needs testing** — Tap the scrolling conversation date to jump to the closest synced day and return.
@@ -537,7 +539,7 @@ Rank 2 · P0 · 5/23 done · 90% complete · 16/22 good or verified
 - [ ] **R377 · P1 · #14 · 94% · Verified** — Use the normal message bar in people, paired agent and provider chats, including emoji, attachment, camera, mic and Send controls.
   - The normal form supplies the shared layout and styles. Paired and provider chats share the emoji picker and attachment controls with isolated drafts. Packaged Hebrew and English tests cover emoji insertion, Send, the file tray and model selection. Compact 320 by 304 tests keep Send reachable with three videos and multiline text. Verify with a physical keyboard area reduction.
 - [ ] **R378 · P1 · #15 · 94% · Verified** — Send original images, documents, videos and voice recordings to agents wherever supported. Show the exact alternative before sending on other routes.
-  - Paired agents accept original files. Phone agents retain original recordings and videos. Compatible images, ChatGPT documents and Codex audio also use native model inputs. Plain Chat keeps frame sampling and dictation. Google and computer provider chats remain text-based. Synthetic recording and file handoff passed. Confirm live acceptance on a phone. Back and reopen retain pending media and finished recordings during this session. Inactive attachments expire after 30 minutes with a blocking placeholder. Process death recovery remains open.
+  - Paired agents accept original recordings and files. Phone agents retain originals and use compatible native inputs. Plain Chat uses sampling or dictation. Interrupted audio stays local until explicitly attached or sent. Packaged tests cover draft isolation, playback and consent before staging. Google and desktop provider chats remain text-based. Verify live acceptance and recovery after process death.
 - [ ] **R379 · P1 · #16 · 96% · Verified** — Give each phone agent a persistent workspace where it can open selected original files by path and reuse them across turns.
   - Build 161 resolves the Android storage alias rejected in 160 and still rejects links inside a workspace. Android 14 instrumentation reopened the original and outputs after staging cleanup, denied cross-provider access, and verified deletion. PhoneAgentWorkspace passed 119 offline checks. Confirm the Android Save picker on a physical phone.
 - [ ] **R380 · P1 · #17 · 94% · Verified** — Let the selected subscription agent use tools over multiple steps to perform real work on the phone, with progress and a way to stop.

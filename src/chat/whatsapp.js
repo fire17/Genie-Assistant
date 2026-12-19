@@ -513,7 +513,7 @@ window.waChat=(()=>{
   window.genieFriends?.stop();
   callFilter='all';scrollPlaces.calls=0;
   chatActivity.bind(null);
-  workStatus.bind('');live=visualOnce=false;privacyRev=undefined;privacyPending=false;forgetContacts();
+  clearLinkedNotes();workStatus.bind('');live=visualOnce=false;privacyRev=undefined;privacyPending=false;forgetContacts();
   window.chatSelection?.close();window.genieEmoji?.clearAccount();
   if(active?.wa||active?.feed)leaveRoom();
   window.chatFeeds?.reset();
@@ -554,7 +554,9 @@ window.waChat=(()=>{
     pairWatch='';
     if(justPaired){await connected();if(id!==attempt)return}
     linked=live=true;visualOnce=state.visualOnce===true;
+    const previousAccount=workStatus.account;
     workStatus.bind(state.account);
+    if(previousAccount!==workStatus.account)clearLinkedNotes();
     window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously
     // invalidated the entire native history on every idle heartbeat.

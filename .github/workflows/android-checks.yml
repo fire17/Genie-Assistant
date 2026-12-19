@@ -196,5 +196,7 @@ jobs:
           node android/test-camera.cjs
           node android/test-gallery.cjs
           node android/test-share-event.cjs
+          node android/test-recording-settings.cjs
+          node android/test-recording-drafts.cjs
           node android/test-upload.cjs
           node android/test-visual-once.cjs

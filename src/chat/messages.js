@@ -754,7 +754,7 @@ function openRoom(t,match=null,loaded=false){
  if(mode==='new')setMode('inbox');
  by('inbox').inert=true;by('room').inert=false;glass.classList.add('thread');
  syncThread();
- draft.value=window.chatFeeds?.initialDraft(t)??t.draft??'';clearAttachment();
+ draft.value=window.chatFeeds?.initialDraft(t)??t.draft??'';clearAttachment();restoreNote(t);
  if(scrollTo){
   window.revealAlbumItem(scrollTo);
   scrollTo.dataset.jump='';
@@ -786,6 +786,7 @@ function leaveRoom(){
  if(!glass.inert)focusInbox()
 }
 function backFromRoom(){
+ if(backFromNote())return;
  const resume=inboxFindReturn;
  leaveRoom();
  if(resume)window.waChat?.findLibrary(null,resume.category,false,resume)
@@ -884,7 +885,7 @@ function goBack(){
  if(window.chatSelection?.back()||window.genieEmoji?.back())return;
  if(!by('picture').hidden){by('picture').hidden=true;return}
  if(!chatInfo.hidden)return chatInfo.back();
- if(voiceNote)return finishNote(false);
+ if(voiceNote)return backFromRoom();
  if(!by("utilities").hidden&&by("floatPill").hidden)return quickBack();
  if(!by("dictationBar").hidden)return endDictation();
  if(!menu.hidden)return hideMenu();
@@ -910,7 +911,7 @@ for(const id of ['floatLayer','gcLayer','clockAlert','phoneToast'])
 function prepareHome(){
  // Stopping a draft or a voice note must never send it.
  if(active){storeDraft(true);if(!active.wa&&!active.feed)saveChat()}
- finishNote(false);stopNotePlayback();releaseCallAudio();
+ parkNote();stopNotePlayback();releaseCallAudio();
  if(call||silent)stop();
  document.activeElement?.blur()
 }

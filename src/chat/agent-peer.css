@@ -98,6 +98,10 @@
 #agentPanel .gcSend{width:46px;height:46px}
 .gcFile :is(bdi,audio,strong){min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center}
 #agentPanel .gcFile strong{font-variant-numeric:tabular-nums;color:#ffcdc7}
+#agentPanel .gcFile.gcRecordingChoice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-block:2px}
+#agentPanel .gcRecordingChoice strong{grid-column:1/-1;font-size:14px;color:var(--ice)}
+#glass #agentPanel :is(.gcRecordingChoice button,.gcUseVoice){min-height:44px;border-radius:24px;padding:7px 10px;font-size:14px;font-weight:620;color:var(--ice);background:#a2fff01a}
+#glass #agentPanel :is(.gcRecordingChoice .gcContinueRecording,.gcUseVoice){background:var(--silica);color:#13253f}
 #glass .contact.feedConnect .about{display:grid;gap:2px;align-content:center}
 #glass .contact.feedConnect small{font-size:14px;color:var(--dim);unicode-bidi:isolate}
 #glass .contact.feedConnect .gcForward{display:flex;align-items:center;margin-inline-start:auto}

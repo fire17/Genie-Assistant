@@ -26,7 +26,7 @@ function stopReview(s){
  a.pause();URL.revokeObjectURL(a.src);a.removeAttribute('src');a.load()
 }
 function paintReview(s){
- if(voiceNote!==s||s.rec?.state!=='paused')return;
+ if(voiceNote!==s||!pausedNote(s))return;
  const a=s.review,time=a?.currentTime||0,playing=a&&!a.paused;
  const length=Number.isFinite(a?.duration)?a.duration:s.elapsed/1000;
  reviewNote.disabled=!a;
@@ -44,11 +44,11 @@ function paintReview(s){
  ctx.beginPath();ctx.arc(x,34,8,0,2*Math.PI);ctx.fillStyle='#a0fff3';ctx.fill()
 }
 function prepareReview(s){
- if(!s.reviewPending||voiceNote!==s||s.rec.state!=='paused')return;
+ if(!s.reviewPending||voiceNote!==s||!pausedNote(s)||s.finalizing)return;
  s.reviewPending=false;
  if(!s.chunks.length)return;
  // Snapshot only. Never restart the stream or splice encoded files on resume.
- const blob=new Blob(s.chunks,{type:s.rec.mimeType||s.chunks[0].type});
+ const blob=new Blob(s.chunks,{type:s.mime||s.chunks[0].type});
  const a=s.review=new Audio(URL.createObjectURL(blob));
  a.onpause=a.onplay=a.ontimeupdate=()=>paintReview(s);
  a.onended=()=>{a.currentTime=0;paintReview(s)};
@@ -65,7 +65,18 @@ seekNote.oninput=()=>{
  s.review.currentTime=+seekNote.value;paintReview(s)
 };
 function paintNote(s){
- const pending=!s.rec,paused=s.rec?.state==='paused';
+ const paused=pausedNote(s),pending=(!s.rec&&!s.sealed)||!!s.finalizing||!!s.resuming;
+ const actions=noteTray.querySelector('.noteActions'),choice=by('noteChoice');
+ actions.hidden=!!s.ask;choice.hidden=!s.ask;
+ noteTray.classList.toggle('sealed',!!s.sealed);
+ actions.dataset.saved=noteText('Voice draft','טיוטה קולית');
+ by('pauseNote').hidden=!!s.sealed;
+ if(s.ask){
+  choice.setAttribute('aria-label',noteText('Recording paused','ההקלטה הושהתה'));
+  by('keepNote').textContent=noteText('Save draft','שמירת טיוטה');
+  by('continueNote').replaceChildren(iconEl('mic'),noteText('Continue recording','המשך הקלטה'));
+  by('continueNote').disabled=pending
+ }
  noteTray.classList.toggle('holding',!!s.pointer);
  noteTray.classList.toggle('paused',paused);
  noteTray.classList.toggle('pending',pending);
@@ -185,33 +196,154 @@ function moveNoteTray(open,oldHeight){
  }
  frame(now)
 }
-function finishNote(send){
- const s=voiceNote;if(!s)return;
- voiceNote=null;
- const ms=noteElapsed(s);
- s.post=!!(send&&s.rec&&ms>=350&&s.contact===active&&!document.hidden);
- if(send&&!s.post)notice('ההקלטה קצרה מדי');
+// Unsent audio never enters the text draft store or the linked account.
+// Only the visible room may keep a paused encoder. Parked drafts hold blobs.
+const savedNotes=new Map();
+const noteKey=t=>t.wa?'wa:'+t.jid:t;
+const pausedNote=s=>s.sealed||s.rec?.state==='paused';
+const noteInput=()=>navigator.mediaDevices.getUserMedia({audio:{channelCount:1,noiseSuppression:true},video:false});
+function currentNote(s){
+ return voiceNote===s&&active===s.contact&&noteKey(active)===s.key&&!document.hidden&&
+  (!active.wa||window.waChat.live&&window.waUpload.matches(active,s.route,s.jid))
+}
+function watchNoteMic(s,media){
+ const track=s.track=media.getAudioTracks()[0];
+ track.onmute=track.onended=()=>{if(voiceNote===s&&s.track===track)interruptNote()}
+}
+function releaseNoteMic(s){
+ if(s.track)s.track.onmute=s.track.onended=null;
+ s.track=null;s.input?.release()
+}
+function sealNote(s){
+ if(s.sealed)return;
+ s.sealed=true;s.ask=false;s.resuming=null;s.pointer=null;s.sendPressed=false;
+ s.elapsed=noteElapsed(s);s.since=null;
+ s.reviewBars=atob(s.envelope.encode(s.elapsed));
  cancelAnimationFrame(s.frame);stopReview(s);
- if(s.rec&&s.rec.state!=='inactive')s.rec.stop();
- s.source?.disconnect();s.audio?.close().catch(()=>{});
- s.media?.getTracks().forEach(t=>t.stop());
+ if(s.rec&&s.rec.state!=='inactive'){s.finalizing=true;s.rec.stop()}
+ releaseNoteMic(s);s.input?.dispose();s.audio?.close().catch(()=>{});
+ s.audio=s.input=s.analyser=s.data=null
+}
+function showSavedNote(s){
+ if(voiceNote!==s)return;
+ if(!s.finalizing&&!s.chunks.length){
+  finishNote(false);notice(noteText('No audio was captured','לא נקלט שמע'));return
+ }
+ s.reviewPending=true;paintNote(s);paintReview(s);prepareReview(s)
+}
+function closedNote(s){
+ s.rec=null;s.finalizing=false;
+ if(s.discard)return;
+ if(!s.sealed)sealNote(s);
+ if(s.post){
+  s.post=false;
+  if(currentNote(s)&&s.chunks.length){
+   hideNote(s);deliverNote(s);return
+  }
+ }
+ if(voiceNote===s)showSavedNote(s)
+}
+function hideNote(s){
+ voiceNote=null;stopReview(s);
  if(arm?.listening)resetListener(arm,120);
  noteForm.hidden=false;
  by('room').removeAttribute('data-recording');
  by('quoteBox').hidden=!quote&&!previewURL;
- if(s.post){
-  s.seconds=Math.max(1,Math.round(ms/1000));
-  if(s.envelope)s.waveform=s.envelope.encode(ms);
-  if(!s.contact.wa)setReply()
- }
  moveNoteTray(false)
 }
+function finishNote(send){
+ const s=voiceNote;if(!s)return;
+ if(!send){s.discard=true;sealNote(s);hideNote(s);return}
+ if(s.finalizing||s.resuming||s.ask)return;
+ if(!currentNote(s))return interruptNote();
+ if((!s.rec&&!s.sealed)||noteElapsed(s)<350){
+  notice(noteText('Recording too short','ההקלטה קצרה מדי'));interruptNote();return
+ }
+ sealNote(s);
+ s.seconds=Math.max(1,Math.round(s.elapsed/1000));
+ s.waveform=s.envelope.encode(s.elapsed);
+ s.post=true;
+ if(!s.finalizing)return closedNote(s);
+ paintNote(s)
+}
+function parkNote(){
+ const s=voiceNote;if(!s)return;
+ if(!s.rec&&!s.sealed)return finishNote(false);
+ s.post=false;sealNote(s);hideNote(s);
+ // Drop the room object and its history. Expire inactive drafts just like
+ // the other session-only attachments.
+ s.contact=null;
+ savedNotes.set(s.key,s);
+ s.expire=setTimeout(()=>{if(savedNotes.get(s.key)===s)savedNotes.delete(s.key)},30*60*1000)
+}
+function restoreNote(t){
+ const s=savedNotes.get(noteKey(t));
+ if(!s||voiceNote||tab!=='chat')return;
+ clearTimeout(s.expire);savedNotes.delete(s.key);
+ s.contact=t;voiceNote=s;
+ if(s.reply)setReply(s.reply,s.target);
+ by('quoteBox').hidden=true;by('room').setAttribute('data-recording','');
+ settleNoteTray(true);showSavedNote(s)
+}
+function clearLinkedNotes(){
+ if(voiceNote?.contact.wa)finishNote(false);
+ for(const [key,s] of savedNotes)if(s.jid){clearTimeout(s.expire);savedNotes.delete(key)}
+}
+function pauseNoteRecording(s,ask){
+ s.pointer=null;s.sendPressed=false;noteTray.classList.remove('cancelling');
+ if(!s.input.resumable||!s.rec.pause||!s.rec.resume){sealNote(s);showSavedNote(s);return}
+ s.elapsed=noteElapsed(s);s.since=null;s.ask=ask;
+ cancelAnimationFrame(s.frame);
+ try{
+  s.rec.pause();s.reviewBars=atob(s.envelope.encode(s.elapsed));
+  s.reviewPending=true;
+  if(s.rec.requestData)s.rec.requestData();else prepareReview(s)
+ }catch{sealNote(s);showSavedNote(s);return}
+ releaseNoteMic(s);paintNote(s);paintReview(s)
+}
+function interruptNote(){
+ const s=voiceNote;if(!s)return;
+ s.post=false;s.ask=false;s.resuming=null;s.pointer=null;s.sendPressed=false;
+ s.review?.pause();
+ if(s.sealed)return paintNote(s);
+ if(!s.rec)return finishNote(false);
+ if(s.rec.state==='recording')pauseNoteRecording(s,false);
+ else paintNote(s)
+}
+function backFromNote(){
+ const s=voiceNote;if(!s)return false;
+ if(s.ask||s.resuming){interruptNote();return true}
+ if(pausedNote(s))return false;
+ if(!s.rec)finishNote(false);
+ else pauseNoteRecording(s,window.recordingBackMode?.()==='ask');
+ return true
+}
+async function resumeNote(s){
+ if(!s||s.resuming||s.sealed||s.rec?.state!=='paused'||!currentNote(s)||call||dictate?.on)return;
+ const token=s.resuming={};
+ s.review?.pause();paintNote(s);
+ try{
+  const media=await noteInput();
+  if(s.resuming!==token||!currentNote(s)||call||dictate?.on){media.getTracks().forEach(t=>t.stop());return}
+  s.input.attach(media);s.input.source.connect(s.analyser);watchNoteMic(s,media);
+  s.rec.resume();stopReview(s);s.ask=false;s.since=performance.now();drawNote(s)
+ }catch{
+  if(s.resuming===token){
+   releaseNoteMic(s);notice(noteText('Microphone unavailable. Draft kept.','המיקרופון לא זמין. הטיוטה נשמרה.'))
+  }
+ }finally{
+  if(s.resuming===token){s.resuming=null;paintNote(s)}
+ }
+}
+by('continueNote').onclick=()=>resumeNote(voiceNote);
+by('keepNote').onclick=interruptNote;
 function deliverNote(s){
- if(!s.post||!s.chunks.length)return;
- const blob=new Blob(s.chunks,{type:s.rec.mimeType||s.chunks[0].type});
+ if(!s.chunks.length)return;
+ const blob=new Blob(s.chunks,{type:s.mime||s.chunks[0].type});
  s.chunks.length=0;
  if(!blob.size)return;
  if(s.contact.wa)return window.waUpload.note(s,blob);
+ setReply();
  const t=s.contact,msg={text:'',note:crypto.randomUUID(),seconds:s.seconds,once:s.once,at:Date.now(),mine:true,local:true,reply:s.reply};
  recordings.set(msg.note,URL.createObjectURL(blob));
  t.posts.push(msg);t.archived=false;chats.splice(chats.indexOf(t),1);chats.unshift(t);
@@ -239,7 +371,7 @@ async function beginNote(e){
  const oldHeight=composer.offsetHeight;
  if(dictate)endDictation();
  stopNotePlayback();hideEmojis();draft.blur();
- const s=voiceNote={contact:active,route,reply:quote,target:replyTarget,envelope:noteEnvelope(),elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
+ const s=voiceNote={contact:active,key:noteKey(active),jid:active.wa?active.jid:null,route,reply:quote,target:replyTarget,envelope:noteEnvelope(),elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
   pointer:e?{id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}:null};
  if(e)composer.setPointerCapture(e.pointerId);
  by('quoteBox').hidden=true;
@@ -247,24 +379,25 @@ async function beginNote(e){
  noteTray.hidden=false;noteTray.classList.remove('cancelling');paintNote(s);drawNote(s);moveNoteTray(true,oldHeight);
  try{
   s.audio=context();s.audio.resume().catch(()=>{});
-  const media=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,noiseSuppression:true},video:false});
-  if(voiceNote!==s){media.getTracks().forEach(t=>t.stop());return}
-  s.media=media;
-  s.source=s.audio.createMediaStreamSource(media);
-  s.analyser=s.audio.createAnalyser();s.analyser.fftSize=1024;s.data=new Uint8Array(1024);s.source.connect(s.analyser);
+  const media=await noteInput();
+  if(!currentNote(s)||call||dictate?.on){media.getTracks().forEach(t=>t.stop());if(voiceNote===s)finishNote(false);return}
+  s.input=window.createRecordingSource(s.audio,media);
+  watchNoteMic(s,media);
+  s.analyser=s.audio.createAnalyser();s.analyser.fftSize=1024;s.data=new Uint8Array(1024);
+  (s.input.source||s.audio.createMediaStreamSource(media)).connect(s.analyser);
   const mimeType=active.wa&&['audio/ogg;codecs=opus','audio/webm;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
   if(active.wa&&!mimeType){finishNote(false);notice('הקלטת Opus אינה זמינה במכשיר הזה');return}
-  s.rec=new MediaRecorder(media,mimeType?{mimeType,audioBitsPerSecond:48000}:{});
+  s.rec=new MediaRecorder(s.input.stream,mimeType?{mimeType,audioBitsPerSecond:48000}:{});
   s.rec.ondataavailable=ev=>{
+   if(s.discard)return;
    if(!ev.data.size)return prepareReview(s);
    s.chunks.push(ev.data);prepareReview(s);
    // Retain blob handles, never materialize the recording as one byte array.
-   if(s.chunks.length===128)s.chunks=[new Blob(s.chunks,{type:s.rec.mimeType||s.chunks[0].type})]
+   if(s.chunks.length===128)s.chunks=[new Blob(s.chunks,{type:s.mime||s.chunks[0].type})]
   };
-  s.rec.onstop=()=>{if(voiceNote===s)finishNote(false);else deliverNote(s)};
-  s.rec.onerror=()=>{s.post=false;if(voiceNote===s){finishNote(false);notice('ההקלטה נקטעה')}};
-  media.getAudioTracks()[0].onended=()=>{if(voiceNote===s)finishNote(false)};
-  s.rec.start(4000);s.since=performance.now();paintNote(s)
+  s.rec.onstop=()=>closedNote(s);
+  s.rec.onerror=()=>{s.post=false;if(voiceNote===s)notice(noteText('Recording interrupted','ההקלטה נקטעה'))};
+  s.rec.start(4000);s.mime=s.rec.mimeType;s.since=performance.now();paintNote(s)
  }catch{
   if(voiceNote===s){finishNote(false);notice('אי אפשר להקליט. כדאי לבדוק את הרשאת המיקרופון.')}
  }
@@ -288,7 +421,7 @@ composer.onpointerup=e=>{
  if(performance.now()-p.at>440)return finishNote(true);
  paintNote(s)
 };
-composer.onpointercancel=composer.onlostpointercapture=e=>{if(voiceNote?.pointer?.id===e.pointerId)finishNote(false)};
+composer.onpointercancel=composer.onlostpointercapture=e=>{if(voiceNote?.pointer?.id===e.pointerId)interruptNote()};
 by('trashNote').onclick=()=>finishNote(false);
 // Mobile browsers can retarget the initiating tap to the new button.
 by('sendNote').onpointerdown=()=>{if(voiceNote)voiceNote.sendPressed=true};
@@ -299,17 +432,8 @@ by('hearOnce').onclick=()=>{
  s.once=!s.once;paintNote(s)
 };
 by('pauseNote').onclick=()=>{
- const s=voiceNote;if(!s?.rec)return;
- if(s.rec.state==='paused'){
-  stopReview(s);s.media.getAudioTracks().forEach(t=>t.enabled=true);s.rec.resume();s.since=performance.now();drawNote(s)
- }else{
-  s.elapsed=noteElapsed(s);s.since=null;s.rec.pause();s.media.getAudioTracks().forEach(t=>t.enabled=false);
-  cancelAnimationFrame(s.frame);
-  s.reviewBars=atob(s.envelope.encode(s.elapsed));paintReview(s);
-  s.reviewPending=true;
-  if(s.rec.requestData)s.rec.requestData();else prepareReview(s)
- }
- paintNote(s)
+ const s=voiceNote;if(!s?.rec||s.sealed)return;
+ if(pausedNote(s))resumeNote(s);else pauseNoteRecording(s,false)
 };
 function stopNotePlayback(){notePlayback?.pause();notePlayback=null;window.waPlayback?.pause()}
 function renderNote(post,bubble){
@@ -331,5 +455,6 @@ function renderNote(post,bubble){
  if(post.once)once.prepend(by('hearOnce').querySelector('svg').cloneNode(true));
  row.append(play,post.once?once:scrub,time);bubble.append(row)
 }
-window.addEventListener('pagehide',()=>finishNote(false));
-document.addEventListener('visibilitychange',()=>{if(document.hidden){finishNote(false);stopNotePlayback()}});
+window.addEventListener('genieRecordingInterrupted',interruptNote);
+window.addEventListener('pagehide',interruptNote);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){interruptNote();stopNotePlayback()}});

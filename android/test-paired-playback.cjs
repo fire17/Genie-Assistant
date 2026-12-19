@@ -17,13 +17,28 @@ function fixture(){
   post(3,{text:'1/5 · Topic',audio,reaction:'👍'}),
   post(4,{text:'Voice.webm',audio,mine:true,status:'delivered'})
  ]};
- window.geniePeerStorage={async item(k){if(k==='contacts')return [key];if(k==='p:'+key)return peer}};
+ const other={...peer,key:'b'.repeat(64),name:'Other agent',posts:[]};
+ window.geniePeerStorage={async item(k){
+  if(k==='contacts')return [key,other.key];
+  if(k==='p:'+key)return peer;
+  if(k==='p:'+other.key)return other
+ }};
  // Exercise the real preview transition without opening a microphone.
- Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>({getTracks:()=>[]})}});
+ const captures=window.captures=[];
+ let context;
+ Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{
+  if(window.delayCapture)await new Promise(resolve=>window.grant=resolve);
+  context??=new AudioContext();
+  const out=context.createMediaStreamDestination();
+  captures.push(out.stream.getAudioTracks()[0]);return out.stream
+ }}});
+ window.resumes=0;
  window.MediaRecorder=class{
   constructor(stream){this.stream=stream;this.mimeType=audio.type}
   start(){this.state='recording';this.ondataavailable({data:audio})}
-  stop(){this.state='inactive';this.onstop()}
+  pause(){this.state='paused'}
+  resume(){this.state='recording';window.resumes++}
+  stop(){this.state='inactive';queueMicrotask(()=>this.onstop())}
  };
  window.revoked=new Set();
  const revoke=URL.revokeObjectURL.bind(URL);
@@ -39,7 +54,8 @@ async function run(browser,dir){
  const q=sel=>page.locator(sel);
  await q('#stage.in-chat').waitFor();
  await q('#stage').evaluate((e,d)=>e.dir=d,dir);
- await q('.agentRow[data-contact^=agent-]').tap();
+ const open=(prefix='a')=>q('.agentRow[data-contact^=agent-'+prefix+']').tap(),back=()=>q('.gcBack').tap();
+ await open();
  const received=q('.received .gcVoice'),sent=q('.mine .gcVoice');
  await received.locator('.waListenTime').getByText('0:08').waitFor();
  assert.equal(await received.locator('.gcText').textContent(),'1/5 · Topic');
@@ -91,6 +107,54 @@ async function run(browser,dir){
  await q('.gcFile button:first-child').first().tap();
  await q('.gcBack').tap();
  assert(await page.evaluate(urls=>urls.every(url=>window.revoked.has(url)),sources),'release preview and both note URLs');
+ const record=async()=>{await q('.gcEdit .chatMic').tap();await q('.gcFile .gcFinish').waitFor()};
+ const saved=async()=>{
+  await q('.gcFile .waDownload').waitFor();
+  assert(await page.evaluate(()=>captures.every(track=>track.readyState==='ended'&&!track.onended&&!track.onmute)));
+  assert(await q('.gcFile .gcSend').isDisabled())
+ };
+ const remove=()=>q('.gcFile > button').first().tap();
+ await open();await record();await back();await saved();
+ await back();await open('b');assert.equal(await q('.gcFile').count(),0);
+ await back();await open();await saved();await remove();
+ await page.evaluate(()=>localStorage.setItem('genie.chat.recordingBack',JSON.stringify('ask')));
+ await record();await back();await q('.gcContinueRecording').waitFor();
+ assert(await page.evaluate(()=>captures.every(track=>track.readyState==='ended')&&resumes===0));
+ assert(await q('.gcRecordingChoice').evaluate(e=>e.scrollWidth===e.clientWidth));
+ await q('.gcContinueRecording').tap();await q('.gcFinish').waitFor();
+ assert(await page.evaluate(()=>captures.length===4&&captures.at(-1).readyState==='live'&&resumes===1));
+ await back();await q('.gcSaveVoice').tap();await saved();await remove();
+ await record();
+ await page.evaluate(()=>{
+  Object.defineProperty(document,'hidden',{value:true,configurable:true});
+  document.dispatchEvent(new Event('visibilitychange'));
+  delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))
+ });
+ await saved();assert(await page.evaluate(()=>captures.length===5&&resumes===1));
+ await remove();await back();await open();assert.equal(await q('.gcFile').count(),0);
+ // A late permission response after saving must release the new stream,
+ // even if another agent room has opened in the meantime.
+ await record();await back();await page.evaluate(()=>window.delayCapture=true);
+ await q('.gcContinueRecording').tap();await page.waitForFunction(()=>window.grant);
+ await q('.gcSaveVoice').tap();await saved();await back();await open('b');
+ await page.evaluate(()=>window.grant());
+ await page.waitForFunction(()=>captures.length===7&&captures.at(-1).readyState==='ended');
+ assert.equal(await q('.gcFile').count(),0);assert.equal(await page.evaluate(()=>resumes),1);
+ await back();await open();await saved();await remove();
+ await page.evaluate(()=>window.delayCapture=false);
+ await record();await page.evaluate(()=>captures.at(-1).dispatchEvent(new Event('mute')));
+ await saved();await remove();
+ await record();await page.evaluate(()=>window.dispatchEvent(new Event('genieRecordingInterrupted')));
+ await saved();
+ await page.evaluate(()=>{
+  const schedule=window.setTimeout;
+  window.setTimeout=(callback,delay,...args)=>{
+   if(delay===30*60*1000){window.expireVoice=callback;return}
+   return schedule(callback,delay,...args)
+  }
+ });
+ await back();await page.evaluate(()=>expireVoice());await open();
+ assert.equal(await q('.gcFile').count(),0);
  assert.deepEqual(errors,[]);await page.context().close()
 }
 (async()=>{

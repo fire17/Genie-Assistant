@@ -46,7 +46,7 @@ draft.addEventListener('focus',syncThread);draft.addEventListener('blur',()=>req
 function dismissChatExtras(){
  window.genieCamera?.back();
  window.waUpload?.cancel();
- historyHeight=0;finishNote(false);if(noteMotion)settleNoteTray(false);stopNotePlayback();closeChatInfo();
+ historyHeight=0;parkNote();if(noteMotion)settleNoteTray(false);stopNotePlayback();closeChatInfo();
  glass.classList.remove('typing');glass.style.removeProperty('--keyboard');glass.style.removeProperty('--safeBase')
 }
 function closeChatInfo(){

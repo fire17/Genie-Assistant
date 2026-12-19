@@ -110,7 +110,7 @@
 #glass #room .waHeader :is(#waDial,#waGroupDial,#waVideoDial,#roomMore) svg{width:24px;height:24px}
 #glass #room .waHeader :is(#waDial,#waGroupDial,#waVideoDial) svg{stroke-width:2}
 #glass #room .waHeader :is(#waDial,#waGroupDial,#waVideoDial,#roomMore):is(:active,[aria-expanded=true]){background-color:#ffffff24}
-#room[data-recording] .waHeader button{pointer-events:none}
+#room[data-recording] .waHeader button:not(#leaveRoom){pointer-events:none}
 #glass[data-wa] #boxTitle:after{content:'';display:inline-block;border-radius:50%;width:7px;height:7px;vertical-align:middle;margin-inline-start:5px;background:#ffc18b}
 #glass[data-wa=online] #boxTitle:after{background:#99ffde;box-shadow:0 0 12px #75ffe8a1}
 #glass .waLoad,#glass .waDownload,.waSync{padding:9px 17px;width:fit-content;margin:10px auto;display:block;font-size:14px;font-weight:550;text-align:center;color:#c2fff7;background:#14203d88;border-radius:18px}

@@ -1,5 +1,5 @@
 {
-  "reviewed": "2026-12-19",
+  "reviewed": "2026-12-20",
   "areas": [
     {
       "id": "G01",
@@ -548,9 +548,9 @@
               "id": "R327",
               "request": "Show the lock gesture while holding the mic. Pause, play and scrub the unsent note, resume recording or discard it.",
               "progress": 100,
-              "quality": "good",
+              "quality": "verified",
               "priority": 1,
-              "note": "Simulated microphone checks cover locking, two resumes, scrubbing, tap, cancellation and discard. Confirm transitions on a handset."
+              "note": "Synthetic capture covered lock, two resumes, scrubbing, cancellation and discard. Resuming reopens the microphone only on request. Verify the transitions on a phone."
             },
             {
               "id": "R328",
@@ -598,7 +598,7 @@
               "progress": 95,
               "quality": "verified",
               "priority": 0,
-              "note": "Separate host operations, approval, privacy envelope and local placeholder. Tests cover unavailable or revoked capability, cancel, replay and no fallback to regular sends. Check receipt on another device. The picker refuses a second selection until view once is explicitly turned off. Synthetic upload used the protected operation with the updated caption. Confirm delivery on a linked device."
+              "note": "A protected item cannot gain a second selection. Removing other items restores the single-item control. Packaged tests cover protected staging, updated captions, approval cancellation and revoked capability without sending as regular media. Confirm receipt on another phone."
             },
             {
               "id": "R348",
@@ -663,6 +663,14 @@
               "quality": "test",
               "priority": 1,
               "note": "A touch during a fling produced a press and release without a click. Replaying that sequence failed on 149 and passed after handling a completed tap directly. Packaged tests cover settled and quick taps, a missing click, exactly one jump, cancellation, dragging, tray position and draft focus. Repeat on a handset."
+            },
+            {
+              "id": "R387",
+              "request": "Let Back while recording a voice note either save a draft quietly or offer to continue. Keep interruptions private and return the draft to its original conversation.",
+              "progress": 97,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Save draft is the initial setting. Packaged tests cover both choices, native pause, mute, denied and delayed permissions, re-entry, microphone release and provider review before staging. Synthetic audio decodes across a resume. Drafts stay in memory for this session and expire after 30 minutes outside a room. WebViews without resume keep a playable draft. Verify a real incoming call and choose the preferred behavior on a phone."
             }
           ]
         },
@@ -1411,7 +1419,7 @@
               "progress": 93,
               "quality": "verified",
               "priority": 1,
-              "note": "The Android picker and shared tray support photo and MP4 review and one confirmed send per item. Browser and picker fixtures covered cancel, errors and uncertain results. Device provider behavior is unverified. Gallery captions follow their own item when editing, removing or reopening a selection. The mocked upload received only the reviewed item and caption."
+              "note": "Gallery review retains each caption through removal and reopening. Missing, empty, wrong-count and wrong-type results return to selection. The packaged upload tests check cancellation, item order, recipient and route changes during staging. Verify live device providers."
             },
             {
               "id": "R262",
@@ -1945,7 +1953,7 @@
               "progress": 94,
               "quality": "verified",
               "priority": 1,
-              "note": "Paired agents accept original files. Phone agents retain original recordings and videos. Compatible images, ChatGPT documents and Codex audio also use native model inputs. Plain Chat keeps frame sampling and dictation. Google and computer provider chats remain text-based. Synthetic recording and file handoff passed. Confirm live acceptance on a phone. Back and reopen retain pending media and finished recordings during this session. Inactive attachments expire after 30 minutes with a blocking placeholder. Process death recovery remains open."
+              "note": "Paired agents accept original recordings and files. Phone agents retain originals and use compatible native inputs. Plain Chat uses sampling or dictation. Interrupted audio stays local until explicitly attached or sent. Packaged tests cover draft isolation, playback and consent before staging. Google and desktop provider chats remain text-based. Verify live acceptance and recovery after process death."
             },
             {
               "id": "R379",

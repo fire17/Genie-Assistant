@@ -274,7 +274,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  // File objects remain private to the active WebView. Reopening a draft
  // reuses staged tokens and rebuilds previews, never a stale DOM or blob URL.
  function snapshot(){
-  return items.map(({file,name,mime,mode,ready,token,at,seconds})=>({file,name,mime,mode,token:ready?token:null,at,seconds}))
+  return items.map(({file,name,mime,mode,ready,token,at,seconds,review})=>({file,name,mime,mode,token:ready?token:null,at,seconds,review}))
  }
  function restore(parts,pending){
   for(const part of parts){
@@ -320,7 +320,17 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   }
   details.append(node('strong','',name),node('small','',file?description(type,mime):explain('media-expired')));
   row.append(details);
-  if(file&&!token){
+  if(file&&item.review){
+   // An interrupted note is just a local draft. Restoring the room or
+   // returning from the background cannot start native staging.
+   const use=btn(t('צירוף ההקלטה','Attach recording'),'gcUseVoice',()=>{
+    if(!alive()||r.wait||r.busy||r.loading||item.removed||!item.review||r.k!==item.target.provider||document.hidden)return;
+    if(!enabled()||mode(file)!==item.mode)return issue('audio-format');
+    item.review=false;use.replaceWith(progressLabel);
+    serial=serial.then(()=>stage(item,file))
+   });
+   item.use=use;row.append(use)
+  }else if(file&&!token){
    row.append(progressLabel);
    serial=serial.then(()=>stage(item,file))
   }
@@ -349,9 +359,15 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(!alive()||cancelVoice)return;
   window.peerBubble.pause();
   if(agent()||supports(selection(),'audio')){
-   cancelVoice=chatVoiceRecorder({pane,t,icon,done(file,seconds){
+   const target=r.k;
+   cancelVoice=chatVoiceRecorder({pane,t,icon,done(file,seconds,review){
     cancelVoice=null;if(!alive())return;
-    controls(r);if(file)files([file],seconds)
+    controls(r);if(!file||target!==r.k)return;
+    // Keep an interrupted recording even if the catalog went offline or
+    // its controls became locked. Recheck the mode on explicit attach.
+    if(review||r.change.disabled||!enabled()||!mode(file)){
+     append({file,mode:mode(file)||'voice',name:file.name,mime:file.type,seconds,review:true})
+    }else files([file],seconds)
    },error:()=>issue('speech-denied')});controls(r);return
   }
   const card=sheet(t('הודעה קולית','Voice message'));
@@ -373,11 +389,16 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    modelButton.textContent=choice?.model?(choice.name||choice.model)+' · '+formatEffort(choice.effort):title;
    modelButton.setAttribute('aria-label',title+' · '+modelButton.textContent);
    modelButton.disabled=r.change.disabled=locked||!!items.length||!!cancelVoice;
+   if(cancelVoice)r.del.disabled=true;
+   if(r.settings)r.settings.disabled=!!cancelVoice;
    workspace.hidden=!available();workspace.disabled=modelButton.disabled;
    const caption=modeName(agent())+t(' · קבצים',' · Files');
    if(workspace.textContent!==caption)workspace.textContent=caption;
    tray.hidden=!items.length;
-   for(const item of items)item.cancel.disabled=locked;
+   for(const item of items){
+    item.cancel.disabled=locked;
+    if(item.use)item.use.disabled=locked
+   }
    r.ui.update(!!items.length,!!r.wait,locked||!!cancelVoice);
    return items.every(i=>i.ready)
   },
@@ -388,7 +409,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    if(items.length)params.media=items.map(item=>item.token);
    return params
   },
-  cancel(){if(!cancelVoice)return false;cancelVoice();return true},
+  cancel(){if(!cancelVoice)return false;if(cancelVoice.back)cancelVoice.back();else cancelVoice();return true},
   destroy(keepReady){
    disposed=true;
    forgetVoice();

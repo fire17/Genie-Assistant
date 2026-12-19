@@ -6,7 +6,17 @@ window.agentPeer=(()=>{
  const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
  const link=createChatLink({changed,reading:p=>view==='chat'&&person===p&&!document.hidden,expired:()=>fail(true),failed:()=>fail(false)});
  let person=null,view='',scope,epoch=0,line='',recording,track,url;
- const drafts=new Map(),pendingRefresh=new Map();
+ const drafts=new Map(),pendingRefresh=new Map(),voiceDrafts=new WeakMap();
+ function forgetVoice(p){
+  clearTimeout(voiceDrafts.get(p)?.timer);voiceDrafts.delete(p)
+ }
+ function parkVoice(p){
+  const draft=voiceDrafts.get(p);
+  if(!draft)return;
+  clearTimeout(draft.timer);
+  // Only an inactive room expires, following the provider draft policy.
+  draft.timer=setTimeout(()=>forgetVoice(p),30*60*1000)
+ }
  function refresh(p){
   clearTimeout(pendingRefresh.get(p.scope));
   pendingRefresh.set(p.scope,setTimeout(()=>{
@@ -47,12 +57,14 @@ window.agentPeer=(()=>{
   if(pane.querySelector('#emojis')&&window.genieEmoji.back())return true;
   if(view==='providers'){providers.back();return true}
   if(view==='pair'&&scope==='assistants'){epoch++;line='';link.cancel();providers.home();return true}
-  if(recording||track){stop();return true}
+  if(recording){recording.back();return true}
+  if(track&&voiceDrafts.get(person)?.file!==track){stop();return true}
   if(view==='profile'&&person?.scope==='agent')open(person);
   else close();
   return true
  }
  function changed(p,event){
+  if(event==='removed')forgetVoice(p);
   if(p?.scope==='assistants'){
    if(event==='paired'&&view==='pair'&&scope===p.scope){
     epoch++;line='';setMode('inbox');if(chatKind==='people')defaultChatKind('both');providers.home();return
@@ -322,6 +334,7 @@ window.agentPeer=(()=>{
  }
  let previewPlayer;
  function stop(){
+  if(track&&voiceDrafts.get(person)?.file===track)parkVoice(person);
   previewPlayer?.dispose();previewPlayer=null;
   recording?.();recording=null;
   if(url)URL.revokeObjectURL(url);url=null;track=null;
@@ -334,7 +347,11 @@ window.agentPeer=(()=>{
   const strip=node('div','gcFile');
   pane.querySelector('.gcEdit').hidden=true;
   const label=node('bdi','',file.name+' · '+new Intl.NumberFormat(undefined,{notation:'compact'}).format(file.size)+'B');
-  strip.append(icon('trash',t('ביטול','Cancel'),stop));
+  strip.append(icon('trash',t('ביטול','Cancel'),()=>{
+   if(person!==p||track!==file)return;
+   if(voiceDrafts.get(p)?.file===file)forgetVoice(p);
+   stop()
+  }));
   if(voice){
    previewPlayer=window.peerBubble.voice(strip,{audio:file,mine:true,seconds},{avatar:glyph})
   }else{
@@ -345,21 +362,32 @@ window.agentPeer=(()=>{
    strip.append(label)
   }
   const submit=icon('dispatch',t('שליחה','Send'),'','pearl gcSend');
-  submit.disabled=!link.online(p);submit.onclick=()=>{if(track===file&&link.online(p)){stop();respond(p,{voice,seconds},file)}};
+  submit.disabled=!link.online(p);submit.onclick=()=>{
+   if(person!==p||track!==file||!link.online(p)||document.hidden)return;
+   if(voiceDrafts.get(p)?.file===file)forgetVoice(p);
+   stop();respond(p,{voice,seconds},file)
+  };
   strip.append(submit);pane.append(strip)
  }
  function record(){
   if(recording||track)return;
+  const p=person;
   window.peerBubble.pause();
   recording=chatVoiceRecorder({pane,t,icon,
-   done(file,seconds){recording=null;if(file)preview(file,true,seconds)},
+   done(file,seconds,review){
+    recording=null;
+    if(!file||link.peers.get(p.key)!==p)return;
+    if(review)voiceDrafts.set(p,{file,seconds});
+    if(person===p&&view==='chat')preview(file,true,seconds);
+    else if(review)parkVoice(p)
+   },
    error:()=>notice(t('המיקרופון אינו זמין','Microphone unavailable'))
   })
  }
  function open(ref){
   if(ref.providerRoom)return providers.openRoom(ref.providerRoom);
   const p=link.peers.get(ref.key);if(p?.scope!=='agent')return;
-  const head=show('chat',p),who=btn('','gcWho',()=>{stop();profile(p)});
+  const head=show('chat',p),who=btn('','gcWho',()=>{if(recording)return recording.back();stop();profile(p)});
   head.append(who);
   const stream=node('div','gcStream');stream.setAttribute('role','log');
   const ui=createMessageBar({pane,t,voice:record,submit:sendText,files:([file])=>{
@@ -385,6 +413,8 @@ window.agentPeer=(()=>{
   };
   const rule=node('div','gcRule'),latest=latestButton(stream,field);
   rule.append(latest.jump);pane.append(stream,rule,edit);replyNote(p,replyNotes.get(p));
+  const saved=voiceDrafts.get(p);
+  if(saved){clearTimeout(saved.timer);preview(saved.file,true,saved.seconds)}
   let frame=0;
   const refreshJump=()=>{
    if(!frame)frame=requestAnimationFrame(()=>{
