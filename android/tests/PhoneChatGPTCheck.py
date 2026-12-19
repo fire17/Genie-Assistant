@@ -23,6 +23,7 @@ with tempfile.TemporaryDirectory() as tmp:
         lib = Path(tmp) / "build/lib"
     compile_path = os.pathsep.join(map(str, [sdk, lib / "okhttp.jar", lib / "okio.jar"]))
     sources = [ROOT / "app/PhoneChatGPT.java", ROOT / "app/PhoneAgentTools.java",
+               ROOT / "app/PhoneAgentWorkspace.java", ROOT / "app/PhoneAgentMedia.java",
                *sorted((ROOT / "app").glob("PhoneOpenAI*.java")),
                ROOT / "tests/PhoneChatGPTTest.java", ROOT / "tests/PhoneOpenAIReturnTest.java"]
     subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8",

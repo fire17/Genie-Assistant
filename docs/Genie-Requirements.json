@@ -1942,10 +1942,10 @@
             {
               "id": "R379",
               "request": "Give each phone agent a persistent workspace where it can open selected original files by path and reuse them across turns.",
-              "progress": 90,
-              "quality": "test",
+              "progress": 85,
+              "quality": "issue",
               "priority": 1,
-              "note": "Private inbox and output paths are scoped to one room, provider and signed-in account. Users can inspect and export files or clear the workspace. Offline checks cover byte preservation after staging cleanup, isolation, path validation, duplicate names, cancellation and output limits. Confirm persistence and Android document export on a physical phone."
+              "note": "Android lab exposed rejection of an OS alias for the private app directory in 160. The fix resolves the trusted app base, then rejects workspace links. A new alias regression passed with isolation, clear, persistence and path validation. Verify on Android, then confirm document export on a physical phone."
             },
             {
               "id": "R380",
@@ -1953,7 +1953,7 @@
               "progress": 86,
               "quality": "test",
               "priority": 1,
-              "note": "ChatGPT uses scoped functions. Codex registers dynamic tools and resumes a dedicated agent thread. Users can switch to plain chat. Synthetic protocol tests cover dispatch, rejection and stop. An offline Codex process accepted all nine tools and resumed the thread. Confirm signed-in phone execution and continued tool availability."
+              "note": "ChatGPT uses scoped functions. Codex registers dynamic tools and resumes a dedicated agent thread. Users can switch to plain chat. A synthetic provider used the real workspace to read a selected file, create an output and reopen it on the next turn. Protocol checks cover rejection and stop. An offline Codex process accepted all nine tools and resumed the thread. Confirm signed-in phone execution and continued tool availability."
             },
             {
               "id": "R381",

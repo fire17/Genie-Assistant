@@ -45,6 +45,10 @@ adb shell wm size 540x1170
 adb shell wm density 220
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
+if [[ "${GENIE_AGENT_PROOF:-}" == 1 || "${GENIE_AGENT_PROOF:-}" == only ]]; then
+  bash android/tests/phone-agent-lab/run.sh
+  if [[ "$GENIE_AGENT_PROOF" == only ]]; then exit 0; fi
+fi
 adb install -r build/Genie.apk
 if [[ "${GENIE_OTA_PROOF:-}" == 1 ]]; then
   python3 -Bu android/lab/ota.py observe

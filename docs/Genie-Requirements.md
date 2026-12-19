@@ -502,7 +502,7 @@ Rank 1 · P0 · 17/138 done · 88% complete · 40/137 good or verified
 
 ### AI provider chats
 
-Rank 2 · P0 · 8/19 done · 94% complete · 8/19 good or verified
+Rank 2 · P0 · 8/19 done · 93% complete · 8/19 good or verified
 
 - [x] **R363 · P1 · #15 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
   - Packaged phone flows exercised in both directions through real Python routing and a simulated transport. Real private loopback pairing and a live Codex turn passed separately. Physical phone pairing remains a user step.
@@ -510,7 +510,7 @@ Rank 2 · P0 · 8/19 done · 94% complete · 8/19 good or verified
   - Allowlisted runtime commands, plan and credit checks, blocked-account and changed-limit fixtures. Pairing requires the owner to disable automatic top-ups since a runtime may not expose them. No third-party provider is enabled solely from a sign-in.
 - [x] **R365 · P1 · #16 · 100% · Verified** — Keep the same Genie chat when explicitly switching providers, preserve independent sessions and allow a one-time handoff with a preview.
   - The packaged phone switched in both directions, kept draft ownership and text, tested an editable one-time exchange and isolated separate rooms. A live Codex session resumed after process exit.
-- [ ] **R366 · P1 · #8 · 85% · Needs testing** — Use the unmodified Google Antigravity agent over its supported protocol and block paid overage.
+- [ ] **R366 · P1 · #9 · 85% · Needs testing** — Use the unmodified Google Antigravity agent over its supported protocol and block paid overage.
   - An isolated installed runtime completed the sign-in-free handshake. Ten simulated process tests cover account restrictions, strict settings, sessions and interruption. Verify a real subscriber reply after local foreground sign-in. After a new login, use a new Google chat.
 - [x] **R367 · P0 · #6 · 100% · Verified** — Bound provider resources and handle lost receipts, interrupted work, revocation and restart without silent resend.
   - Host tests cover precise turn cancellation, duplicate submission, process teardown, restart, capacity and revocation. Mac login recovery is optional and tested with a simulated service. Only the active phone view requests updates.
@@ -522,7 +522,7 @@ Rank 2 · P0 · 8/19 done · 94% complete · 8/19 good or verified
   - OpenAI 0.179.0 is packaged separately and the production signing identities match. ARM64 Android 14 reached the device authorization prompt under a temporary signer. Intel exited before initialization. Six-hour release checks. Account completion and replies remain unverified.
 - [ ] **R371 · P0 · #3 · 92% · Needs testing** — Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard.
   - Phone authorization reached the connected state. The new flow opens the browser directly and replaces the forced settings round trip with a native plan-only confirmation. A personal plan with app credit use and automatic purchases disabled is self-confirmed. Genie cannot read those preferences. Recheck after login on a phone.
-- [ ] **R372 · P1 · #9 · 80% · Needs testing** — Support official Google subscription chat on the same phone without redistributing the provider runtime.
+- [ ] **R372 · P1 · #10 · 80% · Needs testing** — Support official Google subscription chat on the same phone without redistributing the provider runtime.
   - Official Termux Android runtime with checked bootstrap and authenticated phone-local bridge. Synthetic JVM, Python, cancellation and billing checks passed. Requires personal Google AI Pro or Ultra. Device sign-in and live reply still pending.
 - [x] **R373 · P1 · #18 · 100% · Verified** — Show ChatGPT, Codex and Antigravity directly in New chat. Open the selected chat when setup succeeds while that screen is active.
   - Packaged tests at 320 and 390 px cover Hebrew and English, older Android bridges, cancellation, late authorization and separate management. Connecting never sends a message.
@@ -530,16 +530,16 @@ Rank 2 · P0 · 8/19 done · 94% complete · 8/19 good or verified
   - Synthetic callback and tab-close races, cancellation, retry, and private bilingual fallback passed. Android requests closure of the matching tab only. Check browser-specific return behavior on a phone.
 - [x] **R375 · P0 · #7 · 100% · Verified** — Show a complete ChatGPT answer after the first phone send and explain interruptions without automatic resubmission.
   - The owner confirmed successful replies on a signed-in phone in 158. The Android client validates actual stream events, including replies without Content-Type. Synthetic tests cover fragmented and interrupted replies without automatic resubmission.
-- [ ] **R376 · P1 · #10 · 95% · Needs testing** — Choose the model and reasoning effort directly in a phone chat, independently for each provider and conversation.
+- [ ] **R376 · P1 · #11 · 95% · Needs testing** — Choose the model and reasoning effort directly in a phone chat, independently for each provider and conversation.
   - The header opens the account catalog in ChatGPT and Codex. Android validates selections at send time. Bilingual browser tests cover selection and provider changes. Confirm the available choices and a live reply on a signed-in device.
 - [x] **R377 · P1 · #19 · 100% · Verified** — Use the normal message bar in people, paired agent and provider chats, including emoji, attachment, camera, mic and Send controls.
   - The normal form supplies the shared layout and styles. Paired and provider chats share the emoji picker and attachment controls with isolated drafts. Packaged Hebrew and English tests cover emoji insertion, Send, the file tray and model selection.
-- [ ] **R378 · P1 · #11 · 90% · Needs testing** — Send original images, documents, videos and voice recordings to agents wherever supported. Show the exact alternative before sending on other routes.
+- [ ] **R378 · P1 · #12 · 90% · Needs testing** — Send original images, documents, videos and voice recordings to agents wherever supported. Show the exact alternative before sending on other routes.
   - Paired agents accept original files. Phone agents retain original recordings and videos. Compatible images, ChatGPT documents and Codex audio also use native model inputs. Plain Chat keeps frame sampling and dictation. Google and computer provider chats remain text-based. Synthetic recording and file handoff passed. Confirm live acceptance on a phone.
-- [ ] **R379 · P1 · #12 · 90% · Needs testing** — Give each phone agent a persistent workspace where it can open selected original files by path and reuse them across turns.
-  - Private inbox and output paths are scoped to one room, provider and signed-in account. Users can inspect and export files or clear the workspace. Offline checks cover byte preservation after staging cleanup, isolation, path validation, duplicate names, cancellation and output limits. Confirm persistence and Android document export on a physical phone.
+- [ ] **R379 · P1 · #8 · 85% · Needs a fix** — Give each phone agent a persistent workspace where it can open selected original files by path and reuse them across turns.
+  - Android lab exposed rejection of an OS alias for the private app directory in 160. The fix resolves the trusted app base, then rejects workspace links. A new alias regression passed with isolation, clear, persistence and path validation. Verify on Android, then confirm document export on a physical phone.
 - [ ] **R380 · P1 · #13 · 86% · Needs testing** — Let the selected subscription agent use tools over multiple steps to perform real work on the phone, with progress and a way to stop.
-  - ChatGPT uses scoped functions. Codex registers dynamic tools and resumes a dedicated agent thread. Users can switch to plain chat. Synthetic protocol tests cover dispatch, rejection and stop. An offline Codex process accepted all nine tools and resumed the thread. Confirm signed-in phone execution and continued tool availability.
+  - ChatGPT uses scoped functions. Codex registers dynamic tools and resumes a dedicated agent thread. Users can switch to plain chat. A synthetic provider used the real workspace to read a selected file, create an output and reopen it on the next turn. Protocol checks cover rejection and stop. An offline Codex process accepted all nine tools and resumed the thread. Confirm signed-in phone execution and continued tool availability.
 - [ ] **R381 · P1 · #14 · 83% · Needs testing** — Process original video and audio inside the agent environment and produce usable deliverables, including scripted work.
   - Tools inspect metadata and video frames, measure audio levels, extract WAV, trim MP4, read and write text, and run restricted Lua in an isolated Android service. Synthetic codec and interpreter checks passed. Validate real phone codecs, isolated service startup and playable exports. Audio levels do not provide speech recognition.
 

@@ -339,6 +339,58 @@ public final class PhoneChatGPTTest {
                 new JSONObject(call.toString()).put("call_id", "c" + calls[0])))), output)));
         check(calls[0] == 24);
     }
+    // Exercise the actual path capability and HTTP replay together. The
+    // synthetic provider gets a filename, asks to read it, then writes a result.
+    private static void fileTurn() throws Exception {
+        java.io.File root = java.nio.file.Files.createTempDirectory("agent-room-").toFile().getCanonicalFile();
+        String room = "123456789abcdef0123456789abcdef0";
+        java.io.File source = new java.io.File(root, "private-cache-name");
+        try {
+            java.nio.file.Files.write(source.toPath(), bytes("synthetic input"));
+            PhoneAgentWorkspace tools = new PhoneAgentWorkspace(root, room, "chatgpt", name -> {}, null);
+            tools.accept(new JSONArray().put(new JSONObject().put("name", "sample.txt")
+                .put("mode", "workspace").put("source", source)));
+            String inputPath = tools.attachments().getJSONObject(0).getString("path");
+            JSONArray models = catalog(new JSONObject().put("models", new JSONArray().put(
+                new JSONObject().put("visibility", "list").put("slug", "test"))));
+            JSONArray history = new JSONArray().put(new JSONObject().put("role", "user")
+                .put("content", "Summarize " + inputPath));
+            int[] turns = {0};
+            String answer = PhoneOpenAIAgent.run(models, "", "", history, null, tools, () -> {}, (body, output) -> {
+                JSONObject request = sent(body);
+                check(!request.toString().contains("private-cache-name"));
+                JSONArray input = request.getJSONArray("input");
+                int n = turns[0]++;
+                check(input.length() == 1 + 2*n);
+                if (n == 0) check(!request.toString().contains("synthetic input"));
+                else {
+                    JSONObject result = new JSONObject(input.getJSONObject(2*n).getString("output"));
+                    check(result.getBoolean("success"));
+                    JSONObject details = new JSONObject(result.getString("text"));
+                    if (n == 1) check("synthetic input".equals(details.getString("text")));
+                    else {
+                        check("out/result.txt".equals(details.getString("path")));
+                        return stream(new Buffer().writeUtf8(event("response.output_text.delta", "delta", "Saved")
+                            + completed(new JSONArray())), output);
+                    }
+                }
+                JSONObject args = n == 0 ? new JSONObject().put("path", inputPath)
+                    : new JSONObject().put("name", "result.txt").put("text", "summary");
+                JSONObject call = new JSONObject().put("type", "function_call").put("namespace", "genie")
+                    .put("name", n == 0 ? "read_text" : "write_text").put("call_id", "step"+n)
+                    .put("arguments", args.toString());
+                return stream(new Buffer().writeUtf8(completed(new JSONArray().put(call))), output);
+            });
+            check(turns[0] == 3 && "Saved".equals(answer) && tools.events().length() == 2);
+            PhoneAgentWorkspace next = new PhoneAgentWorkspace(root, room, "chatgpt", name -> {}, null);
+            check(java.util.Arrays.equals(bytes("summary"), java.nio.file.Files.readAllBytes(next.resolve("out/result.txt").toPath())));
+        } finally {
+            PhoneAgentWorkspace.erase(root, room, "");
+            source.delete();
+            new java.io.File(root, "agent-files").delete();
+            root.delete();
+        }
+    }
     private static void inference() throws Exception {
         JSONArray models = new JSONArray().put(new JSONObject().put("visibility", "hide").put("slug", "hidden"))
             .put(new JSONObject().put("visibility", "list").put("slug", "selected"));
@@ -420,6 +472,7 @@ public final class PhoneChatGPTTest {
         identityChecks();
         inference();
         agent();
+        fileTurn();
         pickerAndAttachments();
         transport();
         System.out.println("PhoneChatGPT passed " + checks + " offline checks");

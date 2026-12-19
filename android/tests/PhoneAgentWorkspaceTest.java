@@ -187,6 +187,14 @@ public final class PhoneAgentWorkspaceTest {
     }
     public static void main(String[] args) throws Exception {
         base=Files.createDirectory(Paths.get(args[0],"sandbox")).toRealPath().toFile();
+        Path alias=base.toPath().resolveSibling("android-user-alias");
+        Files.createSymbolicLink(alias,base.toPath());
+        PhoneAgentWorkspace aliased=new PhoneAgentWorkspace(alias.toFile(),ROOM,"chatgpt",s->{},null);
+        ok(aliased,"write_text","name","sample.txt","text","same room");
+        check(workspace(ROOM,"chatgpt").resolve("out/sample.txt").length()==9);
+        PhoneAgentWorkspace.erase(alias.toFile(),ROOM,"");
+        check(workspace(ROOM,"chatgpt").files(0).getInt("count")==0);
+        Files.delete(alias);
         originals();writing();isolation();media();limitsAndErase();
         System.out.println("Phone agent workspace passed "+checks+" offline checks");
     }

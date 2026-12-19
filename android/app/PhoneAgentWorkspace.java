@@ -22,15 +22,23 @@ final class PhoneAgentWorkspace implements PhoneAgentTools {
 
     PhoneAgentWorkspace(File base,String room,String provider,Consumer<String> progress,Compute compute)throws IOException{
         check(room.matches("[a-f0-9]{32}")&&provider.matches("codex|chatgpt"),"invalid");
-        root=new File(new File(new File(base,"agent-files"),room),provider);
+        root=directory(base,room,provider);
         this.progress=progress;this.compute=compute;
-        check(root.getCanonicalFile().equals(root.getAbsoluteFile()),"unsafe");
+    }
+    // Android may return /data/user/0 as an alias of /data/data. Resolve
+    // only the trusted app base. Never follow links inside the workspace.
+    private static File directory(File base,String room,String provider)throws IOException{
+        File dir=base.getCanonicalFile();
+        for(String segment:new String[]{"agent-files",room,provider}){
+            if(segment.isEmpty())continue;
+            dir=new File(dir,segment);
+            check(!Files.isSymbolicLink(dir.toPath()),"unsafe");
+        }
+        return dir;
     }
     static void erase(File base,String room,String provider)throws IOException{
         check(room.matches("[a-f0-9]{32}")&&provider.matches("codex|chatgpt|"),"invalid");
-        File dir=new File(new File(base,"agent-files"),room);
-        if(!provider.isEmpty())dir=new File(dir,provider);
-        check(dir.getCanonicalFile().equals(dir.getAbsoluteFile()),"unsafe");
+        File dir=directory(base,room,provider);
         if(!dir.exists())return;
         Files.walkFileTree(dir.toPath(),new SimpleFileVisitor<Path>(){
             public FileVisitResult visitFile(Path file,BasicFileAttributes attrs)throws IOException{
