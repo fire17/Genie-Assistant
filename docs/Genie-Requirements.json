@@ -250,7 +250,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "The hosted return assertion was intermittent on one run. Its rerun and three local replays passed. Also check the computed idle center at four sizes after the screen dimensions settle, then measure right after each tab and Back tap."
+              "note": "The hosted viewport suite passed on build 147 after an intermittent return check on an earlier release. Four sizes now compare the settled idle line center with each tab and Back tap. Three local replays passed."
             },
             {
               "id": "R023",
@@ -440,7 +440,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Shared control for chats and paired agents with a padded target, reduced motion and an unread count where available. Packaged checks exercised tap, remote reads, arrival and hide at bottom. Three native panel layouts tested layer order, bounds and scroll position."
+              "note": "Packaged taps, remote reads, unread arrivals and three panel sizes checked. The Android lab swipes the demo history, locates both chevrons on a dark disc in the native frame, taps them and compares the last messages with the keyboard still open. Local detector tests reject single and covered arrows."
             },
             {
               "id": "R350",

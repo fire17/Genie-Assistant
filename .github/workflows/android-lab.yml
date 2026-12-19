@@ -110,6 +110,8 @@ jobs:
             proof/chat-tool.png
             proof/chat.png
             proof/typing.png
+            proof/jump.png
+            proof/jump-return.png
             proof/*-reference.png
             proof/checks.json
             proof/compare.html

@@ -4,6 +4,7 @@ from pathlib import Path
 from PIL import Image,ImageChops,ImageStat
 from launcher import LAUNCH, launch_args
 from dock import search_dock
+from jump import jump_center, history_delta
 
 def adb(*args):
     return subprocess.check_output(['adb','shell',*args], text=True).strip()
@@ -418,6 +419,29 @@ try:
             and normal['record'][1]-typing['record'][1]>70
             and abs((normal['history'][3]-typing['history'][3])-(normal['record'][1]-typing['record'][1]))<=2
             and abs((normal['line'][1]-typing['line'][1])-(normal['record'][1]-typing['record'][1]))<=2)
+        # Earlier builds did not have a native jump layer. Preserve the lab's
+        # ability to replay those packages when comparing old UI releases.
+        version=re.search(r'versionCode=(\d+)',adb('dumpsys','package',pkg))
+        if not version:raise AssertionError('Cannot identify the package under test')
+        if int(version[1])>=145:
+            stage='jumpToLatest'
+            top=round(typing['history'][1]*h/typing['height'])
+            bottom=round(sum(typing['history'][1::2])*h/typing['height'])
+            start=Image.open('proof/typing.png').convert('RGB')
+            if typing['panels'].get('returnJump'):raise AssertionError('Jump visible at bottom')
+            adb('input','swipe',str(w//2),str(top+65),str(w//2),str(bottom-65),'280')
+            scrolled=settled(s,'returnJump',True)
+            if not scrolled['panels'].get('returnJump'):raise AssertionError('Missing native jump layer')
+            before=capture('jump')
+            point=jump_center(before,bottom)
+            result=report['jumpToLatest']=dict(center=point,scrolled=history_delta(start,before,top,bottom))
+            tap(*point)
+            latest=settled(s,'history',True,lambda v:not v['panels'].get('returnJump'))
+            result['returned']=history_delta(start,capture('jump-return'),top,bottom)
+            result['keptKeyboard']=latest['typing'] and 'mInputShown=true' in adb('dumpsys','input_method')
+            if (not result['keptKeyboard'] or not latest['panels'].get('history') or
+                latest['panels'].get('returnJump') or result['scrolled']<=8 or result['returned']>8):
+                raise AssertionError(f'Jump did not restore the latest messages and keyboard {result}')
         # Pre-pair demo thread only. The record and send controls occupy
         # the same slot. Type again without tapping or selecting the editor.
         stage='typingAfterSend'
