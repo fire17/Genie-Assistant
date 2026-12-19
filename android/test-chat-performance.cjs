@@ -285,6 +285,7 @@ async function run(){
   console.log('Deep scroll, 3 unchanged syncs and 3 receipt batches',deep);
   assert.equal(deep.length,377);
   assert(deep.same);assert.equal(deep.following,4);
+  assert.equal(deep.ranges,0,'No text measurement for an already oversized conversation');
   assert.equal(deep.blue,40);assert.equal(deep.walks,0);assert(deep.idleReads<=6);
   await history.evaluate(el=>el.scrollTop=0);
   await p.waitForFunction(()=>!!window.finishPage);

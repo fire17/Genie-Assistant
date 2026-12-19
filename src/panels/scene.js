@@ -214,18 +214,24 @@ function geniePanels(host){
    // drawing cache. Do not walk thousands of rows again on each key or IME
    // frame. Pending icon decodes, unlike structural limits, remain retryable.
    const sharedList=()=>{if(key)measured={key,shared:true}};
-   if(key&&root.childElementCount>1400)return sharedList();
+   const layerBudget=1400;
+   if(key&&root.childElementCount>layerBudget)return sharedList();
+   // Deep text history will exceed the native layer budget even before
+   // decoration. Count only ordinary row elements, without measuring a
+   // single glyph. Recheck after the list shrinks or its contents change.
+   if(kind==='history'&&root.childElementCount>layerBudget/6&&
+      root.querySelectorAll('.post,.bubble,.caption,.stamp,time,.waReceipt').length>layerBudget)return sharedList();
    if(full&&root.querySelector('.waFading'))return sharedList();
    if(full&&(root.querySelectorAll('.face img').length>96||root.querySelectorAll('.waPreview img.waThumb').length>24))return sharedList();
    let ready=true,steps=0;
    const add=(k,b,other)=>layer.paint.push({k,b,...other});
    function visit(e,opacity=1){
-    if(steps>1400||e.hidden||e.inert||omit&&e.matches(omit))return;
+    if(steps>layerBudget||e.hidden||e.inert||omit&&e.matches(omit))return;
     const c=style(e);
     if(c.display==='none'||c.visibility!=='visible')return;
     const rect=frame(e),b=box(rect);
     if(e!==root)opacity*=Number(c.opacity);
-    if(opacity<.01||++steps>1400){if(steps>1400)ready=false;return}
+    if(opacity<.01||++steps>layerBudget){if(steps>layerBudget)ready=false;return}
     const alpha=v=>{const x=rgb(v);return (Math.round((x>>>24)*opacity)<<24)|(x&0xffffff)};
     const face={size:px(c.fontSize),weight:+c.fontWeight||400,color:alpha(c.color),rtl:c.direction==='rtl',spacing:px(c.letterSpacing)};
     if(e.matches('input,textarea')){
@@ -333,7 +339,7 @@ function geniePanels(host){
     }
    }
    visit(root);
-   if(steps>1400)return sharedList();
+   if(steps>layerBudget)return sharedList();
    if(!ready)return;
    if((kind==='history'||kind==='contacts')&&!canPaintText(layer.paint)){
     nodes.delete(layer.id);
