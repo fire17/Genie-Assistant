@@ -14,7 +14,7 @@ The public Pages build is a static preview of the Hebrew-first phone interface. 
 
 In Genie Chat, choose **New chat → AI providers → Pair my computer**. Use the [host setup guide](scripts/genie-provider-host.md) on your own computer. Sign in through Codex or Antigravity. Never paste this pairing code into an AI conversation.
 
-Tap the provider in a chat’s header to switch for the next message. Each provider keeps its own session. You can review and edit the last exchange before sharing it once. See [supported routes, limits and decisions](docs/provider-routing.md).
+Tap the provider in a chat’s header to switch for the next message. Each provider keeps its own session. You can review and edit the last exchange before sharing it once. See [supported routes, limits and decisions](scripts/provider-routing.md).
 
 ## Codex connector
 
