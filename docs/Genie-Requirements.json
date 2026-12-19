@@ -330,7 +330,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Android run 50414304827 observed an automatic download and healthy cold start of UI 145 offline while APK 144 stayed installed. Native code still requires a package."
+              "note": "Android runs 50414304827 and 50421816635 observed automatic download and healthy offline cold starts of UI 145 over APK 144 and UI 149 over APK 148. Both original APKs stayed installed. Native code still requires a package."
             },
             {
               "id": "R343",
@@ -620,9 +620,9 @@
               "id": "R357",
               "request": "Scroll the conversation and jump to the latest message while the attachment tray stays docked. Let a tap on the message field return to typing.",
               "progress": 100,
-              "quality": "verified",
+              "quality": "test",
               "priority": 1,
-              "note": "Packaged touch test scrolled 50 messages, tapped the double chevron, checked the bottom and open tray, expanded and collapsed the gallery and checked focus on the draft."
+              "note": "Build 149 keeps the tray docked during scrolling, jump and draft focus tests. One hosted tap during a fling timed out. The unchanged rerun, three more local runs and probes at five tap timings passed. Repeat on a handset."
             }
           ]
         },

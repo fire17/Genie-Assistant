@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 145/358 done · 91% complete · 180/354 good or verified
+**Current work** · 145/358 done · 91% complete · 179/354 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 43/189 done · 89% complete · 68/188 good or verified
+Rank 10 · P0 · 43/189 done · 89% complete · 67/188 good or verified
 
 ### Navigation and lists
 
@@ -116,7 +116,7 @@ Rank 3 · P1 · 11/14 done · 98% complete · 12/14 good or verified
 - [ ] **R339 · P1 · #1 · 95% · Needs testing** — Load small contact portraits first, then progressively cache sharper images and crossfade without changing the crop.
   - Packaged test covers the 780 ms fade and offline detail restore. Go tests cover unchanged thumbnail refresh, denial cooldown, eviction and persistence under a 4 MiB detail limit. Check real-device upgrades.
 - [x] **R342 · P1 · #7 · 100% · Verified** — Prefer signed automatic over-the-air UI updates without an APK prompt on compatible hosts.
-  - Android run 50414304827 observed an automatic download and healthy cold start of UI 145 offline while APK 144 stayed installed. Native code still requires a package.
+  - Android runs 50414304827 and 50421816635 observed automatic download and healthy offline cold starts of UI 145 over APK 144 and UI 149 over APK 148. Both original APKs stayed installed. Native code still requires a package.
 - [ ] **R343 · P1 · #2 · 92% · Needs testing** — Restore Genie Chat after a native upgrade only if it was in the foreground.
   - Track changes of window focus while an automatic install is in flight, including refocus after pause. JVM tests cover old, cancelled, locked and background sessions. A full-screen system review can leave only a return notification if permitted. Verify an actual replacement on a phone.
 
@@ -155,7 +155,7 @@ Rank 2 · P0 · 6/14 done · 93% complete · 8/14 good or verified
 
 ### Text composer and voice notes
 
-Rank 4 · P1 · 8/20 done · 94% complete · 7/20 good or verified
+Rank 4 · P1 · 8/20 done · 94% complete · 6/20 good or verified
 
 - [x] **R033 · P3 · #20 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
   - The input row uses balanced insets. Check narrow device sizes with large system text.
@@ -165,9 +165,9 @@ Rank 4 · P1 · 8/20 done · 94% complete · 7/20 good or verified
   - Tap, hold and the line-led transition are implemented. Stress-test rapid presses across permission prompts on a phone.
 - [ ] **R036 · P2 · #18 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
   - The broken ring and live waveform are implemented. A pixel-level match and real recording startup need final review.
-- [x] **R037 · P1 · #13 · 100% · Looks good** — Include elapsed time, pause and resume, discard, one-time playback and explicit send. Keep preview and outgoing voice behavior consistent.
+- [x] **R037 · P1 · #14 · 100% · Looks good** — Include elapsed time, pause and resume, discard, one-time playback and explicit send. Keep preview and outgoing voice behavior consistent.
   - Pause, discard, local playback and sending are present. Single-play applies to this prototype only.
-- [x] **R327 · P1 · #14 · 100% · Looks good** — Show the lock gesture while holding the mic. Pause, play and scrub the unsent note, resume recording or discard it.
+- [x] **R327 · P1 · #15 · 100% · Looks good** — Show the lock gesture while holding the mic. Pause, play and scrub the unsent note, resume recording or discard it.
   - Simulated microphone checks cover locking, two resumes, scrubbing, tap, cancellation and discard. Confirm transitions on a handset.
 - [ ] **R328 · P1 · #2 · 95% · Needs testing** — Open an in-chat camera with photo, video and circular video notes, lens switching, hold, lock, playback and discard.
   - Packaged synthetic camera checks cover the three modes, lens change, shutter hold, lock, playback, discard, gallery return, matched framing and track release. Verify flash and audio on physical phones.
@@ -175,7 +175,7 @@ Rank 4 · P1 · 8/20 done · 94% complete · 7/20 good or verified
   - Numbered selection, return to gallery, swipe, captions, filters, draggable overlays, emoji, four pen widths, hue slider and crop grid. Packaged tests decoded a rotated crop. Sending still requires review per item.
 - [ ] **R330 · P1 · #4 · 90% · Needs testing** — Trim, mute and annotate video before sending. Review a thumbnail timeline and preserve the original file.
   - Packaged synthetic MP4 trim, mute, overlays, timeline and local export checks. Crop and rotation use the same transform in preview and output. Confirm long exports and audio sync on Android.
-- [x] **R331 · P1 · #15 · 100% · Looks good** — Float the screenshot suggestion above the composer without moving the conversation, keyboard or Magic Line.
+- [x] **R331 · P1 · #16 · 100% · Looks good** — Float the screenshot suggestion above the composer without moving the conversation, keyboard or Magic Line.
   - Overlay inherits the composer translation. Packaged test measures the message, history, line and input before, during and after dismissal.
 - [ ] **R346 · P1 · #5 · 91% · Needs testing** — Offer a per-item choice of Standard or HD quality with real output dimensions in photo and video review.
   - Higher quality stays selected by default. Original unedited video passes through. Packaged tests confirm portrait output at 800 × 1600 and 1080 × 2160. Video resizing requires local MP4 encoding support. Verify hardware exports.
@@ -185,7 +185,7 @@ Rank 4 · P1 · 8/20 done · 94% complete · 7/20 good or verified
   - Android in-camera strip, pull-up gallery, paged folders, selected-only access and a system picker fallback. Ordered selection and Back tested in the packaged UI. Check real MediaStore grants and folders on a handset.
 - [ ] **R349 · P1 · #8 · 94% · Needs testing** — Save an edited copy of a photo or video independently of sending it.
   - Save a copy exports the current edit separately, using the Android document picker and acknowledged chunks. Packaged tests decoded a cropped JPEG, matched an MP4 byte count and checked cancellation with no upload. Device provider checks pending.
-- [x] **R351 · P1 · #16 · 100% · Verified** — Use the interface language for empty message and dictation hints in both directions.
+- [x] **R351 · P1 · #17 · 100% · Verified** — Use the interface language for empty message and dictation hints in both directions.
   - The field and accessible label use a shared hint. Checked Hebrew touch and English native-panel startup, plus start, edit, finish and restart in the packaged dictation test.
 - [ ] **R353 · P1 · #9 · 96% · Needs testing** — Use a solid keyboard-height attachment tray with four columns, recent media, intermediate and full gallery heights, and drag to expand or collapse.
   - Compact rows, upward drags and downward pulls from the grid checked in a packaged touch fixture. A real phone check with Android media access is pending.
@@ -195,8 +195,8 @@ Rank 4 · P1 · 8/20 done · 94% complete · 7/20 good or verified
   - Live color transforms and frames are applied to capture. Synthetic checks cover effect changes and reset. Background replacement and tracked effects remain open.
 - [ ] **R356 · P1 · #12 · 70% · Needs testing** — Open an event invitation from the attachment tray.
   - Editable text invitation with recipient, time zone, location, validation and draft protection tested in both directions. Native linked event objects and RSVP are unsupported.
-- [x] **R357 · P1 · #17 · 100% · Verified** — Scroll the conversation and jump to the latest message while the attachment tray stays docked. Let a tap on the message field return to typing.
-  - Packaged touch test scrolled 50 messages, tapped the double chevron, checked the bottom and open tray, expanded and collapsed the gallery and checked focus on the draft.
+- [x] **R357 · P1 · #13 · 100% · Needs testing** — Scroll the conversation and jump to the latest message while the attachment tray stays docked. Let a tap on the message field return to typing.
+  - Build 149 keeps the tray docked during scrolling, jump and draft focus tests. One hosted tap during a fling timed out. The unchanged rerun, three more local runs and probes at five tap timings passed. Repeat on a handset.
 
 ### Wishes and call history
 
