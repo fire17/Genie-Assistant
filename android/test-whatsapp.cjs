@@ -491,6 +491,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.locator('#draft').fill('טקסט 🎵');await p.locator('#send').click();
  await text('טקסט 🎵').waitFor();
  assert(!await p.evaluate(()=>Object.values(sessionStorage).join().includes('Diagnostic message')));
+ assert(await p.locator('#waVideoDial').isHidden());
  await p.locator('#waDial').click();await text('Mute').click();await text('Unmute').waitFor();await shot('calling');
  await text('End call').click();await p.locator('#notice').waitFor({state:'hidden'});
  await p.locator('#leaveRoom').click();

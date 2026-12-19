@@ -1,28 +1,81 @@
-#glass #waUpload.cameraOpen{padding:0;background:#05070b;backdrop-filter:none}
-#glass #waUpload.cameraOpen:has([data-mode=note]){background:#101c2adc}
-.genieCam{position:absolute;inset:var(--content-top,44px) 0 max(24px,var(--safe-end,0px));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
-.genieCam .camView{position:absolute;inset:0 0 55px;overflow:hidden}
-.genieCam[data-mode=note] .camView{inset:45% auto auto 50%;width:min(84%,calc(var(--usable,700px)*.58));aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:conic-gradient(#84f5e1 var(--sweep,0deg),#ffffff20 0)}
-.genieCam .camView video{width:100%;height:100%;object-fit:cover;display:block}
-.genieCam .camView video.mirror{transform:scaleX(-1)}
-.genieCam[data-mode=note] .camView video{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);border-radius:50%}
-.genieCam .camBar,.genieCam .camModes{display:flex;align-items:center;justify-content:space-around;width:100%;position:relative}
-.genieCam .camModes{height:52px;justify-content:center;gap:5px}
-.genieCam .camModes button{min-height:40px;border-radius:25px;padding:8px 15px;color:white;font-size:15px}
-.genieCam .camModes button[aria-pressed=true]{background:#ffffff25;font-weight:700}
-.genieCam button.camKey{display:grid;place-items:center;color:#fff;width:48px;height:48px;background:#263441ad;border-radius:50%;font-size:30px}
+/* The preview, controls and mode carousel share one camera frame. Keep
+   a 16:9 viewport on tall screens with the safe areas outside it. */
+#glass #waUpload.cameraOpen{padding:0;inset:0;background:#000;backdrop-filter:none;overflow:hidden}
+.genieCam{position:absolute;inset:var(--safe-head,32px) 0 var(--safe-end,24px);color:#fff;display:flex;flex-direction:column;align-items:center;overflow:hidden;isolation:isolate;user-select:none;-webkit-user-select:none;--base:max(64px,calc((100% - 694px + 64px)/2));--origin:calc(var(--base) - 64px)}
+.genieCam .camView{position:absolute;inset:var(--origin) 0 var(--base);overflow:hidden;background:#000;touch-action:none}
+.genieCam[data-mode=note] .camView{inset:calc(50% - 32px) auto auto 50%;width:min(88%,calc(var(--usable,700px) - 266px));aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%}
+.genieCam .camScreen,.genieCam .camView :is(video,canvas),.genieCam .camRing,.genieCam .camRing svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.genieCam .camScreen{overflow:hidden}
+.genieCam .camScreen.camFramed{inset:6.5%;width:auto;height:auto}
+.genieCam .camLive{transform:scale(var(--zoom,1))}
+.genieCam .camLive.mirror{transform:scale(var(--zoom,1)) scaleX(-1)}
+.genieCam .camView video::-webkit-media-controls,.genieCam .camView video::-webkit-media-controls-overlay-play-button,.genieCam .camView video::-webkit-media-controls-start-playback-button{display:none!important}
+.genieCam:not(.camReview) .camView .camStill,.genieCam:not([data-mode=note].camRunning) .camRing{display:none}
+.genieCam .camRing{pointer-events:none;transform:rotate(-90deg);border-radius:50%;box-shadow:inset 0 0 0 4px #ffffff30}
+.genieCam .camRing circle{stroke-dasharray:60;stroke-dashoffset:60;animation:camRing 60s linear infinite}
+.genieCam.camReview .camRing circle{animation-play-state:paused}
+@keyframes camRing{to{stroke-dashoffset:0}}
+.genieCam.camWaiting .camView:after{content:"";position:absolute;top:50%;left:50%;margin:-16px;border:3px solid #fff7;border-top-color:transparent;width:32px;height:32px;border-radius:50%;animation:camSpin .75s linear infinite}
+@keyframes camSpin{to{transform:rotate(360deg)}}
+.genieCam .camBar{position:absolute;inset:auto 0 calc(var(--base) + 15px);display:flex;align-items:center;justify-content:center;height:80px;pointer-events:none}
+.genieCam .camBar button{pointer-events:auto}
+.genieCam .camModes,.genieCam .camFxTabs{height:58px;display:flex;align-items:center;position:absolute;inset:auto 0 calc(var(--base) - 58px);justify-content:center}
+.genieCam .camModes{width:max-content;right:auto;transition:transform .21s cubic-bezier(.2,.7,.18,1)}
+#glass .genieCam :is(.camModes,.camFxTabs) button{height:40px;white-space:nowrap;border-radius:24px;padding:0 15px;color:white;font-size:15px;font-weight:500}
+.genieCam :is(.camModes,.camFxTabs) button[aria-pressed=true]{background:#ffffff1a}
+.genieCam button.camKey{display:grid;place-items:center;color:#fff;width:51px;height:51px;background:#0b13188c;border-radius:50%;position:absolute;touch-action:manipulation}
 .genieCam .camKey span{display:flex}
-.genieCam .camKey svg{width:24px;height:24px}
-.genieCam .camClose{position:absolute;left:12px;top:2px}
-.genieCam .camTime{position:absolute;top:10px;direction:ltr;border-radius:30px;font-size:15px;padding:5px 14px;background:#ed505b;font-variant-numeric:tabular-nums}
-.genieCam:not(.recording) .camTime{display:none}
-.genieCam button.camPlay{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:68px;height:68px}
-.genieCam button.camSend{background:var(--pane);color:#122236}
-.genieCam button.camShutter{width:74px;height:74px;border:3px solid white;background:transparent}
-.genieCam .camShutter span{background:white;width:59px;height:59px;border-radius:50%;transition:transform .16s,border-radius .16s}
-.genieCam:not([data-mode=photo]) .camShutter span{background:#ff545a}
-.genieCam.recording button.camShutter{border-color:#ff545a;width:49px;height:49px}
-.genieCam.recording .camShutter span{border-radius:4px;width:23px;height:23px}
-.genieCam.recording .camFlip{position:absolute;left:18px;bottom:76px}
+.genieCam .camKey svg{width:26px;height:26px}
+.genieCam button.camClose,.genieCam button.camFlash,.genieCam .camTools button.camKey{width:44px;height:44px}
+.genieCam button.camClose{inset-inline-start:10px;top:calc(var(--origin) + 12px)}
+.genieCam button.camFlash{inset-inline-end:10px;top:calc(var(--origin) + 12px)}
+.genieCam .camFlash svg,.genieCam .camTools svg{width:22px;height:22px}
+.genieCam .camGallery{inset-inline-start:13px}
+.genieCam button.camWandKey{inset-inline-start:calc(29% - 22px);width:44px;height:44px}
+.genieCam .camFlip{inset-inline-end:13px}
+.genieCam .camTrash{inset-inline-start:25px}
+.genieCam .camTime,.genieCam .camHint,.genieCam .camTip{position:absolute;border-radius:30px;background:#0b1318a8;padding:6px 14px;font-size:15px;font-weight:500;pointer-events:none;white-space:nowrap}
+.genieCam .camTime{top:calc(var(--origin) + 16px);direction:ltr;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.genieCam.camRunning .camTime{background:#e53042}
+.genieCam .camHint,.genieCam .camTip{bottom:calc(var(--base) + 108px)}
+.genieCam button.camPlay{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:62px;height:62px;background:#091118a1}
+.genieCam .camPlay svg{width:28px;height:28px;fill:white}
+.genieCam button.camSend{background:var(--ice);color:#122236;inset-inline-end:25px}
+.genieCam button.camShutter{width:74px;height:74px;border:4px solid white;background:transparent}
+.genieCam .camShutter span{background:white;width:51px;height:51px;border-radius:50%;transition:transform .16s,border-radius .16s}
+.genieCam:not([data-mode=photo]) .camShutter span{transform:scale(.67)}
+.genieCam.recording button.camShutter{border-color:#ff545a}
+.genieCam.recording .camShutter span{transform:scale(.5);border-radius:10px;background:#ff545a}
+.genieCam.recording .camFlip{inset-inline-end:13px;bottom:88px}
 .genieCam button:disabled{opacity:.55}
-.genieCam .camHint{position:absolute;bottom:135px;background:#0008;padding:6px 14px;border-radius:20px;font-size:14px}
+.genieCam button.camKey[aria-pressed=true]{color:#000;background:#fff}
+.genieCam .camStrip{position:absolute;inset:auto 0 calc(var(--base) + 102px);height:108px;display:flex;align-items:center;flex-direction:column}
+.genieCam .camRecents{height:76px;width:100%}
+.genieCam button.camGrip{position:relative;width:88px;height:32px;background:none;touch-action:none}
+.genieCam .camGrip span{width:13px;height:2px;background:#fff;border-radius:3px;box-shadow:0 1px 3px #0008}
+.genieCam .camStrip.collapsed{height:32px}
+.genieCam .camStrip.collapsed .camGrip span{background:none;width:10px;height:10px;transform:rotate(45deg);border-top:2px solid white;border-left:2px solid white}
+.genieCam .camStrip.collapsed .camRecents{display:none}
+.genieCam:not(.camEffects) .camClose span+span,.genieCam.camEffects .camClose span:first-child{display:none}
+[dir=rtl] .genieCam .camClose svg.arrow{transform:scaleX(-1)}
+.genieCam .camTools{position:absolute;top:calc(var(--origin) + 12px);inset-inline-end:64px;display:flex;gap:10px}
+.genieCam .camTools button.camKey{position:relative}
+.genieCam.camEffects .camBar{bottom:var(--base);height:0;z-index:1}
+.genieCam.camEffects .camFlip{bottom:-51px}
+.genieCam.camEffects .camShutter{bottom:18px;pointer-events:none}
+.genieCam .camRail{position:absolute;inset:auto 0 calc(var(--base) + 18px);display:flex;direction:ltr;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;touch-action:pan-x;padding-inline:calc(50% - 37px)}
+.genieCam .camRail button{scroll-snap-align:center;width:74px;height:74px;display:grid;place-items:center}
+.genieCam .camSample span{display:block;width:56px;height:56px;border-radius:50%}
+.genieCam.camEffects .camShutter span,.genieCam.camEffects .camTime{visibility:hidden}
+.genieCam .camFxTabs{inset-inline-end:62px;inset-inline-start:2px;justify-content:space-evenly}
+#glass .genieCam .camFxTabs button{font-size:14px;padding:0 9px}
+.genieCam .camFxTabs .chosen:before{content:'•';margin-inline-end:5px}
+@media(prefers-reduced-motion:no-preference){
+ .genieCam{animation:camIn .18s ease-out}
+ .genieCam .camStrip:not(.collapsed){animation:camStripIn .16s ease-out}
+ .genieCam .camLive,.genieCam .camTip,.genieCam .camFxPane{animation:camFadeIn .16s ease-out}
+ @keyframes camIn{from{transform:translateX(18px);opacity:.2}}
+ @keyframes camStripIn{from{transform:translateY(14px);opacity:0}}
+ @keyframes camFadeIn{from{opacity:0}}
+}
+@media(prefers-reduced-motion:reduce){.genieCam *{transition:none!important}.genieCam.camWaiting .camView:after{animation:none}}

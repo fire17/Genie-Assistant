@@ -38,7 +38,7 @@ async function check(browser,html,native,dir){
     thread:{messages:[{id:'file',at:now-400,text:'Other source'}]}})[JSON.parse(raw).op]||{};
    queueMicrotask(()=>smsReply(id,JSON.stringify(result)))
   }};
-  window.GenieWhatsApp={request(id,raw){
+  window.GenieWhatsApp={videoApp(jid){window.handoff=jid},request(id,raw){
    const req=JSON.parse(raw);operations.push(req.op);
    let result={};
    switch(req.op){
@@ -176,6 +176,14 @@ async function check(browser,html,native,dir){
   await page.waitForFunction(()=>document.getElementById('room').getBoundingClientRect().left===0);
   if(native){
    assert(await page.evaluate(()=>!layer('header')?.taps.some(t=>t.hold)));
+   await page.waitForFunction(()=>hit('header','#waVideoDial')&&hit('header','#waDial'));
+   await page.evaluate(()=>panelClient.action(hit('header','#waVideoDial').id,'tap',0))
+  }else await page.locator('#waVideoDial').tap();
+  assert.equal(await page.evaluate(()=>window.handoff),'15550100001@s.whatsapp.net');
+  const actions=await Promise.all(['#waVideoDial','#waDial','#roomMore'].map(center));
+  const side=dir==='ltr'?1:-1;
+  assert((actions[1].x-actions[0].x)*side>=44&&(actions[2].x-actions[1].x)*side>=44);
+  if(native){
    await page.evaluate(()=>{const b=document.querySelector('#send');b.hidden=b.disabled=false;document.querySelector('#record').hidden=true});
    await page.waitForFunction(()=>!!layer('send'));
    await page.evaluate(()=>document.querySelector('#glass').dataset.feedRoute='sms');

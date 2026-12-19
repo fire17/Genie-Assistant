@@ -915,7 +915,7 @@ window.waChat=(()=>{
   window.waPlayback.stop();
   glass.toggleAttribute('data-wa-thread',!!t?.wa);
   by('send').setAttribute('aria-label',t?.wa?'שליחה ב־WhatsApp':'שליחה בהדגמה');
-  dialKey.hidden=!t?.wa||!!t.group;groupDialKey.hidden=!t?.wa||!t.group;
+  if(t)callHeader(t);
   latest.hidden=!t?.historical;
   window.chatFeeds?.bind(t);
   window.waUpload?.watchScreenshots();
@@ -1618,10 +1618,30 @@ window.waChat=(()=>{
   }else lazyImage(key,'preview',params,p.thumbRev)
   bubble.append(key)
  }
- const dialKey=button('',()=>dial(active),'icon mini');dialKey.id='waDial';dialKey.hidden=true;
- dialKey.setAttribute('aria-label','WhatsApp voice call');dialKey.append(iconEl('waPhone'));by('star').before(dialKey);
- const groupDialKey=button('',()=>dial(active),'icon mini');groupDialKey.id='waGroupDial';groupDialKey.hidden=true;
- groupDialKey.setAttribute('aria-label','WhatsApp group voice call');groupDialKey.append(iconEl('waPhone'));by('star').before(groupDialKey);
+ // Keep the same header during the exit slide. The room becomes inert on
+ // close, and its call targets are rebound before the next chat appears.
+ function callKey(id,symbol,run){
+  const key=button('',()=>{
+   if(!active?.wa||!live||lastCall||call||by('room').inert||by('room').hasAttribute('data-recording')||glass.hasAttribute('data-picking'))return;
+   run(active)
+  },'icon');
+  key.id=id;key.hidden=true;key.innerHTML=graphic(symbol);by('star').before(key);
+  return key
+ }
+ const videoKey=callKey('waVideoDial','waVideo',t=>host.videoApp(t.group||t.jid?.endsWith('@g.us')?'':t.jid));
+ const dialKey=callKey('waDial','waPhone',dial),groupDialKey=callKey('waGroupDial','waPhone',dial);
+ function callHeader(t){
+  const wa=!!t.wa,group=!!t.group||t.jid?.endsWith('@g.us');
+  by('roomMore').parentElement.classList.toggle('waHeader',wa);
+  by('roomMore').setAttribute('aria-label',inboxLabel('אפשרויות לשיחה','Chat options'));
+  // An initial video call opens the installed client. The in-call
+  // upgrade flow is distinct, and video must never silently dial audio.
+  videoKey.hidden=!wa||typeof host?.videoApp!=='function';
+  dialKey.hidden=!wa||group;groupDialKey.hidden=!wa||!group;
+  videoKey.setAttribute('aria-label',inboxLabel('פתיחת WhatsApp לשיחת וידאו','Open WhatsApp for a video call'));
+  dialKey.setAttribute('aria-label',inboxLabel('שיחה קולית ב־WhatsApp','WhatsApp voice call'));
+  groupDialKey.setAttribute('aria-label',inboxLabel('שיחה קולית קבוצתית ב־WhatsApp','WhatsApp group voice call'))
+ }
  LINKED_CALLS
  CATCH_UP
  SHARED_ITEMS

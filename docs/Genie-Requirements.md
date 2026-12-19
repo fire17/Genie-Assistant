@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 144/352 done · 90% complete · 179/347 good or verified
+**Current work** · 144/357 done · 91% complete · 179/353 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 42/183 done · 89% complete · 67/181 good or verified
+Rank 10 · P0 · 42/188 done · 89% complete · 67/187 good or verified
 
 ### Navigation and lists
 
@@ -122,69 +122,79 @@ Rank 3 · P1 · 11/14 done · 98% complete · 12/14 good or verified
 
 ### Inside a conversation
 
-Rank 2 · P0 · 6/13 done · 93% complete · 8/13 good or verified
+Rank 2 · P0 · 6/14 done · 93% complete · 8/14 good or verified
 
 - [ ] **R028 · P0 · #1 · 95% · Looks good** — Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.
   - The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones.
 - [ ] **R315 · P0 · #2 · 94% · Looks good** — Keep typing into the same field after tapping Send, without a second tap or keyboard restart.
   - Touch tests cover consecutive messages, slow replies, failed sends, agent conversations and mixed routes. The Android lab now types a second draft without refocusing. Verify on physical keyboards and phones with live chats.
-- [ ] **R312 · P1 · #7 · 96% · Looks good** — Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action. Center the dismiss icon vertically.
+- [ ] **R312 · P1 · #8 · 96% · Looks good** — Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action. Center the dismiss icon vertically.
   - A WhatsApp thread can show a 90-second, local suggestion with a close control. Optional Android photo permission enables real thumbnails. Without permission, Android 14+ screenshot callbacks offer a photo picker. Synthetic tests covered a one-use handle, cancellation, expiry, chat changes, stable line geometry, draft captions and zero automatic sends. Confirm screenshot names, OEM callbacks and full-resolution file handoff on physical devices. Both text directions passed alignment checks for the dismiss control and its icon.
 - [ ] **R029 · P1 · #3 · 89% · Needs testing** — Open call details from a call event. Open the contact page from the name, and preview a photo from the avatar.
   - Name opens details. The later photo request supersedes the earlier header avatar behavior. Preserves call detail navigation. Test the physical tap targets.
-- [ ] **R030 · P2 · #13 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
+- [ ] **R030 · P2 · #14 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
   - Profiles expose identity, search, sharing and shared content. Contact-specific notifications and group metadata are incomplete.
 - [x] **R031 · P1 · #4 · 100% · Needs testing** — Mirror input order, buttons and directional icons in RTL. Allow LTR or RTL in settings. Preserve mixed-script message content.
   - Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices.
 - [ ] **R032 · P1 · #5 · 64% · Needs testing** — Reference details for contact pages include business hours, category, website, shared media counts and previews, storage, starred messages, chat lock, restrictions, disappearing messages, language and translation, common groups, add to list, block and report. Show only genuine available capabilities and verified security claims.
   - Profile enters from above. Added shared content by type, scoped search, jump to date, pin, mute, favorite and group actions. Business, moderation, retention and privacy features still need backing services.
-- [x] **R332 · P1 · #8 · 100% · Verified** — Place the timestamp, platform and receipt beside short messages when space permits in either direction.
+- [x] **R332 · P1 · #9 · 100% · Verified** — Place the timestamp, platform and receipt beside short messages when space permits in either direction.
   - Short text with sender names or reactions keeps its stamp inline in both directions. Long, quoted, media and multiline content keeps its fallback layout.
 - [ ] **R333 · P1 · #6 · 96% · Needs testing** — Render sent-together photos and videos as one album. Support horizontal or stacked pairs, four orientations for three, a four-cell grid and an overflow count with access to every item.
   - All eight layouts and explicit album associations covered, including quoted media and replay. Confirmed gallery uploads group locally by selection. Each still sends separately over WhatsApp. Missing historical album links cannot be inferred safely from time alone.
-- [x] **R334 · P1 · #9 · 100% · Verified** — Select or swipe a message across its full row. Show six quick reactions, eight more on scroll and a fixed circular plus button.
+- [x] **R334 · P1 · #10 · 100% · Verified** — Select or swipe a message across its full row. Show six quick reactions, eight more on scroll and a fixed circular plus button.
   - Touch and native bridge tests in both directions exercise side holds, drags from empty row space, normal scrolling and the extra eight reactions. An album gutter targets the nearest tile.
-- [x] **R335 · P1 · #10 · 100% · Verified** — Open a reaction drawer with search, categories, default and frequent emoji and editable saved defaults.
+- [x] **R335 · P1 · #11 · 100% · Verified** — Open a reaction drawer with search, categories, default and frequent emoji and editable saved defaults.
   - Edit opens a full-height emoji picker with a selected slot. Both directions tested for Back, Escape, Done, reset, persistence and no unintended sends. Selection and the composer draft survive.
-- [x] **R344 · P1 · #11 · 100% · Verified** — Float a dark round double-chevron control above messages to jump to the latest message. Keep the control visible and tappable over native history.
+- [x] **R344 · P1 · #12 · 100% · Verified** — Float a dark round double-chevron control above messages to jump to the latest message. Keep the control visible and tappable over native history.
   - Three packaged panel layouts, remote reads and offscreen arrivals exercised. On Android 14 with build 147, the lab located both painted chevrons, tapped them with the keyboard open and measured 0.00 mean difference from the initial message area on return. Typing continued after Send. The detector rejects covered and single arrows.
-- [x] **R350 · P1 · #12 · 100% · Verified** — Keep the unread message boundary readable while the floating date scrolls past it.
+- [x] **R350 · P1 · #13 · 100% · Verified** — Keep the unread message boundary readable while the floating date scrolls past it.
   - The date yields to the divider without shifting history. Tested in packaged unread and date-jump fixtures.
+- [ ] **R352 · P1 · #7 · 95% · Needs testing** — Show compact separate video and voice actions in the WhatsApp chat header and keep favorites in the menu.
+  - Packaged phone tests cover both directions and group and private call actions. Video hands off to the installed WhatsApp client. Verify the final handoff on Android.
 
 ### Text composer and voice notes
 
-Rank 4 · P1 · 7/15 done · 85% complete · 6/14 good or verified
+Rank 4 · P1 · 7/19 done · 93% complete · 6/19 good or verified
 
-- [x] **R033 · P3 · #15 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
+- [x] **R033 · P3 · #19 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
   - The input row uses balanced insets. Check narrow device sizes with large system text.
-- [x] **R034 · P2 · #14 · 100% · Looks good** — Follow the supplied messaging references in the Genie style. Include emoji, attachment and camera controls. Show record when empty and a refined send icon with text. Hide the camera while typing.
+- [x] **R034 · P2 · #18 · 100% · Looks good** — Follow the supplied messaging references in the Genie style. Include emoji, attachment and camera controls. Show record when empty and a refined send icon with text. Hide the camera while typing.
   - The field includes emoji, camera and attachment controls and swaps the primary action with input.
 - [x] **R035 · P1 · #1 · 100% · Needs testing** — Support tap and hold to record without an abrupt cut. Animate into recording from the magic line. Keep recording send at exactly the normal send or record position.
   - Tap, hold and the line-led transition are implemented. Stress-test rapid presses across permission prompts on a phone.
-- [ ] **R036 · P2 · #13 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
+- [ ] **R036 · P2 · #17 · 95% · Needs testing** — Match the circled one-time icon with its broken ring. Start with no placeholder bars. Grow a fully colored dotted waveform from the right as audio arrives.
   - The broken ring and live waveform are implemented. A pixel-level match and real recording startup need final review.
-- [x] **R037 · P1 · #9 · 100% · Looks good** — Include elapsed time, pause and resume, discard, one-time playback and explicit send. Keep preview and outgoing voice behavior consistent.
+- [x] **R037 · P1 · #13 · 100% · Looks good** — Include elapsed time, pause and resume, discard, one-time playback and explicit send. Keep preview and outgoing voice behavior consistent.
   - Pause, discard, local playback and sending are present. Single-play applies to this prototype only.
-- [x] **R327 · P1 · #10 · 100% · Looks good** — Show the lock gesture while holding the mic. Pause, play and scrub the unsent note, resume recording or discard it.
+- [x] **R327 · P1 · #14 · 100% · Looks good** — Show the lock gesture while holding the mic. Pause, play and scrub the unsent note, resume recording or discard it.
   - Simulated microphone checks cover locking, two resumes, scrubbing, tap, cancellation and discard. Confirm transitions on a handset.
-- [ ] **R328 · P1 · #2 · 85% · Needs testing** — Open an in-chat camera with photo, video and circular video notes, lens switching, hold, lock, playback and discard.
-  - Synthetic capture verified audio and square MP4 video notes. Go tested the WhatsApp envelope. Check permission prompts and playback on both devices. Recent-camera thumbnails remain open.
-- [ ] **R329 · P1 · #3 · 78% · Needs testing** — Review selected media full screen with numbered thumbnails, captions, swipe navigation, filters, drawing, stickers and movable styled text with alignment guides.
-  - Chrome checked photo edits and the ordered review flow. Albums retain per-item approval. The Android picker supplies Recents. More sticker choices, crop and a richer color control remain open.
-- [ ] **R330 · P1 · #4 · 84% · Needs testing** — Trim, mute and annotate video before sending. Review a thumbnail timeline and preserve the original file.
-  - MP4 trim, mute and overlays exercised with synthetic clips in Chrome. Standard or HD available for eligible clips. Verify longer exports and audio sync on a device. Separate save remains open.
-- [x] **R331 · P1 · #11 · 100% · Looks good** — Float the screenshot suggestion above the composer without moving the conversation, keyboard or Magic Line.
+- [ ] **R328 · P1 · #2 · 95% · Needs testing** — Open an in-chat camera with photo, video and circular video notes, lens switching, hold, lock, playback and discard.
+  - Packaged synthetic camera checks cover the three modes, lens change, shutter hold, lock, playback, discard, gallery return, matched framing and track release. Verify flash and audio on physical phones.
+- [ ] **R329 · P1 · #3 · 91% · Needs testing** — Review selected media full screen with numbered thumbnails, captions, swipe navigation, filters, drawing, stickers and movable styled text with alignment guides.
+  - Numbered selection, return to gallery, swipe, captions, filters, draggable overlays, emoji, four pen widths, hue slider and crop grid. Packaged tests decoded a rotated crop. Sending still requires review per item.
+- [ ] **R330 · P1 · #4 · 90% · Needs testing** — Trim, mute and annotate video before sending. Review a thumbnail timeline and preserve the original file.
+  - Packaged synthetic MP4 trim, mute, overlays, timeline and local export checks. Crop and rotation use the same transform in preview and output. Confirm long exports and audio sync on Android.
+- [x] **R331 · P1 · #15 · 100% · Looks good** — Float the screenshot suggestion above the composer without moving the conversation, keyboard or Magic Line.
   - Overlay inherits the composer translation. Packaged test measures the message, history, line and input before, during and after dismissal.
 - [ ] **R346 · P1 · #5 · 91% · Needs testing** — Offer a per-item choice of Standard or HD quality with real output dimensions in photo and video review.
   - Higher quality stays selected by default. Original unedited video passes through. Packaged tests confirm portrait output at 800 × 1600 and 1080 × 2160. Video resizing requires local MP4 encoding support. Verify hardware exports.
 - [ ] **R347 · P1 · #6 · 90% · Needs testing** — Offer view-once sending for a single photo or video through supported WhatsApp links.
   - Separate host operations, approval, privacy envelope and local placeholder. Tests cover unavailable or revoked capability, cancel, replay and no fallback to regular sends. Check receipt on another device.
-- [ ] **R348 · P1 · #7 · 48% · Needs testing** — Browse recent camera media and gallery folders including camera, videos and screenshots from the attachment flow.
-  - The Android picker supplies recent items, multiple selection and system albums. An in-camera strip and consistent app-owned folder navigation remain open.
-- [ ] **R349 · P1 · #8 · 0% · Unrated** — Save an edited copy of a photo or video independently of sending it.
-  - The current media editor exports on send. Provide a separate local save action with no upload.
-- [x] **R351 · P1 · #12 · 100% · Verified** — Use the interface language for empty message and dictation hints in both directions.
+- [ ] **R348 · P1 · #7 · 94% · Needs testing** — Browse recent camera media and gallery folders including camera, videos and screenshots from the attachment flow.
+  - Android in-camera strip, pull-up gallery, paged folders, selected-only access and a system picker fallback. Ordered selection and Back tested in the packaged UI. Check real MediaStore grants and folders on a handset.
+- [ ] **R349 · P1 · #8 · 94% · Needs testing** — Save an edited copy of a photo or video independently of sending it.
+  - Save a copy exports the current edit separately, using the Android document picker and acknowledged chunks. Packaged tests decoded a cropped JPEG, matched an MP4 byte count and checked cancellation with no upload. Device provider checks pending.
+- [x] **R351 · P1 · #16 · 100% · Verified** — Use the interface language for empty message and dictation hints in both directions.
   - The field and accessible label use a shared hint. Checked Hebrew touch and English native-panel startup, plus start, edit, finish and restart in the packaged dictation test.
+- [ ] **R353 · P1 · #9 · 94% · Needs testing** — Use a solid keyboard-height attachment tray with four columns, recent media, intermediate and full gallery heights, and drag to expand or collapse.
+  - Checked compact row positions and the two upward snaps with the packaged browser fixture. System picker remains available. Check drag feel over real media.
+- [ ] **R354 · P1 · #10 · 92% · Needs testing** — Improve circular video-note startup, slide to lock, recording progress and playback controls without a giant play image.
+  - Packaged fake-camera checks cover quick release, lock, preview, pause, bounded controls and cleanup. Frame scheduling and a CSS progress ring replace repeated redraw work. Measure on physical phones.
+- [ ] **R355 · P1 · #11 · 75% · Needs testing** — Provide live camera effects and filters including monochrome and quick reset.
+  - Live color transforms and frames are applied to capture. Synthetic checks cover effect changes and reset. Background replacement and tracked effects remain open.
+- [ ] **R356 · P1 · #12 · 70% · Needs testing** — Open an event invitation from the attachment tray.
+  - Editable text invitation with recipient, time zone, location, validation and draft protection tested in both directions. Native linked event objects and RSVP are unsupported.
 
 ### Wishes and call history
 

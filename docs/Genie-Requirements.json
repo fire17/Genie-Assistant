@@ -449,6 +449,14 @@
               "quality": "verified",
               "priority": 1,
               "note": "The date yields to the divider without shifting history. Tested in packaged unread and date-jump fixtures."
+            },
+            {
+              "id": "R352",
+              "request": "Show compact separate video and voice actions in the WhatsApp chat header and keep favorites in the menu.",
+              "progress": 95,
+              "quality": "test",
+              "priority": 1,
+              "note": "Packaged phone tests cover both directions and group and private call actions. Video hands off to the installed WhatsApp client. Verify the final handoff on Android."
             }
           ]
         },
@@ -507,26 +515,26 @@
             {
               "id": "R328",
               "request": "Open an in-chat camera with photo, video and circular video notes, lens switching, hold, lock, playback and discard.",
-              "progress": 85,
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Synthetic capture verified audio and square MP4 video notes. Go tested the WhatsApp envelope. Check permission prompts and playback on both devices. Recent-camera thumbnails remain open."
+              "note": "Packaged synthetic camera checks cover the three modes, lens change, shutter hold, lock, playback, discard, gallery return, matched framing and track release. Verify flash and audio on physical phones."
             },
             {
               "id": "R329",
               "request": "Review selected media full screen with numbered thumbnails, captions, swipe navigation, filters, drawing, stickers and movable styled text with alignment guides.",
-              "progress": 78,
+              "progress": 91,
               "quality": "test",
               "priority": 1,
-              "note": "Chrome checked photo edits and the ordered review flow. Albums retain per-item approval. The Android picker supplies Recents. More sticker choices, crop and a richer color control remain open."
+              "note": "Numbered selection, return to gallery, swipe, captions, filters, draggable overlays, emoji, four pen widths, hue slider and crop grid. Packaged tests decoded a rotated crop. Sending still requires review per item."
             },
             {
               "id": "R330",
               "request": "Trim, mute and annotate video before sending. Review a thumbnail timeline and preserve the original file.",
-              "progress": 84,
+              "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "MP4 trim, mute and overlays exercised with synthetic clips in Chrome. Standard or HD available for eligible clips. Verify longer exports and audio sync on a device. Separate save remains open."
+              "note": "Packaged synthetic MP4 trim, mute, overlays, timeline and local export checks. Crop and rotation use the same transform in preview and output. Confirm long exports and audio sync on Android."
             },
             {
               "id": "R331",
@@ -555,18 +563,18 @@
             {
               "id": "R348",
               "request": "Browse recent camera media and gallery folders including camera, videos and screenshots from the attachment flow.",
-              "progress": 48,
+              "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "The Android picker supplies recent items, multiple selection and system albums. An in-camera strip and consistent app-owned folder navigation remain open."
+              "note": "Android in-camera strip, pull-up gallery, paged folders, selected-only access and a system picker fallback. Ordered selection and Back tested in the packaged UI. Check real MediaStore grants and folders on a handset."
             },
             {
               "id": "R349",
               "request": "Save an edited copy of a photo or video independently of sending it.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 94,
+              "quality": "test",
               "priority": 1,
-              "note": "The current media editor exports on send. Provide a separate local save action with no upload."
+              "note": "Save a copy exports the current edit separately, using the Android document picker and acknowledged chunks. Packaged tests decoded a cropped JPEG, matched an MP4 byte count and checked cancellation with no upload. Device provider checks pending."
             },
             {
               "id": "R351",
@@ -575,6 +583,38 @@
               "quality": "verified",
               "priority": 1,
               "note": "The field and accessible label use a shared hint. Checked Hebrew touch and English native-panel startup, plus start, edit, finish and restart in the packaged dictation test."
+            },
+            {
+              "id": "R353",
+              "request": "Use a solid keyboard-height attachment tray with four columns, recent media, intermediate and full gallery heights, and drag to expand or collapse.",
+              "progress": 94,
+              "quality": "test",
+              "priority": 1,
+              "note": "Checked compact row positions and the two upward snaps with the packaged browser fixture. System picker remains available. Check drag feel over real media."
+            },
+            {
+              "id": "R354",
+              "request": "Improve circular video-note startup, slide to lock, recording progress and playback controls without a giant play image.",
+              "progress": 92,
+              "quality": "test",
+              "priority": 1,
+              "note": "Packaged fake-camera checks cover quick release, lock, preview, pause, bounded controls and cleanup. Frame scheduling and a CSS progress ring replace repeated redraw work. Measure on physical phones."
+            },
+            {
+              "id": "R355",
+              "request": "Provide live camera effects and filters including monochrome and quick reset.",
+              "progress": 75,
+              "quality": "test",
+              "priority": 1,
+              "note": "Live color transforms and frames are applied to capture. Synthetic checks cover effect changes and reset. Background replacement and tracked effects remain open."
+            },
+            {
+              "id": "R356",
+              "request": "Open an event invitation from the attachment tray.",
+              "progress": 70,
+              "quality": "test",
+              "priority": 1,
+              "note": "Editable text invitation with recipient, time zone, location, validation and draft protection tested in both directions. Native linked event objects and RSVP are unsupported."
             }
           ]
         },

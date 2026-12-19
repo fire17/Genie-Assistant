@@ -1,5 +1,3 @@
-#glass #waGroupDial{color:#abfff3}
-#glass #waGroupDial[hidden]{display:none}
 #stage[data-wa-screen=conference]{overflow:clip}
 #stage[data-wa-screen=conference] .waShell{height:calc(var(--view-height,903.285px) - var(--safe-end,0px) - var(--keyboard,0px));padding-top:calc(var(--safe-head,22px) + 12px)}
 #stage[data-wa-screen=conference] .waBrand{display:none}

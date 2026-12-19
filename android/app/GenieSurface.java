@@ -36,6 +36,8 @@ final class GenieSurface extends ContextWrapper {
     private final WhatsApp whatsapp;
     private final ChatSms sms;
     private final ChatScreenshots screenshots;
+    private final ChatGallery gallery;
+    private final ChatSaveCopy copies;
     private final ChatGmail gmail;
     final DeviceViewport viewport;
     private final Overlay overlay;
@@ -188,6 +190,7 @@ final class GenieSurface extends ContextWrapper {
         return picks.isEmpty()?null:picks.toArray(new Uri[0]);
     }
     void chosen(int code,int result,Intent data){
+        if(code==ChatSaveCopy.REQUEST&&copies!=null){copies.chosen(result,data);return;}
         if(gmail!=null&&gmail.chosen(code,result,data))return;
         if(code>643&&whatsapp!=null){whatsapp.files.chosen(code,result,data);return;}
         if(code!=CHOOSE_MEDIA||chooser==null)return;
@@ -248,6 +251,10 @@ final class GenieSurface extends ContextWrapper {
         whatsapp=context instanceof GenieChat?new WhatsApp((GenieChat)context,web):null;
         screenshots=overlay==null&&context instanceof GenieChat?new ChatScreenshots((GenieChat)context,web,
             ()->foreground&&chatOrigin()&&"thread".equals(storyScreen)):null;
+        gallery=screenshots==null?null:new ChatGallery((GenieChat)context,web,
+            ()->foreground&&chatOrigin()&&"thread".equals(storyScreen));
+        copies=screenshots==null?null:new ChatSaveCopy((GenieChat)context,web,
+            ()->foreground&&chatOrigin()&&"thread".equals(storyScreen));
         sms=context instanceof GenieChat?new ChatSms((GenieChat)context,web,
             ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
         gmail=context instanceof GenieChat?new ChatGmail((GenieChat)context,web,
@@ -266,6 +273,8 @@ final class GenieSurface extends ContextWrapper {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 String url = req.getUrl().toString();
+                if(gallery!=null&&!req.isForMainFrame()&&url.startsWith(ChatGallery.PREFIX))
+                    return gallery.thumbnail(req);
                 if (whatsapp!=null && !req.isForMainFrame() && url.startsWith(FriendFiles.PREFIX))
                     return FriendFiles.open(req);
                 if (whatsapp!=null && !req.isForMainFrame() && url.startsWith(ChatPlayback.PREFIX))
@@ -325,6 +334,17 @@ final class GenieSurface extends ContextWrapper {
             @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> cb,FileChooserParams params){
                 if(!foreground||!chatOrigin()||chooser!=null)return false;
                 String[] types=params.getAcceptTypes();
+                for(String type:types)if(type.startsWith(ChatGallery.MIME)){
+                    if(gallery==null||types.length!=1||params.isCaptureEnabled()||params.getMode()!=FileChooserParams.MODE_OPEN_MULTIPLE){
+                        cb.onReceiveValue(null);return true;
+                    }
+                    chooser=cb;
+                    gallery.pick(type,uris->{
+                        if(chooser!=cb)return;
+                        chooser=null;cb.onReceiveValue(uris);
+                    });
+                    return true;
+                }
                 for(String type:types)if(type.startsWith(ChatScreenshots.MIME)){
                     if(screenshots==null||types.length!=1||params.isCaptureEnabled()||params.getMode()!=FileChooserParams.MODE_OPEN){
                         cb.onReceiveValue(null);return true;
@@ -479,6 +499,8 @@ final class GenieSurface extends ContextWrapper {
         if(overlay==null)GenieLinkService.sync(this);
         if(sms!=null)sms.resume();
         if(screenshots!=null)screenshots.update();
+        if(gallery!=null)gallery.resume();
+        if(copies!=null)copies.resume();
         if(gmail!=null)gmail.resume();
         if(pendingPhoto)launchPhoto();
         if(loaded)ready();
@@ -488,6 +510,8 @@ final class GenieSurface extends ContextWrapper {
         if(launchCover!=null)web.removeCallbacks(revealChat);
         if(sms!=null)sms.pause();
         if(screenshots!=null)screenshots.pause();
+        if(gallery!=null)gallery.pause();
+        if(copies!=null)copies.pause();
         if(gmail!=null)gmail.pause();
         if(whatsapp!=null){FriendLink.endPlayback();whatsapp.pause();}
         viewport.stop();
@@ -514,6 +538,8 @@ final class GenieSurface extends ContextWrapper {
         if(recognizer!=null)recognizer.destroy();
         if(sms!=null)sms.destroy();
         if(screenshots!=null)screenshots.destroy();
+        if(gallery!=null)gallery.destroy();
+        if(copies!=null)copies.destroy();
         if(gmail!=null)gmail.destroy();
         if(whatsapp!=null)whatsapp.destroy();
         panels.destroy();web.destroy();
@@ -556,6 +582,10 @@ final class GenieSurface extends ContextWrapper {
         GenieLinkService.choose(this,enable);
     }
     void permission(int code,int[] grants){
+        if(code==ChatGallery.PERMISSION&&gallery!=null){
+            if(chatOrigin()){gallery.permissionChanged();screenshots.permissionChanged();screenshots.update();}
+            return;
+        }
         if(code==ChatScreenshots.PERMISSION&&screenshots!=null){
             if(chatOrigin())screenshots.permissionChanged();
             return;
@@ -614,6 +644,18 @@ final class GenieSurface extends ContextWrapper {
     // Only the bundled Chat document has this interface, including during initial
     // script evaluation before onPageFinished. Never send a late reply to another URL.
     public final class ChatHost extends Host {
+        @JavascriptInterface public void galleryPage(int ticket,String filter,String cursor){
+            runOnUiThread(()->gallery.page(ticket,filter,cursor));
+        }
+        @JavascriptInterface public String galleryPick(String json){return gallery.prepare(json);}
+        @JavascriptInterface public void requestGalleryAccess(){runOnUiThread(gallery::request);}
+        @JavascriptInterface public void closeGallery(){runOnUiThread(gallery::close);}
+        @JavascriptInterface public void prepareCopy(int ticket){runOnUiThread(()->copies.prepare(ticket));}
+        @JavascriptInterface public void saveCopy(int ticket,String mime){runOnUiThread(()->copies.choose(ticket,mime));}
+        @JavascriptInterface public void copyChunk(int ticket,String data,boolean last){
+            runOnUiThread(()->copies.chunk(ticket,data,last));
+        }
+        @JavascriptInterface public void cancelCopy(int ticket){runOnUiThread(()->copies.cancel(ticket));}
         @JavascriptInterface public void watchScreenshots(String room){
             runOnUiThread(()->{
                 if(!destroyed&&asset.equals(web.getUrl()))screenshots.watch(room);
@@ -854,7 +896,10 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void story(String kind,String name){
             if("screen".equals(kind)&&StoryClock.SCREENS.contains(name)&&!name.equals(storyScreen)){
                 storyScreen=name;
-                if(screenshots!=null)runOnUiThread(screenshots::update);
+                if(screenshots!=null)runOnUiThread(()->{
+                    screenshots.update();
+                    if(!"thread".equals(name)){gallery.close();copies.abort();}
+                });
             }
             // The native handoff completes even if Android suspends the JS callback.
             if(whatsapp!=null && ("wa_copy".equals(name)||"wa_open".equals(name)))return;

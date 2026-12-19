@@ -20,22 +20,9 @@
 #glass #waUpload[data-tray] .selPane{padding-top:9px;animation:waTrayIn .24s cubic-bezier(.18,.81,.23,1)}
 #glass #waUpload[data-tray] .selPane:before{content:"";width:39px;height:4px;background:#c3e1ff50;border-radius:4px;margin:0 auto}
 #glass #waUpload[data-tray] .selHead{padding:11px 18px 14px}
-#waUpload .waAttachGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:13px 12px 19px;overflow:auto;gap:7px}
-#glass #waUpload .waAttachGrid button{grid-column:span 2;min-width:0;min-height:86px;padding:8px 2px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px;font-size:14px;color:#f1f6ff}
-#glass #waUpload .waAttachGrid button>span:first-child{color:var(--ink);display:grid;place-items:center;width:49px;height:49px;background:linear-gradient(140deg,color-mix(in srgb,var(--ink) 28%,transparent),color-mix(in srgb,var(--ink) 8%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 27%,transparent);border-radius:18px}
-#glass #waUpload .waAttachGrid button svg{width:25px;height:25px;color:inherit}
-#waUpload [data-attach=gallery]{--ink:#bcbaff}
-#waUpload [data-attach=camera]{--ink:#ffb7c9}
-#waUpload [data-attach=doc]{--ink:#95d9ff}
-#waUpload [data-attach=audio]{--ink:#ffc398}
-#waUpload [data-attach=stickers]{--ink:#fddea0}
-#waUpload [data-attach=poll]{--ink:#90f7e8}
 @keyframes waTrayIn{from{opacity:.3;transform:translateY(60px)}}
 @media(prefers-reduced-motion:reduce){#glass #waUpload[data-tray] .selPane{animation:none}}
 
-#glass #waUpload .waAttachGrid :is([data-attach=contact],[data-attach=place]){--ink:#a5f7dd;grid-column:span 3;flex-direction:row;min-height:54px;background:#adfff20a;gap:12px}
-#glass #waUpload .waAttachGrid :is([data-attach=contact],[data-attach=place])>span:first-child{width:36px;height:36px;border-radius:14px}
-#glass #waUpload .waAttachGrid :is([data-attach=contact],[data-attach=place]) svg{width:21px;height:21px}
 #waUpload .waShareContacts{height:min(360px,100%)}
 #waUpload .waShareContacts .waShareIcon svg{width:23px;height:23px}
 #waUpload .waShareContacts .waShareIcon,#waUpload .waShareInitial{display:grid;place-items:center;width:39px;height:39px;flex:none;border-radius:50%;background:linear-gradient(140deg,#9cfff427,#bcbbff24);color:#b2fff4;box-shadow:inset 0 0 0 1px #b4fff421}
@@ -102,3 +89,5 @@
 #glass #waUpload .waVisualOnce{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#09183057;color:#f4f8ff}
 #glass #waUpload .waVisualOnce svg{width:24px;height:24px}
 #glass #waUpload .waVisualOnce[aria-pressed=true]{background:var(--ice);color:#142a39}
+#glass #waUpload .meReview[data-mode] .waVisualCaption{display:none}
+#glass #waUpload .waVisualOnce[aria-pressed=true] svg{stroke:currentColor;color:inherit}

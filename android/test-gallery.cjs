@@ -1,0 +1,117 @@
+// Exercise the bundled gallery with synthetic handles. No device media or server.
+const {chromium}=require('playwright-core'),{execFileSync}=require('node:child_process');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
+(async()=>{
+ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-gallery-')),file=path.join(dir,'index.html');
+ const browser=await chromium.launch({channel:'chrome'});
+ try{
+  execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
+  const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(5200);
+  await p.route(/^https?:/,r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
+  await p.route('**/genie-gallery/*',r=>r.fulfill({contentType:'image/jpeg',path:path.join(root,'src/chat/photos/sun.jpg')}));
+  await p.addInitScript(()=>{
+   window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
+   window.supported=true;window.pages=[];window.blocks=[];window.grant='none';
+   const fire=(name,detail)=>setTimeout(()=>dispatchEvent(new CustomEvent(name,{detail})),4);
+   Object.assign(GenieHost,{
+    galleryPage(ticket,filter,cursor){
+     pages.push([filter,cursor]);
+     const items=grant==='none'?[]:Array.from({length:36},(_,i)=>{
+      const video=i%3===2,key=String(+cursor+i+1),id=key.padStart(92,'a');
+      return {id,key,video,seconds:35,mime:video?'video/mp4':'image/jpeg',thumb:'https://appassets.androidplatform.net/genie-gallery/'+id}
+     });
+     fire('genieGalleryPage',{ticket,items,next:+cursor<108&&items.length?String(+cursor+36):'',access:grant})
+    },
+    requestGalleryAccess(){window.grant='selected';fire('genieGalleryAccess')},
+    closeGallery(){window.closedGallery=true},
+    galleryPick(ids){window.selected=JSON.parse(ids);return 'application/x-genie-gallery-'+'a'.repeat(32)},
+    prepareCopy(ticket){window.ticket=ticket;window.blocks=[]},
+    saveCopy(ticket,mime){window.exportMime=mime;fire('genieSaveCopy',window.failSave?{ticket,error:'cancelled'}:{ticket,ready:true})},
+    copyChunk(ticket,data,last){
+     blocks.push(data);
+     fire('genieSaveCopy',last?{ticket,saved:true}:{ticket,ready:true})
+    },cancelCopy(){window.aborted=true}
+   });
+   const at=Date.now();
+   window.requests=[];
+   window.GenieWhatsApp={request(id,raw){
+    const r=JSON.parse(raw);requests.push(r);
+    const result=r.op==='state'?{phase:'online',linked:true,rev:1,visualOnce:window.supported}:
+     r.op==='list'?{chats:[{jid:'111@s.whatsapp.net',name:'Example',text:'Hello',at}]}:
+     r.op==='thread'?{messages:[{id:'hello',text:'Hello',at,kind:'text'}]}:
+     r.op==='uploadVisualPart'?{staged:true}:
+     r.op==='uploadVisualOnce'?window.failure?{error:window.failure}:{cached:true,id:'done'}:{};
+    setTimeout(()=>waReply(id,JSON.stringify(result)),5)
+   }}
+  });
+  await p.goto('https://appassets.androidplatform.net/index.html');
+  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+  const tray=p.locator('#waUpload'),send=tray.locator('.selPrimary'),close=tray.locator('.selClose'),key=tray.locator('.waVisualOnce');
+  const photo=path.join(root,'src/chat/photos/sun.jpg'),video=path.join(root,'src/chat/media/opal.mp4');
+  const one=s=>p.locator(s).first(),tap=s=>one(s).tap();
+  const shot=async name=>{
+   if(process.env.SHOTS){await p.waitForTimeout(330);await p.screenshot({path:path.join(process.env.SHOTS,name+'.png')})}
+  };
+  const swipe=async (el,dx,dy,edge=false)=>{
+   const b=await el.boundingBox(),x=b.x+(edge?3:b.width/2),y=b.y+b.height/2;
+   await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+dx,y+dy,{steps:8});await p.mouse.up()
+  };
+  const review=async (button,files)=>{
+   const [chooser]=await Promise.all([p.waitForEvent('filechooser'),tap(button)]);
+   assert(chooser.isMultiple());await chooser.setFiles(files);
+   await p.waitForFunction(()=>document.querySelector('.meReview .selPrimary')?.disabled===false)
+  };
+  await tap('#chatRows .contact');await tap('#photo');
+  await one('.gaEmpty .gaBrowse').waitFor();
+  assert.equal(await p.evaluate(()=>grant),'none');
+  await tap('.gaEmpty .gaBrowse');await one('.gaTile').waitFor();
+  await shot('compact');
+  assert.equal(await p.evaluate(()=>pages.length),2);
+  const position=await p.locator('[data-attach]').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().x));
+  assert.deepEqual(position.slice(0,4),position.slice(4,8));
+  await p.waitForTimeout(245);await swipe(one('.gaHandle'),0,-94);
+  await one('.gaSheet[data-level="1"]').waitFor();await p.waitForTimeout(290);
+  await swipe(one('.gaHandle'),0,-105);
+  await one('.gaSheet[data-level="2"]').waitFor();
+  await p.waitForTimeout(280);await tap('.gaTitle');await tap('.gaFolder[data-name=camera]');
+  await p.waitForFunction(()=>pages.at(-1)[0]==='camera');
+  await one('.gaScroll').evaluate(v=>{v.scrollTop=v.scrollHeight});
+  await p.waitForFunction(()=>pages.at(-1)[1]==='36');
+  await one('.gaScroll').evaluate(v=>{v.scrollTop=0});
+  await p.waitForFunction(()=>document.querySelector('.gaTile img')?.src.endsWith('a1'));
+  assert(await p.locator('.gaTile').count()<60);
+  const tile=n=>one('.gaTile:has(img[src$="a'+n+'"])');
+  await tile(2).tap();await tile(1).tap();
+  assert.equal(await tile(2).innerText(),'1');assert.equal(await tile(1).innerText(),'2');
+  await one('.gaCaption').fill('Album');await shot('grid');
+  await review('.gaEdit',[photo,photo]);
+  assert.deepEqual(await p.evaluate(()=>selected.map(s=>s.slice(-1))),['2','1']);
+  assert.equal(await one('.meReview textarea').inputValue(),'Album');
+  await close.tap();await one('.gaFoot').waitFor();assert.equal(await one('.gaReview bdi').textContent(),'2');
+  await tile(1).tap();await tap('.gaSingle');
+  await review('.gaReview',[photo]);assert.equal(await key.getAttribute('aria-pressed'),'true');
+  const size=await one('.meOverlay').evaluate(c=>[c.width,c.height]);
+  await tap('.meCrop');await tap('.meRotate');await p.waitForTimeout(90);
+  await swipe(one('.meGuide'),59,0,true);await shot('crop');
+  await tap('.meCropDone');await shot('edited');
+  const after=await one('.meOverlay').evaluate(c=>[c.width,c.height]);
+  assert(after[0]<size[1]&&after[1]>=size[0]-1,JSON.stringify({size,after}));
+  await p.evaluate(()=>window.failSave=true);await tap('.meSave');await p.waitForFunction(()=>window.aborted);
+  assert.equal(await p.evaluate(()=>blocks.length),0);
+  await p.evaluate(()=>window.failSave=false);await tap('.meSave');
+  await p.waitForFunction(()=>blocks.length&&!document.querySelector('[data-saving]'));
+  const saved=await p.evaluate(async()=>{
+   const image=await createImageBitmap(new Blob(blocks.map(data=>Uint8Array.from(atob(data),x=>x.charCodeAt(0))),{type:exportMime}));
+   return [image.width,image.height,exportMime,Math.max(...blocks.map(data=>atob(data).length))]
+  });
+  assert.equal(saved[2],'image/jpeg');assert(saved[3]<=128*1024);assert(Math.abs(saved[0]/saved[1]-after[0]/after[1])<.01);
+  await close.tap();await p.locator('.meDiscard button').last().tap();await tap('.gaHeader .gaControl');
+  await tap('#photo');await review('.gaTile:has(img[src$="a3"])',[video]);await tap('.meSave');
+  await p.waitForFunction(()=>window.exportMime==='video/mp4'&&blocks.length&&!document.querySelector('[data-saving]'));
+  assert.equal(await p.evaluate(()=>blocks.reduce((n,b)=>n+atob(b).length,0)),fs.statSync(video).size);
+  assert.equal(await p.evaluate(()=>requests.some(r=>r.op.startsWith('upload'))),false);
+  await close.tap();await tray.waitFor({state:'hidden'});assert.deepEqual(errors,[]);
+  console.log('Native gallery grant, paging, drag, order, return, one-view, crop, local image and video exports passed')
+ }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1});

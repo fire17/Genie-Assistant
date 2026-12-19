@@ -2,6 +2,7 @@
 const photos=PHOTO_SOURCES;
 const lineArt={
  poll:'M4 5v14h17M8 14v-4m5 4V5m5 9v-2',
+ waVideo:'M4 5h11q1 0 1 1v12q0 1-1 1H4q-1 0-1-1V6q0-1 1-1Zm12 5 5-4v12l-5-4',
  waPhone:'M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-1.9 1.9a15 15 0 0 1-7-7L9 8Z',
  clip:'M21 11 12 20a6 6 0 0 1-8.5-8.5L13 2a4 4 0 0 1 5.7 5.7l-9.6 9.6a2 2 0 0 1-2.8-2.8l8.3-8.3',
  snap:'M5 6h2l2-3h6l2 3h2q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V9q0-3 3-3ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
@@ -344,7 +345,7 @@ function makeList(){
  if(!chatRows.children.length){
   const none=node('div','empty',null);
   none.append(iconEl(query?'search':'bubble'),node('div','',query?inboxLabel('לא נמצאו שיחות','No chats found'):mode==='archive'?inboxLabel('הארכיון ריק','Archive is empty'):filter==='unread'?inboxLabel('כל ההודעות נקראו','All messages read'):inboxLabel('אין כאן שיחות עדיין','No chats yet')));
-  if(filter==='fav'&&!query)none.append(node('span','',inboxLabel('כדי להוסיף שיחה למועדפים, לחצו על הכוכב בתוך השיחה.','Tap the star in a chat to add it to favorites.')));
+  if(filter==='fav'&&!query)none.append(node('span','',inboxLabel('אפשר להוסיף שיחה למועדפים דרך פרטי השיחה.','Open chat info to add a conversation to favorites.')));
   none.append(btn(inboxLabel('לכל השיחות','All chats'),'',()=>setMode('inbox')));chatRows.append(none)
  }
  wa?.decorate();feeds?.decorate();
@@ -537,6 +538,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
 by('roomMore').onclick=()=>active?.feed?window.chatFeeds.choose():popMenu(by('roomMore'),[
  ...(window.genieFriends?.eligible(active)?[['agents',window.genieFriends.title(),()=>window.genieFriends.open(active)]]:[]),
  ...(active?.wa&&!window.chatFeeds?.external()?[['poll',stage.dir==='ltr'?'New poll':'סקר חדש',()=>window.waChat.createPoll(active)],['search','חיפוש בשיחה',()=>window.waChat.findLibrary(active)],['findDate',stage.dir==='ltr'?'Jump to date':'מעבר לתאריך',()=>window.waChat.dates.open()],['photo','מדיה וקבצים',()=>window.waChat.findLibrary(active,'media')]]:[]),
+ ...(active?.wa?[['star',favoriteLabel(),toggleFavorite]]:[]),
  ...(window.chatFeeds?.external()?[]:[['agents','כתיבה קולית חכמה',()=>startDictation(active,'',true)]]),
  ['bubble','סימון כלא נקרא',()=>{active.unread=1;window.waChat.change(active,'seen',true);leaveRoom()}],
  ['archive',(active.archived?'הוצאה מהארכיון':'העברה לארכיון')+(active.wa?' ב־WhatsApp':''),async()=>{
@@ -549,11 +551,25 @@ by('roomMore').onclick=()=>active?.feed?window.chatFeeds.choose():popMenu(by('ro
   t.archived=flag;if(active===t)leaveRoom()
  }]
 ]);
+function favoriteLabel(){
+ return active.fav?inboxLabel('הסרה מהמועדפים','Remove from favorites'):inboxLabel('הוספה למועדפים','Add to favorites')
+}
 function updateFav(){
  by('star').innerHTML=graphic('star');by('star').setAttribute('aria-pressed',!!active.fav);
- by('star').setAttribute('aria-label',active.fav?'הסרה מהמועדפים':'הוספה למועדפים')
+ by('star').setAttribute('aria-label',favoriteLabel())
 }
-by('star').onclick=()=>{active.fav=!active.fav;window.waChat.change(active,'fav',active.fav);updateFav();saveChat();notice(active.fav?'השיחה נוספה למועדפים':'השיחה הוסרה מהמועדפים')};
+async function toggleFavorite(){
+ const t=active;if(!t||t.feed)return;
+ const flag=!t.fav;
+ if(t.wa){
+  const r=await window.waChat.action(t,'fav',{flag});
+  if(t!==active||!window.waChat.live)return;
+  if(r.error)return notice(inboxLabel('השינוי לא נשמר','Could not update favorites'))
+ }
+ t.fav=flag;updateFav();if(!t.wa)saveChat();
+ notice(flag?inboxLabel('השיחה נוספה למועדפים','Added to favorites'):inboxLabel('השיחה הוסרה מהמועדפים','Removed from favorites'))
+}
+by('star').onclick=toggleFavorite;
 let replyTarget=null;
 function setReply(text='',target=null){
  replyTarget=target;quote=text;by('quoteBox').hidden=!text&&!previewURL;

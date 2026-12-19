@@ -23,10 +23,11 @@
  <uses-permission android:name="android.permission.READ_SMS"/>
  <uses-permission android:name="android.permission.SEND_SMS"/>
  <uses-permission android:name="android.permission.READ_CONTACTS"/>
- <!-- Optional screenshot suggestions in the active conversation. Ordinary attachments use the system picker. -->
+ <!-- Optional local gallery and screenshot suggestions. The system picker also works without a library grant. -->
  <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE"/>
  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+ <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
  <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
  <queries>
   <package android:name="com.whatsapp"/>

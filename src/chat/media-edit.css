@@ -22,7 +22,7 @@
 #glass #waUpload .meReview .meText{width:0;flex:1;min-width:95px;height:40px;border-radius:16px;background:#202733;color:white;font-size:17px;padding:4px 9px}
 #glass #waUpload .meReview .meColor{width:38px;height:38px;background:none;border:0;padding:2px;flex:none}
 #glass #waUpload .meReview .meColor::-webkit-color-swatch{border:2px solid white;border-radius:14px}
-#glass #waUpload .meReview[data-mode] :is(.waAlbumMeta,.waFilmstrip,.selPrimary,textarea,.meTimeline){display:none}
+#glass #waUpload .meReview[data-mode] :is(.waVisualCaption,.waAlbumMeta,.waFilmstrip,.selPrimary,textarea,.meTimeline){display:none}
 #waUpload .meOverlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);touch-action:none}
 #waUpload .meTrash{display:none;pointer-events:none;position:absolute;top:5px;left:calc(50% - 20px);padding:9px;border-radius:50%;background:#172138}
 #waUpload .meTrash.moving{display:flex}
@@ -41,3 +41,18 @@
 #waUpload .meDiscard div{padding:22px;border-radius:24px;background:#182130;min-width:75%;text-align:end}
 #waUpload .meDiscard strong{display:block;margin-bottom:22px;text-align:start}
 #glass #waUpload .meDiscard button.meButton{display:inline-flex;padding-inline:14px;color:#9af7ec;margin-inline-start:5px}
+#waUpload .meFrame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden}
+#glass #waUpload .meReview .meFrame :is(img,video){max-width:none;max-height:none;object-fit:fill;inset:auto}
+#glass #waUpload [data-mode=crop] .meOverlay{visibility:hidden}
+#waUpload .meGuide{position:absolute;touch-action:none;box-shadow:0 0 0 100vmax #0008,inset 0 0 0 2px #fff;background:linear-gradient(to right,transparent calc(100% - 1px),#fff9 0) 0 0/33.333% 100%,linear-gradient(to bottom,transparent calc(100% - 1px),#fff9 0) 0 0/100% 33.333%;cursor:move}
+#waUpload .meGuide:before{content:'';position:absolute;inset:0;border:5px solid white;mask:conic-gradient(at 17px 17px,transparent 25%,#000 0) top left/51% 51% no-repeat,conic-gradient(at calc(100% - 17px) 17px,#000 75%,transparent 0) top right/51% 51% no-repeat,conic-gradient(from 90deg at 17px calc(100% - 17px),#000 75%,transparent 0) bottom left/51% 51% no-repeat,conic-gradient(from 270deg at calc(100% - 17px) calc(100% - 17px),#000 75%,transparent 0) bottom right/51% 51% no-repeat}
+#glass #waUpload .meReview .meBar{justify-content:safe center}
+#glass #waUpload .meReview .meTools{gap:3px;flex-shrink:0;max-width:calc(100% - 55px)}
+#glass #waUpload .meReview .meTools .meButton{padding:0 5px;min-width:34px}
+#glass #waUpload .meTools svg{width:19px;height:19px}
+#glass #waUpload .meReview .meSave{order:-3}
+#glass #waUpload .meReview .meQuality{order:-2}
+#glass #waUpload .meReview .meCrop{order:-1}
+#glass #waUpload .meReview[data-saving] :is(.meTools,.selList){pointer-events:none}
+#glass #waUpload .meReview .meHue{position:absolute;right:14px;top:18%;height:55%;width:14px;border:1px solid #fffa;appearance:none;writing-mode:vertical-lr;direction:ltr;border-radius:14px;touch-action:none;background:linear-gradient(red,yellow,lime,cyan,blue,magenta,red);padding:0}
+#glass #waUpload .meHue::-webkit-slider-thumb{width:23px;height:23px;appearance:none;background:var(--pen,#66edd4);border-radius:50%;border:3px solid white;box-shadow:0 1px 3px #0003}

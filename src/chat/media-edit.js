@@ -1,12 +1,14 @@
 // Edits are normalized to the decoded media, independent of keyboard or device geometry.
 function mediaEditor(u,state,l,current){
  const {media,preview,submit}=u,video=u.kind==='video',pane=preview.closest('.selPane');
- const source=u.blob,original={...u.meta},w=original.width,h=original.height;
+ const source=u.blob,original={...u.meta};
+ const crop=mediaCrop(media,preview,original,state,l,resize);
+ let [w,h]=crop.size();
  const layers=state.layers??=[],overlay=node('canvas','meOverlay'),tools=node('div','meTools'),bar=node('div','meBar');
  const fonts=['sans-serif','serif','monospace','cursive'],filters=['none','grayscale(1)','sepia(.65)','saturate(1.5) contrast(1.1)'];
  const filterNames=[l('מקורי','Original'),l('שחור לבן','Mono'),l('חמים','Warm'),l('חי','Vivid')];
  let mode='',drag,dead=false,stop,color='#66edd4',thickness=3,sampler,discard;
- const changed=()=>layers.length||state.filter||video&&(state.muted||state.start>0||state.end<media.duration);
+ const changed=()=>state.crop||layers.length||state.filter||video&&(state.muted||state.start>0||state.end<media.duration);
  const mp4='video/mp4;codecs=avc1.42001f,mp4a.40.2';
  const editable=!video||!!(Number.isFinite(media.duration)&&window.MediaRecorder?.isTypeSupported(mp4)&&media.captureStream&&overlay.captureStream);
  // Keep the existing quality by default, including original unedited video.
@@ -18,6 +20,7 @@ function mediaEditor(u,state,l,current){
   const dim=n=>video?Math.max(2,Math.round(n*ratio/2)*2):Math.max(1,Math.round(n*ratio));
   return [dim(w),dim(h)]
  }
+ if(!editable||Math.max(w,h)<=standard)state.reduced=false;
  const title=(b,t)=>{b.setAttribute('aria-label',t);b.title=t;return b};
  function control(parent,label,value,click){
   const b=title(btn(null,'meButton',click),label);
@@ -25,6 +28,7 @@ function mediaEditor(u,state,l,current){
  }
  function fit(){
   const ratio=Math.min(preview.clientWidth/w,preview.clientHeight/h);
+  crop.fit(w*ratio,h*ratio);
   overlay.style.width=w*ratio+'px';overlay.style.height=h*ratio+'px'
  }
  function draw(ctx,W,H){
@@ -57,12 +61,19 @@ function mediaEditor(u,state,l,current){
   const ctx=overlay.getContext('2d');ctx.clearRect(0,0,overlay.width,overlay.height);
   draw(ctx,overlay.width,overlay.height);media.style.filter=filters[state.filter||0]
  }
- const scale=Math.min(1,1280/Math.max(w,h));
- overlay.width=Math.max(1,Math.round(w*scale));overlay.height=Math.max(1,Math.round(h*scale));
+ function resize(){
+  [w,h]=crop.size();
+  const scale=Math.min(1,1280/Math.max(w,h));
+  overlay.width=Math.max(1,Math.round(w*scale));overlay.height=Math.max(1,Math.round(h*scale));
+  fit();paint()
+ }
+ resize();
  preview.append(overlay);pane.classList.add('meReview');pane.querySelector('.selHead').insertBefore(tools,u.close);
  preview.after(bar);
  const observer=new ResizeObserver(fit);observer.observe(preview);fit();
  function finish(){
+  if(mode==='crop')crop.end();
+  preview.querySelector('.meHue')?.remove();
   mode='';bar.replaceChildren();pane.removeAttribute('data-mode');tools.hidden=false;
   if(video)media.controls=!editable;
   paint()
@@ -99,7 +110,15 @@ function mediaEditor(u,state,l,current){
  }
  function pen(){
   enter('draw');palette(color,()=>{});
-  for(const width of [3,7,14]){
+  const hue=title(node('input','meHue'),l('גוון','Hue'));
+  hue.type='range';hue.min=0;hue.max=359;hue.value=167;
+  hue.oninput=()=>{
+   color='hsl('+hue.value+' 100% 55%)';hue.style.setProperty('--pen',color);
+   const c=overlay.getContext('2d');c.fillStyle=color;color=c.fillStyle;
+   bar.querySelector('.meColor').value=color
+  };
+  preview.append(hue);
+  for(const width of [3,7,14,22]){
    const b=control(bar,l('עובי ','Width ')+width,'●',()=>{thickness=width;for(const el of bar.querySelectorAll('[data-width]'))el.setAttribute('aria-pressed',String(el===b))});
    b.style.fontSize=(width+6)+'px';b.dataset.width=width;b.setAttribute('aria-pressed',String(thickness===width))
   }
@@ -114,7 +133,7 @@ function mediaEditor(u,state,l,current){
   control(tools,l('מסננים','Filters'),'◐',filter);
   control(tools,l('מדבקות','Stickers'),'☺',()=>{
    enter('emoji');
-   for(const text of ['❤️','😂','😍','🥳','👍','🔥','✨','🙏'])control(bar,text,text,()=>{
+   for(const text of ['❤️','😂','😍','🥳','👍','🔥','✨','🙏','😎','😮','🤗','🥹','💙','🌈','⭐','🌴','🍀','🌻','🌞','🌙','☕','🎈','🎉','🎂','📌','💯','✅','🚀','😻','🐶','🦋','🐬'])control(bar,text,text,()=>{
     layers.push({text,x:.5,y:.5,font:0,bg:0,color,size:42});finish()
    });done()
   });
@@ -143,6 +162,15 @@ function mediaEditor(u,state,l,current){
    quality.classList.add('meQuality');syncQuality()
   }
  }
+ if(editable){
+  lineArt.meCrop='M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14';
+  control(tools,l('חיתוך וסיבוב','Crop and rotate'),['meCrop'],()=>{
+   enter('crop');crop.open((...args)=>control(bar,...args),finish)
+  }).classList.add('meCrop')
+ }
+ if(u.save)control(tools,l('שמירת עותק','Save a copy'),['saveFile'],e=>{
+  if(e.isTrusted)u.save()
+ }).classList.add('meSave');
  const trash=node('div','meTrash');trash.append(iconEl('trash'));preview.append(trash);
  const point=e=>{const r=overlay.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
  overlay.onpointerdown=e=>{
@@ -212,7 +240,7 @@ function mediaEditor(u,state,l,current){
    sample.onloadeddata=seek;
    sample.onseeked=()=>{
     if(dead||sample!==sampler)return;
-    const side=Math.min(w,h);
+    const w=sample.videoWidth,h=sample.videoHeight,side=Math.min(w,h);
     strip.getContext('2d').drawImage(sample,(w-side)/2,(h-side)/2,side,side,i*64,0,64,60);
     if(++i<8)seek();else releaseSampler()
    };
@@ -225,7 +253,7 @@ function mediaEditor(u,state,l,current){
  }
  paint();
  function render(c){
-  const ctx=c.getContext('2d');ctx.filter=filters[state.filter||0];ctx.drawImage(media,0,0,c.width,c.height);ctx.filter='none';draw(ctx,c.width,c.height)
+  const ctx=c.getContext('2d');ctx.filter=filters[state.filter||0];crop.render(ctx,c.width,c.height);ctx.filter='none';draw(ctx,c.width,c.height)
  }
  function releaseSampler(){
   if(!sampler)return;
@@ -280,7 +308,7 @@ function mediaEditor(u,state,l,current){
    discard=node('div','meDiscard');discard.setAttribute('role','alertdialog');
    const card=node('div');card.append(node('strong','',l('למחוק את העריכות?','Discard edits?')));
    control(card,l('חזרה','Cancel'),l('חזרה','Cancel'),()=>{discard.remove();discard=null});
-   control(card,l('מחיקה','Discard'),l('מחיקה','Discard'),()=>window.waUpload.cancel());
+   control(card,l('מחיקה','Discard'),l('מחיקה','Discard'),()=>window.waUpload.leaveReview());
    discard.append(card);pane.append(discard);card.querySelector('button').focus();return true
   },
   dispose(){dead=true;releaseSampler();stop?.();observer.disconnect();for(const e of [bar,overlay,trash,tools,timeline])e?.remove();pane.classList.remove('meReview');pane.removeAttribute('data-mode')},
@@ -304,6 +332,7 @@ function mediaEditor(u,state,l,current){
     const thumb=node('canvas'),r=Math.min(1,180/Math.max(c.width,c.height));
     thumb.width=Math.max(1,c.width*r);thumb.height=Math.max(1,c.height*r);
     thumb.getContext('2d').drawImage(c,0,0,thumb.width,thumb.height);
+    if(video)u.meta.mime='video/mp4';
     Object.assign(u.meta,{width:c.width,height:c.height,thumbnail:thumb.toDataURL('image/jpeg',.7).split(',')[1]})
    }finally{
     stop=null;if(current()){list.inert=tools.inert=false;u.progress.hidden=true}

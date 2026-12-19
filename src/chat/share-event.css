@@ -1,0 +1,15 @@
+#chatInfo .infoBar:has(.eventAdd) h2{font-size:17px;min-width:0}
+#glass .eventAdd{margin-inline-start:auto;flex:none;font-size:14px;font-weight:640;border-radius:24px;min-height:42px;padding-inline:14px;color:var(--ink);background:var(--silica)}
+#glass .eventAdd:disabled{opacity:.48}
+.shareEvent{display:block;overflow-wrap:anywhere}
+.shareEvent .eventRecipient{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-block:13px 6px;font-weight:620}
+.shareEvent .eventRecipient span{color:var(--ice);font-size:14px}
+.shareEvent p{font-size:14px;line-height:1.45;color:var(--quiet);margin:0 0 16px}
+.shareEvent label,.shareEvent h3{display:block;min-width:0;font-weight:560;font-size:14px;margin:0 0 14px}
+.shareEvent input,.shareEvent textarea{color-scheme:dark;box-sizing:border-box;width:100%;min-width:0;display:block;margin-top:6px;font:inherit;font-size:16px;font-weight:420;line-height:1.4;color:#fff;border:1px solid #cde8ff3d;background:#0c143140;border-radius:16px;padding:11px;outline:none}
+.shareEvent :is(input,textarea):focus{border-color:var(--ice);background:#14224270}
+.shareEvent .eventWhen{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:8px}
+.shareEvent .eventWhen input{padding-inline:6px;font-size:15px}
+.shareEvent .eventWarning:not(:empty){margin-bottom:14px;color:#ffd2c4;font-size:14px}
+.shareEvent h3{color:var(--ice);margin-bottom:6px}
+.shareEvent .eventPreview{white-space:pre-wrap;line-height:1.55;background:#eaf9ff12;border-radius:18px;padding:12px 15px;min-height:24px}

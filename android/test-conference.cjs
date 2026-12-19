@@ -38,15 +38,20 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const calls=op=>p.evaluate(op=>requests.filter(r=>r.op===op),op);
   await p.locator('#chatRows .contact').filter({hasText:'קבוצת הטיול'}).click();
   const handoff=async()=>{
+   assert(await p.locator('#star').isHidden());
+   await p.locator('#waVideoDial').tap();
    await p.locator('#who').click();
    await p.getByText('שיחת וידאו ב־WhatsApp',{exact:true}).click();
    await p.locator('#chatInfo .infoBack').click();
   };
-  await handoff();
+  await shot('call-header');await handoff();
   await p.locator('#leaveRoom').click();
   await p.locator('#chatRows .contact').filter({hasText:'אמיר'}).click();
   await handoff();
-  assert.deepEqual(await p.evaluate(()=>window.videoOpens),['','10000000001@s.whatsapp.net']);
+  assert.deepEqual(await p.evaluate(()=>window.videoOpens),['','','10000000001@s.whatsapp.net','10000000001@s.whatsapp.net']);
+  await p.locator('#roomMore').click();await p.locator('#menu button:has(svg.star)').click();
+  await p.waitForFunction(()=>document.getElementById('star').getAttribute('aria-pressed')==='true');
+  assert.equal((await calls('fav'))[0].jid,'10000000001@s.whatsapp.net');
   assert.equal((await calls('dialGroup')).length,0);
   await p.locator('#leaveRoom').click();
   await p.locator('#chatRows .contact').filter({hasText:'קבוצת הטיול'}).click();

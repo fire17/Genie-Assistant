@@ -144,7 +144,7 @@ async function checkScreenshots(p,tray,close){
   await checkScreenshots(p,tray,close);
   await p.evaluate(()=>{waChat.createPoll=t=>{window.pollFor=t.jid}});
   await p.locator('#photo').click();
-  assert.equal(await tray.locator('[data-attach]').count(),8);
+  assert.equal(await tray.locator('[data-attach]').count(),9);
   if(process.env.SHOTS){await p.waitForTimeout(360);await p.screenshot({path:path.join(process.env.SHOTS,'tray.png')})}
   await p.keyboard.press('Escape');await tray.waitFor({state:'hidden'});
   await p.locator('#photo').click();await tray.locator('[data-attach=poll]').click();
