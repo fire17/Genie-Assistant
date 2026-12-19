@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-19 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 147/360 done · 91% complete · 181/356 good or verified
+**Current work** · 148/362 done · 91% complete · 182/358 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 45/191 done · 90% complete · 69/190 good or verified
+Rank 10 · P0 · 46/193 done · 90% complete · 70/192 good or verified
 
 ### Navigation and lists
 
@@ -122,40 +122,44 @@ Rank 3 · P1 · 11/14 done · 98% complete · 12/14 good or verified
 
 ### Inside a conversation
 
-Rank 2 · P0 · 8/16 done · 94% complete · 10/16 good or verified
+Rank 2 · P0 · 9/18 done · 94% complete · 11/18 good or verified
 
 - [ ] **R028 · P0 · #1 · 95% · Looks good** — Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.
   - The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones.
 - [ ] **R315 · P0 · #2 · 94% · Looks good** — Keep typing into the same field after tapping Send, without a second tap or keyboard restart.
   - Touch tests cover consecutive messages, slow replies, failed sends, agent conversations and mixed routes. The Android lab now types a second draft without refocusing. Verify on physical keyboards and phones with live chats.
-- [ ] **R312 · P1 · #8 · 96% · Looks good** — Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action. Center the dismiss icon vertically.
+- [ ] **R312 · P1 · #9 · 96% · Looks good** — Offer a short-lived, dismissible thumbnail for a recent screenshot above the message input. A tap opens attachment review with a caption. Sending requires a separate action. Center the dismiss icon vertically.
   - A WhatsApp thread can show a 90-second, local suggestion with a close control. Optional Android photo permission enables real thumbnails. Without permission, Android 14+ screenshot callbacks offer a photo picker. Synthetic tests covered a one-use handle, cancellation, expiry, chat changes, stable line geometry, draft captions and zero automatic sends. Confirm screenshot names, OEM callbacks and full-resolution file handoff on physical devices. Both text directions passed alignment checks for the dismiss control and its icon.
 - [ ] **R029 · P1 · #3 · 89% · Needs testing** — Open call details from a call event. Open the contact page from the name, and preview a photo from the avatar.
   - Name opens details. The later photo request supersedes the earlier header avatar behavior. Preserves call detail navigation. Test the physical tap targets.
-- [ ] **R030 · P2 · #16 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
+- [ ] **R030 · P2 · #18 · 70% · Needs testing** — Use the contact examples for hierarchy. Include identity, availability, relevant actions such as voice, sharing and search, shared media, links, files, notifications and common groups where supported.
   - Profiles expose identity, search, sharing and shared content. Contact-specific notifications and group metadata are incomplete.
 - [x] **R031 · P1 · #4 · 100% · Needs testing** — Mirror input order, buttons and directional icons in RTL. Allow LTR or RTL in settings. Preserve mixed-script message content.
   - Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices.
 - [ ] **R032 · P1 · #5 · 64% · Needs testing** — Reference details for contact pages include business hours, category, website, shared media counts and previews, storage, starred messages, chat lock, restrictions, disappearing messages, language and translation, common groups, add to list, block and report. Show only genuine available capabilities and verified security claims.
   - Profile enters from above. Added shared content by type, scoped search, jump to date, pin, mute, favorite and group actions. Business, moderation, retention and privacy features still need backing services.
-- [x] **R332 · P1 · #9 · 100% · Verified** — Place time, platform and receipt beside short messages and fit the timestamp and checks beside the last line of WhatsApp text when space permits.
+- [x] **R332 · P1 · #10 · 100% · Verified** — Place time, platform and receipt beside short messages and fit the timestamp and checks beside the last line of WhatsApp text when space permits.
   - Packaged tests measure glyphs and timestamps on short, multiline and mixed Hebrew and English messages in both layouts. A change of script after a line break reproduced an overlap before the fix. Extra indicators and opposing text directions can wrap.
 - [ ] **R333 · P1 · #6 · 96% · Needs testing** — Render sent-together photos and videos as one album. Support horizontal or stacked pairs, four orientations for three, a four-cell grid and an overflow count with access to every item.
   - All eight layouts and explicit album associations covered, including quoted media and replay. Confirmed gallery uploads group locally by selection. Each still sends separately over WhatsApp. Missing historical album links cannot be inferred safely from time alone.
-- [x] **R334 · P1 · #10 · 100% · Verified** — Select or swipe a message across its full row. Show six quick reactions, eight more on scroll and a fixed circular plus button.
+- [x] **R334 · P1 · #11 · 100% · Verified** — Select or swipe a message across its full row. Show six quick reactions, eight more on scroll and a fixed circular plus button.
   - Touch and native bridge tests in both directions exercise side holds, drags from empty row space, normal scrolling and the extra eight reactions. An album gutter targets the nearest tile.
-- [x] **R335 · P1 · #11 · 100% · Verified** — Open a reaction drawer with search, categories, default and frequent emoji and editable saved defaults.
+- [x] **R335 · P1 · #12 · 100% · Verified** — Open a reaction drawer with search, categories, default and frequent emoji and editable saved defaults.
   - Edit opens a full-height emoji picker with a selected slot. Both directions tested for Back, Escape, Done, reset, persistence and no unintended sends. Selection and the composer draft survive.
-- [x] **R344 · P1 · #12 · 100% · Verified** — Float a dark round double-chevron control above messages to jump to the latest message. Keep the control visible and tappable over native history.
+- [x] **R344 · P1 · #13 · 100% · Verified** — Float a dark round double-chevron control above messages to jump to the latest message. Keep the control visible and tappable over native history.
   - Three packaged panel layouts, remote reads and offscreen arrivals exercised. On Android 14 with build 147, the lab located both painted chevrons, tapped them with the keyboard open and measured 0.00 mean difference from the initial message area on return. Typing continued after Send. The detector rejects covered and single arrows.
-- [x] **R350 · P1 · #13 · 100% · Verified** — Keep the unread message boundary readable while the floating date scrolls past it.
+- [x] **R350 · P1 · #14 · 100% · Verified** — Keep the unread message boundary readable while the floating date scrolls past it.
   - The date yields to the divider without shifting history. Tested in packaged unread and date-jump fixtures.
 - [ ] **R352 · P1 · #7 · 95% · Needs testing** — Show compact separate video and voice actions in the WhatsApp chat header and keep favorites in the menu.
   - Packaged phone tests cover both directions and group and private call actions. Video hands off to the installed WhatsApp client. Verify the final handoff on Android.
-- [x] **R358 · P1 · #14 · 100% · Verified** — Show WhatsApp voice notes as a compact player with a round speaker photo, a microphone badge, play control, waveform, duration and inline time and checks. Show speed during playback.
+- [x] **R358 · P1 · #15 · 100% · Verified** — Show WhatsApp voice notes as a compact player with a round speaker photo, a microphone badge, play control, waveform, duration and inline time and checks. Show speed during playback.
   - Packaged playback and layout tests cover both directions, speaker choice, duration, seeking, speed and played color. Go tests check self and group portrait lookup. A missing photo uses a silhouette. Check actual photo availability on a phone.
-- [x] **R359 · P1 · #15 · 100% · Verified** — Float reaction badges below the outer edge of the message and keep them attached during a swipe.
+- [x] **R359 · P1 · #16 · 100% · Verified** — Float reaction badges below the outer edge of the message and keep them attached during a swipe.
   - Packaged tests check incoming and outgoing badges on text and voice notes in both directions, clearance from the next row, and native swipe bounds. More than three distinct reactions show a total. Tap for the full list.
+- [x] **R360 · P1 · #17 · 100% · Verified** — Show WhatsApp quick replies in stacked rows below the message and send the selected choice to the original chat.
+  - Go tests check the original response type, sender and button ID. Packaged layout and bridge tests cover mixed Hebrew and English, one tap, stale choices, duplicate taps, retry and draft preservation. Live group delivery still needs a phone check.
+- [ ] **R361 · P1 · #8 · 90% · Needs testing** — Recover quick replies for older messages saved as text when the original is still available.
+  - Hold an incoming message and use More → Message info → Reload reply buttons. Tests cover requesting a single message and restoring choices in place without duplicate messages or unread counts. Recovery depends on WhatsApp returning the original.
 
 ### Text composer and voice notes
 

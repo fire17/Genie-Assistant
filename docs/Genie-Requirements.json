@@ -473,6 +473,22 @@
               "quality": "verified",
               "priority": 1,
               "note": "Packaged tests check incoming and outgoing badges on text and voice notes in both directions, clearance from the next row, and native swipe bounds. More than three distinct reactions show a total. Tap for the full list."
+            },
+            {
+              "id": "R360",
+              "request": "Show WhatsApp quick replies in stacked rows below the message and send the selected choice to the original chat.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Go tests check the original response type, sender and button ID. Packaged layout and bridge tests cover mixed Hebrew and English, one tap, stale choices, duplicate taps, retry and draft preservation. Live group delivery still needs a phone check."
+            },
+            {
+              "id": "R361",
+              "request": "Recover quick replies for older messages saved as text when the original is still available.",
+              "progress": 90,
+              "quality": "test",
+              "priority": 1,
+              "note": "Hold an incoming message and use More → Message info → Reload reply buttons. Tests cover requesting a single message and restoring choices in place without duplicate messages or unread counts. Recovery depends on WhatsApp returning the original."
             }
           ]
         },

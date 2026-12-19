@@ -664,6 +664,7 @@ function addPost(post,target=stream,replacing=false){
  const mediaMeta=(post.wa||post.media)&&!body&&bubble.querySelector('.waMediaMeta');
  const player=!body&&bubble.classList.contains('waVoiceNote')&&bubble.querySelector('.waPlayer');
  (player||mediaMeta||bubble).append(stamp);
+ if(post.wa&&post.quickReplies)window.waChat.renderQuickReplies(post,bubble);
  if(post.feed){
   row.dataset.feed=post.feed;bubble.removeAttribute('aria-haspopup');bubble.removeAttribute('tabindex');
   row.append(bubble);target.append(row);return row

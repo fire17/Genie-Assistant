@@ -307,7 +307,12 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 	case raw != nil:
 		kind = "poll"
 	case kind == "text":
-		raw = textPayload(j, text, env.msg)
+		if !i.IsFromMe {
+			raw = quickReplyPayload(env.msg)
+		}
+		if raw == nil {
+			raw = textPayload(j, text, env.msg)
+		}
 	case kind == "contact" || kind == "location":
 		raw = sharePayload(env.msg, kind)
 	case kind == "photo" || kind == "audio" || kind == "video" || kind == "sticker" || kind == "file":
@@ -332,6 +337,9 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 		if id == "" {
 			return
 		}
+		if kind == "text" && isQuickReplyData(raw) && !s.acceptButtonSource(jid, id, i.Sender, text, true) {
+			return
+		}
 		stamp := env.edit.GetTimestampMS()
 		if stamp == 0 {
 			stamp = i.Timestamp.UnixMilli()
@@ -339,6 +347,8 @@ func (s *session) insert(j types.JID, m *events.Message, live bool) {
 		if s.edit(jid, id, i.Timestamp.Unix(), stamp, i.IsFromMe, sender, text, kind, raw) != nil {
 			return
 		}
+	} else if kind == "text" && isQuickReplyData(raw) && !s.acceptButtonSource(jid, id, i.Sender, text, false) {
+		return
 	} else if s.save(jid, id, i.Timestamp.Unix(), i.IsFromMe, sender, text, kind, raw, live) != nil {
 		return
 	}
@@ -459,6 +469,12 @@ func (s *session) list(r request) (object, error) {
 	return object{"chats": out}, rows.Err()
 }
 func (s *session) thread(r request) (object, error) {
+	if r.Phase == "buttons" {
+		if r.ID == "" {
+			return nil, invalid
+		}
+		return s.readThread(request{JID: r.JID}, r.ID)
+	}
 	if r.Phase == "pins" {
 		pins, err := s.messagePins(r.JID)
 		return object{"pins": pins}, err
@@ -590,7 +606,14 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 			row["receipt"] = json.RawMessage(receipt)
 		}
 		if kind == "text" {
-			if len(media) != 0 {
+			if replies := parseQuickReplies(media); len(replies) > 0 && !mine {
+				labels := make([]string, len(replies))
+				for i, b := range replies {
+					labels[i] = b.Label
+				}
+				row["quickReplies"] = labels
+				row["quickReplyRevision"] = quickReplyRevision(r.JID, id, text, media)
+			} else if len(media) != 0 {
 				refs, card := splitTextPayload(media)
 				if card != nil {
 					row["linkPreview"] = card

@@ -594,6 +594,7 @@ window.waChat=(()=>{
      if(await refresh()&&before===mutation)version=state.rev;
      if(active?.wa&&!active.historical)await messages(active,'sync');
      else if(active?.wa)await messagePins.refresh(active)
+     if(awaitingButtons&&active?.wa)await recoverButtons(active)
     }
    }else if(linked)disconnect();
    else if(state.phase==='qr'){
@@ -825,9 +826,10 @@ window.waChat=(()=>{
      else{
       const index=existing.get(p.id),previous=t.posts[index];
       previous.readEdge=p.readEdge;
+      const sameOptions=previous.quickReplyRevision===p.quickReplyRevision;
       if(previous.albumSender===p.albumSender&&previous.albumIndex===p.albumIndex&&previous.album===p.album&&previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&previous.incomingPlayed===p.incomingPlayed&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
-         JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
+         sameOptions&&JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
       const el=nodes.get(p.id);
       if(previous.album||p.album)regroup=true;
@@ -908,6 +910,7 @@ window.waChat=(()=>{
   stream.prepend(key)
  }
  function bind(t){
+  awaitingButtons=null;
   dates.reset(t);catchUp.reset();messagePins.reset();
   if(t&&!t.wa)catchUp.open(t,0);
   chatActivity.bind(t);tagging.bind(t);
@@ -1690,7 +1693,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});
@@ -1707,6 +1710,14 @@ window.waChat=(()=>{
    return result
   },
   async action(t,op,params={}){
+   if(op==='refreshButtons'&&live&&t===active&&t?.wa&&params.id){
+    const result=await ask(op,{jid:t.jid,id:params.id});
+    if(live&&t===active&&result.requested){
+     awaitingButtons={id:params.id,until:Date.now()+30000};
+     changed()
+    }
+    return result
+   }
    if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','forwardMedia','upload','uploadPart','uploadVisualOnce','uploadVisualPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    if((op==='uploadVisualOnce'||op==='uploadVisualPart')&&!visualOnce)return {error:'unavailable'};
    if(op==='forwardMedia'&&params.forwardItems){

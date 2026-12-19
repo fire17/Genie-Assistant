@@ -1,0 +1,16 @@
+/* Keep the time above the options and the reaction outside the whole card. */
+#history .post:has(>.bubble>.waQuickReplies){width:278px}
+#history .bubble:has(>.waQuickReplies){padding-bottom:0}
+#history .waQuickReplies{margin:6px -13px 0;white-space:normal}
+#history .waReplyRule{height:1px;background:#ebfcff26}
+#glass .waQuickReplies>button{
+ width:100%;min-height:51px;display:flex;align-items:center;justify-content:center;
+ gap:8px;padding:10px 13px;font:500 16.5px/1.25 Heebo,sans-serif;letter-spacing:0;
+ text-align:center;overflow-wrap:anywhere;color:#59e89a;background:none;touch-action:manipulation
+}
+#glass .waQuickReply:last-child{border-end-start-radius:6px;border-end-end-radius:21px}
+#glass .waQuickReply>span{display:flex;flex:none}
+#glass .waQuickReply svg{width:20px;height:20px;stroke-width:2.3}
+#stage[dir=rtl] .waQuickReply svg{transform:scaleX(-1)}
+#glass .waQuickReply:enabled:is(:active,:focus-visible){background:#60f5a622}
+#glass .waQuickReply:disabled{opacity:.55}

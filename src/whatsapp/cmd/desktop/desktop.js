@@ -95,10 +95,34 @@
    dialog.append(head,body,foot);document.body.append(dialog);dialog.showModal()
   })
  }
+ // Bind a reply or refresh to the exact clicked action, including
+ // keyboard activation, for this event dispatch only.
+ let buttonTap;
+ window.addEventListener('click',event=>{
+  buttonTap=null;
+  if(!event.isTrusted)return;
+  const button=event.target.closest?.('#history .post[data-wa-id] .waQuickReplies > button[data-wa-answer]:enabled,button[data-wa-refresh][data-wa-chat]:enabled');
+  if(!button)return;
+  const {waRefresh,waChat,waAnswer}=button.dataset;
+  const row=button.closest('.post');
+  const action=waRefresh!==undefined?{op:'refreshButtons',jid:waChat,id:waRefresh}:
+   {op:'quickReply',jid:row.chatPost?.jid,id:row.dataset.waId,offset:Number(waAnswer),revision:button.parentElement.dataset.revision};
+  const tap=buttonTap={event,action};
+  setTimeout(()=>{if(buttonTap===tap)buttonTap=null},0)
+ },true);
  window.GenieWhatsApp={desktop:true,async request(id,raw){
   const reply=data=>window.waReply(id,JSON.stringify(data));
   try{
    const r=JSON.parse(raw);
+   if(r.op==='quickReply'||r.op==='refreshButtons'){
+    const tap=buttonTap;buttonTap=null;
+    if(!tap?.event.eventPhase||document.hidden||!document.hasFocus()||
+       !r.jid||!r.id||Object.keys(r).length!==Object.keys(tap.action).length||
+       !Object.entries(tap.action).every(([key,value])=>r[key]===value)||
+       r.op==='quickReply'&&(!Number.isSafeInteger(r.offset)||r.offset<0||!/^[0-9a-f]{64}$/.test(r.revision)))
+     return reply({error:'cancelled'});
+    return reply(await post(tap.action))
+   }
    if(r.op==='number')return reply({phone:''});
    const target=String(r.jid||'').split('@')[0].replace(/[^0-9-]/g,'');
    const prompt={react:(r.text?'React with '+r.text:'Remove reaction')+' on WhatsApp?\n'+r.name,revise:'Edit WhatsApp message?\n'+r.name+'\n\n'+r.text,revoke:'Delete for everyone on WhatsApp?\n'+r.name,dial:'Call '+target+' on WhatsApp?\n'+r.name,send:'Send to '+target+' on WhatsApp?\n'+r.name+'\n\n'+r.text,logout:'Unlink and remove your synced chats from this computer?'};

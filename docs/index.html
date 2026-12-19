@@ -3565,6 +3565,22 @@ audio.waMedia[hidden]{display:none!important}
 .pollFoot{justify-content:space-between;min-height:42px;margin-top:4px}
 #glass .pollFoot .pollSubmit{font-size:14px;padding:6px 12px;border:1px solid #46557542}
 .pollEditor [hidden],.pollFoot [hidden]{display:none}
+/* Keep the time above the options and the reaction outside the whole card. */
+#history .post:has(>.bubble>.waQuickReplies){width:278px}
+#history .bubble:has(>.waQuickReplies){padding-bottom:0}
+#history .waQuickReplies{margin:6px -13px 0;white-space:normal}
+#history .waReplyRule{height:1px;background:#ebfcff26}
+#glass .waQuickReplies>button{
+ width:100%;min-height:51px;display:flex;align-items:center;justify-content:center;
+ gap:8px;padding:10px 13px;font:500 16.5px/1.25 Heebo,sans-serif;letter-spacing:0;
+ text-align:center;overflow-wrap:anywhere;color:#59e89a;background:none;touch-action:manipulation
+}
+#glass .waQuickReply:last-child{border-end-start-radius:6px;border-end-end-radius:21px}
+#glass .waQuickReply>span{display:flex;flex:none}
+#glass .waQuickReply svg{width:20px;height:20px;stroke-width:2.3}
+#stage[dir=rtl] .waQuickReply svg{transform:scaleX(-1)}
+#glass .waQuickReply:enabled:is(:active,:focus-visible){background:#60f5a622}
+#glass .waQuickReply:disabled{opacity:.55}
 #chatInfo .updateSwitch{display:flex;align-items:center;gap:7px;margin-inline-start:auto;margin-inline-end:6px;padding:8px 13px;color:#aaf9ee;font-size:15px;border-radius:22px;border:1px solid #99e6ed42;background:#a1e9ff10}
 #chatInfo .updateSwitch[hidden]{display:none}
 #chatInfo .updateSwitch svg{width:18px;height:18px}
@@ -6260,6 +6276,7 @@ function addPost(post,target=stream,replacing=false){
  const mediaMeta=(post.wa||post.media)&&!body&&bubble.querySelector('.waMediaMeta');
  const player=!body&&bubble.classList.contains('waVoiceNote')&&bubble.querySelector('.waPlayer');
  (player||mediaMeta||bubble).append(stamp);
+ if(post.wa&&post.quickReplies)window.waChat.renderQuickReplies(post,bubble);
  if(post.feed){
   row.dataset.feed=post.feed;bubble.removeAttribute('aria-haspopup');bubble.removeAttribute('tabindex');
   row.append(bubble);target.append(row);return row
@@ -9075,6 +9092,23 @@ async function reactionDetails(bubble){
   if(p.reactions?.length)details.push(p.reactions.map(r=>r.emoji+' × '+r.count).join('   '));
   list.append(node('div','selText',details.join('\n')));window.waReceipts.describe(list,p,!!s.chat.group);
   if(!protectedPost(p))window.waReceipts.options(list,s,valid,action);
+  if(p.wa&&!p.mine&&p.kind==='text'&&!p.quickReplies&&!p.edited&&!p.linkPreview&&!p.mentions&&p.hasPeer!==false){
+   const reload=action('refreshButtons',inboxLabel('טעינה מחדש של כפתורי התשובה','Reload reply buttons'),'restore',async()=>{
+    if(reload.disabled||!valid(s)||s.post.quickReplies||s.post.edited)return;
+    reload.disabled=true;
+    const result=await window.waChat.action(s.chat,'refreshButtons',{id:p.id});
+    if(!reload.isConnected||active!==s.chat)return;
+    if(result.requested){
+     close();
+     notice(inboxLabel('ההודעה המקורית התבקשה מ־WhatsApp','Requested the original message from WhatsApp.'))
+    }else{
+     reload.disabled=false;
+     notice(inboxLabel('לא ניתן לרענן את ההודעה','Couldn’t refresh this message.'))
+    }
+   });
+   reload.dataset.waRefresh=p.id;reload.dataset.waChat=s.chat.jid;
+   list.append(reload)
+  }
   list.append(action('return','חזרה',null,()=>main(s)))
  }
  // The normal header stays in layout. Selection only replaces its contents visually.
@@ -19604,6 +19638,7 @@ window.genieFriends=(()=>{
      if(await refresh()&&before===mutation)version=state.rev;
      if(active?.wa&&!active.historical)await messages(active,'sync');
      else if(active?.wa)await messagePins.refresh(active)
+     if(awaitingButtons&&active?.wa)await recoverButtons(active)
     }
    }else if(linked)disconnect();
    else if(state.phase==='qr'){
@@ -19835,9 +19870,10 @@ window.genieFriends=(()=>{
      else{
       const index=existing.get(p.id),previous=t.posts[index];
       previous.readEdge=p.readEdge;
+      const sameOptions=previous.quickReplyRevision===p.quickReplyRevision;
       if(previous.albumSender===p.albumSender&&previous.albumIndex===p.albumIndex&&previous.album===p.album&&previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&previous.incomingPlayed===p.incomingPlayed&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
-         JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
+         sameOptions&&JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
       nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
       const el=nodes.get(p.id);
       if(previous.album||p.album)regroup=true;
@@ -19918,6 +19954,7 @@ window.genieFriends=(()=>{
   stream.prepend(key)
  }
  function bind(t){
+  awaitingButtons=null;
   dates.reset(t);catchUp.reset();messagePins.reset();
   if(t&&!t.wa)catchUp.open(t,0);
   chatActivity.bind(t);tagging.bind(t);
@@ -21445,6 +21482,87 @@ async function callsPanel(){
    await messages(t,'sync')
   }
  }
+
+// The host retains the opaque reply IDs. A tap identifies a choice on the
+// exact received message, independently of the composer and its send route.
+const answering=new Set();
+// A search or a long scroll can put the requested row outside the live
+// sync window. On a history change, re-read only that row from local storage.
+let awaitingButtons=null;
+async function recoverButtons(t){
+ const job=awaitingButtons,index=t.posts.findIndex(p=>p.id===job.id),post=t.posts[index];
+ if(!post||post.quickReplies||post.kind!=='text'||job.until<Date.now()){
+  awaitingButtons=null;return
+ }
+ const result=await readWindow('thread',{jid:t.jid,id:post.id,phase:'buttons'});
+ if(active!==t||job!==awaitingButtons||t.posts[index]!==post)return;
+ const fresh=result.messages?.find(p=>p.id===post.id);
+ if(!fresh?.quickReplies||fresh.mine||fresh.text!==post.text)return;
+ awaitingButtons=null;
+ const row=[...stream.querySelectorAll('.post')].find(el=>el.chatPost===post);
+ if(!row)return;
+ post.quickReplies=fresh.quickReplies;post.quickReplyRevision=fresh.quickReplyRevision;
+ row.replaceWith(addPost(post,document.createDocumentFragment(),true))
+}
+function renderQuickReplies(post,bubble){
+ const {jid,id,quickReplies:labels,quickReplyRevision:revision}=post;
+ if(post.mine||post.kind!=='text'||!jid||!id||!Array.isArray(labels)||!labels.length||
+    !/^[a-f0-9]{64}$/.test(revision)||!labels.every(s=>typeof s==='string'&&s.trim()))return;
+ const group=node('div','waQuickReplies');
+ group.dataset.revision=revision;
+ group.setAttribute('role','group');
+ group.setAttribute('aria-label',stage.dir==='ltr'?'Quick replies':'תגובות מהירות');
+ const key=JSON.stringify([jid,id]);
+ function setBusy(group,busy){
+  group.setAttribute('aria-busy',String(busy));
+  for(const b of group.querySelectorAll('button'))b.disabled=busy
+ }
+ async function answer(e,offset){
+  e.stopPropagation();
+  const t=active;
+  if(!live||!t?.wa||t.jid!==jid||!stream.contains(group)||answering.has(key))return;
+  answering.add(key);
+  setBusy(group,true);
+  try{
+   const result=await ask('quickReply',{jid,id,offset,revision});
+   if(!live)return;
+   if(result.error||!result.id){
+    if(active!==t)return;
+    if(result.error==='changed'){
+     notice(inboxLabel('האפשרויות השתנו. יש לבדוק את ההודעה','Options changed. Check the message.'));
+     changed()
+    }else if(result.error==='uncertain'||result.error==='timeout'){
+     notice(inboxLabel('יש לבדוק ב־WhatsApp לפני ניסיון נוסף','Check WhatsApp before trying again.'))
+    }else if(result.error!=='cancelled')notice(inboxLabel('התגובה לא נשלחה. נסו שוב','Reply failed. Try again.'));
+    return
+   }
+   changed();
+   if(active!==t)return;
+   if(t.historical&&result.cached){await messages(t,'open');return}
+   if(!t.posts.some(p=>p.id===result.id)){
+    const sent={wa:true,jid,id:result.id,at:result.at,mine:true,kind:'text',text:labels[offset],
+     reply:post.text,replyId:id,replyMine:false,replyAuthor:post.sender};
+    t.posts.push(sent);addPost(sent);stream.scrollTop=stream.scrollHeight
+   }
+  }finally{
+   answering.delete(key);
+   // A receipt or edit may replace the original row during the send.
+   if(group.isConnected)setBusy(group,false);
+   else if(active?.jid===jid)for(const el of stream.querySelectorAll('.waQuickReplies'))
+    if(el.closest('.post')?.dataset.waId===id)setBusy(el,false)
+  }
+ }
+ labels.forEach((label,index)=>{
+  const option=button('',e=>answer(e,index),'waQuickReply');
+  option.dataset.waAnswer=String(index);
+  const title=node('bdi','',label);title.dir='auto';
+  option.append(iconEl('draftBack'),title);
+  group.append(node('div','waReplyRule'),option)
+ });
+ if(answering.has(key))setBusy(group,true);
+ bubble.classList.remove('inlineStamp');
+ bubble.append(group)
+}
 
  // The linked Status feed lives outside messages and local drafts. Its opaque
 // media handles are short-lived and are discarded with the player on exit.
@@ -23232,7 +23350,7 @@ function openGroupCreator(){
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,bind,send,media,portrait,dial,open:openLinked,
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});
@@ -23249,6 +23367,14 @@ function openGroupCreator(){
    return result
   },
   async action(t,op,params={}){
+   if(op==='refreshButtons'&&live&&t===active&&t?.wa&&params.id){
+    const result=await ask(op,{jid:t.jid,id:params.id});
+    if(live&&t===active&&result.requested){
+     awaitingButtons={id:params.id,until:Date.now()+30000};
+     changed()
+    }
+    return result
+   }
    if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','forwardMedia','upload','uploadPart','uploadVisualOnce','uploadVisualPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
    if((op==='uploadVisualOnce'||op==='uploadVisualPart')&&!visualOnce)return {error:'unavailable'};
    if(op==='forwardMedia'&&params.forwardItems){

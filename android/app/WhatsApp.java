@@ -62,7 +62,7 @@ final class WhatsApp {
     private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
-        "friendSignals",
+        "friendSignals","quickReply","refreshButtons",
         "earlier","saveDraft","statusUpdates","openAudio","openVisual","pollAudio","closeAudio","reactionPeople","receiptPeople","sendReadReceipt","readThrough","played","stickers","favoriteSticker","forwardMedia","sendSticker","sendMadeSticker","createPoll","votePoll","state","watchPair","answer","reject","addressBook","sendPlace","sendContact","sendMention","mentionRoster","startContact","reviewConference","cancelConference","dialGroup","pickGroupPeople","reviewGroup","createGroup","cancelGroup","group","groupInvite","groupAdd","groupRemove","groupPromote","groupDemote","groupSubject","groupTopic","groupAnnounce","groupLock","pair","pairQR","cancel","logout","list","channels","channelPosts","findPosts","around","quoteWindow","thread","media","preview","avatar","document","pollDocument","closeDocument","documentSave","documentOpen","documentText","uploadPart","uploadCancel","upload","uploadVisualPart","uploadVisualOnce","calls","pin","chatmute","star","hide","react","revise","revoke","recover","send","dial","mute","hangup","fav","archive","seen","retry"));
     WhatsApp(GenieChat host,WebView web){
         this.host=host;this.web=web;
@@ -152,10 +152,22 @@ final class WhatsApp {
                 }
                 if(!allowed.contains(op)){error(id);return;}
                 if("createGroup".equals(op)||"dialGroup".equals(op)){confirmGroup(id,r.optString("id"),"dialGroup".equals(op));return;}
-                // A foreground tap on Send is the approval. The activity
-                // consumes it once, including for the native composer tray.
-                if("send".equals(op)||"sendMention".equals(op)){
+                // Consume one foreground gesture for sending or requesting
+                // the original options, including taps on native panels.
+                boolean choose="quickReply".equals(op),buttons=choose||"refreshButtons".equals(op);
+                if("send".equals(op)||"sendMention".equals(op)||buttons){
                     if(prompting||!host.consumeSmsGesture()){error(id);return;}
+                    // Only the linked store can supply reply text and wire IDs.
+                    if(buttons&&(r.length()!=(choose?5:3)||
+                        !(r.opt("jid") instanceof String)||r.optString("jid").isEmpty()||
+                        !(r.opt("id") instanceof String)||r.optString("id").isEmpty())){
+                        error(id);return;
+                    }
+                    // An omitted offset would otherwise select the first option.
+                    if(choose&&(!(r.opt("offset") instanceof Integer)||r.optInt("offset")<0||
+                        !(r.opt("revision") instanceof String)||!r.optString("revision").matches("[0-9a-f]{64}"))){
+                        error(id);return;
+                    }
                     if("sendMention".equals(op))confirmMentions(id,r);else run(id,r);
                     return;
                 }

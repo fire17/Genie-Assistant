@@ -237,6 +237,23 @@ window.chatSelection=(()=>{
   if(p.reactions?.length)details.push(p.reactions.map(r=>r.emoji+' × '+r.count).join('   '));
   list.append(node('div','selText',details.join('\n')));window.waReceipts.describe(list,p,!!s.chat.group);
   if(!protectedPost(p))window.waReceipts.options(list,s,valid,action);
+  if(p.wa&&!p.mine&&p.kind==='text'&&!p.quickReplies&&!p.edited&&!p.linkPreview&&!p.mentions&&p.hasPeer!==false){
+   const reload=action('refreshButtons',inboxLabel('טעינה מחדש של כפתורי התשובה','Reload reply buttons'),'restore',async()=>{
+    if(reload.disabled||!valid(s)||s.post.quickReplies||s.post.edited)return;
+    reload.disabled=true;
+    const result=await window.waChat.action(s.chat,'refreshButtons',{id:p.id});
+    if(!reload.isConnected||active!==s.chat)return;
+    if(result.requested){
+     close();
+     notice(inboxLabel('ההודעה המקורית התבקשה מ־WhatsApp','Requested the original message from WhatsApp.'))
+    }else{
+     reload.disabled=false;
+     notice(inboxLabel('לא ניתן לרענן את ההודעה','Couldn’t refresh this message.'))
+    }
+   });
+   reload.dataset.waRefresh=p.id;reload.dataset.waChat=s.chat.jid;
+   list.append(reload)
+  }
   list.append(action('return','חזרה',null,()=>main(s)))
  }
  // The normal header stays in layout. Selection only replaces its contents visually.
