@@ -195,7 +195,9 @@ function geniePanels(host){
    // A native list hides the DOM outline. Hand the list back for keyboard
    // focus, keeping its geometry only until a real mutation or resize.
    const focused=document.activeElement;
-   if(key&&root.contains(focused)&&focused.matches(':focus-visible:not(input,textarea)')){
+   // Programmatic focus after a cancelled press can match :focus-visible.
+   // Match the same keyboard navigation policy as the shared UI.
+   if(key&&stage.hasAttribute('data-key-nav')&&root.contains(focused)&&focused.matches(':focus-visible:not(input,textarea)')){
     if(key===listCache?.key)measured=listCache;
     return
    }
@@ -526,7 +528,7 @@ function geniePanels(host){
    if(m.target===glass||m.target===by('room')||m.target===by('inbox')||
     contacts?.contains(m.target)||measuredHistory?.contains(m.target))listCache=null;
    if(m.target===stage){
-    if(m.attributeName==='data-ime'){schedule();continue}
+    if(m.attributeName==='data-ime'||m.attributeName==='data-key-nav'){schedule();continue}
     if(!['class','data-setup','data-wa-screen','dir','data-compact'].includes(m.attributeName))continue;
     listCache=null;
     if(m.attributeName==='class'&&m.oldValue?.includes('in-chat')!==stage.classList.contains('in-chat')){settle(365);return}
