@@ -83,12 +83,34 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    }
    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
   }
-  await dragGrid(145,290);
-  await one('#jumpLatest').waitFor();await p.waitForTimeout(250);
-  assert(await gap()>210);
-  await shot('jump');await tap('#jumpLatest');
-  await p.waitForFunction(()=>{const h=document.querySelector('#history');return h.scrollHeight-h.scrollTop-h.clientHeight<3});
-  assert.equal(await tray.getAttribute('data-level'),'0');
+  // A compositor fling can continue long after touchEnd. Check a settled
+  // scroll and a quick tap independently, with one real tap in each case.
+  await p.evaluate(()=>{
+   const h=document.querySelector('#history'),jump=document.querySelector('#jumpLatest');
+   window.jumpTrace={};
+   h.addEventListener('scrollend',()=>{
+    if(h.scrollHeight-h.scrollTop-h.clientHeight>210)jumpTrace.end=Math.round(h.scrollTop)
+   });
+   for(const type of ['pointerdown','pointercancel','pointerup','click'])
+    jump.addEventListener(type,()=>jumpTrace[type]=Math.round(h.scrollTop),true)
+  });
+  for(const mode of ['settled','quick']){
+   await p.evaluate(()=>{window.jumpTrace={}});
+   await dragGrid(145,290);
+   await one('#jumpLatest').waitFor();
+   if(mode==='settled')await p.waitForFunction(()=>Number.isFinite(jumpTrace.end));
+   else await p.waitForTimeout(250);
+   assert(await gap()>210);
+   if(mode==='settled')await shot('jump');
+   await tap('#jumpLatest');
+   try{
+    await p.waitForFunction(()=>{const h=document.querySelector('#history');return h.scrollHeight-h.scrollTop-h.clientHeight<=1});
+   }catch(err){
+    console.error('Gallery jump',mode,await p.evaluate(()=>jumpTrace),'remaining',await gap());
+    throw err
+   }
+   assert.equal(await tray.getAttribute('data-level'),'0');
+  }
   await swipe(one('.gaHandle'),0,-94);
   await one('.gaSheet[data-level="1"]').waitFor();await p.waitForTimeout(290);
   await swipe(one('.gaHandle'),0,-105);
