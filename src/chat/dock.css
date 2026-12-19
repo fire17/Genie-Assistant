@@ -2,6 +2,9 @@
 #voiceStrip{z-index:3;mix-blend-mode:normal}
 #stripe{z-index:4;min-height:0;top:var(--pos)}
 #stage .system{z-index:5}
+/* The voice canvas extends below the display. Keep focus reveals inside
+   the conversation and inbox scrollers, never the entire phone frame. */
+body main #stage.in-chat{overflow:clip}
 #lower{object-fit:fill}
 #glass{--pane:#9ffff2;--wash:#9ffff21c;--ink:#0c2036}
 #glass .glass-content,#glass #inbox{height:var(--inbox-height)}

@@ -250,7 +250,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "The hosted viewport suite passed on build 147 after an intermittent return check on an earlier release. Four sizes now compare the settled idle line center with each tab and Back tap. Three local replays passed."
+              "note": "After an intermittent Back failure on the tall Android layout, revealing the Back button reproduced a 64 px shift on Android and 42 px on mobile web. The shared chat frame clips the extra canvas. The regression check compares the line center before and after the reveal, Back and every tab change."
             },
             {
               "id": "R023",

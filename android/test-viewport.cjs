@@ -45,6 +45,10 @@ async function stationaryDock(p){
  }
  await p.locator('#contacts .contact').first().click();
  await checkLine('Opening a chat');
+ // A focus reveal can align the Back button with the viewport top. The
+ // oversized voice canvas must not give the phone frame any scroll range.
+ await p.locator('#leaveRoom').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+ await checkLine('Revealing the Back button');
  await p.click('#leaveRoom');
  await checkLine('Returning to the inbox');
  return inbox
