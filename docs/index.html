@@ -3697,11 +3697,11 @@ audio.waMedia[hidden]{display:none!important}
 .waViewerSave[aria-busy=true]{opacity:.78;color:var(--ice,#a1fff5)}
 /* The circular face sits inside a 48-unit tap target. Android clips the
    native layer to the button bounds, so the badge must stay inside too. */
-#glass .waCatchUp{position:absolute;inset-inline-end:5px;bottom:calc(100% + 2px);z-index:3;display:flex;justify-content:center;align-items:flex-end;width:48px;height:53px;box-sizing:border-box;padding:0 0 4px;border:0;border-radius:24px;background:none;touch-action:manipulation}
-#glass .waCatchUp .waDown{display:grid;place-items:center;border-radius:50%;width:34px;height:34px;color:#b5c0c5;background:#263439;box-shadow:0 2px 6px #050f2273;pointer-events:none}
+#glass .waCatchUp{position:absolute;inset-inline-end:5px;bottom:calc(100% + 2px);z-index:3;display:grid;grid-template-rows:15px 34px;justify-items:center;align-items:start;width:max-content;min-width:48px;height:53px;box-sizing:border-box;padding:0 0 4px;border:0;border-radius:24px;background:none;touch-action:manipulation}
+#glass .waCatchUp .waDown{grid-area:2/1;display:grid;place-items:center;border-radius:50%;width:34px;height:34px;color:#b5c0c5;background:#263439;box-shadow:0 2px 6px #050f2273;pointer-events:none}
 #glass .waDown svg{display:block;width:22px;height:22px;stroke-width:2.8}
 #glass .waCatchUp:active .waDown{background:#3b4d54}
-#glass .waPending{position:absolute;top:0;min-width:20px;line-height:20px;white-space:nowrap;padding-inline:5px;background:#9ffff0;color:#152538;border-radius:12px;font-size:12px;font-weight:700;direction:ltr;pointer-events:none}
+#glass .waPending{grid-area:1/1;z-index:1;font-variant-numeric:tabular-nums;min-width:20px;line-height:20px;white-space:nowrap;padding-inline:5px;background:#9ffff0;color:#152538;border-radius:12px;font-size:12px;font-weight:700;direction:ltr;pointer-events:none}
 #glass .waCatchUp[hidden],#glass .waPending[hidden],#glass[data-picking] .waCatchUp,#room[data-recording] .waCatchUp,#composeArea:has(#waQuoteBack:not([hidden]),.selUndo:not([hidden])) .waCatchUp{display:none}
 #glass #composeArea:has(#recentShot:not([hidden])) .waCatchUp{bottom:calc(100% + 44px)}
 #glass #history .day.waUnread{margin-block:14px;background:#162343d6;border:1px solid #8cfbeb4f;color:#b1fff2;font-weight:600}
@@ -6084,20 +6084,16 @@ function makeList(){
  // Invalidate row labels on a new local day or after a possible time
  // zone change. No global cache of contacts or their timestamps.
  const today=new Date().setHours(0,0,0,0);
- let cursor=chatRows.firstElementChild;
- function place(row){
-  if(row===cursor)cursor=cursor.nextElementSibling;
-  else chatRows.insertBefore(row,cursor)
- }
+ const desired=[],focused=chatRows.contains(document.activeElement)?document.activeElement.dataset.contact:null;
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
   const reuseTime=t.wa&&old?.person===(t.root||t)&&old.timeAt===last?.at&&old.timeDay===today&&old.timeDir===stage.dir&&old.timeZoneRev===zoneRevision;
   const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,displayTime(last.at),inboxLabel('אתמול','Yesterday')));
-  const key=t.wa&&JSON.stringify([stage.dir,mode,query,t.name,t.group,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.kind,last?.at,last?.mine,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
+  const key=t.wa&&JSON.stringify([stage.dir,mode,query,t.name,t.group,t.friend,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
   const reuseRow=t.wa&&old?.person===(t.root||t)&&key===old.signature;
   if(reuseRow){
-   old.timeDay=today;old.timeZoneRev=zoneRevision;place(old);continue
+   old.timeDay=today;old.timeZoneRev=zoneRevision;desired.push(old);continue
   }
   const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t.root||t,match));
   row.chatPerson=t.root||t;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
@@ -6123,9 +6119,18 @@ function makeList(){
   if(t.peer&&mode!=='new'&&t.feedLabels)label.append(node('small','gcIdentity',t.feedLabels));
   label.append(summary);
   if(t.wa)Object.assign(row,{person:t.root||t,signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeDir:stage.dir,timeZoneRev:zoneRevision});
-  row.append(t.wa&&old?.person===(t.root||t)&&old.querySelector('.face')||avatar(t),label);place(row)
+  row.append(t.wa&&old?.person===(t.root||t)&&old.querySelector('.face')||avatar(t),label);desired.push(row)
  }
- while(cursor){const next=cursor.nextElementSibling;cursor.remove();cursor=next}
+ // Retire replaced previews before ordering. A stale first child would
+ // otherwise move every following contact, including the focused one.
+ const keep=new Set(desired);
+ for(const row of [...chatRows.children])if(!keep.has(row))row.remove();
+ let cursor=chatRows.firstElementChild;
+ for(const row of desired){
+  if(row===cursor)cursor=cursor.nextElementSibling;
+  else chatRows.insertBefore(row,cursor)
+ }
+ if(focused&&document.activeElement===document.body)desired.find(row=>row.dataset.contact===focused)?.focus({preventScroll:true});
  if(!wa?.live&&!feeds?.standalone&&mode==='new'&&chatKind!=='agents'&&query&&!chats.some(t=>!t.agent&&normalized(t.name)===query)){
   const name=search.value.trim().slice(0,48);
   const add=btn(null,'contact',()=>{
@@ -16962,13 +16967,23 @@ window.waPlayback=(()=>{
   if(existing)Object.assign(existing,{key,ui,recover});
   position(ui);display(ui,existing)
  }
+ // Keep quick resumes instant, but don't keep a decoder and a native
+ // transfer alive indefinitely. A one-listen lease cannot be reopened.
+ function retirePaused(clip){
+  clearTimeout(clip.idle);
+  if(clip.ui.once||!clip.el.paused||clip.el.ended)return;
+  clip.idle=setTimeout(()=>{
+   if(active===clip&&clip.el.paused)stop()
+  },60000)
+ }
  function play(clip,queue=clip.queue){
   if(!current(clip))return;
   stopNotePlayback();
+  clearTimeout(clip.idle);
   clip.queue=queue;
   clip.el.playbackRate=rate;
   clip.el.play().catch(()=>{
-   if(current(clip))display(clip.ui,clip) // Permit another tap after an autoplay restriction.
+   if(current(clip)){retirePaused(clip);display(clip.ui,clip)} // Permit another tap after an autoplay restriction.
   })
  }
  function attach(clip,fail){
@@ -16988,6 +17003,7 @@ window.waPlayback=(()=>{
   };
   el.onplay=el.onpause=()=>{
    if(!current(clip))return;
+   retirePaused(clip);
    if(el.paused&&!el.ended)clip.queue=[];
    display(clip.ui,clip)
   };
@@ -17029,11 +17045,12 @@ window.waPlayback=(()=>{
   if(!clip)return;
   active=null;
   const {token,key,el,ask,label,timer,observer,visual,badge,ui}=clip;
-  clearTimeout(timer);observer?.disconnect();
+  clearTimeout(timer);clearTimeout(clip.idle);observer?.disconnect();
   if(el){
    if(el.readyState)ui.pos=el.ended?0:el.currentTime;
    rememberPosition(ui);
-   el.onerror=null;el.pause();el.removeAttribute('src');el.load();el.remove()
+   el.onerror=el.ondurationchange=el.onloadedmetadata=el.onplay=el.onpause=el.onplaying=el.ontimeupdate=el.onended=null;
+   el.pause();el.removeAttribute('src');el.load();el.remove()
   }
   if(visual){
    badge.remove();if(clip.opened)visual.close();
@@ -18197,10 +18214,11 @@ function createChatLink(events){
  async function incoming(peer,m){
   if(m.kind==='receipt')return receipt(peer,m);
   if(peer.posts.some(row=>row.id===m.id)||peer.recent?.includes(m.id))return;
+  let target;
   if(m.kind==='text'&&typeof m.text==='string'&&Array.from(m.text).length<=65536){
    await publish(peer,{id:m.id,at:Date.now(),text:m.text})
   }else{
-   let target,previous;
+   let previous;
    if(m.kind==='reaction'&&valid(m.target)&&typeof m.emoji==='string'){
     target=peer.posts.find(row=>row.id===m.target);
     if(target){previous=target.reaction;target.reaction=field(m.emoji,32)}
@@ -18213,7 +18231,7 @@ function createChatLink(events){
     peer.recent=recent;if(target)target.reaction=previous;throw e
    }
   }
-  events.changed(peer,m.kind)
+  events.changed(peer,m.kind,target)
  }
  async function ask(conn,msg,kind,ms){
   const p=new Promise((resolve,reject)=>requests.set(msg.id,{conn,resolve,reject,kind}));
@@ -18269,6 +18287,23 @@ function createChatLink(events){
   });
   edits.set(p,task.catch(()=>{}));return task
  }
+ // Reading through a backlog can expose several rows per animation frame.
+ // Update the count immediately, but coalesce partial whole-thread saves.
+ const partialReads=new Map();
+ function forgetRead(p){
+  clearTimeout(partialReads.get(p));partialReads.delete(p)
+ }
+ function persistRead(p){
+  forgetRead(p);
+  edit(p,()=>save(p)).catch(()=>{})
+ }
+ function flushReads(){for(const p of partialReads.keys())persistRead(p)}
+ function seen(p,remaining=0){
+  if(peers.get(p.key)!==p||remaining>=p.unread)return;
+  p.unread=remaining;
+  if(!remaining)persistRead(p);
+  else if(!partialReads.has(p))partialReads.set(p,setTimeout(()=>persistRead(p),180))
+ }
  // One outstanding durable event preserves order even across reconnects.
  // The peer deduplicates on id, including when only the ACK was lost.
  function flush(p){
@@ -18302,7 +18337,7 @@ function createChatLink(events){
    try{await save(p)}catch(e){
     p.outbox=outbox;if(advance)row[key]=before;throw e
    }
-   events.changed(p,'receipt')
+   events.changed(p,'receipt',row)
   }
   const c=sessions.get(p.key);
   if(!c)return;
@@ -18325,6 +18360,7 @@ function createChatLink(events){
    const pending=(conn.upload||Promise.resolve()).then(()=>transmit(peer,conn,data,file));
    conn.upload=pending.catch(()=>{});return pending
   }
+  let reaction;
   await edit(peer,async()=>{
    const mid=id(),{kind,text,target,emoji}=data;
    const queue=peer.outbox??=[];
@@ -18338,6 +18374,7 @@ function createChatLink(events){
    }else if(kind==='reaction'&&valid(target)&&typeof emoji==='string'&&Array.from(emoji).length<=32){
     const post=peer.posts.find(row=>row.id===target);
     if(!post)throw Error('target');
+    reaction=post;
     const {mineReaction,mineReactionId,mineReactionStatus}=post;
     queue.push({kind,id:mid,target,emoji});
     Object.assign(post,{mineReaction:emoji,mineReactionId:mid,mineReactionStatus:'sending'});
@@ -18346,7 +18383,7 @@ function createChatLink(events){
     }
    }else throw Error('kind')
   });
-  events.changed(peer,'sending');
+  events.changed(peer,'sending',reaction);
   flush(peer)
  }
  async function transmit(peer,conn,data,file){
@@ -18380,12 +18417,12 @@ function createChatLink(events){
    await conn.write({kind:'finish',id:mid});
    if(conn.pending.has(mid))conn.pending.set(mid,setTimeout(()=>{
     conn.pending.delete(mid);
-    if(row.status==='sending'){row.status='unknown';edit(peer,()=>save(peer)).catch(()=>{});events.changed(peer,'receipt')}
+    if(row.status==='sending'){row.status='unknown';edit(peer,()=>save(peer)).catch(()=>{});events.changed(peer,'receipt',row)}
    },30000))
   }catch(e){
    conn.pending.delete(mid);
    if(row.status==='sending')row.status='unknown';
-   await edit(peer,()=>save(peer));events.changed(peer,'receipt');throw e
+   await edit(peer,()=>save(peer));events.changed(peer,'receipt',row);throw e
   }
  }
  async function unlink(p){
@@ -18396,7 +18433,7 @@ function createChatLink(events){
    if(host.agentRevoke(p.key)!==true)throw Error('revoke');
    inboxes.delete(p);clearTimeout(box.bind);clearTimeout(box.retry)
   }
-  cancelDial(p);
+  cancelDial(p);forgetRead(p);
   const conn=sessions.get(p.key);
   peers.delete(p.key);
   if(conn)release(p,conn);
@@ -18430,7 +18467,7 @@ function createChatLink(events){
   }
  }
  if(typeof window!=='undefined'){
-  window.addEventListener('pagehide',()=>{suspended=true;shutdown()});
+  window.addEventListener('pagehide',()=>{flushReads();suspended=true;shutdown()});
   window.addEventListener('pageshow',()=>{suspended=false;resume()});
   window.addEventListener('online',resume)
  }
@@ -18441,6 +18478,7 @@ function createChatLink(events){
   const next=foreground();
   if(next===visible)return;
   visible=next;
+  if(!visible)flushReads();
   for(const [key,c] of sessions)if(c.watch&&c.ready){
    c.write({kind:'foreground',enabled:visible}).catch(()=>{});
    if(visible)events.changed(peers.get(key),'refresh')
@@ -18450,7 +18488,7 @@ function createChatLink(events){
  new MutationObserver(visibility).observe(stage,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',visibility);
  resume();
- return {create,cancel,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen(p){p.unread=0;edit(p,()=>save(p)).catch(()=>{})}}
+ return {create,cancel,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen}
 }
 
 // Peer branding is display-only. Never infer identity from a nickname or a model.
@@ -18521,6 +18559,8 @@ SOFTWARE.
 // One control for message history, standalone feeds and paired agents.
 // Keep the whole badge and the extra touch padding inside the native layer.
 lineArt.jumpLatest='M6.5 5.5 12 11l5.5-5.5M6.5 12.5 12 18l5.5-5.5';
+const latestUnreadLabel=n=>stage.dir==='ltr'?
+ (n===1?'1 unread message':n+' unread messages'):(n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו');
 function latestButton(history,field){
  function go(){
   if(jump.hidden||!history.isConnected)return;
@@ -18558,18 +18598,107 @@ function latestButton(history,field){
   touch=null;handled=true;
   if(tap)requestAnimationFrame(go)
  });
- function update(gap,n=0,description=''){
+ function update(gap,n=0){
   const hidden=gap<36||(!n&&gap<Math.min(history.clientHeight*.6,210));
   if(jump.hidden!==hidden)jump.hidden=hidden;
-  if(hidden)return;
-  const text=n>99?'99+':n?String(n):'';
+  const text=n?String(n):'';
   if(count.textContent!==text)count.textContent=text;
   if(count.hidden===!!n)count.hidden=!n;
+  if(hidden)return;
   const label=stage.dir==='ltr'?'Jump to latest':'להודעות האחרונות';
-  const name=description?label+' · '+description:label;
+  const name=n?label+' · '+latestUnreadLabel(n):label;
   if(jump.getAttribute('aria-label')!==name)jump.setAttribute('aria-label',name)
  }
  return {jump,update}
+}
+
+// Agent windows can discard old rows as replies arrive. Preserve the visible
+// message and its offset, rather than a scrollTop relative to the old window.
+// Only the room's bounded render window is referenced, never message contents.
+function latestTracker(history,field,seen){
+ const {jump,update}=latestButton(history,field),pending=new Map();
+ const gap=()=>history.scrollHeight-history.clientHeight-history.scrollTop;
+ const key=row=>row?.dataset.id?(row.classList.contains('mine')?'m':'r')+row.dataset.id:'';
+ let frame=0,closed=false,atEnd=true,lastTop=0;
+ function before(){
+  const tail=key(history.lastElementChild);
+  if(!tail||!history.clientHeight||gap()<36)return {tail,follow:true};
+  const rows=history.children,rect=history.getBoundingClientRect();
+  let lo=0,hi=rows.length;
+  while(lo<hi){
+   const mid=(lo+hi)>>>1;
+   if(rows[mid].getBoundingClientRect().bottom<=rect.top)lo=mid+1;else hi=mid
+  }
+  while(lo<rows.length&&!key(rows[lo]))lo++;
+  const anchor=rows[lo];
+  const offset=anchor?(anchor.getBoundingClientRect().top-rect.top)*history.offsetHeight/rect.height:0;
+  return {tail,anchor,offset}
+ }
+ function after(view,follow=false){
+  const tail=history.lastElementChild;
+  if(follow||view.follow||key(tail)!==view.tail&&tail?.classList.contains('mine')){
+   history.scrollTop=history.scrollHeight
+  }else{
+   const {anchor,offset}=view;
+   // Existing nodes usually survive. Resolve by id only after replacement.
+   let replaced=anchor&&!anchor.isConnected;
+   if(!replaced)for(const row of pending.values())if(!row.isConnected){replaced=true;break}
+   const rows=replaced?new Map(Array.from(history.children,row=>[key(row),row])):null;
+   if(rows)for(const id of pending.keys()){
+    if(rows.has(id))pending.set(id,rows.get(id));else pending.delete(id)
+   }
+   const target=anchor?.isConnected?anchor:rows?.get(key(anchor));
+   if(target){
+    const rect=history.getBoundingClientRect();
+    const delta=(target.getBoundingClientRect().top-rect.top)*history.offsetHeight/rect.height-offset;
+    if(Math.abs(delta)>.5)history.scrollTop+=delta
+   }else if(anchor)history.scrollTop=0;
+   const added=[];
+   for(let el=tail;el&&key(el)!==view.tail;el=el.previousElementSibling)
+    if(el.classList.contains('received')&&el.dataset.id)added.push(el);
+   for(let i=added.length-1;i>=0;i--)pending.set(key(added[i]),added[i])
+  }
+  refresh()
+ }
+ function paint(){
+  frame=0;
+  if(document.hidden||!history.isConnected||!history.clientHeight)return;
+  const remaining=gap(),previous=pending.size;
+  lastTop=history.scrollTop;atEnd=remaining<36;
+  if(atEnd)pending.clear();
+  else if(previous){
+   const rect=history.getBoundingClientRect(),edge=rect.bottom-10*rect.height/history.offsetHeight;
+   // Once the lower edge of a new reply is visible, it stays read even
+   // if the user scrolls back up. Skip day labels, edits and receipts.
+   for(const [id,row] of pending){
+    if(row.isConnected&&row.getBoundingClientRect().bottom>edge)break;
+    pending.delete(id)
+   }
+  }
+  update(remaining,pending.size);
+  if(atEnd||previous>pending.size)seen?.(pending.size)
+ }
+ function refresh(){
+  if(!frame&&!closed)frame=requestAnimationFrame(paint)
+ }
+ const size=new ResizeObserver(()=>{
+  // The keyboard can shorten the viewport without a scroll event.
+  if(atEnd&&history.scrollTop>=lastTop-1)history.scrollTop=history.scrollHeight;
+  refresh()
+ });
+ size.observe(history);
+ // A prepended history page can change scrollHeight without a resize or scroll.
+ const pages=new MutationObserver(refresh);
+ pages.observe(history,{childList:true});
+ history.addEventListener('scroll',refresh,{passive:true});
+ history.addEventListener('toggle',refresh,true);
+ document.addEventListener('visibilitychange',refresh);
+ function dispose(){
+  closed=true;size.disconnect();pages.disconnect();cancelAnimationFrame(frame);pending.clear();
+  history.removeEventListener('scroll',refresh);history.removeEventListener('toggle',refresh,true);
+  document.removeEventListener('visibilitychange',refresh)
+ }
+ return {jump,before,after,refresh,dispose,following:()=>!closed&&!document.hidden&&history.isConnected&&history.clientHeight>0&&gap()<36}
 }
 
 // Keep one encoder and one output track across pauses. A new microphone
@@ -18809,11 +18938,13 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  const alive=()=>!disposed&&current();
  // The active phone room can replay its own original recordings. Never
  // reconstruct one from a server path, name, staging token or another room.
- const originals=new Map(),players=new Set();
+ const originals=new Map(),players=new Map();
  let voiceProvider=r.k;
- function releasePlayers(){
-  for(const player of players)player.dispose();
-  players.clear()
+ function releasePlayers(detachedOnly=false){
+  for(const [wrapper,player] of players){
+   if(detachedOnly&&wrapper.isConnected)continue;
+   player.dispose();players.delete(wrapper)
+  }
  }
  function forgetVoice(){releasePlayers();originals.clear()}
  function rememberVoice(id){
@@ -18834,12 +18965,18 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  function playNote(wrapper,file,seconds){
   return window.peerBubble.voice(wrapper,{audio:file,seconds,mine:true,text:t('הודעה קולית','Voice message')})
  }
+ // An original can age out while its message is still in the transcript.
+ // Invalidate just that row, without a second cache of the File handles.
+ function voiceSlots(m){
+  if(m.provider!==voiceProvider||m.provider!==r.k||!m.mine||!Array.isArray(m.extras?.media))return '';
+  return m.extras.media.map((_,i)=>originals.has(m.id+':'+i)?1:0).join('')
+ }
  function sentVoice(m,media,index){
   if(m.provider!==voiceProvider||m.provider!==r.k||!m.mine)return;
   const entry=originals.get(m.id+':'+index);
   if(!entry||entry.file.name!==media.name||entry.mode!==media.mode||entry.file.size!==media.size)return;
   const wrapper=node('div','prVoice');
-  players.add(playNote(wrapper,entry.file,entry.seconds));
+  players.set(wrapper,playNote(wrapper,entry.file,entry.seconds));
   return wrapper
  }
  function preferences(){
@@ -19182,7 +19319,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(enabled()&&r.k==='codex')card.append(btn(title,'prLink',picker))
  }
  tray.hidden=true;
- return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,rememberVoice,sentVoice,releasePlayers,
+ return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,rememberVoice,sentVoice,voiceSlots,releasePlayers,
   metadata:()=>items.map(({name,mime,mode})=>({name,mime,mode})),
   update(locked){
    if(voiceProvider!==r.k){forgetVoice();voiceProvider=r.k}
@@ -19778,7 +19915,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(room!==r||!ready(k)||r.wait||r.busy)return;
    if(k!==r.k){park(r);r.k=k;restore(r)}
    if(check.checked)r.brief=edit.value.trim();
-   dismiss();controls(r);history(r,true)
+   dismiss();controls(r);history(r)
   },r.k===k)));
   refreshChoices();
   if(phone)overlay.refreshChoices=refreshChoices
@@ -19845,21 +19982,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   hint.hidden=!hint.textContent
  }
  function bindHistory(r){
-  const box=r.stream,latest=latestButton(box,r.field),anchor=node('div','prLatest');
-  anchor.append(latest.jump);
-  let frame=0;
-  r.refreshJump=()=>{
-   if(!frame)frame=requestAnimationFrame(()=>{
-    frame=0;latest.update(box.scrollHeight-box.clientHeight-box.scrollTop)
-   })
-  };
-  const size=new ResizeObserver(r.refreshJump);size.observe(box);
-  box.addEventListener('scroll',r.refreshJump,{passive:true});
-  box.addEventListener('toggle',r.refreshJump,true);
-  r.detachHistory=()=>{
-   size.disconnect();cancelAnimationFrame(frame);clearTimeout(r.highlight);
-   box.removeEventListener('scroll',r.refreshJump);box.removeEventListener('toggle',r.refreshJump,true)
-  };
+  const box=r.stream,anchor=node('div','prLatest');
+  box.latest=latestTracker(box,r.field);
+  anchor.append(box.latest.jump);
+  r.refreshJump=box.latest.refresh;
+  r.detachHistory=()=>{box.latest.dispose();clearTimeout(r.highlight)};
   return anchor
  }
  function revealReply(r,quote,reply){
@@ -19880,92 +20007,134 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   original.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   r.highlight=setTimeout(()=>original.removeAttribute('data-quote-focus'),2300)
  }
- function history(r,force=false){
-  const box=r.stream,tail=r.messages.at(-1);
-  const key=[tail?.id,tail?.status,r.messages.length,r.tools.agent()].join();
-  if(!force&&r.signature===key)return;
-  r.signature=key;
-  r.tools.releasePlayers();
-  const end=box.scrollHeight-box.clientHeight-box.scrollTop<75||tail?.mine;
-  const frag=document.createDocumentFragment();
-  if(!tail&&!r.loading){
-   const intro=node('div','prIntro');
-   intro.append(mark(r.k),node('h2','',label(r.k)),node('p','prHint',r.tools.agent()?
-    t('צרפו סרטון ובקשו לחתוך קטע או לחלץ את השמע. הקבצים זמינים לסוכן גם בהודעות הבאות.','Attach a video and ask me to trim a clip or extract the audio. I can reuse those files in later messages.'):
-    t('זו שיחה נפרדת. אפשר להחליף ספק דרך השם למעלה.','This is a separate chat. Tap the name above to switch providers.')));
-   frag.append(intro)
+ function historyPost(r,m,mixed,time){
+  const row=node('div',m.mine?'post mine':'post received');
+  if(m.id)row.dataset.id=m.id;
+  row.dataset.from=m.mine?'user':m.provider;
+  const bubble=node('article',m.mine?'bubble prBubble prMine':'bubble prBubble');
+  const {text,brief,reply}=m.mine?split(m.text):{text:m.text};
+  if(mixed)bubble.append(node('strong','waSender',(m.mine?t('אל ','To '):'')+label(m.provider)));
+  if(reply){
+   const quote=btn(null,'waQuote',()=>revealReply(r,quote,reply));
+   const body=node('span','snippet',reply.text);body.dir='auto';
+   quote.append(node('bdi','',author(reply)),body);bubble.append(quote)
   }
-  const mixed=r.messages.some(m=>m.provider!==r.k);
+  if(brief){
+   const shared=node('details','prShared'),copy=node('div','',brief);copy.dir='auto';
+   shared.append(node('summary','',t('הקשר שצורף','Shared context')),copy);bubble.append(shared)
+  }
+  let note;
+  if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const [index,item] of m.extras.media.entries()){
+   const recording=r.tools.sentVoice(m,item,index);
+   const details=r.tools.description(item.mode,item.mime);
+   if(recording){
+    bubble.classList.add('prWithVoice');
+    if(m.extras.media.length===1&&!text)note=recording.querySelector('.waPlayer');
+    bubble.append(recording,node('small','prVoiceInfo',details));
+    continue
+   }
+   const audio=item.mode==='voice'||item.mode==='workspaceVoice'||item.mime?.startsWith('audio/');
+   const info=audio?details+t(' · ההקלטה אינה זמינה להשמעה',' · Playback unavailable'):details;
+   const row=node('div','prAttachment');
+   row.append(iconEl(audio?'mic':'clip'),node('bdi','',item.name),node('small','',info));bubble.append(row)
+  }
+  if(text){
+   const content=node('div','caption prContent',text);content.dir='auto';
+   const count=window.genieEmoji?.emojiCount(text);
+   if(count)content.classList.add('onlyEmoji'+count);
+   else if(!bubble.firstElementChild||bubble.childElementCount===1&&bubble.firstChild.classList.contains('waSender'))bubble.classList.add('inlineStamp');
+   bubble.append(content)
+  }
+  const stamp=node('span','stamp');stamp.append(node('time','',time));
+  (note||bubble).append(stamp);
+  if(phone&&m.mine)r.tools.activity(bubble,m);
+  row.append(bubble);
+  return {row,bubble,stamp,text,inline:bubble.classList.contains('inlineStamp')}
+ }
+ function historyStatus(r,entry,m){
+  const {row,bubble,stamp,text,inline}=entry;
+  if(m.mine){
+   const state=m.status==='done'?3:m.status==='pending'?1:0;
+   const mark=window.waReceipts.mark({receipt:{status:state}});
+   if(m.status==='uncertain')mark.setAttribute('aria-label',t('מצב לא ידוע','Delivery unknown'));
+   if(m.status==='cancelled')mark.setAttribute('aria-label',t('בוטל','Cancelled'));
+   if(stamp.childElementCount>1)stamp.lastChild.replaceWith(mark);else stamp.append(mark)
+  }
+  bubble.querySelector('.prDelivery')?.remove();
+  if(m.mine&&m.status!=='done'){
+   const waiting=phone&&m.provider==='chatgpt'?t('ממתינים ל־ChatGPT','Waiting for ChatGPT'):t('בתור ל־','Queued for ')+label(m.provider);
+   const ambiguous=m.status==='uncertain'&&!(phone&&Object.hasOwn(uncertainReplies,m.error));
+   const status=m.status==='pending'?waiting:explain(ambiguous?'uncertain':m.error||m.status);
+   bubble.append(node('small','prDelivery',status))
+  }
+  bubble.classList.toggle('inlineStamp',inline&&stamp===bubble.lastChild);
+  if(!entry.replyBound&&m.id&&m.status==='done'&&(text||m.extras?.media?.length)){
+   entry.replyBound=true;
+   bubble.tabIndex=0;
+   bubble.setAttribute('aria-label',t('מענה ל','Reply to ')+(m.mine?t('הודעה שלי','your message'):label(m.provider)));
+   bubble.addEventListener('keydown',e=>{
+    if(e.target===bubble&&e.key==='Enter'){e.preventDefault();replyTo(r,m)}
+   });
+   window.chatSelection.bindReplySwipe(row,()=>replyTo(r,m),bubble)
+  }
+ }
+ // Thread snapshots use new objects even for unchanged messages. A tail-only
+ // signature misses corrections, while a full repaint interrupts playback,
+ // selection, expanded tool details and swipe gestures anywhere in the room.
+ function history(r){
+  const box=r.stream,old=r.posts||new Map(),posts=new Map(),nodes=[],updates=[];
+  const today=new Date().setHours(0,0,0,0),mixed=r.messages.some(m=>m.provider!==r.k);
+  const sameClock=r.zone===zoneRevision&&r.direction===stage.dir;
+  if(!r.messages.length&&!r.loading){
+   const key=r.k+':'+r.tools.agent()+':'+stage.dir;
+   if(r.intro?.key!==key){
+    const intro=node('div','prIntro');
+    intro.append(mark(r.k),node('h2','',label(r.k)),node('p','prHint',r.tools.agent()?
+     t('צרפו סרטון ובקשו לחתוך קטע או לחלץ את השמע. הקבצים זמינים לסוכן גם בהודעות הבאות.','Attach a video and ask me to trim a clip or extract the audio. I can reuse those files in later messages.'):
+     t('זו שיחה נפרדת. אפשר להחליף ספק דרך השם למעלה.','This is a separate chat. Tap the name above to switch providers.')));
+    r.intro={key,el:intro}
+   }
+   nodes.push(r.intro.el)
+  }else r.intro=null;
   let day;
   for(const m of r.messages){
-   const date=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
-   if(date!==day){day=date;frag.append(node('div','day',day))}
-   const row=node('div',m.mine?'post mine':'post received');
-   row.dataset.from=m.mine?'user':m.provider;
-   const bubble=node('article',m.mine?'bubble prBubble prMine':'bubble prBubble');
-   const {text,brief,reply}=m.mine?split(m.text):{text:m.text};
-   if(mixed)bubble.append(node('strong','waSender',(m.mine?t('אל ','To '):'')+label(m.provider)));
-   if(reply){
-    const quote=btn(null,'waQuote',()=>revealReply(r,quote,reply));
-    const body=node('span','snippet',reply.text);body.dir='auto';
-    quote.append(node('bdi','',author(reply)),body);bubble.append(quote)
-   }
-   if(brief){
-    const shared=node('details','prShared'),copy=node('div','',brief);copy.dir='auto';
-    shared.append(node('summary','',t('הקשר שצורף','Shared context')),copy);bubble.append(shared)
-   }
-   let note;
-   if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const [index,item] of m.extras.media.entries()){
-    const recording=r.tools.sentVoice(m,item,index);
-    const details=r.tools.description(item.mode,item.mime);
-    if(recording){
-     bubble.classList.add('prWithVoice');
-     if(m.extras.media.length===1&&!text)note=recording.querySelector('.waPlayer');
-     bubble.append(recording,node('small','prVoiceInfo',details));
-     continue
-    }
-    const audio=item.mode==='voice'||item.mode==='workspaceVoice'||item.mime?.startsWith('audio/');
-    const info=audio?details+t(' · ההקלטה אינה זמינה להשמעה',' · Playback unavailable'):details;
-    const row=node('div','prAttachment');
-    row.append(iconEl(audio?'mic':'clip'),node('bdi','',item.name),node('small','',info));bubble.append(row)
-   }
-   if(text){
-    const content=node('div','caption prContent',text);content.dir='auto';
-    const count=window.genieEmoji?.emojiCount(text);
-    if(count)content.classList.add('onlyEmoji'+count);
-    else if(!bubble.firstElementChild||bubble.childElementCount===1&&bubble.firstChild.classList.contains('waSender'))bubble.classList.add('inlineStamp');
-    bubble.append(content)
-   }
-   const stamp=node('span','stamp');stamp.append(node('time','',displayTime(m.at)));
-   if(m.mine){
-    const state=m.status==='done'?3:m.status==='pending'?1:0;
-    const mark=window.waReceipts.mark({receipt:{status:state}});
-    if(m.status==='uncertain')mark.setAttribute('aria-label',t('מצב לא ידוע','Delivery unknown'));
-    if(m.status==='cancelled')mark.setAttribute('aria-label',t('בוטל','Cancelled'));
-    stamp.append(mark)
-   }
-   (note||bubble).append(stamp);
-   if(phone&&m.mine)r.tools.activity(bubble,m);
-   if(m.mine&&m.status!=='done'){
-    const waiting=phone&&m.provider==='chatgpt'?t('ממתינים ל־ChatGPT','Waiting for ChatGPT'):t('בתור ל־','Queued for ')+label(m.provider);
-    const ambiguous=m.status==='uncertain'&&!(phone&&Object.hasOwn(uncertainReplies,m.error));
-    const status=m.status==='pending'?waiting:explain(ambiguous?'uncertain':m.error||m.status);
-    bubble.append(node('small','prDelivery',status))
-   }
-   if(stamp!==bubble.lastChild)bubble.classList.remove('inlineStamp');
-   if(m.id&&m.status==='done'&&(text||m.extras?.media?.length)){
-    bubble.tabIndex=0;
-    bubble.setAttribute('aria-label',t('מענה ל','Reply to ')+(m.mine?t('הודעה שלי','your message'):label(m.provider)));
-    bubble.addEventListener('keydown',e=>{
-     if(e.target===bubble&&e.key==='Enter'){e.preventDefault();replyTo(r,m)}
-    });
-    window.chatSelection.bindReplySwipe(row,()=>replyTo(r,m),bubble)
-   }
-   row.append(bubble);frag.append(row)
+   // Do not alias missing IDs, repeated IDs or the two sides of a turn.
+   let key=m.provider+(m.mine?':mine:':':reply:')+m.id;
+   if(!m.id||posts.has(key))key=Symbol();
+   const prev=old.get(key),was=prev?.message,sameTime=sameClock&&was&&was.at===m.at;
+   const date=sameTime&&r.today===today?prev.date:dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+   const time=sameTime?prev.time:displayTime(m.at);
+   const extras=m.extras&&JSON.stringify(m.extras),voices=r.tools.voiceSlots(m);
+   const reuse=prev&&was.text===m.text&&prev.extras===extras&&prev.voices===voices&&
+    prev.time===time&&r.mixed===mixed&&r.direction===stage.dir&&!(was.status==='done'&&m.status!=='done');
+   const entry=reuse?prev:historyPost(r,m,mixed,time);
+   if(!reuse)historyStatus(r,entry,m);
+   else if(was.status!==m.status||was.error!==m.error)updates.push(entry);
+   entry.marker=day===date?null:prev?.marker&&prev.date===date?prev.marker:node('div','day',date);
+   if(entry.marker)nodes.push(entry.marker);
+   day=date;
+   Object.assign(entry,{message:m,date,time,extras,voices});
+   posts.set(key,entry);nodes.push(entry.row)
   }
-  box.replaceChildren(frag);
-  if(end)box.scrollTop=box.scrollHeight;
-  r.refreshJump()
+  r.today=today;r.zone=zoneRevision;r.direction=stage.dir;r.mixed=mixed;r.posts=posts;
+  const before=r.historyNodes||[];
+  if(!updates.length&&nodes.length===before.length&&nodes.every((el,i)=>el===before[i]))return;
+  const view=box.latest.before();
+  for(const entry of updates)historyStatus(r,entry,entry.message);
+  // Detach stale rows first so a sliding history window doesn't move every
+  // surviving element. Append the new tail in one write.
+  const kept=new Set(nodes),tail=document.createDocumentFragment();
+  for(const el of before)if(!kept.has(el))el.remove();
+  let cursor=box.firstChild;
+  for(const el of nodes){
+   if(!cursor)tail.append(el);
+   else if(cursor===el)cursor=cursor.nextSibling;
+   else box.insertBefore(el,cursor)
+  }
+  if(tail.childNodes.length)box.append(tail);
+  r.historyNodes=nodes;
+  r.tools.releasePlayers(true);
+  box.latest.after(view)
  }
  async function loadRoom(r){
   if((!r.saved&&!attempts.has(r.id))||room!==r||!online())return;
@@ -20081,7 +20250,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
   const r=room={id:key,k,inline,saved,workProvider,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
   r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,
-   enabled:()=>chatTools,agentEnabled:()=>agentTools,refresh:()=>history(r,true),
+   enabled:()=>chatTools,agentEnabled:()=>agentTools,refresh:()=>history(r),
    resultHandler:()=>workReturns.get(key)?.provider===r.k?workReturns.get(key).onResult:null});
   stream.id='providerHistory';stream.setAttribute('role','log');
   field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;
@@ -20394,7 +20563,7 @@ window.agentPeer=(()=>{
  const pane=node('section','');pane.id='agentPanel';pane.hidden=true;glass.append(pane);
  const source=s=>({telegram:'Telegram',gmail:'Gmail',assistants:t('ספקי AI','AI providers')}[s]);
  const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
- const link=createChatLink({changed,reading:p=>view==='chat'&&person===p&&!document.hidden,expired:()=>fail(true),failed:()=>fail(false)});
+ const link=createChatLink({changed,reading:p=>view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
  let person=null,view='',scope,epoch=0,line='',recording,track,url;
  const drafts=new Map(),pendingRefresh=new Map(),voiceDrafts=new WeakMap();
  function forgetVoice(p){
@@ -20453,7 +20622,7 @@ window.agentPeer=(()=>{
   else close();
   return true
  }
- function changed(p,event){
+ function changed(p,event,target){
   if(event==='removed')forgetVoice(p);
   if(p?.scope==='assistants'){
    if(event==='paired'&&view==='pair'&&scope===p.scope){
@@ -20475,7 +20644,18 @@ window.agentPeer=(()=>{
    epoch++;line='';setMode('inbox');if(chatKind==='people')defaultChatKind('both');open(p);return
   }
   if(person&&person===p){
-   if(view==='chat'){header();if(event!=='profile'&&event!=='presence')timeline(event==='sending')}
+   if(view==='chat'){
+    if(['profile','presence','online','offline','removed'].includes(event))header();
+    if(event==='profile'||event==='presence'||event==='refresh')return;
+    // A receipt/reaction targets one committed post. Do no scroll measurement,
+    // avatar work or reconciliation of unrelated rows on this hot path.
+    if(target||event==='receipt'||event==='reaction'){
+     const entry=timelineRows.get(pane.querySelector('.gcStream'))?.get(target?.id);
+     if(entry?.post===target&&target)updatePost(entry,link.online(p));
+     return
+    }
+    timeline(event==='sending')
+   }
    else if(view==='profile'&&event!=='removed')profile(p)
   }else if(!active&&pane.hidden)makeList()
  }
@@ -20665,19 +20845,37 @@ window.agentPeer=(()=>{
   window.chatSelection.bindReplySwipe(row,reply,b);
   b.append(btn(voice?t('תגובה להקלטה','Reply to voice note'):t('תגובה להודעה','Reply to message'),'gcReplyNote',reply))
  }
+ const timelineRows=new WeakMap();
+ function updatePost(entry,online){
+  const {post:m,b,emoji}=entry;
+  if(m.mine&&(m.status!==entry.status||m.status==='sending'&&online!==entry.online)){
+   receipt(b,m.status);entry.status=m.status
+  }
+  if(m.mineReactionStatus!==entry.reactionStatus||m.mineReactionStatus==='sending'&&online!==entry.online){
+   receipt(b,m.mineReactionStatus,true);entry.reactionStatus=m.mineReactionStatus
+  }
+  entry.online=online;
+  if(entry.iconReady&&entry.received===m.reaction&&entry.sent===m.mineReaction)return;
+  entry.iconReady=true;entry.received=m.reaction;entry.sent=m.mineReaction;
+  const reactions=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
+  emoji.toggleAttribute('data-reacted',!!reactions);
+  if(reactions)emoji.textContent=reactions;else emoji.replaceChildren(iconEl('smile'))
+ }
  function timeline(jump=false){
   const stream=pane.querySelector('.gcStream');
   if(!stream)return;
-  const near=stream.scrollHeight-stream.clientHeight-stream.scrollTop<55;
-  const items=new Map([...stream.children].map(e=>[e.dataset.id,e]));
+  const view=stream.latest.before();
+  const items=timelineRows.get(stream)||new Map(),online=link.online(person);
+  timelineRows.set(stream,items);
   const present=new Set(person.posts.map(m=>m.id));
+  const today=new Date().setHours(0,0,0,0),fragment=document.createDocumentFragment();
   let previousDay;
   for(const m of person.posts){
-   let b=items.get(m.id)?.querySelector('.gcBubble');items.delete(m.id);
-   if(!b){
+   let entry=items.get(m.id);
+   if(!entry){
     const to=person;
     const row=node('div','gcPeerRow '+(m.mine?'mine':'received'));row.dataset.id=m.id;
-    b=node('article','gcBubble bubble'+(m.mine?' gcMine':''));b.dataset.id=m.id;b.tabIndex=-1;
+    const b=node('article','gcBubble bubble'+(m.mine?' gcMine':''));b.dataset.id=m.id;b.tabIndex=-1;
     const text=node('div','gcText',m.text);text.dir='auto';
     const stamp=node('div','gcStamp');
     stamp.append(node('time','',displayTime(m.at)));
@@ -20691,7 +20889,8 @@ window.agentPeer=(()=>{
      b.append(tray);b.scrollIntoView({block:'nearest'})
     });
     emoji.setAttribute('aria-label',t('תגובה','React'));
-    if(m.replyTitle)b.append(quotation(m,stream));
+    const quote=m.replyTitle&&quotation(m,stream);
+    if(quote)b.append(quote);
     if(m.audio instanceof Blob){
      if(!m.mine&&m.text&&m.text!=='Voice note')b.append(text);
      players.set(b,window.peerBubble.voice(b,m,{avatar:m.mine?glyph:agentPortrait(to)||glyph}))
@@ -20699,23 +20898,26 @@ window.agentPeer=(()=>{
      const unavailable=node('span','gcVoiceUnavailable',t('ההקלטה לא נשמרה במכשיר','Recording unavailable on this device'));
      unavailable.prepend(iconEl('voiceMic'));b.append(unavailable)
     }else b.append(text);
-    b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);stream.append(row)
+    b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);fragment.append(row);
+    entry={post:m,row,b,emoji,quote,stamp};items.set(m.id,entry)
    }
-   const row=b.parentElement,day=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
-   if(previousDay!==day){
-    if(row.dataset.day!==day)row.dataset.day=day
-   }else if(row.dataset.day)delete row.dataset.day;
-   previousDay=day;
-   const quote=b.querySelector('.gcNoteTitle');
-   if(quote)quote.disabled=!present.has(m.replyTo);
-   receipt(b,m.mine&&m.status);
-   receipt(b,m.mineReactionStatus,true);
-   const emoji=b.querySelector('.gcReact'),s=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
-   emoji.toggleAttribute('data-reacted',!!s);
-   if(s)emoji.textContent=s;else if(!emoji.querySelector('svg'))emoji.replaceChildren(iconEl('smile'))
+   if(entry.today!==today||entry.zone!==zoneRevision){
+    if(entry.zone!=null&&entry.zone!==zoneRevision)entry.stamp.firstChild.textContent=displayTime(m.at);
+    entry.day=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+    entry.today=today;entry.zone=zoneRevision
+   }
+   const label=previousDay!==entry.day?entry.day:undefined;
+   if(entry.label!==label){
+    if(label)entry.row.dataset.day=label;else delete entry.row.dataset.day;
+    entry.label=label
+   }
+   previousDay=entry.day;
+   if(entry.quote&&entry.quote.disabled===present.has(m.replyTo))entry.quote.disabled=!entry.quote.disabled;
+   updatePost(entry,online)
   }
-  for(const e of items.values()){clearPlayer(e.querySelector('.gcBubble'));e.remove()}
-  if(near||jump)stream.scrollTop=stream.scrollHeight
+  for(const [id,e] of items)if(!present.has(id)){clearPlayer(e.b);e.row.remove();items.delete(id)}
+  if(fragment.childNodes.length)stream.append(fragment);
+  stream.latest.after(view,jump)
  }
 
  async function send(p,data,file){
@@ -20801,28 +21003,16 @@ window.agentPeer=(()=>{
   field.onkeydown=e=>{
    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&field.value.trim()){e.preventDefault();submit.click()}
   };
-  const rule=node('div','gcRule'),latest=latestButton(stream,field);
+  const rule=node('div','gcRule'),latest=latestTracker(stream,field,remaining=>{
+   if(view==='chat'&&person===p&&p.unread>remaining)link.seen(p,remaining)
+  });
+  stream.latest=latest;
   rule.append(latest.jump);pane.append(stream,rule,edit);replyNote(p,replyNotes.get(p));
   const saved=voiceDrafts.get(p);
   if(saved){clearTimeout(saved.timer);preview(saved.file,true,saved.seconds)}
-  let frame=0;
-  const refreshJump=()=>{
-   if(!frame)frame=requestAnimationFrame(()=>{
-    frame=0;latest.update(stream.scrollHeight-stream.clientHeight-stream.scrollTop)
-   })
-  };
-  const size=new ResizeObserver(refreshJump),rows=new MutationObserver(refreshJump);
-  size.observe(stream);rows.observe(stream,{childList:true});
-  stream.addEventListener('scroll',refreshJump,{passive:true});
-  detachJump=()=>{
-   size.disconnect();rows.disconnect();stream.removeEventListener('scroll',refreshJump);
-   cancelAnimationFrame(frame)
-  };
-  if(p.unread)link.seen(p);header();update();timeline(true)
+  detachJump=latest.dispose;
+  header();update();timeline(true)
  }
- document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&view==='chat'&&person.unread)link.seen(person)
- });
  new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});
  window.genieProviders??={};
  for(const id of ['telegram','gmail'])window.genieProviders[id]??={
@@ -22235,11 +22425,15 @@ window.genieFriends=(()=>{
      }
     }
     if(version!==state.rev){
-     const before=mutation;
-     if(await refresh()&&before===mutation)version=state.rev;
-     if(active?.wa&&!active.historical)await messages(active,'sync');
-     else if(active?.wa)await messagePins.refresh(active)
-     if(awaitingButtons&&active?.wa)await recoverButtons(active)
+     // A list refresh can page through hundreds of unrelated chats. Issue
+     // the visible read first, after the privacy check, and let each paint
+     // as soon as its own result arrives. Keep one poll in flight.
+     const before=mutation,t=active;
+     const foreground=t?.wa?(t.historical?messagePins.refresh(t):messages(t,'sync')):null;
+     const [,updated]=await Promise.all([foreground,refresh()]);
+     if(id!==attempt||!live)return;
+     if(updated&&before===mutation)version=state.rev;
+     if(awaitingButtons&&active===t&&t?.wa)await recoverButtons(t)
     }
    }else if(linked)disconnect();
    else if(state.phase==='qr'){
@@ -22628,6 +22822,10 @@ const workStatus=(()=>{
     }
     // Index once per window, and only index DOM rows if something changed.
     let nodes;
+    const rowFor=id=>{
+     nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
+     return nodes.get(id)
+    };
     if(retired.size)t.posts.forEach((p,i)=>existing.set(p.id,i));
     for(const p of batch){
      if(!existing.has(p.id)){t.posts.push(p);addPost(p);if(p.album)regroup=true}
@@ -22635,16 +22833,41 @@ const workStatus=(()=>{
       const index=existing.get(p.id),previous=t.posts[index];
       previous.readEdge=p.readEdge;
       const sameOptions=previous.quickReplyRevision===p.quickReplyRevision;
-      if(previous.albumSender===p.albumSender&&previous.albumIndex===p.albumIndex&&previous.album===p.album&&previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&previous.incomingPlayed===p.incomingPlayed&&
+      if(previous.mine===p.mine&&previous.at===p.at&&previous.sender===p.sender&&previous.fileAudio===p.fileAudio&&
+         previous.albumSender===p.albumSender&&previous.albumIndex===p.albumIndex&&previous.album===p.album&&previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
-         sameOptions&&JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.receipt)===JSON.stringify(p.receipt)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions))continue;
-      nodes??=new Map([...stream.querySelectorAll('.post')].map(e=>[e.dataset.waId,e]));
-      const el=nodes.get(p.id);
+         sameOptions&&JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions)){
+       // Keep the original post reference for selection, media playback
+       // and the receipt details view. Group counts can change silently.
+       const statusChanged=(previous.receipt?.status??2)!==(p.receipt?.status??2);
+       const micChanged=previous.incomingPlayed!==p.incomingPlayed;
+       previous.receipt=p.receipt;previous.incomingPlayed=p.incomingPlayed;
+       if(statusChanged||micChanged){
+        const el=rowFor(p.id);
+        if(statusChanged)el?.querySelector('.stamp .waReceipt')?.replaceWith(window.waReceipts.mark(previous));
+        if(previous.kind==='audio'){
+         const player=el?.querySelector('.waPlayer');
+         if(player)window.waReceipts.voice(previous,player)
+        }
+       }
+       continue
+      }
+      const el=rowFor(p.id);
       if(previous.album||p.album)regroup=true;
       t.posts[index]=p;
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
       if(viewerKey===p.id&&(p.kind!==previous.kind||p.thumbRev!==previous.thumbRev))viewer.hidden=true;
-      if(el)el.replaceWith(addPost(p,document.createDocumentFragment(),true))
+      if(el){
+       // A star, reaction or receipt changes the surrounding row, not its
+       // verified media. Move the original preview so that active transfers,
+       // focus return and the viewer keep their exact target.
+       if(p.streamMedia&&previous.streamMedia&&p.thumbRev&&previous.thumbRev===p.thumbRev&&
+          p.kind===previous.kind&&p.kind!=='audio'&&p.jid===previous.jid){
+        const key=el.querySelector('.waPreview');
+        if(key&&!jobs.get(key)?.revoked)previewMoves.set(p,key)
+       }
+       el.replaceWith(addPost(p,document.createDocumentFragment(),true))
+      }
      }
     }
    }
@@ -23292,24 +23515,38 @@ const workStatus=(()=>{
    const all=items(),index=all.indexOf(current),target=all[index+by];
    if(index<0||!target)return;
    viewer.hidden=true;window.waPlayback.closeViewer();dismissMedia();
+   window.revealAlbumItem(target.closest('.post'));
    target.scrollIntoView({block:'nearest'});target.click()
   }
+  // CSS transforms don't change the image's layout box. Keep the geometry
+  // for this gesture only, including the stage's scale on desktop.
+  let gestureBox=null;
+  function measure(){
+   const r=viewer.getBoundingClientRect();
+   return {cx:r.left+r.width/2,cy:r.top+r.height/2,width:r.width,height:r.height,
+    sx:viewer.offsetWidth/r.width||1,sy:viewer.offsetHeight/r.height||1,
+    photoWidth:still.offsetWidth,photoHeight:still.offsetHeight}
+  }
+  function invalidate(){gestureBox=null}
+  still.addEventListener('load',invalidate);
+  window.addEventListener('resize',invalidate);
   function paint(){
-   const bounds=viewer.getBoundingClientRect();
-   const dx=Math.max(0,(still.offsetWidth*scale*(bounds.width/viewer.offsetWidth)-bounds.width)/2);
-   const dy=Math.max(0,(still.offsetHeight*scale*(bounds.height/viewer.offsetHeight)-bounds.height)/2);
+   const box=gestureBox||measure();
+   const dx=Math.max(0,(box.photoWidth*scale/box.sx-box.width)/2);
+   const dy=Math.max(0,(box.photoHeight*scale/box.sy-box.height)/2);
    x=Math.max(-dx,Math.min(x,dx))||0;y=Math.max(-dy,Math.min(y,dy))||0;
-   still.style.transform='translate3d('+(x*viewer.offsetWidth/bounds.width)+'px,'+(y*viewer.offsetHeight/bounds.height)+'px,0) scale('+scale+')';
-   zoom.textContent=scale>1?'−':'+';
-   zoom.setAttribute('aria-label',scale>1?(en()?'Reset zoom':'איפוס תקריב'):(en()?'Zoom in':'הגדלה'))
+   still.style.transform='translate3d('+(x*box.sx)+'px,'+(y*box.sy)+'px,0) scale('+scale+')';
+   const glyph=scale>1?'−':'+',label=scale>1?(en()?'Reset zoom':'איפוס תקריב'):(en()?'Zoom in':'הגדלה');
+   if(zoom.textContent!==glyph)zoom.textContent=glyph;
+   if(zoom.getAttribute('aria-label')!==label)zoom.setAttribute('aria-label',label)
   }
   function toggle(cx,cy){
    still.classList.remove('waReturning');
    const z=scale>1?1:2.5;x=cx*(1-z);y=cy*(1-z);scale=z;paint()
   }
   function pos(e){
-   const r=viewer.getBoundingClientRect();
-   return {x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2}
+   gestureBox??=measure();
+   return {x:e.clientX-gestureBox.cx,y:e.clientY-gestureBox.cy}
   }
   function pair(){
    const [a,b]=points.values();
@@ -23325,7 +23562,7 @@ const workStatus=(()=>{
    if(points.size===2){
     if(start?.pull)paint();
     pinch={...pair(),tx:x,ty:y,scale};start=lastTap=null
-   }else start={...p,tx:x,ty:y,time:performance.now(),ratio:viewer.offsetHeight/viewer.getBoundingClientRect().height}
+   }else start={...p,tx:x,ty:y,time:performance.now()}
   });
   // Draw only the open photo. A vertical pull must never open a neighbour,
   // even when the finger drifts sideways or a second finger starts a pinch.
@@ -23345,15 +23582,16 @@ const workStatus=(()=>{
     }
     if(start.pull){
      const drop=Math.max(0,dy);
-     still.style.transform='translate3d(0,'+drop*start.ratio+'px,0) scale('+(1-Math.min(.12,drop/1000))+')'
+     still.style.transform='translate3d(0,'+drop*gestureBox.sy+'px,0) scale('+(1-Math.min(.12,drop/1000))+')'
     }
    }
   });
   function end(e){
    if(!points.delete(e.pointerId))return;
-   const a=start;start=pinch=null;
-   if(!a||viewer.hidden)return;
-   const b=pos(e),dx=b.x-a.x,dy=b.y-a.y,time=performance.now();
+   const a=start,b=a&&!viewer.hidden&&pos(e);start=pinch=null;
+   if(!points.size)invalidate();
+   if(!b)return;
+   const dx=b.x-a.x,dy=b.y-a.y,time=performance.now();
    if(a.pull){
     if(e.type==='pointerup'&&scale===1&&dy>75&&downward(dx,dy))viewer.hidden=true;
     else{still.classList.add('waReturning');paint()}
@@ -23392,7 +23630,7 @@ const workStatus=(()=>{
    },
    reset(){
     if(viewer.hidden&&viewer.contains(document.activeElement))current?.focus({preventScroll:true});
-    source=current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();
+    source=current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();invalidate();
     still.classList.remove('waReturning');still.style.transform='';nav.hidden=true;viewer.classList.remove('waViewing')
    }
   }
@@ -23423,6 +23661,7 @@ const workStatus=(()=>{
   },'waRecover');
   bubble.append(retry)
  }
+ const previewMoves=new WeakMap();
  function media(p,bubble){
   if(p.sender)bubble.append(node('strong','waSender',p.sender));
   if(p.shared)return sharedItems(p,bubble);
@@ -23448,6 +23687,15 @@ const workStatus=(()=>{
   const local=p.direct?'/genie-direct/'+p.token:null;
   if(p.kind==='audio')return window.waPlayback.render(p,bubble,ask,()=>offerRecovery(bubble,params),local);
   if(!label)return;
+  bubble.classList.add('waVisual');
+  const existing=previewMoves.get(p);
+  if(existing){
+   previewMoves.delete(p);
+   existing.querySelector('.waMediaMeta>.stamp')?.remove();
+   bubble.append(existing)
+  }else bubble.append(visualPreview(p,label,gif,video,params,local))
+ }
+ function visualPreview(p,label,gif,video,params,local){
   // Reuse a sharper poster after an explicit open, without another download.
   // Never replace an animated sticker with a flattened frame.
   function frame(media,retry=0,info){
@@ -23514,7 +23762,7 @@ const workStatus=(()=>{
     });
     return
    }
-   const recover=()=>offerRecovery(bubble,params);
+   const recover=()=>offerRecovery(key.closest('.bubble'),params);
    if(p.streamMedia)return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
     open:present,
     close(){if(viewerKey===p.id){viewer.hidden=true;dismissMedia()}}
@@ -23532,7 +23780,6 @@ const workStatus=(()=>{
    present('data:'+r.mime+';base64,'+r.bytes,()=>{viewer.hidden=true;notice('לא ניתן לפתוח את המדיה כאן')})
   },'waPreview');
   key.setAttribute('aria-label','פתיחת '+label);
-  bubble.classList.add('waVisual');
   const mediaName=stage.dir==='ltr'?(gif?'GIF':video?'video':'photo'):label;
   if(p.kind==='sticker'){
    key.style.aspectRatio='1';key.classList.add('waSticker');
@@ -23584,7 +23831,7 @@ const workStatus=(()=>{
    img.src=local+(p.kind==='sticker'?'':'/preview');
    key.prepend(img)
   }else lazyImage(key,'preview',params,p.thumbRev)
-  bubble.append(key)
+  return key
  }
  // Keep the same header during the exit slide. The room becomes inert on
  // close, and its call targets are rebound before the next chat appears.
@@ -23812,7 +24059,6 @@ async function callsPanel(){
   jump.id='jumpLatest';
   by('composeArea').append(jump);
   const incoming=p=>!p.mine&&!['deleted','notice'].includes(p.kind);
-  const label=n=>stage.dir==='ltr'?(n===1?'1 unread message':n+' unread messages'):(n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו');
   let owner=null,frame=0,reading,timer,focused='';
   function focus(jid){
    if(focused!==jid){focused=jid;host?.alertFocus?.(jid)}
@@ -23909,7 +24155,7 @@ async function callsPanel(){
      if(unread.size===owner.unread)break
     }
    }
-   control.update(gap,unread.size,unread.size?label(unread.size):'')
+   control.update(gap,unread.size)
   }
   function schedule(){if(owner&&!frame)frame=requestAnimationFrame(update)}
   function open(t,n){
@@ -23923,7 +24169,7 @@ async function callsPanel(){
    if(n>0){
     const rows=Array.from(stream.querySelectorAll('.post')).filter(el=>el.chatPost?.wa&&incoming(el.chatPost)).slice(-n);
     if(rows.length){
-     const text=n>rows.length&&t.more?(stage.dir==='ltr'?'Unread messages':'הודעות שלא נקראו'):label(rows.length);
+     const text=n>rows.length&&t.more?(stage.dir==='ltr'?'Unread messages':'הודעות שלא נקראו'):latestUnreadLabel(rows.length);
      const line=node('div','day waUnread',text);
      (rows[0].closest('.mediaAlbum')||rows[0]).before(line);
     dates.setDivider(line);
