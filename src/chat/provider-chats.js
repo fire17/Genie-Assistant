@@ -124,7 +124,12 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   resumePending=true;return true
  }
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden||!phone&&!resumePending)return;
+  if(document.hidden){
+   // Resume needs a fresh read even if the old bridge call is still pending.
+   if(room&&room.reading===room.read){room.read++;resumePending=true}
+   return
+  }
+  if(!phone&&!resumePending)return;
   resumePending=false;changed('refresh')
  });
  const state=k=>states.find(s=>s.id===k);
@@ -899,8 +904,17 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  async function loadRoom(r){
   if((!r.saved&&!attempts.has(r.id))||room!==r||!online()||deferred())return;
   const seq=++r.read;
+  r.reading=seq;r.refreshAfterRead=false;
   const out=await link.providers('thread',threadParams(r));
-  if(room!==r||seq!==r.read||deferred())return;
+  if(room!==r||seq!==r.read)return;
+  r.reading=null;
+  if(deferred())return;
+  // Reconcile same-ID edits once the first snapshot can be displayed.
+  // A send, cancel, provider change or Back may already have superseded it.
+  if(r.refreshAfterRead)queueMicrotask(()=>{
+   if(room!==r||seq!==r.read||r.busy||deferred())return;
+   if(r.paging)r.refreshAfterPage=true;else loadRoom(r)
+  });
   if(!Array.isArray(out.messages)||out.messages.some(m=>!m||!known(m.provider)||typeof m.text!=='string')){
    if(out.error==='unknown-room'&&attempts.has(r.id)){r.saved=false;r.loading=false}
    else r.error=out.error||'unavailable';
@@ -1084,11 +1098,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const s=state(k);return s&&[s.status,s.reason,s.update]
   })])
  }
+ function sameRoom(r,old){
+  return r&&old&&r.id===old.id&&r.title===old.title&&r.provider===old.provider&&r.at===old.at&&r.pending===old.pending
+ }
  function sameRooms(prior){
-  return rooms.length===prior.length&&rooms.every((r,i)=>{
-   const old=prior[i];
-   return r.id===old.id&&r.title===old.title&&r.provider===old.provider&&r.at===old.at&&r.pending===old.pending
-  })
+  return rooms.length===prior.length&&rooms.every((r,i)=>sameRoom(r,prior[i]))
  }
  async function sync(force=false){
   if(!online()||deferred())return;
@@ -1142,7 +1156,12 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
      // neither duplicate that work nor invalidate the newer response.
      if(!hidden&&room===target&&room.read===read&&!room.busy){
       // Retain a newly exported history page before refreshing the live tail.
-      if(room.paging)room.refreshAfterPage=true;else loadRoom(room)
+      if(room.paging)room.refreshAfterPage=true;
+      // Repeated notifications for the same room must not keep cancelling
+      // its first read. Changes to the account or room still take priority.
+      else if(room.reading===read&&!changedOptions&&!changedBadges&&!attempts.has(room.id)&&
+       sameRoom(roomInfo(room.id),prior.find(r=>r.id===room.id)))room.refreshAfterRead=true;
+      else loadRoom(room)
      }
     }else if(!hidden)paint();
     if(changedOptions)list(true);

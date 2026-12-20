@@ -31,11 +31,13 @@ function fixture(){
    rooms:[{id:room,provider:'codex',title:sample.title,at:messages.at(-1).at},
     {id:other,provider:'codex',title:'Other',at:at-1000}].slice(sample.removed?1:0)}:
    op==='thread'?{messages:target===other?[message(999)]:messages,pending:false}:{error:'unexpected'};
+  const snapshot=JSON.stringify(result);
   const reply=()=>{
-   genieProviderReply(ticket,JSON.stringify(result));
+   genieProviderReply(ticket,snapshot);
    if(op==='thread'&&done){requestAnimationFrame(done);done=null}
   };
-  if(op==='state'&&sample.hold){sample.hold=false;sample.release=reply}
+  if(op==='thread'&&sample.slow)sample.slow.push(reply);
+  else if(op==='state'&&sample.hold){sample.hold=false;sample.release=reply}
   else queueMicrotask(reply)
  }};
  window.sample={messages,message,room,other,title:'Phone',reads:[],hidden(value){
@@ -192,8 +194,44 @@ async function run(browser,dir){
  await page.waitForFunction(()=>document.querySelector('.gcStream .gcPeerRow:last-child').textContent.includes('Hidden 11'));
  await page.locator('#agentPanel .gcBack').tap();
  await pairedSearch(page,dir);
+ async function holdState(){
+  await page.evaluate(()=>{sample.release=null;sample.hold=true;genieProvidersChanged()});
+  await page.waitForFunction(()=>sample.release)
+ }
+ const release=()=>page.evaluate(async()=>{
+  const before=sample.reads.length;
+  sample.release();await new Promise(requestAnimationFrame);
+  return sample.reads.length-before
+ });
+ // Keep the first thread request in flight while several state updates
+ // arrive. The same-ID edit needs one reconciliation after first paint.
+ await page.evaluate(()=>{sample.slow=[]});
  await page.locator('.agentRow[data-contact^="pr-phone-b"]').tap();
+ await page.evaluate(()=>{sample.messages.at(-1).text='New revision'});
+ for(let n=0;n<4;n++){await holdState();assert.equal(await release(),0,'identical state must not restart the initial read')}
+ const releaseThread=index=>page.evaluate(async index=>{
+  sample.slow[index]();await new Promise(requestAnimationFrame);
+  return sample.slow.length
+ },index);
+ assert.equal(await releaseThread(0),2);
  await page.locator('#providerHistory .post').nth(157).waitFor();
+ const tail=page.locator('#providerHistory .caption').last();
+ assert.match(await tail.textContent(),/^Message 157 /);
+ assert(await page.locator('#providerSwitch').isEnabled());
+ assert.equal(await releaseThread(1),2);
+ assert.equal(await tail.textContent(),'New revision');
+ // A changed room must still supersede a stale read even mid-refresh.
+ await holdState();assert.equal(await release(),1);
+ await page.evaluate(()=>{const m=sample.messages.at(-1);m.at++;m.text='Newest revision'});
+ await holdState();assert.equal(await release(),1);
+ await releaseThread(3);await releaseThread(2);
+ assert.equal(await tail.textContent(),'Newest revision');
+ await holdState();assert.equal(await release(),1);
+ await page.evaluate(()=>{sample.hidden(true);sample.messages.at(-1).text='New in background';sample.hidden(false)});
+ await page.waitForFunction(()=>sample.slow.length===6);
+ await releaseThread(5);await releaseThread(4);
+ assert.equal(await tail.textContent(),'New in background');
+ await page.evaluate(()=>{delete sample.slow});
  const provider=await page.locator('#providerHistory').evaluate(async box=>{
   const {messages,message,refresh}=sample,rows=()=>[...box.querySelectorAll('.post')];
   const initial=rows(),activity=initial[42].querySelector('details');
@@ -247,15 +285,6 @@ async function run(browser,dir){
  assert.equal(await page.evaluate(()=>sample.reads.length),beforeJump,'target must already be loaded');
  // Release an in-flight state snapshot after hiding, then again after opening
  // another room. Neither should issue a second, unsolicited thread request.
- async function holdState(){
-  await page.evaluate(()=>{sample.release=null;sample.hold=true;genieProvidersChanged()});
-  await page.waitForFunction(()=>sample.release)
- }
- const release=()=>page.evaluate(async()=>{
-  const before=sample.reads.length;
-  sample.release();await new Promise(requestAnimationFrame);
-  return sample.reads.length-before
- });
  await holdState();await page.evaluate(()=>sample.hidden(true));
  background.hiddenReads=await release();
  await page.evaluate(()=>{sample.messages.at(-1).text='After resume';sample.hidden(false)});
