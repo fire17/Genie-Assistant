@@ -2,22 +2,21 @@
 .feedMark[data-source=whatsapp]{color:#89efc6}
 .feedMark[data-source=genie]{color:#cdb4ff}
 .feedMark[data-source=gmail]{color:#ffbaa9}
-.feedMark[data-source=telegram]{color:#72eafa}
-#glass .feedMark svg{height:15px;width:15px;color:inherit;stroke-width:2.2}
+.feedMark img{display:block}
+#glass .feedMark :is(svg,img){height:15px;width:15px;color:inherit;stroke-width:2.2}
 #glass .feedMark svg.feedWhatsApp{fill:currentColor;stroke:none}
-#glass .stamp .feedMark svg{height:13px;width:13px}
+#glass .stamp .feedMark :is(svg,img){height:13px;width:13px}
 .mine .feedMark{color:#244474}
 .mine .feedMark[data-source=whatsapp]{color:#16654b}
 .mine .feedMark[data-source=genie]{color:#5b368f}
 #glass[data-feed-route=genie] .feedRoute{color:#efdfff;background:#bc92ff21;box-shadow:inset 0 0 0 1px #d8b5ff33}
 #glass .feedRoute[aria-busy=true] .feedMark{border-radius:50%;width:13px;height:13px;border:1.5px solid;border-inline-end-color:transparent}
-#glass .feedRoute[aria-busy=true] .feedMark svg{display:none}
+#glass .feedRoute[aria-busy=true] .feedMark :is(svg,img){display:none}
 @media(prefers-reduced-motion:no-preference){
  #glass .feedRoute[aria-busy=true] .feedMark{animation:genieReceipt .9s linear infinite}
 }
 @keyframes genieReceipt{to{transform:rotate(1turn)}}
 .mine .feedMark[data-source=gmail]{color:#8c3535}
-.mine .feedMark[data-source=telegram]{color:#166071}
 /* A fixed-height second line under the name keeps the call and profile
    actions in place as the conversation switches between sources. */
 .roomIdentity{position:relative;display:flex;align-items:center;flex:1;min-width:0}
@@ -29,14 +28,14 @@
 #glass .feedRoute:not([hidden]){display:inline-flex;align-items:center;justify-self:start;gap:4px;min-width:0;max-width:100%;height:22px;padding:0 7px;border-radius:13px;color:#e2f9ff;background:#11294054;box-shadow:inset 0 0 0 1px #d6f7ff24;font-size:12.5px;font-weight:550;line-height:1.1}
 #glass .feedRoute:active{background:#85e8f437}
 #glass .feedRoute bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#glass .feedRoute svg{display:block;flex:none;width:13px;height:13px}
+#glass .feedRoute :is(svg,img){display:block;flex:none;width:13px;height:13px}
 #glass .feedRoute>svg{width:12px;opacity:.8}
 #glass .roomIdentity:has([data-activity]) .feedRoute bdi{display:none}
 #room[data-recording] .feedRoute{pointer-events:none}
 #glass .feedEarlier{display:flex;margin:6px auto;padding:7px 12px;font-size:13px;color:var(--ice)}
 #glass .feedItem{width:100%;padding:14px;gap:13px;justify-content:flex-start;text-align:start;border-radius:18px;background:#ceecff0d;margin-top:9px}
 #glass .feedItem[aria-pressed=true]{box-shadow:inset 0 0 0 1px #89efc6;background:#89efc61a}
-#glass .feedItem .feedMark svg{width:22px;height:22px}
+#glass .feedItem .feedMark :is(svg,img){width:22px;height:22px}
 .feedItem>span:last-child{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
 .feedItem bdi:first-child{font-size:17px;font-weight:580}
 .feedItem bdi+bdi,.feedPanel p{font-size:14px;color:var(--quiet);line-height:1.5}

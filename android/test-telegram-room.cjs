@@ -1,6 +1,17 @@
 // The real inbox and composer with isolated, synthetic message sources.
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
 const html=require('../src/chat/build.cjs')();
+const logo='data:image/svg+xml;base64,'+require('node:fs').readFileSync(require.resolve('../src/chat/telegram.svg'),'base64');
+async function checkLogo(parent,size){
+ const mark=parent.locator('.feedMark[data-source=telegram]');
+ assert.equal(await mark.getAttribute('aria-label'),'Telegram');
+ const image=mark.locator('img');
+ assert.equal(await image.getAttribute('src'),logo);
+ assert.deepEqual(await image.evaluate(async img=>{
+  await img.decode();
+  return [img.offsetWidth,img.offsetHeight,getComputedStyle(img).transform]
+ }),[size,size,'none']);
+}
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']});
  try{
@@ -64,6 +75,8 @@ const html=require('../src/chat/build.cjs')();
    await p.waitForFunction(()=>ops.some(o=>o.op==='read')&&count===2);
    assert.equal((await calls('read'))[0].maxId,'2');
    assert.match(await posts.last().innerText(),/שלום/);
+   await checkLogo(p.locator('.feedRoute'),13);
+   await checkLogo(posts.last().locator('.stamp'),13);
    assert(await p.locator('#camera').isVisible()&&await p.locator('#record').isVisible());
    await p.locator('#history .feedEarlier').tap();
    await p.waitForFunction(()=>older===1&&document.querySelector('#history .feedEarlier:enabled'));
@@ -133,6 +146,10 @@ const html=require('../src/chat/build.cjs')();
    assert.equal((await calls('send')).length,4);
    assert.equal((await calls('read')).length,1);
    assert.deepEqual(await p.evaluate(()=>ops.filter(q=>/^wa-(send|react|upload|read)/.test(q.op))),[]);
+   await p.tap('#leaveRoom');
+   await p.evaluate(()=>chatFeeds.sources());
+   await checkLogo(p.locator('.feedItem[data-provider=telegram]'),22);
+   assert.equal(await p.locator('.feedMark[data-source=whatsapp] svg.feedWhatsApp').count(),1);
    assert.deepEqual(errors,[]);
    await p.close()
   }

@@ -1600,6 +1600,14 @@
               "note": "Shared chat, album, media and composer checks passed in Chromium. Fixtures covered groups, private chats, channels, voice recording and playback, images, files, captions, quotes, reactions, profile previews and read receipts. Search, earlier pages, hidden spoilers, gallery jumps and static sticker creation passed UI checks. Read acknowledgements use the latest visible incoming row. Older edits and deletions refresh history. At the bottom, live updates retain 80 rows plus requested depth. Android 189 passed all six check jobs and device lab. APK 188 activated UI 189 offline after separate Wi-Fi and cellular downloads. Live account verification remains open. Polls, channels and forums are read-only. TGS uses still previews. Topic handling, message management, sharing and provider-specific actions remain partial."
             },
             {
+              "id": "R392",
+              "request": "Show the official Telegram logo consistently wherever Telegram is identified as a message source. Keep the WhatsApp mark and the Send control unchanged.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 2,
+              "note": "The bundled blue circle and white plane replace the generic send glyph. Offline tests check the exact SVG, accessible label and sizes in Hebrew and English. Reviewed the packaged source list, channel chooser, conversation header and timestamp. Shared route, media and sticker tests passed."
+            },
+            {
               "id": "R278",
               "request": "Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.",
               "progress": 94,

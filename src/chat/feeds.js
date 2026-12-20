@@ -140,8 +140,16 @@ window.chatFeeds=(()=>{
    if(state.before)chatRows.append(btn(l('שיחות נוספות','More chats')+' · '+labels[id],'waLoad',()=>changed(id,true)))
   }
  }
+ // Telegram's small-size mark, from https://telegram.org/img/website_icon.svg?4
+ // One bundled image keeps the gradient local and reusable by the native painter.
+ const telegramLogo='data:image/svg+xml;base64,TELEGRAM_LOGO';
  function icon(id){
-  const mark=iconEl(({sms:'bubble',whatsapp:'feedWhatsApp',genie:'agents',telegram:'send',gmail:'feedMail'})[id],'feedMark');
+  const mark=id==='telegram'?node('span','feedMark'):
+   iconEl(({sms:'bubble',whatsapp:'feedWhatsApp',genie:'agents',gmail:'feedMail'})[id],'feedMark');
+  if(id==='telegram'){
+   const logo=node('img');logo.alt='';logo.draggable=false;logo.src=telegramLogo;
+   mark.append(logo)
+  }
   mark.dataset.source=id;mark.title=labels[id];mark.setAttribute('role','img');mark.setAttribute('aria-label',labels[id]);return mark
  }
  lineArt.feedMail='M3 5h18v14H3ZM3 5l9 8 9-8';

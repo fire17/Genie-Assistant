@@ -1,5 +1,13 @@
 [
   {
+    "version": 195,
+    "title": {"he": "הסמל של טלגרם", "en": "Telegram’s icon"},
+    "changes": {
+      "he": ["המטוס הלבן בעיגול הכחול מופיע עכשיו ברשימת מקורות ההודעות, בבחירת ערוץ ובצד השעה בהודעות טלגרם."],
+      "en": ["Look for the white paper plane in a blue circle in Message sources, in the channel picker and beside the time on Telegram messages."]
+    }
+  },
+  {
     "version": 194,
     "title": {"he": "עדכונים בזמן שנוח לך", "en": "Update when you’re ready"},
     "changes": {
