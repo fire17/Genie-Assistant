@@ -319,10 +319,10 @@
             {
               "id": "R339",
               "request": "Load small contact portraits first, then progressively cache sharper images and crossfade without changing the crop.",
-              "progress": 96,
+              "progress": 97,
               "quality": "test",
               "priority": 1,
-              "note": "Packaged test covers the 780 ms fade and offline detail restore. Go tests cover unchanged thumbnail refresh, denial cooldown, eviction and persistence under a 4 MiB detail limit. Check real-device upgrades. A 98-row browser fixture reduced mounted detailed images from 98 to 28 after scrolling settled. A 70-row native fixture retains detail for native movement. Tested a quick reversal without extra requests or missing faces. Measure GPU residency separately."
+              "note": "Packaged test covers the 780 ms fade and offline detail restore. Go tests cover unchanged thumbnail refresh, denial cooldown, eviction and persistence under a 4 MiB detail limit. Check real-device upgrades. A 98-row browser fixture reduced mounted detailed images from 98 to 28 after scrolling settled. A 70-row native fixture retains detail for native movement. Tested a quick reversal without extra requests or missing faces. Measure GPU residency separately. A 98-contact test reduced whole-inbox scans from 99 to one during progressive upgrades. Simultaneous header and profile views, detached targets, busy views and revocation still pass. The larger fallback scan stays available for ambiguous or unsupported cases."
             },
             {
               "id": "R342",
@@ -450,7 +450,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Edit opens a full-height emoji picker with a selected slot. Both directions tested for Back, Escape, Done, reset, persistence and no unintended sends. Selection and the composer draft survive."
+              "note": "Edit opens a full-height emoji picker with a selected slot. Both directions tested for Back, Escape, Done, reset, persistence and no unintended sends. Selection and the composer draft survive. Detached and inert glyphs from a previous picker can no longer deliver a reaction in a newer one. Tested arrow navigation across headings, Escape, focus restoration and stale activation."
             },
             {
               "id": "R344",
@@ -940,7 +940,7 @@
               "request": "Show saved profile photos in their correct rows on the first inbox frame after launch or an APK update, even before reconnecting. Keep private storage bounded and respect revocations.",
               "progress": 95,
               "quality": "test",
-              "note": "Previously expired after ten minutes. Retain authorized thumbnails up to seven days in private storage, with a ten-minute freshness window and 128-photo / 2 MiB cap. A synthetic 200-row inbox showed all first 12 portraits in their correct bounds before reconnect and preserved identity on reverse sort. A local photo outside the initial 32 appeared while all three network slots were blocked. Tested old data, clock boundaries, races, account isolation and revocation. Previously purged images need one download. Verify an upgrade on hardware. Returning from a deep portrait list restores sharp visible photos while reusing authorized smaller images for distant contacts. The first frame, reversal and revocation tests passed.",
+              "note": "Previously expired after ten minutes. Retain authorized thumbnails up to seven days in private storage, with a ten-minute freshness window and 128-photo / 2 MiB cap. A synthetic 200-row inbox showed all first 12 portraits in their correct bounds before reconnect and preserved identity on reverse sort. A local photo outside the initial 32 appeared while all three network slots were blocked. Tested old data, clock boundaries, races, account isolation and revocation. Previously purged images need one download. Verify an upgrade on hardware. Returning from a deep portrait list restores sharp visible photos while reusing authorized smaller images for distant contacts. The first frame, reversal and revocation tests passed. An earlier test treated the already visible search result as a new decode. Three packaged runs retained that exact node, then confirmed a fresh rebuild only decoded small images beyond the first 14.",
               "priority": 0
             },
             {
@@ -1002,9 +1002,9 @@
             {
               "id": "R211",
               "request": "Provide a WhatsApp-style emoji panel in every conversation with search, categories, recents, favorites, skin tones and reactions.",
-              "progress": 95,
+              "progress": 97,
               "quality": "test",
-              "note": "Both directions and mixed-tone sequences passed in the packaged picker. Confirm search keyboard and touch ergonomics on Android.",
+              "note": "Both directions and mixed-tone sequences passed in the packaged picker. Confirm search keyboard and touch ergonomics on Android. The initial 562 emoji tab stops became one keyboard entry point with arrows to move within the grid, including category changes, tone variants, search and focus return. Packaged tests passed for Hebrew and English. Verify screen readers and hardware keyboards.",
               "priority": 1
             },
             {
@@ -1101,7 +1101,7 @@
               "progress": 97,
               "quality": "verified",
               "priority": 1,
-              "note": "In-chat text matches are highlighted and can be stepped through in either direction. Verified paging, RTL, LTR, drafts, stale search and restricted targets with synthetic chats. Empty and whitespace Enter leave the inbox unread state alone. Back restores the query, filters and results after an access check. Recheck navigation against a live linked account. The agent search button and Ctrl or Cmd + F find literal text within loaded messages only. Paired, phone and host chats stay local, pause passive paging and read acknowledgements, and restore the reading position on close. Tests cover both languages, a narrow screen and new replies."
+              "note": "In-chat text matches are highlighted and can be stepped through in either direction. Verified paging, RTL, LTR, drafts, stale search and restricted targets with synthetic chats. Empty and whitespace Enter leave the inbox unread state alone. Back restores the query, filters and results after an access check. Recheck navigation against a live linked account. The agent search button and Ctrl or Cmd + F find literal text within loaded messages only. Paired, phone and host chats stay local, pause passive paging and read acknowledgements, and restore the reading position on close. Tests cover both languages, a narrow screen and new replies. After a historical jump, Newer messages continues in local pages from the last ID without a live read. Offline cases cover overlapping pages, ties, missing anchors, double taps, stale replies and no acknowledgements."
             },
             {
               "id": "R221",
@@ -1258,10 +1258,10 @@
             {
               "id": "R238",
               "request": "Jump from a reply to its original message and return to the same scroll position.",
-              "progress": 93,
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "An exact same-chat reference opens older history and highlights the original. Back restores the prior view and draft. Removed or hidden targets stay protected. Legacy text-only quotes with no ID remain static. Returning to Latest from a search window keeps the pending reply and the current caret selection even when a local read finishes late. Repeated taps share one request. Tested in a packaged synthetic thread."
+              "note": "An exact same-chat reference opens older history and highlights the original. Back restores the prior view and draft. Removed or hidden targets stay protected. Legacy text-only quotes with no ID remain static. Returning to Latest from a search window keeps the pending reply and the current caret selection even when a local read finishes late. Repeated taps share one request. Tested in a packaged synthetic thread. The return action moves beside Latest in a historical window. Both buttons remain reachable above the newer-page action and the draft. Test ordinary and historical replies on a phone."
             },
             {
               "id": "R239",
@@ -1450,10 +1450,10 @@
             {
               "id": "R263",
               "request": "Tap the scrolling conversation date to jump to the closest synced day and return.",
-              "progress": 91,
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Build 93 could obscure Earlier messages. The date now yields while the loader is visible. Local checks passed for tapping the loader, returning to history, protected content, drafts and RTL and LTR date jumps. Device scrolling still needs verification. Latest now reuses the composer when changing the history window. Synthetic date and search returns passed."
+              "note": "Build 93 could obscure Earlier messages. The date now yields while the loader is visible. Local checks passed for tapping the loader, returning to history, protected content, drafts and RTL and LTR date jumps. Device scrolling still needs verification. Latest now reuses the composer when changing the history window. Synthetic date and search returns passed. Newer messages also works after a calendar jump. Back to position and Latest share one top row, clear of the paging controls. Tap and return tests at 320 and 390 pixels passed in RTL and LTR, including a daylight-saving change."
             },
             {
               "id": "R264",
@@ -1530,10 +1530,10 @@
             {
               "id": "R272",
               "request": "Open long chats instantly, load only needed local history, and reveal older messages seamlessly on upward scroll.",
-              "progress": 91,
+              "progress": 93,
               "quality": "test",
               "priority": 0,
-              "note": "24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action. On a compatible Android host, local provider history can page in both directions beyond the previous 80-turn tail. A 200-turn test in both languages kept at most 96 historical posts mounted and drift below 1.5 px. The local store test includes oversized replies and rejects a cursor from another chat."
+              "note": "24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action. On a compatible Android host, local provider history can page in both directions beyond the previous 80-turn tail. A 200-turn test in both languages kept at most 96 historical posts mounted and drift below 1.5 px. The local store test includes oversized replies and rejects a cursor from another chat. An explicit newer page after a historical jump reuses up to 15 local items beyond the boundary. It keeps the existing timeline and rejects stale room, account and selection results. Earlier paging remains independent."
             },
             {
               "id": "R273",
@@ -1960,10 +1960,10 @@
             {
               "id": "R377",
               "request": "Use the normal message bar in people, paired agent and provider chats, including emoji, attachment, camera, mic and Send controls.",
-              "progress": 94,
+              "progress": 96,
               "quality": "verified",
               "priority": 1,
-              "note": "The normal form supplies the shared layout and styles. Paired and provider chats share the emoji picker and attachment controls with isolated drafts. Packaged Hebrew and English tests cover emoji insertion, Send, the file tray and model selection. Compact 320 by 304 tests keep Send reachable with three videos and multiline text. Verify with a physical keyboard area reduction."
+              "note": "The normal form supplies the shared layout and styles. Paired and provider chats share the emoji picker and attachment controls with isolated drafts. Packaged Hebrew and English tests cover emoji insertion, Send, the file tray and model selection. Compact 320 by 304 tests keep Send reachable with three videos and multiline text. Verify with a physical keyboard area reduction. The active agent panel announces a blocked notification, unavailable microphone, failed submission or full draft once, without disclosing conversation details. Packaged tests cover Hebrew and English, 320-pixel width and expiry. An existing paired draft retains the same limit."
             },
             {
               "id": "R378",
@@ -3009,7 +3009,7 @@
               "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "The signed updater checks for compatible UI first. Both APK and UI downloads allow cellular data. Upgrading replaces the old Wi-Fi-only job. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Tests cover network selection, verification, cancellation, deferred retries and opt-out. Clients through 133 may need one install over Wi-Fi or by hand. Verify cellular delivery and native installer eligibility on physical devices. A synthetic hour kept all 60 update checks while skipping repeat verification reads of a cached APK during editing. The first eligible attempt verifies again. Cellular policy is unchanged. An incompatible signed UI fixture stopped at the header after 336 of 840,614 bytes in the stream. Network buffering can differ. Compatible updates no longer need a temporary compressed copy."
+              "note": "The signed updater checks for compatible UI first. Both APK and UI downloads allow cellular data. Upgrading replaces the old Wi-Fi-only job. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Tests cover network selection, verification, cancellation, deferred retries and opt-out. Clients through 133 may need one install over Wi-Fi or by hand. Verify cellular delivery and native installer eligibility on physical devices. A synthetic hour kept all 60 update checks while skipping repeat verification reads of a cached APK during editing. The first eligible attempt verifies again. Cellular policy is unchanged. An incompatible signed UI fixture stopped at the header after 336 of 840,614 bytes in the stream. Network buffering can differ. Compatible updates no longer need a temporary compressed copy. The hosted proof can require a cellular-only or Wi-Fi-only guest, then sample the absence of both transports before relaunch. Thirteen offline cases verify the lab logic. A real cellular trial is pending."
             },
             {
               "id": "R309",
@@ -3017,7 +3017,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android runs 50359275501 and 50364955236 installed UI 126 on APK 125 and UI 128 on APK 127 automatically, including offline activation after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution. A one-time host upgrade puts the emoji font, wallpaper and demo files inside the APK. Repacking the same candidate reduced the compressed page from 4,721,923 to 840,525 bytes. The host fingerprint includes the assets. The browser preview stays self-contained. Compatible payloads stream from the authenticated header to private staging. Offline tests cover truncation, overflow, cancellation, cleanup and host mismatch. With an agent draft active, the Android page previously identified itself as the inbox when the keyboard closed. A packaged test now verifies dedicated busy state for the room, profile, pairing and provider panels, including notification arrival and safe return to the inbox. Verify a real update with an interrupted draft. Hosted run 50563645236 verified that APK 172 staged UI 173 automatically and started with that healthy revision after restart. Data and Wi-Fi were disabled before restart. Verify actual transport state separately."
+              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android runs 50359275501 and 50364955236 installed UI 126 on APK 125 and UI 128 on APK 127 automatically, including offline activation after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution. A one-time host upgrade puts the emoji font, wallpaper and demo files inside the APK. Repacking the same candidate reduced the compressed page from 4,721,923 to 840,525 bytes. The host fingerprint includes the assets. The browser preview stays self-contained. Compatible payloads stream from the authenticated header to private staging. Offline tests cover truncation, overflow, cancellation, cleanup and host mismatch. With an agent draft active, the Android page previously identified itself as the inbox when the keyboard closed. A packaged test now verifies dedicated busy state for the room, profile, pairing and provider panels, including notification arrival and safe return to the inbox. Verify a real update with an interrupted draft. Hosted run 50563645236 verified that APK 172 staged UI 173 automatically and started with that healthy revision after restart. Data and Wi-Fi were disabled before restart. Verify actual transport state separately. Checks rejected candidate 174 before publication. A retained sharp search result had been counted as a new decode. Separate regression cases now cover retention and a fully rebuilt list. Verify the next compatible update on the new streaming host."
             }
           ]
         },

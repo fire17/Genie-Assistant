@@ -2657,7 +2657,20 @@ audio.waMedia[hidden]{display:none!important}
 .waGrid .waTile small{position:absolute;inset:auto 0 0;font-size:11px;padding:18px 7px 6px;text-align:end;background:linear-gradient(transparent,#07162caa)}
 .waGrid .waTile svg{filter:drop-shadow(0 1px 3px #0008)}
 #glass .waLatest{align-self:center;margin:5px auto;background:#affff0;color:#123843;font-weight:600}
-#glass .waLatest:after{content:' ↓'}
+#glass .waNextPage{display:block;width:fit-content;max-width:95%;margin:8px auto;padding:10px 16px;font-size:14px;line-height:24px;font-weight:550;text-align:center;color:#c2fff7;background:#14203d99;border:1px solid #c7dbff29;border-radius:24px}
+#glass .waNextPage[aria-busy]{opacity:.8}
+#glass .waNextPage[role=status]{color:#d5ddee;background:transparent;border-color:transparent}
+#glass .waHistoryControls{display:none}
+#glass .waHistoryControls:has(.waLatest:not([hidden])){display:flex;align-items:center;justify-content:center;gap:6px;flex:none;padding:5px 6px}
+#glass .waHistoryControls #waQuoteBack,#glass .waHistoryControls .waLatest{position:static;min-height:44px;min-width:0;line-height:1.15;padding:6px 12px;margin:0;border-radius:24px;text-align:center}
+#glass .waHistoryControls #waQuoteBack{box-shadow:none;animation:none}
+#glass .waHistoryControls #waQuoteBack:after{content:none}
+#glass .waHistoryControls #waQuoteBack+.waLatest{background:#14203d99;color:#c2fff7;white-space:normal}
+#glass:has(.waLatest:not([hidden])) #notice{pointer-events:none;bottom:44%}
+#glass .waLatest:after{content:'↓';margin-inline-start:4px}
+@media(max-width:360px){
+ #glass .waHistoryControls #waQuoteBack,#glass .waHistoryControls .waLatest,#glass .waNextPage{min-height:50px}
+}
 .waFindSteps{display:flex;flex:none;align-items:center;gap:3px;padding-inline:15px 8px;background:#08163038;border-bottom:1px solid #d7fdff1c;font-size:14px}
 .waFindSteps>span svg{width:17px;height:17px;display:block;color:var(--ice)}
 .waFindSteps .waTerm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-inline:5px;text-align:start;font-weight:550}
@@ -3852,6 +3865,8 @@ audio.waMedia[hidden]{display:none!important}
 #stage[data-peer] :is(.glass-content,#stripe,#voiceStrip,#appDock){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 #agentPanel:not([hidden]){direction:rtl;display:flex;flex-direction:column;position:absolute;z-index:4;left:var(--device-left,0px);top:0;width:390px;height:var(--view-height,903.285px);transform-origin:top left;transform:scale(var(--ratio,1));padding:var(--content-top,45px) 0 max(12px,var(--safe-end,30px));background:linear-gradient(155deg,#192e5066,#13172baa);overflow:hidden;animation:gcIn .22s ease-out}
 #stage[dir=ltr] #agentPanel{direction:ltr}
+#agentNotice{position:absolute;top:calc(var(--content-top,45px) + 68px);inset-inline:0;margin-inline:auto;width:max-content;max-width:92%;pointer-events:none;z-index:5;text-align:center;font-size:15px;line-height:1.4;color:white;overflow-wrap:anywhere}
+#agentNotice:not(:empty){padding:10px 16px;background:#101d34f7;border:1px solid #b9e8ff50;border-radius:22px;box-shadow:0 5px 16px #02091b55}
 @keyframes gcIn{from{opacity:.2}}
 #agentPanel .gcHead{display:flex;justify-content:flex-start;align-items:center;gap:6px;min-height:60px;flex-shrink:0;padding:5px 9px 9px;font-size:19px;border-bottom:1px solid #e0ebff19}
 #stage[data-peer=chat] #agentPanel .gcHead{gap:8px;padding:2px 14px 13px 10px;border-color:#eef7ff1f}
@@ -9150,6 +9165,7 @@ window.genieEmoji=(()=>{
   heading.append(node('strong','',title),toggle);
   for(const [i,char] of quick().entries()){
    const b=btn(char,'emojiGlyph',()=>{
+    if(!drawer||!defaults.contains(b)||defaults.inert)return;
     if(editingSlot<0)pick(char);
     else{editingSlot=i;drawDefaults();defaults.querySelector('[aria-pressed=true]').focus({preventScroll:true})}
    });
@@ -9219,7 +9235,9 @@ window.genieEmoji=(()=>{
   const draft=external?.field||by('draft');
   const {selectionStart:start,selectionEnd:end,value,maxLength}=draft;
   if(maxLength>=0&&value.length-(end-start)+char.length>maxLength){
-   notice(l('Your message is full','ההודעה הגיעה לאורך המרבי'));return false
+   if(external?.host?.id==='agentPanel')window.agentPeer.messageFull();
+   else notice(l('Your message is full','ההודעה הגיעה לאורך המרבי'));
+   return false
   }
   draft.setRangeText(char,start,end,'end');
   draft.dispatchEvent(new Event('input',{bubbles:true}));return true
@@ -9254,11 +9272,16 @@ window.genieEmoji=(()=>{
   if(!options.hidden){dismissOptions();render(true)}
  }
  function cell(char,variant=false){
-  const row=choices.get(char),b=btn(char,'emojiGlyph',()=>pick(char));
+  const row=choices.get(char),b=btn(char,'emojiGlyph',()=>{
+   // A delayed activation from a previous draft must never reach a
+   // newly opened reaction callback in the shared picker.
+   if(panel.contains(b)&&!b.closest('[inert]'))pick(char)
+  });
   const shades=l(['light','medium light','medium','medium dark','dark'],['בהיר','בינוני בהיר','בינוני','בינוני כהה','כהה']);
   const names=(char.match(/\p{Emoji_Modifier}/gu)||[]).map(g=>shades[g.codePointAt(0)-0x1f3fb]);
   label(b,[row[rtl?3:2],...names].join(' · '));
-  b.dataset.glyph=char;
+  b.dataset.glyph=char;b.tabIndex=-1;
+  if(!variant)b.setAttribute('aria-keyshortcuts','Shift+F10');
   if(!variant&&row[5])b.setAttribute('data-tones','');
   return b
  }
@@ -9283,6 +9306,8 @@ window.genieEmoji=(()=>{
  }
  function render(preserve=false){
   const y=preserve?grid.scrollTop:0;
+  const focused=preserve&&grid.contains(document.activeElement)?document.activeElement:null;
+  const position=focused?Array.prototype.indexOf.call(grid.children,focused):-1;
   const batch=document.createDocumentFragment(),chars=results();
   if(drawer&&!query&&category===0){
    const frequentChoices=frequent();
@@ -9297,21 +9322,30 @@ window.genieEmoji=(()=>{
    const text=query?l('No emoji found','לא נמצאו אימוג׳ים'):category===9?
     l('Hold an emoji to add it to favorites','לחיצה ארוכה על אימוג׳י תוסיף אותו למועדפים'):
     l('The emoji you use will appear here','האימוג׳ים שבחרת יופיעו כאן');
-   batch.append(node('div','emojiEmpty',text))
+   const empty=node('div','emojiEmpty',text);empty.setAttribute('role','status');batch.append(empty)
   }
   label(grid,query?l('Search results','תוצאות החיפוש'):title(category));
   grid.replaceChildren(batch);grid.scrollTop=y;
-  [...tabs.children,star].forEach((b,i)=>b.setAttribute('aria-pressed',!query&&i===category))
+  [...tabs.children,star].forEach((b,i)=>{
+   b.setAttribute('aria-pressed',!query&&i===category);
+   if(b!==star)b.tabIndex=i===(category===9?0:category)?0:-1
+  });
+  // A tone change or favorite removal replaces the focused DOM node.
+  const at=grid.children[Math.min(position,grid.childElementCount-1)];
+  const target=at?.matches('[data-glyph]')?at:grid.querySelector('[data-glyph]');
+  if(target)target.tabIndex=0;
+  if(focused)(target||star).focus({preventScroll:true})
  }
  function select(i){
   input.blur();input.value=query='';dismissOptions();category=i;render()
  }
  function dismissOptions(){
-  options.hidden=true;options.replaceChildren();grid.inert=tabs.inert=by('emojiFooter').inert=false;
+  options.hidden=true;options.replaceChildren();grid.inert=tabs.inert=defaults.inert=by('emojiFooter').inert=false;
   if(restore?.isConnected)restore.focus({preventScroll:true});
   restore=null
  }
  function variants(button){
+  if(panel.hidden||!grid.contains(button)||grid.inert)return;
   const char=button.dataset.glyph,row=choices.get(char);
   if(!row)return;
   restore=button;options.replaceChildren();
@@ -9330,8 +9364,10 @@ window.genieEmoji=(()=>{
   });
   action.prepend(iconEl('star'));box.append(action);
   options.append(box);options.hidden=false;label(options,row[rtl?3:2]);
-  grid.inert=tabs.inert=by('emojiFooter').inert=true;
-  (options.querySelector('[aria-pressed=true]')||action).focus({preventScroll:true})
+  grid.inert=tabs.inert=defaults.inert=by('emojiFooter').inert=true;
+  const selected=options.querySelector('[aria-pressed=true]')||action;
+  selected.tabIndex=0;selected.focus({preventScroll:true});
+  selected.scrollIntoView({block:'nearest'})
  }
  function stopHolding(){if(held)clearTimeout(held.timer);held=null}
  grid.onpointerdown=e=>{
@@ -9359,14 +9395,75 @@ window.genieEmoji=(()=>{
   const button=e.target.closest('[data-glyph]');
   if(button&&options.hidden)variants(button)
  };
+ // One Tab stop per group. Arrow keys follow the actual rows, including
+ // full-width section headings and the five-column mixed-tone palette.
+ function plainKey(e){return !e.isComposing&&e.keyCode!==229&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey}
+ function direction(key){
+  return key==='ArrowLeft'?(rtl?1:-1):key==='ArrowRight'?(rtl?-1:1):0
+ }
+ function rememberGlyph(e){
+  const el=e.target;
+  if(!el.matches('[data-glyph]')||el.tabIndex===0)return;
+  el.parentNode.querySelector('[tabindex="0"]')?.setAttribute('tabindex','-1');
+  el.tabIndex=0
+ }
+ grid.addEventListener('focusin',rememberGlyph);
+ options.addEventListener('focusin',rememberGlyph);
+ function focusGlyph(el){
+  if(!el)return;
+  el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})
+ }
+ function glyphKey(e){
+  const cell=e.target;
+  if(!cell.matches('[data-glyph]')||!plainKey(e))return;
+  if(e.key==='Home'||e.key==='End'){
+   e.preventDefault();
+   focusGlyph(e.key==='Home'?cell.parentNode.querySelector('[data-glyph]'):cell.parentNode.lastElementChild);return
+  }
+  const horizontal=direction(e.key),step=horizontal||(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0);
+  if(!step)return;
+  e.preventDefault();
+  const next=step>0?'nextElementSibling':'previousElementSibling';
+  let row,nearest,dist=Infinity;
+  for(let el=cell[next];el;el=el[next]){
+   if(!el.matches('[data-glyph]'))continue;
+   if(horizontal){nearest=el;break}
+   if(el.offsetTop===cell.offsetTop)continue;
+   if(row!=null&&el.offsetTop!==row)break;
+   row=el.offsetTop;
+   const d=Math.abs(el.offsetLeft-cell.offsetLeft);
+   if(d<dist){dist=d;nearest=el}
+  }
+  focusGlyph(nearest)
+ }
+ tabs.onkeydown=e=>{
+  if(!plainKey(e))return;
+  const step=direction(e.key);
+  const next=step?Number(e.target.dataset.category)+step:e.key==='Home'?0:e.key==='End'?8:null;
+  if(next==null)return;
+  e.preventDefault();
+  if(tabs.children[next]){select(next);tabs.children[next].focus({preventScroll:true})}
+ };
  grid.onkeydown=e=>{
   if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey){e.preventDefault();variants(e.target);return}
-  const amount={ArrowUp:-8,ArrowDown:8,ArrowLeft:rtl?1:-1,ArrowRight:rtl?-1:1}[e.key];
-  if(amount){e.preventDefault();grid.children[[...grid.children].indexOf(e.target)+amount]?.focus()}
+  if(e.key==='Enter'||e.key===' ')blockClick=false;
+  glyphKey(e)
+ };
+ options.onkeydown=e=>{
+  if(e.key!=='Tab')return glyphKey(e);
+  e.preventDefault();
+  const action=options.querySelector('.emojiStarAction');
+  const tone=options.querySelector('[data-glyph][tabindex="0"]');
+  (tone&&e.target===action?tone:action).focus({preventScroll:true})
  };
  options.onclick=e=>{if(e.target===options)dismissOptions()};
  input.oninput=()=>{query=fold(input.value);render()};
- input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}};
+ input.onkeydown=e=>{
+  if(!plainKey(e)||!['Enter','ArrowDown','ArrowUp'].includes(e.key))return;
+  e.preventDefault();
+  const first=grid.querySelector('[data-glyph]');
+  if(first)focusGlyph(e.key==='ArrowUp'?grid.lastElementChild:first)
+ };
  erase.onclick=eraseLast;star.onclick=()=>select(9);
  function hide(char=null){
   if(panel.hidden)return;
@@ -9385,9 +9482,16 @@ window.genieEmoji=(()=>{
   if(panel.hidden)return false;
   if(window.waChat?.stickers?.close())return true;
   if(!options.hidden)dismissOptions();
-  else if(query){input.value=query='';render()}
+  else if(query){
+   input.value=query='';render();
+   if(!panel.contains(document.activeElement))tabs.querySelector('[tabindex="0"]').focus({preventScroll:true})
+  }
   else if(drawer&&editingSlot>=0)editDefaults(-1);
-  else hide();
+  else{
+   const trigger=!recipient&&(external?.button||toggle);
+   hide();
+   if(trigger?.isConnected)trigger.focus({preventScroll:true})
+  }
   return true
  }
  function open(callback,customizing=false,asDrawer=false,target=null){
@@ -9413,7 +9517,9 @@ window.genieEmoji=(()=>{
    input.placeholder=l('Search with text or emoji','חיפוש בטקסט או באימוג׳י');label(input,input.placeholder);
    drawDefaults()
   }
-  select(drawer||recent.length?0:1);if(external)return;
+  select(drawer||recent.length?0:1);
+  tabs.querySelector('[tabindex="0"]').focus({preventScroll:true});
+  if(external)return;
   syncThread();
   if(!recipient)stream.scrollTop=stream.scrollHeight
  }
@@ -10228,7 +10334,7 @@ const quickReactions=(()=>{
   const row=addPost(post,document.createDocumentFragment(),true);
   const divider=anchor?.previousElementSibling;
   if(divider?.classList.contains('day')&&row.dataset.date!==anchor.dataset.date)stream.insertBefore(row,divider);
-  else stream.insertBefore(row,anchor||null);
+  else stream.insertBefore(row,anchor||stream.querySelector('.waNextPage'));
   const prev=row.previousElementSibling;
   if(!prev?.classList.contains('day')&&prev?.dataset.date!==row.dataset.date)row.before(node('div','day',row.dataset.date));
   window.groupAlbums(stream)
@@ -21414,9 +21520,30 @@ window.agentPeer=(()=>{
  function icon(name,label,click,cls=''){
   const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
  }
- let detachJump,find;
+ let detachJump,find,toast,toastTimer;
+ // The ordinary notice lives under the inert inbox. Keep a fresh live
+ // region per panel so errors completing after navigation stay there.
+ function clearToast(){
+  clearTimeout(toastTimer);
+  if(toast)toast.textContent=''
+ }
+ function warn(target,message){
+  if(!target||target!==toast||pane.hidden||document.hidden)return;
+  // A picker may have disabled its siblings. Only this non-interactive
+  // status should remain available above the picker.
+  target.inert=false;
+  if(target.textContent!==message)target.textContent=message;
+  clearTimeout(toastTimer);toastTimer=setTimeout(clearToast,4000)
+ }
+ function blockedNotification(){
+  warn(toast,t('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה','Finish the current action before opening the notification.'))
+ }
+ function messageFull(){
+  warn(toast,t('ההודעה הגיעה לאורך המרבי','Your message is full'))
+ }
  function show(v,p=null){
   find?.leave(false);
+  clearToast();
   clearPlayers();hideEmojis();
   if(v!=='providers')providers.dismissSetup();
   detachJump?.();detachJump=null;
@@ -21424,10 +21551,12 @@ window.agentPeer=(()=>{
   document.activeElement?.blur();glass.querySelector('.glass-content').inert=true;
   const head=node('div','gcHead');
   head.append(icon('next',t('חזרה','Back'),back,'gcBack'));
-  pane.replaceChildren(head);return head
+  toast=node('div','');toast.id='agentNotice';toast.setAttribute('role','status');toast.setAttribute('aria-atomic','true');
+  pane.replaceChildren(head,toast);return head
  }
  function close(){
   find?.leave(false);
+  clearToast();toast=null;
   hideEmojis();clearPlayers();providers.leave();
   detachJump?.();detachJump=null;
   epoch++;line='';stop();link.cancel();view='';person=null;pane.hidden=true;
@@ -21470,7 +21599,7 @@ window.agentPeer=(()=>{
   if(pendingList&&!inbox.hidden)refreshInbox()
  }).observe(inbox,{attributeFilter:['hidden']});
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)return;
+  if(document.hidden){clearToast();return}
   if(view==='chat'){
    if(pendingIdentity)header();
    if(pendingTimeline)timeline()
@@ -21611,7 +21740,8 @@ window.agentPeer=(()=>{
    warning.append(node('p','',t('לנתק ולמחוק את השיחה המקומית? הנתונים במחשב יישארו.','Disconnect and clear the local chat? Data on the computer will remain.')),
     btn(t('ביטול','Cancel'),'gcCancel',()=>{remove.hidden=false;warning.remove()}),
     btn(t('ניתוק','Disconnect'),'gcRemove',async()=>{
-     try{await link.unlink(p);drafts.delete(p.key);if(person===p)close()}catch{notice(t('לא ניתן היה למחוק את החיבור','Couldn’t clear this connection'))}
+     const target=toast;
+     try{await link.unlink(p);drafts.delete(p.key);if(person===p)close()}catch{warn(target,t('לא ניתן היה למחוק את החיבור','Couldn’t clear this connection'))}
     }));
    body.append(warning)
   });
@@ -21909,8 +22039,9 @@ window.agentPeer=(()=>{
  }
 
  async function send(p,data,file){
+  const target=toast;
   try{await link.send(p,data,file);return true}
-  catch{if(p===person)notice(t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));return false}
+  catch{if(p===person)warn(target,t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));return false}
  }
  let previewPlayer;
  function stop(){
@@ -21951,7 +22082,7 @@ window.agentPeer=(()=>{
  }
  function record(){
   if(recording||track)return;
-  const p=person;
+  const p=person,target=toast;
   window.peerBubble.pause();
   recording=chatVoiceRecorder({pane,t,icon,
    done(file,seconds,review){
@@ -21961,7 +22092,7 @@ window.agentPeer=(()=>{
     if(person===p&&view==='chat')preview(file,true,seconds);
     else if(review)parkVoice(p)
    },
-   error:()=>notice(t('המיקרופון אינו זמין','Microphone unavailable'))
+   error:()=>warn(target,t('המיקרופון אינו זמין','Microphone unavailable'))
   })
  }
  function open(ref,hit=null){
@@ -22027,7 +22158,7 @@ window.agentPeer=(()=>{
   approvedWork=null;close();return true
  }
  return {workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
-  contacts,markRead,connect,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
+  contacts,markRead,connect,blockedNotification,messageFull,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
  }}
@@ -23359,7 +23490,8 @@ window.genieFriends=(()=>{
   if(voiceNote||previewURL||dictate?.on||sending||(!here&&replyTarget)||glass.dataset.picking||
     ['waUpload','agentPanel','chatActions'].some(id=>by(id)?.hidden===false)||
     by('send').getAttribute('aria-busy')==='true'||!chatInfo.hidden&&chatInfo.querySelector('input,textarea,[contenteditable=true]')){
-   notice(inboxLabel('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה','Finish the current action before opening the notification.'));
+   if(by('agentPanel')?.hidden===false)window.agentPeer.blockedNotification();
+   else notice(inboxLabel('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה','Finish the current action before opening the notification.'));
    return
   }
   if(here){
@@ -23987,6 +24119,7 @@ const workStatus=(()=>{
  },{passive:true});
  function older(t){
   historyTop=0;
+  if(t.historical&&t.posts.length)nextHistoryPage(t);
   if(!t.posts.length||stream.querySelector('.waLoad'))return;
   const en=stage.dir==='ltr',oldest=t.posts[0].id;
   if(t.more){
@@ -24204,6 +24337,7 @@ const workStatus=(()=>{
     const img=!image.parentElement?image:image.cloneNode();
     if(portrait){
      const old=el.querySelector('img.waPortrait'),cached=lane.cache.get(key);
+     watchMini(cached,el);
      if(old&&cached.miniSrc===old.src&&Math.max(img.naturalWidth,img.naturalHeight)>144&&chatRows.contains(el)){
       miniatures.set(img,old);portraitMargin.observe(el)
      }
@@ -24329,10 +24463,21 @@ const workStatus=(()=>{
    el.append(node('span','waFallback',({offline:'ממתינים לחיבור',expired:'הקובץ פג',too_large:'קובץ גדול',missing:'אין תצוגה מקדימה'})[status]||'פתיחה'))
   }
  }
+ // An inbox row, header or profile can show the same mini. Keep weak
+ // references on that cache generation only, including views opened
+ // while detail is in flight. Fall back to a scan on older or busy hosts.
+ function watchMini(cached,el){
+  if(typeof WeakRef!=='function'||cached.views===null||!cached.upgrade&&!cached.views)return;
+  const views=cached.views??=[];
+  if(views.some(ref=>ref.deref()===el))return;
+  if(views.length>=8)cached.views=null;
+  else views.push(new WeakRef(el))
+ }
  // Spend one of the existing three portrait slots on detail, only for
  // near-visible rows. Revision and cache identity guard every late result.
  async function sharpen(lane,key,entry,cached,local){
   lane.sharpening=true;lane.busy++;
+  for(const el of entry.targets)watchMini(cached,el);
   if(local){entry.busy=true;entry.probedDetail=true}
   else cached.upgrade=false;
   try{
@@ -24357,7 +24502,11 @@ const workStatus=(()=>{
    sharp.sharp=true;sharp.stale=!!r.stale;
    if(local&&sharp.stale)entry.sharpMini=cached.src;
    const targets=new Set();
-   for(const el of glass.querySelectorAll('.face')){
+   // Only a successful upgrade can use this shortlist. Missing photos
+   // and permission changes always invalidate every affected view.
+   const views=cached.views?.map(ref=>ref.deref())||glass.querySelectorAll('.face');
+   for(const el of views){
+    if(!el||!glass.contains(el)||!el.matches('.face'))continue;
     const job=jobs.get(el);
     if(job?.key===key&&el.querySelector('img.waPortrait'))targets.add(job)
    }
@@ -24544,6 +24693,7 @@ const workStatus=(()=>{
    // Keep the first screen and profile views sharp on a warm rebuild.
    // More distant rows can start with the same mini as on cold launch.
    const compact=deferDetail&&seed.miniSrc;
+   watchMini(seed,el);
    if(!img.src)img.src=compact||seed.src;
    el.replaceChildren(img);if(!compact&&!seed.stale&&!seed.upgrade)return
   }
@@ -26554,10 +26704,72 @@ const stickers=(()=>{
  const latest=button(findLabel('להודעות האחרונות','Latest messages'),()=>{
   if(active?.historical)openLinked(active)
  },'waLatest');
- latest.hidden=true;stream.before(latest);
+ const historyNav=node('div','waHistoryControls');
+ latest.hidden=true;historyNav.append(latest);stream.before(historyNav);
  latest.addEventListener('pointerdown',e=>{
   if(document.activeElement===draft)e.preventDefault()
  });
+ // A historical window has at most 15 posts beyond its target. Continue
+ // from its last ID on demand, without replacing the composer, starting a
+ // live read or relying on timestamps to distinguish same-second messages.
+ function nextHistoryPage(t){
+  if(!t.historical||stream.querySelector('.waNextPage'))return;
+  latest.textContent=findLabel('להודעות האחרונות','Latest messages');
+  const label=()=>findLabel('הודעות חדשות יותר','Newer messages');
+  const key=button(label(),more,'waNextPage');
+  key.addEventListener('pointerdown',e=>{if(document.activeElement===draft)e.preventDefault()});
+  stream.append(key);
+  async function more(){
+   const ticket=opening,rev=mutation,account=attempt,tail=t.posts.at(-1);
+   const current=()=>live&&active===t&&t.historical&&ticket===opening&&account===attempt&&
+    rev===mutation&&key.parentNode===stream&&tail===t.posts.at(-1)&&
+    !glass.dataset.picking&&chatInfo.hidden&&!document.hidden&&!by('room').inert;
+   if(!tail?.id||!current()||key.hasAttribute('aria-busy'))return;
+   key.setAttribute('aria-busy','true');
+   key.textContent=findLabel('טוען הודעות…','Loading messages…');
+   let retry=false;
+   try{
+    const result=await readWindow('around',{jid:t.jid,id:tail.id});
+    if(!current())return;
+    const rows=result.messages,edge=Array.isArray(rows)?rows.findIndex(p=>p.id===tail.id):-1;
+    if(result.error||edge<0||rows.some(p=>p.jid&&p.jid!==t.jid)){retry=true;return}
+    const added=[],seen=new Set(),index=indexHistory(t.posts);
+    for(let i=edge-1;i>=0;i--){
+     const p=rows[i];
+     if(!p.id||t.hiddenHere?.has(p.id)||seen.has(p.id)||index.byId.has(p.id))continue;
+     seen.add(p.id);added.push({...p,wa:true,jid:t.jid})
+    }
+    if(!added.length&&result.historical){retry=true;return}
+    const focused=document.activeElement===key,top=stream.scrollTop;
+    if(added.length){
+     const fragment=document.createDocumentFragment();
+     let first;
+     for(const p of added){
+      const row=addPost(p,fragment);
+      first??=row;
+      const i=t.posts.push(p)-1;
+      index.byId.set(p.id,i);
+      if(p.kind==='unavailable')index.gaps.add(i)
+     }
+     index.size=t.posts.length;
+     if(first.dataset.date===dayLabel(tail.at))fragment.firstElementChild.remove();
+     key.before(fragment);
+     if(added.some(p=>p.album))window.groupAlbums(stream);
+     if(focused)first.querySelector('.bubble')?.focus({preventScroll:true});
+     deferTextRows(added)
+    }
+    if(!result.historical){
+     const end=node('div','waNextPage',findLabel('סוף ההיסטוריה השמורה','End of saved history'));
+     end.setAttribute('role','status');key.replaceWith(end);
+     if(focused&&!added.length)latest.focus({preventScroll:true})
+    }
+    stream.scrollTop=top
+   }finally{
+    key.removeAttribute('aria-busy');
+    key.textContent=retry?findLabel('טעינה חוזרת של הודעות חדשות יותר','Retry loading newer messages'):label()
+   }
+  }
+ }
  // Literal, bounded highlighting. Keep links, formatting and the raw message intact.
  function markFind(root,q,limit){
   if(!q||!root)return;
@@ -26615,7 +26827,6 @@ const stickers=(()=>{
    }
   }
   ++opening;
-  latest.textContent=findLabel('להודעות האחרונות','Latest messages');
   closeChatInfo();
   t.posts=batch;t.more=!!r.more;t.historical=!!r.historical;
   if(active!==t){
@@ -26674,7 +26885,7 @@ const stickers=(()=>{
   const exit=dockBtn('x',l('סיום החיפוש','Close search'),()=>{close();who.focus({preventScroll:true})},'waFindExit');
   rail.setAttribute('role','group');rail.setAttribute('aria-label',l('תוצאות חיפוש','Search matches'));
   count.dir='ltr';count.setAttribute('role','status');
-  rail.append(iconEl('search'),term,count,up,down,exit);latest.before(rail);paint();
+  rail.append(iconEl('search'),term,count,up,down,exit);historyNav.before(rail);paint();
   observer.observe(stream,{childList:true});
   observer.observe(glass,{attributes:true,attributeFilter:['data-wa-thread','data-picking']});
   observer.observe(by('room'),{attributes:true,attributeFilter:['inert','data-recording']});
@@ -26825,8 +27036,14 @@ const quotes=(()=>{
  }
  function update(){
   back.hidden=!stack.length;
+  // Historical windows already own a navigation row. Keep both actions
+  // there, clear of the bottom pagination control and its hit target.
+  if(!back.hidden&&!latest.hidden){
+   if(back.parentNode!==historyNav)historyNav.prepend(back)
+  }else if(back.parentNode===historyNav)by('composeArea').append(back);
   back.textContent=stack.at(-1)?.calendar?l('חזרה למיקום הקודם','Back to position'):l('חזרה לתגובה','Back to reply')
  }
+ back.addEventListener('pointerdown',e=>{if(document.activeElement===draft)e.preventDefault()});
  function reset(){
   serial++;focusToken++;stack.length=0;clearTimeout(clear);update();
   stream.querySelector('[data-quote-focus]')?.removeAttribute('data-quote-focus')
