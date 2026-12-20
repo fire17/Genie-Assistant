@@ -7,7 +7,12 @@ const {chromium}=require('playwright-core');
 const {execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {parseArgs}=require('node:util');
-const {values}=parseArgs({options:Object.fromEntries(['cycles','pages','sample','idle-ms'].map(k=>[k,{type:'string'}]))});
+const {values}=parseArgs({options:{
+ ...Object.fromEntries(['cycles','pages','sample','idle-ms','direction'].map(k=>[k,{type:'string'}])),
+ 'mixed-text':{type:'boolean'},chrome:{type:'boolean'}
+}});
+const direction=values.direction||'rtl',mixed=!!values['mixed-text'];
+assert(['rtl','ltr'].includes(direction),'Expected --direction=rtl or --direction=ltr');
 function setting(name,fallback,min,max){
  const n=Number(values[name]??fallback);
  assert(Number.isInteger(n)&&n>=min&&n<=max,`--${name} must be an integer between ${min} and ${max}`);
@@ -25,7 +30,8 @@ function packaged(){
 }
 // Playwright serializes these functions into the page. Keep only current
 // scene state, a bounded synthetic draft map and weak probes for retired rows.
-function fixture(){
+function fixture({direction,mixed}){
+ localStorage.setItem('genie.ui.direction',JSON.stringify(direction));
  const chats=Array.from({length:48},(_,i)=>({jid:i+'@s.whatsapp.net',name:'Fixture '+i,
   at:Date.now()-7*86400000-i*100000,text:'Preview '+i}));
  const drafts=new Map();
@@ -63,7 +69,8 @@ function fixture(){
    if(q.phase==='page')test.pages++;
    reply={draft:drafts.get(q.jid),more:end>count,messages:Array.from({length:count},(_,i)=>{
     const n=end-i;
-    return {id:'m'+n,kind:'text',at:chat.at-(12400-n)*1000,text:chat.name+' שלום '+n,mine:n%2===1}
+    const text=mixed?(n%3?'שלום טקסט '+n+' ':'New day '+n+' ').repeat(n%14+1):' שלום '+n;
+    return {id:'m'+n,kind:'text',at:chat.at-(12400-n)*1000,text:chat.name+text,mine:n%2===1}
    })}
   }else if(q.op==='earlier'||q.op.startsWith('send'))test.unexpected++;
   queueMicrotask(()=>waReply(id,JSON.stringify(reply)))
@@ -118,6 +125,27 @@ async function cycle({index,pages}){
  // Verify the non-animated Android path while reading away from the end.
  scroll(Math.floor(h.scrollHeight/2));await frame();
  const reading=h.scrollTop;
+ if(index===0&&pages>=12&&CSS.supports('content-visibility','auto')&&CSS.supports('overflow-clip-margin','96px')){
+  const measured=h.querySelectorAll('.post[data-measured]');
+  check(measured.length>=300,'Deep text was not measured');
+  const total=h.scrollHeight,bubble=measured[Math.floor(measured.length/2)].firstElementChild;
+  bubble.scrollIntoView({block:'center',behavior:'instant'});await frame();
+  const row=bubble.parentNode,paint=()=>getComputedStyle(row).contentVisibility;
+  check(paint()==='auto','Skipped rendering is unavailable');
+  const top=row.getBoundingClientRect().top;
+  chatSelection.nativeHold(bubble);await frame();
+  check(row.classList.contains('picked')&&paint()==='visible','Selection highlight was clipped');
+  check(Math.abs(row.getBoundingClientRect().top-top)<1,'Selection shifted');
+  chatSelection.close();await frame();
+  bubble.focus({preventScroll:true});await frame();
+  check(paint()==='visible','Focus clipped');bubble.blur();
+  row.dataset.jump='';await frame();check(paint()==='visible','Jump outline clipped');delete row.dataset.jump;
+  // Compare the exact same mounted rows with and without skipped layout.
+  const y=h.scrollTop,style=document.createElement('style');
+  style.textContent='#history>.post{content-visibility:visible!important}';document.head.append(style);await frame();
+  check(Math.abs(y-h.scrollTop)<2&&Math.abs(total-h.scrollHeight)<2,'Intrinsic sizes changed the scroll range');
+  style.remove();await frame();h.scrollTop=reading;await frame()
+ }
  for(const ime of [300,0]){
   deviceInsets(390,900,32,24,ime);await frame();
   check(Math.abs(h.scrollTop-reading)<2,'Keyboard moved a reader away from their message')
@@ -162,14 +190,14 @@ async function cycle({index,pages}){
 }
 async function run(){
  const html=packaged(),url='https://appassets.androidplatform.net/index.html';
- const browser=await chromium.launch({headless:true,args:['--mute-audio']});
+ const browser=await chromium.launch({channel:values.chrome?'chrome':undefined,headless:true,args:['--mute-audio']});
  try{
   const p=await browser.newPage({viewport:{width:390,height:900},hasTouch:true,isMobile:true,serviceWorkers:'block'});
   const cdp=await p.context().newCDPSession(p);
   let error;
   p.on('pageerror',e=>{error??=e});
   await p.route('**/*',r=>r.request().url()===url?r.fulfill({contentType:'text/html',body:html}):r.abort());
-  await p.addInitScript(fixture);
+  await p.addInitScript(fixture,{direction,mixed});
   await p.goto(url);
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   await (await p.waitForFunction(()=>window.waChat?.rows.length===48&&!!soak.layer('contacts'),null,{timeout:8000})).dispose();
@@ -188,7 +216,7 @@ async function run(){
    console.log('After GC',JSON.stringify(snapshot));
    return snapshot
   };
-  console.log('Chat soak',JSON.stringify({chromium:browser.version(),cycles,pages,sample,idleMs:idle}));
+  console.log('Chat soak',JSON.stringify({chromium:browser.version(),direction,mixed,cycles,pages,sample,idleMs:idle}));
   // Warm each room once to include initialization, icon decodes and drafts.
   for(const index of [0,1])await p.evaluate(cycle,{index,pages});
   const baseline=await measure(0),times=[];

@@ -228,3 +228,8 @@ audio.waMedia[hidden]{display:none!important}
 #glass .waVisual .waPlay svg{width:28px;height:28px}
 #glass .waVisual .waPhoto{position:absolute;align-self:center;justify-self:center}
 #glass .waVisual .waFallback{position:absolute;inset-inline:5px;top:8px;font-size:12px;text-align:center;text-shadow:0 1px 4px #1117}
+/* A picked row paints beyond both sides of its bubble. */
+#stage[dir=ltr] #history>.post[data-measured=ltr]:not(.picked,[data-jump],:focus-within,:has(>.dragQuote)),
+#stage[dir=rtl] #history>.post[data-measured=rtl]:not(.picked,[data-jump],:focus-within,:has(>.dragQuote)){
+ content-visibility:auto;overflow-clip-margin:96px
+}

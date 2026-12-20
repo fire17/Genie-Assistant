@@ -138,6 +138,9 @@ jobs:
           node android/test-avatar-restore.cjs
           node android/test-profile.cjs
           node android/test-chat-performance.cjs
+          for direction in rtl ltr; do
+            node android/test-chat-soak.cjs --chrome --mixed-text --pages=14 --cycles=1 --idle-ms=0 --direction="$direction"
+          done
   linked-chat:
     runs-on: ubuntu-24.04
     timeout-minutes: 6

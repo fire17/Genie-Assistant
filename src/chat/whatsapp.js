@@ -884,6 +884,34 @@ window.waChat=(()=>{
   historyIndexes.set(posts,index);
   return index
  }
+ // Deep linked histories fall back to web layout. Let the browser skip
+ // offscreen, plain rows only after it has measured their exact dimensions.
+ // Never guess a placeholder size or hold a detached timeline for scrolling.
+ const canSkipText=CSS.supports('content-visibility','auto')&&CSS.supports('contain-intrinsic-size','auto 1px auto 1px')&&
+  CSS.supports('overflow-clip-margin','96px');
+ let deepOpening=-1;
+ function deferTextRows(added){
+  if(!canSkipText||stream.childElementCount<300||document.fonts.status!=='loaded'||window.chatFeeds?.mixed())return;
+  const candidates=deepOpening===opening?added:null;
+  deepOpening=opening;
+  const observer=new ResizeObserver(entries=>{
+   observer.disconnect();
+   for(const {target,contentBoxSize} of entries){
+    const size=contentBoxSize?.[0];
+    if(!size?.inlineSize||!size.blockSize||target.parentNode!==stream)continue;
+    target.style.containIntrinsicSize='auto '+size.inlineSize+'px auto '+size.blockSize+'px';
+    target.dataset.measured=stage.dir
+   }
+  });
+  for(const item of candidates||stream.children){
+   const row=candidates?mountedWhatsAppRows.get(item)?.deref():item;
+   if(row?.chatPost?.kind!=='text'||row.hasAttribute('data-measured')||row.childElementCount!==1)continue;
+   const bubble=row.firstElementChild;
+   if(bubble.childElementCount===2&&bubble.classList.contains('inlineStamp')&&
+      bubble.firstElementChild.classList.contains('caption')&&!bubble.firstElementChild.childElementCount&&
+      bubble.lastElementChild.classList.contains('stamp'))observer.observe(row)
+  }
+ }
  async function messages(t,kind,loaded=null){
   const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
   const phase=kind==='open'?'recent':kind==='older'?'page':'sync';
@@ -918,7 +946,8 @@ window.waChat=(()=>{
     const history=document.createDocumentFragment();
     for(const p of added){addPost(p,history);if(p.album)regroup=true}
     if(history.lastElementChild?.dataset.date===stream.firstElementChild?.textContent&&stream.firstElementChild?.matches('.day'))stream.firstElementChild.remove();
-    stream.prepend(history)
+    stream.prepend(history);
+    deferTextRows(added)
    }else{
     // A later history replay can identify a placeholder as metadata. Drop
     // only gaps known to be inside the refreshed time window.
