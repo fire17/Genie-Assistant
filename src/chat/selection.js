@@ -407,6 +407,7 @@ window.chatSelection=(()=>{
   function enter(fn){resetBatch();selected=s;dialogItems=items;fn()}
   if(canReact&&section==='react'){quickReactions.draw(s,count);return}
   if(!canReact||section||!quickReactions.containsSelection(s))quickReactions.stop();
+  else quickReactions.rebind();
   if((!single||section==='more')&&window.GenieProviders?.request&&window.agentPeer?.openWork&&values.every(workAllowed)){
    const title=inboxLabel('עבודה עם סוכן','Work on this');
    tool('work',title,'agents',()=>startWork(items));

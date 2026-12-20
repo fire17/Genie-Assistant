@@ -2,22 +2,36 @@
 const quickReactions=(()=>{
  lineArt.resetQuick='M4 11a8 8 0 1 1 2 7M4 4v7h7';
  const l=(he,en)=>stage.dir==='ltr'?en:he;
- let editor=null,held=null,owner=null;
+ let editor=null,held=null,owner=null,target=null;
  const pop=node('div','reactionFloat');
  pop.hidden=true;by('room').append(pop);
+ // Clipping the rail during a scroll is temporary. Opening the drawer
+ // or leaving selection detaches the anchor until the next hold.
+ const size=new ResizeObserver(place);
+ function follow(element){
+  size.disconnect();target=element;
+  if(!target){pop.hidden=true;return}
+  size.observe(stream);size.observe(target);place()
+ }
+ function rebind(){
+  if(target&&target!==owner.element)follow(owner.element)
+ }
  function place(){
-  if(!owner||pop.hidden)return;
+  if(!target)return;
   const room=pop.parentElement,r=room.getBoundingClientRect(),scale=r.width/room.offsetWidth;
-  const clip=stream.getBoundingClientRect(),anchor=owner.element.getBoundingClientRect();
-  if(anchor.bottom<clip.top||anchor.top>clip.bottom){pop.hidden=true;return}
+  const clip=stream.getBoundingClientRect(),anchor=target.getBoundingClientRect();
+  if(!scale||!anchor.height||!clip.height||anchor.bottom<=clip.top||anchor.top>=clip.bottom){
+   if(!pop.hidden)pop.hidden=true;
+   return
+  }
   const top=anchor.top-59*scale;
   // Use empty space below the last message before covering its neighbour.
-  const spaceBelow=!owner.element.closest('.post')?.nextElementSibling&&anchor.bottom+62*scale<=clip.bottom;
+  const spaceBelow=!target.closest('.post')?.nextElementSibling&&anchor.bottom+62*scale<=clip.bottom;
   const y=!spaceBelow&&top>=clip.top?top:Math.min(clip.bottom-58*scale,anchor.bottom+5*scale);
-  pop.style.top=(Math.max(clip.top,y)-r.top)/scale+'px'
+  pop.style.top=(Math.max(clip.top,y)-r.top)/scale+'px';
+  if(pop.hidden)pop.hidden=false
  }
  stream.addEventListener('scroll',place,{passive:true});
- new ResizeObserver(place).observe(stream);
  function float(s){
   owner=s;
   const picker=window.genieEmoji,rail=node('div','reactionRail');
@@ -31,20 +45,20 @@ const quickReactions=(()=>{
   }
   const plus=btn('','reactionPlus',()=>{
    if(owner!==s||!valid(s))return;
-   pop.hidden=true;
+   follow(null);
    picker.open(char=>{
     if(owner!==s)return;
     if(char)reaction(s,char);else resetBatch()
    },false,true)
   });
   plus.setAttribute('aria-label',l('כל האימוג׳ים','All emoji'));plus.append(iconEl('plus'));
-  pop.replaceChildren(rail,plus);pop.hidden=false;place()
+  pop.replaceChildren(rail,plus);follow(s.element)
  }
  function release(){clearTimeout(held?.timer);held=null}
  function stop(){
   release();
   if(owner){
-   owner=null;pop.hidden=true;pop.replaceChildren();
+   follow(null);owner=null;pop.replaceChildren();
    if(by('emojis').hasAttribute('data-reaction-drawer'))window.genieEmoji.hide()
   }
   if(!editor)return;
@@ -130,6 +144,6 @@ const quickReactions=(()=>{
   }
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
- return {draw,stop,float,contains:el=>pop.contains(el),containsSelection:s=>owner===s,
+ return {draw,stop,float,rebind,contains:el=>pop.contains(el),containsSelection:s=>owner===s,
   get editing(){return !!editor||!!owner&&by('emojis').hasAttribute('data-reaction-drawer')}}
 })();

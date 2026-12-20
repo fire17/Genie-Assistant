@@ -19,7 +19,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     switch(r.op){
      case 'state':v={phase:'online',linked:true,account:window.fakeAccount||'1'.repeat(64),rev:window.fakeRevision||1};break;
      case 'list':v.chats=[first,other];break;
-     case 'thread':if(r.checkIDs)v.blocked=window.blockWork?[{id:'c',kind:'once'}]:[];else v.messages=rows;break;
+     case 'thread':
+      if(r.checkIDs)v.blocked=window.blockWork?[{id:'c',kind:'once'}]:[];
+      else v.messages=rows.map(m=>m.id==='a'&&window.fakeRevision===2?
+       {...m,quickReplyRevision:'b'.repeat(64),quickReplies:['Morning','Evening']}:m);
+      break;
      case 'openVisual':v.token='A'.repeat(26);break;
      case 'pollAudio':if(window.restrictAfterDownload)window.blockWork=true;v={status:'ready',size:4,mime:'video/mp4'};break;
      case 'preview':v.status='expired';break;
@@ -142,6 +146,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await hold(post('a'));assert(await p.locator('#chatActions').isHidden());
   assert.equal(await action('quick').count(),1);assert.equal(await p.locator('.selReact').count(),0);
   await post('b').tap();assert.equal(await p.locator('#pickBar strong').innerText(),'2');await shot('bulk');
+  assert(await p.locator('.reactionFloat').isHidden(),'multi-select must dismiss the single-message rail');
   for(const id of ['a','b']){
    assert(await post(id).evaluate(el=>{
     const row=el.closest('.post'),band=getComputedStyle(row,'::before');
@@ -163,9 +168,15 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await post('a').locator('.waReactions').waitFor();assert.equal((await calls('react'))[0].text,'👍');
   const count=(await calls('thread')).length;
   await hold(post('a'));
+  const original=await post('a').elementHandle();
   await p.evaluate(()=>{window.fakeRevision=2;document.dispatchEvent(new Event('visibilitychange'))});
   await p.waitForFunction(n=>requests.filter(r=>r.op==='thread').length>n,count);
-  await p.waitForTimeout(50);
+  await post('a').locator('.waQuickReplies').waitFor();
+  assert(!await original.evaluate(el=>el.isConnected));await original.dispose();
+  await p.waitForFunction(()=>{
+   const rail=document.querySelector('.reactionFloat'),row=document.querySelector('.picked .bubble');
+   return row&&!rail.hidden&&Math.abs(rail.getBoundingClientRect().bottom-row.getBoundingClientRect().top)<5
+  });
   assert.equal(await p.locator('.post.picked .waReactions').count(),1,'keep the checked reaction through sync');
   await action('cancel').click();
   await hold(post('a'));await action('star').click();await post('a').locator('.messageStar').waitFor();

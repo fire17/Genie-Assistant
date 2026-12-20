@@ -88,7 +88,22 @@ async function check(browser,dir,width,height){
   const x=(await plus.boundingBox()).x;
   assert(await rail.evaluate(e=>{e.scrollTo({left:getComputedStyle(e).direction==='rtl'?-900:900,behavior:'instant'});return Math.abs(e.scrollLeft)>30}));
   assert.equal((await plus.boundingBox()).x,x);
+  const pop=q('.reactionFloat'),scroll=async end=>q('#history').evaluate(async(el,end)=>{
+   el.scrollTop=end?el.scrollHeight:0;
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+  },end);
+  const left=await rail.evaluate(e=>e.scrollLeft);
+  await scroll(false);assert(await pop.isHidden());assert.equal(await picked.count(),1);
+  await scroll(true);assert(await pop.isVisible(),'the held message returned to the viewport');
+  assert.equal((await plus.boundingBox()).x,x);
+  assert.equal(await rail.evaluate(e=>e.scrollLeft),left,'retain the extra reactions');
+  assert(await pop.evaluate(e=>{
+   const clip=document.querySelector('#history').getBoundingClientRect();
+   const rect=e.getBoundingClientRect(),bubble=document.querySelector('#history .picked .bubble').getBoundingClientRect();
+   return rect.top>=clip.top-1&&rect.bottom<=clip.bottom+1&&rect.bottom<=bubble.top
+  }));
   await plus.tap();await q('#emojis[data-reaction-drawer]').waitFor();
+  await scroll(false);await scroll(true);assert(await pop.isHidden(),'do not reopen above the picker');
   const panel=q('#emojis'),edit=q('.reactionHeading .reactionEdit'),goBack=q('.reactionHeading .reactionBack');
   const openHeight=(await panel.boundingBox()).height;
   const initialDefaults=await saved();
