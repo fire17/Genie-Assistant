@@ -5,7 +5,7 @@ from proof_capture import capture_png
 from hierarchy import hierarchy
 from launcher import LAUNCH, PACKAGE, is_unified
 from linkcheck import assistant_page, choose as tap_label, present
-from setup_return import return_to_demo
+from setup_return import picker_page, return_to_demo
 
 def shell(*args):
     return subprocess.check_output(['adb','shell',*map(str,args)],text=True).strip()
@@ -30,6 +30,7 @@ def choose(nodes,*labels):
 def home():
     return shell('cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN','-c','android.intent.category.HOME')
 original=home()
+picker_pid=shell('pidof',PACKAGE)
 Path('proof/original-home').write_text(original)
 unified=is_unified()
 capture('welcome')
@@ -49,12 +50,10 @@ else:
     tap(270,1010)
 pkg=PACKAGE
 for step in range(7):
-    nodes=visible()
+    nodes=picker_page(shell,visible,home,original,picker_pid,capture)
     if nodes[0].get('package')==pkg:
         if choose(nodes,'open android defaults'):continue
         raise RuntimeError('System settings did not open')
-    if any(n.get('text') in ('Genie','Genie Chat') for n in nodes):capture('picker')
-    else:capture('selection')
     if not (choose(nodes,'set as default','allow','ok','use app','yes','switch')
            or choose(nodes,'genie','genie chat')
            or choose(nodes,'default digital assistant app','digital assistant app','default assistant app','assist app','assistant app','assist & voice input','device assistance app')):

@@ -6,7 +6,7 @@ from PIL import Image,ImageChops,ImageStat
 from launcher import LAUNCH, launch_args
 from dock import search_dock
 from magic_line import luminous, wave_at
-from jump import jump_center, history_delta
+from jump import reveal_jump, history_delta
 
 def adb(*args):
     return subprocess.check_output(['adb','shell',*args], text=True).strip()
@@ -429,13 +429,9 @@ try:
             bottom=round(sum(typing['history'][1::2])*h/typing['height'])
             latest_image=Image.open('proof/typing.png').convert('RGB')
             if typing['panels'].get('returnJump'):raise AssertionError('Jump visible at bottom')
-            adb('input','swipe',str(w//2),str(top+65),str(w//2),str(bottom-65),'280')
-            scrolled=settled(s,'returnJump',True)
-            if not scrolled['panels'].get('returnJump'):raise AssertionError('Missing native jump layer')
-            scrolled_image=capture('jump')
-            point=jump_center(scrolled_image,bottom)
-            result=report['jumpToLatest']=dict(center=point,scrolled=history_delta(latest_image,scrolled_image,top,bottom))
-            tap(*point)
+            result=report['jumpToLatest']={}
+            reveal_jump(latest_image,top,bottom,adb,lambda:settled(s,'returnJump',True),capture,result)
+            tap(*result['center'])
             latest=settled(s,'history',True,lambda v:not v['panels'].get('returnJump'))
             result['returned']=history_delta(latest_image,capture('jump-return'),top,bottom)
             result['keptKeyboard']=latest['typing'] and 'mInputShown=true' in adb('dumpsys','input_method')

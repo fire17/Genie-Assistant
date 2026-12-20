@@ -1,4 +1,5 @@
 """Locate both chevrons on the painted Android frame, independent of the hit target."""
+import time
 from PIL import ImageChops, ImageStat
 
 
@@ -38,3 +39,26 @@ def history_delta(before, after, top, bottom):
     box = (0, top + pad, before.width, bottom - pad)
     diff = ImageChops.difference(before.crop(box), after.crop(box))
     return round(sum(ImageStat.Stat(diff).mean) / 3, 2)
+
+
+def reveal_jump(before, top, bottom, adb, settle, capture, evidence):
+    # One deliberate drag in the empty gutter of the RTL demo, clear of
+    # the centered call action, photo and keyboard. No retry on failure.
+    x, pad = round(before.width * .16), round((bottom - top) * .12)
+    evidence['swipe'] = (x, top + pad, x, bottom - pad, 550)
+    start = time.monotonic()
+    adb('input', 'swipe', *map(str, evidence['swipe']))
+    evidence['inputMs'] = round(1000 * (time.monotonic() - start))
+    state = settle()
+    panels = state['panels']
+    # Native geometry is sampled at layout. Preserve the actual pixels
+    # too, even if Android never published the expected overlay.
+    evidence.update(native=bool(panels.get('returnJump')), typing=state['typing'],
+                    geometry=panels.get('geometry'), history=state['history'])
+    image = capture('jump')
+    evidence['scrolled'] = history_delta(before, image, top, bottom)
+    if not evidence['native']:
+        raise AssertionError('Missing native jump layer')
+    if not state['typing'] or not panels.get('history'):
+        raise AssertionError('History or keyboard disappeared while scrolling')
+    evidence['center'] = jump_center(image, bottom)

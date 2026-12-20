@@ -43,11 +43,49 @@ def verify(shell, home, original):
         raise RuntimeError('Genie crashed or stopped responding during setup')
 
 
-def return_to_demo(shell, view, home, original):
+def original_launcher(original):
     resolved = re.search(r'(?m)^\s*' + COMPONENT + r'\s*\Z', original)
     if not resolved or resolved[1] == PACKAGE:
         raise RuntimeError('Cannot verify original Home')
-    launcher = component(resolved)
+    return component(resolved)
+
+
+def picker_page(shell, view, home, original, pid, capture):
+    # A launcher shortcut may have exactly the same text as the role choice.
+    # Wait for the actual system handoff without tapping or relaunching Genie.
+    launcher = original_launcher(original)
+    deadline = time.monotonic() + 8
+
+    def check_owner():
+        if home() != original:
+            raise RuntimeError('Default Home changed during assistant setup')
+        if not pid.isdigit() or shell('pidof', PACKAGE) != pid:
+            raise RuntimeError('Genie process changed before assistant selection')
+
+    for _ in range(3):
+        if time.monotonic() >= deadline:
+            break
+        nodes = view()
+        package = nodes[0].get('package')
+        active = resumed(shell)
+        check_owner()
+        if active and active[0] == package:
+            if package in SYSTEM_PAGES:
+                capture('picker' if any(n.get('text') in ('Genie', 'Genie Chat') for n in nodes) else 'selection')
+                check_owner()
+                if resumed(shell) == active:
+                    return nodes
+            elif package == PACKAGE:
+                if any(n.get('text', '').strip().lower() == 'open android defaults' for n in nodes):
+                    return nodes
+            elif active != launcher:
+                raise RuntimeError('Unexpected window before assistant selection')
+        time.sleep(.25)
+    raise RuntimeError('System assistant picker did not open')
+
+
+def return_to_demo(shell, view, home, original):
+    launcher = original_launcher(original)
     waited = in_chat = False
     route = 'automatic'
     previous = None

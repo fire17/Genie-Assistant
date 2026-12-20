@@ -3,7 +3,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from launcher import PACKAGE, launch_args
-from setup_return import resumed, return_to_demo
+from setup_return import picker_page, resumed, return_to_demo
 
 HOME = 'com.example.home'
 DEFAULT = 'priority=0 preferredOrder=0\n' + HOME + '/.Launcher'
@@ -18,6 +18,55 @@ def screen(*labels):
 
 WELCOME = screen('Continue with WhatsApp', 'Explore demo', 'Settings')
 INBOX = screen('אפשרויות')
+
+
+class PickerHandoff(TestCase):
+    def setUp(self):
+        self.enterContext(patch('setup_return.time.sleep'))
+        self.capture = Mock()
+        self.home = Mock(return_value=DEFAULT)
+        self.pid = '121'
+        self.page = PICKER
+
+    def read(self, *pages):
+        def view():
+            self.page = next(frames)
+            return [{'package': self.page, 'text': 'Genie Chat', 'enabled': 'true'}]
+
+        def shell(*args):
+            if args == ('pidof', PACKAGE):
+                return self.pid
+            self.assertEqual(args, ('dumpsys', 'activity', 'activities'))
+            activity = '.Launcher' if self.page == HOME else '.Main'
+            return f'topResumedActivity=ActivityRecord{{fb9 u0 {self.page}/{activity} t12}}'
+
+        frames = iter(pages)
+        return picker_page(shell, view, self.home, DEFAULT, '121', self.capture)
+
+    def test_launcher_icon_never_counts_as_role_option(self):
+        self.assertEqual(self.read(HOME, PICKER)[0]['package'], PICKER)
+        self.capture.assert_called_once_with('picker')
+        self.capture.reset_mock()
+        with self.assertRaisesRegex(RuntimeError, 'did not open'):
+            self.read(HOME, HOME, HOME)
+        self.capture.assert_not_called()
+
+    def test_recheck_window_after_screenshot(self):
+        self.capture.side_effect = lambda name:setattr(self, 'page', HOME)
+        with self.assertRaisesRegex(RuntimeError, 'did not open'):
+            self.read(SETTINGS, HOME, HOME)
+
+    def test_changed_home_process_or_unrelated_picker_fail_closed(self):
+        with self.assertRaisesRegex(RuntimeError, 'Unexpected window'):
+            self.read('com.example.unrelated')
+        self.home.return_value = 'com.other.home/.Main'
+        with self.assertRaisesRegex(RuntimeError, 'Default Home changed'):
+            self.read(PICKER)
+        self.home.return_value = DEFAULT
+        self.pid = '122'
+        with self.assertRaisesRegex(RuntimeError, 'process changed'):
+            self.read(PICKER)
+        self.capture.assert_not_called()
 
 
 class SetupReturn(TestCase):
