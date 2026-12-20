@@ -2,7 +2,15 @@ package io.akeyo.genie.qa;
 
 /** Single launcher. No incoming intent can choose a recipient or start audio. */
 public final class GenieChat extends Genie {
-    boolean restoring;
+    volatile boolean restoring;
+    // Android may recreate the Activity and its WebView in the same process.
+    // Preserve only the onboarding page, never a pending action or form data.
+    private static final String SETUP_PAGE="genie.welcome.page";
+    private final java.util.concurrent.atomic.AtomicInteger pendingSetup=new java.util.concurrent.atomic.AtomicInteger();
+    private volatile int setupPage;
+    private static int validSetupPage(int page){return page==1||page==2?page:0;}
+    void rememberSetupPage(int page){setupPage=validSetupPage(page);}
+    int takeSetupPage(){return pendingSetup.getAndSet(0);}
     private final java.util.concurrent.atomic.AtomicBoolean linkSettings=new java.util.concurrent.atomic.AtomicBoolean();
     private final java.util.concurrent.atomic.AtomicBoolean chatLaunch=new java.util.concurrent.atomic.AtomicBoolean();
     private void route(android.content.Intent intent){
@@ -59,15 +67,23 @@ public final class GenieChat extends Genie {
     @Override public void onPause(){released=0;AppUpdates.pause(this);super.onPause();}
     @Override protected void onStop(){AppUpdates.stopped(this);super.onStop();}
     @Override public void onCreate(android.os.Bundle state){
-        restoring=state!=null;
+        restoring=state!=null&&android.content.Intent.ACTION_MAIN.equals(getIntent().getAction());
+        if(restoring)pendingSetup.set(validSetupPage(state.getInt(SETUP_PAGE,0)));
         super.onCreate(state);
         if(state==null){
             if(android.content.Intent.ACTION_MAIN.equals(getIntent().getAction()))ChatNotifications.accept(getIntent());
             else route(getIntent());
         }
     }
+    @Override protected void onSaveInstanceState(android.os.Bundle state){
+        super.onSaveInstanceState(state);
+        // A second configuration change can precede the first page of the new WebView.
+        int pending=pendingSetup.get();
+        state.putInt(SETUP_PAGE,pending!=0?pending:setupPage);
+    }
     @Override protected void onNewIntent(android.content.Intent intent){
         super.onNewIntent(intent);
+        restoring=false;pendingSetup.set(0);setupPage=0;
         route(intent);
     }
 }

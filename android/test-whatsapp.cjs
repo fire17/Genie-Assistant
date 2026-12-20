@@ -31,6 +31,19 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
    overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
    linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){}
   };
+  // Each navigation below creates a fresh renderer. The synthetic host can
+  // pass only the page number from a simulated saved Activity state.
+  const restore=new URLSearchParams(location.search).get('restore');
+  if(restore!==null||location.search==='?paired'){
+   if(restore!=='role')localStorage.removeItem('genie.setup.roleUntil');
+   let pending=restore==='role'?1:restore==='fresh'||restore===null?2:Number(restore);
+   Object.assign(GenieHost,{
+    restoringChat:()=>restore!=='fresh',
+    takeSetupPage(){const step=pending;pending=0;return step},
+    rememberSetupPage(step){window.savedSetup=step},
+    select(){throw Error('Restoring a page must never ask for a role')}
+   })
+  }
   if(location.search==='?chooser')window.GenieGmail={request(id,data){
    if(JSON.parse(data).op==='open'){
     window.beforeChooser=trail.filter(([kind])=>kind==='screen').at(-1)?.[1];
@@ -104,6 +117,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  },{face:asset('photos/maya.jpg'),sunset:asset('photos/sun.jpg'),poster:asset('media/poster.jpg'),clip:asset('media/opal.mp4')});
  const shot=async name=>{if(process.env.SHOTS){await p.waitForTimeout(410);await p.screenshot({path:path.join(process.env.SHOTS,name+'.png')})}};
  const text=t=>p.getByText(t,{exact:true}).first();
+ await setupRestoreGuard(p);
  await p.goto('https://appassets.androidplatform.net/index.html');
  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
  await text('Continue with WhatsApp').waitFor();await shot('welcome');
@@ -561,6 +575,30 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));
 
+async function setupRestoreGuard(p){
+ const step=()=>p.evaluate(()=>savedSetup);
+ async function render(value,expected){
+  await p.goto('https://appassets.androidplatform.net/index.html?restore='+value);
+  await p.waitForFunction(()=>window.firstScreen==='welcome');
+  assert.equal(await p.locator('#deviceUI').getAttribute('data-page'),expected);
+  assert.equal(await p.locator('#waGate').evaluate(el=>el.inert),expected!=='ready');
+  assert.equal(await p.evaluate(()=>GenieHost.takeSetupPage()),0);
+  assert.deepEqual(await p.evaluate(()=>ops.map(o=>o.op)),['state'])
+ }
+ await render('fresh','ready');
+ await p.locator('#welcomeSettings').tap();assert.equal(await step(),1);
+ await render(await step(),'hub');
+ await p.locator('#assistantEntry').tap();assert.equal(await step(),2);
+ await render(await step(),'settings');
+ await p.locator('#chooseRole').waitFor();
+ await p.evaluate(()=>deviceBack());assert.equal(await step(),1);
+ await p.evaluate(()=>deviceBack());assert.equal(await step(),0);
+ assert(await p.locator('#welcomeSettings').evaluate(el=>el===document.activeElement));
+ await render('role','settings'); // Existing role return wins over the hub.
+ await p.evaluate(()=>{GenieHost.takeChatLaunch=()=>true;deviceEvent('chatRoute','')});
+ assert.equal(await step(),0);assert(await p.locator('#deviceUI').isHidden());
+ await render(3,'ready');
+}
 async function inboxUpdateGuard(p){
  const screen=async expected=>assert.equal(await p.evaluate(()=>trail.filter(([kind])=>kind==='screen').at(-1)?.[1]),expected);
  await p.goto('https://appassets.androidplatform.net/index.html?chooser');
@@ -647,6 +685,7 @@ async function pairedUpdateGuard(p,dir){
  await p.locator('#chatKinds').tap();await p.locator('[role=menuitemradio][data-kind=agents]').tap();
  const agent=p.locator('.agentRow[data-contact^=agent-a]');
  await agent.waitFor();await check('');
+ assert.equal(await p.evaluate(()=>savedSetup),0,'a linked inbox cannot restore the onboarding settings');
  await agent.tap();await check('chat');
  const draft=p.locator('.gcEdit textarea');
  await p.locator('.gcEdit .chatMic').tap();

@@ -134,7 +134,10 @@ function showDevice(page){
    by(page==='hub'?'assistantEntry':'assistantTalk').prepend(art)
   }
   by('chatSettings').hidden=page!=='hub';
-  by('assistantLaunch').hidden=page!=='settings'
+  by('assistantLaunch').hidden=page!=='settings';
+  // Only remember the two pages above unlinked onboarding. Never reopen
+  // a picker, a role request, a paired account or an editor.
+  GenieHost.rememberSetupPage?.(stage.dataset.waScreen!=='welcome'?0:page==='hub'?1:page==='settings'?2:0)
  }
  if(page!=='welcome'&&devicePage==='welcome')localStorage.removeItem(rolePending);
  if(contact&&page!=='pair')closePhoneLink();
@@ -412,9 +415,15 @@ if(inChatTask){
   if(stage.dataset.waScreen==='loading'||(!stage.hasAttribute('data-wa-screen')&&!stage.classList.contains('in-chat')))return;
   opened.disconnect();
   const until=Number(localStorage.getItem(rolePending));
+  const setup=GenieHost.takeSetupPage?.();
   if(until)localStorage.removeItem(rolePending);
-  if(until>Date.now()&&GenieHost.restoringChat?.()&&devicePage==='ready'){
-   askedRole=true;showDevice('settings');roleState()
+  if(devicePage==='ready'&&GenieHost.restoringChat?.()){
+   if(until>Date.now()){
+    askedRole=true;showDevice('settings');roleState()
+   }else if(stage.dataset.waScreen==='welcome'&&(setup===1||setup===2)){
+    settingsOrigin=by('welcomeSettings');
+    showDevice(setup===1?'hub':'settings')
+   }
   }
   requestAnimationFrame(()=>document.fonts.ready.then(()=>requestAnimationFrame(()=>GenieHost.chatReady?.())))
  }

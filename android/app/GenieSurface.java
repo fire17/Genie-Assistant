@@ -831,6 +831,12 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public boolean restoringChat(){
             return chatTask()&&((GenieChat)getBaseContext()).restoring;
         }
+        @JavascriptInterface public void rememberSetupPage(int page){
+            if(!destroyed&&chatTask())((GenieChat)getBaseContext()).rememberSetupPage(page);
+        }
+        @JavascriptInterface public int takeSetupPage(){
+            return !destroyed&&chatTask()?((GenieChat)getBaseContext()).takeSetupPage():0;
+        }
         @JavascriptInterface public boolean takeLinkSettings(){
             return chatTask()&&((GenieChat)getBaseContext()).takeLinkSettings()&&phone.paired();
         }
