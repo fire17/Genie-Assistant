@@ -239,10 +239,10 @@
             {
               "id": "R389",
               "request": "Support landscape throughout the phone app. Keep natural proportions and use the space available to each screen, including with the keyboard open. Retain the open conversation, draft and typing focus across rotation.",
-              "progress": 94,
+              "progress": 98,
               "quality": "verified",
               "priority": 1,
-              "note": "Android keeps the current chat surface on rotation. The safe width grows independently of text and touch sizes. Packaged tests exercise both reading directions, side cutouts, four widths, search, dock, selection, typing through rotation and the return to portrait. Reviewed conversation and agent controls, media, onboarding, settings, tab pages, assistant cards and voice writing at short heights. Verify Android keyboards and manufacturer-specific window transitions on a physical phone. A synthetic 45-message thread keeps the visible row and relative position as text reflows, or follows the bottom when already there."
+              "note": "Android keeps the current chat open through rotation. The safe width grows independently of text and touch sizes. Packaged tests cover both reading directions, side cutouts, four widths, search, dock and selection. A synthetic 45-message thread keeps the visible message and relative position as text reflows, or follows the bottom when already there. Reviewed conversation and agent controls, media, onboarding, settings, tab pages, assistant cards and voice writing at short heights. The Android 14 emulator on signed build 192 continued typing across portrait, landscape and back without a tap, then retained the draft in reverse landscape with the keyboard closed. Verify manufacturer-specific keyboards and window transitions on physical phones."
             },
             {
               "id": "R325",
