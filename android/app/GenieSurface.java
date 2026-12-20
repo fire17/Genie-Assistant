@@ -299,6 +299,13 @@ final class GenieSurface extends ContextWrapper {
                     }
                     catch(IOException err){android.util.Log.e("Genie","Missing device UI");}
                 }
+                // The signed APK carries the same emoji face for every compatible
+                // UI. Allow exactly this local subresource, never a network fallback.
+                if(!req.isForMainFrame() && "GET".equals(req.getMethod()) &&
+                        url.equals("https://appassets.androidplatform.net/fonts/emoji.woff2")){
+                    try{return new WebResourceResponse("font/woff2",null,getAssets().open("fonts/emoji.woff2"));}
+                    catch(IOException ignored){}
+                }
                 if(!req.isForMainFrame() && (url.equals("https://appassets.androidplatform.net/irohman_web.js")
                     ||whatsapp!=null&&url.equals("https://appassets.androidplatform.net/telegram.js")
                     ||url.equals("https://appassets.androidplatform.net/irohman_web_bg.wasm"))){

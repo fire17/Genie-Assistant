@@ -9,7 +9,7 @@ for name in (
     'android/AndroidManifest.xml', 'android/PhotoAsset.java', 'android/SignUI.java',
     'android/build.sh', 'android/native.sh', 'android/native.lock', 'android/deps.sh',
     'android/whatsapp.sh', 'android/core.sh', 'android/ui-host.py',
-    'src/core', 'src/whatsapp', 'src/chat/photos', 'src/heebo/LICENSE',
+    'src/core', 'src/whatsapp', 'src/chat/photos', 'src/chat/emoji.woff2', 'src/heebo/LICENSE',
     'docs/device/irohman_web.js', 'docs/device/irohman_web_bg.wasm', 'docs/device/LICENSE.txt',
 ):
     path = root / name

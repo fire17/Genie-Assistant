@@ -7,7 +7,19 @@ function patch(a,b){
  if(!(typeof a==='string'?html.includes(a):a.test(html)))throw Error('Android integration hook missing '+a);
  html=html.replace(a,()=>b);
 }
-if(process.argv[3]){
+// Leave static web previews and standalone fixtures self-contained. A
+// signed Android release already has a host fingerprint for immutable files.
+const apkFont=process.argv.includes('--apk-font');
+if(apkFont){
+ const url='https://appassets.androidplatform.net/fonts/emoji.woff2';
+ const encoded=fs.readFileSync('src/chat/emoji.woff2').toString('base64');
+ const inline='data:font/woff2;base64,'+encoded;
+ const pos=html.indexOf(inline);
+ if(pos<0||html.indexOf(inline,pos+1)>=0)throw Error('Expected one current inline emoji font');
+ patch(inline,url);
+ patch('font-src data:;', 'font-src data: '+url+';');
+}
+if(process.argv[3]&&process.argv[3]!=='--apk-font'){
  // Preserve the native photo ID via the shared photos table.
  const uri=(file,type)=>'data:image/'+type+';base64,'+fs.readFileSync(file).toString('base64');
  patch(uri('src/chat/photos/sun.jpg','jpeg'),uri(process.argv[3],'png'));

@@ -14,10 +14,11 @@ bash android/telegram/build.sh "$tmp/assets/telegram.js"
 cp docs/device/irohman_web{.js,_bg.wasm} docs/device/LICENSE.txt "$tmp/assets/"
 cp android/app/PhoneAgentCompute-LICENSE.txt "$tmp/assets/LuaJ-LICENSE.txt"
 cp -R android/app/fonts "$tmp/assets/fonts"
+cp src/chat/emoji.woff2 "$tmp/assets/fonts/emoji.woff2"
 cp src/heebo/LICENSE "$tmp/assets/fonts/LICENSE"
 cp -R src/chat/photos "$tmp/assets/photos"
 java -Djava.awt.headless=true android/PhotoAsset.java src/chat/photos/sun.jpg "$tmp/sun.png"
-node android/pack.cjs "$tmp/assets/index.html" "$tmp/sun.png"
+node android/pack.cjs "$tmp/assets/index.html" "$tmp/sun.png" --apk-font
 python3 android/ui-host.py > "$tmp/assets/ui-host.txt"
 aapt2 compile --dir android/res -o "$tmp/res.zip"
 aapt2 link -I "$platform" --manifest android/AndroidManifest.xml --version-code "${GITHUB_RUN_NUMBER:-1}" --replace-version -A "$tmp/assets" -o "$tmp/base.apk" "$tmp/res.zip"
@@ -49,6 +50,7 @@ fi
 sign_genie_package() {
   zipalign -f 4 "$tmp/$1.apk" "$tmp/unsigned.apk"
   apksigner sign --ks "$tmp/qa.jks" --ks-pass env:GENIE_QA_PASS --out "$out/$2.apk" "$tmp/unsigned.apk"
+  unzip -p "$out/$2.apk" assets/fonts/emoji.woff2 | cmp - src/chat/emoji.woff2
 }
 sign_genie_package arm64 Genie-arm64
 sign_genie_package base Genie

@@ -180,6 +180,7 @@ jobs:
           node android/test-receipts.cjs
           node android/test-groups.cjs
           node android/test-emoji.cjs
+          node android/test-apk-font.cjs
   chat-media:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
