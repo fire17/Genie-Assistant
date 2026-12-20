@@ -21,7 +21,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      r.op==='thread'?{messages:[{id:'hello',text:'Hello',at,kind:'text'}]}:
      r.op==='uploadVisualPart'?{staged:true}:
      r.op==='uploadVisualOnce'?window.failure?{error:window.failure}:{cached:true,id:'done'}:{};
-    setTimeout(()=>waReply(id,JSON.stringify(result)),5)
+    if(r.op==='uploadVisualOnce'&&!window.failure)window.confirmPrivate=()=>{
+     delete window.confirmPrivate;waReply(id,JSON.stringify(result))
+    };
+    else setTimeout(()=>waReply(id,JSON.stringify(result)),5)
    }}
   });
   await p.goto('https://appassets.androidplatform.net/index.html');
@@ -60,6 +63,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     await p.evaluate(()=>window.failure='')
    }
    await send.tap();
+   await p.waitForFunction(()=>!!window.confirmPrivate);
+   const uploading=p.locator('#history [data-outgoing-media][data-outgoing-state=pending]');
+   assert(await uploading.locator('.waSendingFile').isVisible());
+   assert.equal(await uploading.locator('img,video,.caption').count(),0,'Never copy a private preview or its caption into the timeline');
+   await p.evaluate(()=>window.confirmPrivate());
    await tray.waitFor({state:'hidden'})
   }
   const uploads=await p.evaluate(()=>requests.filter(r=>r.op.startsWith('upload')).map(r=>({...r,text:r.op==='uploadVisualOnce'?r.text:''})));

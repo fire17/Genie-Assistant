@@ -449,7 +449,7 @@ final class ChatGmail {
                     if(!approved.get(2,TimeUnit.SECONDS))throw new CancellationException();
                     JSONObject sent=fetch(url("messages/send"),reply);
                     if(!GmailRules.key(sent.optString("id")))throw new IOException();
-                    result=new JSONObject().put("sent",true);
+                    result=new JSONObject().put("sent",true).put("id",sent.getString("id"));
                 }else throw new IllegalArgumentException();
                 String json=result.toString();
                 main.post(()->{

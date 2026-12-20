@@ -1,5 +1,13 @@
 [
   {
+    "version": 198,
+    "title": {"he": "ההודעה מופיעה מיד", "en": "Messages appear instantly"},
+    "changes": {
+      "he": ["הודעה חדשה נכנסת לשיחה בתנועה קצרה, גם כשהרשת איטית. השעון מתחלף בסימון וי עם אישור השליחה.", "גם בהקלטות, בקבצים ובשיחות עם סוכנים רואים מה נשלח בזמן ההמתנה. כשל או אישור חסר מסומנים בנפרד."],
+      "en": ["Messages pop into the chat as soon as you send. A clock turns into a check when sending is confirmed.", "See voice messages, files and agent messages while they send. Failed and unconfirmed sends have distinct indicators."]
+    }
+  },
+  {
     "version": 197,
     "title": {"he": "איש קשר אחד, שיחה אחת", "en": "One contact, one conversation"},
     "changes": {

@@ -66,16 +66,43 @@
 #history .inlineStamp>:is(.waSender,.waQuote,.snippet){flex-basis:100%;min-width:0}
 #history .inlineStamp>.caption{max-width:100%;min-width:0}
 #history .inlineStamp>.stamp{flex:none}
-#history .post[data-wa-id]>.inlineStamp>.stamp{position:var(--time-position,relative);inset-inline-end:var(--time-inset,auto);bottom:var(--time-bottom,-3px);padding-top:0;font-size:12px}
-#history .post[data-wa-id]>.bubble.inlineStamp:has(>.caption + .stamp){padding:8px 12px 9px;line-height:1.25}
+#history .post:is([data-wa-id],[data-outgoing-source=whatsapp])>.inlineStamp>.stamp{position:var(--time-position,relative);inset-inline-end:var(--time-inset,auto);bottom:var(--time-bottom,-3px);padding-top:0;font-size:12px}
+#history .post:is([data-wa-id],[data-outgoing-source=whatsapp])>.bubble.inlineStamp:has(>.caption + .stamp){padding:8px 12px 9px;line-height:1.25}
 /* When the paragraph and interface agree, reserve only the last line's
    trailing space. Mixed-direction text and extra indicators use flex wrap. */
 #history .post.mine>.inlineStamp{--tail:62px}
 /* Keep the spacer on the timestamp side even when the last paragraph
    switches scripts. Let the caption's dir=auto choose the base direction. */
-#glass #history .post[data-wa-id]>.inlineStamp>.caption{unicode-bidi:var(--tail-bidi,plaintext)}
+#glass #history .post:is([data-wa-id],[data-outgoing-source=whatsapp])>.inlineStamp>.caption{unicode-bidi:var(--tail-bidi,plaintext)}
 #history .inlineStamp>.caption:after{content:var(--tail-spacer,none);display:inline-block;width:var(--tail,41px);height:1px}
-#stage[dir=ltr] #history .post[data-wa-id]>.inlineStamp:has(>.caption:dir(ltr) + .stamp):not(:has(.feedMark,small,.messageStar,.wishLink,.waTextLink)),
-#stage[dir=rtl] #history .post[data-wa-id]>.inlineStamp:has(>.caption:dir(rtl) + .stamp):not(:has(.feedMark,small,.messageStar,.wishLink,.waTextLink)){
+#stage[dir=ltr] #history .post:is([data-wa-id],[data-outgoing-source=whatsapp])>.inlineStamp:has(>.caption:dir(ltr) + .stamp):not(:has(.feedMark,small,.messageStar,.wishLink,.waTextLink)),
+#stage[dir=rtl] #history .post:is([data-wa-id],[data-outgoing-source=whatsapp])>.inlineStamp:has(>.caption:dir(rtl) + .stamp):not(:has(.feedMark,small,.messageStar,.wishLink,.waTextLink)){
  display:block;--tail-bidi:isolate;--tail-spacer:"";--time-position:absolute;--time-inset:10px;--time-bottom:5px
 }
+
+/* Use the same short entrance on a newly submitted row in every chat.
+   Transforms leave the scroll geometry and the keyboard anchor unchanged. */
+@keyframes sendPop{
+ from{opacity:.44;transform:translateY(7px) scale(.94)}
+ 68%{opacity:1;transform:translateY(-1px) scale(1.008)}
+ to{opacity:1;transform:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .post.sendPop,.gcPeerRow.sendPop{animation:sendPop .19s cubic-bezier(.22,.76,.3,1);transform-origin:bottom right}
+ .post.sendPop:dir(rtl),.gcPeerRow.sendPop:dir(rtl){transform-origin:bottom left}
+}
+#glass .stamp .waReceipt[data-outgoing-state=pending]{color:#45607a}
+#glass .stamp .waReceipt[data-outgoing-state=failed]{color:#a6213f}
+#glass .stamp .waReceipt[data-outgoing-state=uncertain]{color:#784311}
+#glass .sendFailure{display:block;text-align:end;padding:3px 5px;color:#ffdccf;font-size:12px}
+#glass[data-room-channel]:not([data-room-channel=whatsapp]) [data-outgoing-source=whatsapp],
+#glass[data-room-channel]:not([data-room-channel=telegram]) [data-outgoing-source=telegram],
+#glass[data-room-channel]:not([data-room-channel=genie]) [data-outgoing-source=genie]{display:none!important}
+#glass #chatInfo:has(.sendingPreview){visibility:hidden}
+#glass .post[data-outgoing-media] .bubble:has(.outSticker){background:none;box-shadow:none;padding:0}
+#glass .outSticker{display:block;width:132px;height:132px}
+#glass .outSticker+.stamp{background:#1a233cc9;border-radius:15px;padding:2px 7px;color:white}
+#glass .outSticker+.stamp .waReceipt{color:inherit}
+#glass .outPoll{min-width:160px}
+#glass .outPoll>div{display:flex;gap:8px;align-items:center;margin-block:8px}
+#glass .outPoll>div::before{content:"";flex:none;width:12px;height:12px;border:2px solid #445b76;border-radius:50%}

@@ -70,6 +70,9 @@ function phoneFixture(chatTools){
  let dictation;
  window.GenieProviders={request(ticket,raw){
   const m=JSON.parse(raw),{room,provider,op,text,id}=m,r=rooms.get(room);
+  if(op==='send'&&phone.holdSend){
+   phone.holdSend=false;phone.finishSend=()=>window.GenieProviders.request(ticket,raw);return
+  }
   phone.writes.push(m);
   const reply=value=>queueMicrotask(()=>genieProviderReply(ticket,JSON.stringify(value)));
   if(phone.agentTools&&op==='agentFiles')return reply({files:phone.cleared?[]:[{path:'out/intro.mp4',bytes:125000,offer:'a'.repeat(32)}],count:phone.cleared?0:1});
@@ -220,7 +223,14 @@ async function exercise(browser,file,dir,chatTools){
   await page.waitForFunction(()=>phoneMock.staging.some(m=>m.op==='mediaDrop'));
   await wait('#providerSend:enabled');await layout('media');assert.deepEqual(await sends(),[]);
   assert.ok(await q('#providerSwitch').isDisabled());assert.ok(await q('#providerModel').isDisabled());
-  await tap('#providerSend');await wait('#providerStop:enabled');
+  await page.evaluate(()=>phoneMock.holdSend=true);
+  await tap('#providerSend');
+  await wait('#providerHistory .mine .waReceipt[data-status="1"]');
+  assert.equal(await q('#providerHistory .mine .waPreview').count(),2);
+  const pendingImage=await q('#providerHistory .mine .waPreview img').last().elementHandle();
+  await page.evaluate(()=>phoneMock.finishSend());
+  await wait('#providerStop:enabled');
+  await wait('#providerHistory .mine .waReceipt[data-status="2"]');
   const [first]=await sends();
   assert.equal(first.provider,'chatgpt');assert.equal(first.model,'vision');assert.equal(first.effort,'high');
   assert.equal(first.text,'');assert.equal(new Set(first.media).size,2);
@@ -234,6 +244,7 @@ async function exercise(browser,file,dir,chatTools){
   await answer(first.room,'Two pictures.');
   const attachments=q('#providerHistory .waVisual .waPreview');
   await attachments.first().waitFor();assert.equal(await attachments.count(),2);
+  assert(await pendingImage.evaluate(img=>img.isConnected),'accepted media must retain the original preview');
   const original=await attachments.last().locator('img').getAttribute('src');
   assert.match(original,/^blob:/);
   await attachments.last().tap();await wait('.prSheet img.prFull');

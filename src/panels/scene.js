@@ -228,7 +228,8 @@ function geniePanels(host){
    let ready=true,steps=0;
    const add=(k,b,other)=>layer.paint.push({k,b,...other});
    function visit(e,opacity=1){
-    if(steps>layerBudget||e.hidden||e.inert||omit&&e.matches(omit))return;
+    // Pending rows are visible but cannot be selected, swiped or acted on.
+    if(steps>layerBudget||e.hidden||e.inert&&!(kind==='history'&&e.matches('.post[data-outgoing-state]'))||omit&&e.matches(omit))return;
     const c=style(e);
     if(c.display==='none'||c.visibility!=='visible')return;
     const rect=frame(e),b=box(rect);
@@ -300,7 +301,7 @@ function geniePanels(host){
     const portrait=e.matches(portraitTap);
     const interactive=(portrait||e.matches('button,a[href],[role=button],.bubble,[role=switch]'))&&
       !e.disabled&&c.pointerEvents!=='none'&&b[2]&&b[3];
-    if(interactive&&!tray){
+    if(interactive&&!tray&&!(kind==='history'&&e.closest('.post[inert]'))){
      const bubble=kind==='history'&&canHold(e)&&window.chatSelection?.canSwipe(e)?e.closest('.bubble'):null;
      // Put a hold/swipe-only target behind the original controls. A tap
      // in the gutter must never activate a media or download button.
@@ -407,7 +408,7 @@ function geniePanels(host){
      const history=by('history');
      // A highlighted quote or search result needs the browser's real outline.
      nativeHistory=hidden('recentShot')&&history.querySelectorAll('.waPreview .waThumb').length<=16&&
-      !history.querySelector('audio,canvas,.mediaAlbum,.waShared,.post[data-feed=telegram] .waVisual,.post[data-feed=telegram] .waDoc,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump],[data-quote-focus]');
+      !history.querySelector('.post[data-outgoing-media],.sendPop,audio,canvas,.mediaAlbum,.waShared,.post[data-feed=telegram] .waVisual,.post[data-feed=telegram] .waDoc,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump],[data-quote-focus]');
      if(nativeHistory)layer(history,'history',true,true);
      if(!hidden('waScrollDate'))layer(by('waScrollDate'),'dateChip',true);
      // Native history renders above the WebView. Give the latest button

@@ -5,7 +5,24 @@ window.chatFeeds=(()=>{
  const l=(he,en)=>stage.dir==='ltr'?en:he;
  const labels={whatsapp:'WhatsApp',genie:'Genie',sms:'SMS',telegram:'Telegram',gmail:'Gmail'};
  const ids=['sms','telegram','gmail'],providers=new Map(),pending=new Map();
- const choices=new Map(),links=new Map(),drafts=new Map(),sending=new Set();
+ const choices=new Map(),links=new Map(),drafts=new Map();
+ // Memory only. Never mix local IDs into provider pages, cursors, reply
+ // targets or receipt lookups. An entry holds no DOM or room references.
+ const outbox=new Set();
+ const sending=id=>[...outbox].some(r=>r.id===id&&r.post.outgoingState==='pending');
+ function retire(item){
+  clearTimeout(item.timer);
+  return outbox.delete(item)
+ }
+ function forgetOutgoing(feed,id){
+  for(const r of outbox)if((!feed||r.post.feed===feed)&&(!id||r.id===id))retire(r)
+ }
+ function inRoom(item){
+  return room?.scope===item.scope&&room?.members.some(t=>t.id===item.id&&t.account===item.account)
+ }
+ function expire(item){
+  if(retire(item)&&inRoom(item))merge()
+ }
  // A draft awaiting a destination belongs to the room, never to the latest
  // inbound channel. Retain only text and identities, never a room or its DOM.
  const reviews=new Map();
@@ -195,7 +212,7 @@ window.chatFeeds=(()=>{
  function reset(){
   glass.removeAttribute('data-standalone');
   window.telegramPortrait?.clear();
-  providers.clear();waiting.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null);reviews.clear()
+  forgetOutgoing();providers.clear();waiting.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null);reviews.clear()
  }
  function start(){
   glass.toggleAttribute('data-standalone',!window.waChat.live);
@@ -212,7 +229,7 @@ window.chatFeeds=(()=>{
   providers.delete(id);
   if(id==='genie')refreshPair();
   else if(room?.members.some(t=>t.feed===id)){closeChatInfo();leaveRoom();stream.replaceChildren();draft.value=''}
-  forgetReviews(id);
+  forgetReviews(id);forgetOutgoing(id);
   for(const t of state.rows){links.delete(t.id);drafts.delete(t.id)}
   for(const [key,c] of choices)if(c.feed===id)choices.delete(key);
   if(!active&&state.rows.length)makeList()
@@ -248,7 +265,7 @@ window.chatFeeds=(()=>{
   state.loaded=!!status.enabled;
   if(!status.enabled){if(status.error&&state.rows.length)unavailable();drop(id);return}
   if(id==='telegram'&&state.rows.some(r=>r.account!==status.account)){
-   window.telegramPortrait?.clear();append=false
+   window.telegramPortrait?.clear();forgetOutgoing(id);append=false
   }
   const list=append?state.rows.slice():[];
   const seen=id==='sms'?new Set(list.map(t=>t.id)):null;
@@ -297,7 +314,7 @@ window.chatFeeds=(()=>{
    }
    for(const row of previous?.rows||[])if(state.pairs.get(row.sourceID)?.id!==row.id&&driver('genie')?.lookup?.(row.sourceID)?.address!==row.address){
     drafts.delete(row.id);
-    forgetReviews(id,row.id);
+    forgetReviews(id,row.id);forgetOutgoing(id,row.id);
     try{localStorage.removeItem(pinKey(row))}catch{}
    }
    for(const [key,c] of choices)if(c.feed==='genie'&&!state.rows.some(t=>t.id===c.id))choices.delete(key);
@@ -311,7 +328,7 @@ window.chatFeeds=(()=>{
     (number(item)!==number(next||item)||state.rows.some(r=>r.id!==item.id&&number(r)===room.key));
    if(!next||next.account!==item.account||invalidLink){
     if(!chatInfo.hidden)closeChatInfo();
-    leaveRoom();forgetReviews(id,item.id);unavailable();return
+    leaveRoom();forgetReviews(id,item.id);forgetOutgoing(id,item.id);unavailable();return
    }
    next.lastInbound=Math.max(inbound(item),inbound(next));
    const newPortrait=id==='telegram'&&item.portrait?.rev!==next.portrait?.rev;
@@ -521,13 +538,43 @@ window.chatFeeds=(()=>{
   }
   return rows[low]
  }
+ function overlay(t,posts){
+  if(!outbox.size)return posts;
+  const taken=new Set(),hidden=new Set(),local=[];
+  // Resolve exact IDs first. Identical rapid sends can complete out of order.
+  const rows=[...outbox].filter(r=>r.id===t.id&&r.account===t.account&&r.scope===room.scope);
+  for(const r of rows.sort((a,b)=>Number(!!b.remote)-Number(!!a.remote))){
+   const p=r.post;
+   if(p.outgoingState==='failed'){local.push(p);continue}
+   // A list notification can beat the send callback. Hold a likely echo
+   // behind the clock until acknowledgement. Prefer the returned message
+   // ID, falling back to one new matching self row for id-less bridges.
+   const echo=posts.find(m=>m.mine&&!taken.has(m)&&(r.remote?String(m.key)===r.remote:
+    !m.media&&m.text===p.text&&!r.before.has(m.key)&&m.at>=p.at-2000&&m.at<=p.at+120000));
+   if(!echo){local.push(p);continue}
+   taken.add(echo);
+   if(p.outgoingState==='pending'){hidden.add(echo);local.push(p);continue}
+   // A later refresh must not let a sibling pending send claim this ID.
+   for(const other of rows)if(other!==r&&!other.remote&&other.post.text===echo.text)other.before.add(echo.key);
+   retire(r);
+   const row=room.rendered.get(p);
+   if(row){
+    // Keep the same outer bubble and its single entrance animation.
+    // Bind actions only after a real provider ID exists.
+    const actual=addPost(echo,document.createDocumentFragment(),true);
+    row.chatPost=echo;row.inert=false;delete row.dataset.outgoingState;row.dataset.date=actual.dataset.date;
+    row.replaceChildren(...actual.childNodes);room.rendered.set(echo,row)
+   }
+  }
+  return hidden.size?[...posts.filter(p=>!hidden.has(p)),...local]:posts.concat(local)
+ }
  function merge(update){
   if(!room||room.t.historical)return;
   const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<36;
   const anchor=pinned?null:firstVisible();
   const offset=()=>anchor.getBoundingClientRect().top-stream.getBoundingClientRect().top;
   const top=anchor&&offset();
-  const showWA=shows('whatsapp'),wa=showWA?[...stream.querySelectorAll('.post[data-wa-id]')]:[];
+  const showWA=shows('whatsapp'),wa=showWA?[...stream.querySelectorAll('.post[data-wa-id],.post[data-outgoing-source=whatsapp]:not([data-outgoing-media])')]:[];
   const arrivals=[];
   const extra=[...room.pages].flatMap(([t,page])=>{
    if(!shows(t.feed))return [];
@@ -536,7 +583,7 @@ window.chatFeeds=(()=>{
    // folded into an existing poll must not become new arrival notifications.
    if(!pinned&&page===update?.page)for(const p of posts)
     if(!p.mine&&p.at>=update.after&&!update.cached.has(p.key))arrivals.push(p);
-   return posts
+   return overlay(t,posts)
   });
   const items=extra.sort((a,b)=>a.at-b.at);
   stream.querySelectorAll('.feedEarlier').forEach(el=>el.remove());
@@ -549,8 +596,11 @@ window.chatFeeds=(()=>{
    let row=room.rendered.get(item);
    if(!row){
     row=addPost(item,document.createDocumentFragment(),true);
-    room.rendered.set(item,row)
+    room.rendered.set(item,row);
+    if(item.outgoingState)row.inert=true
    }
+   if(item.outgoingState&&row.dataset.outgoingState!==item.outgoingState)
+    window.outgoingUI.update({row},item.outgoingState)
    const unit=wa[i]?.closest('.mediaAlbum')||wa[i];
    const next=unit?.previousElementSibling?.matches('.waUnread')?unit.previousElementSibling:unit;
    stale.delete(row);positions.push({row,next})
@@ -581,13 +631,14 @@ window.chatFeeds=(()=>{
   }
   stream.querySelector('.tgEmpty')?.remove();
   const visiblePages=[...room.pages].filter(([t])=>shows(t.feed));
-  if(!wa.length&&!items.length&&visiblePages.length&&visiblePages.every(([,page])=>page.loaded&&!page.error))
+  if(!wa.length&&!items.length&&!stream.querySelector('.post[data-outgoing-media]')&&visiblePages.length&&visiblePages.every(([,page])=>page.loaded&&!page.error))
    stream.append(node('div','tgEmpty',l('אין הודעות עדיין','No messages yet')));
   for(const [t,page] of visiblePages)if(page.before||page.error){
    const title=(page.error?l('ניסיון נוסף','Retry'):l('הודעות קודמות','Earlier messages'))+' · '+labels[t.feed];
    const more=btn(title,'feedEarlier',()=>{more.disabled=true;load(t,page.error?page.retryOlder:true)});
    const control=stream.querySelector('.waLoad');if(control)control.after(more);else stream.prepend(more)
   }
+  window.outgoingUI?.tail();
   if(pinned)stream.scrollTop=stream.scrollHeight;
   else if(anchor?.isConnected){
    // The desktop phone preview is scaled. Convert the remaining pixel shift
@@ -787,7 +838,8 @@ window.chatFeeds=(()=>{
   const key=routeKey(t);
   room={t,key,members,filter:'all',positions:new Map(),scope:scope(),pages:new Map(),rendered:new WeakMap(),route:rebind?t:null};
   sync(t,t.posts);
-  for(const item of members)if(item.feed)load(item)
+  for(const item of members)if(item.feed)load(item);
+  if(outbox.size)merge()
  }
  function sync(t,batch,reorder=false){
   if(!room||room.t!==t)return;
@@ -813,14 +865,14 @@ window.chatFeeds=(()=>{
   }
   if(room.needsChoice)target=null;
   if(room.route&&room.route!==target){
-   if(draft.value)room.review=true;
+   if(draft.value||room.submission)room.review=true;
    if(!target?.wa&&dictate)endDictation()
   }
   room.route=target;
   badge.hidden=false;
   if(!target?.wa&&room.t.compose)delete room.t.compose;
   const id=target?channel(target):'';
-  const busy=!!peer&&sending.has(peer.id);
+  const busy=!!peer&&sending(peer.id);
   const detail=target?.pending?l('החיבור לא זמין','Unavailable'):busy&&id==='genie'?l('ממתינים לאישור מסירה…','Waiting for receipt…'):target&&destination(target);
   const label=target?labels[id]+' · '+detail:l('בחירת יעד','Choose destination');
   if(badge.getAttribute('aria-busy')!==String(busy)){
@@ -864,19 +916,22 @@ window.chatFeeds=(()=>{
   const id=room.route?.id,saved=drafts.get(id);
   if(saved&&(!saved.scope||saved.scope!==scope()||saved.account!==room.route.account))drafts.delete(id);
   room.draft=drafts.get(id);
-  return room.route?.wa?t.draft||'':room.draft?.value||''
+  return room.route?.wa?(window.waChat.pendingText(t)?'':t.draft||''):room.draft?.value||''
  }
  // Reopening a room can restore a still-pending submission. A fresh edit
  // owns a new revision even when the user types the same text again.
  draft.addEventListener('input',()=>{
   if(room?.review)room.draft={value:draft.value};
-  else if(room?.draft&&sending.has(room.route?.id))room.draft.edited=true
+  else if(room?.draft&&sending(room.route?.id))room.draft.edited=true
  });
  function keepDraft(t){
   if(!room||room.t!==t)return !!t.feed;
   if(room.scope!==scope())return true;
   // Select-all, delete and retype must neither authorize the suggested
   // route nor erase an unrelated draft already saved on that route.
+  // The empty editor is ours until the next user edit. Keep the submitted
+  // revision available for Back, cancellation and failure recovery.
+  if(room.submission===room.draft&&room.submission&&!room.submission.edited&&!draft.value)return true;
   if(room.review){
    if(room.draft?.value!==draft.value)room.draft={value:draft.value};
    return true
@@ -976,8 +1031,12 @@ window.chatFeeds=(()=>{
    if(key.getAttribute('aria-pressed')!==pressed)key.setAttribute('aria-pressed',pressed)
   }
  }
+ function busyNotice(){
+  notice(l('ההודעה הקודמת עדיין נשלחת. הטיוטה נשמרה.','Previous message still sending. Draft kept.'))
+ }
  function choose(){
-  if(!room||room.submission||voiceNote||dictate?.on)return;
+  if(!room||voiceNote||dictate?.on)return;
+  if(room.submission)return busyNotice();
   if(dictate)endDictation();
   const owner=room,body=panel(l('בחירת יעד','Choose destination')),peer=pair(room.t);
   room.picker=body;chatInfo.restoreTo=badge;
@@ -1033,7 +1092,7 @@ window.chatFeeds=(()=>{
  function submit(t,text,reply){
   if(!room||room.t!==t)return !!t.feed;
   if(room.scope!==scope()){unavailable();return true}
-  if(!chatInfo.hidden||room.submission)return true;
+  if(!chatInfo.hidden)return true;
   const target=room.route;
   if(!target||room.review||!shows(channel(target))||!acceptsReply(reply,target)){choose();return true}
   if(target.wa)return false;
@@ -1060,38 +1119,72 @@ window.chatFeeds=(()=>{
   });
   return true
  }
+ // SMS and Gmail need a fresh native gesture. Never queue approvals or
+ // resend automatically. A pending Direct delivery owns its peer retry key.
  async function dispatch(owner,t,text,reply){
-  if(owner.scope!==scope()||sending.has(t.id)||!providers.get(t.feed)?.rows.some(row=>row.id===t.id&&row.account===t.account&&row.canSend))return unavailable();
-  const attempt=owner.submission=owner.draft=revision(owner);
+  if(owner.scope!==scope()||!providers.get(t.feed)?.rows.some(row=>row.id===t.id&&row.account===t.account&&row.canSend))return unavailable();
+  if(sending(t.id)&&(!telegramRoom(t)||owner.draft?.pending&&!owner.draft.edited)){
+   return busyNotice()
+  }
+  const attempt=owner.submission=owner.draft={...revision(owner),pending:true};
   drafts.set(t.id,attempt);
-  sending.add(t.id);
+  const post={at:Date.now(),mine:true,feed:t.feed,text,key:'local:'+ ++serial,outgoingState:'pending'};
+  if(t.telegramMedia)Object.assign(post,{sourceID:t.sourceID,kind:'text',replyTo:reply?.key,reply:reply?quote:undefined});
+  const before=new Set(owner.pages.get(t)?.items.filter(p=>p.mine&&p.text===text).map(p=>p.key));
+  const item={id:t.id,account:t.account,scope:owner.scope,post,before};
+  // A manual retry supersedes the failure indicator for this exact text.
+  for(const prior of outbox)if(prior.id===item.id&&prior.account===t.account&&prior.post.text===text&&
+   ['failed','uncertain'].includes(prior.post.outgoingState))retire(prior);
+  outbox.add(item);
+  draft.value='';hideEmojis();
+  if(reply&&reply===replyTarget)setReply();else updateDraft();
   if(t.feed==='genie')route();
+  merge();
+  const row=owner.rendered.get(post);
+  if(row){window.outgoingUI.pop(row);stream.scrollTop=stream.scrollHeight}
+  if(!draft.hasAttribute('data-platform-paint'))draft.focus({preventScroll:true});
   const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,address:t.address,text,confirmed:true,...(reply?{replyTo:reply.key}:{})});
-  sending.delete(t.id);owner.submission=null;
-  if(t.feed==='genie'&&room?.members.some(row=>row.id===t.id))route();
-  if(!result.sent||result.error){
-   if(t.feed==='genie'&&result.error==='send_unconfirmed'){
-    if(owner===room){
-     owner.unconfirmed=l('לא התקבל אישור מסירה. אפשר לנסות שוב כששניכם מחוברים.','Could not confirm receipt. Retry when you’re both online.');
-     notice(owner.unconfirmed)
-    }
-    return
+  attempt.pending=false;
+  if(owner.submission===attempt)owner.submission=null;
+  if(!outbox.has(item)||item.scope!==scope()){retire(item);return}
+  const sent=!!result.sent&&!result.error,cancelled=result.error==='cancelled';
+  const uncertain=['partial','uncertain','unknown','timeout','connection','send_unconfirmed'].includes(result.error);
+  post.outgoingState=sent?'sent':uncertain?'uncertain':'failed';
+  if(sent&&result.id)item.remote=String(result.id);
+  if(cancelled)retire(item);
+  if(inRoom(item)){
+   if(t.feed==='genie')route();
+   merge()
+  }
+  // Keep the temporary state only until the message arrives in history.
+  // Older bridges may only acknowledge submission, without a message ID.
+  if(outbox.has(item))item.timer=setTimeout(expire,sent?120000:15000,item);
+  const ownDraft=!attempt.edited&&drafts.get(t.id)===attempt;
+  const visible=ownDraft&&room?.draft===attempt&&(!draft.value||draft.value===attempt.value)&&(room.route?.id===t.id||room.review);
+  if(!sent){
+   if(visible){
+    draft.value=attempt.value;
+    if(owner===room&&reply&&!replyTarget)setReply(post.reply,reply);else updateDraft()
    }
-   if(owner===room&&result.error!=='cancelled')notice(['partial','uncertain','unknown','connection','send_unconfirmed'].includes(result.error)?
-    l('לא ברור אם ההודעה נשלחה. יש לבדוק לפני ניסיון נוסף.','Delivery uncertain. Check before retrying.'):
-    l('ההודעה לא נשלחה. הטיוטה נשמרה.','Message not sent. Draft kept.'));
+   if(owner===room&&!cancelled){
+    if(t.feed==='genie'&&result.error==='send_unconfirmed'){
+     owner.unconfirmed=l('לא התקבל אישור מסירה. אפשר לבדוק כששניכם מחוברים.','Could not confirm receipt. Check when you’re both online.');
+     notice(owner.unconfirmed)
+    }else notice(uncertain?
+     l('לא ברור אם ההודעה נשלחה. יש לבדוק לפני ניסיון נוסף.','Delivery uncertain. Check before retrying.'):
+     l('ההודעה לא נשלחה.','Message not sent.'))
+   }
    return
   }
   // Retire the exact submitted revision even if an inbound message moved
   // it into review. Any edit, including retyping the same text, survives.
-  if(!attempt.edited&&drafts.get(t.id)===attempt){
+  if(ownDraft){
    drafts.delete(t.id);
    if(reviews.get(owner.t.id)?.draft===attempt)reviews.delete(owner.t.id);
-   if(room?.draft===attempt&&draft.value===attempt.value&&(room.route?.id===t.id||room.review)){
+   if(visible){
     if(room===owner&&t.feed==='genie'&&owner.unconfirmed===by('notice').textContent)by('notice').hidden=true;
-    if(room===owner&&reply&&reply===replyTarget)setReply();
     draft.value=room.review?initialDraft(room.t):'';
-    room.review=false;updateDraft();hideEmojis()
+    room.review=false;updateDraft()
    }
   }
   changed(t.feed)

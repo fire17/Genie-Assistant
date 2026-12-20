@@ -81,11 +81,13 @@ async function voiceRoundTrip(p){
  await p.evaluate(()=>window.drop());
  await p.waitForFunction(()=>/Waiting to reconnect|ממתינים לחיבור מחדש/.test(document.querySelector('.gcHealth').textContent));
  await tap('.gcFile .gcSend');
- await q('.gcMine.gcVoice .gcReceipt[data-status=sending]').waitFor();
+ await q('.gcMine.gcVoice .gcReceipt[data-status=sending] .waReceipt[data-status="1"]').waitFor();
+ const pendingRecording=await q('.gcMine.gcVoice audio').elementHandle();
  assert(!await p.evaluate(()=>writes.includes('begin')));
  await p.evaluate(()=>window.greet());
  await q('.gcMine.gcVoice .gcReceipt[data-status=delivered]').waitFor();
  assert.equal(await q('.gcMine.gcVoice').count(),1);
+ assert(await pendingRecording.evaluate(e=>e.isConnected),'ack must retain the pending player');
  assert.match(await q('.gcMine.gcVoice audio').getAttribute('aria-label'),/(?:Voice message|הודעה קולית) \(0:\d\d\)/);
  const result=await p.evaluate(async()=>{
   await syntheticContext.close();
@@ -185,6 +187,8 @@ async function run(browser,dir,recording=false){
   });
   await sendText('  Pending reply  ');
   await p.waitForFunction(()=>window.rejectWrite);
+  assert.equal(await q('.gcMine .gcMessageReceipt[data-status=sending] .waReceipt[data-status="1"]').count(),1,
+   'pending reply must appear before storage or transport finishes');
   assert.equal(await draft.inputValue(),'')
  };
  const rejectWrite=()=>p.evaluate(async()=>{window.rejectWrite();await new Promise(requestAnimationFrame)});
@@ -219,9 +223,11 @@ async function run(browser,dir,recording=false){
   assert.equal(await text(sel+' summary'),(kind==='text'?'':label('תגובה · ','Reaction · '))+expected)
  };
  await sendText('**Sample text**');
+ const pendingText=await q('.gcMine').elementHandle();
  assert(await q('.gcEdit textarea').evaluate(el=>el===document.activeElement),'agent Send dropped keyboard focus');
  await confirm('text','stored',label('נשמר במחשב','Saved on computer'));
  assert.equal(await text('.gcMine .gcText strong'),'Sample text');
+ assert(await pendingText.evaluate(e=>e.isConnected&&e.querySelector('.waReceipt').dataset.status==='2'));
  await tap(message+' summary');
  assert.match(await text(message+'[open] p'),/אין אישור מסירה|Delivery to the agent is unconfirmed/);
  await confirm('text','queued',label('בתור של Codex','Queued in Codex'));

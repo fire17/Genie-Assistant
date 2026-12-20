@@ -166,14 +166,16 @@
     status.textContent=label('בדקו את נוסח השאלה והתשובות','Check the question and answer text');return
    }
    busy=true;submit.disabled=true;body.inert=true;
+   const preview=node('div','outPoll');
+   preview.append(node('strong','',question.value.trim()),...answers().map(answer=>node('div','',answer)));
    if(direct){
-    const result=await window.waUpload.directText(t,destination,text);
+    const result=await window.outgoingUI.preview(t,destination,preview,()=>window.waUpload.directText(t,destination,text),body);
     if(!valid())return;
     busy=false;body.inert=false;
     if(!result.sent){validate();status.textContent=pollError(result);return}
     closeChatInfo();stream.scrollTop=stream.scrollHeight;return
    }
-   const r=await ask('createPoll',{jid:t.jid,name:t.name,text:question.value.trim(),options:answers(),flag:multi.checked});
+   const r=await window.outgoingUI.preview(t,destination,preview,()=>ask('createPoll',{jid:t.jid,name:t.name,text:question.value.trim(),options:answers(),flag:multi.checked}),body);
    if(!valid())return;
    busy=false;body.inert=false;
    if(!r.id||r.error){validate();status.textContent=pollError(r);return}

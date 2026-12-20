@@ -214,6 +214,7 @@ jobs:
           node android/test-apk-art.cjs
           node src/chat/test-motion-media.cjs
           node android/test-quick-replies.cjs
+          node android/test-outgoing.cjs
           node android/test-playback.cjs
           node android/test-alerts.cjs
           node android/test-incoming.cjs

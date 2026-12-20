@@ -49,8 +49,10 @@ async function checkLogo(parent,size){
        return {messages:[{id:'1',at:at-1000,text:'earlier'}]}
       }
       if(++count===1)await new Promise(r=>window.ready=r);
-      return {messages:[{id:'2',at,text:'שלום from the room',replyTo:'1'}],before:'2'}
+      return {messages:[{id:'2',at,text:'שלום from the room',replyTo:'1'},...(window.echo?[window.echo]:[]),...(window.batch||[])],before:'2'}
      }
+     if(op==='send'&&text==='hi')await new Promise(resolve=>window.ack=resolve);
+     if(op==='send'&&text==='again')return new Promise(resolve=>(window.confirms??=[]).push(resolve));
      if(op==='read')return {read:true};
      if(op==='react'||op==='send')return {sent:true,id:'3'};
      return {error:'scope'}
@@ -62,7 +64,7 @@ async function checkLogo(parent,size){
    const action=id=>p.locator('#pickBar [data-act='+id+']');
    const calls=op=>p.evaluate(op=>ops.filter(o=>o.op===op),op);
    const hold=async()=>{
-    await posts.last().locator('.bubble').dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
+    await posts.filter({has:p.locator('.caption').filter({hasText:'שלום from the room'})}).locator('.bubble').dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
     await action('reply').waitFor()
    };
    await checkLogo(chat('Orchard').locator('.summary'),15);
@@ -102,6 +104,21 @@ async function checkLogo(parent,size){
    const first=(await calls('send'))[0];
    assert(first.confirmed&&first.text==='hi'&&first.replyTo==='2'&&first.jid==='tg.fixture.1');
    assert(await p.locator('#quoteBox').isHidden());
+   const optimistic=posts.filter({has:p.locator('.caption',{hasText:/^hi$/})});
+   await optimistic.locator('.waReceipt[data-status="1"]').waitFor();
+   assert(await optimistic.evaluate(el=>{window.sentRow=el;return el.inert}));
+   await p.fill('#draft','next draft');
+   // A thread update can arrive ahead of the send result.
+   await p.evaluate(()=>{
+    window.echo={id:'3',mine:true,text:'hi',at:Date.now(),replyTo:'2',receipt:{status:2}};
+    return chatFeeds.changed('telegram')
+   });
+   assert.equal(await optimistic.count(),1);
+   await p.evaluate(()=>ack());
+   await optimistic.locator('.waReceipt[data-status="2"]').waitFor();
+   assert(await optimistic.evaluate(el=>el===sentRow&&!el.inert));
+   assert.equal(await p.inputValue('#draft'),'next draft');
+   await p.fill('#draft','');
    await hold();await action('quick').tap();await p.locator('#pickBar .selReact button').first().tap();
    const [reaction]=await calls('react');
    assert(reaction.confirmed&&reaction.id==='2'&&reaction.emoji&&reaction.jid===first.jid);
@@ -136,6 +153,26 @@ async function checkLogo(parent,size){
    await tray.locator('.selPrimary:enabled').tap();await tray.waitFor({state:'hidden'});
    const photo=(await calls('send'))[3];
    assert(photo?.confirmed&&photo.kind==='photo'&&photo.size>0&&photo.jid===first.jid);
+   // Identical messages are distinct user gestures. A later confirmation
+   // arriving first must not consume the first send's in-flight clock.
+   for(let i=0;i<2;i++){await p.fill('#draft','again');await p.tap('#send')}
+   const again=posts.filter({has:p.locator('.caption',{hasText:/^again$/})});
+   assert.equal(await again.locator('.waReceipt[data-status="1"]').count(),2);
+   await p.evaluate(()=>{
+    window.batch=[{id:'5',at:Date.now(),mine:true,text:'again'}];
+    window.confirms[1]({sent:true,id:'5'})
+   });
+   await p.waitForFunction(()=>[...document.querySelectorAll('#history .post')].some(row=>row.chatPost.key==='5'&&!row.inert));
+   await p.evaluate(()=>{batch[0].receipt={status:3};return chatFeeds.changed('telegram')});
+   await again.locator('.waReceipt[data-status="3"]').waitFor();
+   assert.equal(await again.count(),2);
+   assert.equal(await again.locator('.waReceipt[data-status="1"]').count(),1);
+   await p.evaluate(()=>{
+    batch.unshift({id:'4',at:batch[0].at-1,mine:true,text:'again'});
+    window.confirms[0]({sent:true,id:'4'})
+   });
+   await p.waitForFunction(()=>[...document.querySelectorAll('#history .post')].filter(row=>row.chatPost.text==='again'&&!row.inert).length===2);
+   assert.equal(await again.count(),2);
    await p.evaluate(()=>{window.oldPost=document.querySelector('#history .post').chatPost});
    await p.tap('#leaveRoom');await chat('Newsroom').tap();
    await posts.filter({hasText:'bulletin'}).waitFor();
@@ -147,7 +184,7 @@ async function checkLogo(parent,size){
    }
    assert(await tray.isHidden()&&await p.locator('#voiceNote').isHidden());
    assert(await p.evaluate(()=>!chatFeeds.telegramEligible(oldPost)&&!chatFeeds.telegramReply(oldPost)));
-   assert.equal((await calls('send')).length,4);
+   assert.equal((await calls('send')).length,6);
    assert.equal((await calls('read')).length,1);
    assert.deepEqual(await p.evaluate(()=>ops.filter(q=>/^wa-(send|react|upload|read)/.test(q.op))),[]);
    await p.tap('#leaveRoom');

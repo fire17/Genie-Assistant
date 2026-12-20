@@ -38,10 +38,12 @@ function renderQuickReplies(post,bubble){
   if(!live||!t?.wa||t.jid!==jid||!stream.contains(group)||answering.has(key))return;
   answering.add(key);
   setBusy(group,true);
+  const pendingReply=window.outgoingUI.start(t,{text:labels[offset],reply:post});
   try{
    const result=await ask('quickReply',{jid,id,offset,revision});
    if(!live)return;
    if(result.error||!result.id){
+    pendingReply.settle(result.error==='cancelled'?'cancelled':result.error==='uncertain'||result.error==='timeout'?'uncertain':'failed');
     if(active!==t)return;
     if(result.error==='changed'){
      notice(inboxLabel('האפשרויות השתנו. יש לבדוק את ההודעה','Options changed. Check the message.'));
@@ -51,14 +53,8 @@ function renderQuickReplies(post,bubble){
     }else if(result.error!=='cancelled')notice(inboxLabel('התגובה לא נשלחה. נסו שוב','Reply failed. Try again.'));
     return
    }
-   changed();
-   if(active!==t)return;
-   if(t.historical&&result.cached){await messages(t,'open');return}
-   if(!t.posts.some(p=>p.id===result.id)){
-    const sent={wa:true,jid,id:result.id,at:result.at,mine:true,kind:'text',text:labels[offset],
-     reply:post.text,replyId:id,replyMine:false,replyAuthor:post.sender};
-    t.posts.push(sent);addPost(sent);stream.scrollTop=stream.scrollHeight
-   }
+   changed();pendingReply.commit(result);
+   if(active===t&&t.historical&&result.cached)await messages(t,'open')
   }finally{
    answering.delete(key);
    // A receipt or edit may replace the original row during the send.

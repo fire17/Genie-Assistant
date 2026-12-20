@@ -1128,6 +1128,14 @@
               "note": "Packaged tests cover rotation, both directions, keyboard insets, reduced motion, overflow, pinned messages and unread boundaries. Synthetic updates exercise hidden receipts, draft retention and destination review. Check keyboard transitions on physical phones."
             },
             {
+              "id": "R397",
+              "request": "Show each outgoing message immediately with a short entrance, a pending clock and a check on confirmation in people and agent chats. Fast confirmations can show a check immediately.",
+              "progress": 97,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Held acknowledgements in packaged tests cover text, media, voice, agent turns, rapid sends, reversed replies, early history updates, errors and newer drafts. No automatic retries or simulated delivery receipts. Check perceived timing on physical phones."
+            },
+            {
               "id": "R314",
               "request": "Sync visible reads, unread counts and cleared notifications both ways between Genie and linked WhatsApp clients in direct chats and groups.",
               "progress": 94,

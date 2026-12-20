@@ -1120,13 +1120,14 @@ function addPost(post,target=stream,replacing=false){
  const stamp=node('span','stamp');
  stamp.append(node('time','',displayTime(post.at)));
  if(post.feed||post.wa&&window.chatFeeds?.mixed())stamp.prepend(window.chatFeeds.icon(post.feed||'whatsapp'));
- if(post.feed==='genie'&&post.mine){
+ if(post.outgoingState)stamp.append(window.outgoingUI.status(post.outgoingState));
+ else if(post.feed==='genie'&&post.mine){
   const receipt=window.waReceipts.mark({receipt:{status:3}});
   if(stage.dir==='ltr')receipt.setAttribute('aria-label','Delivered');
   stamp.append(receipt)
  }
- if(telegram&&post.mine&&post.receipt)stamp.append(window.waReceipts.mark(post));
- if(!post.feed&&post.mine&&post.kind!=='deleted')stamp.append(post.wa?window.waReceipts.mark(post):iconEl(post.local?'local':'seen'));
+ else if(post.feed&&post.mine)stamp.append(telegram&&post.receipt?window.waReceipts.mark(post):window.outgoingUI.status('sent'));
+ else if(!post.feed&&post.mine&&post.kind!=='deleted')stamp.append(post.wa?window.waReceipts.mark(post):iconEl(post.local?'local':'seen'));
  // Keep captions and their receipts together. Bare photos and videos carry
  // the same live timestamp, source and receipt over the bottom of the frame.
  const mediaMeta=(post.wa||post.media)&&!body&&bubble.querySelector('.waMediaMeta');
@@ -1173,7 +1174,7 @@ function openRoom(t,match=null,loaded=false){
  if(mode==='new')setMode('inbox');
  by('inbox').inert=true;by('room').inert=false;glass.classList.add('thread');
  syncThread();
- draft.value=window.chatFeeds?.initialDraft(t)??t.draft??'';clearAttachment();restoreNote(t);
+ draft.value=window.chatFeeds?.initialDraft(t)??(window.waChat?.pendingText(t)?'':t.draft??'');clearAttachment();restoreNote(t);
  if(scrollTo){
   window.revealAlbumItem(scrollTo);
   scrollTo.dataset.jump='';
@@ -1240,7 +1241,7 @@ function sizeMessageDraft(){
 }
 stage.addEventListener('deviceviewport',()=>{if(draftHeld)sizeMessageDraft()},true);
 function storeDraft(flush=false){
- if(!active||window.chatFeeds?.keepDraft(active))return;
+ if(!active||window.chatFeeds?.keepDraft(active)||window.waChat?.holdSubmittedDraft(active,flush))return;
  active.draft=draft.value;window.waChat?.rememberDraft(active,flush)
 }
 function updateDraft(){
@@ -1271,7 +1272,7 @@ by('sendForm').onsubmit=e=>{
  active.posts.push(msg);active.archived=false;active.draft='';chats.splice(chats.indexOf(active),1);chats.unshift(active);
  stream.querySelector('[data-jump]')?.removeAttribute('data-jump');
  draft.value='';clearAttachment();hideEmojis();const el=addPost(msg);saveChat();stream.scrollTop=stream.scrollHeight;
- if(!reduced.matches)el.animate([{transform:'translateY(8px)',opacity:.3},{transform:'none',opacity:1}],{duration:155,easing:'ease-out'});
+ window.outgoingUI.pop(el);
  if(!draft.hasAttribute('data-platform-paint'))draft.focus({preventScroll:true});
  // Genie can open the same tools from typed requests. Never interpret dictated drafts or replies to other people.
  if(active.id==='genie'&&text&&!msg.upload&&!msg.reply&&!wasDictated){

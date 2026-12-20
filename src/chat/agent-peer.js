@@ -167,7 +167,7 @@ window.agentPeer=(()=>{
      if(target&&entry?.post===target)updatePost(entry,link.online(p));
      return
     }
-    timeline(event==='sending')
+    timeline()
    }
    else if(view==='profile'&&identityChanged&&event!=='removed')profile(p)
   }else refreshInbox(event==='removed')
@@ -393,7 +393,7 @@ window.agentPeer=(()=>{
   const voice=m.audio instanceof Blob||m.voice;
   const reply=()=>{
    const editor=pane.querySelector('textarea');
-   if(find||track||recording||!editor||!b.isConnected||person!==to||view!=='chat')return;
+   if(find||track||recording||!editor||!b.isConnected||person!==to||view!=='chat'||!to.posts.includes(m))return;
    replyNote(to,{id:m.id,text:m.text.slice(0,160),voice,seconds:m.seconds});
    editor.focus({preventScroll:true})
   };
@@ -593,16 +593,26 @@ window.agentPeer=(()=>{
   };
   find={field,leave};paint();field.focus({preventScroll:true})
  }
- function timeline(jump=false,hit=null){
+ // The transport owns publication and receipts. Until it catches up, show
+ // the same event objects in this peer's room only. A storage rollback drops
+ // these previews and restores the unsent text or recording.
+ const previews=new WeakMap();
+ function timeline(jump=false,hit=null,started=null){
   const stream=pane.querySelector('.gcStream');
   if(!stream)return;
   const view=stream.latest.before();
   const items=timelineRows.get(stream)||new Map(),online=link.online(person);
   timelineRows.set(stream,items);
-  const present=new Set(person.posts.map(m=>m.id));
+  let posts=person.posts;
+  const waiting=previews.get(person);
+  if(waiting?.size){
+   const committed=new Set(posts);
+   posts=posts.concat([...waiting].filter(m=>!committed.has(m)))
+  }
+  const present=new Set(posts.map(m=>m.id));
   const today=new Date().setHours(0,0,0,0),fragment=document.createDocumentFragment();
   let previousDay;
-  for(const m of person.posts){
+  for(const m of posts){
    let entry=items.get(m.id);
    if(!entry){
     const to=person;
@@ -612,6 +622,7 @@ window.agentPeer=(()=>{
     const stamp=node('div','gcStamp');
     stamp.append(node('time','',displayTime(m.at)));
     const emoji=btn('','gcReact',()=>{
+     if(!to.posts.includes(m))return;
      const prev=stream.querySelector('.gcReactions'),same=prev?.parentElement===b;
      prev?.remove();if(same)return;
      const tray=node('div','gcReactions');
@@ -662,22 +673,35 @@ window.agentPeer=(()=>{
   }
   for(const [id,e] of items)if(!present.has(id)){clearPlayer(e.b);e.row.remove();items.delete(id)}
   if(fragment.childNodes.length)stream.append(fragment);
+  if(started)window.outgoingUI.pop(items.get(started.id).row);
   if(hit)revealSearch(stream,items.get(hit.id).b,hit.term);
   else stream.latest.after(view,jump)
  }
 
  async function send(p,data,file){
   const target=toast;
-  try{await link.send(p,data,file);return true}
-  catch(error){
-   // A reopened room or inbox may have rendered the pending row before rollback.
-   if(link.peers.get(p.key)===p)changed(p,'rollback');
+  let started;
+  const preview=m=>{
+   started=m;
+   if(!previews.has(p))previews.set(p,new Set());
+   previews.get(p).add(m);
+   if(person===p&&view==='chat'&&!document.hidden)timeline(true,null,m)
+  };
+  let rollback=false;
+  try{
+   await link.send(p,data,file,preview);return true
+  }catch(error){
+   rollback=true;
    if(p===person)warn(target,error?.message==='voice-queue-full'?
     t('הקלטות קודמות ממתינות למסירה. אפשר לנסות שוב כשהחיבור יחזור.','Earlier recordings are waiting for delivery. Try again after reconnecting.'):
     t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));
    // An unconfirmed one-shot transfer already owns a timeline row. Don't
    // also offer to send it again as a new event with a different ID.
    return !!error?.published
+  }finally{
+   if(started)previews.get(p).delete(started);
+   // A reopened room or inbox may have rendered the pending row before rollback.
+   if(rollback&&link.peers.get(p.key)===p)changed(p,'rollback')
   }
  }
  let previewPlayer;

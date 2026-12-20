@@ -16,6 +16,9 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   }
  }
  function forgetPreviews(){releasePlayers();originals.clear()}
+ function forgetMedia(id){
+  for(const key of originals.keys())if(key.startsWith(id+':'))originals.delete(key)
+ }
  function rememberMedia(id){
   items.forEach((item,index)=>{
    if(!item.ready||!item.file||item.target.provider!==r.k)return;
@@ -505,8 +508,8 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(enabled()&&r.k==='codex')card.append(btn(title,'prLink',picker))
  }
  tray.hidden=true;
- return {tray,files,voice,explainDisabled,description,clear,agent,workspace,stepName,activity,snapshot,restore,prepare,expire,rememberMedia,sentPreview,previewSlots,releasePlayers,
-  metadata:()=>items.map(({name,mime,mode})=>({name,mime,mode})),
+ return {tray,files,voice,explainDisabled,description,clear,agent,workspace,stepName,activity,snapshot,restore,prepare,expire,rememberMedia,forgetMedia,sentPreview,previewSlots,releasePlayers,
+  metadata:()=>items.map(({name,mime,mode,file,seconds})=>({name,mime,mode,size:file?.size,recordingSeconds:seconds>0?Math.ceil(seconds):undefined})),
   update(locked){
    if(previewProvider!==r.k){forgetPreviews();previewProvider=r.k}
    const choice=selection();

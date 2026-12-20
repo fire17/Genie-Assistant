@@ -584,7 +584,7 @@ window.waChat=(()=>{
     const previousAccount=workStatus.account;
     workStatus.bind(state.account);
     recoverDrafts(activity.at);
-    if(previousAccount!==workStatus.account){inboxArchive.resetSession();draftScope=workStatus.account?{}:null;clearLinkedNotes()}
+    if(previousAccount!==workStatus.account){resetSubmissions();inboxArchive.resetSession();draftScope=workStatus.account?{}:null;clearLinkedNotes()}
     window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously
     // invalidated the entire native history on every idle heartbeat.
@@ -1091,6 +1091,7 @@ window.waChat=(()=>{
    }
    if(window.chatFeeds?.mixed())window.chatFeeds.sync(t,batch,kind==='older'||batch.some(p=>!existing.has(p.id)));
    if(regroup)window.groupAlbums(stream);
+   window.outgoingUI.tail();
    if(kind==='sync'){messagePins.show(t,result.pins);catchUp.append(t,batch,existing,pinned,lastAt)}
    if(kind==='older'){
     older(t);
@@ -1170,6 +1171,7 @@ window.waChat=(()=>{
   by('send').setAttribute('aria-label',t?.wa?'שליחה ב־WhatsApp':'שליחה בהדגמה');
   latest.hidden=!t?.historical;
   window.chatFeeds?.bind(t);
+  window.outgoingUI.bind(t);
   if(t&&!glass.hasAttribute('data-feed-route'))callHeader(t);
   window.waUpload?.watchScreenshots();
   if(t?.wa)older(t);
@@ -1180,32 +1182,40 @@ window.waChat=(()=>{
   }
  }
  async function send(t,text,reply){
-  if(sending||!text||dictate?.on||!live||active!==t||draft.value.trim()!==text)return;
-  const submission=sending={jid:t.jid,original:draft.value,edited:false};
-  try{
-   const tags=tagging.ready(t);
-   tagging.hide();
-   const r=await ask(tags.length?'sendMention':'send',{jid:t.jid,name:t.name,text,...(reply?.id?{id:reply.id}:{}),...(tags.length?{tags}:{})});
-   if(!live||sending!==submission)return;
-   if(r.error){
-    if(r.error==='uncertain')notice(stage.dir==='ltr'?'Check WhatsApp before retrying. Delivery is uncertain.':'יש לבדוק ב־WhatsApp לפני ניסיון נוסף. מצב השליחה לא ידוע');
-    else if(tags.length&&r.error==='changed')notice(stage.dir==='ltr'?'Check the group, mentions and reply. Draft kept.':'יש לבדוק את הקבוצה, האזכורים והתגובה. הטיוטה נשמרה');
-    else if(r.error!=='cancelled')notice('ההודעה לא נשלחה. הטיוטה נשמרה');
-    return
-   }
-   changed();
-   clearSentDraft(t,submission,reply);
-   if(active===t){
-    if(!t.posts.some(p=>p.id===r.id)){
-     const p={wa:true,jid:t.jid,id:r.id,text:r.text||text,mentions:r.mentions,at:r.at,mine:true,kind:'text',reply:reply?.text,replyId:reply?.id,replyMine:reply?.mine,replyAuthor:reply?.sender,
-      replyKind:reply?.kind,replySeconds:reply?.seconds,replyFileAudio:reply?.fileAudio};t.posts.push(p);addPost(p)
+  if(!text||dictate?.on||!live||active!==t||draft.value.trim()!==text||pendingText(t))return;
+  const tags=tagging.ready(t),submission=sending={jid:t.jid,original:draft.value,edited:false,quote};
+  submissions.add(submission);
+  const ticket=window.outgoingUI.start(t,{text,reply});
+  // Do not wait for the network, local draft persistence or a later poll.
+  // The old revision stays in the draft store until its own acknowledgement.
+  tagging.hide();tagging.pause();
+  if(!by('dictationBar').hidden)endDictation();
+  draft.value='';setReply();hideEmojis();
+  if(!draft.hasAttribute('data-platform-paint'))draft.focus({preventScroll:true});
+  const r=await ask(tags.length?'sendMention':'send',{jid:t.jid,name:t.name,text,...(reply?.id?{id:reply.id}:{}),...(tags.length?{tags}:{})});
+  if(!submissions.delete(submission))return;
+  if(sending===submission)sending=[...submissions].at(-1)||null;
+  if(!live){ticket.settle('cancelled');return}
+  if(r.error||!r.id){
+   const uncertain=!r.error||['uncertain','timeout','connection'].includes(r.error);
+   ticket.settle(r.error==='cancelled'?'cancelled':uncertain?'uncertain':'failed');
+   if(active?.wa&&active.jid===t.jid&&!window.chatFeeds.external()){
+    if(!submission.edited&&!draft.value&&!replyTarget){
+     draft.value=submission.original;
+     tagging.bind(active);setReply(submission.quote,reply)
     }
-    stream.scrollTop=stream.scrollHeight
+    if(uncertain)notice(inboxLabel('יש לבדוק ב־WhatsApp לפני ניסיון נוסף. מצב השליחה לא ידוע','Check WhatsApp before retrying. Delivery is uncertain.'));
+    else if(tags.length&&r.error==='changed')notice(inboxLabel('יש לבדוק את הקבוצה, האזכורים והתגובה','Check the group, mentions and reply.'));
+    else if(r.error!=='cancelled')notice(inboxLabel('ההודעה לא נשלחה','Message not sent'))
    }
-   if(active===t&&t.historical&&r.cached)messages(t,'open');
-   if(!r.cached)notice('נשלח. העותק המקומי לא נשמר');
-   version=-1;schedule(100)
-  }finally{if(sending===submission)sending=null}
+   return
+  }
+  changed();
+  ticket.commit(r);
+  clearSentDraft(t,submission,reply);
+  if(active===t&&t.historical&&r.cached)messages(t,'open');
+  if(!r.cached)notice(inboxLabel('נשלח. העותק המקומי לא נשמר','Sent. Local copy unavailable.'));
+  version=-1;schedule(100)
  }
  // Keep raw history out of the view. Only the visible window asks for small
  // images, independently of foreground thread loads, sending and calls.
@@ -2147,7 +2157,7 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   cancelInboxOpen,callHeader,
   get draftScope(){return live&&workStatus.account?draftScope:null},
   get archiveOwner(){return live?workStatus.account:null},

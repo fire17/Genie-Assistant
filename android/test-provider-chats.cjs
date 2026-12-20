@@ -53,6 +53,7 @@ const endpoint=String.raw`
      return result(row?{messages:row.messages,pending:row.pending}:{error:'unknown-room'})
     }
     if(op==='send'){
+     if(data.holdSend){data.holdSend=false;await new Promise(done=>data.finishSend=done)}
      if(data.lose){data.lose=false;return result({error:'unknown'})}
      if(row?.pending)return result({error:'busy'});
      const r=row||{id:room,title:text.slice(0,60),messages:[]};
@@ -162,9 +163,28 @@ async function exercise(browser,file,dir){
   }
  }
  assert.equal(await page.evaluate(()=>fixture.writes.some(m=>m.op==='send')),false);
+ // The local post exists before a transport acknowledgement and survives
+ // the thread echo, even if the next draft happens to be identical.
+ await page.evaluate(()=>{
+  fixture.holdSend=true;fixture.pops=[];
+  const pop=window.outgoingUI.pop;
+  window.outgoingUI.pop=row=>{fixture.pops.push(row.dataset.id);pop(row)}
+ });
  const a=await send('First private question',1);
+ const firstPost=q('#providerHistory .mine[data-id="'+a.id+'"]');
+ await firstPost.locator('.waReceipt[data-status="1"]').waitFor();
+ const localBubble=await firstPost.locator('.bubble').elementHandle();
+ assert.equal(await q('#providerDraft').inputValue(),'');
+ await q('#providerDraft').fill(a.text);
+ await page.evaluate(()=>fixture.finishSend());
+ await firstPost.locator('.waReceipt[data-status="2"]').waitFor();
+ assert.equal(await q('#providerDraft').inputValue(),a.text);
+ await q('#providerDraft').fill('');
  assert.equal(a.provider,'codex');assert.equal(a.text,'First private question');
  await reply(a.room,'First private answer');
+ assert.equal(await firstPost.count(),1);
+ assert.deepEqual(await page.evaluate(()=>fixture.pops),[a.id]);
+ assert(await localBubble.evaluate(e=>e.isConnected),'the echo must keep the local bubble');
  await tap('#agentPanel .gcFind');await q('.gcFindBar input').fill('private answer');await q('.prContent[data-find-hit]').waitFor();await tap('.gcFindGo');
  assert(await q('.prBubble:focus').evaluate(el=>el.textContent.includes('First private answer')));
  assert.equal(await q('#providerHistory .day').count(),1);
@@ -242,12 +262,17 @@ async function exercise(browser,file,dir){
  assert.equal(await q('#providerDraft').inputValue(),'Unsent draft');
  await page.evaluate(()=>fixture.lose=true);
  const f=await send('Lost acknowledgement',6);
- await wait('#providerReview');await q('#providerReview').tap();
+ await wait('#providerReview');
+ const lostPost=q('#providerHistory .mine[data-id="'+f.id+'"]');
+ await lostPost.locator('.waReceipt[data-status="0"]').waitFor();
+ await q('#providerReview').tap();
  await tap('.prSheet .gcPrimary');
  await page.waitForFunction(()=>fixture.writes.filter(m=>m.op==='send').length===7);
  assert.deepEqual(await page.evaluate(()=>fixture.writes.filter(m=>m.op==='send').at(-1).params),f);
  await page.evaluate(key=>fixture.reply(key,'**After retry**'),f.room);
  await q('#providerHistory .received .caption strong').filter({hasText:'After retry'}).waitFor();
+ assert.equal(await lostPost.count(),1,'retry must not duplicate an uncertain message');
+ assert.equal(await page.evaluate(id=>fixture.pops.filter(key=>key===id).length,f.id),1,'retry must not replay the entry animation');
  await dragReply('.mine');assert.equal(await q('#providerReply .snippet').textContent(),'Lost acknowledgement');
  await tap('#providerReply button');
  await dragReply('.received');

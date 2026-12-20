@@ -171,7 +171,7 @@
     if(!rgba.some((v,i)=>i%4===3&&v)){status.textContent=l('המדבקה ריקה. אפשר להחזיר את הרקע','Empty sticker. Restore the background.');return}
     if(telegram){
      status.textContent=l('שליחה בטלגרם…','Sending via Telegram…');
-     const result=await sendTelegramSticker(event,contact,route,ready,reply);
+     const result=await window.outgoingUI.sticker(contact,route,canvas,()=>sendTelegramSticker(event,contact,route,ready,reply),editor);
      if(!valid())return;
      if(!result?.sent||!result.id){
       status.textContent=result?.error==='cancelled'?l('השליחה בוטלה','Send cancelled'):
@@ -187,8 +187,9 @@
     const sticker=await stickerWebP(canvas,valid);
     if(!valid()||document.hidden)return;
     if(stickerRoute(contact)!==route){status.textContent=l('ערוץ השליחה השתנה','Sending platform changed');return}
-    const result=route==='whatsapp'?await ask('sendMadeSticker',{jid:contact.jid,name:String(contact.name).slice(0,250),sticker,text:reply?.id||''}):
-     await directSticker(contact,route,'data:image/webp;base64,'+sticker);
+    const result=await window.outgoingUI.sticker(contact,route,canvas,()=>route==='whatsapp'?
+     ask('sendMadeSticker',{jid:contact.jid,name:String(contact.name).slice(0,250),sticker,text:reply?.id||''}):
+     directSticker(contact,route,'data:image/webp;base64,'+sticker),editor);
     if(result.error){
      if(valid())status.textContent=result.error==='cancelled'?'':result.error==='uncertain'||result.error==='timeout'?
       l('אין אישור שליחה. כדאי לבדוק בשיחה לפני ניסיון נוסף','Send unconfirmed. Check the chat before retrying.'):

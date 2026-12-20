@@ -285,7 +285,7 @@ window.genieFriends=(()=>{
   const prior=s.retries.get(peer),id=prior?.fingerprint===fingerprint?prior.id:random();
   s.retries.set(peer,{id,fingerprint});
   const r=await native(s,op,{peer,id,text:data.text});
-  if(r.ok){s.retries.delete(peer);return {sent:true}}
+  if(r.ok){s.retries.delete(peer);return {sent:true,id}}
   return {error:['offline','timeout'].includes(r.error)?'send_unconfirmed':r.error||'connection'}
  }};
  api.genie.lookup=jid=>{

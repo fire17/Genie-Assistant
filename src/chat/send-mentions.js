@@ -43,7 +43,7 @@ const tagging=(()=>{
     // Leave the visible words intact when removing notification metadata.
     item.refs=item.refs.filter(m=>m!==ref);
     if(!item.refs.length)drafts.delete(jid);
-    if(sending?.jid===jid)sending.edited=true;
+    const s=pendingText(room);if(s)s.edited=true;
     hide();render(jid);rememberDraft(room,true,true)
    });
    const identity=ref.jid.endsWith('@lid')?'ID '+ref.jid.split('@')[0]:'+'+ref.jid.split('@')[0];
@@ -144,5 +144,5 @@ const tagging=(()=>{
   rows.forEach((b,i)=>b.classList.toggle('active',i===focus));
   rows[focus].scrollIntoView({block:'nearest'})
  },true);
- return {forget,bind,get,ready,reconcile,restore,hide}
+ return {forget,bind,get,ready,reconcile,restore,hide,pause(){chips.hidden=true;chips.replaceChildren()}}
 })();

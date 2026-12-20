@@ -96,6 +96,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  function park(r){
   const key=r.id,k=r.k,slots=drafts.get(key)?.slots||new Map();
   const draft={text:r.field.value,brief:r.brief,reply:r.reply,parts:r.tools.snapshot()};
+  // Keep the submitted draft recoverable on a definite rejection. A new
+  // edit belongs to the next turn, even if it has the same text.
+  const active=attempts.get(key);
+  if(!draft.text&&active?.params.provider===k){draft.held=active.params.id;draft.text=active.raw}
   if(draft.text||draft.brief||draft.reply||draft.parts.length){
    slots.set(k,draft);
    // Match the native staging lifetime. Keep a visible placeholder instead
@@ -113,8 +117,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    clearTimeout(draft.timer);slots.delete(k);
    if(!slots.size)drafts.delete(key)
   }
-  r.field.value=draft?.text||'';r.brief=draft?.brief||'';r.reply=draft?.reply;
-  if(draft?.parts.length)r.tools.restore(draft.parts,!!attempts.get(key));
+  const active=attempts.get(key);
+  r.field.value=active&&draft?.held===active.params.id?'':draft?.text||'';
+  r.brief=draft?.brief||'';r.reply=draft?.reply;
+  if(draft?.parts.length)r.tools.restore(draft.parts,!!active);
+  if(active&&phone)r.tools.rememberMedia(active.params.id);
   r.ui.resize()
  }
  let rooms=[],states=[],room=null,body,overlay,workPicker,checking=false,again=false,refresh=false,syncTimer,version=0,notice='';
@@ -527,7 +534,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const choices=node('div','prChoices');card.append(choices);
   const refreshChoices=()=>choices.replaceChildren(...keys.map(k=>option(k,()=>{
    if(room!==r||!ready(k)||r.wait||r.busy)return;
-   if(k!==r.k){park(r);r.k=k;restore(r)}
+   if(k!==r.k){park(r);r.localTurn=null;r.k=k;restore(r)}
    if(check.checked)r.brief=edit.value.trim();
    dismiss();controls(r);history(r)
   },r.k===k)));
@@ -590,9 +597,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   stop.hidden=!r.wait;stop.disabled=r.busy||!online()||!!sent;
   const prepared=r.tools.update(change.disabled);
   showReply(r);
+  if(sent){r.tools.tray.hidden=true;r.quote.hidden=true}
   send.disabled=send.disabled||!prepared||!ready(k)||size>12000;
   r.review.hidden=!sent?.uncertain;
-  context.hidden=!r.brief;context.textContent=t('עם הקשר להודעה אחת · הסרה ×','Sharing context once · Remove ×');
+  context.hidden=!!sent||!r.brief;context.textContent=t('עם הקשר להודעה אחת · הסרה ×','Sharing context once · Remove ×');
   hint.textContent=!online()?explain('offline'):sent?.uncertain?explain('unknown'):r.error?explain(r.error):
    size>11600?size.toLocaleString()+' / 12,000':
    r.loading?t('טוענים שיחה…','Loading chat…'):!ready(k)&&!phone?explain(state(k)?.reason):
@@ -807,21 +815,26 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }
   const stamp=node('span','stamp');stamp.append(node('time','',time));
   (note||bubble).append(stamp);
-  if(phone&&m.mine)r.tools.activity(bubble,m);
   row.append(bubble);
   return {row,bubble,stamp,text,inline:bubble.classList.contains('inlineStamp')}
  }
- function historyStatus(r,entry,m){
+ function historyStatus(r,entry,m,steps){
   const {row,bubble,stamp,text,inline}=entry;
   if(m.mine){
-   const state=m.status==='done'?3:m.status==='pending'?1:0;
+   if(phone&&entry.steps!==steps){
+    bubble.querySelector('.prActivity')?.remove();
+    r.tools.activity(bubble,m);entry.steps=steps
+   }
+   // A queued provider turn is already acknowledged. Waiting for its
+   // reply is separate from waiting for the transport to accept the send.
+   const state=m.status==='done'?3:m.status==='pending'?2:m.status==='sending'?1:0;
    const mark=window.waReceipts.mark({receipt:{status:state}});
    if(m.status==='uncertain')mark.setAttribute('aria-label',t('מצב לא ידוע','Delivery unknown'));
    if(m.status==='cancelled')mark.setAttribute('aria-label',t('בוטל','Cancelled'));
    if(stamp.childElementCount>1)stamp.lastChild.replaceWith(mark);else stamp.append(mark)
   }
   bubble.querySelector('.prDelivery')?.remove();
-  if(m.mine&&m.status!=='done'){
+  if(m.mine&&m.status!=='done'&&m.status!=='sending'){
    const waiting=phone&&m.provider==='chatgpt'?t('ממתינים ל־ChatGPT','Waiting for ChatGPT'):t('בתור ל־','Queued for ')+label(m.provider);
    const ambiguous=m.status==='uncertain'&&!(phone&&Object.hasOwn(uncertainReplies,m.error));
    const status=m.status==='pending'?waiting:explain(ambiguous?'uncertain':m.error||m.status);
@@ -841,13 +854,16 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  // Thread snapshots use new objects even for unchanged messages. A tail-only
  // signature misses corrections, while a full repaint interrupts playback,
  // selection, expanded tool details and swipe gestures anywhere in the room.
- function history(r,follow=false,paging=false){
+ function history(r,follow=false,paging=false,pop=null){
   const box=r.stream,old=r.posts||new Map(),posts=new Map(),nodes=[],updates=[];
-  const current=r.past||r,messages=current.messages;
+  // The projection never enters provider history, handoffs or old pages.
+  // Preserve it through refreshes up to the exact provider + turn echo.
+  const current=r.past||r,preview=attempts.get(r.id)?.turn||r.localTurn;
+  const messages=preview&&preview.provider===r.k&&!r.past?current.messages.concat(preview):current.messages;
   const today=new Date().setHours(0,0,0,0),mixed=messages.some(m=>m.provider!==r.k);
   if(current.before)nodes.push(pageButton(r,'before'));
   const sameClock=r.zone===zoneRevision&&r.direction===stage.dir;
-  if(!r.messages.length&&!r.loading){
+  if(!messages.length&&!r.loading){
    const key=r.k+':'+r.tools.agent()+':'+stage.dir;
    if(r.intro?.key!==key){
     const intro=node('div','prIntro');
@@ -866,12 +882,16 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const prev=old.get(key),was=prev?.message,sameTime=sameClock&&was&&was.at===m.at;
    const date=sameTime&&r.today===today&&r.direction===stage.dir?prev.date:dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
    const time=sameTime?prev.time:displayTime(m.at);
-   const extras=m.extras&&JSON.stringify(m.extras),previews=r.tools.previewSlots(m);
+   // Native echoes can reorder keys or supply model and effort after sending.
+   // Compare just the visible attachment attributes to keep players alive.
+   const media=m.extras?.media;
+   const extras=Array.isArray(media)?JSON.stringify(media.map(x=>[x.name,x.mode,x.mime,x.size,x.recordingSeconds||0])):'';
+   const steps=JSON.stringify(m.extras?.steps),previews=r.tools.previewSlots(m);
    const reuse=prev&&was.text===m.text&&prev.extras===extras&&prev.previews===previews&&
-    prev.time===time&&r.mixed===mixed&&r.direction===stage.dir&&!(was.status==='done'&&m.status!=='done');
+    r.mixed===mixed&&r.direction===stage.dir&&!(was.status==='done'&&m.status!=='done');
    const entry=reuse?prev:historyPost(r,m,mixed,time);
-   if(!reuse)historyStatus(r,entry,m);
-   else if(was.status!==m.status||was.error!==m.error)updates.push(entry);
+   if(!reuse)historyStatus(r,entry,m,steps);
+   else if(was.status!==m.status||was.error!==m.error||prev.steps!==steps||prev.time!==time)updates.push({entry,steps});
    if(!reuse||!sameTime)entry.row.gcDay=new Date(m.at).setHours(0,0,0,0);
    entry.marker=day===date?null:prev?.marker&&prev.date===date?prev.marker:node('div','day',date);
    if(entry.marker)nodes.push(entry.marker);
@@ -900,7 +920,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const before=r.historyNodes||[];
   if(!updates.length&&nodes.length===before.length&&nodes.every((el,i)=>el===before[i]))return;
   const view=box.latest.before(paging||!!current.after);
-  for(const entry of updates)historyStatus(r,entry,entry.message);
+  for(const {entry,steps} of updates){
+   if(entry.stamp.firstChild.textContent!==entry.time)entry.stamp.firstChild.textContent=entry.time;
+   historyStatus(r,entry,entry.message,steps)
+  }
   // Detach stale rows first so a sliding history window doesn't move every
   // surviving element. Append the new tail in one write.
   const kept=new Set(nodes),tail=document.createDocumentFragment();
@@ -913,6 +936,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }
   if(tail.childNodes.length)box.append(tail);
   r.historyNodes=nodes;
+  if(pop)window.outgoingUI.pop(posts.get(pop.provider+':mine:'+pop.id).row);
   r.tools.releasePlayers(true);
   box.latest.after(view,follow)
  }
@@ -946,7 +970,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }
   if(['offline','unknown-room','unavailable','stale'].includes(r.error))r.error='';
   const a=attempts.get(r.id);
-  if(a&&r.messages.some(m=>m.mine&&m.id===a.params.id))accepted(a);
+  const visibleTurn=a?.turn||r.localTurn;
+  if(visibleTurn&&r.messages.some(m=>m.mine&&m.id===visibleTurn.id&&m.provider===visibleTurn.provider)){
+   r.localTurn=null;
+   if(a)accepted(a)
+  }else if(r.localTurn?.status==='pending')r.wait=r.localTurn.id;
   if(!r.wait&&!attempts.has(r.id))steps.delete(r.id);
   controls(r);history(r)
  }
@@ -959,13 +987,12 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const parked=drafts.get(key),draft=parked?.slots.get(k);
   if(draft){
    clearTimeout(draft.timer);draft.parts=[];draft.brief='';draft.reply=null;
-   if(draft.text===a.raw)parked.slots.delete(k);
+   if(draft.held===a.params.id||!draft.text)parked.slots.delete(k);
    if(!parked.slots.size)drafts.delete(key);
    else parked.k=k
   }
   if(room?.id===key&&room.k===k){
-   if(phone&&!discard)room.tools.rememberMedia(a.params.id);
-   if(room.field.value===a.raw){room.field.value='';room.field.style.height='auto'}
+   if(discard){room.tools.forgetMedia(a.params.id);room.localTurn=null}
    room.brief='';room.reply=null;room.saved=true;room.tools.clear(discard);
    if(overlay?.querySelector('#providerDelivery'))dismiss()
   }
@@ -986,7 +1013,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }
   card.append(retry,btn(t('ביטול הניסיון ללא שליחה','Discard without resending'),'prLink',()=>{
    if(attempts.get(r.id)===a){
-    accepted(a,true);steps.delete(r.id);r.saved=!!roomInfo(r.id)||!!r.messages.length;r.error='';r.loading=false;controls(r)
+    accepted(a,true);steps.delete(r.id);r.saved=!!roomInfo(r.id)||!!r.messages.length;r.error='';r.loading=false;controls(r);history(r)
    }
   }))
  }
@@ -997,17 +1024,35 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  async function dispatch(r,a){
   const previous=a.uncertain;
+  if(!previous){
+   const {provider,id,text}=a.params;
+   a.turn={provider,id,text,mine:true,at:Date.now(),status:'sending',extras:a.media.length?{media:a.media}:undefined};
+   if(r.localTurn?.status==='failed')r.tools.forgetMedia(r.localTurn.id);
+   r.field.value='';r.ui.resize();r.localTurn=null;
+   if(phone)r.tools.rememberMedia(id)
+  }else a.turn={...a.turn,status:'sending'};
   a.uncertain=false;attempts.set(r.id,a);r.error='';r.read++;controls(r);
+  if(r.paging)r.cancelPage=true;
+  r.past=null;r.failedPage=null;
+  history(r,true,false,previous?null:a.turn);
   const out=await link.providers('send',a.params);
   if(attempts.get(r.id)!==a)return;
   const current=room?.id===r.id?room:null;
   if(out.accepted===true){
-   if(current)returnToTail(current);
-   accepted(a);if(current)current.wait=a.params.id;
+   if(current){
+    current.localTurn={...a.turn,status:'pending'};
+    current.wait=a.params.id
+   }
+   accepted(a);
    if(phone&&!steps.has(r.id))steps.set(r.id,{turn:a.params.id})
-  }else if(previous||!out.error||out.error==='unknown')a.uncertain=true;
-  else{
+  }else if(previous||!out.error||out.error==='unknown'){
+   a.uncertain=true;a.turn={...a.turn,status:'uncertain'}
+  }else{
    attempts.delete(r.id);steps.delete(r.id);
+   if(current?.k===a.params.provider){
+    current.localTurn={...a.turn,status:'failed',error:out.error};
+    if(!current.field.value){current.field.value=a.raw;current.ui.resize()}
+   }
    // Only a definite rejection of this first attempt permits preparing
    // fresh files. Unknown delivery keeps its exact original request.
    if(phone&&out.error==='media-expired'&&a.params.media?.length){
@@ -1019,7 +1064,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    }else if(current)current.error=out.error
   }
   if(out.accepted!==true&&a.params.workSources)work.outcome(r.id,r.k,false);
-  if(current){controls(current);if(out.accepted||a.uncertain)await loadRoom(current)}
+  if(current){controls(current);history(current);if(out.accepted||a.uncertain)await loadRoom(current)}
   sync()
  }
  function openRoom(key,k,inline=false,workProvider){

@@ -78,8 +78,9 @@ function showPlace(t,destination){
   status.textContent=direct?l('בשליחה…','Sending…'):l('ממתין לאישור…','Waiting for confirmation…');
   let result;
   try{
-   result=direct?await directText(t,destination,[value.name,value.address,
-    'https://maps.google.com/?q='+value.lat+','+value.lon].filter(Boolean).join('\n')):await window.waChat.sharePlace(t,value)
+   result=await shareItem(t,destination,status,fileLabel('waPlacePin',value.name||heading),()=>
+    direct?directText(t,destination,[value.name,value.address,
+     'https://maps.google.com/?q='+value.lat+','+value.lon].filter(Boolean).join('\n')):window.waChat.sharePlace(t,value))
   }
   finally{sharing=false}
   if(!present())return;

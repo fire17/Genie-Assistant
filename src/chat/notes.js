@@ -368,16 +368,7 @@ function deliverNote(s){
  t.posts.push(msg);t.archived=false;chats.splice(chats.indexOf(t),1);chats.unshift(t);
  saveChat();
  if(active===t){
-  const oldTop=stream.scrollTop;
-  const row=addPost(msg);stream.scrollTop=stream.scrollHeight;
-  if(!reduced.matches){
-   const delta=Math.min(row.offsetHeight+12,stream.scrollTop-oldTop);
-   const timing={duration:340,easing:'cubic-bezier(.22,.66,.24,1)'};
-   for(let el=row.previousElementSibling;el&&el.offsetTop+el.offsetHeight>=oldTop;el=el.previousElementSibling){
-    el.animate([{translate:'0 '+delta+'px'},{translate:'0 0'}],timing)
-   }
-   row.animate([{opacity:0,translate:'0 '+Math.max(18,delta)+'px'},{opacity:1,translate:'0 0'}],timing)
-  }
+  const row=addPost(msg);window.outgoingUI.pop(row);stream.scrollTop=stream.scrollHeight
  }
  else makeList()
 }

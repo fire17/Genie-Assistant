@@ -1,11 +1,25 @@
 // Only the linked account's New Chat screen holds the synced address book.
  let book=null;
  const drafts=new Map();
+ // Keep a submitted draft privately recoverable while the editor is free.
+ // Distinct revisions stay distinct even when their text is identical.
+ const submissions=new Set();
+ function pendingText(t){
+  if(t?.wa)for(const s of submissions)if(!s.edited&&s.jid===t.jid)return s
+ }
+ function resetSubmissions(){
+  submissions.clear();sending=null;window.outgoingUI.clear()
+ }
+ function holdSubmittedDraft(t,flush){
+  if(draft.value||!pendingText(t))return false;
+  if(flush&&draftWrites.has(t.jid))flushDraft(t.jid,draftWrites.get(t.jid));
+  return true
+ }
  const draftWrites=new Map();
  const interruptedDrafts=new Set();
  let lastDraftPause=-1;
  function forgetContacts(){
-  book=null;sending=null;drafts.clear();tagging.forget();
+  book=null;resetSubmissions();drafts.clear();tagging.forget();
   for(const state of draftWrites.values())clearTimeout(state.timer);
   draftWrites.clear();interruptedDrafts.clear()
  }
@@ -39,12 +53,12 @@
  // Editing and then typing the same text again is a new draft. A delayed
  // confirmation can clear only the exact revision submitted in this session.
  draft.addEventListener('input',()=>{
-  if(sending&&active?.wa&&sending.jid===active.jid)sending.edited=true
- });
+  const s=pendingText(active);if(s)s.edited=true
+ },true);
  function clearSentDraft(t,submission,reply){
   const {jid,original,edited}=submission;
   const current=active?.wa&&active.jid===jid&&!window.chatFeeds?.external()?active:null;
-  if(edited||drafts.get(jid)!==original||(current&&draft.value!==original))return;
+  if(edited||drafts.get(jid)!==original||(current&&draft.value&&draft.value!==original))return;
   t.draft='';rememberDraft(t,true);
   const listed=rows.find(row=>row.jid===jid);
   if(listed)listed.draft=listed.draftPreview='';
@@ -58,7 +72,7 @@
  function rememberDraft(t,now=false,force=false){
   if(!t?.wa||!live)return;
   const jid=t.jid,text=t.draft||'';
-  if(sending&&sending.jid===jid&&text!==sending.original)sending.edited=true;
+  const s=pendingText(t);if(s&&text!==s.original)s.edited=true;
   const changed=tagging.reconcile(t,text)||force||(drafts.get(jid)??'')!==text;
   t.draftPreview=text;
   if(!changed&&!draftWrites.has(jid))return;

@@ -612,15 +612,27 @@ function createChatLink(events){
   });
   events.changed(peer,'receipt',row);flush(peer)
  }
- async function send(peer,data,file=null){
+ async function send(peer,data,file=null,preview){
   if(peers.get(peer.key)!==peer||peer.scope!=='agent')throw Error('offline');
+  // Pick a single event ID before waiting behind storage or another file.
+  // The view may project this row, but only publish() writes it to history.
+  const mid=id(),{kind,text,target,emoji}=data;
+  let row;
+  if(file||kind==='text'){
+   const quote=messageReply(peer,data);
+   if(!file&&(typeof text!=='string'||!text||Array.from(text).length>65536||
+    quote.replyVoice===false&&Array.from('↪ '+quote.replyTitle+'\n'+text).length>65536))throw Error('size');
+   row={id:mid,mine:true,at:Date.now(),text:file?field(file.name,180):text,status:'sending',...quote}
+  }
   if(file){
-   if(data.voice===true&&canQueueVoice()&&file instanceof Blob){
+   if(data.voice===true){
+    row.voice=true;
+    if(Number.isFinite(data.seconds)&&data.seconds>0)row.seconds=data.seconds
+   }
+   if(row.voice&&canQueueVoice()&&file instanceof Blob){
     if(!file.size)throw Error('empty');
-    const mid=id(),quote=messageReply(peer,data);
-    const row={id:mid,mine:true,at:Date.now(),text:field(file.name,180),voice:true,
-     audio:file,status:'sending',...quote};
-    if(Number.isFinite(data.seconds)&&data.seconds>0)row.seconds=data.seconds;
+    row.audio=file;
+    preview?.(row);
     try{
      await edit(peer,async()=>{
       checkVoiceQueue(peer,file);
@@ -632,23 +644,22 @@ function createChatLink(events){
     }catch(e){
      // As before, allow a live transfer without a local replay copy if
      // the device has no space. An offline failure stays in preview.
-     if(e?.name!=='QuotaExceededError'||!sessions.get(peer.key)?.ready)throw e
+     if(e?.name!=='QuotaExceededError'||!sessions.get(peer.key)?.ready)throw e;
+     delete row.audio
     }
-   }
+   }else preview?.(row);
    const conn=sessions.get(peer.key);
    if(!conn?.ready)throw Error('offline');
-   return upload(conn,()=>transmit(peer,conn,data,file))
+   return upload(conn,()=>transmit(peer,conn,row,file))
   }
+  if(row)preview?.(row);
   let reaction;
   await edit(peer,async()=>{
-   const mid=id(),{kind,text,target,emoji}=data;
    const queue=peer.outbox??=[];
    if(kind==='text'){
-    if(typeof text!=='string'||!text||Array.from(text).length>65536)throw Error('size');
-    const quote=messageReply(peer,data);
-    if(quote.replyVoice===false&&Array.from('↪ '+quote.replyTitle+'\n'+text).length>65536)throw Error('size');
-    queue.push({kind,id:mid,...(quote.replyTo?{replyTo:quote.replyTo}:{})});
-    try{await publish(peer,{id:mid,mine:true,at:Date.now(),text,status:'sending',...quote})}
+    if(row.replyTo)messageReply(peer,row);
+    queue.push({kind,id:mid,...(row.replyTo?{replyTo:row.replyTo}:{})});
+    try{await publish(peer,row)}
     catch(e){queue.pop();throw e}
    }else if(kind==='reaction'&&valid(target)&&typeof emoji==='string'&&Array.from(emoji).length<=32){
     const post=peer.posts.find(row=>row.id===target);
@@ -687,14 +698,10 @@ function createChatLink(events){
   }
   await conn.write({kind:'finish',id})
  }
- async function transmit(peer,conn,data,file){
+ async function transmit(peer,conn,row,file){
   if(sessions.get(peer.key)!==conn)throw Error('offline');
-  const mid=id(),quote=messageReply(peer,data);
-  const row={id:mid,mine:true,at:Date.now(),text:field(file.name,180),status:'sending',...quote};
-  if(data.voice===true){
-   row.voice=true;
-   if(Number.isFinite(data.seconds)&&data.seconds>0)row.seconds=data.seconds
-  }
+  const mid=row.id;
+  if(row.replyTo)messageReply(peer,row);
   await edit(peer,()=>publish(peer,row));
   conn.pending.set(mid,null);
   events.changed(peer,'sending');

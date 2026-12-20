@@ -127,7 +127,7 @@ async function checkScreenshots(p,tray,close){
      case 'uploadVisualOnce':v={cached:true,id:'private',at:Date.now()};break;
      case 'upload':v=window.failure?{error:window.failure}:{cached:true,id:'new',at:Date.now()};break;
     }
-    if(r.op==='upload'&&window.hold)window.confirmItem=()=>{window.hold=false;waReply(id,JSON.stringify(v))};
+    if(r.op==='upload'&&window.hold)window.confirmItem=()=>{delete window.confirmItem;window.hold=false;waReply(id,JSON.stringify(v))};
     else setTimeout(()=>waReply(id,JSON.stringify(v)),5)
    }};
    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
@@ -148,6 +148,20 @@ async function checkScreenshots(p,tray,close){
    const chooser=await wait;assert.equal(chooser.isMultiple(),kind==='gallery');await chooser.setFiles(data)
   };
   const tray=p.locator('#waUpload'),send=tray.locator('.selPrimary'),close=tray.locator('.selClose');
+  const uploading=p.locator('#history [data-outgoing-media][data-outgoing-state=pending]');
+  const hold=()=>p.evaluate(()=>{window.hold=true});
+  const approve=async()=>{
+   await p.waitForFunction(()=>!!window.confirmItem);
+   assert.equal(await uploading.count(),1);
+   assert(await uploading.locator('.stamp [data-outgoing-state=pending]').isVisible());
+   assert(await uploading.evaluate(row=>{
+    const clock=row.querySelector('.stamp').getBoundingClientRect(),history=row.parentElement.getBoundingClientRect();
+    return clock.top>=history.top&&clock.bottom<=history.bottom&&row.inert&&!row.dataset.waId
+   }));
+   assert(await tray.locator('.waSending').isVisible());
+   assert.equal(await tray.locator('.selPane').evaluate(pane=>getComputedStyle(pane).opacity),'0');
+   await p.evaluate(()=>window.confirmItem())
+  };
   await p.locator('#chatRows .contact').first().click();
   await p.locator('#record').waitFor();
   await checkScreenshots(p,tray,close);
@@ -188,7 +202,11 @@ async function checkScreenshots(p,tray,close){
   assert.ok(photo.thumbnail&&photo.width&&photo.height);assert.equal(photo.jid,'test@example');
   assert.equal(await p.locator('#draft').inputValue(),'');
   await choose({name:'test.txt',mimeType:'text/plain',buffer:Buffer.alloc(131073,65)},'doc');
-  await send.click();await tray.waitFor({state:'hidden'});
+  await hold();await send.click();
+  await uploading.locator('.waSendingFile').filter({hasText:'test.txt'}).waitFor();
+  const docRow=await uploading.elementHandle();
+  await approve();await tray.waitFor({state:'hidden'});
+  assert(await docRow.evaluate(row=>row.isConnected&&row.dataset.outgoingState==='sent'&&!!row.querySelector('.stamp [data-outgoing-state=sent]')));
   const doc=(await events('upload')).at(-1);
   assert.equal(doc.filename,'test.txt');assert.equal(doc.mime,'text/plain');
   const chunks=(await events('uploadPart')).filter(r=>r.transfer===doc.transfer);
@@ -250,7 +268,11 @@ async function checkScreenshots(p,tray,close){
   await p.locator('#hearOnce').click();await p.locator('#sendNote').tap();
   await tray.locator('audio').waitFor();
   if(process.env.SHOTS){await p.waitForTimeout(300);await p.screenshot({path:path.join(process.env.SHOTS,'upload-voice.png')})}
-  await p.evaluate(()=>window.failure='uncertain');await send.click();await send.waitFor({state:'hidden'});
+  await p.evaluate(()=>window.failure='uncertain');await hold();await send.click();
+  await uploading.locator('.waSendingFile .previewVoice').waitFor();
+  assert.equal(await uploading.locator('audio,.waSendingVoice').count(),0);
+  await approve();await send.waitFor({state:'hidden'});
+  assert.equal(await uploading.count(),0);
   const audio=(await events('upload')).at(-1);
   assert.ok(audio.flag&&audio.waveform&&audio.seconds);assert.match(audio.mime,/^audio\/(webm|ogg)$/);
   assert.equal(audio.text,'');assert(audio.seconds>=3700);
@@ -288,8 +310,11 @@ async function checkScreenshots(p,tray,close){
   assert(await send.isDisabled()&&await close.isDisabled()&&await caption.isDisabled());
   assert(await frames.nth(1).isDisabled()&&await tray.locator('.waDrop').isDisabled());
   await p.keyboard.press('Escape');assert(await tray.isVisible());
-  await p.evaluate(()=>window.confirmItem());
+  await uploading.locator('img.waSendingThumb').waitFor();
+  assert.equal(await uploading.locator('.caption').textContent(),'My first');
+  await approve();
   await tray.locator('.waFrame[data-state=cancelled]').waitFor();
+  assert.equal(await uploading.count(),0);
   assert.equal(await caption.inputValue(),'My first');
   assert.equal(await p.locator('#draft').inputValue(),'Original');
   await waitCount(1);

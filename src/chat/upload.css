@@ -1,4 +1,4 @@
-#stage.in-chat:has(#waUpload:not([hidden])) :is(#stripe,#voiceStrip){visibility:hidden}
+#stage.in-chat:has(#waUpload:not([hidden])):not(:has(#waUpload>.waSending)) :is(#stripe,#voiceStrip){visibility:hidden}
 #glass #waUpload{position:absolute;z-index:13;inset:0 0 var(--keyboard,0px);padding:46px 15px 24px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;background:linear-gradient(155deg,#08142974,#0b102365);backdrop-filter:blur(11px);overscroll-behavior:contain}
 #glass #waUpload[hidden],#glass #waUpload [hidden]{display:none!important}
 #glass #waUpload .selList{padding:12px}
@@ -13,6 +13,32 @@
 #glass #waUpload textarea::placeholder{color:#ccd8e8}
 #glass #waUpload .selPrimary{border-radius:26px;gap:8px}
 #stage[dir=rtl] #waUpload .dispatch{transform:scaleX(-1)}
+
+/* The transfer stays in the review dialog for cancellation and recipient
+   confirmation. Leave the editor laid out for in-flight video rendering. */
+#stage #glass #waUpload:has(>.waSending){background:none;backdrop-filter:none;bottom:max(var(--keyboard,0px),var(--safe-end,0px))}
+#stage #glass #waUpload:has(>.waSending)>.selPane{opacity:0;pointer-events:none;animation:none}
+#glass:has(#waUpload>.waSending) #composeArea{visibility:hidden}
+#glass #waUpload>.waSending{
+ position:absolute;inset:auto 8px 6px;display:flex;align-items:center;min-height:46px;
+ background:#192b48f5;border-radius:24px;box-shadow:inset 0 0 0 1px #d7ebff38;outline:none
+}
+#waUpload .waSending>div{flex:1;min-width:0;text-align:center;padding-inline:15px}
+#glass #waUpload .waSending :is(.waFileStatus,.waPlaceStatus,.waCardStatus):not(:empty){
+ color:#d6e9ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;
+ font-size:13.5px;font-weight:550;line-height:1.4;padding:0;border:none
+}
+#glass #waUpload .waSending progress{height:6px;margin:1px 0}
+#glass .waSending button.waStopSend{width:44px;height:44px;flex:none;border-radius:50%;color:#e9f2ff}
+#glass .waSending button.waStopSend:disabled{display:none}
+.waSendingFile,.waSendingVoice{display:flex;align-items:center;gap:9px;max-width:min(58vw,250px)}
+.waSendingFile>div{min-width:0}
+.waSendingFile bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:600}
+.waSendingFile bdi+bdi,.waSendingVoice bdi{font-size:13px;font-weight:500;color:#385277;direction:ltr}
+.waSendingFile>span,.waSendingVoice>span{display:grid;place-items:center;flex:none;border-radius:50%;background:#152f5215;width:36px;height:36px}
+#glass :is(.waSendingVoice,.waSendingFile)>span svg{width:21px;height:21px;color:#214d65}
+#glass .waSendingVoice>svg{min-width:0;width:140px;height:31px;stroke:#436d91;stroke-width:2.4px;stroke-linecap:round}
+#glass .waSendingThumb{display:block;max-width:100%;width:min(58vw,240px,calc(min(31vh,220px)*var(--ratio)));height:auto;aspect-ratio:var(--ratio);object-fit:contain;border-radius:14px}
 
 /* Reuse the native attachment sheet boundary so controls never sit under
    a native-painted history or an active keyboard. */

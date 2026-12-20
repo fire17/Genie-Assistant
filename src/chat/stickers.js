@@ -85,7 +85,7 @@ const stickers=(()=>{
     if(!e.isTrusted||busy||sending||gen!==generation||!key.classList.contains('waReady'))return;
     busy=true;key.setAttribute('aria-busy','true');
     try{
-     const result=await sendTelegramSticker(e,t,route,blob,replyTarget);
+     const result=await window.outgoingUI.sticker(t,route,image,()=>sendTelegramSticker(e,t,route,blob,replyTarget));
      if(gen!==generation||active!==t)return;
      if(result?.sent&&result.id)hideEmojis();
      else notice(l('אין אישור שליחה. כדאי לבדוק בשיחה לפני ניסיון נוסף','Send unconfirmed. Check the chat before retrying.'))
@@ -140,8 +140,10 @@ const stickers=(()=>{
     busy=true;key.setAttribute('aria-busy','true');
     const reply=replyTarget;
     try{
-     const res=route==='whatsapp'?await ask('sendSticker',{jid:t.jid,name:String(t.name).slice(0,250),id:item.id,before:item.jid,text:reply?.id||''}):
-      await directSticker(t,route,key.querySelector('.waThumb')?.src);
+     const image=key.querySelector('.waThumb');
+     const res=await window.outgoingUI.sticker(t,route,image,()=>route==='whatsapp'?
+      ask('sendSticker',{jid:t.jid,name:String(t.name).slice(0,250),id:item.id,before:item.jid,text:reply?.id||''}):
+      directSticker(t,route,image?.src));
      if(!live)return;
      if(res.error){
       if(t!==active||res.error==='cancelled')return;
