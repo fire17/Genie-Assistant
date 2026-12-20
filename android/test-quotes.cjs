@@ -55,11 +55,21 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert(Math.abs(await top()-was)<=2,'returned to previous offset');
   assert(!await q('.waLatest').isVisible());
   assert.equal(await q('#draft').inputValue(),'draft');
+  // Measure the screenshot overlay against a settled quote. In a loaded
+  // browser the final 1 px of smooth scrolling can arrive after 450 ms.
+  await q('#history').evaluate(h=>{
+   h.addEventListener('scrollend',function settled(){
+    if(!h.querySelector('[data-wa-id="112"][data-quote-focus]'))return;
+    h.removeEventListener('scrollend',settled);
+    window.quoteSettled=h.scrollTop
+   })
+  });
   await row('129').locator('.waQuote').tap();
   await q('[data-wa-id="112"][data-quote-focus]').waitFor();
-  await p.waitForTimeout(450);assert(await row('112').evaluate(visible),'same-window quote should be visible');
+  await p.waitForFunction(()=>Number.isFinite(window.quoteSettled));
+  assert(await row('112').evaluate(visible),'same-window quote should be visible');
   const back=q('#waQuoteBack'),shot=q('#recentShot');
-  const scroll=()=>q('#history').evaluate(h=>h.scrollTop),atQuote=await scroll();
+  const scroll=()=>q('#history').evaluate(h=>h.scrollTop),atQuote=await p.evaluate(()=>window.quoteSettled);
   await p.evaluate(()=>{
    window.delayLookup=true;
    dispatchEvent(new CustomEvent('genieScreenshot',{detail:{room:window.shotRoom,id:'a'.repeat(32),thumbnail:'',expires:Date.now()+60000}}))
@@ -93,6 +103,30 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await row('127').locator('.waQuote').tap();await row('127').locator('.waQuote').waitFor({state:'detached'});
   assert(!(await row('127').textContent()).includes('הודעה 15'));
   assert(!(await q('#waQuoteBack').isVisible()));
+  // Both controls need independent hit targets after resizing and mirroring.
+  await p.evaluate(()=>window.hiddenQuote=false);
+  await row('129').locator('.waQuote').tap();await back.waitFor();
+  await p.evaluate(()=>dispatchEvent(new CustomEvent('genieScreenshot',{detail:{
+   room:window.shotRoom,id:'b'.repeat(32),thumbnail:'',expires:Date.now()+60000
+  }})));
+  await shot.waitFor();await q('#notice').waitFor({state:'hidden'});
+  for(const [width,height] of [[320,640],[360,800],[390,900],[432,960],[526,1040]]){
+   await p.setViewportSize({width,height});
+   for(const dir of ['rtl','ltr']){
+    const usable=await p.evaluate(async([w,h,d])=>{
+     document.getElementById('stage').dir=d;
+     deviceInsets(w,h,32,24,0);
+     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+     const targets=['waQuoteBack','recentShot'].map(id=>document.getElementById(id));
+     const [a,b]=targets.map(el=>el.getBoundingClientRect());
+     return a.bottom<=b.top&&targets.every(el=>{
+      const r=el.getBoundingClientRect();
+      return r.left>=0&&r.right<=w+1&&el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+     })
+    },[width,height,dir]);
+    assert(usable,`Inaccessible quote return or screenshot at ${width}px in ${dir}`)
+   }
+  }
   assert(!await p.evaluate(()=>ops.some(r=>['send','sendReadReceipt','recover'].includes(r.op))));
   assert.deepEqual(errors,[]);
   console.log('Quote jumps, manual return, draft preservation, hidden and legacy replies passed')

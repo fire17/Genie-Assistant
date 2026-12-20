@@ -2,6 +2,19 @@
 // Android reports physical pixels. Subtract the keyboard once, including
 // WebViews which already shortened their visual or layout viewport.
 let deviceFrame=null,deviceAnchor=Y/H,lastDeviceLayout;
+// The room adopts new window bounds immediately. Keep the line and its
+// touch target on that same frame so they never sweep across chat controls.
+let lineFrame=0;
+function alignLineNow(){
+ if(lineFrame)cancelAnimationFrame(lineFrame);
+ for(const el of [by('stripe'),by('voiceStrip')])el.style.transition='none';
+ lineFrame=requestAnimationFrame(()=>{
+  lineFrame=requestAnimationFrame(()=>{
+   lineFrame=0;
+   if(!stage.imeSliding)for(const el of [by('stripe'),by('voiceStrip')])el.style.removeProperty('transition')
+  })
+ })
+}
 // During a native IME animation keep the stage geometry unchanged. Only
 // move the shared composer art and Magic Line. A media thread rendered by
 // Chromium changes one local box instead of reflowing the entire stage.
@@ -40,7 +53,7 @@ window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1,tracki
  if(tracking&&followKeyboard(next))return;
  const travel=stage.imeSliding;
  const changing=!!travel||!!stage.deviceLayout?.typing!==(ime>bottom);
- if(changing)for(const el of [by('stripe'),by('voiceStrip')])el.style.transition='none';
+ if(changing)alignLineNow();
  if(travel){
   stage.imeSliding=null;lastDeviceLayout=null;
   by('composeArea').style.removeProperty('translate');
@@ -52,11 +65,6 @@ window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1,tracki
   const history=by('history');
   if(travel.pinned)history.scrollTop=history.scrollHeight;
   stage.dispatchEvent(new Event('imeend'))
- }
- if(changing){
-  requestAnimationFrame(()=>{
-   if(!stage.imeSliding)for(const el of [by('stripe'),by('voiceStrip')])el.style.removeProperty('transition')
-  })
  }
 };
 function sizeDevice(settling=false){
@@ -87,6 +95,9 @@ function sizeDevice(settling=false){
  const signature=[ratio,left,height,head,foot,free,dock,idle,lineY,typing].join('/');
  if(signature===lastDeviceLayout)return;
  lastDeviceLayout=signature;
+ const previous=stage.deviceLayout;
+ if(previous&&glass.classList.contains('thread')&&
+    (previous.height!==height||previous.ratio!==ratio||previous.dock!==dock))alignLineNow();
  // Capture the anchor before changing inherited geometry. Animated insets
  // already captured the initial anchor and restore it in deviceInsets.
  const history=by('history');
@@ -102,7 +113,7 @@ function sizeDevice(settling=false){
   '--safe-head':head+'px','--inbox-height':(dock-threadGap)+'px'
  };
  for(const [key,value] of Object.entries(values))if(stage.style.getPropertyValue(key)!==String(value))stage.style.setProperty(key,value);
- stage.deviceLayout={height,head,foot,typing,dock};
+ stage.deviceLayout={height,head,foot,typing,dock,ratio};
  stage.toggleAttribute('data-ime',typing);
  stage.dispatchEvent(new CustomEvent('deviceviewport',{detail:{pinHistory}}));
  if(inAssistant)syncOverlay()
