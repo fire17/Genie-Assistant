@@ -6,6 +6,22 @@ window.chatFeeds=(()=>{
  const labels={whatsapp:'WhatsApp',genie:'Genie',sms:'SMS',telegram:'Telegram',gmail:'Gmail'};
  const ids=['sms','telegram','gmail'],providers=new Map(),pending=new Map();
  const choices=new Map(),links=new Map(),drafts=new Map(),sending=new Set();
+ // A draft awaiting a destination belongs to the room, never to the latest
+ // inbound channel. Retain only text and identities, never a room or its DOM.
+ const reviews=new Map();
+ // The token rotates with the linked account. Standalone sources have no
+ // WhatsApp session and still require the exact provider account and ID.
+ const scope=()=>window.waChat.live?window.waChat.draftScope:true;
+ const revision=r=>({value:draft.value,scope:r.scope,account:r.route?.account});
+ function forgetReviews(feed,id){
+  for(const [key,r] of reviews)if(r.members.some(m=>m.feed===feed&&(!id||id===m.id)))reviews.delete(key)
+ }
+ function parkReview(r){
+  if(!r?.draft?.value||r.needsChoice||!r.scope||r.scope!==scope())return;
+  if(reviews.size>=24)reviews.delete(reviews.keys().next().value);
+  const members=r.members.map(({id,feed,account})=>({id,feed,account}));
+  reviews.set(r.t.id,{scope:r.scope,members,draft:r.draft})
+ }
  const sms=window.GenieSms;
  let serial=0,room=null,started=false;
  window.smsReply=(id,json)=>{
@@ -132,7 +148,7 @@ window.chatFeeds=(()=>{
  lineArt.feedWhatsApp='M12 1.2a10.7 10.7 0 1 1-5.1 20.1L1 22.9l1.55-5.7A10.7 10.7 0 0 1 12 1.2Zm0 1.9a8.8 8.8 0 0 0-7.52 13.4l.22.36-.95 3.36 3.47-.91.33.2A8.8 8.8 0 1 0 12 3.1ZM8.1 6.8c-.66.04-1.65 1.1-1.82 2.17-.2 1.32.36 2.43 1.36 3.79 1.77 2.43 4 4 6.57 4.54 1.51.32 2.92-.49 3.22-1.4l.16-.94q.04-.35-.33-.54l-2.41-1.15q-.43-.19-.7.2l-.97 1.17q-.24.29-.62.12a8.1 8.1 0 0 1-3.51-3.08q-.2-.32.05-.6l.74-.94q.22-.3.09-.62L8.96 7.2Q8.8 6.8 8.5 6.8Z';
  function reset(){
   glass.removeAttribute('data-standalone');
-  providers.clear();waiting.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null)
+  providers.clear();waiting.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null);reviews.clear()
  }
  function start(){
   glass.toggleAttribute('data-standalone',!window.waChat.live);
@@ -148,6 +164,7 @@ window.chatFeeds=(()=>{
   providers.delete(id);
   if(id==='genie')refreshPair();
   else if(room?.members.some(t=>t.feed===id)){closeChatInfo();leaveRoom();stream.replaceChildren();draft.value=''}
+  forgetReviews(id);
   for(const t of state.rows){links.delete(t.id);drafts.delete(t.id)}
   for(const [key,c] of choices)if(c.feed===id)choices.delete(key);
   if(!active&&state.rows.length)makeList()
@@ -226,6 +243,7 @@ window.chatFeeds=(()=>{
    }
    for(const row of previous?.rows||[])if(state.pairs.get(row.sourceID)?.id!==row.id&&driver('genie')?.lookup?.(row.sourceID)?.address!==row.address){
     drafts.delete(row.id);
+    forgetReviews(id,row.id);
     try{localStorage.removeItem(pinKey(row))}catch{}
    }
    for(const [key,c] of choices)if(c.feed==='genie'&&!state.rows.some(t=>t.id===c.id))choices.delete(key);
@@ -235,7 +253,7 @@ window.chatFeeds=(()=>{
   else if(id==='genie')return;
   else if(room?.members.some(t=>t.feed===id)){
    const item=room.members.find(t=>t.feed===id),next=state.rows.find(t=>t.id===item.id);
-   if(!next){leaveRoom();unavailable();return}
+   if(!next||next.account!==item.account){leaveRoom();forgetReviews(id,item.id);unavailable();return}
    Object.assign(item,next);
    if(active===item)who.querySelector('strong').textContent=item.name;
    route();load(item)
@@ -418,6 +436,7 @@ window.chatFeeds=(()=>{
  function bind(t,rebind=false){
   glass.toggleAttribute('data-friend',!!pair(t));
   if(t===room?.t){sync(t,t.posts,true);return}
+  if(!t&&room?.review){parkReview(room);draft.value=''}
   room=null;badge.hidden=true;badge.replaceChildren();badge.removeAttribute('aria-busy');badge.removeAttribute('aria-label');badge.removeAttribute('title');glass.removeAttribute('data-feed-route');
   send.removeAttribute('aria-busy');
   by('star').hidden=!!t?.feed;
@@ -426,7 +445,7 @@ window.chatFeeds=(()=>{
   if(!members||members.length===1&&t.wa)return;
   if(t.feed)members[members.findIndex(r=>r.id===t.id)]=t;
   const key=number(t)||t.id;
-  room={t,key,members,pages:new Map(),rendered:new WeakMap(),route:rebind?t:null};
+  room={t,key,members,scope:scope(),pages:new Map(),rendered:new WeakMap(),route:rebind?t:null};
   sync(t,t.posts);
   for(const item of members)if(item.feed)load(item)
  }
@@ -477,27 +496,42 @@ window.chatFeeds=(()=>{
  }
  function initialDraft(t){
   if(!room||room.t!==t)return;
-  room.draft=drafts.get(room.route?.id);
+  const parked=reviews.get(t.id);
+  if(parked){
+   reviews.delete(t.id);
+   if(parked.scope===scope()&&parked.members.length===room.members.length&&
+      parked.members.every(m=>room.members.some(row=>m.id===row.id&&m.account===row.account))){
+    room.review=true;room.draft=parked.draft;
+    return room.draft.value
+   }
+  }
+  const id=room.route?.id,saved=drafts.get(id);
+  if(saved&&(!saved.scope||saved.scope!==scope()||saved.account!==room.route.account))drafts.delete(id);
+  room.draft=drafts.get(id);
   return room.route?.wa?t.draft||'':room.draft?.value||''
  }
  // Reopening a room can restore a still-pending submission. A fresh edit
  // owns a new revision even when the user types the same text again.
  draft.addEventListener('input',()=>{
-  if(room?.draft&&sending.has(room.route?.id))room.draft.edited=true
+  if(room?.review)room.draft={value:draft.value};
+  else if(room?.draft&&sending.has(room.route?.id))room.draft.edited=true
  });
  function keepDraft(t){
   if(!room||room.t!==t)return !!t.feed;
-  if(room.submission&&draft.value!==room.submission.value)room.submission.edited=true;
+  if(room.scope!==scope())return true;
+  // Select-all, delete and retype must neither authorize the suggested
+  // route nor erase an unrelated draft already saved on that route.
   if(room.review){
-   if(draft.value)return true;
-   room.review=false
+   if(room.draft?.value!==draft.value)room.draft={value:draft.value};
+   return true
   }
+  if(room.submission&&draft.value!==room.submission.value)room.submission.edited=true;
   if(room.route?.wa)return false;
   if(room.route){
    const id=room.route.id;
    if(!draft.value){drafts.delete(id);room.draft=null}
    else if(room.draft?.value!==draft.value||room.draft!==drafts.get(id)){
-    room.draft={value:draft.value};drafts.set(id,room.draft)
+    room.draft=revision(room);drafts.set(id,room.draft)
    }
   }
   return true
@@ -569,7 +603,7 @@ window.chatFeeds=(()=>{
    if(room!==owner)return;
    choices.delete(owner.key);choices.delete(numberToLink);
    if(numberToLink)links.set(item.id,numberToLink);else links.delete(item.id);
-   closeChatInfo();leaveRoom()
+   closeChatInfo();leaveRoom();forgetReviews(item.feed,item.id)
   })
  }
  function chooseLink(item){
@@ -603,17 +637,17 @@ window.chatFeeds=(()=>{
   for(const t of room.members){
    const id=channel(t),blocked=t.feed&&!t.canSend||replyTarget&&!t.wa;
    const key=option(body,id,labels[id],destination(t)+(blocked?' · '+l('קריאה בלבד','Read only'):''),!blocked&&(()=>{
-    if(room!==owner||!room.members.includes(t)||!t.wa&&!t.canSend)return;
+    if(room!==owner||room.scope!==scope()||!room.members.includes(t)||!t.wa&&!t.canSend)return;
     if(peer&&(t.wa||t.feed==='genie'))setPreferred(room.t,id);
     else choices.set(room.key,{id:t.id,at:Math.max(Date.now(),...room.members.map(inbound)),feed:id});
     apply()
    }));
    key.dataset.route=id
   }
-  if(peer){
+  if(peer&&!room.review){
    const auto=option(body,null,l('אוטומטי','Automatic'),
     l('לפי ההודעה הנכנסת או הבחירה האחרונה','Use your latest choice or incoming message'),()=>{
-     if(room===owner&&setPreferred(room.t,'auto'))apply()
+     if(room===owner&&!room.review&&setPreferred(room.t,'auto'))apply()
     });
    auto.dataset.route='auto'
   }
@@ -641,6 +675,7 @@ window.chatFeeds=(()=>{
  },true);
  function submit(t,text,reply){
   if(!room||room.t!==t)return !!t.feed;
+  if(room.scope!==scope()){unavailable();return true}
   if(!chatInfo.hidden||room.submission)return true;
   const target=room.route;
   if(!target||room.review||reply&&!target.wa){choose();return true}
@@ -668,8 +703,8 @@ window.chatFeeds=(()=>{
   return true
  }
  async function dispatch(owner,t,text){
-  if(sending.has(t.id)||!providers.get(t.feed)?.rows.some(row=>row.id===t.id&&row.canSend))return unavailable();
-  const attempt=owner.submission=owner.draft={value:draft.value};
+  if(owner.scope!==scope()||sending.has(t.id)||!providers.get(t.feed)?.rows.some(row=>row.id===t.id&&row.account===t.account&&row.canSend))return unavailable();
+  const attempt=owner.submission=owner.draft=revision(owner);
   drafts.set(t.id,attempt);
   sending.add(t.id);
   if(t.feed==='genie')route();
@@ -689,13 +724,15 @@ window.chatFeeds=(()=>{
     l('ההודעה לא נשלחה. הטיוטה נשמרה.','Message not sent. Draft kept.'));
    return
   }
-  // A receipt belongs to the exact source, destination and revision. Never
-  // clear another editor or a draft awaiting a routing decision.
+  // Retire the exact submitted revision even if an inbound message moved
+  // it into review. Any edit, including retyping the same text, survives.
   if(!attempt.edited&&drafts.get(t.id)===attempt){
    drafts.delete(t.id);
-   if(room?.draft===attempt&&room.route?.id===t.id&&!room.review&&draft.value===attempt.value){
+   if(reviews.get(owner.t.id)?.draft===attempt)reviews.delete(owner.t.id);
+   if(room?.draft===attempt&&draft.value===attempt.value&&(room.route?.id===t.id||room.review)){
     if(room===owner&&t.feed==='genie'&&owner.unconfirmed===by('notice').textContent)by('notice').hidden=true;
-    draft.value='';updateDraft();hideEmojis()
+    draft.value=room.review?initialDraft(room.t):'';
+    room.review=false;updateDraft();hideEmojis()
    }
   }
   changed(t.feed)

@@ -10,13 +10,13 @@ const markup=require('../src/chat/build.cjs')();
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:markup}):r.abort());
   await p.addInitScript(()=>{
    const at=Date.now()-3600000;
-   window.smsQueries=[];window.smsFails=1;window.sent=[];window.reads=[];window.smsAt=at+4000;
+   window.smsQueries=[];window.smsFails=1;window.sent=[];window.reads=[];window.smsAt=at+4000;window.account='1'.repeat(64);
    const person={jid:'15550100001@s.whatsapp.net',name:'Alex',text:'WhatsApp',at:at+3000,mine:true};
    const same={jid:'15550100002@s.whatsapp.net',name:'Alex',at:at+1500,text:'Separate'};
    const unknown={jid:'15550100001@lid',name:'Alex',at:at+500,text:'Private ID'};
    window.GenieWhatsApp={request(id,json){
     const q=JSON.parse(json);reads.push(q);
-    const v=({state:{linked:true,phase:'online',rev:1},list:{chats:[person,same,unknown]},
+    const v=({state:{linked:true,phase:'online',rev:1,account},list:{chats:[person,same,unknown]},
      thread:{lastInbound:at+1000,messages:[{id:'b',at:at+3000,text:'outgoing',mine:true,kind:'text'},{id:'a',at:at+1000,text:'hello',kind:'text'}]},
      send:{id:'out',at:Date.now(),cached:true}})[q.op]||{};
     if(q.op==='send')sent.push(q);
@@ -122,8 +122,24 @@ const markup=require('../src/chat/build.cjs')();
   assert(await draft.evaluate(el=>el===document.activeElement),'Send should keep the draft focused');
   await leave();await reopenAlex();
   assert.match(await route.textContent(),/WhatsApp/);
+  await draft.fill('First revision');
   await p.evaluate(()=>{smsAt=Date.now()+100;smsChanged(true,true)});
   await p.waitForFunction(()=>document.querySelector('.feedRoute').textContent.includes('SMS'));
+  // The inbound SMS changed the suggested transport. Until the user picks
+  // one, the newer text belongs only to this exact mixed room.
+  await draft.fill('Still deciding');await leave();await open('No country');
+  assert.equal(await draft.inputValue(),'');
+  await leave();await reopenAlex();
+  assert.equal(await draft.inputValue(),'Still deciding');
+  await send.tap();await choice('sms').waitFor();
+  assert.equal((await sent()).length,2);
+  await p.locator('#chatInfo .infoBar button').tap();
+  await draft.fill('');await draft.fill('After cancelling');await leave();await reopenAlex();
+  assert.equal(await draft.inputValue(),'After cancelling');
+  assert(!await p.evaluate(()=>/Still deciding|After cancelling/.test(JSON.stringify([reads,localStorage,sessionStorage]))));
+  await send.tap();await choice('sms').tap();assert.equal((await sent()).length,2);
+  assert.equal(await draft.inputValue(),'After cancelling');
+  await draft.fill('');await leave();await reopenAlex();assert.equal(await draft.inputValue(),'');
   await leave();await open('Read only');await draft.fill('draft');await send.tap();
   assert.equal((await sent()).length,2);
   await leave();
@@ -314,7 +330,7 @@ const markup=require('../src/chat/build.cjs')();
   await open('SMS preview');assert.match(await route.textContent(),/SMS/);
   // Keep the native result outstanding across Back, reopening and a switch
   // to a different SMS thread with the same display name.
-  await p.evaluate(()=>{
+  const holdSms=()=>p.evaluate(()=>{
    const request=GenieSms.request;
    GenieSms.request=(id,json)=>{
     const r=JSON.parse(json);
@@ -328,6 +344,7 @@ const markup=require('../src/chat/build.cjs')();
    await p.waitForFunction(()=>!!window.finishSms)
   };
   const finishSms=(result={sent:true})=>p.evaluate(result=>window.finishSms(result),result);
+  await holdSms();
   await submitSms('same words');await leave();await open('No country');
   await draft.fill('same words');await finishSms();
   assert.equal(await draft.inputValue(),'same words');
@@ -345,7 +362,51 @@ const markup=require('../src/chat/build.cjs')();
   await open('SMS preview');assert.equal(await draft.inputValue(),'uncertain');
   assert.deepEqual((await sent()).map(r=>r.text),['same words','pending','new revision','uncertain']);
   assert(!await p.evaluate(()=>JSON.stringify(reads).includes('same words')));
+  // A delayed SMS receipt can retire only its own revision, even when the
+  // user came back to a review and typed identical words on another route.
+  await p.reload();await p.evaluate(()=>waChat.start());await holdSms();
+  await open('SMS preview');
+  const incomingWA=async()=>{
+   await p.evaluate(()=>chatFeeds.sync(waChat.rows.find(t=>t.jid==='15550100001@s.whatsapp.net'),[{wa:true,at:Date.now()}]));
+   assert.match(await route.textContent(),/WhatsApp/)
+  };
+  await submitSms('Accepted');await incomingWA();await leave();await finishSms();
+  await reopenAlex();assert.equal(await draft.inputValue(),'');
+  await route.tap();await choice('sms').tap();
+  await submitSms('Retyped');await incomingWA();
+  await draft.fill('new edit');await draft.fill('Retyped');await leave();await finishSms();
+  await reopenAlex();assert.equal(await draft.inputValue(),'Retyped');
+  await send.tap();await choice('sms').waitFor();await p.locator('#chatInfo .infoBar button').tap();
+  assert.deepEqual((await sent()).map(s=>s.text),['Accepted','Retyped']);
+  await draft.fill('Private review');await leave();
+  await p.evaluate(()=>{smsChanged(false,false);return chatFeeds.changed('sms')});
+  await reopenAlex();assert.equal(await draft.inputValue(),'','revoking SMS must forget parked reviews');
+  await route.tap();await choice('sms').tap();await draft.fill('Before switch');await incomingWA();
+  await draft.fill('Private to this account');await leave();
+  await p.evaluate(()=>{
+   window.priorScope=waChat.draftScope;window.account='2'.repeat(64);
+   document.dispatchEvent(new Event('visibilitychange'))
+  });
+  await p.waitForFunction(()=>!!waChat.draftScope&&waChat.draftScope!==priorScope);
+  await reopenAlex();assert.equal(await draft.inputValue(),'','both ordinary and review drafts are account-scoped');
+  assert(!await p.evaluate(()=>JSON.stringify(reads).includes('Private to this account')));
+  await route.tap();await choice('sms').tap();assert.equal(await draft.inputValue(),'');await leave();
+  // A provider may recycle its own thread ID and destination on a silent
+  // account switch. A matching label and address are still insufficient.
+  await p.evaluate(()=>{
+   window.tgAccount='one';
+   genieProviders.telegram={async request(op){
+    if(op==='state')return {enabled:true,account:tgAccount};
+    if(op==='list')return {chats:[{jid:'shared',address:'@example',name:'Telegram test',at:Date.now(),text:'TG preview',canSend:true}]};
+    return {messages:[]}
+   }};
+   return chatFeeds.changed('telegram')
+  });
+  await open('TG preview');await draft.fill('Account one only');await leave();
+  await open('TG preview');assert.equal(await draft.inputValue(),'Account one only');await leave();
+  await p.evaluate(()=>{window.tgAccount='two';return chatFeeds.changed('telegram')});
+  await open('TG preview');assert.equal(await draft.inputValue(),'');
   assert.deepEqual(errors,[]);
-  console.log('Distinct identities, mixed timeline, reply choice, Genie pairing, persisted routing, standalone and mixed arrival badges, scroll anchoring and revocation passed')
+  console.log('Distinct identities, mixed timeline, reply choice, Genie pairing, persisted routing, standalone and mixed arrival badges, scroll anchoring, review drafts, account changes and revocation passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

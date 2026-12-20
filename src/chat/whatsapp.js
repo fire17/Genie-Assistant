@@ -5,7 +5,7 @@ window.waChat=(()=>{
  const pending=new Map();
  let serial=0,screen='',live=false,linked=false,visualOnce=false,rows=[],more=false,version=-1,query='',busy=null,opening=0;
  // A read started before a local write must never roll that write back.
- let mutation=0;
+ let mutation=0,draftScope=null;
  function changed(){mutation++;version=-1;schedule(200)}
  let pollTimer,refreshTimer,lastCall=null,attempt=0,sending=null,fetching=false,enabled=false;
  const gate=node('section','waGate');gate.id='waGate';gate.dir='ltr';gate.lang='en';gate.hidden=true;
@@ -584,7 +584,7 @@ window.waChat=(()=>{
     const previousAccount=workStatus.account;
     workStatus.bind(state.account);
     recoverDrafts(activity.at);
-    if(previousAccount!==workStatus.account)clearLinkedNotes();
+    if(previousAccount!==workStatus.account){draftScope=workStatus.account?{}:null;clearLinkedNotes()}
     window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously
     // invalidated the entire native history on every idle heartbeat.
@@ -2079,6 +2079,7 @@ window.waChat=(()=>{
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
  return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+  get draftScope(){return live&&workStatus.account?draftScope:null},
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});
