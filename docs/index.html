@@ -2654,6 +2654,7 @@ audio.waMedia[hidden]{display:none!important}
 .waFound mark{background:#a9f3e7;color:#142432;border-radius:3px}
 #chatInfo .waGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:4px;padding:10px 10px 64px}
 #glass .waGrid .waTile{width:100%;aspect-ratio:1;min-height:0;height:auto;border-radius:11px}
+#glass .waResults :is(.waFound,.waTile)[aria-busy=true]{box-shadow:0 0 0 2px #a0fff399;cursor:progress}
 .waGrid .waTile small{position:absolute;inset:auto 0 0;font-size:11px;padding:18px 7px 6px;text-align:end;background:linear-gradient(transparent,#07162caa)}
 .waGrid .waTile svg{filter:drop-shadow(0 1px 3px #0008)}
 #glass .waLatest{align-self:center;margin:5px auto;background:#affff0;color:#123843;font-weight:600}
@@ -3449,6 +3450,8 @@ audio.waMedia[hidden]{display:none!important}
 .reactionSlots{display:flex;gap:3px;padding:0 8px 5px}
 #glass #emojis .reactionSlots button{width:44px;height:44px;border-radius:24px}
 #glass #emojis .reactionSlots [aria-pressed=true]{background:#ffffff25}
+/* Make room for the first row before the user types and after clearing search. */
+#glass.typing #emojis[data-reaction-drawer]:not([data-edit-defaults]) .reactionDefaults,
 #emojis[data-reaction-drawer]:has(#emojiSearch:not(:placeholder-shown)):not([data-edit-defaults]) .reactionDefaults{display:none}
 /* Edit occupies the safe room above the IME. Reserve the old drawer footprint
    underneath so Back restores the same selected message and scroll position. */
@@ -4219,7 +4222,7 @@ audio.waMedia[hidden]{display:none!important}
  height:330px;user-select:none;-webkit-touch-callout:none;-webkit-user-select:none;
  animation:emojiReveal .18s cubic-bezier(.19,.78,.26,1)
 }
-#glass.typing #emojis{height:clamp(148px,calc(483px - var(--keyboard,0px)),242px)}
+#glass.typing #emojis:not([data-reaction-drawer]){height:clamp(148px,calc(483px - var(--keyboard,0px)),242px)}
 #glass #emojis button{
  display:grid;place-items:center;min-width:0;width:auto;height:auto;padding:0;
  color:#c5cee5;font-size:14px;background:none;transition:background-color .13s,color .13s;
@@ -12303,6 +12306,7 @@ function goBack(){
  if(!by("dictationBar").hidden)return endDictation();
  if(!menu.hidden)return hideMenu();
  if(!by('emojis').hidden)return hideEmojis();
+ if(window.waChat?.cancelInboxOpen?.())return;
  if(dockBack())return;
  if(active&&window.waChat?.quotes.restore())return;
  if(active)return backFromRoom();
@@ -22590,7 +22594,7 @@ window.waChat=(()=>{
  const pending=new Map();
  let serial=0,screen='',live=false,linked=false,visualOnce=false,rows=[],more=false,version=-1,query='',busy=null,opening=0;
  // A read started before a local write must never roll that write back.
- let mutation=0,draftScope=null;
+ let mutation=0,draftScope=null,observedRevision;
  function changed(){mutation++;version=-1;schedule(200)}
  let pollTimer,refreshTimer,lastCall=null,attempt=0,sending=null,fetching=false,enabled=false;
  const gate=node('section','waGate');gate.id='waGate';gate.dir='ltr';gate.lang='en';gate.hidden=true;
@@ -23879,6 +23883,7 @@ window.genieFriends=(()=>{
      await openNotification(state.alertChat,state.rev);
      if(id!==attempt||!live)return
     }
+    observedRevision=state.rev;
     if(version!==state.rev){
      // A list refresh can page through hundreds of unrelated chats. Issue
      // the visible read first, after the privacy check, and let each paint
@@ -24223,11 +24228,28 @@ const workStatus=(()=>{
  // A repeated tap while local history is in flight shares that read.
  // A new room, account or mutation always gets a separate generation.
  let openingRoom;
+ function cancelInboxOpen(){
+  const pending=openingRoom;
+  if(!pending?.inbox||pending.generation!==opening||active)return false;
+  ++opening;openingRoom=null;pending.inbox.abort();return true
+ }
  function openLinked(t){
   if(openingRoom?.t===t&&openingRoom.generation===opening&&openingRoom.revision===mutation&&openingRoom.account===attempt)return openingRoom.promise;
+  openingRoom?.inbox?.abort();
+  // Only an inbox tap has this lifetime. A historical return keeps its
+  // live editor, and notification opens have their own navigation rules.
+  const inbox=active?null:new AbortController();
+  if(inbox){
+   const options={capture:true,signal:inbox.signal};
+   stage.addEventListener('click',e=>{
+    if(e.target.closest('.contact')?.chatPerson!==t||e.target.closest('.face'))cancelInboxOpen()
+   },options);
+   search.addEventListener('input',cancelInboxOpen,options);
+   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelInboxOpen()},options)
+  }
   const promise=messages(t,'open');
-  const entry=openingRoom={t,generation:opening,revision:mutation,account:attempt,promise};
-  const release=()=>{if(entry===openingRoom)openingRoom=null};
+  const entry=openingRoom={t,generation:opening,revision:mutation,account:attempt,promise,inbox};
+  const release=()=>{inbox?.abort();if(entry===openingRoom)openingRoom=null};
   promise.then(release,release);
   return promise
  }
@@ -24282,12 +24304,22 @@ const workStatus=(()=>{
   const returning=kind==='open'&&t===active&&t.historical;
   const phase=kind==='open'?'recent':kind==='older'?'page':'sync';
   const floor=kind==='sync'&&t.more?t.posts[0]:null;
-  const result=loaded||await readWindow('thread',{jid:t.jid,before,phase,flag:false,...(floor?{id:floor.id}:{})});
+  const params={jid:t.jid,before,phase,flag:false,...(floor?{id:floor.id}:{})};
+  let observed=observedRevision,result=loaded||await readWindow('thread',params);
+  // An inbox poll can consume a new revision while the room has no
+  // mounted history yet. Refresh the small first window once before
+  // assigning the unread divider or restoring any draft from it.
+  if(kind==='open'&&observed!==observedRevision&&live&&ticket===opening&&!result.error){
+   observed=observedRevision;
+   result=await readWindow('thread',params)
+  }
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
+  if(kind==='open'&&openingRoom?.generation===ticket&&openingRoom.inbox&&
+    (document.hidden||glass.inert||glass.dataset.picking||by('inbox').inert||!menu.hidden||!chatInfo.hidden||stage.hasAttribute('data-peer')))return;
   if(returning&&(active!==t||!t.historical||glass.dataset.picking||!chatInfo.hidden||document.hidden))return;
-  if(kind==='sync'&&(revision!==mutation||t.historical))return;
+  if(kind==='sync'&&(revision!==mutation||t.historical||observed!==observedRevision))return;
   if(kind==='older'&&before!==t.posts[0]?.id)return;
-  if(result.error||!Array.isArray(result.messages)){notice('לא ניתן לטעון את השיחה');return}
+  if(result.error||!Array.isArray(result.messages)){notice(inboxLabel('לא ניתן לטעון את השיחה','Couldn’t load the chat. Try again.'));return}
   // Older hosts may return a full tail even after a small initial window.
   // Never append unseen history as if it were a new arrival.
   const edge=floor?result.messages.findIndex(p=>p.id===floor.id):-1;
@@ -24309,6 +24341,8 @@ const workStatus=(()=>{
     if(focus)who.focus({preventScroll:true})
    }else openRoom(t,null,true);
    messagePins.show(t,result.pins);catchUp.open(t,returning?0:unread);historyTop=stream.scrollTop
+   // Continuous traffic must not keep the user waiting for a quiet period.
+   if(observed!==observedRevision)await messages(t,'sync')
   }
   else{
    const positions=indexHistory(t.posts);
@@ -25308,6 +25342,12 @@ const workStatus=(()=>{
   });
   function end(e){
    if(!points.delete(e.pointerId))return;
+   // Continue panning from the remaining finger without starting a fresh
+   // tap, swipe or pull when the pinch ends.
+   if(pinch&&points.size===1&&scale>1&&e.type==='pointerup'&&!viewer.hidden){
+    const [finger]=points.values();
+    start={...finger,tx:x,ty:y,drag:true};pinch=null;return
+   }
    const a=start,b=a&&!viewer.hidden&&pos(e);start=pinch=null;
    if(!points.size)invalidate();
    if(!b)return;
@@ -27250,7 +27290,7 @@ const stickers=(()=>{
   if(!live||voiceNote||resume&&resume.account!==attempt)return;
   hideMenu();hideEmojis();stopNotePlayback();
   const l=findLabel,scope=person?.name||l('כל השיחות','All chats'),title=()=> (category==='media'?l('מדיה','Media'):l('חיפוש','Search'))+' · '+scope;
-  let seq=0,wait,jumping=false,ids=[],hasMore=false;
+  let seq=0,wait,jumping,ids=[],hasMore=false;
   const head=node('div','infoBar'),controls=node('div','waFind'),body=node('div','infoBody scroll waResults');
   const valid=()=>live&&body.isConnected&&chatInfo.contains(body)&&(!person||active===person);
   function close(){
@@ -27295,13 +27335,17 @@ const stickers=(()=>{
   if(chatInfo.hidden)chatInfo.restoreTo=person?who:by('inboxMore');
   chatInfo.replaceChildren(head,controls,body);chatInfo.hidden=false;chatInfo.back=close;chatInfo.setAttribute('aria-label',title());
   by('room').inert=by('inbox').inert=true;
-  async function jump(p,args){
-   if(jumping||!valid())return;
-   jumping=true;
-   const id=seq,t=person||rows.find(t=>t.jid===p.jid)||{id:'wa-'+p.jid,jid:p.jid,wa:true,name:p.name,group:p.group?l('WhatsApp · קבוצה','WhatsApp · Group'):''};
-   const target=await findTarget(t,p.id,()=>valid()&&id===seq);
-   if(id!==seq||!valid())return;
-   jumping=false;
+  async function jump(p,args,item){
+   if(!valid()||!body.contains(item)||jumping?.item===item)return;
+   // Keep paging independent of the selected result. A fresh token also
+   // distinguishes two taps on A with an intervening tap on B.
+   jumping?.item.removeAttribute('aria-busy');
+   const request=jumping={item},current=()=>jumping===request&&valid();
+   item.setAttribute('aria-busy','true');
+   const t=person||rows.find(t=>t.jid===p.jid)||{id:'wa-'+p.jid,jid:p.jid,wa:true,name:p.name,group:p.group?l('WhatsApp · קבוצה','WhatsApp · Group'):''};
+   const target=await findTarget(t,p.id,current);
+   if(!current())return;
+   jumping=null;item.removeAttribute('aria-busy');
    if(target===null){refresh();return}
    if(!target)return;
    // Keep just the navigation state. Back re-queries the original result
@@ -27319,13 +27363,13 @@ const stickers=(()=>{
    const sender=p.mine?l('אני','Me'):p.sender||p.name,who=person?sender:p.group?p.name+' · '+sender:p.name;
    const stamp=dayLabel(p.at)+' · '+displayTime(p.at);
    if(category==='media'){
-    const tile=button('',()=>jump(p,args),'waPreview waTile');
+    const tile=button('',()=>jump(p,args,tile),'waPreview waTile');
     tile.classList.toggle('waMovie',p.kind==='video');
     tile.setAttribute('aria-label',[who,p.text,stamp].join(' · '));
     tile.append(iconEl(p.kind==='video'?'notePlay':'photo'),node('small','',displayTime(p.at)));
     lazyImage(tile,'preview',{jid:p.jid,id:p.id});return tile
    }
-   const row=button('',()=>jump(p,args),'waFound'),label=node('strong','',who),caption=node('span','',p.text);
+   const row=button('',()=>jump(p,args,row),'waFound'),label=node('strong','',who),caption=node('span','',p.text);
    label.dir=caption.dir='auto';markFind(caption,args.text,16);
    row.append(label,node('time','',stamp),caption);
    if(p.star)label.prepend('★ ');return row
@@ -27365,7 +27409,7 @@ const stickers=(()=>{
   }
   function refresh(delay=0,restore=null){
    clearTimeout(wait);const id=++seq;
-   jumping=false;ids=[];hasMore=false;
+   jumping=null;ids=[];hasMore=false;
    body.classList.toggle('waGrid',category==='media');body.setAttribute('aria-busy','true');
    body.replaceChildren(node('p','waFindState',l('מחפש…','Searching…')));body.scrollTop=0;
    wait=setTimeout(()=>load(id,restore?.offset||0,restore),delay)
@@ -28308,6 +28352,7 @@ function openGroupCreator(){
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
  return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+  cancelInboxOpen,
   get draftScope(){return live&&workStatus.account?draftScope:null},
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
