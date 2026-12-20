@@ -624,11 +624,15 @@ window.waChat=(()=>{
      // A list refresh can page through hundreds of unrelated chats. Issue
      // the visible read first, after the privacy check, and let each paint
      // as soon as its own result arrives. Keep one poll in flight.
-     const before=mutation,t=active;
+     const before=mutation,t=active,ticket=opening;
      const foreground=t?.wa?(t.historical?messagePins.refresh(t):messages(t,'sync')):null;
      const [,updated]=await Promise.all([foreground,refresh()]);
      if(id!==attempt||!live)return;
-     if(updated&&before===mutation)version=state.rev;
+     if(updated&&before===mutation){
+      version=state.rev;
+      // A filtered or paged inbox might not include the active thread.
+      if(t?.wa&&ticket===opening&&rows.includes(t))catchUp.reconcile(t)
+     }
      if(awaitingButtons&&active===t&&t?.wa)await recoverButtons(t)
     }
    }else if(linked)disconnect();

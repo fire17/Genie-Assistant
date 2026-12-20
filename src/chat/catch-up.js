@@ -62,13 +62,13 @@
    // order for timestamp ties and prefer its explicit same-second edge.
    const last=state.last;
    if(last&&(last.at>p.at||last.at===p.at&&!p.readEdge&&(last.readEdge||t.posts.indexOf(p)<t.posts.findIndex(row=>row.id===last.id))))return;
-   const previous=t.unread;
+   const previous=t.unread,arrivals=state.arrivals;
    state.busy=true;
    const result=await ask('readThrough',{jid:t.jid,id:p.id});
    if(state!==reading||state.account!==attempt)return;
-   if(result.ok&&Number.isInteger(result.unread)&&previous===t.unread){
+   if(result.ok&&Number.isInteger(result.unread)&&previous===t.unread&&arrivals===state.arrivals){
     t.unread=result.unread;
-    if(unread.size>t.unread)schedule()
+    reconcile(t)
    }
    state.busy=false;
    if(!result.error)state.last=p;
@@ -98,21 +98,25 @@
     const rect=stream.getBoundingClientRect(),edge=rect.bottom-10*rect.height/stream.clientHeight;
     for(const row of feedRows)if(!row.isConnected||row.getBoundingClientRect().bottom<=edge)feedRows.delete(row)
    }
-   // Another linked client may have read part or all of the pending tail.
-   if(Number.isInteger(owner.unread)&&owner.unread>=0&&unread.size>owner.unread){
-    for(const id of unread){
-     unread.delete(id);
-     if(unread.size===owner.unread)break
-    }
-   }
    control.update(gap,unread.size+feedRows.size)
+  }
+  // Scroll frames can run between a thread update and its inbox reply.
+  // Only a fresh count can retire pending IDs, including linked-device reads.
+  function reconcile(t){
+   if(owner!==t||active!==t||t.historical||reading.account!==attempt||
+      !Number.isInteger(t.unread)||t.unread<0||unread.size<=t.unread)return;
+   for(const id of unread){
+    unread.delete(id);
+    if(unread.size===t.unread)break
+   }
+   schedule()
   }
   function schedule(){if(owner&&!frame)frame=requestAnimationFrame(update)}
   function open(t,n){
    reset();owner=t;
    if(!t?.wa){schedule();return}
    const covers=[chatInfo,viewer,menu,by('waUpload'),by('clockAlert'),by('gcLayer'),by('floatLayer')].filter(Boolean);
-   reading={account:attempt,covers};
+   reading={account:attempt,covers,arrivals:0};
    for(const el of [glass,stage,by('room'),...covers])
     observer.observe(el,{attributeFilter:['inert','hidden','data-picking','data-page','class']});
    // A toast can hide just the last row. Reuse the normal exposure check
@@ -136,7 +140,7 @@
    if(owner!==t)return;
    for(const p of batch){
     if(!incoming(p)){unread.delete(p.id);continue}
-    if(!pinned&&!before.has(p.id)&&p.at>=lastAt)unread.add(p.id)
+    if(!pinned&&!before.has(p.id)&&p.at>=lastAt){unread.add(p.id);reading.arrivals++}
    }
    schedule()
   }
@@ -150,5 +154,5 @@
   stream.addEventListener('albumexpand',schedule);
   stream.addEventListener('scroll',schedule,{passive:true});
   new ResizeObserver(schedule).observe(stream);
-  return {open,append,reset}
+  return {open,append,reset,reconcile}
  })();

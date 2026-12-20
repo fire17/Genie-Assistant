@@ -18,7 +18,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:window.rev+(window.remoteRead?100:0)};break;
-     case 'list':v.chats=r.text?[]:[{...alice,unread:window.remoteRead?0:17,at:Date.now()},{...team,unread:1}];break;
+     case 'list':v.chats=r.text?[]:[{...alice,unread:window.remoteRead?0:window.pendingCount??17,at:Date.now()},{...team,unread:1}];break;
      case 'thread':
       if(r.jid===team.jid&&window.album){
        v.messages=Array.from({length:8},(_,i)=>({id:'tile'+i,kind:'photo',sender:'Group member',
@@ -26,13 +26,19 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
       }else if(r.jid===team.jid){
        v.messages=[{id:'Z',kind:'text',text:'Earlier',at:team.at},{id:'A',kind:'text',text:'Sent last',mine:true,at:team.at,readEdge:true}];
        v.more=true
-      }else v.messages=Array.from({length:39+window.rev},(_,i)=>({id:'item'+i,kind:'text',at:100000+i*1000,text:'Message '+i+' and some sample text'})).reverse();
+      }else v.messages=Array.from({length:39+window.rev},(_,i)=>({id:'item'+i,at:100000+i*1000,...(i>=43?
+       {kind:'photo',album:'incoming',albumIndex:i-43,text:'Photo',width:720,height:1280}:{kind:'text',text:'Message '+i+' and some sample text'})})).reverse();
       break;
      case 'readThrough':v={ok:true,unread:r.jid===team.jid?0:38+window.rev-Number(r.id.slice(4))};break;
      case 'addressBook':v={contacts:[alice,{name:'חדש',jid:'15550100123@s.whatsapp.net'}],self:'123@s.whatsapp.net'};break;
      case 'startContact':v={jid:r.jid||'15550100124@s.whatsapp.net',name:r.phone||'חדש'};break
     }
-    setTimeout(()=>waReply(id,JSON.stringify(v)),15)
+    const reply=()=>{waReply(id,JSON.stringify(v));if(r.op==='thread')window.threadReady=true};
+    if(r.op==='list'&&window.holdList){
+     window.holdList=false;window.releaseList=()=>{delete window.releaseList;reply()};return
+    }
+    if(r.op==='readThrough'&&r.id==='item42'){window.releaseRead=reply;return}
+    setTimeout(reply,15)
    }}
   });
   await p.goto('https://appassets.androidplatform.net/index.html');
@@ -82,7 +88,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert(await jump.isHidden());
   // A media viewer covers a pinned room. The new row is read only after
   // the viewer closes and the document is actually visible again.
-  await p.evaluate(()=>{document.querySelector('#picture').hidden=false;window.rev++;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.evaluate(()=>{document.querySelector('#picture').hidden=false;window.pendingCount=0;window.rev++;document.dispatchEvent(new Event('visibilitychange'))});
   await p.locator('[data-wa-id="item42"]').waitFor({state:'attached'});
   await p.waitForTimeout(260);
   assert.equal((await reads()).at(-1).id,'item41');
@@ -98,6 +104,33 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await read('item42');
   await p.locator('#history').evaluate(el=>{el.scrollTop=0});
   await p.waitForTimeout(260);
+  assert.deepEqual((await reads()).map(r=>r.id),[first.id,'item40','item41','item42']);
+  // A slow, paged inbox can finish several frames after the room. Its
+  // previous zero must not erase a new album. A subsequent remote read
+  // must retire that badge without requiring the reader to touch the room.
+  const delayedList=async remote=>{
+   await p.evaluate(remote=>{
+    window.holdList=true;window.threadReady=false;
+    if(remote)window.remoteRead=true;
+    else{window.pendingCount=5;window.rev+=5}
+    document.dispatchEvent(new Event('visibilitychange'))
+   },remote);
+   await p.waitForFunction(()=>!!window.releaseList&&window.threadReady);
+   await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  };
+  await p.waitForFunction(()=>waChat.rows[0].unread===0);
+  await delayedList(false);
+  assert.equal(await p.locator('#history .mediaAlbum .post').count(),5);
+  const badge=jump.locator('.waPending');
+  assert.equal(await badge.textContent(),'5','arrival IDs must survive a delayed inbox');
+  // The earlier viewport receipt was calculated before the album arrived.
+  await p.evaluate(()=>{releaseRead();return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))});
+  assert.equal(await badge.textContent(),'5','an older viewport receipt must not clear later arrivals');
+  await p.evaluate(()=>releaseList());await p.waitForFunction(()=>waChat.rows[0].unread===5);
+  await delayedList(true);
+  assert.equal(await badge.textContent(),'5');
+  await p.evaluate(()=>releaseList());await badge.waitFor({state:'hidden'});
+  assert.equal(await p.locator('#history').evaluate(el=>el.scrollTop),0);
   assert.deepEqual((await reads()).map(r=>r.id),[first.id,'item40','item41','item42']);
   await p.locator('#leaveRoom').click();
   await p.locator('#chatRows .contact').filter({hasText:'הטיול שלנו'}).click();
