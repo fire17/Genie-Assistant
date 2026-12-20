@@ -112,6 +112,9 @@ async function checkLongOrder(page,dir){
  assert.equal(await rank.locator('small').innerText(),'55');
  assert.equal(await rows.count(),40,'A long jump mounted rows outside the target page');
  assert(await rank.evaluate(b=>{const r=b.getBoundingClientRect(),o=b.closest('.listOrder').getBoundingClientRect();return r.top>=o.top&&r.bottom<=o.bottom}));
+ await page.evaluate(()=>deviceBack());await arrange.tap();
+ assert.equal(await rank.locator('bdi').innerText(),wanted[54],'resume the moved chat within this draft');
+ assert.equal(await rows.count(),40);
  await page.locator('.listOrder').evaluate(el=>el.scrollTop=0);
  await rows.nth(57).waitFor({state:'attached'});
  assert.deepEqual(await rows.locator('bdi').allTextContents(),wanted);
@@ -122,6 +125,32 @@ async function checkLongOrder(page,dir){
  await page.locator('[data-filter=all]').tap();assert.deepEqual(await names(),normal);
  assert.deepEqual(await page.evaluate(()=>operations.filter(k=>['pin','archive','seen','send'].includes(k))),[]);
  await reload();await list.tap();assert.deepEqual(await names(),wanted)
+ // Keyboard navigation moves focus only, including across unloaded pages.
+ await page.setViewportSize({width:320,height:700});await page.evaluate(()=>deviceInsets(320,700,30,20,0));
+ await list.tap();await arrange.tap();assert.equal(await rank.count(),0);
+ const unchanged=await stored(),focused=()=>rank.locator('bdi').innerText();
+ await search.fill('Example 1');await search.press('Enter');
+ const subset=wanted.filter(n=>n.includes('Example 1'));
+ await rank.press('End');assert.equal(await focused(),subset.at(-1));
+ await rank.press('ArrowUp');assert.equal(await focused(),subset.at(-2));
+ await rank.press('Home');assert.equal(await focused(),subset[0]);
+ await rank.press('ArrowDown');assert.equal(await focused(),subset[1]);
+ await page.evaluate(()=>deviceBack());assert.equal(await focused(),subset[1]);
+ await rank.press('End');assert.equal(await focused(),wanted.at(-1));assert.equal(await rows.count(),40);
+ assert(await rank.evaluate(b=>b.closest('.listPosition').scrollWidth<=b.closest('.listPosition').clientWidth));
+ const remove=async name=>{
+  await page.locator('.listOrderEdit button').first().tap();
+  await page.locator('.listBody>input[type=search]').fill(name);
+  await page.locator('.listMember').getByText(name,{exact:true}).tap();
+  await arrange.tap()
+ };
+ await remove(wanted[0]);
+ assert.equal(await focused(),wanted.at(-1),'track identity when a preceding chat is removed');
+ assert.equal(await rank.locator('small').innerText(),'57');
+ await remove(wanted.at(-1));assert.equal(await focused(),wanted.at(-2),'fall back to the nearest available position');
+ await page.locator('.listHeader button').first().tap();
+ assert.deepEqual(await stored(),unchanged,'navigation and cancelled edits never persist an anchor or an order');
+ assert.deepEqual(await page.evaluate(()=>operations.filter(k=>['pin','archive','thread','seen','send'].includes(k))),[]);
 }
 async function checkPicker(page,native,dir){
  const picker=page.locator('#chatKinds'),menu=page.locator('#menu');

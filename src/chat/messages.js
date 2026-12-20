@@ -559,7 +559,7 @@ function renderInboxLists(){
 }
 function editInboxList(trigger,id){
  const l=(he,en)=>stage.dir==='ltr'?en:he,list=inboxLists.get(id),selected=new Set(list?.members);
- let ordered=!!list?.rank,finishOrder;
+ let ordered=!!list?.rank,finishOrder,orderAnchor;
  const title=list?l('עריכת רשימה','Edit list'):l('רשימה חדשה','New list');
  const head=node('div','infoBar listHeader'),body=node('div','listBody'),rows=node('div','listRows scroll');
  const name=node('input'),find=node('input'),hint=node('small'),error=node('small','listError');
@@ -643,7 +643,7 @@ function editInboxList(trigger,id){
   const announce=node('span','listAnnouncement');announce.setAttribute('role','status');
   const done=btn(l('חזרה לבחירה','Back to chats'),'listArrange',finish);
   const reset=btn(l('סדר התיבה','Use inbox order'),'listArrange',()=>{
-   ordered=false;items.sort(inboxOrder);draw();done.focus({preventScroll:true})
+   ordered=false;orderAnchor=null;items.sort(inboxOrder);draw();done.focus({preventScroll:true})
   });
   edit.append(done,reset);
   const previous=rows.scrollTop;
@@ -698,6 +698,24 @@ function editInboxList(trigger,id){
   // Search narrows only the rendered rows. Positions always index the
   // full available list, even when the user sees a single match.
   let first=0,next=0,matches=null;
+  // Keep only a local draft anchor. Membership may change between visits
+  // to Arrange. Prefer the same chat, otherwise resume at its nearest slot.
+  order.addEventListener('focusin',e=>{
+   const rank=Number(e.target.closest('.listPosition')?.dataset.rank);
+   if(items[rank])orderAnchor={id:items[rank].id,rank}
+  });
+  function focusRank(row){
+   row.firstChild.focus({preventScroll:true});row.scrollIntoView({block:'nearest'})
+  }
+  order.onkeydown=e=>{
+   if(!e.target.matches('.listPickRank')||e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+   const i=Number(e.target.parentElement.dataset.rank),at=matches?matches.indexOf(i):i;
+   const count=matches?matches.length:items.length;
+   const to=e.key==='Home'?0:e.key==='End'?count-1:e.key==='ArrowUp'?at-1:e.key==='ArrowDown'?at+1:null;
+   if(to==null)return;
+   e.preventDefault();
+   if(to>=0&&to<count&&to!==at)focusRank(to>=first&&to<next?order.children[to-first]:draw(matches?matches[to]:to))
+  };
   function position(row,i){
    row.dataset.rank=i;
    const [pick,top,up,down]=row.children;
@@ -741,6 +759,7 @@ function editInboxList(trigger,id){
     for(let j=start;j<stop;j++){
      const rank=matches?matches[j]:j,t=items[rank],row=node('div','listPosition');
      const pick=btn('','listPickRank',()=>chooseRank(row));
+     pick.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown Home End');
      pick.append(node('small'),node('bdi','',t.name));row.append(pick);
      const labels=[l('לראש הרשימה','Move to top'),l('הזזה למעלה','Move up'),l('הזזה למטה','Move down')];
      labels.forEach((label,n)=>{
@@ -771,7 +790,11 @@ function editInboxList(trigger,id){
    if(target!=null)return order.children[at-first]
   }
   finishOrder=finish;chatInfo.back=back;
-  body.replaceChildren(edit,help,lookup,order,announce,error,save);draw();done.focus({preventScroll:true})
+  body.replaceChildren(edit,help,lookup,order,announce,error,save);
+  if(orderAnchor&&items.length){
+   const rank=items.findIndex(item=>item.id===orderAnchor.id);
+   focusRank(draw(rank<0?Math.min(orderAnchor.rank,items.length-1):rank))
+  }else{draw();done.focus({preventScroll:true})}
  }
  function commit(remove){
   if(!remove)finishOrder?.();
