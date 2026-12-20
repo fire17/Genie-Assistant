@@ -3,7 +3,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from launcher import PACKAGE, launch_args
-from setup_return import picker_page, resumed, return_to_demo
+from setup_return import picker_page, resumed, return_to_demo, select_assistant
 
 HOME = 'com.example.home'
 DEFAULT = 'priority=0 preferredOrder=0\n' + HOME + '/.Launcher'
@@ -44,7 +44,7 @@ class PickerHandoff(TestCase):
         return picker_page(shell, view, self.home, DEFAULT, '121', self.capture)
 
     def test_launcher_icon_never_counts_as_role_option(self):
-        self.assertEqual(self.read(HOME, PICKER)[0]['package'], PICKER)
+        self.assertEqual(self.read(HOME, PICKER, PICKER)[0]['package'], PICKER)
         self.capture.assert_called_once_with('picker')
         self.capture.reset_mock()
         with self.assertRaisesRegex(RuntimeError, 'did not open'):
@@ -52,6 +52,8 @@ class PickerHandoff(TestCase):
         self.capture.assert_not_called()
 
     def test_recheck_window_after_screenshot(self):
+        with self.assertRaisesRegex(RuntimeError, 'did not open'):
+            self.read(PICKER, HOME, HOME, HOME)
         self.capture.side_effect = lambda name:setattr(self, 'page', HOME)
         with self.assertRaisesRegex(RuntimeError, 'did not open'):
             self.read(SETTINGS, HOME, HOME)
@@ -67,6 +69,73 @@ class PickerHandoff(TestCase):
         with self.assertRaisesRegex(RuntimeError, 'process changed'):
             self.read(PICKER)
         self.capture.assert_not_called()
+
+
+class RoleCommit(TestCase):
+    def setUp(self):
+        self.enterContext(patch('setup_return.time.sleep'))
+        self.capture = Mock()
+        self.taps = []
+        self.commit = [(True, True)]
+        self.current = (False, False)
+        self.confirmed = False
+
+    def select(self, *frames):
+        labels = iter(enumerate(frames, 1))
+
+        def view():
+            position, label = next(labels)
+            return [{'package': PICKER, 'enabled': 'true', 'text': label, 'bounds': position}]
+
+        def tap(nodes, *choices):
+            label = nodes[0]['text']
+            if label.lower() not in choices:
+                return False
+            self.taps.append((label, nodes[0]['bounds']))
+            self.confirmed = label == 'OK'
+            return True
+
+        def shell(*args):
+            if args == ('pidof', PACKAGE):
+                return '123'
+            if args == ('dumpsys', 'activity', 'activities'):
+                return f'topResumedActivity=ActivityRecord{{abc u0 {PICKER}/.Picker t9}}'
+            self.assertEqual(args[:3], ('settings', 'get', 'secure'))
+            key = ('assistant', 'voice_interaction_service').index(args[3])
+            if self.confirmed and not key and self.commit:
+                self.current = self.commit.pop(0)
+            return PACKAGE + '/.Assistant' if self.current[key] else 'null'
+
+        select_assistant(shell, view, lambda:DEFAULT, DEFAULT, '123', self.capture, tap)
+
+    def test_wait_for_both_settings_without_tapping_again(self):
+        self.commit = [(False, False), (True, False), (True, True)]
+        self.select('Genie Chat', 'Genie Chat', 'OK', 'OK')
+        self.assertFalse(self.commit)
+        self.assertEqual(self.taps, [('Genie Chat', 2), ('OK', 4)])
+
+    def test_role_committed_during_capture_needs_no_more_input(self):
+        def finish(name):
+            if self.taps:
+                self.current = (True, True)
+        self.capture.side_effect = finish
+        self.select('Genie Chat', 'Genie Chat', 'OK', 'Genie Chat')
+        self.assertEqual(self.taps, [('Genie Chat', 2)])
+
+    def test_same_activity_can_swap_controls_during_capture(self):
+        self.select('Genie Chat', 'Genie Chat', 'Genie Chat', 'OK')
+        self.assertEqual(self.taps, [('Genie Chat', 2), ('OK', 4)])
+
+    def test_partial_commit_and_stale_picker_fail_without_repeating_a_choice(self):
+        self.commit = [(True, False)]
+        with self.assertRaisesRegex(RuntimeError, 'did not confirm'):
+            self.select('Genie Chat', 'Genie Chat', 'OK', 'OK')
+        self.assertEqual(self.taps, [('Genie Chat', 2), ('OK', 4)])
+        self.taps.clear()
+        self.confirmed = False
+        with self.assertRaisesRegex(RuntimeError, 'did not confirm'):
+            self.select(*['Genie Chat'] * 4)
+        self.assertEqual(self.taps, [('Genie Chat', 2)])
 
 
 class SetupReturn(TestCase):

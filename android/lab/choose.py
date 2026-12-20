@@ -5,7 +5,7 @@ from proof_capture import capture_png
 from hierarchy import hierarchy
 from launcher import LAUNCH, PACKAGE, is_unified
 from linkcheck import assistant_page, choose as tap_label, present
-from setup_return import picker_page, return_to_demo
+from setup_return import select_assistant, return_to_demo
 
 def shell(*args):
     return subprocess.check_output(['adb','shell',*map(str,args)],text=True).strip()
@@ -49,20 +49,8 @@ if unified:
 else:
     tap(270,1010)
 pkg=PACKAGE
-for step in range(7):
-    nodes=picker_page(shell,visible,home,original,picker_pid,capture)
-    if nodes[0].get('package')==pkg:
-        if choose(nodes,'open android defaults'):continue
-        raise RuntimeError('System settings did not open')
-    if not (choose(nodes,'set as default','allow','ok','use app','yes','switch')
-           or choose(nodes,'genie','genie chat')
-           or choose(nodes,'default digital assistant app','digital assistant app','default assistant app','assist app','assistant app','assist & voice input','device assistance app')):
-        raise RuntimeError('Assistant option missing from the system UI')
-    role=shell('settings','get','secure','assistant')
-    service=shell('settings','get','secure','voice_interaction_service')
-    print('Assistant',role,'voice',service,flush=True)
-    if role.startswith(pkg+'/') and service.startswith(pkg+'/'):break
-else:raise RuntimeError('Android did not confirm the assistant')
+select_assistant(shell,visible,home,original,picker_pid,capture,choose)
+print('Assistant role and voice service verified',flush=True)
 if unified:
     route=return_to_demo(shell,visible,home,original)
     print('Assistant setup return',route,flush=True)

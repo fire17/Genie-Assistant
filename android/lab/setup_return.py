@@ -29,12 +29,17 @@ def resumed(shell):
     return None
 
 
+def assistant_selected(shell):
+    role = shell('settings', 'get', 'secure', 'assistant')
+    voice = shell('settings', 'get', 'secure', 'voice_interaction_service')
+    return role.startswith(PACKAGE + '/') and voice.startswith(PACKAGE + '/')
+
+
 def verify(shell, home, original):
     if home() != original:
         raise RuntimeError('Default Home changed during assistant setup')
-    for key in ('assistant', 'voice_interaction_service'):
-        if not shell('settings', 'get', 'secure', key).startswith(PACKAGE + '/'):
-            raise RuntimeError('Assistant selection was lost')
+    if not assistant_selected(shell):
+        raise RuntimeError('Assistant selection was lost')
     # Only categorical failures leave the pre-session guest. Never print a
     # crash report, activity dump or event payload into public QA evidence.
     events = shell('logcat', '-b', 'events', '-d', '-s', 'am_crash:I', 'am_anr:I')
@@ -50,7 +55,7 @@ def original_launcher(original):
     return component(resolved)
 
 
-def picker_page(shell, view, home, original, pid, capture):
+def picker_page(shell, view, home, original, pid, capture, pending=False):
     # A launcher shortcut may have exactly the same text as the role choice.
     # Wait for the actual system handoff without tapping or relaunching Genie.
     launcher = original_launcher(original)
@@ -69,12 +74,19 @@ def picker_page(shell, view, home, original, pid, capture):
         package = nodes[0].get('package')
         active = resumed(shell)
         check_owner()
+        if pending and assistant_selected(shell):
+            return None
         if active and active[0] == package:
             if package in SYSTEM_PAGES:
                 capture('picker' if any(n.get('text') in ('Genie', 'Genie Chat') for n in nodes) else 'selection')
                 check_owner()
-                if resumed(shell) == active:
-                    return nodes
+                if resumed(shell) == active and time.monotonic() < deadline:
+                    # A dialog can replace a radio list inside the *same*
+                    # resumed activity during capture. Discard its old bounds.
+                    fresh = view()
+                    check_owner()
+                    if fresh[0].get('package') == package and resumed(shell) == active:
+                        return fresh
             elif package == PACKAGE:
                 if any(n.get('text', '').strip().lower() == 'open android defaults' for n in nodes):
                     return nodes
@@ -82,6 +94,40 @@ def picker_page(shell, view, home, original, pid, capture):
                 raise RuntimeError('Unexpected window before assistant selection')
         time.sleep(.25)
     raise RuntimeError('System assistant picker did not open')
+
+
+def select_assistant(shell, view, home, original, pid, capture, tap):
+    requested = False
+    for _ in range(7):
+        nodes = picker_page(shell, view, home, original, pid, capture, pending=requested)
+        # Android can commit the role while collecting the hierarchy or
+        # screenshot. Never tap an already selected radio row a second time.
+        if nodes is None or assistant_selected(shell):
+            return
+        if nodes[0].get('package') == PACKAGE:
+            if tap(nodes, 'open android defaults'):
+                continue
+            raise RuntimeError('System settings did not open')
+        if tap(nodes, 'set as default', 'allow', 'ok', 'use app', 'yes', 'switch'):
+            print('Assistant confirmation tapped', flush=True)
+            break
+        if requested:
+            break
+        if tap(nodes, 'genie', 'genie chat'):
+            requested = True
+        elif not tap(nodes, 'default digital assistant app', 'digital assistant app', 'default assistant app',
+                     'assist app', 'assistant app', 'assist & voice input', 'device assistance app'):
+            raise RuntimeError('Assistant option missing from the system UI')
+        if assistant_selected(shell):
+            return
+    # The two secure settings can settle on different ticks. After the
+    # confirmation, poll only those settings. No retries of a tap or Back.
+    for attempt in range(12):
+        if attempt:
+            time.sleep(.5)
+        if assistant_selected(shell):
+            return
+    raise RuntimeError('Android did not confirm the assistant')
 
 
 def return_to_demo(shell, view, home, original):
