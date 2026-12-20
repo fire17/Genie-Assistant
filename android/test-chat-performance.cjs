@@ -40,6 +40,10 @@ async function run(){
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);let v={};
     if(r.op==='readThrough'&&window.pendingOpens)window.unexpectedRead=true;
+    if(r.op==='addressBook')v.contacts=[{jid:'201@s.whatsapp.net',name:'New fixture'}];
+    if(r.op==='startContact'&&window.lookups){
+     lookups.push(()=>waReply(id,JSON.stringify({jid:r.jid,name:'New fixture'})));return
+    }
     if(r.op==='state'){measure.states++;v={phase:'online',linked:true,rev:window.rev,privacyRev:window.revokedPhoto?1:0,avatarRev:window.avatarRev}}
     if(r.op==='list'){
      v={chats:r.text?chats.filter(c=>c.name.includes(r.text)||c.text.includes(r.text)):chats};
@@ -361,26 +365,53 @@ async function interruptedOpen(p){
   window.GenieHost.leaveChatTask=()=>window.leftDuringOpen=true;
   const failures=[];
   window.pendingOpens=[];
+  const frame=()=>new Promise(done=>requestAnimationFrame(done));
+  const resume=()=>{
+   Object.defineProperty(document,'hidden',{value:true,configurable:true});
+   document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;
+   document.dispatchEvent(new Event('visibilitychange'))
+  };
   for(const action of actions){
    first().click();first().click();
    if(pendingOpens.length!==1)throw Error('Repeated taps did not share the pending read');
    if(action==='Back')deviceBack();
    else if(action==='search'){
     $('#searchBox').value='Fixture 12';$('#searchBox').dispatchEvent(new Event('input'))
-   }else if(action==='hide'){
-    Object.defineProperty(document,'hidden',{value:true,configurable:true});
-    document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;
-    document.dispatchEvent(new Event('visibilitychange'))
-   }else $(action).click();
+   }else if(action==='hide')resume();
+   else $(action).click();
    if(!$('#menu').hidden)$('#veil').click();
    // Even returning to the same inbox must not revive the cancelled read.
    $('[data-dock="chat"]').click();
    if(action==='search'){$('#searchBox').value='';$('#searchBox').dispatchEvent(new Event('input'))}
    $('[data-filter="all"]').click();
    pendingOpens.shift()();
-   await new Promise(done=>requestAnimationFrame(done));
+   await frame();
    if($('#glass').classList.contains('thread')||window.leftDuringOpen||window.unexpectedRead)failures.push(action)
   }
+  // Native holds and swipes do not send a click. Back dismisses the
+  // selection or action without reviving a previous tap on a different row.
+  for(const action of ['nativeHold','revealChat']){
+   first().click();chatSelection[action](first().nextElementSibling,1);
+   if(action==='nativeHold'?!$('#glass').dataset.picking:$('#quickChatAction').hidden)throw Error('Missing '+action);
+   deviceBack();pendingOpens.shift()();await frame();
+   if($('#glass').classList.contains('thread')||window.unexpectedRead)throw Error('Late open after '+action)
+  }
+  // Hold both stages of a New Chat open. A cancelled lookup must release
+  // its button immediately, and its late reply must leave a retry alone.
+  window.lookups=[];$('#compose').click();await frame();
+  const contact=()=>[...document.querySelectorAll('#chatRows .waStart')].find(row=>row.textContent.includes('New fixture'));
+  contact().click();resume();contact().click();
+  if(lookups.length!==2)throw Error('Contact still busy after resume');
+  lookups.shift()();await frame();
+  if(pendingOpens.length||!contact().disabled)throw Error('Stale lookup took over a retry');
+  lookups.shift()();await frame();contact().click();
+  if(lookups.length||pendingOpens.length!==1)throw Error('Repeated New Chat tap restarted the read');
+  deviceBack();pendingOpens.shift()();await frame();
+  if($('#glass').classList.contains('thread')||!contact()||contact().disabled||window.unexpectedRead)throw Error('Late New Chat open after Back');
+  contact().click();lookups.shift()();await frame();
+  pendingOpens.shift()();delete window.lookups;delete window.pendingOpens;await frame();
+  if($('#who strong')?.textContent!=='New fixture'||!$('#glass').classList.contains('thread'))throw Error('New Chat retry failed');
+  deviceBack();window.pendingOpens=[];
   const t=first().chatPerson;
   const old=waChat.open(t);deviceBack();
   const fresh=waChat.open(t);

@@ -83,6 +83,7 @@
   function show(element,direction,amount=102,locked=false){
    if(!element?.isConnected||!element.chatPerson||!canSwipe())return clear();
    if(!open||open.element!==element||open.direction!==direction){
+    window.waChat?.cancelInboxOpen?.();
     if(open&&open.element!==element)clear();
     open=snapshot(element,direction);
     const {t,archive,to}=open;

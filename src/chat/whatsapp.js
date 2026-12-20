@@ -875,6 +875,9 @@ window.waChat=(()=>{
  }
  function openLinked(t){
   if(openingRoom?.t===t&&openingRoom.generation===opening&&openingRoom.revision===mutation&&openingRoom.account===attempt)return openingRoom.promise;
+  return trackOpen(t,messages(t,'open'))
+ }
+ function trackOpen(t,promise,row=null){
   openingRoom?.inbox?.abort();
   // Only an inbox tap has this lifetime. A historical return keeps its
   // live editor, and notification opens have their own navigation rules.
@@ -882,12 +885,19 @@ window.waChat=(()=>{
   if(inbox){
    const options={capture:true,signal:inbox.signal};
    stage.addEventListener('click',e=>{
-    if(e.target.closest('.contact')?.chatPerson!==t||e.target.closest('.face'))cancelInboxOpen()
+    if(!t||e.target.closest('.contact')?.chatPerson!==t||e.target.closest('.face'))cancelInboxOpen()
    },options);
    search.addEventListener('input',cancelInboxOpen,options);
    document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelInboxOpen()},options)
   }
-  const promise=messages(t,'open');
+  // New Chat needs a lookup before the history read. Re-enable its
+  // button immediately on cancellation, even if the bridge is still busy.
+  if(row){
+   row.disabled=true;row.setAttribute('aria-busy','true');
+   const enable=()=>{row.disabled=false;row.removeAttribute('aria-busy')};
+   if(inbox)inbox.signal.addEventListener('abort',enable,{once:true});
+   else promise.then(enable,enable)
+  }
   const entry=openingRoom={t,generation:opening,revision:mutation,account:attempt,promise,inbox};
   const release=()=>{inbox?.abort();if(entry===openingRoom)openingRoom=null};
   promise.then(release,release);

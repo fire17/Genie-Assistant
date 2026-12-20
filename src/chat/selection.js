@@ -698,6 +698,7 @@ window.chatSelection=(()=>{
  function show(s){
   inboxSwipe.clear();
   if(!valid(s)||!shade.hidden)return;
+  if(!s.post)window.waChat?.cancelInboxOpen?.();
   finishDrag(false);
   stopPress();hideMenu();hideEmojis();document.activeElement?.blur();
   pick(s);

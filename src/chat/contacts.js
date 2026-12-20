@@ -88,9 +88,7 @@
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDrafts()});
  async function selectContact(row,params,fromThread=null){
   const generation=book,q=search.value,ticket=++opening;
-  row.disabled=true;row.setAttribute('aria-busy','true');
-  const r=await ask('startContact',params);
-  row.disabled=false;row.removeAttribute('aria-busy');
+  const r=await trackOpen(null,ask('startContact',params),row);
   if(!live||generation!==book||(fromThread?active!==fromThread||!row.isConnected:mode!=='new')||ticket!==opening||q!==search.value)return;
   if(r.error||!r.jid){
    notice(({missing:inboxLabel('המספר לא נמצא ב־WhatsApp','Number not found on WhatsApp'),changed:inboxLabel('איש הקשר השתנה. יש לבחור אותו שוב','Contact changed. Please choose it again.'),mismatch:inboxLabel('המספר לא תואם. יש לבדוק את קידומת המדינה','Number mismatch. Check the country code.')})[r.error]||inboxLabel('לא ניתן לפתוח שיחה כרגע. נסו שוב','Unable to open chat. Try again.'));
@@ -98,7 +96,7 @@
   }
   const t=rows.find(t=>t.jid===r.jid)||{wa:true,id:'wa-'+r.jid,jid:r.jid,name:r.name,posts:[],draft:drafts.get(r.jid)};
   if(fromThread){if(active.jid===t.jid)return;rememberDraft(fromThread)}
-  messages(t,'open')
+  trackOpen(t,messages(t,'open'),fromThread?null:row)
  }
  function* contactNames(){
   if(mode==='new'&&live&&chatKind!=='agents'&&book&&!book.error)
