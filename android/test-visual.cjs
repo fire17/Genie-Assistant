@@ -154,9 +154,21 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   for(let x=22;x<=50;x+=4)await touch('touchMove',finger(1,-x),finger(2,x));
   const probe=await p.evaluate(()=>endProbe());
   assert(probe.reads<=1&&probe.labels<=2,JSON.stringify(probe));
+  // Lifting one finger after a pinch must let the other keep panning.
+  const offsetX=()=>image.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).e);
+  await touch('touchEnd',finger(2,50));
+  const beforePan=await offsetX();
+  await touch('touchMove',finger(1,20));
   await touch('touchEnd');
+  assert(Math.abs(await offsetX()-beforePan-70)<2,'the finger left on the photo should pan without a second touch');
   assert(await image.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a>2));
   await nav.locator('button').last().click();
+  // At minimum zoom the end of a pinch is not a new swipe.
+  await touch('touchStart',finger(1,-50),finger(2,50));
+  await touch('touchMove',finger(1,-20),finger(2,20));
+  await touch('touchEnd',finger(2,20));
+  await touch('touchMove',finger(1,0,110));
+  await touch('touchEnd');await settled();
   // A second finger takes over a pull. Once zoomed, a long drag pans only.
   await pull(26);
   await touch('touchStart',finger(1,0,26),finger(2,36,26));

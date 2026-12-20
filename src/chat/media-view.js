@@ -108,6 +108,12 @@
   });
   function end(e){
    if(!points.delete(e.pointerId))return;
+   // Continue panning from the remaining finger without starting a fresh
+   // tap, swipe or pull when the pinch ends.
+   if(pinch&&points.size===1&&scale>1&&e.type==='pointerup'&&!viewer.hidden){
+    const [finger]=points.values();
+    start={...finger,tx:x,ty:y,drag:true};pinch=null;return
+   }
    const a=start,b=a&&!viewer.hidden&&pos(e);start=pinch=null;
    if(!points.size)invalidate();
    if(!b)return;
