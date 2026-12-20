@@ -15,4 +15,4 @@ zip -q test.apk classes.dex
 keytool -genkeypair -keystore test.jks -storepass testonly -keypass testonly -alias test -keyalg RSA -validity 1 -dname CN=Guest >/dev/null
 zipalign -f 4 test.apk check.apk
 apksigner sign --ks test.jks --ks-pass pass:testonly check.apk
-adb install check.apk
+adb install --no-incremental check.apk

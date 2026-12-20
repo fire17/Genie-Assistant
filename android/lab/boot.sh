@@ -60,6 +60,9 @@ adb shell pm grant "$pkg" android.permission.RECORD_AUDIO
 adb shell appops set "$pkg" SYSTEM_ALERT_WINDOW allow
 adb shell appops set "$pkg" GET_USAGE_STATS allow
 mkdir -p proof
+# Keep Android's package installer out of the interval measured between
+# the clean launcher intent and the onboarding UI assertion.
+bash android/lab/fixture/install.sh
 python3 android/lab/launcher.py
 adb forward tcp:37111 localabstract:genie.qa.v1
 adb shell getprop ro.hardware
@@ -71,7 +74,6 @@ for i in {1..30}; do
 done
 sleep 5
 trap 'timeout 8 adb logcat -d -s Genie:I AndroidRuntime:E RoleManagerService:I RoleControllerService:I VoiceInteractionManagerService:I VoiceInteractionServiceInfo:I | tail -25 || true' EXIT
-bash android/lab/fixture/install.sh
 export GENIE_GUEST_TEST=1
 python3 android/lab/choose.py
 adb shell dumpsys role > "$RUNNER_TEMP/roles"

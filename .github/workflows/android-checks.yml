@@ -128,6 +128,13 @@ jobs:
           node android/test-provider-chats.cjs
           node android/test-phone-providers.cjs
           node android/test-chat-link.cjs
+          node android/test-feeds.cjs
+          node android/test-gmail.cjs
+          node android/test-telegram.cjs
+          node android/test-friends.cjs
+          node android/test-avatar-restore.cjs
+          node android/test-profile.cjs
+          node android/test-chat-performance.cjs
   linked-chat:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
@@ -140,13 +147,6 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node android/test-selection.cjs
-          node android/test-feeds.cjs
-          node android/test-gmail.cjs
-          node android/test-telegram.cjs
-          node android/test-friends.cjs
-          node android/test-avatar-restore.cjs
-          node android/test-profile.cjs
-          node android/test-chat-performance.cjs
           node android/test-send-mentions.cjs
           node android/test-date-scroll.cjs
           node android/test-linked-calls.cjs
@@ -160,7 +160,6 @@ jobs:
           node android/test-place.cjs
           node android/test-inbox-swipe.cjs
           node android/test-drafts.cjs
-          node android/test-sticker-maker.cjs
           node android/test-shared-items.cjs
           node android/test-channels.cjs
           node android/test-status.cjs
@@ -169,10 +168,6 @@ jobs:
           node android/test-pinned-messages.cjs
           node android/test-polls.cjs
           node android/test-reactions.cjs
-          node android/test-stickers.cjs
-          node android/test-visual.cjs
-          node android/test-media-geometry.cjs
-          node src/chat/test-motion-media.cjs
           node android/test-conference.cjs
           node android/test-contacts.cjs
           node android/test-name-hints.cjs
@@ -181,8 +176,6 @@ jobs:
           node android/test-find.cjs
           node android/test-receipts.cjs
           node android/test-groups.cjs
-          node android/test-emoji.cjs
-          node android/test-apk-font.cjs
   chat-media:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
@@ -195,6 +188,13 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node android/test-documents.cjs
+          node android/test-sticker-maker.cjs
+          node android/test-stickers.cjs
+          node android/test-visual.cjs
+          node android/test-media-geometry.cjs
+          node android/test-emoji.cjs
+          node android/test-apk-font.cjs
+          node src/chat/test-motion-media.cjs
           node android/test-quick-replies.cjs
           node android/test-playback.cjs
           node android/test-alerts.cjs
