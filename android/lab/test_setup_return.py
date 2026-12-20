@@ -3,7 +3,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from launcher import PACKAGE, launch_args
-from setup_return import picker_page, resumed, return_to_demo, select_assistant
+from setup_return import setup_diagnostics, picker_page, resumed, return_to_demo, select_assistant
 
 HOME = 'com.example.home'
 DEFAULT = 'priority=0 preferredOrder=0\n' + HOME + '/.Launcher'
@@ -20,6 +20,20 @@ WELCOME = screen('Continue with WhatsApp', 'Explore demo', 'Settings')
 INBOX = screen('אפשרויות')
 
 
+class SetupDiagnostics(TestCase):
+    def test_no_log_or_arbitrary_process_text(self):
+        values = ['', 'topResumedActivity=ActivityRecord{ab u0 example.private/.Private t10}',
+                  'reason=4 (CRASH) subreason=0 details=private',
+                  'am_anr: other\nam_proc_died: '+PACKAGE+',private']
+        self.assertEqual(setup_diagnostics(Mock(side_effect=values), '17'),
+                         dict(process='absent', foreground='other', exitCodes=['4','0'], events=['am_proc_died']))
+
+    def test_alive_without_exit(self):
+        values = ['17', 'mResumedActivity=ActivityRecord{ab u0 '+PACKAGE+'/.GenieChat t1}', '', '']
+        self.assertEqual(setup_diagnostics(Mock(side_effect=values), '17'),
+                         dict(process='same', foreground='app', exitCodes=[], events=[]))
+
+
 class PickerHandoff(TestCase):
     def setUp(self):
         self.enterContext(patch('setup_return.time.sleep'))
@@ -34,7 +48,7 @@ class PickerHandoff(TestCase):
             return [{'package': self.page, 'text': 'Genie Chat', 'enabled': 'true'}]
 
         def shell(*args):
-            if args == ('pidof', PACKAGE):
+            if args == ('pidof', PACKAGE, '||', 'true'):
                 return self.pid
             self.assertEqual(args, ('dumpsys', 'activity', 'activities'))
             activity = '.Launcher' if self.page == HOME else '.Main'
@@ -96,7 +110,7 @@ class RoleCommit(TestCase):
             return True
 
         def shell(*args):
-            if args == ('pidof', PACKAGE):
+            if args == ('pidof', PACKAGE, '||', 'true'):
                 return '123'
             if args == ('dumpsys', 'activity', 'activities'):
                 return f'topResumedActivity=ActivityRecord{{abc u0 {PICKER}/.Picker t9}}'

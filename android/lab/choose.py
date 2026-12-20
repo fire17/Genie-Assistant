@@ -5,7 +5,7 @@ from proof_capture import capture_png
 from hierarchy import hierarchy
 from launcher import LAUNCH, PACKAGE, is_unified
 from linkcheck import assistant_page, choose as tap_label, present
-from setup_return import select_assistant, return_to_demo
+from setup_return import select_assistant, return_to_demo, setup_diagnostics
 
 def shell(*args):
     return subprocess.check_output(['adb','shell',*map(str,args)],text=True).strip()
@@ -29,6 +29,13 @@ def choose(nodes,*labels):
 
 def home():
     return shell('cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN','-c','android.intent.category.HOME')
+def report_failure():
+    try:
+        print('Setup failure categories', setup_diagnostics(shell, picker_pid), flush=True)
+    except (RuntimeError, OSError, subprocess.SubprocessError):
+        print('Setup diagnostics unavailable', flush=True)
+
+
 original=home()
 picker_pid=shell('pidof',PACKAGE)
 Path('proof/original-home').write_text(original)
@@ -41,6 +48,7 @@ if unified:
     try:
         panel=assistant_page(nodes)
     except RuntimeError:
+        report_failure()
         # This fixture is still on first launch and has no accounts or phone invite.
         capture('assistant-settings')
         raise
@@ -49,7 +57,11 @@ if unified:
 else:
     tap(270,1010)
 pkg=PACKAGE
-select_assistant(shell,visible,home,original,picker_pid,capture,choose)
+try:
+    select_assistant(shell,visible,home,original,picker_pid,capture,choose)
+except (RuntimeError, subprocess.SubprocessError):
+    report_failure()
+    raise
 print('Assistant role and voice service verified',flush=True)
 if unified:
     route=return_to_demo(shell,visible,home,original)

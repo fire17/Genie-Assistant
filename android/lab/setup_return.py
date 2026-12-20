@@ -35,6 +35,23 @@ def assistant_selected(shell):
     return role.startswith(PACKAGE + '/') and voice.startswith(PACKAGE + '/')
 
 
+def setup_diagnostics(shell, pid):
+    # Only classify synthetic guest events. Full process, window and log
+    # records may contain arbitrary strings and must never enter Actions logs.
+    current = shell('pidof', PACKAGE, '||', 'true').strip()
+    state = 'absent' if not current else 'same' if current == pid else 'changed'
+    active = resumed(shell)
+    top = ('unknown' if not active else 'app' if active[0] == PACKAGE
+           else 'system' if active[0] in SYSTEM_PAGES else 'other')
+    exits = shell('dumpsys', 'activity', 'exit-info', PACKAGE)
+    reasons = re.findall(r'\b(?:sub)?reason=(\d{1,4})\b', exits, re.I)
+    events = shell('logcat', '-b', 'events', '-d', '-s', 'am_crash:I', 'am_anr:I',
+                   'am_proc_died:I', 'am_kill:I', 'wm_finish_activity:I', 'wm_task_moved:I')
+    kinds = sorted({key for line in events.splitlines() if PACKAGE in line for key in
+                    ('am_crash', 'am_anr', 'am_proc_died', 'am_kill', 'wm_finish_activity') if key in line})
+    return dict(process=state, foreground=top, exitCodes=reasons[:6], events=kinds)
+
+
 def verify(shell, home, original):
     if home() != original:
         raise RuntimeError('Default Home changed during assistant setup')
@@ -64,7 +81,7 @@ def picker_page(shell, view, home, original, pid, capture, pending=False):
     def check_owner():
         if home() != original:
             raise RuntimeError('Default Home changed during assistant setup')
-        if not pid.isdigit() or shell('pidof', PACKAGE) != pid:
+        if not pid.isdigit() or shell('pidof', PACKAGE, '||', 'true').strip() != pid:
             raise RuntimeError('Genie process changed before assistant selection')
 
     for _ in range(3):
