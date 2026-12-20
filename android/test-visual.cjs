@@ -66,10 +66,26 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await clip.getAttribute('aria-busy'),'true','a star must not abort the current download');
   await clip.click();
   await p.waitForFunction(()=>ops.some(r=>r.op==='closeAudio'));assert.equal(urls.length,0);
-  await p.evaluate(()=>window.ready=true);
+  await p.evaluate(()=>{
+   window.ready=true;
+   // Seek as soon as metadata is available. A paused decoder can expose
+   // one blank canvas read after its last timeupdate, even with valid video.
+   document.addEventListener('loadedmetadata',function seek({target:video}){
+    if(!video.matches?.('#picture video'))return;
+    document.removeEventListener('loadedmetadata',seek,true);
+    video.pause();video.currentTime=video.duration*.8
+   },true);
+   const draw=CanvasRenderingContext2D.prototype.drawImage;
+   CanvasRenderingContext2D.prototype.drawImage=function(media,...args){
+    if(media instanceof HTMLVideoElement&&media.matches('#picture video')){
+     CanvasRenderingContext2D.prototype.drawImage=draw;
+     window.blankSample=true;return
+    }
+    return draw.call(this,media,...args)
+   }
+  });
   await clip.click();
   await p.waitForFunction(()=>document.querySelector('#picture video')?.duration>0);
-  await p.evaluate(()=>{const video=document.querySelector('#picture video');video.pause();video.currentTime=video.duration*.8});
   await p.waitForFunction(()=>{const v=document.querySelector('#picture video');return v.currentTime>v.duration*.75&&!v.seeking});
   await p.evaluate(()=>window.movie=document.querySelector('#picture video'));
   await refresh(false);
@@ -87,6 +103,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(first.phase,'visual');assert.equal(first.transfer,'V'.repeat(26));
   assert.equal(first.id,'V');assert.equal(first.before,'r1');
   await p.locator('#closePicture').click();await clip.locator('.waThumb').waitFor();
+  assert(await p.evaluate(()=>window.blankSample),'the first paused video sample must exercise the blank-frame fallback');
+  assert(await clip.locator('.waThumb').evaluate(img=>img.naturalWidth>0&&img.naturalHeight>0));
   await photoButton.click();await p.waitForFunction(()=>document.querySelector('#picture img')?.naturalWidth>100);
   const image=p.locator('#picture img'),nav=p.locator('.waViewNav');
   await save.click();await p.waitForFunction(()=>!!window.destination);

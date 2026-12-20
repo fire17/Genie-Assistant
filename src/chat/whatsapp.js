@@ -1774,6 +1774,11 @@ window.waChat=(()=>{
    try{
     // Sample the viewer as it plays. Never seek it or start another decoder.
     if(video&&blankVideoFrame(media)){
+     // A paused seek can deliver its last timeupdate before loadeddata.
+     // Give the compositor one frame before waiting for playback to move.
+     if(!retry&&media.paused&&!media.seeking&&media.readyState>=2){
+      requestAnimationFrame(()=>frame(media,1,info));return
+     }
      if(retry<5){
       const next=Math.min(media.duration*.9,.2*2**retry);
       media.ontimeupdate=()=>{
