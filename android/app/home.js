@@ -33,7 +33,9 @@ if(devicePage==='welcome'){
 function deviceStory(name,kind='event'){
  try{GenieHost.story?.(kind,name)}catch{}
 }
+let inboxQuery=false,mailPickers=0;
 function storyRoute(){
+ inboxQuery=!!search.value;
  // The two setup flows report their own fine-grained screens.
  if(devicePage==='pair')return;
  if(devicePage!=='ready'){
@@ -41,7 +43,11 @@ function storyRoute(){
   else if(['welcome','link','settings','line'].includes(devicePage))deviceStory(devicePage,'screen');
   return
  }
- if(stage.hasAttribute('data-wa-screen'))return;
+ if(stage.hasAttribute('data-wa-screen')){
+  const screen=stage.dataset.waScreen;
+  if(screen==='newGroup'||screen==='conference')deviceStory('actions','screen');
+  return
+ }
  // Agent panels cover the inbox without changing its thread class. Keep
  // updates off the active panel even after the user dismisses the keyboard.
  if(stage.hasAttribute('data-peer')){deviceStory('assistant','screen');return}
@@ -54,14 +60,31 @@ function storyRoute(){
  if(stage.classList.contains('in-chat')){
   const section=glass.dataset.page;
   if(['projects','wishes','calls'].includes(section))deviceStory(section,'screen');
-  else deviceStory(glass.classList.contains('thread')?'thread':'inbox','screen')
+  else if(glass.classList.contains('thread'))deviceStory('thread','screen');
+  else if(mailPickers||!chatInfo.hidden||!menu.hidden||!by('chatActions').hidden||glass.dataset.picking||mode!=='inbox'||inboxQuery)
+   deviceStory('actions','screen');
+  else deviceStory('inbox','screen')
  }else if(!inChatTask)deviceStory(inAssistant?'assistant':'ready','screen')
 }
 if(GenieHost.story){
  const route=new MutationObserver(storyRoute);
  for(const [element,attributeFilter] of [[stage,['class','data-wa-screen','data-peer']],[deviceUI,['data-page']],
-   [glass,['class','data-page']],[floatLayer,['hidden','data-tool']],[floatPill,['hidden']]])
-  route.observe(element,{attributes:true,attributeFilter})
+   [glass,['class','data-page','data-picking']],[floatLayer,['hidden','data-tool']],[floatPill,['hidden']],
+   [chatInfo,['hidden']],[menu,['hidden']],[by('chatActions'),['hidden']],[by('exitChat'),['hidden']]])
+  route.observe(element,{attributes:true,attributeFilter});
+ search.addEventListener('input',()=>{if(inboxQuery!==!!search.value)storyRoute()});
+ // The sources panel closes before the native chooser opens. Protect that
+ // handoff synchronously. A missing callback must never block updates forever.
+ if(inChatTask)window.holdGmailChooser=()=>{
+  if(++mailPickers===1)storyRoute();
+  function finish(){
+   if(timer===null)return;
+   clearTimeout(timer);timer=null;
+   if(--mailPickers===0)storyRoute()
+  }
+  let timer=setTimeout(finish,10*60*1000);
+  return finish
+ }
 }
 function askRole(){
  if(devicePage==='welcome'||inChatTask)localStorage.setItem(rolePending,String(Date.now()+600000));

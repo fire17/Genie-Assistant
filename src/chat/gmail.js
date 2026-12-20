@@ -34,7 +34,9 @@
  }
  async function open(){
   if(paired())return peer.open();
-  const response=await native('open');
+  const release=window.holdGmailChooser?.();
+  let response;
+  try{response=await native('open')}finally{release?.()}
   if(response.error){
    if(response.error==='cancelled')return;
    notice(['auth','permission'].includes(response.error)?

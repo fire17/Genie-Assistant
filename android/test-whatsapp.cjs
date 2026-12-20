@@ -31,7 +31,13 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
    overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
    linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){}
   };
-  const paired=location.search==='?paired';
+  if(location.search==='?chooser')window.GenieGmail={request(id,data){
+   if(JSON.parse(data).op==='open'){
+    window.beforeChooser=trail.filter(([kind])=>kind==='screen').at(-1)?.[1];
+    window.finishChooser=result=>gmailReply(id,JSON.stringify(result));
+   }else queueMicrotask(()=>gmailReply(id,'{"enabled":false}'))
+  }};
+  const paired=location.search==='?paired'||location.search==='?chooser';
   window.ops=[];window.s={phase:paired?'online':'idle',linked:paired,rev:1};
   if(paired){
    const key='a'.repeat(64),agent={key,name:'Test agent',scope:'agent',posts:[]};
@@ -544,15 +550,63 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  const trail=await p.evaluate(()=>window.trail);
  for(const [kind,label] of trail){
   assert(['screen','event'].includes(kind));
-  assert.match(label,/^(?:wa_[a-z_]+|inbox|thread|calls)$/);
+  assert.match(label,/^(?:wa_[a-z_]+|inbox|thread|calls|actions)$/);
  }
  for(const name of ['wa_error','wa_rejected','wa_linked','wa_connected','inbox','thread','calls','wa_call','wa_unlink'])
   assert(trail.some(([,label])=>label===name),name);
  assert(!/Fixture|Diagnostic|TEST-ONLY|55501|@|טקסט/.test(JSON.stringify(trail)));
+ await inboxUpdateGuard(p);
  for(const dir of ['ltr','rtl'])await pairedUpdateGuard(p,dir);
  assert.deepEqual(errors,[]);console.log('WhatsApp wait for verified code before QR handoff, permission fallback, explicit QR after failed code, phone-only and QR-only routes, rotation, retry, check on resume, configurable Cancel, Back to welcome, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));
+
+async function inboxUpdateGuard(p){
+ const screen=async expected=>assert.equal(await p.evaluate(()=>trail.filter(([kind])=>kind==='screen').at(-1)?.[1]),expected);
+ await p.goto('https://appassets.androidplatform.net/index.html?chooser');
+ await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+ const row=p.locator('#chatRows .contact').filter({hasText:'Fixture'});
+ await row.waitFor();await screen('inbox');
+ const search=p.locator('#searchBox');
+ await search.fill('Fixture');await search.blur();await screen('actions');
+ await row.locator('.face').tap();await p.locator('.avatarClose').tap();
+ await screen('actions'); // Closing the overlay must preserve the search.
+ await search.fill('');await search.blur();await screen('inbox');
+ await row.locator('.face').tap();await screen('actions');
+ await p.locator('.avatarClose').tap();await screen('inbox');
+ await row.dispatchEvent('contextmenu',{bubbles:true,cancelable:true});await screen('actions');
+ await p.locator('#pickBar [data-act=cancel]').tap();await screen('inbox');
+ await p.locator('#compose').tap();await search.blur();await screen('actions');
+ await p.locator('#exitChat').tap();await screen('inbox');
+ assert(!JSON.stringify(await p.evaluate(()=>trail)).includes('Fixture'));
+
+ await p.locator('#inboxMore').tap();await screen('actions');
+ await p.locator('#menu').getByText(/Message sources|מקורות הודעות/).tap();
+ await screen('actions');
+ await p.locator('.feedItem[data-provider=gmail]').tap();
+ assert.equal(await p.evaluate(()=>window.beforeChooser),'actions');
+ assert(await p.locator('#chatInfo').isHidden());
+ await screen('actions');
+ await p.evaluate(()=>finishChooser({error:'cancelled'}));await screen('inbox');
+ // A lost bridge reply cannot strand updates. Its eventual late completion
+ // must not cancel a new chooser or leave the next real inbox protected.
+ await p.evaluate(()=>{
+  const schedule=window.setTimeout;
+  window.setTimeout=(fn,ms,...args)=>{
+   if(ms===600000)window.expireGuard=fn;
+   return schedule(fn,ms,...args)
+  };
+  try{
+   window.geniePhoneGmail.open();
+   window.lateChooser=window.finishChooser
+  }finally{window.setTimeout=schedule}
+ });
+ await screen('actions');
+ await p.evaluate(()=>expireGuard());await screen('inbox');
+ await p.evaluate(()=>{window.geniePhoneGmail.open();lateChooser({error:'cancelled'})});
+ await screen('actions');
+ await p.evaluate(()=>finishChooser({error:'cancelled'}));await screen('inbox')
+}
 
 // The host uses this screen signal to decide whether a staged page may
 // replace a stopped inbox or a native update can interrupt the foreground.

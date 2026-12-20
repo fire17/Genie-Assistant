@@ -10,7 +10,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const errors=[];p.on('pageerror',err=>errors.push(err.message));p.setDefaultTimeout(4100);
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
   await p.addInitScript(()=>{
-   window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
+   window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(kind,name){if(kind==='screen')window.route=name}};
    const alice={jid:'111@s.whatsapp.net',name:'אלה'},ben={jid:'222@lid',name:'בן'},
     team={jid:'100@g.us',group:true,name:'הטיול שלנו',at:Date.now()};
    window.requests=[];window.approve=false;
@@ -33,6 +33,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const calls=op=>p.evaluate(op=>requests.filter(r=>r.op===op),op);
   const click=text=>p.locator('.ngPanel').getByText(text,{exact:true}).click();
   const rows=p.locator('.ngPeople .ngRow');
+  const screen=async name=>assert.equal(await p.evaluate(()=>window.route),name);
   const open=async()=>{
    await p.locator('#inboxMore').click();await p.getByText('קבוצה חדשה',{exact:true}).click();
    await rows.first().waitFor();assert.equal(await rows.count(),2);
@@ -49,14 +50,16 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    const rect=await p.locator('.ngPanel .waAction').boundingBox();
    assert.ok(rect.y+rect.height<=570);
    await p.evaluate(()=>deviceInsets(390,900,32,24,0));
-   await shot('group-form');
+   await p.getByPlaceholder('חיפוש לפי שם או מספר').blur();
+   await screen('actions');await shot('group-form');
    await click('לבדיקה · 2');await p.locator('.ngReview .ngRow').first().waitFor()
   };
-  await open();await shot('group-review');
+  await open();await screen('actions');await shot('group-review');
   assert.equal((await calls('createGroup')).length,0);
   await click('עריכה');assert.equal((await calls('cancelGroup')).length,1);
   await click('לבדיקה · 2');await click('ביטול');
   assert.equal((await calls('createGroup')).length,0);
+  await screen('inbox');
   await open();await click('יצירת הקבוצה ב־WhatsApp');
   await p.getByText('הקבוצה לא נוצרה. אפשר לערוך או לבטל.').waitFor();
   const r=(await calls('createGroup'))[0];
@@ -70,6 +73,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await shot('group-result');
   await click('פתיחת הקבוצה');
   await p.locator('#who').getByText('הטיול שלנו').waitFor();
+  await screen('thread');
   assert.equal((await calls('thread')).at(-1).jid,'100@g.us');
   assert.equal((await calls('send')).length,0);
   assert.deepEqual(errors,[]);
