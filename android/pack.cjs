@@ -65,8 +65,7 @@ patch(" if(k==='message')return composeTo(args);",` if(k==='messages'&&!inChatTa
  }
  if(inChatTask&&Object.hasOwn(dailyLabels,k)&&k!=='message')return sendChatTool(args);
  if(k==='message')return composeTo(args);`);
-patch(" ['settings','הגדרות ג׳יני',()=>runQuick({kind:'settings'})],",
- " ['settings',stage.dir==='ltr'?'Settings':'הגדרות ג׳יני',()=>inChatTask?openChatSettings():runQuick({kind:'settings'})],");
+patch('function inboxSettings(){','function inboxSettings(){if(inChatTask)return openChatSettings();');
 patch('function closeMessages(){',`function closeMessages(){
  if(inChatTask){GenieHost.leaveChatTask();return}`);
 patch('</head>',`<script type="text/javascript">if(window.GenieHost?.overlay?.())document.documentElement.setAttribute('data-assistant','');else if(window.GenieHost?.chatTask?.())document.documentElement.setAttribute('data-chat-task','')</script></head>`);

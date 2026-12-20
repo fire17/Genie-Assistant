@@ -227,7 +227,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.evaluate(()=>requests.some(r=>['send','sendReadReceipt','seen','earlier','recover'].includes(r.op))),false);
   // No result state survives a room change. Use a narrow LTR viewport too.
   await p.evaluate(()=>{window.hold=null;window.blocked=null;document.querySelector('#stage').dir='ltr';deviceInsets(320,740,32,20,0)});
-  await menu('roomMore','חיפוש בשיחה');
+  await menu('roomMore','Search in chat');
   assert.equal(await query.getAttribute('aria-label'),'Search messages');
   await query.fill('a.b');await found.locator('mark').first().waitFor();await found.click();await hit('first').waitFor();
   assert.equal(await up.getAttribute('aria-label'),'Older match');

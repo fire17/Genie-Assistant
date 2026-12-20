@@ -874,24 +874,31 @@ function markReadItem(){
   else notice(inboxLabel('השיחות סומנו כנקראו','Chats marked as read'))
  }]]
 }
+function inboxSettings(){runQuick({kind:'settings'})}
 by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ...window.waChat.menuItems(),
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
  ...markReadItem(),
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
- ['settings','הגדרות ג׳יני',()=>runQuick({kind:'settings'})],
+ ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
  ['phone',inboxLabel('חזרה למסך הבית','Back to home screen'),closeMessages]]);
 by('roomMore').onclick=()=>active?.feed?window.chatFeeds.choose():popMenu(by('roomMore'),[
  ...(window.genieFriends?.eligible(active)?[['agents',window.genieFriends.title(),()=>window.genieFriends.open(active)]]:[]),
- ...(active?.wa&&!window.chatFeeds?.external()?[['poll',stage.dir==='ltr'?'New poll':'סקר חדש',()=>window.waChat.createPoll(active)],['search','חיפוש בשיחה',()=>window.waChat.findLibrary(active)],['findDate',stage.dir==='ltr'?'Jump to date':'מעבר לתאריך',()=>window.waChat.dates.open()],['photo','מדיה וקבצים',()=>window.waChat.findLibrary(active,'media')]]:[]),
+ ...(active?.wa&&!window.chatFeeds?.external()?[
+  ['poll',inboxLabel('סקר חדש','New poll'),()=>window.waChat.createPoll(active)],
+  ['search',inboxLabel('חיפוש בשיחה','Search in chat'),()=>window.waChat.findLibrary(active)],
+  ['findDate',inboxLabel('מעבר לתאריך','Jump to date'),()=>window.waChat.dates.open()],
+  ['photo',inboxLabel('מדיה וקבצים','Media and files'),()=>window.waChat.findLibrary(active,'media')]
+ ]:[]),
  ...(active?.wa?[['star',favoriteLabel(),toggleFavorite]]:[]),
- ...(window.chatFeeds?.external()?[]:[['agents','כתיבה קולית חכמה',()=>startDictation(active,'',true)]]),
- ['bubble','סימון כלא נקרא',()=>{active.unread=1;window.waChat.change(active,'seen',true);leaveRoom()}],
- ['archive',(active.archived?'הוצאה מהארכיון':'העברה לארכיון')+(active.wa?' ב־WhatsApp':''),async()=>{
+ ...(window.chatFeeds?.external()?[]:[['agents',inboxLabel('כתיבה קולית חכמה','Smart dictation'),()=>startDictation(active,'',true)]]),
+ ['bubble',inboxLabel('סימון כלא נקרא','Mark as unread'),()=>{active.unread=1;window.waChat.change(active,'seen',true);leaveRoom()}],
+ ['archive',inboxLabel((active.archived?'הוצאה מהארכיון':'העברה לארכיון')+(active.wa?' ב־WhatsApp':''),
+  (active.archived?'Unarchive chat':'Archive chat')+(active.wa?' in WhatsApp':'')),async()=>{
   const t=active,flag=!t.archived;
   if(t.wa){
    const r=await window.waChat.action(t,'archive',{flag});
-   if(r.error){notice('הארכיון לא עודכן ב־WhatsApp');return}
+   if(r.error){notice(inboxLabel('הארכיון לא עודכן ב־WhatsApp','Couldn’t update the WhatsApp archive'));return}
    if(flag)t.pinned=false
   }
   t.archived=flag;if(active===t)leaveRoom()

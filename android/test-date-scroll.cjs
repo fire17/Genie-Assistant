@@ -30,7 +30,7 @@ async function check(browser,dir,native){
     r.op==='thread'?{messages:current}:
     r.op==='around'&&r.id==='9-0'?{messages:[...middle.slice(-15),...old],historical:true}:
     r.op==='findPosts'?{matches:window.mode==='empty'?[]:[{jid,id:'11-29',at:middle[29].at},{jid,id:'9-0',at:old[0].at}]}:
-    r.op==='quoteWindow'?window.mode==='revoked'?{error:'quoteWindow'}:{anchor:r.id,historical:!r.id.startsWith('15-'),
+    r.op==='quoteWindow'?window.mode==='timeout'?{error:'timeout'}:window.mode==='revoked'?{error:'quoteWindow'}:{anchor:r.id,historical:!r.id.startsWith('15-'),
      messages:r.id.startsWith('15-')?current:r.id.startsWith('11-')?middle:old}:{};
    setTimeout(()=>waReply(id,JSON.stringify(v)),window.mode==='pending'&&r.op==='quoteWindow'?180:8)
   }};
@@ -38,7 +38,12 @@ async function check(browser,dir,native){
  const q=s=>page.locator(s),chip=q('#waScrollDate'),back=q('#waQuoteBack');
  const date=n=>q('.dateDay').filter({hasText:new RegExp('^'+n+'$')});
  const open=async()=>{
-  await q('#roomMore').tap();await q('#menu').getByText(dir==='ltr'?'Jump to date':'מעבר לתאריך').tap();await q('.waCalendar').waitFor()
+  await q('#roomMore').tap();
+  for(const label of dir==='ltr'?['Search in chat','Media and files','Smart dictation','Mark as unread','Archive chat in WhatsApp']:
+   ['חיפוש בשיחה','מדיה וקבצים','כתיבה קולית חכמה','סימון כלא נקרא','העברה לארכיון ב־WhatsApp']){
+   assert(await q('#menu').getByText(label,{exact:true}).isVisible(),label)
+  }
+  await q('#menu').getByText(dir==='ltr'?'Jump to date':'מעבר לתאריך').tap();await q('.waCalendar').waitFor()
  };
  const position=()=>q('#history').evaluate(el=>el.scrollTop);
  try{
@@ -147,6 +152,8 @@ async function check(browser,dir,native){
    await back.tap();await back.waitFor({state:'hidden'});
    await page.evaluate(()=>window.mode='empty');await open();await date(10).tap();
    await q('.dateStatus').filter({hasText:/No available|אין הודעות/}).waitFor();
+   await page.evaluate(()=>window.mode='timeout');await date(10).tap();
+   await q('.dateStatus').filter({hasText:/load messages|לא ניתן לטעון/}).waitFor();
    await page.evaluate(()=>window.mode='revoked');await date(10).tap();
    await q('.dateStatus').filter({hasText:/no longer|כבר אינה/}).waitFor();
    await page.evaluate(()=>window.mode='pending');await date(10).tap();await q('.dateExit').click();
