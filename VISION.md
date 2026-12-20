@@ -17,6 +17,9 @@
 - Beta server game plan.
 - Scale-up game plan. Aim for world-class performance, low cost, low overhead and a self-sustaining system.
 - Reproducibility. Run from anywhere and connect from anywhere.
+- Manage personal versions of Genie alongside the official release in the app.
+- Let each person request new features or change their own experience from inside Genie.
+- Use voluntary feedback about how people use personal changes to improve the shared release after testing and owner approval.
 
 Thoughts for the near-future:
 

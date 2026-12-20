@@ -4,7 +4,7 @@ Reviewed 2026-12-20 · [Interactive tree](https://assistant.akeyo.io/Genie-Requi
 
 **Current work** · 153/391 done · 91% complete · 201/386 good or verified
 
-**Future scope** · 15 requests
+**Future scope** · 18 requests
 
 Checks reflect implementation in the prototype. Progress and priority are estimates. The percentage averages individual requests equally. Quality counts verified and reviewed items among those started. A verified check applies only to the scope in its note. Rank is relative to siblings. P0 is critical, P1 core, P2 usability and P3 exploratory.
 
@@ -1016,7 +1016,7 @@ Rank 1 · P0 · 22/42 done · 91% complete · 26/41 good or verified
 
 ## Future ideas and connections
 
-Rank 12 · P1 · 0/15 done · 0% complete · Unrated
+Rank 12 · P1 · 0/18 done · 0% complete · Unrated
 
 ### Wishes and apps
 
@@ -1031,7 +1031,7 @@ Rank 3 · P2 · 0/3 done · 0% complete · Unrated
 
 ### Friends and circles
 
-Rank 5 · P3 · 0/5 done · 0% complete · Unrated
+Rank 6 · P3 · 0/5 done · 0% complete · Unrated
 
 - [ ] **V008 · P3 · #1 · 0% · Unrated** — Contacts start as acquaintances. Automatically elevate them to friends after a long enough chat.
   - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
@@ -1072,3 +1072,14 @@ Rank 4 · P2 · 0/1 done · 0% complete · Unrated
 
 - [ ] **V019 · P2 · #1 · 0% · Unrated** — Explore a personal, interactive documentary of device and chat history across tools. Trace eras, changing interests, breakthroughs, experiments, forgotten gems and flagship projects for individual reflection, the lab and others.
   - Recorded as a near-future vision. No data collection or documentary build is part of this release.
+
+### Personal versions and shared improvements
+
+Rank 5 · P2 · 0/3 done · 0% complete · Unrated
+
+- [ ] **V020 · P2 · #1 · 0% · Unrated** — Manage personal versions of Genie alongside the official release in the app.
+  - Future design. The signed updater currently stages one shared interface. Personal variants have no in-app version manager yet.
+- [ ] **V021 · P2 · #2 · 0% · Unrated** — Let each person request new features or change their own experience from inside Genie.
+  - Future design. Wishes and settings review exist separately. They do not yet turn a request into a personal change.
+- [ ] **V022 · P2 · #3 · 0% · Unrated** — Use voluntary feedback about how people use personal changes to improve the shared release after testing and owner approval.
+  - Future design. The existing local feedback pilot separates review from release. No new usage collection, public submission or automatic publishing is enabled.

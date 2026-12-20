@@ -3617,6 +3617,39 @@
               "note": "Recorded as a near-future vision. No data collection or documentary build is part of this release."
             }
           ]
+        },
+        {
+          "id": "G10-7",
+          "name": "Personal versions and shared improvements",
+          "items": [
+            {
+              "id": "V020",
+              "request": "Manage personal versions of Genie alongside the official release in the app.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 2,
+              "note": "Future design. The signed updater currently stages one shared interface. Personal variants have no in-app version manager yet.",
+              "vision": 18
+            },
+            {
+              "id": "V021",
+              "request": "Let each person request new features or change their own experience from inside Genie.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 2,
+              "note": "Future design. Wishes and settings review exist separately. They do not yet turn a request into a personal change.",
+              "vision": 19
+            },
+            {
+              "id": "V022",
+              "request": "Use voluntary feedback about how people use personal changes to improve the shared release after testing and owner approval.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 2,
+              "note": "Future design. The existing local feedback pilot separates review from release. No new usage collection, public submission or automatic publishing is enabled.",
+              "vision": 20
+            }
+          ]
         }
       ]
     }
