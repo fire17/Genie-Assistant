@@ -69,6 +69,46 @@ def dependency_kind(hints):
     return 'package' if 'dep: ' in hints else 'unknown'
 
 
+def check_recreation(shell, view, pid):
+    """Recreate the unpaired Assistant screen on the disposable API 34 guest."""
+    # Only change the display of this job's deliberately sized emulator.
+    if (not pid.isdigit() or shell('getprop', 'ro.kernel.qemu') != '1'
+            or not re.search(r'(?m)^Override density: 220$', shell('wm', 'density'))):
+        raise RuntimeError('Expected the disposable setup guest')
+    role = shell('settings', 'get', 'secure', 'assistant')
+
+    def loads():
+        # Never include log contents in published evidence.
+        return shell('logcat', '-d', '--pid=' + pid, '-s', 'Genie:I').count('Loaded, hardware=')
+
+    def resize(density):
+        count = loads()
+        if not count:
+            raise RuntimeError('No initial Chat page observed')
+        shell('wm', 'density', density)
+        deadline = time.monotonic() + 28
+        while time.monotonic() < deadline:
+            if shell('pidof', PACKAGE, '||', 'true') != pid:
+                raise RuntimeError('Chat process exited during screen recreation')
+            if loads() > count:
+                nodes = view()
+                if (nodes and nodes[0].get('package') == PACKAGE
+                        and present(nodes, 'Genie Link') and present(nodes, 'Quick actions')
+                        and (present(nodes, 'Set as assistant') or present(nodes, 'Digital assistant'))):
+                    if shell('settings', 'get', 'secure', 'assistant') != role:
+                        raise RuntimeError('Recreation changed assistant selection')
+                    return nodes
+            time.sleep(.4)
+        raise RuntimeError('Assistant settings did not survive display recreation')
+
+    try:
+        resize('240')
+    except Exception:
+        shell('wm', 'density', '220')
+        raise
+    return resize('220')
+
+
 def setup_diagnostics(shell, pid):
     # Only classify synthetic guest events. Full process, window and log
     # records may contain arbitrary strings and must never enter Actions logs.

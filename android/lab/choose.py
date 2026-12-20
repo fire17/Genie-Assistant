@@ -5,7 +5,7 @@ from proof_capture import capture_png
 from hierarchy import hierarchy
 from launcher import LAUNCH, PACKAGE, is_unified
 from linkcheck import assistant_page, choose as tap_label, present
-from setup_return import select_assistant, return_to_demo, setup_diagnostics
+from setup_return import check_recreation, select_assistant, return_to_demo, setup_diagnostics
 
 def shell(*args):
     return subprocess.check_output(['adb','shell',*map(str,args)],text=True).strip()
@@ -47,6 +47,12 @@ if unified:
         raise RuntimeError('Cold start did not open Chat onboarding')
     try:
         panel=assistant_page(nodes)
+        version=re.search(r'\bversionCode=(\d+)\b',shell('dumpsys','package',PACKAGE))
+        if not version:
+            raise RuntimeError('Unknown APK during initial setup')
+        if int(version[1])>=179:
+            panel=check_recreation(shell,visible,picker_pid)
+            print('Assistant settings survived two display recreations before role selection',flush=True)
     except RuntimeError:
         report_failure()
         # This fixture is still on first launch and has no accounts or phone invite.

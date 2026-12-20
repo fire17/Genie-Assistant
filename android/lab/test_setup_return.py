@@ -3,7 +3,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from launcher import PACKAGE, launch_args
-from setup_return import setup_diagnostics, picker_page, resumed, return_to_demo, select_assistant
+from setup_return import check_recreation, setup_diagnostics, picker_page, resumed, return_to_demo, select_assistant
 
 HOME = 'com.example.home'
 DEFAULT = 'priority=0 preferredOrder=0\n' + HOME + '/.Launcher'
@@ -18,6 +18,65 @@ def screen(*labels):
 
 WELCOME = screen('Continue with WhatsApp', 'Explore demo', 'Settings')
 INBOX = screen('אפשרויות')
+
+
+class SetupRecreation(TestCase):
+    def setUp(self):
+        self.loads = 1
+        self.pid = '17'
+        self.densities = []
+        self.guest = '1'
+        self.assistant = 'initial'
+
+    def shell(self, *args):
+        if args == ('getprop', 'ro.kernel.qemu'):
+            return self.guest
+        if args == ('wm', 'density'):
+            return 'Physical density: 420\nOverride density: 220'
+        if args[:2] == ('wm', 'density'):
+            self.densities.append(args[2])
+            self.loads += 1
+            return ''
+        if args == ('settings', 'get', 'secure', 'assistant'):
+            return self.assistant
+        if args[0] == 'pidof':
+            return self.pid
+        if args[0] == 'logcat':
+            return 'Loaded, hardware=unpublished\n' * self.loads
+        self.fail('Unexpected shell action')
+
+    def test_two_new_pages_without_taps(self):
+        panel = screen('Genie Link', 'Quick actions', 'Set as assistant')
+        view = Mock(side_effect=[WELCOME, panel, panel])
+        with patch('setup_return.time.sleep'):
+            self.assertIs(check_recreation(self.shell, view, '17'), panel)
+        self.assertEqual(self.densities, ['240', '220'])
+
+    def test_does_not_resize_physical_device(self):
+        self.guest = '0'
+        with self.assertRaisesRegex(RuntimeError, 'disposable'):
+            check_recreation(self.shell, Mock(), '17')
+        self.assertFalse(self.densities)
+
+    def test_no_relaunch_after_process_loss(self):
+        self.pid = '18'
+        with self.assertRaisesRegex(RuntimeError, 'process exited'):
+            check_recreation(self.shell, Mock(), '17')
+        self.assertEqual(self.densities, ['240', '220'])
+
+    def test_role_change_fails_and_restores_size(self):
+        def view():
+            self.assistant = 'changed'
+            return screen('Genie Link', 'Quick actions', 'Set as assistant')
+        with self.assertRaisesRegex(RuntimeError, 'changed assistant'):
+            check_recreation(self.shell, view, '17')
+        self.assertEqual(self.densities, ['240', '220'])
+
+    def test_cannot_pass_by_finding_settings_on_welcome(self):
+        with patch('setup_return.time.monotonic', side_effect=[0, 1, 29]), patch('setup_return.time.sleep'):
+            with self.assertRaisesRegex(RuntimeError, 'did not survive'):
+                check_recreation(self.shell, lambda: WELCOME, '17')
+        self.assertEqual(self.densities, ['240', '220'])
 
 
 class SetupDiagnostics(TestCase):
