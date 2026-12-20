@@ -20,6 +20,7 @@
  box-shadow:0 4px 18px #0510275e;color:#17223d;font-weight:650;font-size:14px
 }
 #glass #waQuoteBack::after{content:"↓";line-height:1;font-size:18px}
+#glass #composeArea:has(#recentShot:not([hidden])) #waQuoteBack{bottom:calc(100% + 50px)}
 #glass #waQuoteBack[hidden],#glass #composeArea:has(.selUndo:not([hidden])) #waQuoteBack,
 #glass[data-picking] #waQuoteBack,#room[data-recording] #waQuoteBack{display:none}
 @media(prefers-reduced-motion:no-preference){

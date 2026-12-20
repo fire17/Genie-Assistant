@@ -11,6 +11,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
+   window.GenieHost.watchScreenshots=r=>window.shotRoom=r;
    const at=Date.now(),text=(n)=>({id:String(n),text:'הודעה '+n,kind:'text',mine:n%2===1,at:at-(130-n)*90000});
    const batch=(n,count)=>Array.from({length:count},(_,i)=>text(n-i));
    const current=batch(130,28),old=batch(31,30);
@@ -24,6 +25,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      r.op==='list'?{chats:[{...current[0],jid:'test@example',name:'מיכל'}]}:
      r.op==='thread'?{messages:current}:
      r.op==='quoteWindow'?window.hiddenQuote?{error:'quoteWindow'}:{anchor:r.flag?r.id:r.before,messages:r.before==='15'?old:current,historical:r.before==='15'}:{};
+    if(r.op==='quoteWindow'&&window.delayLookup){
+     window.resumeLookup=err=>waReply(id,JSON.stringify(err?{error:err}:v));return
+    }
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
    }}
   });
@@ -54,7 +58,37 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await row('129').locator('.waQuote').tap();
   await q('[data-wa-id="112"][data-quote-focus]').waitFor();
   await p.waitForTimeout(450);assert(await row('112').evaluate(visible),'same-window quote should be visible');
+  const back=q('#waQuoteBack'),shot=q('#recentShot');
+  const scroll=()=>q('#history').evaluate(h=>h.scrollTop),atQuote=await scroll();
+  await p.evaluate(()=>{
+   window.delayLookup=true;
+   dispatchEvent(new CustomEvent('genieScreenshot',{detail:{room:window.shotRoom,id:'a'.repeat(32),thumbnail:'',expires:Date.now()+60000}}))
+  });
+  await shot.waitFor();await p.waitForTimeout(230);
+  const a=await back.boundingBox(),b=await shot.boundingBox();
+  assert(a.y+a.height<=b.y,'Return button overlaps screenshot suggestion');
+  assert.equal(await scroll(),atQuote);
+  await back.tap();await p.waitForFunction(()=>!!window.resumeLookup);
+  await p.evaluate(()=>{delayLookup=false;resumeLookup('timeout')});
+  await q('#notice').filter({hasText:/נסו שוב|Try again/}).waitFor();
+  assert(await back.isVisible(),'A transient failure lost the return point');
+  assert.equal(await scroll(),atQuote);
+  await shot.locator('.shotClose').tap();await shot.waitFor({state:'hidden'});
   await q('#waQuoteBack').tap();await q('[data-wa-id="129"][data-quote-focus]').waitFor();
+  const original=await scroll();
+  await row('129').locator('.waQuote').tap();
+  await q('[data-wa-id="112"][data-quote-focus]').waitFor();
+  await back.tap();await q('[data-wa-id="129"][data-quote-focus]').waitFor();
+  await p.waitForTimeout(400);
+  assert(Math.abs(await scroll()-original)<=2,'Interrupted smooth jump moved after Back');
+  assert.equal(await q('#draft').inputValue(),'draft');
+  await p.evaluate(()=>{delete window.resumeLookup;window.delayLookup=true});
+  await row('127').locator('.waQuote').tap();await p.waitForFunction(()=>!!window.resumeLookup);
+  await q('#roomMore').tap();await q('#menu').waitFor();
+  await p.evaluate(()=>{delayLookup=false;resumeLookup()});await p.waitForTimeout(130);
+  assert(await row('127').isVisible(),'A late reply jump replaced the chat under its menu');
+  assert.equal(await scroll(),original);assert(await back.isHidden());
+  await q('#veil').tap({position:{x:10,y:390}});
   await p.evaluate(()=>window.hiddenQuote=true);await p.waitForTimeout(400);
   await row('127').locator('.waQuote').tap();await row('127').locator('.waQuote').waitFor({state:'detached'});
   assert(!(await row('127').textContent()).includes('הודעה 15'));

@@ -160,7 +160,9 @@ const dates=(()=>{
     if(!best){status.textContent=l('אין הודעות מסונכרנות שאפשר להציג','No available synced messages');return}
     const ok=await quotes.jumpDate(previous,key,best.id);
     if(ok&&distance(best))notice(l('התאריך הקרוב ביותר · ','Nearest synced date · ')+label(best.at));
-    else if(!ok&&valid())status.textContent=l('ההודעה כבר אינה זמינה. נסו שוב.','Message no longer available. Try again.')
+    else if(!ok&&valid())status.textContent=ok===false?
+     l('ההודעה כבר אינה זמינה. נסו שוב.','Message no longer available. Try again.'):
+     l('לא ניתן לטעון כרגע. נסו שוב.','Couldn’t load messages. Try again.')
    }finally{
     busy=false;card.removeAttribute('aria-busy');nav.inert=grid.inert=shortcuts.inert=false;
     if(restore&&valid()&&document.activeElement===document.body)key.focus({preventScroll:true})

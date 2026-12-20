@@ -2,7 +2,7 @@
 // stack. The host checks both ends of each jump against current local data.
 const quotes=(()=>{
  const stack=[],back=button('',()=>restore(),'waQuoteBack');
- let serial=0,clear,focusToken=0;
+ let serial=0,clear,focusToken=0,pendingKey;
  const l=(he,en)=>stage.dir==='ltr'?en:he;
  const unavailable=()=>l('ההודעה המקורית אינה זמינה','Original message unavailable');
  back.hidden=true;back.id='waQuoteBack';by('composeArea').append(back);
@@ -22,6 +22,7 @@ const quotes=(()=>{
  }
  back.addEventListener('pointerdown',e=>{if(document.activeElement===draft)e.preventDefault()});
  function reset(){
+  pendingKey?.removeAttribute('aria-busy');pendingKey=null;
   serial++;focusToken++;stack.length=0;clearTimeout(clear);update();
   stream.querySelector('[data-quote-focus]')?.removeAttribute('data-quote-focus')
  }
@@ -65,13 +66,26 @@ const quotes=(()=>{
  }
  async function navigate(p,returning,key,dateID=null,pinValid=null){
   if(!live||!active?.wa||key.hasAttribute('aria-busy'))return;
+  // Stop any nearby smooth jump on the tap, before the asynchronous
+  // lookup. Otherwise its last frame can displace the restored position.
+  if(returning)stream.scrollTo({top:stream.scrollTop,behavior:'instant'});
   const t=active,origin=returning||dateID?p:{id:p.id,top:offset(key.closest('.post'))};
   const target=dateID||(returning?p.id:p.replyId);
   const ticket=++serial,room=opening;
+  pendingKey?.removeAttribute('aria-busy');pendingKey=key;
   key.setAttribute('aria-busy','true');
   const result=await readWindow('quoteWindow',{jid:t.jid,id:dateID||p.id,before:target,flag:returning||!!dateID});
-  key.removeAttribute('aria-busy');
-  if(!live||active!==t||ticket!==serial||room!==opening||!key.isConnected||pinValid&&!pinValid())return;
+  if(ticket!==serial)return;
+  key.removeAttribute('aria-busy');pendingKey=null;
+  if(!live||active!==t||room!==opening||!key.isConnected||pinValid&&!pinValid())return;
+  const calendar=!!dateID&&!pinValid;
+  if(document.hidden||glass.dataset.picking||voiceNote||(!calendar&&(!chatInfo.hidden||!menu.hidden)))return;
+  // Only a definitive lookup can invalidate a target. Preserve the
+  // return point and revalidate on a fresh tap after a transport error.
+  if(['timeout','connection','offline','busy','unavailable'].includes(result.error)){
+   if(!calendar)notice(l('לא ניתן לטעון כרגע. נסו שוב.','Couldn’t load messages. Try again.'));
+   return
+  }
   const batch=(result.messages||[]).filter(v=>!t.hiddenHere?.has(v.id)).reverse().map(v=>({...v,wa:true,jid:t.jid}));
   const anchor=batch.find(v=>v.id===target&&v.id===result.anchor);
   if(!anchor||['deleted','ephemeral','masked','once','unavailable'].includes(anchor.kind)){
@@ -80,7 +94,7 @@ const quotes=(()=>{
    else if(result.error==='quoteWindow'||anchor)unavailableRow(p,key.parentElement);
    notice(unavailable());return
   }
-  if(dateID&&!pinValid)closeChatInfo();
+  if(calendar)closeChatInfo();
   dates.hide();
   let row=find(target),switched=false;
   if(!row||row.chatPost?.kind!==anchor.kind||row.chatPost?.text!==anchor.text){
