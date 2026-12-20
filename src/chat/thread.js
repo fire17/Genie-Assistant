@@ -10,24 +10,35 @@ const webDock=emptyThreadLine(H,0);
 stage.style.setProperty('--dock-y',100*webDock/H+'%');
 stage.style.setProperty('--dock-space',(H-webDock)+'px');
 stage.style.setProperty('--inbox-height',(webDock-threadGap)+'px');
-function syncThread(){
- if(!stage.deviceLayout)syncDockKeyboard();
- if(stage.imeSliding||!active||!glass.classList.contains('thread')||tab!=='chat')return;
- const v=window.visualViewport,rect=stage.getBoundingClientRect();
+// Use the Android inset snapshot directly. Reading the viewport or stage
+// again after its CSS variables change forces layout of the entire history.
+function syncThread(event){
  const device=stage.deviceLayout;
- const scale=device?parseFloat(stage.style.getPropertyValue("--ratio")):rect.width/W;
+ if(!device)syncDockKeyboard();
+ if(stage.imeSliding||!active||!glass.classList.contains('thread')||tab!=='chat')return;
+ let scale,inset;
+ if(device){
+  scale=parseFloat(stage.style.getPropertyValue('--ratio'));
+  inset=device.foot
+ }else{
+  const v=window.visualViewport,rect=stage.getBoundingClientRect();
+  scale=rect.width/W;
+  const bottom=v?v.offsetTop+v.height:innerHeight;
+  const keyboard=innerWidth<=820&&v&&(draft===document.activeElement||by('emojiSearch')===document.activeElement||glass.classList.contains('typing'))&&rect.bottom-bottom>50;
+  inset=keyboard?Math.min(H-285,Math.max(0,(rect.bottom-bottom)/scale)):0
+ }
  if(!scale)return;
- const bottom=v?v.offsetTop+v.height:innerHeight;
- const keyboard=innerWidth<=820&&v&&(draft===document.activeElement||by('emojiSearch')===document.activeElement||glass.classList.contains('typing'))&&rect.bottom-bottom>50;
- const inset=device?device.foot:keyboard?Math.min(H-285,Math.max(0,(rect.bottom-bottom)/scale)):0;
  const base=device?threadBottom(inset)-inset:inset?7:31;
- const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
+ const pinned=event?.type==='deviceviewport'&&event.detail?event.detail.pinHistory:stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
  glass.classList.toggle('typing',device?device.typing:!!inset);
  glass.style.setProperty('--keyboard',inset+'px');
  glass.style.setProperty('--safeBase',base+'px');
  const height=composer.hasAttribute('data-morph')?parseFloat(getComputedStyle(composer).height):composer.offsetHeight;
  const center=(device?.height??H)-inset-base-height+threadGap;
- stage.style.setProperty('--threadShift',(center-(device?.dock??webDock))*(device?scale:parseFloat(getComputedStyle(stage).width)/W)+'px');
+ // Only the two line elements consume this offset. Publishing it on stage
+ // would invalidate every already measured message a second time.
+ const shift=(center-(device?.dock??webDock))*(device?scale:parseFloat(getComputedStyle(stage).width)/W)+'px';
+ for(const el of [by('stripe'),by('voiceStrip')])el.style.setProperty('--threadShift',shift);
  if(pinned)stream.scrollTop=stream.scrollHeight
 }
 // Preserve the bottom edge when an accessory, recording tray or widget changes the available height.

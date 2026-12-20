@@ -1,6 +1,7 @@
 // Offline diagnostic. Examples from the project root:
 // node android/test-chat-soak.cjs
 // node android/test-chat-soak.cjs --cycles=100 --pages=4 --sample=10 --idle-ms=5000
+// node android/test-chat-soak.cjs --cycles=4 --pages=32 --idle-ms=0
 // Timing and GC numbers describe this Chromium process, not Android hardware.
 const {chromium}=require('playwright-core');
 const {execFileSync}=require('node:child_process');
@@ -12,7 +13,7 @@ function setting(name,fallback,min,max){
  assert(Number.isInteger(n)&&n>=min&&n<=max,`--${name} must be an integer between ${min} and ${max}`);
  return n
 }
-const cycles=setting('cycles',6,1,5000),pages=setting('pages',2,1,16);
+const cycles=setting('cycles',6,1,5000),pages=setting('pages',2,1,32);
 const sample=setting('sample',3,1,5000),idle=setting('idle-ms',400,0,60000);
 function packaged(){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-soak-'));
@@ -114,11 +115,28 @@ async function cycle({index,pages}){
  check(posts.length===24+32*pages&&[...posts].every((r,i)=>r.dataset.waId==='m'+(12401-posts.length+i)),'Duplicate or missing history');
  check(last.textContent.includes(chat.name)&&drift<2,'Wrong chat or page drift '+drift);
  soak.weak.push({post:new WeakRef(last),contact:new WeakRef(contact)});if(soak.weak.length>32)soak.weak.shift();
+ // Verify the non-animated Android path while reading away from the end.
+ scroll(Math.floor(h.scrollHeight/2));await frame();
+ const reading=h.scrollTop;
+ for(const ime of [300,0]){
+  deviceInsets(390,900,32,24,ime);await frame();
+  check(Math.abs(h.scrollTop-reading)<2,'Keyboard moved a reader away from their message')
+ }
  scroll(h.scrollHeight);await frame();
  const text='draft '+index+' שלום';
  draft.focus({preventScroll:true});draft.value=text;draft.dispatchEvent(new Event('input',{bubbles:true}));
+ // Time the synchronous inset handler plus layout at the end of each
+ // animation. This includes forced geometry but excludes paint and vsync.
+ let imeOpen,imeClose;
  for(const ime of [120,300,150,0]){
-  deviceInsets(390,900,32,24,ime,0,0,-1,ime===120||ime===150);
+  const tracking=ime===120||ime===150,start=performance.now();
+  deviceInsets(390,900,32,24,ime,0,0,-1,tracking);
+  const gap=h.scrollHeight-h.clientHeight-h.scrollTop;
+  const elapsed=performance.now()-start;
+  if(!tracking){
+   check(gap<3,'Keyboard lost latest message when settling');
+   if(ime)imeOpen=elapsed;else imeClose=elapsed
+  }
   await frame();
   check(document.activeElement===draft&&draft.value===text,'Keyboard interrupted editing')
  }
@@ -140,7 +158,7 @@ async function cycle({index,pages}){
  check(soak.drafts.get(chat.jid)===text,'Draft was not stored');
  check(waChat.rows.every(t=>t.posts.length<=1),'Closed room retained full message data');
  check(!soak.failed&&!soak.unexpected,'Renderer failure or unexpected upstream request');
- return {opened,settled,paging,closed:performance.now()-closing,drift,rows:posts.length,sharedFrom,native,scenes:soak.scenes-scenes}
+ return {opened,settled,paging,imeOpen,imeClose,closed:performance.now()-closing,drift,rows:posts.length,sharedFrom,native,scenes:soak.scenes-scenes}
 }
 async function run(){
  const html=packaged(),url='https://appassets.androidplatform.net/index.html';
@@ -182,7 +200,7 @@ async function run(){
    if(i%sample===0||i===cycles)latest=await measure(i)
   }
   const timings={};
-  for(const field of ['opened','settled','paging','closed']){
+  for(const field of ['opened','settled','paging','imeOpen','imeClose','closed']){
    const values=times.map(t=>t[field]).sort((a,b)=>a-b);
    timings[field]=[.5,.95].map(q=>+values[Math.ceil(values.length*q)-1].toFixed(1))
   }

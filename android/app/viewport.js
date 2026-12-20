@@ -16,7 +16,7 @@ function followKeyboard(f){
   const native=history.getAttribute('data-platform-paint')==='all';
   stage.imeSliding={native,pinned:history.scrollHeight-history.clientHeight-history.scrollTop<4,
    initial:threadBottom(previous.foot),
-   shift:parseFloat(stage.style.getPropertyValue('--threadShift'))||0,
+   shift:parseFloat(by('stripe').style.getPropertyValue('--threadShift'))||0,
    ratio:parseFloat(stage.style.getPropertyValue('--ratio'))||1};
   for(const el of [by('stripe'),by('voiceStrip')])el.style.transition='none'
  }
@@ -45,10 +45,9 @@ window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1,tracki
   stage.imeSliding=null;lastDeviceLayout=null;
   by('composeArea').style.removeProperty('translate');
   by('room').style.removeProperty('height');
-  for(const el of [by('stripe'),by('voiceStrip')])el.style.removeProperty('--threadShift')
  }
  deviceFrame=next;
- sizeDevice();
+ sizeDevice(!!travel);
  if(travel){
   const history=by('history');
   if(travel.pinned)history.scrollTop=history.scrollHeight;
@@ -60,7 +59,7 @@ window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1,tracki
   })
  }
 };
-function sizeDevice(){
+function sizeDevice(settling=false){
  if(stage.imeSliding)return;
  const f=deviceFrame,v=window.visualViewport;
  if(!innerWidth||!innerHeight)return;
@@ -88,6 +87,11 @@ function sizeDevice(){
  const signature=[ratio,left,height,head,foot,free,dock,idle,lineY,typing].join('/');
  if(signature===lastDeviceLayout)return;
  lastDeviceLayout=signature;
+ // Capture the anchor before changing inherited geometry. Animated insets
+ // already captured the initial anchor and restore it in deviceInsets.
+ const history=by('history');
+ const pinHistory=settling!==true&&!!history&&glass.classList.contains('thread')&&
+  history.scrollHeight-history.scrollTop-history.clientHeight<4;
  const values={
   '--ratio':ratio,'--device-left':left+'px','--device-right':right+'px','--device-width':width+'px',
   '--view-height':height+'px','--content-top':Math.max(44,head+7)+'px',
@@ -100,7 +104,7 @@ function sizeDevice(){
  for(const [key,value] of Object.entries(values))if(stage.style.getPropertyValue(key)!==String(value))stage.style.setProperty(key,value);
  stage.deviceLayout={height,head,foot,typing,dock};
  stage.toggleAttribute('data-ime',typing);
- stage.dispatchEvent(new Event('deviceviewport'));
+ stage.dispatchEvent(new CustomEvent('deviceviewport',{detail:{pinHistory}}));
  if(inAssistant)syncOverlay()
 }
 sizeDevice();
