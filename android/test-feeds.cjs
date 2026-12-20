@@ -312,6 +312,39 @@ const markup=require('../src/chat/build.cjs')();
   assert.equal(await p.locator('#chatRows .contact:not([data-contact^="["])').count(),0);
   assert.equal(await p.locator('#appDock').isVisible(),false);
   await open('SMS preview');assert.match(await route.textContent(),/SMS/);
+  // Keep the native result outstanding across Back, reopening and a switch
+  // to a different SMS thread with the same display name.
+  await p.evaluate(()=>{
+   const request=GenieSms.request;
+   GenieSms.request=(id,json)=>{
+    const r=JSON.parse(json);
+    if(r.op!=='send')return request(id,json);
+    sent.push(r);
+    window.finishSms=result=>{delete window.finishSms;smsReply(id,JSON.stringify(result))}
+   }
+  });
+  const submitSms=async text=>{
+   await draft.fill(text);await send.tap();
+   await p.waitForFunction(()=>!!window.finishSms)
+  };
+  const finishSms=(result={sent:true})=>p.evaluate(result=>window.finishSms(result),result);
+  await submitSms('same words');await leave();await open('No country');
+  await draft.fill('same words');await finishSms();
+  assert.equal(await draft.inputValue(),'same words');
+  await leave();await open('SMS preview');
+  assert.equal(await draft.inputValue(),'','accepted message must not reappear as a draft');
+  await submitSms('pending');await leave();await open('SMS preview');
+  assert.equal(await draft.inputValue(),'pending');
+  await send.tap(); // A second tap before confirmation must not send again.
+  await finishSms();assert.equal(await draft.inputValue(),'');
+  await submitSms('new revision');await leave();await open('SMS preview');
+  await draft.fill('different');await draft.fill('new revision');await finishSms();
+  assert.equal(await draft.inputValue(),'new revision');
+  await leave();await open('SMS preview');assert.equal(await draft.inputValue(),'new revision');
+  await submitSms('uncertain');await leave();await finishSms({error:'unknown'});
+  await open('SMS preview');assert.equal(await draft.inputValue(),'uncertain');
+  assert.deepEqual((await sent()).map(r=>r.text),['same words','pending','new revision','uncertain']);
+  assert(!await p.evaluate(()=>JSON.stringify(reads).includes('same words')));
   assert.deepEqual(errors,[]);
   console.log('Distinct identities, mixed timeline, reply choice, Genie pairing, persisted routing, standalone and mixed arrival badges, scroll anchoring and revocation passed')
  }finally{await browser.close()}

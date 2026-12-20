@@ -477,8 +477,14 @@ window.chatFeeds=(()=>{
  }
  function initialDraft(t){
   if(!room||room.t!==t)return;
-  return room.route?.wa?t.draft||'':drafts.get(room.route?.id)||''
+  room.draft=drafts.get(room.route?.id);
+  return room.route?.wa?t.draft||'':room.draft?.value||''
  }
+ // Reopening a room can restore a still-pending submission. A fresh edit
+ // owns a new revision even when the user types the same text again.
+ draft.addEventListener('input',()=>{
+  if(room?.draft&&sending.has(room.route?.id))room.draft.edited=true
+ });
  function keepDraft(t){
   if(!room||room.t!==t)return !!t.feed;
   if(room.submission&&draft.value!==room.submission.value)room.submission.edited=true;
@@ -487,7 +493,13 @@ window.chatFeeds=(()=>{
    room.review=false
   }
   if(room.route?.wa)return false;
-  if(room.route)drafts.set(room.route.id,draft.value);
+  if(room.route){
+   const id=room.route.id;
+   if(!draft.value){drafts.delete(id);room.draft=null}
+   else if(room.draft?.value!==draft.value||room.draft!==drafts.get(id)){
+    room.draft={value:draft.value};drafts.set(id,room.draft)
+   }
+  }
   return true
  }
  function panel(title,back=closeChatInfo){
@@ -657,7 +669,8 @@ window.chatFeeds=(()=>{
  }
  async function dispatch(owner,t,text){
   if(sending.has(t.id)||!providers.get(t.feed)?.rows.some(row=>row.id===t.id&&row.canSend))return unavailable();
-  const attempt=owner.submission={value:draft.value};
+  const attempt=owner.submission=owner.draft={value:draft.value};
+  drafts.set(t.id,attempt);
   sending.add(t.id);
   if(t.feed==='genie')route();
   const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,address:t.address,text,confirmed:true});
@@ -676,9 +689,14 @@ window.chatFeeds=(()=>{
     l('ההודעה לא נשלחה. הטיוטה נשמרה.','Message not sent. Draft kept.'));
    return
   }
-  if(room===owner&&room.route===t&&!attempt.edited&&draft.value===attempt.value){
-   if(t.feed==='genie'&&owner.unconfirmed===by('notice').textContent)by('notice').hidden=true;
-   draft.value='';updateDraft();hideEmojis()
+  // A receipt belongs to the exact source, destination and revision. Never
+  // clear another editor or a draft awaiting a routing decision.
+  if(!attempt.edited&&drafts.get(t.id)===attempt){
+   drafts.delete(t.id);
+   if(room?.draft===attempt&&room.route?.id===t.id&&!room.review&&draft.value===attempt.value){
+    if(room===owner&&t.feed==='genie'&&owner.unconfirmed===by('notice').textContent)by('notice').hidden=true;
+    draft.value='';updateDraft();hideEmojis()
+   }
   }
   changed(t.feed)
  }
