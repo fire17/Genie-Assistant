@@ -1915,11 +1915,11 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 #stage.in-chat:has(#glass.thread[data-page=chat]):is([data-ringing],:has(#floatLayer[data-compact])) #voiceStrip{transform:none}
 #stage.in-chat:is([data-ringing],:has(#floatLayer[data-compact])) #glass.thread[data-page=chat] #composeArea{visibility:hidden;height:145px}
 #stage.in-chat:has(#emojis:not([hidden])) :is(#stripe,#voiceStrip),
-#stage.in-chat:has(#glass.thread[data-page=chat].typing) :is(#stripe,#voiceStrip){transition:none}
+#stage.in-chat[data-thread-ime]:has(#glass.thread[data-page=chat]) :is(#stripe,#voiceStrip){transition:none}
 #stage.in-chat:has(#chatActions:not([hidden])) :is(#stripe,#voiceStrip){visibility:hidden}
 #stage.in-chat:has(#chatInfo:not([hidden]),#picture:not([hidden])) :is(#stripe,#voiceStrip),
 #stage.in-chat:has(#voiceNote:not([hidden])) #stripe{visibility:hidden}
-#stage.in-chat:has(#glass.typing) #gesture{display:none}
+#stage.in-chat[data-thread-ime] #gesture{display:none}
 #glass #composeArea{position:relative;margin:0;padding:42px 0 0;flex:none}
 #composeArea{--composer-inset:7px}
 :is(#sendForm,.chatBar),.noteActions{padding-inline:var(--composer-inset)}
@@ -3260,6 +3260,9 @@ audio.waMedia[hidden]{display:none!important}
 .dateNavigation{margin:10px 0 15px}
 #glass .dateCard .icon{width:38px;height:38px;border-radius:16px;background:#c8eeff0f;flex:none}
 #glass .dateCard .icon svg{width:20px;height:20px}
+/* The shared next icon already mirrors in English. These arrows have
+   their own physical direction, so only mirror once. */
+#stage[dir=ltr] #glass .dateNavigation svg.next{scale:none}
 #stage[dir=ltr] .datePrevious svg,#stage:not([dir=ltr]) .dateNext svg{transform:scaleX(-1)}
 .dateNavigation select{min-width:0;font:inherit;font-size:16px;font-weight:565;text-align:center;color:inherit;color-scheme:dark;border:0;background:#e0eaff0e;height:38px;border-radius:14px;padding:0 3px}
 .dateNavigation select:first-of-type{flex:auto}
@@ -3270,6 +3273,10 @@ audio.waMedia[hidden]{display:none!important}
 #glass .dateDay:hover,#glass .dateDay:focus-visible{background:#c7ecff16}
 #glass .dateDay[aria-current=date]{color:#91fff2;box-shadow:inset 0 0 0 1px #93fff599}
 #glass .dateDay[aria-pressed=true]{font-weight:640;color:#192943;background:linear-gradient(120deg,#93fff1,#d6c5ff)}
+#glass .dateDay[data-loaded]{position:relative}
+#glass .dateDay[data-loaded]:after{content:"";position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:currentColor}
+#glass .dateDay:focus-visible{outline:2px solid #aaffef;outline-offset:-2px}
+#glass .dateDay[aria-pressed=true]:focus-visible{outline-color:#1c4e72}
 #glass .dateCard button:disabled{opacity:.32}
 .dateStatus{font-size:14px;line-height:1.45;color:#d9e4ff;min-height:42px;margin:9px 4px;text-align:center}
 #glass .dateToday{background:#cef9ff0d;color:#bafff1;font-weight:575;width:100%;height:40px;border-radius:18px}
@@ -3746,7 +3753,7 @@ audio.waMedia[hidden]{display:none!important}
 #glass .waDown svg{display:block;width:22px;height:22px;stroke-width:2.8}
 #glass .waCatchUp:active .waDown{background:#3b4d54}
 #glass .waPending{grid-area:1/1;z-index:1;font-variant-numeric:tabular-nums;min-width:20px;line-height:20px;white-space:nowrap;padding-inline:5px;background:#9ffff0;color:#152538;border-radius:12px;font-size:12px;font-weight:700;direction:ltr;pointer-events:none}
-#glass .waCatchUp[hidden],#glass .waPending[hidden],#glass[data-picking] .waCatchUp,#room[data-recording] .waCatchUp,#composeArea:has(#waQuoteBack:not([hidden]),.selUndo:not([hidden])) .waCatchUp{display:none}
+#glass .waCatchUp[hidden],#glass .waPending[hidden],#glass[data-picking] .waCatchUp,#glass #room[inert] .waCatchUp,#room[data-recording] .waCatchUp,#composeArea:has(#waQuoteBack:not([hidden]),.selUndo:not([hidden])) .waCatchUp{display:none}
 #glass #composeArea:has(#recentShot:not([hidden])) .waCatchUp{bottom:calc(100% + 44px)}
 #glass #history .day.waUnread{margin-block:14px;background:#162343d6;border:1px solid #8cfbeb4f;color:#b1fff2;font-weight:600}
 #agentPanel .gcRule{position:relative}
@@ -3872,7 +3879,14 @@ audio.waMedia[hidden]{display:none!important}
 #stage[data-peer=chat] #agentPanel .gcHead{gap:8px;padding:2px 14px 13px 10px;border-color:#eef7ff1f}
 #stage[data-peer=chat] #agentPanel .gcBack{width:34px}
 #agentPanel .icon span,#agentPanel .gcReact span{display:flex}
-#agentPanel .gcFindBar{display:flex;flex:none;align-items:center;min-height:60px;gap:3px;padding:3px 8px 7px;border-bottom:1px solid #eef7ff1f}
+#agentPanel .gcFindBar{display:flex;flex-wrap:wrap;flex:none;align-items:center;min-height:60px;gap:3px;padding:3px 8px 7px;border-bottom:1px solid #eef7ff1f}
+#agentPanel .gcFindNav:not([hidden]){display:flex;flex:0 0 100%;min-width:0;gap:8px;align-items:center;justify-content:space-between}
+#agentPanel .gcFindNav select,#agentPanel .gcFindNav button{min-height:42px;padding:0 12px;border-radius:21px;font-size:14px;font-weight:600;color:var(--ice);background:#a2fff01a}
+#agentPanel .gcFindNav select{color-scheme:dark;flex:1;min-width:0;border:1px solid #a2fff036;background:#15243d}
+#agentPanel .gcFindNav button:disabled{opacity:.55}
+#agentPanel .gcFindNav bdi{padding-inline-start:10px}
+#agentPanel .gcFindBar [role=status]:not(:empty){margin-inline:4px}
+#agentPanel :is(.gcBubble,.prBubble):focus{outline:2px solid var(--ice);outline-offset:2px}
 #agentPanel .gcFindBar input{min-width:0;flex:1;height:42px;padding:0 12px;font:inherit;font-size:16px;color:white;caret-color:var(--ice);border-radius:20px;border:1px solid #a2fff03b;background:#09182d5c}
 #agentPanel .gcFindBar input::placeholder{color:var(--quiet);opacity:1}
 #agentPanel .gcFindBar input:focus{outline:1px solid var(--ice)}
@@ -6034,17 +6048,24 @@ function avatar(t,deferDetail=false){
 }
 // Reuse ICU formatters across the whole inbox and thread. Recreate when
 // resuming so a system time zone change is reflected without a restart.
-let clockFormat,shortDateFormat,zoneRevision=0;
+let clockFormat,zoneRevision=0;
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden){clockFormat=null;shortDateFormat=null;zoneRevision++}
+ if(!document.hidden){clockFormat=null;zoneRevision++}
 });
 function displayTime(at){
  return (clockFormat??=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'})).format(at)
 }
 const inboxLabel=(he,en)=>stage.dir==='ltr'?en:he;
 function dayLabel(at,today=inboxLabel('היום','Today'),yesterday=inboxLabel('אתמול','Yesterday')){
- const date=new Date(at),diff=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/86400000);
- return diff===0?today:diff===1?yesterday:(shortDateFormat??=new Intl.DateTimeFormat('he-IL',{day:'numeric',month:'numeric'})).format(date)
+ // Match the compact local d.m labels. Older years must stay distinct:
+ // adjacent messages can be exactly a year apart. Local midnight can move
+ // by an hour at a daylight saving boundary.
+ const date=new Date(at),now=new Date();
+ const diff=Math.round((now.setHours(0,0,0,0)-date.setHours(0,0,0,0))/86400000);
+ if(!diff)return today??displayTime(at);
+ if(diff===1)return yesterday;
+ const year=date.getFullYear();
+ return date.getDate()+'.'+(date.getMonth()+1)+(year===now.getFullYear()?'':'.'+year)
 }
 let active=null,filter='all',mode='inbox',quote=null,previewURL=null,noticeTimer=null,coverTimer=null;
 const menu=by('menu'),veil=by('veil');
@@ -6270,7 +6291,7 @@ function makeList(){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
   const reuseTime=t.wa&&old?.person===(t.root||t)&&old.timeAt===last?.at&&old.timeDay===today&&old.timeDir===stage.dir&&old.timeZoneRev===zoneRevision;
-  const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,displayTime(last.at),inboxLabel('אתמול','Yesterday')));
+  const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,null));
   // Typing another letter of a contact's name doesn't change its row.
   // Keep the query for body matches, where the captured target can change.
   const key=t.wa&&JSON.stringify([stage.dir,mode,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
@@ -11343,6 +11364,13 @@ const webDock=emptyThreadLine(H,0);
 stage.style.setProperty('--dock-y',100*webDock/H+'%');
 stage.style.setProperty('--dock-space',(H-webDock)+'px');
 stage.style.setProperty('--inbox-height',(webDock-threadGap)+'px');
+// Native panels and the emoji drawer observe glass.typing. Give the line
+// and gesture bar a direct selector so an IME change doesn't invalidate
+// every message through a :has() on the entire stage.
+function setThreadTyping(typing){
+ glass.classList.toggle('typing',typing);
+ stage.toggleAttribute('data-thread-ime',typing)
+}
 // Use the Android inset snapshot directly. Reading the viewport or stage
 // again after its CSS variables change forces layout of the entire history.
 function syncThread(event){
@@ -11363,7 +11391,7 @@ function syncThread(event){
  if(!scale)return;
  const base=device?threadBottom(inset)-inset:inset?7:31;
  const pinned=event?.type==='deviceviewport'&&event.detail?event.detail.pinHistory:stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
- glass.classList.toggle('typing',device?device.typing:!!inset);
+ setThreadTyping(device?device.typing:!!inset);
  glass.style.setProperty('--keyboard',inset+'px');
  glass.style.setProperty('--safeBase',base+'px');
  const height=composer.hasAttribute('data-morph')?parseFloat(getComputedStyle(composer).height):composer.offsetHeight;
@@ -11391,7 +11419,7 @@ function dismissChatExtras(){
  window.genieCamera?.back();
  window.waUpload?.cancel();
  historyHeight=0;parkNote();if(noteMotion)settleNoteTray(false);stopNotePlayback();closeChatInfo();
- glass.classList.remove('typing');glass.style.removeProperty('--keyboard');glass.style.removeProperty('--safeBase')
+ setThreadTyping(false);glass.style.removeProperty('--keyboard');glass.style.removeProperty('--safeBase')
 }
 function closeChatInfo(){
  if(chatInfo.hidden)return;
@@ -19319,20 +19347,29 @@ function latestTracker(history,field,seen,inspectVisible,pagesMode){
   if(!frame&&!closed)frame=requestAnimationFrame(paint)
  }
  // Search can visit the newest and oldest rows without acknowledging them.
- // Keep tracking incoming rows, then resume at the original reading position.
- function beginFind(){findAnchor={...before(true),top:history.scrollTop}}
- function endFind(){
+ // Closing returns to the original position unless the user chose a target.
+ function beginFind(recenter){findAnchor={...before(true),top:history.scrollTop,recenter}}
+ function endFind(target,block){
   if(!findAnchor||closed)return;
-  // Restore in CSS pixels first. A scale derived from rounded offsetHeight
-  // can otherwise accumulate drift across thousands of pixels of history.
-  history.scrollTop=findAnchor.top;
-  after(findAnchor);
+  if(target&&history.contains(target)){
+   // Center the real match, even inside a very long answer. The keyboard
+   // may be closing. Keep the target in view during that resize.
+   atEnd=false;
+   target.scrollIntoView({block,inline:'nearest',behavior:'instant'});
+   refresh()
+  }else{
+   // Restore in CSS pixels first. A scale derived from rounded offsetHeight
+   // can otherwise accumulate drift across thousands of pixels of history.
+   history.scrollTop=findAnchor.top;
+   after(findAnchor)
+  }
   findAnchor=null;
   pagesMode?.restored(history.scrollTop)
  }
  const size=new ResizeObserver(()=>{
   // The keyboard can shorten the viewport without a scroll event.
-  if(!findAnchor&&atEnd&&history.scrollTop>=lastTop-1)history.scrollTop=history.scrollHeight;
+  if(findAnchor)findAnchor.recenter();
+  else if(atEnd&&history.scrollTop>=lastTop-1)history.scrollTop=history.scrollHeight;
   refresh()
  });
  size.observe(history);
@@ -20963,6 +21000,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const entry=reuse?prev:historyPost(r,m,mixed,time);
    if(!reuse)historyStatus(r,entry,m);
    else if(was.status!==m.status||was.error!==m.error)updates.push(entry);
+   if(!reuse||!sameTime)entry.row.gcDay=new Date(m.at).setHours(0,0,0,0);
    entry.marker=day===date?null:prev?.marker&&prev.date===date?prev.marker:node('div','day',date);
    if(entry.marker)nodes.push(entry.marker);
    day=date;
@@ -21907,16 +21945,62 @@ window.agentPeer=(()=>{
   field.type='search';field.maxLength=160;field.autocomplete='off';field.spellcheck=false;
   field.setAttribute('aria-label',label);field.placeholder=t('הודעות שנטענו','Loaded messages');field.dir=pane.dir;
   count.dir='ltr';count.setAttribute('role','status');
-  bar.append(field,count,older,newer,done);
+  const nav=node('div','gcFindNav'),stamp=node('bdi'),days=node('select');
+  const go=btn('','gcFindGo',commit);
+  const format=new Intl.DateTimeFormat(pane.dir==='rtl'?'he-IL':'en',{year:'numeric',month:'short',day:'numeric'});
+  const dayLabel=t('ימים שנטענו','Loaded days');
+  days.setAttribute('aria-label',dayLabel);go.setAttribute('aria-keyshortcuts','Control+Enter Meta+Enter');
+  days.onchange=()=>go.disabled=!days.selectedIndex;
+  nav.append(days,stamp,go);bar.append(field,count,older,newer,done,nav);
   const siblings=[...pane.children].filter(el=>el!==stream&&el!==head&&!el.inert);
-  stream.latest.beginFind();
+  stream.latest.beginFind(recenter);
   for(const el of siblings)el.inert=true;
   head.hidden=true;head.before(bar);
   // Only retain the matching DOM nodes while the field is open. Exclude
   // quotes, history controls, attachments, activity logs and shared briefs.
-  let frame=0,needle='',hits=[],index=0,restoreMark;
+  let frame=0,needle='',hits=[],index=0,restoreMark,currentMark;
+  // Only day keys from this room's visible render window. Never page the
+  // timeline or inspect other conversations to populate the picker.
+  let dates=new Map();
+  function loadedDays(){
+   const next=new Map();
+   for(const row of stream.children)if(Number.isFinite(row.gcDay)&&!next.has(row.gcDay))next.set(row.gcDay,row);
+   const selected=days.value;
+   if(next.size!==dates.size||[...next.keys()].some(day=>!dates.has(day))){
+    const options=[new Option(dayLabel,'')];
+    for(const day of [...next.keys()].sort((a,b)=>b-a))options.push(new Option(format.format(day),String(day)));
+    days.replaceChildren(...options);
+    if(selected&&next.has(Number(selected)))days.value=selected
+   }
+   dates=next
+  }
+  function navigation(){
+   const hit=hits[index],blank=!field.value.trim();
+   if(blank)loadedDays();
+   nav.hidden=!hit&&(!blank||dates.size<2);
+   days.hidden=!blank;stamp.hidden=blank;
+   const date=hit?.closest('.gcPeerRow,.post')?.gcDay;
+   stamp.textContent=Number.isFinite(date)?format.format(date):'';
+   go.textContent=blank?t('מעבר ליום','Go to day'):t('מעבר להודעה','Go to message');
+   go.disabled=blank?!days.selectedIndex:!hit
+  }
+  function commit(){
+   if(find?.field!==field||document.hidden||stream.closest('[hidden],[inert]')||!stream.isConnected||button.disabled)return;
+   const hit=hits[index],day=dates.get(Number(days.value));
+   if(frame){cancelAnimationFrame(frame);collect()}
+   if(go.disabled||nav.hidden)return;
+   if(!days.hidden){
+    if(day&&day===dates.get(Number(days.value))&&day.parentNode===stream){
+     const marker=day.previousElementSibling;
+     leave(true,marker?.classList.contains('day')?marker:day,day.querySelector('article'))
+    }
+   }else if(hit&&hit===hits[index]&&stream.contains(hit)){
+    leave(true,currentMark||hit,hit.closest('article'))
+   }
+  }
   function paint(){
    const n=hits.length;
+   navigation();
    count.textContent=needle?(n?(index+1)+' / '+n:'0 / 0'):'';
    if(needle&&!n)count.setAttribute('aria-label',t('לא נמצאו תוצאות בהודעות שנטענו','No matches in loaded messages'));
    else count.removeAttribute('aria-label');
@@ -21926,16 +22010,21 @@ window.agentPeer=(()=>{
     (n>1?(focused===older?newer:older):field).focus({preventScroll:true})
   }
   function reveal(){
-   restoreMark?.();restoreMark=null;
+   restoreMark?.();restoreMark=currentMark=null;
    const body=hits[index];
    if(!body?.isConnected)return;
    const original=[...body.childNodes],mark=highlight(body,needle);
-   body.dataset.findHit='';
+   currentMark=mark;body.dataset.findHit='';
    restoreMark=()=>{
     delete body.dataset.findHit;
     if(mark&&body.contains(mark))body.replaceChildren(...original)
    };
-   (mark||body).scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})
+   recenter()
+  }
+  function recenter(){
+   const target=currentMark||hits[index];
+   if(target?.isConnected&&!document.hidden&&stream.clientHeight&&!stream.closest('[hidden],[inert]'))
+    target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})
   }
   function collect(){
    frame=0;
@@ -21961,20 +22050,23 @@ window.agentPeer=(()=>{
    if(index+delta<0||index+delta>=hits.length)return;
    index+=delta;paint();reveal()
   }
-  function leave(restore=true){
+  function leave(restore=true,target,bubble){
    if(find?.field!==field)return;
-   observer.disconnect();cancelAnimationFrame(frame);restoreMark?.();
+   observer.disconnect();cancelAnimationFrame(frame);
    find=null;bar.remove();head.hidden=false;
    for(const el of siblings)el.inert=false;
+   if(restore)stream.latest.endFind(target,!days.hidden?'start':'center');
+   restoreMark?.();
    if(!restore)return;
-   stream.latest.endFind();
-   (origin.isConnected&&pane.contains(origin)?origin:button).focus({preventScroll:true})
+   if(bubble){
+    bubble.tabIndex=-1;bubble.focus({preventScroll:true})
+   }else (origin.isConnected&&pane.contains(origin)?origin:button).focus({preventScroll:true})
   }
   const observer=new MutationObserver(refresh);
   observer.observe(stream,{childList:true});
   field.oninput=()=>{field.dir=field.value?'auto':pane.dir;refresh()};
   field.onkeydown=e=>{
-   if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();step(e.shiftKey?-1:1)}
+   if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(e.ctrlKey||e.metaKey)commit();else step(e.shiftKey?-1:1)}
   };
   find={field,leave};paint();field.focus({preventScroll:true})
  }
@@ -22021,6 +22113,7 @@ window.agentPeer=(()=>{
    if(entry.today!==today||entry.zone!==zoneRevision||entry.dir!==stage.dir){
     if(entry.zone!=null&&entry.zone!==zoneRevision)entry.stamp.firstChild.textContent=displayTime(m.at);
     entry.day=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+    entry.row.gcDay=new Date(m.at).setHours(0,0,0,0);
     entry.today=today;entry.zone=zoneRevision;entry.dir=stage.dir
    }
    const label=previousDay!==entry.day?entry.day:undefined;
@@ -22200,7 +22293,9 @@ window.agentPeer=(()=>{
  }
  async function open(){
   if(paired())return peer.open();
-  const response=await native('open');
+  const release=window.holdGmailChooser?.();
+  let response;
+  try{response=await native('open')}finally{release?.()}
   if(response.error){
    if(response.error==='cancelled')return;
    notice(['auth','permission'].includes(response.error)?
@@ -27209,13 +27304,18 @@ const dates=(()=>{
   const grid=node('div','dateGrid'),status=node('p','dateStatus');
   const valid=()=>live&&active===t&&host.isConnected&&!chatInfo.hidden;
   const close=()=>{if(valid())closeChatInfo()};
-  const help=l('אם אין הודעות בתאריך הזה, יוצג היום הקרוב ביותר שסונכרן.','If there are no messages on that day, the nearest synced day will open.');
+  // Only show days already loaded in this conversation. No index or
+  // request is needed to browse months. Unmarked days remain selectable.
+  const loaded=new Set();
+  for(const p of t.posts)if(usable(p)&&p.jid===t.jid&&!t.hiddenHere?.has(p.id))loaded.add(day(p.at));
+  const help=l('נקודה מסמנת יום שכבר נטען. אם אין הודעות ביום שבחרתם, יוצג היום המסונכרן הקרוב ביותר.','Dots mark loaded days. If a day is empty, the nearest synced day will open.');
   const exit=dockBtn('x',l('סגירה','Close'),close,'dateExit');
   head.append(node('h2','',title),exit);
   const month=node('select'),year=node('select');
   month.setAttribute('aria-label',l('חודש','Month'));year.setAttribute('aria-label',l('שנה','Year'));
   for(let m=0;m<12;m++)month.add(new Option(new Date(2020,m,1).toLocaleDateString(locale(),{month:'long'}),String(m)));
-  for(let y=now.getFullYear();y>=Math.min(2009,cursor.getFullYear());y--)year.add(new Option(String(y),String(y)));
+  const minYear=Math.min(2009,cursor.getFullYear()),start=+new Date(minYear,0,1);
+  for(let y=now.getFullYear();y>=minYear;y--)year.add(new Option(String(y),String(y)));
   function move(n){cursor.setMonth(cursor.getMonth()+n);render()}
   const prev=dockBtn('next',l('חודש קודם','Previous month'),()=>move(-1),'datePrevious');
   const next=dockBtn('next',l('חודש הבא','Next month'),()=>move(1),'dateNext');
@@ -27231,6 +27331,7 @@ const dates=(()=>{
   let busy=false;
   async function choose(at,key){
    if(!valid()||busy)return;
+   const restore=document.activeElement===key;
    busy=true;status.textContent=l('מחפש בהודעות שסונכרנו…','Searching synced messages…');
    card.setAttribute('aria-busy','true');nav.inert=grid.inert=todayKey.inert=true;
    try{
@@ -27245,21 +27346,58 @@ const dates=(()=>{
     if(ok&&distance(best))notice(l('התאריך הקרוב ביותר · ','Nearest synced date · ')+label(best.at));
     else if(!ok&&valid())status.textContent=l('ההודעה כבר אינה זמינה. נסו שוב.','Message no longer available. Try again.')
    }finally{
-    busy=false;card.removeAttribute('aria-busy');nav.inert=grid.inert=todayKey.inert=false
+    busy=false;card.removeAttribute('aria-busy');nav.inert=grid.inert=todayKey.inert=false;
+    if(restore&&valid()&&document.activeElement===document.body)key.focus({preventScroll:true})
    }
   }
+  // Keep one stop in the tab order. Calendar arithmetic, not elapsed
+  // milliseconds, handles spring/fall changes and leap years.
+  let target=focus;
+  function point(at,rebuild){
+   target=at;
+   if(rebuild){
+    cursor.setTime(at);cursor.setDate(1);render()
+   }else{
+    grid.querySelector('[tabindex="0"]').tabIndex=-1;
+    grid.children[new Date(at).getDate()-1].tabIndex=0
+   }
+   grid.querySelector('[tabindex="0"]').focus()
+  }
+  grid.addEventListener('focusin',e=>{
+   const el=e.target;
+   if(el.tabIndex===0||!el.matches('.dateDay'))return;
+   grid.querySelector('[tabindex="0"]').tabIndex=-1;el.tabIndex=0;
+   target=+new Date(cursor.getFullYear(),cursor.getMonth(),Number(el.textContent))
+  });
+  grid.onkeydown=e=>{
+   if(busy||!valid()||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||!e.target.matches('.dateDay'))return;
+   const date=new Date(target),right=stage.dir==='ltr'?1:-1;
+   const delta={ArrowLeft:-right,ArrowRight:right,ArrowUp:-7,ArrowDown:7,Home:-date.getDay(),End:6-date.getDay()}[e.key];
+   if(typeof delta==='number')date.setDate(date.getDate()+delta);
+   else if(e.key==='PageUp'||e.key==='PageDown'){
+    const m=date.getMonth()+(e.key==='PageUp'?-1:1)*(e.shiftKey?12:1);
+    date.setMonth(m,Math.min(date.getDate(),new Date(date.getFullYear(),m+1,0).getDate()))
+   }else return;
+   e.preventDefault();
+   const at=Math.min(today,Math.max(start,day(date)));
+   if(at!==target)point(at,new Date(at).getMonth()!==cursor.getMonth()||new Date(at).getFullYear()!==cursor.getFullYear())
+  };
   function render(){
-   const y=cursor.getFullYear(),m=cursor.getMonth();
+   const y=cursor.getFullYear(),m=cursor.getMonth(),end=new Date(y,m+1,0).getDate();
+   target=Math.min(today,+new Date(y,m,Math.min(new Date(target).getDate(),end)));
    year.value=String(y);month.value=String(m);
    for(const option of month.options)option.disabled=y===now.getFullYear()&&+option.value>now.getMonth();
    prev.disabled=m===0&&year.selectedIndex===year.length-1;
    next.disabled=y===now.getFullYear()&&m===now.getMonth();
    grid.replaceChildren();status.textContent=help;
-   for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+   for(let d=1;d<=end;d++){
     const date=new Date(y,m,d),at=+date;
     const el=button(String(d),()=>choose(at,el),'dateDay');
     if(d===1)el.style.gridColumnStart=String(date.getDay()+1);
-    el.disabled=at>today;el.setAttribute('aria-label',label(at));
+    el.disabled=at>today;el.tabIndex=at===target?0:-1;
+    const marked=loaded.has(at)&&!el.disabled;
+    if(marked)el.dataset.loaded='';
+    el.setAttribute('aria-label',label(at)+(marked?l(' · הודעות שנטענו',' · Loaded messages'):''));
     el.setAttribute('aria-pressed',String(at===focus));
     if(at===today)el.setAttribute('aria-current','date');
     grid.append(el)
