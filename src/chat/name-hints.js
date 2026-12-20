@@ -1,8 +1,10 @@
 // Suggest a new search, never a recipient. No message bodies, external
 // services or persistent search index. Only scan a settled empty result.
 const nameHints=(()=>{
- const clean=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
- const fold=s=>s.replace(/[׳’']/g,'').replace(/[^a-zא-ת]+/g,' ').trim();
+ // Geresh, gershayim and their keyboard variants join letters. Hyphens
+ // and Hebrew maqaf separate words, including inside compound surnames.
+ const clean=s=>s.normalize('NFD').replace(/[\p{M}׳״’‘ʼ'“”"]/gu,'').toLowerCase();
+ const fold=s=>s.replace(/[^a-zא-ת]+/g,' ').trim();
  const enough=s=>s.replace(/ /g,'').length>=3?s:'';
  const en='ertyuiopasdfghjkl;zxcvbnm,.',he='קראטוןםפשדגכעיחלךףזסבהנמצתץ';
  function swap(q){
@@ -31,7 +33,7 @@ const nameHints=(()=>{
  function cancel(){cancelAnimationFrame(frame);frame=0}
  function suggest(candidates){
   const empty=chatRows.querySelector('.empty'),raw=search.value.trim(),keys=clean(raw);
-  if(!empty||!/^[a-zא-ת׳’';,.\s-]+$/u.test(keys)||!/[a-zא-ת]/.test(keys))return;
+  if(!empty||!/^[a-zא-ת;,.\s־‐‑-]+$/u.test(keys)||!/[a-zא-ת]/.test(keys))return;
   // A comma types ת on the Hebrew keyboard. Count letters in each
   // layout separately, after normalizing accent and vowel marks.
   const q=enough(fold(keys)),alternate=enough(swap(keys)),results=[];
@@ -40,12 +42,13 @@ const nameHints=(()=>{
    if(!name||(search.maxLength>0&&name.length>search.maxLength)||results.some(r=>r.name===name))return;
    const normal=fold(clean(name));
    if(!normal)return;
-   const tokens=normal.split(' ');
-   const score=q&&(normal===q||tokens.includes(q))?0:
-    alternate&&(normal===alternate||tokens.includes(alternate))?1:
-    q&&(normal.startsWith(q)||tokens.some(s=>s.startsWith(q)))?2:
-    alternate&&(normal.startsWith(alternate)||tokens.some(s=>s.startsWith(alternate)))?3:
-    q&&(q.includes(' ')?close(q,normal):tokens.some(s=>close(q,s)))?4:5;
+   // Require the start of a word, even for a phrase after the given name.
+   const words=' '+normal+' ';
+   const score=q&&words.includes(' '+q+' ')?0:
+    alternate&&words.includes(' '+alternate+' ')?1:
+    q&&words.includes(' '+q)?2:
+    alternate&&words.includes(' '+alternate)?3:
+    q&&(q.includes(' ')?close(q,normal):normal.split(' ').some(s=>close(q,s)))?4:5;
    if(score===5||name.trim()===raw||results.length===3&&score>=results[2].score)return;
    results.push({name,score});results.sort((a,b)=>a.score-b.score);
    if(results.length>3)results.pop()

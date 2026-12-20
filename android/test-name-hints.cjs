@@ -10,7 +10,8 @@ async function run(browser,file,dir){
   localStorage.setItem('genie.inbox',JSON.stringify('people'));
   window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
   const names=['Martin North','Martina East','Márquez','שלום','נוֹעָה כהן','Hidden','Person 7777','Rosefield',
-   'תמר לוי','רותם סמית','רות כהן','רוּת שקמה','רוּת נחום'];
+   'תמר לוי','רותם סמית','רות כהן','רוּת שקמה','רוּת נחום',
+   'רַשׁ״י ברק','יעל בן־דָּוִד','Jo O‘Brien','Alice Van-Dyke'];
   const chats=names.map((name,i)=>({name,jid:(100+i)+'@s.whatsapp.net',at:Date.now()-i,text:'Preview',unread:1,archived:name==='Hidden'}));
   window.requests=[];window.GenieWhatsApp={request(id,raw){
    const r=JSON.parse(raw);requests.push(r);let v={};
@@ -47,6 +48,16 @@ async function run(browser,file,dir){
   ['akuo','שלום'],['aku','שלום'],['נועה','נוֹעָה כהן'],[',nr','תמר לוי'],['צשראןמ','Martin North']]){
   await query(q);assert.equal(await labels.first().textContent(),expected,q)
  }
+ for(const [q,expected] of [['רש"י','רַשׁ״י ברק'],['רש״י','רַשׁ״י ברק'],['רשי','רַשׁ״י ברק'],
+  ['בן דוד','יעל בן־דָּוִד'],['בן־דוד','יעל בן־דָּוִד'],['בן-דוד','יעל בן־דָּוִד'],
+  ["O'Brien",'Jo O‘Brien'],['“O’Brien”','Jo O‘Brien'],['Van‑Dyke','Alice Van-Dyke']]){
+  await query(q);assert.deepEqual(await labels.allTextContents(),[expected],q);
+  assert.equal(await reason.textContent(),dir==='rtl'?'אותן אותיות':'Matching letters')
+ }
+ await query('van dy');assert.deepEqual(await labels.allTextContents(),['Alice Van-Dyke']);
+ assert.equal(await reason.textContent(),dir==='rtl'?'תחילת שם':'Name prefix');
+ await names.first().tap();assert.equal(await search.inputValue(),'Alice Van-Dyke');
+ await rows.getByText('Alice Van-Dyke',{exact:true}).waitFor();
  // The earlier prefix רותם must yield to three complete alternate-layout matches.
  await query('ru,');
  assert.deepEqual(await labels.allTextContents(),['רות כהן','רוּת שקמה','רוּת נחום']);
@@ -58,7 +69,7 @@ async function run(browser,file,dir){
  await p.locator('#inboxMore').tap();
  await p.locator('#menu').getByText(dir==='rtl'?'סימון השיחות המוצגות כנקראו':'Mark listed chats as read',{exact:true}).tap();
  assert.equal(await search.inputValue(),'ru,');
- for(const q of ['M','1111','Hiddden','Persno 7777','Rose','zzzzz','Preveiw','...','https://marq']){
+ for(const q of ['M','1111','Hiddden','Persno 7777','Rose','zzzzz','Preveiw','...','https://marq','ר״ש','an dy','“1111”']){
   await query(q);assert.equal(await hints.count(),0,q)
  }
  await query('');await p.locator('[data-filter=unread]').tap();
