@@ -21,16 +21,30 @@ def command(*args):
     return subprocess.check_output(args, text=True, timeout=45).strip()
 
 
+def upgrade_target(installed):
+    # A mirror may still serve the preceding manifest immediately after a
+    # release. Allow one normal foreground polling interval before booting.
+    for attempt in range(2):
+        if attempt:
+            print('Waiting one update interval for the public manifest')
+            time.sleep(60)
+        with urllib.request.urlopen(BASE+'update.txt', timeout=20) as response:
+            line = response.read(256).decode('ascii')
+        match = re.fullmatch(r'qa1 (\d+)(?: \d+ [0-9a-f]{64}){2}\n', line)
+        if not match:
+            raise ValueError('Invalid QA update manifest')
+        target = int(match[1])
+        if target > installed:
+            return target
+    raise ValueError(f'Use a build older than the current channel (APK {installed}, channel {target})')
+
+
 def check():
     sdk = Path(os.environ['ANDROID_HOME'])/'build-tools/35.0.0'
     package = command(sdk/'aapt', 'dump', 'badging', APK).splitlines()[0]
     installed = int(re.search(r"versionCode='([0-9]+)'", package)[1])
     verify(APK, installed, False)
-    with urllib.request.urlopen(BASE+'update.txt', timeout=20) as response:
-        line = response.read(256).decode('ascii')
-    target = int(re.fullmatch(r'qa1 (\d+)(?: \d+ [0-9a-f]{64}){2}\n', line)[1])
-    if installed >= target:
-        raise ValueError('Use a build older than the current channel')
+    target = upgrade_target(installed)
     with zipfile.ZipFile(APK) as apk, urllib.request.urlopen(BASE+f'Genie-{target}.ui', timeout=30) as response:
         if response.read(44) != b'GENIEUI1'+target.to_bytes(4, 'big')+bytes.fromhex(apk.read('assets/ui-host.txt').decode()):
             raise ValueError('Choose a previous APK with the same native host')

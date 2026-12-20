@@ -1,4 +1,5 @@
 """Synthetic Android network snapshots and launcher ordering. No ADB or network access."""
+from io import BytesIO
 from itertools import count, repeat
 import unittest
 from unittest.mock import patch
@@ -15,6 +16,40 @@ def snapshot(default='none', agents=''):
     return (f'Active default network: {default}\n\nCurrent Networks:\n{agents}\n'
             'Status for known UIDs:\n\nNetwork Requests:\n  WIFI INTERNET\n'
             'Network history:\n'+agent(123, 'CELLULAR'))
+
+
+class UpgradeTarget(unittest.TestCase):
+    def setUp(self):
+        self.fetch = self.enterContext(patch.object(ota.urllib.request, 'urlopen'))
+        self.sleep = self.enterContext(patch.object(ota.time, 'sleep'))
+        self.enterContext(patch.object(ota, 'print', create=True))
+
+    @staticmethod
+    def manifest(version):
+        return BytesIO(f"qa1 {version} 123 {'a'*64} 234 {'b'*64}\n".encode('ascii'))
+
+    def test_newer_is_immediate(self):
+        self.fetch.return_value = self.manifest(12)
+        self.assertEqual(ota.upgrade_target(11), 12)
+        self.sleep.assert_not_called()
+
+    def test_previous_manifest_then_publication(self):
+        self.fetch.side_effect = [self.manifest(11), self.manifest(12)]
+        self.assertEqual(ota.upgrade_target(11), 12)
+        self.sleep.assert_called_once_with(60)
+        self.assertEqual(self.fetch.call_count, 2)
+
+    def test_never_accept_equal_or_older(self):
+        self.fetch.side_effect = [self.manifest(10), self.manifest(11)]
+        with self.assertRaisesRegex(ValueError, 'APK 11, channel 11'):
+            ota.upgrade_target(11)
+        self.sleep.assert_called_once_with(60)
+
+    def test_malformed_fails_immediately(self):
+        self.fetch.return_value = BytesIO(b'qa1 12\n')
+        with self.assertRaisesRegex(ValueError, 'Invalid QA'):
+            ota.upgrade_target(11)
+        self.sleep.assert_not_called()
 
 
 class Transport(unittest.TestCase):
