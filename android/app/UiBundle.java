@@ -57,11 +57,39 @@ final class UiBundle {
         if(count==0||!MessageDigest.isEqual(digest,hash.digest()))throw new IOException("Invalid page");
     }
 
-    static UiBundle unpack(File wire,File target,PublicKey key,String host,int version,BooleanSupplier active)throws Exception{
-        if(wire.length()>MAX_WIRE)throw new IOException();
-        try(InputStream raw=new FileInputStream(wire);FileOutputStream out=new FileOutputStream(target)){
+    // Never buffer ahead of the signed host decision. Bound even chunked responses
+    // and check cancellation while reading a header or a compressed block.
+    private static final class Wire extends InputStream {
+        private final InputStream source;
+        private final BooleanSupplier active;
+        private final long start=System.nanoTime();
+        private int left=MAX_WIRE;
+        private final byte[] single=new byte[1];
+        Wire(InputStream source,BooleanSupplier active){this.source=source;this.active=active;}
+        private void check()throws IOException{
+            if(!active.getAsBoolean())throw new InterruptedIOException();
+            if(left<0||System.nanoTime()-start>UpdateFeed.TRANSFER_NANOS)throw new IOException();
+        }
+        @Override public int read()throws IOException{
+            return read(single,0,1)<0?-1:single[0]&255;
+        }
+        @Override public int read(byte[] data,int off,int len)throws IOException{
+            check();
+            int n=source.read(data,off,Math.min(len,left+1));
+            if(n>0)left-=n;
+            check();
+            return n;
+        }
+    }
+    static UiBundle unpack(InputStream source,File target,PublicKey key,String host,int version,BooleanSupplier active)throws Exception{
+        Wire raw=new Wire(source,active);
+        try(FileOutputStream out=new FileOutputStream(target)){
             UiBundle info=header(raw,out,key,host,version);
-            try(InputStream in=new GZIPInputStream(raw,32768)){info.verify(in,out,active);}
+            try(InputStream in=new GZIPInputStream(raw,32768)){
+                info.verify(in,out,active);
+                // A gzip reader can finish before the HTTP response does.
+                if(raw.read()!=-1)throw new IOException("Trailing UI data");
+            }
             out.getFD().sync();
             return info;
         }

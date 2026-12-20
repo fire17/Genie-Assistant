@@ -13,6 +13,7 @@ final class UpdateFeed {
     static final String PACKAGE="io.akeyo.genie.qa";
     static final String SIGNER="ac08b799b607c33781b48b8945c58d5c6ec29ae02f0bf6853196e4f3ba041739";
     static final int MAX_BYTES=256*1024*1024;
+    static final long TRANSFER_NANOS=180_000_000_000L;
     private static final String BASE="https://github.com/fire17/Genie-Assistant/releases/download/genie-qa/";
     final int version,bytes;
     final String sha,name;
@@ -79,13 +80,18 @@ final class UpdateFeed {
         for(int n;(n=in.read(block))!=-1;){
             if(!active.getAsBoolean())throw new InterruptedIOException();
             count+=n;
-            if(count>limit||System.nanoTime()-start>180_000_000_000L)throw new IOException();
+            if(count>limit||System.nanoTime()-start>TRANSFER_NANOS)throw new IOException();
             digest.update(block,0,n);
             if(out!=null)out.write(block,0,n);
         }
         if(expected!=null&&(count!=limit||!expected.equals(hex(digest.digest()))))throw new IOException();
     }
     static void fetch(String file,OutputStream out,int limit,String expected,BooleanSupplier active)throws IOException{
+        fetch(file,limit,active,stream->{copy(stream,out,limit,expected,active);return null;});
+    }
+    interface Reader<T,E extends Exception> { T read(InputStream stream)throws E; }
+    // The request owns the stream even when a reader stops at a signed header.
+    static <T,E extends Exception> T fetch(String file,int limit,BooleanSupplier active,Reader<T,E> reader)throws IOException,E{
         URL url=new URL(BASE+file);
         for(int redirects=0;redirects<=3&&trusted(url);redirects++){
             if(!active.getAsBoolean())throw new InterruptedIOException();
@@ -105,8 +111,7 @@ final class UpdateFeed {
                     continue;
                 }
                 if(status!=200||connection.getContentLengthLong()>limit)throw new IOException();
-                try(InputStream stream=connection.getInputStream()){copy(stream,out,limit,expected,active);}
-                return;
+                try(InputStream stream=connection.getInputStream()){return reader.read(stream);}
             }finally{connection.disconnect();}
         }
         throw new IOException();

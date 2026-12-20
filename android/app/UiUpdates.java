@@ -60,14 +60,13 @@ final class UiUpdates {
     // verification failures defer the check and never start the APK path.
     static boolean stage(Context c,UpdateFeed feed,long installed,BooleanSupplier active)throws IOException{
         if(!active.getAsBoolean()||feed.version<=installed||prefs(c).getInt("failed",0)==feed.version)return false;
-        File dir=c.getNoBackupFilesDir(),wire=new File(dir,"ui.gz.part"),tmp=new File(dir,"chat.part");
+        File dir=c.getNoBackupFilesDir(),tmp=new File(dir,"chat.part");
         try{
+            new File(dir,"ui.gz.part").delete(); // Left by an interrupted older updater.
             PublicKey key=key(c);
             String host=host(c);
-            try(OutputStream out=new FileOutputStream(wire)){
-                UpdateFeed.fetch("Genie-"+feed.version+".ui",out,UiBundle.MAX_WIRE,null,active);
-            }
-            UiBundle bundle=UiBundle.unpack(wire,tmp,key,host,feed.version,active);
+            UiBundle bundle=UpdateFeed.fetch("Genie-"+feed.version+".ui",UiBundle.MAX_WIRE,active,
+                wire->UiBundle.unpack(wire,tmp,key,host,feed.version,active));
             synchronized(UiUpdates.class){
                 if(!active.getAsBoolean()||!AppUpdates.enabled(c)||installed!=installed(c))return false;
                 if(version(c)>=feed.version)return true;
@@ -83,7 +82,7 @@ final class UiUpdates {
             }
         }catch(UiBundle.NativeChange changed){return false;}
         catch(Exception failed){throw new IOException("UI update deferred",failed);}
-        finally{wire.delete();tmp.delete();}
+        finally{tmp.delete();}
     }
 
     // Invoked on WebView's request thread. A single open descriptor survives an atomic replacement.
