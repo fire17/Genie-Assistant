@@ -34,6 +34,7 @@ jobs:
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/GmailRules.java android/tests/ChatGmailTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatGmailTest
           python3 -B android/test-updates.py
+          python3 -B android/test-promotion-checks.py
           python3 -B android/test-gallery.py
           python3 -B android/test-ui-updates.py
           python3 -B android/test-ui-activation.py

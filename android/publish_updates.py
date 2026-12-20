@@ -12,6 +12,7 @@ import tempfile
 import zipfile
 import zlib
 
+from promotion_checks import recheck
 from ship import QA_CERT, gh
 
 TAG = 'genie-qa'
@@ -81,7 +82,7 @@ def release():
     return {item['name']: item for item in row['assets']}
 
 
-def publish(root, version, tested_apk):
+def publish(root, version, tested_apk, *, checks=None):
     if not 0 < version <= 2147483647:
         raise ValueError('Invalid version')
     packages = []
@@ -101,6 +102,8 @@ def publish(root, version, tested_apk):
     ui.rename(target)
     packages.append((target, 'sha256:'+digest))
 
+    if checks is not None:
+        recheck(*checks)
     try:
         assets = release()
     except subprocess.CalledProcessError:
@@ -128,6 +131,8 @@ def publish(root, version, tested_apk):
     with tempfile.TemporaryDirectory() as backup:
         if FEED in uploaded:
             gh('release', 'download', TAG, '--pattern', FEED, '--dir', backup)
+        if checks is not None:
+            recheck(*checks)
         try:
             gh('release', 'upload', TAG, str(feed), '--clobber')
         except subprocess.CalledProcessError:
@@ -147,4 +152,9 @@ def publish(root, version, tested_apk):
 if __name__ == '__main__':
     if os.environ.get('GITHUB_REPOSITORY') != 'fire17/Genie-Assistant':
         raise SystemExit('Unexpected repository')
-    publish(Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3])
+    checks = None
+    if os.environ.get('GITHUB_ACTIONS') == 'true':
+        if os.environ.get('GITHUB_EVENT_NAME') != 'workflow_run':
+            raise SystemExit('Only automatic labs may publish')
+        checks = (os.environ['BUILD_SHA'], os.environ['CHECKS_APPROVAL'])
+    publish(Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3], checks=checks)

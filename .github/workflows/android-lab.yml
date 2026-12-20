@@ -173,10 +173,20 @@ jobs:
       github.event.workflow_run.path == '.github/workflows/android-build.yml'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    env:
+      BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
+          # Run trusted publisher code from the default branch revision of
+          # this lab. The APK and its Checks must match the build SHA above.
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Require Android Checks for the exact build commit
+        id: checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B android/promotion_checks.py >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           name: Genie-APK-arm64
@@ -201,9 +211,10 @@ jobs:
           VERSION: ${{ github.event.workflow_run.run_number }}
           BUILD_ID: ${{ github.event.workflow_run.id }}
           BUILD_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          CHECKS_APPROVAL: ${{ steps.checks.outputs.approval }}
           TESTED_APK: ${{ needs.device.outputs.tested_apk }}
         run: |
           # Re-running a build can replace artifacts under the same run ID.
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID" |
-            jq -e --argjson attempt "$BUILD_ATTEMPT" '.run_attempt==$attempt and .conclusion=="success"'
+            jq -e --argjson attempt "$BUILD_ATTEMPT" --arg sha "$BUILD_SHA" '.run_attempt==$attempt and .head_sha==$sha and .conclusion=="success"'
           python3 android/publish_updates.py "$RUNNER_TEMP/qa" "$VERSION" "$TESTED_APK"

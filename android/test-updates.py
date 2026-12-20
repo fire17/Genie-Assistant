@@ -55,7 +55,7 @@ class Channel(unittest.TestCase):
         else:
             self.fail('Unexpected operation')
 
-    def publish(self, tested_apk=hashlib.sha256(b'universal').hexdigest()):
+    def publish(self, tested_apk=hashlib.sha256(b'universal').hexdigest(), *, checks=None):
         def verify(apk, version, arm64):
             return hashlib.sha256(apk.read_bytes()).hexdigest(), 'test'
         def verify_ui(ui, version, cert, apks):
@@ -63,7 +63,21 @@ class Channel(unittest.TestCase):
             return hashlib.sha256(ui.read_bytes()).hexdigest()
         with patch.object(updates, 'gh', self.github), patch.object(updates, 'release', self.release), \
                 patch.object(updates, 'verify', verify), patch.object(updates, 'verify_ui', verify_ui):
-            updates.publish(self.root, 10, tested_apk)
+            updates.publish(self.root, 10, tested_apk, checks=checks)
+
+    def test_checks_changed_during_download(self):
+        with patch.object(updates, 'recheck', side_effect=ValueError('superseded')), \
+                self.assertRaisesRegex(ValueError, 'superseded'):
+            self.publish(checks=('revision', 'approval'))
+        self.assertFalse(self.ops)
+
+    def test_checks_changed_while_staging(self):
+        with patch.object(updates, 'recheck', side_effect=[None, ValueError('superseded')]) as gate, \
+                self.assertRaisesRegex(ValueError, 'superseded'):
+            self.publish(checks=('revision', 'approval'))
+        gate.assert_called_with('revision', 'approval')
+        self.assertEqual(self.ops, ['Genie-10-arm64.apk', 'Genie-10.apk', 'Genie-10.ui'])
+        self.assertEqual(self.assets['update.txt'], b'prior')
 
     def test_lab_exercised_different_bytes(self):
         with self.assertRaisesRegex(ValueError, 'device lab'):
@@ -104,6 +118,12 @@ class Channel(unittest.TestCase):
             "github.event.workflow_run.path == '.github/workflows/android-build.yml'"
         } <= checks)
         self.assertEqual(publisher.count('run-id: ${{ github.event.workflow_run.id }}'), 3)
+        self.assertNotIn('promotion_checks.py', device)
+        self.assertIn('ref: ${{ github.sha }}', publisher)
+        self.assertIn('BUILD_SHA: ${{ github.event.workflow_run.head_sha }}', publisher)
+        self.assertIn('CHECKS_APPROVAL: ${{ steps.checks.outputs.approval }}', publisher)
+        self.assertLess(publisher.index('promotion_checks.py'), publisher.index('actions/download-artifact'))
+        self.assertIn('.head_sha==$sha', publisher)
         self.assertIn('TESTED_APK: ${{ needs.device.outputs.tested_apk }}', publisher)
         self.assertLess(publisher.index('.run_attempt==$attempt'), publisher.index('android/publish_updates.py'))
         self.assertIn('"$VERSION" "$TESTED_APK"', publisher)
