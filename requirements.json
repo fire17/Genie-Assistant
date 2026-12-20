@@ -1450,10 +1450,10 @@
             {
               "id": "R263",
               "request": "Tap the scrolling conversation date to jump to the closest synced day and return.",
-              "progress": 97,
+              "progress": 98,
               "quality": "test",
               "priority": 1,
-              "note": "Build 93 could obscure Earlier messages. The date now yields while the loader is visible. Local checks passed for tapping the loader, returning to history, protected content, drafts and RTL and LTR date jumps. Device scrolling still needs verification. Latest now reuses the composer when changing the history window. Synthetic date and search returns passed. Newer messages also works after a calendar jump. Back to position and Latest share one top row, clear of the paging controls. Tap and return tests at 320 and 390 pixels passed in RTL and LTR, including a daylight-saving change. The picker marks loaded days without requesting history on open. Keyboard checks include a single tab stop, both directions, leap years, week and month boundaries, and DST. Month arrows now point outwards in both languages. Adjacent messages on the same date in different years receive distinct headings."
+              "note": "The date yields to the older-page control. Calendar and search return to the original position with the draft and composer intact. Latest and return clear the paging controls. English and Hebrew tests cover 320 and 390 px widths, native and touch paths, a single tab stop, direction, week and month boundaries, leap years and DST. Day markers and previous or next loaded-day shortcuts ignore masked content. No request is sent until a date is selected. Across a second jump, both return positions survived. Check device scrolling and screen readers."
             },
             {
               "id": "R264",
@@ -1477,7 +1477,7 @@
               "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "Pressure reduced mounted preview images from 37 to 6 with no fixture drift. Distant tiles reload on return. Retire idle decoders after one minute without limiting voice length. Tests cover 128 resume offsets and one save for 50 partial reads. A 120-visit simulation held steady. Measure long device sessions, battery and disk use. Eight open, page and close cycles previously retained 160 nodes and 16 listeners. Both counts stayed flat with no sampled retired contacts after collection. A longer browser run on build 168 finished 120 cycles with 4 pages per cycle. Node and listener counts were flat after collection. No sampled old rows remained. JS heap grew by 697 KiB. Measure hardware separately. The same cold Chromium fixture reduced median used JS heap from 5,457 to 3,629 KiB. It requests the bundled movie only after opening it. Byte-range and early-closure tests pass. A return to 24 measured cached photos started five decodes instead of 24 with no repeat fetches and no anchor movement. Unknown dimensions still resolve early. At 1,048 text posts the five-cycle run reported zero extra nodes and listeners after GC and no sampled stale rows. The open thread still holds row data. Deferred rendering is not a memory bound. Mounted portrait pixels in a 98-row fixture fell from a 24.50 to an 8.09 MiB RGBA estimate. This does not establish process memory savings. Synthetic idle Magic Line paints fell from about 30 per second to zero behind opaque panels. Overlapping panels and resume passed. This measures drawing work only. The full cover also suspends idle frame callbacks. In a browser fixture the callback ran on 8 of 8 visible frames, none of 8 covered, then all 8 when restored. Silent preview and effects resumed while covered."
+              "note": "Under pressure, mounted previews fell from 37 to 6 and returned on demand. Idle decoders retire after one minute without shortening recordings. Tests cover 128 resume offsets and one save for 50 partial reads. In Chromium, cold median JS heap fell from 5,457 to 3,629 KiB with on-demand video. Range and cancellation passed. Returning to 24 cached images started 5 decodes without repeat fetches or drift. Estimated portrait pixel buffers fell from 24.50 to 8.09 MiB. Hidden Magic Line frame callbacks fell from 8 of 8 to 0 of 8, then resumed. A 120-visit build 168 test held node and listener counts flat after collection. Build 174 ran 100 visits at 14 pages each in about 78 minutes. After collection it held 2,635 nodes and 493 listeners with 411 KiB heap growth and no sampled old rows. An open chat still retains row data. Measure device battery, process memory and disk separately."
             },
             {
               "id": "R267",
@@ -2038,10 +2038,10 @@
             {
               "id": "V004",
               "request": "Ladder of abstraction and a Peter-Pen timeline for chats, both WhatsApp and agent conversations. A one-time permission pill for a wider search or a search within a chat.",
-              "progress": 25,
+              "progress": 30,
               "quality": "test",
               "priority": 2,
-              "note": "Navigation now connects local dates, search hits and the original reading position. The calendar highlights loaded WhatsApp days. Linked and phone agent chats can jump to a loaded day or match without loading other conversations. Tested at narrow widths in English and Hebrew. Wider access, the permission control, summaries and higher levels of abstraction remain deferred.",
+              "note": "Navigation now connects local dates, search hits and the original reading position. The calendar highlights loaded WhatsApp days and jumps directly to the previous or next loaded day, including across years. Only the open thread supplies these dates. Linked and phone agent chats can jump to a loaded day or match without loading other conversations. Tested at narrow widths in English and Hebrew. Wider access, the permission control, summaries and higher levels of abstraction remain deferred.",
               "vision": 4
             }
           ]
@@ -2992,7 +2992,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The two test devices last reported builds 162 and 156. Build 178 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
+              "note": "The two test devices last reported builds 162 and 156. Build 179 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
             },
             {
               "id": "R297",
@@ -3000,7 +3000,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Build 178 from run 50568360526 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50568587102 verified the package and published a signed UI update. Check installation separately."
+              "note": "Build 179 from run 50569781066 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50570023768 verified the package and published a signed UI update. Check installation separately."
             },
             {
               "id": "R189",
@@ -3392,8 +3392,8 @@
               "id": "R170",
               "request": "Open a single Genie Chat app and reuse its Recents task for Chat and assistant setup.",
               "progress": 100,
-              "quality": "test",
-              "note": "The first-run transition failed twice in lab 50567582231. One guest lost a provider and another loaded onboarding twice. Lab 50568587102 passed after first boot was separated from cold launch. Twelve launch samples showed no white band. New recovery stores only the unpaired settings screen number across activity recreation. Synthetic tests check old hosts, direct intents, restored focus and no automatic role prompts. Verify real density changes.",
+              "quality": "verified",
+              "note": "The first-run transition failed twice in lab 50567582231. Lab 50568587102 passed after separating boot from cold launch. Build 179 stores only the unpaired settings page number through recreation. Android 14 lab 50570023768 verified a single launcher, 14 samples without a white band, two display recreations preserving Assistant settings and the app process, explicit role selection, voice service and Back to Chat. Older hosts and direct intents passed synthetic tests. Physical first boot remains to be checked.",
               "priority": 1
             },
             {
