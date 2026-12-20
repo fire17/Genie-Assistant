@@ -27,6 +27,7 @@
 .waFound mark{background:#a9f3e7;color:#142432;border-radius:3px}
 #chatInfo .waGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:4px;padding:10px 10px 64px}
 #glass .waGrid .waTile{width:100%;aspect-ratio:1;min-height:0;height:auto;border-radius:11px}
+#glass .waResults :is(.waFound,.waTile)[aria-busy=true]{box-shadow:0 0 0 2px #a0fff399;cursor:progress}
 .waGrid .waTile small{position:absolute;inset:auto 0 0;font-size:11px;padding:18px 7px 6px;text-align:end;background:linear-gradient(transparent,#07162caa)}
 .waGrid .waTile svg{filter:drop-shadow(0 1px 3px #0008)}
 #glass .waLatest{align-self:center;margin:5px auto;background:#affff0;color:#123843;font-weight:600}

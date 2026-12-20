@@ -56,7 +56,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'star':rows[0].star=r.flag;break;
     }
     if(r.op==='findPosts'&&r.text==='stale'||r.op==='around'&&window.hold===r.id||r.op==='thread'&&window.holdTail&&r.phase==='recent'){
-     window.release=()=>{waReply(id,JSON.stringify(v));delete window.release};return
+     const release=window.release=()=>{waReply(id,JSON.stringify(v));if(window.release===release)delete window.release};return
     }
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
    }}
@@ -200,7 +200,22 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await query.fill('a.b');await found.locator('mark').first().waitFor();
   await p.evaluate(()=>window.release());
   assert.deepEqual(await found.locator('mark').allTextContents(),['A.B','a.b','a.b']);
-  await found.click();await hit('first').waitFor();
+  // Switching results while the first lookup is pending must honor the
+  // latest tap. A double tap on the same result still shares one lookup.
+  const second=p.locator('.waFound').nth(1),initialReads=(await calls('around')).length;
+  await p.evaluate(()=>window.hold='second');
+  await second.tap();await p.waitForFunction(()=>!!window.release);
+  await second.tap();
+  assert.equal((await calls('around')).length,initialReads+1);
+  await p.evaluate(()=>{window.late=window.release;delete window.release;window.hold='first'});
+  await found.tap();
+  assert.deepEqual((await calls('around')).slice(initialReads).map(r=>r.id),['second','first']);
+  await p.evaluate(()=>window.late());
+  assert(await query.isVisible(),'An older reply closed search during a newer lookup');
+  assert.equal(await found.getAttribute('aria-busy'),'true');
+  assert.notEqual(await found.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.equal(await second.getAttribute('aria-busy'),null);
+  await p.evaluate(()=>{window.hold='';window.release()});await hit('first').waitFor();
   assert.equal(await count.textContent(),'1 / 2+');assert(await down.isDisabled());
   assert.equal(await p.locator('#history strong .waHit').textContent(),'A.B');
   assert.equal(await p.locator('#history .waTextLink').textContent(),'https://a.b/path');
@@ -229,10 +244,20 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.evaluate(()=>{window.hold=null;window.blocked=null;document.querySelector('#stage').dir='ltr';deviceInsets(320,740,32,20,0)});
   await menu('roomMore','Search in chat');
   assert.equal(await query.getAttribute('aria-label'),'Search messages');
-  await query.fill('a.b');await found.locator('mark').first().waitFor();await found.click();await hit('first').waitFor();
+  await query.fill('a.b');await found.locator('mark').first().waitFor();
+  // Returning to the same row still requires the newest authorization
+  // check. The intervening result arrives only after leaving the room.
+  await p.evaluate(()=>window.hold='first');await found.tap();
+  await p.evaluate(()=>{window.oldFirst=window.release;window.hold='second'});await second.tap();
+  await p.evaluate(()=>{window.late=window.release;window.hold='first'});await found.tap();
+  await p.evaluate(()=>window.oldFirst());
+  assert(await query.isVisible());
+  await p.evaluate(()=>{window.hold='';window.release()});await hit('first').waitFor();
   assert.equal(await up.getAttribute('aria-label'),'Older match');
   assert(await rail.evaluate(el=>el.scrollWidth<=el.clientWidth));
   await p.locator('#leaveRoom').click();await rail.waitFor({state:'detached'});
+  await p.evaluate(()=>window.late());
+  assert.equal(await p.locator('#glass.thread').count(),0,'A late lookup reopened the room');
   assert.equal(await p.locator('#history .waHit').count(),0);
   // Cold start, jump directly to the newest window without opening the thread first.
   await p.reload();await p.evaluate(()=>{window.latestResult=true;deviceInsets(390,900,32,24,0)});

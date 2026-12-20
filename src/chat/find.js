@@ -198,7 +198,7 @@
   if(!live||voiceNote||resume&&resume.account!==attempt)return;
   hideMenu();hideEmojis();stopNotePlayback();
   const l=findLabel,scope=person?.name||l('כל השיחות','All chats'),title=()=> (category==='media'?l('מדיה','Media'):l('חיפוש','Search'))+' · '+scope;
-  let seq=0,wait,jumping=false,ids=[],hasMore=false;
+  let seq=0,wait,jumping,ids=[],hasMore=false;
   const head=node('div','infoBar'),controls=node('div','waFind'),body=node('div','infoBody scroll waResults');
   const valid=()=>live&&body.isConnected&&chatInfo.contains(body)&&(!person||active===person);
   function close(){
@@ -243,13 +243,17 @@
   if(chatInfo.hidden)chatInfo.restoreTo=person?who:by('inboxMore');
   chatInfo.replaceChildren(head,controls,body);chatInfo.hidden=false;chatInfo.back=close;chatInfo.setAttribute('aria-label',title());
   by('room').inert=by('inbox').inert=true;
-  async function jump(p,args){
-   if(jumping||!valid())return;
-   jumping=true;
-   const id=seq,t=person||rows.find(t=>t.jid===p.jid)||{id:'wa-'+p.jid,jid:p.jid,wa:true,name:p.name,group:p.group?l('WhatsApp · קבוצה','WhatsApp · Group'):''};
-   const target=await findTarget(t,p.id,()=>valid()&&id===seq);
-   if(id!==seq||!valid())return;
-   jumping=false;
+  async function jump(p,args,item){
+   if(!valid()||!body.contains(item)||jumping?.item===item)return;
+   // Keep paging independent of the selected result. A fresh token also
+   // distinguishes two taps on A with an intervening tap on B.
+   jumping?.item.removeAttribute('aria-busy');
+   const request=jumping={item},current=()=>jumping===request&&valid();
+   item.setAttribute('aria-busy','true');
+   const t=person||rows.find(t=>t.jid===p.jid)||{id:'wa-'+p.jid,jid:p.jid,wa:true,name:p.name,group:p.group?l('WhatsApp · קבוצה','WhatsApp · Group'):''};
+   const target=await findTarget(t,p.id,current);
+   if(!current())return;
+   jumping=null;item.removeAttribute('aria-busy');
    if(target===null){refresh();return}
    if(!target)return;
    // Keep just the navigation state. Back re-queries the original result
@@ -267,13 +271,13 @@
    const sender=p.mine?l('אני','Me'):p.sender||p.name,who=person?sender:p.group?p.name+' · '+sender:p.name;
    const stamp=dayLabel(p.at)+' · '+displayTime(p.at);
    if(category==='media'){
-    const tile=button('',()=>jump(p,args),'waPreview waTile');
+    const tile=button('',()=>jump(p,args,tile),'waPreview waTile');
     tile.classList.toggle('waMovie',p.kind==='video');
     tile.setAttribute('aria-label',[who,p.text,stamp].join(' · '));
     tile.append(iconEl(p.kind==='video'?'notePlay':'photo'),node('small','',displayTime(p.at)));
     lazyImage(tile,'preview',{jid:p.jid,id:p.id});return tile
    }
-   const row=button('',()=>jump(p,args),'waFound'),label=node('strong','',who),caption=node('span','',p.text);
+   const row=button('',()=>jump(p,args,row),'waFound'),label=node('strong','',who),caption=node('span','',p.text);
    label.dir=caption.dir='auto';markFind(caption,args.text,16);
    row.append(label,node('time','',stamp),caption);
    if(p.star)label.prepend('★ ');return row
@@ -313,7 +317,7 @@
   }
   function refresh(delay=0,restore=null){
    clearTimeout(wait);const id=++seq;
-   jumping=false;ids=[];hasMore=false;
+   jumping=null;ids=[];hasMore=false;
    body.classList.toggle('waGrid',category==='media');body.setAttribute('aria-busy','true');
    body.replaceChildren(node('p','waFindState',l('מחפש…','Searching…')));body.scrollTop=0;
    wait=setTimeout(()=>load(id,restore?.offset||0,restore),delay)
