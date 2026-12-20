@@ -201,8 +201,7 @@
   }
   function result(p,args){
    const sender=p.mine?l('אני','Me'):p.sender||p.name,who=person?sender:p.group?p.name+' · '+sender:p.name;
-   const day=dayLabel(p.at,l('היום','Today'));
-   const stamp=(day==='אתמול'?l(day,'Yesterday'):day)+' · '+displayTime(p.at);
+   const stamp=dayLabel(p.at)+' · '+displayTime(p.at);
    if(category==='media'){
     const tile=button('',()=>jump(p,args),'waPreview waTile');
     tile.classList.toggle('waMovie',p.kind==='video');

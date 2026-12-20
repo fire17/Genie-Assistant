@@ -11,7 +11,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
-   const at=Date.now(),out={id:'1',kind:'audio',mine:true,text:'',seconds:5,at};
+   const at=new Date().setHours(12,0,0,0),out={id:'1',kind:'audio',mine:true,text:'',seconds:5,at};
+   const quote={reply:'A quick question',replyId:'group',replyAuthor:'Sample member',sender:'Dana'};
    const first={jid:'100-200@g.us',group:true,name:'אור',...out};
    window.portraits=[];
    const sample=document.createElement('canvas');sample.width=sample.height=32;
@@ -27,7 +28,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      r.op==='state'?{phase:'online',linked:true,rev:statusCode}:
      r.op==='list'?{chats:[{...first,receipt}]}:
      r.op==='thread'?{messages:[{...out,receipt,reactions:[{emoji:'👂',count:1}]},
-      {...out,id:'2',mine:false,incomingPlayed:statusCode===5,at:at-1500},
+      {...out,...quote,id:'2',mine:false,incomingPlayed:statusCode===5,at:at-1500},
       {...out,id:'3',mine:false,fileAudio:true,at:at-2500},
       ...['All good?','A second question\nwith a short end','שאלה אחת\nעוד משהו','Second line\nעוד משהו','שורה שניה\nLast line'].map((text,i)=>({
        id:'sent'+i,kind:'text',text,mine:true,receipt,at:at-3000-i*100,reactions:[{emoji:'📩',count:1}]
@@ -36,7 +37,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
        id:key,kind:'text',text:i===3?'A longer message that cannot fit inside a single chat line.':i===4?'Line 1\nLine 2':'עוד פעם',mine:false,
        sender:i===0||i===2?'Sample group member':'',at:at-3500-i*1000,
        reactions:i===1||i===2?[{emoji:'❤️',count:1}]:[]
-      }))]}:{};
+      })),
+      {...quote,id:'reply',kind:'text',text:'Yes',mine:false,at:at-9000},
+      {...quote,id:'hebrew',kind:'text',text:'כן',mine:false,at:at-10000},
+      {id:'busy',kind:'text',text:'ok',mine:false,edited:true,at:at-86400000,
+       reactions:[{emoji:'☀️',count:124},{emoji:'🎂',count:114},{emoji:'💖',count:126}]}]}:{};
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
    }}
   });
@@ -83,6 +88,37 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    },dir);
    assert.deepEqual(result,Array(11).fill(true),dir+' stamp layout for groups, reactions, voice and long messages')
   }
+  // Switch direction after rendering. Keep the same audio controls and
+  // labels on a small screen, including quoted replies and busy reactions.
+  await p.setViewportSize({width:320,height:740});
+  await p.evaluate(()=>{deviceInsets(320,740,32,24,0);window.player=document.querySelector('[data-wa-id="2"] .waPlayer')});
+  for(const dir of ['ltr','rtl']){
+   await p.evaluate(d=>document.querySelector('#stage').dir=d,dir);
+   const result=await p.evaluate(()=>{
+    const row=id=>document.querySelector('[data-wa-id="'+id+'"]');
+    const box=e=>e.getBoundingClientRect();
+    const bubble=row('2').querySelector('.bubble'),badge=row('busy').querySelector('.waReactions');
+    const quote=box(bubble.querySelector('.waQuote')),sender=box(bubble.querySelector('.waSender'));
+    return {
+     days:[...document.querySelectorAll('#history > .day:not(.waUnread)')].map(e=>e.textContent),
+     dates:[row('busy').dataset.date,row('2').dataset.date],
+     edited:row('busy').querySelector('.stamp small').textContent,
+     order:player.isConnected&&sender.bottom<=quote.top&&quote.bottom<=box(player).top,
+     inline:['reply','hebrew'].every(id=>{
+      const r=row(id),time=box(r.querySelector('.stamp')),range=new Range();
+      range.selectNodeContents(r.querySelector('.caption'));
+      const text=box(range);
+      return time.top<text.bottom&&(time.left>=text.right||time.right<=text.left)&&box(r.querySelector('.waQuote')).bottom<=text.top
+     }),
+     reaction:badge.querySelector('.waReactionCount')?.textContent,
+     inside:[...badge.children].every(el=>box(el).left>=box(badge).left&&box(el).right<=box(badge).right)
+    }
+   });
+   const days=dir==='ltr'?['Yesterday','Today']:['אתמול','היום'];
+   assert.deepEqual(result,{days,dates:days,edited:dir==='ltr'?'Edited':'נערכה',order:true,inline:true,reaction:'364',inside:true},dir)
+  }
+  await p.setViewportSize({width:390,height:900});
+  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   const mic=p.locator('#history .waPlayedMic'),tick=p.locator('#history .waPlayer .waReceipt');
   const color=el=>el.evaluate(n=>getComputedStyle(n).color);
   assert.equal(await mic.count(),2);

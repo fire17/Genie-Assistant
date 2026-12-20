@@ -195,7 +195,7 @@ function displayTime(at){
  return (clockFormat??=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'})).format(at)
 }
 const inboxLabel=(he,en)=>stage.dir==='ltr'?en:he;
-function dayLabel(at,today='היום',yesterday='אתמול'){
+function dayLabel(at,today=inboxLabel('היום','Today'),yesterday=inboxLabel('אתמול','Yesterday')){
  const date=new Date(at),diff=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/86400000);
  return diff===0?today:diff===1?yesterday:(shortDateFormat??=new Intl.DateTimeFormat('he-IL',{day:'numeric',month:'numeric'})).format(date)
 }
@@ -445,7 +445,16 @@ function focusInbox(){
 // current search, selection, scroll position and keyboard alone when it changes.
 new MutationObserver(()=>{
  syncInboxTitle();syncInboxSearch();renderChatKind();renderInboxLists();
- if(!active)makeList()
+ if(!active)return makeList();
+ // Relabel in place. Rebuilding the timeline would interrupt a playing
+ // note. Keep the row dates in sync for later pagination and live appends.
+ const days=new Map([['היום','Today'],['אתמול','Yesterday'],['תחילת שיחה','Start of conversation']]
+  .map(([he,en])=>[inboxLabel(en,he),inboxLabel(he,en)]));
+ for(const el of stream.querySelectorAll('.day:not(.waUnread),[data-date]')){
+  const next=days.get(el.dataset.date??el.textContent);
+  if(next){if(el.hasAttribute('data-date'))el.dataset.date=next;else el.textContent=next}
+ }
+ for(const el of stream.querySelectorAll('.stamp>.messageEdited'))el.textContent=inboxLabel('נערכה','Edited')
 }).observe(stage,{attributes:true,attributeFilter:['dir']});
 function setMode(next,view){
  window.chatSelection?.resetSwipe();
@@ -822,7 +831,12 @@ function addPost(post,target=stream,replacing=false){
  else if(post.feed==='genie'&&post.media){
   window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine},bubble)
  }
- if(post.wa&&(post.reply||post.replyBlocked))window.waChat.quotes.render(post,bubble);
+ if(post.wa&&(post.reply||post.replyBlocked)){
+  const player=bubble.lastElementChild;
+  window.waChat.quotes.render(post,bubble);
+  // The quote introduces the reply, including when its body is audio.
+  if(player?.classList.contains('waPlayer'))bubble.insertBefore(bubble.lastElementChild,player)
+ }
  else if(post.reply)bubble.append(node('div','snippet',post.reply));
  const url=photos[post.photo]||localPhotos.get(post.upload);
  if(url){
@@ -849,8 +863,9 @@ function addPost(post,target=stream,replacing=false){
    if(preview)bubble.append(preview)
   }
   // Plain text reserves room for its receipt at the end of the last line.
-  if(!count&&(!bubble.firstElementChild||
-     bubble.childElementCount===1&&bubble.firstElementChild.classList.contains('waSender')))bubble.classList.add('inlineStamp');
+  const first=bubble.firstElementChild;
+  const lead=first?.classList.contains('waSender')?first.nextElementSibling:first;
+  if(!count&&(!lead||!lead.nextElementSibling&&lead.matches('.waQuote,.snippet')))bubble.classList.add('inlineStamp');
   bubble.append(caption)}
  if((post.wa||post.feed==='genie')&&post.poll)window.waChat.renderPoll(post,bubble);
  if(post.wishId||(active?.agent&&post.mine&&post.local&&post.text)){
@@ -882,7 +897,7 @@ function addPost(post,target=stream,replacing=false){
  }
  if(post.star)stamp.prepend(iconEl('star','messageStar'));
  if(post.wa||post.reactions?.length||post.edited){
-  if(post.edited)stamp.prepend(node('small','','נערכה'));
+  if(post.edited)stamp.prepend(node('small','messageEdited',inboxLabel('נערכה','Edited')));
   if(post.reactions?.length){
    const reactions=btn('','waReactions',e=>{
     e.stopPropagation();window.chatSelection.reactionDetails(bubble)
@@ -890,15 +905,16 @@ function addPost(post,target=stream,replacing=false){
    reactions.setAttribute('aria-label',stage.dir==='ltr'?'See reactions':'הצגת תגובות');
    reactions.setAttribute('aria-haspopup','dialog');
    const grouped=new Map();
+   let total=0;
    for(const r of post.reactions){
     const emoji=window.genieEmoji.canonical(r.emoji)||r.emoji;
+    total+=r.count;
     grouped.set(emoji,(grouped.get(emoji)||0)+r.count)
    }
-   const compact=grouped.size>3;
-   let total=0;
+   // Three individual counts can overflow the chip on short group replies.
+   const compact=grouped.size>3||grouped.size===3&&total>3;
    for(const [emoji,count] of grouped){
-    total+=count;
-    if(compact&&reactions.childElementCount===3)continue;
+    if(reactions.childElementCount===3)break;
     const item=node('span',emoji===(window.genieEmoji.canonical(post.ownReaction)||post.ownReaction)?'myReaction':'');
     item.append(node('bdi','',emoji));
     if(!compact&&count>1)item.append(String(count));
@@ -931,7 +947,7 @@ function openRoom(t,match=null,loaded=false){
  window.groupAlbums(fragment);
  stream.replaceChildren(fragment);
  window.waChat?.bind(t);
- if(!t.feed&&!t.posts.length)stream.append(node('div','day','תחילת שיחה'));
+ if(!t.feed&&!t.posts.length)stream.append(node('div','day',inboxLabel('תחילת שיחה','Start of conversation')));
  if(mode==='new')setMode('inbox');
  by('inbox').inert=true;by('room').inert=false;glass.classList.add('thread');
  syncThread();

@@ -38,7 +38,6 @@
 #glass .mine .waVoiceNote .waListenTime{color:#445478}
 #glass .waVoiceNote .waPlayer>.stamp{justify-self:end}
 #glass .waVoiceNote .waSender{margin:0 5px 4px}
-#glass .waVoiceNote .waPlayer~:is(.waQuote,.snippet){margin:6px 0 0}
 #glass .waPlayedMic{display:inline-flex;grid-area:portrait;place-self:end end;margin-inline-end:-7px;margin-block-end:-1px;position:relative;pointer-events:none;color:#d6dff2;filter:drop-shadow(0 1px 1px #0e1c3e80)}
 #glass .waPlayedMic svg{width:21px;height:21px;stroke:none;fill:currentColor}
 #glass .mine .waPlayedMic{color:#455d78}
@@ -64,7 +63,7 @@
 #history .inlineStamp:has(>.caption + .stamp){
  display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:8px
 }
-#history .inlineStamp>.waSender{flex-basis:100%;min-width:0}
+#history .inlineStamp>:is(.waSender,.waQuote,.snippet){flex-basis:100%;min-width:0}
 #history .inlineStamp>.caption{max-width:100%;min-width:0}
 #history .inlineStamp>.stamp{flex:none}
 #history .post[data-wa-id]>.inlineStamp>.stamp{position:var(--time-position,relative);inset-inline-end:var(--time-inset,auto);bottom:var(--time-bottom,-3px);padding-top:0;font-size:12px}

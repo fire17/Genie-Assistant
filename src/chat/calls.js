@@ -48,7 +48,7 @@ function callRow(entry,person){
  if(entry.secs)direction.append('·',node('bdi','',callTime(entry.secs)));
  meta.append(node('strong','',person.name),direction);
  const when=node('time','',time);
- if(day!=='היום')when.append(node('small','',day));
+ if(day!==inboxLabel('היום','Today'))when.append(node('small','',day));
  details.append(avatar(person),meta,when);
  const open=dockBtn('bubble','פתיחת השיחה עם '+person.name+' בצ׳אט · '+day+' '+time,()=>jumpChat(person.id,entry),'callToChat');
  open.title='פתיחה בצ׳אט';row.append(details,open);return row
