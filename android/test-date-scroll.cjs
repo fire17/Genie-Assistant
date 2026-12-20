@@ -128,7 +128,20 @@ async function check(browser,dir,native){
   assert.equal(await page.evaluate(()=>ops.filter(o=>o.op==='findPosts').at(-1).fromMS===+new Date(2024,2,11)),true);
   await back.tap();await q('[data-quote-focus][data-wa-id^="9-"]').waitFor();
   await back.tap();await q('[data-quote-focus][data-wa-id^="15-"]').waitFor();
-  assert(Math.abs(await position()-top)<=2,'restore previous scroll');assert.equal(await q('#draft').inputValue(),'Unchanged');
+  const restored=await position();
+  assert(Math.abs(restored-top)<=2,`restore previous scroll: expected ${top}, got ${restored}`);
+  // Browser compositor deltas may arrive after the focused row appeared.
+  // Sample the whole settling interval, not just the synchronous scroll.
+  const drift=await q('#history').evaluate((el,start)=>new Promise(done=>{
+   const until=performance.now()+450;let worst=0;
+   function sample(now){
+    worst=Math.max(worst,Math.abs(el.scrollTop-start));
+    if(now<until)requestAnimationFrame(sample);else done(worst)
+   }
+   requestAnimationFrame(sample)
+  }),top);
+  assert(drift<=2,`rapid calendar Back moved by ${drift}px after restore`);
+  assert.equal(await q('#draft').inputValue(),'Unchanged');
   if(!native){
    await open();await date(11).tap();await q('[data-wa-id="11-29"][data-quote-focus]').waitFor();
    await back.tap();await back.waitFor({state:'hidden'});

@@ -69,7 +69,7 @@ const dates=(()=>{
   for(let i=0;i<rows.length;i++){
    const a=rows[index+i],b=rows[index-i-1];
    const row=usable(postAt(a))?a:usable(postAt(b))?b:null;
-   if(row)return {id:postAt(row).id,top:row.offsetTop-stream.scrollTop,calendar:true}
+   if(row)return {id:postAt(row).id,top:quotes.offset(row),calendar:true}
   }
   return null
  }
