@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-20 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 152/394 done · 91% complete · 207/389 good or verified
+**Current work** · 151/395 done · 91% complete · 208/390 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,23 +85,23 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 51/225 done · 90% complete · 97/223 good or verified
+Rank 10 · P0 · 50/225 done · 90% complete · 96/223 good or verified
 
 ### Navigation and lists
 
-Rank 5 · P1 · 11/17 done · 95% complete · 13/17 good or verified
+Rank 5 · P1 · 10/17 done · 95% complete · 12/17 good or verified
 
 - [x] **R022 · P2 · #11 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
-- [ ] **R389 · P1 · #3 · 98% · Verified** — Support landscape throughout the phone app. Keep natural proportions and use the space available to each screen, including with the keyboard open. Retain the open conversation, draft and typing focus across rotation.
+- [ ] **R389 · P1 · #4 · 98% · Verified** — Support landscape throughout the phone app. Keep natural proportions and use the space available to each screen, including with the keyboard open. Retain the open conversation, draft and typing focus across rotation.
   - Android keeps the current chat open through rotation. The safe width grows independently of text and touch sizes. Packaged tests cover both reading directions, side cutouts, four widths, search, dock and selection. A synthetic 45-message thread keeps the visible message and relative position as text reflows, or follows the bottom when already there. Reviewed conversation and agent controls, media, onboarding, settings, tab pages, assistant cards and voice writing at short heights. The Android 14 emulator on signed build 192 continued typing across portrait, landscape and back without a tap, then retained the draft in reverse landscape with the keyboard closed. Verify manufacturer-specific keyboards and window transitions on physical phones.
 - [x] **R325 · P2 · #12 · 100% · Looks good** — Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.
   - Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone. Landscape places the label alongside the highlighted icon to preserve list height.
-- [x] **R321 · P1 · #4 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
+- [x] **R321 · P1 · #5 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
   - After an intermittent Back failure on the tall Android layout, revealing the Back button reproduced a 64 px shift on Android and 42 px on mobile web. The shared chat frame clips the extra canvas. The regression check compares the line center before and after the reveal, Back and every tab change. Lab 50575198282 measured 0.69 px movement from inbox to conversation on build 183.
-- [x] **R023 · P1 · #5 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
+- [x] **R023 · P1 · #6 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
   - Replaced the always-visible selector. Hebrew and English tests cover native and touch input, keyboard controls, per-view filters and restoring a saved view after the linked inbox reloads.
-- [x] **R316 · P1 · #6 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
+- [x] **R316 · P1 · #7 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
   - Touch and native-panel inbox checks in both directions cover title, back navigation, search, filters, archive, empty state and new chat. Root has no Back button.
 - [x] **R317 · P2 · #13 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
   - Navigation tests compare path, 27px icon box and mirrored direction with the New Chat chevron, then return to Chat from both tabs.
@@ -117,9 +117,9 @@ Rank 5 · P1 · 11/17 done · 95% complete · 13/17 good or verified
   - Touch and native-panel checks cover both directions and persistence. Lists are local and limited to loaded conversations. Cross-device list sync and per-list preferences are open. The editor includes loaded members during inbox searches. Saving an agent-only list names the destination and opens Agents without changing the saved audience. Touch and simulated native callbacks passed in both directions. Arrangement supports both directions, explicit save, reset and an old list without rank data. Moving across the 40-row boundary preserves hidden members.
 - [ ] **R339 · P1 · #1 · 97% · Needs testing** — Load small contact portraits first, then progressively cache sharper images and crossfade without changing the crop.
   - Packaged test covers the 780 ms fade and offline detail restore. Go tests cover unchanged thumbnail refresh, denial cooldown, eviction and persistence under a 4 MiB detail limit. Check real-device upgrades. A 98-row browser fixture reduced mounted detailed images from 98 to 28 after scrolling settled. A 70-row native fixture retains detail for native movement. Tested a quick reversal without extra requests or missing faces. Measure GPU residency separately. A 98-contact test reduced whole-inbox scans from 99 to one during progressive upgrades. Simultaneous header and profile views, detached targets, busy views and revocation still pass. The larger fallback scan stays available for ambiguous or unsupported cases.
-- [x] **R342 · P1 · #7 · 100% · Verified** — Prefer signed automatic over-the-air UI updates without an APK prompt on compatible hosts.
-  - Android runs 50414304827 and 50421816635 observed automatic download and healthy offline cold starts of UI 145 over APK 144 and UI 149 over APK 148. Both original APKs stayed installed. Native code still requires a package.
-- [ ] **R343 · P1 · #2 · 92% · Needs testing** — Restore Genie Chat after a native upgrade only if it was in the foreground.
+- [ ] **R342 · P1 · #2 · 95% · Needs testing** — After an update tap, prefer a signed over-the-air UI update without an APK prompt on a compatible host.
+  - Automatic staging is superseded by the banner. Signed UI verification, cancellation, rollback and restart tests pass. Prior Android guests verified signed UI on cellular and Wi-Fi. The updated emulator proof now checks a second unattended poll, a real tap, active notes and offline restart. Run it with a previous banner-capable build and a newer compatible UI.
+- [ ] **R343 · P1 · #3 · 92% · Needs testing** — Restore Genie Chat after a native upgrade only if it was in the foreground.
   - Track changes of window focus while an automatic install is in flight, including refocus after pause. JVM tests cover old, cancelled, locked and background sessions. A full-screen system review can leave only a return notification if permitted. Verify an actual replacement on a phone.
 - [ ] **V003 · P2 · #8 · 50% · Needs testing** — Fuzzy and semantic search, with “Didn’t find it? Ask AI…”
   - An empty search can suggest up to three visible names with reasons for accents, prefixes, typing errors or a switched Hebrew and English keyboard. Choosing a suggestion only refills the search. No read, send or chat-open action in either direction. Processing 12,015 synthetic names took 6–10 ms in short chunks. Nine punctuation variants, including Hebrew initials, joined surnames and geresh variants, matched on both layouts. Numeric queries, archives and separate filters are covered. Semantic search and optional AI remain deferred until the user chooses a scope.
@@ -884,11 +884,11 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 29/57 done · 92% complete · 34/56 good or verified
+Rank 4 · P0 · 29/58 done · 92% complete · 36/57 good or verified
 
 ### Independent build and delivery
 
-Rank 2 · P0 · 3/8 done · 97% complete · 4/8 good or verified
+Rank 2 · P0 · 3/9 done · 97% complete · 6/9 good or verified
 
 - [ ] **R122 · P1 · #5 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
@@ -896,15 +896,17 @@ Rank 2 · P0 · 3/8 done · 97% complete · 4/8 good or verified
   - Automatic promotion now requires all six Android jobs for the exact push, rechecked by attempt before publishing. Thirty offline policy and publisher tests pass, including a retry during upload. The lab installs its helper before measuring onboarding. Confirm the new gate on a hosted release.
 - [ ] **R124 · P1 · #4 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
   - The two test devices last reported builds 184 and 156. Build 186 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately. Host 156 needs a one-time APK update. Host 184 supports a signed interface update. Its active UI version still needs confirmation.
-- [x] **R297 · P1 · #6 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
+- [x] **R297 · P1 · #7 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
   - Build 186 from run 50581363848 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50581577517 verified the package and published a signed UI update. Check installation separately.
-- [x] **R189 · P1 · #7 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
+- [x] **R189 · P1 · #8 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
-- [x] **R260 · P1 · #8 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
+- [x] **R260 · P1 · #9 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
-- [ ] **R308 · P0 · #2 · 98% · Needs testing** — Keep automatic Android updates on by default over mobile data and Wi-Fi. Check every minute while active and periodically in the background. Never interrupt users with an update banner, permission page or install prompt.
-  - Signed UI is preferred on both networks. APK checks also permit mobile data, replace the old Wi-Fi-only job, and respect opt-out and Android's installation requirements. Mandatory system review is left in Settings. Clients through 133 may need one manual installation. A cached APK is verified when eligible, without rereading it while editing. An incompatible synthetic stream stopped after 336 of 840,614 bytes at the header. Automatic downloads allow cellular data and Wi-Fi. Hosted Android 14 runs 50569417829 and 50569420310 confirmed a single active cellular or Wi-Fi connection respectively while staging UI 178. Both then disabled networking and confirmed offline activation on unchanged APK 177. On Android 14, 50572320120 (cellular only) and 50572322441 (Wi-Fi only) both staged UI 181 on APK 179 and confirmed healthy offline restarts. Test power and data saver on physical phones. Runs 50576006090 (cellular) and 50576008596 (Wi-Fi) verified default staging of UI 183 and healthy offline activation while retaining APK 181. Android 14 retries 50578322811 (cellular) and 50578324852 (Wi-Fi) staged UI 184 on APK 183 and confirmed offline activation. The first cellular preflight did not see a newer manifest. The first Wi-Fi guest timed out before staging with the app in focus. Verify first-attempt reliability on physical devices. Android 14 runs 50583701968 (cellular) and 50583704457 (Wi-Fi) each staged UI 186 on APK 184 on the first run. Both verified activation after the network was disabled and the app restarted. The package version stayed 184.
-- [ ] **R309 · P0 · #3 · 97% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
+- [ ] **R308 · P0 · #3 · 96% · Verified** — Check for Android updates by default on mobile data and Wi-Fi every minute while active and periodically in the background. Offer the exact release in a small top banner and wait for a tap before transferring or installing.
+  - Replaces the original request for automatic installs without a banner. Foreground and scheduled work now discover metadata only. A trusted tap must match the current offer, network manifest, app package and active page. Android may require permission and confirmation. Offline tests cover changes of version, hash, opt-out, signature checks, cancellation and foreground guards. Check permission handoff and return on physical devices. Existing clients keep their previous policy until this native upgrade.
+- [ ] **R391 · P1 · #6 · 97% · Verified** — Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active.
+  - Releases opens from Settings and the inbox menu. The signed page contains bilingual notes and separates the Android base from the active UI. Packaged page tests exercise the real tap and reject a scripted click, preserve expanded versions, show progress and retry, and gate the summary on readiness. Check the first post-upgrade launch on a physical device.
+- [ ] **R309 · P0 · #2 · 97% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
   - Signed UI payloads for matching hosts stage privately, then activate on a new surface or an idle inbox. A bundled font, wallpaper and samples cut the compressed page from 4,721,923 to 840,525 bytes. Offline tests cover signatures, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. A failed UI transfer defers the update. APK 125, 127 and 172 accepted compatible revisions. Candidates 174–177 remained off channel. Lab 50568587102 published 178. Separate cellular and Wi-Fi Android runs 50569417829 and 50569420310 verified the streaming update on a disposable APK 177 and a healthy offline relaunch with no APK change. The promotion gate withheld 180 after a regression. Lab 50571574691 released 181. Runs 50572320120 and 50572322441 activated the 860,059-byte UI on unchanged APK 179 offline after cellular and Wi-Fi updates respectively. Older 156, 162, 164, 173 and 178 hosts need an APK due to native changes. Verify rollout on phones, recovery around interrupted drafts and native desktop distribution. The gate blocked 182 on a premature scroll sample. The check now waits for scrollend without changing the expected offset. Lab 50575198282 promoted 183. The signed 861,033-byte payload activated over 181 on both tested transports. The lab preflight now retries a valid but non-newer manifest once after 60 seconds. Tests cover immediate updates, stale then new, persistent lag and malformed data. The actual Android verifier and update cadence are unchanged. On timeout, the lab reports only chat focus and a recorded deferral for the target version. All 18 offline proof tests passed. Lab 50577597275 promoted build 184 and its signed 861,901-byte interface. Offline restarts passed after cellular-only and Wi-Fi-only delivery over 183 on reruns. First Wi-Fi timeout cause unconfirmed. Build 185 was held after the New Chat refresh check failed. Lab 50581577517 promoted 186 with a signed 862,882-byte interface after the full Android proof passed on a fresh guest.
 
 ### Android digital assistant

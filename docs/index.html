@@ -5056,6 +5056,97 @@ html[data-assistant] #stage.landscape #deviceUI:is([data-page=settings],[data-pa
 #stage.landscape #agentPanel .prLogos img{width:52px;height:52px;border-width:3px}
 #stage.landscape #agentPanel .prLogos img+img{margin-top:10px}
 #stage.landscape #agentPanel .prWelcome h2{font-size:24px;max-width:100%}
+/* Keep the inbox message in normal flow, clear of the native title and
+   search targets. No animated height changes under the user's finger. */
+.releaseTop{display:contents}
+#glass #releaseBanner,#releaseSheet #releaseInstall{
+ position:relative;isolation:isolate;overflow:hidden;
+ justify-content:flex-start;gap:9px;flex:none;margin:0 15px 5px;padding:6px 8px;padding-inline-start:11px;
+ min-height:46px;border-radius:18px;color:#f8fcff;background:linear-gradient(112deg,#183846de,#262e51e6 65%,#3c365be0);
+ box-shadow:inset 0 0 0 1px #cbfaff40,0 3px 10px #080d2014;
+ text-align:start;font:510 14px/1.3 Heebo,system-ui,sans-serif
+}
+#stage:is([data-ime],[data-dock-ime],[data-wa-screen],[data-setup],[data-peer]) #releaseBanner,
+#glass:is(.thread,[data-picking]) #releaseBanner,
+#inbox:has(#exitChat:not([hidden]),#searchBox:focus,#searchBox:not(:placeholder-shown)) #releaseBanner{display:none}
+#stage.landscape #glass #releaseBanner{margin:2px 16px 0;min-height:44px}
+/* In short split windows, share the search row so the first chat still
+   has room to be read and tapped. The full action stays in Releases. */
+@media(max-width:560px){
+ #stage.landscape #glass #inbox .releaseTop{display:flex;align-items:center;flex:none}
+ #stage.landscape #glass #inbox .releaseTop .lookup{flex:1;min-width:0}
+ #stage.landscape #glass #releaseBanner{order:1;gap:6px;min-height:42px;margin:0 0 4px;margin-inline-end:14px;padding:5px 6px}
+ #stage.landscape #releaseBanner strong{display:none}
+ #stage.landscape #releaseBanner .releaseCTA{min-width:0;padding-inline:10px}
+ #stage.landscape #releaseBanner[data-phase=installing] strong{display:block;font-size:13px}
+ #stage.landscape #releaseBanner[data-phase=installing] bdi{display:none}
+}
+.releaseSpark,.releaseChevron,.releaseStatus>span{display:grid;place-items:center;flex:none}
+.releaseAction .releaseSpark{color:#9affef;width:25px;filter:drop-shadow(0 0 7px #8ffffe57)}
+.releaseSpark svg{width:22px;height:22px;stroke-width:1.7}
+.releaseAction strong{font-weight:640;font-size:15px}
+.releaseAction bdi{color:#c6d7ea;font-size:13px;white-space:nowrap}
+.releaseCTA{border-radius:22px;min-width:72px;line-height:32px;margin-inline-start:auto;padding:0 13px;
+ text-align:center;color:#14203c;background:var(--silica);font-weight:700;box-shadow:inset 0 1px 1px #fff9}
+.releaseAction[data-phase=error] .releaseSpark{color:#ffdec6}
+.releaseAction[data-phase=installing]:after{content:'';position:absolute;inset:auto 0 0;height:2px;background:var(--silica)}
+#releaseSheet{display:flex;flex-direction:column;flex:1;min-height:0;text-align:start;color:#fcfdff;font:400 16px/1.4 Heebo,system-ui,sans-serif}
+#releaseSheet .infoBar,#releaseSheet .infoBody{width:min(100%,630px);margin-inline:auto}
+#releaseSheet .infoBar{flex:none;gap:5px}
+#releaseSheet h2{margin:0;font:630 21px/1.35 Heebo,system-ui,sans-serif;letter-spacing:-.02em}
+#releaseSheet #releaseBack{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%}
+#releaseSheet #releaseBack svg{width:24px;height:24px}
+#releaseSheet #releaseInstall{width:min(100% - 38px,592px);align-self:center;margin:0 0 8px}
+#releaseSheet .infoBody{padding-block-start:5px}
+.releaseHero{position:relative;overflow:hidden;isolation:isolate;padding:18px 18px 20px;border-radius:24px;
+ background:radial-gradient(ellipse at 15% 0%,#77fff519,transparent 70%),linear-gradient(140deg,#eefcff14,#fafaff07),#1c284bc2;
+ box-shadow:inset 0 0 0 1px #e9fcff2e,0 6px 18px #0a122022}
+.releaseHero:before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--silica)}
+.releaseCurrent{display:flex;align-items:center;gap:11px}
+.releaseCurrent strong{font-size:16px;font-weight:630;letter-spacing:-.02em}
+.releaseCurrent .releaseSpark{width:36px;height:36px;border-radius:13px;
+ color:#172342;background:var(--silica);box-shadow:inset 0 1px 2px #fff8,0 3px 18px #92f7f82b}
+.releaseStatus{display:flex;align-items:center;gap:4px;margin-inline-start:auto;background:#87ffdd14;
+ color:#a7ffeb;font-size:13px;font-weight:580;padding:5px 10px;border-radius:20px}
+.releaseStatus svg{width:15px;height:15px;stroke-width:2.5}
+.releaseHero h3{margin:18px 0 10px;font-size:21px;font-weight:630;line-height:1.25;letter-spacing:-.02em;text-wrap:balance}
+.releaseChanges{list-style:none;margin:0;padding:0;color:#e0e7f6;font-size:15px;line-height:1.5}
+.releaseChanges li{position:relative;padding-inline-start:16px}
+.releaseChanges li+li{margin-top:8px}
+.releaseChanges li:before{content:'';position:absolute;inset-inline-start:1px;top:.56em;width:5px;height:5px;border-radius:50%;background:#a5f5eb}
+.releaseChanges li:nth-child(2):before{background:#d5c6ff}
+.releaseChanges li:nth-child(3):before{background:#ffdac6}
+.releaseBuilds{display:block;margin-top:13px;color:#becce2;font-size:13px}
+.releaseEarlier{margin:25px 3px 10px;font-size:16px;font-weight:600;color:#e7ecfb}
+.releaseHistory{overflow:hidden;border-radius:21px;background:#ebf5ff0b;box-shadow:inset 0 0 0 1px #edf8ff19}
+.releaseHistory details+details{border-top:1px solid #e8f8ff16}
+.releaseHistory summary{display:flex;align-items:center;gap:10px;padding:13px 17px;list-style:none;cursor:pointer;touch-action:manipulation}
+.releaseHistory summary::-webkit-details-marker{display:none}
+.releaseLabel{display:grid;flex:1;gap:3px;font-size:16px;font-weight:535}
+.releaseLabel bdi{justify-self:start;color:#a1f9ec;font-size:13px;font-weight:600}
+#stage #releaseSheet .releaseChevron svg.next{scale:none;width:18px;height:18px;rotate:90deg;color:#c6d3e8}
+#stage #releaseSheet details[open] .releaseChevron svg.next{rotate:-90deg}
+.releaseHistory details[open]{background:#e3f9ff09}
+.releaseHistory .releaseChanges{padding:0 17px 17px;font-size:14.5px}
+.releaseHistory summary:active{background:#e0ffff0f}
+#releaseSheet :is(summary,button):focus-visible{outline:2px solid #a8ffff;outline-offset:-3px;border-radius:15px}
+#stage.landscape #releaseSheet .infoBody{padding-bottom:22px}
+#stage.landscape #releaseSheet .releaseHero{padding-block:13px}
+#stage.landscape .releaseHero h3{margin-block:12px 6px}
+#stage.landscape .releaseEarlier{margin-top:15px}
+#releaseGate{position:absolute;inset:0;z-index:201;background:radial-gradient(ellipse 85% 45% at 10% 0%,#39808c87,transparent),linear-gradient(145deg,#282d4b,#191f37)}
+#releaseGate #releaseSheet{position:absolute;left:var(--device-left,0px);top:0;width:var(--view-width,390px);
+ height:calc(var(--view-height,903px) - var(--safe-end,0px));padding-top:var(--content-top,44px);
+ transform:scale(var(--ratio,1));transform-origin:top left}
+@media(prefers-reduced-motion:no-preference){
+ .releaseAction:not(:disabled) .releaseSpark{animation:releaseShine .56s ease-out}
+ .releaseAction[data-phase=installing]:after{animation:releaseProgress 1.4s ease-in-out infinite alternate}
+ .releaseChevron svg{transition:rotate .16s ease}
+ .releaseHistory details[open] .releaseChanges,#releaseSheet .releaseHero{animation:releaseIn .2s ease-out}
+ @keyframes releaseIn{from{opacity:.55;transform:translateY(4px)}}
+ @keyframes releaseShine{from{transform:scale(.7) rotate(-18deg)}55%{transform:scale(1.13) rotate(8deg)}}
+ @keyframes releaseProgress{from{transform:translateX(-75%)}to{transform:translateX(75%)}}
+}
 
 #wake,#reportBar,#reportPanel,#live{display:none!important}
  #demo{background:linear-gradient(115deg,#92f4ef,#cacdfd 55%,#ffdfce);color:#161935;flex:1.35}
@@ -7611,6 +7702,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
  ...markReadItem(),
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
+ ['agents',inboxLabel('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
  ['phone',inboxLabel('חזרה למסך הבית','Back to home screen'),closeMessages]]);
 function feedOptions(){
@@ -13280,6 +13372,188 @@ setMode('inbox');
 if(request.has('messages'))requestAnimationFrame(()=>requestAnimationFrame(()=>{
  openMessages();const id=request.get('messages');if(id)jumpChat(id)
 }));
+
+const releaseNotes=[{"version":194,"title":{"he":"עדכונים בזמן שנוח לך","en":"Update when you’re ready"},"changes":{"he":["כשיש גרסה חדשה, מופיע פס קטן למעלה. לחיצה עליו מתחילה את ההתקנה.","אחרי ההתקנה אפשר לראות מה חדש ולעיין גם בשינויים בגרסאות קודמות."],"en":["A small banner at the top lets you start installing an update when you’re ready.","After installation, see what’s new and browse changes from earlier versions."]}},{"version":193,"title":{"he":"ארכיון לכל השיחות","en":"An archive for every chat"},"changes":{"he":["לחיצה ארוכה על כל שיחה מאפשרת להעביר אותה לארכיון בג׳יני, כולל שיחות עם סוכנים.","בשיחות WhatsApp אפשר לבחור אם להעביר את השיחה לארכיון גם שם."],"en":["Long-press any conversation, including an agent chat, to archive it in Genie.","For WhatsApp chats, choose whether to archive them in WhatsApp too."]}},{"version":192,"title":{"he":"שיחות לרוחב המסך","en":"Chats in landscape"},"changes":{"he":["בסיבוב הטלפון התצוגה מתאימה את עצמה לרוחב המסך ושומרת על מקום הקריאה ועל הטיוטה."],"en":["Turn your phone sideways and the layout adapts while keeping your place in the chat and your draft intact."]}},{"version":191,"title":{"he":"אותה שורת הודעה בכל שיחה","en":"One message bar across chats"},"changes":{"he":["כפתורי ההקלטה והצירוף נמצאים באותו מקום בשיחות עם אנשים ועם סוכנים, גם במסכים צרים.","הודעות קוליות בשיחה עם סוכן Codex מקושר חוזרות להופיע אחרי חידוש החיבור."],"en":["The same recording and attachment controls work across chats with people and agents, even on narrow screens.","Voice notes reappear when a paired Codex agent reconnects."]}},{"version":189,"title":{"he":"חיפוש ומדבקות בטלגרם","en":"Telegram search and stickers"},"changes":{"he":["אפשר לחפש בהיסטוריית השיחה וליצור מדבקה מתמונה גם בטלגרם.","סימון הודעות כנקראו מתקדם לפי ההודעות שמופיעות על המסך."],"en":["Search your Telegram chat history and turn a photo into a sticker.","Read receipts follow the messages you’ve reached on screen."]}},{"version":188,"title":{"he":"מדיה ותגובות בטלגרם","en":"Telegram media and reactions"},"changes":{"he":["אפשר לפתוח תמונות, להאזין להודעות קוליות ולהגיב באימוג׳י ישירות בשיחות טלגרם."],"en":["Open photos, play voice notes and react with emoji directly in Telegram chats."]}},{"version":187,"title":{"he":"הודעות טלגרם חזרו לשיחה","en":"Telegram history restored"},"changes":{"he":["תוקנה תקלה שבה התקבלה התראה מטלגרם אבל השיחה נפתחה ריקה."],"en":["Fixed a problem where a Telegram notification could lead to an empty conversation."]}},{"version":186,"title":{"he":"פתיחת שיחה חדשה","en":"Starting a new chat"},"changes":{"he":["רענון הרשימה בזמן פתיחת שיחה שומר על איש הקשר שבחרת ומונע פתיחה כפולה.","תמונה מוגדלת נשארת בגבולות המסך גם בסיבוב הטלפון."],"en":["Refreshing the list while a chat opens keeps your contact selected and prevents the chat from opening twice.","Zoomed photos stay in view when you rotate your phone."]}},{"version":184,"title":{"he":"חיפוש מעל המקלדת","en":"Search above the keyboard"},"changes":{"he":["תוצאות החיפוש וקטגוריות האימוג׳י נשארות נגישות כשהמקלדת פתוחה.","במעבר מהיר בין תוצאות חיפוש בשיחה נפתחת התוצאה האחרונה שבחרת."],"en":["Emoji search results and categories stay within reach while the keyboard is open.","When you switch quickly between chat search results, Genie opens your last selection."]}},{"version":183,"title":{"he":"חזרה להודעה המקורית","en":"Back to the original message"},"changes":{"he":["הקפיצה מהציטוט להודעה המקורית עובדת גם כשתצוגה מקדימה של צילום מסך פתוחה.","בזמן שינוי גודל החלון, קו הקסם נשאר צמוד לפקדי השיחה."],"en":["Jump from a quote to the original message even with a screenshot preview open.","The Magic Line stays aligned with chat controls as the window resizes."]}},{"version":181,"title":{"he":"דילוג בין תאריכים","en":"Jump between dates"},"changes":{"he":["אחרי מעבר בין תאריכים בשיחה, כפתור החזרה מחזיר אותך לשורה שבה עצרת."],"en":["After jumping between dates in a chat, Back returns you to the line you were reading."]}},{"version":179,"title":{"he":"חיפוש שמות בעברית","en":"Finding Hebrew names"},"changes":{"he":["הצעות השמות מזהות גם סימני פיסוק בעברית ושמות משפחה מורכבים.","מונה ההודעות שלא נקראו נשמר בזמן רענון רשימת השיחות."],"en":["Name suggestions now recognize Hebrew punctuation and compound surnames.","Unread counts stay visible while the chat list refreshes."]}},{"version":178,"title":{"he":"טיוטות במקום הנכון","en":"Drafts stay with their chat"},"changes":{"he":["טיוטה שממתינה לבחירת ערוץ נשמרת רק בחשבון ובשיחה שבהם נכתבה."],"en":["A draft waiting for a sending channel stays with the account and chat where you wrote it."]}},{"version":173,"title":{"he":"סידור רשימות שיחות","en":"Organize chat lists"},"changes":{"he":["בזמן עריכת רשימה אישית אפשר לחפש שיחה ולשנות את המיקום שלה ברשימה.","הגלילה בשיחות טקסט ארוכות צורכת פחות משאבים."],"en":["Find a chat and move it within a custom list as you edit.","Scrolling through long text conversations uses fewer resources."]}},{"version":172,"title":{"he":"היסטוריית שיחות עם סוכנים","en":"Agent chat history"},"changes":{"he":["אפשר לטעון הודעות ישנות בשיחה עם סוכן מקומי בלי לסמן תשובות שטרם נראו כנקראו."],"en":["Load earlier messages in a local agent chat while unseen replies stay unread."]}},{"version":171,"title":{"he":"האזנה רציפה","en":"Uninterrupted playback"},"changes":{"he":["הודעות קוליות ממשיכות להתנגן גם כשהתגובות והציטוטים בשיחה מתעדכנים."],"en":["Voice notes keep playing as reactions and quoted replies update in the chat."]}},{"version":170,"title":{"he":"ישר לתשובה של הסוכן","en":"Straight to the agent’s reply"},"changes":{"he":["לחיצה על התראה מסוכן מקושר פותחת את התשובה המתאימה. הודעות חדשות בהמשך השיחה נשארות מסומנות כלא נקראו."],"en":["Tap a paired agent’s notification to open the matching reply. Newer messages further down stay unread."]}},{"version":168,"title":{"he":"סדר אישי לכל רשימה","en":"A custom order for each list"},"changes":{"he":["לכל רשימת שיחות בג׳יני אפשר לקבוע סדר משלה. השיחות הנעוצות באפליקציית המקור נשארות במקומן."],"en":["Set a different order for each chat list in Genie. Pinned chats stay in place in the original app."]}},{"version":165,"title":{"he":"חזרה לאלבום","en":"Back to your album"},"changes":{"he":["בסגירת תמונה חוזרים לפריט המדויק באלבום.","הוספת תגובה בזמן העברת קובץ משאירה את ההעברה פעילה."],"en":["Closing a photo returns you to the exact item in its album.","File transfers continue when someone adds a reaction."]}},{"version":164,"title":{"he":"חזרה בזמן הקלטה","en":"Back while recording"},"changes":{"he":["בהגדרות אפשר לבחור מה יקרה בלחיצה על חזרה בזמן הקלטה. אפשר לשמור טיוטה אוטומטית או לקבל הצעה להמשיך להקליט."],"en":["Choose what Back does during a recording. Save a draft automatically or get a prompt to continue recording."]}}];
+// The host owns verification and installation. This view only requests the
+// revision shown on a control, synchronously with a person's tap.
+window.genieReleases=(()=>{
+ const l=inboxLabel,inbox=by('inbox');
+ const banner=btn(null,'releaseAction',install);
+ banner.id='releaseBanner';banner.hidden=true;
+ const top=node('div','releaseTop'),lookup=inbox.querySelector('.lookup');
+ lookup.before(top);top.append(banner,lookup);
+ let state=window.GenieHost?{}:{current:releaseNotes[0]?.version,preview:true};
+ let read=0,waiting=false;
+ const language=()=>stage.dir==='ltr'?'en':'he';
+ const version=n=>'Genie '+n;
+ const offered=()=>state.available>state.current&&['available','ready','error','installing'].includes(state.phase);
+ const pending=()=>state.whatsNew>0&&state.whatsNew===state.current&&read!==state.current;
+
+ function install(e){
+  const button=e.currentTarget;
+  if(!e.isTrusted||!button.isConnected||button.disabled||button.closest('[inert],[hidden]')||
+     !offered()||Number(button.dataset.version)!==state.available)return;
+  window.installGenieRelease(state.available)
+ }
+ function renderAction(button){
+  button.hidden=!offered();
+  if(button.hidden)return;
+  const {available,phase}=state;
+  const busy=phase==='installing',retry=phase==='error',resume=phase==='ready';
+  const title=retry?l('העדכון לא הושלם','Update incomplete'):
+   busy?l('העדכון בהתקנה…','Installing…'):l('עדכון מוכן','Update ready');
+  const action=retry?l('ניסיון חוזר','Retry'):resume?l('המשך','Continue'):l('התקנה','Install');
+  button.lang=language();button.dataset.version=available;button.dataset.phase=phase;
+  button.disabled=busy;button.setAttribute('aria-busy',String(busy));
+  button.setAttribute('aria-label',busy?title+' '+version(available):l('התקנת ג׳יני ','Install Genie ')+available);
+  const name=node('bdi','',version(available));name.dir='ltr';
+  button.replaceChildren(iconEl('agents','releaseSpark'),node('strong','',title),name);
+  if(!busy)button.append(node('span','releaseCTA',action))
+ }
+ function changes(note){
+  const list=node('ul','releaseChanges');
+  for(const text of note.changes[language()])list.append(node('li','',text));
+  return list
+ }
+ function current(note){
+  const hero=node('div','releaseHero'),top=node('div','releaseCurrent');
+  const status=node('span','releaseStatus',state.preview?l('תצוגה מקדימה','Preview'):l('מותקנת','Installed'));
+  if(!state.preview)status.prepend(iconEl('local'));
+  const name=node('strong','',version(state.current));name.dir='ltr';
+  top.append(iconEl('agents','releaseSpark'),name,status);hero.append(top);
+  if(note)hero.append(node('h3','',note.title[language()]),changes(note));
+  if(state.current>state.installed){
+   const builds=node('small','releaseBuilds'),numbers=node('bdi','','Android '+state.installed+' · UI '+state.current);
+   numbers.dir='ltr';builds.append(numbers);hero.append(builds)
+  }
+  return hero
+ }
+ function history(notes,expanded){
+  const group=node('div','releaseHistory');
+  for(const note of notes){
+   const item=node('details'),summary=node('summary');
+   const label=node('span','releaseLabel'),name=node('bdi','',version(note.version));name.dir='ltr';
+   label.append(name,node('span','',note.title[language()]));
+   summary.append(label,iconEl('next','releaseChevron'));
+   item.dataset.version=note.version;item.open=expanded.has(String(note.version));
+   item.append(summary,changes(note));group.append(item)
+  }
+  return group
+ }
+ function renderSheet(sheet){
+  sheet.lang=language();
+  const title=sheet.dataset.fresh?l('מה חדש בג׳יני','What’s new in Genie'):l('גרסאות ועדכונים','Releases');
+  sheet.setAttribute('aria-label',title);
+  if(!sheet.closest('#releaseGate'))chatInfo.setAttribute('aria-label',title);
+  sheet.querySelector('h2').textContent=title;
+  const exit=sheet.querySelector('#releaseBack');
+  exit.setAttribute('aria-label',sheet.dataset.fresh?l('סגירה','Close'):l('חזרה','Back'));
+  const body=sheet.querySelector('.infoBody'),y=body.scrollTop;
+  const expanded=new Set([...body.querySelectorAll('details[open]')].map(d=>d.dataset.version));
+  const older=releaseNotes.filter(note=>note.version<state.current);
+  const parts=[current(releaseNotes.find(note=>note.version===state.current))];
+  if(older.length)parts.push(node('h3','releaseEarlier',l('גרסאות קודמות','Earlier versions')),history(older,expanded));
+  body.replaceChildren(...parts);body.scrollTop=y
+ }
+ // Settings is also reachable before linking. The chat itself is inert
+ // then, so cover the welcome screen without changing the pairing state.
+ let gateBack=null;
+ function mountWelcome(sheet,onClose){
+  const gate=by('waGate'),cover=node('div');
+  cover.id='releaseGate';gate.inert=true;cover.append(sheet);stage.append(cover);
+  const route=new MutationObserver(()=>{if(stage.dataset.waScreen!=='welcome')leave()});
+  route.observe(stage,{attributes:true,attributeFilter:['data-wa-screen']});
+  function leave(){
+   route.disconnect();cover.remove();gate.inert=false;gateBack=null;
+   window.removeEventListener('keydown',escape,true)
+  }
+  gateBack=()=>{
+   leave();by('welcomeSettings')?.focus({preventScroll:true});
+   if(typeof onClose==='function')onClose()
+  };
+  function escape(e){
+   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();back()}
+  }
+  window.addEventListener('keydown',escape,true)
+ }
+ function open(onClose){
+  const welcome=stage.dataset.waScreen==='welcome';
+  if(gateBack||!chatInfo.hidden||glass.inert&&!welcome||!state.current)return false;
+  const sheet=node('div'),bar=node('div','infoBar'),body=node('div','infoBody scroll');
+  const fresh=pending();
+  sheet.id='releaseSheet';sheet.setAttribute('role','region');
+  if(fresh)sheet.dataset.fresh='true';
+  const exit=dockBtn(fresh?'x':'next','',back,'infoBack');exit.id='releaseBack';
+  const action=btn(null,'releaseAction',install);action.id='releaseInstall';
+  bar.append(exit,node('h2'));sheet.append(bar,action,body);
+  if(welcome)mountWelcome(sheet,onClose);
+  else{
+   hideMenu();
+   chatInfo.restoreTo=by('inboxMore');
+   chatInfo.back=()=>{
+    closeChatInfo();
+    if(typeof onClose==='function')onClose()
+   };
+   chatInfo.replaceChildren(sheet);chatInfo.hidden=false;
+   by('room').inert=inbox.inert=true
+  }
+  renderSheet(sheet);renderAction(action);
+  exit.focus({preventScroll:true});
+  if(fresh){
+   read=state.current;stopWaiting();
+   window.readGenieRelease(read)
+  }
+  return true
+ }
+ function back(){
+  if(gateBack){gateBack();return true}
+  if(chatInfo.hidden||!by('releaseSheet'))return false;
+  chatInfo.back();return true
+ }
+
+ // A launch may restore a specific chat, a call, or onboarding. Don't
+ // interrupt it. Watch only navigation edges while a real upgrade waits.
+ const watch=new MutationObserver(showWhenReady);
+ function stopWaiting(){
+  if(!waiting)return;
+  waiting=false;watch.disconnect();
+  document.removeEventListener('visibilitychange',showWhenReady);
+  search.removeEventListener('blur',showWhenReady);
+  search.removeEventListener('input',showWhenReady)
+ }
+ function showWhenReady(){
+  if(!pending())return stopWaiting();
+  if(!document.hidden&&stage.matches('.in-chat:not([data-wa-screen],[data-peer],[data-setup],[data-ime],[data-ringing])')&&
+     !glass.inert&&glass.dataset.page==='chat'&&!glass.dataset.picking&&!inbox.inert&&mode==='inbox'&&
+     !search.value&&document.activeElement!==search&&menu.hidden&&chatInfo.hidden&&
+     by('chatActions').hidden&&by('floatLayer').hidden&&by('gcLayer').hidden&&open())return;
+  if(waiting)return;
+  waiting=true;
+  for(const [el,keys] of [[stage,['class','data-wa-screen','data-peer','data-setup','data-ime','data-ringing']],
+    [glass,['inert','data-page','data-picking']],[inbox,['inert']],[by('exitChat')],[chatInfo],[menu],
+    [by('chatActions')],[by('floatLayer')],[by('gcLayer')]])
+   watch.observe(el,{attributes:true,attributeFilter:keys||['hidden']});
+  document.addEventListener('visibilitychange',showWhenReady);
+  search.addEventListener('blur',showWhenReady);
+  search.addEventListener('input',showWhenReady)
+ }
+ function update(next){
+  const refresh=state.current!==next.current||state.installed!==next.installed;
+  const action=refresh||state.available!==next.available||state.phase!==next.phase;
+  state={...next};
+  if(action)renderAction(banner);
+  const sheet=by('releaseSheet');
+  if(sheet&&action)renderAction(by('releaseInstall'));
+  if(sheet&&refresh)renderSheet(sheet);
+  showWhenReady()
+ }
+ new MutationObserver(()=>{
+  renderAction(banner);
+  const sheet=by('releaseSheet');
+  if(sheet){renderSheet(sheet);renderAction(by('releaseInstall'))}
+ }).observe(stage,{attributes:true,attributeFilter:['dir']});
+ return {update,open,back}
+})();
 
 // Deep links work in the phone-only view as well as in the studio.
 const dest=request.get('view');

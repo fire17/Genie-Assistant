@@ -43,6 +43,7 @@ function storyRoute(){
   else if(['welcome','link','settings','line'].includes(devicePage))deviceStory(devicePage,'screen');
   return
  }
+ if(by('releaseSheet')){deviceStory('preferences','screen');return}
  if(stage.hasAttribute('data-wa-screen')){
   const screen=stage.dataset.waScreen;
   if(screen==='newGroup'||screen==='conference')deviceStory('actions','screen');
@@ -313,17 +314,23 @@ function renderUpdatePreference(){
  const version=ui>app?'Genie '+app+' · UI '+ui:'Genie '+app;
  row.hidden=false;
  row.setAttribute('aria-checked',String(enabled));
- by('updateHeading').textContent=he?'עדכונים אוטומטיים':'Automatic updates';
- by('updateDetail').textContent=version+' · '+(enabled?(he?'ב־Wi-Fi ובגלישה סלולרית':'Wi-Fi and mobile data'):(he?'כבוי':'Off'));
- row.onclick=()=>GenieHost.setAutoUpdates(!enabled);
- const manual=by('systemUpdate'),revision=enabled&&GenieHost.manualRevision?.();
- manual.hidden=!(revision>app);
- if(!manual.hidden){
-  manual.querySelector('b').textContent=he?'עדכון Android '+revision:'Android build '+revision;
-  manual.querySelector('small').textContent=he?'בדיקת ההתקנה בהגדרות Android':'Review installation in Android';
-  manual.onclick=e=>{if(e.isTrusted)GenieHost.reviewSystemUpdate?.(revision)}
+ by('updateHeading').textContent=he?'בדיקה אוטומטית של עדכונים':'Check for updates automatically';
+ by('updateDetail').textContent=enabled?(he?'ב־Wi-Fi ובגלישה סלולרית · התקנה בלחיצה':'Wi-Fi and mobile data · Tap to install'):(he?'כבוי':'Off');
+ row.onclick=e=>{if(e.isTrusted)GenieHost.setAutoUpdates(!enabled)};
+ const history=by('releaseEntry');
+ history.hidden=false;
+ history.querySelector('b').textContent=he?'גרסאות ועדכונים':'Releases';
+ history.querySelector('small').textContent=version;
+ history.querySelector('small').dir='ltr';
+ history.onclick=()=>{
+  showDevice('ready');
+  const restore=()=>{openChatSettings();history.focus({preventScroll:true});storyRoute()};
+  if(!window.genieReleases.open(restore))return restore();
+  storyRoute()
  }
 }
+window.installGenieRelease=revision=>GenieHost.installRelease?.(revision);
+window.readGenieRelease=revision=>GenieHost.readRelease?.(revision);
 window.addEventListener('genieUpdatePreference',renderUpdatePreference);
 by('roles').onclick=()=>showDevice('settings');
 by('chooseLink').onclick=()=>showDevice('pair');
@@ -334,6 +341,7 @@ by('quickTalk').onclick=()=>toggle('live');
 by('deviceChat').onclick=()=>GenieHost.openChat?GenieHost.openChat():by('appChat').click();
 by('deviceActions').onclick=()=>by('dailyStudio').click();
 window.deviceBack=()=>{
+ if(window.genieReleases.back())return true;
  if(inChatTask&&devicePage!=='ready'){
   if(call)stop();
   else if(devicePage==='line')showDevice('settings');

@@ -39,11 +39,8 @@ final class UpdateFeed {
     boolean sameApk(UpdateFeed other){
         return other!=null&&name.equals(other.name)&&bytes==other.bytes&&sha.equals(other.sha);
     }
-    boolean deferCachedScan(UpdateFeed verified,long length,boolean eligible){
-        return !eligible&&length==bytes&&sameApk(verified);
-    }
-    boolean automatic(int sdk,boolean enabled,boolean permitted,boolean idle,int manualVersion){
-        return sdk>=31&&enabled&&permitted&&idle&&manualVersion!=version;
+    boolean matches(int requested,long installed,int page){
+        return requested==version&&newer(installed,page);
     }
     static boolean fresh(long at,long now,boolean manual){
         return at>0&&now>=at&&now-at<=(manual?120000L:30000L);

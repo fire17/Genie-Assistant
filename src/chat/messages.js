@@ -906,6 +906,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
  ...markReadItem(),
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
+ ['agents',inboxLabel('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
  ['phone',inboxLabel('חזרה למסך הבית','Back to home screen'),closeMessages]]);
 function feedOptions(){

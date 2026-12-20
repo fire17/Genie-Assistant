@@ -55,10 +55,33 @@ public final class GenieChat extends Genie {
         long at=released;released=0;
         return at>0&&hasWindowFocus()&&android.os.SystemClock.uptimeMillis()-at<1300;
     }
+    // Permission is optional. Never resume a permission handoff across a new
+    // Activity, a denial, an unrelated return or a long absence.
+    private static final int INSTALL_ACCESS=588;
+    private UpdateFeed accessRequest;
+    private long requestedAt;
+    private boolean returned;
+    void requestInstallAccess(UpdateFeed feed,android.content.Intent intent){
+        returned=false;
+        accessRequest=feed;
+        requestedAt=android.os.SystemClock.elapsedRealtime();
+        startActivityForResult(intent,INSTALL_ACCESS);
+    }
+    @Override protected void onActivityResult(int code,int result,android.content.Intent data){
+        if(code!=INSTALL_ACCESS){super.onActivityResult(code,result,data);return;}
+        returned=true;
+        continueUpdate();
+    }
+    private void continueUpdate(){
+        if(!returned||accessRequest==null||!hasWindowFocus())return;
+        UpdateFeed feed=accessRequest;
+        accessRequest=null;
+        if(UpdateFeed.fresh(requestedAt,android.os.SystemClock.elapsedRealtime(),true))AppUpdates.granted(this,feed);
+    }
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);
         AppUpdates.focus(this,focus);
-        if(focus&&surface!=null)surface.chatFocused();
+        if(focus&&surface!=null){surface.chatFocused();continueUpdate();}
     }
     @Override protected void onRestart(){
         super.onRestart();

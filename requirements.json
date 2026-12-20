@@ -334,11 +334,11 @@
             },
             {
               "id": "R342",
-              "request": "Prefer signed automatic over-the-air UI updates without an APK prompt on compatible hosts.",
-              "progress": 100,
-              "quality": "verified",
+              "request": "After an update tap, prefer a signed over-the-air UI update without an APK prompt on a compatible host.",
+              "progress": 95,
+              "quality": "test",
               "priority": 1,
-              "note": "Android runs 50414304827 and 50421816635 observed automatic download and healthy offline cold starts of UI 145 over APK 144 and UI 149 over APK 148. Both original APKs stayed installed. Native code still requires a package."
+              "note": "Automatic staging is superseded by the banner. Signed UI verification, cancellation, rollback and restart tests pass. Prior Android guests verified signed UI on cellular and Wi-Fi. The updated emulator proof now checks a second unattended poll, a real tap, active notes and offline restart. Run it with a previous banner-capable build and a newer compatible UI."
             },
             {
               "id": "R343",
@@ -3044,11 +3044,19 @@
             },
             {
               "id": "R308",
-              "request": "Keep automatic Android updates on by default over mobile data and Wi-Fi. Check every minute while active and periodically in the background. Never interrupt users with an update banner, permission page or install prompt.",
-              "progress": 98,
-              "quality": "test",
+              "request": "Check for Android updates by default on mobile data and Wi-Fi every minute while active and periodically in the background. Offer the exact release in a small top banner and wait for a tap before transferring or installing.",
+              "progress": 96,
+              "quality": "verified",
               "priority": 0,
-              "note": "Signed UI is preferred on both networks. APK checks also permit mobile data, replace the old Wi-Fi-only job, and respect opt-out and Android's installation requirements. Mandatory system review is left in Settings. Clients through 133 may need one manual installation. A cached APK is verified when eligible, without rereading it while editing. An incompatible synthetic stream stopped after 336 of 840,614 bytes at the header. Automatic downloads allow cellular data and Wi-Fi. Hosted Android 14 runs 50569417829 and 50569420310 confirmed a single active cellular or Wi-Fi connection respectively while staging UI 178. Both then disabled networking and confirmed offline activation on unchanged APK 177. On Android 14, 50572320120 (cellular only) and 50572322441 (Wi-Fi only) both staged UI 181 on APK 179 and confirmed healthy offline restarts. Test power and data saver on physical phones. Runs 50576006090 (cellular) and 50576008596 (Wi-Fi) verified default staging of UI 183 and healthy offline activation while retaining APK 181. Android 14 retries 50578322811 (cellular) and 50578324852 (Wi-Fi) staged UI 184 on APK 183 and confirmed offline activation. The first cellular preflight did not see a newer manifest. The first Wi-Fi guest timed out before staging with the app in focus. Verify first-attempt reliability on physical devices. Android 14 runs 50583701968 (cellular) and 50583704457 (Wi-Fi) each staged UI 186 on APK 184 on the first run. Both verified activation after the network was disabled and the app restarted. The package version stayed 184."
+              "note": "Replaces the original request for automatic installs without a banner. Foreground and scheduled work now discover metadata only. A trusted tap must match the current offer, network manifest, app package and active page. Android may require permission and confirmation. Offline tests cover changes of version, hash, opt-out, signature checks, cancellation and foreground guards. Check permission handoff and return on physical devices. Existing clients keep their previous policy until this native upgrade."
+            },
+            {
+              "id": "R391",
+              "request": "Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active.",
+              "progress": 97,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Releases opens from Settings and the inbox menu. The signed page contains bilingual notes and separates the Android base from the active UI. Packaged page tests exercise the real tap and reject a scripted click, preserve expanded versions, show progress and retry, and gate the summary on readiness. Check the first post-upgrade launch on a physical device."
             },
             {
               "id": "R309",

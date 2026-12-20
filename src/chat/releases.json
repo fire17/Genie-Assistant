@@ -1,0 +1,162 @@
+[
+  {
+    "version": 194,
+    "title": {"he": "עדכונים בזמן שנוח לך", "en": "Update when you’re ready"},
+    "changes": {
+      "he": ["כשיש גרסה חדשה, מופיע פס קטן למעלה. לחיצה עליו מתחילה את ההתקנה.", "אחרי ההתקנה אפשר לראות מה חדש ולעיין גם בשינויים בגרסאות קודמות."],
+      "en": ["A small banner at the top lets you start installing an update when you’re ready.", "After installation, see what’s new and browse changes from earlier versions."]
+    }
+  },
+  {
+    "version": 193,
+    "title": {"he": "ארכיון לכל השיחות", "en": "An archive for every chat"},
+    "changes": {
+      "he": ["לחיצה ארוכה על כל שיחה מאפשרת להעביר אותה לארכיון בג׳יני, כולל שיחות עם סוכנים.", "בשיחות WhatsApp אפשר לבחור אם להעביר את השיחה לארכיון גם שם."],
+      "en": ["Long-press any conversation, including an agent chat, to archive it in Genie.", "For WhatsApp chats, choose whether to archive them in WhatsApp too."]
+    }
+  },
+  {
+    "version": 192,
+    "title": {"he": "שיחות לרוחב המסך", "en": "Chats in landscape"},
+    "changes": {
+      "he": ["בסיבוב הטלפון התצוגה מתאימה את עצמה לרוחב המסך ושומרת על מקום הקריאה ועל הטיוטה."],
+      "en": ["Turn your phone sideways and the layout adapts while keeping your place in the chat and your draft intact."]
+    }
+  },
+  {
+    "version": 191,
+    "title": {"he": "אותה שורת הודעה בכל שיחה", "en": "One message bar across chats"},
+    "changes": {
+      "he": ["כפתורי ההקלטה והצירוף נמצאים באותו מקום בשיחות עם אנשים ועם סוכנים, גם במסכים צרים.", "הודעות קוליות בשיחה עם סוכן Codex מקושר חוזרות להופיע אחרי חידוש החיבור."],
+      "en": ["The same recording and attachment controls work across chats with people and agents, even on narrow screens.", "Voice notes reappear when a paired Codex agent reconnects."]
+    }
+  },
+  {
+    "version": 189,
+    "title": {"he": "חיפוש ומדבקות בטלגרם", "en": "Telegram search and stickers"},
+    "changes": {
+      "he": ["אפשר לחפש בהיסטוריית השיחה וליצור מדבקה מתמונה גם בטלגרם.", "סימון הודעות כנקראו מתקדם לפי ההודעות שמופיעות על המסך."],
+      "en": ["Search your Telegram chat history and turn a photo into a sticker.", "Read receipts follow the messages you’ve reached on screen."]
+    }
+  },
+  {
+    "version": 188,
+    "title": {"he": "מדיה ותגובות בטלגרם", "en": "Telegram media and reactions"},
+    "changes": {
+      "he": ["אפשר לפתוח תמונות, להאזין להודעות קוליות ולהגיב באימוג׳י ישירות בשיחות טלגרם."],
+      "en": ["Open photos, play voice notes and react with emoji directly in Telegram chats."]
+    }
+  },
+  {
+    "version": 187,
+    "title": {"he": "הודעות טלגרם חזרו לשיחה", "en": "Telegram history restored"},
+    "changes": {
+      "he": ["תוקנה תקלה שבה התקבלה התראה מטלגרם אבל השיחה נפתחה ריקה."],
+      "en": ["Fixed a problem where a Telegram notification could lead to an empty conversation."]
+    }
+  },
+  {
+    "version": 186,
+    "title": {"he": "פתיחת שיחה חדשה", "en": "Starting a new chat"},
+    "changes": {
+      "he": ["רענון הרשימה בזמן פתיחת שיחה שומר על איש הקשר שבחרת ומונע פתיחה כפולה.", "תמונה מוגדלת נשארת בגבולות המסך גם בסיבוב הטלפון."],
+      "en": ["Refreshing the list while a chat opens keeps your contact selected and prevents the chat from opening twice.", "Zoomed photos stay in view when you rotate your phone."]
+    }
+  },
+  {
+    "version": 184,
+    "title": {"he": "חיפוש מעל המקלדת", "en": "Search above the keyboard"},
+    "changes": {
+      "he": ["תוצאות החיפוש וקטגוריות האימוג׳י נשארות נגישות כשהמקלדת פתוחה.", "במעבר מהיר בין תוצאות חיפוש בשיחה נפתחת התוצאה האחרונה שבחרת."],
+      "en": ["Emoji search results and categories stay within reach while the keyboard is open.", "When you switch quickly between chat search results, Genie opens your last selection."]
+    }
+  },
+  {
+    "version": 183,
+    "title": {"he": "חזרה להודעה המקורית", "en": "Back to the original message"},
+    "changes": {
+      "he": ["הקפיצה מהציטוט להודעה המקורית עובדת גם כשתצוגה מקדימה של צילום מסך פתוחה.", "בזמן שינוי גודל החלון, קו הקסם נשאר צמוד לפקדי השיחה."],
+      "en": ["Jump from a quote to the original message even with a screenshot preview open.", "The Magic Line stays aligned with chat controls as the window resizes."]
+    }
+  },
+  {
+    "version": 181,
+    "title": {"he": "דילוג בין תאריכים", "en": "Jump between dates"},
+    "changes": {
+      "he": ["אחרי מעבר בין תאריכים בשיחה, כפתור החזרה מחזיר אותך לשורה שבה עצרת."],
+      "en": ["After jumping between dates in a chat, Back returns you to the line you were reading."]
+    }
+  },
+  {
+    "version": 179,
+    "title": {"he": "חיפוש שמות בעברית", "en": "Finding Hebrew names"},
+    "changes": {
+      "he": ["הצעות השמות מזהות גם סימני פיסוק בעברית ושמות משפחה מורכבים.", "מונה ההודעות שלא נקראו נשמר בזמן רענון רשימת השיחות."],
+      "en": ["Name suggestions now recognize Hebrew punctuation and compound surnames.", "Unread counts stay visible while the chat list refreshes."]
+    }
+  },
+  {
+    "version": 178,
+    "title": {"he": "טיוטות במקום הנכון", "en": "Drafts stay with their chat"},
+    "changes": {
+      "he": ["טיוטה שממתינה לבחירת ערוץ נשמרת רק בחשבון ובשיחה שבהם נכתבה."],
+      "en": ["A draft waiting for a sending channel stays with the account and chat where you wrote it."]
+    }
+  },
+  {
+    "version": 173,
+    "title": {"he": "סידור רשימות שיחות", "en": "Organize chat lists"},
+    "changes": {
+      "he": ["בזמן עריכת רשימה אישית אפשר לחפש שיחה ולשנות את המיקום שלה ברשימה.", "הגלילה בשיחות טקסט ארוכות צורכת פחות משאבים."],
+      "en": ["Find a chat and move it within a custom list as you edit.", "Scrolling through long text conversations uses fewer resources."]
+    }
+  },
+  {
+    "version": 172,
+    "title": {"he": "היסטוריית שיחות עם סוכנים", "en": "Agent chat history"},
+    "changes": {
+      "he": ["אפשר לטעון הודעות ישנות בשיחה עם סוכן מקומי בלי לסמן תשובות שטרם נראו כנקראו."],
+      "en": ["Load earlier messages in a local agent chat while unseen replies stay unread."]
+    }
+  },
+  {
+    "version": 171,
+    "title": {"he": "האזנה רציפה", "en": "Uninterrupted playback"},
+    "changes": {
+      "he": ["הודעות קוליות ממשיכות להתנגן גם כשהתגובות והציטוטים בשיחה מתעדכנים."],
+      "en": ["Voice notes keep playing as reactions and quoted replies update in the chat."]
+    }
+  },
+  {
+    "version": 170,
+    "title": {"he": "ישר לתשובה של הסוכן", "en": "Straight to the agent’s reply"},
+    "changes": {
+      "he": ["לחיצה על התראה מסוכן מקושר פותחת את התשובה המתאימה. הודעות חדשות בהמשך השיחה נשארות מסומנות כלא נקראו."],
+      "en": ["Tap a paired agent’s notification to open the matching reply. Newer messages further down stay unread."]
+    }
+  },
+  {
+    "version": 168,
+    "title": {"he": "סדר אישי לכל רשימה", "en": "A custom order for each list"},
+    "changes": {
+      "he": ["לכל רשימת שיחות בג׳יני אפשר לקבוע סדר משלה. השיחות הנעוצות באפליקציית המקור נשארות במקומן."],
+      "en": ["Set a different order for each chat list in Genie. Pinned chats stay in place in the original app."]
+    }
+  },
+  {
+    "version": 165,
+    "title": {"he": "חזרה לאלבום", "en": "Back to your album"},
+    "changes": {
+      "he": ["בסגירת תמונה חוזרים לפריט המדויק באלבום.", "הוספת תגובה בזמן העברת קובץ משאירה את ההעברה פעילה."],
+      "en": ["Closing a photo returns you to the exact item in its album.", "File transfers continue when someone adds a reaction."]
+    }
+  },
+  {
+    "version": 164,
+    "title": {"he": "חזרה בזמן הקלטה", "en": "Back while recording"},
+    "changes": {
+      "he": ["בהגדרות אפשר לבחור מה יקרה בלחיצה על חזרה בזמן הקלטה. אפשר לשמור טיוטה אוטומטית או לקבל הצעה להמשיך להקליט."],
+      "en": ["Choose what Back does during a recording. Save a draft automatically or get a prompt to continue recording."]
+    }
+  }
+]

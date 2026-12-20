@@ -22,7 +22,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
    story:(kind,name)=>trail.push([kind,name]),
    watchScreenshots:room=>window.shotRoom=room,screenshotDetection:()=>true,screenshotAccess:()=>!!window.photosAllowed,
    requestScreenshotAccess(){window.photoRequests=(window.photoRequests||0)+1},
-   manualRevision:()=>window.manual||0,reviewSystemUpdate:v=>window.reviewed=v,
+   installRelease:v=>(window.installs??=[]).push(v),readRelease:v=>(window.seen??=[]).push(v),
    autoUpdates:()=>window.updates!==false,appRevision:()=>125,uiRevision:()=>127,
    setAutoUpdates(value){window.updates=value;window.dispatchEvent(new Event('genieUpdatePreference'))},
    storyEnabled:()=>timing,shareStory:value=>window.timing=value,
@@ -211,18 +211,21 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  assert.equal(await p.evaluate(()=>window.photoRequests),1);
  const updates=p.locator('#updateEntry');
  assert.equal(await updates.getAttribute('aria-checked'),'true');
- assert.match(await updates.innerText(),/125.*127/);
+ assert.match(await p.locator('#releaseEntry').innerText(),/125.*127/);
+ assert.match(await updates.innerText(),/Tap to install|התקנה בלחיצה/);
  await updates.click();assert.equal(await updates.getAttribute('aria-checked'),'false');
  await updates.click();assert.equal(await updates.getAttribute('aria-checked'),'true');
- const pendingAndroid=p.locator('#systemUpdate');
- assert(await pendingAndroid.isHidden());
- await p.evaluate(()=>{window.manual=129;window.dispatchEvent(new Event('genieUpdatePreference'))});
+ await p.evaluate(()=>genieReleases.update({installed:125,current:127,available:129,phase:'available'}));
+ await p.locator('#releaseEntry').click();
+ await p.locator('#releaseGate #releaseSheet').waitFor();
+ const pendingAndroid=p.locator('#releaseInstall');
  assert(await pendingAndroid.isVisible());
- assert(!await p.evaluate(()=>window.reviewed));
  await pendingAndroid.evaluate(el=>el.click());
- assert(!await p.evaluate(()=>window.reviewed));
+ assert(!await p.evaluate(()=>window.installs));
  await pendingAndroid.click();
- assert.equal(await p.evaluate(()=>window.reviewed),129);
+ assert.deepEqual(await p.evaluate(()=>window.installs),[129]);
+ assert(await p.evaluate(()=>deviceBack()));
+ await p.locator('#releaseEntry').waitFor();
  await p.locator('#assistantEntry').click();
  await p.locator('#deviceRows #storySwitch').waitFor();
  await p.evaluate(()=>window.testPaired=true);
@@ -609,6 +612,39 @@ async function inboxUpdateGuard(p){
  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
  const row=p.locator('#chatRows .contact').filter({hasText:'Fixture'});
  await row.waitFor();await screen('inbox');
+ const banner=p.locator('#releaseBanner');
+ const update=(available,phase,current=193,whatsNew=0)=>p.evaluate(state=>genieReleases.update(state),
+  {installed:192,current,available,phase,whatsNew});
+ await update(194,'available');
+ await banner.waitFor();
+ await banner.evaluate(b=>b.click());
+ assert(!await p.evaluate(()=>window.installs));
+ await banner.tap();
+ await update(194,'installing');
+ assert(await banner.isDisabled());
+ await update(194,'error');
+ assert(await banner.isEnabled());
+ assert.deepEqual(await p.evaluate(()=>window.installs),[194]);
+ await update(194,'ready');
+ await p.locator('#inboxMore').tap();
+ await p.locator('#menu').getByText(/Releases|גרסאות ועדכונים/).tap();
+ await screen('preferences');
+ assert(await p.locator('#releaseSheet .releaseHero').innerText().then(s=>s.includes('193')));
+ await p.locator('#releaseSheet details[data-version="192"] summary').tap();
+ await update(195,'available');
+ assert(await p.locator('#releaseSheet details[open] .releaseChanges').isVisible());
+ assert(!await p.evaluate(()=>window.seen));
+ await p.locator('#releaseInstall').tap();
+ assert.deepEqual(await p.evaluate(()=>window.installs),[194,195]);
+ await p.locator('#releaseBack').tap();await screen('inbox');
+ await update(0,'idle',194,194);
+ assert(await banner.isHidden());
+ await p.locator('#releaseSheet[data-fresh]').waitFor();
+ assert.deepEqual(await p.evaluate(()=>window.seen),[194]);
+ await p.locator('#releaseBack').tap();
+ await update(0,'idle',194,194);
+ assert.equal(await p.locator('#releaseSheet').count(),0);
+ assert.deepEqual(await p.evaluate(()=>window.seen),[194]);
  const search=p.locator('#searchBox');
  await search.fill('Fixture');await search.blur();await screen('actions');
  await row.locator('.face').tap();await p.locator('.avatarClose').tap();

@@ -232,64 +232,56 @@ class Channel(unittest.TestCase):
         with patch.object(updates, 'MAX_HTML', len(html)-1), self.assertRaises(ValueError):
             check(bundle)
 
-    def test_no_update_prompt(self):
+    def test_checks_never_install(self):
         source = (ROOT/'app/AppUpdates.java').read_text()
-        automatic, review = source.split('static void reviewFromSettings(')
-        for prompt in ['AlertDialog', 'Toast.', 'offer(', 'addContentView(', 'startActivity(',
-                       'ACTION_MANAGE_UNKNOWN_APP_SOURCES', 'ACTION_INSTALL_PACKAGE']:
-            self.assertNotIn(prompt, automatic)
-        for guard in ['.surface.updateSafe()', 'WindowInsets.Type.ime()', 'ChatCallService.inCall()']:
-            self.assertIn(guard, automatic)
-        for guard in ['!chat.consumeSmsGesture()', '!chat.surface.inSettings()', 'feed.verify(apk)',
-                      'canRequestPackageInstalls()']:
-            self.assertLess(review.index(guard), review.index('startActivity('))
-        self.assertIn('FLAG_GRANT_READ_URI_PERMISSION', review)
-        self.assertNotIn('AppUpdates.retryManual()', (ROOT/'app/UpdateInstaller.java').read_text())
-        self.assertIn('AppUpdates.pause(this)', (ROOT/'app/GenieChat.java').read_text())
-
-    def test_automatic_updates(self):
-        source = (ROOT/'app/AppUpdates.java').read_text()
+        discovery, tap = source.split('static void install(')
         installer = (ROOT/'app/UpdateInstaller.java').read_text()
         job = (ROOT/'app/UpdateJob.java').read_text()
-        for required in ['getBoolean("automatic",true)', 'generation++', 'installSafe(app)',
-                         'feed.newer(current,UiUpdates.version(app))', 'feed.verify(apk)',
-                         'validate(pm,apk,feed,current)', 'validate(pm,part,feed,current)',
-                         'UpdateInstaller.canAttempt(app,feed,installSafe(app))']:
-            self.assertIn(required, source)
-        for required in ['setPersisted(true)',
-                         'JobInfo.getMinPeriodMillis()', 'jobs.cancel(ID)', 'running==params']:
+        self.assertIn('getBoolean("automatic",true)', discovery)
+        self.assertIn('generation++', discovery)
+        self.assertIn('UpdateFeed.latest(', discovery)
+        for forbidden in ['prepare(', 'UiUpdates.stage(', '.download(', 'startActivity(',
+                          'PackageInstaller', 'UpdateReturn.arm(', '.recreate()', 'AppUpdates.install(']:
+            self.assertNotIn(forbidden, discovery + installer + job)
+        self.assertNotIn('UPDATE_PACKAGES_WITHOUT_USER_ACTION', (ROOT/'AndroidManifest.xml').read_text())
+        for required in ['setPersisted(true)', 'JobInfo.getMinPeriodMillis()', 'jobs.cancel(ID)', 'running==params']:
             self.assertIn(required, job)
-        for required in ['setAppPackageName(UpdateFeed.PACKAGE)', 'USER_ACTION_NOT_REQUIRED',
-                         'UpdateFeed.copy(in,out,feed.bytes,feed.sha,active)', 'session.fsync(out)',
-                         'new Intent(app,UpdateInstaller.class)', 'PendingIntent.FLAG_MUTABLE',
-                         'PackageInstaller.STATUS_PENDING_USER_ACTION', 'abandon(context,id)',
-                         'putInt(MANUAL,feed.version)', 'STATUS_FAILURE_TIMEOUT', 'STATUS_FAILURE_STORAGE']:
-            self.assertIn(required, installer)
-        self.assertNotIn('startActivity(', installer + job)
+        for guard in ['.surface.updateSafe()', 'WindowInsets.Type.ime()', 'ChatCallService.inCall()']:
+            self.assertIn(guard, discovery)
+        self.assertIn('AppUpdates.pause(this)', (ROOT/'app/GenieChat.java').read_text())
 
-    def test_idle_snapshot_only_defers_cached_work(self):
+    def test_tap_binds_the_exact_offer_and_rechecks_focus(self):
+        source = (ROOT/'app/AppUpdates.java').read_text().split('static void install(')[1]
+        for guard in ['if(chat.consumeSmsGesture())begin(chat,ready,revision)', '!enabled(chat)', '!request.matches(revision,',
+                      '!chat.surface.releaseReady()', '!quiet(chat)', '!request.sameApk(feed)']:
+            self.assertLess(source.index(guard), source.index('prepare(app,feed,active)'))
+        self.assertLess(source.index('feed.verify(apk)'), source.index('validate(pm,apk,feed,current)'))
+        self.assertLess(source.index('validate(pm,part,feed,current)'), source.index('part.renameTo(apk)'))
+        finish = source.split('private static void finish(')[1]
+        for guard in ['token!=generation', '!quiet(screen)', '!chat.surface.releaseReady()', 'feed.matches(']:
+            self.assertLess(finish.index(guard), finish.index('chat.recreate()'))
+            self.assertLess(finish.index(guard), finish.index('chat.startActivity('))
+        self.assertIn('request==ready&&chat.getPackageManager().canRequestPackageInstalls()', source)
+        self.assertIn('UpdateFeed.fresh(requestedAt', (ROOT/'app/GenieChat.java').read_text())
+        self.assertIn('FLAG_GRANT_READ_URI_PERMISSION', finish)
+        self.assertIn('canRequestPackageInstalls()', finish)
+        self.assertIn('ACTION_INSTALL_PACKAGE', finish)
+
+    def test_notes_require_active_healthy_page(self):
         source = (ROOT/'app/AppUpdates.java').read_text()
-        prepare = source.split('private static UpdateFeed prepare(')[1].split('static boolean background(')[0]
-        self.assertNotIn('installSafe(', prepare)
-        self.assertLess(prepare.index('UpdateFeed.latest('), prepare.index('feed.deferCachedScan('))
-        self.assertIn('eligible=idleForCache&&UpdateInstaller.canAttempt(app,feed,idleForCache)', prepare)
-        self.assertIn('feed.deferCachedScan(cached,apk.length(),eligible)', prepare)
-        self.assertLess(prepare.index('feed.deferCachedScan('), prepare.index('feed.verify(apk)'))
-        self.assertLess(prepare.index('validate(pm,apk,feed,current)'), prepare.index('return feed;'))
-        start = source.split('private static void start(')[1].split('private static boolean quiet(')[0]
-        self.assertLess(start.index('idleForCache=ready!=null&&installSafe(app)'), start.index('worker.execute('))
-        self.assertIn('prepare(app,active,idleForCache)', start)
-        before, after = start.split('UpdateInstaller.write(')
-        verify = 'UpdateInstaller.canAttempt(app,feed,installSafe(app))'
-        self.assertIn(verify, before)
-        self.assertLess(after.index(verify), after.index('UpdateInstaller.submit('))
+        surface = (ROOT/'app/GenieSurface.java').read_text()
+        self.assertIn('foreground&&healthyPage==pageVersion&&chatOrigin()', surface)
+        self.assertIn('if(healthy&&getBaseContext() instanceof GenieChat)AppUpdates.publish()', surface)
+        self.assertIn('current=Math.max(base,chat.surface.currentPage())', source)
+        self.assertIn('current>state.getInt(SEEN,0)?current:0', source)
+        self.assertIn('revision!=Math.max(UiUpdates.installed(chat),chat.surface.currentPage())', source)
+        self.assertIn('!chat.surface.releaseReady()', source)
 
     def test_resume_only_after_foreground_replacement(self):
         source = (ROOT/'app/AppUpdates.java').read_text()
         installer = (ROOT/'app/UpdateInstaller.java').read_text()
         restore = (ROOT/'app/UpdateReturn.java').read_text()
         activity = (ROOT/'app/GenieChat.java').read_text()
-        self.assertIn('if(id>=0)UpdateReturn.arm(app,feed.version,false,screen!=null&&screen.hasWindowFocus())', source)
         self.assertIn('UpdateReturn.focus(activity,false)', source)
         self.assertIn('if(screen==activity)UpdateReturn.focus(activity,focused)', source)
         self.assertIn('AppUpdates.focus(this,focus)', activity)
@@ -298,7 +290,6 @@ class Channel(unittest.TestCase):
         self.assertIn('UpdateReturn.arm(chat,feed.version,true,true)', source)
         self.assertIn('target<=UiUpdates.installed(c)', restore)
         self.assertEqual(restore.count('putLong(AT,'), 1)
-        self.assertIn('if(status!=PackageInstaller.STATUS_SUCCESS)UpdateReturn.clear(context)', installer)
         self.assertLess(installer.index('Intent.ACTION_MY_PACKAGE_REPLACED'), installer.index('UpdateReturn.replaced(context)'))
         body = restore.split('static void replaced(Context c){')[1]
         self.assertLess(body.index('clear(c)'), body.index('UpdateFeed.restore('))

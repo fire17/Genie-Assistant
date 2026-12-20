@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       build:
-        description: Earlier successful main APK workflow run ID with a compatible native host
+        description: Earlier successful main APK run ID with the update banner and a compatible native host
         type: string
         required: true
       transport:
@@ -21,7 +21,7 @@ jobs:
   ota:
     if: github.repository == 'fire17/Genie-Assistant' && github.actor == github.repository_owner && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,7 +48,7 @@ jobs:
           python3 -B android/lab/ota.py verify
           sudo apt-get update -qq >/dev/null
           sudo apt-get install -y -qq pulseaudio pulseaudio-utils >/dev/null
-      - name: Observe default download, activation and offline restart
+      - name: Verify discovery, tap to install, release notes and offline restart
         env:
           GENIE_OTA_PROOF: '1'
           GENIE_OTA_TRANSPORT: ${{ inputs.transport }}

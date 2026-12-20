@@ -1,4 +1,4 @@
-"""Prove a signed UI upgrade in a disposable guest. GENIE_OTA_TRANSPORT is wifi or cellular."""
+"""Prove a tap-authorized signed UI upgrade in a disposable Wi-Fi or cellular guest."""
 from pathlib import Path
 import os
 import re
@@ -11,6 +11,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from publish_updates import verify
+from rotation import locate, tap
 
 PKG = 'io.akeyo.genie.qa'
 BASE = 'https://github.com/fire17/Genie-Assistant/releases/download/genie-qa/'
@@ -133,6 +134,53 @@ def wait_for(flag, revision, seconds, expected):
                        f'chat focused={chat_focused}')
 
 
+def open_demo():
+    # Do not connect to LabPort. That would enable synthetic mode, which
+    # intentionally suppresses the updater. Use the ordinary demo entry.
+    tap(locate('Explore demo', lambda label: 'Explore demo' in label, 45))
+
+
+def install_from_banner(installed, target, mode):
+    label = re.compile(rf'(?:Install Genie|התקנת ג׳יני) {target}\b')
+    # Leave the banner alone for another foreground check. A subsequent
+    # poll, cache hit or retry must never act as permission to install.
+    for check in range(2):
+        if check:
+            time.sleep(65)
+        button = locate('update banner', label.search, 25 if check else 135)
+        if network() != mode:
+            raise RuntimeError('Transport changed before tapping the banner')
+        if state() or {'installId', 'returnVersion'}.intersection(update_flags(installer=True)):
+            raise RuntimeError('Discovery staged an update before the tap')
+        check_apk(installed)
+    tap(button)
+
+
+def show_changes(target):
+    # A new Activity loses the session-only demo flag. A page reload may
+    # retain it. In both cases require the automatic post-update sheet.
+    def title(text):
+        return 'What’s new in Genie' in text or 'מה חדש בג׳יני' in text
+
+    welcome = False
+
+    def first_screen(text):
+        nonlocal welcome
+        welcome = 'Explore demo' in text
+        return welcome or title(text)
+
+    first = locate('release notes or welcome', first_screen, 45)
+    if welcome:
+        tap(first)
+        locate('release notes', title)
+    locate('installed release', re.compile(rf'Genie {target}\b').search)
+
+
+def check_apk(installed):
+    if not re.search(rf'\bversionCode={installed}\b', shell('dumpsys','package',PKG)):
+        raise RuntimeError('APK changed during UI update')
+
+
 def observe():
     if (os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('GENIE_OTA_PROOF') != '1'
             or not command('adb','get-serialno').startswith('emulator-') or shell('getprop','ro.kernel.qemu') != '1'):
@@ -150,18 +198,23 @@ def observe():
     shell('svc', selected, 'enable')
     wait_network(mode)
     launch()
-    wait_for('version', target, 140, mode)
+    open_demo()
+    install_from_banner(installed, target, mode)
+    wait_for('healthy', target, 140, mode)
+    show_changes(target)
     shell('am','force-stop',PKG)
-    if state().get('healthy') == target:
-        raise RuntimeError('UI already marked healthy before offline restart')
     shell('svc','data','disable')
     shell('svc','wifi','disable')
     wait_network('offline')
     launch()
+    # A healthy marker alone can be stale. Require an actual render after
+    # cold start before checking the persisted version and rollback state.
+    open_demo()
+    locate('offline inbox', lambda label: 'New chat' in label or 'שיחה חדשה' in label)
     wait_for('healthy', target, 40, 'offline')
-    if not re.search(rf'\bversionCode={installed}\b', shell('dumpsys','package',PKG)):
-        raise RuntimeError('APK changed during UI update')
-    print(f'PASS Android kept APK {installed}, staged UI {target} on {mode} and activated it offline')
+    check_apk(installed)
+    print(f'PASS APK {installed} waited for a tap, activated UI {target} on {mode}, '
+          'showed release notes and reopened offline')
 
 
 if __name__ == '__main__':

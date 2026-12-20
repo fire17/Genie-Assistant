@@ -138,6 +138,14 @@ final class GenieSurface extends ContextWrapper {
     boolean idleInbox(){return loaded&&!destroyed&&"inbox".equals(storyScreen)&&chooser==null&&!requesting&&
         noteMic==null&&(providers==null||!providers.signingIn());}
     int currentPage(){return pageVersion;}
+    boolean releaseReady(){
+        return foreground&&healthyPage==pageVersion&&chatOrigin()&&getBaseContext() instanceof GenieChat;
+    }
+    void releaseState(int installed,int current,int available,String phase,int notes){
+        if(!releaseReady())return;
+        web.evaluateJavascript("window.genieReleases?.update({installed:"+installed+",current:"+current+
+            ",available:"+available+",phase:"+JSONObject.quote(phase)+",whatsNew:"+notes+"})",null);
+    }
     boolean updateSafe(){
         // The browser covers the provider panel during sign-in. A staged page
         // must not destroy its pending connection or replace the return screen.
@@ -340,6 +348,7 @@ final class GenieSurface extends ContextWrapper {
                     boolean healthy="true".equals(r);
                     healthyPage=healthy?revision:-1;
                     if(foreground&&chatVisible==GenieSurface.this)DebugStory.chatPage(storyHost,healthyPage);
+                    if(healthy&&getBaseContext() instanceof GenieChat)AppUpdates.publish();
                     if(revision==0)return;
                     UiUpdates.finished(GenieSurface.this,revision,healthy);
                     if(!healthy){
@@ -709,10 +718,14 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void requestScreenshotAccess(){
             runOnUiThread(()->{if(chatOrigin()&&inSettings())screenshots.request();});
         }
-        @JavascriptInterface public int manualRevision(){return AppUpdates.manualRevision(GenieSurface.this);}
-        @JavascriptInterface public void reviewSystemUpdate(int revision){
+        @JavascriptInterface public void installRelease(int revision){
             runOnUiThread(()->{
-                if(chatOrigin()&&inSettings())AppUpdates.reviewFromSettings((GenieChat)getBaseContext(),revision);
+                if(releaseReady())AppUpdates.install((GenieChat)getBaseContext(),revision);
+            });
+        }
+        @JavascriptInterface public void readRelease(int revision){
+            runOnUiThread(()->{
+                if(releaseReady())AppUpdates.read((GenieChat)getBaseContext(),revision);
             });
         }
         @JavascriptInterface public boolean autoUpdates(){return AppUpdates.enabled(GenieSurface.this);}

@@ -1,0 +1,91 @@
+/* Keep the inbox message in normal flow, clear of the native title and
+   search targets. No animated height changes under the user's finger. */
+.releaseTop{display:contents}
+#glass #releaseBanner,#releaseSheet #releaseInstall{
+ position:relative;isolation:isolate;overflow:hidden;
+ justify-content:flex-start;gap:9px;flex:none;margin:0 15px 5px;padding:6px 8px;padding-inline-start:11px;
+ min-height:46px;border-radius:18px;color:#f8fcff;background:linear-gradient(112deg,#183846de,#262e51e6 65%,#3c365be0);
+ box-shadow:inset 0 0 0 1px #cbfaff40,0 3px 10px #080d2014;
+ text-align:start;font:510 14px/1.3 Heebo,system-ui,sans-serif
+}
+#stage:is([data-ime],[data-dock-ime],[data-wa-screen],[data-setup],[data-peer]) #releaseBanner,
+#glass:is(.thread,[data-picking]) #releaseBanner,
+#inbox:has(#exitChat:not([hidden]),#searchBox:focus,#searchBox:not(:placeholder-shown)) #releaseBanner{display:none}
+#stage.landscape #glass #releaseBanner{margin:2px 16px 0;min-height:44px}
+/* In short split windows, share the search row so the first chat still
+   has room to be read and tapped. The full action stays in Releases. */
+@media(max-width:560px){
+ #stage.landscape #glass #inbox .releaseTop{display:flex;align-items:center;flex:none}
+ #stage.landscape #glass #inbox .releaseTop .lookup{flex:1;min-width:0}
+ #stage.landscape #glass #releaseBanner{order:1;gap:6px;min-height:42px;margin:0 0 4px;margin-inline-end:14px;padding:5px 6px}
+ #stage.landscape #releaseBanner strong{display:none}
+ #stage.landscape #releaseBanner .releaseCTA{min-width:0;padding-inline:10px}
+ #stage.landscape #releaseBanner[data-phase=installing] strong{display:block;font-size:13px}
+ #stage.landscape #releaseBanner[data-phase=installing] bdi{display:none}
+}
+.releaseSpark,.releaseChevron,.releaseStatus>span{display:grid;place-items:center;flex:none}
+.releaseAction .releaseSpark{color:#9affef;width:25px;filter:drop-shadow(0 0 7px #8ffffe57)}
+.releaseSpark svg{width:22px;height:22px;stroke-width:1.7}
+.releaseAction strong{font-weight:640;font-size:15px}
+.releaseAction bdi{color:#c6d7ea;font-size:13px;white-space:nowrap}
+.releaseCTA{border-radius:22px;min-width:72px;line-height:32px;margin-inline-start:auto;padding:0 13px;
+ text-align:center;color:#14203c;background:var(--silica);font-weight:700;box-shadow:inset 0 1px 1px #fff9}
+.releaseAction[data-phase=error] .releaseSpark{color:#ffdec6}
+.releaseAction[data-phase=installing]:after{content:'';position:absolute;inset:auto 0 0;height:2px;background:var(--silica)}
+#releaseSheet{display:flex;flex-direction:column;flex:1;min-height:0;text-align:start;color:#fcfdff;font:400 16px/1.4 Heebo,system-ui,sans-serif}
+#releaseSheet .infoBar,#releaseSheet .infoBody{width:min(100%,630px);margin-inline:auto}
+#releaseSheet .infoBar{flex:none;gap:5px}
+#releaseSheet h2{margin:0;font:630 21px/1.35 Heebo,system-ui,sans-serif;letter-spacing:-.02em}
+#releaseSheet #releaseBack{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%}
+#releaseSheet #releaseBack svg{width:24px;height:24px}
+#releaseSheet #releaseInstall{width:min(100% - 38px,592px);align-self:center;margin:0 0 8px}
+#releaseSheet .infoBody{padding-block-start:5px}
+.releaseHero{position:relative;overflow:hidden;isolation:isolate;padding:18px 18px 20px;border-radius:24px;
+ background:radial-gradient(ellipse at 15% 0%,#77fff519,transparent 70%),linear-gradient(140deg,#eefcff14,#fafaff07),#1c284bc2;
+ box-shadow:inset 0 0 0 1px #e9fcff2e,0 6px 18px #0a122022}
+.releaseHero:before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--silica)}
+.releaseCurrent{display:flex;align-items:center;gap:11px}
+.releaseCurrent strong{font-size:16px;font-weight:630;letter-spacing:-.02em}
+.releaseCurrent .releaseSpark{width:36px;height:36px;border-radius:13px;
+ color:#172342;background:var(--silica);box-shadow:inset 0 1px 2px #fff8,0 3px 18px #92f7f82b}
+.releaseStatus{display:flex;align-items:center;gap:4px;margin-inline-start:auto;background:#87ffdd14;
+ color:#a7ffeb;font-size:13px;font-weight:580;padding:5px 10px;border-radius:20px}
+.releaseStatus svg{width:15px;height:15px;stroke-width:2.5}
+.releaseHero h3{margin:18px 0 10px;font-size:21px;font-weight:630;line-height:1.25;letter-spacing:-.02em;text-wrap:balance}
+.releaseChanges{list-style:none;margin:0;padding:0;color:#e0e7f6;font-size:15px;line-height:1.5}
+.releaseChanges li{position:relative;padding-inline-start:16px}
+.releaseChanges li+li{margin-top:8px}
+.releaseChanges li:before{content:'';position:absolute;inset-inline-start:1px;top:.56em;width:5px;height:5px;border-radius:50%;background:#a5f5eb}
+.releaseChanges li:nth-child(2):before{background:#d5c6ff}
+.releaseChanges li:nth-child(3):before{background:#ffdac6}
+.releaseBuilds{display:block;margin-top:13px;color:#becce2;font-size:13px}
+.releaseEarlier{margin:25px 3px 10px;font-size:16px;font-weight:600;color:#e7ecfb}
+.releaseHistory{overflow:hidden;border-radius:21px;background:#ebf5ff0b;box-shadow:inset 0 0 0 1px #edf8ff19}
+.releaseHistory details+details{border-top:1px solid #e8f8ff16}
+.releaseHistory summary{display:flex;align-items:center;gap:10px;padding:13px 17px;list-style:none;cursor:pointer;touch-action:manipulation}
+.releaseHistory summary::-webkit-details-marker{display:none}
+.releaseLabel{display:grid;flex:1;gap:3px;font-size:16px;font-weight:535}
+.releaseLabel bdi{justify-self:start;color:#a1f9ec;font-size:13px;font-weight:600}
+#stage #releaseSheet .releaseChevron svg.next{scale:none;width:18px;height:18px;rotate:90deg;color:#c6d3e8}
+#stage #releaseSheet details[open] .releaseChevron svg.next{rotate:-90deg}
+.releaseHistory details[open]{background:#e3f9ff09}
+.releaseHistory .releaseChanges{padding:0 17px 17px;font-size:14.5px}
+.releaseHistory summary:active{background:#e0ffff0f}
+#releaseSheet :is(summary,button):focus-visible{outline:2px solid #a8ffff;outline-offset:-3px;border-radius:15px}
+#stage.landscape #releaseSheet .infoBody{padding-bottom:22px}
+#stage.landscape #releaseSheet .releaseHero{padding-block:13px}
+#stage.landscape .releaseHero h3{margin-block:12px 6px}
+#stage.landscape .releaseEarlier{margin-top:15px}
+#releaseGate{position:absolute;inset:0;z-index:201;background:radial-gradient(ellipse 85% 45% at 10% 0%,#39808c87,transparent),linear-gradient(145deg,#282d4b,#191f37)}
+#releaseGate #releaseSheet{position:absolute;left:var(--device-left,0px);top:0;width:var(--view-width,390px);
+ height:calc(var(--view-height,903px) - var(--safe-end,0px));padding-top:var(--content-top,44px);
+ transform:scale(var(--ratio,1));transform-origin:top left}
+@media(prefers-reduced-motion:no-preference){
+ .releaseAction:not(:disabled) .releaseSpark{animation:releaseShine .56s ease-out}
+ .releaseAction[data-phase=installing]:after{animation:releaseProgress 1.4s ease-in-out infinite alternate}
+ .releaseChevron svg{transition:rotate .16s ease}
+ .releaseHistory details[open] .releaseChanges,#releaseSheet .releaseHero{animation:releaseIn .2s ease-out}
+ @keyframes releaseIn{from{opacity:.55;transform:translateY(4px)}}
+ @keyframes releaseShine{from{transform:scale(.7) rotate(-18deg)}55%{transform:scale(1.13) rotate(8deg)}}
+ @keyframes releaseProgress{from{transform:translateX(-75%)}to{transform:translateX(75%)}}
+}

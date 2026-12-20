@@ -169,7 +169,7 @@ html[data-chat-task] #deviceUI #deviceBody{animation:settingsArrive .19s ease-ou
 @keyframes settingsArrive{from{opacity:.35;transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){html[data-chat-task] #deviceUI #deviceBody{animation:none}}
 html[data-chat-task] #deviceUI :is(#updateEntry,#shotEntry){grid-template-columns:38px minmax(0,1fr) 42px}
-#updateEntry b,#shotEntry b,#shotAccess b,#systemUpdate b,#recordingBackEntry b{font-weight:inherit}
+#updateEntry b,#shotEntry b,#shotAccess b,#releaseEntry b,#recordingBackEntry b{font-weight:inherit}
 #recordingBackEntry{background:#deeaff0c;box-shadow:inset 0 -1px #e7eaff12;padding:12px 14px;font:530 16px/1.35 Heebo,system-ui,sans-serif}
 #recordingBackEntry .recordingBack{column-gap:14px}
 #recordingBackEntry .recordingBackChoices{background:#0e132b7a}

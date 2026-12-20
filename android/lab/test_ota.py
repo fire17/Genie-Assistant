@@ -91,21 +91,35 @@ class Proof(unittest.TestCase):
         self.env = self.enterContext(patch.dict(ota.os.environ, {
             'GITHUB_ACTIONS': 'true', 'GENIE_OTA_PROOF': '1'}, clear=True))
         self.enterContext(patch.object(ota.Path, 'read_text', return_value='174 175'))
-        self.enterContext(patch.object(ota.time, 'sleep'))
+        self.sleep = self.enterContext(patch.object(ota.time, 'sleep'))
         self.enterContext(patch.object(ota, 'command', return_value='emulator-1234'))
         self.enterContext(patch.object(ota, 'shell', side_effect=self.shell))
+        self.enterContext(patch.object(ota, 'locate', side_effect=self.locate))
+        self.enterContext(patch.object(ota, 'tap', side_effect=lambda name: self.events.append('tap '+name)))
+        self.labels = {'Explore demo': 'Explore demo', 'update banner': 'Install Genie 175',
+                       'release notes or welcome': 'Explore demo', 'release notes': 'What’s new in Genie',
+                       'installed release': 'Genie 175', 'offline inbox': 'New chat'}
         self.staged = {'version': 175}
         self.healthy = dict(self.staged, healthy=175)
         self.states = self.enterContext(patch.object(ota, 'state',
-            side_effect=[{}, self.staged, self.staged, self.healthy]))
+            side_effect=[{}, {}, {}, self.healthy, self.healthy]))
         self.events = []
-        self.networks = iter(['wifi']*3+['offline']*3)
+        self.networks = iter(['wifi']*5+['offline']*3)
+        self.installer = '<map/>'
+
+    def locate(self, name, predicate, timeout=25):
+        self.events.append(name)
+        if not predicate(self.labels[name]):
+            raise AssertionError('Missing visible '+name)
+        return name
 
     def shell(self, *args):
         if args == ('getprop', 'ro.kernel.qemu'):
             return '1'
         if args == ('dumpsys', 'package', ota.PKG):
             return 'versionCode=174'
+        if args[0] == 'cat' and args[1].endswith('/qa-updates.xml'):
+            return self.installer
         if args == ('dumpsys', 'connectivity'):
             mode = next(self.networks)
             self.events.append(mode)
@@ -113,18 +127,55 @@ class Proof(unittest.TestCase):
         self.events.append(' '.join(args[:3]))
 
     def success(self, mode, selected, other):
-        self.networks = iter([mode]*3+['offline']*3)
+        self.networks = iter([mode]*5+['offline']*3)
         ota.observe()
+        self.sleep.assert_any_call(65)
         self.assertEqual(self.events, [f'svc {other} disable', f'svc {selected} enable', mode, mode,
-            'am start -W', mode, 'am force-stop '+ota.PKG, 'svc data disable', 'svc wifi disable',
-            'offline', 'offline', 'am start -W', 'offline'])
+            'am start -W', 'Explore demo', 'tap Explore demo', 'update banner', mode, 'update banner', mode,
+            'tap update banner', mode, 'release notes or welcome', 'tap release notes or welcome',
+            'release notes', 'installed release', 'am force-stop '+ota.PKG, 'svc data disable', 'svc wifi disable',
+            'offline', 'offline', 'am start -W', 'Explore demo', 'tap Explore demo', 'offline inbox', 'offline'])
 
     def test_default_wifi(self):
         self.success('wifi', 'wifi', 'data')
 
     def test_cellular_only(self):
         self.env['GENIE_OTA_TRANSPORT'] = 'cellular'
+        self.labels.update({'update banner': 'התקנת ג׳יני 175', 'release notes': 'מה חדש בג׳יני',
+                            'offline inbox': 'שיחה חדשה'})
         self.success('cellular', 'data', 'wifi')
+
+    def test_session_maintained_through_ui_reload(self):
+        self.labels['release notes or welcome'] = 'What’s new in Genie'
+        ota.observe()
+        self.assertNotIn('tap release notes or welcome', self.events)
+        self.assertIn('installed release', self.events)
+
+    def test_discovery_and_later_poll_cannot_stage(self):
+        for before in ([{}, self.staged], [{}, {}, self.healthy]):
+            with self.subTest(before=before):
+                self.networks = repeat('wifi')
+                self.states.side_effect = before
+                with self.assertRaisesRegex(RuntimeError, 'before the tap'):
+                    ota.observe()
+                self.assertNotIn('tap update banner', self.events)
+
+    def test_discovery_cannot_submit_apk(self):
+        self.installer = '<map><int name="installId" value="999"/></map>'
+        with self.assertRaisesRegex(RuntimeError, 'before the tap'):
+            ota.observe()
+        self.assertNotIn('tap update banner', self.events)
+
+    def test_wrong_version_not_tapped(self):
+        self.labels['update banner'] = 'Install Genie 1750'
+        with self.assertRaisesRegex(AssertionError, 'Missing visible update banner'):
+            ota.observe()
+        self.assertNotIn('tap update banner', self.events)
+
+    def test_notes_must_show_target_version(self):
+        self.labels['installed release'] = 'Genie 174'
+        with self.assertRaisesRegex(AssertionError, 'Missing visible installed release'):
+            ota.observe()
 
     def test_missing_offline_evidence_prevents_relaunch(self):
         self.networks = repeat('wifi')
@@ -134,12 +185,12 @@ class Proof(unittest.TestCase):
         self.assertEqual(self.events.count('am start -W'), 1)
 
     def test_unexpected_transport_during_transfer(self):
-        self.networks = iter(['wifi', 'wifi', 'cellular'])
-        with self.assertRaisesRegex(RuntimeError, 'awaiting version'):
+        self.networks = iter(['wifi']*4 + ['cellular'])
+        with self.assertRaisesRegex(RuntimeError, 'awaiting healthy'):
             ota.observe()
 
     def test_unexpected_transport_after_restart(self):
-        self.networks = iter(['wifi']*3+['offline']*2+['wifi'])
+        self.networks = iter(['wifi']*5+['offline']*2+['wifi'])
         with self.assertRaisesRegex(RuntimeError, 'awaiting healthy'):
             ota.observe()
 
@@ -161,14 +212,14 @@ class Proof(unittest.TestCase):
                 ota.observe()
         self.assertNotIn('am start -W', self.events)
 
-    def test_already_healthy_is_not_offline_proof(self):
-        self.states.side_effect = [{}, self.staged, self.healthy]
-        with self.assertRaisesRegex(RuntimeError, 'already marked'):
+    def test_healthy_flag_is_not_offline_render_proof(self):
+        self.labels['offline inbox'] = ''
+        with self.assertRaisesRegex(AssertionError, 'Missing visible offline inbox'):
             ota.observe()
-        self.assertEqual(self.events.count('am start -W'), 1)
+        self.assertEqual(self.events.count('am start -W'), 2)
 
     def test_rollback_overrides_stale_success(self):
-        self.healthy['failed'] = 175
+        self.states.side_effect = [{}, {}, {}, self.healthy, dict(self.healthy, failed=175)]
         with self.assertRaisesRegex(RuntimeError, 'rolled back'):
             ota.observe()
 
