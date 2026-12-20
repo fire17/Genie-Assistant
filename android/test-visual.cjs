@@ -162,7 +162,24 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await touch('touchEnd');
   assert(Math.abs(await offsetX()-beforePan-70)<2,'the finger left on the photo should pan without a second touch');
   assert(await image.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a>2));
+  // A portrait pan can put the entire photo outside a rotated viewport.
+  const rotate=async(width,height)=>{
+   await p.setViewportSize({width,height});
+   await p.evaluate(([w,h])=>deviceInsets(w,h,32,24,0),[width,height]);
+   await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  };
+  await touch('touchStart',finger(1,-160));await touch('touchMove',finger(1,155));await touch('touchEnd');
+  assert(await offsetX()>300);
+  await rotate(820,390);
+  const landscape=await image.boundingBox();
+  assert(Math.abs(landscape.x+landscape.width/2-410)<2,'a narrower photo should be centered in landscape');
+  assert(await image.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a>2),'rotation must preserve zoom');
+  await rotate(390,900);
   await nav.locator('button').last().click();
+  // A viewport change under a short pull must not turn it into a dismissal.
+  await p.mouse.move(cx,cy);await p.mouse.down();await p.mouse.move(cx,cy+38);
+  await rotate(390,700);await p.mouse.up();await settled();
+  await rotate(390,900);
   // At minimum zoom the end of a pinch is not a new swipe.
   await touch('touchStart',finger(1,-50),finger(2,50));
   await touch('touchMove',finger(1,-20),finger(2,20));

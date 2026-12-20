@@ -48,8 +48,21 @@
     photoWidth:still.offsetWidth,photoHeight:still.offsetHeight}
   }
   function invalidate(){gestureBox=null}
+  function cancelGesture(){
+   start=pinch=lastTap=null;points.clear();invalidate()
+  }
   still.addEventListener('load',invalidate);
-  window.addEventListener('resize',invalidate);
+  window.addEventListener('resize',()=>{
+   // A release relative to the new center must not navigate or dismiss.
+   const pulling=start?.pull;
+   cancelGesture();
+   if(pulling&&!viewer.hidden)paint()
+  });
+  // Reapply pan limits after the phone lays out the rotated stage.
+  new ResizeObserver(()=>{
+   invalidate();
+   if(scale>1&&!viewer.hidden&&!still.hidden)paint()
+  }).observe(viewer);
   function paint(){
    const box=gestureBox||measure();
    const dx=Math.max(0,(box.photoWidth*scale/box.sx-box.width)/2);
@@ -156,7 +169,7 @@
    },
    reset(){
     if(viewer.hidden&&viewer.contains(document.activeElement))current?.focus({preventScroll:true});
-    source=current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();invalidate();
+    source=current=null;scale=1;x=y=0;cancelGesture();
     still.classList.remove('waReturning');still.style.transform='';nav.hidden=true;viewer.classList.remove('waViewing')
    }
   }
