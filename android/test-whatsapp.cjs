@@ -549,43 +549,88 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  for(const name of ['wa_error','wa_rejected','wa_linked','wa_connected','inbox','thread','calls','wa_call','wa_unlink'])
   assert(trail.some(([,label])=>label===name),name);
  assert(!/Fixture|Diagnostic|TEST-ONLY|55501|@|טקסט/.test(JSON.stringify(trail)));
- await pairedUpdateGuard(p);
+ for(const dir of ['ltr','rtl'])await pairedUpdateGuard(p,dir);
  assert.deepEqual(errors,[]);console.log('WhatsApp wait for verified code before QR handoff, permission fallback, explicit QR after failed code, phone-only and QR-only routes, rotation, retry, check on resume, configurable Cancel, Back to welcome, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));
 
 // The host uses this screen signal to decide whether a staged page may
 // replace a stopped inbox or a native update can interrupt the foreground.
-async function pairedUpdateGuard(p){
+async function pairedUpdateGuard(p,dir){
+ const ltr=dir==='ltr',width=ltr?390:320;
+ await p.setViewportSize({width,height:800});
  await p.goto('https://appassets.androidplatform.net/index.html?paired');
- await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+ await p.evaluate(({dir,width})=>{
+  deviceInsets(width,800,32,24,0);
+  document.querySelector('#stage').dir=dir;
+  Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{async getUserMedia(){throw Error('private microphone detail')}}})
+ },{dir,width});
  const check=async view=>{
   const current=await p.evaluate(()=>[document.querySelector('#stage').dataset.peer||'',
    trail.filter(([kind])=>kind==='screen').at(-1)?.[1]]);
   assert.deepEqual(current,[view,view?'assistant':'inbox'])
  };
  const back=()=>p.locator('#agentPanel .gcBack').tap();
- await p.locator('#chatKinds').tap();await p.locator('[data-kind=agents]').tap();
+ const toast=p.locator('#agentNotice[role=status][aria-atomic=true]');
+ const warning=async message=>{
+  await toast.filter({hasText:message}).waitFor({state:'visible'});
+  assert.equal(await toast.textContent(),message);
+  assert(await toast.evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   return !el.closest('[inert],[hidden]')&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&
+    document.querySelector('#notice').hidden&&[...document.querySelectorAll('[role=status]')].filter(s=>s.textContent===el.textContent).length===1
+  }))
+ };
+ const blocked=async()=>{
+  await p.evaluate(()=>{
+   GenieWhatsApp.alertsEnabled=()=>true;
+   transition({alertChat:{jid:'group@g.us'}});
+   document.dispatchEvent(new Event('visibilitychange'))
+  });
+  await warning(ltr?'Finish the current action before opening the notification.':'יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה');
+  await p.evaluate(()=>transition({alertChat:null}))
+ };
+ await p.locator('#chatKinds').tap();await p.locator('[role=menuitemradio][data-kind=agents]').tap();
  const agent=p.locator('.agentRow[data-contact^=agent-a]');
  await agent.waitFor();await check('');
  await agent.tap();await check('chat');
  const draft=p.locator('.gcEdit textarea');
+ await p.locator('.gcEdit .chatMic').tap();
+ await warning(ltr?'Microphone unavailable':'המיקרופון אינו זמין');
+ // A full draft must keep its last whole emoji and still allow replacement.
+ const limit=await draft.evaluate(el=>el.maxLength);
+ await draft.fill('a'.repeat(limit-2));await p.locator('.gcEdit .chatEmoji').tap();
+ const glyph=p.locator('#agentPanel #emojiGrid [data-glyph="😀"]').first();
+ await glyph.tap();await glyph.tap();
+ await warning(ltr?'Your message is full':'ההודעה הגיעה לאורך המרבי');
+ assert.equal(await draft.evaluate(el=>el.value.length===el.maxLength&&el.value.endsWith('😀')),true);
+ await draft.evaluate(el=>el.setSelectionRange(0,2));await glyph.tap();
+ assert(await draft.evaluate(el=>el.value.startsWith('😀')&&el.value.endsWith('😀')));
+ await p.locator('.gcEdit .chatEmoji').tap();
  await draft.fill('Unsent draft');await draft.blur();await check('chat');
- // A pending notification must leave the active panel and its draft alone.
+ // A failed local write must restore the draft without disclosing the error or its contents.
  await p.evaluate(()=>{
-  GenieWhatsApp.alertsEnabled=()=>true;
-  transition({alertChat:{jid:'group@g.us'}});
-  document.dispatchEvent(new Event('visibilitychange'))
+  const read=geniePeerStorage.item;
+  geniePeerStorage.item=(key,value)=>value===undefined?read(key):Promise.reject(Error('private storage detail'))
  });
- await p.locator('#notice:not([hidden])').waitFor({state:'attached'});
- await p.evaluate(()=>transition({alertChat:null}));
+ await p.locator('.gcEdit .chatSend').tap();
+ await warning(ltr?'Delivery unconfirmed. Check the connection.':'המסירה לא אושרה. כדאי לבדוק את החיבור.');
+ assert.equal(await draft.inputValue(),'Unsent draft');
+ // A pending notification must leave the active panel and its draft alone.
+ await blocked();
  await check('chat');assert.equal(await draft.inputValue(),'Unsent draft');
  await p.locator('.gcWho').tap();await check('profile');
+ assert.equal(await toast.textContent(),'');
  await back();await check('chat');assert.equal(await draft.inputValue(),'Unsent draft');
+ await p.locator('.gcEdit .chatFile').tap();await blocked();
+ assert(await p.locator('.chatAttachMask').isVisible());assert(await draft.evaluate(el=>!!el.closest('[inert]')));
+ await p.locator('.chatAttachMask .gcFinish').tap();assert.equal(await draft.inputValue(),'Unsent draft');
  await back();await check('');
  await p.evaluate(()=>{agentPeer.connect()});await check('pair');
  await back();await check('');
  await p.evaluate(()=>agentPeer.providers());await check('providers');
+ await blocked();await check('providers');
  await back();await check('');
+ assert.equal(await toast.count(),0);assert(await p.locator('#notice').isHidden());
  assert(!await p.evaluate(()=>ops.some(o=>o.op==='thread'||o.op==='send')))
 }

@@ -1,6 +1,8 @@
 #stage[data-peer] :is(.glass-content,#stripe,#voiceStrip,#appDock){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 #agentPanel:not([hidden]){direction:rtl;display:flex;flex-direction:column;position:absolute;z-index:4;left:var(--device-left,0px);top:0;width:390px;height:var(--view-height,903.285px);transform-origin:top left;transform:scale(var(--ratio,1));padding:var(--content-top,45px) 0 max(12px,var(--safe-end,30px));background:linear-gradient(155deg,#192e5066,#13172baa);overflow:hidden;animation:gcIn .22s ease-out}
 #stage[dir=ltr] #agentPanel{direction:ltr}
+#agentNotice{position:absolute;top:calc(var(--content-top,45px) + 68px);inset-inline:0;margin-inline:auto;width:max-content;max-width:92%;pointer-events:none;z-index:5;text-align:center;font-size:15px;line-height:1.4;color:white;overflow-wrap:anywhere}
+#agentNotice:not(:empty){padding:10px 16px;background:#101d34f7;border:1px solid #b9e8ff50;border-radius:22px;box-shadow:0 5px 16px #02091b55}
 @keyframes gcIn{from{opacity:.2}}
 #agentPanel .gcHead{display:flex;justify-content:flex-start;align-items:center;gap:6px;min-height:60px;flex-shrink:0;padding:5px 9px 9px;font-size:19px;border-bottom:1px solid #e0ebff19}
 #stage[data-peer=chat] #agentPanel .gcHead{gap:8px;padding:2px 14px 13px 10px;border-color:#eef7ff1f}

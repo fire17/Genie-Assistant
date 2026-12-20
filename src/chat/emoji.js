@@ -131,7 +131,9 @@ window.genieEmoji=(()=>{
   const draft=external?.field||by('draft');
   const {selectionStart:start,selectionEnd:end,value,maxLength}=draft;
   if(maxLength>=0&&value.length-(end-start)+char.length>maxLength){
-   notice(l('Your message is full','ההודעה הגיעה לאורך המרבי'));return false
+   if(external?.host?.id==='agentPanel')window.agentPeer.messageFull();
+   else notice(l('Your message is full','ההודעה הגיעה לאורך המרבי'));
+   return false
   }
   draft.setRangeText(char,start,end,'end');
   draft.dispatchEvent(new Event('input',{bubbles:true}));return true

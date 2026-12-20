@@ -40,9 +40,30 @@ window.agentPeer=(()=>{
  function icon(name,label,click,cls=''){
   const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
  }
- let detachJump,find;
+ let detachJump,find,toast,toastTimer;
+ // The ordinary notice lives under the inert inbox. Keep a fresh live
+ // region per panel so errors completing after navigation stay there.
+ function clearToast(){
+  clearTimeout(toastTimer);
+  if(toast)toast.textContent=''
+ }
+ function warn(target,message){
+  if(!target||target!==toast||pane.hidden||document.hidden)return;
+  // A picker may have disabled its siblings. Only this non-interactive
+  // status should remain available above the picker.
+  target.inert=false;
+  if(target.textContent!==message)target.textContent=message;
+  clearTimeout(toastTimer);toastTimer=setTimeout(clearToast,4000)
+ }
+ function blockedNotification(){
+  warn(toast,t('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה','Finish the current action before opening the notification.'))
+ }
+ function messageFull(){
+  warn(toast,t('ההודעה הגיעה לאורך המרבי','Your message is full'))
+ }
  function show(v,p=null){
   find?.leave(false);
+  clearToast();
   clearPlayers();hideEmojis();
   if(v!=='providers')providers.dismissSetup();
   detachJump?.();detachJump=null;
@@ -50,10 +71,12 @@ window.agentPeer=(()=>{
   document.activeElement?.blur();glass.querySelector('.glass-content').inert=true;
   const head=node('div','gcHead');
   head.append(icon('next',t('חזרה','Back'),back,'gcBack'));
-  pane.replaceChildren(head);return head
+  toast=node('div','');toast.id='agentNotice';toast.setAttribute('role','status');toast.setAttribute('aria-atomic','true');
+  pane.replaceChildren(head,toast);return head
  }
  function close(){
   find?.leave(false);
+  clearToast();toast=null;
   hideEmojis();clearPlayers();providers.leave();
   detachJump?.();detachJump=null;
   epoch++;line='';stop();link.cancel();view='';person=null;pane.hidden=true;
@@ -96,7 +119,7 @@ window.agentPeer=(()=>{
   if(pendingList&&!inbox.hidden)refreshInbox()
  }).observe(inbox,{attributeFilter:['hidden']});
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)return;
+  if(document.hidden){clearToast();return}
   if(view==='chat'){
    if(pendingIdentity)header();
    if(pendingTimeline)timeline()
@@ -237,7 +260,8 @@ window.agentPeer=(()=>{
    warning.append(node('p','',t('לנתק ולמחוק את השיחה המקומית? הנתונים במחשב יישארו.','Disconnect and clear the local chat? Data on the computer will remain.')),
     btn(t('ביטול','Cancel'),'gcCancel',()=>{remove.hidden=false;warning.remove()}),
     btn(t('ניתוק','Disconnect'),'gcRemove',async()=>{
-     try{await link.unlink(p);drafts.delete(p.key);if(person===p)close()}catch{notice(t('לא ניתן היה למחוק את החיבור','Couldn’t clear this connection'))}
+     const target=toast;
+     try{await link.unlink(p);drafts.delete(p.key);if(person===p)close()}catch{warn(target,t('לא ניתן היה למחוק את החיבור','Couldn’t clear this connection'))}
     }));
    body.append(warning)
   });
@@ -535,8 +559,9 @@ window.agentPeer=(()=>{
  }
 
  async function send(p,data,file){
+  const target=toast;
   try{await link.send(p,data,file);return true}
-  catch{if(p===person)notice(t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));return false}
+  catch{if(p===person)warn(target,t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));return false}
  }
  let previewPlayer;
  function stop(){
@@ -577,7 +602,7 @@ window.agentPeer=(()=>{
  }
  function record(){
   if(recording||track)return;
-  const p=person;
+  const p=person,target=toast;
   window.peerBubble.pause();
   recording=chatVoiceRecorder({pane,t,icon,
    done(file,seconds,review){
@@ -587,7 +612,7 @@ window.agentPeer=(()=>{
     if(person===p&&view==='chat')preview(file,true,seconds);
     else if(review)parkVoice(p)
    },
-   error:()=>notice(t('המיקרופון אינו זמין','Microphone unavailable'))
+   error:()=>warn(target,t('המיקרופון אינו זמין','Microphone unavailable'))
   })
  }
  function open(ref,hit=null){
@@ -653,7 +678,7 @@ window.agentPeer=(()=>{
   approvedWork=null;close();return true
  }
  return {workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
-  contacts,markRead,connect,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
+  contacts,markRead,connect,blockedNotification,messageFull,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
  }}

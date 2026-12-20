@@ -536,7 +536,8 @@ window.waChat=(()=>{
   if(voiceNote||previewURL||dictate?.on||sending||(!here&&replyTarget)||glass.dataset.picking||
     ['waUpload','agentPanel','chatActions'].some(id=>by(id)?.hidden===false)||
     by('send').getAttribute('aria-busy')==='true'||!chatInfo.hidden&&chatInfo.querySelector('input,textarea,[contenteditable=true]')){
-   notice(inboxLabel('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה','Finish the current action before opening the notification.'));
+   if(by('agentPanel')?.hidden===false)window.agentPeer.blockedNotification();
+   else notice(inboxLabel('יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה','Finish the current action before opening the notification.'));
    return
   }
   if(here){
