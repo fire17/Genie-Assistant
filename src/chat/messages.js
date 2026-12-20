@@ -317,6 +317,21 @@ function sameInboxOrder(visible,prior){
  for(let i=0;i<visible.length;i++)if(visible[i].id!==prior[i].dataset.contact)return false;
  return true
 }
+function sameInboxPerson(row,t){
+ const person=row?.chatPerson;
+ if(!person||person.id!==t.id)return false;
+ // WhatsApp objects belong to one linked account. Feed adapters and
+ // paired agents instead emit new immutable snapshots for the same ID.
+ if(t.wa)return person===(t.root||t);
+ if(t.peer)return person.peer&&person.key===t.key&&person.providerRoom===t.providerRoom;
+ return !!t.feed&&person.feed===t.feed&&person.sourceID===t.sourceID&&
+  person.address===t.address&&person.account===t.account
+}
+function unchangedPreview(a,b){
+ if(!a||!b||a.length!==b.length)return false;
+ for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+ return true
+}
 function makeList(){
  nameHints.cancel();
  const wa=window.waChat,feeds=window.chatFeeds;
@@ -346,17 +361,22 @@ function makeList(){
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
-  const reuseTime=t.wa&&old?.person===(t.root||t)&&old.timeAt===last?.at&&old.timeDay===today&&old.timeDir===stage.dir&&old.timeZoneRev===zoneRevision;
+  const same=sameInboxPerson(old,t);
+  const reuseTime=same&&old.timeAt===last?.at&&old.timeDay===today&&old.timeDir===stage.dir&&old.timeZoneRev===zoneRevision;
   const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,null));
   // Typing another letter of a contact's name doesn't change its row.
   // Keep the query for body matches, where the captured target can change.
-  const key=t.wa&&JSON.stringify([stage.dir,mode,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
-  const reuseRow=t.wa&&old?.person===(t.root||t)&&key===old.signature;
-  if(reuseRow){
+  // Retain only the visible row's comparison fields. Avoid serializing
+  // drafts, long previews or profile images into a second string.
+  const key=(t.wa||t.feed||t.peer)&&[stage.dir,mode,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,
+   t.unread,t.fav,t.pinned,t.muted,t.online,t.avatar,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,
+   last?.receipt?.status,last?.feed,t.feedLabels,timeLabel,!!last?.note,!!(last?.photo||last?.upload||last?.placeholder)];
+  if(same&&unchangedPreview(key,old.signature)){
+   old.chatPerson=t.root||t;old.chatMatch=match;
    old.timeDay=today;old.timeZoneRev=zoneRevision;desired.push(old);continue
   }
-  const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t.root||t,match));
-  row.chatPerson=t.root||t;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
+  const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(row.chatPerson,row.chatMatch));
+  row.chatPerson=t.root||t;row.chatMatch=match;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
   const label=node('div','about'),meta=node('div','meta'),summary=node('div','summary');
   meta.append(node('strong','',t.name));
   if(t.friend)meta.append(feeds.icon('genie'));
@@ -378,8 +398,8 @@ function makeList(){
   label.append(meta);
   if(t.peer&&mode!=='new'&&t.feedLabels)label.append(node('small','gcIdentity',t.feedLabels));
   label.append(summary);
-  if(t.wa)Object.assign(row,{person:t.root||t,signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeDir:stage.dir,timeZoneRev:zoneRevision});
-  row.append(t.wa&&old?.person===(t.root||t)&&old.querySelector('.face')||avatar(t,desired.length>=14),label);desired.push(row)
+  if(key)Object.assign(row,{signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeDir:stage.dir,timeZoneRev:zoneRevision});
+  row.append(t.wa&&same&&old.querySelector('.face')||avatar(t,desired.length>=14),label);desired.push(row)
  }
  // Retire replaced previews before ordering. A stale first child would
  // otherwise move every following contact, including the focused one.
