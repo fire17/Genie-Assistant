@@ -26,9 +26,10 @@ const body=require('../src/chat/build.cjs')();
     if(op==='send'){
      const {kind,jid,mime,filename,confirmed,blob}=q;
      if(!window.gesture?.eventPhase)return {error:'cancelled'};
+     if(!sent.length)await new Promise(resolve=>window.finishSticker=resolve);
      const img=await createImageBitmap(blob);
      sent.push({kind,jid,mime,filename,confirmed,width:img.width,height:img.height});img.close();
-     return {sent:true,id:'2'}
+     return {sent:true,id:String(1+sent.length)}
     }
     return {}
    }}}
@@ -44,7 +45,16 @@ const body=require('../src/chat/build.cjs')();
   await p.locator('.makeSend:enabled').waitFor();
   await p.evaluate(()=>document.querySelector('.makeSend').click());
   assert.equal(await p.evaluate(()=>sent.length),0);
-  await p.tap('.makeSend');await p.locator('#chatInfo').waitFor({state:'hidden'});
+  await p.tap('.makeSend');
+  // The editor steps aside at submit. Its visibility is not an acknowledgement.
+  const outgoing=p.locator('#history .post[data-outgoing-source=telegram]').filter({has:p.locator('.outSticker')});
+  await outgoing.waitFor();
+  await p.waitForFunction(()=>typeof window.finishSticker==='function');
+  assert.equal(await outgoing.locator('.waReceipt').getAttribute('data-status'),'1');
+  assert.equal(await p.evaluate(()=>sent.length),0);
+  await p.evaluate(()=>window.finishSticker());
+  await p.waitForFunction(()=>document.querySelector('#chatInfo').hidden);
+  assert.equal(await outgoing.locator('.waReceipt').getAttribute('data-status'),'2');
   const expected={kind:'sticker',jid:'tg.fixture.East',mime:'image/webp',filename:'sticker.webp',confirmed:true,width:512,height:512};
   assert.deepEqual(await p.evaluate(()=>sent),[expected]);assert.equal(await p.inputValue('#draft'),'keep');
   await tray();const tile=p.locator('#stickerShelf .waTile.waReady');

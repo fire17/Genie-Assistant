@@ -1,6 +1,6 @@
 # Genie Assistant requirements
 
-Reviewed 2026-12-20 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
+Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
 **Current work** · 152/401 done · 91% complete · 216/396 good or verified
 
@@ -330,7 +330,7 @@ Rank 1 · P0 · 18/147 done · 90% complete · 55/146 good or verified
 - [ ] **R396 · P1 · #118 · 97% · Verified** — Keep All and available source filters at the top of a combined conversation. Keep them separate from delivery selection and collapse them gently while the keyboard is open.
   - Packaged tests cover rotation, both directions, keyboard insets, reduced motion, overflow, pinned messages and unread boundaries. Synthetic updates exercise hidden receipts, draft retention and destination review. Check keyboard transitions on physical phones.
 - [ ] **R397 · P1 · #119 · 97% · Verified** — Show each outgoing message immediately with a short entrance, a pending clock and a check on confirmation in people and agent chats. Fast confirmations can show a check immediately.
-  - Held acknowledgements in packaged tests cover text, media, voice, agent turns, rapid sends, reversed replies, early history updates, errors and newer drafts. No automatic retries or simulated delivery receipts. Check perceived timing on physical phones.
+  - Held acknowledgements in packaged tests cover text, media, voice, sticker creation, agent turns, reversed replies, early history updates, errors and newer drafts. Four layouts retained bubble dimensions across confirmation. Check perceived timing on physical phones.
 - [ ] **R314 · P0 · #27 · 94% · Looks good** — Sync visible reads, unread counts and cleared notifications both ways between Genie and linked WhatsApp clients in direct chats and groups.
   - Two synthetic linked stores exchanged read ranges and playback events. Group alerts dropped from two to one to zero. Tests cover same-second arrivals, background and search views, reconnect retries, privacy and no echo. Live phone confirmation is pending. A transient notice defers a covered read. A synthetic visibility test confirmed exactly one read after dismissal.
 - [ ] **R219 · P1 · #62 · 87% · Needs testing** — Offer opt-in background notifications that respect muted chats and privacy.

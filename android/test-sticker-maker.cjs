@@ -90,7 +90,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    return [img.width,img.height]
   });assert.deepEqual(dims,[512,512]);
   await p.evaluate(()=>window.choice='');
-  await q('.makeSend').tap();await q('#chatInfo').waitFor({state:'hidden'});
+  await q('.makeSend').tap();await p.waitForFunction(()=>document.querySelector('#chatInfo').hidden);
   assert.equal((await sends()).length,2);
   assert.equal(await q('#draft').inputValue(),'draft');
   await q('#happy').tap();await q('#stickerSwitch').tap();await pick(Buffer.from('bad'));

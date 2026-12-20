@@ -1,5 +1,5 @@
 {
-  "reviewed": "2026-12-20",
+  "reviewed": "2026-12-21",
   "areas": [
     {
       "id": "G01",
@@ -1133,7 +1133,7 @@
               "progress": 97,
               "quality": "verified",
               "priority": 1,
-              "note": "Held acknowledgements in packaged tests cover text, media, voice, agent turns, rapid sends, reversed replies, early history updates, errors and newer drafts. No automatic retries or simulated delivery receipts. Check perceived timing on physical phones."
+              "note": "Held acknowledgements in packaged tests cover text, media, voice, sticker creation, agent turns, reversed replies, early history updates, errors and newer drafts. Four layouts retained bubble dimensions across confirmation. Check perceived timing on physical phones."
             },
             {
               "id": "R314",
