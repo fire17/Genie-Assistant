@@ -45,6 +45,7 @@ function createProviderChats(config){
   home:()=>active.home(),entry:phone.entry,dismissSetup:phone.dismissSetup,back:()=>active.back(),changed:host.changed,
   leave(){active.leave();active=phone},
   contacts:()=>phone.contacts().concat(host.contacts()),
+  markRead:phone.markRead,
   workRuns:phone.workRuns,
   resumeWork(source,key,onResult){
    if(!phone.workRuns(source).some(run=>run.room===key))return false;
@@ -291,10 +292,37 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   tools.append(settings);card.append(b,tools);
   return card
  }
+ // Only the local store reports badges. Keep inbox snapshots bounded to
+ // counts and one opaque turn ID per active provider in each room.
+ let badges={},badgeRequest=0,badgeApplied=0;
+ function applyBadges(next,request){
+  if(!phone||request<badgeApplied)return false;
+  badgeApplied=request;
+  const changed=JSON.stringify(badges)!==JSON.stringify(next);
+  badges=next;
+  return changed
+ }
+ async function readReplies(op,entries){
+  if(!phone||!entries.length)return true;
+  const request=++badgeRequest;
+  const out=await link.providers(op,{entries});
+  if(out.badges&&applyBadges(out.badges,request))list();
+  return out.ok===true
+ }
+ function markRead(refs){
+  const entries=[];
+  for(const ref of refs){
+   if(!ref.providerRoom?.startsWith('phone:'))continue;
+   const room=ref.providerRoom.slice(6);
+   if(roomInfo(room))for(const id of ref.readThrough||[])entries.push({room,id})
+  }
+  return readReplies('markRepliesRead',entries)
+ }
  function contacts(){
   const prefix=phone?'pr-phone-':'pr-';
   return rooms.map(r=>({peer:true,key:prefix+r.id,id:prefix+r.id,providerRoom:(phone?'phone:':'')+r.id,agent:true,name:r.title,avatar:portrait(r.provider),
-   online:ready(r.provider),unread:0,feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
+   online:ready(r.provider),unread:badges[r.id]?.count||0,readThrough:badges[r.id]?.through,
+   feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
    posts:[{at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
  }
  function leave(){
@@ -560,9 +588,40 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    r.wait?(step?.turn===r.wait&&step.tool?r.tools.stepName(step.tool)+'…':label(k)+t(' עובד…',' is working…')):sent?t('שולחים…','Sending…'):'';
   hint.hidden=!hint.textContent
  }
+ // Being at the bottom says nothing about older answers in a capped
+ // window. Acknowledge individual reply IDs only when their lower edge is
+ // in view, and hit-test the bubble so covering sheets cannot consume it.
+ function readVisible(r){
+  if(!r.unseen?.length||r.acknowledging||room!==r||!visible()||overlay||!document.hasFocus()||
+     document.hidden||r.stream.closest('[hidden],[inert]'))return;
+  const bounds=r.stream.getBoundingClientRect(),entries=[],snapshot=r.unseen;
+  for(const {bubble,message} of snapshot){
+   const rect=bubble.getBoundingClientRect();
+   if(rect.bottom>bounds.bottom+1)break;
+   const top=Math.max(bounds.top,rect.top);
+   if(!rect.height||rect.bottom-top<Math.min(rect.height,bounds.height)/2)continue;
+   const hit=document.elementFromPoint((rect.left+rect.right)/2,(top+rect.bottom)/2);
+   if(bubble.contains(hit))entries.push({room:r.id,id:message.id.slice(2)})
+  }
+  if(!entries.length)return;
+  r.acknowledging=true;
+  readReplies('visibleReplies',entries).then(ok=>{
+   r.acknowledging=false;
+   if(room!==r)return;
+   if(!ok){
+    // A pause can discard the old request. Recheck a fresh window once.
+    if(r.unseen!==snapshot)r.refreshJump();
+    return
+   }
+   const seen=new Set(entries.map(item=>'a-'+item.id));
+   for(const {message} of r.unseen)if(seen.has(message.id))message.unread=false;
+   r.unseen=r.unseen.filter(({message})=>message.unread);
+   if(r.unseen.length)r.refreshJump()
+  })
+ }
  function bindHistory(r){
   const box=r.stream,anchor=node('div','prLatest');
-  box.latest=latestTracker(box,r.field);
+  box.latest=latestTracker(box,r.field,null,phone?()=>readVisible(r):null);
   anchor.append(box.latest.jump);
   r.refreshJump=box.latest.refresh;
   r.detachHistory=()=>{box.latest.dispose();clearTimeout(r.highlight)};
@@ -681,7 +740,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    let key=m.provider+(m.mine?':mine:':':reply:')+m.id;
    if(!m.id||posts.has(key))key=Symbol();
    const prev=old.get(key),was=prev?.message,sameTime=sameClock&&was&&was.at===m.at;
-   const date=sameTime&&r.today===today?prev.date:dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+   const date=sameTime&&r.today===today&&r.direction===stage.dir?prev.date:dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
    const time=sameTime?prev.time:displayTime(m.at);
    const extras=m.extras&&JSON.stringify(m.extras),voices=r.tools.voiceSlots(m);
    const reuse=prev&&was.text===m.text&&prev.extras===extras&&prev.voices===voices&&
@@ -696,6 +755,14 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    posts.set(key,entry);nodes.push(entry.row)
   }
   r.today=today;r.zone=zoneRevision;r.direction=stage.dir;r.mixed=mixed;r.posts=posts;
+  if(phone){
+   r.unseen=[];
+   for(const entry of posts.values()){
+    const m=entry.message;
+    if(!m.mine&&m.unread===true&&m.status==='done'&&/^a-[a-f0-9]{32}$/.test(m.id))r.unseen.push(entry)
+   }
+   if(r.unseen.length)r.refreshJump()
+  }
   const before=r.historyNodes||[];
   if(!updates.length&&nodes.length===before.length&&nodes.every((el,i)=>el===before[i]))return;
   const view=box.latest.before();
@@ -905,6 +972,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(checking){again=true;return}
   checking=true;const seq=version,p=peer(),params=refresh?{refresh:true}:{};
   const target=room,read=room?.read,prior=rooms,options=optionsKey();
+  const request=++badgeRequest;
+  let changedBadges=false;
   refresh=false;
   if(force)paint();
   try{
@@ -917,6 +986,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     states=[];notice=explain(data.error)
    }else{
     states=data.providers.filter(s=>s&&known(s.id));notice='';
+    changedBadges=applyBadges(data.badges||{},request);
     directLogin=phone&&data.directLogin===true;chatTools=phone&&data.chatTools===true;agentTools=chatTools&&data.agentTools===true;
     rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256);
     work?.sync(data.workLinks||[],rooms);
@@ -949,7 +1019,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
      if(!hidden&&room===target&&room.read===read&&!room.busy)loadRoom(room)
     }else if(!hidden)paint();
     if(changedOptions)list(true);
-    else if(!sameRooms(prior)){
+    else if(changedBadges||!sameRooms(prior)){
      const ids=new Set(rooms.map(r=>r.id));
      list(prior.some(r=>!ids.has(r.id)))
     }
@@ -957,5 +1027,5 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(again){again=false;sync()}
   }
  }
- return {home,entry,dismissSetup,openRoom,openWork,resumeWork,workRuns:work?.runs||((...args)=>args.length?[]:false),changed,leave,back,contacts}
+ return {home,entry,dismissSetup,openRoom,openWork,resumeWork,workRuns:work?.runs||((...args)=>args.length?[]:false),changed,leave,back,contacts,markRead}
 }

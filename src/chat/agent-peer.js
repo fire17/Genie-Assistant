@@ -29,6 +29,14 @@ window.agentPeer=(()=>{
   online:link.online(p),agent:true,feedLabels:subtitle(p),feedTerms:identity(p)});
  const providers=createProviderChats({t,pane,link,icon,connect,show,close,visible:()=>view==='providers',list:refreshInbox});
  const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row).concat(providers.contacts());
+ function markRead(refs){
+  for(const ref of refs){
+   if(ref.providerRoom)continue;
+   const p=link.peers.get(ref.key);
+   if(p?.scope==='agent'&&ref.id==='agent-'+p.key&&p.unread===ref.unread&&p.posts.at(-1)?.id===ref.tail)link.seen(p)
+  }
+  return providers.markRead(refs)
+ }
  function icon(name,label,click,cls=''){
   const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
  }
@@ -408,10 +416,10 @@ window.agentPeer=(()=>{
     b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);fragment.append(row);
     entry={post:m,row,b,emoji,quote,stamp};items.set(m.id,entry)
    }
-   if(entry.today!==today||entry.zone!==zoneRevision){
+   if(entry.today!==today||entry.zone!==zoneRevision||entry.dir!==stage.dir){
     if(entry.zone!=null&&entry.zone!==zoneRevision)entry.stamp.firstChild.textContent=displayTime(m.at);
     entry.day=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
-    entry.today=today;entry.zone=zoneRevision
+    entry.today=today;entry.zone=zoneRevision;entry.dir=stage.dir
    }
    const label=previousDay!==entry.day?entry.day:undefined;
    if(entry.label!==label){
@@ -547,7 +555,7 @@ window.agentPeer=(()=>{
   approvedWork=null;close();return true
  }
  return {workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
-  contacts,connect,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
+  contacts,markRead,connect,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
  }}

@@ -5,6 +5,8 @@ import android.database.sqlite.SQLiteDatabase;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -12,7 +14,10 @@ import org.json.JSONObject;
 // Provider account fingerprints, resume handles and consent never cross into JS.
 final class PhoneConversations implements AutoCloseable {
     private static final java.util.regex.Pattern WORK_SOURCE=java.util.regex.Pattern.compile("[a-f0-9]{64}");
+    private static final java.util.regex.Pattern LOCAL_ID=java.util.regex.Pattern.compile("[a-f0-9]{32}");
     private final SQLiteDatabase db;
+    // At most the 80 answer IDs in the last exported thread, never its text.
+    private final HashSet<String> offered=new HashSet<>();
     PhoneConversations(File directory) {
         db=SQLiteDatabase.openOrCreateDatabase(new File(directory,"provider-rooms.db"),null);
         try {
@@ -38,6 +43,17 @@ final class PhoneConversations implements AutoCloseable {
                     db.execSQL("ALTER TABLE turns ADD COLUMN work_sources TEXT");
                     db.execSQL("CREATE UNIQUE INDEX work_room ON turns(room) WHERE work_sources IS NOT NULL");
                     db.setVersion(2);
+                    db.setTransactionSuccessful();
+                }finally{db.endTransaction();}
+            }
+            // Old transcripts and pending turns are already caught up. Only a
+            // newly completed answer can create a badge, in the same commit.
+            if(db.getVersion()==2){
+                db.beginTransaction();
+                try{
+                    db.execSQL("ALTER TABLE turns ADD COLUMN unread INTEGER NOT NULL DEFAULT 0");
+                    db.execSQL("CREATE INDEX unread_replies ON turns(room,provider,owner,seq) WHERE unread=1");
+                    db.setVersion(3);
                     db.setTransactionSuccessful();
                 }finally{db.endTransaction();}
             }
@@ -79,17 +95,68 @@ final class PhoneConversations implements AutoCloseable {
         }
         return links;
     }
-    JSONObject thread(String room) throws Exception {
+    // One high-water ID per provider. A room may contain different providers
+    // and the signed-in accounts may change while the inbox menu is open.
+    JSONObject badges(Map<String,String> accounts) throws Exception {
+        JSONObject result=new JSONObject();
+        String sql="SELECT t.room,t.provider,t.owner,t.id,r.n FROM (SELECT max(seq) AS hi,count(*) AS n FROM turns WHERE unread=1 GROUP BY room,provider,owner) r JOIN turns t ON t.seq=r.hi";
+        try(Cursor c=db.rawQuery(sql,null)){
+            while(c.moveToNext()){
+                if(!c.getString(2).equals(accounts.get(c.getString(1))))continue;
+                String room=c.getString(0);
+                JSONObject badge=result.optJSONObject(room);
+                if(badge==null){
+                    badge=new JSONObject().put("through",new JSONArray());
+                    result.put(room,badge);
+                }
+                badge.put("count",badge.optInt("count")+c.getInt(4));
+                badge.getJSONArray("through").put(c.getString(3));
+            }
+        }
+        return result;
+    }
+    void forgetWindow(){offered.clear();}
+    // Scrolling clears only the exact answers displayed. An explicit bulk
+    // action can also clear older answers, up to the ID in that inbox row.
+    boolean readReplies(JSONArray entries,Map<String,String> accounts,boolean bulk) throws Exception {
+        if(entries.length()<1||entries.length()>(bulk?256*3:80))throw new IOException("invalid");
+        boolean matched=true;
+        db.beginTransaction();
+        try{
+            String first=entries.getJSONObject(0).getString("room");
+            for(int i=0;i<entries.length();i++){
+                JSONObject entry=entries.getJSONObject(i);
+                String room=entry.getString("room"),id=entry.getString("id");
+                if((!bulk&&!first.equals(room))||!LOCAL_ID.matcher(room).matches()||!LOCAL_ID.matcher(id).matches())throw new IOException("invalid");
+                if(!bulk&&!offered.contains(id)){matched=false;continue;}
+                try(Cursor c=db.rawQuery("SELECT provider,owner,seq FROM turns WHERE room=? AND id=? AND status='done' AND reply IS NOT NULL",new String[]{room,id})){
+                    if(!c.moveToFirst()||!c.getString(1).equals(accounts.get(c.getString(0)))){matched=false;continue;}
+                    if(bulk)db.execSQL("UPDATE turns SET unread=0 WHERE room=? AND provider=? AND owner=? AND unread=1 AND seq<=?",
+                        new Object[]{room,c.getString(0),c.getString(1),c.getLong(2)});
+                    else db.execSQL("UPDATE turns SET unread=0 WHERE room=? AND id=? AND unread=1",new Object[]{room,id});
+                }
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+        return matched;
+    }
+    JSONObject thread(String room) throws Exception {return thread(room,java.util.Collections.emptyMap());}
+    JSONObject thread(String room,Map<String,String> accounts) throws Exception {
+        forgetWindow();
         ArrayDeque<JSONObject> items=new ArrayDeque<>();
         int chars=0;
-        try(Cursor c=db.rawQuery("SELECT id,provider,body,sent,status,error,reply,received,extras FROM turns WHERE room=? ORDER BY seq DESC LIMIT 80",new String[]{room})){
+        try(Cursor c=db.rawQuery("SELECT id,provider,body,sent,status,error,reply,received,extras,unread,owner FROM turns WHERE room=? ORDER BY seq DESC LIMIT 80",new String[]{room})){
             while(c.moveToNext()){
                 String id=c.getString(0),k=c.getString(1),text=c.getString(2),answer=c.getString(6);
                 String extras=c.getString(8);
                 chars+=text.length()+(answer==null?0:answer.length())+(extras==null?0:extras.length());
                 if(!items.isEmpty()&&chars>450000)break;
-                if(answer!=null)items.addFirst(new JSONObject().put("id","a-"+id).put("provider",k).put("mine",false)
-                    .put("text",answer).put("at",c.getLong(7)).put("status","done"));
+                if(answer!=null){
+                    boolean unread=c.getInt(9)==1&&c.getString(10).equals(accounts.get(k));
+                    if(unread)offered.add(id);
+                    items.addFirst(new JSONObject().put("id","a-"+id).put("provider",k).put("mine",false)
+                        .put("unread",unread).put("text",answer).put("at",c.getLong(7)).put("status","done"));
+                }
                 JSONObject mine=new JSONObject().put("id",id).put("provider",k).put("mine",true)
                     .put("text",text).put("at",c.getLong(3)).put("status",c.getString(4)).put("error",c.getString(5));
                 if(extras!=null)mine.put("extras",new JSONObject(extras));
@@ -171,8 +238,9 @@ final class PhoneConversations implements AutoCloseable {
     }
     void finish(String id,String answer,String handle,String error){
         String status=error.isEmpty()?"done":uncertain(error)?"uncertain":"cancelled".equals(error)?"cancelled":"failed";
-        db.execSQL("UPDATE turns SET reply=?,handle=?,received=?,status=?,error=? WHERE id=? AND status='pending'",
-            new Object[]{error.isEmpty()?answer:null,error.isEmpty()?handle:null,System.currentTimeMillis(),status,error,id});
+        int unread=error.isEmpty()&&answer!=null&&!answer.trim().isEmpty()?1:0;
+        db.execSQL("UPDATE turns SET reply=?,handle=?,received=?,status=?,error=?,unread=? WHERE id=? AND status='pending'",
+            new Object[]{error.isEmpty()?answer:null,error.isEmpty()?handle:null,System.currentTimeMillis(),status,error,unread,id});
     }
     void delete(String room)throws IOException{
         if(pending(room))throw new IOException("busy");

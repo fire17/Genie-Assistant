@@ -702,10 +702,43 @@ function popMenu(trigger,actions){
 }
 veil.onclick=hideMenu;
 by('compose').onclick=()=>setMode('new');
+function markReadItem(){
+ const agentsOnly=window.chatFeeds?.standalone;
+ // Snapshot only the displayed audience and filter when opening the menu.
+ // A refresh behind it must not silently include newer replies or other rows.
+ const listed=new Map();
+ for(const row of chatRows.children){
+  const t=row.chatPerson;
+  if(row.hidden||!t?.unread||t.archived||!inAudience(t)||agentsOnly&&!t.agent)continue;
+  const last=t.posts.at(-1);
+  listed.set(t.id,{unread:t.unread,tail:last?.id,at:last?.at,readThrough:t.readThrough})
+ }
+ if(agentsOnly&&!listed.size)return [];
+ const label=agentsOnly?inboxLabel('סימון שיחות הסוכנים כנקראו','Mark agent chats as read'):
+  search.value.trim()||filter!=='all'?inboxLabel('סימון השיחות המוצגות כנקראו','Mark listed chats as read'):
+  inboxLabel('סימון הכול כנקרא','Mark all as read');
+ return [['seen',label,async()=>{
+  const refs=[],wa=[];
+  for(const row of chatRows.children){
+   const t=row.chatPerson,snapshot=listed.get(t?.id);
+   if(row.hidden||!snapshot||!t.unread||t.archived||!inAudience(t))continue;
+   const last=t.posts.at(-1);
+   if(!t.providerRoom&&(snapshot.unread!==t.unread||snapshot.tail!==last?.id||snapshot.at!==last?.at))continue;
+   if(t.peer)refs.push({...snapshot,id:t.id,key:t.key,providerRoom:t.providerRoom});
+   else if(t.wa&&window.waChat.live)wa.push(t);
+   else if(chats.includes(t))t.unread=0
+  }
+  const read=window.agentPeer?.markRead?.(refs);
+  for(const t of wa){t.unread=0;window.waChat.change(t,'seen',false)}
+  makeList();saveChat();
+  if(await read===false)notice(inboxLabel('לא כל השיחות סומנו כנקראו','Some chats could not be marked as read'));
+  else notice(inboxLabel('השיחות סומנו כנקראו','Chats marked as read'))
+ }]]
+}
 by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ...window.waChat.menuItems(),
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
- ...(window.chatFeeds?.standalone?[]:[['seen',inboxLabel('סימון הכול כנקרא','Mark all as read'),()=>{if(window.waChat.live)for(const t of window.waChat.rows)if(!t.archived&&inAudience(t)&&t.unread){t.unread=0;window.waChat.change(t,'seen',false)}for(const t of chats)if(!t.archived&&inAudience(t))t.unread=0;makeList();saveChat();notice(inboxLabel('כל ההודעות כאן סומנו כנקראו','All messages marked as read'))}]]),
+ ...markReadItem(),
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
  ['settings','הגדרות ג׳יני',()=>runQuick({kind:'settings'})],
  ['phone',inboxLabel('חזרה למסך הבית','Back to home screen'),closeMessages]]);

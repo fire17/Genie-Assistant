@@ -71,6 +71,7 @@ jobs:
           python3 -B -m unittest discover -s scripts/tests -p 'test_genie_*.py'
           PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 android/test-friend-native.py --ci
           PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 -B android/test-link-lifecycle.py
+          PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 -B android/test-provider-unread.py --ci
           PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 android/test-workspace.py --ci
           for suite in ChatGPT Codex Google Media AgentMedia AgentWorkspace AgentCompute; do
             PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 -B "android/tests/Phone${suite}Check.py" --ci
@@ -126,6 +127,7 @@ jobs:
           node android/test-paired-playback.cjs
           node android/test-agent-history.cjs
           node android/test-provider-chats.cjs
+          node android/test-provider-unread.cjs
           node android/test-phone-providers.cjs
           node android/test-chat-link.cjs
           node android/test-feeds.cjs

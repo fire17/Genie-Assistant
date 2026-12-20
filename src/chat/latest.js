@@ -57,7 +57,7 @@ function latestButton(history,field){
 // Agent windows can discard old rows as replies arrive. Preserve the visible
 // message and its offset, rather than a scrollTop relative to the old window.
 // Only the room's bounded render window is referenced, never message contents.
-function latestTracker(history,field,seen){
+function latestTracker(history,field,seen,inspectVisible){
  const {jump,update}=latestButton(history,field),pending=new Map();
  const gap=()=>history.scrollHeight-history.clientHeight-history.scrollTop;
  const key=row=>row?.dataset.id?(row.classList.contains('mine')?'m':'r')+row.dataset.id:'';
@@ -130,7 +130,8 @@ function latestTracker(history,field,seen){
    }
   }
   update(remaining,pending.size);
-  if(atEnd||previous>pending.size)seen?.(pending.size)
+  if(atEnd||previous>pending.size)seen?.(pending.size);
+  inspectVisible?.()
  }
  function refresh(){
   if(!frame&&!closed)frame=requestAnimationFrame(paint)
@@ -147,10 +148,12 @@ function latestTracker(history,field,seen){
  history.addEventListener('scroll',refresh,{passive:true});
  history.addEventListener('toggle',refresh,true);
  document.addEventListener('visibilitychange',refresh);
+ if(inspectVisible)window.addEventListener('focus',refresh);
  function dispose(){
   closed=true;size.disconnect();pages.disconnect();cancelAnimationFrame(frame);pending.clear();
   history.removeEventListener('scroll',refresh);history.removeEventListener('toggle',refresh,true);
-  document.removeEventListener('visibilitychange',refresh)
+  document.removeEventListener('visibilitychange',refresh);
+  if(inspectVisible)window.removeEventListener('focus',refresh)
  }
  return {jump,before,after,openAt,refresh,dispose,following:()=>visible()&&gap()<36}
 }

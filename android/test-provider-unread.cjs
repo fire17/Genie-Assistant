@@ -1,0 +1,164 @@
+// One synthetic phone, a paired agent and independent WhatsApp rows. No network.
+const assert=require('node:assert/strict'),{chromium}=require('playwright-core');
+const {execFileSync}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+function fixture(){
+ localStorage.setItem('genie.inbox',JSON.stringify('both'));
+ const paired='a'.repeat(64),room='b'.repeat(32),other='c'.repeat(32),at=new Date().setHours(12,0,0,0);
+ localStorage.setItem('genie.inbox.lists',JSON.stringify([{id:'custom-focus',name:'Focus',
+  members:['pr-phone-'+room,'wa-Delta@s.whatsapp.net']}]));
+ const id=n=>n.toString(16).padStart(32,'0');
+ const peer={key:paired,scope:'agent',name:'Paired',harness:'Codex',unread:1,
+  posts:[{id:id(500),at,text:'Sample'}]};
+ window.geniePeerStorage={async item(k,v){
+  if(k==='p:'+paired&&v)test.saved=v.unread;
+  if(k==='contacts')return [paired];
+  if(k==='p:'+paired)return peer
+ }};
+ window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,
+  linkHealth(){},shareHealth(){},pinChat(){},overlayAllowed:()=>false,homeAccess:()=>false,lineMode:()=>'off',
+  sharingHealth:()=>false,linkState:()=>'offline',storyEnabled:()=>false,story(){},
+  agentAllow:()=>paired,agentNext:()=>test.event?JSON.stringify(test.event):'',
+  agentConfirm(){test.event=null;return true},agentRevoke(){}};
+ const people=['Alpha','Delta','Archived'].map((name,n)=>({name,jid:name+'@s.whatsapp.net',text:'Test',at,unread:n+1,archived:n===2}));
+ window.GenieWhatsApp={request(ticket,raw){
+  const {op,jid,text,flag}=JSON.parse(raw);
+  if(op==='seen'){
+   test.wa.push([jid,flag]);people.find(p=>p.jid===jid).unread=0
+  }
+  const response={state:{phase:'online',linked:true,rev:1},list:{chats:people.filter(p=>p.name.includes(text||''))}}[op]||{};
+  queueMicrotask(()=>waReply(ticket,JSON.stringify(response)))
+ }};
+ const turns=Array.from({length:85},(_,n)=>n+1),missing=new Set([1,10,85]),more=new Set([200]);
+ window.test={room,other,wa:[],calls:[],hidden(value){
+  if(value)Object.defineProperty(document,'hidden',{value:true,configurable:true});
+  else delete document.hidden;
+  document.dispatchEvent(new Event('visibilitychange'))
+ },add(n){
+  turns.push(n);missing.add(n);genieProvidersChanged()
+ },otherReply(){more.add(201);genieProvidersChanged()},
+ missing:()=>[...missing],mark:()=>test.calls.filter(x=>x.op==='markRepliesRead'),
+ async frames(){for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)}};
+ function badges(){
+  const result={};
+  for(const [key,unread] of [[room,missing],[other,more]])if(unread.size)
+   result[key]={count:unread.size,through:[id(Math.max(...unread))]};
+  return result
+ }
+ window.GenieProviders={request(ticket,raw){
+  const q=JSON.parse(raw);test.calls.push(q);
+  let out;
+  if(q.op==='state')out={providers:[{id:'codex',status:'ready'}],badges:badges(),rooms:[
+   {id:room,provider:'codex',title:'Primary',at},{id:other,provider:'codex',title:'Secondary',at}]};
+  else if(q.op==='thread'){
+   const row=(n,mine)=>({id:(mine?'':'a-')+id(n),mine,provider:'codex',text:'Sample '+n,
+    status:'done',at:at+n*600,unread:!mine&&missing.has(n)});
+   out={messages:turns.slice(-80).flatMap(n=>[row(n,true),row(n,false)])}
+  }else if(['visibleReplies','markRepliesRead'].includes(q.op)){
+   for(const item of q.entries){
+    const unread=item.room===room?missing:more;
+    for(const n of unread)if(item.id===id(n)||q.op==='markRepliesRead'&&id(n)<item.id)unread.delete(n)
+   }
+   out={ok:true,badges:badges()}
+  }else out={error:'unexpected'};
+  queueMicrotask(()=>genieProviderReply(ticket,JSON.stringify(out)))
+ }}
+}
+async function run(browser,dir,html){
+ const page=await browser.newPage({viewport:{width:375,height:800},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(4800);
+ await page.route('**/*',r=>r.request().resourceType()==='document'?
+  r.fulfill({contentType:'text/html',body:html}):r.abort());
+ await page.addInitScript(fixture);await page.goto('https://example.invalid/?phone&messages');
+ await page.locator('#stage.in-chat').evaluate((el,d)=>el.dir=d,dir);
+ const q=s=>page.locator(s),tap=s=>q(s).tap(),primary=q('[data-contact^="pr-phone-b"]');
+ async function kind(name){await tap('#chatKinds');await tap('#menu [data-kind="'+name+'"]')}
+ async function mark(open=true){
+  if(open)await tap('#inboxMore');
+  await q('#menu button').filter({hasText:/^(Mark (all|listed chats) as read|סימון .* כנקרא[ו]?)$/}).tap()
+ }
+ await q('[data-contact^="wa-Alpha"]').waitFor();
+ await primary.waitFor();assert.equal(await primary.locator('.count').textContent(),'3');
+ await kind('people');await q('#searchBox').fill('Alpha');await mark();
+ await page.waitForFunction(()=>test.wa.length);
+ assert.deepEqual(await page.evaluate(()=>test.wa),[['Alpha@s.whatsapp.net',false]]);
+ assert.deepEqual(await page.evaluate(()=>[test.mark().length,test.saved??null]),[0,null]);
+ await kind('agents');await tap('[data-filter=unread]');
+ await primary.tap();await page.waitForFunction(()=>!test.missing().includes(85));
+ assert.deepEqual(await page.evaluate(()=>test.missing()),[1,10],'opening at the tail must not read old or unrendered answers');
+ const stream=q('#providerHistory');
+ await q('#providerDraft').fill('Unsent draft');
+ await stream.evaluate(el=>el.scrollTop=el.scrollHeight/2);
+ await page.evaluate(()=>test.add(86));
+ await stream.locator('.received').filter({hasText:'Sample 86'}).waitFor({state:'attached'});
+ await page.evaluate(()=>test.frames());
+ assert.deepEqual(await page.evaluate(()=>test.missing()),[1,10,86]);
+ await tap('#providerSwitch');
+ await stream.evaluate(el=>el.scrollTop=el.scrollHeight);await page.evaluate(()=>test.frames());
+ assert.deepEqual(await page.evaluate(()=>test.missing()),[1,10,86],'picker covers the history');
+ await q('.prSheet .prLink').first().tap();await page.waitForFunction(()=>!test.missing().includes(86));
+ await page.evaluate(()=>{test.hidden(true);test.add(87)});
+ await page.waitForTimeout(180);
+ assert.deepEqual(await page.evaluate(()=>test.missing()),[1,10,87]);
+ await page.evaluate(()=>test.hidden(false));await page.waitForFunction(()=>!test.missing().includes(87));
+ await page.evaluate(()=>{
+  Object.defineProperty(document,'hasFocus',{value:()=>false,configurable:true});
+  test.add(88)
+ });
+ await stream.locator('.received').filter({hasText:'Sample 88'}).waitFor({state:'attached'});
+ await page.evaluate(()=>test.frames());
+ assert.deepEqual(await page.evaluate(()=>test.missing()),[1,10,88]);
+ await page.evaluate(()=>{delete document.hasFocus;window.dispatchEvent(new Event('focus'))});
+ await page.waitForFunction(()=>!test.missing().includes(88));
+ await tap('#agentPanel .gcBack');
+ if(await q('#agentPanel .prHome').isVisible())await tap('#agentPanel .gcBack');
+ await primary.waitFor();assert.equal(await primary.locator('.count').textContent(),'2');
+ await q('#searchBox').fill('Primary');await tap('#inboxMore');
+ await page.evaluate(()=>test.add(89));
+ await primary.locator('.count').filter({hasText:'3'}).waitFor();
+ await mark(false);
+ await page.waitForFunction(()=>test.mark().length===1);
+ assert.deepEqual(await page.evaluate(()=>[test.missing(),test.mark()[0].entries.length,test.saved??null]),[[89],1,null]);
+ await q('#searchBox').fill('');await mark();
+ await page.waitForFunction(()=>test.saved===0&&test.mark().length===2);
+ await q('.agentRow.unseen').first().waitFor({state:'detached'});
+ assert.deepEqual(await page.evaluate(()=>[test.missing(),test.wa.length,test.mark()[1].entries.length]),[[],1,2]);
+ await kind('both');
+ await page.evaluate(()=>{test.add(90);test.otherReply()});
+ const secondary=q('[data-contact^="pr-phone-c"]');
+ await secondary.locator('.count').filter({hasText:'1'}).waitFor();
+ await tap('[data-filter=custom-focus]');
+ await q('[data-contact^="wa-Delta"]').waitFor();await mark();
+ await page.waitForFunction(()=>test.mark().length===3&&test.wa.length===2);
+ assert.deepEqual(await page.evaluate(()=>[test.wa[1],test.mark()[2].entries.length,test.missing()]),[['Delta@s.whatsapp.net',false],1,[]]);
+ await tap('[data-filter=all]');
+ assert.equal(await secondary.locator('.count').textContent(),'1');
+ await primary.tap();assert.equal(await q('#providerDraft').inputValue(),'Unsent draft');
+ // Language can change while the existing transcript remains mounted.
+ const opposite=dir==='ltr'?'rtl':'ltr',today=d=>d==='ltr'?'Today':'היום';
+ await q('#providerHistory .day').filter({hasText:today(dir)}).waitFor();
+ await page.evaluate(d=>{document.querySelector('#stage').dir=d;genieProvidersChanged()},opposite);
+ await q('#providerHistory .day').filter({hasText:today(opposite)}).waitFor();
+ await tap('#agentPanel .gcBack');
+ if(await q('#agentPanel .prHome').isVisible())await tap('#agentPanel .gcBack');
+ await tap('[data-contact^="agent-a"]');
+ await q('.gcPeerRow[data-day="'+today(opposite)+'"]').waitFor();
+ await page.evaluate(d=>{
+  document.querySelector('#stage').dir=d;
+  test.event={kind:'text',id:'e'.repeat(32),text:'Refresh'};agentPeer.resume()
+ },dir);
+ await q('.gcPeerRow[data-day="'+today(dir)+'"]').first().waitFor();
+ assert(await page.evaluate(()=>test.calls.every(q=>['state','thread','visibleReplies','markRepliesRead'].includes(q.op))));
+ assert.deepEqual(errors,[]);await page.close();
+ console.log(dir,'phone replies, covered history, scoped bulk action, paired unread and draft passed')
+}
+(async()=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'genie-provider-badges-'));
+ let browser;
+ try{
+  const file=path.join(temp,'app.html');
+  execFileSync(process.execPath,['android/pack.cjs',file],{cwd:path.resolve(__dirname,'..')});
+  const html=fs.readFileSync(file,'utf8');
+  browser=await chromium.launch({channel:'chrome'});
+  for(const dir of ['ltr','rtl'])await run(browser,dir,html)
+ }finally{fs.rmSync(temp,{recursive:true,force:true});await browser?.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

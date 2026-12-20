@@ -35,6 +35,7 @@ final class PhoneProviders {
     private Runnable deferred;
     private volatile boolean awaitingPlan;
     private volatile boolean closed;
+    private volatile long pauseVersion;
     private PhoneConversations store;
     private static ThreadPoolExecutor pool(int n,int backlog){
         ThreadPoolExecutor p=new ThreadPoolExecutor(n,n,20,TimeUnit.SECONDS,new ArrayBlockingQueue<>(backlog));
@@ -74,7 +75,10 @@ final class PhoneProviders {
         if(next!=null)next.run();
     }
     void chosen(int result,android.content.Intent data){exports.chosen(result,data);}
-    void pause(){dictation.pause();enqueue(drafts::clear);}
+    void pause(){
+        pauseVersion++;dictation.pause();
+        enqueue(()->{drafts.clear();if(store!=null)store.forgetWindow();});
+    }
     boolean permission(int code){return dictation.permission(code);}
     private void showWhenVisible(Runnable job){
         web.post(()->{if(active())job.run();else if(!closed)deferred=job;});
@@ -128,13 +132,15 @@ final class PhoneProviders {
     }
     @JavascriptInterface public void request(int id,String raw){
         if(id<1||closed||raw==null||raw.length()>82000)return;
+        final long requested=pauseVersion;
         web.post(()->{
             if(!active()){
                 if(!closed)web.evaluateJavascript("window.genieProviderReply?.("+id+",'{\"error\":\"offline\"}')",null);
                 return;
             }
-            // The native gesture is consumed once. Only passive reads may run on refresh.
-            final boolean read;
+            // Passive reply acknowledgements only affect local display state.
+            // Bulk reads and provider actions still require a gesture.
+            final boolean read,acknowledge;
             final JSONObject params;
             try{
                 params=new JSONObject(raw);
@@ -149,11 +155,16 @@ final class PhoneProviders {
                 if("dismissSetup".equals(op)){
                     dismissPlan();reply(id,"{\"ok\":true}");return;
                 }
-                read="state".equals(op)||"thread".equals(op);
+                acknowledge="visibleReplies".equals(op)||"markRepliesRead".equals(op);
+                if(acknowledge&&(!activity.hasWindowFocus()||requested!=pauseVersion)){
+                    reply(id,"{\"error\":\"blocked\"}");return;
+                }
+                read="state".equals(op)||"thread".equals(op)||"visibleReplies".equals(op);
             }catch(Exception e){reply(id,"{\"error\":\"invalid\"}");return;}
             if(!read&&!gesture.getAsBoolean()){reply(id,"{\"error\":\"blocked\"}");return;}
             if(serial.getQueue().size()>=24||!enqueue(()->{
                 try{
+                    if(acknowledge&&requested!=pauseVersion)throw new IOException("offline");
                     if(store==null)store=new PhoneConversations(activity.getNoBackupFilesDir());
                     if("models".equals(params.optString("op")))models(id,params.optString("provider"));
                     else if("agentSave".equals(params.optString("op"))){
@@ -166,6 +177,14 @@ final class PhoneProviders {
     }
     private String owner(String k){
         return GPT.equals(k)?gpt.owner():CODEX.equals(k)?codex.owner():google.owner();
+    }
+    private Map<String,String> accounts(){
+        Map<String,String> result=new HashMap<>();
+        for(String type:TYPES){
+            String account=owner(type);
+            if(!account.isEmpty())result.put(type,account);
+        }
+        return result;
     }
     private String status(String k,String who){
         if(running.containsKey(k))return "busy";
@@ -212,19 +231,23 @@ final class PhoneProviders {
     private JSONObject handle(JSONObject p)throws Exception{
         String op=p.optString("op"),k=p.optString("provider");
         JSONObject out=new JSONObject();
+        if("visibleReplies".equals(op)||"markRepliesRead".equals(op)){
+            Map<String,String> accounts=accounts();
+            boolean ok=store.readReplies(p.getJSONArray("entries"),accounts,"markRepliesRead".equals(op));
+            return out.put("ok",ok).put("badges",store.badges(accounts));
+        }
         if("state".equals(op)){
             discover();
             JSONArray options=new JSONArray();
-            String chatOwner="",codexOwner="";
+            Map<String,String> accounts=accounts();
             for(String type:TYPES){
-                String account=owner(type),phase=status(type,account);
-                if(GPT.equals(type))chatOwner=account;
-                if(CODEX.equals(type))codexOwner=account;
+                String account=accounts.getOrDefault(type,""),phase=status(type,account);
                 options.put(new JSONObject().put("id",type).put("status",phase).put("reason","ready".equals(phase)?"":phase)
                     .put("update",CODEX.equals(type)&&update()));
             }
             return out.put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms())
-                .put("workLinks",store.workLinks(chatOwner,codexOwner,p.optJSONArray("workKnown")));
+                .put("badges",store.badges(accounts))
+                .put("workLinks",store.workLinks(accounts.getOrDefault(GPT,""),accounts.getOrDefault(CODEX,""),p.optJSONArray("workKnown")));
         }
         if("connect".equals(op)&&GPT.equals(k)){
             String who=owner(k),phase=status(k,who);
@@ -245,7 +268,7 @@ final class PhoneProviders {
                     if(!GPT.equals(target)&&!CODEX.equals(target))throw new IOException("invalid");
                     store.checkOwner(room,target,owner(target));
                 }
-                return store.thread(room);
+                return store.thread(room,accounts());
             case "send":
                 send(k,room,key(p,"id"),p.getString("text"),p);return out.put("accepted",true);
             case "cancel":{
