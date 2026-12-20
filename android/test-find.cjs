@@ -94,7 +94,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.locator('.waFindFields .waChip').getAttribute('aria-pressed'),'true');
   assert.equal((await calls('findPosts')).at(-1).author,'@me');
   assert.deepEqual(await calls('readThrough'),[]);
-  await found.click();await p.locator('#history [data-jump]').waitFor();
+  // The previous thread stays mounted during its exit transition. Hold the
+  // second lookup and prove we measure a newly opened, interactive thread.
+  await p.evaluate(()=>{window.hold='a'});
+  await found.click();await p.waitForFunction(()=>!!window.release);
+  assert(await p.locator('#room').evaluate(el=>el.inert));
+  await p.evaluate(()=>{window.hold='';window.release()});
+  await p.locator('#glass.thread #room:not([inert]) #history [data-jump][data-wa-id="a"]').waitFor();
   // Continue into the gap between a search hit and the live tail. This is
   // still a read-only historical view, even when its final page is reached.
   const newer=p.locator('#history button.waNextPage');
@@ -132,8 +138,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.locator('#draft').inputValue(),original);
   await p.evaluate(()=>{window.nextPage=''});
   await p.evaluate(()=>deviceBack());await found.locator('mark').waitFor();
-  await found.click();await p.locator('#history [data-jump]').waitFor();
-  await p.waitForFunction(()=>!document.getElementById('room').inert);
+  await found.click();await p.locator('#glass.thread #room:not([inert]) #history [data-jump][data-wa-id="a"]').waitFor();
   await p.evaluate(()=>{window.nextPage='first';window.hold='a'});
   await newer.tap();await p.waitForFunction(()=>!!window.release);
   await p.evaluate(()=>{window.late=window.release;delete window.release;window.hold='';window.nextPage=''});
