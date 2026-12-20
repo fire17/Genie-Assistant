@@ -8,7 +8,14 @@
 #stage[data-peer=chat] #agentPanel .gcHead{gap:8px;padding:2px 14px 13px 10px;border-color:#eef7ff1f}
 #stage[data-peer=chat] #agentPanel .gcBack{width:34px}
 #agentPanel .icon span,#agentPanel .gcReact span{display:flex}
-#agentPanel .gcFindBar{display:flex;flex:none;align-items:center;min-height:60px;gap:3px;padding:3px 8px 7px;border-bottom:1px solid #eef7ff1f}
+#agentPanel .gcFindBar{display:flex;flex-wrap:wrap;flex:none;align-items:center;min-height:60px;gap:3px;padding:3px 8px 7px;border-bottom:1px solid #eef7ff1f}
+#agentPanel .gcFindNav:not([hidden]){display:flex;flex:0 0 100%;min-width:0;gap:8px;align-items:center;justify-content:space-between}
+#agentPanel .gcFindNav select,#agentPanel .gcFindNav button{min-height:42px;padding:0 12px;border-radius:21px;font-size:14px;font-weight:600;color:var(--ice);background:#a2fff01a}
+#agentPanel .gcFindNav select{color-scheme:dark;flex:1;min-width:0;border:1px solid #a2fff036;background:#15243d}
+#agentPanel .gcFindNav button:disabled{opacity:.55}
+#agentPanel .gcFindNav bdi{padding-inline-start:10px}
+#agentPanel .gcFindBar [role=status]:not(:empty){margin-inline:4px}
+#agentPanel :is(.gcBubble,.prBubble):focus{outline:2px solid var(--ice);outline-offset:2px}
 #agentPanel .gcFindBar input{min-width:0;flex:1;height:42px;padding:0 12px;font:inherit;font-size:16px;color:white;caret-color:var(--ice);border-radius:20px;border:1px solid #a2fff03b;background:#09182d5c}
 #agentPanel .gcFindBar input::placeholder{color:var(--quiet);opacity:1}
 #agentPanel .gcFindBar input:focus{outline:1px solid var(--ice)}

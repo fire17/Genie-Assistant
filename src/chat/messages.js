@@ -187,17 +187,24 @@ function avatar(t,deferDetail=false){
 }
 // Reuse ICU formatters across the whole inbox and thread. Recreate when
 // resuming so a system time zone change is reflected without a restart.
-let clockFormat,shortDateFormat,zoneRevision=0;
+let clockFormat,zoneRevision=0;
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden){clockFormat=null;shortDateFormat=null;zoneRevision++}
+ if(!document.hidden){clockFormat=null;zoneRevision++}
 });
 function displayTime(at){
  return (clockFormat??=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'})).format(at)
 }
 const inboxLabel=(he,en)=>stage.dir==='ltr'?en:he;
 function dayLabel(at,today=inboxLabel('היום','Today'),yesterday=inboxLabel('אתמול','Yesterday')){
- const date=new Date(at),diff=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/86400000);
- return diff===0?today:diff===1?yesterday:(shortDateFormat??=new Intl.DateTimeFormat('he-IL',{day:'numeric',month:'numeric'})).format(date)
+ // Match the compact local d.m labels. Older years must stay distinct:
+ // adjacent messages can be exactly a year apart. Local midnight can move
+ // by an hour at a daylight saving boundary.
+ const date=new Date(at),now=new Date();
+ const diff=Math.round((now.setHours(0,0,0,0)-date.setHours(0,0,0,0))/86400000);
+ if(!diff)return today??displayTime(at);
+ if(diff===1)return yesterday;
+ const year=date.getFullYear();
+ return date.getDate()+'.'+(date.getMonth()+1)+(year===now.getFullYear()?'':'.'+year)
 }
 let active=null,filter='all',mode='inbox',quote=null,previewURL=null,noticeTimer=null,coverTimer=null;
 const menu=by('menu'),veil=by('veil');
@@ -340,7 +347,7 @@ function makeList(){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
   const reuseTime=t.wa&&old?.person===(t.root||t)&&old.timeAt===last?.at&&old.timeDay===today&&old.timeDir===stage.dir&&old.timeZoneRev===zoneRevision;
-  const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,displayTime(last.at),inboxLabel('אתמול','Yesterday')));
+  const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,null));
   // Typing another letter of a contact's name doesn't change its row.
   // Keep the query for body matches, where the captured target can change.
   const key=t.wa&&JSON.stringify([stage.dir,mode,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);

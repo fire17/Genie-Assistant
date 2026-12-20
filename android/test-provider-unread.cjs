@@ -104,6 +104,13 @@ async function pages(page,dir){
  await page.getByRole('button',{name:dir==='ltr'?'Close search':'סיום החיפוש'}).tap();await frame();
  assert(Math.abs(initial-await stream.evaluate(el=>el.scrollTop))<1.5);
  assert(await header.evaluate(el=>el.scrollWidth<=el.clientWidth));
+ await find.tap();await page.locator('.gcFindNav select').selectOption({index:2});await page.locator('.gcFindGo').tap();await frame();
+ assert.equal(await page.evaluate(()=>test.requests.length),0,'day jump must not load first history page');
+ assert(await post(121).evaluate(el=>{
+  const post=el.getBoundingClientRect(),box=el.closest('.prStream').getBoundingClientRect();
+  return post.top<box.bottom&&post.bottom>box.top
+ }));
+ await stream.evaluate((b,top)=>b.scrollTop=top,initial);await frame();
  await page.evaluate(()=>test.hold=true);
  await top();await page.waitForFunction(()=>!!test.release);
  assert(await find.isDisabled());

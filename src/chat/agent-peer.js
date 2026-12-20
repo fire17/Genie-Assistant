@@ -427,16 +427,62 @@ window.agentPeer=(()=>{
   field.type='search';field.maxLength=160;field.autocomplete='off';field.spellcheck=false;
   field.setAttribute('aria-label',label);field.placeholder=t('הודעות שנטענו','Loaded messages');field.dir=pane.dir;
   count.dir='ltr';count.setAttribute('role','status');
-  bar.append(field,count,older,newer,done);
+  const nav=node('div','gcFindNav'),stamp=node('bdi'),days=node('select');
+  const go=btn('','gcFindGo',commit);
+  const format=new Intl.DateTimeFormat(pane.dir==='rtl'?'he-IL':'en',{year:'numeric',month:'short',day:'numeric'});
+  const dayLabel=t('ימים שנטענו','Loaded days');
+  days.setAttribute('aria-label',dayLabel);go.setAttribute('aria-keyshortcuts','Control+Enter Meta+Enter');
+  days.onchange=()=>go.disabled=!days.selectedIndex;
+  nav.append(days,stamp,go);bar.append(field,count,older,newer,done,nav);
   const siblings=[...pane.children].filter(el=>el!==stream&&el!==head&&!el.inert);
-  stream.latest.beginFind();
+  stream.latest.beginFind(recenter);
   for(const el of siblings)el.inert=true;
   head.hidden=true;head.before(bar);
   // Only retain the matching DOM nodes while the field is open. Exclude
   // quotes, history controls, attachments, activity logs and shared briefs.
-  let frame=0,needle='',hits=[],index=0,restoreMark;
+  let frame=0,needle='',hits=[],index=0,restoreMark,currentMark;
+  // Only day keys from this room's visible render window. Never page the
+  // timeline or inspect other conversations to populate the picker.
+  let dates=new Map();
+  function loadedDays(){
+   const next=new Map();
+   for(const row of stream.children)if(Number.isFinite(row.gcDay)&&!next.has(row.gcDay))next.set(row.gcDay,row);
+   const selected=days.value;
+   if(next.size!==dates.size||[...next.keys()].some(day=>!dates.has(day))){
+    const options=[new Option(dayLabel,'')];
+    for(const day of [...next.keys()].sort((a,b)=>b-a))options.push(new Option(format.format(day),String(day)));
+    days.replaceChildren(...options);
+    if(selected&&next.has(Number(selected)))days.value=selected
+   }
+   dates=next
+  }
+  function navigation(){
+   const hit=hits[index],blank=!field.value.trim();
+   if(blank)loadedDays();
+   nav.hidden=!hit&&(!blank||dates.size<2);
+   days.hidden=!blank;stamp.hidden=blank;
+   const date=hit?.closest('.gcPeerRow,.post')?.gcDay;
+   stamp.textContent=Number.isFinite(date)?format.format(date):'';
+   go.textContent=blank?t('מעבר ליום','Go to day'):t('מעבר להודעה','Go to message');
+   go.disabled=blank?!days.selectedIndex:!hit
+  }
+  function commit(){
+   if(find?.field!==field||document.hidden||stream.closest('[hidden],[inert]')||!stream.isConnected||button.disabled)return;
+   const hit=hits[index],day=dates.get(Number(days.value));
+   if(frame){cancelAnimationFrame(frame);collect()}
+   if(go.disabled||nav.hidden)return;
+   if(!days.hidden){
+    if(day&&day===dates.get(Number(days.value))&&day.parentNode===stream){
+     const marker=day.previousElementSibling;
+     leave(true,marker?.classList.contains('day')?marker:day,day.querySelector('article'))
+    }
+   }else if(hit&&hit===hits[index]&&stream.contains(hit)){
+    leave(true,currentMark||hit,hit.closest('article'))
+   }
+  }
   function paint(){
    const n=hits.length;
+   navigation();
    count.textContent=needle?(n?(index+1)+' / '+n:'0 / 0'):'';
    if(needle&&!n)count.setAttribute('aria-label',t('לא נמצאו תוצאות בהודעות שנטענו','No matches in loaded messages'));
    else count.removeAttribute('aria-label');
@@ -446,16 +492,21 @@ window.agentPeer=(()=>{
     (n>1?(focused===older?newer:older):field).focus({preventScroll:true})
   }
   function reveal(){
-   restoreMark?.();restoreMark=null;
+   restoreMark?.();restoreMark=currentMark=null;
    const body=hits[index];
    if(!body?.isConnected)return;
    const original=[...body.childNodes],mark=highlight(body,needle);
-   body.dataset.findHit='';
+   currentMark=mark;body.dataset.findHit='';
    restoreMark=()=>{
     delete body.dataset.findHit;
     if(mark&&body.contains(mark))body.replaceChildren(...original)
    };
-   (mark||body).scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})
+   recenter()
+  }
+  function recenter(){
+   const target=currentMark||hits[index];
+   if(target?.isConnected&&!document.hidden&&stream.clientHeight&&!stream.closest('[hidden],[inert]'))
+    target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})
   }
   function collect(){
    frame=0;
@@ -481,20 +532,23 @@ window.agentPeer=(()=>{
    if(index+delta<0||index+delta>=hits.length)return;
    index+=delta;paint();reveal()
   }
-  function leave(restore=true){
+  function leave(restore=true,target,bubble){
    if(find?.field!==field)return;
-   observer.disconnect();cancelAnimationFrame(frame);restoreMark?.();
+   observer.disconnect();cancelAnimationFrame(frame);
    find=null;bar.remove();head.hidden=false;
    for(const el of siblings)el.inert=false;
+   if(restore)stream.latest.endFind(target,!days.hidden?'start':'center');
+   restoreMark?.();
    if(!restore)return;
-   stream.latest.endFind();
-   (origin.isConnected&&pane.contains(origin)?origin:button).focus({preventScroll:true})
+   if(bubble){
+    bubble.tabIndex=-1;bubble.focus({preventScroll:true})
+   }else (origin.isConnected&&pane.contains(origin)?origin:button).focus({preventScroll:true})
   }
   const observer=new MutationObserver(refresh);
   observer.observe(stream,{childList:true});
   field.oninput=()=>{field.dir=field.value?'auto':pane.dir;refresh()};
   field.onkeydown=e=>{
-   if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();step(e.shiftKey?-1:1)}
+   if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(e.ctrlKey||e.metaKey)commit();else step(e.shiftKey?-1:1)}
   };
   find={field,leave};paint();field.focus({preventScroll:true})
  }
@@ -541,6 +595,7 @@ window.agentPeer=(()=>{
    if(entry.today!==today||entry.zone!==zoneRevision||entry.dir!==stage.dir){
     if(entry.zone!=null&&entry.zone!==zoneRevision)entry.stamp.firstChild.textContent=displayTime(m.at);
     entry.day=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+    entry.row.gcDay=new Date(m.at).setHours(0,0,0,0);
     entry.today=today;entry.zone=zoneRevision;entry.dir=stage.dir
    }
    const label=previousDay!==entry.day?entry.day:undefined;

@@ -8,6 +8,7 @@ function fixture(){
  const post=(n,extra={})=>({id:id(n+1),at:at+n*1000,mine:n%2===0,text:'Message '+n+' · '+'sample '.repeat(8),...extra});
  const peer={key,scope:'agent',name:'Paired',harness:'Codex',unread:0,posts:Array.from({length:250},(_,n)=>
   post(n,{status:n%2===0?'stored':undefined,reaction:n%4===1?'👍':''}))};
+ for(let n=0;n<40;n++)peer.posts[n].at=new Date(n<30?2021:2022,3,2,12,0,n).getTime();
  peer.posts[42].text='Long message. '.repeat(120)+'Target [4.2] · ג׳יני [4.2]';
  const queue=[];
  window.geniePeerStorage={async item(k,value){
@@ -94,6 +95,31 @@ async function pairedSearch(page,dir){
  assert.equal(await hit.count(),0);assert.equal(await search.inputValue(),term);
  assert(await row.evaluate(el=>el===document.activeElement));
  await search.press('Enter');await count(13);assert(await centered());
+ const days=page.locator('.gcFindNav select'),go=page.locator('.gcFindGo');
+ await page.locator('.gcFind').tap();
+ assert.equal(await days.getAttribute('aria-label'),dir==='ltr'?'Loaded days':'ימים שנטענו');
+ const options=await days.locator('option').allTextContents();
+ const index=options.findIndex(name=>name.includes('2022'));
+ assert(index>0&&options.some(name=>name.includes('2021')));
+ // These adjacent batches share a day and month. Keep distinct dividers.
+ assert.deepEqual(await page.locator('.gcPeerRow[data-day]').evaluateAll(rows=>rows.slice(0,2).map(el=>el.dataset.day)),['2.4.2021','2.4.2022']);
+ assert(await go.isDisabled());await days.selectOption({index});await go.tap();
+ await count(13);
+ assert(await page.locator('.gcBubble:focus').evaluate(el=>el.dataset.id===sample.id(31)&&
+  Math.abs(el.closest('.gcPeerRow').getBoundingClientRect().top-el.closest('.gcStream').getBoundingClientRect().top)<22));
+ await page.locator('.gcFind').tap();await find.fill(term);await countText.filter({hasText:'1 / 1'}).waitFor();
+ assert.equal(await go.textContent(),dir==='ltr'?'Go to message':'מעבר להודעה');
+ // Shrink only after selection, as when the keyboard finishes opening.
+ const pane=page.locator('#agentPanel');
+ await pane.evaluate(el=>el.style.height='420px');
+ await page.waitForFunction(()=>{
+  const mark=document.querySelector('.gcText[data-find-hit] mark').getBoundingClientRect();
+  const box=document.querySelector('.gcStream').getBoundingClientRect();
+  return box.height<270&&mark.top>=box.top&&mark.bottom<=box.bottom
+ });
+ await pane.evaluate(el=>el.style.height='');
+ await go.tap();await count(13);assert(await centered());
+ assert(await hit.evaluate(el=>el===document.activeElement));assert.equal(await draft.inputValue(),'Unsent');
  await page.locator('.gcText').getByText('Hidden 4',{exact:true}).evaluate(el=>{
   el.closest('.gcPeerRow').scrollIntoView({block:'end'});el.closest('.gcStream').scrollTop+=13
  });
@@ -199,9 +225,26 @@ async function run(browser,dir){
  await field.fill('Edited in place');await result.waitFor();
  await page.evaluate(async()=>{sample.messages.find(m=>m.text==='Edited in place').text='Revised';await sample.refresh()});
  await counts.filter({hasText:'0 / 0'}).waitFor();assert.equal(await result.count(),0);
+ assert(await page.locator('.gcFindGo').isHidden());
+ await field.press('Control+Enter');assert(await field.isVisible(),'a removed match cannot be opened');
  await page.evaluate(()=>agentPeer.back());
  assert(await searchButton.evaluate(b=>b===document.activeElement));
  assert(await page.locator('#providerHistory details[open]').count());
+ const beforeJump=await page.evaluate(async()=>{
+  sample.messages[0].at=new Date(2020,2,12,12).getTime();await sample.refresh();
+  return sample.reads.length
+ });
+ await searchButton.tap();
+ const days=page.locator('.gcFindNav select');
+ await days.selectOption({label:(await days.locator('option').allTextContents()).find(d=>d.includes('2020'))});
+ await page.locator('.gcFindGo').tap();
+ assert(await page.locator('#providerHistory .post').first().evaluate(row=>row.contains(document.activeElement)));
+ assert.equal(await page.evaluate(()=>sample.reads.length),beforeJump,'choosing the oldest loaded day must not fetch history');
+ await searchButton.tap();await field.fill('Revised');await result.waitFor();
+ await field.press('Control+Enter');
+ assert.equal(await field.count(),0);
+ assert(await page.locator('#providerHistory .prBubble:focus').evaluate(el=>el.textContent.includes('Revised')));
+ assert.equal(await page.evaluate(()=>sample.reads.length),beforeJump,'target must already be loaded');
  // Release an in-flight state snapshot after hiding, then again after opening
  // another room. Neither should issue a second, unsolicited thread request.
  async function holdState(){

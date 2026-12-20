@@ -139,20 +139,29 @@ function latestTracker(history,field,seen,inspectVisible,pagesMode){
   if(!frame&&!closed)frame=requestAnimationFrame(paint)
  }
  // Search can visit the newest and oldest rows without acknowledging them.
- // Keep tracking incoming rows, then resume at the original reading position.
- function beginFind(){findAnchor={...before(true),top:history.scrollTop}}
- function endFind(){
+ // Closing returns to the original position unless the user chose a target.
+ function beginFind(recenter){findAnchor={...before(true),top:history.scrollTop,recenter}}
+ function endFind(target,block){
   if(!findAnchor||closed)return;
-  // Restore in CSS pixels first. A scale derived from rounded offsetHeight
-  // can otherwise accumulate drift across thousands of pixels of history.
-  history.scrollTop=findAnchor.top;
-  after(findAnchor);
+  if(target&&history.contains(target)){
+   // Center the real match, even inside a very long answer. The keyboard
+   // may be closing. Keep the target in view during that resize.
+   atEnd=false;
+   target.scrollIntoView({block,inline:'nearest',behavior:'instant'});
+   refresh()
+  }else{
+   // Restore in CSS pixels first. A scale derived from rounded offsetHeight
+   // can otherwise accumulate drift across thousands of pixels of history.
+   history.scrollTop=findAnchor.top;
+   after(findAnchor)
+  }
   findAnchor=null;
   pagesMode?.restored(history.scrollTop)
  }
  const size=new ResizeObserver(()=>{
   // The keyboard can shorten the viewport without a scroll event.
-  if(!findAnchor&&atEnd&&history.scrollTop>=lastTop-1)history.scrollTop=history.scrollHeight;
+  if(findAnchor)findAnchor.recenter();
+  else if(atEnd&&history.scrollTop>=lastTop-1)history.scrollTop=history.scrollHeight;
   refresh()
  });
  size.observe(history);

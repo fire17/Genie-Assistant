@@ -852,6 +852,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const entry=reuse?prev:historyPost(r,m,mixed,time);
    if(!reuse)historyStatus(r,entry,m);
    else if(was.status!==m.status||was.error!==m.error)updates.push(entry);
+   if(!reuse||!sameTime)entry.row.gcDay=new Date(m.at).setHours(0,0,0,0);
    entry.marker=day===date?null:prev?.marker&&prev.date===date?prev.marker:node('div','day',date);
    if(entry.marker)nodes.push(entry.marker);
    day=date;

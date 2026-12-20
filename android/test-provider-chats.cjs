@@ -143,6 +143,8 @@ async function exercise(browser,file,dir){
  const a=await send('First private question',1);
  assert.equal(a.provider,'codex');assert.equal(a.text,'First private question');
  await reply(a.room,'First private answer');
+ await tap('#agentPanel .gcFind');await q('.gcFindBar input').fill('private answer');await q('.prContent[data-find-hit]').waitFor();await tap('.gcFindGo');
+ assert(await q('.prBubble:focus').evaluate(el=>el.textContent.includes('First private answer')));
  assert.equal(await q('#providerHistory .day').count(),1);
  assert.equal(await q('#providerHistory .post>.bubble.inlineStamp>.caption + .stamp time').count(),2);
  assert.equal(await q('#providerHistory .mine .waReceipt[data-status="3"]').count(),1);
