@@ -22,7 +22,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'thread':
       if(r.checkIDs)v.blocked=window.blockWork?[{id:'c',kind:'once'}]:[];
       else v.messages=rows.map(m=>m.id==='a'&&window.fakeRevision===2?
-       {...m,quickReplyRevision:'b'.repeat(64),quickReplies:['Morning','Evening']}:m);
+       {...m,quickReplyRevision:'b'.repeat(64),quickReplies:['Morning','Evening']}:
+       m.id==='a'&&window.fakeRevision===4?{...m,star:true}:m);
       break;
      case 'openVisual':v.token='A'.repeat(26);break;
      case 'pollAudio':if(window.restrictAfterDownload)window.blockWork=true;v={status:'ready',size:4,mime:'video/mp4'};break;
@@ -168,6 +169,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await post('a').locator('.waReactions').waitFor();assert.equal((await calls('react'))[0].text,'👍');
   const count=(await calls('thread')).length;
   await hold(post('a'));
+  await action('reply').focus();
   const original=await post('a').elementHandle();
   await p.evaluate(()=>{window.fakeRevision=2;document.dispatchEvent(new Event('visibilitychange'))});
   await p.waitForFunction(n=>requests.filter(r=>r.op==='thread').length>n,count);
@@ -178,6 +180,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    return row&&!rail.hidden&&Math.abs(rail.getBoundingClientRect().bottom-row.getBoundingClientRect().top)<5
   });
   assert.equal(await p.locator('.post.picked .waReactions').count(),1,'keep the checked reaction through sync');
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.act),'reply','keep keyboard focus on Reply through sync');
   await action('cancel').click();
   await hold(post('a'));await action('star').click();await post('a').locator('.messageStar').waitFor();
   await hold(post('b'));await action('more').click();await action('edit').click();await p.locator('.selEdit').fill('קפה בערב?');await action('save').click();
@@ -229,6 +232,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    await contact.click();await post('a').waitFor();await p.waitForTimeout(310);
    await post('a').focus();await p.keyboard.press('Shift+F10');await action('delete').waitFor();
    assert(await focused(action('cancel')));
+   // If Star turns into Unstar, Enter must not undo the other device's change.
+   await action('star').focus();
+   await p.evaluate(()=>{window.fakeRevision=4;document.dispatchEvent(new Event('visibilitychange'))});
+   await post('a').locator('.messageStar').waitFor();
+   assert.equal(await action('star').getAttribute('aria-pressed'),'true');
+   assert(await focused(action('cancel')));
+   assert.equal((await calls('star')).length,0);
    assert.equal(await action('delete').getAttribute('aria-label'),label('מחיקה','Delete'));
    await action('delete').tap();await action('hide').waitFor();
    assert.equal(await action('hide').getAttribute('aria-label'),label('הסרה אצלי בג׳יני','Remove for me in Genie'));

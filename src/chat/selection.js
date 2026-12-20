@@ -364,7 +364,16 @@ window.chatSelection=(()=>{
   resetBatch();notice(l('הבחירה השתנתה','Selection changed'));return false
  }
  QUICK_REACTIONS
- function drawBatch(){
+ function drawBatch(keepFocus=false){
+  const focused=bar.contains(document.activeElement)?document.activeElement:null;
+  renderBatch();
+  if(!focused||bar.hidden)return;
+  // A sync may replace the selected row while a keyboard user is choosing
+  // an action. A changed label, pressed state or emoji is a different action.
+  const same=keepFocus&&[...bar.querySelectorAll('button')].find(b=>b.isEqualNode(focused));
+  if(same)same.focus({preventScroll:true});else focusBar()
+ }
+ function renderBatch(){
   if(!chosen.size){resetBatch();return}
   const items=active?active.posts.filter(p=>chosen.has(token(p))).map(p=>chosen.get(token(p))):[...chosen.values()];
   if(!ensure(items))return;
@@ -381,9 +390,7 @@ window.chatSelection=(()=>{
   }
   const cancel=action('cancel',l('ביטול בחירה','Cancel selection'),'x',cancelBatch,'selClose');
   afterSwipeTap(cancel,cancelBatch);
-  const refocus=bar.contains(document.activeElement);
   bar.replaceChildren(cancel,count);
-  if(refocus)focusBar();
   if(preparing){
    quickReactions.stop();
    const status=node('span','',inboxLabel('הכנת טיוטה לסוכן…','Preparing agent draft…'));
@@ -461,11 +468,12 @@ window.chatSelection=(()=>{
  }
  const track=new MutationObserver(()=>{
   if(!chosen.size)return;
+  const before=chosen.size;
   for(const [k,s] of chosen){
    if(!valid(s)){mark(s,false);chosen.delete(k)}
    else mark(s,true)
   }
-  drawBatch()
+  drawBatch(chosen.size===before)
  });
  for(const list of [stream,chatRows])track.observe(list,{childList:true});
  // Local-only hides. Keep linked IDs, never snapshots of hidden WhatsApp text
