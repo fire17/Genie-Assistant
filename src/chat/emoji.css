@@ -18,7 +18,7 @@
  height:330px;user-select:none;-webkit-touch-callout:none;-webkit-user-select:none;
  animation:emojiReveal .18s cubic-bezier(.19,.78,.26,1)
 }
-#glass.typing #emojis{height:clamp(148px,calc(483px - var(--keyboard,0px)),242px)}
+#glass.typing #emojis:not([data-reaction-drawer]){height:clamp(148px,calc(483px - var(--keyboard,0px)),242px)}
 #glass #emojis button{
  display:grid;place-items:center;min-width:0;width:auto;height:auto;padding:0;
  color:#c5cee5;font-size:14px;background:none;transition:background-color .13s,color .13s;

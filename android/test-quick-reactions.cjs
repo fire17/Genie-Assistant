@@ -108,6 +108,34 @@ async function check(browser,dir,width,height){
   const openHeight=(await panel.boundingBox()).height;
   const initialDefaults=await saved();
   const drawerRestored=async()=>assert(Math.abs((await panel.boundingBox()).height-openHeight)<1);
+  // The keyboard can resize the viewport before the first search character.
+  // Check hit targets after it opens, while typing and after clearing.
+  const keyboard=inset=>page.evaluate(inset=>{
+   // Return the studio preview to the top after focus scrolls the outer page.
+   window.scrollTo({top:0,behavior:'instant'});
+   const stage=document.querySelector('#stage').getBoundingClientRect();
+   const height=stage.bottom-inset*stage.width/390;
+   if(inset)Object.defineProperty(visualViewport,'height',{value:height,configurable:true});
+   else delete visualViewport.height;
+   visualViewport.dispatchEvent(new Event('resize'))
+  },inset);
+  const checkSearch=async()=>assert(await panel.evaluate(el=>{
+   const box=el.getBoundingClientRect(),grid=el.querySelector('#emojiGrid').getBoundingClientRect();
+   const hit=button=>{
+    const r=button.getBoundingClientRect();
+    return r.height>0&&r.top>=box.top&&r.bottom<=Math.min(box.bottom,visualViewport.height)+1&&
+     button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+   };
+   const first=el.querySelector('#emojiGrid [data-glyph]');
+   return hit(el.querySelector('#emojiSearch'))&&[...el.querySelectorAll('#emojiTabs button')].every(hit)&&
+    hit(first)&&first.getBoundingClientRect().bottom<=grid.bottom+1
+  }),'The keyboard must leave room for the search field, category tabs and a complete reaction row');
+  const search=q('#emojiSearch');
+  await search.tap();await keyboard(375);await checkSearch();
+  await search.fill('😀');await keyboard(440);await checkSearch();
+  await search.fill('');await checkSearch();
+  await keyboard(0);await drawerRestored();
+  assert.equal(await picked.count(),1);assert.equal(await q('#draft').inputValue(),'Keep this draft');
   await q('.reactionHeading button').tap();
   assert(await panel.evaluate(el=>{
    const box=node=>node.getBoundingClientRect(),room=box(document.getElementById('room')),sheet=box(el);

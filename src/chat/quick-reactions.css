@@ -29,6 +29,8 @@
 .reactionSlots{display:flex;gap:3px;padding:0 8px 5px}
 #glass #emojis .reactionSlots button{width:44px;height:44px;border-radius:24px}
 #glass #emojis .reactionSlots [aria-pressed=true]{background:#ffffff25}
+/* Make room for the first row before the user types and after clearing search. */
+#glass.typing #emojis[data-reaction-drawer]:not([data-edit-defaults]) .reactionDefaults,
 #emojis[data-reaction-drawer]:has(#emojiSearch:not(:placeholder-shown)):not([data-edit-defaults]) .reactionDefaults{display:none}
 /* Edit occupies the safe room above the IME. Reserve the old drawer footprint
    underneath so Back restores the same selected message and scroll position. */
