@@ -1570,10 +1570,18 @@
             {
               "id": "R277",
               "request": "Connect Telegram entirely on the phone using QR or a code, and support conversations and replies without a computer.",
-              "progress": 85,
+              "progress": 80,
               "quality": "test",
+              "priority": 0,
+              "note": "Shipped in Android 122. Bundled Telegram client supports phone codes, QR sign-in, two-step verification, saved sessions, personal conversations and replies. Public builds still need a Telegram app ID and hash entered on the phone. Offline tests covered code retries, account isolation and disconnect. Live sign-in is pending. Corrected the optional desktop Telethon command. History requests omitted the date in the Telegram offset. The locked serializer rejected both first and older pages. A phone UI compatibility fix supplies zero for the missing date without changing the saved session. The offline bundled test opened 40 messages from the inbox and reached 41 after paging. Verify live on an already paired phone."
+            },
+            {
+              "id": "R388",
+              "request": "Use the same chat surface and controls for Telegram as for WhatsApp in Genie. Show the conversation behind a live preview, including history, media, replies, reactions and current delivery state. Keep Telegram actions on the intended chat.",
+              "progress": 20,
+              "quality": "issue",
               "priority": 1,
-              "note": "Shipped in Android 122. Bundled Telegram client supports phone codes, QR sign-in, two-step verification, saved sessions, personal conversations and replies. Public builds still need a Telegram app ID and hash entered on the phone. Offline tests covered code retries, account isolation and disconnect. Live sign-in is pending. Corrected the optional desktop Telethon command."
+              "note": "Plain text uses the shared renderer. Check the live incoming path, attachment handling, message actions, groups, channel permissions and both text directions."
             },
             {
               "id": "R278",

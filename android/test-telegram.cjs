@@ -55,7 +55,13 @@ async function run(){
      yield {...dialog,isArchived:true};yield dialog
     },
     async getPeerDialogs(){return window.moved?[]:[dialog]},
-    async getHistory(){return [lastMessage]},
+    async getHistory(peer,{limit,offset}){
+     // mtcute serializes both offset fields even on the first page.
+     if(peer.userId!==42||limit!==41||offset.date!==0)throw Error('Invalid history offset');
+     if(offset.id===0)return Array.from({length:limit},(_,i)=>({...lastMessage,id:limit-i}));
+     if(offset.id===2)return [lastMessage];
+     throw Error('Invalid history page')
+    },
     async sendText(peer,text,options){if(peer.userId===42&&text==='approved'&&options.disableWebPreview)window.sent++;return {id:99}}
    })
   });
@@ -97,13 +103,21 @@ async function run(){
    const {chats}=await request('list');
    const q={jid:chats[0].jid,address:chats[0].address,text:'approved',confirmed:true};
    const r=await request('thread',q);
+   const older=await request('thread',{...q,before:r.before});
    for(const delta of [{jid:'other'},{confirmed:false},{address:'other'}])await request('send',{...q,...delta});
    window.moved=true;await request('send',q);window.moved=false;
    window.approved=false;await request('send',q);window.approved=true;
    const before=sent;
    await request('send',q);
-   return [chats.length,r.messages[0].text,before,sent]
-  }),[1,'Synthetic message',0,1]);
+   return [chats.length,r.messages[0].text,r.messages.length,r.before,r.messages.at(-1).id,older.messages.map(m=>m.id),before,sent]
+  }),[1,'Synthetic message',40,'2','41',['1'],0,1]);
+  await p.locator('#chatRows .contact').filter({hasText:'Synthetic message'}).tap();
+  await p.locator('#history [data-feed=telegram] .caption').first().waitFor();
+  const posts=p.locator('#history [data-feed=telegram]');
+  assert.equal(await posts.count(),40);
+  await p.locator('#history .feedEarlier').tap();
+  await p.waitForFunction(()=>document.querySelectorAll('#history [data-feed=telegram]').length===41);
+  await p.locator('#leaveRoom').tap();
   await open();await panel.locator('.friendQuiet').tap();await primary();
   assert(!await p.evaluate(()=>GenieTelegram.paired()));
   await setup();await panel.locator('.friendQuiet').first().tap();

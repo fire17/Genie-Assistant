@@ -19,7 +19,15 @@
  function attach(lib,client,account){
   const s=live={client,account};
   const valid=()=>s===live;
-  s.request=lib.feed(client,account,valid,t('קובץ מצורף','Attachment'));
+  // Older APKs bundle a feed that sends an incomplete history offset.
+  // Adapt only its call site, keeping the SDK and session untouched.
+  const reader=lib.feedCapabilities?client:{
+   iterDialogs:opts=>client.iterDialogs(opts),
+   getPeerDialogs:peer=>client.getPeerDialogs(peer),
+   sendText:(...args)=>client.sendText(...args),
+   getHistory:(peer,opts)=>client.getHistory(peer,{...opts,offset:{date:0,...opts.offset}})
+  };
+  s.request=lib.feed(reader,account,valid,t('קובץ מצורף','Attachment'));
   let timer;
   const refresh=()=>{
    if(timer||document.hidden||!valid())return;
