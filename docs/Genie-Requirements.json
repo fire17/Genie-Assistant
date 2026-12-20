@@ -370,7 +370,7 @@
               "progress": 95,
               "quality": "good",
               "priority": 0,
-              "note": "The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones."
+              "note": "The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones. The Magic Line hit target and visual layer now follow Android window bounds immediately. Rotation and split-screen behavior still need a physical phone check."
             },
             {
               "id": "R315",
@@ -600,7 +600,7 @@
               "progress": 100,
               "quality": "good",
               "priority": 1,
-              "note": "Overlay inherits the composer translation. Packaged test measures the message, history, line and input before, during and after dismissal. The quote return button now clears the screenshot chip without moving history. The touch test checks both bounds and scroll offset."
+              "note": "Overlay inherits the composer translation. Packaged test measures the message, history, line and input before, during and after dismissal. The quote return button now clears the screenshot chip without moving history. The touch test checks both bounds and scroll offset. A live resize previously moved the line across Return or the chip. Both controls now receive their own taps during ten mirrored resize cases."
             },
             {
               "id": "R346",
@@ -1261,7 +1261,7 @@
               "progress": 97,
               "quality": "test",
               "priority": 1,
-              "note": "An exact same-chat reference opens older history and highlights the original. Back restores the prior view and draft. Removed or hidden targets stay protected. Legacy text-only quotes with no ID remain static. Returning to Latest from a search window keeps the pending reply and the current caret selection even when a local read finishes late. Repeated taps share one request. Tested in a packaged synthetic thread. The return action moves beside Latest in a historical window. Both buttons remain reachable above the newer-page action and the draft. Test ordinary and historical replies on a phone. Rapid Back cancels the previous smooth scroll before lookup. Six consecutive synthetic returns showed no drift. A timeout keeps the return point. Opening the chat menu blocks a late jump."
+              "note": "An exact same-chat reference opens older history and highlights the original. Back restores the prior view and draft. Removed or hidden targets stay protected. Legacy text-only quotes with no ID remain static. Returning to Latest from a search window keeps the pending reply and the current caret selection even when a local read finishes late. Repeated taps share one request. Tested in a packaged synthetic thread. The return action moves beside Latest in a historical window. Both buttons remain reachable above the newer-page action and the draft. Test ordinary and historical replies on a phone. Rapid Back cancels the previous smooth scroll before lookup. Six consecutive synthetic returns showed no drift. A timeout keeps the return point. Opening the chat menu blocks a late jump. The overlay check now samples after scrollend. A fixed delay could capture the last pixel of the intended animation in CI."
             },
             {
               "id": "R239",
@@ -1469,7 +1469,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared. The post index is reused for an unchanged list and rebuilt when its length changes. On ten alternating cold Chromium pages per layout, local APK assets reduced median first contentful paint from 320 to 172 ms. Median DOMContentLoaded after the response went from 224.45 to 125.4 ms. These synthetic measurements include the host simulation. Five 32-page cycles kept 1,048 posts in order and drift within 0.5 px. Median initial 24-message open was 10.4 ms on this Chromium fixture. Deep history still needs a physical-device frame profile. On this fixture the median 32-page load fell from 1,209 to 1,050 ms after skipping distant measured text. Exact scroll height, focus, jump outlines and full-width selection highlights have regression checks."
+              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared. The post index is reused for an unchanged list and rebuilt when its length changes. On ten alternating cold Chromium pages per layout, local APK assets reduced median first contentful paint from 320 to 172 ms. Median DOMContentLoaded after the response went from 224.45 to 125.4 ms. These synthetic measurements include the host simulation. Five 32-page cycles kept 1,048 posts in order and drift within 0.5 px. Median initial 24-message open was 10.4 ms on this Chromium fixture. Deep history still needs a physical-device frame profile. On this fixture the median 32-page load fell from 1,209 to 1,050 ms after skipping distant measured text. Exact scroll height, focus, jump outlines and full-width selection highlights have regression checks. On the same 24-page Chromium fixture, median first-page time for 24 messages was 17.0/17.1 ms in RTL/LTR on 181 and 16.9/16.9 ms on candidate 182. The change is within measurement noise. This excludes native transport and display."
             },
             {
               "id": "R266",
@@ -1533,7 +1533,7 @@
               "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action. On a compatible Android host, local provider history can page in both directions beyond the previous 80-turn tail. A 200-turn test in both languages kept at most 96 historical posts mounted and drift below 1.5 px. The local store test includes oversized replies and rejects a cursor from another chat. An explicit newer page after a historical jump reuses up to 15 local items beyond the boundary. It keeps the existing timeline and rejects stale room, account and selection results. Earlier paging remains independent. Indexing ten older pages of a 377-message thread took 320 position writes instead of 2,010. Delayed receipts, gap removal on both sides of the initial page, and a later text edit passed."
+              "note": "24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action. On a compatible Android host, local provider history can page in both directions beyond the previous 80-turn tail. A 200-turn test in both languages kept at most 96 historical posts mounted and drift below 1.5 px. The local store test includes oversized replies and rejects a cursor from another chat. An explicit newer page after a historical jump reuses up to 15 local items beyond the boundary. It keeps the existing timeline and rejects stale room, account and selection results. Earlier paging remains independent. Indexing ten older pages of a 377-message thread took 320 position writes instead of 2,010. Delayed receipts, gap removal on both sides of the initial page, and a later text edit passed. Across eight cycles per direction with 792 mixed-script rows, peak anchor movement stayed below one CSS pixel on 181 and 182. After collection neither run retained sampled retired rows or increased DOM and event listener counts."
             },
             {
               "id": "R273",
@@ -3338,7 +3338,7 @@
               "priority": 0,
               "quality": "issue",
               "progress": 74,
-              "note": "Android 14 lab 50160837208 compared compact and expanded timers and alarms, inbox, chat and keyboard in build 31. Seven passed tolerance and 0 matched every pixel within the bounds. Largest mean channel difference 5.2706 in timer. More device families still need checks."
+              "note": "Android 14 lab 50160837208 compared compact and expanded timers and alarms, inbox, chat and keyboard in build 31. Seven passed tolerance and 0 matched every pixel within the bounds. Largest mean channel difference 5.2706 in timer. More device families still need checks. Packaged touch checks verify separate hit targets during chat resize across five widths from 320 to 526 px in both directions. These layout checks do not measure pixel parity."
             },
             {
               "id": "R157",
