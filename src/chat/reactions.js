@@ -9,6 +9,16 @@ async function reactionDetails(bubble){
  const {list}=frame(s,l('תגובות','Reactions'),s.chat.name);
  const loading=node('div','selText',l('טוען…','Loading…'));list.append(loading);
  let rows=[];
+ if(p.feed==='telegram'){
+  loading.remove();
+  for(const {emoji,count} of p.reactions||[]){
+   const mine=p.ownReaction===emoji;
+   const label=emoji+'  '+count+(mine?' · '+l('כולל אותי','including you'):'');
+   if(mine&&!p.readOnly)list.append(action('remove',label+' · '+l('הסרה','Remove'),'x',()=>reaction(s,emoji)));
+   else list.append(node('div','selText',label))
+  }
+  return
+ }
  if(s.chat.wa){
   const res=await window.waChat.action(s.chat,'reactionPeople',{id:p.id});
   if(!list.isConnected||selected!==s)return;

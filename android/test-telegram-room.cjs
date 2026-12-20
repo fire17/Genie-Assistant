@@ -1,0 +1,122 @@
+// The real inbox and composer with isolated, synthetic message sources.
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
+const html=require('../src/chat/build.cjs')();
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']});
+ try{
+  for(const linked of [true,false]){
+   const p=await browser.newPage({viewport:{width:393,height:851},isMobile:true,hasTouch:true});
+   const errors=[];
+   p.setDefaultTimeout(4400);
+   p.on('pageerror',e=>errors.push(e.stack));
+   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
+   await p.addInitScript(linked=>{
+    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+     const ctx=new AudioContext(),tone=ctx.createOscillator(),out=ctx.createMediaStreamDestination();
+     tone.connect(out);tone.start();await ctx.resume();return out.stream
+    }});
+    window.ops=[];window.older=0;window.count=0;
+    const at=Date.now()-30000;
+    window.GenieWhatsApp={request(id,s){
+     const q=JSON.parse(s);
+     const v=q.op==='state'?{linked,phase:linked?'online':'idle',account:'a'.repeat(64),rev:1}:{chats:[]};
+     if(!['state','list'].includes(q.op))ops.push({op:'wa-'+q.op});
+     queueMicrotask(()=>waReply(id,JSON.stringify(v)))
+    }};
+    window.genieProviders={telegram:{paired:()=>true,open(){},async request(op,q){
+     const {jid,id,maxId,text,emoji,replyTo,confirmed,kind,filename,before,blob}=q;
+     if(op==='state')return {enabled:true,telegramMedia:true,account:'fixture'};
+     if(op==='list')return {chats:[
+      {jid:'tg.fixture.1',address:'private',name:'Orchard',at,text:'preview',canSend:true,unread:1},
+      {jid:'tg.fixture.2',address:'channel',name:'Newsroom',at,text:'news',canSend:false,group:true,broadcast:true}
+     ]};
+     ops.push({op,jid,id,maxId,text,emoji,replyTo,confirmed,kind,filename,before,size:blob?.size});
+     if(op==='thread'){
+      if(jid==='tg.fixture.2')return {messages:[{id:'2',at,text:'bulletin'}]};
+      if(before){
+       if(++older===1)return {error:'connection'};
+       return {messages:[{id:'1',at:at-1000,text:'earlier'}]}
+      }
+      if(++count===1)await new Promise(r=>window.ready=r);
+      return {messages:[{id:'2',at,text:'שלום from the room',replyTo:'1'}],before:'2'}
+     }
+     if(op==='read')return {read:true};
+     if(op==='react'||op==='send')return {sent:true,id:'3'};
+     return {error:'scope'}
+    }}}
+   },linked);
+   await p.goto('https://example.invalid/');
+   await p.evaluate(english=>{document.querySelector('#stage').dir=english?'ltr':'rtl';waChat.start()},linked);
+   const chat=name=>p.locator('#chatRows .contact').filter({hasText:name}),posts=p.locator('#history .post[data-feed=telegram]');
+   const action=id=>p.locator('#pickBar [data-act='+id+']');
+   const calls=op=>p.evaluate(op=>ops.filter(o=>o.op===op),op);
+   const hold=async()=>{
+    await posts.last().locator('.bubble').dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
+    await action('reply').waitFor()
+   };
+   await chat('Orchard').tap();
+   await p.waitForFunction(()=>typeof window.ready==='function');
+   assert.equal((await calls('read')).length,0);
+   await p.evaluate(async()=>{
+    await chatFeeds.changed('telegram');await chatFeeds.changed('telegram');ready()
+   });
+   await posts.last().waitFor();
+   await p.waitForFunction(()=>ops.some(o=>o.op==='read')&&count===2);
+   assert.equal((await calls('read'))[0].maxId,'2');
+   assert.match(await posts.last().innerText(),/שלום/);
+   assert(await p.locator('#camera').isVisible()&&await p.locator('#record').isVisible());
+   await p.locator('#history .feedEarlier').tap();
+   await p.waitForFunction(()=>older===1&&document.querySelector('#history .feedEarlier:enabled'));
+   await p.locator('#history .feedEarlier').tap();
+   await posts.nth(1).waitFor();
+   assert.equal(await posts.count(),2);
+   assert.match(await posts.last().locator('.waQuote').innerText(),/earlier/);
+   assert.deepEqual((await calls('thread')).slice(-2).map(q=>q.before),['2','2']);
+   await hold();await action('reply').tap();
+   await p.fill('#draft','hi');await p.tap('#send');
+   await p.waitForFunction(()=>!document.querySelector('#draft').value);
+   const first=(await calls('send'))[0];
+   assert(first.confirmed&&first.text==='hi'&&first.replyTo==='2'&&first.jid==='tg.fixture.1');
+   assert(await p.locator('#quoteBox').isHidden());
+   await hold();await action('quick').tap();await p.locator('#pickBar .selReact button').first().tap();
+   const [reaction]=await calls('react');
+   assert(reaction.confirmed&&reaction.id==='2'&&reaction.emoji&&reaction.jid===first.jid);
+   await p.tap('#photo');
+   const tray=p.locator('#waUpload');
+   assert.deepEqual(await tray.locator('[data-attach]').evaluateAll(bs=>bs.map(x=>x.dataset.attach)),['gallery','camera','doc','audio']);
+   const [chooser]=await Promise.all([p.waitForEvent('filechooser'),tray.locator('[data-attach=doc]').tap()]);
+   await chooser.setFiles({name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('fixture')});
+   await tray.locator('textarea').fill('caption');await tray.locator('.selPrimary').tap();
+   await tray.waitFor({state:'hidden'});
+   const doc=(await calls('send'))[1];
+   assert(doc?.confirmed&&doc.kind==='file'&&doc.size===7&&doc.filename==='notes.txt'&&doc.text==='caption'&&doc.jid===first.jid);
+   await p.tap('#record');await p.locator('#sendNote:enabled').waitFor();
+   assert(await p.locator('#hearOnce').isHidden());
+   await p.waitForTimeout(540);
+   await p.tap('#sendNote');await tray.locator('audio').waitFor();
+   await tray.locator('.selPrimary:enabled').tap();await tray.waitFor({state:'hidden'});
+   const note=(await calls('send'))[2];
+   assert(note?.confirmed&&note.kind==='audio'&&note.size>0&&note.jid===first.jid);
+   await p.tap('#photo');
+   const [images]=await Promise.all([p.waitForEvent('filechooser'),tray.locator('[data-attach=gallery]').tap()]);
+   const pixels=await p.evaluate(()=>{
+    const c=document.createElement('canvas');c.width=36;c.height=72;return c.toDataURL('image/png').split(',')[1]
+   });
+   await images.setFiles({name:'image.png',mimeType:'image/png',buffer:Buffer.from(pixels,'base64')});
+   await tray.locator('.selPrimary:enabled').tap();await tray.waitFor({state:'hidden'});
+   const photo=(await calls('send'))[3];
+   assert(photo?.confirmed&&photo.kind==='photo'&&photo.size>0&&photo.jid===first.jid);
+   await p.evaluate(()=>{window.oldPost=document.querySelector('#history .post').chatPost});
+   await p.tap('#leaveRoom');await chat('Newsroom').tap();
+   await posts.filter({hasText:'bulletin'}).waitFor();
+   assert(await p.locator('.telegramReadOnly').isVisible()&&await p.locator('#sendForm').isHidden());
+   assert(await p.evaluate(()=>!chatFeeds.telegramEligible(oldPost)&&!chatFeeds.telegramReply(oldPost)));
+   assert.equal((await calls('send')).length,4);
+   assert.equal((await calls('read')).length,1);
+   assert.deepEqual(await p.evaluate(()=>ops.filter(q=>/^wa-(send|react|upload|read)/.test(q.op))),[]);
+   assert.deepEqual(errors,[]);
+   await p.close()
+  }
+  console.log('Telegram composer, scoped actions, loading, pagination recovery and channel access passed');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

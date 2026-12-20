@@ -1570,18 +1570,18 @@
             {
               "id": "R277",
               "request": "Connect Telegram entirely on the phone using QR or a code, and support conversations and replies without a computer.",
-              "progress": 80,
-              "quality": "test",
+              "progress": 94,
+              "quality": "good",
               "priority": 0,
-              "note": "Shipped in Android 122. Bundled Telegram client supports phone codes, QR sign-in, two-step verification, saved sessions, personal conversations and replies. Public builds still need a Telegram app ID and hash entered on the phone. Offline tests covered code retries, account isolation and disconnect. Live sign-in is pending. Corrected the optional desktop Telethon command. History requests omitted the date in the Telegram offset. The locked serializer rejected both first and older pages. A phone UI compatibility fix supplies zero for the missing date without changing the saved session. The offline bundled test opened 40 messages from the inbox and reached 41 after paging. Verify live on an already paired phone."
+              "note": "Phone-based Telegram sign-in, 2FA and saved sessions. Public builds still require Telegram app credentials entered on the device. Existing desktop support is optional. History now sends the required date on first and older pages. Offline checks exercised the locked client with synthetic transport, restored sessions, a legacy Android client, 40 initial rows, paging, live edits and an incoming row. One malformed message no longer interrupts a page. Confirm history on a live paired account."
             },
             {
               "id": "R388",
               "request": "Use the same chat surface and controls for Telegram as for WhatsApp in Genie. Show the conversation behind a live preview, including history, media, replies, reactions and current delivery state. Keep Telegram actions on the intended chat.",
-              "progress": 20,
-              "quality": "issue",
+              "progress": 82,
+              "quality": "good",
               "priority": 1,
-              "note": "Plain text uses the shared renderer. Check the live incoming path, attachment handling, message actions, groups, channel permissions and both text directions."
+              "note": "Shared Telegram conversation and composer tested in Chrome with and without a linked WhatsApp account. Offline tests covered read acknowledgments, quote and reaction targets, live updates, group names, voice recording, photos, videos, documents, albums, profile thumbnails, spoilers, RTL and LTR cards, media cancellation and continuing playback during a receipt update. Native library and document export require an APK. Verify on a signed phone with real Telegram delivery. Broadcast channels, forums and polls are read-only. Animated TGS uses still previews. More work remains on full sticker, topic, management, search and sharing actions, and provider-specific message types."
             },
             {
               "id": "R278",

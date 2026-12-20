@@ -40,6 +40,7 @@ window.chatSelection=(()=>{
  }
  function valid(s){
   if(!s||s.chat.wa&&!window.waChat.live)return false;
+  if(s.post?.feed==='telegram')return active===s.chat&&s.element.isConnected&&window.chatFeeds.telegramEligible(s.post);
   // A reaction or read-state sync may replace a row while a menu is open.
   // Rebind only to the same item and author, never to a row at its old index.
   if(!s.element.isConnected){
@@ -98,6 +99,10 @@ window.chatSelection=(()=>{
  async function reaction(s,emoji){
   close();if(!emoji||!valid(s))return;
   const p=s.post,old=p.ownReaction,next=old===emoji||emoji===window.genieEmoji.canonical(old)?'':emoji;
+  if(p.feed==='telegram'){
+   if(await window.chatFeeds.telegramReact(p,next)&&next)window.genieEmoji.recordReaction(next);
+   return
+  }
   if(!await apply(s,'react',{text:next}))return;
   if(next&&active===s.chat&&(!s.chat.wa||window.waChat.live))window.genieEmoji.recordReaction(next);
   const reactions=(p.reactions||[]).map(r=>({...r}));
@@ -375,7 +380,8 @@ window.chatSelection=(()=>{
  }
  function renderBatch(){
   if(!chosen.size){resetBatch();return}
-  const items=active?active.posts.filter(p=>chosen.has(token(p))).map(p=>chosen.get(token(p))):[...chosen.values()];
+  const items=[...chosen.values()].some(s=>s.post?.feed==='telegram')?
+   [...chosen.values()].sort((a,b)=>a.post.at-b.post.at):active?active.posts.filter(p=>chosen.has(token(p))).map(p=>chosen.get(token(p))):[...chosen.values()];
   if(!ensure(items))return;
   const s=items[0],single=items.length===1,p=s.post,values=items.map(s=>s.post);
   const next=glass.querySelector(p?'#room .roomHead':'#inbox .titlebar');
@@ -408,13 +414,21 @@ window.chatSelection=(()=>{
    batch('fav',l('הוספה למועדפים','Add to favorites'),l('הסרה מהמועדפים','Remove from favorites'),'star','fav','fav');
    return
   }
-  const canReact=single&&!protectedPost(p)&&p.hasPeer!==false;
+  const canReact=single&&!p.readOnly&&!protectedPost(p)&&p.hasPeer!==false;
   const canText=values.every(x=>content(x)&&!protectedPost(x));
   const combined=canText?values.map(content).join('\n'):'';
   function enter(fn){resetBatch();selected=s;dialogItems=items;fn()}
   if(canReact&&section==='react'){quickReactions.draw(s,count);return}
   if(!canReact||section||!quickReactions.containsSelection(s))quickReactions.stop();
   else quickReactions.rebind();
+  if(values.some(v=>v.feed==='telegram')){
+   if(canReact){
+    tool('quick',l('תגובה מהירה','Quick reaction'),'smile',()=>{section='react';drawBatch()});
+    tool('reply',l('תשובה','Reply'),'selReply',()=>{resetBatch();replyTo(s)})
+   }
+   if(canText)tool('copy',l('העתקה','Copy'),'selCopy',()=>{resetBatch();copy(s,combined)});
+   return
+  }
   if((!single||section==='more')&&window.GenieProviders?.request&&window.agentPeer?.openWork&&values.every(workAllowed)){
    const title=inboxLabel('עבודה עם סוכן','Work on this');
    tool('work',title,'agents',()=>startWork(items));
@@ -591,11 +605,13 @@ window.chatSelection=(()=>{
  }
  function protectedPost(p){return ['deleted','once','ephemeral','unavailable','masked'].includes(p.kind)}
  function eligible(s){
-  return !!s?.post&&!protectedPost(s.post)&&s.post.hasPeer!==false&&bar.hidden&&!voiceNote
+  return !!s?.post&&!s.post.readOnly&&!protectedPost(s.post)&&s.post.hasPeer!==false&&bar.hidden&&!voiceNote
  }
  function replyTo(s){
   if(!eligible(s)||!valid(s))return;
-  setReply(summary(s.post),s.post);draft.focus({preventScroll:true})
+  if(s.post.feed==='telegram'&&!window.chatFeeds.telegramReply(s.post))return;
+  const title=s.post.feed==='telegram'&&(s.post.media||s.post.card)&&!s.post.text?l('קובץ מצורף','Attachment'):summary(s.post);
+  setReply(title,s.post);draft.focus({preventScroll:true})
  }
  function swipe(el){
   const s=find(el);if(s)replyTo(s)
@@ -692,6 +708,7 @@ window.chatSelection=(()=>{
   const element=target.matches?.('#history .post')?target.querySelector('.bubble'):target.closest?.('#chatRows .contact[data-contact],#history .post .bubble');
   if(!element||element.closest('[inert]')||target.closest('audio,video,input,textarea'))return;
   const post=element.closest('.post')?.chatPost,chat=post?active:element.chatPerson;
+  if(post?.feed==='telegram'&&window.chatFeeds.telegramEligible(post))return {element,post,chat};
   if(chat&&!chat.peer&&!chat.feed&&!post?.feed)return {element,post,chat}
  }
  INBOX_SWIPE
@@ -702,7 +719,7 @@ window.chatSelection=(()=>{
   finishDrag(false);
   stopPress();hideMenu();hideEmojis();document.activeElement?.blur();
   pick(s);
-  if(chosen.size===1&&s.post&&!protectedPost(s.post)&&s.post.hasPeer!==false)quickReactions.float(s)
+  if(chosen.size===1&&s.post&&!s.post.readOnly&&!protectedPost(s.post)&&s.post.hasPeer!==false)quickReactions.float(s)
  }
  function nativeHold(target){
   const s=find(target);if(s&&bar.hidden)show(s)

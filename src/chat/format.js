@@ -1,13 +1,14 @@
 // Recognize presentation syntax in the display layer only. No HTML interpretation,
 // URL prefetch, preview request or mutation of the raw selection/copy payload.
-function formatLinkedText(caption,text,mentions,preview){
+function formatLinkedText(caption,text,mentions,preview,linksOnly=false){
  if(!mentions&&!/[~*_`>]|^[-+] |^\d+\. |https?:\/\/|www\./im.test(text))return;
  const output=document.createDocumentFragment();
  let formatted=false,card;
  const styles={'*':'strong','_':'em','~':'s','`':'code'};
  // Tokenize once, then pair delimiters at word boundaries. Keep unmatched marks.
  function lineInto(parent,line){
-  const tokens=/https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+|`[^`\n]+`|@\d+|[*_~]/gi;
+  const tokens=linksOnly?/https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+/gi:
+   /https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+|`[^`\n]+`|@\d+|[*_~]/gi;
   let pos=0;const frames=[{el:parent}];
   const current=()=>frames[frames.length-1].el;
   function append(str){if(str)current().append(str)}
@@ -70,7 +71,7 @@ function formatLinkedText(caption,text,mentions,preview){
   while(frames.length>1){const frame=frames.pop();current().append(frame.mark,...frame.el.childNodes)}
  }
  let fence=false;
- const parts=text.split('```');
+ const parts=linksOnly?[text]:text.split('```');
  for(let i=0;i<parts.length;i++){
   if(fence){output.append(node('code','waCode',parts[i]));fence=false;formatted=true;continue}
   if(i===parts.length-2){parts[i]+='```'+parts[i+1];parts.pop()}
@@ -78,9 +79,9 @@ function formatLinkedText(caption,text,mentions,preview){
   for(let j=0;j<lines.length;j++){
    if(j)output.append('\n');
    let line=lines[j],parent=output;
-   if(line.startsWith('> ')){
+   if(!linksOnly&&line.startsWith('> ')){
     parent=node('span','waCite');line=line.slice(2);output.append(parent);formatted=true
-   }else if(/^[-*] /.test(line)){line='• '+line.slice(2);formatted=true}
+   }else if(!linksOnly&&/^[-*] /.test(line)){line='• '+line.slice(2);formatted=true}
    lineInto(parent,line)
   }
   fence=true

@@ -13,7 +13,7 @@ import java.io.OutputStream;
 import java.util.concurrent.*;
 import java.util.function.BooleanSupplier;
 
-/** Export a local edit to one document chosen with the system Save As picker.
+/** Export a local edit or Telegram attachment to one document chosen with the system Save As picker.
  * No upload, source URI from script, storage grant or intermediate file. */
 final class ChatSaveCopy {
     static final int REQUEST=639;
@@ -62,14 +62,30 @@ final class ChatSaveCopy {
         return null;
     }
     void choose(int ticket,String mime){
+        String ext=extension(mime);
+        choose(ticket,mime,ext==null?null:"Genie-"+System.currentTimeMillis()+ext);
+    }
+    static String telegramName(String name){
+        if(name==null||name.isEmpty()||name.length()>180||name.startsWith(".")||!name.equals(name.trim()))return "Telegram.bin";
+        for(int i=0;i<name.length();i++){
+            char c=name.charAt(i);
+            if(c=='/'||c=='\\'||c==':'||Character.isISOControl(c)||Character.getType(c)==Character.FORMAT||
+                    c==0x2028||c==0x2029)return "Telegram.bin";
+        }
+        return name;
+    }
+    void chooseTelegram(int ticket,String name){
+        choose(ticket,"application/octet-stream",ticket<0?telegramName(name):null);
+    }
+    private void choose(int ticket,String mime,String name){
         Job j=job;
         if(j==null||j.ticket!=ticket){notify(ticket,"error:'cancelled'");return;}
-        if(j.stage!=Stage.PREPARED||!thread.getAsBoolean()||extension(mime)==null){abort();return;}
+        if(j.stage!=Stage.PREPARED||!thread.getAsBoolean()||name==null){abort();return;}
         try{
             j.stage=Stage.PICKING;
             host.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
-                    .putExtra(Intent.EXTRA_TITLE,"Genie-"+System.currentTimeMillis()+extension(mime)),REQUEST);
+                    .putExtra(Intent.EXTRA_TITLE,name),REQUEST);
         }catch(RuntimeException unavailable){abort();}
     }
     void chosen(int result,Intent data){

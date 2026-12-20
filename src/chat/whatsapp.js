@@ -1836,6 +1836,7 @@ window.waChat=(()=>{
   for(const change of changes)for(const removed of change.removedNodes){
    if(removed.nodeType!==1||removed.isConnected)continue;
    const detach=el=>{
+    if(el.classList.contains('waPreview'))window.telegramMedia?.unwatch(el);
     visibleImages.unobserve(el);detailObserver.unobserve(el);
     const job=jobs.get(el);
     if(job?.op==='preview')untrackPoster(el);
@@ -1843,7 +1844,7 @@ window.waChat=(()=>{
     if(job&&detailQueue.get(job.key)===job)detailQueue.delete(job.key);
     withdraw(el);jobs.delete(el)
    };
-   if(jobs.has(removed))detach(removed);
+   if(jobs.has(removed)||removed.classList.contains('waPreview'))detach(removed);
    removed.querySelectorAll('.face,.waPreview,.waTile').forEach(detach)
   }
  }).observe(glass,{childList:true,subtree:true});
@@ -1927,9 +1928,10 @@ window.waChat=(()=>{
     },'waRecover');bubble.append(retry)
    }
   }
-  const gif=p.kind==='video'&&p.gif===true;
+  const stickerVideo=p.telegram&&p.kind==='sticker'&&p.sourceType==='video';
+  const gif=p.kind==='video'&&p.gif===true||stickerVideo;
   const label=gif?'GIF':({photo:'תמונה',video:'סרטון',sticker:'מדבקה'})[p.kind];
-  const video=p.kind==='video',params={jid:p.jid,id:p.id};
+  const video=p.kind==='video'||stickerVideo,params={jid:p.jid,id:p.id};
   const local=p.direct?'/genie-direct/'+p.token:null;
   if(p.kind==='audio')return window.waPlayback.render(p,bubble,ask,()=>offerRecovery(bubble,params),local);
   if(!label)return;
@@ -1946,12 +1948,13 @@ window.waChat=(()=>{
   // Never replace an animated sticker with a flattened frame.
   function frame(media,retry=0,info){
    const entry=jobs.get(key),lane=lanes.preview;
-   if(!entry||entry.revoked||!media.isConnected||!key.isConnected||viewer.hidden||viewerKey!==p.id||!live)return;
+   if(p.telegram&&p.spoiler||!media.isConnected||!key.isConnected||viewer.hidden||viewerKey!==p.id)return;
+   if(!p.telegram&&(!entry||entry.revoked||!live))return;
    const w=video?media.videoWidth:media.naturalWidth,h=video?media.videoHeight:media.naturalHeight;
    if(!w||!h)return;
    if(!retry)info=markOpened(key,media);
-   if(p.animated||video&&lane.cache.get(entry.key)?.original)return;
-   const old=key.querySelector('.waThumb'),scale=Math.min(1,768/Math.max(w,h));
+   if(p.animated||video&&!p.telegram&&lane.cache.get(entry.key)?.original)return;
+   const old=key.querySelector('.waThumb'),scale=Math.min(1,(p.telegram?384:768)/Math.max(w,h));
    if(!video&&old&&old.naturalWidth*old.naturalHeight>=w*h*scale*scale)return;
    try{
     // Sample the viewer as it plays. Never seek it or start another decoder.
@@ -1978,6 +1981,10 @@ window.waChat=(()=>{
     let src=canvas.toDataURL(type,.86);
     if(src.length>349560)src=canvas.toDataURL(type,.68);
     if(src.length>349560)return;
+    if(p.telegram){
+     window.telegramMedia.sharpen(key,src,resolveMediaSize);
+     return
+    }
     entry.targets.add(key);delete entry.failure;
     cacheImage(lane,entry.key,src,300,true);
     lane.cache.get(entry.key).opened=info;
@@ -1999,8 +2006,10 @@ window.waChat=(()=>{
    }else{
     still.onload=()=>frame(still);still.onerror=fail;still.src=src
    }
-   viewer.hidden=false;gallery.open(key,video,local?{id:p.id,direct:p.token}:transfer&&p.thumbRev&&p.kind!=='sticker'?{...params,before:p.thumbRev,transfer}:null);
-   by('closePicture').setAttribute('aria-label','סגירת '+label);
+   const save=p.telegram?(p.kind==='sticker'?null:{id:p.id,telegram:p.telegram,blob:transfer}):
+    local?{id:p.id,direct:p.token}:transfer&&p.thumbRev&&p.kind!=='sticker'?{...params,before:p.thumbRev,transfer}:null;
+   viewer.hidden=false;gallery.open(key,video,save);
+   by('closePicture').setAttribute('aria-label',inboxLabel('סגירת '+label,'Close media'));
    by('closePicture').focus({preventScroll:true})
   }
   async function legacy(){
@@ -2015,7 +2024,7 @@ window.waChat=(()=>{
    e.stopPropagation();
    const recover=()=>offerRecovery(key.closest('.bubble'),params);
    return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
-    open:present,local,legacy:p.streamMedia?null:legacy,
+    open:present,local,telegram:p.telegram,legacy:p.streamMedia?null:legacy,
     close(){if(viewerKey===p.id){viewer.hidden=true;dismissMedia()}}
    })
   },'waPreview');
@@ -2023,6 +2032,7 @@ window.waChat=(()=>{
   const mediaName=stage.dir==='ltr'?(gif?'GIF':video?'video':'photo'):label;
   if(p.kind==='sticker'){
    key.style.aspectRatio='1';key.classList.add('waSticker');
+   key.setAttribute('aria-label',inboxLabel('פתיחת מדבקה','Open sticker'));
    if(p.animated&&!matchMedia('(prefers-reduced-motion: reduce)').matches)key.dataset.animated=''
   }
   else{
@@ -2052,7 +2062,9 @@ window.waChat=(()=>{
    }
    key.append(meta)
   }
-  if(local){
+  if(p.telegram){
+   window.telegramMedia.preview(key,p.telegram,resolveMediaSize)
+  }else if(local){
    // Direct files are already verified and stored. Decode a small poster
    // near the viewport and open the original only on request.
    showOriginal(key,{hd:Math.min(p.width,p.height)>=720});

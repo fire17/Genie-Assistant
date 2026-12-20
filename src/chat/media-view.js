@@ -19,7 +19,8 @@
    if(!e.isTrusted||!params||!isOpen()||save.disabled)return;
    save.disabled=true;save.setAttribute('aria-busy','true');
    try{
-    if(params.direct)await window.genieFriends.saveAttachment(params.direct);
+    if(params.telegram)await window.telegramMedia.save(target,params.telegram,params.blob);
+    else if(params.direct)await window.genieFriends.saveAttachment(params.direct);
     else await window.waDocument.saveVisual(target,params,ask,isOpen)
    }
    finally{save.disabled=false;save.removeAttribute('aria-busy')}
@@ -29,7 +30,7 @@
   nav.setAttribute('role','group');counter.setAttribute('aria-live','polite');
   viewer.append(nav);nav.hidden=true;
   nav.onclick=e=>e.stopPropagation();
-  const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker)')).filter(b=>!b.disabled);
+  const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker,[data-spoiler])')).filter(b=>!b.disabled);
   function step(by){
    if(!current||viewer.hidden||glass.dataset.picking)return;
    const all=items(),index=all.indexOf(current),target=all[index+by];

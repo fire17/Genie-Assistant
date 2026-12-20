@@ -1,0 +1,5 @@
+#history .bubble .tgSpoiler{display:inline;padding:0 2px;border:0;border-radius:4px;font:inherit;line-height:inherit;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:baseline;background:#a1aabb;color:transparent;text-shadow:none;user-select:none;-webkit-user-select:none}
+#history .mine .bubble .tgSpoiler{background:#536986}
+#glass #history .tgRound{border-radius:50%}
+#glass #history .tgRound .waMediaMeta{justify-content:center;bottom:12%}
+#glass #history .tgHidden{position:absolute;top:10%;color:#effbfd;pointer-events:none}

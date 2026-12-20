@@ -405,7 +405,7 @@ function geniePanels(host){
      const history=by('history');
      // A highlighted quote or search result needs the browser's real outline.
      nativeHistory=hidden('recentShot')&&history.querySelectorAll('.waPreview .waThumb').length<=16&&
-      !history.querySelector('audio,canvas,.mediaAlbum,.waShared,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump],[data-quote-focus]');
+      !history.querySelector('audio,canvas,.mediaAlbum,.waShared,.post[data-feed=telegram] .waVisual,.post[data-feed=telegram] .waDoc,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump],[data-quote-focus]');
      if(nativeHistory)layer(history,'history',true,true);
      if(!hidden('waScrollDate'))layer(by('waScrollDate'),'dateChip',true);
      // Native history renders above the WebView. Give the latest button

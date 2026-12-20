@@ -682,6 +682,7 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void closeGallery(){runOnUiThread(gallery::close);}
         @JavascriptInterface public void prepareCopy(int ticket){runOnUiThread(()->copies.prepare(ticket));}
         @JavascriptInterface public void saveCopy(int ticket,String mime){runOnUiThread(()->copies.choose(ticket,mime));}
+        @JavascriptInterface public void saveTelegramCopy(int ticket,String name){runOnUiThread(()->copies.chooseTelegram(ticket,name));}
         @JavascriptInterface public void copyChunk(int ticket,String data,boolean last){
             runOnUiThread(()->copies.chunk(ticket,data,last));
         }

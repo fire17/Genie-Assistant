@@ -1,0 +1,9 @@
+.tgPoll{padding-block:4px;overflow-wrap:anywhere}
+.tgPollStatus{display:flex;align-items:center;gap:6px;font-size:13px;opacity:.85}
+.tgPollStatus svg{display:block;width:16px;height:16px}
+.tgQuestion{display:block;margin-block:5px 3px;font-weight:650;font-size:17px}
+.tgOptions{margin:0;padding:0;list-style:none}
+.tgOption{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding-block:7px;font-size:16px;align-items:baseline}
+.tgOption+.tgOption{border-block-start:1px solid #849fb534}
+.tgOption .pollBar{grid-column:1/-1}
+.tgVotes{font-size:14px;font-variant-numeric:tabular-nums;font-weight:600}

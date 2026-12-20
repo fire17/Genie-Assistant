@@ -31,6 +31,9 @@ final class GalleryTicketTest {
         }catch(IllegalArgumentException expected){}
         assert ChatSaveCopy.extension("../../other")==null;
         assert ChatSaveCopy.extension(null)==null;
+        for(String bad:new String[]{null,""," .","../foo","x/y.jpg","a\\b","foo\nbar","f\u202Etxt.exe","content:doc","foo\u2069.png"})
+            assert ChatSaveCopy.telegramName(bad).equals("Telegram.bin");
+        assert ChatSaveCopy.telegramName("דו״ח חודשי.pdf").equals("דו״ח חודשי.pdf");
         System.out.println("Gallery row round trips, selection identity, session isolation, changed rows and export types passed");
     }
 }

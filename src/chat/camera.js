@@ -326,7 +326,7 @@ window.genieCamera=(()=>{
  }
  function open(hold){
   if(window.GenieHost&&!window.GenieHost.cameraCapture?.())return false;
-  if(session||!active?.wa||!window.waChat?.live||!shade.hidden||voiceNote||!navigator.mediaDevices?.getUserMedia)return false;
+  if(session||!active||!window.waUpload?.route(active)||!shade.hidden||voiceNote||!navigator.mediaDevices?.getUserMedia)return false;
   const route=window.waUpload.route(active);
   if(!route)return false;
   draft.blur();hideEmojis();stopNotePlayback();
@@ -377,7 +377,7 @@ window.genieCamera=(()=>{
  key.oncontextmenu=e=>e.preventDefault();
  key.style.touchAction='none';
  key.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button!==0||!active?.wa||session)return;
+  if(!e.isPrimary||e.button!==0||!active||!window.waUpload?.route(active)||session)return;
   suppressTap=false;
   const p=press={id:e.pointerId,y:e.clientY,contact:active};
   p.timer=setTimeout(()=>{if(press===p&&active===p.contact&&open(p))p.opened=suppressTap=true},320)

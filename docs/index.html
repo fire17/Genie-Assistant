@@ -3838,11 +3838,27 @@ audio.waMedia[hidden]{display:none!important}
 .feedPanel p.feedReview{white-space:pre-wrap;font-size:17px;color:white}
 #glass .feedConnect{font-weight:540}
 .feedConnect svg{width:24px;height:24px}
-#glass[data-feed-route]:not([data-feed-route=whatsapp],[data-feed-route=genie]) :is(#record,#photo,#camera,#stickerSwitch){display:none}
+#glass[data-feed-route]:not([data-feed-route=whatsapp],[data-feed-route=genie],[data-telegram-media]) :is(#record,#photo,#camera,#stickerSwitch){display:none}
+#glass:not([data-telegram-readonly]) .telegramReadOnly,#glass[data-telegram-readonly] :is(#sendForm,#emojis),#glass[data-feed-route=telegram] #stickerSwitch{display:none}
+.telegramReadOnly,.tgLoading,.tgEmpty{padding:14px;text-align:center;color:var(--quiet);font-size:14px}
 #glass[data-feed-route] #send{touch-action:none;-webkit-touch-callout:none}
 /* The demonstration dock includes sample people and call history. */
 #glass[data-standalone] #appDock{display:none}
 #stage[data-wa-screen=welcome] .waPage:has(.waText+.waText) .waFoot{margin-top:12px}
+#history .bubble .tgSpoiler{display:inline;padding:0 2px;border:0;border-radius:4px;font:inherit;line-height:inherit;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:baseline;background:#a1aabb;color:transparent;text-shadow:none;user-select:none;-webkit-user-select:none}
+#history .mine .bubble .tgSpoiler{background:#536986}
+#glass #history .tgRound{border-radius:50%}
+#glass #history .tgRound .waMediaMeta{justify-content:center;bottom:12%}
+#glass #history .tgHidden{position:absolute;top:10%;color:#effbfd;pointer-events:none}
+.tgPoll{padding-block:4px;overflow-wrap:anywhere}
+.tgPollStatus{display:flex;align-items:center;gap:6px;font-size:13px;opacity:.85}
+.tgPollStatus svg{display:block;width:16px;height:16px}
+.tgQuestion{display:block;margin-block:5px 3px;font-weight:650;font-size:17px}
+.tgOptions{margin:0;padding:0;list-style:none}
+.tgOption{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding-block:7px;font-size:16px;align-items:baseline}
+.tgOption+.tgOption{border-block-start:1px solid #849fb534}
+.tgOption .pollBar{grid-column:1/-1}
+.tgVotes{font-size:14px;font-variant-numeric:tabular-nums;font-weight:600}
 /* A WA introduction is actionable in Genie. Keep its controls separate
    from ordinary replies, selection and receipts. */
 #glass .friendCard{display:flex;align-items:center;gap:12px;min-height:55px;text-align:start;max-width:100%;padding:2px}
@@ -6046,7 +6062,12 @@ function iconEl(name,cls=''){
 const previewIcons=new Map([['file','previewFile'],['photo','previewPhoto'],['video','previewVideo'],
  ['audio','previewVoice'],['sticker','previewSticker'],['location','previewLocation'],['contact','previewContact']]);
 function previewLabel(summary,last){
- const icon=(last.wa||last.feed==='genie')&&previewIcons.get(last.kind);
+ if(last.feed==='telegram'&&last.kind&&!last.text){
+  const kind={photo:['תמונה','Photo'],sticker:['מדבקה','Sticker'],video:['סרטון','Video'],file:['מסמך','Document'],
+   audio:['שמע','Audio'],poll:['סקר','Poll'],location:['מיקום','Location'],contact:['איש קשר','Contact']}[last.kind];
+  if(kind)last={...last,text:inboxLabel(...kind)}
+ }
+ const icon=(last.wa||last.feed==='genie'||last.feed==='telegram')&&previewIcons.get(last.kind);
  if(icon){
   summary.append(iconEl(last.kind==='audio'&&last.text==='🎵 Audio'?'previewMusic':icon,'previewKind'));
   const text=last.text||'';
@@ -6085,7 +6106,8 @@ function avatar(t,deferDetail=false){
  else{
   const name=t.name.trim();
   a.textContent=initials?.segment(name).containing(0)?.segment||Array.from(name)[0]||'·';
-  if(t.wa)window.waChat?.portrait(t,a,deferDetail)
+  if(t.wa)window.waChat?.portrait(t,a,deferDetail);
+  else if(t.telegramMedia&&t.portrait)window.telegramPortrait(t,a,deferDetail)
  }
  return a
 }
@@ -6359,7 +6381,7 @@ function makeList(){
   // Retain only the visible row's comparison fields. Avoid serializing
   // drafts, long previews or profile images into a second string.
   const key=(t.wa||t.feed||t.peer)&&[stage.dir,mode,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,
-   t.unread,t.fav,t.pinned,t.muted,t.online,t.avatar,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,
+   t.unread,t.fav,t.pinned,t.muted,t.online,t.avatar,t.portrait?.rev,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,
    last?.receipt?.status,last?.feed,t.feedLabels,timeLabel,!!last?.note,!!(last?.photo||last?.upload||last?.placeholder)];
   if(same&&unchangedPreview(key,old.signature)){
    old.chatPerson=t.root||t;old.chatMatch=match;
@@ -6378,7 +6400,8 @@ function makeList(){
    if(t.draft||t.draftPreview)summary.append(node('small','',(stage.dir==='ltr'?'Draft':'טיוטה')+' · '+(t.draft||t.draftPreview)));
    else if(last){
     if(last.feed||last.wa&&t.feedLabels)summary.append(feeds.icon(last.feed||'whatsapp'));
-    if(last.mine&&!last.feed&&!t.peer&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
+    if(last.mine&&last.feed==='telegram'&&last.receipt)summary.append(window.waReceipts.mark(last));
+    else if(last.mine&&!last.feed&&!t.peer&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
     const friend=last.wa&&window.genieFriends?.eligible(t)&&window.genieFriends.preview(last.text);
     const item=node('small','',friend||previewLabel(summary,last)||(last.wa?'WhatsApp':last.note?inboxLabel('הודעה קולית','Voice message'):inboxLabel('תמונה','Photo')));item.dir='auto';summary.append(item)
    }else summary.append(node('small','',inboxLabel('שיחה חדשה','New chat')));
@@ -6937,14 +6960,15 @@ function refreshWishLink(post){
 }
 // Recognize presentation syntax in the display layer only. No HTML interpretation,
 // URL prefetch, preview request or mutation of the raw selection/copy payload.
-function formatLinkedText(caption,text,mentions,preview){
+function formatLinkedText(caption,text,mentions,preview,linksOnly=false){
  if(!mentions&&!/[~*_`>]|^[-+] |^\d+\. |https?:\/\/|www\./im.test(text))return;
  const output=document.createDocumentFragment();
  let formatted=false,card;
  const styles={'*':'strong','_':'em','~':'s','`':'code'};
  // Tokenize once, then pair delimiters at word boundaries. Keep unmatched marks.
  function lineInto(parent,line){
-  const tokens=/https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+|`[^`\n]+`|@\d+|[*_~]/gi;
+  const tokens=linksOnly?/https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+/gi:
+   /https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+|`[^`\n]+`|@\d+|[*_~]/gi;
   let pos=0;const frames=[{el:parent}];
   const current=()=>frames[frames.length-1].el;
   function append(str){if(str)current().append(str)}
@@ -7007,7 +7031,7 @@ function formatLinkedText(caption,text,mentions,preview){
   while(frames.length>1){const frame=frames.pop();current().append(frame.mark,...frame.el.childNodes)}
  }
  let fence=false;
- const parts=text.split('```');
+ const parts=linksOnly?[text]:text.split('```');
  for(let i=0;i<parts.length;i++){
   if(fence){output.append(node('code','waCode',parts[i]));fence=false;formatted=true;continue}
   if(i===parts.length-2){parts[i]+='```'+parts[i+1];parts.pop()}
@@ -7015,9 +7039,9 @@ function formatLinkedText(caption,text,mentions,preview){
   for(let j=0;j<lines.length;j++){
    if(j)output.append('\n');
    let line=lines[j],parent=output;
-   if(line.startsWith('> ')){
+   if(!linksOnly&&line.startsWith('> ')){
     parent=node('span','waCite');line=line.slice(2);output.append(parent);formatted=true
-   }else if(/^[-*] /.test(line)){line='• '+line.slice(2);formatted=true}
+   }else if(!linksOnly&&/^[-*] /.test(line)){line='• '+line.slice(2);formatted=true}
    lineInto(parent,line)
   }
   fence=true
@@ -7029,6 +7053,31 @@ function formatLinkedText(caption,text,mentions,preview){
 // A playback job or selection can outlive a row. Never let a long-lived
 // post keep a detached subtree alive just to speed up receipt changes.
 const mountedWhatsAppRows=new WeakMap();
+function messageReactions(bubble,post){
+ const reactions=btn('','waReactions',e=>{
+  e.stopPropagation();window.chatSelection.reactionDetails(bubble)
+ });
+ reactions.setAttribute('aria-label',stage.dir==='ltr'?'See reactions':'הצגת תגובות');
+ reactions.setAttribute('aria-haspopup','dialog');
+ const grouped=new Map();
+ let total=0;
+ for(const r of post.reactions){
+  const emoji=window.genieEmoji.canonical(r.emoji)||r.emoji;
+  total+=r.count;
+  grouped.set(emoji,(grouped.get(emoji)||0)+r.count)
+ }
+ // Three individual counts can overflow the chip on short group replies.
+ const compact=grouped.size>3||grouped.size===3&&total>3;
+ for(const [emoji,count] of grouped){
+  if(reactions.childElementCount===3)break;
+  const item=node('span',emoji===(window.genieEmoji.canonical(post.ownReaction)||post.ownReaction)?'myReaction':'');
+  item.append(node('bdi','',emoji));
+  if(!compact&&count>1)item.append(String(count));
+  reactions.append(item)
+ }
+ if(compact)reactions.append(node('bdi','waReactionCount',String(total)));
+ bubble.append(reactions)
+}
 function addPost(post,target=stream,replacing=false){
  const previous=target.lastElementChild?.dataset.date,date=dayLabel(post.at);
  if(!replacing&&date!==previous)target.append(node('div','day',date));
@@ -7042,19 +7091,21 @@ function addPost(post,target=stream,replacing=false){
   target.append(row);return row
  }
  const bubble=node('div','bubble');bubble.tabIndex=0;bubble.setAttribute('aria-haspopup','dialog');
+ const telegram=post.feed==='telegram';
  const directCard=post.feed==='genie'&&!post.media&&!post.poll&&window.genieFriends?.shared(post.text);
  if(post.wa){row.dataset.waId=post.id;window.waChat.media(post,bubble)}
  else if(directCard)window.waChat.media({shared:directCard,jid:active.jid,direct:true},bubble);
  else if(post.feed==='genie'&&post.media){
   window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine},bubble)
  }
+ else if(telegram)window.telegramMedia.render(post,bubble);
  if(post.wa&&(post.reply||post.replyBlocked)){
   const player=bubble.lastElementChild;
   window.waChat.quotes.render(post,bubble);
   // The quote introduces the reply, including when its body is audio.
   if(player?.classList.contains('waPlayer'))bubble.insertBefore(bubble.lastElementChild,player)
  }
- else if(post.reply)bubble.append(node('div','snippet',post.reply));
+ else if(post.reply&&!telegram)bubble.append(node('div','snippet',post.reply));
  const url=photos[post.photo]||localPhotos.get(post.upload);
  if(url){
   const imgBtn=btn(null,'picture',e=>{
@@ -7074,7 +7125,8 @@ function addPost(post,target=stream,replacing=false){
  const body=directCard?'':post.wa?post.caption??post.text:post.media?post.media.caption:post.text;
  if(body&&!(post.wa&&window.genieFriends?.render(post,bubble))){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
-  if(count)caption.classList.add('onlyEmoji'+count);
+  if(count&&!(telegram&&post.entities?.length))caption.classList.add('onlyEmoji'+count);
+  else if(telegram)window.telegramMedia.text(post,caption,body,bubble);
   else if(post.wa&&(!post.kind||post.kind==='text'||post.caption)){
    const preview=formatLinkedText(caption,body,post.mentions,post.linkPreview);
    if(preview)bubble.append(preview)
@@ -7101,6 +7153,7 @@ function addPost(post,target=stream,replacing=false){
   if(stage.dir==='ltr')receipt.setAttribute('aria-label','Delivered');
   stamp.append(receipt)
  }
+ if(telegram&&post.mine&&post.receipt)stamp.append(window.waReceipts.mark(post));
  if(!post.feed&&post.mine&&post.kind!=='deleted')stamp.append(post.wa?window.waReceipts.mark(post):iconEl(post.local?'local':'seen'));
  // Keep captions and their receipts together. Bare photos and videos carry
  // the same live timestamp, source and receipt over the bottom of the frame.
@@ -7109,38 +7162,14 @@ function addPost(post,target=stream,replacing=false){
  (player||mediaMeta||bubble).append(stamp);
  if(post.wa&&post.quickReplies)window.waChat.renderQuickReplies(post,bubble);
  if(post.feed){
-  row.dataset.feed=post.feed;bubble.removeAttribute('aria-haspopup');bubble.removeAttribute('tabindex');
-  row.append(bubble);target.append(row);return row
+  row.dataset.feed=post.feed;bubble.removeAttribute('aria-haspopup');
+  if(!telegram){bubble.removeAttribute('tabindex');row.append(bubble);target.append(row);return row}
  }
  if(post.star)stamp.prepend(iconEl('star','messageStar'));
- if(post.wa||post.reactions?.length||post.edited){
+ if(post.wa||telegram||post.reactions?.length||post.edited){
   if(post.edited)stamp.prepend(node('small','messageEdited',inboxLabel('נערכה','Edited')));
-  if(post.reactions?.length){
-   const reactions=btn('','waReactions',e=>{
-    e.stopPropagation();window.chatSelection.reactionDetails(bubble)
-   });
-   reactions.setAttribute('aria-label',stage.dir==='ltr'?'See reactions':'הצגת תגובות');
-   reactions.setAttribute('aria-haspopup','dialog');
-   const grouped=new Map();
-   let total=0;
-   for(const r of post.reactions){
-    const emoji=window.genieEmoji.canonical(r.emoji)||r.emoji;
-    total+=r.count;
-    grouped.set(emoji,(grouped.get(emoji)||0)+r.count)
-   }
-   // Three individual counts can overflow the chip on short group replies.
-   const compact=grouped.size>3||grouped.size===3&&total>3;
-   for(const [emoji,count] of grouped){
-    if(reactions.childElementCount===3)break;
-    const item=node('span',emoji===(window.genieEmoji.canonical(post.ownReaction)||post.ownReaction)?'myReaction':'');
-    item.append(node('bdi','',emoji));
-    if(!compact&&count>1)item.append(String(count));
-    reactions.append(item)
-   }
-   if(compact)reactions.append(node('bdi','waReactionCount',String(total)));
-   bubble.append(reactions)
-  }
-  if(post.wa){row.append(bubble);target.append(row);window.waChat.workBadge(row);return row}
+  if(post.reactions?.length)messageReactions(bubble,post);
+  if(post.wa||telegram){row.append(bubble);target.append(row);if(post.wa)window.waChat.workBadge(row);return row}
  }
  bubble.title='לחיצה לתגובה';bubble.tabIndex=0;
  bubble.onclick=()=>{setReply(post.text||(post.note?'הודעה קולית':'תמונה'));draft.focus({preventScroll:true})};
@@ -9742,6 +9771,7 @@ window.chatSelection=(()=>{
  }
  function valid(s){
   if(!s||s.chat.wa&&!window.waChat.live)return false;
+  if(s.post?.feed==='telegram')return active===s.chat&&s.element.isConnected&&window.chatFeeds.telegramEligible(s.post);
   // A reaction or read-state sync may replace a row while a menu is open.
   // Rebind only to the same item and author, never to a row at its old index.
   if(!s.element.isConnected){
@@ -9800,6 +9830,10 @@ window.chatSelection=(()=>{
  async function reaction(s,emoji){
   close();if(!emoji||!valid(s))return;
   const p=s.post,old=p.ownReaction,next=old===emoji||emoji===window.genieEmoji.canonical(old)?'':emoji;
+  if(p.feed==='telegram'){
+   if(await window.chatFeeds.telegramReact(p,next)&&next)window.genieEmoji.recordReaction(next);
+   return
+  }
   if(!await apply(s,'react',{text:next}))return;
   if(next&&active===s.chat&&(!s.chat.wa||window.waChat.live))window.genieEmoji.recordReaction(next);
   const reactions=(p.reactions||[]).map(r=>({...r}));
@@ -9959,6 +9993,16 @@ async function reactionDetails(bubble){
  const {list}=frame(s,l('תגובות','Reactions'),s.chat.name);
  const loading=node('div','selText',l('טוען…','Loading…'));list.append(loading);
  let rows=[];
+ if(p.feed==='telegram'){
+  loading.remove();
+  for(const {emoji,count} of p.reactions||[]){
+   const mine=p.ownReaction===emoji;
+   const label=emoji+'  '+count+(mine?' · '+l('כולל אותי','including you'):'');
+   if(mine&&!p.readOnly)list.append(action('remove',label+' · '+l('הסרה','Remove'),'x',()=>reaction(s,emoji)));
+   else list.append(node('div','selText',label))
+  }
+  return
+ }
  if(s.chat.wa){
   const res=await window.waChat.action(s.chat,'reactionPeople',{id:p.id});
   if(!list.isConnected||selected!==s)return;
@@ -10332,7 +10376,8 @@ const quickReactions=(()=>{
  }
  function renderBatch(){
   if(!chosen.size){resetBatch();return}
-  const items=active?active.posts.filter(p=>chosen.has(token(p))).map(p=>chosen.get(token(p))):[...chosen.values()];
+  const items=[...chosen.values()].some(s=>s.post?.feed==='telegram')?
+   [...chosen.values()].sort((a,b)=>a.post.at-b.post.at):active?active.posts.filter(p=>chosen.has(token(p))).map(p=>chosen.get(token(p))):[...chosen.values()];
   if(!ensure(items))return;
   const s=items[0],single=items.length===1,p=s.post,values=items.map(s=>s.post);
   const next=glass.querySelector(p?'#room .roomHead':'#inbox .titlebar');
@@ -10365,13 +10410,21 @@ const quickReactions=(()=>{
    batch('fav',l('הוספה למועדפים','Add to favorites'),l('הסרה מהמועדפים','Remove from favorites'),'star','fav','fav');
    return
   }
-  const canReact=single&&!protectedPost(p)&&p.hasPeer!==false;
+  const canReact=single&&!p.readOnly&&!protectedPost(p)&&p.hasPeer!==false;
   const canText=values.every(x=>content(x)&&!protectedPost(x));
   const combined=canText?values.map(content).join('\n'):'';
   function enter(fn){resetBatch();selected=s;dialogItems=items;fn()}
   if(canReact&&section==='react'){quickReactions.draw(s,count);return}
   if(!canReact||section||!quickReactions.containsSelection(s))quickReactions.stop();
   else quickReactions.rebind();
+  if(values.some(v=>v.feed==='telegram')){
+   if(canReact){
+    tool('quick',l('תגובה מהירה','Quick reaction'),'smile',()=>{section='react';drawBatch()});
+    tool('reply',l('תשובה','Reply'),'selReply',()=>{resetBatch();replyTo(s)})
+   }
+   if(canText)tool('copy',l('העתקה','Copy'),'selCopy',()=>{resetBatch();copy(s,combined)});
+   return
+  }
   if((!single||section==='more')&&window.GenieProviders?.request&&window.agentPeer?.openWork&&values.every(workAllowed)){
    const title=inboxLabel('עבודה עם סוכן','Work on this');
    tool('work',title,'agents',()=>startWork(items));
@@ -10548,11 +10601,13 @@ const quickReactions=(()=>{
  }
  function protectedPost(p){return ['deleted','once','ephemeral','unavailable','masked'].includes(p.kind)}
  function eligible(s){
-  return !!s?.post&&!protectedPost(s.post)&&s.post.hasPeer!==false&&bar.hidden&&!voiceNote
+  return !!s?.post&&!s.post.readOnly&&!protectedPost(s.post)&&s.post.hasPeer!==false&&bar.hidden&&!voiceNote
  }
  function replyTo(s){
   if(!eligible(s)||!valid(s))return;
-  setReply(summary(s.post),s.post);draft.focus({preventScroll:true})
+  if(s.post.feed==='telegram'&&!window.chatFeeds.telegramReply(s.post))return;
+  const title=s.post.feed==='telegram'&&(s.post.media||s.post.card)&&!s.post.text?l('קובץ מצורף','Attachment'):summary(s.post);
+  setReply(title,s.post);draft.focus({preventScroll:true})
  }
  function swipe(el){
   const s=find(el);if(s)replyTo(s)
@@ -10649,6 +10704,7 @@ const quickReactions=(()=>{
   const element=target.matches?.('#history .post')?target.querySelector('.bubble'):target.closest?.('#chatRows .contact[data-contact],#history .post .bubble');
   if(!element||element.closest('[inert]')||target.closest('audio,video,input,textarea'))return;
   const post=element.closest('.post')?.chatPost,chat=post?active:element.chatPerson;
+  if(post?.feed==='telegram'&&window.chatFeeds.telegramEligible(post))return {element,post,chat};
   if(chat&&!chat.peer&&!chat.feed&&!post?.feed)return {element,post,chat}
  }
   // A swipe only reveals a button. No state change or bridge write is
@@ -10813,7 +10869,7 @@ const quickReactions=(()=>{
   finishDrag(false);
   stopPress();hideMenu();hideEmojis();document.activeElement?.blur();
   pick(s);
-  if(chosen.size===1&&s.post&&!protectedPost(s.post)&&s.post.hasPeer!==false)quickReactions.float(s)
+  if(chosen.size===1&&s.post&&!s.post.readOnly&&!protectedPost(s.post)&&s.post.hasPeer!==false)quickReactions.float(s)
  }
  function nativeHold(target){
   const s=find(target);if(s&&bar.hidden)show(s)
@@ -11882,6 +11938,7 @@ function paintNote(s){
  by('sendNote').setAttribute('aria-label',noteText('Send recording','שליחת הקלטה'));
  if(!s.pointer)noteTray.style.removeProperty('--lockLift');
  by('pauseNote').disabled=by('sendNote').disabled=pending||!!s.pointer;
+ by('hearOnce').hidden=!!s.route?.startsWith('telegram:');
  by('hearOnce').setAttribute('aria-pressed',s.once);
  by('noteHint').textContent=s.pointer?.cancel?noteText('Release to cancel','שחרור לביטול'):pending?noteText('Waiting for microphone…','ממתינה למיקרופון…'):slideHint()
 }
@@ -11993,12 +12050,12 @@ function moveNoteTray(open,oldHeight){
 // Unsent audio never enters the text draft store or the linked account.
 // Only the visible room may keep a paused encoder. Parked drafts hold blobs.
 const savedNotes=new Map();
-const noteKey=t=>t.wa?'wa:'+t.jid:t;
+const noteKey=t=>t.wa?'wa:'+t.jid:t.feed==='telegram'?'telegram:'+t.id:t;
 const pausedNote=s=>s.sealed||s.rec?.state==='paused';
 const noteInput=()=>navigator.mediaDevices.getUserMedia({audio:{channelCount:1,noiseSuppression:true},video:false});
 function currentNote(s){
  return voiceNote===s&&active===s.contact&&noteKey(active)===s.key&&!document.hidden&&
-  (!active.wa||window.waChat.live&&window.waUpload.matches(active,s.route,s.jid))
+  (!(active.wa||active.feed)||window.waUpload.matches(active,s.route,s.jid))
 }
 function watchNoteMic(s,media){
  const track=s.track=media.getAudioTracks()[0];
@@ -12080,8 +12137,8 @@ function restoreNote(t){
  settleNoteTray(true);showSavedNote(s)
 }
 function clearLinkedNotes(){
- if(voiceNote?.contact.wa)finishNote(false);
- for(const [key,s] of savedNotes)if(s.jid){clearTimeout(s.expire);savedNotes.delete(key)}
+ if(voiceNote?.contact.wa||voiceNote?.contact.feed)finishNote(false);
+ for(const [key,s] of savedNotes)if(s.jid||s.route?.startsWith('telegram:')){clearTimeout(s.expire);savedNotes.delete(key)}
 }
 function pauseNoteRecording(s,ask){
  s.pointer=null;s.sendPressed=false;noteTray.classList.remove('cancelling');
@@ -12136,7 +12193,7 @@ function deliverNote(s){
  const blob=new Blob(s.chunks,{type:s.mime||s.chunks[0].type});
  s.chunks.length=0;
  if(!blob.size)return;
- if(s.contact.wa)return window.waUpload.note(s,blob);
+ if(s.contact.wa||s.contact.feed)return window.waUpload.note(s,blob);
  setReply();
  const t=s.contact,msg={text:'',note:crypto.randomUUID(),seconds:s.seconds,once:s.once,at:Date.now(),mine:true,local:true,reply:s.reply};
  recordings.set(msg.note,URL.createObjectURL(blob));
@@ -12158,14 +12215,14 @@ function deliverNote(s){
 }
 async function beginNote(e){
  if(voiceNote||!active||document.hidden||by('sendForm').hidden||!by('send').hidden)return;
- const route=active.wa?window.waUpload.route(active):null;
- if(active.wa?!route:window.chatFeeds?.external())return;
+ const linked=active.wa||active.feed,route=linked?window.waUpload.route(active):null;
+ if(linked?!route:window.chatFeeds?.external())return;
  if(call||dictate?.on){notice('כדי להקליט הודעה צריך לסיים את השיחה עם ג׳יני');return}
  if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){notice('הקלטה לא זמינה בדפדפן הזה');return}
  const oldHeight=composer.offsetHeight;
  if(dictate)endDictation();
  stopNotePlayback();hideEmojis();draft.blur();
- const s=voiceNote={contact:active,key:noteKey(active),jid:active.wa?active.jid:null,route,reply:quote,target:replyTarget,envelope:noteEnvelope(),elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
+ const s=voiceNote={contact:active,key:noteKey(active),jid:linked?active.jid:null,route,reply:quote,target:replyTarget,envelope:noteEnvelope(),elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
   pointer:e?{id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}:null};
  if(e)composer.setPointerCapture(e.pointerId);
  by('quoteBox').hidden=true;
@@ -12179,8 +12236,8 @@ async function beginNote(e){
   watchNoteMic(s,media);
   s.analyser=s.audio.createAnalyser();s.analyser.fftSize=1024;s.data=new Uint8Array(1024);
   (s.input.source||s.audio.createMediaStreamSource(media)).connect(s.analyser);
-  const mimeType=active.wa&&['audio/ogg;codecs=opus','audio/webm;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
-  if(active.wa&&!mimeType){finishNote(false);notice('הקלטת Opus אינה זמינה במכשיר הזה');return}
+  const mimeType=linked&&['audio/ogg;codecs=opus','audio/webm;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
+  if(linked&&!mimeType){finishNote(false);notice('הקלטת Opus אינה זמינה במכשיר הזה');return}
   s.rec=new MediaRecorder(s.input.stream,mimeType?{mimeType,audioBitsPerSecond:48000}:{});
   s.rec.ondataavailable=ev=>{
    if(s.discard)return;
@@ -17364,15 +17421,24 @@ window.revealAlbumItem=function(item,focus=false){
  if(focus)item.querySelector('.waPreview')?.focus({preventScroll:true});
  box.dispatchEvent(new Event('albumexpand',{bubbles:true}))
 };
-window.groupAlbums=function(root){
+// A feed merge may lift tiles back into the timeline. Keep the original
+// wrapper (and expansion/scroll position) while any of its tiles survive.
+const telegramBoxes=new WeakMap();
+window.groupTelegramAlbums=root=>window.groupAlbums(root,true);
+window.groupAlbums=function(root,telegramOnly=false){
  const key=row=>{
   const p=row.chatPost;
   // Only an explicit provider parent or a confirmed local gallery can
   // establish membership. Two messages in the same second are ambiguous.
-  if(!p?.wa||!p.album||!['photo','video'].includes(p.kind))return;
+  if(p?.feed==='telegram'&&p.sourceID&&p.media?.album&&['photo','video'].includes(p.media.kind))
+   return JSON.stringify(['telegram',p.sourceID,!!p.mine,p.sender,p.media.album,row.dataset.date]);
+  if(telegramOnly||!p?.wa||!p.album||!['photo','video'].includes(p.kind))return;
   return JSON.stringify([p.jid,!!p.mine,p.albumSender||p.sender,p.album,row.dataset.date])
  };
- const ratio=({chatPost:p})=>p.width&&p.height?p.width/p.height:1;
+ const ratio=({chatPost:p})=>{
+  const item=p.feed==='telegram'?p.media:p;
+  return item.width&&item.height?item.width/item.height:1
+ };
  function layout(rows){
   const a=ratio(rows[0]),b=ratio(rows[1]);
   if(rows.length===2)return a*b>1?'stack':'pair';
@@ -17389,8 +17455,14 @@ window.groupAlbums=function(root){
    return
   }
   if(rows.every(r=>Number.isInteger(r.chatPost.albumIndex)))rows.sort((a,b)=>a.chatPost.albumIndex-b.chatPost.albumIndex);
-  const box=old?.matches('.mediaAlbum')?old:document.createElement('div');
+  const telegram=first.chatPost.feed==='telegram';
+  const prior=telegram&&rows.map(r=>telegramBoxes.get(r)).find(box=>box?.parentNode===root&&!box.querySelector('.post'));
+  const box=old?.matches('.mediaAlbum')?old:prior||document.createElement('div');
   if(box!==old)first.before(box);
+  if(telegram){
+   box.dataset.telegramAlbum='';
+   for(const row of rows)telegramBoxes.set(row,box)
+  }
   const cls='mediaAlbum '+(rows[0].chatPost.mine?'mine':'received'),shape=layout(rows);
   if(box.className!==cls)box.className=cls;
   if(box.dataset.date!==rows[0].dataset.date)box.dataset.date=rows[0].dataset.date;
@@ -17416,8 +17488,9 @@ window.groupAlbums=function(root){
  }
  const list=[];
  for(const el of [...root.children]){
-  if(el.matches('.mediaAlbum')){
+  if(el.matches('.mediaAlbum')&&(!telegramOnly||el.hasAttribute('data-telegram-album'))){
    const members=[...el.querySelectorAll('.post')];
+   if(!members.length&&el.hasAttribute('data-telegram-album'))continue;
    const id=members.length>1&&key(members[0]);
    if(!id||members.some(m=>key(m)!==id)){
     el.querySelector('.post[inert]')?.removeAttribute('inert');
@@ -17436,7 +17509,7 @@ window.groupAlbums=function(root){
   last=id
  }
  render(rows);
- for(const box of root.querySelectorAll('.mediaAlbum'))if(!box.querySelector('.post'))box.remove()
+ for(const box of root.querySelectorAll(telegramOnly?'.mediaAlbum[data-telegram-album]':'.mediaAlbum'))if(!box.querySelector('.post'))box.remove()
 };
 
 // Rendering indicators never emits receipts. Visibility and actual playback
@@ -17648,15 +17721,21 @@ window.waPlayback=(()=>{
    b.setAttribute('aria-label',tr('Playback speed ','מהירות השמעה ')+rate+'×')
   }
   showRate(speed);
-  const note=p.wa&&!p.direct&&p.kind==='audio'&&!p.fileAudio;
+  const note=!!(p.wa||p.telegram)&&!p.direct&&p.kind==='audio'&&!p.fileAudio;
   const ui={id,label,key,track,time,seek,local,once,note,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  if(p.telegram)ui.telegram=p.telegram;
   if(note){
    bubble.classList.add('waVoiceNote');
    const group=p.jid?.endsWith('@g.us');
    const jid=p.mine?'self':group?'voice:'+p.jid+':'+p.id:p.jid;
    const face=node('div','face');
    face.setAttribute('aria-hidden','true');
-   if(jid)window.waChat.portrait({jid},face);
+   if(p.telegram){
+    const name=p.sender||p.telegram.sender;
+    if(name&&!p.mine)face.textContent=Array.from(name)[0];
+    const mic=iconEl('voiceMic','waPlayedMic');
+    mic.setAttribute('aria-hidden','true');row.append(mic)
+   }else if(jid)window.waChat.portrait({jid},face);
    row.append(face)
   }
   if(once){
@@ -17763,7 +17842,7 @@ window.waPlayback=(()=>{
    stop();
    if(next&&next.id===clip.queue.pop())next.open(clip.queue)
   };
-  document.body.append(el);el.src=clip.ui.local||'/genie-audio/'+clip.token;
+  document.body.append(el);el.src=clip.objectURL||clip.ui.local||'/genie-audio/'+clip.token;
   display(clip.ui,clip);play(clip)
  }
  function pause(){
@@ -17782,6 +17861,7 @@ window.waPlayback=(()=>{
   if(!clip)return;
   active=null;
   const {token,el,ask,timer,observer,visual,ui}=clip;
+  clip.download?.abort();
   clearTimeout(timer);clearTimeout(clip.idle);observer?.disconnect();
   if(el){
    if(el.readyState)ui.pos=el.ended?0:el.currentTime;
@@ -17794,7 +17874,8 @@ window.waPlayback=(()=>{
   }else if(clip.endOnce){
    clip.endOnce();ui.consumed()
   }else if(!clip.claiming){display(ui,null);position(ui)}
-  if(token)ask('closeAudio',{id:token})
+  if(token)ask('closeAudio',{id:token});
+  if(clip.objectURL)URL.revokeObjectURL(clip.objectURL)
  }
  function current(clip){
   if(active!==clip)return false;
@@ -17804,11 +17885,12 @@ window.waPlayback=(()=>{
  async function start(key,params,ask,recover,visual=null,ui=null,queue=[]){
   const cancel=active?.key===key;stop();
   if(cancel||!key.isConnected||document.hidden||ui&&interrupted(key))return;
+  const telegram=ui?.telegram||visual?.telegram;
   const progress=node('bdi','','…');
   const clip=active={key,label:key.getAttribute('aria-label'),ask,visual,ui,recover,progress,queue};
   if(ui)display(ui,clip);
   else if(!visual.local){
-   key.setAttribute('aria-label','ביטול הורדת מדיה');key.setAttribute('aria-busy','true');
+   key.setAttribute('aria-label',tr('Cancel download','ביטול הורדת מדיה'));key.setAttribute('aria-busy','true');
    const badge=clip.badge=node('span','waProgress');
    badge.append(iconEl('x'),progress);key.append(badge)
   }
@@ -17843,6 +17925,24 @@ window.waPlayback=(()=>{
    clip.opened=true;clearProgress(clip);
    visual.open(src,()=>fail(),transfer)
   }
+  // The source adapter owns authorization and bytes. Keep just the active
+  // transfer here so the usual tap-to-cancel and screen cleanup also apply.
+  if(telegram){
+   const controller=clip.download=new AbortController();
+   const size=telegram.media.size;
+   const onProgress=n=>{
+    if(active===clip&&n>0&&size>0)progress.textContent=Math.min(99,Math.floor(100*n/size))+'%'
+   };
+   try{
+    const result=await window.chatFeeds.telegramDownload(telegram,{signal:controller.signal,onProgress,
+     thumbnail:telegram.media.sourceType==='animated'});
+    if(!current(clip))return;
+    if(!result?.blob?.size||!window.chatFeeds.telegramEligible(telegram))return fail();
+    clip.objectURL=URL.createObjectURL(result.blob);
+    if(visual)return show(clip.objectURL,result.blob);
+    return attach(clip,fail)
+   }catch{return fail()}
+  }
   if(visual?.local)return show(visual.local);
   if(visual?.legacy){
    const result=await visual.legacy();
@@ -17858,7 +17958,8 @@ window.waPlayback=(()=>{
   function fail(status){
    if(!current(clip))return;
    stop();
-   if(ui?.local)notice(tr('Audio unavailable','השמע לא זמין'));
+   if(telegram)notice(tr('Telegram media unavailable. Tap to retry.','המדיה בטלגרם לא זמינה כרגע. אפשר לנסות שוב.'));
+   else if(ui?.local)notice(tr('Audio unavailable','השמע לא זמין'));
    else if(visual?.local)notice(tr('Media unavailable','המדיה לא זמינה'));
    else if(status==='expired'){clip.recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש')}
    else notice('לא ניתן לפתוח כעת. אפשר לנסות שוב או לפתוח ב־WhatsApp')
@@ -17934,7 +18035,7 @@ window.chatFeeds=(()=>{
  }
  const unavailable=()=>notice(l('המקור אינו זמין. יש לבדוק את החיבור.','Source unavailable. Check the connection.'));
  const phone=value=>/^\+[1-9]\d{6,14}$/.test(value)?value:'';
- const number=t=>t.wa&&!t.group&&/^[1-9]\d{6,14}@s\.whatsapp\.net$/.test(t.jid)?'+'+t.jid.split('@')[0]:t.feed==='sms'?phone(t.address):links.get(t.id);
+ const number=t=>t.group?undefined:t.wa&&/^[1-9]\d{6,14}@s\.whatsapp\.net$/.test(t.jid)?'+'+t.jid.split('@')[0]:t.feed==='sms'?phone(t.address):links.get(t.id);
  const destination=t=>t.wa?number(t)||t.name:t.feed==='genie'?t.name||'Genie':t.address||t.name;
  const channel=t=>t.wa?'whatsapp':t.feed;
  const inbound=t=>t.lastInbound||0;
@@ -17990,8 +18091,9 @@ window.chatFeeds=(()=>{
   if(id==='genie'&&(!/^[a-f0-9]{64}$/.test(address)||typeof c.jid!=='string'||!/@(?:lid|s\.whatsapp\.net)$/.test(c.jid)))return;
   const key=JSON.stringify(id==='genie'?[id,account,c.jid,address]:[id,c.jid,address]);
   return {id:key,feed:id,sourceID:c.jid,name:id==='genie'?'':c.name||address,address,account,pending:false,unread:c.unread||0,canSend:c.canSend===true,
+   ...(id==='telegram'?{group:!!c.group,broadcast:!!c.broadcast,portrait:c.portrait}:{}),
    lastInbound:c.lastInbound??(!c.mine?c.at:0),posts:[],feedLabels:labels[id],
-   preview:{text:id==='genie'?window.waChat.directPolls.preview(c.text):c.text,at:c.at,mine:c.mine,feed:id}}
+   preview:{...(id==='telegram'?{kind:c.kind,receipt:c.receipt,sender:c.sender}:{}),text:id==='genie'?window.waChat.directPolls.preview(c.text):c.text,at:c.at,mine:c.mine,feed:id}}
  }
  function visibleSources(){return ids.flatMap(id=>providers.get(id)?.rows||[])}
  function groups(base){
@@ -18039,6 +18141,7 @@ window.chatFeeds=(()=>{
  lineArt.feedWhatsApp='M12 1.2a10.7 10.7 0 1 1-5.1 20.1L1 22.9l1.55-5.7A10.7 10.7 0 0 1 12 1.2Zm0 1.9a8.8 8.8 0 0 0-7.52 13.4l.22.36-.95 3.36 3.47-.91.33.2A8.8 8.8 0 1 0 12 3.1ZM8.1 6.8c-.66.04-1.65 1.1-1.82 2.17-.2 1.32.36 2.43 1.36 3.79 1.77 2.43 4 4 6.57 4.54 1.51.32 2.92-.49 3.22-1.4l.16-.94q.04-.35-.33-.54l-2.41-1.15q-.43-.19-.7.2l-.97 1.17q-.24.29-.62.12a8.1 8.1 0 0 1-3.51-3.08q-.2-.32.05-.6l.74-.94q.22-.3.09-.62L8.96 7.2Q8.8 6.8 8.5 6.8Z';
  function reset(){
   glass.removeAttribute('data-standalone');
+  window.telegramPortrait?.clear();
   providers.clear();waiting.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null);reviews.clear()
  }
  function start(){
@@ -18049,6 +18152,7 @@ window.chatFeeds=(()=>{
   for(const id of ids)if(driver(id))changed(id)
  }
  function drop(id){
+  if(id==='telegram')window.telegramPortrait?.clear();
   if(id==='gmail'&&chatInfo.querySelector('[data-gmail-search]'))closeChatInfo();
   const state=providers.get(id);
   if(!state)return;
@@ -18090,12 +18194,16 @@ window.chatFeeds=(()=>{
   if(status.error==='cancelled')return;
   state.loaded=!!status.enabled;
   if(!status.enabled){if(status.error&&state.rows.length)unavailable();drop(id);return}
+  if(id==='telegram'&&state.rows.some(r=>r.account!==status.account)){
+   window.telegramPortrait?.clear();append=false
+  }
   const list=append?state.rows.slice():[];
   const seen=id==='sms'?new Set(list.map(t=>t.id)):null;
   let pages=0;
   let before=append?state.before:null;
   do{
-   const readPage=()=>ask(id,'list',before?{before}:{});
+   const keepJid=id==='telegram'&&status.telegramMedia&&room?.members.find(t=>t.feed===id&&t.account===status.account)?.sourceID;
+   const readPage=()=>ask(id,'list',before?{before}:keepJid?{keepJid}:{});
    let data=await readPage();
    if(id==='sms'&&current()&&['connection','unavailable'].includes(data.error)){
     await new Promise(r=>setTimeout(r,350));
@@ -18110,11 +18218,13 @@ window.chatFeeds=(()=>{
      if(data.error==='permission'){drop(id);window.smsChanged(false,false);return}
      smsProblem=true;renderSms();return
     }
+    if(id==='telegram'&&data.error==='connection'&&state.rows.length&&state.rows.every(t=>t.account===status.account))return;
     drop(id);unavailable();return
    }
    if(id==='sms'){smsProblem=false;renderSms()}
    for(const c of data.chats){
     const t=normalize(id,c,status.account);
+    if(t&&id==='telegram')t.telegramMedia=status.telegramMedia===true;
     if(t&&!seen?.has(t.id)){seen?.add(t.id);list.push(t)}
    }
    if(before===data.before||!data.chats.length){before=null;break}
@@ -18145,7 +18255,10 @@ window.chatFeeds=(()=>{
   else if(room?.members.some(t=>t.feed===id)){
    const item=room.members.find(t=>t.feed===id),next=state.rows.find(t=>t.id===item.id);
    if(!next||next.account!==item.account){leaveRoom();forgetReviews(id,item.id);unavailable();return}
+   next.lastInbound=Math.max(inbound(item),inbound(next));
+   const newPortrait=id==='telegram'&&item.portrait?.rev!==next.portrait?.rev;
    Object.assign(item,next);
+   if(newPortrait&&active===item)who.querySelector('.face')?.replaceWith(avatar(item));
    if(active===item)who.querySelector('strong').textContent=item.name;
    route();load(item)
   }else if(active.wa&&number(active)){
@@ -18199,7 +18312,63 @@ window.chatFeeds=(()=>{
  function external(){return !!active?.feed||!!room&&!room.route?.wa}
  // Capture the actual endpoint before a picker, recording or review opens.
  // A new inbound message or a revoked pairing must never reroute a file.
+ async function telegramAvatar(t,signal){
+  const {account,sourceID:jid,portrait}=t,rev=portrait?.rev;
+  const valid=()=>rev&&!signal?.aborted&&providers.get('telegram')?.rows.some(r=>
+   r.telegramMedia&&r.sourceID===jid&&r.account===account&&r.portrait?.rev===rev);
+  if(!valid())return {error:'cancelled'};
+  const result=await ask('telegram','avatar',{jid,rev,signal});
+  return valid()?result:{error:'cancelled'}
+ }
+ function telegramRoom(t){
+  return !!t?.telegramMedia&&t.feed==='telegram'&&room?.t===active&&room?.scope===scope()&&
+   providers.get('telegram')?.rows.some(r=>r.id===t.id&&r.account===t.account&&r.telegramMedia)
+ }
+ function telegramSource(p){
+  if(!room||p?.feed!=='telegram')return;
+  const t=room.members.find(r=>r.feed==='telegram'&&r.sourceID===p.sourceID);
+  return telegramRoom(t)&&room.pages.get(t)?.items.includes(p)?t:undefined
+ }
+ function telegramEligible(p){return !!telegramSource(p)}
+ async function telegramDownload(p,{signal,onProgress,thumbnail=false}={}){
+  const owner=room,t=telegramSource(p);
+  if(!t||!p.media||signal?.aborted)return {error:'cancelled'};
+  const r=await ask('telegram','download',{jid:t.sourceID,id:p.key,token:p.media.token,signal,onProgress,thumbnail});
+  return owner===room&&telegramSource(p)===t&&!signal?.aborted?r:{error:'cancelled'}
+ }
+ async function telegramReact(p,emoji){
+  const owner=room,t=telegramSource(p);
+  if(!t?.canSend)return false;
+  const r=await ask('telegram','react',{jid:t.sourceID,id:p.key,emoji,confirmed:true});
+  if(!r.sent){if(owner===room)notice(l('לא ניתן להגיב להודעה הזו','Couldn’t react to this message'));return false}
+  changed('telegram');return true
+ }
+ function telegramReply(p){
+  const t=telegramSource(p);
+  if(!t?.canSend||room.submission||voiceNote)return false;
+  if(room.review||room.needsChoice||room.route!==t&&draft.value){choose();return false}
+  choices.set(room.key,{id:t.id,at:Math.max(Date.now(),...room.members.map(inbound)),feed:t.feed});
+  route();return room.route===t
+ }
+ function acceptsReply(p,t){
+  if(!p)return true;
+  return p.feed==='telegram'?t?.telegramMedia&&t.sourceID===p.sourceID&&room.pages.get(t)?.items.some(item=>item.key===p.key):!!t?.wa
+ }
+ async function telegramSendAttachment(contact,destination,blob,meta,{signal,onProgress,reply}={}){
+  const t=room?.route,owner=room;
+  if(!telegramRoom(t)||attachmentRoute(contact)!==destination||signal?.aborted||!acceptsReply(reply,t))return {error:'cancelled'};
+  const r=await ask('telegram','send',{...meta,blob,signal,onProgress,jid:t.sourceID,address:t.address,confirmed:true,
+   text:meta.text||'',filename:meta.filename||meta.name,replyTo:reply?.key});
+  if(r.sent&&r.id){
+   if(owner===room&&reply&&reply===replyTarget)setReply();
+   changed('telegram')
+  }
+  return r
+ }
  function attachmentRoute(t){
+  if(active===t&&telegramRoom(room?.route)&&room.route.canSend&&!room.route.pending&&!room.needsChoice&&!room.review&&acceptsReply(replyTarget,room.route))
+   return 'telegram:'+room.route.id;
+  if(replyTarget?.feed==='telegram')return null;
   if(!t?.wa||active!==t||!window.waChat?.live)return null;
   if(!room)return pair(t)?null:'whatsapp';
   const target=room.route;
@@ -18258,6 +18427,7 @@ window.chatFeeds=(()=>{
    const anchor=following&&following.next===next?following.row:next||null;
    if(row.parentNode!==stream||row.nextElementSibling!==anchor)stream.insertBefore(row,anchor)
   }
+  if(room.members.some(t=>t.telegramMedia))window.groupTelegramAlbums?.(stream);
   let date;
   for(const row of stream.querySelectorAll('.post')){
    if(row.dataset.date!==date){
@@ -18271,9 +18441,12 @@ window.chatFeeds=(()=>{
     if(stamp&&!stamp.querySelector('.feedMark'))stamp.prepend(icon('whatsapp'))
    }
   }
+  stream.querySelector('.tgEmpty')?.remove();
+  if(room.t.telegramMedia&&room.pages.get(room.t)?.loaded&&!items.length&&!room.pages.get(room.t)?.error)
+   stream.append(node('div','tgEmpty',l('אין הודעות עדיין','No messages yet')));
   for(const [t,page] of room.pages)if(page.before||page.error){
    const title=(page.error?l('ניסיון נוסף','Retry'):l('הודעות קודמות','Earlier messages'))+' · '+labels[t.feed];
-   const more=btn(title,'feedEarlier',()=>{more.disabled=true;load(t,!page.error)});
+   const more=btn(title,'feedEarlier',()=>{more.disabled=true;load(t,page.error?page.retryOlder:true)});
    const control=stream.querySelector('.waLoad');if(control)control.after(more);else stream.prepend(more)
   }
   if(pinned)stream.scrollTop=stream.scrollHeight;
@@ -18285,7 +18458,80 @@ window.chatFeeds=(()=>{
   }
   stream.dispatchEvent(new CustomEvent('feedmerge',{detail:arrivals.map(p=>room.rendered.get(p))}))
  }
+ // A thread snapshot is separate from the inbox preview. Never use a
+ // preview, a stale reply target or an off-screen room as a read receipt.
+ async function readTelegram(){
+  const owner=room;
+  if(!owner||owner.t.historical||document.hidden||glass.inert||by('room').inert||!chatInfo.hidden||
+     !stream.clientHeight||stream.scrollHeight-stream.scrollTop-stream.clientHeight>=36)return;
+  const t=owner.members.find(t=>t.feed==='telegram');
+  if(!t?.unread||!telegramRoom(t))return;
+  const page=owner.pages.get(t),latest=page?.items.findLast(p=>!p.mine);
+  if(!latest||page.error||page.reading||page.read===latest.key||!owner.rendered.get(latest)?.isConnected)return;
+  page.reading=true;
+  const result=await ask('telegram','read',{jid:t.sourceID,maxId:latest.key});
+  page.reading=false;
+  if(!result.read||owner!==room||!telegramRoom(t))return;
+  page.read=latest.key;
+  if(page.items.findLast(p=>!p.mine)!==latest){readTelegram();return}
+  if(t.lastInbound>latest.at)return;
+  const peer=providers.get('telegram').rows.find(r=>r.id===t.id&&r.account===t.account);
+  peer.unread=t.unread=0
+ }
+ let readFrame;
+ function scheduleRead(){
+  if(!readFrame&&room?.members.some(r=>r.telegramMedia&&r.unread))
+   readFrame=requestAnimationFrame(()=>{readFrame=0;readTelegram()})
+ }
+ stream.addEventListener('scroll',scheduleRead,{passive:true});
+ document.addEventListener('visibilitychange',scheduleRead);
+ function telegramPost(t,p){
+  const {at,mine,text,media,card,sender,receipt,entities,linkPreview,edited,replyTo,reactions,ownReaction}=p;
+  return {at,mine,text,media,card,sender,receipt,entities,linkPreview,edited,replyTo,reactions,ownReaction,
+   feed:'telegram',key:p.id,sourceID:t.sourceID,kind:media?.kind||card?.kind||'text',readOnly:!t.canSend}
+ }
+ function telegramQuotes(t,items,cached){
+  const lookup=new Map(items.map(p=>[p.key,p]));
+  return items.map(p=>{
+   const old=cached.get(p.key);
+   if(p.replyTo){
+    const original=lookup.get(p.replyTo);
+    const reply=original?.entities?.some(r=>r.type==='spoiler')?l('טקסט מוסתר','Hidden text'):
+     original?.text?.slice(0,180)||(original?.media||original?.card?l('קובץ מצורף','Attachment'):l('ההודעה המקורית','Original message'));
+    const replySender=original?.mine?l('אני','You'):original?.sender||(!t.group&&t.name)||'';
+    if(p.reply!==reply||p.replySender!==replySender)p={...p,reply,replySender}
+   }
+   if(!old||old===p)return p;
+   if(JSON.stringify(old)===JSON.stringify(p))return old;
+   return window.telegramMedia.updateStatus?.(old,p,room.rendered.get(old))?old:p
+  })
+ }
  async function load(t,older=false){
+  const owner=room;
+  if(!owner?.members.includes(t))return;
+  if(!t.telegramMedia)return fetchPage(t,older);
+  // A burst of notifications must not cancel the history we are waiting
+  // for. Collapse invalidations into one trailing refresh per open room.
+  const page=owner.pages.get(t)||{items:[]};
+  owner.pages.set(t,page);
+  if(page.busy){if(older)page.more=true;else page.refresh=true;return}
+  page.busy=true;
+  let loading;
+  if(!page.loaded&&!page.error&&owner.t===t){
+   loading=node('div','tgLoading',l('טוען הודעות…','Loading messages…'));
+   loading.setAttribute('role','status');stream.append(loading)
+  }
+  try{await fetchPage(t,older)}
+  finally{
+   loading?.remove();page.busy=false;
+   if(owner===room&&owner.pages.get(t)===page){
+    if(page.more&&page.before){page.more=false;load(t,true)}
+    else if(page.refresh){page.refresh=false;load(t)}
+    else scheduleRead()
+   }
+  }
+ }
+ async function fetchPage(t,older){
   const owner=room,page=owner.pages.get(t)||{items:[]},ticket=++serial;
   page.ticket=ticket;owner.pages.set(t,page);
   if(t.pending)return;
@@ -18296,8 +18542,13 @@ window.chatFeeds=(()=>{
   do{
    const r=await ask(t.feed,'thread',{...request,...(before?{before}:{})});
    if(room!==owner||owner.pages.get(t)!==page||page.ticket!==ticket)return;
-   if(!Array.isArray(r.messages)){page.error=true;merge();unavailable();return}
+   if(!Array.isArray(r.messages)){
+    page.error=true;page.retryOlder=older;merge();
+    if(t.feed!=='telegram'&&r.error!=='cancelled')unavailable();
+    return
+   }
    const block=r.messages.map(p=>{
+    if(t.telegramMedia)return telegramPost(t,p);
     const old=cached.get(p.id);
     const media=t.feed==='genie'&&/^[a-f0-9]{64}$/.test(p.media?.token)&&
      ['photo','video','audio','file','sticker'].includes(p.media.kind)?p.media:null;
@@ -18305,10 +18556,17 @@ window.chatFeeds=(()=>{
     return {at:p.at,text:p.text,mine:p.mine,feed:t.feed,key:p.id,...(media?{media:{...media,peer:t.address},kind:media.kind}:{})}
    });
    items=block.concat(items);
+   if(t.telegramMedia&&!older&&block.length&&r.before&&cached.has(block[0].key)){
+    // The fresh edge overlaps our mounted history. Reuse the older
+    // prefix and its cursor without downloading every deep page again.
+    const index=page.items.indexOf(cached.get(block[0].key));
+    if(index>0){items=page.items.slice(0,index).concat(items);before=page.before;break}
+   }
    if(before===r.before||!block.length){before=null;break}
    before=r.before
   }while(before&&items.length<page.items.length);
-  const unique=[...new Map(items.map(p=>[p.key,p])).values()];
+  let unique=[...new Map(items.map(p=>[p.key,p])).values()];
+  if(t.telegramMedia)unique=telegramQuotes(t,unique,cached);
   const repaint=page.error||page.before!==before||unique.length!==page.items.length||unique.some((p,i)=>p!==page.items[i]);
   const update=repaint&&page.loaded&&!older?{page,cached,after:page.items.reduce((at,p)=>Math.max(at,p.at),0)}:null;
   page.loaded=true;page.error=false;page.before=before;page.items=unique;
@@ -18324,10 +18582,13 @@ window.chatFeeds=(()=>{
  badge.hidden=true;badge.setAttribute('aria-live','polite');
  badge.setAttribute('aria-haspopup','dialog');badge.setAttribute('aria-controls','chatInfo');
  who.after(badge);
+ const readOnlyLabel=node('div','telegramReadOnly');
+ by('sendForm').after(readOnlyLabel);
  function bind(t,rebind=false){
   glass.toggleAttribute('data-friend',!!pair(t));
   if(t===room?.t){sync(t,t.posts,true);return}
   if(!t&&room?.review){parkReview(room);draft.value=''}
+  glass.removeAttribute('data-telegram-media');glass.removeAttribute('data-telegram-readonly');
   room=null;badge.hidden=true;badge.replaceChildren();badge.removeAttribute('aria-busy');badge.removeAttribute('aria-label');badge.removeAttribute('title');glass.removeAttribute('data-feed-route');
   send.removeAttribute('aria-busy');
   by('star').hidden=!!t?.feed;
@@ -18379,11 +18640,15 @@ window.chatFeeds=(()=>{
    badge.replaceChildren(...(id?[icon(id)]:[]),node('bdi','',short),iconEl('findDown'));
    badge.setAttribute('aria-label',hint);badge.title=hint;
   }
+  glass.toggleAttribute('data-telegram-media',!!target?.telegramMedia&&target.canSend);
+  const readOnly=target?.feed==='telegram'&&!target.canSend;
+  glass.toggleAttribute('data-telegram-readonly',readOnly);
+  if(readOnly)readOnlyLabel.textContent=l('קריאה בלבד','Read only');
   const sendLabel=l('שליחה','Send')+' · '+label;
   if(send.getAttribute('aria-label')!==sendLabel)send.setAttribute('aria-label',sendLabel);
   if(glass.dataset.feedRoute!==id)glass.dataset.feedRoute=id;
   if(room.picker?.isConnected)markChoice();
-  if(target&&!target.wa&&replyTarget)room.review=true
+  if(target&&!acceptsReply(replyTarget,target))room.review=true
  }
  function initialDraft(t){
   if(!room||room.t!==t)return;
@@ -18526,7 +18791,7 @@ window.chatFeeds=(()=>{
    updateDraft();draft.focus({preventScroll:true})
   }
   for(const t of room.members){
-   const id=channel(t),blocked=t.feed&&!t.canSend||replyTarget&&!t.wa;
+   const id=channel(t),blocked=t.feed&&!t.canSend||!acceptsReply(replyTarget,t);
    const key=option(body,id,labels[id],destination(t)+(blocked?' · '+l('קריאה בלבד','Read only'):''),!blocked&&(()=>{
     if(room!==owner||room.scope!==scope()||!room.members.includes(t)||!t.wa&&!t.canSend)return;
     if(peer&&(t.wa||t.feed==='genie'))setPreferred(room.t,id);
@@ -18543,7 +18808,7 @@ window.chatFeeds=(()=>{
    auto.dataset.route='auto'
   }
   markChoice();
-  for(const t of room.members)if(t.feed&&t.feed!=='sms'&&t.feed!=='genie'&&t.address){
+  for(const t of room.members)if(t.feed&&t.feed!=='sms'&&t.feed!=='genie'&&!t.group&&t.address){
    const linked=links.has(t.id);
    option(body,null,linked?l('הפרדת השיחה','Separate chat'):l('קישור לאיש קשר','Link to contact'),labels[t.feed]+' · '+t.address,()=>linked?changeLink(t,null):chooseLink(t))
   }
@@ -18569,7 +18834,7 @@ window.chatFeeds=(()=>{
   if(room.scope!==scope()){unavailable();return true}
   if(!chatInfo.hidden||room.submission)return true;
   const target=room.route;
-  if(!target||room.review||reply&&!target.wa){choose();return true}
+  if(!target||room.review||!acceptsReply(reply,target)){choose();return true}
   if(target.wa)return false;
   if(target.pending){unavailable();return true}
   if(!target.canSend){notice(l('יעד לקריאה בלבד','Read-only destination'));return true}
@@ -18585,6 +18850,7 @@ window.chatFeeds=(()=>{
    return true
   }
   if(text.length>4096){notice(l('ניתן לשלוח עד 4,096 תווים','Messages can contain up to 4,096 characters'));return true}
+  if(telegramRoom(target)){dispatch(room,target,text,reply);return true}
   const owner=room,body=panel(l('אישור שליחה','Review message'));
   body.append(node('p','',labels[target.feed]+' · '+target.address),node('p','feedReview',text));
   option(body,target.feed,l('שליחה','Send'),target.address,()=>{
@@ -18593,13 +18859,13 @@ window.chatFeeds=(()=>{
   });
   return true
  }
- async function dispatch(owner,t,text){
+ async function dispatch(owner,t,text,reply){
   if(owner.scope!==scope()||sending.has(t.id)||!providers.get(t.feed)?.rows.some(row=>row.id===t.id&&row.account===t.account&&row.canSend))return unavailable();
   const attempt=owner.submission=owner.draft=revision(owner);
   drafts.set(t.id,attempt);
   sending.add(t.id);
   if(t.feed==='genie')route();
-  const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,address:t.address,text,confirmed:true});
+  const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,address:t.address,text,confirmed:true,...(reply?{replyTo:reply.key}:{})});
   sending.delete(t.id);owner.submission=null;
   if(t.feed==='genie'&&room?.members.some(row=>row.id===t.id))route();
   if(!result.sent||result.error){
@@ -18622,13 +18888,409 @@ window.chatFeeds=(()=>{
    if(reviews.get(owner.t.id)?.draft===attempt)reviews.delete(owner.t.id);
    if(room?.draft===attempt&&draft.value===attempt.value&&(room.route?.id===t.id||room.review)){
     if(room===owner&&t.feed==='genie'&&owner.unconfirmed===by('notice').textContent)by('notice').hidden=true;
+    if(room===owner&&reply&&reply===replyTarget)setReply();
     draft.value=room.review?initialDraft(room.t):'';
     room.review=false;updateDraft();hideEmojis()
    }
   }
   changed(t.feed)
  }
- return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,drop,icon,sources,choose,bind,sync,mixed,external,attachmentRoute,initialDraft,keepDraft,submit,preferred,setPreferred}
+ return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,drop,icon,sources,choose,bind,sync,mixed,external,attachmentRoute,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
+})();
+
+// Telegram owns file identity and access. Only the existing player and the
+// user's explicit Save As operation receive an original, never the inbox.
+window.telegramMedia=(()=>{
+ const tr=(en,he)=>stage.dir==='ltr'?en:he;
+ const types=new Map([['bold','strong'],['italic','em'],['strike','s'],['underline','u'],['code','code'],['pre','code'],['spoiler','button']]);
+ // Preserve the mounted player, transfer ticket, thumbnail and focus when
+ // the only change was a read receipt or an emoji reaction.
+ function updateStatus(old,next,row){
+  if(!row?.isConnected||row.chatPost!==old)return false;
+  const {receipt,reactions,ownReaction}=next;
+  if(JSON.stringify({...old,receipt,reactions,ownReaction})!==JSON.stringify(next))return false;
+  const bubble=row.querySelector('.bubble');
+  if(old.mine&&receipt?.status!==old.receipt?.status){
+   const stamp=bubble.querySelector('.stamp');
+   stamp.querySelector('.waReceipt')?.remove();
+   if(receipt)stamp.append(window.waReceipts.mark(next))
+  }
+  if(old.ownReaction!==ownReaction||JSON.stringify(old.reactions)!==JSON.stringify(reactions)){
+   bubble.querySelector('.waReactions')?.remove();
+   if(reactions?.length)messageReactions(bubble,next)
+  }
+  Object.assign(old,{receipt,reactions,ownReaction});
+  return true
+ }
+ let clearQuote;
+ function render(post,bubble){
+  bubble.setAttribute('role','group');
+  bubble.setAttribute('aria-label',post.readOnly?tr('Telegram message, read only','הודעת טלגרם, לקריאה בלבד'):
+   tr('Telegram message','הודעת טלגרם'));
+  if(post.sender){
+   const sender=node('strong','waSender',post.sender);
+   sender.dir='auto';bubble.append(sender)
+  }
+  if(post.replyTo){
+   const quote=btn('','waQuote',e=>{
+    e.stopPropagation();
+    const target=[...stream.querySelectorAll('.post[data-feed=telegram]')].find(row=>
+     row.chatPost.sourceID===post.sourceID&&row.chatPost.key===post.replyTo);
+    if(!target)return notice(tr('Original message not loaded','ההודעה המקורית לא נטענה'));
+    stream.querySelector('[data-quote-focus]')?.removeAttribute('data-quote-focus');
+    clearTimeout(clearQuote);target.dataset.quoteFocus='';
+    window.revealAlbumItem(target);
+    target.scrollIntoView({block:'center',behavior:'instant'});
+    if(document.activeElement!==draft)target.querySelector('.bubble')?.focus({preventScroll:true});
+    clearQuote=setTimeout(()=>target.removeAttribute('data-quote-focus'),2300)
+   });
+   quote.setAttribute('aria-label',tr('Go to original message','מעבר להודעה המקורית'));
+   if(post.replySender)quote.append(node('bdi','',post.replySender));
+   const snippet=node('span','snippet',post.reply||tr('Original message','ההודעה המקורית'));
+   snippet.dir='auto';quote.append(snippet);bubble.append(quote)
+  }else if(post.reply)bubble.append(node('div','snippet',post.reply));
+  if(post.card)window.telegramCards.render(post,bubble);
+  if(!post.media)return;
+  const media=post.media;
+  const {token,kind,filename,width,height,seconds,size,sourceType,waveform,animated,gif,fileAudio,round,spoiler}=media;
+  window.waChat.media({kind,filename,width,height,seconds,size,sourceType,waveform,animated,gif,fileAudio,round,spoiler,
+   jid:post.sourceID,id:'telegram:'+post.sourceID+':'+post.key,at:post.at,mine:post.mine,
+   telegram:post,thumbRev:token,streamMedia:true,canSave:true},bubble)
+ }
+ // Telegram ranges and JS string indexes both use UTF-16. Keep the actual
+ // text literal, including punctuation that WhatsApp uses as markup.
+ function text(post,caption,body,bubble){
+  if(!post.entities?.length&&!/(?:https?:\/\/|www\.)/i.test(body))return;
+  let card;
+  const append=(parent,str,plain=false)=>{
+   if(!str)return;
+   if(plain||!/(?:https?:\/\/|www\.)/i.test(str))return parent.append(str);
+   const part=node('span','',str);
+   const link=formatLinkedText(part,str,null,post.linkPreview,true);
+   if(link&&!card)card=link;
+   parent.append(...part.childNodes)
+  };
+  const ranges=(post.entities||[]).filter(r=>types.has(r.type)&&Number.isInteger(r.offset)&&Number.isInteger(r.length)&&
+   r.offset>=0&&r.length>0&&r.offset+r.length<=body.length).sort((a,b)=>a.offset-b.offset||b.length-a.length);
+  if(!ranges.length&&!/(?:https?:\/\/|www\.)/i.test(body))return;
+  caption.replaceChildren();caption.classList.add('waFormatted');
+  const stack=[{el:caption,end:body.length}];
+  let pos=0;
+  function until(index){
+   while(stack.length){
+    const {el,end,plain}=stack.at(-1);
+    append(el,body.slice(pos,Math.min(index,end)),plain);
+    pos=Math.min(index,end);
+    if(end>index)return;
+    stack.pop()
+   }
+  }
+  for(const r of ranges){
+   until(r.offset);
+   const layer=stack.at(-1),end=r.offset+r.length;
+   if(end>layer.end||layer.plain)continue;
+   const tag=types.get(r.type),item=node(tag);
+   let inner=item;
+   if(r.type==='pre')item.classList.add('waCode');
+   if(r.type==='spoiler'){
+    item.type='button';item.className='tgSpoiler';
+    item.setAttribute('aria-label',tr('Reveal hidden text','חשיפת הטקסט המוסתר'));
+    inner=node('span');inner.style.visibility='hidden';item.append(inner);
+    item.onclick=e=>{e.stopPropagation();item.replaceWith(...inner.childNodes)}
+   }
+   layer.el.append(item);stack.push({el:inner,end,plain:tag==='code'||tag==='button'})
+  }
+  until(body.length);
+  if(card)bubble.append(card)
+ }
+
+ function poster(key,src,measure){
+  const old=key.querySelector('.waThumb');
+  const image=new Image();
+  image.className='waThumb';image.alt='';image.loading='lazy';image.decoding='async';
+  image.onload=()=>{
+   if(key.contains(image)){
+    measure(key,image);key.classList.add('waReady');
+    old?.remove()
+   }
+  };
+  image.onerror=()=>image.remove();
+  key.prepend(image);image.src=src
+ }
+ // A stripped JPEG is free with the message. Otherwise fetch only a raster
+ // thumbnail near the reader, at most two at a time. Retain twelve nearby
+ // posters off-screen and release all of them when the thread is removed.
+ const previews=new WeakMap(),waiting=new Set(),distant=new Set();
+ let observer,busy=0;
+ function release(key){
+  const job=previews.get(key);if(!job)return;
+  distant.delete(key);waiting.delete(key);job.controller?.abort();
+  if(job.url)URL.revokeObjectURL(job.url);
+  job.controller=job.url=null;
+  job.sharp=false;
+  key.querySelectorAll('.waThumb').forEach(img=>img.remove());
+  key.classList.remove('waReady')
+ }
+ function sharpen(key,src,measure){
+  const job=previews.get(key);
+  if(job){
+   waiting.delete(key);job.controller?.abort();
+   job.sharp=true;
+   if(job.url){URL.revokeObjectURL(job.url);job.url=null}
+  }
+  poster(key,src,measure)
+ }
+ function unwatch(key){
+  if(!previews.has(key))return;
+  observer.unobserve(key);release(key);previews.delete(key)
+ }
+ function pump(){
+  while(!document.hidden&&busy<2&&waiting.size){
+   const key=waiting.values().next().value,job=previews.get(key);
+   waiting.delete(key);
+   if(!job||!key.isConnected)continue;
+   const controller=job.controller=new AbortController();
+   busy++;
+   const {post,measure}=job;
+   window.chatFeeds.telegramDownload(post,{signal:controller.signal,thumbnail:true})
+    .then(({blob})=>{
+     if(!blob?.size||blob.size>256*1024||controller.signal.aborted||!key.isConnected||!window.chatFeeds.telegramEligible(post))return;
+     job.url=URL.createObjectURL(blob);poster(key,job.url,measure)
+    }).catch(()=>{}).finally(()=>{busy--;pump()})
+  }
+ }
+ document.addEventListener('visibilitychange',pump);
+ function preview(key,post,measure){
+  const media=post.media;
+  if(media.round)key.classList.add('tgRound');
+  if(media.spoiler){
+   key.dataset.spoiler='';
+   key.setAttribute('aria-label',tr('Reveal hidden media','חשיפת מדיה מוסתרת'));
+   key.append(node('span','tgHidden',tr('Spoiler','ספוילר')));return
+  }
+  const embedded=media.preview&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(media.preview);
+  observer??=new IntersectionObserver(entries=>{
+   for(const {target,isIntersecting} of entries){
+    const job=previews.get(target);if(!job)continue;
+    if(!isIntersecting){
+     waiting.delete(target);
+     if(job.controller||job.sharp)distant.add(target);
+     if(distant.size>12)release(distant.values().next().value);
+     continue
+    }
+    distant.delete(target);
+    if(job.embedded){
+     if(!target.querySelector('.waThumb'))poster(target,job.post.media.preview,job.measure)
+    }else if(!job.controller&&!job.sharp)waiting.add(target)
+   }
+   pump()
+  },{root:stream,rootMargin:'120px 0px'});
+  previews.set(key,{post,measure,embedded});observer.observe(key)
+ }
+
+ // One independent ticket per explicit Save As gesture. A negative ticket
+ // cannot collide with an in-progress outgoing image edit. Android chooses
+ // the destination and acknowledges each bounded block before the next.
+ let transfer=0,saving;
+ function save(key,post,original,progress){
+  const host=window.GenieHost,available=()=>key.isConnected&&window.chatFeeds.telegramEligible(post);
+  if(!available())return;
+  if(saving)return notice(tr('A file is already being saved','כבר מתבצעת שמירה'));
+  if(!host?.saveTelegramCopy)return notice(tr('Update Genie to save this file','יש לעדכן את ג׳יני לשמירת הקובץ'));
+  const ticket=--transfer,controller=new AbortController();
+  const job=saving={key,cancel:()=>finish('cancelled')};
+  const watch=new MutationObserver(()=>{if(!key.isConnected)job.cancel()});
+  let blob=original,offset=0,busy=false,timeout,resolve;
+  const done=new Promise(r=>resolve=r);
+  function finish(result){
+   if(saving!==job)return;
+   saving=null;watch.disconnect();clearTimeout(timeout);
+   controller.abort();window.removeEventListener('genieSaveCopy',ack);
+   if(result!=='saved')host.cancelCopy(ticket);
+   if(available()&&result!=='cancelled')notice(result==='saved'?tr('Saved','הקובץ נשמר'):tr('Could not save file','לא ניתן לשמור את הקובץ'));
+   resolve()
+  }
+  async function ack({detail:d}){
+   if(saving!==job||d?.ticket!==ticket)return;
+   clearTimeout(timeout);
+   if(d.error)return finish(d.error);
+   if(!available())return finish('cancelled');
+   if(d.saved&&offset===blob?.size)return finish('saved');
+   if(!blob||busy||!d.ready||offset>=blob.size)return finish('failed');
+   busy=true;
+   try{
+    const block=blob.slice(offset,offset+128*1024);
+    const raw=await new Promise((ok,fail)=>{
+     const reader=new FileReader();
+     reader.onload=()=>ok(reader.result.split(',')[1]);
+     reader.onabort=reader.onerror=fail;
+     reader.readAsDataURL(block)
+    });
+    if(saving!==job)return;
+    if(!available())return finish('cancelled');
+    offset+=block.size;busy=false;
+    timeout=setTimeout(()=>finish('failed'),30000);
+    host.copyChunk(ticket,raw,offset===blob.size)
+   }catch{finish('failed')}
+  }
+  async function begin(){
+   try{
+    watch.observe(stream,{childList:true,subtree:true});
+    window.addEventListener('genieSaveCopy',ack);
+    host.prepareCopy(ticket);
+    if(!blob)({blob}=await window.chatFeeds.telegramDownload(post,{signal:controller.signal,onProgress:progress}));
+    if(saving!==job)return;
+    if(!blob?.size||!available())return finish('failed');
+    const ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','video/mp4':'mp4','video/webm':'webm'})[blob.type]||'bin';
+    host.saveTelegramCopy(ticket,post.media.filename||'Telegram.'+ext)
+   }catch{finish('failed')}
+  }
+  begin();
+  return done
+ }
+ function cancel(key){if(saving?.key===key)saving.cancel()}
+ return {render,text,preview,sharpen,unwatch,save,cancel,updateStatus}
+})();
+
+// Read-only Telegram shares. Reuse the same card styles as WhatsApp without
+// importing contacts, opening a map or interpreting the content as markup.
+window.telegramCards=(()=>{
+ const tr=(en,he)=>stage.dir==='ltr'?en:he;
+ function poll(c){
+  const card=node('div','waShared tgPoll'),type=c.quiz?tr('Quiz','חידון'):tr('Poll','סקר');
+  const status=c.closed?tr('Closed','הסתיים'):tr('Read only','לקריאה בלבד');
+  const header=node('div','tgPollStatus',type+' · '+status);
+  header.prepend(iconEl('poll'));
+  card.append(header,node('bdi','tgQuestion',c.question));
+  const choices=node('ul','tgOptions');
+  for(const option of c.options){
+   const row=node('li','tgOption');
+   row.append(node('bdi','',option.text));
+   if(Number.isSafeInteger(option.votes)){
+    row.append(node('bdi','tgVotes',String(option.votes)));
+    if(c.total>0){
+     const bar=node('span','pollBar');
+     bar.style.setProperty('--votes',Math.min(100,100*option.votes/c.total)+'%');
+     row.append(bar)
+    }
+   }
+   choices.append(row)
+  }
+  card.append(choices);
+  if(Number.isSafeInteger(c.total))card.append(node('div','waCardSub',tr('Voters','מצביעים')+' · '+c.total));
+  return card
+ }
+ function render(post,bubble){
+  const c=post.card;
+  if(!c)return;
+  if(c.kind==='poll'){bubble.append(poll(c));return}
+  const place=c.kind==='location';
+  if(!place&&c.kind!=='contact')return;
+  const card=node('div','waShared'),entry=node('div','waCardEntry'),info=node('div','waCardInfo');
+  const title=place?c.title||tr('Shared location','מיקום משותף'):c.name||tr('Contact','איש קשר');
+  const name=node('strong','',title);name.dir='auto';info.append(name);
+  if(place&&c.address){
+   const address=node('div','waCardSub',c.address);address.dir='auto';info.append(address)
+  }
+  const sub=place?c.latitude.toFixed(5)+', '+c.longitude.toFixed(5):c.phone;
+  if(sub){const value=node('div','waCardSub',sub);value.dir='ltr';info.append(value)}
+  entry.append(iconEl(place?'pin':'people','waCardIcon'),info);
+  card.append(entry);bubble.append(card)
+ }
+ return {render}
+})();
+
+// The list and header share downloads. Never retain a session's portraits
+// outside this page, and never resolve a URL supplied by a Telegram peer.
+window.telegramPortrait=(()=>{
+ const visible=new Map(),cache=new Map(),jobs=new Map();
+ let rows=new WeakMap(),scheduled=false;
+ const observer=new IntersectionObserver(entries=>{
+  for(const {target:a,isIntersecting} of entries){
+   const row=rows.get(a);
+   if(!row||!a.isConnected){release(a);continue}
+   if(!isIntersecting){visible.delete(a);continue}
+   visible.set(a,row)
+  }
+  schedule()
+ });
+ function release(a){visible.delete(a);observer.unobserve(a)}
+ function paint(a,row,source){
+  const img=new Image(),upgrade=source instanceof Blob;
+  img.alt='';img.className='tgFace';img.decoding='async';
+  img.src=upgrade?URL.createObjectURL(source):source;
+  img.decode().then(()=>{
+   if(rows.get(a)!==row||!a.isConnected||!upgrade&&row.done)return;
+   const old=a.querySelector('img.tgFace');
+   if(upgrade)row.done=true;
+   a.append(img);
+   if(old&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    img.animate([{opacity:0},{opacity:1}],{duration:420}).finished.then(()=>old.remove(),()=>old.remove())
+   }else old?.remove()
+  }).catch(()=>{}).finally(()=>{if(upgrade)URL.revokeObjectURL(img.src)})
+ }
+ function schedule(){
+  if(scheduled)return;
+  scheduled=true;
+  if(window.requestIdleCallback)requestIdleCallback(pump,{timeout:300});else setTimeout(pump,80)
+ }
+ async function fetchOne(row){
+  const {key,t}=row,controller=new AbortController();
+  jobs.set(key,controller);
+  let blob;
+  try{
+   const result=await window.chatFeeds.telegramAvatar(t,controller.signal);
+   const b=result?.blob;
+   if(b instanceof Blob&&b.type==='image/jpeg'&&b.size&&b.size<=65536)blob=b
+  }catch{}
+  if(jobs.get(key)!==controller)return;
+  jobs.delete(key);
+  if(!controller.signal.aborted){
+   cache.set(key,{blob,expires:Date.now()+45000});
+   if(cache.size>48)cache.delete(cache.keys().next().value)
+  }
+  schedule()
+ }
+ function pump(){
+  scheduled=false;
+  const pending=new Map();
+  for(const [a,row] of visible){
+   if(!a.isConnected){release(a);continue}
+   if(document.hidden)continue;
+   const hit=cache.get(row.key);
+   if(hit&&(hit.blob||hit.expires>Date.now())){
+    cache.delete(row.key);cache.set(row.key,hit);
+    if(hit.blob)paint(a,row,hit.blob);
+    release(a);continue
+   }
+   pending.set(row.key,row)
+  }
+  for(const [key,controller] of jobs)if(!pending.has(key))controller.abort();
+  for(const row of [...pending.values()].sort((a,b)=>a.defer-b.defer)){
+   if(jobs.size>=2)break;
+   if(!jobs.has(row.key))fetchOne(row)
+  }
+ }
+ function portrait(t,a,deferDetail=false){
+  const {rev,preview}=t.portrait||{};
+  if(!/^-?[1-9]\d{0,19}$/.test(rev)||!/^tg\.[1-9]\d*\.-?\d+$/.test(t.sourceID)||
+     t.sourceID.split('.')[1]!==String(t.account))return;
+  // Snapshot identity only. A recycled header must not retarget an older
+  // queued download or keep an entire conversation alive.
+  const source={sourceID:t.sourceID,account:t.account,portrait:{rev}};
+  const row={key:t.sourceID+':'+rev,t:source,defer:Number(deferDetail)};
+  rows.set(a,row);
+  if(typeof preview==='string'&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]{1,11000}$/.test(preview))paint(a,row,preview);
+  observer.observe(a)
+ }
+ portrait.clear=()=>{
+  observer.disconnect();rows=new WeakMap();visible.clear();cache.clear();
+  for(const controller of jobs.values())controller.abort();
+  jobs.clear();document.querySelectorAll('img.tgFace').forEach(img=>img.remove())
+ };
+ document.addEventListener('visibilitychange',schedule);
+ window.addEventListener('pagehide',e=>{if(!e.persisted)portrait.clear()});
+ return portrait
 })();
 
 // Chat transport has no access to Genie Link credentials, device controls or
@@ -25203,6 +25865,7 @@ const workStatus=(()=>{
   for(const change of changes)for(const removed of change.removedNodes){
    if(removed.nodeType!==1||removed.isConnected)continue;
    const detach=el=>{
+    if(el.classList.contains('waPreview'))window.telegramMedia?.unwatch(el);
     visibleImages.unobserve(el);detailObserver.unobserve(el);
     const job=jobs.get(el);
     if(job?.op==='preview')untrackPoster(el);
@@ -25210,7 +25873,7 @@ const workStatus=(()=>{
     if(job&&detailQueue.get(job.key)===job)detailQueue.delete(job.key);
     withdraw(el);jobs.delete(el)
    };
-   if(jobs.has(removed))detach(removed);
+   if(jobs.has(removed)||removed.classList.contains('waPreview'))detach(removed);
    removed.querySelectorAll('.face,.waPreview,.waTile').forEach(detach)
   }
  }).observe(glass,{childList:true,subtree:true});
@@ -25270,7 +25933,8 @@ const workStatus=(()=>{
    if(!e.isTrusted||!params||!isOpen()||save.disabled)return;
    save.disabled=true;save.setAttribute('aria-busy','true');
    try{
-    if(params.direct)await window.genieFriends.saveAttachment(params.direct);
+    if(params.telegram)await window.telegramMedia.save(target,params.telegram,params.blob);
+    else if(params.direct)await window.genieFriends.saveAttachment(params.direct);
     else await window.waDocument.saveVisual(target,params,ask,isOpen)
    }
    finally{save.disabled=false;save.removeAttribute('aria-busy')}
@@ -25280,7 +25944,7 @@ const workStatus=(()=>{
   nav.setAttribute('role','group');counter.setAttribute('aria-live','polite');
   viewer.append(nav);nav.hidden=true;
   nav.onclick=e=>e.stopPropagation();
-  const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker)')).filter(b=>!b.disabled);
+  const items=()=>Array.from(stream.querySelectorAll('.waPreview:not(.waSticker,[data-spoiler])')).filter(b=>!b.disabled);
   function step(by){
    if(!current||viewer.hidden||glass.dataset.picking)return;
    const all=items(),index=all.indexOf(current),target=all[index+by];
@@ -25471,9 +26135,10 @@ const workStatus=(()=>{
     },'waRecover');bubble.append(retry)
    }
   }
-  const gif=p.kind==='video'&&p.gif===true;
+  const stickerVideo=p.telegram&&p.kind==='sticker'&&p.sourceType==='video';
+  const gif=p.kind==='video'&&p.gif===true||stickerVideo;
   const label=gif?'GIF':({photo:'תמונה',video:'סרטון',sticker:'מדבקה'})[p.kind];
-  const video=p.kind==='video',params={jid:p.jid,id:p.id};
+  const video=p.kind==='video'||stickerVideo,params={jid:p.jid,id:p.id};
   const local=p.direct?'/genie-direct/'+p.token:null;
   if(p.kind==='audio')return window.waPlayback.render(p,bubble,ask,()=>offerRecovery(bubble,params),local);
   if(!label)return;
@@ -25490,12 +26155,13 @@ const workStatus=(()=>{
   // Never replace an animated sticker with a flattened frame.
   function frame(media,retry=0,info){
    const entry=jobs.get(key),lane=lanes.preview;
-   if(!entry||entry.revoked||!media.isConnected||!key.isConnected||viewer.hidden||viewerKey!==p.id||!live)return;
+   if(p.telegram&&p.spoiler||!media.isConnected||!key.isConnected||viewer.hidden||viewerKey!==p.id)return;
+   if(!p.telegram&&(!entry||entry.revoked||!live))return;
    const w=video?media.videoWidth:media.naturalWidth,h=video?media.videoHeight:media.naturalHeight;
    if(!w||!h)return;
    if(!retry)info=markOpened(key,media);
-   if(p.animated||video&&lane.cache.get(entry.key)?.original)return;
-   const old=key.querySelector('.waThumb'),scale=Math.min(1,768/Math.max(w,h));
+   if(p.animated||video&&!p.telegram&&lane.cache.get(entry.key)?.original)return;
+   const old=key.querySelector('.waThumb'),scale=Math.min(1,(p.telegram?384:768)/Math.max(w,h));
    if(!video&&old&&old.naturalWidth*old.naturalHeight>=w*h*scale*scale)return;
    try{
     // Sample the viewer as it plays. Never seek it or start another decoder.
@@ -25522,6 +26188,10 @@ const workStatus=(()=>{
     let src=canvas.toDataURL(type,.86);
     if(src.length>349560)src=canvas.toDataURL(type,.68);
     if(src.length>349560)return;
+    if(p.telegram){
+     window.telegramMedia.sharpen(key,src,resolveMediaSize);
+     return
+    }
     entry.targets.add(key);delete entry.failure;
     cacheImage(lane,entry.key,src,300,true);
     lane.cache.get(entry.key).opened=info;
@@ -25543,8 +26213,10 @@ const workStatus=(()=>{
    }else{
     still.onload=()=>frame(still);still.onerror=fail;still.src=src
    }
-   viewer.hidden=false;gallery.open(key,video,local?{id:p.id,direct:p.token}:transfer&&p.thumbRev&&p.kind!=='sticker'?{...params,before:p.thumbRev,transfer}:null);
-   by('closePicture').setAttribute('aria-label','סגירת '+label);
+   const save=p.telegram?(p.kind==='sticker'?null:{id:p.id,telegram:p.telegram,blob:transfer}):
+    local?{id:p.id,direct:p.token}:transfer&&p.thumbRev&&p.kind!=='sticker'?{...params,before:p.thumbRev,transfer}:null;
+   viewer.hidden=false;gallery.open(key,video,save);
+   by('closePicture').setAttribute('aria-label',inboxLabel('סגירת '+label,'Close media'));
    by('closePicture').focus({preventScroll:true})
   }
   async function legacy(){
@@ -25559,7 +26231,7 @@ const workStatus=(()=>{
    e.stopPropagation();
    const recover=()=>offerRecovery(key.closest('.bubble'),params);
    return window.waPlayback.start(key,{...params,before:p.thumbRev},ask,recover,{
-    open:present,local,legacy:p.streamMedia?null:legacy,
+    open:present,local,telegram:p.telegram,legacy:p.streamMedia?null:legacy,
     close(){if(viewerKey===p.id){viewer.hidden=true;dismissMedia()}}
    })
   },'waPreview');
@@ -25567,6 +26239,7 @@ const workStatus=(()=>{
   const mediaName=stage.dir==='ltr'?(gif?'GIF':video?'video':'photo'):label;
   if(p.kind==='sticker'){
    key.style.aspectRatio='1';key.classList.add('waSticker');
+   key.setAttribute('aria-label',inboxLabel('פתיחת מדבקה','Open sticker'));
    if(p.animated&&!matchMedia('(prefers-reduced-motion: reduce)').matches)key.dataset.animated=''
   }
   else{
@@ -25596,7 +26269,9 @@ const workStatus=(()=>{
    }
    key.append(meta)
   }
-  if(local){
+  if(p.telegram){
+   window.telegramMedia.preview(key,p.telegram,resolveMediaSize)
+  }else if(local){
    // Direct files are already verified and stored. Decode a small poster
    // near the viewport and open the original only on request.
    showOriginal(key,{hd:Math.min(p.width,p.height)>=720});
@@ -29347,7 +30022,9 @@ window.waUpload=(()=>{
  shade.setAttribute('role','dialog');shade.setAttribute('aria-label','אישור קובץ לשליחה');shade.setAttribute('aria-modal','true');
  glass.querySelector('.glass-content').append(shade);
  let pending=null,picker=null,tray=null,paused=null,fromCamera=false;
- const valid=u=>pending===u&&u.contact===active&&window.waChat.live&&active?.wa;
+ const telegram=destination=>typeof destination==='string'&&destination.startsWith('telegram:');
+ const available=t=>t?.wa&&window.waChat.live||t?.feed==='telegram'&&t.telegramMedia;
+ const valid=u=>pending===u&&u.contact===active&&available(active);
  // Pin the recipient and platform at the first gesture. A new incoming
  // message can change the default route while a system picker is open.
  const route=t=>window.chatFeeds.attachmentRoute(t);
@@ -29495,7 +30172,7 @@ window.waUpload=(()=>{
   return true
  }
  async function open(contact,file,note=null,destination=route(contact),kind='',opts={}){
-  if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
+  if(!available(contact)||contact!==active||pending)return;
   const direct=destination!=='whatsapp';
   if(!destination)return notice(l('ההודעה לא נשלחה. יש לבדוק את ערוץ השליחה.','Message not sent. Check your sending platform.'));
   if(!file?.size){notice(l('הקובץ ריק','The file is empty'));return}
@@ -29507,15 +30184,15 @@ window.waUpload=(()=>{
   const status=node('small','waFileStatus',l('הכנת תצוגה מקדימה…','Preparing preview…'));status.setAttribute('role','status');
   const caption=node('textarea');caption.maxLength=1024;caption.rows=2;caption.dir='auto';caption.placeholder=l('הוספת כיתוב','Add a caption');caption.setAttribute('aria-label',caption.placeholder);
   const progress=node('progress');progress.max=file.size;progress.hidden=true;progress.setAttribute('aria-label',l('הכנת קובץ לשליחה','Preparing attachment'));
-  const target=direct||opts.work?null:note?note.target:replyTarget;
-  const submit=btn(direct?viaGenie():l('שליחה ב־WhatsApp','Send via WhatsApp'),'selPrimary',()=>send(u));submit.disabled=true;
+  const target=direct&&!telegram(destination)||opts.work?null:note?note.target:replyTarget;
+  const submit=btn(telegram(destination)?l('שליחה בטלגרם','Send via Telegram'):direct?viaGenie():l('שליחה ב־WhatsApp','Send via WhatsApp'),'selPrimary',()=>send(u));submit.disabled=true;
   submit.prepend(iconEl('dispatch'));
   const asFile=direct&&kind==='doc';
   const audio=!note&&!asFile&&(!!audioMime(file)||direct&&directAudio.includes(mime(file)));
   const itemDraft=opts.drafts?.[0];
   const u=pending={contact,jid:contact.jid,destination,meta:{},initial:itemDraft&&!itemDraft.fromDraft?undefined:draft.value,target,caption,preview,detail,submit,status,progress,close,note:!!note,audio,document:asFile};
   list.append(preview);
-  if(target?.id)list.append(node('div','waFileQuote',target.text));
+  if(target?.id||target?.key)list.append(node('div','waFileQuote',target.text||l('קובץ מצורף','Attachment')));
   if(kind==='ptv'){u.initial=undefined;if(!direct)u.meta.ptv=true}
   if(!note&&!u.audio&&kind!=='ptv'){
    caption.value=itemDraft?.caption??u.initial;list.append(caption);
@@ -29533,7 +30210,7 @@ window.waUpload=(()=>{
    u.ready=true;
    progress.max=u.blob.size;submit.disabled=false;status.textContent='';
    caption.oninput?.();
-   if(kind==='ptv')return send(u);
+   if(kind==='ptv'&&!telegram(destination))return send(u);
    const onceAllowed=!direct&&window.waChat.visualOnce&&['photo','video'].includes(u.kind);
    if(itemDraft?.once&&!onceAllowed)throw Error();
    reviewMedia(u,{reduced:opts.reduced});
@@ -29573,7 +30250,7 @@ window.waUpload=(()=>{
  }
  function galleryFiles(t,destination,ids,options,jid=t?.jid){
   const host=window.GenieHost;
-  if(!ids.length||pending||!window.waChat.live||!matches(t,destination,jid)){
+  if(!ids.length||pending||!available(t)||!matches(t,destination,jid)){
    hideTray(false);window.genieGallery.close();return
   }
   const accept=host.galleryPick(JSON.stringify(ids));
@@ -29589,17 +30266,18 @@ window.waUpload=(()=>{
   choose('gallery',null,{...options,accept})
  }
  function showTray(t=active,destination=route(t),initial=false){
-  if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on||tray)return;
+  if(!available(active)||pending||voiceNote||dictate?.on||tray)return;
   if(!matches(t,destination))return;
   if(initial&&!window.genieGallery.supported)return choose('gallery');
   hideMenu();hideEmojis();draft.blur();
   const jid=t.jid,grid=node('div','waAttachGrid');
   function go(fn){
    hideTray(false);
-   if(t===active&&window.waChat.live&&matches(t,destination,jid))fn()
+   if(t===active&&available(t)&&matches(t,destination,jid))fn()
   }
   const system=()=>go(()=>choose('gallery'));
   function item(id,title,symbol,fn){
+   if(telegram(destination)&&!['gallery','camera','doc','audio'].includes(id))return;
    const b=btn('','',()=>id==='gallery'&&window.genieGallery.supported?tray.open():go(fn));
    b.dataset.attach=id;b.append(iconEl(symbol),node('span','',title));grid.append(b)
   }
@@ -29895,9 +30573,9 @@ function showPlace(t,destination){
   u.editor=mediaEditor(u,state,l,()=>valid(u))
  }
  function gallery(contact,files,destination,opts={}){
-  if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
+  if(!available(contact)||contact!==active||pending)return;
   hideEmojis();draft.blur();stopNotePlayback();
-  const jid=contact.jid,original=draft.value,reply=destination==='whatsapp'?replyTarget:null;
+  const jid=contact.jid,original=draft.value,reply=destination==='whatsapp'||telegram(destination)?replyTarget:null;
   const pane=node('div','selPane waAlbum'),head=node('div','selHead'),desc=node('div','selDescription');
   const count=node('small'),name=node('strong');name.append(node('bdi','',contact.name));
   const close=btn(null,'selClose',back);close.setAttribute('aria-label',l('סגירה','Close'));close.append(iconEl('x'));
@@ -29979,7 +30657,7 @@ function showPlace(t,destination){
    current.state=state;current.locked=locked;current.status=status.textContent;
    const n=items.indexOf(current)+1;
    count.textContent=n+' / '+items.length+'  ·  '+items.filter(x=>x.state==='sent').length+' '+labels.sent;
-   if(!pending.onceKey)submit.replaceChildren(iconEl('dispatch'),node('span','',l('שליחת פריט ','Send item ')+n+(destination==='whatsapp'?'':' · Genie')));
+   if(!pending.onceKey)submit.replaceChildren(iconEl('dispatch'),node('span','',l('שליחת פריט ','Send item ')+n+(destination==='whatsapp'?'':telegram(destination)?' · Telegram':' · Genie')));
    remove.disabled=locked||!!pending.transfer;
    for(const [i,item] of items.entries()){
     item.key.disabled=!!pending.transfer;
@@ -30083,7 +30761,7 @@ function showPlace(t,destination){
   composer.prepend(chip);
   let token='',owner=null,destination=null,offer=null,timer;
   const enabled=()=>localStorage.getItem(key)!=='off';
-  const eligible=()=>active?.wa&&window.waChat?.live&&!!route(active);
+  const eligible=()=>available(active)&&!!route(active);
   function drop(notify=true){
    if(offer&&notify)host?.dismissScreenshot?.(offer.id);
    clearTimeout(timer);offer=null;thumb.removeAttribute('src');chip.hidden=true
@@ -30133,7 +30811,7 @@ function showPlace(t,destination){
   return {watch,current:s=>s.room===token&&owner===active&&eligible(),enabled,set(value){localStorage.setItem(key,value?'on':'off');watch()}}
  })();
  function choose(kind,shot,opts={}){
-  if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on)return;
+  if(!available(active)||pending||voiceNote||dictate?.on)return;
   const contact=active,jid=contact.jid,destination=route(contact);
   if(!matches(contact,destination))return;
   picker?.oncancel();
@@ -30231,16 +30909,17 @@ function showPlace(t,destination){
     const meta={kind:u.kind,mime,filename:u.filename,seconds,width,height,waveform,text:caption.value.trim()};
     if(u.note&&u.meta.flag)meta.once=true;
     if(u.audio)meta.fileAudio=true;
-    r=await window.genieFriends.sendAttachment(contact,destination,blob,meta,{signal:controller.signal,retrySource:u.retrySource,onProgress(n){
+    const transferFile=telegram(destination)?window.chatFeeds.telegramSendAttachment:window.genieFriends.sendAttachment;
+    r=await transferFile(contact,destination,blob,meta,{reply:u.target,signal:controller.signal,retrySource:u.retrySource,onProgress(n){
      if(!valid(u)||controller.signal.aborted)return;
      progress.value=n;
      status.textContent=n>=size?l('ממתין לאישור מסירה…','Waiting for delivery…'):
-      l('שליחה בג׳יני','Sending via Genie')+' · '+Math.floor(progress.value/size*100)+'%'
+      (telegram(destination)?l('שליחה בטלגרם','Sending via Telegram'):l('שליחה בג׳יני','Sending via Genie'))+' · '+Math.floor(progress.value/size*100)+'%'
     }});
     if(!valid(u))return;
     u.controller=null;
     if(r.error||!r.id){
-     error=['cancelled','format','storage','busy'].includes(r.error)?r.error:'direct';
+     error=['cancelled','format','storage','busy'].includes(r.error)?r.error:telegram(destination)?'uncertain':'direct';
      throw Error('direct')
     }
    }else{
@@ -30275,6 +30954,7 @@ function showPlace(t,destination){
    }
    if(u.album){updateDraft();close.disabled=u.confirming=false;u.album.sent(r.cached);return}
    cancel();updateDraft();
+   if(telegram(destination))return;
    if(direct)notice(l('נשלח בג׳יני','Sent via Genie'));
    else if(!r.cached)notice('נשלח. העותק המקומי לא נשמר');
    else notice('נשלח ב־WhatsApp')
@@ -30294,14 +30974,14 @@ function showPlace(t,destination){
     offline:l('אין כרגע חיבור ל־WhatsApp','WhatsApp is offline'),
     format:l('פורמט הקובץ אינו נתמך','Unsupported file format'),
     quote:l('ההודעה המקורית אינה זמינה עוד','Original message unavailable'),
-    uncertain:l('לא התקבל אישור מסירה. בדקו ב־WhatsApp לפני שליחה נוספת.','Delivery unconfirmed. Check WhatsApp before sending again.')
+    uncertain:telegram(destination)?l('יש לבדוק בטלגרם לפני שליחה נוספת.','Check Telegram before sending again.'):l('לא התקבל אישור מסירה. בדקו ב־WhatsApp לפני שליחה נוספת.','Delivery unconfirmed. Check WhatsApp before sending again.')
    })[error]||l('הקובץ לא נשלח. אפשר לנסות שוב.','File not sent. Try again.');
    if(fatal)submit.hidden=true;
    u.album?.mark(error==='uncertain'?'uncertain':error==='cancelled'?'cancelled':'failed',fatal)
   }
  }
  for(const id of ['photo','camera'])by(id).addEventListener('click',e=>{
-  if(!active?.wa)return;
+  if(!available(active))return;
   e.preventDefault();e.stopImmediatePropagation();if(id==='camera')choose('camera');else showTray()
  },true);
  shade.onclick=e=>{if(e.target===shade)back()};
@@ -30646,7 +31326,7 @@ window.genieCamera=(()=>{
  }
  function open(hold){
   if(window.GenieHost&&!window.GenieHost.cameraCapture?.())return false;
-  if(session||!active?.wa||!window.waChat?.live||!shade.hidden||voiceNote||!navigator.mediaDevices?.getUserMedia)return false;
+  if(session||!active||!window.waUpload?.route(active)||!shade.hidden||voiceNote||!navigator.mediaDevices?.getUserMedia)return false;
   const route=window.waUpload.route(active);
   if(!route)return false;
   draft.blur();hideEmojis();stopNotePlayback();
@@ -30697,7 +31377,7 @@ window.genieCamera=(()=>{
  key.oncontextmenu=e=>e.preventDefault();
  key.style.touchAction='none';
  key.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button!==0||!active?.wa||session)return;
+  if(!e.isPrimary||e.button!==0||!active||!window.waUpload?.route(active)||session)return;
   suppressTap=false;
   const p=press={id:e.pointerId,y:e.clientY,contact:active};
   p.timer=setTimeout(()=>{if(press===p&&active===p.contact&&open(p))p.opened=suppressTap=true},320)
@@ -30787,7 +31467,7 @@ window.waDocument=(()=>{
   const name=node('bdi','waDocName',filename),info=node('bdi','waDocMeta',[size,ext].filter(Boolean).join(' · '));
   name.dir='auto';info.dir='ltr';label.append(name,info);
   const title=btn('','waDocHead',e=>run(e,p.canRead?'peek':'open'));
-  title.setAttribute('aria-label',(p.canRead?tr('Read ','קריאה '):tr('Open ','פתיחה '))+filename);
+  title.setAttribute('aria-label',(p.telegram?tr('Save ','שמירה '):p.canRead?tr('Read ','קריאה '):tr('Open ','פתיחה '))+filename);
   title.title=filename;
   // The same folded page is rasterized by Android and painted on the web.
   const badge=node('span','waDocType');
@@ -30823,6 +31503,7 @@ window.waDocument=(()=>{
   download.title=tr('Save','שמירה');download.setAttribute('aria-label',download.title);
   const cancel=btn('','waDocCancel',e=>{
    e.stopPropagation();
+   if(p.telegram)return window.telegramMedia.cancel(title);
    if(pending?.button!==title)return;
    const handle=pending.handle;pending.cancelled=true;pending.handle=null;cancel.disabled=true;
    if(handle)ask('closeDocument',{id:handle})
@@ -30832,6 +31513,21 @@ window.waDocument=(()=>{
   let text;
   async function run(e,action){
    e.stopPropagation();
+   if(p.telegram){
+    if(!e.isTrusted||title.disabled)return;
+    const before=info.textContent;
+    title.disabled=download.hidden=true;title.setAttribute('aria-busy','true');cancel.hidden=false;
+    info.textContent=tr('Preparing file…','הכנת הקובץ…');info.dir='auto';
+    try{
+     await window.telegramMedia.save(title,p.telegram,null,bytes=>{
+      if(p.size>0)info.textContent=Math.min(100,Math.floor(bytes*100/p.size))+'%'
+     })
+    }finally{
+     title.disabled=download.hidden=false;cancel.hidden=true;title.removeAttribute('aria-busy');
+     info.textContent=before;info.dir='ltr'
+    }
+    return
+   }
    if(p.direct){
     if(!e.isTrusted||title.disabled)return;
     const save=panel.querySelector('.waDocSave');

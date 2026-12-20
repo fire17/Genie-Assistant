@@ -142,7 +142,12 @@ function iconEl(name,cls=''){
 const previewIcons=new Map([['file','previewFile'],['photo','previewPhoto'],['video','previewVideo'],
  ['audio','previewVoice'],['sticker','previewSticker'],['location','previewLocation'],['contact','previewContact']]);
 function previewLabel(summary,last){
- const icon=(last.wa||last.feed==='genie')&&previewIcons.get(last.kind);
+ if(last.feed==='telegram'&&last.kind&&!last.text){
+  const kind={photo:['תמונה','Photo'],sticker:['מדבקה','Sticker'],video:['סרטון','Video'],file:['מסמך','Document'],
+   audio:['שמע','Audio'],poll:['סקר','Poll'],location:['מיקום','Location'],contact:['איש קשר','Contact']}[last.kind];
+  if(kind)last={...last,text:inboxLabel(...kind)}
+ }
+ const icon=(last.wa||last.feed==='genie'||last.feed==='telegram')&&previewIcons.get(last.kind);
  if(icon){
   summary.append(iconEl(last.kind==='audio'&&last.text==='🎵 Audio'?'previewMusic':icon,'previewKind'));
   const text=last.text||'';
@@ -181,7 +186,8 @@ function avatar(t,deferDetail=false){
  else{
   const name=t.name.trim();
   a.textContent=initials?.segment(name).containing(0)?.segment||Array.from(name)[0]||'·';
-  if(t.wa)window.waChat?.portrait(t,a,deferDetail)
+  if(t.wa)window.waChat?.portrait(t,a,deferDetail);
+  else if(t.telegramMedia&&t.portrait)window.telegramPortrait(t,a,deferDetail)
  }
  return a
 }
@@ -369,7 +375,7 @@ function makeList(){
   // Retain only the visible row's comparison fields. Avoid serializing
   // drafts, long previews or profile images into a second string.
   const key=(t.wa||t.feed||t.peer)&&[stage.dir,mode,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,
-   t.unread,t.fav,t.pinned,t.muted,t.online,t.avatar,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,
+   t.unread,t.fav,t.pinned,t.muted,t.online,t.avatar,t.portrait?.rev,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,
    last?.receipt?.status,last?.feed,t.feedLabels,timeLabel,!!last?.note,!!(last?.photo||last?.upload||last?.placeholder)];
   if(same&&unchangedPreview(key,old.signature)){
    old.chatPerson=t.root||t;old.chatMatch=match;
@@ -388,7 +394,8 @@ function makeList(){
    if(t.draft||t.draftPreview)summary.append(node('small','',(stage.dir==='ltr'?'Draft':'טיוטה')+' · '+(t.draft||t.draftPreview)));
    else if(last){
     if(last.feed||last.wa&&t.feedLabels)summary.append(feeds.icon(last.feed||'whatsapp'));
-    if(last.mine&&!last.feed&&!t.peer&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
+    if(last.mine&&last.feed==='telegram'&&last.receipt)summary.append(window.waReceipts.mark(last));
+    else if(last.mine&&!last.feed&&!t.peer&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
     const friend=last.wa&&window.genieFriends?.eligible(t)&&window.genieFriends.preview(last.text);
     const item=node('small','',friend||previewLabel(summary,last)||(last.wa?'WhatsApp':last.note?inboxLabel('הודעה קולית','Voice message'):inboxLabel('תמונה','Photo')));item.dir='auto';summary.append(item)
    }else summary.append(node('small','',inboxLabel('שיחה חדשה','New chat')));
@@ -949,6 +956,31 @@ LINKED_FORMATTER
 // A playback job or selection can outlive a row. Never let a long-lived
 // post keep a detached subtree alive just to speed up receipt changes.
 const mountedWhatsAppRows=new WeakMap();
+function messageReactions(bubble,post){
+ const reactions=btn('','waReactions',e=>{
+  e.stopPropagation();window.chatSelection.reactionDetails(bubble)
+ });
+ reactions.setAttribute('aria-label',stage.dir==='ltr'?'See reactions':'הצגת תגובות');
+ reactions.setAttribute('aria-haspopup','dialog');
+ const grouped=new Map();
+ let total=0;
+ for(const r of post.reactions){
+  const emoji=window.genieEmoji.canonical(r.emoji)||r.emoji;
+  total+=r.count;
+  grouped.set(emoji,(grouped.get(emoji)||0)+r.count)
+ }
+ // Three individual counts can overflow the chip on short group replies.
+ const compact=grouped.size>3||grouped.size===3&&total>3;
+ for(const [emoji,count] of grouped){
+  if(reactions.childElementCount===3)break;
+  const item=node('span',emoji===(window.genieEmoji.canonical(post.ownReaction)||post.ownReaction)?'myReaction':'');
+  item.append(node('bdi','',emoji));
+  if(!compact&&count>1)item.append(String(count));
+  reactions.append(item)
+ }
+ if(compact)reactions.append(node('bdi','waReactionCount',String(total)));
+ bubble.append(reactions)
+}
 function addPost(post,target=stream,replacing=false){
  const previous=target.lastElementChild?.dataset.date,date=dayLabel(post.at);
  if(!replacing&&date!==previous)target.append(node('div','day',date));
@@ -962,19 +994,21 @@ function addPost(post,target=stream,replacing=false){
   target.append(row);return row
  }
  const bubble=node('div','bubble');bubble.tabIndex=0;bubble.setAttribute('aria-haspopup','dialog');
+ const telegram=post.feed==='telegram';
  const directCard=post.feed==='genie'&&!post.media&&!post.poll&&window.genieFriends?.shared(post.text);
  if(post.wa){row.dataset.waId=post.id;window.waChat.media(post,bubble)}
  else if(directCard)window.waChat.media({shared:directCard,jid:active.jid,direct:true},bubble);
  else if(post.feed==='genie'&&post.media){
   window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine},bubble)
  }
+ else if(telegram)window.telegramMedia.render(post,bubble);
  if(post.wa&&(post.reply||post.replyBlocked)){
   const player=bubble.lastElementChild;
   window.waChat.quotes.render(post,bubble);
   // The quote introduces the reply, including when its body is audio.
   if(player?.classList.contains('waPlayer'))bubble.insertBefore(bubble.lastElementChild,player)
  }
- else if(post.reply)bubble.append(node('div','snippet',post.reply));
+ else if(post.reply&&!telegram)bubble.append(node('div','snippet',post.reply));
  const url=photos[post.photo]||localPhotos.get(post.upload);
  if(url){
   const imgBtn=btn(null,'picture',e=>{
@@ -994,7 +1028,8 @@ function addPost(post,target=stream,replacing=false){
  const body=directCard?'':post.wa?post.caption??post.text:post.media?post.media.caption:post.text;
  if(body&&!(post.wa&&window.genieFriends?.render(post,bubble))){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
-  if(count)caption.classList.add('onlyEmoji'+count);
+  if(count&&!(telegram&&post.entities?.length))caption.classList.add('onlyEmoji'+count);
+  else if(telegram)window.telegramMedia.text(post,caption,body,bubble);
   else if(post.wa&&(!post.kind||post.kind==='text'||post.caption)){
    const preview=formatLinkedText(caption,body,post.mentions,post.linkPreview);
    if(preview)bubble.append(preview)
@@ -1021,6 +1056,7 @@ function addPost(post,target=stream,replacing=false){
   if(stage.dir==='ltr')receipt.setAttribute('aria-label','Delivered');
   stamp.append(receipt)
  }
+ if(telegram&&post.mine&&post.receipt)stamp.append(window.waReceipts.mark(post));
  if(!post.feed&&post.mine&&post.kind!=='deleted')stamp.append(post.wa?window.waReceipts.mark(post):iconEl(post.local?'local':'seen'));
  // Keep captions and their receipts together. Bare photos and videos carry
  // the same live timestamp, source and receipt over the bottom of the frame.
@@ -1029,38 +1065,14 @@ function addPost(post,target=stream,replacing=false){
  (player||mediaMeta||bubble).append(stamp);
  if(post.wa&&post.quickReplies)window.waChat.renderQuickReplies(post,bubble);
  if(post.feed){
-  row.dataset.feed=post.feed;bubble.removeAttribute('aria-haspopup');bubble.removeAttribute('tabindex');
-  row.append(bubble);target.append(row);return row
+  row.dataset.feed=post.feed;bubble.removeAttribute('aria-haspopup');
+  if(!telegram){bubble.removeAttribute('tabindex');row.append(bubble);target.append(row);return row}
  }
  if(post.star)stamp.prepend(iconEl('star','messageStar'));
- if(post.wa||post.reactions?.length||post.edited){
+ if(post.wa||telegram||post.reactions?.length||post.edited){
   if(post.edited)stamp.prepend(node('small','messageEdited',inboxLabel('נערכה','Edited')));
-  if(post.reactions?.length){
-   const reactions=btn('','waReactions',e=>{
-    e.stopPropagation();window.chatSelection.reactionDetails(bubble)
-   });
-   reactions.setAttribute('aria-label',stage.dir==='ltr'?'See reactions':'הצגת תגובות');
-   reactions.setAttribute('aria-haspopup','dialog');
-   const grouped=new Map();
-   let total=0;
-   for(const r of post.reactions){
-    const emoji=window.genieEmoji.canonical(r.emoji)||r.emoji;
-    total+=r.count;
-    grouped.set(emoji,(grouped.get(emoji)||0)+r.count)
-   }
-   // Three individual counts can overflow the chip on short group replies.
-   const compact=grouped.size>3||grouped.size===3&&total>3;
-   for(const [emoji,count] of grouped){
-    if(reactions.childElementCount===3)break;
-    const item=node('span',emoji===(window.genieEmoji.canonical(post.ownReaction)||post.ownReaction)?'myReaction':'');
-    item.append(node('bdi','',emoji));
-    if(!compact&&count>1)item.append(String(count));
-    reactions.append(item)
-   }
-   if(compact)reactions.append(node('bdi','waReactionCount',String(total)));
-   bubble.append(reactions)
-  }
-  if(post.wa){row.append(bubble);target.append(row);window.waChat.workBadge(row);return row}
+  if(post.reactions?.length)messageReactions(bubble,post);
+  if(post.wa||telegram){row.append(bubble);target.append(row);if(post.wa)window.waChat.workBadge(row);return row}
  }
  bubble.title='לחיצה לתגובה';bubble.tabIndex=0;
  bubble.onclick=()=>{setReply(post.text||(post.note?'הודעה קולית':'תמונה'));draft.focus({preventScroll:true})};

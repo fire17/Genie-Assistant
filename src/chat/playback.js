@@ -117,15 +117,21 @@ window.waPlayback=(()=>{
    b.setAttribute('aria-label',tr('Playback speed ','מהירות השמעה ')+rate+'×')
   }
   showRate(speed);
-  const note=p.wa&&!p.direct&&p.kind==='audio'&&!p.fileAudio;
+  const note=!!(p.wa||p.telegram)&&!p.direct&&p.kind==='audio'&&!p.fileAudio;
   const ui={id,label,key,track,time,seek,local,once,note,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
+  if(p.telegram)ui.telegram=p.telegram;
   if(note){
    bubble.classList.add('waVoiceNote');
    const group=p.jid?.endsWith('@g.us');
    const jid=p.mine?'self':group?'voice:'+p.jid+':'+p.id:p.jid;
    const face=node('div','face');
    face.setAttribute('aria-hidden','true');
-   if(jid)window.waChat.portrait({jid},face);
+   if(p.telegram){
+    const name=p.sender||p.telegram.sender;
+    if(name&&!p.mine)face.textContent=Array.from(name)[0];
+    const mic=iconEl('voiceMic','waPlayedMic');
+    mic.setAttribute('aria-hidden','true');row.append(mic)
+   }else if(jid)window.waChat.portrait({jid},face);
    row.append(face)
   }
   if(once){
@@ -232,7 +238,7 @@ window.waPlayback=(()=>{
    stop();
    if(next&&next.id===clip.queue.pop())next.open(clip.queue)
   };
-  document.body.append(el);el.src=clip.ui.local||'/genie-audio/'+clip.token;
+  document.body.append(el);el.src=clip.objectURL||clip.ui.local||'/genie-audio/'+clip.token;
   display(clip.ui,clip);play(clip)
  }
  function pause(){
@@ -251,6 +257,7 @@ window.waPlayback=(()=>{
   if(!clip)return;
   active=null;
   const {token,el,ask,timer,observer,visual,ui}=clip;
+  clip.download?.abort();
   clearTimeout(timer);clearTimeout(clip.idle);observer?.disconnect();
   if(el){
    if(el.readyState)ui.pos=el.ended?0:el.currentTime;
@@ -263,7 +270,8 @@ window.waPlayback=(()=>{
   }else if(clip.endOnce){
    clip.endOnce();ui.consumed()
   }else if(!clip.claiming){display(ui,null);position(ui)}
-  if(token)ask('closeAudio',{id:token})
+  if(token)ask('closeAudio',{id:token});
+  if(clip.objectURL)URL.revokeObjectURL(clip.objectURL)
  }
  function current(clip){
   if(active!==clip)return false;
@@ -273,11 +281,12 @@ window.waPlayback=(()=>{
  async function start(key,params,ask,recover,visual=null,ui=null,queue=[]){
   const cancel=active?.key===key;stop();
   if(cancel||!key.isConnected||document.hidden||ui&&interrupted(key))return;
+  const telegram=ui?.telegram||visual?.telegram;
   const progress=node('bdi','','…');
   const clip=active={key,label:key.getAttribute('aria-label'),ask,visual,ui,recover,progress,queue};
   if(ui)display(ui,clip);
   else if(!visual.local){
-   key.setAttribute('aria-label','ביטול הורדת מדיה');key.setAttribute('aria-busy','true');
+   key.setAttribute('aria-label',tr('Cancel download','ביטול הורדת מדיה'));key.setAttribute('aria-busy','true');
    const badge=clip.badge=node('span','waProgress');
    badge.append(iconEl('x'),progress);key.append(badge)
   }
@@ -312,6 +321,24 @@ window.waPlayback=(()=>{
    clip.opened=true;clearProgress(clip);
    visual.open(src,()=>fail(),transfer)
   }
+  // The source adapter owns authorization and bytes. Keep just the active
+  // transfer here so the usual tap-to-cancel and screen cleanup also apply.
+  if(telegram){
+   const controller=clip.download=new AbortController();
+   const size=telegram.media.size;
+   const onProgress=n=>{
+    if(active===clip&&n>0&&size>0)progress.textContent=Math.min(99,Math.floor(100*n/size))+'%'
+   };
+   try{
+    const result=await window.chatFeeds.telegramDownload(telegram,{signal:controller.signal,onProgress,
+     thumbnail:telegram.media.sourceType==='animated'});
+    if(!current(clip))return;
+    if(!result?.blob?.size||!window.chatFeeds.telegramEligible(telegram))return fail();
+    clip.objectURL=URL.createObjectURL(result.blob);
+    if(visual)return show(clip.objectURL,result.blob);
+    return attach(clip,fail)
+   }catch{return fail()}
+  }
   if(visual?.local)return show(visual.local);
   if(visual?.legacy){
    const result=await visual.legacy();
@@ -327,7 +354,8 @@ window.waPlayback=(()=>{
   function fail(status){
    if(!current(clip))return;
    stop();
-   if(ui?.local)notice(tr('Audio unavailable','השמע לא זמין'));
+   if(telegram)notice(tr('Telegram media unavailable. Tap to retry.','המדיה בטלגרם לא זמינה כרגע. אפשר לנסות שוב.'));
+   else if(ui?.local)notice(tr('Audio unavailable','השמע לא זמין'));
    else if(visual?.local)notice(tr('Media unavailable','המדיה לא זמינה'));
    else if(status==='expired'){clip.recover();notice('הקישור פג. אפשר לבקש את המדיה מחדש')}
    else notice('לא ניתן לפתוח כעת. אפשר לנסות שוב או לפתוח ב־WhatsApp')

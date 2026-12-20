@@ -2,6 +2,9 @@
 import {TelegramClient,WebCryptoProvider,MemoryStorage} from '@mtcute/web';
 import wasm from '@mtcute/wasm/mtcute.wasm';
 import {encodeQR} from 'qr';
+import {describePortrait,downloadPortrait} from './portraits.js';
+import {describeCard} from './cards.js';
+import {describeMedia,downloadMedia,sendAttachment} from './media.js';
 
 export const app=TELEGRAM_APP;
 let module;
@@ -24,62 +27,218 @@ export function draw(canvas,url){
  cells.forEach((row,y)=>row.forEach((on,x)=>{if(on)c.fillRect(x*k,y*k,k,k)}))
 }
 
-// Only existing personal conversations. Exclude Telegram service accounts,
-// bots, archived threads, groups and self, matching the original feed scope.
-function personal(dialog){
- const p=dialog?.peer;
- return p?.type==='user'&&!p.isBot&&!p.isDeleted&&!p.isSelf&&
-  p.id!==777000&&p.id!==42777&&!dialog.isArchived&&!!dialog.lastMessage
+// Never create a dialog through a name or a number. Only non-archived
+// private peers and existing memberships can become feed destinations.
+export const feedCapabilities={telegramMedia:true};
+function allowed(d){
+ // mtcute throws for an incomplete access hash or an unknown chat type.
+ // Skip just that dialog, keeping the rest of the inbox usable.
+ try{
+  const p=d?.peer;
+  if(!p||d.isArchived||!d.lastMessage||p.isRestricted||p.isMin||!p.inputPeer)return false;
+  if(p.type==='user')return !p.isBot&&!p.isDeleted&&!p.isSelf&&p.id!==777000&&p.id!==42777;
+  return p.type==='chat'&&p.isMember===true&&!p.raw?.deactivated&&!p.raw?.migratedTo&&
+   p.permissions?.canViewMessages!==false&&['group','supergroup','channel'].includes(p.chatType)
+ }catch{return false}
+}
+function writable(p,q={},react=false){
+ if(p.raw?.sendPaidMessagesStars)return false;
+ if(p.type==='user')return true;
+ // Do not accidentally publish to a channel or the wrong forum topic.
+ if(p.chatType==='channel'||p.raw?.forum)return false;
+ const rights=[p.permissions];
+ if(!p.isCreator&&!p.isAdmin)rights.push(p.defaultPermissions);
+ const can=key=>rights.every(r=>r?.[key]!==false);
+ if(!can('canSendMessages')||!can('canSendText'))return false;
+ if(react)return can('canSendReactions');
+ if(!q.blob)return true;
+ const capability={photo:'canSendPhotos',file:'canSendFiles',sticker:'canSendStickers',
+  video:q.round?'canSendRoundVideos':q.gif?'canSendGifs':'canSendVideos',
+  audio:q.fileAudio?'canSendAudios':'canSendVoices'}[q.kind];
+ return !!capability&&can('canSendMedia')&&can(capability)
 }
 const address=p=>(p.username?'@'+p.username+' ':'')+'#'+p.id;
 const page=40;
+const isId=id=>(typeof id==='string'||typeof id==='number')&&/^[1-9]\d{0,9}$/.test(String(id))&&Number(id)<2**31;
+const styles=new Set(['bold','italic','underline','strike','spoiler','code','pre']);
+function details(post,m){
+ const quote=m.replyToMessage;
+ if(quote?.origin==='same_chat'&&!quote.raw?.replyToPeerId&&isId(quote.id))post.replyTo=String(quote.id);
+ if(m.editDate&&!m.raw?.editHide)post.edited=true;
+ const entities=[];
+ for(const {kind,offset,length} of m.entities||[]){
+  const type=kind==='strikethrough'?'strike':kind;
+  if(styles.has(type)&&offset>=0&&length>0&&offset+length<=post.text.length)entities.push({type,offset,length})
+ }
+ if(entities.length)post.entities=entities;
+ const web=m.raw?.media?.webpage;
+ if(web?._==='webPage'&&/^https?:\/\//i.test(web.url)&&post.text.includes(web.url)&&!entities.some(e=>e.type==='spoiler')){
+  post.linkPreview={matched:web.url,title:web.title||web.siteName||'',description:web.description||''}
+ }
+ const reactions=[];
+ for(const r of m.reactions?.reactions||[]){
+  if(r.isPaid||typeof r.emoji!=='string'||r.count<1)continue;
+  reactions.push({emoji:r.emoji,count:r.count});
+  if(r.order!=null)post.ownReaction=r.emoji
+ }
+ if(reactions.length)post.reactions=reactions
+}
 export function feed(client,account,current,attachment){
  // Peer objects contain access hashes. Resolve destinations here and keep
  // those objects out of the shared feed, drafts, storage and URLs.
- const peers=new Map();
- const message=m=>({id:String(m.id),at:m.date.getTime(),mine:m.isOutgoing,text:m.text||attachment});
+ let peers=new Map(),previous=null;
+ const lookup=jid=>peers.get(jid)||previous?.get(jid);
+ const samePeer=(a,b)=>a.id===b.id&&a.type===b.type&&address(a)===address(b);
+ // A malformed wrapper can throw even for ordinary getters. Keep the
+ // message boundary separate from optional media, formatting and cards.
+ function safeMessage(m,d,preview=false){
+  try{
+   const post=message(m,d,preview);
+   if(isId(post.id)&&Number.isFinite(post.at))return post
+  }catch{}
+  try{
+   const id=m?.raw?.id??m?.id;
+   const at=m?.raw?.date!=null?m.raw.date*1000:m?.date?.getTime();
+   if(!isId(id)||!Number.isFinite(at))return null;
+   return {id:String(id),at,mine:!!(m.raw?.out??m.isOutgoing),text:attachment}
+  }catch{return null}
+ }
+ function message(m,d,preview=false){
+  const p=d.peer,media=!p.hasContentProtection&&describeMedia(m,preview);
+  const text=m.text;
+  const post={id:String(m.id),at:m.date.getTime(),mine:!!m.isOutgoing,text:typeof text==='string'&&text?text:media?'':attachment};
+  if(preview&&m.raw?.entities?.some(e=>e._==='messageEntitySpoiler'))post.text='••••';
+  if(post.mine)post.receipt={status:p.type==='user'&&d.lastReadOutgoing>=m.id?4:2};
+  if(media){post.kind=media.kind;if(!preview)post.media=media}
+  else if(!p.hasContentProtection)try{
+   const card=describeCard(m);
+   if(card){
+    post.kind=card.kind;
+    if(!text)post.text='';
+    if(!preview)post.card=card
+   }
+  }catch{}
+  if(!post.mine&&p.type==='chat'){
+   post.sender=p.displayName;
+   try{post.sender=m.sender?.displayName||post.sender}catch{} // Some service actions omit the sender.
+  }
+  // An unsupported optional attribute must never erase the message text.
+  if(!preview)try{details(post,m)}catch{}
+  return post
+ }
  let next=null,revision=0;
- async function list(before){
+ async function list(before,keepJid){
   if(before&&before!==next?.cursor)return {error:'cancelled'};
   const ticket=++revision,chats=[],batch=new Map();
   let offset=before?next.offset:{},more=false;
+  function add(d,jid){
+   const p=d.peer,m=safeMessage(d.lastMessage,d,true);
+   if(!m)return;
+   const existing=lookup(jid);
+   batch.set(jid,{peer:p,reads:existing&&samePeer(existing.peer,p)?existing.reads:{shown:0,read:0}});
+   chats.push({jid,portrait:describePortrait(p),address:address(p),name:p.displayName||address(p),text:m.text.slice(0,250),mine:m.mine,
+    at:m.at,unread:d.unreadCount,lastInbound:m.mine?0:m.at,canSend:writable(p),
+    group:p.type==='chat',broadcast:p.chatType==='channel',kind:m.kind,receipt:m.receipt,sender:m.sender});
+   return {offsetDate:new Date(m.at),offsetId:Number(m.id),offsetPeer:p.inputPeer}
+  }
   for await(const d of client.iterDialogs({...offset,archived:'exclude',pinned:before?'exclude':'include',chunkSize:50})){
    if(ticket!==revision||!current())return {error:'cancelled'};
-   if(!personal(d))continue;
-   if(chats.length===page){more=true;break}
-   const p=d.peer,jid='tg.'+account+'.'+p.id,m=message(d.lastMessage);
+   if(!allowed(d))continue;
+   const jid='tg.'+account+'.'+d.peer.id;
    if(batch.has(jid)||before&&peers.has(jid))continue;
-   batch.set(jid,p);
-   chats.push({jid,address:address(p),name:p.displayName||address(p),text:m.text.slice(0,250),mine:m.mine,
-    at:m.at,unread:d.unreadCount,lastInbound:m.mine?0:m.at,canSend:true});
-   offset={offsetDate:d.lastMessage.date,offsetId:d.lastMessage.id,offsetPeer:p.inputPeer};
+   if(chats.length===page){more=true;break}
+   offset=add(d,jid)||offset
+  }
+  // Incoming messages elsewhere can push the open dialog past a page
+  // boundary. Include it once, without moving the normal page cursor.
+  const keep=!before&&more&&!batch.has(keepJid)&&lookup(keepJid);
+  if(keep&&ticket===revision&&current()){
+   const [d]=await client.getPeerDialogs(keep.peer.inputPeer);
+   if(allowed(d)&&samePeer(keep.peer,d.peer))add(d,keepJid)
   }
   if(ticket!==revision||!current())return {error:'cancelled'};
-  if(!before)peers.clear();
+  // The UI retains its previous snapshot until all replacement pages
+  // arrive. Continue to revalidate those destinations during the overlap.
+  if(!before){
+   previous=peers;peers=new Map();
+   if(keep&&!batch.has(keepJid))previous.delete(keepJid)
+  }
   for(const [id,p] of batch)peers.set(id,p);
+  if(!more||previous&&peers.size>=previous.size)previous=null;
   next=more?{offset,cursor:String(ticket)}:null;
   return {chats,before:next?.cursor}
  }
  return async function request(op,q={}){
   if(!current())return {error:'cancelled'};
-  if(op==='state')return {enabled:true,account:String(account)};
-  if(op==='list')return list(q.before);
-  const target=peers.get(q.jid);
-  if(!target||!['thread','send'].includes(op))return {error:'scope'};
-  if(op==='send'&&(q.confirmed!==true||q.address!==address(target)||
-   typeof q.text!=='string'||!q.text.trim()||q.text.length>4096))return {error:'scope'};
-  // Recheck identity and membership against Telegram immediately before use.
-  const [d]=await client.getPeerDialogs(target.inputPeer);
-  if(!current()||!personal(d)||d.peer.id!==target.id||address(d.peer)!==address(target))return {error:'destination_changed'};
-  if(op==='send'){
-   const sent=await client.sendText(d.peer.inputPeer,q.text,{disableWebPreview:true});
-   return sent?.id?{sent:true}:{error:'send_unconfirmed'}
+  if(op==='state')return {enabled:true,account:String(account),...feedCapabilities};
+  if(op==='list')return list(q.before,q.keepJid);
+  const target=lookup(q.jid);
+  if(!target||!['thread','send','download','read','react','avatar'].includes(op))return {error:'scope'};
+  const {peer,reads}=target;
+  if(op==='avatar')return downloadPortrait(client,peer,{...q,account},()=>current()&&lookup(q.jid)?.reads===reads);
+  const write=op==='send'||op==='react';
+  if(write&&(q.confirmed!==true||!writable(peer,q,op==='react')))return {error:'scope'};
+  if(op==='send'&&(q.address!==address(peer)||typeof q.text!=='string'||!q.blob&&!q.text.trim()||
+   q.text.length>4096||q.replyTo!=null&&!isId(q.replyTo)))return {error:'scope'};
+  // mtcute maps 'paid' to a paid reaction. Only allow ordinary emoji or explicit removal.
+  if(op==='react'&&(!isId(q.id)||typeof q.emoji!=='string'||q.emoji&&(!/\p{Extended_Pictographic}/u.test(q.emoji)||q.emoji.length>32)))return {error:'scope'};
+  if(op==='read'){
+   if(!isId(q.maxId)||Number(q.maxId)>reads.shown)return {error:'scope'};
+   if(Number(q.maxId)<=reads.read)return {read:true}
   }
-  const id=Number(q.before||0);
-  if(!Number.isSafeInteger(id)||id<0||id>=2**31)return {error:'scope'};
-  const history=await client.getHistory(d.peer.inputPeer,{limit:page+1,offset:{id}});
-  if(!current())return {error:'cancelled'};
-  return {messages:history.slice(0,page).reverse().map(message),
-   before:history.length>page?String(history[page-1].id):undefined}
+  if(op==='thread'&&q.before!=null&&!isId(q.before))return {error:'scope'};
+  // Collapse only identical concurrent reads. A fresh load after completion
+  // must still see edits and deletions. Never retry or deduplicate writes.
+  if(op==='thread'||op==='read'){
+   const key=op+':'+(op==='read'?q.maxId:q.before||0);
+   const pending=reads.pending??=new Map();
+   if(pending.has(key))return pending.get(key);
+   const result=run(op,{...q},target);
+   pending.set(key,result);
+   try{return await result}finally{pending.delete(key)}
+  }
+  return run(op,{...q},target)
+ }
+ async function run(op,q,{peer,reads}){
+  const valid=()=>current()&&lookup(q.jid)?.reads===reads;
+  // Recheck identity, membership and permissions against Telegram before use.
+  const [d]=await client.getPeerDialogs(peer.inputPeer);
+  if(!valid()||!allowed(d)||!samePeer(d.peer,peer))return {error:'destination_changed'};
+  const input=d.peer.inputPeer;
+  if(op==='download')return d.peer.hasContentProtection?{error:'scope'}:downloadMedia(client,input,d.peer.id,q,valid);
+  if(op==='read'){
+   const maxId=Number(q.maxId);
+   if(document.hidden)return {error:'cancelled'};
+   if(!(d.lastReadIngoing>=maxId))await client.readHistory(input,{maxId});
+   if(!valid())return {error:'cancelled'};
+   reads.read=Math.max(reads.read,maxId);
+   return {read:true}
+  }
+  if(op==='send'||op==='react'){
+   if(!writable(d.peer,q,op==='react'))return {error:'destination_changed'};
+   const id=Number(op==='react'?q.id:q.replyTo);
+   if(id){
+    // Telegram can address personal messages by ID alone. getMessages
+    // checks that the selected message still belongs to this exact peer.
+    const [targetMessage]=await client.getMessages(input,id);
+    if(!valid()||targetMessage?.id!==id||targetMessage.chat?.id!==peer.id)return {error:'destination_changed'}
+   }
+   if(document.hidden)return {error:'cancelled'};
+   if(op==='react'){
+    await client.sendReaction({chatId:input,message:id,emoji:q.emoji||[]});
+    return current()?{sent:true}:{error:'cancelled'}
+   }
+   if(q.blob)return sendAttachment(client,input,q,valid);
+   const sent=await client.sendText(input,q.text,{disableWebPreview:true,...(id?{replyTo:id}:{})});
+   if(!current())return {error:'cancelled'};
+   return sent?.id?{sent:true,id:String(sent.id)}:{error:'send_unconfirmed'}
+  }
+  // mtcute defaults the whole offset, not its individual members.
+  // Omitting date rejects messages.getHistory before it reaches Telegram.
+  const history=await client.getHistory(input,{limit:page+1,offset:{id:Number(q.before||0),date:0}});
+  if(!valid())return {error:'cancelled'};
+  const messages=history.slice(0,page).reverse().map(m=>safeMessage(m,d)).filter(Boolean);
+  for(const m of messages)if(!m.mine)reads.shown=Math.max(reads.shown,Number(m.id));
+  return {messages,before:history.length>page?messages[0]?.id:undefined}
  }
 }

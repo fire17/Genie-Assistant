@@ -135,6 +135,11 @@ jobs:
           node android/test-inbox-reuse.cjs
           node android/test-gmail.cjs
           node android/test-telegram.cjs
+          node android/test-telegram-media.cjs
+          node android/test-telegram-cards.cjs
+          node android/test-telegram-portraits.cjs
+          node android/test-telegram-ui.cjs
+          node android/test-telegram-room.cjs
           node android/test-friends.cjs
           node android/test-avatar-restore.cjs
           node android/test-profile.cjs

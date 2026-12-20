@@ -28,12 +28,21 @@
    getHistory:(peer,opts)=>client.getHistory(peer,{...opts,offset:{date:0,...opts.offset}})
   };
   s.request=lib.feed(reader,account,valid,t('קובץ מצורף','Attachment'));
-  let timer;
+  let timer,busy=false,dirty=false;
   const refresh=()=>{
    if(timer||document.hidden||!valid())return;
-   timer=setTimeout(()=>{timer=null;if(valid()&&!document.hidden)changed()},500)
+   // A busy group must not keep superseding the first pending inbox page.
+   if(busy){dirty=true;return}
+   timer=setTimeout(async()=>{
+    timer=null;
+    if(document.hidden||!valid())return;
+    busy=true;
+    try{await changed()}finally{busy=false;if(dirty){dirty=false;refresh()}}
+   },300)
   };
   client.onNewMessage.add(refresh);client.onEditMessage.add(refresh);client.onDeleteMessage.add(refresh);
+  client.onHistoryRead?.add(refresh);
+  client.onRawUpdate?.add(({update})=>{if(update?._==='updateMessageReactions')refresh()});
   client.onError.add(e=>{if(valid()&&revoked(e))forget()});
   return s
  }
@@ -57,13 +66,16 @@
  }
  async function request(op,q={}){
   const direct=!!live||vault.paired();
-  if(!['state','list','thread','send'].includes(op))return {error:'scope'};
-  if(['thread','send'].includes(op)&&(typeof q.jid!=='string'||q.jid.startsWith('tg.')!==direct))return {error:'cancelled'};
+  const extended=['read','react','download','avatar'].includes(op);
+  if(!extended&&!['state','list','thread','send'].includes(op))return {error:'scope'};
+  if((extended||op==='thread'||op==='send')&&(typeof q.jid!=='string'||q.jid.startsWith('tg.')!==direct))return {error:'cancelled'};
   if(!direct){
+   if(extended||q.blob||q.replyTo)return {error:'scope'};
    if(legacy?.paired?.())return legacy.request(op,q);
    return {enabled:false}
   }
-  if(op==='send'&&(!live||q.confirmed!==true||document.hidden||!vault.approveSend()))return {error:'cancelled'};
+  if((op==='send'||op==='react')&&(!live||q.confirmed!==true||document.hidden||!vault.approveSend()))return {error:'cancelled'};
+  if(op==='read'&&(!live||document.hidden))return {error:'cancelled'};
   if(!live&&!restoring){restoring={};restoring.promise=restore(restoring)}
   const s=live||await restoring.promise;
   if(!s||s!==live)return {error:'connection'};
@@ -143,8 +155,8 @@
    stop();
    if(!config)return form();
    title(t('כניסה לטלגרם','Sign in to Telegram'),
-    t('ג׳יני יציג כאן שיחות אישיות מטלגרם. כל שליחה דורשת אישור. החיבור נשמר מוצפן בטלפון עד לניתוק.',
-      'Genie will show personal Telegram conversations here. Every send needs confirmation. Your session is encrypted on this phone until you disconnect.'));
+    t('ג׳יני יציג כאן שיחות אישיות, קבוצות וערוצים מטלגרם. כל שליחה דורשת אישור. החיבור נשמר מוצפן בטלפון עד לניתוק.',
+      'Genie will show your Telegram chats, groups and channels here. Every send needs confirmation. Your session is encrypted on this phone until you disconnect.'));
    const phone=field(t('מספר טלפון כולל קידומת מדינה','Phone number with country code'),'tel','tel',24);
    phone.placeholder='+…';
    action(t('קבלת קוד','Get a code'),()=>{

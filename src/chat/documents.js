@@ -56,7 +56,7 @@ window.waDocument=(()=>{
   const name=node('bdi','waDocName',filename),info=node('bdi','waDocMeta',[size,ext].filter(Boolean).join(' · '));
   name.dir='auto';info.dir='ltr';label.append(name,info);
   const title=btn('','waDocHead',e=>run(e,p.canRead?'peek':'open'));
-  title.setAttribute('aria-label',(p.canRead?tr('Read ','קריאה '):tr('Open ','פתיחה '))+filename);
+  title.setAttribute('aria-label',(p.telegram?tr('Save ','שמירה '):p.canRead?tr('Read ','קריאה '):tr('Open ','פתיחה '))+filename);
   title.title=filename;
   // The same folded page is rasterized by Android and painted on the web.
   const badge=node('span','waDocType');
@@ -92,6 +92,7 @@ window.waDocument=(()=>{
   download.title=tr('Save','שמירה');download.setAttribute('aria-label',download.title);
   const cancel=btn('','waDocCancel',e=>{
    e.stopPropagation();
+   if(p.telegram)return window.telegramMedia.cancel(title);
    if(pending?.button!==title)return;
    const handle=pending.handle;pending.cancelled=true;pending.handle=null;cancel.disabled=true;
    if(handle)ask('closeDocument',{id:handle})
@@ -101,6 +102,21 @@ window.waDocument=(()=>{
   let text;
   async function run(e,action){
    e.stopPropagation();
+   if(p.telegram){
+    if(!e.isTrusted||title.disabled)return;
+    const before=info.textContent;
+    title.disabled=download.hidden=true;title.setAttribute('aria-busy','true');cancel.hidden=false;
+    info.textContent=tr('Preparing file…','הכנת הקובץ…');info.dir='auto';
+    try{
+     await window.telegramMedia.save(title,p.telegram,null,bytes=>{
+      if(p.size>0)info.textContent=Math.min(100,Math.floor(bytes*100/p.size))+'%'
+     })
+    }finally{
+     title.disabled=download.hidden=false;cancel.hidden=true;title.removeAttribute('aria-busy');
+     info.textContent=before;info.dir='ltr'
+    }
+    return
+   }
    if(p.direct){
     if(!e.isTrusted||title.disabled)return;
     const save=panel.querySelector('.waDocSave');

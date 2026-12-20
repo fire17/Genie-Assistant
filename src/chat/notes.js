@@ -88,6 +88,7 @@ function paintNote(s){
  by('sendNote').setAttribute('aria-label',noteText('Send recording','שליחת הקלטה'));
  if(!s.pointer)noteTray.style.removeProperty('--lockLift');
  by('pauseNote').disabled=by('sendNote').disabled=pending||!!s.pointer;
+ by('hearOnce').hidden=!!s.route?.startsWith('telegram:');
  by('hearOnce').setAttribute('aria-pressed',s.once);
  by('noteHint').textContent=s.pointer?.cancel?noteText('Release to cancel','שחרור לביטול'):pending?noteText('Waiting for microphone…','ממתינה למיקרופון…'):slideHint()
 }
@@ -199,12 +200,12 @@ function moveNoteTray(open,oldHeight){
 // Unsent audio never enters the text draft store or the linked account.
 // Only the visible room may keep a paused encoder. Parked drafts hold blobs.
 const savedNotes=new Map();
-const noteKey=t=>t.wa?'wa:'+t.jid:t;
+const noteKey=t=>t.wa?'wa:'+t.jid:t.feed==='telegram'?'telegram:'+t.id:t;
 const pausedNote=s=>s.sealed||s.rec?.state==='paused';
 const noteInput=()=>navigator.mediaDevices.getUserMedia({audio:{channelCount:1,noiseSuppression:true},video:false});
 function currentNote(s){
  return voiceNote===s&&active===s.contact&&noteKey(active)===s.key&&!document.hidden&&
-  (!active.wa||window.waChat.live&&window.waUpload.matches(active,s.route,s.jid))
+  (!(active.wa||active.feed)||window.waUpload.matches(active,s.route,s.jid))
 }
 function watchNoteMic(s,media){
  const track=s.track=media.getAudioTracks()[0];
@@ -286,8 +287,8 @@ function restoreNote(t){
  settleNoteTray(true);showSavedNote(s)
 }
 function clearLinkedNotes(){
- if(voiceNote?.contact.wa)finishNote(false);
- for(const [key,s] of savedNotes)if(s.jid){clearTimeout(s.expire);savedNotes.delete(key)}
+ if(voiceNote?.contact.wa||voiceNote?.contact.feed)finishNote(false);
+ for(const [key,s] of savedNotes)if(s.jid||s.route?.startsWith('telegram:')){clearTimeout(s.expire);savedNotes.delete(key)}
 }
 function pauseNoteRecording(s,ask){
  s.pointer=null;s.sendPressed=false;noteTray.classList.remove('cancelling');
@@ -342,7 +343,7 @@ function deliverNote(s){
  const blob=new Blob(s.chunks,{type:s.mime||s.chunks[0].type});
  s.chunks.length=0;
  if(!blob.size)return;
- if(s.contact.wa)return window.waUpload.note(s,blob);
+ if(s.contact.wa||s.contact.feed)return window.waUpload.note(s,blob);
  setReply();
  const t=s.contact,msg={text:'',note:crypto.randomUUID(),seconds:s.seconds,once:s.once,at:Date.now(),mine:true,local:true,reply:s.reply};
  recordings.set(msg.note,URL.createObjectURL(blob));
@@ -364,14 +365,14 @@ function deliverNote(s){
 }
 async function beginNote(e){
  if(voiceNote||!active||document.hidden||by('sendForm').hidden||!by('send').hidden)return;
- const route=active.wa?window.waUpload.route(active):null;
- if(active.wa?!route:window.chatFeeds?.external())return;
+ const linked=active.wa||active.feed,route=linked?window.waUpload.route(active):null;
+ if(linked?!route:window.chatFeeds?.external())return;
  if(call||dictate?.on){notice('כדי להקליט הודעה צריך לסיים את השיחה עם ג׳יני');return}
  if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){notice('הקלטה לא זמינה בדפדפן הזה');return}
  const oldHeight=composer.offsetHeight;
  if(dictate)endDictation();
  stopNotePlayback();hideEmojis();draft.blur();
- const s=voiceNote={contact:active,key:noteKey(active),jid:active.wa?active.jid:null,route,reply:quote,target:replyTarget,envelope:noteEnvelope(),elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
+ const s=voiceNote={contact:active,key:noteKey(active),jid:linked?active.jid:null,route,reply:quote,target:replyTarget,envelope:noteEnvelope(),elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
   pointer:e?{id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}:null};
  if(e)composer.setPointerCapture(e.pointerId);
  by('quoteBox').hidden=true;
@@ -385,8 +386,8 @@ async function beginNote(e){
   watchNoteMic(s,media);
   s.analyser=s.audio.createAnalyser();s.analyser.fftSize=1024;s.data=new Uint8Array(1024);
   (s.input.source||s.audio.createMediaStreamSource(media)).connect(s.analyser);
-  const mimeType=active.wa&&['audio/ogg;codecs=opus','audio/webm;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
-  if(active.wa&&!mimeType){finishNote(false);notice('הקלטת Opus אינה זמינה במכשיר הזה');return}
+  const mimeType=linked&&['audio/ogg;codecs=opus','audio/webm;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
+  if(linked&&!mimeType){finishNote(false);notice('הקלטת Opus אינה זמינה במכשיר הזה');return}
   s.rec=new MediaRecorder(s.input.stream,mimeType?{mimeType,audioBitsPerSecond:48000}:{});
   s.rec.ondataavailable=ev=>{
    if(s.discard)return;

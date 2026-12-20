@@ -14,7 +14,9 @@ window.waUpload=(()=>{
  shade.setAttribute('role','dialog');shade.setAttribute('aria-label','אישור קובץ לשליחה');shade.setAttribute('aria-modal','true');
  glass.querySelector('.glass-content').append(shade);
  let pending=null,picker=null,tray=null,paused=null,fromCamera=false;
- const valid=u=>pending===u&&u.contact===active&&window.waChat.live&&active?.wa;
+ const telegram=destination=>typeof destination==='string'&&destination.startsWith('telegram:');
+ const available=t=>t?.wa&&window.waChat.live||t?.feed==='telegram'&&t.telegramMedia;
+ const valid=u=>pending===u&&u.contact===active&&available(active);
  // Pin the recipient and platform at the first gesture. A new incoming
  // message can change the default route while a system picker is open.
  const route=t=>window.chatFeeds.attachmentRoute(t);
@@ -162,7 +164,7 @@ window.waUpload=(()=>{
   return true
  }
  async function open(contact,file,note=null,destination=route(contact),kind='',opts={}){
-  if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
+  if(!available(contact)||contact!==active||pending)return;
   const direct=destination!=='whatsapp';
   if(!destination)return notice(l('ההודעה לא נשלחה. יש לבדוק את ערוץ השליחה.','Message not sent. Check your sending platform.'));
   if(!file?.size){notice(l('הקובץ ריק','The file is empty'));return}
@@ -174,15 +176,15 @@ window.waUpload=(()=>{
   const status=node('small','waFileStatus',l('הכנת תצוגה מקדימה…','Preparing preview…'));status.setAttribute('role','status');
   const caption=node('textarea');caption.maxLength=1024;caption.rows=2;caption.dir='auto';caption.placeholder=l('הוספת כיתוב','Add a caption');caption.setAttribute('aria-label',caption.placeholder);
   const progress=node('progress');progress.max=file.size;progress.hidden=true;progress.setAttribute('aria-label',l('הכנת קובץ לשליחה','Preparing attachment'));
-  const target=direct||opts.work?null:note?note.target:replyTarget;
-  const submit=btn(direct?viaGenie():l('שליחה ב־WhatsApp','Send via WhatsApp'),'selPrimary',()=>send(u));submit.disabled=true;
+  const target=direct&&!telegram(destination)||opts.work?null:note?note.target:replyTarget;
+  const submit=btn(telegram(destination)?l('שליחה בטלגרם','Send via Telegram'):direct?viaGenie():l('שליחה ב־WhatsApp','Send via WhatsApp'),'selPrimary',()=>send(u));submit.disabled=true;
   submit.prepend(iconEl('dispatch'));
   const asFile=direct&&kind==='doc';
   const audio=!note&&!asFile&&(!!audioMime(file)||direct&&directAudio.includes(mime(file)));
   const itemDraft=opts.drafts?.[0];
   const u=pending={contact,jid:contact.jid,destination,meta:{},initial:itemDraft&&!itemDraft.fromDraft?undefined:draft.value,target,caption,preview,detail,submit,status,progress,close,note:!!note,audio,document:asFile};
   list.append(preview);
-  if(target?.id)list.append(node('div','waFileQuote',target.text));
+  if(target?.id||target?.key)list.append(node('div','waFileQuote',target.text||l('קובץ מצורף','Attachment')));
   if(kind==='ptv'){u.initial=undefined;if(!direct)u.meta.ptv=true}
   if(!note&&!u.audio&&kind!=='ptv'){
    caption.value=itemDraft?.caption??u.initial;list.append(caption);
@@ -200,7 +202,7 @@ window.waUpload=(()=>{
    u.ready=true;
    progress.max=u.blob.size;submit.disabled=false;status.textContent='';
    caption.oninput?.();
-   if(kind==='ptv')return send(u);
+   if(kind==='ptv'&&!telegram(destination))return send(u);
    const onceAllowed=!direct&&window.waChat.visualOnce&&['photo','video'].includes(u.kind);
    if(itemDraft?.once&&!onceAllowed)throw Error();
    reviewMedia(u,{reduced:opts.reduced});
@@ -240,7 +242,7 @@ window.waUpload=(()=>{
  }
  function galleryFiles(t,destination,ids,options,jid=t?.jid){
   const host=window.GenieHost;
-  if(!ids.length||pending||!window.waChat.live||!matches(t,destination,jid)){
+  if(!ids.length||pending||!available(t)||!matches(t,destination,jid)){
    hideTray(false);window.genieGallery.close();return
   }
   const accept=host.galleryPick(JSON.stringify(ids));
@@ -256,17 +258,18 @@ window.waUpload=(()=>{
   choose('gallery',null,{...options,accept})
  }
  function showTray(t=active,destination=route(t),initial=false){
-  if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on||tray)return;
+  if(!available(active)||pending||voiceNote||dictate?.on||tray)return;
   if(!matches(t,destination))return;
   if(initial&&!window.genieGallery.supported)return choose('gallery');
   hideMenu();hideEmojis();draft.blur();
   const jid=t.jid,grid=node('div','waAttachGrid');
   function go(fn){
    hideTray(false);
-   if(t===active&&window.waChat.live&&matches(t,destination,jid))fn()
+   if(t===active&&available(t)&&matches(t,destination,jid))fn()
   }
   const system=()=>go(()=>choose('gallery'));
   function item(id,title,symbol,fn){
+   if(telegram(destination)&&!['gallery','camera','doc','audio'].includes(id))return;
    const b=btn('','',()=>id==='gallery'&&window.genieGallery.supported?tray.open():go(fn));
    b.dataset.attach=id;b.append(iconEl(symbol),node('span','',title));grid.append(b)
   }
@@ -458,9 +461,9 @@ window.waUpload=(()=>{
   u.editor=mediaEditor(u,state,l,()=>valid(u))
  }
  function gallery(contact,files,destination,opts={}){
-  if(!contact?.wa||contact!==active||!window.waChat.live||pending)return;
+  if(!available(contact)||contact!==active||pending)return;
   hideEmojis();draft.blur();stopNotePlayback();
-  const jid=contact.jid,original=draft.value,reply=destination==='whatsapp'?replyTarget:null;
+  const jid=contact.jid,original=draft.value,reply=destination==='whatsapp'||telegram(destination)?replyTarget:null;
   const pane=node('div','selPane waAlbum'),head=node('div','selHead'),desc=node('div','selDescription');
   const count=node('small'),name=node('strong');name.append(node('bdi','',contact.name));
   const close=btn(null,'selClose',back);close.setAttribute('aria-label',l('סגירה','Close'));close.append(iconEl('x'));
@@ -542,7 +545,7 @@ window.waUpload=(()=>{
    current.state=state;current.locked=locked;current.status=status.textContent;
    const n=items.indexOf(current)+1;
    count.textContent=n+' / '+items.length+'  ·  '+items.filter(x=>x.state==='sent').length+' '+labels.sent;
-   if(!pending.onceKey)submit.replaceChildren(iconEl('dispatch'),node('span','',l('שליחת פריט ','Send item ')+n+(destination==='whatsapp'?'':' · Genie')));
+   if(!pending.onceKey)submit.replaceChildren(iconEl('dispatch'),node('span','',l('שליחת פריט ','Send item ')+n+(destination==='whatsapp'?'':telegram(destination)?' · Telegram':' · Genie')));
    remove.disabled=locked||!!pending.transfer;
    for(const [i,item] of items.entries()){
     item.key.disabled=!!pending.transfer;
@@ -646,7 +649,7 @@ window.waUpload=(()=>{
   composer.prepend(chip);
   let token='',owner=null,destination=null,offer=null,timer;
   const enabled=()=>localStorage.getItem(key)!=='off';
-  const eligible=()=>active?.wa&&window.waChat?.live&&!!route(active);
+  const eligible=()=>available(active)&&!!route(active);
   function drop(notify=true){
    if(offer&&notify)host?.dismissScreenshot?.(offer.id);
    clearTimeout(timer);offer=null;thumb.removeAttribute('src');chip.hidden=true
@@ -696,7 +699,7 @@ window.waUpload=(()=>{
   return {watch,current:s=>s.room===token&&owner===active&&eligible(),enabled,set(value){localStorage.setItem(key,value?'on':'off');watch()}}
  })();
  function choose(kind,shot,opts={}){
-  if(!active?.wa||!window.waChat.live||pending||voiceNote||dictate?.on)return;
+  if(!available(active)||pending||voiceNote||dictate?.on)return;
   const contact=active,jid=contact.jid,destination=route(contact);
   if(!matches(contact,destination))return;
   picker?.oncancel();
@@ -794,16 +797,17 @@ window.waUpload=(()=>{
     const meta={kind:u.kind,mime,filename:u.filename,seconds,width,height,waveform,text:caption.value.trim()};
     if(u.note&&u.meta.flag)meta.once=true;
     if(u.audio)meta.fileAudio=true;
-    r=await window.genieFriends.sendAttachment(contact,destination,blob,meta,{signal:controller.signal,retrySource:u.retrySource,onProgress(n){
+    const transferFile=telegram(destination)?window.chatFeeds.telegramSendAttachment:window.genieFriends.sendAttachment;
+    r=await transferFile(contact,destination,blob,meta,{reply:u.target,signal:controller.signal,retrySource:u.retrySource,onProgress(n){
      if(!valid(u)||controller.signal.aborted)return;
      progress.value=n;
      status.textContent=n>=size?l('ממתין לאישור מסירה…','Waiting for delivery…'):
-      l('שליחה בג׳יני','Sending via Genie')+' · '+Math.floor(progress.value/size*100)+'%'
+      (telegram(destination)?l('שליחה בטלגרם','Sending via Telegram'):l('שליחה בג׳יני','Sending via Genie'))+' · '+Math.floor(progress.value/size*100)+'%'
     }});
     if(!valid(u))return;
     u.controller=null;
     if(r.error||!r.id){
-     error=['cancelled','format','storage','busy'].includes(r.error)?r.error:'direct';
+     error=['cancelled','format','storage','busy'].includes(r.error)?r.error:telegram(destination)?'uncertain':'direct';
      throw Error('direct')
     }
    }else{
@@ -838,6 +842,7 @@ window.waUpload=(()=>{
    }
    if(u.album){updateDraft();close.disabled=u.confirming=false;u.album.sent(r.cached);return}
    cancel();updateDraft();
+   if(telegram(destination))return;
    if(direct)notice(l('נשלח בג׳יני','Sent via Genie'));
    else if(!r.cached)notice('נשלח. העותק המקומי לא נשמר');
    else notice('נשלח ב־WhatsApp')
@@ -857,14 +862,14 @@ window.waUpload=(()=>{
     offline:l('אין כרגע חיבור ל־WhatsApp','WhatsApp is offline'),
     format:l('פורמט הקובץ אינו נתמך','Unsupported file format'),
     quote:l('ההודעה המקורית אינה זמינה עוד','Original message unavailable'),
-    uncertain:l('לא התקבל אישור מסירה. בדקו ב־WhatsApp לפני שליחה נוספת.','Delivery unconfirmed. Check WhatsApp before sending again.')
+    uncertain:telegram(destination)?l('יש לבדוק בטלגרם לפני שליחה נוספת.','Check Telegram before sending again.'):l('לא התקבל אישור מסירה. בדקו ב־WhatsApp לפני שליחה נוספת.','Delivery unconfirmed. Check WhatsApp before sending again.')
    })[error]||l('הקובץ לא נשלח. אפשר לנסות שוב.','File not sent. Try again.');
    if(fatal)submit.hidden=true;
    u.album?.mark(error==='uncertain'?'uncertain':error==='cancelled'?'cancelled':'failed',fatal)
   }
  }
  for(const id of ['photo','camera'])by(id).addEventListener('click',e=>{
-  if(!active?.wa)return;
+  if(!available(active))return;
   e.preventDefault();e.stopImmediatePropagation();if(id==='camera')choose('camera');else showTray()
  },true);
  shade.onclick=e=>{if(e.target===shade)back()};

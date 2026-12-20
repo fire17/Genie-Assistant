@@ -12,14 +12,18 @@ async function run(){
   const p=await browser.newPage({viewport:{width:393,height:823},isMobile:true,hasTouch:true});
   p.setDefaultTimeout(5500);
   const errors=[],external=[];
+  let legacy=false;
   p.on('pageerror',e=>errors.push(e.message));p.on('websocket',()=>external.push('ws'));
   await p.route('**/*',r=>{
    const u=new URL(r.request().url());
    if(u.host!=='appassets.androidplatform.net'){external.push(u.host);return r.abort()}
    if(u.pathname==='/index.html')return r.fulfill({contentType:'text/html',body:html});
    if(u.pathname==='/real.js')return r.fulfill({contentType:'application/javascript',path:file});
-   if(u.pathname==='/telegram.js')return r.fulfill({contentType:'application/javascript',body:
-    "export {feed,draw,app} from '/real.js'; export const create=()=>window.client()"});
+   if(u.pathname==='/telegram.js')return r.fulfill({contentType:'application/javascript',body:legacy?
+    `export const create=()=>({...window.client(),onRawUpdate:undefined,onHistoryRead:undefined});
+     export const feed=client=>async(op,q)=>op==='thread'?
+       {messages:await client.getHistory({userId:42},{limit:41,offset:{id:Number(q.before||0)}})}:{enabled:true}`:
+    "export {feed,draw,app,feedCapabilities} from '/real.js'; export const create=()=>window.client()"});
    return r.abort()
   });
   await p.addInitScript(()=>{
@@ -32,11 +36,15 @@ async function run(){
     protect(x){window.protectedPage=x},paired(){return !!window.saved},approveSend(){return window.approved},
     save(record){window.saved=record;return true},load(){return window.saved},clear(){delete window.saved;return true}
    };
-   const me={id:41,raw:{}},lastMessage={date:new Date(),isOutgoing:false,text:'Synthetic message',id:1};
+   window.reads=[];window.replies=[];window.reactions=[];
+   const me={id:41,raw:{}},lastMessage={date:new Date(),isOutgoing:false,text:'Synthetic message',id:41};
    const dialog={peer:{type:'user',id:42,username:'demo',displayName:'Example',inputPeer:{userId:42}},lastMessage};
-   const event={add(){}};
+   const group={peer:{type:'chat',id:-102,chatType:'supergroup',displayName:'Team',isMember:true,inputPeer:{chatId:102}},lastMessage};
+   const channel={peer:{...group.peer,id:-103,chatType:'channel',displayName:'News',inputPeer:{chatId:103}},lastMessage};
+   const event=name=>({add(fn){window[name]=fn}});
    window.client=()=>({
-    onEditMessage:event,onDeleteMessage:event,onNewMessage:event,onError:event,
+    onEditMessage:event('edit'),onDeleteMessage:event('removePost'),onNewMessage:event('newPost'),onError:event('tgError'),
+    onHistoryRead:event('historyRead'),onRawUpdate:event('rawUpdate'),
     async destroy(){window.destroyedClients++},async exportSession(){return 'offline'},async importSession(){},async logOut(){},
     async getMe(){return window.mismatch?{id:99}:me},async notifyLoggedIn(){window.restored=true},
     async sendCode(){return {phoneCodeHash:'test',type:'app'}},
@@ -50,27 +58,106 @@ async function run(){
      })
     },
     async *iterDialogs(){
-     for(const fields of [{id:777000},{id:42777},{isBot:true},{isSelf:true},{isDeleted:true},{type:'group'}])
+     for(const fields of [{id:777000},{id:42777},{isBot:true},{isSelf:true},{isDeleted:true},{type:'group'},{isMin:true}])
       yield {...dialog,peer:{...dialog.peer,...fields}};
-     yield {...dialog,isArchived:true};yield dialog
+     yield {...dialog,peer:{...dialog.peer,id:109,get inputPeer(){throw Error('Incomplete peer')}}};
+     yield {...dialog,isArchived:true};yield dialog;
+     if(window.includeGroups){
+      for(const fields of [{isMember:false},{raw:{deactivated:true}},{isRestricted:true}])
+       yield {...group,peer:{...group.peer,id:-105,...fields}};
+      yield group;yield channel
+     }
     },
-    async getPeerDialogs(){return window.moved?[]:[dialog]},
+    async getPeerDialogs(peer){
+     if(window.moved)return [];
+     if(peer.chatId===102)return [{...group,peer:{...group.peer,permissions:{canSendText:!window.restrict}}}];
+     if(peer.chatId===103)return [channel];
+     return [{...dialog,lastReadOutgoing:window.readThrough||0}]
+    },
     async getHistory(peer,{limit,offset}){
      // mtcute serializes both offset fields even on the first page.
+     if(peer.chatId)return [{...lastMessage,text:'Hello',sender:{displayName:'Alex'},
+      entities:[{kind:'bold',offset:0,length:3}],replyToMessage:{origin:'same_chat',id:9},
+      reactions:{reactions:[{emoji:'👍',count:2,order:0}]},editDate:new Date()}];
      if(peer.userId!==42||limit!==41||offset.date!==0)throw Error('Invalid history offset');
-     if(offset.id===0)return Array.from({length:limit},(_,i)=>({...lastMessage,id:limit-i}));
-     if(offset.id===2)return [lastMessage];
+     if(offset.id===0)return Array.from({length:limit},(_,i)=>({...lastMessage,id:limit-i+(window.fresh?1:0),isOutgoing:i===1,
+      text:i===0&&(window.fresh?'Arrived in Telegram':window.editText)||lastMessage.text}));
+     if(offset.id===(window.fresh?3:2))return Array.from({length:offset.id-1},(_,i)=>({...lastMessage,id:offset.id-1-i}));
      throw Error('Invalid history page')
     },
-    async sendText(peer,text,options){if(peer.userId===42&&text==='approved'&&options.disableWebPreview)window.sent++;return {id:99}}
+    async readHistory(peer,{maxId}){window.reads.push([peer.userId,maxId])},
+    async getMessages(peer,id){return [{id,chat:{id:window.cross?999:peer.userId||-peer.chatId}}]},
+    async sendReaction({chatId,message,emoji}){window.reactions.push([chatId.userId,message,emoji])},
+    async sendText(peer,text,options){
+     if(peer.userId===42&&text==='approved'&&options.disableWebPreview)window.sent++;
+     if(options.replyTo)window.replies.push([peer.userId||-peer.chatId,options.replyTo]);
+     return {id:99}
+    }
    })
   });
   await p.goto('https://appassets.androidplatform.net/index.html');
   assert(await p.evaluate(async()=>{
    const lib=await import('/real.js'),client=await lib.create({apiId:1,apiHash:'0'.repeat(32)});
+   // Exercise the actual bundled SDK's history parameters and TL wrappers.
+   // Stub the transport before any network request.
+   const peer={_:'peerUser',userId:52},user={_:'user',id:52,firstName:'Fixture',accessHash:{low:2,high:0}};
+   const latest={_:'message',peerId:peer,id:71,date:1710100000,message:'Fixture text',
+    entities:[{_:'messageEntitySpoiler',offset:0,length:7}]};
+   const result={users:[user],chats:[],messages:[latest],dialogs:[{_:'dialog',peer,topMessage:71,readOutboxMaxId:64}]};
+   client._client.call=async q=>{
+    if(q._==='messages.getDialogs')return {...result,_:'messages.dialogs',dialogs:q.offsetId?[]:result.dialogs};
+    if(q._==='messages.getPeerDialogs')return {...result,_:'messages.peerDialogs'};
+    if(q._==='messages.getHistory'&&q.offsetId===0&&q.offsetDate===0)return {...result,_:'messages.messages'};
+    throw Error('Unexpected Telegram request or missing offset')
+   };
+   const request=lib.feed(client,41,()=>true,'Attachment');
+   const {chats}=await request('list'),{messages}=await request('thread',{jid:chats[0].jid});
    await client.destroy();
-   return !lib.app&&['getHistory','signIn','sendCode','signInQr','checkPassword','destroy','logOut'].every(k=>typeof client[k]==='function')
+   return chats[0].text==='••••'&&messages[0].text==='Fixture text'&&messages[0].entities[0].type==='spoiler'&&
+    !lib.app&&['getHistory','signIn','sendCode','signInQr','checkPassword','destroy','logOut',
+    'readHistory','sendReaction','getMessages'].every(k=>typeof client[k]==='function')
   }));
+  // An inbox refresh can reorder the open dialog while its history loads.
+  // Preserve valid messages around unsupported wrappers and expire stale work.
+  assert.deepEqual(await p.evaluate(async()=>{
+   const {feed}=await import('/real.js');
+   const date=new Date(),broken={id:7,date,get text(){throw Error('unsupported')}};
+   const dialog=id=>({peer:{type:'user',id,inputPeer:{userId:id}},lastMessage:broken});
+   let dialogs=Array.from({length:42},(_,i)=>dialog(i+1));
+   let histories=0,reads=0,block,started,release;
+   const client={
+    async *iterDialogs({offsetPeer}){
+     for(const d of dialogs.slice(dialogs.findIndex(d=>d.peer.id===offsetPeer?.userId)+1))yield d
+    },
+    async getPeerDialogs(peer){return dialogs.filter(d=>d.peer.id===peer.userId)},
+    async getHistory(){
+     histories++;
+     if(block){started();await block}
+     return [{id:9,date,text:'newest'},null,{id:8,date,text:{}},broken,
+      {get date(){throw Error('invalid date')},raw:{date:1710000000,id:6,out:true}},{id:5,date,text:'oldest'}]
+    },
+    async readHistory(){reads++}
+   };
+   const request=feed(client,7,()=>true,'Attachment');
+   const first=await request('list'),last=await request('list',{before:first.before});
+   const jid=first.chats.at(-1).jid;
+   dialogs.unshift(dialog(43));
+   const refresh=await request('list',{keepJid:jid});
+   const [a,b]=await Promise.all([request('thread',{jid}),request('thread',{jid})]);
+   await Promise.all([request('read',{jid,maxId:'9'}),request('read',{jid,maxId:'9'})]);
+   const shared=histories;
+   const overlap=await request('thread',{jid:last.chats.at(-1).jid});
+   const rest=await request('list',{before:refresh.before});
+   const entered=new Promise(resolve=>{started=resolve});
+   block=new Promise(resolve=>{release=resolve});
+   const stale=request('thread',{jid});
+   await entered;
+   dialogs=[];await request('list');release();
+   return [first.chats.length,last.chats.length,refresh.chats.at(-1).jid,refresh.chats.at(-1).text,
+    a.messages.map(m=>m.text),b.messages[1].mine,shared,reads,overlap.messages.length,
+    rest.chats.map(c=>c.jid),(await stale).error,(await request('thread',{jid})).error]
+  }),[40,2,'tg.7.40','Attachment',['oldest','Attachment','Attachment','Attachment','newest'],true,
+      1,1,5,['tg.7.41','tg.7.42'],'cancelled','scope']);
   await p.evaluate(()=>waChat.start());
   const panel=p.locator('.tgPanel'),primary=()=>panel.locator('.friendPrimary').tap(),input=panel.locator('input');
   async function open(){
@@ -111,13 +198,47 @@ async function run(){
    await request('send',q);
    return [chats.length,r.messages[0].text,r.messages.length,r.before,r.messages.at(-1).id,older.messages.map(m=>m.id),before,sent]
   }),[1,'Synthetic message',40,'2','41',['1'],0,1]);
+  assert.deepEqual(await p.evaluate(async()=>{
+   const {request}=genieProviders.telegram;
+   const q={jid:'tg.41.42',address:'@demo #42',text:'approved',confirmed:true,replyTo:'39'};
+   for(const maxId of ['42','41','41','39'])await request('read',{jid:q.jid,maxId});
+   const action={jid:q.jid,confirmed:true,id:'40',emoji:'👍'};
+   window.approved=false;await request('react',action);window.approved=true;
+   window.cross=true;await request('send',q);await request('react',action);window.cross=false;
+   await request('react',{...action,emoji:'paid'});
+   await request('react',action);await request('react',{...action,emoji:''});
+   await request('send',q);
+   const status=async()=>(await request('thread',q)).messages.at(-2).receipt.status;
+   const before=await status();window.readThrough=40;
+   return [(await request('state')).telegramMedia,reads,replies,reactions,before,await status()]
+  }),[true,[[42,41]],[[42,39]],[[42,40,'👍'],[42,40,[]]],2,4]);
   await p.locator('#chatRows .contact').filter({hasText:'Synthetic message'}).tap();
   await p.locator('#history [data-feed=telegram] .caption').first().waitFor();
   const posts=p.locator('#history [data-feed=telegram]');
   assert.equal(await posts.count(),40);
   await p.locator('#history .feedEarlier').tap();
   await p.waitForFunction(()=>document.querySelectorAll('#history [data-feed=telegram]').length===41);
+  await p.evaluate(()=>{window.editText='Edited in Telegram';window.edit()});
+  await posts.filter({hasText:'Edited in Telegram'}).first().waitFor();
+  assert.equal(await posts.filter({hasText:'Edited in Telegram'}).count(),1);
+  await p.evaluate(()=>{window.fresh=true;window.newPost();window.historyRead();window.rawUpdate({update:{_:'updateMessageReactions'}})});
+  await posts.filter({hasText:'Arrived in Telegram'}).first().waitFor();
+  assert.equal(await posts.filter({hasText:'Arrived in Telegram'}).count(),1);
+  assert.equal(await posts.count(),42);
   await p.locator('#leaveRoom').tap();
+  assert.deepEqual(await p.evaluate(async()=>{
+   const {request}=genieProviders.telegram;
+   window.includeGroups=true;
+   const {chats}=await request('list');
+   const [,group,channel]=chats;
+   const msg=(await request('thread',group)).messages[0];
+   const reply=({jid,address})=>request('send',{jid,address,confirmed:true,replyTo:'41',text:'approved'});
+   await reply(channel);
+   window.restrict=true;await reply(group);window.restrict=false;
+   await reply(group);
+   return [chats.length,group.canSend,channel.canSend,channel.broadcast,msg.sender,msg.replyTo,msg.entities,
+    msg.reactions,msg.ownReaction,msg.edited,window.replies]
+  }),[3,true,false,true,'Alex','9',[{type:'bold',offset:0,length:3}],[{emoji:'👍',count:2}],'👍',true,[[42,39],[-102,41]]]);
   await open();await panel.locator('.friendQuiet').tap();await primary();
   assert(!await p.evaluate(()=>GenieTelegram.paired()));
   await setup();await panel.locator('.friendQuiet').first().tap();
@@ -133,16 +254,25 @@ async function run(){
    window.saved=record;
    const {request}=genieProviders.telegram;
    const state=await request('state');
-   return [state.enabled,state.account,window.restored,(await request('list')).chats.length]
-  },saved),[true,'41',true,1]);
+   const {chats}=await request('list'),{messages}=await request('thread',{jid:chats[0].jid});
+   return [state.enabled,state.account,window.restored,chats.length,messages.at(-1).text]
+  },saved),[true,'41',true,1,'Synthetic message']);
   await p.reload();
   assert(await p.evaluate(async record=>{
    window.saved=record;window.mismatch=true;
    const state=await genieProviders.telegram.request('state');
    return !state.enabled&&!GenieTelegram.paired()&&!window.restored
   },saved));
+  // A new HTML bundle can arrive before the APK is replaced.
+  legacy=true;await p.reload();
+  assert.deepEqual(await p.evaluate(async record=>{
+   window.saved=record;
+   const {request}=genieProviders.telegram;
+   const jid='tg.41.42';
+   return [(await request('thread',{jid})).messages[0].id,(await request('thread',{jid,before:'2'})).messages[0].id]
+  },saved),[41,1]);
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
-  console.log('Telegram offline bundle, auth, QR, 2FA, private dialogs, destination checks, logout, restore and account mismatch passed')
+  console.log('Telegram offline SDK, auth, QR, 2FA, dialog history, pagination, live updates, reads, replies, reactions, groups, scope and restore passed')
  }finally{await browser.close()}
 }
 run().finally(()=>fs.rmSync(tmp,{recursive:true,force:true})).catch(e=>{console.error(e);process.exitCode=1});

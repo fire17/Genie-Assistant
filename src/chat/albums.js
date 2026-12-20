@@ -8,15 +8,24 @@ window.revealAlbumItem=function(item,focus=false){
  if(focus)item.querySelector('.waPreview')?.focus({preventScroll:true});
  box.dispatchEvent(new Event('albumexpand',{bubbles:true}))
 };
-window.groupAlbums=function(root){
+// A feed merge may lift tiles back into the timeline. Keep the original
+// wrapper (and expansion/scroll position) while any of its tiles survive.
+const telegramBoxes=new WeakMap();
+window.groupTelegramAlbums=root=>window.groupAlbums(root,true);
+window.groupAlbums=function(root,telegramOnly=false){
  const key=row=>{
   const p=row.chatPost;
   // Only an explicit provider parent or a confirmed local gallery can
   // establish membership. Two messages in the same second are ambiguous.
-  if(!p?.wa||!p.album||!['photo','video'].includes(p.kind))return;
+  if(p?.feed==='telegram'&&p.sourceID&&p.media?.album&&['photo','video'].includes(p.media.kind))
+   return JSON.stringify(['telegram',p.sourceID,!!p.mine,p.sender,p.media.album,row.dataset.date]);
+  if(telegramOnly||!p?.wa||!p.album||!['photo','video'].includes(p.kind))return;
   return JSON.stringify([p.jid,!!p.mine,p.albumSender||p.sender,p.album,row.dataset.date])
  };
- const ratio=({chatPost:p})=>p.width&&p.height?p.width/p.height:1;
+ const ratio=({chatPost:p})=>{
+  const item=p.feed==='telegram'?p.media:p;
+  return item.width&&item.height?item.width/item.height:1
+ };
  function layout(rows){
   const a=ratio(rows[0]),b=ratio(rows[1]);
   if(rows.length===2)return a*b>1?'stack':'pair';
@@ -33,8 +42,14 @@ window.groupAlbums=function(root){
    return
   }
   if(rows.every(r=>Number.isInteger(r.chatPost.albumIndex)))rows.sort((a,b)=>a.chatPost.albumIndex-b.chatPost.albumIndex);
-  const box=old?.matches('.mediaAlbum')?old:document.createElement('div');
+  const telegram=first.chatPost.feed==='telegram';
+  const prior=telegram&&rows.map(r=>telegramBoxes.get(r)).find(box=>box?.parentNode===root&&!box.querySelector('.post'));
+  const box=old?.matches('.mediaAlbum')?old:prior||document.createElement('div');
   if(box!==old)first.before(box);
+  if(telegram){
+   box.dataset.telegramAlbum='';
+   for(const row of rows)telegramBoxes.set(row,box)
+  }
   const cls='mediaAlbum '+(rows[0].chatPost.mine?'mine':'received'),shape=layout(rows);
   if(box.className!==cls)box.className=cls;
   if(box.dataset.date!==rows[0].dataset.date)box.dataset.date=rows[0].dataset.date;
@@ -60,8 +75,9 @@ window.groupAlbums=function(root){
  }
  const list=[];
  for(const el of [...root.children]){
-  if(el.matches('.mediaAlbum')){
+  if(el.matches('.mediaAlbum')&&(!telegramOnly||el.hasAttribute('data-telegram-album'))){
    const members=[...el.querySelectorAll('.post')];
+   if(!members.length&&el.hasAttribute('data-telegram-album'))continue;
    const id=members.length>1&&key(members[0]);
    if(!id||members.some(m=>key(m)!==id)){
     el.querySelector('.post[inert]')?.removeAttribute('inert');
@@ -80,5 +96,5 @@ window.groupAlbums=function(root){
   last=id
  }
  render(rows);
- for(const box of root.querySelectorAll('.mediaAlbum'))if(!box.querySelector('.post'))box.remove()
+ for(const box of root.querySelectorAll(telegramOnly?'.mediaAlbum[data-telegram-album]':'.mediaAlbum'))if(!box.querySelector('.post'))box.remove()
 };
