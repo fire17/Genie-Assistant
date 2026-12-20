@@ -35,6 +35,40 @@ def assistant_selected(shell):
     return role.startswith(PACKAGE + '/') and voice.startswith(PACKAGE + '/')
 
 
+def dependency_kind(hints):
+    # ActivityManager reports a flattened provider component. Identify
+    # only a fixed platform family, never the raw component or description.
+    provider = re.search(r'depends on provider ([a-zA-Z0-9_.]+)/', hints)
+    if provider:
+        kind = {
+            'com.android.providers.media': 'media',
+            'com.android.providers.media.module': 'media',
+            'com.google.android.providers.media.module': 'media',
+            'com.android.providers.downloads': 'downloads',
+            'com.android.providers.contacts': 'contacts',
+            'com.android.providers.telephony': 'telephony',
+            'com.android.providers.settings': 'settings',
+            'com.android.settings': 'settings',
+            'com.android.permissioncontroller': 'permissions',
+            'com.google.android.permissioncontroller': 'permissions',
+            'com.google.android.gms': 'play-services',
+            'com.google.android.gsf': 'services-framework',
+            'com.google.android.webview': 'webview',
+            'com.android.webview': 'webview',
+            'com.google.android.googlequicksearchbox': 'assistant',
+            'com.google.android.tts': 'speech',
+        }.get(provider[1])
+        if kind:
+            return 'provider-' + kind
+    if 'depends on provider ' in hints:
+        return 'content-provider'
+    if re.search(r'dep: (?:com\.google\.android\.webview|com\.android\.webview|com\.android\.chrome)\b', hints):
+        return 'webview'
+    if 'sdk sandbox died' in hints:
+        return 'sdk-sandbox'
+    return 'package' if 'dep: ' in hints else 'unknown'
+
+
 def setup_diagnostics(shell, pid):
     # Only classify synthetic guest events. Full process, window and log
     # records may contain arbitrary strings and must never enter Actions logs.
@@ -52,10 +86,7 @@ def setup_diagnostics(shell, pid):
     # Android 14 reports a dependency death for several different causes.
     # Recognize only system categories, never log a description or package.
     hints = exits + '\n' + '\n'.join(line for line in events.splitlines() if PACKAGE in line)
-    dependency = ('webview' if re.search(r'dep: (?:com.google.android.webview|com.android.webview|com.android.chrome)\b', hints)
-                  else 'content-provider' if 'depends on provider ' in hints
-                  else 'sdk-sandbox' if 'sdk sandbox died' in hints
-                  else 'package' if 'dep: ' in hints else 'unknown')
+    dependency = dependency_kind(hints)
     return dict(process=state, foreground=top, exitCodes=reasons[:6], events=kinds, dependency=dependency)
 
 

@@ -40,6 +40,7 @@ sleep 4
 kill -0 "$(cat "$RUNNER_TEMP/avd.pid")" || { tail -20 "$RUNNER_TEMP/avd.log"; exit 1; }
 timeout 90 adb wait-for-device || { tail -20 "$RUNNER_TEMP/avd.log"; exit 1; }
 timeout 150 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+boot_ready=$SECONDS
 adb shell input keyevent 82
 adb shell wm size 540x1170
 adb shell wm density 220
@@ -63,6 +64,16 @@ mkdir -p proof
 # Keep Android's package installer out of the interval measured between
 # the clean launcher intent and the onboarding UI assertion.
 bash android/lab/fixture/install.sh
+# A fresh API 34 guest lost a content provider during early setup.
+# Separate that window from a *cold* Genie launch. Count the
+# preceding lab and install work toward the settling time. No app prewarm,
+# process restart, retry or change to the launch/picker assertions.
+remaining=$((105 - (SECONDS - boot_ready)))
+if (( remaining > 0 )); then
+  echo "Allowing first boot services to settle for ${remaining}s before cold launch"
+  sleep "$remaining"
+fi
+timeout 30 adb shell am wait-for-broadcast-barrier >/dev/null
 python3 android/lab/launcher.py
 adb forward tcp:37111 localabstract:genie.qa.v1
 adb shell getprop ro.hardware

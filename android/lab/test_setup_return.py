@@ -32,6 +32,10 @@ class SetupDiagnostics(TestCase):
         for message, expected in [('dep: com.google.android.webview','webview'),
                                   ('dep: example.private','package'),
                                   ('depends on provider private','content-provider'),
+                                  ('depends on provider com.google.android.gms/.private in dying proc private','provider-play-services'),
+                                  ('depends on provider com.android.providers.media.module/.private','provider-media'),
+                                  ('depends on provider com.google.android.gms.private/.data','content-provider'),
+                                  ('dep: comXandroidXwebview','package'),
                                   ('arbitrary','unknown')]:
             values = ['', '', 'reason=12', 'am_kill: '+PACKAGE+','+message]
             result = setup_diagnostics(Mock(side_effect=values), '17')
