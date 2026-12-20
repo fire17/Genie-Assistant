@@ -3338,7 +3338,7 @@
               "priority": 0,
               "quality": "issue",
               "progress": 74,
-              "note": "Android 14 lab 50160837208 compared compact and expanded timers and alarms, inbox, chat and keyboard in build 31. Seven passed tolerance and 0 matched every pixel within the bounds. Largest mean channel difference 5.2706 in timer. More device families still need checks. Packaged touch checks verify separate hit targets during chat resize across five widths from 320 to 526 px in both directions. These layout checks do not measure pixel parity."
+              "note": "Android 14 lab 50160837208 compared compact and expanded timers and alarms, inbox, chat and keyboard in build 31. Seven passed tolerance and 0 matched every pixel within the bounds. Largest mean channel difference 5.2706 in timer. More device families still need checks. Packaged touch checks verify separate hit targets during chat resize across five widths from 320 to 526 px in both directions. These layout checks do not measure pixel parity. In lab 50581577517 the first two runs ended with emulator process exit 139 during the overlay checks. Future lab reports flag that host crash separately from pending UI checks. All 166 offline lab tests passed. WebView 113 also logged a line 5 warning on 184 through 186. Its impact remains unconfirmed."
             },
             {
               "id": "R157",
@@ -3442,7 +3442,7 @@
               "progress": 98,
               "quality": "good",
               "priority": 0,
-              "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch. Build 183 showed no white band in 12 cold launch samples in lab 50575198282."
+              "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch. Build 183 showed no white band in 12 cold launch samples in lab 50575198282. The first two cold launches in Android 14 lab 50581577517 showed no white band across 15 and 14 samples. Both runs were later interrupted by emulator failures."
             }
           ]
         }

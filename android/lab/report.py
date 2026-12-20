@@ -3,7 +3,9 @@ import json
 import os
 from pathlib import Path
 
-def suggestions(check):
+def suggestions(check, emulator_crash=False):
+    if emulator_crash:
+        return ['The Android emulator process crashed (SIGSEGV). The run is incomplete. Repeat the full proof on a fresh guest before assessing the remaining app checks.']
     if not check.get('installed'):
         return ['Check KVM, the AVD boot log and the selected main build artifact.']
     steps=[]
@@ -49,7 +51,8 @@ def suggestions(check):
 if __name__=='__main__':
     path=Path('proof/checks.json')
     check=json.loads(path.read_text()) if path.is_file() else {}
-    actions=suggestions(check)
+    temp=os.environ.get('RUNNER_TEMP')
+    actions=suggestions(check, bool(temp and (Path(temp)/'genie-emulator-crash').is_file()))
     if os.environ.get('LAB_STATUS')=='failure' and not actions:
         actions=['Check the interactive runner step, the SDK ADB path, the guest transport and Iroh reachability.']
     with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:

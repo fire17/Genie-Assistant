@@ -82,6 +82,13 @@ class ChatLauncher(TestCase):
                 self.assertEqual([c.args for c in tap.call_args_list],
                                  [(60,60),(60,380),(60,380),(60,260)])
 
+    def test_emulator_crash_does_not_blame_unreached_screens(self):
+        partial=dict(installed=True,unifiedLauncher=True,proofStage='directOverlay',proofError='TimeoutError')
+        self.assertIn('onboarding',' '.join(suggestions(partial)))
+        note=' '.join(suggestions(partial,emulator_crash=True))
+        self.assertIn('SIGSEGV',note)
+        self.assertNotIn('onboarding',note)
+
     def test_stuck_settings_menu_is_still_a_failed_proof(self):
         menu=[{'text':label,'enabled':'true','clickable':'true','bounds':box}
               for label,box in [('אפשרויות','[10,10][40,40]'),('הגדרות ג׳יני','[10,130][110,170]')]]

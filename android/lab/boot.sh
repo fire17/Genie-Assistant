@@ -90,13 +90,28 @@ python3 android/lab/choose.py
 adb shell dumpsys role > "$RUNNER_TEMP/roles"
 adb shell settings get secure assistant
 adb logcat -d -s Genie:I |tail -12
-trap 'timeout 8 adb logcat -d -s Genie:I AndroidRuntime:E | tail -24 || true' EXIT
+# The emulator can die after adb get-state succeeds. Record only its exit
+# category so an incomplete run does not get diagnosed as a missing UI.
+finish_proof() {
+  local status=$1 pid emulator_status=0
+  pid=$(cat "$RUNNER_TEMP/avd.pid")
+  if [[ $status != 0 ]] && ! kill -0 "$pid" 2>/dev/null; then
+    wait "$pid" || emulator_status=$?
+    if [[ $emulator_status == 139 ]]; then
+      echo "::error::Android emulator process crashed during proof (SIGSEGV)"
+      touch "$RUNNER_TEMP/genie-emulator-crash"
+    fi
+  elif [[ ${disconnected:-0} == 0 ]]; then
+    timeout 8 adb logcat -d -s Genie:I AndroidRuntime:E | tail -24 || true
+  fi
+}
+trap 'finish_proof "$?"' EXIT
 result=0
 python3 android/lab/proof.py || result=1
 # adb logcat waits for a replacement device following an emulator crash.
 # There is no second guest in this job. Fail closed and retain proof logs.
 if ! kill -0 "$(cat "$RUNNER_TEMP/avd.pid")" 2>/dev/null || ! timeout 8 adb get-state | grep -qx device; then
-  trap - EXIT
+  disconnected=1
   echo "::error::Android lab guest disconnected during proof"
   exit 1
 fi
