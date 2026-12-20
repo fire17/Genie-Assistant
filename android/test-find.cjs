@@ -42,7 +42,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
       v.messages=hits.some(m=>m.id===r.id)?hits.map(m=>m.id===window.blocked?{...m,kind:'masked',text:''}:m):rows;
       v.historical=!window.latestResult;v.draft=originalDraft;break;
      case 'thread':v.messages=rows;break;
-     case 'preview':v.status='expired';break;
+     case 'preview':
+      v.status='expired';
+      if(window.holdPreview){
+       window.releasePreview=()=>{window.holdPreview=false;waReply(id,JSON.stringify(v));delete window.releasePreview};
+       return
+      }
+      break;
      case 'recover':v.requested=true;break;
      case 'send':v={cached:true,id:'new',at:Date.now()};break;
      case 'pin':first.pinned=r.flag;break;
@@ -96,7 +102,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.deepEqual(await calls('readThrough'),[]);
   // The previous thread stays mounted during its exit transition. Hold the
   // second lookup and prove we measure a newly opened, interactive thread.
-  await p.evaluate(()=>{window.hold='a'});
+  await p.evaluate(()=>{window.hold='a';window.holdPreview=true});
   await found.click();await p.waitForFunction(()=>!!window.release);
   assert(await p.locator('#room').evaluate(el=>el.inert));
   await p.evaluate(()=>{window.hold='';window.release()});
@@ -108,7 +114,14 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await newer.textContent(),'הודעות חדשות יותר');
   const anchor=p.locator('#history [data-wa-id="a"]');
   const heightBefore=await p.locator('#history .day').count();
+  // Delay the expired preview above the search result until it is fully
+  // positioned. Its recovery button must never displace the reader.
+  await p.waitForFunction(()=>!!window.releasePreview);
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   const originalTop=(await anchor.boundingBox()).y;
+  await p.evaluate(()=>window.releasePreview());
+  await p.locator('#history [data-wa-id="c"] .waRecover').waitFor();
+  assert(Math.abs((await anchor.boundingBox()).y-originalTop)<1.5,'An expired preview moved the search hit');
   await p.evaluate(()=>{window.nextPage='broken'});
   await newer.tap();
   await p.waitForFunction(()=>document.querySelector('button.waNextPage')?.textContent.includes('חוזרת'));

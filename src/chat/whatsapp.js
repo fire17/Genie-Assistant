@@ -1301,14 +1301,7 @@ window.waChat=(()=>{
     else{
      // Android's static bitmap painter would freeze animated WebP stickers.
      if(el.hasAttribute('data-animated')&&src.startsWith('data:image/webp;'))img.classList.add('waMedia');
-     const resize=el.hasAttribute('data-unmeasured');
-     if(resize){
-      const bottom=stream.scrollHeight-stream.scrollTop-stream.clientHeight;
-      const above=el.getBoundingClientRect().bottom<=stream.getBoundingClientRect().top;
-      const old=stream.scrollHeight;
-      fitMedia(el,image.naturalWidth,image.naturalHeight);delete el.dataset.unmeasured;
-      if(bottom<10||above)stream.scrollTop+=stream.scrollHeight-old
-     }
+     resolveMediaSize(el,image);
      const cached=lane.cache.get(key);
      if(cached.original||cached.opened)showOriginal(el,cached.opened);
      el.querySelector('.waFallback')?.remove();el.querySelector('.waThumb')?.remove();el.prepend(img);
@@ -1403,6 +1396,29 @@ window.waChat=(()=>{
    })
   }finally{player.removeAttribute('src');player.load()}
  }
+ // A late poster or recovery action must not move the text the reader
+ // jumped to. Ordinary, already sized thumbnails never enter this path.
+ function preserveMediaPosition(el,change){
+  if(!stream.contains(el))return change();
+  const old=stream.scrollHeight,top=stream.scrollTop;
+  let follow=old-top-stream.clientHeight<10;
+  if(!follow){
+   const bounds=stream.getBoundingClientRect(),end=el.getBoundingClientRect().bottom;
+   follow=end<=bounds.top;
+   if(!follow&&end<bounds.bottom){
+    const hit=stream.querySelector('[data-quote-focus],[data-jump]')?.getBoundingClientRect();
+    follow=hit&&hit.top>=end&&hit.top<bounds.bottom
+   }
+  }
+  change();
+  if(follow)stream.scrollTop=top+stream.scrollHeight-old
+ }
+ function resolveMediaSize(el,img){
+  if(!el.hasAttribute('data-unmeasured'))return;
+  preserveMediaPosition(el,()=>{
+   fitMedia(el,img.naturalWidth,img.naturalHeight);delete el.dataset.unmeasured
+  })
+ }
  function previewFallback(entry,status){
   for(const el of entry.targets){
    if(!el.isConnected||jobs.get(el)!==entry||el.classList.contains('waReady'))continue;
@@ -1410,7 +1426,9 @@ window.waChat=(()=>{
    if(status==='expired'&&el.parentElement&&!el.classList.contains('waTile'))offerRecovery(el.parentElement,entry.params);
    el.classList.add('waNoPreview');
    el.querySelector('.waFallback')?.remove();
-   el.append(node('span','waFallback',({offline:'ממתינים לחיבור',expired:'הקובץ פג',too_large:'קובץ גדול',missing:'אין תצוגה מקדימה'})[status]||'פתיחה'))
+   const labels=stage.dir==='ltr'?{offline:'Waiting for connection',expired:'File expired',too_large:'Large file',missing:'No preview'}:
+    {offline:'ממתינים לחיבור',expired:'הקובץ פג',too_large:'קובץ גדול',missing:'אין תצוגה מקדימה'};
+   el.append(node('span','waFallback',labels[status]||inboxLabel('פתיחה','Open')))
   }
  }
  // An inbox row, header or profile can show the same mini. Keep weak
@@ -1829,15 +1847,15 @@ window.waChat=(()=>{
  }
  function offerRecovery(bubble,params){
   if(bubble.querySelector('.waRecover'))return;
-  const retry=button('בקשת מדיה מחדש מהטלפון',async e=>{
+  const retry=button(inboxLabel('בקשת מדיה מחדש מהטלפון','Request media from phone'),async e=>{
    e.stopPropagation();retry.disabled=true;
    const result=await ask('recover',params);
    if(!retry.isConnected||active?.jid!==params.jid)return;
    retry.disabled=!!result.requested;
-   if(result.requested){retry.textContent='בקשת המדיה נשלחה';schedule(250)}
-   else notice(result.status==='offline'?'יש להתחבר ל־WhatsApp':'לא ניתן לחדש את המדיה כרגע')
+   if(result.requested){retry.textContent=inboxLabel('בקשת המדיה נשלחה','Media requested');schedule(250)}
+   else notice(result.status==='offline'?inboxLabel('יש להתחבר ל־WhatsApp','Connect to WhatsApp'):inboxLabel('לא ניתן לחדש את המדיה כרגע','Media recovery unavailable'))
   },'waRecover');
-  bubble.append(retry)
+  preserveMediaPosition(bubble,()=>bubble.append(retry))
  }
  const previewMoves=new WeakMap();
  function media(p,bubble){
@@ -1990,13 +2008,7 @@ window.waChat=(()=>{
    showOriginal(key,{hd:Math.min(p.width,p.height)>=720});
    const img=new Image();img.alt='';img.className='waThumb';img.loading='lazy';img.decoding='async';
    img.onload=()=>{
-    if(key.hasAttribute('data-unmeasured')){
-     const bottom=stream.scrollHeight-stream.scrollTop-stream.clientHeight;
-     const above=key.getBoundingClientRect().bottom<=stream.getBoundingClientRect().top;
-     const old=stream.scrollHeight;
-     fitMedia(key,img.naturalWidth,img.naturalHeight);delete key.dataset.unmeasured;
-     if(bottom<10||above)stream.scrollTop+=stream.scrollHeight-old
-    }
+    resolveMediaSize(key,img);
     key.classList.add('waReady')
    };
    img.onerror=()=>img.remove();
