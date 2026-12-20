@@ -5,7 +5,7 @@ window.waChat=(()=>{
  const pending=new Map();
  let serial=0,screen='',live=false,linked=false,visualOnce=false,rows=[],more=false,version=-1,query='',busy=null,opening=0;
  // A read started before a local write must never roll that write back.
- let mutation=0,draftScope=null;
+ let mutation=0,draftScope=null,observedRevision;
  function changed(){mutation++;version=-1;schedule(200)}
  let pollTimer,refreshTimer,lastCall=null,attempt=0,sending=null,fetching=false,enabled=false;
  const gate=node('section','waGate');gate.id='waGate';gate.dir='ltr';gate.lang='en';gate.hidden=true;
@@ -620,6 +620,7 @@ window.waChat=(()=>{
      await openNotification(state.alertChat,state.rev);
      if(id!==attempt||!live)return
     }
+    observedRevision=state.rev;
     if(version!==state.rev){
      // A list refresh can page through hundreds of unrelated chats. Issue
      // the visible read first, after the privacy check, and let each paint
@@ -867,11 +868,28 @@ window.waChat=(()=>{
  // A repeated tap while local history is in flight shares that read.
  // A new room, account or mutation always gets a separate generation.
  let openingRoom;
+ function cancelInboxOpen(){
+  const pending=openingRoom;
+  if(!pending?.inbox||pending.generation!==opening||active)return false;
+  ++opening;openingRoom=null;pending.inbox.abort();return true
+ }
  function openLinked(t){
   if(openingRoom?.t===t&&openingRoom.generation===opening&&openingRoom.revision===mutation&&openingRoom.account===attempt)return openingRoom.promise;
+  openingRoom?.inbox?.abort();
+  // Only an inbox tap has this lifetime. A historical return keeps its
+  // live editor, and notification opens have their own navigation rules.
+  const inbox=active?null:new AbortController();
+  if(inbox){
+   const options={capture:true,signal:inbox.signal};
+   stage.addEventListener('click',e=>{
+    if(e.target.closest('.contact')?.chatPerson!==t||e.target.closest('.face'))cancelInboxOpen()
+   },options);
+   search.addEventListener('input',cancelInboxOpen,options);
+   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelInboxOpen()},options)
+  }
   const promise=messages(t,'open');
-  const entry=openingRoom={t,generation:opening,revision:mutation,account:attempt,promise};
-  const release=()=>{if(entry===openingRoom)openingRoom=null};
+  const entry=openingRoom={t,generation:opening,revision:mutation,account:attempt,promise,inbox};
+  const release=()=>{inbox?.abort();if(entry===openingRoom)openingRoom=null};
   promise.then(release,release);
   return promise
  }
@@ -926,12 +944,22 @@ window.waChat=(()=>{
   const returning=kind==='open'&&t===active&&t.historical;
   const phase=kind==='open'?'recent':kind==='older'?'page':'sync';
   const floor=kind==='sync'&&t.more?t.posts[0]:null;
-  const result=loaded||await readWindow('thread',{jid:t.jid,before,phase,flag:false,...(floor?{id:floor.id}:{})});
+  const params={jid:t.jid,before,phase,flag:false,...(floor?{id:floor.id}:{})};
+  let observed=observedRevision,result=loaded||await readWindow('thread',params);
+  // An inbox poll can consume a new revision while the room has no
+  // mounted history yet. Refresh the small first window once before
+  // assigning the unread divider or restoring any draft from it.
+  if(kind==='open'&&observed!==observedRevision&&live&&ticket===opening&&!result.error){
+   observed=observedRevision;
+   result=await readWindow('thread',params)
+  }
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
+  if(kind==='open'&&openingRoom?.generation===ticket&&openingRoom.inbox&&
+    (document.hidden||glass.inert||glass.dataset.picking||by('inbox').inert||!menu.hidden||!chatInfo.hidden||stage.hasAttribute('data-peer')))return;
   if(returning&&(active!==t||!t.historical||glass.dataset.picking||!chatInfo.hidden||document.hidden))return;
-  if(kind==='sync'&&(revision!==mutation||t.historical))return;
+  if(kind==='sync'&&(revision!==mutation||t.historical||observed!==observedRevision))return;
   if(kind==='older'&&before!==t.posts[0]?.id)return;
-  if(result.error||!Array.isArray(result.messages)){notice('לא ניתן לטעון את השיחה');return}
+  if(result.error||!Array.isArray(result.messages)){notice(inboxLabel('לא ניתן לטעון את השיחה','Couldn’t load the chat. Try again.'));return}
   // Older hosts may return a full tail even after a small initial window.
   // Never append unseen history as if it were a new arrival.
   const edge=floor?result.messages.findIndex(p=>p.id===floor.id):-1;
@@ -953,6 +981,8 @@ window.waChat=(()=>{
     if(focus)who.focus({preventScroll:true})
    }else openRoom(t,null,true);
    messagePins.show(t,result.pins);catchUp.open(t,returning?0:unread);historyTop=stream.scrollTop
+   // Continuous traffic must not keep the user waiting for a quiet period.
+   if(observed!==observedRevision)await messages(t,'sync')
   }
   else{
    const positions=indexHistory(t.posts);
@@ -2089,6 +2119,7 @@ window.waChat=(()=>{
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
  return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+  cancelInboxOpen,
   get draftScope(){return live&&workStatus.account?draftScope:null},
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};

@@ -1228,6 +1228,7 @@ function goBack(){
  if(!by("dictationBar").hidden)return endDictation();
  if(!menu.hidden)return hideMenu();
  if(!by('emojis').hidden)return hideEmojis();
+ if(window.waChat?.cancelInboxOpen?.())return;
  if(dockBack())return;
  if(active&&window.waChat?.quotes.restore())return;
  if(active)return backFromRoom();

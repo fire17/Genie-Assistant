@@ -39,6 +39,7 @@ async function run(){
    window.rev=1;window.tail=12400;window.localPages=[];
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);let v={};
+    if(r.op==='readThrough'&&window.pendingOpens)window.unexpectedRead=true;
     if(r.op==='state'){measure.states++;v={phase:'online',linked:true,rev:window.rev,privacyRev:window.revokedPhoto?1:0,avatarRev:window.avatarRev}}
     if(r.op==='list'){
      v={chats:r.text?chats.filter(c=>c.name.includes(r.text)||c.text.includes(r.text)):chats};
@@ -58,6 +59,9 @@ async function run(){
      v={messages:Array.from({length:size},(_,i)=>({id:'m'+(end-i),kind:'text',at:at+(end-i)*1000,text:'Message '+(end-i),mine:(end-i)%2===1})),more:end>size};
      if(window.receiptStage)for(const item of v.messages)if(item.mine)item.receipt={status:receiptStage};
      if(window.previewQueue)for(const item of v.messages.slice(0,5))Object.assign(item,{kind:'photo',text:'',width:400,height:220,thumbRev:'test'});
+     if(r.phase==='recent'&&window.pendingOpens){
+      pendingOpens.push(()=>waReply(id,JSON.stringify(v)));return
+     }
      if(r.before){localPages.push(r);window.finishPage=()=>{waReply(id,JSON.stringify(v));delete window.finishPage};return}
     }
     if(r.op==='earlier')window.requestedPhone=true;
@@ -345,8 +349,68 @@ async function run(){
   assert(next.every(index=>index>150),'Scrolled-away rows occupied an avatar slot: '+next);
   await idleLine(p);
   await inboxSearch(p);
+  await interruptedOpen(p);
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
+}
+
+async function interruptedOpen(p){
+ const results=await p.evaluate(async()=>{
+  const $=s=>document.querySelector(s),first=()=>$('#chatRows .contact[data-contact]');
+  const actions=['#compose','[data-dock="projects"]','#inboxMore','[data-filter="unread"]','search','Back','hide'];
+  window.GenieHost.leaveChatTask=()=>window.leftDuringOpen=true;
+  const failures=[];
+  window.pendingOpens=[];
+  for(const action of actions){
+   first().click();first().click();
+   if(pendingOpens.length!==1)throw Error('Repeated taps did not share the pending read');
+   if(action==='Back')deviceBack();
+   else if(action==='search'){
+    $('#searchBox').value='Fixture 12';$('#searchBox').dispatchEvent(new Event('input'))
+   }else if(action==='hide'){
+    Object.defineProperty(document,'hidden',{value:true,configurable:true});
+    document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'))
+   }else $(action).click();
+   if(!$('#menu').hidden)$('#veil').click();
+   // Even returning to the same inbox must not revive the cancelled read.
+   $('[data-dock="chat"]').click();
+   if(action==='search'){$('#searchBox').value='';$('#searchBox').dispatchEvent(new Event('input'))}
+   $('[data-filter="all"]').click();
+   pendingOpens.shift()();
+   await new Promise(done=>requestAnimationFrame(done));
+   if($('#glass').classList.contains('thread')||window.leftDuringOpen||window.unexpectedRead)failures.push(action)
+  }
+  const t=first().chatPerson;
+  const old=waChat.open(t);deviceBack();
+  const fresh=waChat.open(t);
+  if(pendingOpens.length!==2)throw Error('Back did not retire the first read');
+  pendingOpens.shift()();await old;
+  if($('#glass').classList.contains('thread'))failures.push('stale reopen');
+  // The inbox can consume the new revision while the older first page
+  // is held. The room must show the new tail without a subsequent event.
+  const before=stats.thread;
+  tail++;rev++;await tick();
+  pendingOpens.shift()();delete window.pendingOpens;await fresh;
+  if($('#who strong')?.textContent!==t.name)failures.push('fresh reopen');
+  if(stats.thread!==before+1||t.posts.length!==24||t.posts.at(-1).id!=='m'+tail||
+     !$('#history [data-wa-id="m'+tail+'"]'))failures.push('stale first page');
+  deviceBack();
+  // A second arrival during the retry should not postpone entry again.
+  window.pendingOpens=[];
+  const again=waChat.open(t);
+  tail++;rev++;await tick();pendingOpens.shift()();
+  await new Promise(done=>requestAnimationFrame(done));
+  if(pendingOpens.length!==1)throw Error('Expected a single first-page retry');
+  tail++;rev++;await tick();pendingOpens.shift()();
+  await new Promise(done=>requestAnimationFrame(done));
+  if(pendingOpens.length)throw Error('Traffic blocked entry with another first-page retry');
+  delete window.pendingOpens;await again;
+  if(t.posts.at(-1).id!=='m'+tail||!$('#history [data-wa-id="m'+tail+'"]'))failures.push('busy first page');
+  return failures
+ });
+ assert.deepEqual(results,[]);
+ console.log('Interrupted opens, duplicate taps, immediate reopen and arrivals during entry passed')
 }
 
 async function idleLine(p){
