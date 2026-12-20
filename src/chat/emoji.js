@@ -62,6 +62,7 @@ window.genieEmoji=(()=>{
   heading.append(node('strong','',title),toggle);
   for(const [i,char] of quick().entries()){
    const b=btn(char,'emojiGlyph',()=>{
+    if(!drawer||!defaults.contains(b)||defaults.inert)return;
     if(editingSlot<0)pick(char);
     else{editingSlot=i;drawDefaults();defaults.querySelector('[aria-pressed=true]').focus({preventScroll:true})}
    });
@@ -168,11 +169,16 @@ window.genieEmoji=(()=>{
   if(!options.hidden){dismissOptions();render(true)}
  }
  function cell(char,variant=false){
-  const row=choices.get(char),b=btn(char,'emojiGlyph',()=>pick(char));
+  const row=choices.get(char),b=btn(char,'emojiGlyph',()=>{
+   // A delayed activation from a previous draft must never reach a
+   // newly opened reaction callback in the shared picker.
+   if(panel.contains(b)&&!b.closest('[inert]'))pick(char)
+  });
   const shades=l(['light','medium light','medium','medium dark','dark'],['בהיר','בינוני בהיר','בינוני','בינוני כהה','כהה']);
   const names=(char.match(/\p{Emoji_Modifier}/gu)||[]).map(g=>shades[g.codePointAt(0)-0x1f3fb]);
   label(b,[row[rtl?3:2],...names].join(' · '));
-  b.dataset.glyph=char;
+  b.dataset.glyph=char;b.tabIndex=-1;
+  if(!variant)b.setAttribute('aria-keyshortcuts','Shift+F10');
   if(!variant&&row[5])b.setAttribute('data-tones','');
   return b
  }
@@ -197,6 +203,8 @@ window.genieEmoji=(()=>{
  }
  function render(preserve=false){
   const y=preserve?grid.scrollTop:0;
+  const focused=preserve&&grid.contains(document.activeElement)?document.activeElement:null;
+  const position=focused?Array.prototype.indexOf.call(grid.children,focused):-1;
   const batch=document.createDocumentFragment(),chars=results();
   if(drawer&&!query&&category===0){
    const frequentChoices=frequent();
@@ -211,21 +219,30 @@ window.genieEmoji=(()=>{
    const text=query?l('No emoji found','לא נמצאו אימוג׳ים'):category===9?
     l('Hold an emoji to add it to favorites','לחיצה ארוכה על אימוג׳י תוסיף אותו למועדפים'):
     l('The emoji you use will appear here','האימוג׳ים שבחרת יופיעו כאן');
-   batch.append(node('div','emojiEmpty',text))
+   const empty=node('div','emojiEmpty',text);empty.setAttribute('role','status');batch.append(empty)
   }
   label(grid,query?l('Search results','תוצאות החיפוש'):title(category));
   grid.replaceChildren(batch);grid.scrollTop=y;
-  [...tabs.children,star].forEach((b,i)=>b.setAttribute('aria-pressed',!query&&i===category))
+  [...tabs.children,star].forEach((b,i)=>{
+   b.setAttribute('aria-pressed',!query&&i===category);
+   if(b!==star)b.tabIndex=i===(category===9?0:category)?0:-1
+  });
+  // A tone change or favorite removal replaces the focused DOM node.
+  const at=grid.children[Math.min(position,grid.childElementCount-1)];
+  const target=at?.matches('[data-glyph]')?at:grid.querySelector('[data-glyph]');
+  if(target)target.tabIndex=0;
+  if(focused)(target||star).focus({preventScroll:true})
  }
  function select(i){
   input.blur();input.value=query='';dismissOptions();category=i;render()
  }
  function dismissOptions(){
-  options.hidden=true;options.replaceChildren();grid.inert=tabs.inert=by('emojiFooter').inert=false;
+  options.hidden=true;options.replaceChildren();grid.inert=tabs.inert=defaults.inert=by('emojiFooter').inert=false;
   if(restore?.isConnected)restore.focus({preventScroll:true});
   restore=null
  }
  function variants(button){
+  if(panel.hidden||!grid.contains(button)||grid.inert)return;
   const char=button.dataset.glyph,row=choices.get(char);
   if(!row)return;
   restore=button;options.replaceChildren();
@@ -244,8 +261,10 @@ window.genieEmoji=(()=>{
   });
   action.prepend(iconEl('star'));box.append(action);
   options.append(box);options.hidden=false;label(options,row[rtl?3:2]);
-  grid.inert=tabs.inert=by('emojiFooter').inert=true;
-  (options.querySelector('[aria-pressed=true]')||action).focus({preventScroll:true})
+  grid.inert=tabs.inert=defaults.inert=by('emojiFooter').inert=true;
+  const selected=options.querySelector('[aria-pressed=true]')||action;
+  selected.tabIndex=0;selected.focus({preventScroll:true});
+  selected.scrollIntoView({block:'nearest'})
  }
  function stopHolding(){if(held)clearTimeout(held.timer);held=null}
  grid.onpointerdown=e=>{
@@ -273,14 +292,75 @@ window.genieEmoji=(()=>{
   const button=e.target.closest('[data-glyph]');
   if(button&&options.hidden)variants(button)
  };
+ // One Tab stop per group. Arrow keys follow the actual rows, including
+ // full-width section headings and the five-column mixed-tone palette.
+ function plainKey(e){return !e.isComposing&&e.keyCode!==229&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey}
+ function direction(key){
+  return key==='ArrowLeft'?(rtl?1:-1):key==='ArrowRight'?(rtl?-1:1):0
+ }
+ function rememberGlyph(e){
+  const el=e.target;
+  if(!el.matches('[data-glyph]')||el.tabIndex===0)return;
+  el.parentNode.querySelector('[tabindex="0"]')?.setAttribute('tabindex','-1');
+  el.tabIndex=0
+ }
+ grid.addEventListener('focusin',rememberGlyph);
+ options.addEventListener('focusin',rememberGlyph);
+ function focusGlyph(el){
+  if(!el)return;
+  el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})
+ }
+ function glyphKey(e){
+  const cell=e.target;
+  if(!cell.matches('[data-glyph]')||!plainKey(e))return;
+  if(e.key==='Home'||e.key==='End'){
+   e.preventDefault();
+   focusGlyph(e.key==='Home'?cell.parentNode.querySelector('[data-glyph]'):cell.parentNode.lastElementChild);return
+  }
+  const horizontal=direction(e.key),step=horizontal||(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0);
+  if(!step)return;
+  e.preventDefault();
+  const next=step>0?'nextElementSibling':'previousElementSibling';
+  let row,nearest,dist=Infinity;
+  for(let el=cell[next];el;el=el[next]){
+   if(!el.matches('[data-glyph]'))continue;
+   if(horizontal){nearest=el;break}
+   if(el.offsetTop===cell.offsetTop)continue;
+   if(row!=null&&el.offsetTop!==row)break;
+   row=el.offsetTop;
+   const d=Math.abs(el.offsetLeft-cell.offsetLeft);
+   if(d<dist){dist=d;nearest=el}
+  }
+  focusGlyph(nearest)
+ }
+ tabs.onkeydown=e=>{
+  if(!plainKey(e))return;
+  const step=direction(e.key);
+  const next=step?Number(e.target.dataset.category)+step:e.key==='Home'?0:e.key==='End'?8:null;
+  if(next==null)return;
+  e.preventDefault();
+  if(tabs.children[next]){select(next);tabs.children[next].focus({preventScroll:true})}
+ };
  grid.onkeydown=e=>{
   if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey){e.preventDefault();variants(e.target);return}
-  const amount={ArrowUp:-8,ArrowDown:8,ArrowLeft:rtl?1:-1,ArrowRight:rtl?-1:1}[e.key];
-  if(amount){e.preventDefault();grid.children[[...grid.children].indexOf(e.target)+amount]?.focus()}
+  if(e.key==='Enter'||e.key===' ')blockClick=false;
+  glyphKey(e)
+ };
+ options.onkeydown=e=>{
+  if(e.key!=='Tab')return glyphKey(e);
+  e.preventDefault();
+  const action=options.querySelector('.emojiStarAction');
+  const tone=options.querySelector('[data-glyph][tabindex="0"]');
+  (tone&&e.target===action?tone:action).focus({preventScroll:true})
  };
  options.onclick=e=>{if(e.target===options)dismissOptions()};
  input.oninput=()=>{query=fold(input.value);render()};
- input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}};
+ input.onkeydown=e=>{
+  if(!plainKey(e)||!['Enter','ArrowDown','ArrowUp'].includes(e.key))return;
+  e.preventDefault();
+  const first=grid.querySelector('[data-glyph]');
+  if(first)focusGlyph(e.key==='ArrowUp'?grid.lastElementChild:first)
+ };
  erase.onclick=eraseLast;star.onclick=()=>select(9);
  function hide(char=null){
   if(panel.hidden)return;
@@ -299,9 +379,16 @@ window.genieEmoji=(()=>{
   if(panel.hidden)return false;
   if(window.waChat?.stickers?.close())return true;
   if(!options.hidden)dismissOptions();
-  else if(query){input.value=query='';render()}
+  else if(query){
+   input.value=query='';render();
+   if(!panel.contains(document.activeElement))tabs.querySelector('[tabindex="0"]').focus({preventScroll:true})
+  }
   else if(drawer&&editingSlot>=0)editDefaults(-1);
-  else hide();
+  else{
+   const trigger=!recipient&&(external?.button||toggle);
+   hide();
+   if(trigger?.isConnected)trigger.focus({preventScroll:true})
+  }
   return true
  }
  function open(callback,customizing=false,asDrawer=false,target=null){
@@ -327,7 +414,9 @@ window.genieEmoji=(()=>{
    input.placeholder=l('Search with text or emoji','חיפוש בטקסט או באימוג׳י');label(input,input.placeholder);
    drawDefaults()
   }
-  select(drawer||recent.length?0:1);if(external)return;
+  select(drawer||recent.length?0:1);
+  tabs.querySelector('[tabindex="0"]').focus({preventScroll:true});
+  if(external)return;
   syncThread();
   if(!recipient)stream.scrollTop=stream.scrollHeight
  }

@@ -8,6 +8,39 @@ const names=catalogue.flatMap(row=>[row[1],...row[5]||[]]);
 assert.equal(names.length,new Set(names).size);
 assert(names.length>=3963&&catalogue.every(row=>row[2]&&row[3]));
 assert(!html.includes('EMOJI_FONT')&&!html.includes('EMOJI_CATALOG'));
+async function keyboard(page,dir){
+ const q=s=>page.locator(s),press=k=>page.keyboard.press(k);
+ const forward=dir==='rtl'?'ArrowLeft':'ArrowRight',backward=dir==='rtl'?'ArrowRight':'ArrowLeft';
+ const tab=q('#emojiTabs :focus'),grid=q('#emojiGrid [data-glyph]'),focused=q('#emojiGrid :focus');
+ await q('#happy').focus();await press('Enter');
+ assert.equal(await tab.getAttribute('data-category'),'1');
+ await press(forward);assert.equal(await tab.getAttribute('data-category'),'2');
+ await press(backward);await press('Tab');
+ assert.equal(await q('#emojiGrid [tabindex="0"]').count(),1);
+ assert.equal(await focused.textContent(),await grid.first().textContent());
+ await press(forward);await press('ArrowDown');
+ assert.equal(await focused.textContent(),await grid.nth(9).textContent());
+ await press('Tab');await press('Shift+Tab');
+ assert.equal(await focused.textContent(),await grid.nth(9).textContent());
+ await press('End');assert.equal(await focused.textContent(),await grid.last().textContent());
+ await press('Home');assert.equal(await focused.textContent(),await grid.first().textContent());
+ await press('Tab');assert(await q('#emojiFavorite').evaluate(el=>el===document.activeElement));
+ await press('Tab');
+ const search=q('#emojiSearch');
+ assert(await search.evaluate(el=>el===document.activeElement));
+ await search.fill('👍');
+ await search.dispatchEvent('keydown',{key:'Enter',isComposing:true});
+ assert(await search.evaluate(el=>el===document.activeElement));
+ await press('Enter');assert.equal(await focused.textContent(),'👍');
+ await press('Shift+F10');await press(forward);
+ assert.equal(await q('#emojiVariants :focus').textContent(),'👍🏻');
+ await press('Tab');assert(await q('.emojiStarAction').evaluate(el=>el===document.activeElement));
+ await press('Tab');assert.equal(await q('#emojiVariants :focus').textContent(),'👍🏻');
+ await press('Escape');assert.equal(await focused.textContent(),'👍');
+ await press('Escape');assert.equal(await tab.getAttribute('data-category'),'1');
+ await press('Escape');assert(await q('#happy').evaluate(el=>el===document.activeElement));
+ assert(await q('#emojis').isHidden());assert.equal(await q('#draft').inputValue(),'')
+}
 async function check(browser,dir,width,height){
  const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
  const errors=[],external=[];
@@ -27,6 +60,7 @@ async function check(browser,dir,width,height){
  await page.goto('https://fixture.invalid/?messages=maya');
  await q('#draft').waitFor();
  await page.evaluate(d=>document.querySelector('#stage').dir=d,dir);
+ await keyboard(page,dir);
  await q('#happy').tap();
  await q('#emojis').waitFor();await page.evaluate(()=>document.fonts.ready);
  assert.equal(await q('#emojiTabs button').count(),9);
@@ -58,13 +92,20 @@ async function check(browser,dir,width,height){
  assert.equal(await q('#emojiGrid').textContent(),'👍');
  await search('🤝');await glyph('🤝').dispatchEvent('contextmenu');
  assert.equal(await q('#emojiVariants button').count(),26);
+ await page.keyboard.press('ArrowDown');
+ assert.equal(await q('#emojiVariants :focus').textContent(),await q('#emojiVariants button').nth(3).textContent());
+ await page.keyboard.press('ArrowUp');assert.equal(await q('#emojiVariants :focus').textContent(),'🤝');
  await glyph('🫱🏻‍🫲🏾','#emojiVariants').tap();
+ assert(await glyph('🤝').evaluate(el=>el===document.activeElement));
  await q('#emojiErase').tap();
  assert.equal(await q('#draft').inputValue(),'❤️👍🏽');
  await q('#happy').tap();await q('#happy').tap();
  assert.equal(await q('#emojiGrid button').first().textContent(),'🫱🏻‍🫲🏾');
  await search('thumbs up');assert(await glyph('👍🏽').isVisible());
+ const stale=await glyph('👍🏽').elementHandle();
  await page.evaluate(()=>{window.picks=[];genieEmoji.open(value=>picks.push(value))});
+ await stale.evaluate(b=>b.click());await stale.dispose();
+ assert.deepEqual(await page.evaluate(()=>picks),[],'detached draft controls must not send a reaction');
  assert(!await q('#draft').evaluate(el=>el===document.activeElement));
  await search('ישראל');await glyph('🇮🇱').tap();
  assert.deepEqual(await page.evaluate(()=>picks),['🇮🇱']);
@@ -78,6 +119,14 @@ async function check(browser,dir,width,height){
  assert.equal(await q('#draft').inputValue(),'A 😀 B');
  await page.keyboard.press('Escape');await page.keyboard.press('Escape');
  assert(await q('#emojis').isHidden());
+ // A short frequent row is followed by a heading, not eight more glyphs.
+ await page.evaluate(()=>genieEmoji.open(value=>picks.push(value),false,true));
+ await page.keyboard.press('Tab');await page.keyboard.press('ArrowDown');
+ assert(await q('#emojiGrid :focus').evaluate(el=>el.previousElementSibling.classList.contains('reactionGroup')));
+ await page.keyboard.press('ArrowUp');
+ assert(await q('#emojiGrid :focus').evaluate(el=>el.previousElementSibling===el.parentElement.firstChild));
+ await page.keyboard.press('Escape');assert.deepEqual(await page.evaluate(()=>picks),['🇮🇱',null,null]);
+ assert.equal(await q('#draft').inputValue(),'A 😀 B');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  await page.close();
  console.log('Emoji',dir,width,height,names.length,'glyphs, search, variants, favorites, recents, reactions, cancel and draft selection passed')
