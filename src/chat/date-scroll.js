@@ -105,7 +105,42 @@ const dates=(()=>{
   for(let i=0;i<7;i++)weekdays.append(node('span','',new Date(2024,8,1+i).toLocaleDateString(locale(),{weekday:'short'})));
   status.setAttribute('role','status');
   const todayKey=button(l('היום','Today'),()=>choose(today,todayKey),'dateToday');
-  card.append(head,nav,weekdays,grid,status,todayKey);host.append(card);
+  const shortcuts=node('div','dateShortcuts');
+  // Keep the current month and Today accessible even if history spans
+  // years. Two neighbours cost a fixed number of controls per calendar.
+  const markedDays=[...loaded].filter(at=>at>=start&&at<today).sort((a,b)=>a-b);
+  function shortcut(side){
+   const key=button('',()=>{
+    if(!key.hidden&&Number.isFinite(key.day))choose(key.day,key)
+   },'dateNear '+(side<0?'dateBefore':'dateAfter'));
+   key.append(iconEl('next'),node('bdi'));key.hidden=true;
+   return key
+  }
+  const before=shortcut(-1),after=shortcut(1);
+  shortcuts.append(before,todayKey,after);
+  card.append(head,nav,weekdays,grid,status,shortcuts);host.append(card);
+  function updateShortcuts(){
+   // A fresh conversation with only one marked day needs no extra chrome.
+   if(loaded.size<2)return;
+   let lo=0,hi=markedDays.length;
+   while(lo<hi){
+    const mid=(lo+hi)>>>1;
+    if(markedDays[mid]<target)lo=mid+1;else hi=mid
+   }
+   set(before,markedDays[lo-1],l('היום הקודם שנטען','Previous loaded day'));
+   set(after,markedDays[lo+(markedDays[lo]===target?1:0)],l('היום הבא שנטען','Next loaded day'));
+   function set(key,at,name){
+    const year=cursor.getFullYear();
+    if(at===key.day&&key.year===year)return;
+    key.day=at;key.year=year;key.hidden=at==null;
+    if(key.hidden)return;
+    const date=new Date(at);
+    key.lastElementChild.textContent=date.toLocaleDateString(locale(),{
+     day:'numeric',month:'short',year:date.getFullYear()===year?undefined:'2-digit'
+    });
+    key.title=name+' · '+label(at);key.setAttribute('aria-label',key.title)
+   }
+  }
   host.onclick=e=>{if(e.target===host)close()};
   chatInfo.restoreTo=who;chatInfo.replaceChildren(host);chatInfo.hidden=false;chatInfo.back=close;
   chatInfo.setAttribute('aria-label',title);by('room').inert=by('inbox').inert=true;
@@ -114,7 +149,7 @@ const dates=(()=>{
    if(!valid()||busy)return;
    const restore=document.activeElement===key;
    busy=true;status.textContent=l('מחפש בהודעות שסונכרנו…','Searching synced messages…');
-   card.setAttribute('aria-busy','true');nav.inert=grid.inert=todayKey.inert=true;
+   card.setAttribute('aria-busy','true');nav.inert=grid.inert=shortcuts.inert=true;
    try{
     const result=await readWindow('findPosts',{jid:t.jid,category:'calendar',fromMS:at});
     if(!valid())return;
@@ -127,7 +162,7 @@ const dates=(()=>{
     if(ok&&distance(best))notice(l('התאריך הקרוב ביותר · ','Nearest synced date · ')+label(best.at));
     else if(!ok&&valid())status.textContent=l('ההודעה כבר אינה זמינה. נסו שוב.','Message no longer available. Try again.')
    }finally{
-    busy=false;card.removeAttribute('aria-busy');nav.inert=grid.inert=todayKey.inert=false;
+    busy=false;card.removeAttribute('aria-busy');nav.inert=grid.inert=shortcuts.inert=false;
     if(restore&&valid()&&document.activeElement===document.body)key.focus({preventScroll:true})
    }
   }
@@ -140,7 +175,7 @@ const dates=(()=>{
     cursor.setTime(at);cursor.setDate(1);render()
    }else{
     grid.querySelector('[tabindex="0"]').tabIndex=-1;
-    grid.children[new Date(at).getDate()-1].tabIndex=0
+    grid.children[new Date(at).getDate()-1].tabIndex=0;updateShortcuts()
    }
    grid.querySelector('[tabindex="0"]').focus()
   }
@@ -148,7 +183,7 @@ const dates=(()=>{
    const el=e.target;
    if(el.tabIndex===0||!el.matches('.dateDay'))return;
    grid.querySelector('[tabindex="0"]').tabIndex=-1;el.tabIndex=0;
-   target=+new Date(cursor.getFullYear(),cursor.getMonth(),Number(el.textContent))
+   target=+new Date(cursor.getFullYear(),cursor.getMonth(),Number(el.textContent));updateShortcuts()
   });
   grid.onkeydown=e=>{
    if(busy||!valid()||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||!e.target.matches('.dateDay'))return;
@@ -166,7 +201,7 @@ const dates=(()=>{
   function render(){
    const y=cursor.getFullYear(),m=cursor.getMonth(),end=new Date(y,m+1,0).getDate();
    target=Math.min(today,+new Date(y,m,Math.min(new Date(target).getDate(),end)));
-   year.value=String(y);month.value=String(m);
+   year.value=String(y);month.value=String(m);updateShortcuts();
    for(const option of month.options)option.disabled=y===now.getFullYear()&&+option.value>now.getMonth();
    prev.disabled=m===0&&year.selectedIndex===year.length-1;
    next.disabled=y===now.getFullYear()&&m===now.getMonth();

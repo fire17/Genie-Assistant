@@ -29,4 +29,12 @@
 #glass .dateDay[aria-pressed=true]:focus-visible{outline-color:#1c4e72}
 #glass .dateCard button:disabled{opacity:.32}
 .dateStatus{font-size:14px;line-height:1.45;color:#d9e4ff;min-height:42px;margin:9px 4px;text-align:center}
+.dateShortcuts{display:flex;gap:6px}
+#glass .dateShortcuts button{flex:1;min-width:0;padding:0 3px}
+#glass .dateNear{font-size:14px;background:#d9e6ff0d;gap:4px;color:#e1ebff;height:40px;border-radius:18px;white-space:nowrap}
+#glass .dateNear:not([hidden]){display:flex;align-items:center;justify-content:center}
+.dateNear svg{width:14px;height:14px;color:#a6f9e8}
+.dateAfter{flex-direction:row-reverse}
+#stage[dir=ltr] #glass .dateNear svg.next{scale:none}
+#stage[dir=ltr] .dateBefore svg,#stage:not([dir=ltr]) .dateAfter svg{transform:scaleX(-1)}
 #glass .dateToday{background:#cef9ff0d;color:#bafff1;font-weight:575;width:100%;height:40px;border-radius:18px}

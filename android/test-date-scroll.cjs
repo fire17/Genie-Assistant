@@ -19,6 +19,9 @@ async function check(browser,dir,native){
   const at=(d,h=0)=>+new Date(2024,2,d,h),jid='fixture@example';
   const batch=(d)=>Array.from({length:30},(_,i)=>({id:d+'-'+i,kind:'text',text:'Message '+i,at:at(d,12)-i*60000,mine:i%2===1}));
   const current=batch(15),old=batch(9),middle=batch(11);
+  current.unshift({...current[0],id:'future-year',at:+new Date(2025,0,8)});
+  current.push({...current[29],id:'hidden',kind:'masked',at:at(0)},
+   {...current[29],id:'early',at:+new Date(2023,11,29)});
   window.ops=[];window.mode='normal';
   window.GenieWhatsApp={request(id,raw){
    const r=JSON.parse(raw);ops.push(r);
@@ -50,9 +53,9 @@ async function check(browser,dir,native){
   const before=await size();
   if(native){
    await page.waitForFunction(()=>!!panel('history'));
-   await page.evaluate(()=>panelClient.action(panel('history').id,'scroll',220))
-  }else await q('#history').evaluate(el=>el.scrollTop=220);
-  await chip.waitFor();const top=await position();assert.equal(top,220);assert.deepEqual(await size(),before);
+   await page.evaluate(()=>panelClient.action(panel('history').id,'scroll',410))
+  }else await q('#history').evaluate(el=>el.scrollTop=410);
+  await chip.waitFor();const top=await position();assert.equal(top,410);assert.deepEqual(await size(),before);
   if(native){
    await page.waitForFunction(()=>!!panel('dateChip')?.taps?.length);
    await page.evaluate(()=>panelClient.action(panel('dateChip').taps[0].id,'tap'))
@@ -68,6 +71,13 @@ async function check(browser,dir,native){
   })),'Month arrows should point outwards');
   assert.deepEqual(await q('.dateDay[data-loaded]').allTextContents(),['15']);
   assert.equal(await q('.dateDay[tabindex="0"]').count(),1);
+  const near=q('.dateNear:visible');
+  assert.deepEqual(await near.evaluateAll(keys=>keys.map(k=>new Date(k.day).getFullYear())),[2023,2025]);
+  assert(await near.evaluateAll(keys=>keys.every(k=>{
+   const box=k.getBoundingClientRect();
+   return k.scrollWidth<=k.clientWidth+1&&k.getAttribute('aria-label').includes(String(new Date(k.day).getFullYear()))&&
+    Math.sign(k.querySelector('svg path').getScreenCTM().a)===Math.sign(box.x-innerWidth/2)
+  })),'Wrong date direction, year, or button width');
   const focusDay=async(n,month=2,year=2024)=>{
    assert.equal(await q('.dateGrid :focus').textContent(),String(n));
    assert.deepEqual(await page.locator('.dateNavigation select').evaluateAll(keys=>keys.map(k=>+k.value)),[month,year]);
@@ -93,6 +103,8 @@ async function check(browser,dir,native){
   await key('Enter');await q('[data-wa-id="9-0"][data-quote-focus]').waitFor();
   assert.equal(await page.evaluate(()=>ops.find(o=>o.op==='findPosts').fromMS===+new Date(2024,2,10)),true);
   await back.waitFor();assert(await q('.waLatest').isVisible());
+  await open();assert.equal(await near.count(),0,'A single loaded day needs no other shortcut');
+  await q('.dateExit').tap();await q('.waCalendar').waitFor({state:'hidden'});
   const more=q('button.waNextPage'),newerBefore=await page.evaluate(()=>ops.filter(o=>o.op==='readThrough').length);
   assert.equal(await more.textContent(),dir==='ltr'?'Newer messages':'הודעות חדשות יותר');
   await more.scrollIntoViewIfNeeded();
@@ -109,6 +121,12 @@ async function check(browser,dir,native){
   assert.equal(await q('#history .day').count(),2);
   assert.equal(await page.evaluate(()=>ops.filter(o=>o.op==='readThrough').length),newerBefore);
   assert.equal(await page.evaluate(()=>ops.filter(o=>o.op==='around').length),1);
+  await open();await date(10).focus();
+  assert.deepEqual(await near.evaluateAll(keys=>keys.map(k=>new Date(k.day).getDate())),[9,11]);
+  assert.equal(await page.evaluate(()=>ops.filter(o=>o.op==='findPosts').length),1);
+  await q('.dateAfter').tap();await q('[data-wa-id="11-29"][data-quote-focus]').waitFor();
+  assert.equal(await page.evaluate(()=>ops.filter(o=>o.op==='findPosts').at(-1).fromMS===+new Date(2024,2,11)),true);
+  await back.tap();await q('[data-quote-focus][data-wa-id^="9-"]').waitFor();
   await back.tap();await q('[data-quote-focus][data-wa-id^="15-"]').waitFor();
   assert(Math.abs(await position()-top)<=2,'restore previous scroll');assert.equal(await q('#draft').inputValue(),'Unchanged');
   if(!native){
