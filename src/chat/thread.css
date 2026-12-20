@@ -56,11 +56,11 @@
 #stage.in-chat:has(#glass.thread[data-page=chat]):is([data-ringing],:has(#floatLayer[data-compact])) #voiceStrip{transform:none}
 #stage.in-chat:is([data-ringing],:has(#floatLayer[data-compact])) #glass.thread[data-page=chat] #composeArea{visibility:hidden;height:145px}
 #stage.in-chat:has(#emojis:not([hidden])) :is(#stripe,#voiceStrip),
-#stage.in-chat:has(#glass.thread[data-page=chat].typing) :is(#stripe,#voiceStrip){transition:none}
+#stage.in-chat[data-thread-ime]:has(#glass.thread[data-page=chat]) :is(#stripe,#voiceStrip){transition:none}
 #stage.in-chat:has(#chatActions:not([hidden])) :is(#stripe,#voiceStrip){visibility:hidden}
 #stage.in-chat:has(#chatInfo:not([hidden]),#picture:not([hidden])) :is(#stripe,#voiceStrip),
 #stage.in-chat:has(#voiceNote:not([hidden])) #stripe{visibility:hidden}
-#stage.in-chat:has(#glass.typing) #gesture{display:none}
+#stage.in-chat[data-thread-ime] #gesture{display:none}
 #glass #composeArea{position:relative;margin:0;padding:42px 0 0;flex:none}
 #composeArea{--composer-inset:7px}
 :is(#sendForm,.chatBar),.noteActions{padding-inline:var(--composer-inset)}

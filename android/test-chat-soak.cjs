@@ -146,8 +146,16 @@ async function cycle({index,pages}){
   check(Math.abs(y-h.scrollTop)<2&&Math.abs(total-h.scrollHeight)<2,'Intrinsic sizes changed the scroll range');
   style.remove();await frame();h.scrollTop=reading;await frame()
  }
+ // The line uses a stage flag. The panel observer and emoji drawer still
+ // need the matching room state on both animated and direct inset changes.
+ const checkKeyboard=ime=>{
+  const shown=ime>24;
+  check($('stage').hasAttribute('data-thread-ime')===shown&&$('glass').classList.contains('typing')===shown,
+   'Keyboard state disagrees between line and chat')
+ };
  for(const ime of [300,0]){
   deviceInsets(390,900,32,24,ime);await frame();
+  checkKeyboard(ime);
   check(Math.abs(h.scrollTop-reading)<2,'Keyboard moved a reader away from their message')
  }
  scroll(h.scrollHeight);await frame();
@@ -162,6 +170,7 @@ async function cycle({index,pages}){
   const gap=h.scrollHeight-h.clientHeight-h.scrollTop;
   const elapsed=performance.now()-start;
   if(!tracking){
+   checkKeyboard(ime);
    check(gap<3,'Keyboard lost latest message when settling');
    if(ime)imeOpen=elapsed;else imeClose=elapsed
   }

@@ -10,6 +10,13 @@ const webDock=emptyThreadLine(H,0);
 stage.style.setProperty('--dock-y',100*webDock/H+'%');
 stage.style.setProperty('--dock-space',(H-webDock)+'px');
 stage.style.setProperty('--inbox-height',(webDock-threadGap)+'px');
+// Native panels and the emoji drawer observe glass.typing. Give the line
+// and gesture bar a direct selector so an IME change doesn't invalidate
+// every message through a :has() on the entire stage.
+function setThreadTyping(typing){
+ glass.classList.toggle('typing',typing);
+ stage.toggleAttribute('data-thread-ime',typing)
+}
 // Use the Android inset snapshot directly. Reading the viewport or stage
 // again after its CSS variables change forces layout of the entire history.
 function syncThread(event){
@@ -30,7 +37,7 @@ function syncThread(event){
  if(!scale)return;
  const base=device?threadBottom(inset)-inset:inset?7:31;
  const pinned=event?.type==='deviceviewport'&&event.detail?event.detail.pinHistory:stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
- glass.classList.toggle('typing',device?device.typing:!!inset);
+ setThreadTyping(device?device.typing:!!inset);
  glass.style.setProperty('--keyboard',inset+'px');
  glass.style.setProperty('--safeBase',base+'px');
  const height=composer.hasAttribute('data-morph')?parseFloat(getComputedStyle(composer).height):composer.offsetHeight;
@@ -58,7 +65,7 @@ function dismissChatExtras(){
  window.genieCamera?.back();
  window.waUpload?.cancel();
  historyHeight=0;parkNote();if(noteMotion)settleNoteTray(false);stopNotePlayback();closeChatInfo();
- glass.classList.remove('typing');glass.style.removeProperty('--keyboard');glass.style.removeProperty('--safeBase')
+ setThreadTyping(false);glass.style.removeProperty('--keyboard');glass.style.removeProperty('--safeBase')
 }
 function closeChatInfo(){
  if(chatInfo.hidden)return;
