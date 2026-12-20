@@ -3520,7 +3520,6 @@ audio.waMedia[hidden]{display:none!important}
 #glass .mine .waVoiceNote .waListenTime{color:#445478}
 #glass .waVoiceNote .waPlayer>.stamp{justify-self:end}
 #glass .waVoiceNote .waSender{margin:0 5px 4px}
-#glass .waVoiceNote .waPlayer~:is(.waQuote,.snippet){margin:6px 0 0}
 #glass .waPlayedMic{display:inline-flex;grid-area:portrait;place-self:end end;margin-inline-end:-7px;margin-block-end:-1px;position:relative;pointer-events:none;color:#d6dff2;filter:drop-shadow(0 1px 1px #0e1c3e80)}
 #glass .waPlayedMic svg{width:21px;height:21px;stroke:none;fill:currentColor}
 #glass .mine .waPlayedMic{color:#455d78}
@@ -3546,7 +3545,7 @@ audio.waMedia[hidden]{display:none!important}
 #history .inlineStamp:has(>.caption + .stamp){
  display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:8px
 }
-#history .inlineStamp>.waSender{flex-basis:100%;min-width:0}
+#history .inlineStamp>:is(.waSender,.waQuote,.snippet){flex-basis:100%;min-width:0}
 #history .inlineStamp>.caption{max-width:100%;min-width:0}
 #history .inlineStamp>.stamp{flex:none}
 #history .post[data-wa-id]>.inlineStamp>.stamp{position:var(--time-position,relative);inset-inline-end:var(--time-inset,auto);bottom:var(--time-bottom,-3px);padding-top:0;font-size:12px}
@@ -6002,7 +6001,7 @@ function displayTime(at){
  return (clockFormat??=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'})).format(at)
 }
 const inboxLabel=(he,en)=>stage.dir==='ltr'?en:he;
-function dayLabel(at,today='היום',yesterday='אתמול'){
+function dayLabel(at,today=inboxLabel('היום','Today'),yesterday=inboxLabel('אתמול','Yesterday')){
  const date=new Date(at),diff=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/86400000);
  return diff===0?today:diff===1?yesterday:(shortDateFormat??=new Intl.DateTimeFormat('he-IL',{day:'numeric',month:'numeric'})).format(date)
 }
@@ -6323,7 +6322,16 @@ function focusInbox(){
 // current search, selection, scroll position and keyboard alone when it changes.
 new MutationObserver(()=>{
  syncInboxTitle();syncInboxSearch();renderChatKind();renderInboxLists();
- if(!active)makeList()
+ if(!active)return makeList();
+ // Relabel in place. Rebuilding the timeline would interrupt a playing
+ // note. Keep the row dates in sync for later pagination and live appends.
+ const days=new Map([['היום','Today'],['אתמול','Yesterday'],['תחילת שיחה','Start of conversation']]
+  .map(([he,en])=>[inboxLabel(en,he),inboxLabel(he,en)]));
+ for(const el of stream.querySelectorAll('.day:not(.waUnread),[data-date]')){
+  const next=days.get(el.dataset.date??el.textContent);
+  if(next){if(el.hasAttribute('data-date'))el.dataset.date=next;else el.textContent=next}
+ }
+ for(const el of stream.querySelectorAll('.stamp>.messageEdited'))el.textContent=inboxLabel('נערכה','Edited')
 }).observe(stage,{attributes:true,attributeFilter:['dir']});
 function setMode(next,view){
  window.chatSelection?.resetSwipe();
@@ -6580,10 +6588,43 @@ function popMenu(trigger,actions){
 }
 veil.onclick=hideMenu;
 by('compose').onclick=()=>setMode('new');
+function markReadItem(){
+ const agentsOnly=window.chatFeeds?.standalone;
+ // Snapshot only the displayed audience and filter when opening the menu.
+ // A refresh behind it must not silently include newer replies or other rows.
+ const listed=new Map();
+ for(const row of chatRows.children){
+  const t=row.chatPerson;
+  if(row.hidden||!t?.unread||t.archived||!inAudience(t)||agentsOnly&&!t.agent)continue;
+  const last=t.posts.at(-1);
+  listed.set(t.id,{unread:t.unread,tail:last?.id,at:last?.at,readThrough:t.readThrough})
+ }
+ if(agentsOnly&&!listed.size)return [];
+ const label=agentsOnly?inboxLabel('סימון שיחות הסוכנים כנקראו','Mark agent chats as read'):
+  search.value.trim()||filter!=='all'?inboxLabel('סימון השיחות המוצגות כנקראו','Mark listed chats as read'):
+  inboxLabel('סימון הכול כנקרא','Mark all as read');
+ return [['seen',label,async()=>{
+  const refs=[],wa=[];
+  for(const row of chatRows.children){
+   const t=row.chatPerson,snapshot=listed.get(t?.id);
+   if(row.hidden||!snapshot||!t.unread||t.archived||!inAudience(t))continue;
+   const last=t.posts.at(-1);
+   if(!t.providerRoom&&(snapshot.unread!==t.unread||snapshot.tail!==last?.id||snapshot.at!==last?.at))continue;
+   if(t.peer)refs.push({...snapshot,id:t.id,key:t.key,providerRoom:t.providerRoom});
+   else if(t.wa&&window.waChat.live)wa.push(t);
+   else if(chats.includes(t))t.unread=0
+  }
+  const read=window.agentPeer?.markRead?.(refs);
+  for(const t of wa){t.unread=0;window.waChat.change(t,'seen',false)}
+  makeList();saveChat();
+  if(await read===false)notice(inboxLabel('לא כל השיחות סומנו כנקראו','Some chats could not be marked as read'));
+  else notice(inboxLabel('השיחות סומנו כנקראו','Chats marked as read'))
+ }]]
+}
 by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ...window.waChat.menuItems(),
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
- ...(window.chatFeeds?.standalone?[]:[['seen',inboxLabel('סימון הכול כנקרא','Mark all as read'),()=>{if(window.waChat.live)for(const t of window.waChat.rows)if(!t.archived&&inAudience(t)&&t.unread){t.unread=0;window.waChat.change(t,'seen',false)}for(const t of chats)if(!t.archived&&inAudience(t))t.unread=0;makeList();saveChat();notice(inboxLabel('כל ההודעות כאן סומנו כנקראו','All messages marked as read'))}]]),
+ ...markReadItem(),
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
  ['settings','הגדרות ג׳יני',()=>runQuick({kind:'settings'})],
  ['phone',inboxLabel('חזרה למסך הבית','Back to home screen'),closeMessages]]);
@@ -6757,7 +6798,12 @@ function addPost(post,target=stream,replacing=false){
  else if(post.feed==='genie'&&post.media){
   window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine},bubble)
  }
- if(post.wa&&(post.reply||post.replyBlocked))window.waChat.quotes.render(post,bubble);
+ if(post.wa&&(post.reply||post.replyBlocked)){
+  const player=bubble.lastElementChild;
+  window.waChat.quotes.render(post,bubble);
+  // The quote introduces the reply, including when its body is audio.
+  if(player?.classList.contains('waPlayer'))bubble.insertBefore(bubble.lastElementChild,player)
+ }
  else if(post.reply)bubble.append(node('div','snippet',post.reply));
  const url=photos[post.photo]||localPhotos.get(post.upload);
  if(url){
@@ -6784,8 +6830,9 @@ function addPost(post,target=stream,replacing=false){
    if(preview)bubble.append(preview)
   }
   // Plain text reserves room for its receipt at the end of the last line.
-  if(!count&&(!bubble.firstElementChild||
-     bubble.childElementCount===1&&bubble.firstElementChild.classList.contains('waSender')))bubble.classList.add('inlineStamp');
+  const first=bubble.firstElementChild;
+  const lead=first?.classList.contains('waSender')?first.nextElementSibling:first;
+  if(!count&&(!lead||!lead.nextElementSibling&&lead.matches('.waQuote,.snippet')))bubble.classList.add('inlineStamp');
   bubble.append(caption)}
  if((post.wa||post.feed==='genie')&&post.poll)window.waChat.renderPoll(post,bubble);
  if(post.wishId||(active?.agent&&post.mine&&post.local&&post.text)){
@@ -6817,7 +6864,7 @@ function addPost(post,target=stream,replacing=false){
  }
  if(post.star)stamp.prepend(iconEl('star','messageStar'));
  if(post.wa||post.reactions?.length||post.edited){
-  if(post.edited)stamp.prepend(node('small','','נערכה'));
+  if(post.edited)stamp.prepend(node('small','messageEdited',inboxLabel('נערכה','Edited')));
   if(post.reactions?.length){
    const reactions=btn('','waReactions',e=>{
     e.stopPropagation();window.chatSelection.reactionDetails(bubble)
@@ -6825,15 +6872,16 @@ function addPost(post,target=stream,replacing=false){
    reactions.setAttribute('aria-label',stage.dir==='ltr'?'See reactions':'הצגת תגובות');
    reactions.setAttribute('aria-haspopup','dialog');
    const grouped=new Map();
+   let total=0;
    for(const r of post.reactions){
     const emoji=window.genieEmoji.canonical(r.emoji)||r.emoji;
+    total+=r.count;
     grouped.set(emoji,(grouped.get(emoji)||0)+r.count)
    }
-   const compact=grouped.size>3;
-   let total=0;
+   // Three individual counts can overflow the chip on short group replies.
+   const compact=grouped.size>3||grouped.size===3&&total>3;
    for(const [emoji,count] of grouped){
-    total+=count;
-    if(compact&&reactions.childElementCount===3)continue;
+    if(reactions.childElementCount===3)break;
     const item=node('span',emoji===(window.genieEmoji.canonical(post.ownReaction)||post.ownReaction)?'myReaction':'');
     item.append(node('bdi','',emoji));
     if(!compact&&count>1)item.append(String(count));
@@ -6866,7 +6914,7 @@ function openRoom(t,match=null,loaded=false){
  window.groupAlbums(fragment);
  stream.replaceChildren(fragment);
  window.waChat?.bind(t);
- if(!t.feed&&!t.posts.length)stream.append(node('div','day','תחילת שיחה'));
+ if(!t.feed&&!t.posts.length)stream.append(node('div','day',inboxLabel('תחילת שיחה','Start of conversation')));
  if(mode==='new')setMode('inbox');
  by('inbox').inert=true;by('room').inert=false;glass.classList.add('thread');
  syncThread();
@@ -10993,7 +11041,7 @@ function callRow(entry,person){
  if(entry.secs)direction.append('·',node('bdi','',callTime(entry.secs)));
  meta.append(node('strong','',person.name),direction);
  const when=node('time','',time);
- if(day!=='היום')when.append(node('small','',day));
+ if(day!==inboxLabel('היום','Today'))when.append(node('small','',day));
  details.append(avatar(person),meta,when);
  const open=dockBtn('bubble','פתיחת השיחה עם '+person.name+' בצ׳אט · '+day+' '+time,()=>jumpChat(person.id,entry),'callToChat');
  open.title='פתיחה בצ׳אט';row.append(details,open);return row
@@ -18950,7 +18998,7 @@ function latestButton(history,field){
 // Agent windows can discard old rows as replies arrive. Preserve the visible
 // message and its offset, rather than a scrollTop relative to the old window.
 // Only the room's bounded render window is referenced, never message contents.
-function latestTracker(history,field,seen){
+function latestTracker(history,field,seen,inspectVisible){
  const {jump,update}=latestButton(history,field),pending=new Map();
  const gap=()=>history.scrollHeight-history.clientHeight-history.scrollTop;
  const key=row=>row?.dataset.id?(row.classList.contains('mine')?'m':'r')+row.dataset.id:'';
@@ -19023,7 +19071,8 @@ function latestTracker(history,field,seen){
    }
   }
   update(remaining,pending.size);
-  if(atEnd||previous>pending.size)seen?.(pending.size)
+  if(atEnd||previous>pending.size)seen?.(pending.size);
+  inspectVisible?.()
  }
  function refresh(){
   if(!frame&&!closed)frame=requestAnimationFrame(paint)
@@ -19040,10 +19089,12 @@ function latestTracker(history,field,seen){
  history.addEventListener('scroll',refresh,{passive:true});
  history.addEventListener('toggle',refresh,true);
  document.addEventListener('visibilitychange',refresh);
+ if(inspectVisible)window.addEventListener('focus',refresh);
  function dispose(){
   closed=true;size.disconnect();pages.disconnect();cancelAnimationFrame(frame);pending.clear();
   history.removeEventListener('scroll',refresh);history.removeEventListener('toggle',refresh,true);
-  document.removeEventListener('visibilitychange',refresh)
+  document.removeEventListener('visibilitychange',refresh);
+  if(inspectVisible)window.removeEventListener('focus',refresh)
  }
  return {jump,before,after,openAt,refresh,dispose,following:()=>visible()&&gap()<36}
 }
@@ -19852,6 +19903,7 @@ function createProviderChats(config){
   home:()=>active.home(),entry:phone.entry,dismissSetup:phone.dismissSetup,back:()=>active.back(),changed:host.changed,
   leave(){active.leave();active=phone},
   contacts:()=>phone.contacts().concat(host.contacts()),
+  markRead:phone.markRead,
   workRuns:phone.workRuns,
   resumeWork(source,key,onResult){
    if(!phone.workRuns(source).some(run=>run.room===key))return false;
@@ -20098,10 +20150,37 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   tools.append(settings);card.append(b,tools);
   return card
  }
+ // Only the local store reports badges. Keep inbox snapshots bounded to
+ // counts and one opaque turn ID per active provider in each room.
+ let badges={},badgeRequest=0,badgeApplied=0;
+ function applyBadges(next,request){
+  if(!phone||request<badgeApplied)return false;
+  badgeApplied=request;
+  const changed=JSON.stringify(badges)!==JSON.stringify(next);
+  badges=next;
+  return changed
+ }
+ async function readReplies(op,entries){
+  if(!phone||!entries.length)return true;
+  const request=++badgeRequest;
+  const out=await link.providers(op,{entries});
+  if(out.badges&&applyBadges(out.badges,request))list();
+  return out.ok===true
+ }
+ function markRead(refs){
+  const entries=[];
+  for(const ref of refs){
+   if(!ref.providerRoom?.startsWith('phone:'))continue;
+   const room=ref.providerRoom.slice(6);
+   if(roomInfo(room))for(const id of ref.readThrough||[])entries.push({room,id})
+  }
+  return readReplies('markRepliesRead',entries)
+ }
  function contacts(){
   const prefix=phone?'pr-phone-':'pr-';
   return rooms.map(r=>({peer:true,key:prefix+r.id,id:prefix+r.id,providerRoom:(phone?'phone:':'')+r.id,agent:true,name:r.title,avatar:portrait(r.provider),
-   online:ready(r.provider),unread:0,feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
+   online:ready(r.provider),unread:badges[r.id]?.count||0,readThrough:badges[r.id]?.through,
+   feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
    posts:[{at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
  }
  function leave(){
@@ -20367,9 +20446,40 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    r.wait?(step?.turn===r.wait&&step.tool?r.tools.stepName(step.tool)+'…':label(k)+t(' עובד…',' is working…')):sent?t('שולחים…','Sending…'):'';
   hint.hidden=!hint.textContent
  }
+ // Being at the bottom says nothing about older answers in a capped
+ // window. Acknowledge individual reply IDs only when their lower edge is
+ // in view, and hit-test the bubble so covering sheets cannot consume it.
+ function readVisible(r){
+  if(!r.unseen?.length||r.acknowledging||room!==r||!visible()||overlay||!document.hasFocus()||
+     document.hidden||r.stream.closest('[hidden],[inert]'))return;
+  const bounds=r.stream.getBoundingClientRect(),entries=[],snapshot=r.unseen;
+  for(const {bubble,message} of snapshot){
+   const rect=bubble.getBoundingClientRect();
+   if(rect.bottom>bounds.bottom+1)break;
+   const top=Math.max(bounds.top,rect.top);
+   if(!rect.height||rect.bottom-top<Math.min(rect.height,bounds.height)/2)continue;
+   const hit=document.elementFromPoint((rect.left+rect.right)/2,(top+rect.bottom)/2);
+   if(bubble.contains(hit))entries.push({room:r.id,id:message.id.slice(2)})
+  }
+  if(!entries.length)return;
+  r.acknowledging=true;
+  readReplies('visibleReplies',entries).then(ok=>{
+   r.acknowledging=false;
+   if(room!==r)return;
+   if(!ok){
+    // A pause can discard the old request. Recheck a fresh window once.
+    if(r.unseen!==snapshot)r.refreshJump();
+    return
+   }
+   const seen=new Set(entries.map(item=>'a-'+item.id));
+   for(const {message} of r.unseen)if(seen.has(message.id))message.unread=false;
+   r.unseen=r.unseen.filter(({message})=>message.unread);
+   if(r.unseen.length)r.refreshJump()
+  })
+ }
  function bindHistory(r){
   const box=r.stream,anchor=node('div','prLatest');
-  box.latest=latestTracker(box,r.field);
+  box.latest=latestTracker(box,r.field,null,phone?()=>readVisible(r):null);
   anchor.append(box.latest.jump);
   r.refreshJump=box.latest.refresh;
   r.detachHistory=()=>{box.latest.dispose();clearTimeout(r.highlight)};
@@ -20488,7 +20598,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    let key=m.provider+(m.mine?':mine:':':reply:')+m.id;
    if(!m.id||posts.has(key))key=Symbol();
    const prev=old.get(key),was=prev?.message,sameTime=sameClock&&was&&was.at===m.at;
-   const date=sameTime&&r.today===today?prev.date:dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
+   const date=sameTime&&r.today===today&&r.direction===stage.dir?prev.date:dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
    const time=sameTime?prev.time:displayTime(m.at);
    const extras=m.extras&&JSON.stringify(m.extras),voices=r.tools.voiceSlots(m);
    const reuse=prev&&was.text===m.text&&prev.extras===extras&&prev.voices===voices&&
@@ -20503,6 +20613,14 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    posts.set(key,entry);nodes.push(entry.row)
   }
   r.today=today;r.zone=zoneRevision;r.direction=stage.dir;r.mixed=mixed;r.posts=posts;
+  if(phone){
+   r.unseen=[];
+   for(const entry of posts.values()){
+    const m=entry.message;
+    if(!m.mine&&m.unread===true&&m.status==='done'&&/^a-[a-f0-9]{32}$/.test(m.id))r.unseen.push(entry)
+   }
+   if(r.unseen.length)r.refreshJump()
+  }
   const before=r.historyNodes||[];
   if(!updates.length&&nodes.length===before.length&&nodes.every((el,i)=>el===before[i]))return;
   const view=box.latest.before();
@@ -20712,6 +20830,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(checking){again=true;return}
   checking=true;const seq=version,p=peer(),params=refresh?{refresh:true}:{};
   const target=room,read=room?.read,prior=rooms,options=optionsKey();
+  const request=++badgeRequest;
+  let changedBadges=false;
   refresh=false;
   if(force)paint();
   try{
@@ -20724,6 +20844,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     states=[];notice=explain(data.error)
    }else{
     states=data.providers.filter(s=>s&&known(s.id));notice='';
+    changedBadges=applyBadges(data.badges||{},request);
     directLogin=phone&&data.directLogin===true;chatTools=phone&&data.chatTools===true;agentTools=chatTools&&data.agentTools===true;
     rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256);
     work?.sync(data.workLinks||[],rooms);
@@ -20756,7 +20877,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
      if(!hidden&&room===target&&room.read===read&&!room.busy)loadRoom(room)
     }else if(!hidden)paint();
     if(changedOptions)list(true);
-    else if(!sameRooms(prior)){
+    else if(changedBadges||!sameRooms(prior)){
      const ids=new Set(rooms.map(r=>r.id));
      list(prior.some(r=>!ids.has(r.id)))
     }
@@ -20764,7 +20885,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(again){again=false;sync()}
   }
  }
- return {home,entry,dismissSetup,openRoom,openWork,resumeWork,workRuns:work?.runs||((...args)=>args.length?[]:false),changed,leave,back,contacts}
+ return {home,entry,dismissSetup,openRoom,openWork,resumeWork,workRuns:work?.runs||((...args)=>args.length?[]:false),changed,leave,back,contacts,markRead}
 }
 
 // A user-selected result grants one read in the same open phone conversation.
@@ -21009,6 +21130,14 @@ window.agentPeer=(()=>{
   online:link.online(p),agent:true,feedLabels:subtitle(p),feedTerms:identity(p)});
  const providers=createProviderChats({t,pane,link,icon,connect,show,close,visible:()=>view==='providers',list:refreshInbox});
  const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row).concat(providers.contacts());
+ function markRead(refs){
+  for(const ref of refs){
+   if(ref.providerRoom)continue;
+   const p=link.peers.get(ref.key);
+   if(p?.scope==='agent'&&ref.id==='agent-'+p.key&&p.unread===ref.unread&&p.posts.at(-1)?.id===ref.tail)link.seen(p)
+  }
+  return providers.markRead(refs)
+ }
  function icon(name,label,click,cls=''){
   const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
  }
@@ -21388,10 +21517,10 @@ window.agentPeer=(()=>{
     b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);fragment.append(row);
     entry={post:m,row,b,emoji,quote,stamp};items.set(m.id,entry)
    }
-   if(entry.today!==today||entry.zone!==zoneRevision){
+   if(entry.today!==today||entry.zone!==zoneRevision||entry.dir!==stage.dir){
     if(entry.zone!=null&&entry.zone!==zoneRevision)entry.stamp.firstChild.textContent=displayTime(m.at);
     entry.day=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
-    entry.today=today;entry.zone=zoneRevision
+    entry.today=today;entry.zone=zoneRevision;entry.dir=stage.dir
    }
    const label=previousDay!==entry.day?entry.day:undefined;
    if(entry.label!==label){
@@ -21527,7 +21656,7 @@ window.agentPeer=(()=>{
   approvedWork=null;close();return true
  }
  return {workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
-  contacts,connect,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
+  contacts,markRead,connect,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
  }}
@@ -26146,8 +26275,7 @@ const stickers=(()=>{
   }
   function result(p,args){
    const sender=p.mine?l('אני','Me'):p.sender||p.name,who=person?sender:p.group?p.name+' · '+sender:p.name;
-   const day=dayLabel(p.at,l('היום','Today'));
-   const stamp=(day==='אתמול'?l(day,'Yesterday'):day)+' · '+displayTime(p.at);
+   const stamp=dayLabel(p.at)+' · '+displayTime(p.at);
    if(category==='media'){
     const tile=button('',()=>jump(p,args),'waPreview waTile');
     tile.classList.toggle('waMovie',p.kind==='video');

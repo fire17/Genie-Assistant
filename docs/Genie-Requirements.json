@@ -296,9 +296,9 @@
               "id": "R026",
               "request": "Preserve all, unread, favorites and groups filters. Keep search discoverable.",
               "progress": 100,
-              "quality": "good",
+              "quality": "verified",
               "priority": 2,
-              "note": "The inbox includes the four filters and a search field. A paired-agent inbox hit now opens on its original message, including Hebrew punctuation and literal search characters. Back restores the search. A stale hit cannot open or mark a different reply."
+              "note": "The inbox includes the four filters and a search field. A paired-agent inbox hit now opens on its original message, including Hebrew punctuation and literal search characters. Back restores the search. A stale hit cannot open or mark a different reply. The unread filter includes paired agents and local provider replies. Bulk read captures the displayed list and excludes later arrivals. English and Hebrew fixtures cover filtered, covered and background cases."
             },
             {
               "id": "R027",
@@ -410,7 +410,7 @@
               "progress": 100,
               "quality": "test",
               "priority": 1,
-              "note": "Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices. Recents mirror tiles, selection badges and arrow navigation. Custom list arrangement passed in both directions."
+              "note": "Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices. Recents mirror tiles, selection badges and arrow navigation. Custom list arrangement passed in both directions. Visible Today, Yesterday and Edited labels update in place in English and Hebrew, including interleaved calls. Tests preserve the running player."
             },
             {
               "id": "R032",
@@ -426,7 +426,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Packaged tests measure glyphs and timestamps on short, multiline and mixed Hebrew and English messages in both layouts. A change of script after a line break reproduced an overlap before the fix. Extra indicators and opposing text directions can wrap."
+              "note": "Packaged tests measure glyphs and timestamps on short, multiline and mixed Hebrew and English messages in both layouts. A change of script after a line break reproduced an overlap before the fix. Extra indicators and opposing text directions can wrap. Short replies can keep the stamp beside their text below a full-width quote, tested at 320 and 390 pixels."
             },
             {
               "id": "R333",
@@ -482,7 +482,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Packaged playback and layout tests cover both directions, speaker choice, duration, seeking, speed and played color. Go tests check self and group portrait lookup. A missing photo uses a silhouette. Check actual photo availability on a phone."
+              "note": "Packaged playback and layout tests cover both directions, speaker choice, duration, seeking, speed and played color. Go tests check self and group portrait lookup. A missing photo uses a silhouette. Check actual photo availability on a phone. On a voice reply the quote now precedes the player, including in group conversations. Both layout directions passed."
             },
             {
               "id": "R359",
@@ -1012,7 +1012,7 @@
               "request": "Match the WhatsApp emoji catalogue and artwork in chat, reactions and the picker.",
               "progress": 75,
               "quality": "issue",
-              "note": "All 3,963 bundled Unicode sequences shape to color glyphs. Licensed Noto artwork differs from WhatsApp designs. Exact WhatsApp coverage has not been compared.",
+              "note": "All 3,963 bundled Unicode sequences shape to color glyphs. Licensed Noto artwork differs from WhatsApp designs. Exact WhatsApp coverage has not been compared. The local Android font and embedded font rendered the same sample pixels and widths without a network request.",
               "priority": 1
             },
             {
@@ -1245,7 +1245,7 @@
               "progress": 92,
               "quality": "test",
               "priority": 1,
-              "note": "Synced names, times and emoji filters with local participant search. Long lists render in batches. Changes still require approval. Check a real large group."
+              "note": "Synced names, times and emoji filters with local participant search. Long lists render in batches. Changes still require approval. Check a real large group. Three popular reactions use a shared count to avoid overflowing a narrow bubble. The existing detail sheet retains the individual counts."
             },
             {
               "id": "R237",
@@ -1410,10 +1410,10 @@
             {
               "id": "R257",
               "request": "Show the unread boundary and jump to new arrivals without losing the current reading position.",
-              "progress": 97,
+              "progress": 98,
               "quality": "verified",
               "priority": 2,
-              "note": "Synthetic provider drift while receiving replies is below 1 px in both directions. Tests cover partial reads, remote reads, drafts and catch-up jumps. Mixed feeds count only new inbound items per source, including ties. Paging, repeats and local sends are excluded. These badges do not change service receipts. Confirm on phones. A search in a 250-item peer chat kept 12 unread. A new arrival raised the count to 13. Partial scrolling left eight, then an explicit jump cleared it. Covered replies stayed unread."
+              "note": "Synthetic provider drift while receiving replies is below 1 px in both directions. Tests cover partial reads, remote reads, drafts and catch-up jumps. Mixed feeds count only new inbound items per source, including ties. Paging, repeats and local sends are excluded. These badges do not change service receipts. Confirm on phones. A search in a 250-item peer chat kept 12 unread. A new arrival raised the count to 13. Partial scrolling left eight, then an explicit jump cleared it. Covered replies stayed unread. Phone provider badges now survive restart. A window counts only visible focused answers. Hidden views and other accounts keep their badges. Older replies beyond the current window require an explicit scoped action."
             },
             {
               "id": "R258",
@@ -1466,18 +1466,18 @@
             {
               "id": "R265",
               "request": "Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.",
-              "progress": 94,
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared. The post index is reused for an unchanged list and rebuilt when its length changes."
+              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared. The post index is reused for an unchanged list and rebuilt when its length changes. On ten alternating cold Chromium pages per layout, local APK assets reduced median first contentful paint from 320 to 172 ms. Median DOMContentLoaded after the response went from 224.45 to 125.4 ms. These synthetic measurements include the host simulation."
             },
             {
               "id": "R266",
               "request": "Bound app memory, storage and background work while keeping useful data ready.",
-              "progress": 89,
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Pressure reduced mounted preview images from 37 to 6 with no fixture drift. Distant tiles reload on return. Retire idle decoders after one minute without limiting voice length. Tests cover 128 resume offsets and one save for 50 partial reads. A 120-visit simulation held steady. Measure long device sessions, battery and disk use. Eight open, page and close cycles previously retained 160 nodes and 16 listeners. Both counts stayed flat with no sampled retired contacts after collection. A longer soak and device measurements remain."
+              "note": "Pressure reduced mounted preview images from 37 to 6 with no fixture drift. Distant tiles reload on return. Retire idle decoders after one minute without limiting voice length. Tests cover 128 resume offsets and one save for 50 partial reads. A 120-visit simulation held steady. Measure long device sessions, battery and disk use. Eight open, page and close cycles previously retained 160 nodes and 16 listeners. Both counts stayed flat with no sampled retired contacts after collection. A longer soak and device measurements remain. The same cold Chromium fixture reduced median used JS heap from 5,457 to 3,629 KiB. It requests the bundled movie only after opening it. Byte-range and early-closure tests pass."
             },
             {
               "id": "R267",
@@ -2024,10 +2024,10 @@
             {
               "id": "R386",
               "request": "Use the regular conversation layout for paired agents and provider chats, including voice controls, bubble sizing and swipe to reply without a visible reply button.",
-              "progress": 94,
+              "progress": 95,
               "quality": "verified",
               "priority": 1,
-              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions."
+              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read."
             }
           ]
         }
@@ -2966,10 +2966,10 @@
             {
               "id": "R123",
               "request": "Run checks in parallel and use their findings to improve subsequent builds.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 99,
+              "quality": "test",
               "priority": 0,
-              "note": "Build and independent checks run concurrently. QA publication requires a successful Android lab run and matching universal APK. Publisher tests reject mismatched digests and superseded attempts. Moving Android windows are retried. Five simulated guest states check that a disconnected emulator fails the job and avoids blocking diagnostics."
+              "note": "Automatic promotion now requires all six Android jobs for the exact push, rechecked by attempt before publishing. Thirty offline policy and publisher tests pass, including a retry during upload. The lab installs its helper before measuring onboarding. Confirm the new gate on a hosted release."
             },
             {
               "id": "R124",
@@ -2977,15 +2977,15 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The two test devices last reported builds 162 and 156. Build 168 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
+              "note": "The two test devices last reported builds 162 and 156. Build 170 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
             },
             {
               "id": "R297",
               "request": "Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.",
-              "progress": 98,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Run 50555444059 delivered signed 168 as a document and through the QA channel. Build 169 was delivered as a document, then held from automatic promotion after a local undo regression. Use the next verified build."
+              "note": "Build 170 from run 50557152431 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50557365992 verified the package and published a signed UI update. Check installation separately."
             },
             {
               "id": "R189",
@@ -3014,10 +3014,10 @@
             {
               "id": "R309",
               "request": "Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.",
-              "progress": 91,
-              "quality": "good",
+              "progress": 93,
+              "quality": "test",
               "priority": 0,
-              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android runs 50359275501 and 50364955236 installed UI 126 on APK 125 and UI 128 on APK 127 automatically, including offline activation after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution."
+              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android runs 50359275501 and 50364955236 installed UI 126 on APK 125 and UI 128 on APK 127 automatically, including offline activation after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution. A one-time host upgrade puts the emoji font, wallpaper and demo files inside the APK. Repacking the same candidate reduced the compressed page from 4,721,923 to 840,525 bytes. The host fingerprint includes the assets. The browser preview stays self-contained."
             }
           ]
         },
@@ -3031,7 +3031,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Run 50555655951 installed build 168, confirmed assistant selection through Android settings, preserved Home and tested the Magic Line. Recovery used the system Back path with no launcher re-entry. Eight transition tests cover Home return, re-entry safeguards and crashes. Truncated screenshot transfers retry independently of UI assertions."
+              "note": "Run 50557365992 installed build 170, confirmed assistant selection, Home preservation and the Magic Line. One attempt found the launcher during setup and another lost the emulator. The third passed with system Back and no launcher re-entry."
             },
             {
               "id": "R126",
@@ -3136,18 +3136,18 @@
             {
               "id": "R135",
               "request": "Keep Genie Link paired across app backgrounding, process restarts, sleep and network changes without a new invitation.",
-              "progress": 86,
-              "quality": "issue",
+              "progress": 91,
+              "quality": "test",
               "priority": 0,
-              "note": "Two physical devices paired separately. One dropped its heartbeat after leaving Genie. A dedicated Android service now supports a persistent link independently of the default assistant role. Verify on the affected phone after upgrade and sleep."
+              "note": "A dedicated link service preserves pairing independently of the assistant role. Offline startup, pause, unlink and overlapping windows passed. In a rapid network handoff with deliberately delayed shutdown, only one listener remained active. Verify sleep, roaming and restart on physical phones."
             },
             {
               "id": "R296",
               "request": "After pairing on QA or beta builds, keep Genie Link available in the background and share screen timing by default. Preserve Pause, Unlink and explicit opt-outs.",
-              "progress": 92,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Paired defaults, unpaired installs, opt-outs and filtered event names passed. A fresh install of build 115 paired with timing on and reported in the background independently of an already paired phone. Verify extended idle and reboot behavior on hardware."
+              "note": "The background opt-out now detaches the network callback and listener after the last Genie surface closes. Offline tests cover the stop action and restoration of paired defaults, explicit opt-out and pause. Timing remains independently configurable. Confirm after reboot and extended idle."
             },
             {
               "id": "R136",
@@ -3427,7 +3427,7 @@
               "progress": 98,
               "quality": "good",
               "priority": 0,
-              "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset."
+              "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch."
             }
           ]
         }
