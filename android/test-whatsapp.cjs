@@ -516,7 +516,11 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.locator('#draft').fill('טקסט 🎵');await p.locator('#send').click();
  await text('טקסט 🎵').waitFor();
  assert(!await p.evaluate(()=>Object.values(sessionStorage).join().includes('Diagnostic message')));
- assert(await p.locator('#waVideoDial').isHidden());
+ const videoDial=p.locator('#waVideoDial');
+ assert(await videoDial.isVisible()&&await videoDial.isDisabled());
+ await videoDial.dispatchEvent('click');
+ assert.equal(await p.locator('#notice').innerText(),await videoDial.getAttribute('aria-description'));
+ assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='dial').length),0,'video never falls back to audio');
  await p.locator('#waDial').click();await text('Mute').click();await text('Unmute').waitFor();await shot('calling');
  await text('End call').click();await p.locator('#notice').waitFor({state:'hidden'});
  await p.locator('#leaveRoom').click();

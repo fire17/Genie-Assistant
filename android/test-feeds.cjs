@@ -68,7 +68,20 @@ const markup=require('../src/chat/build.cjs')();
   assert.ok(alexID);
   const alex=p.locator('#chatRows .contact[data-contact='+JSON.stringify(alexID)+']');
   const reopenAlex=async()=>{await alex.tap();await route.waitFor()};
-  await open('SMS preview');
+  const mediaKeys=async blocked=>{
+   for(const id of ['photo','camera','record']){
+    const key=p.locator('#'+id);
+    assert(await key.isVisible(),id+' stays in the common bar');
+    assert.equal(await key.getAttribute('aria-disabled'),blocked?'true':null,id+' aligns with the active route');
+    if(blocked)await key.evaluate(el=>el.click())
+   }
+   if(blocked){
+    assert(await p.locator('#notice').isVisible());
+    assert(await p.locator('#waUpload').isHidden()&&await p.locator('#voiceNote').isHidden());
+    assert.equal(await p.evaluate(()=>reads.filter(q=>q.op==='uploadStart').length),0)
+   }
+  };
+  await open('SMS preview');await mediaKeys(true);
   await p.locator('[data-feed=sms]').first().waitFor();
   const texts=()=>p.locator('#history .post .caption').allTextContents();
   assert.deepEqual(await texts(),['hello','SMS middle','outgoing','SMS end']);
@@ -114,6 +127,8 @@ const markup=require('../src/chat/build.cjs')();
   assert.equal((await sent()).length,1);
   assert(!await p.evaluate(()=>JSON.stringify(reads).includes('sms draft')));
   await choice('whatsapp').tap();
+  assert.equal(await draft.inputValue(),'sms draft');
+  await draft.fill('');await mediaKeys(false);await draft.fill('sms draft');
   assert(await route.locator('.feedWhatsApp').isVisible());
   assert.match(await route.getAttribute('aria-label'),/WhatsApp.*15550100001/);
   assert.equal(await draft.inputValue(),'sms draft');
@@ -140,11 +155,15 @@ const markup=require('../src/chat/build.cjs')();
   await send.tap();await choice('sms').tap();assert.equal((await sent()).length,2);
   assert.equal(await draft.inputValue(),'After cancelling');
   await draft.fill('');await leave();await reopenAlex();assert.equal(await draft.inputValue(),'');
-  await leave();await open('Read only');await draft.fill('draft');await send.tap();
+  await leave();await open('Read only');
+  await mediaKeys(true);assert(await draft.evaluate(el=>el.readOnly));
+  assert.equal(await p.locator('#happy').getAttribute('aria-disabled'),'true');
+  await draft.evaluate(el=>{el.value='draft';el.dispatchEvent(new Event('input'));el.form.requestSubmit()});
+  assert(await send.isDisabled());
   assert.equal((await sent()).length,2);
   await leave();
   await p.evaluate(()=>{window.incomingMail=Array.from({length:35},(_,i)=>({at:Date.now()-30000+i,text:'Mail '+i,id:'m'+i}))});
-  await open('Inbox');
+  await open('Inbox');await mediaKeys(true);assert(await draft.isEditable());
   const jump=p.locator('#jumpLatest'),pending=jump.locator('.waPending');
   await p.getByText('Mail 12',{exact:true}).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await jump.waitFor();

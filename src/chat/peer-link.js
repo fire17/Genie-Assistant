@@ -8,7 +8,13 @@ function createChatLink(events){
  const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
  const hex=b=>Array.from(b,n=>n.toString(16).padStart(2,'0')).join('');
  const random=n=>hex(crypto.getRandomValues(new Uint8Array(n)));
- const base64=b=>btoa(String.fromCharCode(...b));
+ // Keep argument counts small even for full-size upload frames on WebView.
+ function base64(bytes){
+  let data='';
+  for(let i=0;i<bytes.length;i+=8192)data+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(data)
+ }
+ const canQueueVoice=()=>!globalThis.geniePeerStorage&&typeof Blob==='function'&&typeof indexedDB!=='undefined';
  const id=()=>random(16);
  const valid=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
  const publicKey=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
@@ -69,8 +75,10 @@ function createChatLink(events){
     if(!publicKey(key))continue;
     const p=await item('p:'+key);
     if(p?.key!==key||!Array.isArray(p.posts))continue;
-    // Old builds did not retain a replayable envelope. File bytes are
-    // intentionally transient, even in new builds.
+    // Plain attachment streams do not survive a restart. A queued recording
+    // reuses the single replay Blob already stored with its message.
+    if(p.outbox)p.outbox=p.outbox.filter(x=>x.kind!=='voice'||canQueueVoice()&&
+     p.posts.some(m=>m.id===x.id&&m.mine&&m.voice&&m.audio instanceof Blob&&m.audio.size));
     for(const m of p.posts)if(m.status==='sending'&&!p.outbox?.some(x=>x.id===m.id))m.status='unknown';
     peers.set(key,p)
    }
@@ -352,7 +360,7 @@ function createChatLink(events){
   }finally{waiting--}
   if(peers.get(key)!==peer||ep!==endpoint)return;
   const presence=prMonitor(peer,greeting),receipts=peer.scope==='agent'&&greeting.receipts===true;
-  const voice=peer.scope==='agent'&&greeting.voice===true&&!globalThis.geniePeerStorage&&typeof Blob==='function'&&typeof indexedDB!=='undefined';
+  const voice=peer.scope==='agent'&&greeting.voice===true&&canQueueVoice();
   const inbox=greeting.inbox===true&&inboxes.has(peer);
   const address=inbox&&inboxes.get(peer).address;
   const conn={io,inbox,address,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
@@ -435,7 +443,7 @@ function createChatLink(events){
  async function ask(conn,msg,kind,ms){
   const p=new Promise((resolve,reject)=>requests.set(msg.id,{conn,resolve,reject,kind}));
   try{return await deadline(Promise.all([p,conn.write(msg)]).then(([r])=>r),ms)}
-  finally{requests.delete(msg.id)}
+  finally{if(requests.get(msg.id)?.conn===conn)requests.delete(msg.id)}
  }
  async function feed(scope,op,params={}){
   if(!['telegram','gmail'].includes(scope)||!['list','thread','send','state'].includes(op))return {error:'scope'};
@@ -514,13 +522,20 @@ function createChatLink(events){
   const message=m.kind==='reaction'?m:{...m,text:row.text};
   // Older peers resolve voice IDs but do not retain an index of sent text.
   if(m.kind==='text'&&row.replyTitle&&row.replyVoice===false)message.text='↪ '+row.replyTitle+'\n'+row.text;
-  c.write(message).then(()=>{
+  const sending=m.kind==='voice'?upload(c,()=>streamFile(c,row,row.audio,true)):c.write(message);
+  sending.then(()=>{
    if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
    c.resend=setTimeout(()=>{
     if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
     c.inflight=null;flush(p)
    },30000)
-  }).catch(()=>{c.io.close();release(p,c)})
+  }).catch(error=>{
+   // Reconnecting cannot recover a missing local Blob. Keep the event ID
+   // available for a manual retry but do not block later messages forever.
+   if(error?.localRead&&sessions.get(p.key)===c&&c.inflight===m.id)
+    edit(p,()=>receipt(p,{id:m.id,status:'unknown'})).catch(()=>{});
+   c.io.close();release(p,c)
+  })
  }
  const levels=['sending','unknown','no-space','stored','queued','accepted','monitor','delivered','read'];
  async function receipt(p,m){
@@ -551,13 +566,55 @@ function createChatLink(events){
   if(!note)throw Error('quote');
   return {replyTo:note.id,replyTitle:field(note.text,160),replyVoice:!!note.voice||note.audio instanceof Blob}
  }
+ // Budget only outstanding recordings. Keep a single note of any size
+ // sendable, and never evict a waiting message to make room for another.
+ function checkVoiceQueue(peer,file){
+  const ids=new Set(peer.outbox?.filter(m=>m.kind==='voice').map(m=>m.id));
+  if(!ids.size)return;
+  let waiting=file.size;
+  for(const row of peer.posts)if(ids.has(row.id))waiting+=row.audio?.size||0;
+  if(waiting>24*1024*1024)throw Error('voice-queue-full')
+ }
+ // A manual retry is also an idempotent offer, even if the previous
+ // session stored the recording and only its receipt went missing.
+ async function retryVoice(peer,row){
+  await edit(peer,async()=>{
+   if(peer.scope!=='agent'||!peer.posts.includes(row)||!row.mine||!row.voice||
+    !canQueueVoice()||!(row.audio instanceof Blob)||!row.audio.size)throw Error('voice');
+   if(!['unknown','no-space'].includes(row.status))return;
+   checkVoiceQueue(peer,row.audio);
+   const before=row.status,queue=peer.outbox??=[];
+   row.status='sending';queue.push({kind:'voice',id:row.id});
+   try{await save(peer)}catch(e){queue.pop();row.status=before;throw e}
+  });
+  events.changed(peer,'receipt',row);flush(peer)
+ }
  async function send(peer,data,file=null){
   if(peers.get(peer.key)!==peer||peer.scope!=='agent')throw Error('offline');
   if(file){
+   if(data.voice===true&&canQueueVoice()&&file instanceof Blob){
+    if(!file.size)throw Error('empty');
+    const mid=id(),quote=messageReply(peer,data);
+    const row={id:mid,mine:true,at:Date.now(),text:field(file.name,180),voice:true,
+     audio:file,status:'sending',...quote};
+    if(Number.isFinite(data.seconds)&&data.seconds>0)row.seconds=data.seconds;
+    try{
+     await edit(peer,async()=>{
+      checkVoiceQueue(peer,file);
+      const queue=peer.outbox??=[];
+      queue.push({kind:'voice',id:mid});
+      try{await publish(peer,row)}catch(e){queue.pop();throw e}
+     });
+     events.changed(peer,'sending');flush(peer);return
+    }catch(e){
+     // As before, allow a live transfer without a local replay copy if
+     // the device has no space. An offline failure stays in preview.
+     if(e?.name!=='QuotaExceededError'||!sessions.get(peer.key)?.ready)throw e
+    }
+   }
    const conn=sessions.get(peer.key);
    if(!conn?.ready)throw Error('offline');
-   const pending=(conn.upload||Promise.resolve()).then(()=>transmit(peer,conn,data,file));
-   conn.upload=pending.catch(()=>{});return pending
+   return upload(conn,()=>transmit(peer,conn,data,file))
   }
   let reaction;
   await edit(peer,async()=>{
@@ -585,35 +642,42 @@ function createChatLink(events){
   events.changed(peer,'sending',reaction);
   flush(peer)
  }
+ // The peer accepts a single file stream. A repeated begin with the same
+ // event ID returns the previous receipt instead of storing another copy.
+ function upload(conn,task){
+  const pending=(conn.upload||Promise.resolve()).then(task);
+  conn.upload=pending.catch(()=>{});return pending
+ }
+ async function streamFile(conn,row,file,queued=false){
+  const id=row.id;
+  if(queued&&conn.inflight!==id)return;
+  const msg={kind:'begin',id,name:row.text,size:file.size,voice:!!row.voice};
+  if(row.replyTo)msg.replyTo=row.replyTo;
+  if((await ask(conn,msg,'ready',20000)).kind==='receipt')return;
+  for(let n=0;n<file.size;n+=49152){
+   let bytes;
+   try{
+    bytes=new Uint8Array(await file.slice(n,n+49152).arrayBuffer());
+    if(bytes.length!==Math.min(49152,file.size-n))throw Error('incomplete')
+   }catch{throw Object.assign(Error('file unavailable'),{localRead:true})}
+   await conn.write({kind:'part',id,data:base64(bytes)})
+  }
+  await conn.write({kind:'finish',id})
+ }
  async function transmit(peer,conn,data,file){
   if(sessions.get(peer.key)!==conn)throw Error('offline');
-  const mid=id(),msg={kind:'begin',id:mid,name:field(file.name,180),size:file.size,voice:data.voice===true};
-  const quote=messageReply(peer,data);
-  if(quote.replyTo)msg.replyTo=quote.replyTo;
-  const row={id:mid,mine:true,at:Date.now(),text:msg.name,status:'sending',...quote};
-  if(msg.voice){
+  const mid=id(),quote=messageReply(peer,data);
+  const row={id:mid,mine:true,at:Date.now(),text:field(file.name,180),status:'sending',...quote};
+  if(data.voice===true){
    row.voice=true;
-   if(Number.isFinite(data.seconds)&&data.seconds>0)row.seconds=data.seconds;
-   if(file instanceof Blob&&!globalThis.geniePeerStorage)row.audio=file
+   if(Number.isFinite(data.seconds)&&data.seconds>0)row.seconds=data.seconds
   }
-  // A local replay copy is optional. Exhausted storage must not limit
-  // the size of a streamed outgoing voice note.
-  await edit(peer,async()=>{
-   try{await publish(peer,row)}catch(error){
-    if(!row.audio||error?.name!=='QuotaExceededError')throw error;
-    delete row.audio;await publish(peer,row)
-   }
-  });
+  await edit(peer,()=>publish(peer,row));
   conn.pending.set(mid,null);
   events.changed(peer,'sending');
   try{
    if(sessions.get(peer.key)!==conn)throw Error('offline');
-   if((await ask(conn,msg,'ready',20000)).kind==='receipt')return;
-   for(let n=0;n<file.size;n+=49152){
-    const bytes=new Uint8Array(await file.slice(n,n+49152).arrayBuffer());
-    await conn.write({kind:'part',id:mid,data:base64(bytes)})
-   }
-   await conn.write({kind:'finish',id:mid});
+   await streamFile(conn,row,file);
    if(conn.pending.has(mid))conn.pending.set(mid,setTimeout(()=>{
     conn.pending.delete(mid);
     if(row.status==='sending'){row.status='unknown';edit(peer,()=>save(peer)).catch(()=>{});events.changed(peer,'receipt',row)}
@@ -621,7 +685,8 @@ function createChatLink(events){
   }catch(e){
    conn.pending.delete(mid);
    if(row.status==='sending')row.status='unknown';
-   await edit(peer,()=>save(peer));events.changed(peer,'receipt',row);throw e
+   await edit(peer,()=>save(peer));events.changed(peer,'receipt',row);
+   throw Object.assign(Error(e.message),{published:true})
   }
  }
  async function unlink(p){
@@ -687,5 +752,5 @@ function createChatLink(events){
  new MutationObserver(visibility).observe(stage,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',visibility);
  resume();
- return {create,cancel,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen}
+ return {create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen}
 }

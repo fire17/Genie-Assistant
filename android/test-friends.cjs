@@ -200,6 +200,12 @@ async function checkRoute(p){
   await route.tap();
   await p.locator('.feedItem[data-route='+id+']').tap();
   assert.equal(await p.locator('#glass').getAttribute('data-feed-route'),id);
+  const dial=p.locator('#waDial');
+  assert(await dial.isVisible());
+  assert.equal(await dial.isDisabled(),id==='genie');
+  await p.locator('#roomMore').tap();
+  assert.equal(await p.locator('#menu button:has(svg.star)').isDisabled(),id==='genie');
+  await p.locator('#veil').tap({position:{x:4,y:4}});
   assert.equal((await measure()).center,closed.center);
  }
 }

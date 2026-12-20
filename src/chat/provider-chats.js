@@ -64,7 +64,7 @@ function createProviderChats(config){
  }
 }
 
-function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list,findButton,phone=false,switchMode}){
+function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list,findButton,voiceAvatar,phone=false,switchMode}){
  const catalog={
   ...(phone?{chatgpt:{name:'ChatGPT',brand:'OpenAI',mark:'chatgpt'}}:{}),
   codex:{name:'Codex',brand:'ChatGPT',mark:'codex'},
@@ -770,12 +770,15 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }
   let note;
   if(phone&&m.mine&&Array.isArray(m.extras?.media))for(const [index,item] of m.extras.media.entries()){
-   const recording=r.tools.sentVoice(m,item,index);
+   const preview=r.tools.sentPreview(m,item,index);
    const details=r.tools.description(item.mode,item.mime);
-   if(recording){
-    bubble.classList.add('prWithVoice');
-    if(m.extras.media.length===1&&!text)note=recording.querySelector('.waPlayer');
-    bubble.append(recording,node('small','prVoiceInfo',details));
+   if(preview){
+    if(preview.classList.contains('waPreview'))bubble.classList.add('waVisual');
+    else{
+     bubble.classList.add('prWithVoice');
+     if(m.extras.media.length===1&&!text)note=preview.querySelector('.waPlayer')
+    }
+    bubble.append(preview,node('small','prMediaInfo',details));
     continue
    }
    const audio=item.mode==='voice'||item.mode==='workspaceVoice'||item.mime?.startsWith('audio/');
@@ -851,8 +854,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const prev=old.get(key),was=prev?.message,sameTime=sameClock&&was&&was.at===m.at;
    const date=sameTime&&r.today===today&&r.direction===stage.dir?prev.date:dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
    const time=sameTime?prev.time:displayTime(m.at);
-   const extras=m.extras&&JSON.stringify(m.extras),voices=r.tools.voiceSlots(m);
-   const reuse=prev&&was.text===m.text&&prev.extras===extras&&prev.voices===voices&&
+   const extras=m.extras&&JSON.stringify(m.extras),previews=r.tools.previewSlots(m);
+   const reuse=prev&&was.text===m.text&&prev.extras===extras&&prev.previews===previews&&
     prev.time===time&&r.mixed===mixed&&r.direction===stage.dir&&!(was.status==='done'&&m.status!=='done');
    const entry=reuse?prev:historyPost(r,m,mixed,time);
    if(!reuse)historyStatus(r,entry,m);
@@ -861,7 +864,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    entry.marker=day===date?null:prev?.marker&&prev.date===date?prev.marker:node('div','day',date);
    if(entry.marker)nodes.push(entry.marker);
    day=date;
-   Object.assign(entry,{message:m,date,time,extras,voices});
+   Object.assign(entry,{message:m,date,time,extras,previews});
    posts.set(key,entry);nodes.push(entry.row)
   }
   if(current.after){
@@ -949,7 +952,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    else parked.k=k
   }
   if(room?.id===key&&room.k===k){
-   if(phone&&!discard)room.tools.rememberVoice(a.params.id);
+   if(phone&&!discard)room.tools.rememberMedia(a.params.id);
    if(room.field.value===a.raw){room.field.value='';room.field.style.height='auto'}
    room.brief='';room.reply=null;room.saved=true;room.tools.clear(discard);
    if(overlay?.querySelector('#providerDelivery'))dismiss()
@@ -1013,7 +1016,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   k=attempts.get(key)?.params.provider||workProvider||drafts.get(key)?.k||k||roomInfo(key)?.provider;if(!known(k))return;
   leave();
   const head=show('providers'),stream=node('div','prStream');
-  const ui=createMessageBar({pane,t,multiple:true,submit:()=>submit(r),voice:()=>r.tools.voice(),files:files=>r.tools.files(files)});
+  const ui=createMessageBar({pane,t,multiple:true,submit:()=>submit(r),voice:()=>r.tools.voice(),
+   explainDisabled:(key,reason)=>r.tools.explainDisabled(key,reason),files:files=>r.tools.files(files)});
   const {field,bar,send}=ui,modelButton=btn(null,'prModel',null);
   modelButton.id='providerModel';modelButton.setAttribute('aria-haspopup','dialog');
   const change=btn(null,'prSwitch',()=>picker(r)),hint=node('small','prStatus'),context=btn(null,'prLink prContext',()=>{r.brief='';controls(r)});
@@ -1040,8 +1044,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
   const r=room={id:key,k,inline,saved,workProvider,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
   r.find=findButton(stream,()=>room===r&&!overlay);
-  head.append(change,modelButton,r.find,del);
-  r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,
+  head.append(change,modelButton,...chatControls.agentCalls(),r.find,del);
+  r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,voiceAvatar,current:()=>room===r,
    enabled:()=>chatTools,agentEnabled:()=>agentTools,ready:()=>ready(r.k),refresh:()=>history(r),
    resultHandler:()=>workReturns.get(key)?.provider===r.k?workReturns.get(key).onResult:null});
   stream.id='providerHistory';stream.setAttribute('role','log');

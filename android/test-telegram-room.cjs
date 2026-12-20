@@ -90,7 +90,11 @@ const html=require('../src/chat/build.cjs')();
    assert(reaction.confirmed&&reaction.id==='2'&&reaction.emoji&&reaction.jid===first.jid);
    await p.tap('#photo');
    const tray=p.locator('#waUpload');
-   assert.deepEqual(await tray.locator('[data-attach]').evaluateAll(bs=>bs.map(x=>x.dataset.attach)),['gallery','camera','doc','audio','stickers']);
+   assert.deepEqual(await tray.locator('[data-attach]').evaluateAll(bs=>bs.map(x=>x.dataset.attach)),
+    ['gallery','camera','place','contact','doc','poll','event','audio','stickers']);
+   assert.deepEqual(await tray.locator('[data-attach]:not([aria-disabled=true])').evaluateAll(bs=>bs.map(x=>x.dataset.attach)),['gallery','camera','doc','audio','stickers']);
+   await tray.locator('[data-attach=poll]').evaluate(b=>b.click());
+   assert(await tray.isVisible());
    const [chooser]=await Promise.all([p.waitForEvent('filechooser'),tray.locator('[data-attach=doc]').tap()]);
    await chooser.setFiles({name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('fixture')});
    await tray.locator('textarea').fill('caption');await tray.locator('.selPrimary').tap();
@@ -98,7 +102,9 @@ const html=require('../src/chat/build.cjs')();
    const doc=(await calls('send'))[1];
    assert(doc?.confirmed&&doc.kind==='file'&&doc.size===7&&doc.filename==='notes.txt'&&doc.text==='caption'&&doc.jid===first.jid);
    await p.tap('#record');await p.locator('#sendNote:enabled').waitFor();
-   assert(await p.locator('#hearOnce').isHidden());
+   assert(await p.locator('#hearOnce').isVisible()&&await p.locator('#hearOnce').isDisabled());
+   await p.locator('#hearOnce').evaluate(b=>b.click());
+   assert.equal(await p.locator('#hearOnce').getAttribute('aria-pressed'),'false');
    await p.waitForTimeout(540);
    await p.tap('#sendNote');await tray.locator('audio').waitFor();
    await tray.locator('.selPrimary:enabled').tap();await tray.waitFor({state:'hidden'});
@@ -116,7 +122,13 @@ const html=require('../src/chat/build.cjs')();
    await p.evaluate(()=>{window.oldPost=document.querySelector('#history .post').chatPost});
    await p.tap('#leaveRoom');await chat('Newsroom').tap();
    await posts.filter({hasText:'bulletin'}).waitFor();
-   assert(await p.locator('.telegramReadOnly').isVisible()&&await p.locator('#sendForm').isHidden());
+   assert(await p.locator('.telegramReadOnly').isVisible()&&await p.locator('#sendForm').isVisible());
+   assert(await p.locator('#draft').evaluate(e=>e.readOnly));
+   for(const key of ['record','photo','camera','happy']){
+    assert(await p.locator('#'+key).isVisible()&&await p.locator('#'+key).isDisabled());
+    await p.locator('#'+key).evaluate(b=>b.click())
+   }
+   assert(await tray.isHidden()&&await p.locator('#voiceNote').isHidden());
    assert(await p.evaluate(()=>!chatFeeds.telegramEligible(oldPost)&&!chatFeeds.telegramReply(oldPost)));
    assert.equal((await calls('send')).length,4);
    assert.equal((await calls('read')).length,1);

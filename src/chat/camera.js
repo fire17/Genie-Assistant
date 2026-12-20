@@ -401,7 +401,7 @@ window.genieCamera=(()=>{
  document.addEventListener('pointerup',end,true);
  document.addEventListener('pointercancel',end,true);
  document.addEventListener('click',e=>{
-  if(key.contains(e.target)&&(session||suppressTap&&e.detail||open(false))){suppressTap=false;e.preventDefault();e.stopImmediatePropagation()}
+  if(!key.disabled&&!key.dataset.blocked&&key.contains(e.target)&&(session||suppressTap&&e.detail||open(false))){suppressTap=false;e.preventDefault();e.stopImmediatePropagation()}
  },true);
  window.addEventListener('keydown',e=>{if(session&&e.key==='Escape'){e.stopImmediatePropagation();if(session.fx)session.toggleFx();else back()}},true);
  window.addEventListener('pagehide',back);

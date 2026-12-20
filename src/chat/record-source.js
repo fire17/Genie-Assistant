@@ -31,5 +31,5 @@ window.createRecordingSource=function(context,media){
   // Older WebViews can still save a playable draft using the direct track.
   input?.disconnect();stop(output?.stream);input=output=null
  }
- return {stream:output?.stream||media,get source(){return input},resumable:!!output,release,attach,dispose}
+ return {stream:output?.stream||media,get context(){return audio},get source(){return input},resumable:!!output,release,attach,dispose}
 };

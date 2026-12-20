@@ -140,6 +140,28 @@ async function exercise(browser,file,dir){
  await page.evaluate(()=>fixture.pair());
  await wait(card('codex')+':enabled');await within();
  await tap(card('codex'));await wait('#providerDraft');
+ // A legacy text-only bridge keeps the same controls. Touching an
+ // unavailable action explains the route, without touching the mic,
+ // silently pasting a file, or dispatching a provider request.
+ for(const button of ['.chatMic','.chatCamera','.chatFile']){
+  const control=q('#agentPanel '+button);
+  assert(await control.isVisible());
+  assert.equal(await control.getAttribute('aria-disabled'),'true');
+  assert.match(await control.getAttribute('aria-description'),dir==='rtl'?/טקסט/:/text only/);
+  if(button==='.chatCamera')continue;
+  const b=await control.boundingBox();
+  await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+  await wait('.prSheet');
+  if(button==='.chatMic'){
+   assert.equal(await q('.prSheet .gcPrimary').count(),0);
+   await tap('.prSheet .prSplit .prLink')
+  }else{
+   assert.equal(await q('#providerDraft').inputValue(),'');
+   await q('.prSheet input[type=file]').setInputFiles({name:'note.txt',mimeType:'text/plain',buffer:Buffer.from('Local draft')});
+   await page.waitForFunction(()=>document.querySelector('#providerDraft').value==='Local draft')
+  }
+ }
+ assert.equal(await page.evaluate(()=>fixture.writes.some(m=>m.op==='send')),false);
  const a=await send('First private question',1);
  assert.equal(a.provider,'codex');assert.equal(a.text,'First private question');
  await reply(a.room,'First private answer');

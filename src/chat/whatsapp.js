@@ -1166,9 +1166,9 @@ window.waChat=(()=>{
   window.waPlayback.stop();
   glass.toggleAttribute('data-wa-thread',!!t?.wa);
   by('send').setAttribute('aria-label',t?.wa?'שליחה ב־WhatsApp':'שליחה בהדגמה');
-  if(t)callHeader(t);
   latest.hidden=!t?.historical;
   window.chatFeeds?.bind(t);
+  if(t&&!glass.hasAttribute('data-feed-route'))callHeader(t);
   window.waUpload?.watchScreenshots();
   if(t?.wa)older(t);
   else{
@@ -2083,7 +2083,9 @@ window.waChat=(()=>{
  // close, and its call targets are rebound before the next chat appears.
  function callKey(id,symbol,run){
   const key=button('',()=>{
-   if(!active?.wa||!live||lastCall||call||by('room').inert||by('room').hasAttribute('data-recording')||glass.hasAttribute('data-picking'))return;
+   if(by('room').inert||by('room').hasAttribute('data-recording')||glass.hasAttribute('data-picking'))return;
+   if(key.dataset.blocked)return notice(key.dataset.blocked);
+   if(!active?.wa||!live||window.chatFeeds?.external()||lastCall||call)return;
    run(active)
   },'icon');
   key.id=id;key.hidden=true;key.innerHTML=graphic(symbol);by('star').before(key);
@@ -2092,16 +2094,18 @@ window.waChat=(()=>{
  const videoKey=callKey('waVideoDial','waVideo',t=>host.videoApp(t.group||t.jid?.endsWith('@g.us')?'':t.jid));
  const dialKey=callKey('waDial','waPhone',dial),groupDialKey=callKey('waGroupDial','waPhone',dial);
  function callHeader(t){
-  const wa=!!t.wa,group=!!t.group||t.jid?.endsWith('@g.us');
-  by('roomMore').parentElement.classList.toggle('waHeader',wa);
+  const wa=t.wa&&live&&!window.chatFeeds?.external(),group=!!(t.group||t.jid?.endsWith('@g.us'));
+  by('roomMore').parentElement.classList.add('waHeader');
   by('roomMore').setAttribute('aria-label',inboxLabel('אפשרויות לשיחה','Chat options'));
   // An initial video call opens the installed client. The in-call
   // upgrade flow is distinct, and video must never silently dial audio.
-  videoKey.hidden=!wa||typeof host?.videoApp!=='function';
-  dialKey.hidden=!wa||group;groupDialKey.hidden=!wa||!group;
-  videoKey.setAttribute('aria-label',inboxLabel('פתיחת WhatsApp לשיחת וידאו','Open WhatsApp for a video call'));
-  dialKey.setAttribute('aria-label',inboxLabel('שיחה קולית ב־WhatsApp','WhatsApp voice call'));
-  groupDialKey.setAttribute('aria-label',inboxLabel('שיחה קולית קבוצתית ב־WhatsApp','WhatsApp group voice call'))
+  const video=wa&&typeof host?.videoApp==='function';
+  videoKey.hidden=false;dialKey.hidden=group;groupDialKey.hidden=!group;
+  videoKey.setAttribute('aria-label',video?inboxLabel('פתיחת WhatsApp לשיחת וידאו','Open WhatsApp for a video call'):inboxLabel('שיחת וידאו','Video call'));
+  chatControls.explain(videoKey,!video&&inboxLabel('שיחות וידאו אינן זמינות כאן','Video calls are unavailable here'));
+  const voice=group?groupDialKey:dialKey;
+  voice.setAttribute('aria-label',!wa?inboxLabel('שיחה קולית','Voice call'):group?inboxLabel('שיחה קולית קבוצתית ב־WhatsApp','WhatsApp group voice call'):inboxLabel('שיחה קולית ב־WhatsApp','WhatsApp voice call'));
+  chatControls.explain(voice,!wa&&inboxLabel('שיחות קוליות אינן זמינות בערוץ הזה','Voice calls are unavailable on this platform'))
  }
  LINKED_CALLS
  CATCH_UP
@@ -2140,8 +2144,8 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
-  cancelInboxOpen,
+ return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+  cancelInboxOpen,callHeader,
   get draftScope(){return live&&workStatus.account?draftScope:null},
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};

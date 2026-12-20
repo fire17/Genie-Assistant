@@ -155,6 +155,41 @@ async function run(browser,dir){
  });
  await back();await page.evaluate(()=>expireVoice());await open();
  assert.equal(await q('.gcFile').count(),0);
+ // All chat routes share the button order. A disabled action is not
+ // allowed to open a picker on a different conversation.
+ const calls=q('.gcHead .gcCall[aria-disabled=true]');
+ assert.equal(await calls.count(),2);
+ await calls.first().evaluate(b=>b.click());
+ assert(await q('#agentNotice').textContent());
+ const file=q('.gcEdit .chatFile');
+ await file.tap();
+ const grid=q('.chatAttachmentSheet .waAttachGrid');
+ assert.deepEqual(await grid.locator('button').evaluateAll(bs=>bs.map(b=>b.dataset.attach)),
+  ['gallery','camera','place','contact','doc','poll','event','audio','stickers']);
+ assert.deepEqual(await grid.locator('button:not([aria-disabled=true])').evaluateAll(bs=>bs.map(b=>b.dataset.attach)),
+  ['gallery','camera','doc','audio']);
+ await grid.locator('[data-attach=place]').evaluate(b=>b.click());
+ assert(await grid.isVisible());await q('.chatAttachMask .gcFinish').tap();
+ const mic=q('.gcEdit .chatMic');
+ async function press(){
+  const b=await mic.boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();
+  await q('.gcRecording.holding:not(.pending) .noteLock').waitFor();
+  return {x,y,scale:b.width/46}
+ }
+ const swipe=await press();
+ await page.mouse.move(swipe.x+(dir==='ltr'?-88:88)*swipe.scale,swipe.y);
+ await q('.gcRecording.cancelling').waitFor();await page.mouse.up();await mic.waitFor();
+ assert(await page.evaluate(()=>captures.at(-1).readyState==='ended'));
+ const lock=await press();
+ await page.mouse.move(lock.x,lock.y-76*lock.scale);await page.mouse.up();
+ await q('.gcRecording:not(.holding) .gcPause').tap();
+ await q('.gcRecording.paused').waitFor();
+ assert(await page.evaluate(()=>captures.at(-1).readyState==='ended'));
+ await q('.gcRecording .gcContinueRecording').tap();
+ await q('.gcRecording:not(.paused) .gcDiscard').tap();await mic.waitFor();
+ await press();await page.waitForTimeout(500);await page.mouse.up();
+ await saved();await remove();await mic.waitFor();
  assert.deepEqual(errors,[]);await page.context().close()
 }
 (async()=>{

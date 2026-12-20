@@ -24,7 +24,7 @@ Stop on any failure. Keep this directory for reconnects.
 
   umask 077
   curl -fsS https://assistant.akeyo.io/genie-peer.py -o peer.tmp &&
-  printf '%s\n' '1b9dd3ae66a48e1229eed1036a569215e480145e5ccae82569d272e89482a753  peer.tmp' | shasum -a 256 -c - &&
+  printf '%s\n' '4f2e3b742cbc0092ee48ab5d79f4b736550e79853fe98e5e4b99768af1964015  peer.tmp' | shasum -a 256 -c - &&
   mv peer.tmp genie-peer.py
   genie() { uv run --script ./genie-peer.py "$@"; }
 

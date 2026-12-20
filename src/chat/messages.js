@@ -841,8 +841,10 @@ function hideMenu(){
 function popMenu(trigger,actions){
  if(!menu.hidden)return hideMenu();
  menu.replaceChildren();trigger.setAttribute('aria-expanded',true);
- for(const [symbol,text,action] of actions){
-  const n=btn(text,'',()=>{hideMenu();action()});n.prepend(iconEl(symbol));menu.append(n)
+ for(const [symbol,text,action,reason] of actions){
+  const n=btn(text,'',()=>{hideMenu();reason?notice(reason):action()});
+  if(reason)chatControls.explain(n,reason);
+  n.prepend(iconEl(symbol));menu.append(n)
  }
  menu.hidden=veil.hidden=false;menu.scrollTop=0
 }
@@ -889,15 +891,18 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
  ['phone',inboxLabel('חזרה למסך הבית','Back to home screen'),closeMessages]]);
-function telegramOptions(){
+function feedOptions(){
  const l=inboxLabel;
  popMenu(by('roomMore'),[
-  ['search',l('חיפוש בשיחה','Search in chat'),()=>window.waChat.findLibrary(active,'all',false,null,true)],
-  ['photo',l('מדיה וקבצים','Media and files'),()=>window.waChat.findLibrary(active,'media',false,null,true)],
-  ['bubble',l('בחירת ערוץ','Choose platform'),()=>window.chatFeeds.choose()]
+  ...(window.chatFeeds.telegramLibrary(active)?[
+   ['search',l('חיפוש בשיחה','Search in chat'),()=>window.waChat.findLibrary(active,'all',false,null,true)],
+   ['photo',l('מדיה וקבצים','Media and files'),()=>window.waChat.findLibrary(active,'media',false,null,true)]
+  ]:[]),
+  ['bubble',l('בחירת ערוץ','Choose platform'),()=>window.chatFeeds.choose()],
+  favoriteOption()
  ])
 }
-by('roomMore').onclick=()=>window.chatFeeds?.telegramLibrary(active)?telegramOptions():active?.feed?window.chatFeeds.choose():popMenu(by('roomMore'),[
+by('roomMore').onclick=()=>active?.feed||window.chatFeeds?.telegramLibrary(active)?feedOptions():popMenu(by('roomMore'),[
  ...(window.genieFriends?.eligible(active)?[['agents',window.genieFriends.title(),()=>window.genieFriends.open(active)]]:[]),
  ...(active?.wa&&!window.chatFeeds?.external()?[
   ['poll',inboxLabel('סקר חדש','New poll'),()=>window.waChat.createPoll(active)],
@@ -905,7 +910,7 @@ by('roomMore').onclick=()=>window.chatFeeds?.telegramLibrary(active)?telegramOpt
   ['findDate',inboxLabel('מעבר לתאריך','Jump to date'),()=>window.waChat.dates.open()],
   ['photo',inboxLabel('מדיה וקבצים','Media and files'),()=>window.waChat.findLibrary(active,'media')]
  ]:[]),
- ...(active?.wa?[['star',favoriteLabel(),toggleFavorite]]:[]),
+ favoriteOption(),
  ...(window.chatFeeds?.external()?[]:[['agents',inboxLabel('כתיבה קולית חכמה','Smart dictation'),()=>startDictation(active,'',true)]]),
  ['bubble',inboxLabel('סימון כלא נקרא','Mark as unread'),()=>{active.unread=1;window.waChat.change(active,'seen',true);leaveRoom()}],
  ['archive',inboxLabel((active.archived?'הוצאה מהארכיון':'העברה לארכיון')+(active.wa?' ב־WhatsApp':''),
@@ -919,6 +924,9 @@ by('roomMore').onclick=()=>window.chatFeeds?.telegramLibrary(active)?telegramOpt
   t.archived=flag;if(active===t)leaveRoom()
  }]
 ]);
+function favoriteOption(){
+ return ['star',favoriteLabel(),toggleFavorite,window.chatFeeds?.external()&&inboxLabel('מועדפים אינם זמינים בערוץ הזה','Favorites are unavailable on this platform')]
+}
 function favoriteLabel(){
  return active.fav?inboxLabel('הסרה מהמועדפים','Remove from favorites'):inboxLabel('הוספה למועדפים','Add to favorites')
 }
@@ -927,7 +935,7 @@ function updateFav(){
  by('star').setAttribute('aria-label',favoriteLabel())
 }
 async function toggleFavorite(){
- const t=active;if(!t||t.feed)return;
+ const t=active;if(!t||window.chatFeeds?.external())return;
  const flag=!t.fav;
  if(t.wa){
   const r=await window.waChat.action(t,'fav',{flag});
@@ -1183,13 +1191,7 @@ function storeDraft(flush=false){
  active.draft=draft.value;window.waChat?.rememberDraft(active,flush)
 }
 function updateDraft(){
- const empty=!draft.value.trim()&&!previewURL;
- const send=by('send'),record=by('record'),camera=by('camera'),listening=!!dictate?.on;
- if(send.hidden!==empty)send.hidden=empty;
- if(send.disabled!==(empty||listening))send.disabled=empty||listening;
- if(camera.hidden===empty)camera.hidden=!empty;
- if(record.hidden===empty)record.hidden=!empty;
- if(record.disabled!==listening)record.disabled=listening;
+ chatControls.syncRoom();
  sizeMessageDraft();
  storeDraft()
 }
@@ -1205,7 +1207,7 @@ function keepTypingOnSend(button,field){
 keepTypingOnSend(by('send'),draft);
 draft.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!by('send').disabled)by('sendForm').requestSubmit()}};
 by('sendForm').onsubmit=e=>{
- e.preventDefault();const text=draft.value.trim();if(!active||(!text&&!previewURL))return;
+ e.preventDefault();const text=draft.value.trim();if(!active||draft.readOnly||(!text&&!previewURL))return;
  if(window.chatFeeds?.submit(active,text,replyTarget))return;
  if(active.wa)return window.waChat.send(active,text,replyTarget);
  composeTrace.sent(active,text);
@@ -1224,10 +1226,10 @@ by('sendForm').onsubmit=e=>{
   if(parsed.kind)runQuick(parsed)
  }
 };
-by('photo').onclick=()=>by('attach').click();
-by('camera').onclick=()=>by('capturePhoto').click();
+by('photo').onclick=()=>{if(active&&!active.feed&&!active.wa)by('attach').click()};
+by('camera').onclick=()=>{if(active&&!active.feed&&!active.wa)by('capturePhoto').click()};
 by('attach').onchange=by('capturePhoto').onchange=e=>{
- const img=e.target.files[0];e.target.value='';if(!img)return;
+ const img=e.target.files[0];e.target.value='';if(!img||!active||active.feed||active.wa)return;
  if(!/^image\/(jpeg|png|gif|webp)$/.test(img.type)||img.size>12*1024*1024){notice('אפשר לצרף תמונה עד 12 מ״ב');return}
  if(previewURL)URL.revokeObjectURL(previewURL);
  previewURL=URL.createObjectURL(img);setReply(quote)

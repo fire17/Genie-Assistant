@@ -84,7 +84,7 @@ function paintVoice(){
  by('dictRedo').disabled=!w.future.length||!!finishing;
  bar.dataset.on=String(on);bar.dataset.busy=String(!!w.current);
  bar.dataset.heard=String(!!w.caption||!!w.clarification);
- by('record').disabled=on;by('send').disabled=on||(!draft.value.trim()&&!previewURL);
+ chatControls.syncRoom();
  composePanel.paint()
 }
 function voiceReady(){syncVoiceScreen();paintVoice()}

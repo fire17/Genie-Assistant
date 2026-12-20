@@ -399,7 +399,7 @@ window.genieEmoji=(()=>{
    target.field.blur();target.marker=document.createComment('emoji');
    panel.before(target.marker);target.host.append(panel);external=target
   }else dismissChatMenus();
-  window.waChat?.stickers?.prepare(!recipient&&!external);
+  window.waChat?.stickers?.prepare(!recipient&&!external,!recipient);
   panel.hidden=false;(external?.button||toggle).setAttribute('aria-expanded','true');
   const mode=choosingPreset?l('Replace quick reaction','החלפת תגובה מהירה'):recipient?l('Choose a reaction','בחירת תגובה'):l('Emoji','אימוג׳י');
   label(panel,mode);label(tabs,l('Categories','קטגוריות'));icon(star,categories[9][2],title(9));

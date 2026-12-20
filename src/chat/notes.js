@@ -4,6 +4,20 @@ const recordings=new Map(),noteTray=by('voiceNote'),recordKey=by('record');
 const noteClock=seconds=>seconds>=3600?Math.floor(seconds/3600)+':'+callTime(Math.floor(seconds%3600)).padStart(5,'0'):callTime(Math.max(0,Math.floor(seconds)));
 const noteElapsed=s=>s.elapsed+(s.since===null?0:performance.now()-s.since);
 const noteText=(en,he)=>stage.dir==='rtl'?he:en;
+function notePress(e){
+ return {id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}
+}
+function moveNotePress(e,p,tray,hint){
+ const scale=stage.getBoundingClientRect().width/W;
+ const dx=(e.clientX-p.x)/scale*(stage.dir==='rtl'?-1:1),dy=(e.clientY-p.y)/scale;
+ if(dy<-60&&dx>-68){
+  tray.classList.remove('cancelling');tray.style.removeProperty('--lockLift');return true
+ }
+ tray.style.setProperty('--lockLift',Math.max(0,Math.min(1,-dy/60)));
+ p.cancel=dx<-68;tray.classList.toggle('cancelling',p.cancel);
+ hint.textContent=p.cancel?noteText('Release to cancel','שחרור לביטול'):slideHint();
+ return false
+}
 function slideHint(){
  return noteText('‹  Slide to cancel','החלקה לביטול  ›')
 }
@@ -88,7 +102,7 @@ function paintNote(s){
  by('sendNote').setAttribute('aria-label',noteText('Send recording','שליחת הקלטה'));
  if(!s.pointer)noteTray.style.removeProperty('--lockLift');
  by('pauseNote').disabled=by('sendNote').disabled=pending||!!s.pointer;
- by('hearOnce').hidden=!!s.route?.startsWith('telegram:');
+ chatControls.explain(by('hearOnce'),s.route?.startsWith('telegram:')?chatControls.unavailable():'');
  by('hearOnce').setAttribute('aria-pressed',s.once);
  by('noteHint').textContent=s.pointer?.cancel?noteText('Release to cancel','שחרור לביטול'):pending?noteText('Waiting for microphone…','ממתינה למיקרופון…'):slideHint()
 }
@@ -122,10 +136,15 @@ function noteEnvelope(){
 }
 function drawNote(s){
  if(voiceNote!==s)return;
- const duration=noteElapsed(s);
- noteTray.querySelector('time').textContent=noteClock(duration/1000);
+ paintRecordingWave(s,noteTray,noteElapsed(s));
+ s.frame=requestAnimationFrame(()=>drawNote(s))
+}
+function paintRecordingWave(s,tray,duration){
+ const timer=tray.querySelector('time'),label=noteClock(duration/1000);
+ if(timer.textContent!==label)timer.textContent=label;
  // The newest sample is always at the right edge, independent of UI direction.
- if(s.rec?.state==='recording'&&duration-s.last>=65){
+ if(!s.analyser||s.rec?.state!=='recording'||duration-s.last<65)return;
+ {
   s.last=duration;
   s.analyser.getByteTimeDomainData(s.data);
   let rms=0;
@@ -135,13 +154,12 @@ function drawNote(s){
   s.envelope?.observe(duration,amplitude);
   if(s.heights.length>42)s.heights.pop()
  }
- const ctx=noteTray.querySelector('canvas').getContext('2d');
+ const ctx=tray.querySelector('canvas').getContext('2d');
  ctx.clearRect(0,0,420,68);
  ctx.fillStyle='#a0fff3';
  s.heights.forEach((h,i)=>{
   ctx.beginPath();ctx.roundRect(414-i*10,34-h/2,5,h,2.5);ctx.fill()
- });
- s.frame=requestAnimationFrame(()=>drawNote(s))
+ })
 }
 // A reversible playhead. Geometry follows the line, then the glass and the
 // controls catch up. Audio starts and stops independently of this animation.
@@ -364,7 +382,7 @@ function deliverNote(s){
  else makeList()
 }
 async function beginNote(e){
- if(voiceNote||!active||document.hidden||by('sendForm').hidden||!by('send').hidden)return;
+ if(voiceNote||recordKey.disabled||recordKey.dataset.blocked||!active||document.hidden||by('sendForm').hidden||!by('send').hidden)return;
  const linked=active.wa||active.feed,route=linked?window.waUpload.route(active):null;
  if(linked?!route:window.chatFeeds?.external())return;
  if(call||dictate?.on){notice('כדי להקליט הודעה צריך לסיים את השיחה עם ג׳יני');return}
@@ -373,7 +391,7 @@ async function beginNote(e){
  if(dictate)endDictation();
  stopNotePlayback();hideEmojis();draft.blur();
  const s=voiceNote={contact:active,key:noteKey(active),jid:linked?active.jid:null,route,reply:quote,target:replyTarget,envelope:noteEnvelope(),elapsed:0,since:null,once:false,chunks:[],heights:[],last:0,
-  pointer:e?{id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}:null};
+  pointer:e?notePress(e):null};
  if(e)composer.setPointerCapture(e.pointerId);
  by('quoteBox').hidden=true;
  by('room').setAttribute('data-recording','');
@@ -408,12 +426,7 @@ recordKey.onpointerdown=e=>{if(e.button===0&&e.isPrimary){e.preventDefault();beg
 recordKey.onclick=e=>{if(!e.detail)beginNote()};
 composer.onpointermove=e=>{
  const s=voiceNote,p=s?.pointer;if(!p||p.id!==e.pointerId)return;
- const scale=stage.getBoundingClientRect().width/W;
- const dx=(e.clientX-p.x)/scale*(stage.dir==='rtl'?-1:1),dy=(e.clientY-p.y)/scale;
- if(dy<-60&&dx>-68){s.pointer=null;noteTray.classList.remove('cancelling');paintNote(s);return}
- noteTray.style.setProperty('--lockLift',Math.max(0,Math.min(1,-dy/60)));
- p.cancel=dx<-68;noteTray.classList.toggle('cancelling',p.cancel);
- by('noteHint').textContent=p.cancel?noteText('Release to cancel','שחרור לביטול'):slideHint()
+ if(moveNotePress(e,p,noteTray,by('noteHint'))){s.pointer=null;paintNote(s)}
 };
 composer.onpointerup=e=>{
  const s=voiceNote,p=s?.pointer;if(!p||p.id!==e.pointerId)return;
@@ -430,6 +443,7 @@ by('sendNote').onpointercancel=()=>{if(voiceNote)voiceNote.sendPressed=false};
 by('sendNote').onclick=e=>{if(!e.detail||voiceNote?.sendPressed)finishNote(true)};
 by('hearOnce').onclick=()=>{
  const s=voiceNote;if(!s)return;
+ if(by('hearOnce').dataset.blocked)return notice(by('hearOnce').dataset.blocked);
  s.once=!s.once;paintNote(s)
 };
 by('pauseNote').onclick=()=>{

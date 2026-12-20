@@ -1266,10 +1266,10 @@
             {
               "id": "R239",
               "request": "Choose an attachment from a single tray and send an audio file as music or audio rather than a voice recording.",
-              "progress": 89,
-              "quality": "test",
+              "progress": 92,
+              "quality": "verified",
               "priority": 1,
-              "note": "Gallery, camera, documents, MP3, WAV, M4A, AAC and linked stickers stay in reach. Preview and explicit host confirmation precede sending. Physical sharing and codec testing remain."
+              "note": "Gallery, camera, documents, MP3, WAV, M4A, AAC and linked stickers stay in reach. Preview and explicit host confirmation precede sending. Physical sharing and codec testing remain. One attachment menu defines order, glyphs and labels on all media routes. Telegram and agents expose only their available actions, with explanations for disabled items."
             },
             {
               "id": "R240",
@@ -1618,10 +1618,10 @@
             {
               "id": "R281",
               "request": "Allow paired sessions to exchange reactions, voice notes, files and other supported message types without a manual polling job.",
-              "progress": 89,
+              "progress": 92,
               "quality": "verified",
-              "priority": 1,
-              "note": "Phone uploads, text and reactions work in the paired channel. A compatible foreground client acknowledges an Opus note after persistence and can return a targeted voice reply. Synthetic playback and protocol tests cover interrupted storage and replay. Generic attachments from the agent remain separate work."
+              "priority": 0,
+              "note": "Phone uploads, text and reactions work in the paired channel. A compatible foreground client acknowledges an Opus note after persistence and can return a targeted voice reply. Synthetic playback and protocol tests cover interrupted storage and replay. Generic attachments from the agent remain separate work. Paired Android agents queue confirmed outgoing voice notes with a single local replay copy. The transfer reuses its event ID after interruption, missing receipt or manual retry. Synthetic WebM, reconnect, reload, storage failure and receipt checks passed. Pending recordings share a 24 MiB budget with room for a single larger note. The Codex helper now gives an event-specific retrieval hint. Existing helpers require an update to provide this hint. Verify live access to the original audio in Codex."
             },
             {
               "id": "R282",
@@ -1842,10 +1842,10 @@
             {
               "id": "R384",
               "request": "Deliver separate playable voice notes in an existing paired agent conversation and let the user reply to each by voice or text.",
-              "progress": 100,
+              "progress": 96,
               "quality": "verified",
-              "priority": 1,
-              "note": "Confirmed delivery acknowledgements for five distinct notes on a paired phone and receipt of a voice reply targeting one note. Synthetic tests cover playback, duplicate frames, text replies and cancellation while retaining a draft. The new gesture is tracked separately."
+              "priority": 0,
+              "note": "Confirmed delivery acknowledgements for five distinct notes on a paired phone and receipt of a voice reply targeting one note. Synthetic tests cover playback, duplicate frames, text replies and cancellation while retaining a draft. The new gesture is tracked separately. Reopened for paired voice reliability. An actual browser encoder and a synthetic source exercised preview, explicit Send, replay and recovery with an isolated peer in both layout directions. Verify the latest flow on the phone."
             }
           ]
         },
@@ -1967,19 +1967,19 @@
             },
             {
               "id": "R377",
-              "request": "Use the normal message bar in people, paired agent and provider chats, including emoji, attachment, camera, mic and Send controls.",
-              "progress": 96,
+              "request": "Use the normal message bar in people, paired agent and provider chats, including emoji, attachment, camera, mic and Send controls. Keep unsupported actions visible in the same position with a dimmed state and an explanation. Use shared controls so new conversations follow the same design.",
+              "progress": 97,
               "quality": "verified",
               "priority": 1,
-              "note": "The normal form supplies the shared layout and styles. Paired and provider chats share the emoji picker and attachment controls with isolated drafts. Packaged Hebrew and English tests cover emoji insertion, Send, the file tray and model selection. Compact 320 by 304 tests keep Send reachable with three videos and multiline text. Verify with a physical keyboard area reduction. The active agent panel announces a blocked notification, unavailable microphone, failed submission or full draft once, without disclosing conversation details. Packaged tests cover Hebrew and English, 320-pixel width and expiry. An existing paired draft retains the same limit. An interrupted local write restores the paired draft with its quote across a profile visit unless a newer edit, explicit clearing or send supersedes it."
+              "note": "The normal form supplies the shared layout and styles. Paired and provider chats share the emoji picker and attachment controls with isolated drafts. Packaged Hebrew and English tests cover emoji insertion, Send, the file tray and model selection. Compact 320 by 304 tests keep Send reachable with three videos and multiline text. Verify with a physical keyboard area reduction. The active agent panel announces a blocked notification, unavailable microphone, failed submission or full draft once, without disclosing conversation details. Packaged tests cover Hebrew and English, 320-pixel width and expiry. An existing paired draft retains the same limit. An interrupted local write restores the paired draft with its quote across a profile visit unless a newer edit, explicit clearing or send supersedes it. A shared capability check sets the action state and guards taps. The same ordered nine attachment choices are used by linked media chats, paired agents and providers. Text-only and read-only feeds retain the bar. Bilingual tests cover blocked actions and switching between channels. Verify physical device layout and permissions."
             },
             {
               "id": "R378",
               "request": "Send original images, documents, videos and voice recordings to agents wherever supported. Show the exact alternative before sending on other routes.",
-              "progress": 95,
+              "progress": 96,
               "quality": "verified",
               "priority": 1,
-              "note": "Paired agents accept original recordings and files. Phone agents retain originals and use compatible native inputs. Plain Chat uses sampling or dictation. Interrupted audio stays local until explicitly attached or sent. Packaged tests cover draft isolation, playback and consent before staging. Google and desktop provider chats remain text-based. Verify live acceptance and recovery after process death. Original files retained in a draft can be prepared again after a confirmed expiry. LTR and RTL checks retained a recording, two clips and the caption through Back without automatic sends. Recovery ends when local originals are unavailable."
+              "note": "Paired agents accept original recordings and files. Phone agents retain originals and use compatible native inputs. Plain Chat uses sampling or dictation. Interrupted audio stays local until explicitly attached or sent. Packaged tests cover draft isolation, playback and consent before staging. Google and desktop provider chats remain text-based. Verify live acceptance and recovery after process death. Original files retained in a draft can be prepared again after a confirmed expiry. LTR and RTL checks retained a recording, two clips and the caption through Back without automatic sends. Recovery ends when local originals are unavailable. Phone agents distinguish original audio staged in the workspace from direct model input. A text-only provider requires an explicit alternative. Tests cover model switching, recording approval and release of scoped preview URLs."
             },
             {
               "id": "R379",
@@ -2032,10 +2032,10 @@
             {
               "id": "R386",
               "request": "Use the regular conversation layout for paired agents and provider chats, including voice controls, bubble sizing and swipe to reply without a visible reply button.",
-              "progress": 96,
+              "progress": 97,
               "quality": "verified",
               "priority": 1,
-              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read. Newer phone hosts expose older and newer page controls, retry and a return button. Replaying and replying use the visible page while pending sends stay in the live window. Isolated SQLite round trips between the build 164 and current store retained turn order, metadata, continuation handles and unread state. This tests database compatibility only. Find is available on all three agent surfaces, using loaded message bodies only. The search toolbar fits a three-digit counter on a 320-pixel screen. A stalled opening read followed by four identical provider updates now shows all 158 rows after one response and queues one reconciliation. Changed metadata and foreground resume supersede stale responses in both directions. Rollback removes a pending paired message from the room and inbox and preserves all 250 prior rows in order in the synthetic history test."
+              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read. Newer phone hosts expose older and newer page controls, retry and a return button. Replaying and replying use the visible page while pending sends stay in the live window. Isolated SQLite round trips between the build 164 and current store retained turn order, metadata, continuation handles and unread state. This tests database compatibility only. Find is available on all three agent surfaces, using loaded message bodies only. The search toolbar fits a three-digit counter on a 320-pixel screen. A stalled opening read followed by four identical provider updates now shows all 158 rows after one response and queues one reconciliation. Changed metadata and foreground resume supersede stale responses in both directions. Rollback removes a pending paired message from the room and inbox and preserves all 250 prior rows in order in the synthetic history test. Paired and phone agents now share the recording meter, hold, slide to cancel and lock gestures with ordinary chats. A mic tap cannot double as Finish. Disabled call controls explain unavailable actions. Provider-specific model and account controls remain."
             }
           ]
         },

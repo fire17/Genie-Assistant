@@ -1,26 +1,29 @@
 // UI choices are hints only. Native code revalidates the account, catalog,
 // reasoning effort and file types at send time. No bytes in localStorage.
-function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,agentEnabled,ready,refresh,modelButton,resultHandler}){
+function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,agentEnabled,ready,refresh,modelButton,voiceAvatar,resultHandler}){
  const tray=node('div','prTray'),items=[],storage='genie.providerChoices.v1';
  const title=t('מודל ורמת חשיבה','Model & effort');
  let disposed=false,cancelVoice,serial=Promise.resolve(),activeModel;
  const alive=()=>!disposed&&current();
- // The active phone room can replay its own original recordings. Never
+ // The active phone room can preview its own recent attachments. Never
  // reconstruct one from a server path, name, staging token or another room.
  const originals=new Map(),players=new Map();
- let voiceProvider=r.k;
+ let previewProvider=r.k;
  function releasePlayers(detachedOnly=false){
   for(const [wrapper,player] of players){
    if(detachedOnly&&wrapper.isConnected)continue;
    player.dispose();players.delete(wrapper)
   }
  }
- function forgetVoice(){releasePlayers();originals.clear()}
- function rememberVoice(id){
+ function forgetPreviews(){releasePlayers();originals.clear()}
+ function rememberMedia(id){
   items.forEach((item,index)=>{
-   if(!item.player||!item.ready||!item.file||item.target.provider!==r.k)return;
+   if(!item.ready||!item.file||item.target.provider!==r.k)return;
    const {file,seconds,mode}=item;
-   originals.set(id+':'+index,{file,seconds,mode});
+   const visual=item.visual;
+   if(!item.player&&(!visual||file.size>12*1024*1024))return;
+   originals.set(id+':'+index,{file,seconds,mode,visual,
+    width:item.preview?.naturalWidth||item.preview?.videoWidth,height:item.preview?.naturalHeight||item.preview?.videoHeight});
    // Evict older references first. Even a long note can be sent and
    // played without copying it or imposing a recording size limit.
    let bytes=0;
@@ -32,21 +35,59 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   })
  }
  function playNote(wrapper,file,seconds){
-  return window.peerBubble.voice(wrapper,{audio:file,seconds,mine:true,text:t('הודעה קולית','Voice message')})
+  return window.peerBubble.voice(wrapper,{audio:file,seconds,mine:true,text:t('הודעה קולית','Voice message')},{avatar:voiceAvatar})
  }
  // An original can age out while its message is still in the transcript.
  // Invalidate just that row, without a second cache of the File handles.
- function voiceSlots(m){
-  if(m.provider!==voiceProvider||m.provider!==r.k||!m.mine||!Array.isArray(m.extras?.media))return '';
+ function previewSlots(m){
+  if(m.provider!==previewProvider||m.provider!==r.k||!m.mine||!Array.isArray(m.extras?.media))return '';
   return m.extras.media.map((_,i)=>originals.has(m.id+':'+i)?1:0).join('')
  }
- function sentVoice(m,media,index){
-  if(m.provider!==voiceProvider||m.provider!==r.k||!m.mine)return;
+ function sentPreview(m,media,index){
+  if(m.provider!==previewProvider||m.provider!==r.k||!m.mine)return;
   const entry=originals.get(m.id+':'+index);
   if(!entry||entry.file.name!==media.name||entry.mode!==media.mode||entry.file.size!==media.size)return;
+  if(entry.visual)return sentVisual(entry);
   const wrapper=node('div','prVoice');
   players.set(wrapper,playNote(wrapper,entry.file,entry.seconds));
   return wrapper
+ }
+ function sentVisual({file,visual,width,height}){
+  const video=visual==='video',url=URL.createObjectURL(file);
+  const label=video?t('פתיחת סרטון','Open video'):t('פתיחת תמונה','Open photo');
+  const key=btn(null,'waPreview waReady',e=>{
+   e.stopPropagation();
+   if(!alive()||!players.has(key)||document.hidden)return;
+   window.peerBubble.pause();
+   const card=sheet(file.name),full=node(visual,'prFull');
+   if(video){full.controls=true;full.playsInline=true;full.disableRemotePlayback=true}
+   else full.alt=file.name;
+   full.src=url;card.append(full)
+  });
+  key.setAttribute('aria-label',label);key.dataset.mediaState='preview';
+  key.style.aspectRatio='1.5';window.waChat.fitMedia(key,width,height);
+  const preview=node(visual,'waThumb');
+  if(video){
+   preview.preload='metadata';preview.muted=true;preview.playsInline=true;
+   preview.onloadedmetadata=()=>window.waChat.fitMedia(key,preview.videoWidth,preview.videoHeight)
+  }else{
+   preview.alt='';preview.loading='lazy';preview.decoding='async';
+   preview.onload=()=>window.waChat.fitMedia(key,preview.naturalWidth,preview.naturalHeight)
+  }
+  preview.onerror=()=>{
+   if(!players.has(key))return;
+   key.disabled=true;key.replaceChildren(node('bdi','',file.name),node('small','',t('התצוגה אינה זמינה','Preview unavailable')))
+  };
+  key.append(preview);preview.src=url;
+  if(video){
+   const play=node('span','waPlay');play.append(iconEl('notePlay'));key.append(play)
+  }
+  players.set(key,{dispose(){
+   preview.onload=preview.onerror=preview.onloadedmetadata=null;
+   preview.removeAttribute('src');if(video)preview.load();
+   URL.revokeObjectURL(url)
+  }});
+  return key
  }
  function preferences(){
   const prefs=localRead(storage,[]);
@@ -204,16 +245,33 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    const proceed=btn(clearTitle,'prDelete',async()=>{
     proceed.disabled=true;
     const out=await link.providers('agentClear',target);
-    if(out.ok&&alive()&&target.provider===r.k){forgetVoice();refresh()}
+    if(out.ok&&alive()&&target.provider===r.k){forgetPreviews();refresh()}
     if(!confirm.isConnected)return;
     if(out.ok)dismiss();else{proceed.disabled=false;confirm.append(node('p','prHint',explain(out.error)))}
    });
    confirm.append(node('p','prHint',t('כל קבצי הספק הזה בשיחה יימחקו מהטלפון. ההודעות והעותקים שייצאת יישארו.','Delete this provider’s files in this chat from the phone? Messages and exported copies will remain.')),proceed)
   }))
  }
+ // Match the native bridge. Agent workspaces can receive the original
+ // file even if the model itself cannot hear or see it. Only send audio
+ // directly to a model the owner chose with an explicit audio grant.
+ function can(kind){
+  const choice=selection();
+  if(!choice||kind==='audio'&&r.k!=='codex'||kind==='file'&&r.k!=='chatgpt')return false;
+  return choice.model?supports(choice,kind):kind!=='audio'
+ }
+ function unavailable(){
+  const textOnly=t('החיבור הזה תומך בטקסט בלבד.','This connection accepts text only.');
+  const camera=agent()||can('image')?'':!selection()?textOnly:
+   t('המודל הזה לא מקבל תמונות או סרטונים.','This model does not accept images or videos.');
+  const voice=agent()||can('audio')?'':!selection()?textOnly:r.k==='codex'?
+   t('להקלטה יש לבחור מודל שתומך בקול.','Choose a model marked Voice to send a recording.'):
+   t('המודל הזה לא מקבל הקלטות.','This model does not accept recordings.');
+  const files=enabled()?'':textOnly;
+  return {voice,files,camera,gallery:camera,audio:voice,doc:files}
+ }
  function mode(file){
-  const type=file.type.toLowerCase(),name=file.name.toLowerCase(),choice=selection();
-  const can=kind=>choice&&(choice.model?supports(choice,kind):kind==='image'||(kind==='file'&&r.k==='chatgpt'));
+  const type=file.type.toLowerCase(),name=file.name.toLowerCase();
   if(agent()){
    if(can('image')&&/^(image\/(jpeg|png|gif|webp))$/.test(type))return 'workspaceImage';
    if(r.k==='codex'&&can('audio')&&/^audio\/(webm|ogg|mpeg|wav|mp4)(;|$)/.test(type))return 'workspaceVoice';
@@ -228,7 +286,8 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   return plain?'text':''
  }
  function description(mode,mime=''){
-  if(mode==='workspace'&&!/^(video|audio)\//.test(mime))return t('מקור בתיקיית הסוכן','Original in workspace');
+  if(mode==='workspace'&&mime.startsWith('audio/'))return t('קובץ לסוכן בלבד · המודל לא ישמע את ההקלטה','Workspace file only · The model won’t hear this recording');
+  if(mode==='workspace'&&!mime.startsWith('video/'))return t('מקור בתיקיית הסוכן','Original in workspace');
   return ({workspace:t('מקור בתיקיית הסוכן · ללא תמלול','Original in workspace · No transcription'),
    workspaceImage:t('תמונה למודל ולתיקיית הסוכן','Image to model + workspace'),
    workspaceDocument:t('מסמך למודל ולתיקיית הסוכן','Document to model + workspace'),
@@ -321,22 +380,43 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    append(part)
   }
  }
+ // The legacy computer link can only carry text. Offer an explicit,
+ // local import into the editable draft instead of simulating a file send.
+ function importText(reason){
+  const k=r.k,card=sheet(t('מסמך','Document')),input=node('input','');
+  const valid=()=>alive()&&r.k===k&&card.isConnected&&!enabled();
+  input.type='file';input.hidden=true;input.accept='text/plain,.txt,.md,.csv';
+  const label=t('הוספת טקסט לטיוטה','Insert text into draft');
+  const choose=btn(label,'gcPrimary',()=>{if(valid())input.click()});
+  input.onchange=async()=>{
+   const file=input.files?.[0];input.value='';
+   if(!valid()||!file||choose.disabled)return;
+   choose.disabled=true;
+   let text;
+   try{
+    if(file.size>48000){dismiss();issue('media-size');return}
+    if(!file.size||mode(file)!=='text')throw Error();
+    text=await file.text();
+    if(!text.trim()||text.includes('\u0000'))throw Error()
+   }catch{
+    if(valid()){dismiss();issue('media-format')}
+    return
+   }
+   if(!valid())return;
+   dismiss();
+   const draft=r.field.value+(r.field.value?'\n':'')+text;
+   if(Array.from(draft).length>12000)return issue('media-size');
+   r.field.value=draft;r.field.oninput();r.field.focus({preventScroll:true})
+  };
+  card.append(node('p','prHint',reason+' '+t('אפשר להוסיף את תוכן הקובץ לטיוטה ולבדוק אותו לפני השליחה.',
+   'You can insert a text file into your draft and review it before sending.')),input,choose)
+ }
  function files(list,seconds){
   if(!alive()||r.busy||r.wait||r.change.disabled&&!items.length)return;
+  if(!enabled())return issue('media-format');
   r.error='';
   for(const file of list){
    const type=mode(file);
-   if(!enabled()){
-    if(type==='text'&&file.size<=48000){
-     const k=r.k;
-     file.text().then(text=>{
-      if(!alive()||r.k!==k)return;
-      if(r.field.value.length+text.length>12000||text.includes('\u0000'))return issue('media-size');
-      r.field.value+=(r.field.value?'\n':'')+text;r.field.oninput()
-     }).catch(()=>issue('media-format'))
-    }else issue('media-format');
-    continue
-   }
    if(!type||!file.size){issue(file.type.startsWith('audio/')?'audio-format':'media-format');continue}
    append({file,mode:type,name:file.name,mime:file.type,seconds})
   }
@@ -351,7 +431,8 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    row.classList.add('prVoiceDraft');
    item.player=playNote(row,file,item.seconds)
   }else if(file&&['image','frames'].includes(kind)){
-   const preview=node(kind==='image'?'img':'video','');
+   const preview=item.preview=node(kind==='image'?'img':'video','');
+   if(/^(image\/(jpeg|png|gif|webp)|video\/(mp4|webm|quicktime))$/i.test(mime))item.visual=kind==='image'?'img':'video';
    preview.src=item.url=URL.createObjectURL(file);preview.preload='metadata';preview.muted=kind==='frames';
    row.append(preview)
   }
@@ -393,9 +474,9 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   })
  }
  function voice(){
-  if(!alive()||cancelVoice)return;
+  if(!alive()||cancelVoice||r.ui.mic.disabled)return;
   window.peerBubble.pause();
-  if(agent()||supports(selection(),'audio')){
+  if(agent()||can('audio')){
    const target=r.k;
    cancelVoice=chatVoiceRecorder({pane,t,icon,done(file,seconds,review){
     cancelVoice=null;if(!alive())return;
@@ -405,22 +486,26 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
     if(review||r.change.disabled||!enabled()||!mode(file)){
      append({file,mode:mode(file)||'voice',name:file.name,mime:file.type,seconds,review:true})
     }else files([file],seconds)
-   },error:()=>issue('speech-denied')});controls(r);return
+   },error:()=>issue('speech-denied')});controls(r);return cancelVoice
   }
+  explainDisabled('voice',unavailable().voice)
+ }
+ function explainDisabled(key,reason){
+  if(!alive()||cancelVoice)return;
+  if(!enabled()&&(key==='files'||key==='doc'))return importText(reason);
+  if(key!=='voice')return false;
   const card=sheet(t('הודעה קולית','Voice message'));
-  const copy=enabled()?t('המודל הזה לא מקבל הקלטות. אפשר להכתיב במכשיר ולבדוק את הטקסט לפני השליחה.','This model doesn’t accept recordings. Dictate on this phone and review the text before sending.'):
-   t('החיבור הזה תומך בטקסט. אפשר להכתיב באמצעות המקלדת.','This connection accepts text. Use the microphone on your keyboard to dictate.');
-  const unknownAudio=enabled()&&r.k==='codex'&&!selection().model;
-  card.append(node('p','prHint',unknownAudio?
-   t('להקלטה יש לבחור מודל שתומך בקול. אפשר גם להכתיב במכשיר.','Choose a model marked Voice to send a recording, or dictate on this phone.'):copy));
+  card.append(node('p','prHint',reason+' '+(enabled()?
+   t('אפשר להכתיב ולבדוק את הטקסט לפני השליחה.','Dictate on this phone and review the text before sending.'):
+   t('אפשר להכתיב באמצעות המקלדת.','Use the microphone on your keyboard to dictate.'))));
   if(enabled())card.append(btn(t('הכתבה במכשיר','Dictate on device'),'gcPrimary',dictate));
   if(enabled()&&r.k==='codex')card.append(btn(title,'prLink',picker))
  }
  tray.hidden=true;
- return {tray,files,voice,description,clear,agent,workspace,stepName,activity,snapshot,restore,prepare,expire,rememberVoice,sentVoice,voiceSlots,releasePlayers,
+ return {tray,files,voice,explainDisabled,description,clear,agent,workspace,stepName,activity,snapshot,restore,prepare,expire,rememberMedia,sentPreview,previewSlots,releasePlayers,
   metadata:()=>items.map(({name,mime,mode})=>({name,mime,mode})),
   update(locked){
-   if(voiceProvider!==r.k){forgetVoice();voiceProvider=r.k}
+   if(previewProvider!==r.k){forgetPreviews();previewProvider=r.k}
    const choice=selection();
    modelButton.hidden=!choice;
    modelButton.textContent=choice?.model?(choice.name||choice.model)+' · '+formatEffort(choice.effort):title;
@@ -438,8 +523,8 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
     item.cancel.disabled=locked;
     if(item.use)item.use.disabled=locked
    }
-   r.ui.update(!!items.length,!!r.wait,locked||!!cancelVoice);
-   return items.every(i=>i.ready)
+   r.ui.update(!!items.length,!!r.wait,locked||!!cancelVoice,unavailable());
+   return items.every(i=>i.ready&&enabled()&&i.target.provider===r.k&&i.target.room===r.id&&i.mode.startsWith('workspace')===agent())
   },
   params(){
    const choice=selection(),params={};
@@ -451,7 +536,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   cancel(){if(!cancelVoice)return false;if(cancelVoice.back)cancelVoice.back();else cancelVoice();return true},
   destroy(keepReady){
    disposed=true;
-   forgetVoice();
+   forgetPreviews();
    cancelVoice?.();
    for(const item of [...items])remove(item,!keepReady||!item.ready)
   }

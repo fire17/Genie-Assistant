@@ -703,3 +703,92 @@ test('paired voice notes persist once, after complete bytes, before acknowledgem
  note(next);await turn();app.failWrite();io.receive({kind:'voiceEnd',id:next});await turn();
  assert(!io.frames.some(m=>m.id===next));assert(!app.records.get('p:'+agent).posts.some(m=>m.id===next))
 });
+
+test('paired voice uses one persisted Blob and one ID across offline send, interrupted upload and lost ACK',async()=>{
+ const original=phone(),{io,peer}=await original.pair(agent,'agent');
+ const payload=Buffer.alloc(49152+27,0x42);
+ const audio=Object.assign(new Blob([payload],{type:'audio/webm'}),{name:'Voice.webm'});
+ io.close();await turn();
+ const replyTo=peer.posts[0].id;
+ await original.link.send(peer,{voice:true,seconds:5,replyTo},audio);
+ const key='p:'+agent,stored=original.records.get(key),row=stored.posts.at(-1);
+ const id=row.id;
+ assert.equal(row.seconds,5);assert.equal(row.status,'sending');
+ assert.equal(row.audio.size,payload.length);
+ assert.deepEqual(stored.outbox,[{kind:'voice',id}]);
+ assert.deepEqual(io.frames.map(f=>f.kind),['welcome']);
+ const app=phone(original.records);await turn();
+ function resume(){
+  const session=app.connect(agent);session.hello('agent',undefined,{voice:true});return session
+ }
+ const offer={kind:'begin',id,name:'Voice.webm',size:payload.length,voice:true,replyTo};
+ const first=resume();await turn();assert.deepEqual(first.frames.at(-1),offer);
+ first.close();await turn();
+ const second=resume();await turn();assert.deepEqual(second.frames.at(-1),offer);
+ second.receive({kind:'ready',id});
+ for(let n=0;n<30&&second.frames.at(-1).kind!=='finish';n++)await turn();
+ assert.deepEqual(second.frames.map(f=>f.kind),['welcome','begin','part','part','finish']);
+ const parts=second.frames.filter(f=>f.kind==='part').map(f=>Buffer.from(f.data,'base64'));
+ assert.equal(parts[0].length,49152);
+ assert.deepEqual(Buffer.concat(parts),payload);
+ second.close();await turn();
+ const last=resume();await turn();assert.deepEqual(last.frames.at(-1),offer);
+ last.receive({kind:'receipt',id,status:'stored'});await turn();
+ last.receive({kind:'receipt',id,status:'delivered'});await turn();
+ assert.deepEqual(last.frames.map(f=>f.kind),['welcome','begin']);
+ const committed=app.records.get(key);
+ assert.equal(committed.outbox.length,0);
+ assert.equal(committed.posts.filter(p=>p.id===id).length,1);
+ assert.equal(committed.posts.at(-1).status,'delivered');
+ assert.equal(committed.posts.at(-1).audio.size,payload.length);
+ last.close();await turn();
+ const after=resume();await turn();assert.deepEqual(after.frames.map(f=>f.kind),['welcome'])
+});
+
+test('paired recording rollback, no-space retry and unlink keep only the explicitly approved event',async()=>{
+ const app=phone(),{io,peer}=await app.pair(agent,'agent');
+ const audio=Object.assign(new Blob(['voice'],{type:'audio/webm'}),{name:'Voice.webm'});
+ app.failWrite();
+ await assert.rejects(app.link.send(peer,{voice:true},audio),/storage/);
+ assert.equal(peer.outbox.length,0);assert.equal(peer.posts.length,1);
+ assert.deepEqual(io.frames.map(f=>f.kind),['welcome']);
+ await app.link.send(peer,{voice:true},audio);await turn();
+ const row=peer.posts.at(-1),id=row.id;
+ io.receive({kind:'receipt',id,status:'no-space'});await turn();
+ assert.equal(row.status,'no-space');assert.equal(peer.outbox.length,0);
+ await Promise.all([app.link.retryVoice(peer,row),app.link.retryVoice(peer,row)]);await turn();
+ assert.equal(row.status,'sending');assert.equal(peer.outbox.length,1);
+ assert.deepEqual(io.frames.map(f=>f.kind),['welcome','begin','begin']);
+ assert.equal(io.frames.at(-1).id,id);
+ await app.link.unlink(peer);await turn();
+ assert(!app.records.has('p:'+agent));
+ await assert.rejects(app.link.retryVoice(peer,row),/revoked/);
+ assert(!io.frames.some(f=>f.kind==='part'))
+});
+
+test('an unreadable local recording cannot put a peer in a reconnect loop',async()=>{
+ const app=phone(),{io,peer}=await app.pair(agent,'agent');
+ const audio=Object.assign(new Blob(['voice'],{type:'audio/webm'}),{name:'Voice.webm',slice(){throw Error('removed')}});
+ await app.link.send(peer,{voice:true},audio);await turn();
+ const id=peer.posts.at(-1).id;
+ io.receive({kind:'ready',id});await turn();
+ assert.equal(peer.posts.at(-1).status,'unknown');
+ assert.equal(peer.outbox.length,0);
+ await app.link.send(peer,{kind:'text',text:'Next message'});
+ const next=app.connect(agent);next.hello('agent');await turn();
+ assert.deepEqual(next.frames.map(m=>m.kind),['welcome','text'])
+});
+
+test('a large offline recording stays queued and a second cannot evict it or block text',async()=>{
+ const app=phone(),{io,peer}=await app.pair(agent,'agent');
+ io.close();await turn();
+ // Use a small stand-in for a recording larger than the pending budget.
+ const file=Object.assign(new Blob(['voice'],{type:'audio/webm'}),{name:'Voice.webm'});
+ Object.defineProperty(file,'size',{value:25*1024*1024});
+ await app.link.send(peer,{voice:true},file);
+ const first=peer.posts.at(-1);
+ await assert.rejects(app.link.send(peer,{voice:true},file),/voice-queue-full/);
+ await app.link.send(peer,{kind:'text',text:'next'});
+ assert.equal(peer.outbox.length,2);assert.equal(peer.outbox[0].id,first.id);
+ assert.equal(peer.posts.at(-2),first)
+});

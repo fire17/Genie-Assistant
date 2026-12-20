@@ -182,7 +182,8 @@ function geniePanels(host){
    if(tray){
     const draft=by('draft'),send=by('send'),rec=by('record');
     trayKey=[bounds[2],bounds[3],stage.dir,innerWidth,!!draft.value,draft.placeholder,
-     glass.dataset.feedRoute??'none',send.hidden,send.disabled,rec.hidden,rec.disabled,by('camera').hidden,by('happy').dataset.i].join('|');
+     glass.dataset.feedRoute??'none',send.hidden,send.disabled,rec.hidden,rec.disabled,draft.readOnly,
+     ...['camera','photo','happy','record'].map(id=>{const e=by(id);return Number(e.hidden)+2*Number(e.disabled)+4*Number(e.hasAttribute('data-blocked'))}),by('happy').dataset.i].join('|');
     if(trayCache?.key===trayKey){
      layer.paint=trayCache.paint;layers.push(layer);next.set(root,'all');return
     }

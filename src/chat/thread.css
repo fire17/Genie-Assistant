@@ -69,7 +69,7 @@
 #glass :is(#messageField,.chatField) .icon{width:37px;height:40px;color:#dfe5f8}
 #glass :is(#messageField,.chatField) .icon svg{height:22px;width:22px}
 #glass :is(#draft,.chatDraft){padding:0 5px;align-self:center;display:block}
-#glass :is(#send,.chatSend),#glass :is(#record,.chatMic),#glass #voiceNote .icon{width:46px;height:46px}
+#glass :is(#send,.chatSend),#glass :is(#record,.chatMic),#glass :is(#voiceNote,.gcRecording) .icon{width:46px;height:46px}
 #glass :is(#sendForm,.chatBar) .icon.pearl:enabled{box-shadow:inset 0 0 0 1px #fff9,0 4px 15px #14204450}
 #glass :is(#send,.chatSend) svg,#glass #sendNote svg{fill:currentColor;stroke-width:.6;transform:none}
 #glass :is(#record,.chatMic){touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -78,34 +78,34 @@
 #room[data-recording] #composeArea{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #stage.in-chat:has(#room[data-recording]) :is(#voiceStrip,#stripe){transition:none}
 /* Both gestures occupy one tray. Only the controls inside its two rows change. */
-#voiceNote{position:relative;display:grid;grid-template-rows:46px 46px;gap:7px;padding:7px 0 0;isolation:isolate}
-#voiceNote:before{content:'';position:absolute;inset:0 0 -35px;z-index:-1;border-radius:24px 24px 0 0;background:linear-gradient(135deg,#30445c,#2f3050 68%,#443659);box-shadow:inset 0 1px #fff3,0 5px 30px #07071440}
+:is(#voiceNote,.gcRecording){position:relative;display:grid;grid-template-rows:46px 46px;gap:7px;padding:7px 0 0;isolation:isolate}
+:is(#voiceNote,.gcRecording):before{content:'';position:absolute;inset:0 0 -35px;z-index:-1;border-radius:24px 24px 0 0;background:linear-gradient(135deg,#30445c,#2f3050 68%,#443659);box-shadow:inset 0 1px #fff3,0 5px 30px #07071440}
 .noteActions,.noteMeter{display:flex;align-items:center;justify-content:space-between;gap:13px}
 .noteMeter{padding-inline:14px var(--composer-inset)}
 .noteMeter time{font-variant-numeric:tabular-nums;font-size:17px;min-width:62px}
 .noteMeter time:before{content:'';display:inline-block;width:8px;height:8px;background:#ff919c;border-radius:50%;margin-right:7px;vertical-align:middle;animation:recPulse 1.4s ease-in-out infinite}
 @keyframes recPulse{50%{opacity:.38}}
-#voiceNote.paused time:before,#voiceNote.pending time:before{animation:none;background:#b9b7d4}
+:is(#voiceNote,.gcRecording).paused time:before,:is(#voiceNote,.gcRecording).pending time:before{animation:none;background:#b9b7d4}
 #voiceNote .noteTrack{position:relative;flex:1;min-width:0}
-#voiceNote canvas{display:block;height:34px;width:100%}
+:is(#voiceNote,.gcRecording) canvas{display:block;height:34px;width:100%}
 #voiceNote .noteTrack input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .noteTrack:has(:focus-visible){outline:1px solid var(--ice);border-radius:8px}
-#voiceNote:not(.paused) :is(#reviewNote,.noteTrack input),#voiceNote.paused time:before{display:none}
+#voiceNote:not(.paused) :is(#reviewNote,.noteTrack input),:is(#voiceNote,.gcRecording).paused time:before{display:none}
 #voiceNote.paused .noteMeter{gap:9px;padding-inline:var(--composer-inset)}
 #voiceNote.paused time{order:1;min-width:44px;text-align:center}
 #voiceNote.paused #hearOnce{order:2}
-#glass #voiceNote.paused #pauseNote{color:var(--ice);background:#64ffe31f}
-#voiceNote .noteLock{display:none}
+#glass :is(#voiceNote.paused #pauseNote,.gcRecording.paused .gcPause){color:var(--ice);background:#64ffe31f}
+:is(#voiceNote,.gcRecording) .noteLock{display:none}
 #noteChoice:not([hidden]){display:flex;gap:8px;padding-inline:var(--composer-inset)}
 #glass #noteChoice button{flex:1;border-radius:24px;background:#ffffff18;min-height:44px;color:white;font-size:14px;font-weight:600;gap:6px}
 #glass #noteChoice #continueNote{background:var(--silica);color:var(--ink)}
 #noteChoice svg{width:17px;height:17px}
 #voiceNote.sealed .noteActions:after{content:attr(data-saved);order:1;color:var(--ice);font-size:14px}
 #voiceNote.sealed #sendNote{order:2}
-#voiceNote.holding .noteLock{display:grid;place-items:center;position:absolute;bottom:72px;inset-inline-end:calc(var(--composer-inset) + 4px);width:38px;height:calc(68px - 20px * var(--lockLift,0));border-radius:22px;background:#223146;box-shadow:0 3px 10px #0002;pointer-events:none;color:white}
-#voiceNote.holding .noteLock svg{width:22px;height:40px}
-#voiceNote.holding .noteLock{opacity:var(--actions-alpha,1)}
-#voiceNote.holding .noteMeter{padding-inline-end:65px}
+:is(#voiceNote,.gcRecording).holding .noteLock{display:grid;place-items:center;position:absolute;bottom:72px;inset-inline-end:calc(var(--composer-inset) + 4px);width:38px;height:calc(68px - 20px * var(--lockLift,0));border-radius:22px;background:#223146;box-shadow:0 3px 10px #0002;pointer-events:none;color:white}
+:is(#voiceNote,.gcRecording).holding .noteLock svg{width:22px;height:40px}
+:is(#voiceNote,.gcRecording).holding .noteLock{opacity:var(--actions-alpha,1)}
+:is(#voiceNote,.gcRecording).holding .noteMeter{padding-inline-end:65px}
 #voiceNote.holding #sendNote{scale:1.29}
 @media(prefers-reduced-motion:no-preference){
  #voiceNote #sendNote{transition:scale .18s}
@@ -114,18 +114,18 @@
 #glass #hearOnce svg{height:24px;width:24px;color:white}
 #glass #hearOnce[aria-pressed=true] svg{color:#142a39}
 #glass #hearOnce[aria-pressed=true]{background:var(--ice)}
-#glass #trashNote{color:#ffb6bf;background:#ff778422}
-#glass #pauseNote{height:46px;background:#ffffff15;border-radius:24px;flex:1;gap:10px;font-size:15px;font-weight:560}
-#pauseNote svg{width:18px;height:18px;stroke-width:3}
-#noteHint{position:absolute;inset-inline:0;bottom:0;height:46px;font-size:14px;color:#dae0ef;display:grid;place-items:center;pointer-events:none;opacity:0}
-#voiceNote.holding #noteHint{opacity:1;animation:noteHintIn .12s .18s backwards}
+#glass :is(#trashNote,.gcRecording .gcDiscard){color:#ffb6bf;background:#ff778422}
+#glass :is(#pauseNote,.gcRecording .gcPause){height:46px;background:#ffffff15;border-radius:24px;flex:1;gap:10px;font-size:15px;font-weight:560}
+:is(#pauseNote,.gcRecording .gcPause) svg{width:18px;height:18px;stroke-width:3}
+:is(#noteHint,.gcRecording .gcSlide){position:absolute;inset-inline:0;bottom:0;height:46px;font-size:14px;color:#dae0ef;display:grid;place-items:center;pointer-events:none;opacity:0}
+:is(#voiceNote,.gcRecording).holding :is(#noteHint,.gcRecording .gcSlide){opacity:1;animation:noteHintIn .12s .18s backwards}
 @keyframes noteHintIn{from{opacity:0}to{opacity:1}}
 #glass #voiceNote.pending:not(.holding) #sendNote{opacity:.72;background:var(--silica);color:var(--ink)}
 #voiceNote.holding :is(#trashNote,#pauseNote,#hearOnce){visibility:hidden}
-#voiceNote:not(.holding) #noteHint{visibility:hidden}
+:is(#voiceNote,.gcRecording):not(.holding) :is(#noteHint,.gcRecording .gcSlide){visibility:hidden}
 #glass #voiceNote.holding #sendNote{opacity:1;background:var(--silica);color:var(--ink);pointer-events:none}
 #glass #voiceNote.holding #sendNote svg{stroke-width:2;fill:none;transform:none}
-#voiceNote.cancelling #noteHint{color:#ffbec3}
+:is(#voiceNote,.gcRecording).cancelling :is(#noteHint,.gcRecording .gcSlide){color:#ffbec3}
 #glass #voiceNote.cancelling #sendNote{background:#ffbec3}
 #glass .noteAudio{display:flex;direction:ltr;align-items:center;gap:10px;width:235px;max-width:100%}
 #glass .noteAudio button{background:#192944;color:#a0fff3;width:36px;height:36px;border-radius:50%}
@@ -276,3 +276,17 @@ main #stage[dir=ltr]{direction:ltr}
 .avatarPreview .avatarMissing{font-size:15px;color:var(--quiet);margin-block:12px}
 .avatarPreview .face:has(img)+.avatarMissing{visibility:hidden}
 .avatarPreview .infoActions{margin-bottom:4px;flex:none}
+
+/* The recorder shares the meter, action geometry and gestures with the
+   main form. Agents always preview the result before explicit submission. */
+#glass #agentPanel .gcRecording{--composer-inset:7px;display:grid;flex:none;padding:7px 0 0;gap:7px;grid-template-columns:minmax(0,1fr);touch-action:none;user-select:none}
+#glass .gcRecording canvas{flex:1;min-width:0}
+#glass .gcRecording .noteMeter .icon svg{height:24px;width:24px}
+#glass #agentPanel .gcRecording .gcFinish{padding:0;border-radius:50%;background:var(--silica);color:var(--ink)}
+#glass .gcRecording .gcFinish svg{fill:currentColor;stroke-width:.6}
+#glass .gcRecording.holding .gcFinish svg{fill:none;stroke-width:2}
+#glass .gcRecording.holding .gcFinish{opacity:1}
+#glass .gcRecording.holding :is(.gcDiscard,.gcPause,.noteMeter button){visibility:hidden}
+#glass .gcRecording.cancelling .gcFinish{background:#ffbec3}
+#glass .gcRecording.gcRecordingChoice .noteActions button{flex:1}
+#glass .gcRecording.gcRecordingChoice .noteMeter{grid-column:1/-1}

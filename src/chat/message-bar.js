@@ -2,7 +2,7 @@
 // and destination. Never reuse a live form with its original send listeners.
 const createMessageBar=(()=>{
  const template=by('sendForm').cloneNode(true);
- return function({pane,t,files,voice,submit,multiple=false}){
+ return function({pane,t,files,voice,submit,multiple=false,explainDisabled}){
   const bar=node('div','gcEdit chatBar'),input=node('input','');
   const copy=template.cloneNode(true);
   function control(name,style,label,click){
@@ -21,11 +21,38 @@ const createMessageBar=(()=>{
   const camera=control('camera','chatCamera',t('צילום תמונה','Take photo'),()=>choose('camera'));
   const send=control('send','chatSend',t('שליחה','Send'),submit);
   send.classList.add('gcSend');
-  const mic=control('record','chatMic',t('הקלטת הודעה קולית','Record voice note'),()=>{hideEmojis();voice()});
+  let reasons={},pickedKind='';
+  const mic=control('record','chatMic',t('הקלטת הודעה קולית','Record voice note'),e=>{
+   if(!e.detail){hideEmojis();voice()}
+  });
+  const ui={field,emoji,attach,camera,mic,send};
+  function blocked(reason,key){
+   if(explainDisabled&&explainDisabled(key,reason)!==false)return;
+   chatControls.feedback(bar,reason)
+  }
+  chatControls.intercept(bar,(reason,button)=>blocked(reason,button===mic?'voice':button===attach?'files':'camera'));
+  mic.oncontextmenu=e=>e.preventDefault();
+  mic.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0||mic.disabled||mic.dataset.blocked)return;
+   e.preventDefault();hideEmojis();
+   // The pane stays mounted when its editor gives way to recording.
+   // Only the current synchronous start may claim this gesture.
+   // Android can retarget a mic tap to Finish (or preview Send) when
+   // the controls swap under the finger. Only a fresh press may do that.
+   const guard=new AbortController(),opts={capture:true,signal:guard.signal};
+   pane.addEventListener('pointerdown',()=>guard.abort(),opts);
+   pane.addEventListener('click',event=>{
+    guard.abort();
+    if(event.detail){event.preventDefault();event.stopImmediatePropagation()}
+   },opts);
+   let gesture;
+   pane.notePress=gesture=notePress(e);
+   try{voice()}finally{if(pane.notePress===gesture)delete pane.notePress}
+  };
   const wrap=copy.querySelector('#messageField');wrap.removeAttribute('id');wrap.classList.add('chatField');
   input.hidden=true;input.type='file';input.multiple=multiple;input.accept='*/*';
   function openAttachments(){
-   if(attach.disabled||pane.querySelector('.chatAttachMask'))return;
+   if(attach.disabled||reasons.files||pane.querySelector('.chatAttachMask'))return;
    field.blur();hideEmojis();
    const mask=node('div','chatAttachMask'),card=node('div','chatAttachmentSheet'),grid=node('div','waAttachGrid');
    card.setAttribute('role','dialog');card.setAttribute('aria-label',attach.getAttribute('aria-label'));
@@ -38,19 +65,20 @@ const createMessageBar=(()=>{
    mask.dismiss=close;
    mask.onclick=e=>{if(e.target===mask)close()};
    mask.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
-   for(const [kind,symbol,label] of [
-    ['gallery','photo',t('גלריה','Gallery')],['camera','snap',t('מצלמה','Camera')],
-    ['doc','waFile',t('מסמך','Document')],['audio','waMusic',t('שמע','Audio')]
-   ]){
-    const b=btn(null,'',()=>{close();choose(kind)});
-    b.dataset.attach=kind;b.append(iconEl(symbol),node('span','',label));grid.append(b)
-   }
+   const choices={};
+   for(const kind of ['gallery','camera','doc','audio'])choices[kind]=()=>{close();choose(kind)};
+   chatControls.buttons(grid,choices,reasons,(reason,key)=>{
+    if(reasons[key]&&explainDisabled){close();blocked(reason,key)}
+    else chatControls.feedback(bar,reason)
+   });
    card.append(grid,btn(t('ביטול','Cancel'),'gcFinish',close));mask.append(card);
    attach.setAttribute('aria-expanded','true');
    for(const el of siblings)el.inert=true;
    pane.append(mask);grid.firstChild.focus({preventScroll:true})
   }
   function choose(kind){
+   if(attach.disabled||reasons.files||reasons[kind])return;
+   pickedKind=kind;
    const photo=kind==='camera';
    hideEmojis();input.multiple=multiple&&!photo;
    input.accept=({camera:'image/*',gallery:'image/*,video/*',audio:'audio/*'})[kind]||'*/*';
@@ -59,16 +87,15 @@ const createMessageBar=(()=>{
   }
   input.onchange=()=>{
    const picked=Array.from(input.files||[]);input.value='';
-   if(picked.length&&bar.isConnected&&!attach.disabled)files(picked)
+   const kind=pickedKind;pickedKind='';
+   if(picked.length&&bar.isConnected&&!attach.disabled&&!reasons.files&&!reasons[kind])files(picked)
   };
   keepTypingOnSend(send,field);
   field.addEventListener('focus',hideEmojis);
   bar.append(input,wrap,send,mic);
-  function update(hasMedia=false,stop=false,locked=false){
-   const sending=!!field.value.trim()||hasMedia;
-   send.hidden=stop||!sending;mic.hidden=stop||sending;
-   attach.disabled=camera.disabled=mic.disabled=locked;
-   send.disabled=locked||!sending
+  function update(hasMedia=false,stop=false,locked=false,restrictions={}){
+   reasons=restrictions;
+   chatControls.paint(ui,hasMedia,stop,locked,reasons)
   }
   function resize(){
    field.style.height='auto';
@@ -82,11 +109,46 @@ const createMessageBar=(()=>{
 // the destination's preview, never straight to a provider.
 function chatVoiceRecorder({pane,t,icon,done,error}){
  let rec,clock,media,source,finished=false,stopping=false,review=true,since,elapsed=0;
- const parts=[],edit=pane.querySelector('.gcEdit'),bar=node('div','gcFile'),timer=node('strong','','0:00');
- const discard=icon('trash',t('ביטול','Discard'),cancel);
- const finish=btn(t('סיום הקלטה','Stop recording'),'gcFinish',()=>end(false));
+ const parts=[],edit=pane.querySelector('.gcEdit'),bar=node('div','gcFile gcRecording');
+ const discard=icon('trash',t('מחיקת הקלטה','Delete recording'),cancel,'gcDiscard');
+ const finish=icon('dispatch',t('סיום ומעבר לתצוגה מקדימה','Finish and preview'),()=>end(false),'gcFinish pearl');
+ const pause=btn(null,'gcPause',()=>pauseInput(false));
+ const once=by('hearOnce').cloneNode(true);once.removeAttribute('id');once.hidden=false;
+ once.setAttribute('aria-label',t('האזנה חד־פעמית','Listen once'));once.setAttribute('aria-pressed','false');
+ chatControls.explain(once,chatControls.unavailable());
+ once.onclick=()=>chatControls.feedback(bar,once.dataset.blocked);
+ const meter=node('div','noteMeter'),timer=node('time','','0:00'),wave=node('canvas'),actions=node('div','noteActions');
+ timer.dir='ltr';wave.width=420;wave.height=68;
+ meter.append(timer,wave,once);
+ const lock=lockNote.cloneNode(true),hint=node('span','gcSlide',slideHint());
+ const events=new AbortController(),waveState={heights:[],last:0,data:new Uint8Array(1024)};
+ let press=pane.notePress;
+ function gesture(){
+  bar.classList.toggle('holding',!!press);
+  if(!press)bar.classList.remove('cancelling');
+  finish.innerHTML=graphic(press?'mic':'dispatch');
+  finish.disabled=!rec||!!press;pause.disabled=!rec||!!press;
+  pause.replaceChildren(iconEl('notePause'),t('השהיה','Pause'))
+ }
+ function releasePress(){
+  const id=press?.id;press=null;
+  if(id!=null&&pane.hasPointerCapture(id))pane.releasePointerCapture(id)
+ }
+ if(press){
+  pane.setPointerCapture(press.id);
+  const on=(type,fn)=>pane.addEventListener(type,e=>{if(press?.id===e.pointerId)fn(e)},{signal:events.signal});
+  on('pointermove',e=>{if(moveNotePress(e,press,bar,hint)){releasePress();gesture()}});
+  on('pointerup',()=>{
+   const p=press;releasePress();
+   if(p.cancel)return cancel();
+   // Releasing a hold always leads to the same explicit preview as Stop.
+   if(performance.now()-p.at>440)return end(false);
+   gesture()
+  });
+  for(const type of ['pointercancel','lostpointercapture'])on(type,background)
+ }
  function stopClock(){
-  clearInterval(clock);
+  clearInterval(clock);waveState.analyser?.disconnect();waveState.analyser=null;
   if(since!=null){elapsed+=performance.now()-since;since=null}
  }
  function release(){
@@ -105,7 +167,7 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
  function background(){end(true)}
  function settle(file){
   if(finished)return;
-  finished=true;release();source?.dispose();
+  finished=true;events.abort();releasePress();release();source?.dispose();
   document.removeEventListener('visibilitychange',visibility);
   window.removeEventListener('pagehide',background);
   window.removeEventListener('genieRecordingInterrupted',background);
@@ -130,23 +192,30 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
   if(!rec)return cancel();
   stopping=true;review=local||document.hidden;
   // Cache the reason now. The recorder may post its final data later.
-  bar.inert=true;stopClock();
+  bar.inert=true;releasePress();stopClock();
   try{if(rec.state!=='inactive')rec.stop()}catch{ready()}
   release()
  }
  function running(){
   since=performance.now();bar.classList.remove('gcRecordingChoice');
-  bar.replaceChildren(discard,timer,finish);
-  clock=setInterval(()=>{
-   const s=Math.floor((elapsed+performance.now()-since)/1000);
-   timer.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
-  },500)
+  bar.classList.remove('paused','pending');
+  actions.replaceChildren(discard,pause,finish);gesture();
+  waveState.rec=rec;
+  if(source?.source){
+   const analyser=waveState.analyser=source.context.createAnalyser();
+   analyser.fftSize=1024;source.source.connect(analyser)
+  }
+  clock=setInterval(()=>paintRecordingWave(waveState,bar,elapsed+performance.now()-since),80)
  }
  function back(){
+  if(window.recordingBackMode?.()!=='ask')return end(true);
+  pauseInput(true)
+ }
+ function pauseInput(ask){
   if(finished||stopping)return;
-  if(document.hidden||rec?.state!=='recording'||!source?.resumable||!rec.pause||!rec.resume||window.recordingBackMode?.()!=='ask')return end(true);
+  if(document.hidden||rec?.state!=='recording'||!source?.resumable||!rec.pause||!rec.resume)return end(true);
   try{rec.pause()}catch{return end(true)}
-  release();
+  releasePress();release();bar.classList.add('paused');
   const resume=btn(t('המשך הקלטה','Continue recording'),'gcContinueRecording',async()=>{
    if(finished||stopping||document.hidden||!resume.isConnected||resume.disabled||rec.state!=='paused')return;
    resume.disabled=true;
@@ -161,8 +230,12 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
    }catch{if(!finished&&!stopping){end(true);error()}}
   });
   const save=btn(t('שמירת טיוטה','Save draft'),'gcSaveVoice',()=>end(true));
-  bar.classList.add('gcRecordingChoice');
-  bar.replaceChildren(node('strong','',t('ההקלטה מושהית','Recording paused')),save,resume);
+  if(ask){
+   bar.classList.add('gcRecordingChoice');actions.replaceChildren(save,resume)
+  }else{
+   resume.classList.add('gcPause');resume.replaceChildren(iconEl('mic'),t('המשך','Resume'));
+   actions.replaceChildren(discard,resume,finish)
+  }
   resume.focus({preventScroll:true})
  }
  async function begin(){
@@ -170,8 +243,9 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
   try{
    media=await navigator.mediaDevices.getUserMedia({audio:true});
    if(finished||!bar.isConnected||document.hidden){release();cancel();return}
-   if(window.recordingBackMode?.()==='ask')source=window.createRecordingSource(null,media);
-   rec=new MediaRecorder(source?.stream||media);
+   source=window.createRecordingSource(null,media);
+   const opus=['audio/webm;codecs=opus','audio/ogg;codecs=opus'].find(type=>MediaRecorder.isTypeSupported?.(type));
+   rec=new MediaRecorder(source.stream,opus?{mimeType:opus,audioBitsPerSecond:48000}:{});
    rec.ondataavailable=e=>{
     if(finished||!e.data.size)return;
     parts.push(e.data);
@@ -182,7 +256,8 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
    rec.start(1000);running()
   }catch{if(!finished){cancel();error()}}
  }
- bar.append(discard,timer,finish);
+ bar.classList.add('pending');actions.append(discard,pause,finish);gesture();
+ bar.append(meter,actions,hint,lock);
  edit.hidden=true;pane.append(bar);document.addEventListener('visibilitychange',visibility);
  window.addEventListener('pagehide',background);
  window.addEventListener('genieRecordingInterrupted',background);

@@ -35,14 +35,69 @@ const transport=`
     return frames.shift()
    },close(){},write(bytes){
     const data=JSON.parse(new TextDecoder().decode(bytes.slice(4)));
-    ids[data.kind]=data.id;window.writes.push(data.kind)
+    ids[data.kind]=data.id;window.writes.push(data.kind);
+    if(data.kind==='begin'){
+     window.offer=data;
+     push(...frame({kind:'ready',id:data.id}))
+    }
+    if(data.kind==='part')window.audioChunks.push(atob(data.data));
+    if(data.kind==='finish')push(...frame({kind:'receipt',id:data.id,status:'delivered'}))
    }})
   };
   return {nodeId:()=>'e'.repeat(64),accept:()=>new Promise(resolve=>accept=resolve),close(){accept?.(null)}}
  }}
 `;
 
-async function run(browser,dir){
+// Actual WebM encoder, IndexedDB, review UI, private stream and receipt.
+// A synthetic oscillator replaces the microphone. No media leaves the page.
+async function voiceRoundTrip(p){
+ const q=s=>p.locator(s),tap=s=>q(s).tap();
+ await p.evaluate(()=>{
+  window.audioChunks=[];
+  const context=window.syntheticContext=new AudioContext();
+  Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{
+   await context.resume();
+   const tone=context.createOscillator(),out=context.createMediaStreamDestination();
+   tone.connect(out);tone.start();
+   window.testTrack=out.stream.getAudioTracks()[0];return out.stream
+  }}});
+ });
+ await tap('.gcEdit .chatMic');
+ await p.waitForFunction(()=>window.testTrack&&document.querySelector('.gcRecording time')?.textContent==='0:01');
+ await tap('.gcFile .gcFinish');
+ await q('.gcFile .gcVoicePlayer').waitFor();
+ assert.equal(await p.evaluate(()=>testTrack.readyState),'ended');
+ await p.evaluate(()=>{
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(...args){
+   IDBObjectStore.prototype.put=put;
+   throw new DOMException('Synthetic write failure','UnknownError')
+  }
+ });
+ await tap('.gcFile .gcSend');
+ await q('#agentNotice:not(:empty)').waitFor();
+ await q('.gcFile .gcVoicePlayer').waitFor();
+ assert(!await p.evaluate(()=>writes.includes('begin')));
+ await p.evaluate(()=>window.drop());
+ await p.waitForFunction(()=>/Waiting to reconnect|ממתינים לחיבור מחדש/.test(document.querySelector('.gcHealth').textContent));
+ await tap('.gcFile .gcSend');
+ await q('.gcMine.gcVoice .gcReceipt[data-status=sending]').waitFor();
+ assert(!await p.evaluate(()=>writes.includes('begin')));
+ await p.evaluate(()=>window.greet());
+ await q('.gcMine.gcVoice .gcReceipt[data-status=delivered]').waitFor();
+ assert.equal(await q('.gcMine.gcVoice').count(),1);
+ const result=await p.evaluate(async()=>{
+  await syntheticContext.close();
+  const bytes=audioChunks.join('');
+  return [offer.voice,bytes.length===offer.size,bytes.length>200,
+   Array.from(bytes.slice(0,4),x=>x.charCodeAt(0)),writes.filter(k=>k==='finish').length]
+ });
+ assert.deepEqual(result,[true,true,true,[26,69,223,163],1]);
+ await tap('.gcMine.gcVoice .waDownload');
+ await p.waitForFunction(()=>document.querySelector('.gcMine.gcVoice audio')?.currentTime>0)
+}
+
+async function run(browser,dir,recording=false){
  const rtl=dir==='rtl',label=(he,en)=>rtl?he:en;
  const p=await browser.newPage({viewport:{width:rtl?360:410,height:rtl?740:920},isMobile:true,hasTouch:true});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(4200);
@@ -100,6 +155,10 @@ async function run(browser,dir){
  const codex=await portrait('.gcWho');
  assert.match(codex,/viewBox="0 0 716 716"/);
  assert.equal(await text('.gcText'),'Sample greeting');
+ if(recording){
+  await voiceRoundTrip(p);
+  assert.deepEqual(errors,[]);await p.context().close();return
+ }
  await q('.gcEdit textarea').fill('Local draft');
  await tap('.gcWho');await checkPanel('profile');
  assert.equal(await text('.gcHead strong'),label('פרטי הסוכן','Agent details'));
@@ -261,7 +320,7 @@ async function run(browser,dir){
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});
  try{
-  for(const dir of ['ltr','rtl'])await run(browser,dir);
+  for(const dir of ['ltr','rtl']){await run(browser,dir,true);await run(browser,dir)}
   console.log('Agent pairing, profiles, text and reaction receipts, offline sends, revocation and private provider codes passed in both directions')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

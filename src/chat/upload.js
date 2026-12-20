@@ -268,22 +268,22 @@ window.waUpload=(()=>{
    if(t===active&&available(t)&&matches(t,destination,jid))fn()
   }
   const system=()=>go(()=>choose('gallery'));
-  function item(id,title,symbol,fn){
-   if(telegram(destination)&&!['gallery','camera','doc','audio','stickers'].includes(id))return;
-   const b=btn('','',()=>id==='gallery'&&window.genieGallery.supported?tray.open():go(fn));
-   b.dataset.attach=id;b.append(iconEl(symbol),node('span','',title));grid.append(b)
-  }
-  item('gallery',l('גלריה','Gallery'),'photo',()=>choose('gallery'));
-  item('camera',l('מצלמה','Camera'),'snap',()=>{if(!window.genieCamera?.open())choose('camera')});
-  item('place',l('מיקום','Location'),'waPlacePin',()=>showPlace(t,destination));
-  item('contact',l('איש קשר','Contact'),'people',()=>showContacts(t,destination));
-  item('doc',l('מסמך','Document'),'waFile',()=>choose('doc'));
-  if(typeof window.waChat?.createPoll==='function')item('poll',l('סקר','Poll'),'waSurvey',()=>window.waChat?.createPoll?.(t));
-  if(window.genieShareEvent)item('event',l('אירוע','Event'),'waEvent',()=>window.genieShareEvent.open(t,destination));
-  item('audio',l('שמע','Audio'),'waMusic',()=>choose('audio'));
-  if(window.waChat.stickers)item('stickers',l('מדבקות','Stickers'),'waStickerTab',()=>{
-   window.genieEmoji.open();by('stickerSwitch').click()
+  const actions={
+   gallery:()=>window.genieGallery.supported?tray.open():system(),
+   camera:()=>go(()=>{if(!window.genieCamera?.open())choose('camera')}),
+   doc:()=>go(()=>choose('doc')),
+   audio:()=>go(()=>choose('audio')),
+   stickers:window.waChat.stickers&&(()=>go(()=>{
+    window.genieEmoji.open();by('stickerSwitch').click()
+   }))
+  };
+  if(!telegram(destination))Object.assign(actions,{
+   place:()=>go(()=>showPlace(t,destination)),
+   contact:()=>go(()=>showContacts(t,destination)),
+   poll:window.waChat?.createPoll&&(()=>go(()=>window.waChat.createPoll(t))),
+   event:window.genieShareEvent&&(()=>go(()=>window.genieShareEvent.open(t,destination)))
   });
+  chatControls.buttons(grid,actions);
   shade.setAttribute('aria-label',l('צירוף לשיחה','Attach to chat'));
   by('photo').setAttribute('aria-expanded','true');by('room').inert=true;
   shade.dataset.tray='media';shade.hidden=false;fromCamera=initial;

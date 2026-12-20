@@ -193,9 +193,16 @@ async function exercise(browser,file,dir,chatTools){
   await tap(gpt);await wait('#providerModel:enabled');
   const bar='#agentPanel .gcEdit ',emoji=bar+'.chatEmoji',input=q(bar+'input[type=file][multiple]');
   for(const selector of ['.chatCamera','.chatFile','.chatMic'])await wait(bar+selector+':enabled');
+  const mic=q(bar+'.chatMic');
+  assert.equal(await mic.getAttribute('aria-disabled'),'true');
+  assert.match(await mic.getAttribute('aria-description'),rtl?/הקלטות/:/recordings/);
+  assert.equal(await q(bar+'.chatCamera').getAttribute('aria-disabled'),null);
   await layout('empty');
   await tap(bar+'.chatFile');await wait('.chatAttachmentSheet');
-  assert.equal(await q('.chatAttachmentSheet [data-attach]').count(),4);
+  assert.deepEqual(await q('.chatAttachmentSheet [data-attach]').evaluateAll(buttons=>buttons.map(b=>b.dataset.attach)),
+   ['gallery','camera','place','contact','doc','poll','event','audio','stickers']);
+  assert.deepEqual(await q('.chatAttachmentSheet [data-attach][aria-disabled=true]').evaluateAll(buttons=>buttons.map(b=>b.dataset.attach)),
+   ['place','contact','poll','event','audio','stickers']);
   await layout('menu');await tap('.chatAttachmentSheet .gcFinish');
   const chatDraft=await q('#draft').inputValue();
   await tap(emoji);await wait('#agentPanel #emojis');
@@ -225,10 +232,19 @@ async function exercise(browser,file,dir,chatTools){
   assert.deepEqual(parts.sort(),[...first.media,...dropped].sort());
   assert.ok(!first.media.includes(dropped[0]));
   await answer(first.room,'Two pictures.');
-  const attachments=q('#providerHistory .prAttachment');
+  const attachments=q('#providerHistory .waVisual .waPreview');
   await attachments.first().waitFor();assert.equal(await attachments.count(),2);
+  const original=await attachments.last().locator('img').getAttribute('src');
+  assert.match(original,/^blob:/);
+  await attachments.last().tap();await wait('.prSheet img.prFull');
+  assert.equal(await q('.prSheet img.prFull').getAttribute('src'),original);
+  await tap('.prSheet .prSplit .prLink');
   // A model without native audio should offer on-device dictation to an editable draft.
-  await tap(bar+'.chatMic');await tap('#agentPanel .prSheet .gcPrimary');await tap('#agentPanel .gcFinish');
+  const blocked=await mic.boundingBox();
+  await page.touchscreen.tap(blocked.x+blocked.width/2,blocked.y+blocked.height/2);
+  await wait('#agentPanel .prSheet .gcPrimary');
+  assert.equal(await page.evaluate(()=>phoneMock.writes.some(m=>m.op==='dictate')),false);
+  await tap('#agentPanel .prSheet .gcPrimary');await tap('#agentPanel .gcFinish');
   await page.waitForFunction(()=>document.querySelector('#providerDraft').value==='Dictated text');
   assert.equal(await page.evaluate(()=>phoneMock.writes.find(m=>m.op==='dictate').language),rtl?'he-IL':'en-US');
   assert.equal((await sends()).length,1);assert.equal(await page.evaluate(()=>!!phoneMock.audio),false);
@@ -247,7 +263,13 @@ async function exercise(browser,file,dir,chatTools){
   assert.deepEqual((await sends())[2].media,[clip[1].token]);await answer(first.room,'Four stills.');
   await phase('codex','ready');await tap('#providerSwitch');await verb('codex',rtl?'בחירה':'Choose');
   await tap(card('codex'));await wait('#providerSwitch[data-choice=codex]');
+  assert.equal(await attachments.count(),0);
+  assert.equal(await page.evaluate(async url=>{
+   const image=new Image();image.src=url;
+   try{await image.decode();return true}catch{return false}
+  },original),false,'Changing providers must invalidate the old local preview');
   await tap('#providerModel');await tap('[data-model="voice"]');await tap('#providerApply');
+  assert.equal(await mic.getAttribute('aria-disabled'),null);
   await tap(bar+'.chatMic');await wait('#agentPanel .gcFinish');
   await page.waitForFunction(()=>phoneMock.audio?.currentTime>.25);
   await tap('#agentPanel .gcFinish');await wait('.prTray .waPlayer .waDownload');await wait('#providerSend:enabled');
@@ -274,6 +296,7 @@ async function exercise(browser,file,dir,chatTools){
    'A delivery receipt and provider reply should preserve the original voice player');
   await sentPlayer.dispose();
   await wait('#providerHistory .waPlayer .stamp');await playLocal('#providerHistory .waPlayer');
+  await wait('#providerHistory .waPlayer .face img');
   await layout('voice-sent');
   await tap('#providerSwitch');await verb('chatgpt',rtl?'בחירה':'Choose');await tap(card('chatgpt'));
   assert(await page.evaluate(()=>lastPlayer.paused&&!lastPlayer.hasAttribute('src')&&!lastPlayer.isConnected));
@@ -286,6 +309,7 @@ async function exercise(browser,file,dir,chatTools){
   assert.ok(await q('#providerWorkspace').isHidden());
   await page.evaluate(()=>{phoneMock.agentTools=true;genieProvidersChanged()});
   await wait('#providerWorkspace:enabled');await layout('workspace');
+  assert.equal(await mic.getAttribute('aria-disabled'),null);
   await tap(bar+'.chatMic');await wait('#agentPanel .gcFinish');
   await page.waitForFunction(()=>phoneMock.audio?.currentTime>.25);
   await tap('#agentPanel .gcFinish');await wait('.prTray .waPlayer .waDownload');await wait('#providerSend:enabled');
@@ -295,6 +319,7 @@ async function exercise(browser,file,dir,chatTools){
   assert.ok(await q('#providerWorkspace').isDisabled());
   const archived=await page.evaluate(()=>phoneMock.staging.filter(x=>x.op==='mediaStart').slice(-2));
   assert.deepEqual(archived.map(x=>x.mode),['workspace','workspace']);
+  assert.match(await q('.prVoiceDraft').innerText(),rtl?/המודל לא ישמע/:/model won’t hear/);
   await q('#providerDraft').fill('Trim the video');await tap('#providerSend');await wait('#providerStop:enabled');
   const job=(await sends()).at(-1);
   assert.equal(job.agent,true);assert.equal(job.media.length,2);assert.equal(job.provider,'chatgpt');

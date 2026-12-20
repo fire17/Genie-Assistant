@@ -103,6 +103,7 @@
 #glass .roomHead.waHeader{gap:0;padding-inline:4px 0}
 #glass #room .waHeader #leaveRoom{margin:0;margin-inline-end:5px;width:44px;height:44px}
 #glass .waHeader #star{display:none}
+#glass :is(.waHeader,#menu) button[data-blocked]{opacity:.44;filter:grayscale(1);cursor:help}
 #glass #room .waHeader :is(#waDial,#waGroupDial,#waVideoDial,#roomMore){
  width:51px;height:44px;color:#f5f8ff;background:none;box-shadow:none
 }

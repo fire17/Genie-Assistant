@@ -15,9 +15,10 @@ const stickers=(()=>{
   pickStickerPhoto(active)
  },'makeSticker');
  head.append(make,recent,favorites);shelf.append(head,tiles);panel.insertBefore(shelf,footer);footer.insertBefore(switcher,by('emojiErase'));
- function prepare(enabled){
+ function prepare(enabled,show=enabled){
   close();destination=enabled&&active?stickerRoute(active):null;
-  switcher.hidden=!enabled||!stickerAvailable(active,destination);
+  switcher.hidden=!show;
+  chatControls.explain(switcher,show&&(!enabled||!stickerAvailable(active,destination))?chatControls.unavailable():'');
   recent.hidden=favorites.hidden=!!telegramSticker(destination);
   make.textContent=l('＋ יצירה','＋ Create');
   recent.textContent=l('אחרונות','Recent');favorites.textContent=l('מועדפות','Favorites')
@@ -36,6 +37,7 @@ const stickers=(()=>{
  }
  function switchMode(e){
   if(!shelf.hidden){close();return}
+  if(switcher.dataset.blocked)return chatControls.feedback(panel,switcher.dataset.blocked);
   if(switcher.hidden||!stickerAvailable(active,destination)||destination!==stickerRoute(active))return;
   by('emojiSearch').blur();panel.dataset.stickers='';shelf.hidden=false;
   panel.setAttribute('aria-label',l('מדבקות','Stickers'));

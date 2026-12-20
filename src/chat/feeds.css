@@ -44,8 +44,10 @@
 .feedPanel p.feedReview{white-space:pre-wrap;font-size:17px;color:white}
 #glass .feedConnect{font-weight:540}
 .feedConnect svg{width:24px;height:24px}
-#glass[data-feed-route]:not([data-feed-route=whatsapp],[data-feed-route=genie],[data-telegram-media]) :is(#record,#photo,#camera,#stickerSwitch){display:none}
-#glass:not([data-telegram-readonly]) .telegramReadOnly,#glass[data-telegram-readonly] :is(#sendForm,#emojis){display:none}
+#glass:not([data-telegram-readonly]) .telegramReadOnly,#glass[data-telegram-readonly] #room #emojis{display:none}
+#glass :is(#sendForm,.chatBar,.waAttachGrid,#voiceNote,.gcRecording,#emojis) [data-blocked]{opacity:.44;filter:grayscale(1);cursor:help}
+#glass #sendForm:has(#draft[readonly]) #messageField{box-shadow:inset 0 0 0 1px #ffffff1c;background:#c4cbea09}
+#glass #draft[readonly]{opacity:.56}
 .telegramReadOnly,.tgLoading,.tgEmpty{padding:14px;text-align:center;color:var(--quiet);font-size:14px}
 #glass[data-feed-route] #send{touch-action:none;-webkit-touch-callout:none}
 /* The demonstration dock includes sample people and call history. */

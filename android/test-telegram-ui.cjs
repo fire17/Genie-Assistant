@@ -88,6 +88,17 @@ voice.writeUInt16LE(16,34);voice.write('data',36);voice.writeUInt32LE(voice.leng
   assert.match(await chat.innerText(),/Document|מסמך/);await chat.tap();
   const rows=p.locator('#history .post[data-feed=telegram]'),row=id=>rows.nth(id-1);
   await row(12).waitFor();
+  const blocked=async button=>{
+   assert(await button.isVisible()&&await button.isDisabled());
+   assert(await button.evaluate(el=>Number(getComputedStyle(el).opacity)<1));
+   const reason=await button.getAttribute('aria-description');
+   assert(reason);await button.dispatchEvent('click');
+   assert.equal(await p.locator('#notice').innerText(),reason)
+  };
+  await blocked(p.locator('#waVideoDial'));
+  await blocked(p.locator('#waGroupDial'));
+  await p.tap('#roomMore');await blocked(p.locator('#menu button:has(svg.star)'));
+  assert(!await p.evaluate(()=>ops.some(op=>['dial','dialGroup','fav'].includes(op))));
   assert.equal(await rows.count(),12);
   assert.equal(await p.locator('#history .stamp [data-source=telegram]').count(),12);
   assert.equal(await row(1).locator('.waReceipt[data-status="4"]').count(),1);

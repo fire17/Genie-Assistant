@@ -277,7 +277,8 @@ window.chatFeeds=(()=>{
   }
  }
  function unmix(){
-  bind(null);
+  bind(null);chatControls.syncRoom();
+  window.waChat.callHeader(active);
   send.setAttribute('aria-label',l('שליחה ב־WhatsApp','Send via WhatsApp'));
   stream.querySelectorAll('.stamp .feedMark').forEach(el=>el.remove())
  }
@@ -407,6 +408,21 @@ window.chatFeeds=(()=>{
   if(room.t!==t||!target||room.needsChoice||room.review||target.pending)return null;
   if(target.wa)return 'whatsapp';
   return target.feed==='genie'&&target.canSend&&pair(t)?.id===target.id?target.address:null
+ }
+ // Keep the controls of every conversation mounted. The selected route
+ // is authoritative, including during a choice or while a peer reconnects.
+ function controls(t){
+  if(!t||!t.wa&&!t.feed)return;
+  const r=room?.t===t?room:null,target=r?r.route:t;
+  const readOnly=target?.feed&&!target.canSend&&!target.pending;
+  const text=readOnly?l('השיחה לקריאה בלבד','This chat is read-only.'):'';
+  if(!text&&attachmentRoute(t))return;
+  const reason=text||(!target||r?.review||r?.needsChoice?
+   l('יש לבחור ערוץ שליחה בראש השיחה','Choose a sending platform at the top of this chat.'):
+   target.pending||!target.feed||target.telegramMedia||target.feed==='genie'?
+   l('צירוף קבצים והקלטה אינם זמינים כרגע','Attachments and recording are currently unavailable.'):
+   l('בשיחה זו אפשר לשלוח טקסט בלבד','Only text messages are supported in this chat.'));
+  return {text,files:reason,camera:reason,voice:reason}
  }
  function firstVisible(){
   const rows=stream.querySelectorAll(':scope > .post,:scope > .mediaAlbum'),top=stream.getBoundingClientRect().top;
@@ -727,10 +743,12 @@ window.chatFeeds=(()=>{
   if(send.getAttribute('aria-label')!==sendLabel)send.setAttribute('aria-label',sendLabel);
   if(glass.dataset.feedRoute!==id){
    if(by('emojis').hasAttribute('data-stickers'))hideEmojis();
-   glass.dataset.feedRoute=id
+   glass.dataset.feedRoute=id;
+   window.waChat.callHeader(room.t)
   }
   if(room.picker?.isConnected)markChoice();
-  if(target&&!acceptsReply(replyTarget,target))room.review=true
+  if(target&&!acceptsReply(replyTarget,target))room.review=true;
+  chatControls.syncRoom()
  }
  function initialDraft(t){
   if(!room||room.t!==t)return;
@@ -977,5 +995,5 @@ window.chatFeeds=(()=>{
   }
   changed(t.feed)
  }
- return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,choose,bind,sync,mixed,external,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
+ return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,choose,bind,sync,mixed,external,controls,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();

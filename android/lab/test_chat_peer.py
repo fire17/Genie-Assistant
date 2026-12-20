@@ -399,6 +399,30 @@ class ChatPeer(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.peer.upload)
         self.assertFalse(list(self.folder.glob("*.part")))
 
+    async def test_codex_voice_turn_points_only_to_the_approved_event(self):
+        route = self.codex()
+        mid = chat.tag()
+        begin = dict(kind="begin", id=mid, name="Voice.webm", size=4, voice=True)
+        await self.dispatch(begin, dict(kind="part", id=mid, data="dGVzdA=="), dict(kind="finish", id=mid), begin)
+        self.assertEqual([m["kind"] for m in self.sent], ["ready","receipt","receipt"])
+        waiting = []
+        def fake(method, **params):
+            if method=="thread/read":return dict(thread=dict(id=route.target,status=dict(type="notLoaded")))
+            if method=="thread/queue/list":return dict(data=waiting)
+            self.assertEqual(method,"thread/queue/add")
+            waiting.append(dict(id="entry",**params))
+            return dict(queuedSubmission=waiting[-1])
+        route.call = AsyncMock(side_effect=fake)
+        await route.flush()
+        entry, = waiting
+        body = entry["input"][0]["text"]
+        self.assertIn("Voice note",body)
+        self.assertIn(f"genie-peer.py read {self.ref} --id {mid}",body)
+        for private in (str(self.folder), self.code, self.peer.cfg["secret"], "dGVzdA=="):
+            self.assertNotIn(private,body)
+        event, = self.peer.inbox()
+        self.assertEqual(Path(event["path"]).read_bytes(), b"test")
+
     async def test_upload_rejects_wrong_id_bad_encoding_oversize_and_short_body(self):
         mid = chat.tag()
         begin = dict(kind="begin", id=mid, name="photo", size=49153)

@@ -27,7 +27,7 @@ window.agentPeer=(()=>{
  const subtitle=p=>[...new Set(identity(p))].join(' · ');
  const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:agentPortrait(p)||glyph,posts:p.posts,unread:p.unread,
   online:link.online(p),agent:true,feedLabels:subtitle(p),feedTerms:identity(p)});
- const providers=createProviderChats({t,pane,link,icon,connect,show,close,findButton,visible:()=>view==='providers',list:refreshInbox});
+ const providers=createProviderChats({t,pane,link,icon,voiceAvatar:glyph,connect,show,close,findButton,visible:()=>view==='providers',list:refreshInbox});
  const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row).concat(providers.contacts());
  function markRead(refs){
   for(const ref of refs){
@@ -275,7 +275,7 @@ window.agentPeer=(()=>{
   if(detail)title.append(node('small','gcIdentity',detail));
   title.append(node('span','gcHealth',state(p)));
   h.replaceChildren(avatar(row(p)),title);
-  const send=pane.querySelector('.gcFile .gcSend');if(send)send.disabled=!link.online(p)
+  const send=pane.querySelector('.gcFile .gcSend');if(send)previewState(p,send)
  }
  // Receipt text only describes the stage confirmed by this exact event.
  function delivery(status){
@@ -293,7 +293,7 @@ window.agentPeer=(()=>{
    default:return [t('המסירה לא אושרה','Unconfirmed'),t('אין אישור מסירה. שליחה נוספת עלולה ליצור עותק כפול.','Delivery could not be confirmed. Sending again may create a duplicate.')]
   }
  }
- function receipt(b,status,reaction=false){
+ function receipt(b,status,reaction=false,message){
   const cls=reaction?'gcReactionReceipt':'gcMessageReceipt';
   let detail=b.querySelector('.'+cls);
   if(!status){detail?.remove();return}
@@ -312,11 +312,23 @@ window.agentPeer=(()=>{
   mark.setAttribute('aria-hidden','true');
   detail.firstChild.setAttribute('aria-label',caption);
   detail.firstChild.replaceChildren(node('span','gcReceiptLabel',caption),mark);
-  detail.lastChild.textContent=explanation
+  detail.lastChild.textContent=explanation;
+  if(['unknown','no-space'].includes(status)&&message?.voice&&message.audio instanceof Blob&&link.canQueueVoice()){
+   const p=person,retry=btn(t('ניסיון נוסף','Retry'),'gcRetryVoice',async()=>{
+    if(person!==p||view!=='chat'||document.hidden||retry.disabled||!b.isConnected)return;
+    retry.disabled=true;
+    try{await link.retryVoice(p,message)}
+    catch{
+     retry.disabled=false;
+     if(person===p)warn(toast,t('לא ניתן לשמור את ההקלטה לשליחה','Could not save the recording for delivery.'))
+    }
+   });
+   detail.lastChild.append(retry)
+  }
  }
  const players=new Map(),replyNotes=new WeakMap(),pendingReplies=new WeakMap();
  function quotation(m,stream){
-  const quote=btn((m.replyVoice===false?'↪ ':'↪ 🎙 ')+m.replyTitle,'gcNoteTitle',()=>{
+  const quote=btn((m.replyVoice===false?'↪ ':'↪ 🎙 ')+m.replyTitle,'gcNoteTitle waQuote',()=>{
    const original=[...stream.children].find(row=>row.dataset.id===m.replyTo);
    if(!original)return;
    original.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
@@ -351,6 +363,13 @@ window.agentPeer=(()=>{
   if(pendingReplies.get(p)!==data)return;
   pendingReplies.delete(p);
   if(ok||link.peers.get(p.key)!==p)return;
+  if(data.voice&&!voiceDrafts.has(p)){
+   // A local write can fail before the message reaches the outbox.
+   // Restore only the recording that the user sent to this exact peer.
+   voiceDrafts.set(p,{file,seconds:data.seconds});
+   if(person===p&&view==='chat'&&!recording&&!track&&!find)preview(file,true,data.seconds);
+   else parkVoice(p)
+  }
   if(value){
    drafts.set(p.key,value);
    if(person===p&&view==='chat'){
@@ -380,7 +399,7 @@ window.agentPeer=(()=>{
  function updatePost(entry,online){
   const {post:m,b,emoji}=entry;
   if(m.mine&&(m.status!==entry.status||m.status==='sending'&&online!==entry.online)){
-   receipt(b,m.status);entry.status=m.status
+   receipt(b,m.status,false,m);entry.status=m.status
   }
   if(m.mineReactionStatus!==entry.reactionStatus||m.mineReactionStatus==='sending'&&online!==entry.online){
    receipt(b,m.mineReactionStatus,true);entry.reactionStatus=m.mineReactionStatus
@@ -605,7 +624,13 @@ window.agentPeer=(()=>{
     }else if(m.voice||m.mine&&/^Voice\.(webm|ogg|m4a)$/.test(m.text)){
      const unavailable=node('span','gcVoiceUnavailable',t('ההקלטה לא נשמרה במכשיר','Recording unavailable on this device'));
      unavailable.prepend(iconEl('voiceMic'));b.append(unavailable)
-    }else b.append(text);
+    }else{
+     text.classList.add('caption');stamp.classList.add('stamp');
+     const count=window.genieEmoji?.emojiCount(m.text);
+     if(count)text.classList.add('onlyEmoji'+count);
+     else b.classList.add('inlineStamp');
+     b.append(text)
+    }
     b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);fragment.append(row);
     entry={post:m,row,b,emoji,quote,stamp};items.set(m.id,entry)
    }else if(fragment.firstChild)entry.row.before(fragment);
@@ -633,11 +658,15 @@ window.agentPeer=(()=>{
  async function send(p,data,file){
   const target=toast;
   try{await link.send(p,data,file);return true}
-  catch{
+  catch(error){
    // A reopened room or inbox may have rendered the pending row before rollback.
    if(link.peers.get(p.key)===p)changed(p,'rollback');
-   if(p===person)warn(target,t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));
-   return false
+   if(p===person)warn(target,error?.message==='voice-queue-full'?
+    t('הקלטות קודמות ממתינות למסירה. אפשר לנסות שוב כשהחיבור יחזור.','Earlier recordings are waiting for delivery. Try again after reconnecting.'):
+    t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));
+   // An unconfirmed one-shot transfer already owns a timeline row. Don't
+   // also offer to send it again as a new event with a different ID.
+   return !!error?.published
   }
  }
  let previewPlayer;
@@ -648,6 +677,12 @@ window.agentPeer=(()=>{
   if(url)URL.revokeObjectURL(url);url=null;track=null;
   pane.querySelector('.gcFile')?.remove();
   const edit=pane.querySelector('.gcEdit');if(edit)edit.hidden=false
+ }
+ function previewState(p,button){
+  const online=link.online(p),queued=button.hasAttribute('data-voice')&&link.canQueueVoice();
+  button.disabled=!online&&!queued;
+  button.setAttribute('aria-label',online?t('שליחה','Send'):queued?
+   t('שליחה בחיבור מחדש','Send when reconnected'):t('ממתינים לחיבור מחדש','Waiting to reconnect'))
  }
  function preview(file,voice=false,seconds){
   const p=person;
@@ -670,8 +705,10 @@ window.agentPeer=(()=>{
    strip.append(label)
   }
   const submit=icon('dispatch',t('שליחה','Send'),'','pearl gcSend');
-  submit.disabled=!link.online(p);submit.onclick=()=>{
-   if(person!==p||track!==file||!link.online(p)||document.hidden)return;
+  submit.toggleAttribute('data-voice',voice);previewState(p,submit);
+  submit.onclick=()=>{
+   if(person!==p||track!==file||document.hidden||!strip.isConnected)return;
+   previewState(p,submit);if(submit.disabled)return;
    if(voiceDrafts.get(p)?.file===file)forgetVoice(p);
    stop();respond(p,{voice,seconds},file)
   };
@@ -705,7 +742,7 @@ window.agentPeer=(()=>{
   }
   const head=show('chat',p),who=btn('','gcWho',()=>{if(recording)return recording.back();stop();profile(p)});
   const stream=node('div','gcStream');stream.setAttribute('role','log');
-  head.append(who,findButton(stream,()=>person===p&&!recording&&!track));
+  head.append(who,...chatControls.agentCalls(),findButton(stream,()=>person===p&&!recording&&!track));
   const ui=createMessageBar({pane,t,voice:record,submit:sendText,files:([file])=>{
    if(person===p&&view==='chat'&&!recording&&!track)preview(file)
   }});
@@ -753,7 +790,7 @@ window.agentPeer=(()=>{
   approvedWork=null;close();return true
  }
  return {workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
-  contacts,markRead,connect,blockedNotification,messageFull,providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
+  contacts,markRead,connect,blockedNotification,messageFull,messageBlocked:reason=>warn(toast,reason),providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
  }}
