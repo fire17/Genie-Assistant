@@ -1284,6 +1284,7 @@ window.waChat=(()=>{
     const img=!image.parentElement?image:image.cloneNode();
     if(portrait){
      const old=el.querySelector('img.waPortrait'),cached=lane.cache.get(key);
+     watchMini(cached,el);
      if(old&&cached.miniSrc===old.src&&Math.max(img.naturalWidth,img.naturalHeight)>144&&chatRows.contains(el)){
       miniatures.set(img,old);portraitMargin.observe(el)
      }
@@ -1409,10 +1410,21 @@ window.waChat=(()=>{
    el.append(node('span','waFallback',({offline:'ממתינים לחיבור',expired:'הקובץ פג',too_large:'קובץ גדול',missing:'אין תצוגה מקדימה'})[status]||'פתיחה'))
   }
  }
+ // An inbox row, header or profile can show the same mini. Keep weak
+ // references on that cache generation only, including views opened
+ // while detail is in flight. Fall back to a scan on older or busy hosts.
+ function watchMini(cached,el){
+  if(typeof WeakRef!=='function'||cached.views===null||!cached.upgrade&&!cached.views)return;
+  const views=cached.views??=[];
+  if(views.some(ref=>ref.deref()===el))return;
+  if(views.length>=8)cached.views=null;
+  else views.push(new WeakRef(el))
+ }
  // Spend one of the existing three portrait slots on detail, only for
  // near-visible rows. Revision and cache identity guard every late result.
  async function sharpen(lane,key,entry,cached,local){
   lane.sharpening=true;lane.busy++;
+  for(const el of entry.targets)watchMini(cached,el);
   if(local){entry.busy=true;entry.probedDetail=true}
   else cached.upgrade=false;
   try{
@@ -1437,7 +1449,11 @@ window.waChat=(()=>{
    sharp.sharp=true;sharp.stale=!!r.stale;
    if(local&&sharp.stale)entry.sharpMini=cached.src;
    const targets=new Set();
-   for(const el of glass.querySelectorAll('.face')){
+   // Only a successful upgrade can use this shortlist. Missing photos
+   // and permission changes always invalidate every affected view.
+   const views=cached.views?.map(ref=>ref.deref())||glass.querySelectorAll('.face');
+   for(const el of views){
+    if(!el||!glass.contains(el)||!el.matches('.face'))continue;
     const job=jobs.get(el);
     if(job?.key===key&&el.querySelector('img.waPortrait'))targets.add(job)
    }
@@ -1624,6 +1640,7 @@ window.waChat=(()=>{
    // Keep the first screen and profile views sharp on a warm rebuild.
    // More distant rows can start with the same mini as on cold launch.
    const compact=deferDetail&&seed.miniSrc;
+   watchMini(seed,el);
    if(!img.src)img.src=compact||seed.src;
    el.replaceChildren(img);if(!compact&&!seed.stale&&!seed.upgrade)return
   }
