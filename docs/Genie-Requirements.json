@@ -1453,7 +1453,7 @@
               "progress": 98,
               "quality": "test",
               "priority": 1,
-              "note": "The date yields to the older-page control. Calendar and search return to the original position with the draft and composer intact. Latest and return clear the paging controls. English and Hebrew tests cover 320 and 390 px widths, native and touch paths, a single tab stop, direction, week and month boundaries, leap years and DST. Day markers and previous or next loaded-day shortcuts ignore masked content. No request is sent until a date is selected. Across a second jump, both return positions survived. Check device scrolling and screen readers. Build 180 failed after rapid Back. A local reproduction moved 43 px after the correct row first appeared. Calendar jumps and returns now use an exact position and the same fractional row geometry in both directions. Regression tests sample the next 450 ms as well as the first position. Verify on hardware."
+              "note": "The date yields to the older-page control. Calendar and search return to the original position with the draft and composer intact. Latest and return clear the paging controls. English and Hebrew tests cover 320 and 390 px widths, native and touch paths, a single tab stop, direction, week and month boundaries, leap years and DST. Day markers and previous or next loaded-day shortcuts ignore masked content. No request is sent until a date is selected. Across a second jump, both return positions survived. Check device scrolling and screen readers. Build 180 failed after rapid Back. A local reproduction moved 43 px after the correct row first appeared. Calendar jumps and returns now use an exact position and the same fractional row geometry in both directions. Regression tests sample the next 450 ms as well as the first position. Both 320 and 390 px runs reported zero drift after the fix in RTL and LTR. Build 181 passed the linked chat checks. Verify on hardware."
             },
             {
               "id": "R264",
@@ -1474,10 +1474,10 @@
             {
               "id": "R266",
               "request": "Bound app memory, storage and background work while keeping useful data ready.",
-              "progress": 94,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Under pressure, mounted previews fell from 37 to 6 and returned on demand. Idle decoders retire after one minute without shortening recordings. Tests cover 128 resume offsets and one save for 50 partial reads. In Chromium, cold median JS heap fell from 5,457 to 3,629 KiB with on-demand video. Range and cancellation passed. Returning to 24 cached images started 5 decodes without repeat fetches or drift. Estimated portrait pixel buffers fell from 24.50 to 8.09 MiB. Hidden Magic Line frame callbacks fell from 8 of 8 to 0 of 8, then resumed. A 120-visit build 168 test held node and listener counts flat after collection. Build 174 ran 100 visits at 14 pages each in about 78 minutes. After collection it held 2,635 nodes and 493 listeners with 411 KiB heap growth and no sampled old rows. An open chat still retains row data. Measure device battery, process memory and disk separately."
+              "note": "Under pressure, mounted previews fell from 37 to 6 and returned on demand. Idle decoders retire after one minute without shortening recordings. Tests cover 128 resume offsets and one save for 50 partial reads. In Chromium, cold median JS heap fell from 5,457 to 3,629 KiB with on-demand video. Range and cancellation passed. Returning to 24 cached images started 5 decodes without repeat fetches or drift. Estimated portrait pixel buffers fell from 24.50 to 8.09 MiB. Hidden Magic Line frame callbacks fell from 8 of 8 to 0 of 8, then resumed. A 120-visit build 168 test held node and listener counts flat after collection. Build 174 ran 100 visits at 14 pages each in about 78 minutes. After collection it held 2,635 nodes and 493 listeners with 411 KiB heap growth and no sampled old rows. An open chat still retains row data. Measure device battery, process memory and disk separately. Build 179 completed 30 RTL visits with 32 pages and 1,048 mixed text messages each in about 24 minutes. Zero net DOM nodes or listeners after collection, 321 KiB additional JS heap, no sampled stale rows on the final pass, maximum drift 0.94 CSS px. Median first 24 rows 12.1 ms, settled 280.3 ms. The keyboard settlement handler and layout took 6.2 ms median both ways without paint. These are desktop Chromium measurements."
             },
             {
               "id": "R267",
@@ -2992,7 +2992,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The two test devices last reported builds 162 and 156. Build 179 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
+              "note": "The two test devices last reported builds 162 and 156. Build 181 is available through the signed QA channel. These older hosts require an APK before they can use the new UI. Delivery does not establish installation or the active UI revision. Verify each separately."
             },
             {
               "id": "R297",
@@ -3000,7 +3000,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Build 179 from run 50569781066 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50570023768 verified the package and published a signed UI update. Check installation separately."
+              "note": "Build 181 from run 50571379678 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50571574691 verified the package and published a signed UI update. Check installation separately."
             },
             {
               "id": "R189",
@@ -3024,7 +3024,7 @@
               "progress": 98,
               "quality": "test",
               "priority": 0,
-              "note": "Signed UI is preferred on both networks. APK checks also permit mobile data, replace the old Wi-Fi-only job, and respect opt-out and Android's installation requirements. Mandatory system review is left in Settings. Clients through 133 may need one manual installation. A cached APK is verified when eligible, without rereading it while editing. An incompatible synthetic stream stopped after 336 of 840,614 bytes at the header. Automatic downloads allow cellular data and Wi-Fi. Hosted Android 14 runs 50569417829 and 50569420310 confirmed a single active cellular or Wi-Fi connection respectively while staging UI 178. Both then disabled networking and confirmed offline activation on unchanged APK 177. Check physical devices under power and data saver."
+              "note": "Signed UI is preferred on both networks. APK checks also permit mobile data, replace the old Wi-Fi-only job, and respect opt-out and Android's installation requirements. Mandatory system review is left in Settings. Clients through 133 may need one manual installation. A cached APK is verified when eligible, without rereading it while editing. An incompatible synthetic stream stopped after 336 of 840,614 bytes at the header. Automatic downloads allow cellular data and Wi-Fi. Hosted Android 14 runs 50569417829 and 50569420310 confirmed a single active cellular or Wi-Fi connection respectively while staging UI 178. Both then disabled networking and confirmed offline activation on unchanged APK 177. On Android 14, 50572320120 (cellular only) and 50572322441 (Wi-Fi only) both staged UI 181 on APK 179 and confirmed healthy offline restarts. Test power and data saver on physical phones."
             },
             {
               "id": "R309",
@@ -3032,7 +3032,7 @@
               "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "Signed UI payloads for matching hosts stage privately, then activate on a new surface or an idle inbox. A bundled font, wallpaper and samples cut the compressed page from 4,721,923 to 840,525 bytes. Offline tests cover signatures, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. A failed UI transfer defers the update. APK 125, 127 and 172 accepted compatible revisions. Candidates 174–177 remained off channel. Lab 50568587102 published 178. Separate cellular and Wi-Fi Android runs 50569417829 and 50569420310 verified the streaming update on a disposable APK 177 and a healthy offline relaunch with no APK change. Native bridge updates need a new APK. Verify rollout on phones, recovery around interrupted drafts and native desktop distribution."
+              "note": "Signed UI payloads for matching hosts stage privately, then activate on a new surface or an idle inbox. A bundled font, wallpaper and samples cut the compressed page from 4,721,923 to 840,525 bytes. Offline tests cover signatures, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. A failed UI transfer defers the update. APK 125, 127 and 172 accepted compatible revisions. Candidates 174–177 remained off channel. Lab 50568587102 published 178. Separate cellular and Wi-Fi Android runs 50569417829 and 50569420310 verified the streaming update on a disposable APK 177 and a healthy offline relaunch with no APK change. The promotion gate withheld 180 after a regression. Lab 50571574691 released 181. Runs 50572320120 and 50572322441 activated the 860,059-byte UI on unchanged APK 179 offline after cellular and Wi-Fi updates respectively. Older 156, 162, 164, 173 and 178 hosts need an APK due to native changes. Verify rollout on phones, recovery around interrupted drafts and native desktop distribution."
             }
           ]
         },
@@ -3393,7 +3393,7 @@
               "request": "Open a single Genie Chat app and reuse its Recents task for Chat and assistant setup.",
               "progress": 100,
               "quality": "verified",
-              "note": "The first-run transition failed twice in lab 50567582231. Lab 50568587102 passed after separating boot from cold launch. Build 179 stores only the unpaired settings page number through recreation. Android 14 lab 50570023768 verified a single launcher, 14 samples without a white band, two display recreations preserving Assistant settings and the app process, explicit role selection, voice service and Back to Chat. Older hosts and direct intents passed synthetic tests. Physical first boot remains to be checked.",
+              "note": "The first-run transition failed twice in lab 50567582231. Lab 50568587102 passed after separating boot from cold launch. Build 179 stores only the unpaired settings page number through recreation. Android 14 lab 50570023768 verified a single launcher, 14 samples without a white band, two display recreations preserving Assistant settings and the app process, explicit role selection, voice service and Back to Chat. Older hosts and direct intents passed synthetic tests. Build 181 lab 50571574691 repeated the flow with 13 clean launch samples. Check physical first boot.",
               "priority": 1
             },
             {
