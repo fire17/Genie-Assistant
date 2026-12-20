@@ -24265,7 +24265,7 @@ const workStatus=(()=>{
    if(inbox)inbox.signal.addEventListener('abort',enable,{once:true});
    else promise.then(enable,enable)
   }
-  const entry=openingRoom={t,generation:opening,revision:mutation,account:attempt,promise,inbox};
+  const entry=openingRoom={t,generation:opening,revision:mutation,account:attempt,promise,inbox,row};
   const release=()=>{inbox?.abort();if(entry===openingRoom)openingRoom=null};
   promise.then(release,release);
   return promise
@@ -26637,8 +26637,14 @@ function renderQuickReplies(post,bubble){
   const digits=q.replace(/[\s().\-]/g,''),match=fold(q);
   const people=new Set([...chatRows.children].map(b=>b.chatPerson?.jid));
   const newItems=document.createDocumentFragment();
-  function entry(title,note,icon,run){
-   const row=button('',()=>run(row),'contact waStart');
+  // The inbox can refresh during either the lookup or the history read.
+  // Keep the busy button with its original cancellation and release hooks.
+  const pending=openingRoom?.inbox&&openingRoom.generation===opening&&openingRoom.account===attempt?openingRoom.row:null;
+  function entry(title,note,icon,action){
+   const key=action.jid||action.phone;
+   if(key&&pending?.contactKey===key){newItems.append(pending);return}
+   const row=button('',()=>key?selectContact(row,action):action(),'contact waStart');
+   row.contactKey=key;
    const info=node('div','about'),name=node('div','meta'),desc=node('div','summary');
    const label=node('strong','',title);label.dir='auto';name.append(label);
    const detail=node('small','',note);detail.dir='auto';desc.append(detail);info.append(name,desc);
@@ -26646,13 +26652,13 @@ function renderQuickReplies(post,bubble){
   }
   if(!q){
    entry(inboxLabel('קבוצה חדשה','New group'),inboxLabel('בחירת משתתפים','Choose members'),'people',()=>{search.blur();setMode('inbox');openGroupCreator()});
-   if(book.self)entry(inboxLabel('הודעות לעצמי','Message yourself'),inboxLabel('שמירה ב־WhatsApp','Save in WhatsApp'),'write',row=>selectContact(row,{jid:book.self}))
+   if(book.self)entry(inboxLabel('הודעות לעצמי','Message yourself'),inboxLabel('שמירה ב־WhatsApp','Save in WhatsApp'),'write',{jid:book.self})
   }else if(/^\+?[1-9]\d{6,14}$/.test(digits)){
    const phone='+'+digits.replace(/^\+/,'');
-   if(!people.has(phone.slice(1)+'@s.whatsapp.net'))entry(phone,inboxLabel('פתיחת שיחה ב־WhatsApp','Chat on WhatsApp'),'bubble',row=>selectContact(row,{phone}))
+   if(!people.has(phone.slice(1)+'@s.whatsapp.net'))entry(phone,inboxLabel('פתיחת שיחה ב־WhatsApp','Chat on WhatsApp'),'bubble',{phone})
   }
   const matches=book.entries.filter(c=>!people.has(c.jid)&&(!q||fold(c.name).includes(match)||/^\+?\d+$/.test(digits)&&('+'+c.jid.split('@')[0]).includes(digits)));
-  for(const c of matches.slice(0,book.limit))entry(c.name,'+'+c.jid.split('@')[0],null,row=>selectContact(row,{jid:c.jid}));
+  for(const c of matches.slice(0,book.limit))entry(c.name,'+'+c.jid.split('@')[0],null,{jid:c.jid});
   if(matches.length>book.limit)newItems.append(button(inboxLabel('אנשי קשר נוספים','More contacts'),()=>{book.limit+=50;makeList()},'waLoad'));
   if(book.error)newItems.append(button(inboxLabel('טעינה חוזרת של אנשי הקשר','Retry loading contacts'),()=>{book=null;makeList()},'waLoad'));
   if(newItems.childNodes.length)chatRows.querySelector('.empty')?.remove();

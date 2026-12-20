@@ -402,10 +402,14 @@ async function interruptedOpen(p){
   const contact=()=>[...document.querySelectorAll('#chatRows .waStart')].find(row=>row.textContent.includes('New fixture'));
   contact().click();resume();contact().click();
   if(lookups.length!==2)throw Error('Contact still busy after resume');
+  // Refresh the inbox while each of the two bridge requests is pending.
+  const pendingContact=contact();
+  rev++;await tick();
   lookups.shift()();await frame();
   if(pendingOpens.length||!contact().disabled)throw Error('Stale lookup took over a retry');
-  lookups.shift()();await frame();contact().click();
-  if(lookups.length||pendingOpens.length!==1)throw Error('Repeated New Chat tap restarted the read');
+  if(contact()!==pendingContact)throw Error('Contact replaced during lookup');
+  lookups.shift()();await frame();rev++;await tick();contact().click();
+  if(lookups.length||pendingOpens.length!==1||contact()!==pendingContact||!contact().disabled)throw Error('Repeated New Chat tap restarted the read');
   deviceBack();pendingOpens.shift()();await frame();
   if($('#glass').classList.contains('thread')||!contact()||contact().disabled||window.unexpectedRead)throw Error('Late New Chat open after Back');
   contact().click();lookups.shift()();await frame();

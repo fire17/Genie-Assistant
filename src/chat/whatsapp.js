@@ -898,7 +898,7 @@ window.waChat=(()=>{
    if(inbox)inbox.signal.addEventListener('abort',enable,{once:true});
    else promise.then(enable,enable)
   }
-  const entry=openingRoom={t,generation:opening,revision:mutation,account:attempt,promise,inbox};
+  const entry=openingRoom={t,generation:opening,revision:mutation,account:attempt,promise,inbox,row};
   const release=()=>{inbox?.abort();if(entry===openingRoom)openingRoom=null};
   promise.then(release,release);
   return promise
