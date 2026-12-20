@@ -30,6 +30,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   });
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
+   // Load the actual friend lifecycle so a state reply on resume can still
+   // bind and check it while a single-use playback claim is outstanding.
+   window.friendRequests=0;
+   window.GenieHost.friendRequest=()=>{window.friendRequests++};
    const at=Date.now(),out={id:'1',kind:'audio',seconds:295,text:'קול',caption:'',waveform:btoa(Array.from({length:64},(_,i)=>String.fromCharCode(12+Math.floor(20*Math.abs(Math.sin(i)*Math.cos(i*.24))))).join('')),at},token='T'.repeat(26);
    window.ops=[];window.ready=false;
    window.GenieWhatsApp={request(id,raw){
@@ -230,11 +234,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      history.replaceChildren(bubble)
     };
     window.claims=window.releases=0;
-    window.genieFriends={playOnce:async()=>{
+    window.genieFriends.playOnce=async()=>{
      window.claims++;
      if(delayed)await new Promise(resolve=>window.allowPrivate=resolve);
      return {src:'/genie-direct/temporary',end:()=>window.releases++}
-    }};
+    };
     showPrivate(false)
    },delayed);
    await p.locator('#history .waOncePlay').click();
@@ -247,10 +251,12 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    },delayed);
    await p.waitForFunction(()=>window.releases===1);
    await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+   await p.clock.runFor(200);
    assert.equal(await p.locator('#history .waOncePlayed').count(),1,'do not leave an expired play target after return');
    assert.equal(await p.locator('audio.waMedia,#history .waOncePlay').count(),0);
    assert.deepEqual(await p.evaluate(()=>[claims,releases]),[1,1])
   }
+  assert.equal(await p.evaluate(()=>friendRequests),0,'no account or network required for fixture audio');
   assert.equal(urls.filter(url=>url.endsWith('/genie-direct/temporary')).length,1);
   assert(!urls.some(url=>url.includes('never-play-this')));
   assert.deepEqual(errors,[]);
