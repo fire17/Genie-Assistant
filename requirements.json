@@ -298,7 +298,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "The inbox includes the four filters and a search field. A paired-agent inbox hit now opens on its original message, including Hebrew punctuation and literal search characters. Back restores the search. A stale hit cannot open or mark a different reply. The unread filter includes paired agents and local provider replies. Bulk read captures the displayed list and excludes later arrivals. English and Hebrew fixtures cover filtered, covered and background cases."
+              "note": "The inbox includes the four filters and a search field. A paired-agent inbox hit now opens on its original message, including Hebrew punctuation and literal search characters. Back restores the search. A stale hit cannot open or mark a different reply. The unread filter includes paired agents and local provider replies. Bulk read captures the displayed list and excludes later arrivals. English and Hebrew fixtures cover filtered, covered and background cases. On a shared name prefix, five search edits preserve all 200 rows in English and Hebrew. Body hits still open the current matching message."
             },
             {
               "id": "R027",
@@ -456,9 +456,9 @@
               "id": "R344",
               "request": "Float a dark round double-chevron control above messages to jump to the latest message. Keep the control visible and tappable over native history.",
               "progress": 100,
-              "quality": "verified",
+              "quality": "test",
               "priority": 1,
-              "note": "Three packaged panel layouts, remote reads and offscreen arrivals exercised. On Android 14 with build 147, the lab located both painted chevrons, tapped them with the keyboard open and measured 0.00 mean difference from the initial message area on return. Typing continued after Send. The detector rejects covered and single arrows. Agent rooms now exercise the same jump control, counts and keyboard resizing in both directions in Chrome."
+              "note": "Three packaged panel layouts, remote reads and offscreen arrivals exercised. On Android 14 with build 147, the lab located both painted chevrons, tapped them with the keyboard open and measured 0.00 mean difference from the initial message area on return. Typing continued after Send. The detector rejects covered and single arrows. Agent rooms now exercise the same jump control, counts and keyboard resizing in both directions in Chrome. The Android 14 guest saw the jump control, restored history and kept typing on build 171 after a missing control in an earlier attempt. The new test uses one deliberate gutter drag, keeps the pixel thresholds and records geometry and pixels on failure. Recheck on physical devices."
             },
             {
               "id": "R350",
@@ -1237,7 +1237,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Packaged tests cover local streams, media seeking, reduced motion and revision invalidation. Stars and reactions preserve transfers. Android asks for a small preview before serializing full video fallbacks. Offscreen desktop fallback calls dropped from one to zero. A hidden request recovers after resume. Verify physical codecs and large files. Legacy and Direct viewers share a single playback owner. A delayed photo cannot displace a newer video, and hiding the app releases the viewer."
+              "note": "Packaged tests cover local streams, media seeking, reduced motion and revision invalidation. Stars and reactions preserve transfers. Android asks for a small preview before serializing full video fallbacks. Offscreen desktop fallback calls dropped from one to zero. A hidden request recovers after resume. Verify physical codecs and large files. Legacy and Direct viewers share a single playback owner. A delayed photo cannot displace a newer video, and hiding the app releases the viewer. The paused-seek fixture reproduced a missing poster. Retrying one blank compositor frame restores it without moving playback or creating a decoder."
             },
             {
               "id": "R236",
@@ -1413,7 +1413,7 @@
               "progress": 98,
               "quality": "verified",
               "priority": 2,
-              "note": "Synthetic provider drift while receiving replies is below 1 px in both directions. Tests cover partial reads, remote reads, drafts and catch-up jumps. Mixed feeds count only new inbound items per source, including ties. Paging, repeats and local sends are excluded. These badges do not change service receipts. Confirm on phones. A search in a 250-item peer chat kept 12 unread. A new arrival raised the count to 13. Partial scrolling left eight, then an explicit jump cleared it. Covered replies stayed unread. Phone provider badges now survive restart. A window counts only visible focused answers. Hidden views and other accounts keep their badges. Older replies beyond the current window require an explicit scoped action."
+              "note": "Synthetic provider drift while receiving replies is below 1 px in both directions. Tests cover partial reads, remote reads, drafts and catch-up jumps. Mixed feeds count only new inbound items per source, including ties. Paging, repeats and local sends are excluded. These badges do not change service receipts. Confirm on phones. A search in a 250-item peer chat kept 12 unread. A new arrival raised the count to 13. Partial scrolling left eight, then an explicit jump cleared it. Covered replies stayed unread. Phone provider badges now survive restart. A window counts only visible focused answers. Hidden views and other accounts keep their badges. Older replies beyond the current window require an explicit scoped action. A historical provider window retains its visible unread replies during refresh. The return control reaches the current conversation and reflects new replies. Tests cover suspension and resume."
             },
             {
               "id": "R258",
@@ -1469,7 +1469,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared. The post index is reused for an unchanged list and rebuilt when its length changes. On ten alternating cold Chromium pages per layout, local APK assets reduced median first contentful paint from 320 to 172 ms. Median DOMContentLoaded after the response went from 224.45 to 125.4 ms. These synthetic measurements include the host simulation."
+              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared. The post index is reused for an unchanged list and rebuilt when its length changes. On ten alternating cold Chromium pages per layout, local APK assets reduced median first contentful paint from 320 to 172 ms. Median DOMContentLoaded after the response went from 224.45 to 125.4 ms. These synthetic measurements include the host simulation. Five 32-page cycles kept 1,048 posts in order and drift within 0.5 px. Median initial 24-message open was 10.4 ms on this Chromium fixture. Deep history still needs a physical-device frame profile."
             },
             {
               "id": "R266",
@@ -1477,7 +1477,7 @@
               "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Pressure reduced mounted preview images from 37 to 6 with no fixture drift. Distant tiles reload on return. Retire idle decoders after one minute without limiting voice length. Tests cover 128 resume offsets and one save for 50 partial reads. A 120-visit simulation held steady. Measure long device sessions, battery and disk use. Eight open, page and close cycles previously retained 160 nodes and 16 listeners. Both counts stayed flat with no sampled retired contacts after collection. A longer soak and device measurements remain. The same cold Chromium fixture reduced median used JS heap from 5,457 to 3,629 KiB. It requests the bundled movie only after opening it. Byte-range and early-closure tests pass."
+              "note": "Pressure reduced mounted preview images from 37 to 6 with no fixture drift. Distant tiles reload on return. Retire idle decoders after one minute without limiting voice length. Tests cover 128 resume offsets and one save for 50 partial reads. A 120-visit simulation held steady. Measure long device sessions, battery and disk use. Eight open, page and close cycles previously retained 160 nodes and 16 listeners. Both counts stayed flat with no sampled retired contacts after collection. A longer soak and device measurements remain. The same cold Chromium fixture reduced median used JS heap from 5,457 to 3,629 KiB. It requests the bundled movie only after opening it. Byte-range and early-closure tests pass. A return to 24 measured cached photos started five decodes instead of 24 with no repeat fetches and no anchor movement. Unknown dimensions still resolve early."
             },
             {
               "id": "R267",
@@ -1530,18 +1530,18 @@
             {
               "id": "R272",
               "request": "Open long chats instantly, load only needed local history, and reveal older messages seamlessly on upward scroll.",
-              "progress": 88,
+              "progress": 91,
               "quality": "test",
               "priority": 0,
-              "note": "24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action."
+              "note": "24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action. On a compatible Android host, local provider history can page in both directions beyond the previous 80-turn tail. A 200-turn test in both languages kept at most 96 historical posts mounted and drift below 1.5 px. The local store test includes oversized replies and rejects a cursor from another chat."
             },
             {
               "id": "R273",
               "request": "Keep the entire thread moving smoothly with the keyboard, even with long message histories and fallback rendering.",
-              "progress": 92,
+              "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "Android paints the ordinary composer tray, editor and eligible message list in one native view hierarchy. With the native line also present, only movement start and settlement need the shared renderer. Media, quote and dictation layouts retain their shared fallback where needed. Compare the tray separately in the Android lab and verify fast reversals on hardware. Three packed panel sizes retained zero text reads through eleven keyboard frames."
+              "note": "Android paints the ordinary composer tray, editor and eligible message list in one native view hierarchy. With the native line also present, only movement start and settlement need the shared renderer. Media, quote and dictation layouts retain their shared fallback where needed. Compare the tray separately in the Android lab and verify fast reversals on hardware. Three packed panel sizes retained zero text reads through eleven keyboard frames. At 1,048 posts, median synchronous inset settlement plus layout fell from 82 to 35.9 ms on opening and 80.5 to 35.9 ms on closing over five Chromium cycles per version. The test also checks the reading position, focus and draft. These figures exclude paint and hardware refresh."
             },
             {
               "id": "R274",
@@ -1867,7 +1867,7 @@
               "progress": 95,
               "quality": "verified",
               "priority": 0,
-              "note": "The packaged phone switched in both directions, kept draft ownership and text, tested an editable one-time exchange and isolated separate rooms. A live Codex session resumed after process exit. Phone and paired-host fixtures isolate unsent drafts by provider across Back and restore the reviewed one-use excerpt. A switch alone causes no send. Verify both providers signed in on one phone."
+              "note": "The packaged phone switched in both directions, kept draft ownership and text, tested an editable one-time exchange and isolated separate rooms. A live Codex session resumed after process exit. Phone and paired-host fixtures isolate unsent drafts by provider across Back and restore the reviewed one-use excerpt. A switch alone causes no send. Verify both providers signed in on one phone. Reading older pages does not expand the live provider handoff context."
             },
             {
               "id": "R366",
@@ -2027,7 +2027,7 @@
               "progress": 95,
               "quality": "verified",
               "priority": 1,
-              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read."
+              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read. Newer phone hosts expose older and newer page controls, retry and a return button. Replaying and replying use the visible page while pending sends stay in the live window."
             }
           ]
         }
@@ -2977,7 +2977,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The two test devices last reported builds 162 and 156. Build 170 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
+              "note": "The two test devices last reported builds 162 and 156. Build 171 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
             },
             {
               "id": "R297",
@@ -2985,7 +2985,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Build 170 from run 50557152431 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50557365992 verified the package and published a signed UI update. Check installation separately."
+              "note": "Build 171 from run 50559147934 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50559370563 verified the package and published a signed UI update. Check installation separately."
             },
             {
               "id": "R189",
@@ -3307,7 +3307,7 @@
               "priority": 0,
               "quality": "good",
               "progress": 92,
-              "note": "Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured. In a synthetic 120-post room, 10 hidden inbox changes dropped from 7240 geometry reads and 2420 text range reads to zero. Visible edits and resume still repaint. Deep plain-text windows check the native drawing budget before measuring their glyphs. Shared rows remain interactive and small rooms resume native drawing."
+              "note": "Android retains unchanged conversation layers as edits arrive. With 115 extra messages, 30 edits sent 96% fewer serialized bytes than full updates at three viewport sizes. One history refresh occurred when the draft wrapped. Rich audio, previews and secondary overlays retain shared presentation. Device frame rates remain unmeasured. In a synthetic 120-post room, 10 hidden inbox changes dropped from 7240 geometry reads and 2420 text range reads to zero. Visible edits and resume still repaint. Deep plain-text windows check the native drawing budget before measuring their glyphs. Shared rows remain interactive and small rooms resume native drawing. Five name refinements across 200 conversations fell from 1,000 replacements and 3,495 text measurements to zero. Narrowing, widening and clearing search retained the expected results."
             },
             {
               "id": "R155",
