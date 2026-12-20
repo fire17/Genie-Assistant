@@ -42,7 +42,9 @@ function storyRoute(){
   return
  }
  if(stage.hasAttribute('data-wa-screen'))return;
- if(stage.dataset.peer==='providers'){deviceStory('assistant','screen');return}
+ // Agent panels cover the inbox without changing its thread class. Keep
+ // updates off the active panel even after the user dismisses the keyboard.
+ if(stage.hasAttribute('data-peer')){deviceStory('assistant','screen');return}
  if(!floatLayer.hidden&&floatPill.hidden){
   const tool=floatLayer.dataset.tool;
   if(['settings','actions','agenda','timer','alarm','event','reminder','message','weather','app','calculator'].includes(tool)){

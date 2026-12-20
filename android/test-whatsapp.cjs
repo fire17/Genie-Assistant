@@ -31,7 +31,12 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
    overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
    linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){}
   };
-  window.ops=[];window.s={phase:'idle',linked:false,rev:1};
+  const paired=location.search==='?paired';
+  window.ops=[];window.s={phase:paired?'online':'idle',linked:paired,rev:1};
+  if(paired){
+   const key='a'.repeat(64),agent={key,name:'Test agent',scope:'agent',posts:[]};
+   window.geniePeerStorage={async item(k){if(k==='contacts')return [key];if(k==='p:'+key)return agent}};
+  }
   const jid='client@s.whatsapp.net',historyTime=Date.now();
   window.transition=update=>{
    Object.assign(s,update);
@@ -544,6 +549,43 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  for(const name of ['wa_error','wa_rejected','wa_linked','wa_connected','inbox','thread','calls','wa_call','wa_unlink'])
   assert(trail.some(([,label])=>label===name),name);
  assert(!/Fixture|Diagnostic|TEST-ONLY|55501|@|טקסט/.test(JSON.stringify(trail)));
+ await pairedUpdateGuard(p);
  assert.deepEqual(errors,[]);console.log('WhatsApp wait for verified code before QR handoff, permission fallback, explicit QR after failed code, phone-only and QR-only routes, rotation, retry, check on resume, configurable Cancel, Back to welcome, explicit number fallback, copy and auto-open, inbox isolation, messages, call actions, unlink and demo passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));
+
+// The host uses this screen signal to decide whether a staged page may
+// replace a stopped inbox or a native update can interrupt the foreground.
+async function pairedUpdateGuard(p){
+ await p.goto('https://appassets.androidplatform.net/index.html?paired');
+ await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+ const check=async view=>{
+  const current=await p.evaluate(()=>[document.querySelector('#stage').dataset.peer||'',
+   trail.filter(([kind])=>kind==='screen').at(-1)?.[1]]);
+  assert.deepEqual(current,[view,view?'assistant':'inbox'])
+ };
+ const back=()=>p.locator('#agentPanel .gcBack').tap();
+ await p.locator('#chatKinds').tap();await p.locator('[data-kind=agents]').tap();
+ const agent=p.locator('.agentRow[data-contact^=agent-a]');
+ await agent.waitFor();await check('');
+ await agent.tap();await check('chat');
+ const draft=p.locator('.gcEdit textarea');
+ await draft.fill('Unsent draft');await draft.blur();await check('chat');
+ // A pending notification must leave the active panel and its draft alone.
+ await p.evaluate(()=>{
+  GenieWhatsApp.alertsEnabled=()=>true;
+  transition({alertChat:{jid:'group@g.us'}});
+  document.dispatchEvent(new Event('visibilitychange'))
+ });
+ await p.locator('#notice:not([hidden])').waitFor({state:'attached'});
+ await p.evaluate(()=>transition({alertChat:null}));
+ await check('chat');assert.equal(await draft.inputValue(),'Unsent draft');
+ await p.locator('.gcWho').tap();await check('profile');
+ await back();await check('chat');assert.equal(await draft.inputValue(),'Unsent draft');
+ await back();await check('');
+ await p.evaluate(()=>{agentPeer.connect()});await check('pair');
+ await back();await check('');
+ await p.evaluate(()=>agentPeer.providers());await check('providers');
+ await back();await check('');
+ assert(!await p.evaluate(()=>ops.some(o=>o.op==='thread'||o.op==='send')))
+}
