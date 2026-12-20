@@ -30,7 +30,20 @@
 .waGrid .waTile small{position:absolute;inset:auto 0 0;font-size:11px;padding:18px 7px 6px;text-align:end;background:linear-gradient(transparent,#07162caa)}
 .waGrid .waTile svg{filter:drop-shadow(0 1px 3px #0008)}
 #glass .waLatest{align-self:center;margin:5px auto;background:#affff0;color:#123843;font-weight:600}
-#glass .waLatest:after{content:' ↓'}
+#glass .waNextPage{display:block;width:fit-content;max-width:95%;margin:8px auto;padding:10px 16px;font-size:14px;line-height:24px;font-weight:550;text-align:center;color:#c2fff7;background:#14203d99;border:1px solid #c7dbff29;border-radius:24px}
+#glass .waNextPage[aria-busy]{opacity:.8}
+#glass .waNextPage[role=status]{color:#d5ddee;background:transparent;border-color:transparent}
+#glass .waHistoryControls{display:none}
+#glass .waHistoryControls:has(.waLatest:not([hidden])){display:flex;align-items:center;justify-content:center;gap:6px;flex:none;padding:5px 6px}
+#glass .waHistoryControls #waQuoteBack,#glass .waHistoryControls .waLatest{position:static;min-height:44px;min-width:0;line-height:1.15;padding:6px 12px;margin:0;border-radius:24px;text-align:center}
+#glass .waHistoryControls #waQuoteBack{box-shadow:none;animation:none}
+#glass .waHistoryControls #waQuoteBack:after{content:none}
+#glass .waHistoryControls #waQuoteBack+.waLatest{background:#14203d99;color:#c2fff7;white-space:normal}
+#glass:has(.waLatest:not([hidden])) #notice{pointer-events:none;bottom:44%}
+#glass .waLatest:after{content:'↓';margin-inline-start:4px}
+@media(max-width:360px){
+ #glass .waHistoryControls #waQuoteBack,#glass .waHistoryControls .waLatest,#glass .waNextPage{min-height:50px}
+}
 .waFindSteps{display:flex;flex:none;align-items:center;gap:3px;padding-inline:15px 8px;background:#08163038;border-bottom:1px solid #d7fdff1c;font-size:14px}
 .waFindSteps>span svg{width:17px;height:17px;display:block;color:var(--ice)}
 .waFindSteps .waTerm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-inline:5px;text-align:start;font-weight:550}

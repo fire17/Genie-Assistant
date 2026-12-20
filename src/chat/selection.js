@@ -513,7 +513,7 @@ window.chatSelection=(()=>{
   const row=addPost(post,document.createDocumentFragment(),true);
   const divider=anchor?.previousElementSibling;
   if(divider?.classList.contains('day')&&row.dataset.date!==anchor.dataset.date)stream.insertBefore(row,divider);
-  else stream.insertBefore(row,anchor||null);
+  else stream.insertBefore(row,anchor||stream.querySelector('.waNextPage'));
   const prev=row.previousElementSibling;
   if(!prev?.classList.contains('day')&&prev?.dataset.date!==row.dataset.date)row.before(node('div','day',row.dataset.date));
   window.groupAlbums(stream)

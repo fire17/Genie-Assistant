@@ -6,10 +6,72 @@
  const latest=button(findLabel('להודעות האחרונות','Latest messages'),()=>{
   if(active?.historical)openLinked(active)
  },'waLatest');
- latest.hidden=true;stream.before(latest);
+ const historyNav=node('div','waHistoryControls');
+ latest.hidden=true;historyNav.append(latest);stream.before(historyNav);
  latest.addEventListener('pointerdown',e=>{
   if(document.activeElement===draft)e.preventDefault()
  });
+ // A historical window has at most 15 posts beyond its target. Continue
+ // from its last ID on demand, without replacing the composer, starting a
+ // live read or relying on timestamps to distinguish same-second messages.
+ function nextHistoryPage(t){
+  if(!t.historical||stream.querySelector('.waNextPage'))return;
+  latest.textContent=findLabel('להודעות האחרונות','Latest messages');
+  const label=()=>findLabel('הודעות חדשות יותר','Newer messages');
+  const key=button(label(),more,'waNextPage');
+  key.addEventListener('pointerdown',e=>{if(document.activeElement===draft)e.preventDefault()});
+  stream.append(key);
+  async function more(){
+   const ticket=opening,rev=mutation,account=attempt,tail=t.posts.at(-1);
+   const current=()=>live&&active===t&&t.historical&&ticket===opening&&account===attempt&&
+    rev===mutation&&key.parentNode===stream&&tail===t.posts.at(-1)&&
+    !glass.dataset.picking&&chatInfo.hidden&&!document.hidden&&!by('room').inert;
+   if(!tail?.id||!current()||key.hasAttribute('aria-busy'))return;
+   key.setAttribute('aria-busy','true');
+   key.textContent=findLabel('טוען הודעות…','Loading messages…');
+   let retry=false;
+   try{
+    const result=await readWindow('around',{jid:t.jid,id:tail.id});
+    if(!current())return;
+    const rows=result.messages,edge=Array.isArray(rows)?rows.findIndex(p=>p.id===tail.id):-1;
+    if(result.error||edge<0||rows.some(p=>p.jid&&p.jid!==t.jid)){retry=true;return}
+    const added=[],seen=new Set(),index=indexHistory(t.posts);
+    for(let i=edge-1;i>=0;i--){
+     const p=rows[i];
+     if(!p.id||t.hiddenHere?.has(p.id)||seen.has(p.id)||index.byId.has(p.id))continue;
+     seen.add(p.id);added.push({...p,wa:true,jid:t.jid})
+    }
+    if(!added.length&&result.historical){retry=true;return}
+    const focused=document.activeElement===key,top=stream.scrollTop;
+    if(added.length){
+     const fragment=document.createDocumentFragment();
+     let first;
+     for(const p of added){
+      const row=addPost(p,fragment);
+      first??=row;
+      const i=t.posts.push(p)-1;
+      index.byId.set(p.id,i);
+      if(p.kind==='unavailable')index.gaps.add(i)
+     }
+     index.size=t.posts.length;
+     if(first.dataset.date===dayLabel(tail.at))fragment.firstElementChild.remove();
+     key.before(fragment);
+     if(added.some(p=>p.album))window.groupAlbums(stream);
+     if(focused)first.querySelector('.bubble')?.focus({preventScroll:true});
+     deferTextRows(added)
+    }
+    if(!result.historical){
+     const end=node('div','waNextPage',findLabel('סוף ההיסטוריה השמורה','End of saved history'));
+     end.setAttribute('role','status');key.replaceWith(end);
+     if(focused&&!added.length)latest.focus({preventScroll:true})
+    }
+    stream.scrollTop=top
+   }finally{
+    key.removeAttribute('aria-busy');
+    key.textContent=retry?findLabel('טעינה חוזרת של הודעות חדשות יותר','Retry loading newer messages'):label()
+   }
+  }
+ }
  // Literal, bounded highlighting. Keep links, formatting and the raw message intact.
  function markFind(root,q,limit){
   if(!q||!root)return;
@@ -67,7 +129,6 @@
    }
   }
   ++opening;
-  latest.textContent=findLabel('להודעות האחרונות','Latest messages');
   closeChatInfo();
   t.posts=batch;t.more=!!r.more;t.historical=!!r.historical;
   if(active!==t){
@@ -126,7 +187,7 @@
   const exit=dockBtn('x',l('סיום החיפוש','Close search'),()=>{close();who.focus({preventScroll:true})},'waFindExit');
   rail.setAttribute('role','group');rail.setAttribute('aria-label',l('תוצאות חיפוש','Search matches'));
   count.dir='ltr';count.setAttribute('role','status');
-  rail.append(iconEl('search'),term,count,up,down,exit);latest.before(rail);paint();
+  rail.append(iconEl('search'),term,count,up,down,exit);historyNav.before(rail);paint();
   observer.observe(stream,{childList:true});
   observer.observe(glass,{attributes:true,attributeFilter:['data-wa-thread','data-picking']});
   observer.observe(by('room'),{attributes:true,attributeFilter:['inert','data-recording']});

@@ -25,6 +25,7 @@ async function check(browser,dir,native){
    const v=r.op==='state'?{phase:'online',linked:true,rev:1}:
     r.op==='list'?{chats:[{...current[0],jid,name:'Example'}]}:
     r.op==='thread'?{messages:current}:
+    r.op==='around'&&r.id==='9-0'?{messages:[...middle.slice(-15),...old],historical:true}:
     r.op==='findPosts'?{matches:window.mode==='empty'?[]:[{jid,id:'11-29',at:middle[29].at},{jid,id:'9-0',at:old[0].at}]}:
     r.op==='quoteWindow'?window.mode==='revoked'?{error:'quoteWindow'}:{anchor:r.id,historical:!r.id.startsWith('15-'),
      messages:r.id.startsWith('15-')?current:r.id.startsWith('11-')?middle:old}:{};
@@ -61,6 +62,22 @@ async function check(browser,dir,native){
   await date(10).tap();await q('[data-wa-id="9-0"][data-quote-focus]').waitFor();
   assert.equal(await page.evaluate(()=>ops.find(o=>o.op==='findPosts').fromMS===+new Date(2024,2,10)),true);
   await back.waitFor();assert(await q('.waLatest').isVisible());
+  const more=q('button.waNextPage'),newerBefore=await page.evaluate(()=>ops.filter(o=>o.op==='readThrough').length);
+  assert.equal(await more.textContent(),dir==='ltr'?'Newer messages':'הודעות חדשות יותר');
+  await more.scrollIntoViewIfNeeded();
+  const edge=q('[data-wa-id="9-0"]'),start=(await edge.boundingBox()).y;
+  assert(await page.evaluate(()=>{
+   const visible=el=>{
+    const r=el.getBoundingClientRect();
+    return r.left>=0&&r.right<=innerWidth+1&&r.height>=40&&el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+   };
+   return ['#waQuoteBack','.waLatest','button.waNextPage'].every(q=>visible(document.querySelector(q)))
+  }),'The notice or a return button covered a history control');
+  await more.tap();await q('[data-wa-id="11-15"]').waitFor();await page.waitForTimeout(170);
+  assert(Math.abs((await edge.boundingBox()).y-start)<1.5,'More moved the reading position');
+  assert.equal(await q('#history .day').count(),2);
+  assert.equal(await page.evaluate(()=>ops.filter(o=>o.op==='readThrough').length),newerBefore);
+  assert.equal(await page.evaluate(()=>ops.filter(o=>o.op==='around').length),1);
   await back.tap();await q('[data-quote-focus][data-wa-id^="15-"]').waitFor();
   assert(Math.abs(await position()-top)<=2,'restore previous scroll');assert.equal(await q('#draft').inputValue(),'Unchanged');
   if(!native){

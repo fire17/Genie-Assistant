@@ -1068,6 +1068,7 @@ window.waChat=(()=>{
  },{passive:true});
  function older(t){
   historyTop=0;
+  if(t.historical&&t.posts.length)nextHistoryPage(t);
   if(!t.posts.length||stream.querySelector('.waLoad'))return;
   const en=stage.dir==='ltr',oldest=t.posts[0].id;
   if(t.more){

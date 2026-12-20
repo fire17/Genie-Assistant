@@ -410,7 +410,7 @@ function geniePanels(host){
      if(!hidden('waScrollDate'))layer(by('waScrollDate'),'dateChip',true);
      // Native history renders above the WebView. Give the latest button
      // the same overlay and keyboard movement as the reply return target.
-     if(!hidden('waQuoteBack'))layer(by('waQuoteBack'),'returnJump',true);
+     if(!hidden('waQuoteBack')&&!by('waQuoteBack').closest('.waHistoryControls'))layer(by('waQuoteBack'),'returnJump',true);
      else if(!hidden('jumpLatest'))layer(by('jumpLatest'),'returnJump',true);
      if(hidden('voiceNote')){
       // Paint only. Transparent form targets still own raw pointer streams

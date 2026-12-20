@@ -13,8 +13,14 @@ const quotes=(()=>{
  }
  function update(){
   back.hidden=!stack.length;
+  // Historical windows already own a navigation row. Keep both actions
+  // there, clear of the bottom pagination control and its hit target.
+  if(!back.hidden&&!latest.hidden){
+   if(back.parentNode!==historyNav)historyNav.prepend(back)
+  }else if(back.parentNode===historyNav)by('composeArea').append(back);
   back.textContent=stack.at(-1)?.calendar?l('חזרה למיקום הקודם','Back to position'):l('חזרה לתגובה','Back to reply')
  }
+ back.addEventListener('pointerdown',e=>{if(document.activeElement===draft)e.preventDefault()});
  function reset(){
   serial++;focusToken++;stack.length=0;clearTimeout(clear);update();
   stream.querySelector('[data-quote-focus]')?.removeAttribute('data-quote-focus')

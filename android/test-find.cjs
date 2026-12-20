@@ -31,6 +31,14 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
       v.more=query&&!r.offset;break
      }
      case 'around':
+      if(window.nextPage){
+       const more=Array.from({length:15},(_,i)=>({id:'n'+i,text:'Follow-up '+i,kind:'text',at})).reverse();
+       v.historical=window.nextPage!=='end';
+       v.messages=window.nextPage==='broken'?[{id:'spoof',text:'Not related',kind:'text',at}]:
+        window.nextPage==='first'?[...more,more.at(-1),...rows]:
+        [{id:'n15',kind:'text',at:at+86400000,text:'Tomorrow'},...more,...rows];
+       break
+      }
       v.messages=hits.some(m=>m.id===r.id)?hits.map(m=>m.id===window.blocked?{...m,kind:'masked',text:''}:m):rows;
       v.historical=!window.latestResult;v.draft=originalDraft;break;
      case 'thread':v.messages=rows;break;
@@ -87,6 +95,48 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal((await calls('findPosts')).at(-1).author,'@me');
   assert.deepEqual(await calls('readThrough'),[]);
   await found.click();await p.locator('#history [data-jump]').waitFor();
+  // Continue into the gap between a search hit and the live tail. This is
+  // still a read-only historical view, even when its final page is reached.
+  const newer=p.locator('#history button.waNextPage');
+  await newer.waitFor();
+  assert.equal(await newer.textContent(),'הודעות חדשות יותר');
+  const anchor=p.locator('#history [data-wa-id="a"]');
+  const heightBefore=await p.locator('#history .day').count();
+  const originalTop=(await anchor.boundingBox()).y;
+  await p.evaluate(()=>{window.nextPage='broken'});
+  await newer.tap();
+  await p.waitForFunction(()=>document.querySelector('button.waNextPage')?.textContent.includes('חוזרת'));
+  assert.equal(await p.locator('#history [data-wa-id="spoof"]').count(),0);
+  await p.evaluate(()=>{window.nextPage='first';window.hold='a'});
+  const prevAround=(await calls('around')).length;
+  await newer.tap();await p.waitForFunction(()=>!!window.release);
+  await newer.evaluate(b=>b.click());
+  assert.equal((await calls('around')).length,prevAround+1);
+  await p.evaluate(()=>{window.release();window.hold=''});
+  await p.locator('[data-wa-id="n14"]').waitFor();
+  assert.equal(await p.locator('#history .day').count(),heightBefore);
+  assert.equal(await p.locator('#history [data-wa-id="n0"]').count(),1);
+  assert(Math.abs((await anchor.boundingBox()).y-originalTop)<1.5,'Appending newer rows moved the search hit');
+  assert.equal(await p.locator('#history [data-jump]').count(),1);
+  await p.evaluate(()=>{window.nextPage='end'});
+  await newer.scrollIntoViewIfNeeded();
+  await newer.focus();await newer.press('Enter');
+  await p.locator('#history .waNextPage[role=status]').waitFor();
+  assert.equal(await p.locator('#history .day').count(),heightBefore+1);
+  assert.equal(await p.locator('#history [data-wa-id="n14"]').count(),1);
+  assert.equal(await p.locator('#history .post').last().getAttribute('data-wa-id'),'n15');
+  assert.equal((await calls('around')).at(-1).id,'n14');
+  await p.waitForTimeout(210);
+  assert.deepEqual(await calls('readThrough'),[]);
+  assert.deepEqual(await calls('earlier'),[]);
+  assert.equal(await p.locator('#draft').inputValue(),original);
+  await p.evaluate(()=>{window.nextPage=''});
+  await p.evaluate(()=>deviceBack());await found.locator('mark').waitFor();
+  await found.click();await p.locator('#history [data-jump]').waitFor();
+  await p.waitForFunction(()=>!document.getElementById('room').inert);
+  await p.evaluate(()=>{window.nextPage='first';window.hold='a'});
+  await newer.tap();await p.waitForFunction(()=>!!window.release);
+  await p.evaluate(()=>{window.late=window.release;delete window.release;window.hold='';window.nextPage=''});
   // Rejoining the tail is a history change, not a new editing session.
   assert.equal(await p.locator('#draft').inputValue(),original);
   await p.waitForFunction(()=>!document.getElementById('room').inert);
@@ -106,6 +156,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.holdTail=false;window.release()
   });
   await p.locator('.waLatest').waitFor({state:'hidden'});
+  await p.evaluate(()=>window.late());await p.waitForTimeout(90);
+  assert.equal(await p.locator('#history [data-wa-id="n0"]').count(),0,'A stale page reached the live tail');
   assert.equal(await p.locator('#draft').inputValue(),'still typing');
   assert(await p.locator('#quoteBox').isVisible(),'Latest lost the pending reply');
   assert.equal(await p.locator('#quoteBox').textContent(),quote);
