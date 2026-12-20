@@ -130,6 +130,20 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await one('.gaSheet[data-level="2"]').waitFor();
   await p.waitForTimeout(280);
   assert(await p.locator('#room').evaluate(r=>r.inert));
+  // Interrupt a real pull with another finger. The sheet must return to its
+  // full height without selecting the tile or ignoring the next drag.
+  const sheet=one('.gaSheet'),full=await sheet.evaluate(el=>el.offsetHeight);
+  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const first={id:1,x:160,y:282};
+  await touch('touchStart',{...first,y:172});
+  await touch('touchMove',first);
+  await one('.gaSheet[data-moving]').waitFor();
+  assert(await sheet.evaluate(el=>el.offsetHeight)<full-50);
+  await touch('touchStart',first,{id:2,x:240,y:345});
+  await touch('touchEnd');
+  assert.deepEqual(await sheet.evaluate(el=>[el.dataset.level,el.hasAttribute('data-moving'),el.style.height]),['2',false,'']);
+  await p.waitForFunction(h=>document.querySelector('.gaSheet').offsetHeight===h,full);
+  assert(await one('.gaFoot').isHidden());
   await dragGrid(172,150);
   await one('.gaSheet[data-level="1"]').waitFor();await p.waitForTimeout(280);
   await dragGrid(605,-130);

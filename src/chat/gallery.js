@@ -158,7 +158,7 @@ window.genieGallery=(()=>{
   // album changes, a trip into review, or a deselect and reselect.
   const selected=new Map(),drafts=new Map(),foot=node('div','gaFoot'),field=node('textarea','gaCaption');
   const warning=node('div','gaWarning');warning.setAttribute('role','status');warning.hidden=true;
-  let level=0,reduced=false,reader,filter='recent',gesture,kept=false;
+  let level=0,reduced=false,reader,filter='recent',gesture,pull,kept=false;
   const first=()=>drafts.get(selected.keys().next().value);
   function next(){
    const media=[...selected.values()];
@@ -252,6 +252,7 @@ window.genieGallery=(()=>{
    return false
   }};
   function snap(to){
+   gesture=pull=null;
    if(to<0)return cancel();
    level=selected.size&&to===0?1:to;panel.style.removeProperty('height');panel.removeAttribute('data-moving');
    panel.dataset.level=level;shade.dataset.level=level;
@@ -318,10 +319,14 @@ window.genieGallery=(()=>{
   panel.addEventListener('pointerup',release);panel.addEventListener('pointercancel',release);
   // Let a pull starting at the top of the grid move the sheet itself.
   // Retain native scrolling and momentum for every other gesture.
-  let pull;
-  view.addEventListener('touchstart',e=>{
-   pull=null;
-   if(!level||view.scrollTop>0||e.touches.length!==1)return;
+  panel.addEventListener('touchstart',e=>{
+   // A second finger can land outside the grid. Restore the snap height
+   // before abandoning a drag so its temporary inline height never sticks.
+   if(e.touches.length!==1){
+    if(pull?.moved||gesture?.moved)snap(level);
+    gesture=pull=null;return
+   }
+   if(!level||!view.contains(e.target)||view.scrollTop>0)return;
    const t=e.touches[0];
    pull={x:t.clientX,y:t.clientY,scale:panel.getBoundingClientRect().width/panel.offsetWidth,height:panel.offsetHeight,start:performance.now()}
   },{passive:true});
