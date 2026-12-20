@@ -319,10 +319,10 @@
             {
               "id": "R339",
               "request": "Load small contact portraits first, then progressively cache sharper images and crossfade without changing the crop.",
-              "progress": 95,
+              "progress": 96,
               "quality": "test",
               "priority": 1,
-              "note": "Packaged test covers the 780 ms fade and offline detail restore. Go tests cover unchanged thumbnail refresh, denial cooldown, eviction and persistence under a 4 MiB detail limit. Check real-device upgrades."
+              "note": "Packaged test covers the 780 ms fade and offline detail restore. Go tests cover unchanged thumbnail refresh, denial cooldown, eviction and persistence under a 4 MiB detail limit. Check real-device upgrades. A 98-row browser fixture reduced mounted detailed images from 98 to 28 after scrolling settled. A 70-row native fixture retains detail for native movement. Tested a quick reversal without extra requests or missing faces. Measure GPU residency separately."
             },
             {
               "id": "R342",
@@ -375,10 +375,10 @@
             {
               "id": "R315",
               "request": "Keep typing into the same field after tapping Send, without a second tap or keyboard restart.",
-              "progress": 94,
+              "progress": 95,
               "quality": "good",
               "priority": 0,
-              "note": "Touch tests cover consecutive messages, slow replies, failed sends, agent conversations and mixed routes. The Android lab now types a second draft without refocusing. Verify on physical keyboards and phones with live chats."
+              "note": "Touch tests cover consecutive messages, slow replies, failed sends, agent conversations and mixed routes. The Android lab now types a second draft without refocusing. Verify on physical keyboards and phones with live chats. A loaded search result can now return to Latest during typing without rebuilding the composer or restoring an older draft. Tested focus, reply and selection during a delayed response."
             },
             {
               "id": "R312",
@@ -940,7 +940,7 @@
               "request": "Show saved profile photos in their correct rows on the first inbox frame after launch or an APK update, even before reconnecting. Keep private storage bounded and respect revocations.",
               "progress": 95,
               "quality": "test",
-              "note": "Previously expired after ten minutes. Retain authorized thumbnails up to seven days in private storage, with a ten-minute freshness window and 128-photo / 2 MiB cap. A synthetic 200-row inbox showed all first 12 portraits in their correct bounds before reconnect and preserved identity on reverse sort. A local photo outside the initial 32 appeared while all three network slots were blocked. Tested old data, clock boundaries, races, account isolation and revocation. Previously purged images need one download. Verify an upgrade on hardware.",
+              "note": "Previously expired after ten minutes. Retain authorized thumbnails up to seven days in private storage, with a ten-minute freshness window and 128-photo / 2 MiB cap. A synthetic 200-row inbox showed all first 12 portraits in their correct bounds before reconnect and preserved identity on reverse sort. A local photo outside the initial 32 appeared while all three network slots were blocked. Tested old data, clock boundaries, races, account isolation and revocation. Previously purged images need one download. Verify an upgrade on hardware. Returning from a deep portrait list restores sharp visible photos while reusing authorized smaller images for distant contacts. The first frame, reversal and revocation tests passed.",
               "priority": 0
             },
             {
@@ -1098,10 +1098,10 @@
             {
               "id": "R220",
               "request": "Search across chat history by text, date, sender and message type, and jump to the original.",
-              "progress": 96,
+              "progress": 97,
               "quality": "verified",
               "priority": 1,
-              "note": "In-chat text matches are highlighted and can be stepped through in either direction. Verified paging, RTL, LTR, drafts, stale search and restricted targets with synthetic chats. Empty and whitespace Enter leave the inbox unread state alone. Back restores the query, filters and results after an access check. Recheck navigation against a live linked account."
+              "note": "In-chat text matches are highlighted and can be stepped through in either direction. Verified paging, RTL, LTR, drafts, stale search and restricted targets with synthetic chats. Empty and whitespace Enter leave the inbox unread state alone. Back restores the query, filters and results after an access check. Recheck navigation against a live linked account. The agent search button and Ctrl or Cmd + F find literal text within loaded messages only. Paired, phone and host chats stay local, pause passive paging and read acknowledgements, and restore the reading position on close. Tests cover both languages, a narrow screen and new replies."
             },
             {
               "id": "R221",
@@ -1258,10 +1258,10 @@
             {
               "id": "R238",
               "request": "Jump from a reply to its original message and return to the same scroll position.",
-              "progress": 90,
+              "progress": 93,
               "quality": "test",
               "priority": 1,
-              "note": "An exact same-chat reference opens older history and highlights the original. Back restores the prior view and draft. Removed or hidden targets stay protected. Legacy text-only quotes with no ID remain static."
+              "note": "An exact same-chat reference opens older history and highlights the original. Back restores the prior view and draft. Removed or hidden targets stay protected. Legacy text-only quotes with no ID remain static. Returning to Latest from a search window keeps the pending reply and the current caret selection even when a local read finishes late. Repeated taps share one request. Tested in a packaged synthetic thread."
             },
             {
               "id": "R239",
@@ -1413,7 +1413,7 @@
               "progress": 98,
               "quality": "verified",
               "priority": 2,
-              "note": "Synthetic provider drift while receiving replies is below 1 px in both directions. Tests cover partial reads, remote reads, drafts and catch-up jumps. Mixed feeds count only new inbound items per source, including ties. Paging, repeats and local sends are excluded. These badges do not change service receipts. Confirm on phones. A search in a 250-item peer chat kept 12 unread. A new arrival raised the count to 13. Partial scrolling left eight, then an explicit jump cleared it. Covered replies stayed unread. Phone provider badges now survive restart. A window counts only visible focused answers. Hidden views and other accounts keep their badges. Older replies beyond the current window require an explicit scoped action. A historical provider window retains its visible unread replies during refresh. The return control reaches the current conversation and reflects new replies. Tests cover suspension and resume."
+              "note": "Synthetic provider drift while receiving replies is below 1 px in both directions. Tests cover partial reads, remote reads, drafts and catch-up jumps. Mixed feeds count only new inbound items per source, including ties. Paging, repeats and local sends are excluded. These badges do not change service receipts. Confirm on phones. A search in a 250-item peer chat kept 12 unread. A new arrival raised the count to 13. Partial scrolling left eight, then an explicit jump cleared it. Covered replies stayed unread. Phone provider badges now survive restart. A window counts only visible focused answers. Hidden views and other accounts keep their badges. Older replies beyond the current window require an explicit scoped action. A historical provider window retains its visible unread replies during refresh. The return control reaches the current conversation and reflects new replies. Tests cover suspension and resume. Local Find in agent chats preserves the original viewport within 1.5 CSS pixels in paired and phone tests. It does not mark search hits as read."
             },
             {
               "id": "R258",
@@ -1450,10 +1450,10 @@
             {
               "id": "R263",
               "request": "Tap the scrolling conversation date to jump to the closest synced day and return.",
-              "progress": 89,
+              "progress": 91,
               "quality": "test",
               "priority": 1,
-              "note": "Build 93 could obscure Earlier messages. The date now yields while the loader is visible. Local checks passed for tapping the loader, returning to history, protected content, drafts and RTL and LTR date jumps. Device scrolling still needs verification."
+              "note": "Build 93 could obscure Earlier messages. The date now yields while the loader is visible. Local checks passed for tapping the loader, returning to history, protected content, drafts and RTL and LTR date jumps. Device scrolling still needs verification. Latest now reuses the composer when changing the history window. Synthetic date and search returns passed."
             },
             {
               "id": "R264",
@@ -1474,10 +1474,10 @@
             {
               "id": "R266",
               "request": "Bound app memory, storage and background work while keeping useful data ready.",
-              "progress": 90,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Pressure reduced mounted preview images from 37 to 6 with no fixture drift. Distant tiles reload on return. Retire idle decoders after one minute without limiting voice length. Tests cover 128 resume offsets and one save for 50 partial reads. A 120-visit simulation held steady. Measure long device sessions, battery and disk use. Eight open, page and close cycles previously retained 160 nodes and 16 listeners. Both counts stayed flat with no sampled retired contacts after collection. A longer soak and device measurements remain. The same cold Chromium fixture reduced median used JS heap from 5,457 to 3,629 KiB. It requests the bundled movie only after opening it. Byte-range and early-closure tests pass. A return to 24 measured cached photos started five decodes instead of 24 with no repeat fetches and no anchor movement. Unknown dimensions still resolve early. At 1,048 text posts the five-cycle run reported zero extra nodes and listeners after GC and no sampled stale rows. The open thread still holds row data. Deferred rendering is not a memory bound."
+              "note": "Pressure reduced mounted preview images from 37 to 6 with no fixture drift. Distant tiles reload on return. Retire idle decoders after one minute without limiting voice length. Tests cover 128 resume offsets and one save for 50 partial reads. A 120-visit simulation held steady. Measure long device sessions, battery and disk use. Eight open, page and close cycles previously retained 160 nodes and 16 listeners. Both counts stayed flat with no sampled retired contacts after collection. A longer browser run on build 168 finished 120 cycles with 4 pages per cycle. Node and listener counts were flat after collection. No sampled old rows remained. JS heap grew by 697 KiB. Measure hardware separately. The same cold Chromium fixture reduced median used JS heap from 5,457 to 3,629 KiB. It requests the bundled movie only after opening it. Byte-range and early-closure tests pass. A return to 24 measured cached photos started five decodes instead of 24 with no repeat fetches and no anchor movement. Unknown dimensions still resolve early. At 1,048 text posts the five-cycle run reported zero extra nodes and listeners after GC and no sampled stale rows. The open thread still holds row data. Deferred rendering is not a memory bound. Mounted portrait pixels in a 98-row fixture fell from a 24.50 to an 8.09 MiB RGBA estimate. This does not establish process memory savings."
             },
             {
               "id": "R267",
@@ -2024,10 +2024,10 @@
             {
               "id": "R386",
               "request": "Use the regular conversation layout for paired agents and provider chats, including voice controls, bubble sizing and swipe to reply without a visible reply button.",
-              "progress": 95,
+              "progress": 96,
               "quality": "verified",
               "priority": 1,
-              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read. Newer phone hosts expose older and newer page controls, retry and a return button. Replaying and replying use the visible page while pending sends stay in the live window. Isolated SQLite round trips between the build 164 and current store retained turn order, metadata, continuation handles and unread state. This tests database compatibility only."
+              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read. Newer phone hosts expose older and newer page controls, retry and a return button. Replaying and replying use the visible page while pending sends stay in the live window. Isolated SQLite round trips between the build 164 and current store retained turn order, metadata, continuation handles and unread state. This tests database compatibility only. Find is available on all three agent surfaces, using loaded message bodies only. The search toolbar fits a three-digit counter on a 320-pixel screen."
             }
           ]
         }
@@ -2977,7 +2977,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The two test devices last reported builds 162 and 156. Build 172 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
+              "note": "The two test devices last reported builds 162 and 156. Build 173 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
             },
             {
               "id": "R297",
@@ -2985,7 +2985,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Build 172 from run 50561167667 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50561382488 verified the package and published a signed UI update. Check installation separately."
+              "note": "Build 173 from run 50562235021 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50562449347 verified the package and published a signed UI update. Check installation separately."
             },
             {
               "id": "R189",
@@ -3009,15 +3009,15 @@
               "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "The signed updater checks for compatible UI first. Both APK and UI downloads allow cellular data. Upgrading replaces the old Wi-Fi-only job. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Tests cover network selection, verification, cancellation, deferred retries and opt-out. Clients through 133 may need one install over Wi-Fi or by hand. Verify cellular delivery and native installer eligibility on physical devices. A synthetic hour kept all 60 update checks while skipping repeat verification reads of a cached APK during editing. The first eligible attempt verifies again. Cellular policy is unchanged."
+              "note": "The signed updater checks for compatible UI first. Both APK and UI downloads allow cellular data. Upgrading replaces the old Wi-Fi-only job. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Tests cover network selection, verification, cancellation, deferred retries and opt-out. Clients through 133 may need one install over Wi-Fi or by hand. Verify cellular delivery and native installer eligibility on physical devices. A synthetic hour kept all 60 update checks while skipping repeat verification reads of a cached APK during editing. The first eligible attempt verifies again. Cellular policy is unchanged. An incompatible signed UI fixture stopped at the header after 336 of 840,614 bytes in the stream. Network buffering can differ. Compatible updates no longer need a temporary compressed copy."
             },
             {
               "id": "R309",
               "request": "Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.",
-              "progress": 93,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android runs 50359275501 and 50364955236 installed UI 126 on APK 125 and UI 128 on APK 127 automatically, including offline activation after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution. A one-time host upgrade puts the emoji font, wallpaper and demo files inside the APK. Repacking the same candidate reduced the compressed page from 4,721,923 to 840,525 bytes. The host fingerprint includes the assets. The browser preview stays self-contained."
+              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android runs 50359275501 and 50364955236 installed UI 126 on APK 125 and UI 128 on APK 127 automatically, including offline activation after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution. A one-time host upgrade puts the emoji font, wallpaper and demo files inside the APK. Repacking the same candidate reduced the compressed page from 4,721,923 to 840,525 bytes. The host fingerprint includes the assets. The browser preview stays self-contained. Compatible payloads stream from the authenticated header to private staging. Offline tests cover truncation, overflow, cancellation, cleanup and host mismatch. With an agent draft active, the Android page previously identified itself as the inbox when the keyboard closed. A packaged test now verifies dedicated busy state for the room, profile, pairing and provider panels, including notification arrival and safe return to the inbox. Verify a real update with an interrupted draft. Hosted run 50563645236 verified that APK 172 staged UI 173 automatically and started with that healthy revision after restart. Data and Wi-Fi were disabled before restart. Verify actual transport state separately."
             }
           ]
         },
@@ -3031,7 +3031,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Run 50557365992 installed build 170, confirmed assistant selection, Home preservation and the Magic Line. One attempt found the launcher during setup and another lost the emulator. The third passed with system Back and no launcher re-entry."
+              "note": "Run 50557365992 installed build 170, confirmed assistant selection, Home preservation and the Magic Line. One attempt found the launcher during setup and another lost the emulator. The third passed with system Back and no launcher re-entry. A later emulator remained in the system chooser after the role changed. The lab now refreshes tap coordinates after evidence capture, avoids selecting a checked role again and waits for both settings to agree. All 149 offline lab tests passed. Verify on the next hosted run."
             },
             {
               "id": "R126",
