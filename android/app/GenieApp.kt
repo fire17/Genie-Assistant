@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.service.voice.VoiceInteractionService
 import computer.iroh.IrohAndroid
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 private var irohReady = false
@@ -38,6 +40,7 @@ class GenieApp : Application() {
 }
 
 object CompanionLink {
+    private const val BACKGROUND = "keepConnected"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var app: Application
     private val settings by lazy { app.getSharedPreferences("phone.link",Context.MODE_PRIVATE) }
@@ -45,78 +48,126 @@ object CompanionLink {
     @Volatile private var diagnosticsUntil = 0L
     @Volatile private var health = "idle" to ""
     @Volatile private var phase = "offline"
+    private val visibleHosts = mutableSetOf<Int>()
+    private val transport = Mutex()
     private var job: Job? = null
     private var network: Network? = null
-    private var watchingNetwork = false
+    private var watcher: ConnectivityManager.NetworkCallback? = null
+    private val connectivity by lazy { app.getSystemService(ConnectivityManager::class.java) }
 
     fun start(context: Application) {
         app = context
-        // A default network change can invalidate UDP sockets without ever closing them.
-        val cm = app.getSystemService(ConnectivityManager::class.java)
-        runCatching {
-            network = cm.activeNetwork
-            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(n: Network) = change(n)
-                override fun onLost(n: Network) { synchronized(this@CompanionLink) {
-                    if (n == network) change(null)
-                } }
-            })
-            watchingNetwork = true
-        }
         reconnect()
     }
-    @Synchronized private fun change(n: Network?) {
-        if (network == n) return
+
+    @JvmStatic fun backgroundEnabled() =
+        settings.getBoolean(BACKGROUND, StoryClock.testBuild(app.packageName))
+
+    // Share one monitor across Java entry points, Android callbacks and the
+    // worker publishing a new listener. No socket/Keystore I/O under it.
+    @JvmStatic fun background(on: Boolean) = synchronized(this) {
+        settings.edit().putBoolean(BACKGROUND,on).apply()
+        refresh()
+    }
+
+    // Chat, assistant and tool windows can overlap. A bound assistant service
+    // by itself is not a visible surface or consent to a background connection.
+    @JvmStatic fun visible(host: Int, shown: Boolean) = synchronized(this) {
+        val wasEmpty = visibleHosts.isEmpty()
+        if (shown) visibleHosts.add(host) else visibleHosts.remove(host)
+        if (wasEmpty != visibleHosts.isEmpty()) refresh()
+    }
+
+    private fun watch() {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(n: Network) = change(this,n)
+            override fun onLost(n: Network) { synchronized(this@CompanionLink) {
+                if (network == n) change(this,null)
+            } }
+        }
+        // Register first so a network disappearing during setup cannot leave
+        // an obsolete default network retrying indefinitely while offline.
+        runCatching { connectivity.registerDefaultNetworkCallback(callback) }.onSuccess {
+            watcher = callback
+            network = runCatching { connectivity.activeNetwork }.getOrNull()
+        }
+    }
+
+    @Synchronized private fun change(source: ConnectivityManager.NetworkCallback, n: Network?) {
+        if (watcher !== source || network == n) return
         network = n
-        reconnect()
+        refresh(force = true)
     }
-    @JvmStatic @Synchronized fun reconnect() {
-        val previous = job
-        previous?.cancel()
-        listener = null
-        phase = when {
-            !settings.contains("box") -> "offline"
-            settings.getBoolean("paused",false) -> "paused"
-            else -> "waiting"
+
+    @JvmStatic fun reconnect() = synchronized(this) { refresh(force = true) }
+
+    private fun refresh(force: Boolean = false) {
+        val paired = settings.contains("box") && !settings.getString("alias",null).isNullOrEmpty()
+        val paused = paired && settings.getBoolean("paused",false)
+        if (!paired || paused || (visibleHosts.isEmpty() && !backgroundEnabled())) {
+            val previous = watcher
+            watcher = null
+            network = null
+            job?.cancel()
+            job = null
+            listener = null
+            phase = if (paused) "paused" else "offline"
+            if (!paired || paused) diagnosticsUntil = 0
+            if (previous != null) runCatching { connectivity.unregisterNetworkCallback(previous) }
+            return
         }
-        if (phase != "waiting") { diagnosticsUntil = 0; return }
+        if (!force && job != null) return
+        if (watcher == null) watch()
+        job?.cancel()
+        job = null
+        listener = null
+        phase = "waiting"
         // Don't wake every 30 seconds while offline. The registered callback
         // restarts this same listener when Android supplies a default network.
-        if (watchingNetwork && network == null) return
+        if (watcher != null && network == null) return
         job = scope.launch {
-            previous?.join()
-            var backoff = 1000L
-            while (isActive) {
-                try {
-                    val pinnedAlias = settings.getString("alias",null) ?: break
-                    val data = PhoneLink(app).credentials().optJSONObject("link")
-                    ensureActive()
-                    if (data == null) { phase = "legacy"; break }
-                    val secret = data.getString("secret")
-                    val owner = data.getString("owner")
-                    require(secret.matches(Regex("[a-f0-9]{64}")) && owner.matches(Regex("[a-f0-9]{64}")))
-                    installIroh(app)
-                    val key = secret.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-                    val peer = Presence(key,owner) { requested ->
-                        // Discard late callbacks from a disconnected or replaced peer.
-                        require(isActive && settings.getString("alias",null) == pinnedAlias)
-                        response(requested)
-                    }
-                    ensureActive()
-                    listener = peer
-                    phase = "waiting"
-                    peer.listen()
-                } catch (e: Exception) {
-                    ensureActive()
-                    phase = "retry"
-                } catch (e: LinkageError) {
-                    ensureActive(); phase = "unavailable"; break
-                } finally {
-                    if (isActive) listener = null
+            // A second network change can cancel a job still waiting on its
+            // predecessor. Hold the gate through Presence's full shutdown.
+            transport.withLock { listen() }
+        }
+    }
+
+    private fun CoroutineScope.publish(state: String, peer: Presence? = null) =
+        synchronized(this@CompanionLink) {
+            ensureActive()
+            listener = peer
+            phase = state
+        }
+
+    private suspend fun CoroutineScope.listen() {
+        var backoff = 1000L
+        while (isActive) {
+            try {
+                val pinnedAlias = settings.getString("alias",null) ?: break
+                val data = PhoneLink(app).credentials().optJSONObject("link")
+                ensureActive()
+                if (data == null) { publish("legacy"); break }
+                val secret = data.getString("secret")
+                val owner = data.getString("owner")
+                require(secret.matches(Regex("[a-f0-9]{64}")) && owner.matches(Regex("[a-f0-9]{64}")))
+                installIroh(app)
+                val key = secret.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+                val peer = Presence(key,owner) { requested ->
+                    // Discard late callbacks from a disconnected or replaced peer.
+                    require(isActive && settings.getString("alias",null) == pinnedAlias)
+                    response(requested)
                 }
-                delay(backoff)
-                backoff = minOf(30000L,backoff*2)
+                publish("waiting",peer)
+                peer.listen()
+            } catch (e: Exception) {
+                publish("retry")
+            } catch (e: LinkageError) {
+                publish("unavailable"); break
+            } finally {
+                if (isActive) listener = null
             }
+            delay(backoff)
+            backoff = minOf(30000L,backoff*2)
         }
     }
 

@@ -495,6 +495,7 @@ final class GenieSurface extends ContextWrapper {
         panels.flushEdit();
         if(loaded)web.evaluateJavascript("window.prepareOverlayHome?.()",null);
         DebugStory.leave(storyHost);
+        CompanionLink.visible(storyHost,false);
         foreground=false;
         endLive();
         if(front==this)front=chatVisible==this?null:chatVisible;
@@ -512,6 +513,7 @@ final class GenieSurface extends ContextWrapper {
         if(foreground||destroyed)return;
         front=this;
         DebugStory.resume(storyHost,storyScreen);
+        CompanionLink.visible(storyHost,true);
         if(getBaseContext() instanceof GenieChat){
             chatVisible=this;
             DebugStory.chatPage(storyHost,healthyPage);
@@ -539,6 +541,7 @@ final class GenieSurface extends ContextWrapper {
         if(whatsapp!=null){FriendLink.endPlayback();whatsapp.pause();}
         viewport.stop();
         DebugStory.leave(storyHost);
+        CompanionLink.visible(storyHost,false);
         foreground=false;endLive();
         if(chatVisible==this){chatVisible=null;Assistant.chatAnchor(-1);}
         if(tools!=null)tools.dismiss();

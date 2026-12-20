@@ -15,7 +15,7 @@ public final class GenieLinkService extends Service {
         }
     }
     private static final int ID=48104;
-    private static final String CHANNEL="genie.link", STOP="genie.link.stop", BACKGROUND="keepConnected";
+    private static final String CHANNEL="genie.link", STOP="genie.link.stop";
     private static volatile boolean running,failed;
 
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("phone.link",MODE_PRIVATE);}
@@ -25,7 +25,7 @@ public final class GenieLinkService extends Service {
     }
     private static boolean enabled(Context c){
         String alias=pairing(c);
-        return !alias.isEmpty()&&prefs(c).getBoolean(BACKGROUND,StoryClock.testBuild(c.getPackageName()));
+        return !alias.isEmpty()&&CompanionLink.backgroundEnabled();
     }
     static String state(Context c){
         if(!enabled(c))return "off";
@@ -37,7 +37,7 @@ public final class GenieLinkService extends Service {
         String alias=pairing(c);
         if(on&&(alias.isEmpty()||prefs(c).getBoolean("paused",false)))return;
         failed=false;
-        prefs(c).edit().putBoolean(BACKGROUND,on).apply();
+        CompanionLink.background(on);
         sync(c);
     }
     // Foreground app or package restore. Pausing preserves the preference.
