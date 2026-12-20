@@ -12,11 +12,32 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    const at=Date.now();
-   const photo=color=>{
-    const canvas=document.createElement('canvas');canvas.width=canvas.height=12;
-    const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,12,12);
+   const photo=(color,side=12)=>{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=side;
+    const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,side,side);
     return {mime:'image/jpeg',bytes:canvas.toDataURL('image/jpeg').split(',')[1],ttl:100}
    };
+   if(location.search==='?rolling'){
+    const rows=Array.from({length:70},(_,i)=>({name:'Test '+i,jid:i+'@example',at:at-i*1000,text:'Hi'}));
+    const mini=rows.map((_,i)=>({...photo('hsl('+i*5+' 90% 50%)',64),upgrade:'portrait'}));
+    const sharp=rows.map((_,i)=>photo('hsl('+i*5+' 90% 60%)',256));
+    window.requests=0;
+    window.faces=()=>[...document.querySelectorAll('#chatRows .contact .face')].map(face=>face.firstElementChild);
+    window.intact=()=>faces().length===rows.length&&faces().every((img,i)=>img?.naturalWidth&&
+     +getComputedStyle(img).opacity===1&&(img.src.endsWith(mini[i].bytes)||img.src.endsWith(sharp[i].bytes)));
+    window.GenieWhatsApp={request(id,raw){
+     const r=JSON.parse(raw),send=v=>waReply(id,JSON.stringify(v));
+     if(r.op==='state')return send({linked:true,phase:'online',avatarRev:1,rev:1});
+     if(r.op==='list')return send({hasAvatars:true,chats:rows.filter(t=>!r.text||t.name===r.text)
+      .map((row,i)=>i<32&&r.phase==='cached'?{...row,avatar:mini[i]}:row)});
+     if(r.op==='avatar'){
+      window.requests++;
+      return send((r.phase==='detail'?sharp:mini)[parseInt(r.jid,10)])
+     }
+     send({})
+    }};
+    return
+   }
    if(location.search==='?localSharp'){
     const mini={...photo('red'),upgrade:'portrait'},sharp=photo('blue');
     window.requests=[];window.offline=true;window.sharp=sharp.bytes;
@@ -166,7 +187,31 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.waitForFunction(()=>[...document.querySelectorAll('#chatRows .waPortrait')].filter(el=>el.src.endsWith(sharp)).length===2&&!document.querySelector('.waFading'));
   assert(await p.evaluate(()=>restored===document.querySelector('#chatRows .waPortrait')),'same photo must not flash on reconnect');
   assert.deepEqual(await p.evaluate(()=>requests.slice(2).map(([jid,phase])=>[jid,phase||'mini']).sort()),[['0@example','mini'],['1@example','detail']]);
+  await p.goto('https://appassets.androidplatform.net/index.html?rolling');
+  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+  await p.waitForFunction(()=>faces().length===70);
+  for(let i=0;i<70;i+=7){
+   await p.evaluate(i=>document.querySelectorAll('#chatRows .contact')[i].scrollIntoView({block:'start'}),i);
+   await p.waitForFunction(i=>faces().slice(i,i+7).every(img=>img?.naturalWidth===256),i)
+  }
+  // The completed fade must not keep the restored mini transparent.
+  await p.waitForFunction(()=>faces()[0]?.naturalWidth===64&&!document.querySelector('.waFading'));
+  assert(await p.evaluate(()=>intact()&&faces().filter(img=>img.naturalWidth===256).length<40));
+  const requests=await p.evaluate(async()=>{
+   const n=window.requests,box=document.getElementById('contacts');
+   for(const dy of [-2,2,-3,3]){box.scrollTop+=dy;await new Promise(requestAnimationFrame)}
+   box.scrollTop=0;
+   return intact()?n:-1
+  });
+  await p.waitForFunction(()=>faces()[0]?.naturalWidth===256);
+  assert.equal(await p.evaluate(()=>window.requests),requests,'warm return should reuse detail without a new request');
+  await p.locator('#searchBox').fill('Test 20');
+  await p.waitForFunction(()=>faces().length===1);
+  await p.locator('#searchBox').fill('');
+  await p.waitForFunction(()=>intact()&&faces()[0].naturalWidth===256);
+  assert(await p.evaluate(()=>faces().slice(14).every(img=>img.naturalWidth===64)),'warm rebuild decoded offscreen detail');
+  assert(await p.evaluate(()=>{waChat.trimImages();return intact()}));
   assert.deepEqual(errors,[]);
-  console.log('First-frame photos, offline cache, refresh, scoped changes, skipped revisions and late replies passed');
+  console.log('First-frame photos, offline cache, refresh, scoped changes, late replies, portrait retention and warm restoration passed');
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -173,7 +173,7 @@ const agentImages={
   '<circle cx="39" cy="23" r="7" fill="#fff6cc"/><path d="M7 45 24 19 36 36 43 28 57 45Z" stroke="#f4fffd"/><path d="M7 45 24 19 20 35 33 45Z" fill="#12679c" opacity=".45"/><path d="M17 46h30" stroke="#bbffef" stroke-width="1.4"/>')
 };
 const initials=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
-function avatar(t){
+function avatar(t,deferDetail=false){
  const a=node('div','face'+(t.online?' online':''));
  a.setAttribute('aria-hidden','true');
  const src=t.peer?t.avatar:t.agent?agentImages[t.id]:photos[t.id];
@@ -181,7 +181,7 @@ function avatar(t){
  else{
   const name=t.name.trim();
   a.textContent=initials?.segment(name).containing(0)?.segment||Array.from(name)[0]||'·';
-  if(t.wa)window.waChat?.portrait(t,a)
+  if(t.wa)window.waChat?.portrait(t,a,deferDetail)
  }
  return a
 }
@@ -372,7 +372,7 @@ function makeList(){
   if(t.peer&&mode!=='new'&&t.feedLabels)label.append(node('small','gcIdentity',t.feedLabels));
   label.append(summary);
   if(t.wa)Object.assign(row,{person:t.root||t,signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeDir:stage.dir,timeZoneRev:zoneRevision});
-  row.append(t.wa&&old?.person===(t.root||t)&&old.querySelector('.face')||avatar(t),label);desired.push(row)
+  row.append(t.wa&&old?.person===(t.root||t)&&old.querySelector('.face')||avatar(t,desired.length>=14),label);desired.push(row)
  }
  // Retire replaced previews before ordering. A stale first child would
  // otherwise move every following contact, including the focused one.

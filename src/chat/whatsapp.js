@@ -1283,11 +1283,15 @@ window.waChat=(()=>{
     if(portrait&&el.firstElementChild?.src===src)continue;
     const img=!image.parentElement?image:image.cloneNode();
     if(portrait){
-     const old=el.querySelector('img.waPortrait');
-     if(old&&lane.cache.get(key)?.sharp&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     const old=el.querySelector('img.waPortrait'),cached=lane.cache.get(key);
+     if(old&&cached.miniSrc===old.src&&Math.max(img.naturalWidth,img.naturalHeight)>144&&chatRows.contains(el)){
+      miniatures.set(img,old);portraitMargin.observe(el)
+     }
+     if(old&&cached.sharp&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       el.replaceChildren(img,old);
       old.classList.add('waFading');
-      old.animate([{opacity:1},{opacity:0}],{duration:780,easing:'ease-in-out',fill:'forwards'}).finished.then(()=>old.remove(),()=>old.remove())
+      // The completed effect must not keep a reused mini transparent.
+      old.animate([{opacity:1},{opacity:0}],{duration:780,easing:'ease-in-out'}).finished.then(()=>old.remove(),()=>old.remove())
      }else el.replaceChildren(img)
     }
     else{
@@ -1331,12 +1335,13 @@ window.waChat=(()=>{
   }).catch(()=>{if(lane.cache.get(key)?.src===src)evict(lane,key)})
  }
  function evict(lane,key){
-  lane.size-=lane.cache.get(key)?.src?.length||0;lane.cache.delete(key)
+  const previous=lane.cache.get(key);
+  if(previous){lane.size-=previous.src.length+previous.miniSrc.length;lane.cache.delete(key)}
  }
- function cacheImage(lane,key,src,ttl,original=false){
+ function cacheImage(lane,key,src,ttl,original=false,miniSrc=''){
   evict(lane,key);
-  lane.cache.set(key,{src,original,expires:Date.now()+1000*ttl});
-  lane.size+=src.length;
+  lane.cache.set(key,{src,miniSrc,original,expires:Date.now()+1000*ttl});
+  lane.size+=src.length+miniSrc.length;
   while(lane.cache.size>128||lane.size>4*1024*1024)evict(lane,lane.cache.keys().next().value)
  }
  // A fade or an empty screen at t=0 is a poor replacement for the sender's
@@ -1421,7 +1426,13 @@ window.waChat=(()=>{
    }
    if(r.mime!=='image/jpeg'||!r.bytes||r.bytes.length>174764||!r.ttl)return;
    const src='data:image/jpeg;base64,'+r.bytes;
-   cacheImage(lane,key,src,r.ttl);
+   // Reuse only the current, known-small image behind this specific detail.
+   // Both representations count toward the same cache size and lifetime.
+   const miniSrc=cached.src.length<=16384&&cached.src!==src&&[...entry.targets].some(el=>{
+    const img=el.firstElementChild;
+    return img?.src===cached.src&&img.naturalWidth&&Math.max(img.naturalWidth,img.naturalHeight)<=144
+   })?cached.src:'';
+   cacheImage(lane,key,src,r.ttl,false,miniSrc);
    const sharp=lane.cache.get(key);
    sharp.sharp=true;sharp.stale=!!r.stale;
    if(local&&sharp.stale)entry.sharpMini=cached.src;
@@ -1581,7 +1592,7 @@ window.waChat=(()=>{
   // Process exits and arrivals together, before occupying a network slot.
   pump('preview');pump('avatar')
  },{rootMargin:'120px'});
- function lazyImage(el,op,params,version=0){
+ function lazyImage(el,op,params,version=0,deferDetail=false){
   // A portrait revision can arrive while the old request is still queued.
   visibleImages.unobserve(el);withdraw(el);
   const key=JSON.stringify([params,version]);
@@ -1606,13 +1617,53 @@ window.waChat=(()=>{
    img.alt='';img.className='waPortrait';
    img.onerror=()=>{
     if(img.parentElement!==el)return;
-    if(lanes.avatar.cache.get(key)===seed)evict(lanes.avatar,key);
+    const current=lanes.avatar.cache.get(key);
+    if(current?.src===img.src||current?.miniSrc===img.src)evict(lanes.avatar,key);
     el.textContent=el.initial;visibleImages.observe(el)
    };
-   if(!img.src)img.src=seed.src;
-   el.replaceChildren(img);if(!seed.stale&&!seed.upgrade)return
+   // Keep the first screen and profile views sharp on a warm rebuild.
+   // More distant rows can start with the same mini as on cold launch.
+   const compact=deferDetail&&seed.miniSrc;
+   if(!img.src)img.src=compact||seed.src;
+   el.replaceChildren(img);if(!compact&&!seed.stale&&!seed.upgrade)return
   }
   visibleImages.observe(el)
+ }
+ // Keep faces present even during a rapid native scroll. Only swap back
+ // to an already decoded mini far outside a settled WebView viewport.
+ // Key by the mounted detail so revocation cannot revive an old portrait.
+ const miniatures=new WeakMap(),distantFaces=new Set();
+ let portraitTimer=0;
+ const portraitMargin=new IntersectionObserver(entries=>{
+  for(const {target:el,isIntersecting} of entries){
+   if(isIntersecting||!miniatures.has(el.firstElementChild))distantFaces.delete(el);
+   else distantFaces.add(el)
+  }
+  clearTimeout(portraitTimer);
+  if(distantFaces.size>8)portraitTimer=setTimeout(releaseFaces,1000)
+ },{root:box,rootMargin:'1450px 0px'});
+ function forgetMini(el){
+  portraitMargin.unobserve(el);distantFaces.delete(el);
+  if(!distantFaces.size)clearTimeout(portraitTimer)
+ }
+ function releaseFaces(){
+  clearTimeout(portraitTimer);
+  if(!distantFaces.size||!live||document.hidden||stage.imeSliding||glass.classList.contains('thread')||
+    box.hasAttribute('data-platform-paint'))return;
+  const area=box.getBoundingClientRect(),ready=[];
+  if(!area.height)return;
+  for(const el of distantFaces){
+   const job=jobs.get(el),mini=miniatures.get(el.firstElementChild);
+   if(!chatRows.contains(el)||job?.op!=='avatar'||job.revoked||!mini){forgetMini(el);continue}
+   if(mini.parentElement||job.busy)continue;
+   const r=el.getBoundingClientRect();
+   if(r.height&&(r.bottom<area.top-850||r.top>area.bottom+850))ready.push(el)
+  }
+  for(const el of ready){
+   const mini=miniatures.get(el.firstElementChild);forgetMini(el);
+   mini.classList.remove('waFading');el.replaceChildren(mini);
+   visibleImages.observe(el)
+  }
  }
  // A cache eviction cannot release an image still mounted in a long thread.
  // Keep a wide margin on both sides plus a few recently departed posters.
@@ -1674,6 +1725,7 @@ window.waChat=(()=>{
  });
  document.addEventListener('visibilitychange',resumeImages);
  function trimImages(){
+  releaseFaces();
   for(const lane of Object.values(lanes)){lane.cache.clear();lane.size=0}
   // A mounted data URL retains its bytes even after cache eviction. Keep
   // the viewport and its margin warm, and leave measured tile sizes intact.
@@ -1699,6 +1751,7 @@ window.waChat=(()=>{
     visibleImages.unobserve(el);detailObserver.unobserve(el);
     const job=jobs.get(el);
     if(job?.op==='preview')untrackPoster(el);
+    if(job?.op==='avatar')forgetMini(el);
     if(job&&detailQueue.get(job.key)===job)detailQueue.delete(job.key);
     withdraw(el);jobs.delete(el)
    };
@@ -1706,8 +1759,8 @@ window.waChat=(()=>{
    removed.querySelectorAll('.face,.waPreview,.waTile').forEach(detach)
   }
  }).observe(glass,{childList:true,subtree:true});
- function portrait(t,el){
-  if(live&&t.jid){el.initial=el.textContent;lazyImage(el,'avatar',{jid:t.jid})}
+ function portrait(t,el,deferDetail=false){
+  if(live&&t.jid){el.initial=el.textContent;lazyImage(el,'avatar',{jid:t.jid},0,deferDetail)}
  }
  function portraitsChanged(revision,changed){
   if(revision===avatarRev)return;
@@ -1736,7 +1789,7 @@ window.waChat=(()=>{
    if(entry?.op!=='avatar')return;
    const jid=entry.params.jid;
    if(affected&&jid!=='self'&&!jid.startsWith('voice:')&&!affected.has(jid))return;
-   entry.revoked=true;el.textContent=el.initial;
+   forgetMini(el);entry.revoked=true;el.textContent=el.initial;
    lazyImage(el,'avatar',entry.params)
   })
  }
