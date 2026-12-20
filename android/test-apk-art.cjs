@@ -28,22 +28,50 @@ const files=new Map([
   assert(restored===full,'Android-only substitution must preserve bundled media bytes');
   console.log('Android page bytes',Buffer.byteLength(full),Buffer.byteLength(lean),'gzip',gzipSync(full).length,gzipSync(lean).length);
   browser=await chromium.launch({channel:'chrome',args:['--mute-audio']});
-  const p=await browser.newPage({serviceWorkers:'block',viewport:{width:390,height:900},isMobile:true,hasTouch:true});
-  const requests=[],errors=[];
-  p.setDefaultTimeout(4500);
-  p.on('pageerror',err=>errors.push(err.message));
-  await p.route('**/*',r=>{
-   const req=r.request(),url=req.url(),name=url.slice(origin.length);
-   if(url===origin+'index.html'&&req.resourceType()==='document')return r.fulfill({contentType:'text/html',body:lean});
-   if(!url.startsWith(origin)||!files.has(name)){errors.push('Unexpected '+req.resourceType());return r.abort()}
-   requests.push(name);
-   const [type,source]=files.get(name);
-   return r.fulfill({contentType:type,path:path.resolve(root,source)})
-  });
-  await p.addInitScript(()=>{window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};});
-  await p.goto(origin+'index.html');
-  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
-  assert(!requests.some(name=>name.endsWith('.mp4')||name.endsWith('.jpg')));
+  async function launch(body){
+   const p=await browser.newPage({serviceWorkers:'block',viewport:{width:390,height:900},isMobile:true,hasTouch:true});
+   const requests=[],errors=[];
+   p.setDefaultTimeout(4500);
+   p.on('pageerror',err=>errors.push(err.message));
+   await p.route('**/*',r=>{
+    const req=r.request(),url=req.url(),name=url.slice(origin.length);
+    if(url===origin+'index.html'&&req.resourceType()==='document')return r.fulfill({contentType:'text/html',body});
+    if(!url.startsWith(origin)||!files.has(name)){errors.push('Unexpected '+req.resourceType());return r.abort()}
+    requests.push(name);
+    const [type,source]=files.get(name);
+    return r.fulfill({contentType:type,path:path.resolve(root,source)})
+   });
+   await p.addInitScript(()=>{window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};});
+   await p.goto(origin+'index.html');
+   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+   assert(!requests.some(name=>name.endsWith('.mp4')||name.endsWith('.jpg')));
+   assert.deepEqual(errors,[]);
+   assert(await p.evaluate(()=>window.genieReady===true));
+   return {p,requests,errors}
+  }
+  if(process.env.GENIE_ART_BENCH){
+   const samples=[[],[]];
+   for(let turn=0;turn<10;turn++)for(const index of turn%2?[1,0]:[0,1]){
+    const {p}=await launch(index?lean:full);
+    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const metrics=await (await p.context().newCDPSession(p)).send('Runtime.getHeapUsage');
+    const times=await p.evaluate(()=>{
+     const n=performance.getEntriesByType('navigation')[0];
+     return {domMs:n.domContentLoadedEventEnd,afterResponseMs:n.domContentLoadedEventEnd-n.responseEnd,
+      firstPaintMs:performance.getEntriesByName('first-contentful-paint')[0]?.startTime}
+    });
+    samples[index].push({...times,heapKiB:metrics.usedSize/1024});
+    await p.close()
+   }
+   const median=values=>{
+    values=values.filter(Number.isFinite).sort((a,b)=>a-b);
+    const a=values.length/2;
+    return values.length?+((values[Math.floor(a)]+values[Math.ceil(a)-1])/2).toFixed(2):null
+   };
+   console.log('Ten cold pages per case, medians (embedded, local assets)',samples.map(group=>
+    Object.fromEntries(Object.keys(group[0]).map(k=>[k,median(group.map(r=>r[k]))]))))
+  }
+  const {p,requests,errors}=await launch(lean);
   const open=p.getByText('Explore demo',{exact:true});
   if(await open.isVisible())await open.click();
   await p.locator('[data-dock="wishes"]').first().click();
