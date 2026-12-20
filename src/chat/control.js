@@ -74,17 +74,31 @@ function meterLevel(key,indicator,value){
  stage.dataset[key]=level;
  by(indicator).style.setProperty('--volume',value.toFixed(2))
 }
+function stripCovered(){
+ return stage.hasAttribute('data-peer')||stage.hasAttribute('data-wa-screen')||
+  stage.hasAttribute('data-setup')||document.documentElement.hasAttribute('data-chat-cover')
+}
 function idleStripHidden(){
  // Mirror only full covers of #voiceStrip, without forcing layout on every
  // frame. Composer copies this canvas and native handoff still needs meters.
  if(stage.hasAttribute('data-gc')||stage.hasAttribute('data-native-strip'))return false;
- if(stage.hasAttribute('data-peer')||stage.hasAttribute('data-wa-screen')||
-    stage.hasAttribute('data-setup')||document.documentElement.hasAttribute('data-chat-cover'))return true;
+ if(stripCovered())return true;
  return stage.classList.contains('in-chat')&&(by('chatInfo')?.hidden===false||by('picture')?.hidden===false||
   by('waUpload')?.hidden===false||by('chatActions')?.hidden===false||by('emojis')?.hasAttribute('data-edit-defaults'))
 }
+// Only park the frame loop for full panels with stable lifecycle signals.
+// Overlays may be removed from the DOM, so those only skip their paints.
+let parked=false;
+const coverWatch=new MutationObserver(()=>{
+ if(!stripCovered()||stage.hasAttribute('data-gc')||stage.hasAttribute('data-native-strip')||call||silent)resumeStrip()
+});
+function resumeStrip(){
+ if(!parked)return;
+ parked=false;coverWatch.disconnect();last=-1;
+ requestAnimationFrame(draw)
+}
 function draw(){
- requestAnimationFrame(draw);
+ const next=requestAnimationFrame(draw);
  const t=clock(),dt=last<0?.05:t-last;
  if(document.hidden||dt<(call||silent||burst||amount>0?.006:.032))return;
  last=t;
@@ -111,7 +125,14 @@ function draw(){
  const gleams=glitter.toFixed(3);
  if(stage.dataset.glitter!==gleams)stage.dataset.glitter=gleams;
  if(stage.style.getPropertyValue('--wallpaper')!==String(style.wallpaper/100))stage.style.setProperty('--wallpaper',style.wallpaper/100);
- if(!active&&!amount&&!burst&&idleStripHidden())return;
+ if(!active&&!amount&&!burst&&idleStripHidden()){
+  if(stripCovered()){
+   parked=true;cancelAnimationFrame(next);
+   coverWatch.observe(stage,{attributeFilter:['data-peer','data-wa-screen','data-setup','data-gc','data-native-strip','data-open']});
+   coverWatch.observe(document.documentElement,{attributeFilter:['data-chat-cover']})
+  }
+  return
+ }
  c.clearRect(-1,H-311,W+2,312);
  hairline(c,reduced.matches?0:t+(inputs.timeOffset||0),fade,t-opened,touched,inputs,{glitter,moving:!reduced.matches,style,elapsedMotion});
  if(stage.hasAttribute("data-gc"))composePanel.waveFrame();
@@ -125,7 +146,7 @@ line.onclick=e=>{
 };
 live.onclick=()=>{if(dictate)return enableDictation();if(testing)return stop(null,true);if(call?.kind==='live')return stop();toggle('live')};
 demo.onclick=()=>toggle('demo');
-spark.onclick=()=>{burst=requestSparkles(clock());spark.classList.add('lit')};
+spark.onclick=()=>{burst=requestSparkles(clock());spark.classList.add('lit');resumeStrip()};
 window.addEventListener('pagehide',()=>stop(null,true));
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stop(null,true);amount=0;burst=null;spark.classList.remove('lit')}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented){if(visibleTool){if(floatLayer.hasAttribute("data-expanded"))collapseSheet();else if(widgetOpen())foldWidget();else if(floatPill.hidden)quickBack();else exitUtilities()}else if(stage.classList.contains('in-chat'))goBack();else if(!panel.hidden&&!call&&!silent)setPanel(false);else stop(null,true)}});

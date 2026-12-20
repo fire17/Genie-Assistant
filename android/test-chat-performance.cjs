@@ -347,7 +347,9 @@ async function idleLine(p){
  const paints=await p.evaluate(async()=>{
   const strip=document.getElementById('voiceStrip'),ctx=strip.getContext('2d');
   const clear=ctx.clearRect,stage=document.getElementById('stage');
-  let count=0;
+  const raf=window.requestAnimationFrame;
+  let count=0,frames=0;
+  window.requestAnimationFrame=cb=>raf.call(window,cb.name==='draw'?t=>{frames++;cb(t)}:cb);
   ctx.clearRect=function(...args){count++;return clear.apply(this,args)};
   async function painted(visible){
    const start=performance.now(),before=count;
@@ -356,17 +358,38 @@ async function idleLine(p){
    if((style.display!=='none'&&style.visibility==='visible')!==visible)throw Error('Unexpected Magic Line visibility');
    return count>before
   }
+  // Count the line's own callbacks over eight display frames, separately from paints.
+  async function stripFrames(){
+   const before=frames;
+   for(let i=0;i<8;i++)await new Promise(done=>requestAnimationFrame(done));
+   return frames-before
+  }
   try{
-   const result=[await painted(true)];
+   const result=[await painted(true)],awake=await stripFrames();
    agentPeer.providers();result.push(await painted(false));
+   const covered=await stripFrames();
    deviceEvent('chatCover','1');agentPeer.back();result.push(await painted(false));
    stage.setAttribute('data-gc','');result.push(await painted(false));
    stage.removeAttribute('data-gc');result.push(await painted(false));
    deviceEvent('chatCover','0');result.push(await painted(true));
-   return result
-  }finally{delete ctx.clearRect}
+   const resumed=await stripFrames();
+   deviceEvent('chatCover','1');result.push(await painted(false));
+   // Starting and ending a silent preview must resume metering without
+   // opening a microphone or requiring any cover to be dismissed.
+   const preview=document.getElementById('preview');
+   preview.click();result.push(await painted(false));preview.click();
+   const limit=performance.now()+1800;
+   while(stage.dataset.glitter!=='0.000'&&performance.now()<limit)await new Promise(done=>requestAnimationFrame(done));
+   if(stage.dataset.glitter!=='0.000')throw Error('Preview did not settle');
+   result.push(await painted(false));
+   document.getElementById('spark').click();result.push(await painted(false));
+   deviceEvent('chatCover','0');result.push(await painted(true));
+   return {result,awake,covered,resumed}
+  }finally{delete ctx.clearRect;window.requestAnimationFrame=raf}
  });
- assert.deepEqual(paints,[true,false,false,true,false,true],'Hidden idle paint or missing resume');
+ console.log('Idle Magic Line',JSON.stringify(paints));
+ assert.equal(paints.awake,8);assert.equal(paints.covered,0);assert.equal(paints.resumed,8);
+ assert.deepEqual(paints.result,[true,false,false,true,false,true,false,true,false,true,true],'Hidden idle paint or missing resume');
 }
 
 async function inboxSearch(p){
