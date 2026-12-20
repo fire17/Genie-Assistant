@@ -267,14 +267,16 @@ const composePanel=(()=>{
  }
  function layout(){
   if(layer.hidden)return;
-  const r=stage.getBoundingClientRect(),scale=r.width/W;
+  const r=stage.getBoundingClientRect(),scale=stage.deviceLayout?.ratio||r.width/W;
   const y=viewport?.offsetTop||0;
   const device=stage.deviceLayout;
-  const high=device?device.head+12:Math.max(48,(y-r.top)/scale+7);
-  const low=device?device.height-device.foot-12:Math.min(H-34,(y+(viewport?.height||innerHeight)-r.top)/scale-10);
-  const avail=Math.max(245,low-high);
+  const gap=device?.landscape&&device.typing?4:12;
+  const high=device?device.head+gap:Math.max(48,(y-r.top)/scale+7);
+  const low=device?device.height-device.foot-gap:Math.min(H-34,(y+(viewport?.height||innerHeight)-r.top)/scale-10);
+  const avail=Math.max(device?.landscape?72:245,low-high);
   height=Math.min(owner&&!owner.on&&!owner.trail?.length&&!draft.value?558:680,avail);top=high+(avail-height)/2;
   card.style.height=height+'px';card.style.top=top+'px';card.toggleAttribute('data-short',height<498);
+  card.toggleAttribute('data-flat',!!device?.landscape&&height<248);
   if(height<498&&document.activeElement===doc){
    const view=by('gcContent'),r=doc.getBoundingClientRect(),v=view.getBoundingClientRect();
    if(r.bottom>v.bottom-5)view.scrollTop+=(r.bottom-v.bottom+5)/scale
@@ -286,7 +288,7 @@ const composePanel=(()=>{
   card.toggleAttribute('data-settled',progress===1);
   const f=progress,u=1-f,y=openingRect.y-top;
   const fromBottom=Math.max(0,height-openingRect.h);
-  card.style.transform=f===1?'none':'translateY('+(y*u)+'px) scaleX('+(1+(openingRect.w/362-1)*u)+')';
+  card.style.transform=f===1?'none':'translateY('+(y*u)+'px) scaleX('+(1+(openingRect.w/(stage.deviceLayout?.landscape?Math.min(640,stage.deviceLayout.width-28):362)-1)*u)+')';
   card.style.clipPath=f===1?'none':'inset(0 0 '+(fromBottom*u)+'px round '+(23+11*f)+'px)';
   card.style.transformOrigin='center top';
   card.style.opacity=String(clamp(f*4.6));
@@ -300,7 +302,7 @@ const composePanel=(()=>{
   if(!layer.hidden)return true;
   const d=owner=dictate;
   card.removeAttribute('data-settled');
-  const r=stage.getBoundingClientRect(),b=bar.getBoundingClientRect(),scale=r.width/W;
+  const r=stage.getBoundingClientRect(),b=bar.getBoundingClientRect(),scale=stage.deviceLayout?.ratio||r.width/W;
   openingRect={y:(b.top-r.top)/scale,h:b.height/scale,w:b.width/scale};
   prevFocus=document.activeElement;
   if(prevFocus===draft)draft.blur();
@@ -331,7 +333,7 @@ const composePanel=(()=>{
   cancelAnimationFrame(anim);
   if(!open)doc.blur();
   if(!open){
-   const b=bar.getBoundingClientRect(),r=stage.getBoundingClientRect(),scale=r.width/W;
+   const b=bar.getBoundingClientRect(),r=stage.getBoundingClientRect(),scale=stage.deviceLayout?.ratio||r.width/W;
    if(b.height&&scale)openingRect={y:(b.top-r.top)/scale,h:b.height/scale,w:b.width/scale}
   }
   grip.setAttribute('aria-expanded',String(open));

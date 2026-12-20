@@ -49,7 +49,7 @@ function syncLineCover(){
  let bounds=[0,0,0,0,0];
  if(!floatLayer.hidden&&floatLayer.hasAttribute('data-expanded')&&!quickSheet.hidden){
   const sheet=quickSheet.getBoundingClientRect(),band=line.getBoundingClientRect();
-  const mid=(band.top+band.bottom)/2,scale=stage.getBoundingClientRect().width/390;
+  const mid=(band.top+band.bottom)/2,scale=surfaceScale();
   const style=getComputedStyle(quickSheet),mask=style.clipPath;
   let top=0,bottom=0,radius=parseFloat(style.borderTopLeftRadius)||0;
   if(mask.startsWith('inset(')){

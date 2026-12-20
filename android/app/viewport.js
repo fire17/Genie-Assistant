@@ -1,4 +1,5 @@
-// The renderer uses 390 design units. Only width sets the uniform scale.
+// In portrait preserve the phone's 390-unit design. In landscape add columns
+// of usable space at normal density instead of magnifying the portrait page.
 // Android reports physical pixels. Subtract the keyboard once, including
 // WebViews which already shortened their visual or layout viewport.
 let deviceFrame=null,deviceAnchor=Y/H,lastDeviceLayout;
@@ -34,7 +35,7 @@ function followKeyboard(f){
   for(const el of [by('stripe'),by('voiceStrip')])el.style.transition='none'
  }
  const travel=stage.imeSliding;
- const unit=390/(f.width-f.left-f.right);
+ const unit=innerWidth/f.width/previous.ratio;
  const end=threadBottom(Math.max(f.ime,f.bottom)*unit);
  const delta=travel.initial-end;
  if(travel.native){
@@ -67,6 +68,35 @@ window.deviceInsets=(width,height,top,bottom,ime,left=0,right=0,anchor=-1,tracki
   stage.dispatchEvent(new Event('imeend'))
  }
 };
+// A rotation changes wrap points throughout a long thread. Find the first
+// visible row in logarithmic time, then restore its relative reading position.
+// Keep this off the resize path of ordinary keyboard animation frames.
+function reflowAnchor(previous){
+ if(!stage.classList.contains('in-chat'))return;
+ const list=stage.hasAttribute('data-peer')?stage.querySelector('#agentPanel :is(.gcStream,.prStream)'):
+  glass.dataset.page==='chat'?by(glass.classList.contains('thread')?'history':'contacts'):null;
+ if(!list||!list.clientHeight)return;
+ if(list.id!=='contacts'&&list.scrollHeight-list.scrollTop-list.clientHeight<4)
+  return ()=>{list.scrollTop=list.scrollHeight};
+ if(list.scrollTop<1)return;
+ const rows=(list.id==='contacts'?by('chatRows'):list).children;
+ const top=list.getBoundingClientRect().top;
+ let start=0,end=rows.length;
+ while(start<end){
+  const mid=(start+end)>>>1;
+  if(rows[mid].getBoundingClientRect().bottom<=top)start=mid+1;else end=mid
+ }
+ const row=rows[start];
+ if(!row)return;
+ const r=row.getBoundingClientRect();
+ if(!r.height)return;
+ const fraction=Math.max(0,(top-r.top)/r.height),gap=Math.max(0,r.top-top)/previous.ratio;
+ return ()=>{
+  if(!row.isConnected)return;
+  const now=row.getBoundingClientRect(),ratio=stage.deviceLayout.ratio;
+  if(now.height)list.scrollTop+=(now.top-list.getBoundingClientRect().top+fraction*now.height)/ratio-gap
+ }
+}
 function sizeDevice(settling=false){
  if(stage.imeSliding)return;
  const f=deviceFrame,v=window.visualViewport;
@@ -75,7 +105,8 @@ function sizeDevice(settling=false){
  const full=f?f.height*unit:innerHeight;
  const top=(f?.top||0)*unit,bottom=(f?.bottom||0)*unit,ime=(f?.ime||0)*unit;
  const left=(f?.left||0)*unit,right=(f?.right||0)*unit;
- const width=innerWidth-left-right,ratio=width/W;
+ const width=innerWidth-left-right,landscape=innerWidth>full;
+ const ratio=landscape?Math.min(1,width/W):width/W;
  if(ratio<=0)return;
  const visible=Math.min(innerHeight,v&&v.scale===1?v.height:innerHeight,full-ime);
  const typing=ime>bottom||full-visible>bottom+1;
@@ -86,13 +117,13 @@ function sizeDevice(settling=false){
  const idle=(f?.anchor>=0?f.anchor*physical:top+deviceAnchor*(full-top-bottom))/ratio;
  // The keyboard replaces the dock. Its top edge is already in the visible
  // viewport, including when Android resized the WebView instead of overlaying it.
- const dock=typing?keyboardDock(edge/ratio):emptyThreadLine(height,foot);
+ const dock=landscape?edge/ratio-(typing?10:60):typing?keyboardDock(edge/ratio):height-Math.max(31,foot+7)-46-threadGap;
  const home=typing?edge/ratio:height-foot-Math.max(118,H-Y-foot);
  const card=Math.min(Math.max(head+free*.46,idle),height-foot-Math.max(134,H-Y-foot));
  const lineY=inAssistant?card:Math.min(home,height-foot-134);
  // Resize, visualViewport and the IME callback may all describe the
  // same frame. Publish each distinct geometry exactly once.
- const signature=[ratio,left,height,head,foot,free,dock,idle,lineY,typing].join('/');
+ const signature=[width,landscape,ratio,left,right,height,head,foot,free,dock,idle,lineY,typing].join('/');
  if(signature===lastDeviceLayout)return;
  lastDeviceLayout=signature;
  const previous=stage.deviceLayout;
@@ -103,18 +134,23 @@ function sizeDevice(settling=false){
  const history=by('history');
  const pinHistory=settling!==true&&!!history&&glass.classList.contains('thread')&&
   history.scrollHeight-history.scrollTop-history.clientHeight<4;
+ const restore=previous&&(previous.landscape!==landscape||Math.abs(previous.width-width/ratio)>1)
+  ?reflowAnchor(previous):null;
  const values={
+  '--view-width':width/ratio+'px',
   '--ratio':ratio,'--device-left':left+'px','--device-right':right+'px','--device-width':width+'px',
-  '--view-height':height+'px','--content-top':Math.max(44,head+7)+'px',
+  '--view-height':height+'px','--content-top':(landscape?head+3:Math.max(44,head+7))+'px',
   '--safe-end':foot+'px','--usable':free+'px','--dock-space':(height-dock)+'px',
   '--anchor':idle*ratio+'px','--home-y':home*ratio+'px',
   '--dock-y':dock*ratio+'px','--widget-y':lineY*ratio+'px',
   '--center-y':(head+free/2)+'px',
-  '--safe-head':head+'px','--inbox-height':(dock-threadGap)+'px'
+  '--safe-head':head+'px','--inbox-height':Math.max(0,dock-(landscape?9:threadGap))+'px'
  };
  for(const [key,value] of Object.entries(values))if(stage.style.getPropertyValue(key)!==String(value))stage.style.setProperty(key,value);
- stage.deviceLayout={height,head,foot,typing,dock,ratio};
+ stage.deviceLayout={height,head,foot,typing,dock,ratio,landscape,width:width/ratio};
+ stage.classList.toggle('landscape',landscape);
  stage.toggleAttribute('data-ime',typing);
+ restore?.();
  stage.dispatchEvent(new CustomEvent('deviceviewport',{detail:{pinHistory}}));
  if(inAssistant)syncOverlay()
 }

@@ -11,6 +11,8 @@ import android.net.Uri;
 import android.provider.MediaStore;
 import android.speech.*;
 import android.view.*;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.webkit.*;
 import org.json.*;
 import java.io.*;
@@ -222,6 +224,13 @@ final class GenieSurface extends ContextWrapper {
         storyScreen=overlay!=null?"assistant":context instanceof GenieChat?"wa_loading":"app_start";
         phone=new PhoneLink(context);
         web=new WebView(context){
+            // Keep the page and surrounding messages visible on landscape
+            // keyboards, including editors rendered entirely in WebView.
+            @Override public InputConnection onCreateInputConnection(EditorInfo info){
+                InputConnection connection=super.onCreateInputConnection(info);
+                if(connection!=null)info.imeOptions|=EditorInfo.IME_FLAG_NO_FULLSCREEN|EditorInfo.IME_FLAG_NO_EXTRACT_UI;
+                return connection;
+            }
             // WebView requests focus on touch before the page can cancel
             // the button default. Route the real gesture, keeping the live
             // EditText and input connection attached for the next message.

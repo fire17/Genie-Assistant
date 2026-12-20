@@ -314,6 +314,23 @@ async function check(browser,html,width,height,keyboard,native=false){
  await setKeyboard(keyboard);
  const sheet=await box('#gcSheet');
  assert(sheet.y>=31&&sheet.y+sheet.height<=height-keyboard+1,'clipped Compose');
+ if(width===390){
+  // The expanded voice draft, including its Finish and fold buttons,
+  // stays usable above a landscape IME. No additional voice turn is sent.
+  const original=await p.inputValue('#gcDraft');
+  await p.setViewportSize({width:820,height:390});
+  await p.evaluate(()=>deviceInsets(820,390,24,16,210,28,0));
+  await p.waitForTimeout(220);
+  const card=await box('#gcSheet');
+  for(const id of ['gcDraft','gcFold','gcToggle','gcRead','gcUndo']){
+   const b=await box('#'+id);
+   assert(b.x>=card.x&&b.x+b.width<=card.x+card.width+1&&b.y>=card.y-1&&
+    b.y+b.height<=Math.min(card.y+card.height,180)+1&&b.height>=28,'clipped '+id+' '+JSON.stringify(b))
+  }
+  await p.setViewportSize({width,height});
+  await p.evaluate(args=>deviceInsets(...args),[width,height,32,24,keyboard]);
+  assert.equal(await p.inputValue('#gcDraft'),original)
+ }
  await setKeyboard(0);
  await p.click('#gcFold');
  await p.waitForTimeout(430);

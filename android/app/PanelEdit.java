@@ -19,7 +19,7 @@ final class PanelEdit extends EditText {
     private final NativePanels owner;
     private int version;
     private final boolean search;
-    private final float scale;
+    private float scale;
     private boolean uiRtl;
     private ContentObserver keyboardObserver;
     final int key;
@@ -34,7 +34,8 @@ final class PanelEdit extends EditText {
         setSingleLine(!lines);
         setInputType(o.optBoolean("number")?InputType.TYPE_CLASS_NUMBER:InputType.TYPE_CLASS_TEXT|
             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|(lines?InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));
-        setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI|(lines?EditorInfo.IME_ACTION_NONE:EditorInfo.IME_ACTION_DONE));
+        setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_FLAG_NO_FULLSCREEN|
+            (lines?EditorInfo.IME_ACTION_NONE:EditorInfo.IME_ACTION_DONE));
         setOnEditorActionListener((v,action,e)->{
             if(lines)return false;
             publish(true);hide();return true;
@@ -60,8 +61,10 @@ final class PanelEdit extends EditText {
         applying=false;
     }
     private void updatePadding(JSONArray pad){
-        setPadding(Math.round((float)pad.optDouble(0)*scale),Math.round((float)pad.optDouble(1)*scale),
-            Math.round((float)pad.optDouble(2)*scale),Math.round((float)pad.optDouble(3)*scale));
+        int left=Math.round((float)pad.optDouble(0)*scale),top=Math.round((float)pad.optDouble(1)*scale);
+        int right=Math.round((float)pad.optDouble(2)*scale),bottom=Math.round((float)pad.optDouble(3)*scale);
+        if(getPaddingLeft()!=left||getPaddingTop()!=top||getPaddingRight()!=right||getPaddingBottom()!=bottom)
+            setPadding(left,top,right,bottom);
     }
     @SuppressWarnings("deprecation") // Some keyboards only expose the older locale field.
     private boolean keyboardRtl(){
@@ -112,7 +115,13 @@ final class PanelEdit extends EditText {
         super.onDetachedFromWindow();
     }
     private void hide(){getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindowToken(),0);}
-    void sync(JSONObject o){
+    void sync(JSONObject o,float ratio)throws JSONException{
+        // Geometry belongs to the current window, even if newer text is
+        // still travelling from this EditText to the shared renderer.
+        float size=(float)o.getDouble("size")*ratio;
+        if(getTextSize()!=size)setTextSize(TypedValue.COMPLEX_UNIT_PX,size);
+        scale=ratio;
+        updatePadding(o.getJSONArray("pad"));
         if(o.optInt("v")<version)return;
         // The hint remains available to accessibility and the IME. Its ink
         // stays on the shared surface through release and reattachment.
@@ -124,7 +133,6 @@ final class PanelEdit extends EditText {
         if(search){
             if(uiRtl!=rtl){
                 uiRtl=rtl;
-                updatePadding(o.optJSONArray("pad"));
                 alignSearch();
             }
         }else setTextDirection(rtl?TEXT_DIRECTION_FIRST_STRONG_RTL:TEXT_DIRECTION_FIRST_STRONG_LTR);

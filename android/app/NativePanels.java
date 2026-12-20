@@ -19,6 +19,7 @@ final class NativePanels extends FrameLayout {
     final PanelInk art;
     private final Map<Integer,Layer> active=new LinkedHashMap<>();
     private float scale;
+    private boolean landscape;
     private int revision;
     private volatile boolean destroyed;
     private volatile String status="{}";
@@ -397,8 +398,10 @@ final class NativePanels extends FrameLayout {
         Assistant.chatAnchor(center);
     }
     private int imeEdge(int keyboard,int bar){
-        // Same bottom clearance as syncThread in the shared 390-unit layout.
-        return Math.max(Math.round(31*imeScale),Math.max(keyboard,bar)+Math.round(7*imeScale));
+        // Keep the moving native composer on the same edge as threadBottom.
+        int edge=Math.max(keyboard,bar);
+        return landscape?edge+Math.round(5*imeScale):
+            Math.max(Math.round(31*imeScale),edge+Math.round(7*imeScale));
     }
     void beginIme(int keyboard,int bar,int sides){
         finishIme();
@@ -414,7 +417,7 @@ final class NativePanels extends FrameLayout {
                 movingFields.add(layer);
         }
         if(!draft){finishIme();return;}
-        imeScale=(getWidth()-sides)/390f;
+        imeScale=landscape?scale:(getWidth()-sides)/390f;
         imeStart=imeEdge(keyboard,bar);
         startLine=chatLine;
         if(movingHistory!=null){
@@ -517,20 +520,28 @@ final class NativePanels extends FrameLayout {
         LayoutParams p=new LayoutParams(Math.max(1,Math.round(b.right*scale)-x),Math.max(1,Math.round(b.bottom*scale)-y),Gravity.TOP|Gravity.LEFT);
         p.leftMargin=x;p.topMargin=y;return p;
     }
-    private static float panelScale(float width,float paintWidth,float density){
+    private static float panelScale(float width,float paintWidth,float density,float layoutWidth){
         // WebView reports an integer CSS width but paints with the actual
         // pixel ratio. Ignore stale widths during rotation or resizing.
         if(paintWidth>0&&Math.abs(width-paintWidth)<density)width=paintWidth;
-        return width/390f;
+        return width/layoutWidth;
     }
     private void apply(JSONObject scene)throws JSONException{
         if(scene.getInt("rev")<=revision)return;
         revision=scene.getInt("rev");
 
         if(getWidth()<1){web.evaluateJavascript("window.panelClient?.refresh()",null);return;}
+        float layoutWidth=(float)scene.optDouble("layoutWidth",390);
+        if(!Float.isFinite(layoutWidth)||layoutWidth<=0)throw new JSONException("Invalid layout width");
         float ratio=panelScale(getWidth(),(float)scene.optDouble("cssWidthPx",getWidth()),
-            getResources().getDisplayMetrics().density);
-        if(ratio!=scale){clear();scale=ratio;}
+            getResources().getDisplayMetrics().density,layoutWidth);
+        boolean wide=scene.optBoolean("landscape");
+        if(ratio!=scale||wide!=landscape){
+            finishIme();scale=ratio;landscape=wide;
+            // Keep live EditTexts attached so a rotation does not dismiss the
+            // keyboard, lose a composing span or roll back a pending edit.
+            for(Layer layer:active.values())layer.rescale();
+        }
         JSONArray layers=scene.getJSONArray("layers");
         Set<Integer> obsolete=new HashSet<>(active.keySet());
         JSONObject counts=new JSONObject();
@@ -608,6 +619,12 @@ final class NativePanels extends FrameLayout {
                 });
                 scroll.addView(content);outer=scroll;
             }else{scroll=null;outer=content;}
+        }
+        void rescale(){
+            bound=null;signature="";top=-1;
+            if(scroll!=null)scroll.setFadingEdgeLength(Math.round(12*scale));
+            for(int j=0;j<wheels.size();j++)content.removeView(wheels.valueAt(j));
+            wheels.clear();
         }
         void bind(JSONObject spec)throws JSONException{
             sendHit=spec.has("sendHit")?PanelInk.rect(spec.getJSONArray("sendHit")):null;
@@ -717,7 +734,7 @@ final class NativePanels extends FrameLayout {
                 JSONObject o=a.getJSONObject(j);int id=o.getInt("id");
                 PanelEdit field=fields.get(id);
                 if(field==null){field=new PanelEdit(getContext(),NativePanels.this,o,scale);fields.put(id,field);content.addView(field);}
-                position(field,o);field.sync(o);
+                position(field,o);field.sync(o,scale);
             }
             JSONArray dials=spec.getJSONArray("dials");
             for(int j=wheels.size()-1;j>=0;j--)if(!has(dials,wheels.keyAt(j))){content.removeView(wheels.valueAt(j));wheels.removeAt(j);}

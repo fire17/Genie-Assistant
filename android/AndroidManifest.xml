@@ -63,6 +63,7 @@
   <provider android:name=".ChatCapture" android:authorities="io.akeyo.genie.qa.capture" android:exported="false" android:grantUriPermissions="true"/>
   <activity android:name=".GenieChat" android:label="Genie Chat" android:icon="@drawable/opal_chat" android:theme="@style/GenieChatTheme"
       android:exported="true" android:launchMode="singleTask" android:taskAffinity="io.akeyo.genie.qa.chat"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
       android:windowSoftInputMode="adjustResize">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/>

@@ -89,7 +89,7 @@ function prepareExpansion(opening){
  floatLayer.dataset.expanded='';floatLayer.dataset.motion='';
  floatLayer.removeAttribute('data-compact');viewportDock.hidden=above;
  if(reduced.matches)return;
- const ratio=stage.getBoundingClientRect().width/390;
+ const ratio=surfaceScale();
  const origin=floatLayer.getBoundingClientRect();
  function box(el,text=false){
   let b=el.getBoundingClientRect();
@@ -248,7 +248,7 @@ function grabWidget(e){
  const up=widgetOpen()||(!canDock()&&!floatLayer.hasAttribute('data-expanded'));
  if(up&&!e.target.closest('#opalFace,#stripe,.alarmTarget'))return;
  if(!up&&(!floatLayer.hasAttribute('data-expanded')||!e.target.closest('#downGrip,#opalHeading,#floatHandle,.awDrag')||e.target.closest('#floatHandle button,#opalHeading button,.awDrag button,.awName')))return;
- panelDrag={id:e.pointerId,up,x:e.clientX,y:e.clientY,scale:stage.getBoundingClientRect().width/390}
+ panelDrag={id:e.pointerId,up,x:e.clientX,y:e.clientY,scale:surfaceScale()}
 }
 stage.addEventListener('pointerdown',grabWidget,true);
 stage.addEventListener('pointermove',e=>{

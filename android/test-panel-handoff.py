@@ -3,15 +3,23 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from xml.etree import ElementTree
 
 
 # Run the real methods on a stock JDK. The clock and callbacks below let us
 # force a missed frame without relying on emulator speed or a sleep.
-source = (Path(__file__).resolve().parent / 'app/NativePanels.java').read_text()
+root = Path(__file__).resolve().parent
+source = (root / 'app/NativePanels.java').read_text()
+android = '{http://schemas.android.com/apk/res/android}'
+launcher = next(node for node in ElementTree.parse(root / 'AndroidManifest.xml').iter('activity')
+                if node.get(android + 'name') == '.GenieChat')
+assert launcher.get(android + 'screenOrientation', 'unspecified') == 'unspecified'
+assert {'orientation', 'screenSize', 'smallestScreenSize', 'screenLayout'} <= set(
+    launcher.get(android + 'configChanges', '').split('|')), 'Rotating would recreate the live chat'
 
 
 def method(name):
-    declaration = re.search(rf'\bprivate\s+(?:static\s+float|void)\s+{name}\s*\([^)]*\)\s*{{', source)
+    declaration = re.search(rf'\bprivate\s+(?:static\s+float|void|int)\s+{name}\s*\([^)]*\)\s*{{', source)
     if not declaration:
         raise ValueError(f'Missing NativePanels.{name}')
     depth = 1
@@ -79,14 +87,27 @@ class Handoff {
         needsLayout=true;
     }
     Handoff(){now=0;accepted.put(4,new Layer());}
-""" + method('commitFrame') + '\n' + method('drain') + '\n' + method('panelScale') + """
+    float imeScale;
+    boolean landscape;
+""" + method('commitFrame') + '\n' + method('drain') + '\n' + method('panelScale') + '\n' + method('imeEdge') + """
     public static void main(String[] args){
-        float css=411f,dpr=2.625f,scale=panelScale(1080,css*dpr,dpr);
+        float css=411f,dpr=2.625f,scale=panelScale(1080,css*dpr,dpr,390);
         assert Math.abs(820*scale-820*css/390*dpr)<.01 : "Composer shifted on fractional-width display";
-        assert panelScale(1080,2365,dpr)==1080/390f : "Stale pre-rotation width";
-        assert panelScale(1080,1080,dpr)==1080/390f;
+        assert panelScale(1080,2365,dpr,390)==1080/390f : "Stale pre-rotation width";
+        assert panelScale(1080,1080,dpr,390)==1080/390f;
+        float rotated=panelScale(2365,901*dpr,dpr,901);
+        assert Math.abs(rotated-dpr)<.001 : "Landscape stretched to portrait width";
+        assert Math.round(46*rotated)==121 : "Composer no longer matches WebView";
+        assert Math.round((901-28)*rotated)==2292 : "Side cutout subtracted twice";
+        assert panelScale(760,760,2,390)==760/390f : "Small split-screen window";
 
         Handoff s=new Handoff();
+        s.imeScale=rotated;s.landscape=true;
+        assert s.imeEdge(0,0)==13&&s.imeEdge(0,70)==83 : "Side navigation or bottom inset";
+        assert s.imeEdge(480,70)==493 : "Landscape IME moved off the composer";
+        s.imeScale=scale;s.landscape=false;
+        assert s.imeEdge(0,0)==Math.round(31*scale);
+        assert s.imeEdge(704,66)==704+Math.round(7*scale);
         s.commitFrame(1,false);
         now=47;
         assert !s.tree.draw()&&s.applied==0;

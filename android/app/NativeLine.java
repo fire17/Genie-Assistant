@@ -2,6 +2,7 @@ package io.akeyo.genie.qa;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.*;
 import android.os.SystemClock;
 import android.util.SparseArray;
@@ -32,6 +33,7 @@ final class NativeLine extends SurfaceView implements SurfaceHolder.Callback {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Path line=new Path(),occlusion=new Path();
     private volatile float[] card;
+    private volatile float verticalLimit;
     void cover(float x,float y,float right,float bottom,float radius){
         card=right>x&&bottom>y&&radius>=0?new float[]{x,y,right,bottom,radius}:null;
     }
@@ -55,6 +57,7 @@ final class NativeLine extends SurfaceView implements SurfaceHolder.Callback {
 
     NativeLine(Context context,Runnable painted){
         super(context);
+        updateScale(getResources().getConfiguration());
         this.painted=painted;
         setZOrderOnTop(true);
         getHolder().setFormat(PixelFormat.TRANSLUCENT);
@@ -128,7 +131,18 @@ final class NativeLine extends SurfaceView implements SurfaceHolder.Callback {
             clock.postFrameCallback(frame);
         });
     }
-    @Override public void surfaceChanged(SurfaceHolder h,int format,int width,int height){}
+    private void updateScale(Configuration config){
+        // This SurfaceView is only as tall as the animated strip. Use the
+        // display orientation, never the shape of this deliberately short view.
+        verticalLimit=config.orientation==Configuration.ORIENTATION_LANDSCAPE?
+            getResources().getDisplayMetrics().density:Float.MAX_VALUE;
+    }
+    @Override protected void onConfigurationChanged(Configuration config){
+        super.onConfigurationChanged(config);updateScale(config);
+    }
+    @Override public void surfaceChanged(SurfaceHolder h,int format,int width,int height){
+        updateScale(getResources().getConfiguration());
+    }
     @Override public void surfaceDestroyed(SurfaceHolder holder){
         generation++;
         if(thread!=null){thread.quitSafely();thread=null;}
@@ -187,7 +201,7 @@ final class NativeLine extends SurfaceView implements SurfaceHolder.Callback {
         canvas.save();canvas.scale(1,-1);canvas.drawBitmap(bloom,null,rect,paint);canvas.restore();
     }
     private void drawFrame(Canvas c,int count,int width,int center){
-        c.save();c.translate(0,center);c.scale(width/390f,width/390f);
+        c.save();c.translate(0,center);c.scale(width/390f,Math.min(width/390f,verticalLimit));
         paint.setBlendMode(BlendMode.SRC_OVER);
         for(int i=0;i<count;){
             int op=(int)q[i++];

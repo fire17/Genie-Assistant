@@ -2,7 +2,7 @@
 const composer=by('composeArea'),chatInfo=by('chatInfo');
 // At rest the line is centered in the 42-unit gap above the 46-unit
 // message row. The tabs replace that row and share its navigation clearance.
-const threadGap=21,threadBottom=foot=>Math.max(31,foot+7);
+const threadGap=21,threadBottom=foot=>stage.deviceLayout?.landscape?foot+5:Math.max(31,foot+7);
 const emptyThreadLine=(height,foot)=>height-threadBottom(foot)-46-threadGap;
 // Leave room for the active waveform and the whole touch target above the IME.
 const keyboardDock=edge=>Math.max(threadGap,edge-32);
@@ -41,7 +41,7 @@ function syncThread(event){
  glass.style.setProperty('--keyboard',inset+'px');
  glass.style.setProperty('--safeBase',base+'px');
  const height=composer.hasAttribute('data-morph')?parseFloat(getComputedStyle(composer).height):composer.offsetHeight;
- const center=(device?.height??H)-inset-base-height+threadGap;
+ const center=(device?.height??H)-inset-base-height+(device?.landscape?9:threadGap);
  // Only the two line elements consume this offset. Publishing it on stage
  // would invalidate every already measured message a second time.
  const shift=(center-(device?.dock??webDock))*(device?scale:parseFloat(getComputedStyle(stage).width)/W)+'px';

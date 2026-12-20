@@ -8,7 +8,7 @@ function notePress(e){
  return {id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}
 }
 function moveNotePress(e,p,tray,hint){
- const scale=stage.getBoundingClientRect().width/W;
+ const scale=surfaceScale();
  const dx=(e.clientX-p.x)/scale*(stage.dir==='rtl'?-1:1),dy=(e.clientY-p.y)/scale;
  if(dy<-60&&dx>-68){
   tray.classList.remove('cancelling');tray.style.removeProperty('--lockLift');return true

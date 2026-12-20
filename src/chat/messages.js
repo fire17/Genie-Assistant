@@ -46,7 +46,9 @@ const glass=by('glass'),box=by('contacts'),who=by('who'),draft=by('draft'),searc
 const screenClock=()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 function tick(){by('mobileTime').textContent=screenClock()}
 tick();setInterval(tick,20000);
+function surfaceScale(){return stage.deviceLayout?.ratio||stage.getBoundingClientRect().width/W}
 function fitScreen(){
+ if(stage.deviceLayout)return; // Native insets own the viewport, including intermediate rotation frames.
  const w=parseFloat(stage.style.getPropertyValue("--device-width"))||parseFloat(getComputedStyle(stage).width);
  if(w)stage.style.setProperty('--ratio',w/W);
 }

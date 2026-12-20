@@ -25,7 +25,7 @@ final class DeviceViewport {
         DisplayFrame(WindowManager manager){
             if(Build.VERSION.SDK_INT>=30){
                 WindowMetrics m=manager.getCurrentWindowMetrics();
-                bars=m.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                bars=safeBars(m.getWindowInsets());
                 width=m.getBounds().width();height=m.getBounds().height();
             }else{
                 android.util.DisplayMetrics real=new android.util.DisplayMetrics();
@@ -67,15 +67,33 @@ final class DeviceViewport {
         this.web=web;this.panels=panels;
         frames=new InsetFrames((data,done)->web.evaluateJavascript("window.deviceInsets("+data+")",
             done==null?null:result->done.run()));
+        // Android can deliver the new insets before measuring the new
+        // window, or deliver no new insets at all for a split-screen resize.
+        // Always send the measured bounds, even when the bars did not move.
+        web.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            if(!ready||cropped||r<=l||b<=t||(r-l==or-ol&&b-t==ob-ot))return;
+            panels.finishIme();
+            WindowInsets current=web.getRootWindowInsets();
+            if(current==null)publish();
+            else apply(current,false);
+        });
         if(Build.VERSION.SDK_INT>=30)animateInsets();
         else web.setOnApplyWindowInsetsListener((v,in)->{
-            if(!cropped){
-                safe=in.getStableInsets();
-                keyboard=in.getSystemWindowInsetBottom()>safe.bottom?in.getSystemWindowInsetBottom():0;
-                publish();
-            }
+            apply(in,false);
             return in.consumeSystemWindowInsets();
         });
+    }
+    static Insets safeBars(WindowInsets in){
+        if(Build.VERSION.SDK_INT>=30)return in.getInsetsIgnoringVisibility(
+            WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+        Insets bars=in.getStableInsets();
+        DisplayCutout cutout=in.getDisplayCutout();
+        return cutout==null?bars:Insets.max(bars,Insets.of(cutout.getSafeInsetLeft(),cutout.getSafeInsetTop(),
+            cutout.getSafeInsetRight(),cutout.getSafeInsetBottom()));
+    }
+    static int imeBottom(WindowInsets in,int bar){
+        if(Build.VERSION.SDK_INT>=30)return in.getInsets(WindowInsets.Type.ime()).bottom;
+        return in.getSystemWindowInsetBottom()>bar?in.getSystemWindowInsetBottom():0;
     }
     private void animateInsets(){
         // onApply reports the end state before the first animation frame.
@@ -111,8 +129,8 @@ final class DeviceViewport {
     }
     private void apply(WindowInsets in,boolean moving){
         if(cropped)return;
-        safe=in.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-        keyboard=in.getInsets(WindowInsets.Type.ime()).bottom;
+        safe=safeBars(in);
+        keyboard=imeBottom(in,safe.bottom);
         publish(moving&&ready&&panels.moveIme(keyboard,safe.bottom),moving);
     }
     void display(DisplayFrame frame,int anchor,boolean cropped){

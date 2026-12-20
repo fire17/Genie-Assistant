@@ -108,6 +108,7 @@ jobs:
           node android/lab/console/test.cjs
           node android/test-whatsapp.cjs
           node android/test-viewport.cjs
+          node android/test-landscape.cjs
           node android/test-panels.cjs
           node android/test-chat-continuity.cjs
           node android/test-panel-navigation.cjs

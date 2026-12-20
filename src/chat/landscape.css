@@ -1,0 +1,81 @@
+/* Wide native windows grow horizontally. Keep the same type, touch sizes
+   and controls as the normal chat, including when the IME is in front. */
+#stage.landscape :is(.glass-content,#agentPanel,#gcLayer,#appDock .dockTabs){width:var(--view-width)}
+#stage.landscape #voiceStrip{height:calc(310px * var(--ratio));aspect-ratio:auto}
+body main #stage.landscape.in-chat:not([data-ringing],:has(#floatLayer:not([hidden]))) #stripe{height:18px;min-height:0}
+#stage.landscape #appDock .dockTabs{top:calc(10px * var(--ratio));height:48px;padding-inline:clamp(6px,4%,40px)}
+#stage.landscape #appDock button{display:grid;grid-template-columns:46px max-content;align-items:center;justify-content:center;gap:4px;padding:0}
+#stage.landscape #appDock button svg{grid-area:1/1;justify-self:center}
+#stage.landscape #appDock .dockLens{position:relative;grid-area:1/1;inset:auto;width:100%;height:31px;border-radius:17px}
+#stage.landscape #appDock button span:not(.dockLens){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stage.landscape #glass #inbox .titlebar{height:52px;padding-block:4px;padding-inline:16px 12px}
+#stage.landscape #glass #boxTitle{flex:none;margin-inline-end:auto}
+#stage.landscape #inbox .lookup{position:absolute;inset-inline:104px 244px;top:calc(var(--content-top) + 6px);margin:0;height:40px}
+#stage.landscape #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline:204px 16px}
+#stage.landscape #glass #inbox .filters button:not(.listAdd){flex:0 0 auto;padding-inline:20px}
+#stage.landscape #glass #inbox .filters{gap:9px}
+#stage.landscape #glass #inbox .contact{min-height:64px}
+#stage.landscape #inbox .contact .face{width:46px;height:46px}
+#stage.landscape #glass #compose{top:calc(var(--content-top) + 5px);bottom:auto;inset-inline-start:auto;inset-inline-end:184px;width:42px;height:42px;border-radius:15px}
+#stage.landscape #glass #chatKinds{width:118px;padding-inline:6px;gap:5px}
+#stage.landscape #glass #compose svg{width:22px;height:22px}
+#stage.landscape #inbox #contacts{padding-bottom:10px}
+#stage.landscape #glass:not(.thread) #menu{top:calc(var(--content-top) + 49px);max-height:calc(100% - var(--content-top) - 57px)}
+#stage.landscape[data-ime] #glass #inbox .filters{display:none}
+/* Give compact split windows enough room for the search field. */
+@media(max-width:560px){
+ #stage.landscape #glass #inbox .titlebar{height:48px}
+ #stage.landscape[data-ime] #inbox:has(#searchBox:focus) #compose{display:none}
+ #stage.landscape #glass #inbox .lookup{position:relative;inset:auto;margin:1px 14px 5px}
+ #stage.landscape[data-ime] #inbox:has(#searchBox:focus) .titlebar{display:none}
+ #stage.landscape #appDock button{grid-template-columns:34px max-content;gap:2px;font-size:12px}
+ #stage.landscape #appDock svg{width:20px;height:20px}
+}
+/* A compact utility retains its designed footprint, centered between
+   cutouts. Its modal scrim and the editing canvas still span the window. */
+body main #stage.landscape :is(#floatLayer,#clockAlert){left:calc(var(--device-left) + (var(--device-width) - 390px * var(--ratio))/2)}
+#stage.landscape #floatLayer[data-expanded] #panelShade{left:calc(195px - var(--view-width)/2);right:auto;width:var(--view-width)}
+#stage.landscape #phoneToast{left:calc(var(--device-left) + (var(--device-width) - 343px * var(--ratio))/2)}
+#stage.landscape #gcSheet{left:50%;translate:-50% 0;width:min(640px,100% - 28px)}
+#stage.landscape #gcContent{min-height:0;overflow:auto}
+#stage.landscape #gcSheet[data-short]{border-radius:22px}
+#stage.landscape #floatLayer:not([data-expanded]) #utilities{overflow-y:auto}
+/* With a short keyboard viewport, put voice controls beside the writing
+   surface. Only the document/feed needs to scroll, leaving Finish in reach. */
+#stage.landscape #gcSheet[data-flat]{
+ display:grid;grid-template-columns:minmax(0,1fr) 178px;grid-template-rows:auto minmax(0,1fr);
+ container:writer / size
+}
+#stage.landscape #gcSheet[data-flat] #gcContent{grid-area:1/1/3/2;min-width:0;padding:9px;overscroll-behavior:contain}
+#stage.landscape #gcSheet[data-flat] #gcPaper{padding:5px 12px 8px;border-radius:15px}
+#stage.landscape #gcSheet[data-flat] #gcDraft{min-height:32px;max-height:58px}
+#stage.landscape #gcSheet[data-flat] #gcHead{grid-area:1/2;margin:0}
+#stage.landscape #gcSheet[data-flat] .gcHeader{padding:0 6px;gap:5px;justify-content:space-around}
+#stage.landscape #gcSheet[data-flat] :is(#gcHandle,#gcIdentity){display:none}
+#stage.landscape #gcSheet[data-flat] #gcWave{height:22px;margin:0}
+#stage.landscape #gcSheet[data-flat] #gcDock{
+ grid-area:2/2;align-self:center;display:grid;grid-template-columns:46px 1fr;gap:5px;
+ padding:3px 8px;border:0
+}
+#stage.landscape #gcSheet[data-flat] #gcToggle{grid-column:1/-1}
+#stage.landscape #gcSheet[data-flat] #gcDock button{height:40px}
+@container writer (max-height:157px){
+ #stage.landscape #gcSheet[data-flat] #gcWave{display:none}
+}
+@container writer (max-height:127px){
+ #stage.landscape #gcSheet[data-flat] #gcDock{gap:2px;padding-block:0;align-self:stretch;overflow:auto}
+ #stage.landscape #gcSheet[data-flat] #gcDock button{height:35px}
+ #stage.landscape #gcSheet[data-flat] #gcHead button{height:35px}
+ #stage.landscape #gcSheet[data-flat] #gcDraft{max-height:36px}
+}
+#stage.landscape[data-ime] #floatLayer[data-expanded] #utilities:has(.awRoot){
+ padding-block:16px 8px;max-height:calc(var(--usable) - 8px)
+}
+#stage.landscape[data-ime] #floatLayer[data-expanded] #utilityHost:has(.awRoot){
+ min-height:0;flex:0 1 auto;overflow-y:auto
+}
+#stage.landscape[data-ime] #floatLayer[data-expanded] .awStudio{
+ max-height:calc(var(--usable) - 32px)
+}
+#stage.landscape[data-ime] #floatLayer[data-expanded] .awStudio .awActions{margin-top:3px}
+#stage.landscape[data-ime] #floatLayer[data-expanded] .awStudio .awHint{margin-top:2px;min-height:16px}

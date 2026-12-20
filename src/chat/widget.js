@@ -122,7 +122,7 @@ function dismissSheet(){
  if(reduced.matches||expansion)return hideUtilities();
  retireWidget();
  const bounds=quickSheet.getBoundingClientRect();
- const distance=(floatLayer.getBoundingClientRect().top-bounds.top-bounds.height/2)/(stage.getBoundingClientRect().width/390);
+ const distance=(floatLayer.getBoundingClientRect().top-bounds.top-bounds.height/2)/(surfaceScale());
  slide=quickSheet.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY('+distance+'px) scale(.94,.06)'}],
   {duration:270,easing:'cubic-bezier(.5,0,.24,1)',fill:'both'});
  slide.onfinish=hideUtilities

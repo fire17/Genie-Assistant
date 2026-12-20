@@ -23,7 +23,7 @@ window.genieCamera=(()=>{
   const s=session;if(!s)return false;
   session=null;
   if(s.rec?.state==='recording')s.rec.stop();
-  release(s);clearTimeout(s.toast);s.unmount?.();
+  release(s);clearTimeout(s.toast);s.resize.disconnect();s.unmount?.();
   s.preview.pause();
   if(s.url){s.preview.removeAttribute('src');s.preview.load();URL.revokeObjectURL(s.url)}
   shade.hidden=true;shade.classList.remove('cameraOpen');shade.replaceChildren();
@@ -75,7 +75,10 @@ window.genieCamera=(()=>{
   s.fxPane.hidden=!s.fx;
   s.close.setAttribute('aria-label',s.fx?label('Back','חזרה'):label('Close','סגירה'));
   for(const b of s.modes.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
-  if(idle&&!s.fx){
+  centerMode(s)
+ }
+ function centerMode(s){
+  if(current(s)&&!s.modes.hidden){
    const b=s.modes.querySelector('[aria-pressed=true]');
    s.modes.style.transform='translateX('+(s.el.clientWidth/2-b.offsetLeft-b.offsetWidth/2)+'px)'
   }
@@ -370,6 +373,8 @@ window.genieCamera=(()=>{
   el.append(view,s.close,s.flash,s.timer,bar,s.modes,s.hint,s.tip);shade.replaceChildren(el);shade.classList.add('cameraOpen');shade.hidden=false;
   shade.setAttribute('aria-label',label('Camera','מצלמה'));
   by('room').inert=true;
+  // Rotation changes the frame while an active capture keeps its stream.
+  s.resize=new ResizeObserver(()=>centerMode(s));s.resize.observe(el);
   effects(s);recents(s);gestures(s);
   lens(s).then(()=>hold&&current(s)&&(hold===press||hold.locked)&&record(s,hold)).catch(()=>fail(s));
   return true
@@ -383,7 +388,7 @@ window.genieCamera=(()=>{
   p.timer=setTimeout(()=>{if(press===p&&active===p.contact&&open(p))p.opened=suppressTap=true},320)
  });
  document.addEventListener('pointermove',e=>{
-  if(press?.id===e.pointerId&&press.opened&&session&&press.y-e.clientY>50*stage.getBoundingClientRect().width/390&&!press.locked){
+  if(press?.id===e.pointerId&&press.opened&&session&&press.y-e.clientY>50*(session.el.getBoundingClientRect().width/session.el.offsetWidth||1)&&!press.locked){
    press.locked=session.locked=true;paint(session);
    toast(session,label('Locked','נעול'))
   }

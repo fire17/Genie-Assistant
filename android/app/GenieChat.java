@@ -29,6 +29,13 @@ public final class GenieChat extends Genie {
     // native panel. A script-generated click never refreshes this timestamp.
     private long released;
     private boolean obscured;
+    @Override public void onConfigurationChanged(android.content.res.Configuration config){
+        // Keep the page, live media, input connection and pending chooser in
+        // this Activity. A prior tap cannot authorize a newly placed control.
+        released=0;obscured=true;
+        super.onConfigurationChanged(config);
+        if(surface!=null)surface.web.requestApplyInsets();
+    }
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){
         int action=e.getActionMasked();
         if(action==android.view.MotionEvent.ACTION_DOWN){obscured=false;released=0;}

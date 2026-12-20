@@ -3,12 +3,14 @@ package io.akeyo.genie.qa;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.*;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -94,9 +96,14 @@ final class PhoneProviderDialogs {
         int gap=dp(12);
         pos.setMargins(gap,gap,gap,gap);
         card.setOnApplyWindowInsetsListener((v,insets)->{
-            int bottom=gap+insets.getSystemWindowInsetBottom(),topInset=gap+insets.getSystemWindowInsetTop();
-            if(pos.bottomMargin!=bottom||pos.topMargin!=topInset){
-                pos.bottomMargin=bottom;pos.topMargin=topInset;v.setLayoutParams(pos);
+            WindowInsets window=v.getRootWindowInsets();
+            if(window==null)window=insets;
+            Insets safe=DeviceViewport.safeBars(window);
+            int bottom=gap+Math.max(safe.bottom,DeviceViewport.imeBottom(window,safe.bottom));
+            if(pos.bottomMargin!=bottom||pos.topMargin!=safe.top+gap||
+               pos.leftMargin!=safe.left+gap||pos.rightMargin!=safe.right+gap){
+                pos.setMargins(safe.left+gap,safe.top+gap,safe.right+gap,bottom);
+                v.setLayoutParams(pos);
             }
             return insets;
         });

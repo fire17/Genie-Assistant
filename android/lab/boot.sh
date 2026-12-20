@@ -51,6 +51,17 @@ if [[ "${GENIE_AGENT_PROOF:-}" == 1 || "${GENIE_AGENT_PROOF:-}" == only ]]; then
   if [[ "$GENIE_AGENT_PROOF" == only ]]; then exit 0; fi
 fi
 adb install -r build/Genie.apk
+if [[ "${GENIE_ROTATION_PROOF:-}" == 1 ]]; then
+  [[ "${GITHUB_WORKFLOW:-}" == 'Android · Rotation proof' && -z "${TICKET:-}" ]]
+  bash android/lab/fixture/install.sh
+  # As in the main lab, let first-boot content providers finish restarting
+  # before testing that the activity survives display changes.
+  remaining=$((105 - (SECONDS - boot_ready)))
+  if (( remaining > 0 )); then sleep "$remaining"; fi
+  timeout 30 adb shell am wait-for-broadcast-barrier >/dev/null
+  python3 -Bu android/lab/rotation.py
+  exit 0
+fi
 if [[ "${GENIE_OTA_PROOF:-}" == 1 ]]; then
   python3 -Bu android/lab/ota.py observe
   exit 0

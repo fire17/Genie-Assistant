@@ -237,12 +237,20 @@
               "note": "Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal."
             },
             {
+              "id": "R389",
+              "request": "Support landscape throughout the phone app. Keep natural proportions and use the space available to each screen, including with the keyboard open. Retain the open conversation, draft and typing focus across rotation.",
+              "progress": 94,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Android keeps the current chat surface on rotation. The safe width grows independently of text and touch sizes. Packaged tests exercise both reading directions, side cutouts, four widths, search, dock, selection, typing through rotation and the return to portrait. Reviewed conversation and agent controls, media, onboarding, settings, tab pages, assistant cards and voice writing at short heights. Verify Android keyboards and manufacturer-specific window transitions on a physical phone. A synthetic 45-message thread keeps the visible row and relative position as text reflows, or follows the bottom when already there."
+            },
+            {
               "id": "R325",
               "request": "Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.",
               "progress": 100,
               "quality": "good",
               "priority": 2,
-              "note": "Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone."
+              "note": "Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone. Landscape places the label alongside the highlighted icon to preserve list height."
             },
             {
               "id": "R321",
@@ -290,7 +298,7 @@
               "progress": 100,
               "quality": "good",
               "priority": 2,
-              "note": "The floating composer and scroll behavior are implemented. Recheck at large text sizes."
+              "note": "The floating composer and scroll behavior are implemented. Recheck at large text sizes. In landscape, New chat shares the header with Search so it does not cover unread counts."
             },
             {
               "id": "R026",

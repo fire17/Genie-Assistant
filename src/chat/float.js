@@ -63,7 +63,7 @@ by('quickMin').onclick=minimizeFloat;floatPill.onclick=()=>restoreFloat();
 by('quickChat').onclick=()=>runQuick({kind:'messages'});
 floatHandle.onpointerdown=e=>{
  if(floatLayer.hasAttribute('data-expanded')||e.target.closest('button')||e.button!==0)return;
- dragState={id:e.pointerId,y:e.clientY,lift,ratio:stage.getBoundingClientRect().width/390};
+ dragState={id:e.pointerId,y:e.clientY,lift,ratio:surfaceScale()};
  floatHandle.setPointerCapture(e.pointerId);floatLayer.classList.add('dragging')
 };
 floatHandle.onpointermove=e=>{

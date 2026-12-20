@@ -1,0 +1,65 @@
+name: Android · Rotation proof
+run-name: Rotation · ${{ inputs.build }}
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Successful Android Build APK run for this main revision
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rotate:
+    if: github.repository == 'fire17/Genie-Assistant' && github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Match the candidate to this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ inputs.build }}
+        run: |
+          [[ "$BUILD_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID" | jq -er --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            select(.head_repository.full_name==$repo and .head_branch=="main" and .head_sha==$sha and
+              .path==".github/workflows/android-build.yml" and .conclusion=="success" and .event=="push") |
+              .run_number' > "$RUNNER_TEMP/rotation-version"
+      - uses: actions/download-artifact@v4
+        with:
+          name: Genie-APK
+          path: build
+          run-id: ${{ inputs.build }}
+          github-token: ${{ github.token }}
+      - uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+          key: genie-sdk-34-google-x64-v1
+      - name: Verify universal QA signature and prepare disposable emulator
+        run: |
+          PYTHONPATH=android python3 -B - <<'PY'
+          from publish_updates import verify
+          from pathlib import Path
+          import os
+          version = int((Path(os.environ['RUNNER_TEMP'])/'rotation-version').read_text())
+          print('Universal APK', version, verify(Path('build/Genie.apk'), version, False)[0])
+          PY
+          sudo apt-get update -qq >/dev/null
+          sudo apt-get install -y -qq pulseaudio pulseaudio-utils >/dev/null
+      - name: Turn the demo conversation while typing
+        env:
+          GENIE_ROTATION_PROOF: '1'
+        run: bash android/lab/boot.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Genie-rotation
+          path: proof/rotation-*.png
+          retention-days: 3
+          if-no-files-found: ignore
+      - if: always()
+        run: '"$ANDROID_HOME/platform-tools/adb" emu kill || true'

@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-20 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 152/392 done · 91% complete · 204/387 good or verified
+**Current work** · 152/393 done · 91% complete · 205/388 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,43 +85,45 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 51/223 done · 90% complete · 94/221 good or verified
+Rank 10 · P0 · 51/224 done · 90% complete · 95/222 good or verified
 
 ### Navigation and lists
 
-Rank 5 · P1 · 11/16 done · 95% complete · 12/16 good or verified
+Rank 5 · P1 · 11/17 done · 95% complete · 13/17 good or verified
 
-- [x] **R022 · P2 · #10 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
+- [x] **R022 · P2 · #11 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
-- [x] **R325 · P2 · #11 · 100% · Looks good** — Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.
-  - Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone.
-- [x] **R321 · P1 · #3 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
+- [ ] **R389 · P1 · #3 · 94% · Verified** — Support landscape throughout the phone app. Keep natural proportions and use the space available to each screen, including with the keyboard open. Retain the open conversation, draft and typing focus across rotation.
+  - Android keeps the current chat surface on rotation. The safe width grows independently of text and touch sizes. Packaged tests exercise both reading directions, side cutouts, four widths, search, dock, selection, typing through rotation and the return to portrait. Reviewed conversation and agent controls, media, onboarding, settings, tab pages, assistant cards and voice writing at short heights. Verify Android keyboards and manufacturer-specific window transitions on a physical phone. A synthetic 45-message thread keeps the visible row and relative position as text reflows, or follows the bottom when already there.
+- [x] **R325 · P2 · #12 · 100% · Looks good** — Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.
+  - Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone. Landscape places the label alongside the highlighted icon to preserve list height.
+- [x] **R321 · P1 · #4 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
   - After an intermittent Back failure on the tall Android layout, revealing the Back button reproduced a 64 px shift on Android and 42 px on mobile web. The shared chat frame clips the extra canvas. The regression check compares the line center before and after the reveal, Back and every tab change. Lab 50575198282 measured 0.69 px movement from inbox to conversation on build 183.
-- [x] **R023 · P1 · #4 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
+- [x] **R023 · P1 · #5 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
   - Replaced the always-visible selector. Hebrew and English tests cover native and touch input, keyboard controls, per-view filters and restoring a saved view after the linked inbox reloads.
-- [x] **R316 · P1 · #5 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
+- [x] **R316 · P1 · #6 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
   - Touch and native-panel inbox checks in both directions cover title, back navigation, search, filters, archive, empty state and new chat. Root has no Back button.
-- [x] **R317 · P2 · #12 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
+- [x] **R317 · P2 · #13 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
   - Navigation tests compare path, 27px icon box and mirrored direction with the New Chat chevron, then return to Chat from both tabs.
-- [x] **R024 · P3 · #16 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
+- [x] **R024 · P3 · #17 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
   - The inbox uses a vertical menu and hides the former header shortcut in the default layout.
-- [x] **R025 · P2 · #13 · 100% · Looks good** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
-  - The floating composer and scroll behavior are implemented. Recheck at large text sizes.
-- [x] **R026 · P2 · #15 · 100% · Verified** — Preserve all, unread, favorites and groups filters. Keep search discoverable.
+- [x] **R025 · P2 · #14 · 100% · Looks good** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
+  - The floating composer and scroll behavior are implemented. Recheck at large text sizes. In landscape, New chat shares the header with Search so it does not cover unread counts.
+- [x] **R026 · P2 · #16 · 100% · Verified** — Preserve all, unread, favorites and groups filters. Keep search discoverable.
   - The inbox includes the four filters and a search field. A paired-agent inbox hit now opens on its original message, including Hebrew punctuation and literal search characters. Back restores the search. A stale hit cannot open or mark a different reply. The unread filter includes paired agents and local provider replies. Bulk read captures the displayed list and excludes later arrivals. English and Hebrew fixtures cover filtered, covered and background cases. On a shared name prefix, five search edits preserve all 200 rows in English and Hebrew. Body hits still open the current matching message.
-- [x] **R027 · P2 · #14 · 100% · Looks good** — Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.
+- [x] **R027 · P2 · #15 · 100% · Looks good** — Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.
   - Destinations are linked in the prototype using sample conversations and calls. They are not synced accounts.
-- [ ] **R326 · P2 · #9 · 96% · Verified** — Scroll the filter rail horizontally, create and name chat lists, select people or groups and edit membership later.
+- [ ] **R326 · P2 · #10 · 96% · Verified** — Scroll the filter rail horizontally, create and name chat lists, select people or groups and edit membership later.
   - Touch and native-panel checks cover both directions and persistence. Lists are local and limited to loaded conversations. Cross-device list sync and per-list preferences are open. The editor includes loaded members during inbox searches. Saving an agent-only list names the destination and opens Agents without changing the saved audience. Touch and simulated native callbacks passed in both directions. Arrangement supports both directions, explicit save, reset and an old list without rank data. Moving across the 40-row boundary preserves hidden members.
 - [ ] **R339 · P1 · #1 · 97% · Needs testing** — Load small contact portraits first, then progressively cache sharper images and crossfade without changing the crop.
   - Packaged test covers the 780 ms fade and offline detail restore. Go tests cover unchanged thumbnail refresh, denial cooldown, eviction and persistence under a 4 MiB detail limit. Check real-device upgrades. A 98-row browser fixture reduced mounted detailed images from 98 to 28 after scrolling settled. A 70-row native fixture retains detail for native movement. Tested a quick reversal without extra requests or missing faces. Measure GPU residency separately. A 98-contact test reduced whole-inbox scans from 99 to one during progressive upgrades. Simultaneous header and profile views, detached targets, busy views and revocation still pass. The larger fallback scan stays available for ambiguous or unsupported cases.
-- [x] **R342 · P1 · #6 · 100% · Verified** — Prefer signed automatic over-the-air UI updates without an APK prompt on compatible hosts.
+- [x] **R342 · P1 · #7 · 100% · Verified** — Prefer signed automatic over-the-air UI updates without an APK prompt on compatible hosts.
   - Android runs 50414304827 and 50421816635 observed automatic download and healthy offline cold starts of UI 145 over APK 144 and UI 149 over APK 148. Both original APKs stayed installed. Native code still requires a package.
 - [ ] **R343 · P1 · #2 · 92% · Needs testing** — Restore Genie Chat after a native upgrade only if it was in the foreground.
   - Track changes of window focus while an automatic install is in flight, including refocus after pause. JVM tests cover old, cancelled, locked and background sessions. A full-screen system review can leave only a return notification if permitted. Verify an actual replacement on a phone.
-- [ ] **V003 · P2 · #7 · 50% · Needs testing** — Fuzzy and semantic search, with “Didn’t find it? Ask AI…”
+- [ ] **V003 · P2 · #8 · 50% · Needs testing** — Fuzzy and semantic search, with “Didn’t find it? Ask AI…”
   - An empty search can suggest up to three visible names with reasons for accents, prefixes, typing errors or a switched Hebrew and English keyboard. Choosing a suggestion only refills the search. No read, send or chat-open action in either direction. Processing 12,015 synthetic names took 6–10 ms in short chunks. Nine punctuation variants, including Hebrew initials, joined surnames and geresh variants, matched on both layouts. Numeric queries, archives and separate filters are covered. Semantic search and optional AI remain deferred until the user chooses a scope.
-- [ ] **V002 · P2 · #8 · 87% · Needs testing** — Pins+ and how to handle many pins.
+- [ ] **V002 · P2 · #9 · 87% · Needs testing** — Pins+ and how to handle many pins.
   - Custom lists keep a local order. Search by name within Arrange, choose an absolute position by tapping the rank, move by one or to the top, then save or discard the draft. The All filter and WhatsApp pins stay unchanged. Tested in both directions with an unavailable member. Straight jumps to 394 and 505 on a 320px screen rendered 40 rows. Home, End and arrow keys navigate filtered ranks. The same chat stays focused across edits inside one open draft. Closing discards the anchor. Bulk tools and screen-reader hardware checks remain open.
 
 ### Inside a conversation

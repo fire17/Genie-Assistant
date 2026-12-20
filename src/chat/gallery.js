@@ -32,6 +32,9 @@ window.genieGallery=(()=>{
   key.oncontextmenu=e=>e.preventDefault();
   return key
  }
+ // Keep landscape tiles near their portrait size, with one complete
+ // square row in the short tray. Expanded galleries use the same columns.
+ const tileCount=(width,portrait)=>stage.classList.contains('landscape')?Math.max(4,Math.ceil(width/98)):portrait;
  // A single page can be in flight. Replacing the owner, switching albums
  // or closing the sheet invalidates all late responses from that request.
  function browse(view,strip,select,onAccess){
@@ -62,13 +65,16 @@ window.genieGallery=(()=>{
    frame=0;
    if(disposed||!view.clientWidth||!view.clientHeight)return;
    const compact=view.classList.contains('gaCompact');
-   const count=strip?1:compact||view.closest('[data-origin=attach]')?4:3;
+   const count=strip?1:tileCount(view.clientWidth,compact||view.closest('[data-origin=attach]')?4:3);
    const side=strip?view.clientHeight:view.clientWidth/count;
    const resized=side!==size||columns!==count;
    // Resize in place so focus and the first visible row survive rotation.
    // In an RTL strip, the browser reports negative offsets from the right.
    let pos=strip?Math.abs(view.scrollLeft):compact?0:view.scrollTop;
-   if(resized&&size&&columns===count)pos=Math.round(pos*side/size);
+   if(resized&&size){
+    const oldRow=Math.floor(pos/size),offset=pos/size-oldRow;
+    pos=Math.round((Math.floor(oldRow*columns/count)+offset)*side)
+   }
    size=side;columns=count;
    const start=Math.max(0,Math.floor(pos/size)-1)*count;
    // The dock shows exactly one row. Extra focusable tiles would make Tab
@@ -289,7 +295,7 @@ window.genieGallery=(()=>{
   },true);
   const dimensions=new ResizeObserver(()=>{
    if(scope!==state||!panel.isConnected)return;
-   panel.style.setProperty('--ga-side',panel.clientWidth/4+'px');
+   panel.style.setProperty('--ga-side',panel.clientWidth/tileCount(panel.clientWidth,4)+'px');
    if(!level&&!gesture?.moved&&!pull?.moved)glass.style.setProperty('--attach-height',panel.offsetHeight+'px')
   });dimensions.observe(panel);
   // Dragging on the handle or compact row works with a mouse or touch.

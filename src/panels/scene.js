@@ -1,5 +1,5 @@
 // Platform-neutral display records. Read layout only on a data/layout change.
-// A client receives logical coordinates at 390 units, never screen captures.
+// A client receives logical geometry, never screen captures.
 function geniePanels(host){
  // The clock face and the rest of its button have different destinations.
  // Preserve the clicked descendant for the shared delegated handler.
@@ -11,7 +11,7 @@ function geniePanels(host){
  const glyphSupport=new Map();
  // One small composer painting, independent of the text and the transcript.
  // Hold display primitives only. The draft stays in its real native editor.
- let trayCache=null;
+ let trayCache=null,publishedLayout;
  const emoji=/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u;
  const clusters=host.glyphs&&typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
  // Probe only new emoji clusters, together in one call. Keep the affected
@@ -152,7 +152,8 @@ function geniePanels(host){
   // Android owns the moving layers. Publish changed data once the exact
   // final viewport arrives, while navigation can still release immediately.
   if(stage.imeSliding&&glass.classList.contains('thread'))return;
-  const next=new Map(),nodes=new Map(),layers=[],scale=390/innerWidth;
+  const next=new Map(),nodes=new Map(),layers=[],scale=stage.deviceLayout?.landscape?1/stage.deviceLayout.ratio:390/innerWidth;
+  const layoutWidth=stage.deviceLayout?.landscape?innerWidth*scale:390;
   let measured=null;
   const frame=el=>el.getBoundingClientRect();
   const bind=e=>{nodes.set(id(e),e);return id(e)};
@@ -181,7 +182,7 @@ function geniePanels(host){
    let trayKey;
    if(tray){
     const draft=by('draft'),send=by('send'),rec=by('record');
-    trayKey=[bounds[2],bounds[3],stage.dir,innerWidth,!!draft.value,draft.placeholder,
+    trayKey=[bounds[2],bounds[3],stage.dir,innerWidth,layoutWidth,!!stage.deviceLayout?.landscape,!!draft.value,draft.placeholder,
      glass.dataset.feedRoute??'none',send.hidden,send.disabled,rec.hidden,rec.disabled,draft.readOnly,
      ...['camera','photo','happy','record'].map(id=>{const e=by(id);return Number(e.hidden)+2*Number(e.disabled)+4*Number(e.hasAttribute('data-blocked'))}),by('happy').dataset.i].join('|');
     if(trayCache?.key===trayKey){
@@ -192,7 +193,7 @@ function geniePanels(host){
    // Do not force style/range measurement for every message on each key.
    // List items use coordinates relative to their own scroll surface.
    // An IME frame changes the viewport, not the size of the rows.
-   const key=kind==='history'||kind==='contacts'?JSON.stringify([kind,layer.id,bounds[2],layer.content,stage.dir,innerWidth]):null;
+   const key=kind==='history'||kind==='contacts'?JSON.stringify([kind,layer.id,bounds[2],layer.content,stage.dir,innerWidth,layoutWidth,!!stage.deviceLayout?.landscape]):null;
    // A native list hides the DOM outline. Hand the list back for keyboard
    // focus, keeping its geometry only until a real mutation or resize.
    const focused=document.activeElement;
@@ -446,7 +447,8 @@ function geniePanels(host){
   // Reused layers cost one numeric ID. Still transmit order/removals and
   // enforce the original budget on the complete, reconstructed scene.
   const records=new Map(),order=previous.keys(),parts=[];
-  let changed=layers.length!==previous.size,length=0;
+  const layoutKey=[innerWidth,devicePixelRatio,layoutWidth,!!stage.deviceLayout?.landscape].join('/');
+  let changed=layers.length!==previous.size||layoutKey!==publishedLayout,length=0;
   for(const layer of layers){
    const prior=previous.get(layer.id);
    // Only a scroll surface measured by this renderer can reuse display
@@ -465,10 +467,10 @@ function geniePanels(host){
   if(!changed)return;
   // innerWidth is rounded to CSS pixels by WebView. Carry the scale it
   // actually paints at so the bottom of the screen doesn't jump on handoff.
-  const raw='{"rev":'+(version+1)+',"base":'+(previous.size?version:0)+',"cssWidthPx":'+(innerWidth*devicePixelRatio)+',"layers":['+parts.join(',')+']}';
+  const raw='{"rev":'+(version+1)+',"base":'+(previous.size?version:0)+',"cssWidthPx":'+(innerWidth*devicePixelRatio)+',"layoutWidth":'+layoutWidth+',"landscape":'+!!stage.deviceLayout?.landscape+',"layers":['+parts.join(',')+']}';
   expose(next);
   if(length>767940||host.show(raw)===false){fallback();return}
-  version++;previous=records;targets=nodes
+  version++;previous=records;targets=nodes;publishedLayout=layoutKey
  }
  function input(key,value,rev,start,end,commit=false){
   const e=targets.get(key);

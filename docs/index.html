@@ -4519,7 +4519,516 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
-*/
+*//* Wide native windows grow horizontally. Keep the same type, touch sizes
+   and controls as the normal chat, including when the IME is in front. */
+#stage.landscape :is(.glass-content,#agentPanel,#gcLayer,#appDock .dockTabs){width:var(--view-width)}
+#stage.landscape #voiceStrip{height:calc(310px * var(--ratio));aspect-ratio:auto}
+body main #stage.landscape.in-chat:not([data-ringing],:has(#floatLayer:not([hidden]))) #stripe{height:18px;min-height:0}
+#stage.landscape #appDock .dockTabs{top:calc(10px * var(--ratio));height:48px;padding-inline:clamp(6px,4%,40px)}
+#stage.landscape #appDock button{display:grid;grid-template-columns:46px max-content;align-items:center;justify-content:center;gap:4px;padding:0}
+#stage.landscape #appDock button svg{grid-area:1/1;justify-self:center}
+#stage.landscape #appDock .dockLens{position:relative;grid-area:1/1;inset:auto;width:100%;height:31px;border-radius:17px}
+#stage.landscape #appDock button span:not(.dockLens){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stage.landscape #glass #inbox .titlebar{height:52px;padding-block:4px;padding-inline:16px 12px}
+#stage.landscape #glass #boxTitle{flex:none;margin-inline-end:auto}
+#stage.landscape #inbox .lookup{position:absolute;inset-inline:104px 244px;top:calc(var(--content-top) + 6px);margin:0;height:40px}
+#stage.landscape #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline:204px 16px}
+#stage.landscape #glass #inbox .filters button:not(.listAdd){flex:0 0 auto;padding-inline:20px}
+#stage.landscape #glass #inbox .filters{gap:9px}
+#stage.landscape #glass #inbox .contact{min-height:64px}
+#stage.landscape #inbox .contact .face{width:46px;height:46px}
+#stage.landscape #glass #compose{top:calc(var(--content-top) + 5px);bottom:auto;inset-inline-start:auto;inset-inline-end:184px;width:42px;height:42px;border-radius:15px}
+#stage.landscape #glass #chatKinds{width:118px;padding-inline:6px;gap:5px}
+#stage.landscape #glass #compose svg{width:22px;height:22px}
+#stage.landscape #inbox #contacts{padding-bottom:10px}
+#stage.landscape #glass:not(.thread) #menu{top:calc(var(--content-top) + 49px);max-height:calc(100% - var(--content-top) - 57px)}
+#stage.landscape[data-ime] #glass #inbox .filters{display:none}
+/* Give compact split windows enough room for the search field. */
+@media(max-width:560px){
+ #stage.landscape #glass #inbox .titlebar{height:48px}
+ #stage.landscape[data-ime] #inbox:has(#searchBox:focus) #compose{display:none}
+ #stage.landscape #glass #inbox .lookup{position:relative;inset:auto;margin:1px 14px 5px}
+ #stage.landscape[data-ime] #inbox:has(#searchBox:focus) .titlebar{display:none}
+ #stage.landscape #appDock button{grid-template-columns:34px max-content;gap:2px;font-size:12px}
+ #stage.landscape #appDock svg{width:20px;height:20px}
+}
+/* A compact utility retains its designed footprint, centered between
+   cutouts. Its modal scrim and the editing canvas still span the window. */
+body main #stage.landscape :is(#floatLayer,#clockAlert){left:calc(var(--device-left) + (var(--device-width) - 390px * var(--ratio))/2)}
+#stage.landscape #floatLayer[data-expanded] #panelShade{left:calc(195px - var(--view-width)/2);right:auto;width:var(--view-width)}
+#stage.landscape #phoneToast{left:calc(var(--device-left) + (var(--device-width) - 343px * var(--ratio))/2)}
+#stage.landscape #gcSheet{left:50%;translate:-50% 0;width:min(640px,100% - 28px)}
+#stage.landscape #gcContent{min-height:0;overflow:auto}
+#stage.landscape #gcSheet[data-short]{border-radius:22px}
+#stage.landscape #floatLayer:not([data-expanded]) #utilities{overflow-y:auto}
+/* With a short keyboard viewport, put voice controls beside the writing
+   surface. Only the document/feed needs to scroll, leaving Finish in reach. */
+#stage.landscape #gcSheet[data-flat]{
+ display:grid;grid-template-columns:minmax(0,1fr) 178px;grid-template-rows:auto minmax(0,1fr);
+ container:writer / size
+}
+#stage.landscape #gcSheet[data-flat] #gcContent{grid-area:1/1/3/2;min-width:0;padding:9px;overscroll-behavior:contain}
+#stage.landscape #gcSheet[data-flat] #gcPaper{padding:5px 12px 8px;border-radius:15px}
+#stage.landscape #gcSheet[data-flat] #gcDraft{min-height:32px;max-height:58px}
+#stage.landscape #gcSheet[data-flat] #gcHead{grid-area:1/2;margin:0}
+#stage.landscape #gcSheet[data-flat] .gcHeader{padding:0 6px;gap:5px;justify-content:space-around}
+#stage.landscape #gcSheet[data-flat] :is(#gcHandle,#gcIdentity){display:none}
+#stage.landscape #gcSheet[data-flat] #gcWave{height:22px;margin:0}
+#stage.landscape #gcSheet[data-flat] #gcDock{
+ grid-area:2/2;align-self:center;display:grid;grid-template-columns:46px 1fr;gap:5px;
+ padding:3px 8px;border:0
+}
+#stage.landscape #gcSheet[data-flat] #gcToggle{grid-column:1/-1}
+#stage.landscape #gcSheet[data-flat] #gcDock button{height:40px}
+@container writer (max-height:157px){
+ #stage.landscape #gcSheet[data-flat] #gcWave{display:none}
+}
+@container writer (max-height:127px){
+ #stage.landscape #gcSheet[data-flat] #gcDock{gap:2px;padding-block:0;align-self:stretch;overflow:auto}
+ #stage.landscape #gcSheet[data-flat] #gcDock button{height:35px}
+ #stage.landscape #gcSheet[data-flat] #gcHead button{height:35px}
+ #stage.landscape #gcSheet[data-flat] #gcDraft{max-height:36px}
+}
+#stage.landscape[data-ime] #floatLayer[data-expanded] #utilities:has(.awRoot){
+ padding-block:16px 8px;max-height:calc(var(--usable) - 8px)
+}
+#stage.landscape[data-ime] #floatLayer[data-expanded] #utilityHost:has(.awRoot){
+ min-height:0;flex:0 1 auto;overflow-y:auto
+}
+#stage.landscape[data-ime] #floatLayer[data-expanded] .awStudio{
+ max-height:calc(var(--usable) - 32px)
+}
+#stage.landscape[data-ime] #floatLayer[data-expanded] .awStudio .awActions{margin-top:3px}
+#stage.landscape[data-ime] #floatLayer[data-expanded] .awStudio .awHint{margin-top:2px;min-height:16px}
+/* A landscape room fills the safe width in logical pixels. Room height
+   already excludes Android's navigation/IME inset, including split screen.
+   Use that height to budget headers, optional rows and the draft together. */
+#stage.landscape #glass :is(#room,#agentPanel){container:conversation / size}
+#stage.landscape #glass #agentPanel{
+ height:calc(var(--view-height) - var(--safe-end));
+ padding-bottom:5px
+}
+#stage.landscape #glass :is(.roomHead,.gcHead,.gcFindBar){
+ min-height:46px;padding-block:1px 2px
+}
+#stage.landscape #agentPanel .gcFindNav:not([hidden]){flex:0 1 42%}
+#stage.landscape #agentPanel .gcFindBar{flex-wrap:nowrap}
+#stage.landscape #agentPanel .gcFindBar input{flex-basis:120px}
+#stage.landscape #agentPanel .gcFindNav :is(button,select){padding-inline:8px}
+#stage.landscape #agentNotice{top:calc(var(--content-top) + 48px)}
+#stage.landscape #glass #history,#stage.landscape #agentPanel :is(.gcStream,.prStream){
+ padding-block:3px 7px;mask-image:linear-gradient(transparent,#000 5px,#000 calc(100% - 5px),transparent)
+}
+#stage.landscape #glass :is(#history,#providerHistory) .day,
+#stage.landscape #agentPanel .gcPeerRow[data-day]::before{margin-block:6px 8px}
+#stage.landscape #glass :is(#history>.post,#providerHistory>.post,.gcStream .gcBubble){
+ max-width:min(80%,660px)
+}
+/* 9 logical px on either side of the Magic Line, matching syncThread(). */
+#stage.landscape #glass #composeArea{padding-top:18px}
+#stage.landscape #glass #agentPanel .gcRule{margin-block:8px}
+#stage.landscape #glass :is(#draft,.chatDraft,#providerDraft){max-height:69px;overflow-y:auto}
+#stage.landscape #glass .reactionFloat{max-width:720px;margin-inline:auto}
+#stage.landscape #glass .reactionFloat .reactionRail button{flex-basis:max(46px,8%)}
+#stage.landscape #glass #quoteBox{padding-block:0;margin-bottom:4px}
+#stage.landscape #glass #agentPanel :is(.gcQuotedNote,.prReply){margin-bottom:4px}
+#stage.landscape #agentPanel .prSheet{padding-block:10px 12px;gap:8px}
+#stage.landscape #agentPanel .prSheet #providerApply{margin:0;height:46px}
+#stage.landscape #agentPanel .prModelList{grid-template-columns:repeat(auto-fit,minmax(min(216px,100%),1fr))}
+#stage.landscape #agentPanel .prIntro{padding:8px 18px;gap:8px}
+#stage.landscape #agentPanel :is(.prMask,.chatAttachMask){padding-top:var(--content-top);justify-content:center}
+#stage.landscape #agentPanel :is(.prSheet,.chatAttachmentSheet){max-width:840px}
+#stage.landscape #agentPanel .chatAttachmentSheet{padding-block:8px}
+#stage.landscape #agentPanel .prSheet .prFull{max-height:calc(var(--usable) - 100px)}
+#stage.landscape #agentPanel .prTray:not([hidden]){display:flex;overflow:auto;gap:6px;max-height:80px}
+#stage.landscape #agentPanel .prTray .prAttachment{flex:none;width:min(95%,400px)}
+#stage.landscape #agentPanel .prTray .prVoiceDraft{width:100%}
+#stage.landscape #agentPanel .prAttachment :is(img,video){width:42px;height:42px}
+#stage.landscape #glass.thread #menu{top:calc(var(--content-top) + 48px);max-height:calc(var(--usable) - 56px)}
+#stage.landscape #glass #notice{bottom:calc(var(--safe-end) + 10px);pointer-events:none}
+@container conversation (max-height:260px){
+ #stage.landscape #glass :is(#draft,.chatDraft,#providerDraft){max-height:46px}
+ #stage.landscape #glass :is(#waPinned,.prPlan){display:none}
+ #stage.landscape #agentPanel .prTray:not([hidden]){max-height:56px}
+ #stage.landscape #agentPanel .prShared{max-height:48px}
+ #stage.landscape #agentPanel .prIntro{padding:2px 8px;flex-direction:row;justify-content:safe center}
+ #stage.landscape #agentPanel .prIntro img{width:36px;height:36px}
+ #stage.landscape #agentPanel .prIntro h2{font-size:20px}
+ #stage.landscape #agentPanel .prIntro p{display:none}
+}
+@container conversation (max-height:183px){
+ /* With a tall IME, let the editor and most recent message share the
+    remaining space. Never replace a search field or selection toolbar. */
+ #stage.landscape #glass #room .roomHead:not(.picking),
+ #stage.landscape #agentPanel:has(.chatBar) .gcHead{display:none}
+ #stage.landscape #agentPanel .gcFindBar:not([hidden])~:is(.chatBar,.gcRule){display:none}
+ #stage.landscape #agentNotice{top:var(--content-top)}
+}
+@container conversation (max-height:129px){
+ #stage.landscape #glass :is(#draft,.chatDraft,#providerDraft){max-height:23px}
+}
+@container conversation (max-height:64px){
+ #stage.landscape #glass:has(#waUpload[data-level="0"]) #composeArea{visibility:hidden}
+}
+@container conversation (min-width:580px){
+ /* Leave the microphone's hit target under the finger while the recording
+    bar opens. The waveform and pause controls fit on the same baseline. */
+ #stage.landscape #glass :is(#voiceNote,#agentPanel .gcRecording){
+  grid-template-columns:minmax(0,1fr) minmax(236px,44%);grid-template-rows:46px
+ }
+ #stage.landscape #glass :is(#voiceNote,.gcRecording) .noteMeter{grid-column:1;min-width:0;padding-inline-end:0}
+ #stage.landscape #glass :is(#noteHint,.gcRecording .gcSlide){inset-inline-start:56%}
+}
+
+/* Nine actions stay in the same order on agent and linked routes.
+   The compact media tray shows a single row of recent photos beneath. */
+#stage.landscape #glass :is(#chatActions,#waUpload:not([data-tray=media],.cameraOpen):not(:has(.meReview))){
+ padding-block:calc(var(--content-top) + 4px) 8px
+}
+#stage.landscape #glass :is(#waUpload,#chatActions) .selPane{max-width:680px}
+#stage.landscape #glass .selPane .selHead{padding-block:4px}
+#stage.landscape #glass #waUpload .meReview{position:relative;max-width:none;padding-bottom:4px}
+#stage.landscape #glass #waUpload .meReview .selList{overflow-y:auto;padding-block:2px}
+#stage.landscape[data-ime] #glass #waUpload .meReview .selList{padding:0 10px;gap:3px}
+#stage.landscape[data-ime] #glass #waUpload .meReview textarea{min-height:39px;height:39px;padding-block:8px}
+#stage.landscape #glass #waUpload .meReview .waFilePreview{min-height:72px}
+#stage.landscape #glass #waUpload[data-tray=media]{top:var(--content-top)}
+#stage.landscape #glass .gaSheet{height:min(100%,calc(154px + var(--ga-side,96px) + var(--safe-end)))}
+#stage.landscape #glass .gaSheet[data-level="1"]{height:calc(82% + var(--safe-end) * .18)}
+#stage.landscape #glass .gaSheet[data-level="2"]{height:100%}
+#stage.landscape #glass .gaSheet.gaPlain{height:auto}
+#stage.landscape #glass :is(.gaFoot,.gaHeader){padding-block:2px}
+#stage.landscape #glass .waAttachGrid{grid-template-rows:65px 65px}
+#stage.landscape #glass .waAttachGrid button{gap:2px}
+#stage.landscape #glass:has(#waUpload[data-level="0"]) #composeArea{padding-top:4px}
+@media(min-width:545px){
+ #stage.landscape #glass #waUpload .meReview .selList{
+  position:static;margin-inline-start:53%;justify-content:safe center;min-width:0
+ }
+ #stage.landscape #glass #waUpload .meReview .waFilePreview{
+  position:absolute;inset-block:calc(var(--content-top) + 57px) 6px;inset-inline-start:8px;
+  width:calc(53% - 10px);min-height:0;margin:0
+ }
+ #stage.landscape #glass .waAttachGrid{grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:70px}
+ #stage.landscape #glass .gaSheet[data-level="0"]:not(.gaPlain){height:min(100%,calc(94px + var(--ga-side,96px) + var(--safe-end)))}
+}
+
+/* Keep the media centered, with space for safe bars and all controls. */
+#stage.landscape #glass #picture{inset:var(--safe-head) 0 var(--safe-end)}
+#stage.landscape #glass #picture .icon{top:6px}
+#stage.landscape #glass #picture.waViewing :is(img,video.waMedia){max-height:calc(100% - 60px);margin-bottom:52px}
+#stage.landscape #glass #picture.waViewing .waViewNav{bottom:6px}
+
+/* Category tabs and search share a toolbar, with all remaining rows
+   going to emoji. Search keeps a full result row even above the IME. */
+#stage.landscape #glass #emojis:not([data-edit-defaults]){
+ flex:none;margin:5px 0 0;height:clamp(128px,51cqh,280px);max-height:none
+}
+#stage.landscape #glass #emojis:not([data-stickers]){
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,37%);
+ grid-template-rows:auto auto minmax(0,1fr);gap:0
+}
+#stage.landscape #glass #emojis #emojiTabs{grid-area:2/1;height:44px;overflow-x:auto;scrollbar-width:none}
+#stage.landscape #glass #emojis #emojiTabs button{min-width:40px}
+#stage.landscape #glass #emojis #emojiFooter{grid-area:2/2;height:44px}
+#stage.landscape #glass #emojis #emojiGrid{grid-area:3/1/4/-1;grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}
+#stage.landscape #glass #emojis .waTiles{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
+#stage.landscape #glass #emojis .reactionGrip{position:absolute;inset:0 0 auto;height:14px}
+#stage.landscape #glass #composeArea:has(>#emojis[data-reaction-drawer]:not([hidden])) :is(#sendForm,#quoteBox){display:none}
+#stage.landscape #glass #emojis[data-reaction-drawer]:not([data-edit-defaults]){
+ height:clamp(158px,62cqh,320px);padding-top:14px
+}
+#stage.landscape #glass #emojis[data-tall]:not([data-edit-defaults]){height:calc(100cqh - 70px)}
+#stage.landscape #glass #emojis:where([data-edit-defaults],:not(:has(#emojiSearch:not(:placeholder-shown)))) .reactionDefaults:not([hidden]){
+ grid-area:1/1/2/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap
+}
+#stage.landscape #glass #emojis .reactionHeading{height:44px;gap:5px;font-size:15px;flex:1}
+#stage.landscape #glass #emojis .reactionSlots{padding:0 6px;margin:0;gap:1px}
+#stage.landscape #glass #emojis .reactionSlots button{font-size:24px}
+@container conversation (max-height:260px){
+ #stage.landscape #glass #composeArea:has(>#emojis:not([hidden])){position:static}
+ #stage.landscape #glass #room #emojis:not([hidden]),
+ #stage.landscape #glass #agentPanel #emojis:not([hidden]){
+  position:absolute;inset:var(--content-top) 0 0;height:auto;margin:0;padding:0;
+  z-index:12;max-height:none;overflow-y:auto;background:#222e48
+ }
+ #stage.landscape #glass #emojis .reactionGrip{display:none}
+ #stage.landscape #glass #emojis[data-reaction-drawer]:not([data-edit-defaults]) .reactionDefaults{display:none}
+ #stage.landscape #glass #emojis:not([data-stickers]){grid-template-rows:auto auto minmax(52px,1fr)}
+}
+#stage.landscape[data-ime]:has(#emojis:not([hidden])) :is(#stripe,#voiceStrip){visibility:hidden}
+
+/* Leave the center clear for the image. Thumb controls move to the
+   trailing side, while the mode carousel and lens effects stay centered. */
+#stage.landscape .genieCam{--base:46px;--origin:0px}
+#stage.landscape .genieCam .camModes{bottom:0;height:46px}
+#stage.landscape .genieCam .camView{inset:0 0 46px}
+#stage.landscape .genieCam[data-mode=note] .camView{
+ inset:calc(50% - 23px) auto auto 50%;width:min(62%,calc(var(--usable) - 58px))
+}
+#stage.landscape .genieCam.camReview .camView :is(video,canvas){object-fit:contain}
+#stage.landscape .genieCam:not(.camEffects) .camBar{inset:0;height:auto}
+#stage.landscape .genieCam:not(.camEffects) button.camShutter{right:12px}
+#stage.landscape .genieCam:not(.camEffects) button:is(.camGallery,.camSend){
+ inset:auto 24px 12px auto
+}
+#stage.landscape .genieCam:not(.camEffects) button.camWandKey{inset:auto auto 12px 12px}
+#stage.landscape .genieCam:not(.camEffects) button.camFlip{inset:12px 24px auto auto}
+#stage.landscape .genieCam:not(.camEffects) button.camTrash{inset:auto auto 12px 12px}
+#stage.landscape .genieCam:not(.camEffects) .camFlash{inset:12px auto auto 66px}
+#stage.landscape .genieCam:not(.camEffects) .camClose{inset:12px auto auto 12px}
+#stage.landscape .genieCam .camStrip{inset:auto 107px 48px 109px}
+#stage.landscape .genieCam .camStrip:not(.collapsed){height:90px}
+#stage.landscape .genieCam .camRecents{height:58px}
+#stage.landscape .genieCam .camFxTabs{height:46px;bottom:0}
+#stage.landscape .genieCam.camEffects .camFlip{bottom:-45px;width:44px;height:44px}
+/* A wide window can still have very little usable height. Use the width
+   inside both cutouts, and keep the page itself scrollable on short hosts. */
+#stage.landscape #waGate .waShell{
+ width:var(--view-width);height:calc(var(--view-height) - var(--safe-end));
+ padding-top:var(--content-top);container:linking / size
+}
+#stage.landscape #waGate .waBrand{height:44px;font-size:17px}
+#stage.landscape #waGate .waMore{top:var(--content-top)}
+#stage.landscape #waGate .waPage{max-width:540px;padding:8px 18px 12px;overscroll-behavior:contain;scrollbar-width:none}
+#stage.landscape #waGate .waHero{width:min(215px,75%)}
+#stage.landscape #waGate h1{font-size:26px;letter-spacing:-.7px}
+#stage.landscape #waGate .waCopy{margin:8px 0 14px;max-width:440px;min-height:0;line-height:1.4;text-wrap:pretty}
+#stage.landscape #waGate .waFoot{margin-top:6px;max-width:338px}
+#stage.landscape #waGate .waText{min-height:44px;margin:0}
+#stage.landscape #waGate .waAction{min-height:48px}
+#stage.landscape #waGate .waCancelMode{margin:9px 0 4px}
+#stage.landscape #waGate :is(.waNumber,.waCode){margin-bottom:8px;padding-block:8px}
+#stage.landscape #waGate .waProgress{margin-bottom:10px}
+#stage.landscape #waGate .waSpinner{width:68px;margin-bottom:14px}
+#stage.landscape #waGate .waPortrait{width:82px;height:82px;margin-bottom:16px;font-size:36px}
+#stage.landscape #waGate .waInviteList{margin:0 0 10px;max-height:44px}
+#stage.landscape #waGate .waPhoneIcon{display:none}
+#stage.landscape #waGate .waWarning{margin:4px 0 0}
+#stage.landscape[data-ime] #waGate .waBrand{display:none}
+@container linking (min-width:560px){
+ #stage.landscape #waGate :is(.waPage:has(.waHero,.waQR,.waPortrait),.waPage:has(.waNumber,.waCode)){
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:clamp(18px,5cqw,54px);
+  align-content:safe center;justify-items:center;max-width:864px
+ }
+ #stage.landscape #waGate :where(.waPage:has(.waHero,.waQR,.waPortrait,.waNumber,.waCode))>*{grid-column:2;min-width:0;margin-block:0}
+ #stage.landscape[data-wa-screen=welcome] #waGate .waPage{padding-block:2px}
+ #stage.landscape[data-wa-screen=welcome] #waGate .waPage .waHero{grid-area:1/1/4;max-width:100%;width:min(92%,calc(var(--usable)*.58))}
+ #stage.landscape[data-wa-screen=welcome] #waGate .waPage h1{grid-area:4/1;align-self:end;padding-bottom:5px}
+ #stage.landscape[data-wa-screen=welcome] #waGate .waPage .waCopy{grid-area:5/1;align-self:start;font-size:15px;line-height:1.32;max-width:100%;margin:0}
+ #stage.landscape[data-wa-screen=welcome] #waGate .waPage .waFoot{grid-row:5;align-self:start;width:100%;padding-top:5px}
+ #stage.landscape #waGate .waPage .waQR{grid-area:1/1/5;width:min(230px,100%);height:auto;aspect-ratio:1}
+ #stage.landscape #waGate .waPage .waPortrait{grid-area:1/1/4;align-self:center;margin:10px 0 24px}
+ #stage.landscape[data-wa-screen=calling] #waGate .waPage h1{grid-area:4/1}
+ #stage.landscape[data-wa-screen=calling] #waGate .waPage .waCopy{grid-area:5/1;font-size:15px;margin:0}
+ #stage.landscape[data-wa-screen=calling] #waGate .waPage .waControls{grid-row:3;align-self:center}
+ #stage.landscape[data-wa-screen=calling] #waGate .waPage .waCameraUpgrade{grid-row:2;margin-block:4px}
+ #stage.landscape[data-wa-screen=calling] #waGate .waPage .waInviteList{grid-row:1}
+ #stage.landscape:is([data-wa-screen=number],[data-wa-screen=code]) #waGate h1{grid-area:1/1;align-self:end}
+ #stage.landscape:is([data-wa-screen=number],[data-wa-screen=code]) #waGate .waCopy{grid-area:2/1/4;align-self:start;margin-top:8px}
+ #stage.landscape #waGate .waPage .waCancelMode{grid-area:4/1;margin-top:0}
+ #stage.landscape #waGate .waPage .waWarning{grid-area:3/1;color:#ffd5cd}
+ #stage.landscape #waGate .waPage:has(.waWarning) .waCopy{grid-row:2}
+ #stage.landscape #waGate .waPage .waNumber{margin-bottom:8px}
+ #stage.landscape[data-wa-screen=number] #waGate .waPage .waText:last-of-type{grid-row:4}
+ #stage.landscape[data-wa-screen=number][data-ime] #waGate .waPage{padding-top:2px}
+ #stage.landscape #waGate .waPage .waCodeState{margin-block:8px}
+ #stage.landscape #waGate .waPage .waCodeActions{margin-top:10px}
+}
+/* Group creation and the invite picker keep their own member scrollers. */
+#stage.landscape #waGate .waPage:has(>.ngPanel){max-width:830px;padding-block:2px}
+#stage.landscape #waGate .ngBar{margin-bottom:6px}
+#stage.landscape #waGate .ngLabel{margin:0}
+#stage.landscape #waGate .ngFoot{padding-top:5px}
+#stage.landscape #waGate .ngHint:empty{display:none}
+@container linking (min-width:560px){
+ #stage.landscape #waGate :is(.waConference,.ngPanel:has(.ngEdit:not([hidden]))){
+  display:grid;min-height:154px;grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:auto auto minmax(0,1fr) auto auto;column-gap:18px
+ }
+ #stage.landscape #waGate .ngEdit:not([hidden]){display:contents}
+ #stage.landscape #waGate .ngEdit .ngLabel{display:none}
+ #stage.landscape #waGate .ngPanel .ngBar{grid-area:1/1}
+ #stage.landscape #waGate .ngPanel .ngSearch{grid-area:1/2;align-self:start}
+ #stage.landscape #waGate .ngPanel .ngPeople{grid-area:2/2/-1;margin:0}
+ #stage.landscape #waGate .ngPanel .ngPicked{grid-area:3/1;margin-top:4px;align-self:start;max-height:100%}
+ #stage.landscape #waGate .ngPanel :is(.ngNames,.waGroupName){grid-area:2/1;margin:0}
+ #stage.landscape #waGate .ngPanel .ngHint{grid-area:4/1}
+ #stage.landscape #waGate .ngPanel :is(.ngFoot,.waAction){grid-area:5/1}
+ #stage.landscape[data-ime] #waGate .ngPanel .ngBar h1{font-size:21px}
+ #stage.landscape[data-ime] #waGate .ngPanel .ngNames input{padding-block:7px}
+}
+
+@container linking (min-width:560px) and (max-height:205px){
+ /* The member checkmarks and count remain visible with the keyboard up. */
+ #stage.landscape #waGate .ngPanel .ngPicked{display:none}
+}
+
+/* The Android settings tree sits outside the scaled chat surface. Its
+   text, switches and back affordance use ordinary display units. */
+#stage.landscape #deviceUI:is([data-page=hub],[data-page=settings],[data-page=pair],[data-page=line]){
+ --gutter:max(16px,var(--device-left,0px),var(--device-right,0px));
+ padding:calc(var(--safe-head)*var(--ratio) + 5px) var(--gutter) calc(var(--safe-end)*var(--ratio) + 14px);
+ font-size:16px;container:settings / inline-size
+}
+html[data-assistant] #stage.landscape #deviceUI:is([data-page=settings],[data-page=pair],[data-page=line]){
+ border-radius:24px;padding-block:6px 14px
+}
+#stage.landscape #deviceUI:is([data-page=hub],[data-page=settings],[data-page=pair],[data-page=line]) :is(#topDevice,#deviceBody,#deviceBottom){
+ position:static;max-width:884px;width:100%;margin:0 auto;padding:0;text-align:start
+}
+#stage.landscape #deviceUI #deviceReturn{width:44px;height:44px}
+#stage.landscape #deviceUI #deviceReturn svg{width:21px}
+#stage.landscape #deviceUI #deviceBody #deviceHeadline{font-size:24px;line-height:44px;margin:-44px 0 10px 56px}
+#stage.landscape #deviceUI #deviceBody #deviceCopy:not(:empty){max-width:none;font-size:16px;margin:0 0 12px}
+#stage.landscape #deviceUI #assistantEntry{min-height:153px;align-self:start;font-size:20px}
+#stage.landscape #deviceUI #assistantTalk{min-height:128px}
+#stage.landscape #deviceUI #assistantTools{min-height:46px;padding:5px}
+#stage.landscape #deviceUI #deviceRows{margin:0;gap:0}
+#stage.landscape #deviceUI #deviceRows #assistantLaunch{margin-bottom:4px}
+#stage.landscape #deviceUI #deviceBody button[data-symbol]{padding:10px 14px;min-height:64px}
+#stage.landscape #deviceUI #deviceRows #storyOptions{margin:10px 0 0}
+#stage.landscape #deviceUI #pairEntry{margin-top:0}
+#stage.landscape #deviceUI #pairEntry label{margin:12px 0;gap:9px}
+#stage.landscape #deviceUI #sharePhone{width:22px;height:22px}
+#stage.landscape #deviceUI :is(.pairMeta,#pairEntry small,#savedLink small,#forgetPhone,#tapHint){font-size:14px;margin-top:3px}
+#stage.landscape #deviceUI :is(#savedLink,#codeCard){padding:14px 16px;border-radius:22px}
+#stage.landscape #deviceUI #savedLink button,#stage.landscape #deviceUI #renewPhone{min-height:44px}
+#stage.landscape #deviceUI #presenceRow{gap:8px;margin-bottom:10px}
+#stage.landscape #deviceUI #presenceLight{height:10px;width:10px}
+#stage.landscape #deviceUI #phoneCode{padding:10px 0 3px;font-size:clamp(14px,4.4cqw,21px);white-space:normal;overflow-wrap:anywhere}
+#stage.landscape #deviceUI #renewPhone svg{width:17px}
+#stage.landscape #deviceUI #deviceBottom{gap:10px;margin:8px auto 0}
+#stage.landscape #deviceUI #deviceBottom :is(#devicePrimary,#deviceSecondary){font-size:16px;min-height:46px}
+#stage.landscape #deviceUI #deviceBottom.invitation #deviceSecondary:before{width:20px;height:20px;margin-right:8px}
+#stage.landscape #deviceUI #lineForm .lightSample{margin:14px 0}
+#stage.landscape #deviceUI #lineForm :is([data-line],[data-tap]){font-size:15px}
+#stage.landscape #deviceUI #tapChoice h3{font-size:16px;margin:4px 0 8px}
+@container settings (min-width:600px){
+ #stage.landscape #deviceUI #chatSettings,#stage.landscape #deviceUI #deviceRows{grid-template-columns:minmax(214px,.83fr) minmax(0,1.45fr);column-gap:18px}
+ #stage.landscape #deviceUI #deviceRows>:not(#assistantLaunch){grid-column:2}
+ #stage.landscape #deviceUI #assistantLaunch{grid-column:1;grid-row:1/4;align-self:start}
+ #stage.landscape #deviceUI #pairEntry,#stage.landscape #deviceUI #lineForm{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;align-items:center}
+ #stage.landscape #deviceUI #tapChoice{grid-area:1/2/4}
+ #stage.landscape #deviceUI #lineForm:has(#tapChoice[hidden]){grid-template-columns:1fr}
+ #stage.landscape #deviceUI #lineNext{grid-column:1/-1}
+ #stage.landscape #deviceUI #deviceBottom:not(.invitation){grid-template-columns:repeat(auto-fit,minmax(230px,1fr));max-width:570px}
+}
+
+/* Keep the dock-page headings and the most common controls on the same
+   row when there is room. Lists retain their native scroll element. */
+#stage.landscape #dockPage{container:destination / inline-size}
+#stage.landscape #dockPage .titlebar{height:53px;padding-block:3px}
+#stage.landscape #dockPage .titlebar h2{font-size:23px}
+#stage.landscape #dockPage .newEntry{margin-block:1px 4px;min-height:44px;padding-block:3px}
+#stage.landscape #dockPage .newEntry button{width:40px;height:40px}
+#stage.landscape #dockPage .projectForm{margin:0 0 4px!important}
+#stage.landscape #dockPage :is(.wishFilters,.callFilters){padding-block:1px 5px}
+#stage.landscape #dockPage .wishSwitch{margin-block:1px 4px}
+#stage.landscape #dockPage .pageList{padding-block:4px 14px;mask-image:linear-gradient(transparent,#000 5px,#000 calc(100% - 9px),transparent)}
+#stage.landscape #dockPage .pageList:has(>.projectBox){
+ display:grid;align-content:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;padding-top:10px
+}
+#stage.landscape #dockPage .projectBox{margin:0;min-width:0;padding:14px}
+#stage.landscape #dockPage .projectLabel strong{font-size:17px}
+#stage.landscape #dockPage .entryRow{padding-block:12px}
+#stage.landscape #dockPage .callDetail{padding:6px 18px}
+#stage.landscape #dockPage .callDetail .face{width:60px;height:60px;font-size:24px;margin-bottom:6px}
+#stage.landscape #dockPage .callDetail h3{font-size:20px}
+#stage.landscape #dockPage .callDetail .contactAction{margin-block:9px}
+#stage.landscape #dockPage .recent{padding-block:8px}
+#stage.landscape #dockPage .logCard{padding:12px}
+#stage.landscape #dockPage .mediaGrid{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
+#stage.landscape #dockPage .miniGrid{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+#stage.landscape #dockPage .wishPreview{height:clamp(110px,calc(var(--inbox-height) - var(--content-top) - 82px),504px)}
+#stage.landscape #dockPage .workActions{grid-template-columns:repeat(auto-fit,minmax(min(100%,212px),1fr))}
+#stage.landscape #dockPage .workForm:not(.billForm){gap:12px}
+#stage.landscape #dockPage .workForm label{min-width:0;gap:4px}
+#stage.landscape #dockPage .workForm :is(input,select){min-width:0}
+#stage.landscape #dockPage .dinnerOpen{direction:rtl}
+@container destination (min-width:560px){
+ #stage.landscape #dockPage:has(>:is(.wishSwitch,.callFilters,.newEntry))>.titlebar{width:38%}
+ #stage.landscape #dockPage>:is(.wishSwitch,.callFilters,.newEntry){
+  position:absolute;inset-inline:38% 18px;top:calc(var(--content-top) + 3px);margin:0;height:47px
+ }
+ #stage.landscape #dockPage>.callFilters{padding:0;overflow-x:auto;scrollbar-width:none}
+ #stage.landscape #dockPage .callFilters button{min-width:max-content;padding-inline:12px}
+ #stage.landscape #dockPage .workForm:not(.billForm){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #stage.landscape #dockPage .workForm:not(.billForm)>:not(label),#stage.landscape #dockPage .workForm:not(.billForm)>label:first-of-type{grid-column:1/-1}
+ #stage.landscape #dockPage .pageList:has(>.appTile):not(:has(.wishDetail)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
+ #stage.landscape #dockPage .pageList:has(>.appTile)>.pageSection{grid-column:1/-1}
+ #stage.landscape #dockPage .appTile{margin:4px 0;gap:10px;padding:14px 10px}
+ #stage.landscape #dockPage .tileIcon{width:43px;height:43px}
+ #stage.landscape #dockPage .appTile strong{font-size:17px}
+ #stage.landscape #dockPage .dinnerOpen{height:107px;padding:13px 17px}
+ #stage.landscape #dockPage .dinnerOpen strong{margin:4px 0 2px}
+ #stage.landscape #dockPage .dinnerMore{inset:50% auto auto 32%;transform:translateY(-50%)}
+ #stage.landscape #dockPage .dinnerArt{height:110px}
+ #stage.landscape #dockPage .logCard{display:grid;align-items:center;text-align:start;gap:4px 14px;grid-template-columns:auto 1fr auto}
+ #stage.landscape #dockPage .logCard .face{grid-row:1/3;width:58px;height:58px}
+ #stage.landscape #dockPage .logCard h3{margin:0;font-size:19px}
+ #stage.landscape #dockPage .logCard .logActions{grid-area:1/3/3;margin:0}
+}
+@container destination (max-width:559px){
+ #stage.landscape[data-ime] #dockPage:has(>.newEntry)>.titlebar h2{display:none}
+ #stage.landscape[data-ime] #dockPage>.newEntry{position:absolute;inset-inline:58px 15px;top:var(--content-top);margin:0}
+}
+
+/* Profiles and the photo viewer keep the actual picture square.
+   Search shares its header with Back to stay above the keyboard. */
+#stage.landscape #glass #chatInfo{container:details / inline-size;padding-top:var(--content-top)}
+#stage.landscape #chatInfo .infoBar{padding-block:0;min-height:45px;flex:none}
+#stage.landscape #chatInfo .infoBody{mask-image:linear-gradient(black calc(100% - 14px),transparent);padding-bottom:18px}
+#stage.landscape #chatInfo .infoHero{padding-block:8px 12px}
+#stage.landscape #chatInfo .infoHero .face{width:74px;height:74px;margin:3px auto 5px;font-size:26px}
+#stage.landscape #chatInfo .infoHero strong{font-size:21px}
+#stage.landscape #chatInfo .avatarPreview{padding:var(--content-top) 14px 10px}
+#stage.landscape #chatInfo .avatarPreview .face{width:min(76%,calc(var(--usable) - 165px));flex:none}
+#stage.landscape #chatInfo .avatarPreview .avatarMissing{margin:5px 0}
+#stage.landscape #chatInfo .avatarPreview .face:has(img)+.avatarMissing{display:none}
+#stage.landscape #chatInfo .waGrid{grid-template-columns:repeat(auto-fill,minmax(114px,1fr))}
+#stage.landscape #chatInfo:has(>.waFind){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+#stage.landscape #chatInfo:has(>.waFind)>.infoBar{align-self:start;padding:2px 4px}
+#stage.landscape #chatInfo:has(>.waFind) h2{position:absolute;clip-path:inset(50%);width:1px;height:1px}
+#stage.landscape #chatInfo .waFind{min-width:0;padding:2px 10px 4px;max-height:max(50px,calc(var(--usable) - 70px));overflow-y:auto}
+#stage.landscape #chatInfo .waCategories{padding-top:5px}
+#stage.landscape #chatInfo .waFindFields{padding-top:4px}
+#stage.landscape #chatInfo .waResults{grid-column:1/-1}
+#stage.landscape #chatInfo .updateFooter{padding-block:4px}
+#stage.landscape #chatInfo .updateList.reading{padding-bottom:4px;mask:none}
+#stage.landscape #chatInfo .updateAsset :is(img,video){max-height:max(90px,calc(var(--usable) - 145px))}
+#stage.landscape #chatInfo .makeCanvas{max-width:clamp(150px,calc(var(--usable) - 105px),330px);margin-inline:auto}
+@container details (min-width:540px){
+ #stage.landscape #chatInfo .infoBody:has(>.profileShortcuts){
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(244px,1.1fr);column-gap:15px;align-items:center;align-content:start;grid-auto-rows:max-content
+ }
+ #stage.landscape #chatInfo .infoBody:has(>.profileShortcuts)>:not(.infoHero,.profileShortcuts){grid-column:1/-1}
+ #stage.landscape #chatInfo .profileShortcuts{margin:0}
+ #stage.landscape #chatInfo .infoHero:has(.infoPhoto){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:15px;text-align:start}
+ #stage.landscape #chatInfo .infoHero .infoPhoto{grid-row:1/3}
+ #stage.landscape #chatInfo .infoHero strong{align-self:end}
+ #stage.landscape #chatInfo .infoHero small{align-self:start}
+ #stage.landscape #chatInfo .avatarPreview{display:grid;grid-template-columns:1.2fr 1fr;grid-template-rows:auto 1fr auto;justify-items:center}
+ #stage.landscape #chatInfo .avatarPreview .infoBar{grid-column:1/-1}
+ #stage.landscape #chatInfo .avatarPreview .face{grid-row:2/4;max-width:100%;width:clamp(80px,calc(100% - 16px),min(440px,var(--usable) - 90px))}
+ #stage.landscape #chatInfo .avatarPreview .infoActions{grid-row:2/4;grid-column:2}
+ #stage.landscape #chatInfo .avatarPreview .avatarMissing{grid-area:3/2}
+ #stage.landscape #chatInfo .waFind{display:grid;grid-template-columns:1fr 1.55fr;gap:5px 10px;align-items:center}
+ #stage.landscape #chatInfo .waCategories{gap:5px}
+ #stage.landscape #chatInfo .waCategories .waChip{padding-inline:10px}
+ #stage.landscape #chatInfo .waFindTop{min-width:0}
+ #stage.landscape #chatInfo .waCategories{padding-top:0;min-width:0}
+ #stage.landscape #chatInfo .waFindFields{grid-column:1/-1;padding-top:0}
+}
+
+#stage.landscape #agentPanel :is(.gcPair,.gcProfile,.prWrap,.prIntro){width:100%;max-width:700px;margin-inline:auto;padding:10px 18px 16px;gap:10px}
+#stage.landscape #agentPanel :is(.gcPair,.gcProfile)>*{flex-shrink:0;max-width:100%}
+#stage.landscape #agentPanel .gcProfile>.face{width:64px;height:64px}
+#stage.landscape #agentPanel .prLogos{padding:4px 22px}
+#stage.landscape #agentPanel .prLogos img{width:52px;height:52px;border-width:3px}
+#stage.landscape #agentPanel .prLogos img+img{margin-top:10px}
+#stage.landscape #agentPanel .prWelcome h2{font-size:24px;max-width:100%}
+
 #wake,#reportBar,#reportPanel,#live{display:none!important}
  #demo{background:linear-gradient(115deg,#92f4ef,#cacdfd 55%,#ffdfce);color:#161935;flex:1.35}
  #demo[aria-pressed=true]{background:#ffd4d8;color:#5b1f31}
@@ -5997,7 +6506,9 @@ const glass=by('glass'),box=by('contacts'),who=by('who'),draft=by('draft'),searc
 const screenClock=()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 function tick(){by('mobileTime').textContent=screenClock()}
 tick();setInterval(tick,20000);
+function surfaceScale(){return stage.deviceLayout?.ratio||stage.getBoundingClientRect().width/W}
 function fitScreen(){
+ if(stage.deviceLayout)return; // Native insets own the viewport, including intermediate rotation frames.
  const w=parseFloat(stage.style.getPropertyValue("--device-width"))||parseFloat(getComputedStyle(stage).width);
  if(w)stage.style.setProperty('--ratio',w/W);
 }
@@ -11579,7 +12090,7 @@ function showRecordings(){}
 const composer=by('composeArea'),chatInfo=by('chatInfo');
 // At rest the line is centered in the 42-unit gap above the 46-unit
 // message row. The tabs replace that row and share its navigation clearance.
-const threadGap=21,threadBottom=foot=>Math.max(31,foot+7);
+const threadGap=21,threadBottom=foot=>stage.deviceLayout?.landscape?foot+5:Math.max(31,foot+7);
 const emptyThreadLine=(height,foot)=>height-threadBottom(foot)-46-threadGap;
 // Leave room for the active waveform and the whole touch target above the IME.
 const keyboardDock=edge=>Math.max(threadGap,edge-32);
@@ -11618,7 +12129,7 @@ function syncThread(event){
  glass.style.setProperty('--keyboard',inset+'px');
  glass.style.setProperty('--safeBase',base+'px');
  const height=composer.hasAttribute('data-morph')?parseFloat(getComputedStyle(composer).height):composer.offsetHeight;
- const center=(device?.height??H)-inset-base-height+threadGap;
+ const center=(device?.height??H)-inset-base-height+(device?.landscape?9:threadGap);
  // Only the two line elements consume this offset. Publishing it on stage
  // would invalidate every already measured message a second time.
  const shift=(center-(device?.dock??webDock))*(device?scale:parseFloat(getComputedStyle(stage).width)/W)+'px';
@@ -11899,7 +12410,7 @@ function notePress(e){
  return {id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()}
 }
 function moveNotePress(e,p,tray,hint){
- const scale=stage.getBoundingClientRect().width/W;
+ const scale=surfaceScale();
  const dx=(e.clientX-p.x)/scale*(stage.dir==='rtl'?-1:1),dy=(e.clientY-p.y)/scale;
  if(dy<-60&&dx>-68){
   tray.classList.remove('cancelling');tray.style.removeProperty('--lockLift');return true
@@ -15373,7 +15884,7 @@ by('quickMin').onclick=minimizeFloat;floatPill.onclick=()=>restoreFloat();
 by('quickChat').onclick=()=>runQuick({kind:'messages'});
 floatHandle.onpointerdown=e=>{
  if(floatLayer.hasAttribute('data-expanded')||e.target.closest('button')||e.button!==0)return;
- dragState={id:e.pointerId,y:e.clientY,lift,ratio:stage.getBoundingClientRect().width/390};
+ dragState={id:e.pointerId,y:e.clientY,lift,ratio:surfaceScale()};
  floatHandle.setPointerCapture(e.pointerId);floatLayer.classList.add('dragging')
 };
 floatHandle.onpointermove=e=>{
@@ -15536,7 +16047,7 @@ function dismissSheet(){
  if(reduced.matches||expansion)return hideUtilities();
  retireWidget();
  const bounds=quickSheet.getBoundingClientRect();
- const distance=(floatLayer.getBoundingClientRect().top-bounds.top-bounds.height/2)/(stage.getBoundingClientRect().width/390);
+ const distance=(floatLayer.getBoundingClientRect().top-bounds.top-bounds.height/2)/(surfaceScale());
  slide=quickSheet.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY('+distance+'px) scale(.94,.06)'}],
   {duration:270,easing:'cubic-bezier(.5,0,.24,1)',fill:'both'});
  slide.onfinish=hideUtilities
@@ -15936,7 +16447,7 @@ function prepareExpansion(opening){
  floatLayer.dataset.expanded='';floatLayer.dataset.motion='';
  floatLayer.removeAttribute('data-compact');viewportDock.hidden=above;
  if(reduced.matches)return;
- const ratio=stage.getBoundingClientRect().width/390;
+ const ratio=surfaceScale();
  const origin=floatLayer.getBoundingClientRect();
  function box(el,text=false){
   let b=el.getBoundingClientRect();
@@ -16095,7 +16606,7 @@ function grabWidget(e){
  const up=widgetOpen()||(!canDock()&&!floatLayer.hasAttribute('data-expanded'));
  if(up&&!e.target.closest('#opalFace,#stripe,.alarmTarget'))return;
  if(!up&&(!floatLayer.hasAttribute('data-expanded')||!e.target.closest('#downGrip,#opalHeading,#floatHandle,.awDrag')||e.target.closest('#floatHandle button,#opalHeading button,.awDrag button,.awName')))return;
- panelDrag={id:e.pointerId,up,x:e.clientX,y:e.clientY,scale:stage.getBoundingClientRect().width/390}
+ panelDrag={id:e.pointerId,up,x:e.clientX,y:e.clientY,scale:surfaceScale()}
 }
 stage.addEventListener('pointerdown',grabWidget,true);
 stage.addEventListener('pointermove',e=>{
@@ -16448,14 +16959,16 @@ const composePanel=(()=>{
  }
  function layout(){
   if(layer.hidden)return;
-  const r=stage.getBoundingClientRect(),scale=r.width/W;
+  const r=stage.getBoundingClientRect(),scale=stage.deviceLayout?.ratio||r.width/W;
   const y=viewport?.offsetTop||0;
   const device=stage.deviceLayout;
-  const high=device?device.head+12:Math.max(48,(y-r.top)/scale+7);
-  const low=device?device.height-device.foot-12:Math.min(H-34,(y+(viewport?.height||innerHeight)-r.top)/scale-10);
-  const avail=Math.max(245,low-high);
+  const gap=device?.landscape&&device.typing?4:12;
+  const high=device?device.head+gap:Math.max(48,(y-r.top)/scale+7);
+  const low=device?device.height-device.foot-gap:Math.min(H-34,(y+(viewport?.height||innerHeight)-r.top)/scale-10);
+  const avail=Math.max(device?.landscape?72:245,low-high);
   height=Math.min(owner&&!owner.on&&!owner.trail?.length&&!draft.value?558:680,avail);top=high+(avail-height)/2;
   card.style.height=height+'px';card.style.top=top+'px';card.toggleAttribute('data-short',height<498);
+  card.toggleAttribute('data-flat',!!device?.landscape&&height<248);
   if(height<498&&document.activeElement===doc){
    const view=by('gcContent'),r=doc.getBoundingClientRect(),v=view.getBoundingClientRect();
    if(r.bottom>v.bottom-5)view.scrollTop+=(r.bottom-v.bottom+5)/scale
@@ -16467,7 +16980,7 @@ const composePanel=(()=>{
   card.toggleAttribute('data-settled',progress===1);
   const f=progress,u=1-f,y=openingRect.y-top;
   const fromBottom=Math.max(0,height-openingRect.h);
-  card.style.transform=f===1?'none':'translateY('+(y*u)+'px) scaleX('+(1+(openingRect.w/362-1)*u)+')';
+  card.style.transform=f===1?'none':'translateY('+(y*u)+'px) scaleX('+(1+(openingRect.w/(stage.deviceLayout?.landscape?Math.min(640,stage.deviceLayout.width-28):362)-1)*u)+')';
   card.style.clipPath=f===1?'none':'inset(0 0 '+(fromBottom*u)+'px round '+(23+11*f)+'px)';
   card.style.transformOrigin='center top';
   card.style.opacity=String(clamp(f*4.6));
@@ -16481,7 +16994,7 @@ const composePanel=(()=>{
   if(!layer.hidden)return true;
   const d=owner=dictate;
   card.removeAttribute('data-settled');
-  const r=stage.getBoundingClientRect(),b=bar.getBoundingClientRect(),scale=r.width/W;
+  const r=stage.getBoundingClientRect(),b=bar.getBoundingClientRect(),scale=stage.deviceLayout?.ratio||r.width/W;
   openingRect={y:(b.top-r.top)/scale,h:b.height/scale,w:b.width/scale};
   prevFocus=document.activeElement;
   if(prevFocus===draft)draft.blur();
@@ -16512,7 +17025,7 @@ const composePanel=(()=>{
   cancelAnimationFrame(anim);
   if(!open)doc.blur();
   if(!open){
-   const b=bar.getBoundingClientRect(),r=stage.getBoundingClientRect(),scale=r.width/W;
+   const b=bar.getBoundingClientRect(),r=stage.getBoundingClientRect(),scale=stage.deviceLayout?.ratio||r.width/W;
    if(b.height&&scale)openingRect={y:(b.top-r.top)/scale,h:b.height/scale,w:b.width/scale}
   }
   grip.setAttribute('aria-expanded',String(open));
@@ -29897,6 +30410,9 @@ window.genieGallery=(()=>{
   key.oncontextmenu=e=>e.preventDefault();
   return key
  }
+ // Keep landscape tiles near their portrait size, with one complete
+ // square row in the short tray. Expanded galleries use the same columns.
+ const tileCount=(width,portrait)=>stage.classList.contains('landscape')?Math.max(4,Math.ceil(width/98)):portrait;
  // A single page can be in flight. Replacing the owner, switching albums
  // or closing the sheet invalidates all late responses from that request.
  function browse(view,strip,select,onAccess){
@@ -29927,13 +30443,16 @@ window.genieGallery=(()=>{
    frame=0;
    if(disposed||!view.clientWidth||!view.clientHeight)return;
    const compact=view.classList.contains('gaCompact');
-   const count=strip?1:compact||view.closest('[data-origin=attach]')?4:3;
+   const count=strip?1:tileCount(view.clientWidth,compact||view.closest('[data-origin=attach]')?4:3);
    const side=strip?view.clientHeight:view.clientWidth/count;
    const resized=side!==size||columns!==count;
    // Resize in place so focus and the first visible row survive rotation.
    // In an RTL strip, the browser reports negative offsets from the right.
    let pos=strip?Math.abs(view.scrollLeft):compact?0:view.scrollTop;
-   if(resized&&size&&columns===count)pos=Math.round(pos*side/size);
+   if(resized&&size){
+    const oldRow=Math.floor(pos/size),offset=pos/size-oldRow;
+    pos=Math.round((Math.floor(oldRow*columns/count)+offset)*side)
+   }
    size=side;columns=count;
    const start=Math.max(0,Math.floor(pos/size)-1)*count;
    // The dock shows exactly one row. Extra focusable tiles would make Tab
@@ -30154,7 +30673,7 @@ window.genieGallery=(()=>{
   },true);
   const dimensions=new ResizeObserver(()=>{
    if(scope!==state||!panel.isConnected)return;
-   panel.style.setProperty('--ga-side',panel.clientWidth/4+'px');
+   panel.style.setProperty('--ga-side',panel.clientWidth/tileCount(panel.clientWidth,4)+'px');
    if(!level&&!gesture?.moved&&!pull?.moved)glass.style.setProperty('--attach-height',panel.offsetHeight+'px')
   });dimensions.observe(panel);
   // Dragging on the handle or compact row works with a mouse or touch.
@@ -31690,7 +32209,7 @@ window.genieCamera=(()=>{
   const s=session;if(!s)return false;
   session=null;
   if(s.rec?.state==='recording')s.rec.stop();
-  release(s);clearTimeout(s.toast);s.unmount?.();
+  release(s);clearTimeout(s.toast);s.resize.disconnect();s.unmount?.();
   s.preview.pause();
   if(s.url){s.preview.removeAttribute('src');s.preview.load();URL.revokeObjectURL(s.url)}
   shade.hidden=true;shade.classList.remove('cameraOpen');shade.replaceChildren();
@@ -31742,7 +32261,10 @@ window.genieCamera=(()=>{
   s.fxPane.hidden=!s.fx;
   s.close.setAttribute('aria-label',s.fx?label('Back','חזרה'):label('Close','סגירה'));
   for(const b of s.modes.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
-  if(idle&&!s.fx){
+  centerMode(s)
+ }
+ function centerMode(s){
+  if(current(s)&&!s.modes.hidden){
    const b=s.modes.querySelector('[aria-pressed=true]');
    s.modes.style.transform='translateX('+(s.el.clientWidth/2-b.offsetLeft-b.offsetWidth/2)+'px)'
   }
@@ -32037,6 +32559,8 @@ window.genieCamera=(()=>{
   el.append(view,s.close,s.flash,s.timer,bar,s.modes,s.hint,s.tip);shade.replaceChildren(el);shade.classList.add('cameraOpen');shade.hidden=false;
   shade.setAttribute('aria-label',label('Camera','מצלמה'));
   by('room').inert=true;
+  // Rotation changes the frame while an active capture keeps its stream.
+  s.resize=new ResizeObserver(()=>centerMode(s));s.resize.observe(el);
   effects(s);recents(s);gestures(s);
   lens(s).then(()=>hold&&current(s)&&(hold===press||hold.locked)&&record(s,hold)).catch(()=>fail(s));
   return true
@@ -32050,7 +32574,7 @@ window.genieCamera=(()=>{
   p.timer=setTimeout(()=>{if(press===p&&active===p.contact&&open(p))p.opened=suppressTap=true},320)
  });
  document.addEventListener('pointermove',e=>{
-  if(press?.id===e.pointerId&&press.opened&&session&&press.y-e.clientY>50*stage.getBoundingClientRect().width/390&&!press.locked){
+  if(press?.id===e.pointerId&&press.opened&&session&&press.y-e.clientY>50*(session.el.getBoundingClientRect().width/session.el.offsetWidth||1)&&!press.locked){
    press.locked=session.locked=true;paint(session);
    toast(session,label('Locked','נעול'))
   }
