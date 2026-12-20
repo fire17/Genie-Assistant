@@ -410,7 +410,7 @@
               "progress": 100,
               "quality": "test",
               "priority": 1,
-              "note": "Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices. Recents mirror tiles, selection badges and arrow navigation. Custom list arrangement passed in both directions. Visible Today, Yesterday and Edited labels update in place in English and Hebrew, including interleaved calls. Tests preserve the running player."
+              "note": "Direction is selectable and the composer mirrors. Check remaining mixed-script controls and accessibility on devices. Recents mirror tiles, selection badges and arrow navigation. Custom list arrangement passed in both directions. Visible Today, Yesterday and Edited labels update in place in English and Hebrew, including interleaved calls. Tests preserve the running player. Chat menu actions follow the selected language, including search, media, dictation, unread and archive. Packaged tests check English and Hebrew."
             },
             {
               "id": "R032",
@@ -442,7 +442,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Touch and native bridge tests in both directions exercise side holds, drags from empty row space, normal scrolling and the extra eight reactions. An album gutter targets the nearest tile. The quick strip tracks the selected row across resize, refresh and scrolling away and back. Explicit dismissal and multi-select keep it closed."
+              "note": "Touch and native bridge tests in both directions exercise side holds, drags from empty row space, normal scrolling and the extra eight reactions. An album gutter targets the nearest tile. The quick strip tracks the selected row across resize, refresh and scrolling away and back. Explicit dismissal and multi-select keep it closed. A sync preserves keyboard focus on Reply only while both the action and selection still match."
             },
             {
               "id": "R335",
@@ -600,7 +600,7 @@
               "progress": 100,
               "quality": "good",
               "priority": 1,
-              "note": "Overlay inherits the composer translation. Packaged test measures the message, history, line and input before, during and after dismissal."
+              "note": "Overlay inherits the composer translation. Packaged test measures the message, history, line and input before, during and after dismissal. The quote return button now clears the screenshot chip without moving history. The touch test checks both bounds and scroll offset."
             },
             {
               "id": "R346",
@@ -648,7 +648,7 @@
               "progress": 97,
               "quality": "test",
               "priority": 1,
-              "note": "Compact rows, upward drags and downward pulls from the grid checked in a packaged touch fixture. A real phone check with Android media access is pending. Only four visible cells are mounted in the compact tray, down from 16. Hidden cells cannot take keyboard focus. An extra pixel of keyboard-induced scrolling in a short compact tray was reproduced and fixed. Fractional-height and expanded views passed locally."
+              "note": "Compact rows, upward drags and downward pulls from the grid checked in a packaged touch fixture. A real phone check with Android media access is pending. Only four visible cells are mounted in the compact tray, down from 16. Hidden cells cannot take keyboard focus. An extra pixel of keyboard-induced scrolling in a short compact tray was reproduced and fixed. Fractional-height and expanded views passed locally. Adding a second finger mid-pull restores the full sheet, with no accidental selection. The synthetic panel recovered from 746 to 856 CSS pixels and Back still stepped down once."
             },
             {
               "id": "R354",
@@ -1101,7 +1101,7 @@
               "progress": 98,
               "quality": "test",
               "priority": 1,
-              "note": "In-chat text matches are highlighted and can be stepped through in either direction. Verified paging, RTL, LTR, drafts, stale search and restricted targets with synthetic chats. Empty and whitespace Enter leave the inbox unread state alone. Back restores the query, filters and results after an access check. Recheck navigation against a live linked account. The agent search button and Ctrl or Cmd + F find literal text within loaded messages only. Paired, phone and host chats stay local, pause passive paging and read acknowledgements, and restore the reading position on close. Tests cover both languages, a narrow screen and new replies. After a historical jump, Newer messages continues in local pages from the last ID without a live read. Offline cases cover overlapping pages, ties, missing anchors, double taps, stale replies and no acknowledgements. Agent search can jump to a match or loaded day. Back still restores the search origin. The repeated lookup test now waits for the new room instead of measuring an outgoing animation. An expired video above a search hit moved it by 40 CSS pixels. Delayed recovery controls and missing dimensions now preserve the reading position in synthetic tests."
+              "note": "In-chat text matches are highlighted and can be stepped through in either direction. Verified paging, RTL, LTR, drafts, stale search and restricted targets with synthetic chats. Empty and whitespace Enter leave the inbox unread state alone. Back restores the query, filters and results after an access check. Recheck navigation against a live linked account. The agent search button and Ctrl or Cmd + F find literal text within loaded messages only. Paired, phone and host chats stay local, pause passive paging and read acknowledgements, and restore the reading position on close. Tests cover both languages, a narrow screen and new replies. After a historical jump, Newer messages continues in local pages from the last ID without a live read. Offline cases cover overlapping pages, ties, missing anchors, double taps, stale replies and no acknowledgements. Agent search can jump to a match or loaded day. Back still restores the search origin. The repeated lookup test now waits for the new room instead of measuring an outgoing animation. An expired video above a search hit moved it by 40 CSS pixels. Delayed recovery controls and missing dimensions now preserve the reading position in synthetic tests. A temporary calendar lookup failure invites a retry without labeling the target as deleted. The date picker stays open."
             },
             {
               "id": "R221",
@@ -1258,10 +1258,10 @@
             {
               "id": "R238",
               "request": "Jump from a reply to its original message and return to the same scroll position.",
-              "progress": 95,
+              "progress": 97,
               "quality": "test",
               "priority": 1,
-              "note": "An exact same-chat reference opens older history and highlights the original. Back restores the prior view and draft. Removed or hidden targets stay protected. Legacy text-only quotes with no ID remain static. Returning to Latest from a search window keeps the pending reply and the current caret selection even when a local read finishes late. Repeated taps share one request. Tested in a packaged synthetic thread. The return action moves beside Latest in a historical window. Both buttons remain reachable above the newer-page action and the draft. Test ordinary and historical replies on a phone."
+              "note": "An exact same-chat reference opens older history and highlights the original. Back restores the prior view and draft. Removed or hidden targets stay protected. Legacy text-only quotes with no ID remain static. Returning to Latest from a search window keeps the pending reply and the current caret selection even when a local read finishes late. Repeated taps share one request. Tested in a packaged synthetic thread. The return action moves beside Latest in a historical window. Both buttons remain reachable above the newer-page action and the draft. Test ordinary and historical replies on a phone. Rapid Back cancels the previous smooth scroll before lookup. Six consecutive synthetic returns showed no drift. A timeout keeps the return point. Opening the chat menu blocks a late jump."
             },
             {
               "id": "R239",
@@ -1963,7 +1963,7 @@
               "progress": 96,
               "quality": "verified",
               "priority": 1,
-              "note": "The normal form supplies the shared layout and styles. Paired and provider chats share the emoji picker and attachment controls with isolated drafts. Packaged Hebrew and English tests cover emoji insertion, Send, the file tray and model selection. Compact 320 by 304 tests keep Send reachable with three videos and multiline text. Verify with a physical keyboard area reduction. The active agent panel announces a blocked notification, unavailable microphone, failed submission or full draft once, without disclosing conversation details. Packaged tests cover Hebrew and English, 320-pixel width and expiry. An existing paired draft retains the same limit."
+              "note": "The normal form supplies the shared layout and styles. Paired and provider chats share the emoji picker and attachment controls with isolated drafts. Packaged Hebrew and English tests cover emoji insertion, Send, the file tray and model selection. Compact 320 by 304 tests keep Send reachable with three videos and multiline text. Verify with a physical keyboard area reduction. The active agent panel announces a blocked notification, unavailable microphone, failed submission or full draft once, without disclosing conversation details. Packaged tests cover Hebrew and English, 320-pixel width and expiry. An existing paired draft retains the same limit. An interrupted local write restores the paired draft with its quote across a profile visit unless a newer edit, explicit clearing or send supersedes it."
             },
             {
               "id": "R378",
@@ -2027,7 +2027,7 @@
               "progress": 96,
               "quality": "verified",
               "priority": 1,
-              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read. Newer phone hosts expose older and newer page controls, retry and a return button. Replaying and replying use the visible page while pending sends stay in the live window. Isolated SQLite round trips between the build 164 and current store retained turn order, metadata, continuation handles and unread state. This tests database compatibility only. Find is available on all three agent surfaces, using loaded message bodies only. The search toolbar fits a three-digit counter on a 320-pixel screen. A stalled opening read followed by four identical provider updates now shows all 158 rows after one response and queues one reconciliation. Changed metadata and foreground resume supersede stale responses in both directions."
+              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read. Newer phone hosts expose older and newer page controls, retry and a return button. Replaying and replying use the visible page while pending sends stay in the live window. Isolated SQLite round trips between the build 164 and current store retained turn order, metadata, continuation handles and unread state. This tests database compatibility only. Find is available on all three agent surfaces, using loaded message bodies only. The search toolbar fits a three-digit counter on a 320-pixel screen. A stalled opening read followed by four identical provider updates now shows all 158 rows after one response and queues one reconciliation. Changed metadata and foreground resume supersede stale responses in both directions. Rollback removes a pending paired message from the room and inbox and preserves all 250 prior rows in order in the synthetic history test."
             }
           ]
         },
@@ -2113,7 +2113,7 @@
               "progress": 100,
               "quality": "good",
               "priority": 2,
-              "note": "A physical navigation key opts into visible focus. Grip focus is skipped on touch. The packaged test checks the expanded handle. Keyboard checks also cover selection toolbar entry, dialog focus containment and return to the selected message. Keyboard focus on rich bubbles uses visible browser outlines across three synthetic screen sizes. Touch cancellation restores the native history. Keyboard navigation alone reveals the browser focus layer. Packaged continuity and panel tests cover both directions."
+              "note": "A physical navigation key opts into visible focus. Grip focus is skipped on touch. The packaged test checks the expanded handle. Keyboard checks also cover selection toolbar entry, dialog focus containment and return to the selected message. Keyboard focus on rich bubbles uses visible browser outlines across three synthetic screen sizes. Touch cancellation restores the native history. Keyboard navigation alone reveals the browser focus layer. Packaged continuity and panel tests cover both directions. Chat toolbar focus survives a row refresh in both directions. A changed action falls back to Cancel."
             },
             {
               "id": "R164",
