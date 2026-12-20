@@ -540,7 +540,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function replyTo(r,m){
   if(room!==r||overlay||r.loading||r.ui.mic.disabled||attempts.has(r.id))return;
-  const current=r.messages.find(p=>p.id===m.id&&p.provider===m.provider&&p.mine===m.mine);
+  const current=(r.past||r).messages.find(p=>p.id===m.id&&p.provider===m.provider&&p.mine===m.mine);
   if(!current||current.text!==m.text||current.status!=='done')return;
   const text=replyText(current);
   if(!text)return;
@@ -615,16 +615,117 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    }
    const seen=new Set(entries.map(item=>'a-'+item.id));
    for(const {message} of r.unseen)if(seen.has(message.id))message.unread=false;
+   if(r.past)for(const m of r.messages)if(seen.has(m.id))m.unread=false;
    r.unseen=r.unseen.filter(({message})=>message.unread);
    if(r.unseen.length)r.refreshJump()
   })
  }
+ const turnId=m=>m.mine?m.id:m.id.slice(2);
+ function threadParams(r,paging=false){
+  const params={room:r.id};
+  if(r.workProvider)params.workProvider=r.workProvider;
+  if(phone&&(paging||r.past)&&r.unseen?.length)params.retained=r.unseen.map(e=>turnId(e.message));
+  return params
+ }
+ // Keep at most two adjacent historical slices. Never replace the live
+ // messages used for handoffs, pending sends, cancellation or drafts.
+ function joinPage(current,page,older){
+  const prior=current.messages,kept=[];
+  let turns=0,chars=0;
+  for(let i=older?0:prior.length-1;i>=0&&i<prior.length;){
+   let start=i,end=i+1;
+   if(older&&prior[end]&&!prior[end].mine)end++;
+   if(!older&&!prior[i].mine)start--;
+   const pair=prior.slice(start,end);
+   for(const m of pair)chars+=m.text.length+(m.extras?JSON.stringify(m.extras).length:0);
+   if(turns&&(turns>=24||chars>120000))break;
+   if(older)kept.push(...pair);else kept.unshift(...pair);
+   turns++;i=older?end:start-1
+  }
+  const cut=kept.length<prior.length;
+  return older?{messages:page.messages.concat(kept),before:page.before,after:cut?turnId(kept.at(-1)):current.after}:
+   {messages:kept.concat(page.messages),before:cut?kept[0].id:current.before,after:page.after}
+ }
+ function pageButton(r,side){
+  const earlier=side==='before',first=earlier?'older':'newer';
+  const b=r[first]??=btn(null,'waLoad prPage',e=>loadPage(r,side,!e.detail));
+  const title=r.paging===side?t('טוענים הודעות…','Loading messages…'):
+   r.failedPage===side?t('טעינה נכשלה · ניסיון חוזר','Couldn’t load · Retry'):
+   earlier?t('טעינת הודעות קודמות','Load older messages'):t('טעינת הודעות חדשות יותר','Load newer messages');
+  if(b.textContent!==title)b.textContent=title;
+  b.dataset.page=side;b.setAttribute('aria-controls',r.stream.id);
+  b.setAttribute('aria-disabled',String(!!r.paging));
+  return b
+ }
+ function returnToTail(r){
+  if(r.paging)r.cancelPage=true;
+  if(!r.past)return false;
+  r.past=null;r.failedPage=null;
+  history(r,true);return true
+ }
+ function validPage(current,page){
+  const rows=page.messages;
+  if(!Array.isArray(rows)||!rows.length||rows.length>48||!rows[0]?.mine)return false;
+  const ids=new Set(current.messages.map(m=>m.id));
+  let user;
+  for(const m of rows){
+   if(!m||!known(m.provider)||typeof m.text!=='string'||ids.has(m.id))return false;
+   if(m.mine){
+    if(!/^[0-9a-f]{32}$/.test(m.id))return false;
+    user=m
+   }else if(m.id!=='a-'+user.id||m.provider!==user.provider)return false;
+   ids.add(m.id)
+  }
+  return (!page.before||page.before===rows[0].id)&&(!page.after||page.after===turnId(rows.at(-1)))
+ }
+ async function loadPage(r,side,manual=false){
+  const box=r.stream,current=r.past||r,cursor=current[side],older=side==='before';
+  if(!phone||r.paging||!cursor||r.busy||room!==r||overlay||document.hidden||!visible()||box.inert)return;
+  const control=pageButton(r,side),read=r.read;
+  const setBusy=value=>{
+   r.paging=value;pageButton(r,side);
+   const opposite=older?r.newer:r.older;
+   opposite?.setAttribute('aria-disabled',String(!!value))
+  };
+  r.failedPage=null;r.cancelPage=false;setBusy(side);
+  const page=await link.providers('thread',{...threadParams(r,true),[side]:cursor});
+  if(room!==r)return;
+  setBusy(null);
+  if(r.refreshAfterPage){
+   r.refreshAfterPage=false;
+   queueMicrotask(()=>{if(!r.busy&&read===r.read)loadRoom(r)})
+  }
+  if(r.cancelPage||r.read!==read||current!==(r.past||r)||current[side]!==cursor||r.busy||overlay||deferred()||!visible()||box.inert)return;
+  const edge=older?box.scrollTop:box.scrollHeight-box.clientHeight-box.scrollTop;
+  if(edge>Math.max(180,box.clientHeight/2))return;
+  if(!validPage(current,page)){
+   r.failedPage=side;pageButton(r,side);return
+  }
+  const focus=manual&&document.activeElement===control;
+  r.past=joinPage(current,page,older);
+  history(r,false,true);
+  if(focus){
+   const m=older?page.messages.at(-1):page.messages[0];
+   const target=r.posts.get(m.provider+(m.mine?':mine:':':reply:')+m.id)?.bubble;
+   if(target){
+    if(!target.hasAttribute('tabindex'))target.tabIndex=-1;
+    target.focus({preventScroll:true});target.scrollIntoView({block:'nearest',behavior:'instant'})
+   }
+  }
+ }
  function bindHistory(r){
   const box=r.stream,anchor=node('div','prLatest');
-  box.latest=latestTracker(box,r.field,null,phone?()=>readVisible(r):null);
+  const paging=phone?{latest:()=>returnToTail(r),unloaded:()=>r.past?.after?r.tailUnread:null}:null;
+  box.latest=latestTracker(box,r.field,null,phone?()=>readVisible(r):null,paging);
+  let previous=0;
+  const nearTop=()=>{
+   const y=box.scrollTop,up=y<previous;previous=y;
+   if(up&&y<96&&r.failedPage!=='before')loadPage(r,'before')
+  };
+  if(phone)box.addEventListener('scroll',nearTop,{passive:true});
   anchor.append(box.latest.jump);
   r.refreshJump=box.latest.refresh;
-  r.detachHistory=()=>{box.latest.dispose();clearTimeout(r.highlight)};
+  r.detachHistory=()=>{box.removeEventListener('scroll',nearTop);box.latest.dispose();clearTimeout(r.highlight)};
   return anchor
  }
  function revealReply(r,quote,reply){
@@ -719,9 +820,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  // Thread snapshots use new objects even for unchanged messages. A tail-only
  // signature misses corrections, while a full repaint interrupts playback,
  // selection, expanded tool details and swipe gestures anywhere in the room.
- function history(r){
+ function history(r,follow=false,paging=false){
   const box=r.stream,old=r.posts||new Map(),posts=new Map(),nodes=[],updates=[];
-  const today=new Date().setHours(0,0,0,0),mixed=r.messages.some(m=>m.provider!==r.k);
+  const current=r.past||r,messages=current.messages;
+  const today=new Date().setHours(0,0,0,0),mixed=messages.some(m=>m.provider!==r.k);
+  if(current.before)nodes.push(pageButton(r,'before'));
   const sameClock=r.zone===zoneRevision&&r.direction===stage.dir;
   if(!r.messages.length&&!r.loading){
    const key=r.k+':'+r.tools.agent()+':'+stage.dir;
@@ -735,7 +838,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    nodes.push(r.intro.el)
   }else r.intro=null;
   let day;
-  for(const m of r.messages){
+  for(const m of messages){
    // Do not alias missing IDs, repeated IDs or the two sides of a turn.
    let key=m.provider+(m.mine?':mine:':':reply:')+m.id;
    if(!m.id||posts.has(key))key=Symbol();
@@ -754,6 +857,15 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    Object.assign(entry,{message:m,date,time,extras,voices});
    posts.set(key,entry);nodes.push(entry.row)
   }
+  if(current.after){
+   nodes.push(pageButton(r,'after'));
+   r.tailUnread=0;
+   for(let i=r.messages.length-1;i>=0;i--){
+    const m=r.messages[i];if(turnId(m)===current.after)break;
+    if(!m.mine&&m.unread===true)r.tailUnread++
+   }
+   r.refreshJump()
+  }
   r.today=today;r.zone=zoneRevision;r.direction=stage.dir;r.mixed=mixed;r.posts=posts;
   if(phone){
    r.unseen=[];
@@ -765,7 +877,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }
   const before=r.historyNodes||[];
   if(!updates.length&&nodes.length===before.length&&nodes.every((el,i)=>el===before[i]))return;
-  const view=box.latest.before();
+  const view=box.latest.before(paging||!!current.after);
   for(const entry of updates)historyStatus(r,entry,entry.message);
   // Detach stale rows first so a sliding history window doesn't move every
   // surviving element. Append the new tail in one write.
@@ -780,12 +892,12 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(tail.childNodes.length)box.append(tail);
   r.historyNodes=nodes;
   r.tools.releasePlayers(true);
-  box.latest.after(view)
+  box.latest.after(view,follow)
  }
  async function loadRoom(r){
   if((!r.saved&&!attempts.has(r.id))||room!==r||!online()||deferred())return;
   const seq=++r.read;
-  const out=await link.providers('thread',{room:r.id,...(r.workProvider?{workProvider:r.workProvider}:{})});
+  const out=await link.providers('thread',threadParams(r));
   if(room!==r||seq!==r.read||deferred())return;
   if(!Array.isArray(out.messages)||out.messages.some(m=>!m||!known(m.provider)||typeof m.text!=='string')){
    if(out.error==='unknown-room'&&attempts.has(r.id)){r.saved=false;r.loading=false}
@@ -793,6 +905,14 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    controls(r);return
   }
   r.messages=out.messages;r.wait=out.pending&&r.messages.at(-1)?.id;r.loading=false;r.saved=true;
+  if(phone){
+   r.before=out.before&&out.before===r.messages[0]?.id&&r.messages[0].mine?out.before:null;
+   if(r.past&&!r.past.after&&r.messages.length){
+    const rows=r.past.messages,last=turnId(rows.at(-1));
+    if(last!==turnId(r.messages.at(-1)))r.past.after=last;
+    else rows.splice(rows.findIndex(m=>m.id===last),2,...r.messages.slice(r.messages.findIndex(m=>m.id===last)))
+   }
+  }
   if(['offline','unknown-room','unavailable','stale'].includes(r.error))r.error='';
   const a=attempts.get(r.id);
   if(a&&r.messages.some(m=>m.mine&&m.id===a.params.id))accepted(a);
@@ -851,6 +971,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(attempts.get(r.id)!==a)return;
   const current=room?.id===r.id?room:null;
   if(out.accepted===true){
+   if(current)returnToTail(current);
    accepted(a);if(current)current.wait=a.params.id;
    if(phone&&!steps.has(r.id))steps.set(r.id,{turn:a.params.id})
   }else if(previous||!out.error||out.error==='unknown')a.uncertain=true;
@@ -1016,7 +1137,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
      if(changedOptions)overlay?.refreshChoices?.();
      // Opening a room starts its own read. A prior state request must
      // neither duplicate that work nor invalidate the newer response.
-     if(!hidden&&room===target&&room.read===read&&!room.busy)loadRoom(room)
+     if(!hidden&&room===target&&room.read===read&&!room.busy){
+      // Retain a newly exported history page before refreshing the live tail.
+      if(room.paging)room.refreshAfterPage=true;else loadRoom(room)
+     }
     }else if(!hidden)paint();
     if(changedOptions)list(true);
     else if(changedBadges||!sameRooms(prior)){

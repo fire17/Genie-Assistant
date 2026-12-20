@@ -55,15 +55,33 @@ public final class PhoneConversationsTest {
             assert window.length()==160&&!window.toString().contains("private-handle")&&!window.toString().contains(PHONE);
             assert window.getJSONObject(0).getString("id").equals(id(7));
             assert window.getJSONObject(159).getBoolean("unread");
+            assert s.thread(ROOM,owners).getString("before").equals(id(7));
+            try{
+                s.thread(ROOM,owners,id(87),true,null);
+                throw new AssertionError("cursor crossed rooms");
+            }catch(IOException expected){assert "invalid".equals(expected.getMessage());}
+            JSONObject earlier=s.thread(ROOM,owners,id(7),true,null);
+            assert !earlier.has("before")&&earlier.getString("after").equals(id(6));
+            JSONArray oldRows=earlier.getJSONArray("messages");
+            assert oldRows.getJSONObject(0).getString("id").equals(id(0));
+            assert oldRows.getJSONObject(oldRows.length()-1).getString("id").equals("a-"+id(6));
+            s.suspendWindow();
+            assert !s.readReplies(read(ROOM,6),owners,false);
+            s.thread(ROOM,owners,null,false,new JSONArray().put(id(6)));
+            assert s.readReplies(read(ROOM,6),owners,false);
+            JSONObject later=s.thread(ROOM,owners,id(6),false,null);
+            assert later.getJSONArray("messages").length()==48;
+            assert later.getString("before").equals(id(7))&&later.getString("after").equals(id(30));
+            s.thread(ROOM,owners,null,false,new JSONArray().put(id(1)));
             assert !s.readReplies(read(ROOM,1),owners,false);
             assert !s.readReplies(read(SECOND,85),owners,false);
             assert s.readReplies(read(ROOM,85),owners,false);
             assert s.readReplies(read(ROOM,85),owners,false);
-            assert s.badges(owners).getJSONObject(ROOM).getInt("count")==85;
+            assert s.badges(owners).getJSONObject(ROOM).getInt("count")==84;
         }
         try(PhoneConversations s=new PhoneConversations(dir)){
             assert !s.pending(SECOND);
-            assert s.badges(owners).getJSONObject(ROOM).getInt("count")==85;
+            assert s.badges(owners).getJSONObject(ROOM).getInt("count")==84;
             assert s.badges(owners).getJSONObject(SECOND).getInt("count")==1;
             assert !s.readReplies(read(ROOM,84),owners,false);
             s.thread(ROOM,owners);
@@ -83,7 +101,7 @@ public final class PhoneConversationsTest {
                 s.readReplies(read(ROOM,84).put(read(SECOND,87).getJSONObject(0)),owners,false);
                 throw new AssertionError("mixed-room passive batch accepted");
             }catch(IOException expected){assert "invalid".equals(expected.getMessage());}
-            assert s.badges(owners).getJSONObject(ROOM).getInt("count")==85;
+            assert s.badges(owners).getJSONObject(ROOM).getInt("count")==84;
             add(s,89);
             assert !s.readReplies(read(ROOM,89),owners,false);
             assert s.readReplies(read(ROOM,84),owners,true);
@@ -96,6 +114,18 @@ public final class PhoneConversationsTest {
             assert !s.badges(owners).has(ROOM);
             assert s.badges(owners).getJSONObject(SECOND).getInt("count")==1;
         }
-        System.out.println("Provider unread migration, completion, retry, window, restart, account, race and deletion passed.");
+        try(PhoneConversations s=new PhoneConversations(dir)){
+            char[] large=new char[240000];java.util.Arrays.fill(large,'X');
+            for(int n=1;n<=3;n++){
+                s.begin(ROOM,id(n),"codex",PHONE,"Large");
+                s.finish(id(n),new String(large),"","");
+            }
+            assert s.thread(ROOM,owners).getString("before").equals(id(3));
+            JSONObject middle=s.thread(ROOM,owners,id(3),true,null);
+            assert middle.getJSONArray("messages").length()==2;
+            assert middle.getString("before").equals(id(2))&&middle.getString("after").equals(id(2));
+            assert !s.thread(ROOM,owners,id(2),false,null).has("after");
+        }
+        System.out.println("Provider unread migration, window, paging, restart, account, race and deletion passed.");
     }
 }

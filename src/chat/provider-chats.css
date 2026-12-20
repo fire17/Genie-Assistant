@@ -55,6 +55,8 @@
 /* Use the same post, bubble, caption and receipt rules as the main chat.
    Reserve the last line's edge only for a matching writing direction. */
 #agentPanel .prStream{padding:8px 14px 10px;overflow-x:hidden;mask-image:linear-gradient(transparent,black 13px,black calc(100% - 10px),transparent)}
+#glass #providerHistory .prPage{min-height:44px;max-width:100%;line-height:1.35}
+#providerHistory .prPage:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
 #agentPanel .prLatest{position:relative;flex:none;z-index:1}
 #providerHistory .post{width:100%;max-width:none}
 #providerHistory .bubble{width:fit-content;max-width:83%}

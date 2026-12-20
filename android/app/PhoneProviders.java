@@ -77,7 +77,7 @@ final class PhoneProviders {
     void chosen(int result,android.content.Intent data){exports.chosen(result,data);}
     void pause(){
         pauseVersion++;dictation.pause();
-        enqueue(()->{drafts.clear();if(store!=null)store.forgetWindow();});
+        enqueue(()->{drafts.clear();if(store!=null)store.suspendWindow();});
     }
     boolean permission(int code){return dictation.permission(code);}
     private void showWhenVisible(Runnable job){
@@ -268,7 +268,10 @@ final class PhoneProviders {
                     if(!GPT.equals(target)&&!CODEX.equals(target))throw new IOException("invalid");
                     store.checkOwner(room,target,owner(target));
                 }
-                return store.thread(room,accounts());
+                boolean older=p.has("before"),newer=p.has("after");
+                if(older&&newer)throw new IOException("invalid");
+                String cursor=older||newer?key(p,older?"before":"after"):null;
+                return store.thread(room,accounts(),cursor,older,p.optJSONArray("retained"));
             case "send":
                 send(k,room,key(p,"id"),p.getString("text"),p);return out.put("accepted",true);
             case "cancel":{

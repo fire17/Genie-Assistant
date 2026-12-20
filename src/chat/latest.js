@@ -3,9 +3,10 @@
 lineArt.jumpLatest='M6.5 5.5 12 11l5.5-5.5M6.5 12.5 12 18l5.5-5.5';
 const latestUnreadLabel=n=>stage.dir==='ltr'?
  (n===1?'1 unread message':n+' unread messages'):(n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו');
-function latestButton(history,field){
+function latestButton(history,field,returnToTail){
  function go(){
   if(jump.hidden||!history.isConnected)return;
+  if(returnToTail?.())return;
   history.scrollTo({top:history.scrollHeight,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
  }
  let touch=null,handled=false;
@@ -57,8 +58,8 @@ function latestButton(history,field){
 // Agent windows can discard old rows as replies arrive. Preserve the visible
 // message and its offset, rather than a scrollTop relative to the old window.
 // Only the room's bounded render window is referenced, never message contents.
-function latestTracker(history,field,seen,inspectVisible){
- const {jump,update}=latestButton(history,field),pending=new Map();
+function latestTracker(history,field,seen,inspectVisible,pagesMode){
+ const {jump,update}=latestButton(history,field,pagesMode?.latest),pending=new Map();
  const gap=()=>history.scrollHeight-history.clientHeight-history.scrollTop;
  const key=row=>row?.dataset.id?(row.classList.contains('mine')?'m':'r')+row.dataset.id:'';
  let frame=0,closed=false,atEnd=true,lastTop=0;
@@ -77,9 +78,9 @@ function latestTracker(history,field,seen,inspectVisible){
   target.scrollIntoView({behavior:'instant',block:'center',inline:'nearest'});
   refresh()
  }
- function before(){
+ function before(paging=false){
   const tail=key(history.lastElementChild);
-  if(!tail||!history.clientHeight||gap()<36)return {tail,follow:true};
+  if(!history.clientHeight||!paging&&(!tail||gap()<36))return {tail,follow:true};
   const rows=history.children,rect=history.getBoundingClientRect();
   let lo=0,hi=rows.length;
   while(lo<hi){
@@ -89,11 +90,11 @@ function latestTracker(history,field,seen,inspectVisible){
   while(lo<rows.length&&!key(rows[lo]))lo++;
   const anchor=rows[lo];
   const offset=anchor?(anchor.getBoundingClientRect().top-rect.top)*history.offsetHeight/rect.height:0;
-  return {tail,anchor,offset}
+  return {tail,anchor,offset,paging}
  }
  function after(view,follow=false){
   const tail=history.lastElementChild;
-  if(follow||view.follow||key(tail)!==view.tail&&tail?.classList.contains('mine')){
+  if(follow||view.follow||!view.paging&&key(tail)!==view.tail&&tail?.classList.contains('mine')){
    history.scrollTop=history.scrollHeight
   }else{
    const {anchor,offset}=view;
@@ -110,7 +111,7 @@ function latestTracker(history,field,seen,inspectVisible){
     const delta=(target.getBoundingClientRect().top-rect.top)*history.offsetHeight/rect.height-offset;
     if(Math.abs(delta)>.5)history.scrollTop+=delta
    }else if(anchor)history.scrollTop=0;
-   queueTail(view.tail)
+   if(!view.paging)queueTail(view.tail)
   }
   refresh()
  }
@@ -129,7 +130,8 @@ function latestTracker(history,field,seen,inspectVisible){
     pending.delete(id)
    }
   }
-  update(remaining,pending.size);
+  const unloaded=pagesMode?.unloaded();
+  update(unloaded==null?remaining:Infinity,pending.size+(unloaded||0));
   if(atEnd||previous>pending.size)seen?.(pending.size);
   inspectVisible?.()
  }

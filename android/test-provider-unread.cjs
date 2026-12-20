@@ -36,6 +36,11 @@ function fixture(){
  },add(n){
   turns.push(n);missing.add(n);genieProvidersChanged()
  },otherReply(){more.add(201);genieProvidersChanged()},
+ pages(){
+  test.paging=true;test.requests=[];
+  while(turns.length<200)turns.push(turns.length+1);
+  missing.add(110);missing.add(10);genieProvidersChanged()
+ },
  missing:()=>[...missing],mark:()=>test.calls.filter(x=>x.op==='markRepliesRead'),
  async frames(){for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)}};
  function badges(){
@@ -52,7 +57,24 @@ function fixture(){
   else if(q.op==='thread'){
    const row=(n,mine)=>({id:(mine?'':'a-')+id(n),mine,provider:'codex',text:'Sample '+n,
     status:'done',at:at+n*600,unread:!mine&&missing.has(n)});
-   out={messages:turns.slice(-80).flatMap(n=>[row(n,true),row(n,false)])}
+   let window=turns.slice(-80);
+   if(test.paging){
+    const cursor=parseInt(q.before||q.after,16);
+    if(cursor){
+     test.requests.push(q);
+     window=q.before?turns.filter(n=>n<cursor).slice(-24):turns.filter(n=>n>cursor).slice(0,24);
+    }
+   }
+   out={messages:window.flatMap(n=>[row(n,true),row(n,false)])};
+   if(test.paging){
+    if(window[0]>1)out.before=id(window[0]);
+    if(window.at(-1)<turns.at(-1))out.after=id(window.at(-1));
+    for(const m of out.messages)if(parseInt(m.id.replace(/^a-/,''),16)<=140)m.at-=86400000;
+    if(q.before||q.after){
+     if(test.fail){test.fail=false;out={error:'offline'}}
+     if(test.hold){test.hold=false;test.release=()=>genieProviderReply(ticket,JSON.stringify(out));return}
+    }
+   }
   }else if(['visibleReplies','markRepliesRead'].includes(q.op)){
    for(const item of q.entries){
     const unread=item.room===room?missing:more;
@@ -62,6 +84,63 @@ function fixture(){
   }else out={error:'unexpected'};
   queueMicrotask(()=>genieProviderReply(ticket,JSON.stringify(out)))
  }}
+}
+async function pages(page,dir){
+ const stream=page.locator('#providerHistory'),older=stream.locator('[data-page=before]'),newer=stream.locator('[data-page=after]');
+ const post=n=>stream.locator('.received[data-id="a-'+n.toString(16).padStart(32,'0')+'"]');
+ const top=()=>stream.evaluate(el=>el.scrollTop=0);
+ const frame=()=>page.evaluate(()=>test.frames());
+ await page.evaluate(()=>test.pages());await post(200).waitFor();await frame();
+ assert.equal(await stream.locator('.post').count(),160);
+ assert.equal(await page.evaluate(()=>test.requests.length),0);
+ assert.equal(await older.textContent(),dir==='ltr'?'Load older messages':'טעינת הודעות קודמות');
+ await page.evaluate(()=>test.hold=true);
+ await top();await page.waitForFunction(()=>!!test.release);
+ const anchor=await post(121).elementHandle(),y=await anchor.evaluate(el=>el.getBoundingClientRect().top);
+ await stream.evaluate(el=>{el.dispatchEvent(new Event('scroll'));el.dispatchEvent(new Event('scroll'))});
+ await page.evaluate(()=>test.release());await post(97).waitFor({state:'attached'});await frame();
+ assert(await anchor.evaluate((el,y)=>el.isConnected&&Math.abs(el.getBoundingClientRect().top-y)<1.5,y),'retain the viewport anchor across prepend and tail trim');
+ await anchor.dispose();
+ assert.equal(await page.evaluate(()=>test.requests.length),1);
+ assert.equal(await stream.locator('.day').count(),2);
+ assert.deepEqual(await page.evaluate(()=>test.missing()),[110,10]);
+ await post(110).evaluate(el=>el.scrollIntoView({block:'center'}));
+ await page.waitForFunction(()=>!test.missing().includes(110));
+ await page.evaluate(()=>test.fail=true);await top();
+ await older.filter({hasText:/Retry|חוזר/}).waitFor();
+ await older.focus();await page.keyboard.press('Enter');await post(73).waitFor({state:'attached'});await frame();
+ assert.equal(await stream.locator('.day').count(),1);
+ assert(await stream.evaluate(box=>box.contains(document.activeElement)));
+ for(const n of [49,25,1]){await top();await post(n).waitFor({state:'attached'});await frame()}
+ assert.equal(await older.count(),0);
+ assert(await stream.evaluate(box=>{
+  const rows=Array.from(box.querySelectorAll('.post'),el=>el.dataset.id);
+  return rows.length===96&&new Set(rows).size===96
+ }));
+ await page.evaluate(()=>test.add(201));
+ await page.waitForFunction(()=>test.calls.at(-1).op==='thread'&&!test.calls.at(-1).before);
+ await frame();
+ assert.equal(await post(201).count(),0,'a live tail update must leave the older page in place');
+ assert.deepEqual(await page.evaluate(()=>test.missing()),[10,201]);
+ assert.equal(await page.locator('.prLatest .waPending').textContent(),'1');
+ await page.locator('#providerSwitch').tap();
+ const include=page.locator('#providerContext');
+ assert(!await include.isChecked());await include.check();
+ const handoff=await page.locator('#providerPicker .prPreview').inputValue();
+ assert.deepEqual(handoff.match(/Sample \d+/g),['Sample 201','Sample 201'],'only the latest exchange may be proposed');
+ await page.locator('.prSheet .prLink').first().tap();
+ await newer.tap();await post(72).waitFor({state:'attached'});
+ await page.locator('.prLatest .waCatchUp').tap();await post(201).waitFor();
+ await page.waitForFunction(()=>!test.missing().includes(201));
+ assert.deepEqual(await page.evaluate(()=>test.missing()),[10]);
+ assert.equal(await page.locator('#providerDraft').inputValue(),'Unsent draft');
+ await page.evaluate(()=>{test.release=null;test.hold=true});await top();
+ await page.waitForFunction(()=>!!test.release);
+ await stream.evaluate(el=>el.scrollTop=el.scrollHeight);
+ await page.evaluate(()=>test.release());await frame();
+ assert.equal(await stream.locator('.post').count(),160,'ignore a stale request on scroll reversal');
+ await page.evaluate(()=>{test.release=null;test.hold=true});await top();
+ await page.waitForFunction(()=>!!test.release)
 }
 async function run(browser,dir,html){
  const page=await browser.newPage({viewport:{width:375,height:800},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
@@ -138,9 +217,12 @@ async function run(browser,dir,html){
  await q('#providerHistory .day').filter({hasText:today(dir)}).waitFor();
  await page.evaluate(d=>{document.querySelector('#stage').dir=d;genieProvidersChanged()},opposite);
  await q('#providerHistory .day').filter({hasText:today(opposite)}).waitFor();
+ await pages(page,opposite);
  await tap('#agentPanel .gcBack');
  if(await q('#agentPanel .prHome').isVisible())await tap('#agentPanel .gcBack');
  await tap('[data-contact^="agent-a"]');
+ await page.evaluate(()=>test.release());await page.evaluate(()=>test.frames());
+ assert.equal(await q('#providerHistory').count(),0,'ignore a historical response after Back');
  await q('.gcPeerRow[data-day="'+today(opposite)+'"]').waitFor();
  await page.evaluate(d=>{
   document.querySelector('#stage').dir=d;
@@ -149,7 +231,7 @@ async function run(browser,dir,html){
  await q('.gcPeerRow[data-day="'+today(dir)+'"]').first().waitFor();
  assert(await page.evaluate(()=>test.calls.every(q=>['state','thread','visibleReplies','markRepliesRead'].includes(q.op))));
  assert.deepEqual(errors,[]);await page.close();
- console.log(dir,'phone replies, covered history, scoped bulk action, paired unread and draft passed')
+ console.log(dir,'phone badges, scoped bulk read, 200-turn paging, anchor, retry, handoff and stale history passed')
 }
 (async()=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'genie-provider-badges-'));

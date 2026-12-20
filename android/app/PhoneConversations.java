@@ -16,8 +16,11 @@ final class PhoneConversations implements AutoCloseable {
     private static final java.util.regex.Pattern WORK_SOURCE=java.util.regex.Pattern.compile("[a-f0-9]{64}");
     private static final java.util.regex.Pattern LOCAL_ID=java.util.regex.Pattern.compile("[a-f0-9]{32}");
     private final SQLiteDatabase db;
-    // At most the 80 answer IDs in the last exported thread, never its text.
+    // Keep only IDs from the live tail and the bounded visible history window.
     private final HashSet<String> offered=new HashSet<>();
+    private final HashSet<String> history=new HashSet<>();
+    private String offeredRoom="";
+    private boolean suspended;
     PhoneConversations(File directory) {
         db=SQLiteDatabase.openOrCreateDatabase(new File(directory,"provider-rooms.db"),null);
         try {
@@ -115,7 +118,8 @@ final class PhoneConversations implements AutoCloseable {
         }
         return result;
     }
-    void forgetWindow(){offered.clear();}
+    void forgetWindow(){offered.clear();history.clear();offeredRoom="";}
+    void suspendWindow(){suspended=true;}
     // Scrolling clears only the exact answers displayed. An explicit bulk
     // action can also clear older answers, up to the ID in that inbox row.
     boolean readReplies(JSONArray entries,Map<String,String> accounts,boolean bulk) throws Exception {
@@ -128,7 +132,7 @@ final class PhoneConversations implements AutoCloseable {
                 JSONObject entry=entries.getJSONObject(i);
                 String room=entry.getString("room"),id=entry.getString("id");
                 if((!bulk&&!first.equals(room))||!LOCAL_ID.matcher(room).matches()||!LOCAL_ID.matcher(id).matches())throw new IOException("invalid");
-                if(!bulk&&!offered.contains(id)){matched=false;continue;}
+                if(!bulk&&(suspended||!room.equals(offeredRoom)||!offered.contains(id)&&!history.contains(id))){matched=false;continue;}
                 try(Cursor c=db.rawQuery("SELECT provider,owner,seq FROM turns WHERE room=? AND id=? AND status='done' AND reply IS NOT NULL",new String[]{room,id})){
                     if(!c.moveToFirst()||!c.getString(1).equals(accounts.get(c.getString(0)))){matched=false;continue;}
                     if(bulk)db.execSQL("UPDATE turns SET unread=0 WHERE room=? AND provider=? AND owner=? AND unread=1 AND seq<=?",
@@ -142,29 +146,62 @@ final class PhoneConversations implements AutoCloseable {
     }
     JSONObject thread(String room) throws Exception {return thread(room,java.util.Collections.emptyMap());}
     JSONObject thread(String room,Map<String,String> accounts) throws Exception {
-        forgetWindow();
+        return thread(room,accounts,null,false,null);
+    }
+    JSONObject thread(String room,Map<String,String> accounts,String cursor,boolean older,JSONArray retained) throws Exception {
+        if(!room.equals(offeredRoom))forgetWindow();
+        boolean page=cursor!=null,descending=!page||older;
+        String range="";
+        String[] args={room};
+        if(page){
+            String pivot=one("SELECT seq FROM turns WHERE room=? AND id=?",room,cursor);
+            if(pivot.isEmpty())throw new IOException("invalid");
+            range=older?" AND seq<?":" AND seq>?";
+            args=new String[]{room,pivot};
+        }
+        // Retention cannot authorize an ID that was never offered. A live
+        // refresh during backscroll must not invalidate the displayed page.
+        HashSet<String> keep=new HashSet<>(),exported=new HashSet<>();
+        if(retained!=null)for(int i=0;i<Math.min(retained.length(),80);i++){
+            String id=retained.optString(i);
+            if(history.contains(id)||offered.contains(id))keep.add(id);
+        }
         ArrayDeque<JSONObject> items=new ArrayDeque<>();
         int chars=0;
-        try(Cursor c=db.rawQuery("SELECT id,provider,body,sent,status,error,reply,received,extras,unread,owner FROM turns WHERE room=? ORDER BY seq DESC LIMIT 80",new String[]{room})){
+        String query="SELECT id,provider,body,sent,status,error,reply,received,extras,unread,owner,seq FROM turns WHERE room=?"+
+            range+" ORDER BY seq "+(descending?"DESC":"ASC")+(page?" LIMIT 24":" LIMIT 80");
+        String first="",last="",lo="",hi="";
+        try(Cursor c=db.rawQuery(query,args)){
             while(c.moveToNext()){
                 String id=c.getString(0),k=c.getString(1),text=c.getString(2),answer=c.getString(6);
                 String extras=c.getString(8);
                 chars+=text.length()+(answer==null?0:answer.length())+(extras==null?0:extras.length());
-                if(!items.isEmpty()&&chars>450000)break;
+                if(!items.isEmpty()&&chars>(page?120000:450000))break;
+                if(descending||items.isEmpty()){first=id;lo=c.getString(11);}
+                if(!descending||items.isEmpty()){last=id;hi=c.getString(11);}
+                JSONObject reply=null;
                 if(answer!=null){
                     boolean unread=c.getInt(9)==1&&c.getString(10).equals(accounts.get(k));
-                    if(unread)offered.add(id);
-                    items.addFirst(new JSONObject().put("id","a-"+id).put("provider",k).put("mine",false)
-                        .put("unread",unread).put("text",answer).put("at",c.getLong(7)).put("status","done"));
+                    if(unread)exported.add(id);
+                    reply=new JSONObject().put("id","a-"+id).put("provider",k).put("mine",false)
+                        .put("unread",unread).put("text",answer).put("at",c.getLong(7)).put("status","done");
                 }
                 JSONObject mine=new JSONObject().put("id",id).put("provider",k).put("mine",true)
                     .put("text",text).put("at",c.getLong(3)).put("status",c.getString(4)).put("error",c.getString(5));
                 if(extras!=null)mine.put("extras",new JSONObject(extras));
-                items.addFirst(mine);
+                if(descending){if(reply!=null)items.addFirst(reply);items.addFirst(mine);}
+                else{items.addLast(mine);if(reply!=null)items.addLast(reply);}
             }
         }
-        if(items.isEmpty())throw new IOException("unknown-room");
-        return new JSONObject().put("messages",new JSONArray(items)).put("pending",pending(room));
+        if(items.isEmpty())throw new IOException(page?"invalid":"unknown-room");
+        JSONObject result=new JSONObject().put("messages",new JSONArray(items)).put("pending",pending(room));
+        if(!one("SELECT id FROM turns WHERE room=? AND seq<? LIMIT 1",room,lo).isEmpty())result.put("before",first);
+        if(page&&!one("SELECT id FROM turns WHERE room=? AND seq>? LIMIT 1",room,hi).isEmpty())result.put("after",last);
+        offeredRoom=room;suspended=false;
+        history.clear();history.addAll(keep);
+        if(page)history.addAll(exported);
+        else{offered.clear();offered.addAll(exported);}
+        return result;
     }
     void checkOwner(String room,String provider,String owner)throws IOException{
         if(owner.isEmpty())throw new IOException("signin");
