@@ -26,12 +26,22 @@ class SetupDiagnostics(TestCase):
                   'reason=4 (CRASH) subreason=0 details=private',
                   'am_anr: other\nam_proc_died: '+PACKAGE+',private']
         self.assertEqual(setup_diagnostics(Mock(side_effect=values), '17'),
-                         dict(process='absent', foreground='other', exitCodes=['4','0'], events=['am_proc_died']))
+                         dict(process='absent', foreground='other', exitCodes=['4','0'], events=['am_proc_died'], dependency='unknown'))
+
+    def test_only_allowlisted_dependency_classes(self):
+        for message, expected in [('dep: com.google.android.webview','webview'),
+                                  ('dep: example.private','package'),
+                                  ('depends on provider private','content-provider'),
+                                  ('arbitrary','unknown')]:
+            values = ['', '', 'reason=12', 'am_kill: '+PACKAGE+','+message]
+            result = setup_diagnostics(Mock(side_effect=values), '17')
+            self.assertEqual(result['dependency'], expected)
+            self.assertNotIn('private', repr(result))
 
     def test_alive_without_exit(self):
         values = ['17', 'mResumedActivity=ActivityRecord{ab u0 '+PACKAGE+'/.GenieChat t1}', '', '']
         self.assertEqual(setup_diagnostics(Mock(side_effect=values), '17'),
-                         dict(process='same', foreground='app', exitCodes=[], events=[]))
+                         dict(process='same', foreground='app', exitCodes=[], events=[], dependency='unknown'))
 
 
 class PickerHandoff(TestCase):

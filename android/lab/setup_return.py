@@ -49,7 +49,14 @@ def setup_diagnostics(shell, pid):
                    'am_proc_died:I', 'am_kill:I', 'wm_finish_activity:I', 'wm_task_moved:I')
     kinds = sorted({key for line in events.splitlines() if PACKAGE in line for key in
                     ('am_crash', 'am_anr', 'am_proc_died', 'am_kill', 'wm_finish_activity') if key in line})
-    return dict(process=state, foreground=top, exitCodes=reasons[:6], events=kinds)
+    # Android 14 reports a dependency death for several different causes.
+    # Recognize only system categories, never log a description or package.
+    hints = exits + '\n' + '\n'.join(line for line in events.splitlines() if PACKAGE in line)
+    dependency = ('webview' if re.search(r'dep: (?:com.google.android.webview|com.android.webview|com.android.chrome)\b', hints)
+                  else 'content-provider' if 'depends on provider ' in hints
+                  else 'sdk-sandbox' if 'sdk sandbox died' in hints
+                  else 'package' if 'dep: ' in hints else 'unknown')
+    return dict(process=state, foreground=top, exitCodes=reasons[:6], events=kinds, dependency=dependency)
 
 
 def verify(shell, home, original):
