@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-20 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 154/390 done · 91% complete · 206/385 good or verified
+**Current work** · 153/390 done · 91% complete · 205/385 good or verified
 
 **Future scope** · 16 requests
 
@@ -331,8 +331,8 @@ Rank 1 · P0 · 18/139 done · 89% complete · 45/138 good or verified
   - Android's opt-in background service offers Answer and Decline while the conversation screen is closed. One-use actions open the matching confirmation after unlock. Check phone delivery under actual power restrictions. A force-stopped app cannot take calls.
 - [ ] **R224 · P1 · #63 · 78% · Needs testing** — Synchronize chat state between linked devices.
   - Pin, star, mute and archive changes use app state. Tests cover stale replay, timed mute expiry and history ordering. Local read toggles remain private by default. Favorites remain local.
-- [ ] **R225 · P1 · #64 · 89% · Needs testing** — Handle temporary network errors and offer undo for local removal.
-  - Stale reads are discarded after edits. Local undo restores single and bulk selections with the latest locally synced records, supports partial retry and respects revocation. A send with an uncertain result is never retried automatically.
+- [ ] **R225 · P1 · #64 · 92% · Needs testing** — Handle temporary network errors and offer undo for local removal.
+  - Stale reads are discarded after edits. Local undo restores single and bulk selections with the latest locally synced records, supports partial retry and respects revocation. A send with an uncertain result is never retried automatically. A regression test resyncs after restoring a middle row, checks the order and then removes it again without leaving a duplicate.
 - [ ] **R226 · P0 · #12 · 96% · Needs testing** — Show linked attachments with their filename, type and size above the caption, including received APKs. Tap to open or save the original on Android, or download on desktop.
   - Tests cover a captioned 21 MiB APK, Android handoff, no viewer, saving, cancellation, expired links and desktop downloads. Previews for images sent as files and PDF thumbnails now preserve the full frame in both renderers. Missing keys and expired originals may require the primary phone. Verify real messages on hardware.
 - [x] **R322 · P1 · #120 · 100% · Looks good** — Run the file header to both sides and the top of a message. Keep its caption below, with the original text inset.
@@ -414,7 +414,7 @@ Rank 1 · P0 · 18/139 done · 89% complete · 45/138 good or verified
 - [ ] **R264 · P1 · #93 · 84% · Needs testing** — Show sender-provided link previews alongside the original chat link.
   - Only matching visible HTTP or HTTPS links can open after a tap. Use embedded metadata without fetching remote resources. Older messages may lack metadata until synced again.
 - [ ] **R265 · P1 · #94 · 94% · Needs testing** — Make opening, scrolling, switching and syncing conversations dramatically faster while preserving visual fidelity.
-  - Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared.
+  - Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared. The post index is reused for an unchanged list and rebuilt when its length changes.
 - [ ] **R266 · P0 · #14 · 89% · Needs testing** — Bound app memory, storage and background work while keeping useful data ready.
   - Pressure reduced mounted preview images from 37 to 6 with no fixture drift. Distant tiles reload on return. Retire idle decoders after one minute without limiting voice length. Tests cover 128 resume offsets and one save for 50 partial reads. A 120-visit simulation held steady. Measure long device sessions, battery and disk use. Eight open, page and close cycles previously retained 160 nodes and 16 listeners. Both counts stayed flat with no sampled retired contacts after collection. A longer soak and device measurements remain.
 - [ ] **R267 · P1 · #95 · 73% · Needs testing** — Preload frequently used native elements and avoid flicker, stalls and waste during transitions.
@@ -871,20 +871,20 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/57 done · 92% complete · 36/56 good or verified
+Rank 4 · P0 · 29/57 done · 92% complete · 35/56 good or verified
 
 ### Independent build and delivery
 
-Rank 2 · P0 · 4/8 done · 97% complete · 6/8 good or verified
+Rank 2 · P0 · 3/8 done · 96% complete · 5/8 good or verified
 
-- [ ] **R122 · P1 · #5 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
+- [ ] **R122 · P1 · #6 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
 - [x] **R123 · P0 · #3 · 100% · Verified** — Run checks in parallel and use their findings to improve subsequent builds.
   - Build and independent checks run concurrently. QA publication requires a successful Android lab run and matching universal APK. Publisher tests reject mismatched digests and superseded attempts. Moving Android windows are retried. Five simulated guest states check that a disconnected emulator fails the job and avoids blocking diagnostics.
 - [ ] **R124 · P1 · #4 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
   - The two test devices last reported builds 162 and 156. Build 168 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately.
-- [x] **R297 · P1 · #6 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
-  - Build 168 from run 50555444059 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50555655951 verified the package and published a signed UI update. Check installation separately.
+- [ ] **R297 · P1 · #5 · 98% · Needs testing** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
+  - Run 50555444059 delivered signed 168 as a document and through the QA channel. Build 169 was delivered as a document, then held from automatic promotion after a local undo regression. Use the next verified build.
 - [x] **R189 · P1 · #7 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
 - [x] **R260 · P1 · #8 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.

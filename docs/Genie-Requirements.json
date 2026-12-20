@@ -1138,10 +1138,10 @@
             {
               "id": "R225",
               "request": "Handle temporary network errors and offer undo for local removal.",
-              "progress": 89,
+              "progress": 92,
               "quality": "test",
               "priority": 1,
-              "note": "Stale reads are discarded after edits. Local undo restores single and bulk selections with the latest locally synced records, supports partial retry and respects revocation. A send with an uncertain result is never retried automatically."
+              "note": "Stale reads are discarded after edits. Local undo restores single and bulk selections with the latest locally synced records, supports partial retry and respects revocation. A send with an uncertain result is never retried automatically. A regression test resyncs after restoring a middle row, checks the order and then removes it again without leaving a duplicate."
             },
             {
               "id": "R226",
@@ -1469,7 +1469,7 @@
               "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared."
+              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared. The post index is reused for an unchanged list and rebuilt when its length changes."
             },
             {
               "id": "R266",
@@ -2982,10 +2982,10 @@
             {
               "id": "R297",
               "request": "Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 98,
+              "quality": "test",
               "priority": 1,
-              "note": "Build 168 from run 50555444059 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50555655951 verified the package and published a signed UI update. Check installation separately."
+              "note": "Run 50555444059 delivered signed 168 as a document and through the QA channel. Build 169 was delivered as a document, then held from automatic promotion after a local undo regression. Use the next verified build."
             },
             {
               "id": "R189",
