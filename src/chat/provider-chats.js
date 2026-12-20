@@ -64,7 +64,7 @@ function createProviderChats(config){
  }
 }
 
-function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list,phone=false,switchMode}){
+function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list,findButton,phone=false,switchMode}){
  const catalog={
   ...(phone?{chatgpt:{name:'ChatGPT',brand:'OpenAI',mark:'chatgpt'}}:{}),
   codex:{name:'Codex',brand:'ChatGPT',mark:'codex'},
@@ -539,7 +539,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   return text||(m.extras?.media?.length?t('קובץ מצורף','Attachment'):'')
  }
  function replyTo(r,m){
-  if(room!==r||overlay||r.loading||r.ui.mic.disabled||attempts.has(r.id))return;
+  if(room!==r||overlay||r.loading||r.stream.latest.finding()||r.ui.mic.disabled||attempts.has(r.id))return;
   const current=(r.past||r).messages.find(p=>p.id===m.id&&p.provider===m.provider&&p.mine===m.mine);
   if(!current||current.text!==m.text||current.status!=='done')return;
   const text=replyText(current);
@@ -570,6 +570,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    change.dataset.choice=k;change.replaceChildren(mark(k),node('strong','',label(k)),node('span','','⌄'))
   }
   change.disabled=!!(r.wait||r.busy||r.loading||sent);del.disabled=!!(r.wait||r.busy||sent);del.hidden=!r.saved;
+  r.find.disabled=!!(r.loading||r.paging);
   if(phone){
    const settings=r.settings;
    r.status.textContent=state(k)?.update?t('עדכון זמין','Update available')+' · '+providerState(k):providerState(k);
@@ -680,10 +681,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  async function loadPage(r,side,manual=false){
   const box=r.stream,current=r.past||r,cursor=current[side],older=side==='before';
-  if(!phone||r.paging||!cursor||r.busy||room!==r||overlay||document.hidden||!visible()||box.inert)return;
+  if(!phone||r.paging||!cursor||r.busy||room!==r||overlay||document.hidden||!visible()||box.inert||box.latest.finding())return;
   const control=pageButton(r,side),read=r.read;
   const setBusy=value=>{
-   r.paging=value;pageButton(r,side);
+   r.paging=value;r.find.disabled=!!value;pageButton(r,side);
    const opposite=older?r.newer:r.older;
    opposite?.setAttribute('aria-disabled',String(!!value))
   };
@@ -715,9 +716,9 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function bindHistory(r){
   const box=r.stream,anchor=node('div','prLatest');
-  const paging=phone?{latest:()=>returnToTail(r),unloaded:()=>r.past?.after?r.tailUnread:null}:null;
-  box.latest=latestTracker(box,r.field,null,phone?()=>readVisible(r):null,paging);
   let previous=0;
+  const paging=phone?{latest:()=>returnToTail(r),unloaded:()=>r.past?.after?r.tailUnread:null,restored:y=>previous=y}:null;
+  box.latest=latestTracker(box,r.field,null,phone?()=>readVisible(r):null,paging);
   const nearTop=()=>{
    const y=box.scrollTop,up=y<previous;previous=y;
    if(up&&y<96&&r.failedPage!=='before')loadPage(r,'before')
@@ -1014,7 +1015,6 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     dismiss();r.error=out.error||'unavailable';controls(r);loadRoom(r)
    }
   }));
-  head.append(change,modelButton,del);
   const stop=btn(t('עצירה','Stop'),'prStop',async()=>{
    if(r.busy||!r.wait)return;
    r.busy=true;r.read++;controls(r);
@@ -1024,6 +1024,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   });
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
   const r=room={id:key,k,inline,saved,workProvider,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
+  r.find=findButton(stream,()=>room===r&&!overlay);
+  head.append(change,modelButton,r.find,del);
   r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,current:()=>room===r,
    enabled:()=>chatTools,agentEnabled:()=>agentTools,ready:()=>ready(r.k),refresh:()=>history(r),
    resultHandler:()=>workReturns.get(key)?.provider===r.k?workReturns.get(key).onResult:null});

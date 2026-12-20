@@ -64,7 +64,31 @@ async function pairedSearch(page,dir){
  assert.equal(await hit.locator('mark').textContent(),dir==='ltr'?'Target [4.2]':'ג׳יני [4.2]');
  assert(await hit.evaluate(b=>b===document.activeElement&&b.dataset.id===sample.id(43)));
  assert.equal(await hit.getAttribute('aria-description'),dir==='ltr'?'Search result':'תוצאת חיפוש');
+ const draft=page.locator('#agentPanel .chatDraft'),find=page.locator('.gcFindBar input');
+ const countText=page.locator('.gcFindBar [role=status]'),selected=page.locator('.gcText[data-find-hit]');
+ const before=await hit.locator('mark').elementHandle();
+ const beforeTop=await before.evaluate(el=>el.getBoundingClientRect().top);
+ await draft.fill('Unsent');await draft.press('Control+f');
+ assert.equal(await find.getAttribute('aria-label'),dir==='ltr'?'Find in loaded messages':'חיפוש בהודעות שנטענו');
+ await find.fill(term);await countText.filter({hasText:'1 / 1'}).waitFor();
+ assert.equal(await selected.locator('mark').textContent(),dir==='ltr'?'Target [4.2]':'ג׳יני [4.2]');
+ await find.fill('Hidden');await countText.filter({hasText:'1 / 12'}).waitFor();
+ assert.equal(await selected.textContent(),'Hidden 11');
+ await find.press('Enter');assert.equal(await selected.textContent(),'Hidden 10');
+ await find.press('Shift+Enter');assert.equal(await selected.textContent(),'Hidden 11');
+ assert(await page.locator('.gcFindBar').evaluate(b=>{
+  b.style.width='320px';
+  const fits=b.scrollWidth<=b.clientWidth&&b.querySelector('input').clientWidth>=80;
+  b.style.width='';return fits
+ }));
  await page.evaluate(()=>sample.drain([{kind:'text',id:sample.id(710),text:'Later arrival'}]));
+ await page.waitForFunction(()=>sample.savedUnread===13);
+ assert.equal(await selected.textContent(),'Hidden 11');
+ await find.press('Escape');
+ assert.equal(await selected.count(),0);assert.equal(await draft.inputValue(),'Unsent');
+ assert(await draft.evaluate(el=>el===document.activeElement));
+ assert(await before.evaluate((el,top)=>el.isConnected&&Math.abs(el.getBoundingClientRect().top-top)<1.5,beforeTop),
+  'preserve the original inbox highlight and position');await before.dispose();
  await count(13);assert(await centered(),'a new arrival must not replace the search anchor');
  await back.tap();
  assert.equal(await hit.count(),0);assert.equal(await search.inputValue(),term);
@@ -77,6 +101,7 @@ async function pairedSearch(page,dir){
  await jump.tap();await page.waitForFunction(()=>sample.savedUnread===0);
  // The attachment sheet makes history inert even at the latest message.
  await page.locator('#agentPanel .chatFile').tap();await page.locator('.chatAttachMask').waitFor();
+ await page.keyboard.press('Control+f');assert.equal(await find.count(),0);
  await page.evaluate(()=>sample.drain([{kind:'text',id:sample.id(711),text:'While covered'}]));
  await page.locator('.gcPeerRow').last().filter({hasText:'While covered'}).waitFor();
  assert.equal(await page.evaluate(()=>sample.savedUnread),1);
@@ -164,6 +189,19 @@ async function run(browser,dir){
   return {retained,open,drift,edited,status,replaced,afterTrim:prior.filter(row=>row.isConnected).length,
    trimDrift:Math.abs(rows()[40].getBoundingClientRect().top-oldTop),rows:rows().length,days:box.querySelectorAll('.day').length}
  });
+ const searchButton=page.locator('.gcFind'),field=page.locator('.gcFindBar input');
+ const result=page.locator('.prContent[data-find-hit]'),counts=page.locator('.gcFindBar [role=status]');
+ const requests=await page.evaluate(()=>sample.reads.length);
+ const heading=await page.locator('#providerHistory .prActivity summary').first().innerText();
+ await searchButton.tap();await field.fill(heading);await counts.filter({hasText:'0 / 0'}).waitFor();
+ await field.fill('Message 999');await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ assert.equal(await result.count(),0);assert.equal(await page.evaluate(()=>sample.reads.length),requests);
+ await field.fill('Edited in place');await result.waitFor();
+ await page.evaluate(async()=>{sample.messages.find(m=>m.text==='Edited in place').text='Revised';await sample.refresh()});
+ await counts.filter({hasText:'0 / 0'}).waitFor();assert.equal(await result.count(),0);
+ await page.evaluate(()=>agentPeer.back());
+ assert(await searchButton.evaluate(b=>b===document.activeElement));
+ assert(await page.locator('#providerHistory details[open]').count());
  // Release an in-flight state snapshot after hiding, then again after opening
  // another room. Neither should issue a second, unsolicited thread request.
  async function holdState(){
@@ -180,8 +218,15 @@ async function run(browser,dir){
  await page.evaluate(()=>{sample.messages.at(-1).text='After resume';sample.hidden(false)});
  await page.locator('#providerHistory .caption').filter({hasText:'After resume'}).waitFor();
  await holdState();
+ await searchButton.tap();await field.fill('After resume');await result.waitFor();
+ const old=await page.locator('.gcFindBar button').last().elementHandle();
  await page.evaluate(()=>agentPeer.open({providerRoom:'phone:'+sample.other}));
  await page.locator('#providerHistory .caption').filter({hasText:'Message 999'}).waitFor();
+ assert.equal(await field.count(),0);assert.equal(await result.count(),0);
+ await searchButton.tap();await field.fill('Message 999');await result.waitFor();
+ await old.evaluate(el=>el.click());await old.dispose();
+ assert.equal(await result.count(),1,'stale controls cannot close another room’s search');
+ await field.press('Escape');
  background.duplicateReads=await release();
  await page.locator('#agentPanel .gcBack').tap();
  if(await page.locator('#agentPanel .prHome').isVisible())await page.locator('#agentPanel .gcBack').tap();

@@ -27,7 +27,7 @@ window.agentPeer=(()=>{
  const subtitle=p=>[...new Set(identity(p))].join(' · ');
  const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:agentPortrait(p)||glyph,posts:p.posts,unread:p.unread,
   online:link.online(p),agent:true,feedLabels:subtitle(p),feedTerms:identity(p)});
- const providers=createProviderChats({t,pane,link,icon,connect,show,close,visible:()=>view==='providers',list:refreshInbox});
+ const providers=createProviderChats({t,pane,link,icon,connect,show,close,findButton,visible:()=>view==='providers',list:refreshInbox});
  const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row).concat(providers.contacts());
  function markRead(refs){
   for(const ref of refs){
@@ -40,8 +40,9 @@ window.agentPeer=(()=>{
  function icon(name,label,click,cls=''){
   const b=btn('','icon '+cls,click);b.setAttribute('aria-label',label);b.append(iconEl(name));return b
  }
- let detachJump;
+ let detachJump,find;
  function show(v,p=null){
+  find?.leave(false);
   clearPlayers();hideEmojis();
   if(v!=='providers')providers.dismissSetup();
   detachJump?.();detachJump=null;
@@ -52,6 +53,7 @@ window.agentPeer=(()=>{
   pane.replaceChildren(head);return head
  }
  function close(){
+  find?.leave(false);
   hideEmojis();clearPlayers();providers.leave();
   detachJump?.();detachJump=null;
   epoch++;line='';stop();link.cancel();view='';person=null;pane.hidden=true;
@@ -64,6 +66,7 @@ window.agentPeer=(()=>{
   const attachments=pane.querySelector('.chatAttachMask');
   if(attachments){attachments.dismiss();return true}
   if(pane.querySelector('#emojis')&&window.genieEmoji.back())return true;
+  if(find){find.leave();return true}
   if(view==='providers'){providers.back();return true}
   if(view==='pair'&&scope==='assistants'){epoch++;line='';link.cancel();providers.home();return true}
   if(recording){recording.back();return true}
@@ -325,7 +328,7 @@ window.agentPeer=(()=>{
   const voice=m.audio instanceof Blob||m.voice;
   const reply=()=>{
    const editor=pane.querySelector('textarea');
-   if(track||recording||!editor||!b.isConnected||person!==to||view!=='chat')return;
+   if(find||track||recording||!editor||!b.isConnected||person!==to||view!=='chat')return;
    replyNote(to,{id:m.id,text:m.text.slice(0,160),voice});
    editor.focus({preventScroll:true})
   };
@@ -348,33 +351,128 @@ window.agentPeer=(()=>{
   emoji.toggleAttribute('data-reacted',!!reactions);
   if(reactions)emoji.textContent=reactions;else emoji.replaceChildren(iconEl('smile'))
  }
+ const fold=s=>s.toLocaleLowerCase().replace(/[׳’']/g,'');
+ function highlight(body,needle){
+  // Match literally and translate folded offsets back to original punctuation.
+  const text=body?.textContent;
+  if(!text||!needle)return;
+  const index=fold(text).indexOf(needle);
+  if(index<0||text.toLocaleLowerCase().length!==text.length)return;
+  let first=-1,last=0,n=0;
+  for(;last<text.length&&n<index+needle.length;last++){
+   if("׳’'".includes(text[last]))continue;
+   if(n===index)first=last;
+   n++
+  }
+  if(first<0)return;
+  const mark=node('mark','waHit',text.slice(first,last));
+  body.replaceChildren(text.slice(0,first),mark,text.slice(last));
+  return mark
+ }
  function revealSearch(stream,b,term){
   b.dataset.searchHit='';
   b.setAttribute('aria-description',t('תוצאת חיפוש','Search result'));
-  // Use the visible caption only. Never reconstruct missing media or
-  // fetch another transcript for a local inbox hit.
-  const body=b.querySelector('.gcText'),text=body?.textContent;
-  let target=b;
-  if(text&&term){
-   // Search literally, including punctuation. Translate folded offsets back
-   // to the original so the highlight keeps any Hebrew apostrophes.
-   const fold=s=>s.replace(/[׳’']/g,''),lower=text.toLocaleLowerCase();
-   const needle=fold(term.toLocaleLowerCase()),index=fold(lower).indexOf(needle);
-   if(needle&&index>=0&&lower.length===text.length){
-    let first=-1,last=0,n=0;
-    for(;last<text.length&&n<index+needle.length;last++){
-     if("׳’'".includes(text[last]))continue;
-     if(n===index)first=last;
-     n++
-    }
-    if(first>=0){
-     target=node('mark','waHit',text.slice(first,last));
-     body.replaceChildren(text.slice(0,first),target,text.slice(last))
-    }
-   }
-  }
+  const target=highlight(b.querySelector('.gcText'),fold(term||''))||b;
   b.focus({preventScroll:true});
   stream.latest.openAt(target,person.unread)
+ }
+ function findButton(stream,ready){
+  const label=t('חיפוש בהודעות שנטענו','Find in loaded messages');
+  const button=icon('search',label,()=>button.openFind(button),'gcFind');
+  button.setAttribute('aria-keyshortcuts','Control+F Meta+F');
+  button.openFind=origin=>{
+   if(!ready()||button.disabled||document.hidden||!document.hasFocus()||!stream.isConnected||!stream.clientHeight||
+      stream.closest('[hidden],[inert]')||pane.querySelector('.gcFile,.chatAttachMask,#emojis:not([hidden])'))return false;
+   if(find){find.field.focus();find.field.select();return true}
+   openFind(stream,button,origin,label);return true
+  };
+  return button
+ }
+ document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.isComposing||e.altKey||e.shiftKey||e.ctrlKey===e.metaKey||
+     e.key.toLowerCase()!=='f'&&e.code!=='KeyF'||
+     pane.hidden||!stage.classList.contains('in-chat')||e.target!==document.body&&!pane.contains(e.target))return;
+  if(pane.querySelector('.gcFind')?.openFind(e.target))e.preventDefault()
+ });
+ function openFind(stream,button,origin,label){
+  const head=button.parentNode,bar=node('div','gcFindBar'),field=node('input'),count=node('bdi');
+  const older=icon('findUp',t('תוצאה ישנה יותר','Older match'),()=>step(1));
+  const newer=icon('findDown',t('תוצאה חדשה יותר','Newer match'),()=>step(-1));
+  const done=icon('x',t('סיום החיפוש','Close search'),()=>leave());
+  bar.setAttribute('role','search');bar.setAttribute('aria-label',label);
+  field.type='search';field.maxLength=160;field.autocomplete='off';field.spellcheck=false;
+  field.setAttribute('aria-label',label);field.placeholder=t('הודעות שנטענו','Loaded messages');field.dir=pane.dir;
+  count.dir='ltr';count.setAttribute('role','status');
+  bar.append(field,count,older,newer,done);
+  const siblings=[...pane.children].filter(el=>el!==stream&&el!==head&&!el.inert);
+  stream.latest.beginFind();
+  for(const el of siblings)el.inert=true;
+  head.hidden=true;head.before(bar);
+  // Only retain the matching DOM nodes while the field is open. Exclude
+  // quotes, history controls, attachments, activity logs and shared briefs.
+  let frame=0,needle='',hits=[],index=0,restoreMark;
+  function paint(){
+   const n=hits.length;
+   count.textContent=needle?(n?(index+1)+' / '+n:'0 / 0'):'';
+   if(needle&&!n)count.setAttribute('aria-label',t('לא נמצאו תוצאות בהודעות שנטענו','No matches in loaded messages'));
+   else count.removeAttribute('aria-label');
+   const focused=document.activeElement;
+   older.disabled=index+1>=n;newer.disabled=!index;
+   if(focused===older&&older.disabled||focused===newer&&newer.disabled)
+    (n>1?(focused===older?newer:older):field).focus({preventScroll:true})
+  }
+  function reveal(){
+   restoreMark?.();restoreMark=null;
+   const body=hits[index];
+   if(!body?.isConnected)return;
+   const original=[...body.childNodes],mark=highlight(body,needle);
+   body.dataset.findHit='';
+   restoreMark=()=>{
+    delete body.dataset.findHit;
+    if(mark&&body.contains(mark))body.replaceChildren(...original)
+   };
+   (mark||body).scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})
+  }
+  function collect(){
+   frame=0;
+   if(find?.field!==field)return;
+   const previous=hits[index],next=fold(field.value.trim()),same=next===needle;
+   needle=next;hits=[];
+   if(needle){
+    const captions=stream.querySelectorAll(':scope > .gcPeerRow > .gcBubble > .gcText,:scope > .post > .prBubble > .prContent');
+    for(let i=captions.length-1;i>=0;i--)if(fold(captions[i].textContent).includes(needle))hits.push(captions[i])
+   }
+   index=same?Math.max(0,hits.indexOf(previous)):0;
+   paint();
+   if(!same||hits[index]!==previous)reveal()
+  }
+  function refresh(){if(!frame)frame=requestAnimationFrame(collect)}
+  function step(delta){
+   if(find?.field!==field)return;
+   if(frame){
+    const changed=needle!==fold(field.value.trim());
+    cancelAnimationFrame(frame);collect();
+    if(changed)return
+   }
+   if(index+delta<0||index+delta>=hits.length)return;
+   index+=delta;paint();reveal()
+  }
+  function leave(restore=true){
+   if(find?.field!==field)return;
+   observer.disconnect();cancelAnimationFrame(frame);restoreMark?.();
+   find=null;bar.remove();head.hidden=false;
+   for(const el of siblings)el.inert=false;
+   if(!restore)return;
+   stream.latest.endFind();
+   (origin.isConnected&&pane.contains(origin)?origin:button).focus({preventScroll:true})
+  }
+  const observer=new MutationObserver(refresh);
+  observer.observe(stream,{childList:true});
+  field.oninput=()=>{field.dir=field.value?'auto':pane.dir;refresh()};
+  field.onkeydown=e=>{
+   if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();step(e.shiftKey?-1:1)}
+  };
+  find={field,leave};paint();field.focus({preventScroll:true})
  }
  function timeline(jump=false,hit=null){
   const stream=pane.querySelector('.gcStream');
@@ -504,8 +602,8 @@ window.agentPeer=(()=>{
    }
   }
   const head=show('chat',p),who=btn('','gcWho',()=>{if(recording)return recording.back();stop();profile(p)});
-  head.append(who);
   const stream=node('div','gcStream');stream.setAttribute('role','log');
+  head.append(who,findButton(stream,()=>person===p&&!recording&&!track));
   const ui=createMessageBar({pane,t,voice:record,submit:sendText,files:([file])=>{
    if(person===p&&view==='chat'&&!recording&&!track)preview(file)
   }});

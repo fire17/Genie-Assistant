@@ -6,6 +6,19 @@
 #stage[data-peer=chat] #agentPanel .gcHead{gap:8px;padding:2px 14px 13px 10px;border-color:#eef7ff1f}
 #stage[data-peer=chat] #agentPanel .gcBack{width:34px}
 #agentPanel .icon span,#agentPanel .gcReact span{display:flex}
+#agentPanel .gcFindBar{display:flex;flex:none;align-items:center;min-height:60px;gap:3px;padding:3px 8px 7px;border-bottom:1px solid #eef7ff1f}
+#agentPanel .gcFindBar input{min-width:0;flex:1;height:42px;padding:0 12px;font:inherit;font-size:16px;color:white;caret-color:var(--ice);border-radius:20px;border:1px solid #a2fff03b;background:#09182d5c}
+#agentPanel .gcFindBar input::placeholder{color:var(--quiet);opacity:1}
+#agentPanel .gcFindBar input:focus{outline:1px solid var(--ice)}
+#agentPanel .gcFindBar bdi{font-size:13px;color:var(--ice);font-variant-numeric:tabular-nums;white-space:nowrap}
+#agentPanel .gcFindBar .icon{width:42px;height:44px}
+#agentPanel .gcFindBar .icon:disabled,#agentPanel .gcFind:disabled{opacity:.35}
+#agentPanel .gcHead:has(#providerSwitch){gap:4px;padding-inline:5px}
+#glass #agentPanel .gcHead:has(.gcFind) .prModel{padding-inline:6px;font-size:13px;flex-shrink:0;max-width:31%}
+#glass #agentPanel #providerSwitch{gap:4px;padding-inline:4px 6px;min-width:0;font-size:16px}
+#agentPanel .gcHead .prSwitch .prMark{width:28px;height:28px}
+#agentPanel :is(.gcText,.prContent)[data-find-hit]{outline:1px solid #ffdf8e85;outline-offset:2px;border-radius:5px}
+#agentPanel :is(.gcText,.prContent) mark.waHit{color:#17223d;background:#ffdf8e;border-radius:3px}
 #agentPanel:dir(rtl) .dispatch{transform:scaleX(-1)}
 #agentPanel :is(.gcPair,.gcProfile){display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;align-items:center;text-align:center;padding:22px;gap:14px;flex:1}
 #agentPanel :is(.gcPair,.gcProfile)>:first-child{margin-top:auto}
@@ -64,7 +77,6 @@
 #agentPanel .gcMine{margin-inline-start:auto}
 #agentPanel .gcText{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;min-width:0;max-width:100%;user-select:text}
 #agentPanel .gcBubble[data-search-hit]{outline:2px solid var(--ice,#a1fff5);outline-offset:2px}
-#agentPanel .gcText mark.waHit{color:#17223d;background:#ffdf8e;border-radius:3px}
 #agentPanel .gcBubble:not(.gcVoice){display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:8px;padding:8px 12px 9px;line-height:1.25}
 #agentPanel .gcStamp{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-inline-start:auto;max-width:100%;column-gap:3px;font-size:12px;line-height:15px;letter-spacing:0;color:#d6dff2}
 #agentPanel .gcMine .gcStamp{color:#445478}

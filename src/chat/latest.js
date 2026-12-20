@@ -62,8 +62,8 @@ function latestTracker(history,field,seen,inspectVisible,pagesMode){
  const {jump,update}=latestButton(history,field,pagesMode?.latest),pending=new Map();
  const gap=()=>history.scrollHeight-history.clientHeight-history.scrollTop;
  const key=row=>row?.dataset.id?(row.classList.contains('mine')?'m':'r')+row.dataset.id:'';
- let frame=0,closed=false,atEnd=true,lastTop=0;
- const visible=()=>!closed&&!document.hidden&&history.isConnected&&!history.inert&&history.clientHeight>0;
+ let frame=0,closed=false,atEnd=true,lastTop=0,findAnchor=null;
+ const visible=()=>!closed&&!findAnchor&&!document.hidden&&history.isConnected&&!history.inert&&history.clientHeight>0;
  function queueTail(until,limit=Infinity){
   const added=[];
   for(let el=history.lastElementChild;el&&key(el)!==until&&added.length<limit;el=el.previousElementSibling)
@@ -80,7 +80,7 @@ function latestTracker(history,field,seen,inspectVisible,pagesMode){
  }
  function before(paging=false){
   const tail=key(history.lastElementChild);
-  if(!history.clientHeight||!paging&&(!tail||gap()<36))return {tail,follow:true};
+  if(!history.clientHeight||!findAnchor&&!paging&&(!tail||gap()<36))return {tail,follow:true};
   const rows=history.children,rect=history.getBoundingClientRect();
   let lo=0,hi=rows.length;
   while(lo<hi){
@@ -94,7 +94,7 @@ function latestTracker(history,field,seen,inspectVisible,pagesMode){
  }
  function after(view,follow=false){
   const tail=history.lastElementChild;
-  if(follow||view.follow||!view.paging&&key(tail)!==view.tail&&tail?.classList.contains('mine')){
+  if(!findAnchor&&(follow||view.follow||!view.paging&&key(tail)!==view.tail&&tail?.classList.contains('mine'))){
    history.scrollTop=history.scrollHeight
   }else{
    const {anchor,offset}=view;
@@ -138,9 +138,21 @@ function latestTracker(history,field,seen,inspectVisible,pagesMode){
  function refresh(){
   if(!frame&&!closed)frame=requestAnimationFrame(paint)
  }
+ // Search can visit the newest and oldest rows without acknowledging them.
+ // Keep tracking incoming rows, then resume at the original reading position.
+ function beginFind(){findAnchor={...before(true),top:history.scrollTop}}
+ function endFind(){
+  if(!findAnchor||closed)return;
+  // Restore in CSS pixels first. A scale derived from rounded offsetHeight
+  // can otherwise accumulate drift across thousands of pixels of history.
+  history.scrollTop=findAnchor.top;
+  after(findAnchor);
+  findAnchor=null;
+  pagesMode?.restored(history.scrollTop)
+ }
  const size=new ResizeObserver(()=>{
   // The keyboard can shorten the viewport without a scroll event.
-  if(atEnd&&history.scrollTop>=lastTop-1)history.scrollTop=history.scrollHeight;
+  if(!findAnchor&&atEnd&&history.scrollTop>=lastTop-1)history.scrollTop=history.scrollHeight;
   refresh()
  });
  size.observe(history);
@@ -152,10 +164,10 @@ function latestTracker(history,field,seen,inspectVisible,pagesMode){
  document.addEventListener('visibilitychange',refresh);
  if(inspectVisible)window.addEventListener('focus',refresh);
  function dispose(){
-  closed=true;size.disconnect();pages.disconnect();cancelAnimationFrame(frame);pending.clear();
+  closed=true;findAnchor=null;size.disconnect();pages.disconnect();cancelAnimationFrame(frame);pending.clear();
   history.removeEventListener('scroll',refresh);history.removeEventListener('toggle',refresh,true);
   document.removeEventListener('visibilitychange',refresh);
   if(inspectVisible)window.removeEventListener('focus',refresh)
  }
- return {jump,before,after,openAt,refresh,dispose,following:()=>visible()&&gap()<36}
+ return {jump,before,after,openAt,refresh,dispose,beginFind,endFind,finding:()=>!!findAnchor,following:()=>visible()&&gap()<36}
 }
