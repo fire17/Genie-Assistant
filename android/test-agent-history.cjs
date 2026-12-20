@@ -12,6 +12,9 @@ function fixture(){
  peer.posts[42].text='Long message. '.repeat(120)+'Target [4.2] · ג׳יני [4.2]';
  const queue=[];
  window.geniePeerStorage={async item(k,value){
+  if(k==='p:'+key&&value?.posts.at(-1)?.text==='Held send'){
+   return new Promise((_,reject)=>sample.failSave=()=>reject(Error('storage')))
+  }
   if(k==='p:'+key&&value)sample.savedUnread=value.unread;
   if(k==='contacts')return [key];
   if(k==='p:'+key)return peer
@@ -194,6 +197,20 @@ async function run(browser,dir){
  await page.waitForFunction(()=>document.querySelector('.gcStream .gcPeerRow:last-child').textContent.includes('Hidden 11'));
  await page.locator('#agentPanel .gcBack').tap();
  await pairedSearch(page,dir);
+ // Reopening during a write at capacity temporarily displaces the oldest row.
+ // On rollback the entire retained window must return in the same order.
+ await page.locator('.agentRow[data-contact^="agent-a"]').tap();
+ const order=()=>page.locator('.gcPeerRow').evaluateAll(rows=>rows.map(row=>row.dataset.id));
+ const original=await order();
+ assert.equal(original.length,250);
+ await page.locator('.gcEdit textarea').fill('Held send');
+ await page.locator('.gcEdit .gcSend').tap();
+ await page.waitForFunction(()=>sample.failSave);
+ await page.locator('.gcWho').tap();await page.locator('.gcBack').tap();
+ await page.evaluate(async()=>{sample.failSave();await new Promise(requestAnimationFrame)});
+ assert.deepEqual(await order(),original);
+ assert.equal(await page.locator('.gcEdit textarea').inputValue(),'Held send');
+ await page.locator('.gcBack').tap();
  async function holdState(){
   await page.evaluate(()=>{sample.release=null;sample.hold=true;genieProvidersChanged()});
   await page.waitForFunction(()=>sample.release)

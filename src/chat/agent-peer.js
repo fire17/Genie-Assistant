@@ -314,7 +314,7 @@ window.agentPeer=(()=>{
   detail.firstChild.replaceChildren(node('span','gcReceiptLabel',caption),mark);
   detail.lastChild.textContent=explanation
  }
- const players=new Map(),replyNotes=new WeakMap();
+ const players=new Map(),replyNotes=new WeakMap(),pendingReplies=new WeakMap();
  function quotation(m,stream){
   const quote=btn((m.replyVoice===false?'↪ ':'↪ 🎙 ')+m.replyTitle,'gcNoteTitle',()=>{
    const original=[...stream.children].find(row=>row.dataset.id===m.replyTo);
@@ -327,21 +327,38 @@ window.agentPeer=(()=>{
   quote.dir='auto';return quote
  }
  function replyNote(p,note){
+  pendingReplies.delete(p);
   if(note)replyNotes.set(p,note);else replyNotes.delete(p);
+  showReply(p)
+ }
+ function showReply(p){
   if(p!==person||view!=='chat')return;
   pane.querySelector('.gcQuotedNote')?.remove();
+  const note=replyNotes.get(p);
   if(!note)return;
   const banner=node('div','gcQuotedNote'),title=node('bdi','',(note.voice?'↪ 🎙 ':'↪ ')+note.text);
   banner.append(title,btn('×','gcUnquote',()=>replyNote(p,null)));
   banner.lastChild.setAttribute('aria-label',t('ביטול תגובה','Cancel reply'));
   pane.querySelector('.gcRule').after(banner)
  }
- async function respond(p,data,file){
+ async function respond(p,data,file,value){
   const note=replyNotes.get(p);
   if(note){data.replyTo=note.id;replyNote(p,null)}
+  // This send owns both the text and its quote until the next edit or send.
+  // Reopening the room replaces the editor but does not count as an edit.
+  pendingReplies.set(p,data);
   const ok=await send(p,data,file);
-  if(!ok&&note&&!replyNotes.has(p))replyNote(p,note);
-  return ok
+  if(pendingReplies.get(p)!==data)return;
+  pendingReplies.delete(p);
+  if(ok||link.peers.get(p.key)!==p)return;
+  if(value){
+   drafts.set(p.key,value);
+   if(person===p&&view==='chat'){
+    const field=pane.querySelector('.gcEdit .chatDraft');
+    field.value=value;field.oninput()
+   }
+  }
+  if(note)replyNote(p,note)
  }
  function clearPlayer(b){
   const entry=players.get(b);if(!entry)return;
@@ -591,7 +608,7 @@ window.agentPeer=(()=>{
     }else b.append(text);
     b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);fragment.append(row);
     entry={post:m,row,b,emoji,quote,stamp};items.set(m.id,entry)
-   }
+   }else if(fragment.firstChild)entry.row.before(fragment);
    if(entry.today!==today||entry.zone!==zoneRevision||entry.dir!==stage.dir){
     if(entry.zone!=null&&entry.zone!==zoneRevision)entry.stamp.firstChild.textContent=displayTime(m.at);
     entry.day=dayLabel(m.at,t('היום','Today'),t('אתמול','Yesterday'));
@@ -616,7 +633,12 @@ window.agentPeer=(()=>{
  async function send(p,data,file){
   const target=toast;
   try{await link.send(p,data,file);return true}
-  catch{if(p===person)warn(target,t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));return false}
+  catch{
+   // A reopened room or inbox may have rendered the pending row before rollback.
+   if(link.peers.get(p.key)===p)changed(p,'rollback');
+   if(p===person)warn(target,t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));
+   return false
+  }
  }
  let previewPlayer;
  function stop(){
@@ -693,15 +715,13 @@ window.agentPeer=(()=>{
    if(field.value)drafts.set(p.key,field.value);else drafts.delete(p.key);
    ui.update();ui.resize()
   };
-  async function sendText(){
+  function sendText(){
    const text=field.value.trim();
    if(!text)return;
    const value=field.value;field.value='';update();
-   if(!await respond(p,{kind:'text',text})&&!drafts.has(p.key)){
-    drafts.set(p.key,value);if(field.isConnected){field.value=value;update()}
-   }
+   respond(p,{kind:'text',text},null,value)
   };
-  field.oninput=update;
+  field.oninput=()=>{pendingReplies.delete(p);update()};
   field.onkeydown=e=>{
    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&field.value.trim()){e.preventDefault();submit.click()}
   };
@@ -709,7 +729,7 @@ window.agentPeer=(()=>{
    if(view==='chat'&&person===p&&p.unread>remaining)link.seen(p,remaining)
   });
   stream.latest=latest;
-  rule.append(latest.jump);pane.append(stream,rule,edit);replyNote(p,replyNotes.get(p));
+  rule.append(latest.jump);pane.append(stream,rule,edit);showReply(p);
   const saved=voiceDrafts.get(p);
   if(saved){clearTimeout(saved.timer);preview(saved.file,true,saved.seconds)}
   detachJump=latest.dispose;

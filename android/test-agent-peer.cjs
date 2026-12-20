@@ -114,6 +114,41 @@ async function run(browser,dir){
  assert.equal(await q('.gcEdit textarea').inputValue(),'Local draft');
  assert.equal(await portrait('.gcWho'),claude);
  const sendText=async value=>{await q('.gcEdit textarea').fill(value);await tap('.gcEdit .gcSend')};
+ // Hold the real outbox write while the user edits or reopens the same chat.
+ const draft=q('.gcEdit textarea');
+ const holdReply=async()=>{
+  await q('.gcReplyNote').evaluate(button=>button.click());
+  await p.evaluate(()=>{
+   window.geniePeerStorage={item:()=>new Promise((_,reject)=>{
+    window.rejectWrite=()=>{delete window.geniePeerStorage;delete window.rejectWrite;reject(Error('storage'))}
+   })}
+  });
+  await sendText('  Pending reply  ');
+  await p.waitForFunction(()=>window.rejectWrite);
+  assert.equal(await draft.inputValue(),'')
+ };
+ const rejectWrite=()=>p.evaluate(async()=>{window.rejectWrite();await new Promise(requestAnimationFrame)});
+ await holdReply();
+ await tap('.gcWho');await tap('.gcBack');
+ await rejectWrite();
+ assert.equal(await draft.inputValue(),'  Pending reply  ','restore into the reopened editor');
+ assert.equal(await text('.gcQuotedNote bdi'),'↪ Sample greeting');
+ assert.equal(await q('.gcMine').count(),0,'a rolled back message cannot stay in the timeline');
+ assert(await q('.gcEdit .gcSend').isEnabled());
+ await tap('.gcUnquote');
+ await holdReply();await draft.fill('A new thought');await rejectWrite();
+ assert.equal(await draft.inputValue(),'A new thought');
+ assert.equal(await q('.gcQuotedNote').count(),0,'do not attach an old quote to a new draft');
+ await holdReply();await draft.fill('Edited');await draft.fill('');await rejectWrite();
+ assert.equal(await draft.inputValue(),'','respect an explicit clear');
+ assert.equal(await q('.gcQuotedNote').count(),0);
+ const row='.agentRow[data-contact^=agent-]';
+ await holdReply();await tap('.gcBack');await rejectWrite();
+ assert.equal(await text(row+' .summary small'),'Sample greeting','remove the failed send from the inbox');
+ await tap(row);
+ assert.equal(await draft.inputValue(),'  Pending reply  ');
+ assert.equal(await text('.gcQuotedNote bdi'),'↪ Sample greeting');
+ await tap('.gcUnquote');
  const react=async()=>{await q('.gcBubble:not(.gcMine) .gcReact').first().tap();await q('.gcReactions button').first().tap()};
  const message='.gcMessageReceipt',reaction='.gcReactionReceipt';
  const confirm=async(kind,status,expected)=>{
@@ -201,7 +236,6 @@ async function run(browser,dir){
  assert.equal(await text('.gcPeerRow:last-child .gcMine summary'),label('ממתין לחיבור','Waiting to send'));
  await q(reaction+'[data-status="sending"]').waitFor();
  await tap('.gcBack');await q('.glass-content:not([inert]) #inbox').waitFor();
- const row='.agentRow[data-contact^=agent-]';
  assert.equal(await text(row+' .gcIdentity'),'Claude Code · Test Mac · Draft · Tester');
  assert.equal(await text(row+' .summary small'),'Offline draft');
  assert.equal(await portrait(row),claude);
