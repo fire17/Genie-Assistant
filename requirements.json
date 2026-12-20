@@ -1002,10 +1002,18 @@
             {
               "id": "R210",
               "request": "Long press conversations to pin, mute, favorite, archive and mark read or unread.",
-              "progress": 94,
-              "quality": "good",
-              "note": "Pin, mute, archive and read flags use WhatsApp app state. Swipe and undo tests protect newer arrivals. Inbox flags alone do not claim individual reads or playback. Favorites stay local. Confirm cross-device behavior on phones. Both language directions cover localized selection actions.",
+              "progress": 97,
+              "quality": "verified",
+              "note": "The shared selection bar now accepts conversation rows across accounts and sources, including agent rooms. Linked WhatsApp retains pin, mute, read and favorite controls. Unavailable actions are disabled for unsupported or mixed selections. Long presses, keyboard selection and restoration are covered in packaged tests. Check physical-device holds.",
               "priority": 1
+            },
+            {
+              "id": "R390",
+              "request": "Keep an independent Genie archive for every conversation, including Telegram, SMS, email and all agents. Allow multi-selection and an explicit choice to change WhatsApp too. Show where a conversation is archived and allow restoration without changing its source.",
+              "progress": 96,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The inbox has a shared More menu, archive shortcut and scope labels. Local choices apply to the members of a unified conversation and persist on this device. Synthetic touch and native-panel tests cover mixed selections, account isolation, refreshed messages, merged SMS and WhatsApp, reload, restoration, storage errors and refused or pending provider writes. Only WhatsApp offers an explicit linked action. Check the signed update on physical phones."
             },
             {
               "id": "R211",
@@ -1354,10 +1362,10 @@
             {
               "id": "R249",
               "request": "Swipe a chat to reveal read and archive actions in either layout direction.",
-              "progress": 89,
-              "quality": "test",
+              "progress": 96,
+              "quality": "verified",
               "priority": 2,
-              "note": "Swipe, Cancel and Undo receive a separate stationary touch on the same target, including when the compatibility click is absent. Explicit mouse and keyboard activation remain. Check the full sequence in CI and on a handset. The synthetic swipe and Back sequence now retires an earlier delayed tap without mounting the wrong thread or marking it read."
+              "note": "Swipe only reveals a named action. Telegram, SMS, agents and merged conversations use Genie-only archiving with Undo. Standard WhatsApp rows retain their labelled WhatsApp action, with guarded reversal. Isolated touch and native panel tests cover both directions, cancellation and stale rows. Verify gestures on physical phones."
             },
             {
               "id": "R250",

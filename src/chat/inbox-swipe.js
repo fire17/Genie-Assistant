@@ -19,10 +19,18 @@
   function snapshot(element,direction){
    const t=element.chatPerson;
    const archive=direction===(stage.dir==='ltr'?-1:1);
-   return {element,t,direction,archive,from:archive?!!t.archived:t.unread||0,
-    to:archive?!t.archived:t.unread?0:1,pinned:!!t.pinned,at:stamp(t)}
+   const state=element.chatArchive;
+   // Never extend WhatsApp's actions to a merged row or overwrite a
+   // deliberate local override. Preserve the labelled source swipe for
+   // ordinary linked chats, including its remote undo and pin restoration.
+   const local=archive&&(!t.wa||state.local||state.merged);
+   if(!archive&&(t.peer||t.feed))return;
+   return {element,t,direction,archive,state,local,from:archive?state.here:t.unread||0,
+    to:archive?!state.here:t.unread?0:1,pinned:!!t.pinned,at:stamp(t)}
   }
   function fresh(s){
+   if(s.local)return !!inboxArchive.current(s.state);
+   if(s.archive&&inboxArchive.current(s.state)!==s.t)return false;
    return current(s.t)&&stamp(s.t)===s.at&&(s.archive?!!s.t.archived===s.from&&s.pinned===!!s.t.pinned:(s.t.unread||0)===s.from)
   }
   function clear(){
@@ -40,10 +48,12 @@
   toast.onfocusin=()=>clearTimeout(timer);toast.onfocusout=()=>queueMicrotask(expire);
   function reset(){++epoch;clear();forget()}
   function offer(s){
-   const pinned=s.archive&&s.t.wa&&s.to&&s.pinned;
-   restore={...s,from:s.to,to:s.from,pinned:!!s.t.pinned,repin:pinned};
+   const pinned=s.archive&&!s.local&&s.t.wa&&s.to&&s.pinned;
+   const state=s.archive?{...s.state,here:s.to,source:s.local?s.state.source:!!s.t.archived}:s.state;
+   restore={...s,state,from:s.to,to:s.from,pinned:!!s.t.pinned,repin:pinned};
    label.textContent=s.archive?s.to?l('השיחה הועברה לארכיון','Chat archived'):l('השיחה הוצאה מהארכיון','Chat unarchived'):
     s.to?l('השיחה סומנה כלא נקראה','Marked unread'):l('השיחה סומנה כנקראה','Marked read');
+   if(s.local)label.textContent+=l(' · בג׳יני בלבד',' · Genie only');
    undo.textContent=pinned?l('ביטול והצמדה','Undo and pin'):l('ביטול','Undo');
    dismiss.setAttribute('aria-label',l('סגירה','Dismiss'));
    toast.hidden=false;expire()
@@ -55,6 +65,12 @@
    if(!fresh(s))return notice(l('השיחה השתנתה. אפשר לנסות שוב','Chat changed. Try again.'));
    busy=true;
    try{
+    if(s.local){
+     if(!inboxArchive.write([s.state],to,reverting))return;
+     makeList();
+     if(!reverting&&ticket===epoch)offer(s);
+     return
+    }
     if(t.wa){
      const result=await window.waChat.action(t,archive?'archive':'seen',archive?{flag:to}:{flag:!!to,swipe:{at,was:from,to}});
      if(!current(t))return;
@@ -85,13 +101,15 @@
    if(!open||open.element!==element||open.direction!==direction){
     window.waChat?.cancelInboxOpen?.();
     if(open&&open.element!==element)clear();
-    open=snapshot(element,direction);
-    const {t,archive,to}=open;
-    const text=archive?to?t.wa&&t.pinned?l('ארכיון והסרת הצמדה','Unpin & archive'):l('לארכיון','Archive'):l('מהארכיון','Unarchive'):
+    const next=snapshot(element,direction);
+    if(!next)return clear();
+    open=next;
+    const {t,archive,to,local}=open;
+    const text=archive?to?!local&&t.wa&&t.pinned?l('ארכיון והסרת הצמדה','Unpin & archive'):l('לארכיון','Archive'):l('מהארכיון','Unarchive'):
      to?l('לא נקרא','Mark unread'):l('סימון כנקרא','Mark read');
     button.className=archive?'quickArchive':'quickRead';
     button.replaceChildren(iconEl(archive?'archive':to?'bubble':'seen'),node('span','',text));
-    if(t.wa)button.append(node('small','',archive?'WhatsApp':l('בג׳יני בלבד','Genie only')));
+    if(local||t.wa)button.append(node('small','',archive&&!local?'WhatsApp':l('בג׳יני בלבד','Genie only')));
     button.setAttribute('aria-label',[text,button.querySelector('small')?.textContent,t.name].filter(Boolean).join(' · '));
     const frame=box.getBoundingClientRect(),row=element.getBoundingClientRect(),scale=frame.width/box.offsetWidth;
     button.style.top=((row.top-frame.top)/scale+box.scrollTop+3)+'px';
@@ -130,6 +148,7 @@
    if(!canSwipe()||!d.element.isConnected||dy>10&&dy>dx*.65)return clear();
    if(dx<12&&!d.locked)return;
    if(!d.locked){
+    if((d.chat.feed||d.chat.peer)&&(x<0)!==(stage.dir==='ltr'))return clear();
     d.locked=true;suppress=d.element;stopPress();d.element.setPointerCapture?.(d.id)
    }
    show(d.element,x<0?-1:1,Math.min(102,dx),true)

@@ -101,3 +101,31 @@
 @media(prefers-reduced-motion:reduce){#glass .selUndo{animation:none}}
 
 #agentPanel .replySwipe{position:relative;touch-action:pan-y pinch-zoom}
+/* The archive belongs to the same scrolling surface as conversations. */
+#glass #archiveEntry:not([hidden]){
+ display:flex;align-items:center;gap:22px;width:100%;min-height:48px;
+ padding:6px 29px;color:var(--ice);font-size:15px;font-weight:590;
+ background:linear-gradient(90deg,#85fff009,#d9e2ff08);text-align:start
+}
+#archiveEntry>span{display:flex;align-items:center}
+#archiveEntry>span:nth-child(2){flex:1}
+#archiveEntry svg{width:21px;height:21px}
+#archiveEntry>span:last-child svg{width:16px;color:var(--quiet)}
+#stage #glass #archiveEntry>span:last-child svg{transform:rotate(180deg)}
+#glass .archiveScope{
+ display:inline-flex;align-items:center;gap:4px;flex-shrink:0;
+ border-radius:11px;background:#0b17366b;color:var(--ice);padding:3px 7px;
+ font-size:11px;line-height:1.25;font-weight:560;white-space:nowrap
+}
+#glass .archiveScope[data-scope=whatsapp]{color:#a4f3bb}
+#glass .archiveScope[data-scope=both]{color:#e2d3ff}
+#glass .archiveScope svg{width:13px;height:13px}
+#glass #pickBar button:disabled{opacity:.3;pointer-events:none}
+#glass #pickBar [data-act=archive]{color:var(--ice)}
+#stage.landscape #glass[data-picking=chats] #inbox .lookup{visibility:hidden}
+#stage #glass #chatActions .selPane.archivePane{max-width:408px}
+#glass .archivePane .selList{padding:12px 14px 16px}
+#glass .archivePane button:not(.selClose){min-height:47px;height:auto;padding:10px 13px;border-radius:17px;justify-content:center}
+#glass .archivePane button>span{white-space:normal;overflow:visible}
+#glass .archivePane .archiveNote{font-size:13px;line-height:1.42;text-align:center;color:var(--quiet);padding:3px 5px 6px}
+#glass .archivePane [data-act=archiveBoth]{background:#98fae413;color:#9df7db}

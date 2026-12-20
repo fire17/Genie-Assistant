@@ -509,7 +509,7 @@ window.waChat=(()=>{
  }
  FRIEND_CHAT
  function disconnect(){
-  clearInboxLists();
+  inboxArchive.resetSession();clearInboxLists();
   window.genieFriends?.stop();
   callFilter='all';scrollPlaces.calls=0;
   chatActivity.bind(null);
@@ -584,7 +584,7 @@ window.waChat=(()=>{
     const previousAccount=workStatus.account;
     workStatus.bind(state.account);
     recoverDrafts(activity.at);
-    if(previousAccount!==workStatus.account){draftScope=workStatus.account?{}:null;clearLinkedNotes()}
+    if(previousAccount!==workStatus.account){inboxArchive.resetSession();draftScope=workStatus.account?{}:null;clearLinkedNotes()}
     window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously
     // invalidated the entire native history on every idle heartbeat.
@@ -697,7 +697,7 @@ window.waChat=(()=>{
       }
      }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
-     Object.assign(t,{draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
+     Object.assign(t,{archiveOwner:workStatus.account,draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
      t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,kind:c.kind,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
@@ -2147,6 +2147,7 @@ window.waChat=(()=>{
  return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   cancelInboxOpen,callHeader,
   get draftScope(){return live&&workStatus.account?draftScope:null},
+  get archiveOwner(){return live?workStatus.account:null},
   async sharePlace(t,place){
    if(!live||t!==active||!t.wa)return {error:'changed'};
    const result=await ask('sendPlace',{jid:t.jid,place});
@@ -2172,6 +2173,7 @@ window.waChat=(()=>{
     return result
    }
    if(!live||!t?.wa||!['reactionPeople','receiptPeople','sendReadReceipt','forwardMedia','upload','uploadPart','uploadVisualOnce','uploadVisualPart','uploadCancel','hide','pin','chatmute','star','react','revise','revoke','send','seen','archive','fav'].includes(op))return {error:'invalid'};
+   if(op==='archive'&&t.archiveOwner!==workStatus.account)return {error:'changed'};
    if((op==='uploadVisualOnce'||op==='uploadVisualPart')&&!visualOnce)return {error:'unavailable'};
    if(op==='forwardMedia'&&params.forwardItems){
     const wire=JSON.stringify({op,...params,jid:t.jid});

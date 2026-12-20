@@ -40,12 +40,22 @@ window.chatSelection=(()=>{
  }
  function valid(s){
   if(!s||s.chat.wa&&!window.waChat.live)return false;
+  if(!s.post){
+   if(active||!s.archive)return false;
+   // Feeds and agents publish immutable snapshots. Follow the exact account
+   // and member set through a refresh, never a recycled row or list index.
+   if(!s.element.isConnected)s.element=[...chatRows.children].find(row=>row.chatArchive?.target===s.archive.target)||s.element;
+   const a=s.element.chatArchive;
+   if(!s.element.isConnected||a?.target!==s.archive.target||a.here!==s.archive.here||a.source!==s.archive.source||
+     s.chat.wa&&(s.element.chatPerson!==s.chat||s.chat.archiveOwner!==window.waChat.archiveOwner))return false;
+   s.chat=s.element.chatPerson;
+   return true
+  }
   if(s.post?.feed==='telegram')return active===s.chat&&s.element.isConnected&&window.chatFeeds.telegramEligible(s.post);
   // A reaction or read-state sync may replace a row while a menu is open.
   // Rebind only to the same item and author, never to a row at its old index.
   if(!s.element.isConnected){
-   if(!s.post)s.element=[...chatRows.children].find(row=>row.chatPerson===s.chat)||s.element;
-   else if(active===s.chat&&s.post.wa){
+   if(active===s.chat&&s.post.wa){
     const row=[...stream.querySelectorAll('.post')].find(r=>r.chatPost?.id===s.post.id);
     const current=row?.chatPost;
     if(!current||current.mine!==s.post.mine||current.kind!==s.post.kind||current.text!==s.post.text)return false;
@@ -284,7 +294,7 @@ window.chatSelection=(()=>{
  const bar=node('div');bar.id='pickBar';bar.hidden=true;bar.setAttribute('role','toolbar');
  const chosen=new Map();
  const token=p=>p.wa?p.id:p;
- const keyOf=s=>s.post?token(s.post):s.chat;
+ const keyOf=s=>s.post?token(s.post):s.archive.id;
  let head=null,section='';
  const mark=(s,on)=>{
   const el=s.post?s.element.closest('.post'):s.element;
@@ -405,13 +415,21 @@ window.chatSelection=(()=>{
   if(!p){
    const batch=(op,title,undo,icon,cmd,prop)=>{
     const on=items.every(x=>!!x.chat[prop]);
-    tool(op,(on?undo:title)+(cmd==='archive'&&items.some(x=>x.chat.wa)?l(' ב־WhatsApp',' in WhatsApp'):''),icon,()=>changeChats(items,cmd,prop,!on),on)
+    tool(op,on?undo:title,icon,()=>changeChats(items,cmd,prop,!on),on);
+    if(!items.every(x=>x.chat.wa||chats.includes(x.chat))){
+     bar.lastChild.disabled=true;
+     bar.lastChild.title=l('לא זמין לכל השיחות שנבחרו','Unavailable for this selection')
+    }
    };
    batch('pin',l('הצמדה','Pin'),l('ביטול הצמדה','Unpin'),'selPin','pin','pinned');
    batch('mute',l('השתקה','Mute'),l('ביטול השתקה','Unmute'),'selMute','chatmute','muted');
-   batch('archive',l('העברה לארכיון','Archive'),l('הוצאה מהארכיון','Unarchive'),'archive','archive','archived');
+   const flag=!s.archive.here,wa=items.every(item=>item.chat.wa);
+   const options=()=>archiveOptions(items,flag,wa);
+   tool('archive',wa?flag?l('אפשרויות העברה לארכיון','Archive options'):l('אפשרויות הוצאה מהארכיון','Unarchive options'):
+    inboxArchive.localLabel(flag),flag?'archive':'restore',wa?options:()=>localArchive(items,flag),!flag);
    batch('seen',l('סימון כלא נקרא','Mark as unread'),l('סימון כנקרא','Mark as read'),'seen','seen','unread');
    batch('fav',l('הוספה למועדפים','Add to favorites'),l('הסרה מהמועדפים','Remove from favorites'),'star','fav','fav');
+   tool('more',l('פעולות נוספות','More actions'),'more',options)
    return
   }
   const canReact=single&&!p.readOnly&&!protectedPost(p)&&p.hasPeer!==false;
@@ -458,13 +476,50 @@ window.chatSelection=(()=>{
   if(media||canText&&!values.some(x=>mediaLabel(x)))tool('forward',media?l('העברת '+media,'Forward '+media):single?l('העברת טקסט','Forward text'):l('העברת טקסט כהודעה אחת','Forward as one text message'),'selForward',()=>enter(()=>forward(s,combined,items)));
   if(single)tool('more',l('פעולות נוספות','More actions'),'more',()=>{section='more';drawBatch()})
  }
+ function localArchive(items,flag){
+  if(!items.every(valid)){close();return inboxArchive.changed()}
+  if(!inboxArchive.write(items.map(item=>item.archive),flag))return;
+  close();makeList();focusInbox();inboxArchive.report(flag)
+ }
+ function archiveOptions(items,flag,wa){
+  const s=items[0],single=items.length===1,states=items.map(x=>x.archive);
+  resetBatch();selected=s;dialogItems=items;
+  const title=single?s.chat.name:l(items.length+' שיחות',items.length+' chats');
+  const status=single&&s.archive.scope?{
+   genie:l('בארכיון ג׳יני בלבד','Archived in Genie only'),
+   both:l('בארכיון ג׳יני ו־WhatsApp','Archived in Genie and WhatsApp'),
+   whatsapp:l('בארכיון WhatsApp','Archived in WhatsApp')
+  }[s.archive.scope]:l('אפשרויות ארכיון','Archive options');
+  const {list,pane}=frame(s,title,status,true);
+  pane.classList.add('archivePane');
+  list.append(action('archiveLocal',inboxArchive.localLabel(flag),flag?'archive':'restore',()=>localArchive(items,flag),'selPrimary'));
+  const note=wa?l('הבחירה בג׳יני בלבד לא תשנה את WhatsApp.','Genie only leaves WhatsApp unchanged.'):
+   l('השינוי נשמר במכשיר הזה בלבד. אין שינוי במקור.','Saved on this device. Original conversations stay unchanged.');
+  list.append(node('div','archiveNote',note));
+  if(!wa)return;
+  const update=(id,label,on)=>{
+   const pinned=on&&items.some(item=>item.chat.pinned);
+   const button=action(id,label,on?'archive':'restore',()=>{
+    if(!items.every(valid)||on&&!pinned&&items.some(item=>item.chat.pinned)){close();return inboxArchive.changed()}
+    close();inboxArchive.both(states,on)
+   });
+   list.append(button);
+   if(pinned)list.append(node('div','archiveNote',l('העברה לארכיון ב־WhatsApp תסיר גם הצמדה.','Archiving in WhatsApp also unpins the chat.')))
+  };
+  if(states.some(a=>a.source!==flag)){
+   update('archiveBoth',flag?l('העברה בג׳יני וב־WhatsApp','Archive in Genie and WhatsApp'):l('החזרה בג׳יני וב־WhatsApp','Restore in Genie and WhatsApp'),flag)
+  }else{
+   // Already in different places. Either change Genie alone (above),
+   // or bring WhatsApp into agreement with the current Genie state.
+   update('archiveBoth',flag?l('הוצאה גם מארכיון WhatsApp','Also unarchive in WhatsApp'):l('העברה גם לארכיון WhatsApp','Also archive in WhatsApp'),!flag)
+  }
+ }
  async function changeChats(items,op,prop,flag){
   resetBatch();
   let done=0;
   for(const s of items){
    if(!valid(s)||!await apply(s,op,{flag}))break;
    s.chat[prop]=prop==='unread'?Number(flag):flag;
-   if(op==='archive'&&flag&&s.chat.wa)s.chat.pinned=false;
    done++
   }
   if(!items[0].chat.wa||items.some(x=>!x.chat.wa))saveChat();
@@ -708,8 +763,9 @@ window.chatSelection=(()=>{
   const element=target.matches?.('#history .post')?target.querySelector('.bubble'):target.closest?.('#chatRows .contact[data-contact],#history .post .bubble');
   if(!element||element.closest('[inert]')||target.closest('audio,video,input,textarea'))return;
   const post=element.closest('.post')?.chatPost,chat=post?active:element.chatPerson;
+  if(!post&&chat&&element.chatArchive&&mode!=='new')return {element,chat,archive:element.chatArchive};
   if(post?.feed==='telegram'&&window.chatFeeds.telegramEligible(post))return {element,post,chat};
-  if(chat&&!chat.peer&&!chat.feed&&!post?.feed)return {element,post,chat}
+  if(post&&chat&&!chat.peer&&!chat.feed&&!post.feed)return {element,post,chat}
  }
  INBOX_SWIPE
  function show(s){

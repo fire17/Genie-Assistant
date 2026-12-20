@@ -129,7 +129,7 @@ window.chatFeeds=(()=>{
    const t=group[0];
    if(group.length===1&&t.wa)return t;
    const latest=group.reduce((p,r)=>post(r)?.at>(p?.at||0)?post(r):p,null);
-   return {...t,root:t,friend:group.some(r=>r.feed==='genie'),posts:latest?[latest]:[],unread:group.reduce((n,r)=>n+(r.unread||0),0),
+   return {...t,root:t,archiveMembers:group.filter(r=>r.feed!=='genie'),friend:group.some(r=>r.feed==='genie'),posts:latest?[latest]:[],unread:group.reduce((n,r)=>n+(r.unread||0),0),
     feedLabels:group.map(r=>labels[channel(r)]).join(' · '),
     feedTerms:group.flatMap(r=>[r.name,destination(r),post(r)?.text])}
   })
