@@ -36,6 +36,7 @@ jobs:
           python3 -B android/test-updates.py
           python3 -B android/test-promotion-checks.py
           python3 -B android/test-gallery.py
+          python3 -B android/test-artwork.py
           python3 -B android/test-ui-updates.py
           python3 -B android/test-ui-activation.py
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/EchoFilter.java android/tests/EchoFilterTest.java
@@ -196,6 +197,7 @@ jobs:
           node android/test-media-geometry.cjs
           node android/test-emoji.cjs
           node android/test-apk-font.cjs
+          node android/test-apk-art.cjs
           node src/chat/test-motion-media.cjs
           node android/test-quick-replies.cjs
           node android/test-playback.cjs

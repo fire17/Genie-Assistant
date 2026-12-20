@@ -15,13 +15,15 @@ cp docs/device/irohman_web{.js,_bg.wasm} docs/device/LICENSE.txt "$tmp/assets/"
 cp android/app/PhoneAgentCompute-LICENSE.txt "$tmp/assets/LuaJ-LICENSE.txt"
 cp -R android/app/fonts "$tmp/assets/fonts"
 cp src/chat/emoji.woff2 "$tmp/assets/fonts/emoji.woff2"
+mkdir "$tmp/assets/art"
+cp src/home.webp src/duplex/backdrop.webp src/chat/media/{opal1.jpg,opal2.jpg,opal3.jpg,poster.jpg,opal.mp4} "$tmp/assets/art/"
 cp src/heebo/LICENSE "$tmp/assets/fonts/LICENSE"
 cp -R src/chat/photos "$tmp/assets/photos"
-java -Djava.awt.headless=true android/PhotoAsset.java src/chat/photos/sun.jpg "$tmp/sun.png"
-node android/pack.cjs "$tmp/assets/index.html" "$tmp/sun.png" --apk-font
+java -Djava.awt.headless=true android/PhotoAsset.java src/chat/photos/sun.jpg "$tmp/assets/art/sun.png"
+node android/pack.cjs "$tmp/assets/index.html" "$tmp/assets/art/sun.png" --apk-font --apk-art
 python3 android/ui-host.py > "$tmp/assets/ui-host.txt"
 aapt2 compile --dir android/res -o "$tmp/res.zip"
-aapt2 link -I "$platform" --manifest android/AndroidManifest.xml --version-code "${GITHUB_RUN_NUMBER:-1}" --replace-version -A "$tmp/assets" -o "$tmp/base.apk" "$tmp/res.zip"
+aapt2 link -0 webp -0 jpg -0 png -0 mp4 -I "$platform" --manifest android/AndroidManifest.xml --version-code "${GITHUB_RUN_NUMBER:-1}" --replace-version -A "$tmp/assets" -o "$tmp/base.apk" "$tmp/res.zip"
 bash android/native.sh "$tmp/classes"
 jar cf "$tmp/app.jar" -C "$tmp/classes" .
 d8 --lib "$platform" --min-api 29 --output "$tmp" "$tmp/app.jar" build/lib/{okhttp,okio}.jar build/native/*.jar
@@ -51,6 +53,16 @@ sign_genie_package() {
   zipalign -f 4 "$tmp/$1.apk" "$tmp/unsigned.apk"
   apksigner sign --ks "$tmp/qa.jks" --ks-pass env:GENIE_QA_PASS --out "$out/$2.apk" "$tmp/unsigned.apk"
   unzip -p "$out/$2.apk" assets/fonts/emoji.woff2 | cmp - src/chat/emoji.woff2
+  # AssetFileDescriptor requires uncompressed APK entries for bounded seeks.
+  python3 - "$out/$2.apk" "$tmp/assets/art" <<'PY_ART'
+from pathlib import Path
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as apk:
+    for path in Path(sys.argv[2]).iterdir():
+        asset = apk.getinfo('assets/art/' + path.name)
+        if asset.compress_type != zipfile.ZIP_STORED or apk.read(asset) != path.read_bytes():
+            raise SystemExit('Invalid Android artwork asset ' + path.name)
+PY_ART
 }
 sign_genie_package arm64 Genie-arm64
 sign_genie_package base Genie

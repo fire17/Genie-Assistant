@@ -19,10 +19,22 @@ if(apkFont){
  patch(inline,url);
  patch('font-src data:;', 'font-src data: '+url+';');
 }
-if(process.argv[3]&&process.argv[3]!=='--apk-font'){
+// The Android shell can serve built-in wallpapers and demo files locally.
+// Keep the signed page independent of paths outside this fixed inventory.
+if(process.argv.includes('--apk-art')){
+ for(const file of ['src/home.webp','src/duplex/backdrop.webp',...['opal1.jpg','opal2.jpg','opal3.jpg','poster.jpg','opal.mp4'].map(f=>'src/chat/media/'+f)]){
+  const type=file.endsWith('.mp4')?'video/mp4':file.endsWith('.webp')?'image/webp':'image/jpeg';
+  const inline='data:'+type+';base64,'+fs.readFileSync(file).toString('base64');
+  const pos=html.indexOf(inline);
+  if(pos<0||html.indexOf(inline,pos+1)>=0)throw Error('Expected one inline '+file);
+  patch(inline,'https://appassets.androidplatform.net/art/'+file.split('/').pop());
+ }
+}
+if(process.argv[3]&&!process.argv[3].startsWith('--')){
  // Preserve the native photo ID via the shared photos table.
  const uri=(file,type)=>'data:image/'+type+';base64,'+fs.readFileSync(file).toString('base64');
- patch(uri('src/chat/photos/sun.jpg','jpeg'),uri(process.argv[3],'png'));
+ patch(uri('src/chat/photos/sun.jpg','jpeg'),process.argv.includes('--apk-art')?
+  'https://appassets.androidplatform.net/art/sun.png':uri(process.argv[3],'png'));
 }
 patch('if(call?.speaker)call.speaker.gain.setTargetAtTime(v/100,call.ctx.currentTime,.025)',
  "if(call?.direct)GenieHost.volume(v/100);else if(call?.speaker)call.speaker.gain.setTargetAtTime(v/100,call.ctx.currentTime,.025)");

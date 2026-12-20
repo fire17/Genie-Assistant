@@ -299,6 +299,8 @@ final class GenieSurface extends ContextWrapper {
                     }
                     catch(IOException err){android.util.Log.e("Genie","Missing device UI");}
                 }
+                if(!req.isForMainFrame() && url.startsWith(ChatArtwork.PREFIX))
+                    return ChatArtwork.open(getAssets(),req);
                 // The signed APK carries the same emoji face for every compatible
                 // UI. Allow exactly this local subresource, never a network fallback.
                 if(!req.isForMainFrame() && "GET".equals(req.getMethod()) &&

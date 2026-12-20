@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/whatsapp/*.go', 'src/whatsapp/go.*', 'src/whatsapp/cmd/android/**', 'android/whatsapp.sh', 'src/core/**', 'android/core/**', 'android/core.sh', 'android/app/**', 'android/telegram/**', 'src/panels/**', 'src/chat/photos/**', 'src/chat/emoji.woff2', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/PhotoAsset.java', 'android/SignUI.java', 'android/ui-host.py', 'android/deps.sh', 'android/native.sh', 'android/native.lock', 'docs/device/irohman_web*', 'android/pack.cjs', 'android/protocol.cjs', 'src/composer/engine/realtime-writer.js', 'docs/index.html', '.github/workflows/android-build.yml']
+    paths: ['src/whatsapp/*.go', 'src/whatsapp/go.*', 'src/whatsapp/cmd/android/**', 'android/whatsapp.sh', 'src/core/**', 'android/core/**', 'android/core.sh', 'android/app/**', 'android/telegram/**', 'src/panels/**', 'src/chat/photos/**', 'src/chat/emoji.woff2', 'src/chat/media/**', 'src/home.webp', 'src/duplex/backdrop.webp', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/PhotoAsset.java', 'android/SignUI.java', 'android/ui-host.py', 'android/deps.sh', 'android/native.sh', 'android/native.lock', 'docs/device/irohman_web*', 'android/pack.cjs', 'android/protocol.cjs', 'src/composer/engine/realtime-writer.js', 'docs/index.html', '.github/workflows/android-build.yml']
 permissions:
   contents: read
 jobs:
