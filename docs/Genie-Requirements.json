@@ -1453,7 +1453,7 @@
               "progress": 98,
               "quality": "test",
               "priority": 1,
-              "note": "The date yields to the older-page control. Calendar and search return to the original position with the draft and composer intact. Latest and return clear the paging controls. English and Hebrew tests cover 320 and 390 px widths, native and touch paths, a single tab stop, direction, week and month boundaries, leap years and DST. Day markers and previous or next loaded-day shortcuts ignore masked content. No request is sent until a date is selected. Across a second jump, both return positions survived. Check device scrolling and screen readers."
+              "note": "The date yields to the older-page control. Calendar and search return to the original position with the draft and composer intact. Latest and return clear the paging controls. English and Hebrew tests cover 320 and 390 px widths, native and touch paths, a single tab stop, direction, week and month boundaries, leap years and DST. Day markers and previous or next loaded-day shortcuts ignore masked content. No request is sent until a date is selected. Across a second jump, both return positions survived. Check device scrolling and screen readers. Build 180 failed after rapid Back. A local reproduction moved 43 px after the correct row first appeared. Calendar jumps and returns now use an exact position and the same fractional row geometry in both directions. Regression tests sample the next 450 ms as well as the first position. Verify on hardware."
             },
             {
               "id": "R264",

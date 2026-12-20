@@ -27384,7 +27384,7 @@ const quotes=(()=>{
   el.setAttribute('aria-label',l('מעבר להודעה המקורית של ','Go to the original message from ')+name);
   el.append(who,text);bubble.append(el)
  }
- function highlight(row,top,switched){
+ function highlight(row,top,exact){
   clearTimeout(clear);
   stream.querySelector('[data-quote-focus]')?.removeAttribute('data-quote-focus');
   const token=++focusToken;
@@ -27392,8 +27392,10 @@ const quotes=(()=>{
   const dy=offset(row)-top;
   // A new history window can change viewport height. Position before
   // ResizeObserver runs so its normal pinned-to-bottom rule cannot cancel
-  // this jump. Keep nearby moves in the same window smooth.
-  const smooth=!switched&&Math.abs(dy)<stream.clientHeight*1.4&&!reduced.matches;
+  // this jump. Calendar steps and history returns need an exact offset.
+  // A queued compositor delta from a smooth date jump can otherwise land
+  // after Back has already restored a different page.
+  const smooth=!exact&&Math.abs(dy)<stream.clientHeight*1.4&&!reduced.matches;
   stream.scrollTo({top:stream.scrollTop+dy,behavior:smooth?'smooth':'instant'});
   if(document.activeElement!==draft)row.querySelector('.bubble')?.focus({preventScroll:true});
   clear=setTimeout(()=>{if(token===focusToken)row.removeAttribute('data-quote-focus')},2300)
@@ -27434,9 +27436,9 @@ const quotes=(()=>{
   window.revealAlbumItem(row);
   if(returning)stack.pop();else if(origin){stack.push(origin);if(stack.length>16)stack.shift()}
   update();
-  highlight(row,returning?origin.top:Math.max(12,(stream.clientHeight-row.offsetHeight)*.36),switched);return true
+  highlight(row,returning?origin.top:Math.max(12,(stream.clientHeight-row.offsetHeight)*.36),switched||returning||!!origin?.calendar);return true
  }
- return {render,reset,restore,invalidate,jumpDate:(origin,key,id)=>navigate(origin,false,key,id),
+ return {render,reset,restore,invalidate,offset,jumpDate:(origin,key,id)=>navigate(origin,false,key,id),
   jumpPin:(origin,key,id,valid)=>navigate(origin,false,key,id,valid)}
 })();
 
@@ -27511,7 +27513,7 @@ const dates=(()=>{
   for(let i=0;i<rows.length;i++){
    const a=rows[index+i],b=rows[index-i-1];
    const row=usable(postAt(a))?a:usable(postAt(b))?b:null;
-   if(row)return {id:postAt(row).id,top:row.offsetTop-stream.scrollTop,calendar:true}
+   if(row)return {id:postAt(row).id,top:quotes.offset(row),calendar:true}
   }
   return null
  }
