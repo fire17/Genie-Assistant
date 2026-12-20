@@ -26,11 +26,14 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'list':v.chats=[first,other];break;
      case 'findPosts':{
       const query=r.text==='a.b';
+      if(query&&r.offset&&window.declineMore){window.declineMore=false;v.error='timeout';break}
       const results=query?hits.slice(r.offset,r.offset+2):r.category==='media'?[rows[2]]:rows.slice(0,2);
+      if(query&&r.offset&&window.overlap)results.unshift(hits[1]);
       v.matches=results.map(m=>({...m,jid:first.jid,name:first.name}));
       v.more=query&&!r.offset;break
      }
      case 'around':
+      if(window.busyHit===r.id){window.busyHit=null;v.error='busy';break}
       if(window.nextPage){
        const more=Array.from({length:15},(_,i)=>({id:'n'+i,text:'Follow-up '+i,kind:'text',at})).reverse();
        v.historical=window.nextPage!=='end';
@@ -219,6 +222,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await count.textContent(),'1 / 2+');assert(await down.isDisabled());
   assert.equal(await p.locator('#history strong .waHit').textContent(),'A.B');
   assert.equal(await p.locator('#history .waTextLink').textContent(),'https://a.b/path');
+  await p.evaluate(()=>window.busyHit='second');
+  await up.click();
+  await p.waitForFunction(()=>document.querySelector('.waFindSteps')?.getAttribute('aria-busy')==='false');
+  assert.equal(await count.textContent(),'1 / 2+','A transient failure removed the next match');
+  assert(await hit('first').isVisible());assert(await up.isEnabled());
   await up.click();await hit('second').waitFor();
   await p.waitForFunction(()=>{
    const mark=document.querySelector('#history .waHit')?.getBoundingClientRect(),box=document.querySelector('#history').getBoundingClientRect();
@@ -267,9 +275,22 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.locator('#draft').inputValue(),original);
   assert.equal((await calls('saveDraft')).length,0);
   await p.tap('#leaveRoom');await found.waitFor();
-  await query.fill('a.b');await p.locator('.waResults .waLoad').tap();
+  await query.fill('a.b');
+  const more=p.locator('.waResults .waLoad');
+  await more.waitFor();
+  const firstPage=await found.elementHandle();
+  await p.evaluate(()=>{window.declineMore=true;window.overlap=true});
+  await more.evaluate(b=>{b.click();b.click()});
+  await p.waitForFunction(()=>document.querySelector('.waResults .waLoad')?.textContent==='טעינה מחדש');
+  await more.tap();
+  await p.locator('.waFound').nth(2).waitFor();
+  assert.deepEqual((await calls('findPosts')).slice(-3).map(r=>r.offset),[0,2,2]);
+  assert(await firstPage.evaluate(el=>el.isConnected),'Retry discarded the earlier page');
+  await firstPage.dispose();
+  assert.equal(await p.locator('.waFound').count(),3,'Page overlap duplicated a result');
+  await p.evaluate(()=>{window.overlap=false;window.declineMore=true});
   await p.locator('.waFound').nth(2).click();await p.locator('#history [data-jump]').waitFor();
-  await p.tap('#leaveRoom');await found.waitFor();
+  await p.tap('#leaveRoom');await more.waitFor();await more.tap();await found.waitFor();
   assert.equal(await query.inputValue(),'a.b');
   assert.match(await found.innerText(),/שלישי/);
   assert.equal((await calls('findPosts')).at(-1).offset,2,'Back should reload only the current result page');

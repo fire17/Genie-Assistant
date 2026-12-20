@@ -112,6 +112,11 @@
  async function findTarget(t,id,valid){
   const ticket=opening,r=await readWindow('around',{jid:t.jid,id});
   if(!valid()||ticket!==opening)return;
+  // A transient lookup failure says nothing about whether a hit still
+  // exists. Keep it selectable, including in the in-room match navigator.
+  if(['timeout','connection','offline','busy','unavailable'].includes(r.error)){
+   notice(findLabel('לא ניתן לפתוח כרגע. נסו שוב.','Could not open this match. Try again.'));return
+  }
   const batch=(r.messages||[]).filter(m=>!t.hiddenHere?.has(m.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
   const anchor=batch.find(m=>m.id===id);
   if(!anchor||['deleted','ephemeral','masked','once','unavailable','notice'].includes(anchor.kind)){
@@ -146,9 +151,9 @@
  }
  // Only IDs and current filters survive the result sheet. Discard them when
  // the anchor is replaced, the user leaves or a new sheet takes over.
- function findSteps(t,row,args,ids,hasMore){
+ function findSteps(t,row,args,ids,hasMore,offset){
   const l=findLabel,rail=node('div','waFindSteps'),count=node('bdi'),term=node('bdi','waTerm',args.text);
-  let index=ids.indexOf(row.chatPost.id),offset=ids.length,busy=false;
+  let index=ids.indexOf(row.chatPost.id),busy=false;
   const current=()=>live&&active===t&&rail.isConnected&&row.isConnected&&chatInfo.hidden&&!glass.dataset.picking&&!voiceNote;
   const observer=new MutationObserver(()=>{if(!current())close()});
   function close(){
@@ -170,7 +175,7 @@
      if(!r.matches)return notice(l('לא ניתן לטעון תוצאות','Could not load matches'));
      offset+=r.matches.length;hasMore=!!r.more&&!!r.matches.length;
      const seen=new Set(ids);
-     for(const p of r.matches)if(p.jid===t.jid&&!seen.has(p.id))ids.push(p.id)
+     for(const p of r.matches)if(p.jid===t.jid&&!seen.has(p.id)){ids.push(p.id);seen.add(p.id)}
     }
     const id=ids[index+dir];if(!id)return;
     const next=await findTarget(t,id,valid);
@@ -198,7 +203,8 @@
   if(!live||voiceNote||resume&&resume.account!==attempt)return;
   hideMenu();hideEmojis();stopNotePlayback();
   const l=findLabel,scope=person?.name||l('כל השיחות','All chats'),title=()=> (category==='media'?l('מדיה','Media'):l('חיפוש','Search'))+' · '+scope;
-  let seq=0,wait,jumping,ids=[],hasMore=false;
+  let seq=0,wait,jumping,ids=[],hasMore=false,nextOffset=0;
+  const displayed=new Set();
   const head=node('div','infoBar'),controls=node('div','waFind'),body=node('div','infoBody scroll waResults');
   const valid=()=>live&&body.isConnected&&chatInfo.contains(body)&&(!person||active===person);
   function close(){
@@ -264,7 +270,7 @@
    const row=showFind(t,target);
    if(returnTo)inboxFindReturn=returnTo;
    focusFind(row,args.text);
-   if(person&&args.text)findSteps(t,row,args,ids,hasMore);
+   if(person&&args.text)findSteps(t,row,args,ids,hasMore,nextOffset);
    else setTimeout(()=>clearFind(row),2300)
   }
   function result(p,args){
@@ -282,8 +288,13 @@
    row.append(label,node('time','',stamp),caption);
    if(p.star)label.prepend('★ ');return row
   }
-  async function load(id,offset=0,restore=null){
+  async function load(id,offset=0,restore=null,trigger=null){
    if(id!==seq||!valid())return;
+   if(trigger){
+    if(trigger.parentNode!==body||trigger.hasAttribute('aria-busy'))return;
+    trigger.setAttribute('aria-busy','true');
+    trigger.textContent=l('טוען תוצאות…','Loading matches…')
+   }
    const args={category,offset,text:text.value.trim(),author:author.disabled?'@me':author.value.trim()};
    if(person)args.jid=person.jid;
    if(date.value){
@@ -293,7 +304,15 @@
    const r=await ask('findPosts',args);
    if(!valid()||id!==seq)return;
    body.querySelector('.waFindState')?.remove();body.removeAttribute('aria-busy');
-   if(r.error||!r.matches)return body.append(button(l('טעינה מחדש','Retry'),()=>refresh(),'waLoad'));
+   // Reuse the same control and offset so a retry never throws away
+   // earlier pages, keyboard focus or a pending Back restoration.
+   if(r.error||!Array.isArray(r.matches)){
+    const retry=trigger||button('',()=>load(id,offset,restore,retry),'waLoad');
+    retry.textContent=l('טעינה מחדש','Retry');retry.removeAttribute('aria-busy');
+    if(!trigger)body.append(retry);
+    return
+   }
+   trigger?.remove();
    if(restore&&offset&&!r.matches.length)return refresh();
    if(!offset&&!r.matches.length)return body.append(node('p','waFindState',l('לא נמצאו הודעות בהיסטוריה המסונכרנת','No matches in synced messages')));
    const page=document.createDocumentFragment();
@@ -301,13 +320,19 @@
    if(restore&&offset)page.append(button(l('לתחילת התוצאות','First results'),()=>refresh(),'waLoad'));
    for(const p of r.matches){
     if(person&&p.jid!==person.jid)continue;
+    // An arrival can shift offset-based pages while the list is open.
+    // The backend cursor still advances by the full raw page size.
+    const key=p.jid+'\0'+p.id;
+    if(displayed.has(key))continue;
+    displayed.add(key);
     if(person&&args.text)ids.push(p.id);
     const item=result(p,args);page.append(item);
     if(restore&&restore.id===p.id&&restore.jid===p.jid)selected=item
    }
    hasMore=!!r.more&&!!r.matches.length;
+   nextOffset=offset+r.matches.length;
    if(hasMore){
-    const more=button(l('תוצאות נוספות','More results'),()=>{more.remove();load(id,offset+r.matches.length)},'waLoad');page.append(more)
+    const more=button(l('תוצאות נוספות','More results'),()=>load(id,nextOffset,null,more),'waLoad');page.append(more)
    }
    body.append(page);
    if(restore){
@@ -317,7 +342,7 @@
   }
   function refresh(delay=0,restore=null){
    clearTimeout(wait);const id=++seq;
-   jumping=null;ids=[];hasMore=false;
+   jumping=null;ids=[];hasMore=false;nextOffset=0;displayed.clear();
    body.classList.toggle('waGrid',category==='media');body.setAttribute('aria-busy','true');
    body.replaceChildren(node('p','waFindState',l('מחפש…','Searching…')));body.scrollTop=0;
    wait=setTimeout(()=>load(id,restore?.offset||0,restore),delay)
