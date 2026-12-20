@@ -59,7 +59,38 @@ async function check(browser,dir,native){
   }else await chip.tap();
   await q('.waCalendar').waitFor();assert.equal(await q('.dateDay[aria-pressed=true]').innerText(),'15');
   assert(await q('.dateCard').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  await date(10).tap();await q('[data-wa-id="9-0"][data-quote-focus]').waitFor();
+  assert(await q('#room .waCatchUp').isHidden(),'A covered scroll control should disappear');
+  assert(await q('.dateNavigation button').evaluateAll(btns=>btns.length===2&&btns.every(btn=>{
+   const path=btn.querySelector('svg path'),ctm=path.getScreenCTM();
+   // The path points right, so inspect its final coordinate system,
+   // including independent scale and transform properties.
+   return Math.sign(ctm.a)===Math.sign(btn.getBoundingClientRect().x-innerWidth/2)
+  })),'Month arrows should point outwards');
+  assert.deepEqual(await q('.dateDay[data-loaded]').allTextContents(),['15']);
+  assert.equal(await q('.dateDay[tabindex="0"]').count(),1);
+  const focusDay=async(n,month=2,year=2024)=>{
+   assert.equal(await q('.dateGrid :focus').textContent(),String(n));
+   assert.deepEqual(await page.locator('.dateNavigation select').evaluateAll(keys=>keys.map(k=>+k.value)),[month,year]);
+   assert.equal(await q('.dateGrid [tabindex="0"]:focus').count(),1)
+  };
+  const key=k=>page.keyboard.press(k);
+  await date(15).focus();await key(dir==='rtl'?'ArrowLeft':'ArrowRight');await focusDay(16);
+  await key('Home');await focusDay(10);
+  await key('ArrowUp');await focusDay(3);
+  await key('PageUp');await focusDay(3,1);assert.equal(await q('.dateDay[data-loaded]').count(),0);
+  await key('End');await focusDay(3,1);
+  await key('PageDown');await focusDay(3);
+  await key(dir==='rtl'?'ArrowRight':'ArrowLeft');await focusDay(2);
+  await key('Home');await focusDay(25,1);
+  await key('End');await focusDay(2);
+  await date(31).focus();await key('PageUp');await focusDay(29,1);
+  await key('Shift+PageUp');await focusDay(28,1,2023);
+  await key('Shift+PageDown');await focusDay(28,1);
+  await key('End');await focusDay(2);
+  await key('ArrowDown');await focusDay(9);
+  await key(dir==='rtl'?'ArrowLeft':'ArrowRight');await focusDay(10);
+  assert.equal(await page.evaluate(()=>ops.filter(o=>o.op==='findPosts').length),0,'Browsing days never queries messages');
+  await key('Enter');await q('[data-wa-id="9-0"][data-quote-focus]').waitFor();
   assert.equal(await page.evaluate(()=>ops.find(o=>o.op==='findPosts').fromMS===+new Date(2024,2,10)),true);
   await back.waitFor();assert(await q('.waLatest').isVisible());
   const more=q('button.waNextPage'),newerBefore=await page.evaluate(()=>ops.filter(o=>o.op==='readThrough').length);

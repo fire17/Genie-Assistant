@@ -85,13 +85,18 @@ const dates=(()=>{
   const grid=node('div','dateGrid'),status=node('p','dateStatus');
   const valid=()=>live&&active===t&&host.isConnected&&!chatInfo.hidden;
   const close=()=>{if(valid())closeChatInfo()};
-  const help=l('אם אין הודעות בתאריך הזה, יוצג היום הקרוב ביותר שסונכרן.','If there are no messages on that day, the nearest synced day will open.');
+  // Only show days already loaded in this conversation. No index or
+  // request is needed to browse months. Unmarked days remain selectable.
+  const loaded=new Set();
+  for(const p of t.posts)if(usable(p)&&p.jid===t.jid&&!t.hiddenHere?.has(p.id))loaded.add(day(p.at));
+  const help=l('נקודה מסמנת יום שכבר נטען. אם אין הודעות ביום שבחרתם, יוצג היום המסונכרן הקרוב ביותר.','Dots mark loaded days. If a day is empty, the nearest synced day will open.');
   const exit=dockBtn('x',l('סגירה','Close'),close,'dateExit');
   head.append(node('h2','',title),exit);
   const month=node('select'),year=node('select');
   month.setAttribute('aria-label',l('חודש','Month'));year.setAttribute('aria-label',l('שנה','Year'));
   for(let m=0;m<12;m++)month.add(new Option(new Date(2020,m,1).toLocaleDateString(locale(),{month:'long'}),String(m)));
-  for(let y=now.getFullYear();y>=Math.min(2009,cursor.getFullYear());y--)year.add(new Option(String(y),String(y)));
+  const minYear=Math.min(2009,cursor.getFullYear()),start=+new Date(minYear,0,1);
+  for(let y=now.getFullYear();y>=minYear;y--)year.add(new Option(String(y),String(y)));
   function move(n){cursor.setMonth(cursor.getMonth()+n);render()}
   const prev=dockBtn('next',l('חודש קודם','Previous month'),()=>move(-1),'datePrevious');
   const next=dockBtn('next',l('חודש הבא','Next month'),()=>move(1),'dateNext');
@@ -107,6 +112,7 @@ const dates=(()=>{
   let busy=false;
   async function choose(at,key){
    if(!valid()||busy)return;
+   const restore=document.activeElement===key;
    busy=true;status.textContent=l('מחפש בהודעות שסונכרנו…','Searching synced messages…');
    card.setAttribute('aria-busy','true');nav.inert=grid.inert=todayKey.inert=true;
    try{
@@ -121,21 +127,58 @@ const dates=(()=>{
     if(ok&&distance(best))notice(l('התאריך הקרוב ביותר · ','Nearest synced date · ')+label(best.at));
     else if(!ok&&valid())status.textContent=l('ההודעה כבר אינה זמינה. נסו שוב.','Message no longer available. Try again.')
    }finally{
-    busy=false;card.removeAttribute('aria-busy');nav.inert=grid.inert=todayKey.inert=false
+    busy=false;card.removeAttribute('aria-busy');nav.inert=grid.inert=todayKey.inert=false;
+    if(restore&&valid()&&document.activeElement===document.body)key.focus({preventScroll:true})
    }
   }
+  // Keep one stop in the tab order. Calendar arithmetic, not elapsed
+  // milliseconds, handles spring/fall changes and leap years.
+  let target=focus;
+  function point(at,rebuild){
+   target=at;
+   if(rebuild){
+    cursor.setTime(at);cursor.setDate(1);render()
+   }else{
+    grid.querySelector('[tabindex="0"]').tabIndex=-1;
+    grid.children[new Date(at).getDate()-1].tabIndex=0
+   }
+   grid.querySelector('[tabindex="0"]').focus()
+  }
+  grid.addEventListener('focusin',e=>{
+   const el=e.target;
+   if(el.tabIndex===0||!el.matches('.dateDay'))return;
+   grid.querySelector('[tabindex="0"]').tabIndex=-1;el.tabIndex=0;
+   target=+new Date(cursor.getFullYear(),cursor.getMonth(),Number(el.textContent))
+  });
+  grid.onkeydown=e=>{
+   if(busy||!valid()||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||!e.target.matches('.dateDay'))return;
+   const date=new Date(target),right=stage.dir==='ltr'?1:-1;
+   const delta={ArrowLeft:-right,ArrowRight:right,ArrowUp:-7,ArrowDown:7,Home:-date.getDay(),End:6-date.getDay()}[e.key];
+   if(typeof delta==='number')date.setDate(date.getDate()+delta);
+   else if(e.key==='PageUp'||e.key==='PageDown'){
+    const m=date.getMonth()+(e.key==='PageUp'?-1:1)*(e.shiftKey?12:1);
+    date.setMonth(m,Math.min(date.getDate(),new Date(date.getFullYear(),m+1,0).getDate()))
+   }else return;
+   e.preventDefault();
+   const at=Math.min(today,Math.max(start,day(date)));
+   if(at!==target)point(at,new Date(at).getMonth()!==cursor.getMonth()||new Date(at).getFullYear()!==cursor.getFullYear())
+  };
   function render(){
-   const y=cursor.getFullYear(),m=cursor.getMonth();
+   const y=cursor.getFullYear(),m=cursor.getMonth(),end=new Date(y,m+1,0).getDate();
+   target=Math.min(today,+new Date(y,m,Math.min(new Date(target).getDate(),end)));
    year.value=String(y);month.value=String(m);
    for(const option of month.options)option.disabled=y===now.getFullYear()&&+option.value>now.getMonth();
    prev.disabled=m===0&&year.selectedIndex===year.length-1;
    next.disabled=y===now.getFullYear()&&m===now.getMonth();
    grid.replaceChildren();status.textContent=help;
-   for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+   for(let d=1;d<=end;d++){
     const date=new Date(y,m,d),at=+date;
     const el=button(String(d),()=>choose(at,el),'dateDay');
     if(d===1)el.style.gridColumnStart=String(date.getDay()+1);
-    el.disabled=at>today;el.setAttribute('aria-label',label(at));
+    el.disabled=at>today;el.tabIndex=at===target?0:-1;
+    const marked=loaded.has(at)&&!el.disabled;
+    if(marked)el.dataset.loaded='';
+    el.setAttribute('aria-label',label(at)+(marked?l(' · הודעות שנטענו',' · Loaded messages'):''));
     el.setAttribute('aria-pressed',String(at===focus));
     if(at===today)el.setAttribute('aria-current','date');
     grid.append(el)
