@@ -335,9 +335,38 @@ async function run(){
   const next=await p.evaluate(()=>avatarQueue.slice(3).map(item=>parseInt(item.jid,10)));
   assert.equal(new Set(next).size,3);
   assert(next.every(index=>index>150),'Scrolled-away rows occupied an avatar slot: '+next);
+  await idleLine(p);
   await inboxSearch(p);
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
+}
+
+async function idleLine(p){
+ // Count only this backing canvas. An obscured line can still be the
+ // source for Composer, and removing one of two covers must not unpause it.
+ const paints=await p.evaluate(async()=>{
+  const strip=document.getElementById('voiceStrip'),ctx=strip.getContext('2d');
+  const clear=ctx.clearRect,stage=document.getElementById('stage');
+  let count=0;
+  ctx.clearRect=function(...args){count++;return clear.apply(this,args)};
+  async function painted(visible){
+   const start=performance.now(),before=count;
+   do await new Promise(done=>requestAnimationFrame(done));while(performance.now()-start<130);
+   const style=getComputedStyle(strip);
+   if((style.display!=='none'&&style.visibility==='visible')!==visible)throw Error('Unexpected Magic Line visibility');
+   return count>before
+  }
+  try{
+   const result=[await painted(true)];
+   agentPeer.providers();result.push(await painted(false));
+   deviceEvent('chatCover','1');agentPeer.back();result.push(await painted(false));
+   stage.setAttribute('data-gc','');result.push(await painted(false));
+   stage.removeAttribute('data-gc');result.push(await painted(false));
+   deviceEvent('chatCover','0');result.push(await painted(true));
+   return result
+  }finally{delete ctx.clearRect}
+ });
+ assert.deepEqual(paints,[true,false,false,true,false,true],'Hidden idle paint or missing resume');
 }
 
 async function inboxSearch(p){

@@ -74,6 +74,15 @@ function meterLevel(key,indicator,value){
  stage.dataset[key]=level;
  by(indicator).style.setProperty('--volume',value.toFixed(2))
 }
+function idleStripHidden(){
+ // Mirror only full covers of #voiceStrip, without forcing layout on every
+ // frame. Composer copies this canvas and native handoff still needs meters.
+ if(stage.hasAttribute('data-gc')||stage.hasAttribute('data-native-strip'))return false;
+ if(stage.hasAttribute('data-peer')||stage.hasAttribute('data-wa-screen')||
+    stage.hasAttribute('data-setup')||document.documentElement.hasAttribute('data-chat-cover'))return true;
+ return stage.classList.contains('in-chat')&&(by('chatInfo')?.hidden===false||by('picture')?.hidden===false||
+  by('waUpload')?.hidden===false||by('chatActions')?.hidden===false||by('emojis')?.hasAttribute('data-edit-defaults'))
+}
 function draw(){
  requestAnimationFrame(draw);
  const t=clock(),dt=last<0?.05:t-last;
@@ -102,6 +111,7 @@ function draw(){
  const gleams=glitter.toFixed(3);
  if(stage.dataset.glitter!==gleams)stage.dataset.glitter=gleams;
  if(stage.style.getPropertyValue('--wallpaper')!==String(style.wallpaper/100))stage.style.setProperty('--wallpaper',style.wallpaper/100);
+ if(!active&&!amount&&!burst&&idleStripHidden())return;
  c.clearRect(-1,H-311,W+2,312);
  hairline(c,reduced.matches?0:t+(inputs.timeOffset||0),fade,t-opened,touched,inputs,{glitter,moving:!reduced.matches,style,elapsedMotion});
  if(stage.hasAttribute("data-gc"))composePanel.waveFrame();
