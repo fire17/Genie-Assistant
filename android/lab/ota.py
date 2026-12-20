@@ -61,12 +61,17 @@ def launch():
           '-c', 'android.intent.category.LAUNCHER')
 
 
-def state():
-    # Read only the QA updater flags of this empty synthetic guest. Never modify them.
-    data = shell('cat', f'/data/data/{PKG}/shared_prefs/qa-ui.xml', '2>/dev/null', '||', 'true')
+def update_flags(*, installer=False):
+    # Only the QA updater flags in the empty lab guest. Never modify them.
+    name = 'qa-updates' if installer else 'qa-ui'
+    data = shell('cat', f'/data/data/{PKG}/shared_prefs/{name}.xml', '2>/dev/null', '||', 'true')
     if not data:
         return {}
     return {e.attrib['name']: int(e.attrib['value']) for e in ET.fromstring(data) if e.tag == 'int'}
+
+
+def state():
+    return update_flags()
 
 
 def transport(dump):
@@ -119,9 +124,13 @@ def wait_for(flag, revision, seconds, expected):
             print('Observed', flag, revision, 'on', expected)
             return
         time.sleep(2)
-    print('Updater flags', state())
-    print(shell('dumpsys', 'window', '|', 'grep', 'mCurrentFocus', '||', 'true'))
-    raise TimeoutError('Missing '+flag)
+    # Keep the original deadline and report only whether this exact build
+    # entered backoff. A recorded deferral is not a successful download.
+    deferred = update_flags(installer=True).get('deferred') == revision
+    focus = shell('dumpsys', 'window', '|', 'grep', 'mCurrentFocus', '||', 'true')
+    chat_focused = PKG+'/' in focus and 'GenieChat' in focus
+    raise TimeoutError(f'Missing {flag} on {expected}, target deferral recorded={deferred}, '
+                       f'chat focused={chat_focused}')
 
 
 def observe():

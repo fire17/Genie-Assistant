@@ -172,6 +172,16 @@ class Proof(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'rolled back'):
             ota.observe()
 
+    def test_timeout_reports_only_target_deferral_and_focus(self):
+        for revision in (174, 175):
+            xml = f'<map><int name="deferred" value="{revision}"/><string name="extra">hidden</string></map>'
+            focus = f'mCurrentFocus=Window{{123 u0 {ota.PKG}/.GenieChat}}'
+            with self.subTest(revision=revision), patch.object(ota, 'shell', side_effect=[xml, focus]), \
+                    self.assertRaises(TimeoutError) as caught:
+                ota.wait_for('version', 175, 0, 'wifi')
+            self.assertEqual(str(caught.exception), 'Missing version on wifi, target deferral '
+                             f'recorded={revision == 175}, chat focused=True')
+
 
 if __name__ == '__main__':
     unittest.main()
