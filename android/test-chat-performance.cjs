@@ -31,6 +31,9 @@ async function run(){
     panelArt(){},clearPanels(){},panelGlyphs:q=>'1'.repeat(JSON.parse(q).length),
     panels(raw){measure.scenes++;layers=JSON.parse(raw).layers.map(l=>typeof l==='number'?layers.find(v=>v.id===l):l);return true}};
    window.hasLayer=k=>layers.some(l=>l.kind===k);
+   let editVersion=0;
+   window.typeSearch=value=>panelClient.input(layers.find(l=>l.kind==='search').edit[0].id,value,++editVersion,value.length,value.length);
+   window.tapSearchResult=()=>panelClient.action(layers.find(l=>l.kind==='contacts').taps.find(t=>t.hold).id,'tap',0);
    const at=Date.now()-86400000*7;
    const chats=window.fixtureChats=Array.from({length:200},(_,i)=>({name:'Fixture '+i,jid:i+'@s.whatsapp.net',at:at-i*100000,text:'Preview '+i}));
    window.rev=1;window.tail=12400;window.localPages=[];
@@ -38,7 +41,7 @@ async function run(){
     const r=JSON.parse(raw);let v={};
     if(r.op==='state'){measure.states++;v={phase:'online',linked:true,rev:window.rev,privacyRev:window.revokedPhoto?1:0,avatarRev:window.avatarRev}}
     if(r.op==='list'){
-     v={chats};
+     v={chats:r.text?chats.filter(c=>c.name.includes(r.text)||c.text.includes(r.text)):chats};
      if(window.delayList){window.finishList=()=>waReply(id,JSON.stringify(v));return}
     }
     if(r.op==='avatar'&&window.avatarQueue){
@@ -332,7 +335,67 @@ async function run(){
   const next=await p.evaluate(()=>avatarQueue.slice(3).map(item=>parseInt(item.jid,10)));
   assert.equal(new Set(next).size,3);
   assert(next.every(index=>index>150),'Scrolled-away rows occupied an avatar slot: '+next);
+  await inboxSearch(p);
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
+}
+
+async function inboxSearch(p){
+ // Exercise native input separately from the long-chat and media fixtures.
+ await p.reload();
+ await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+ await p.waitForFunction(()=>window.waChat?.rows.length===200&&hasLayer('search'));
+ await p.evaluate(()=>document.fonts.ready);
+ const frames=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+ const type=async text=>{
+  await p.waitForFunction(()=>hasLayer('search'));
+  await p.evaluate(value=>typeSearch(value),text);
+  await p.waitForFunction(value=>waChat.query===value,text)
+ };
+ const open=async title=>{
+  await p.waitForFunction(()=>hasLayer('contacts'));
+  await p.evaluate(()=>tapSearchResult());
+  await p.locator('#glass.thread').waitFor();
+  assert.equal(await p.locator('#who strong').textContent(),title);
+  await p.evaluate(()=>deviceBack())
+ };
+ const row=id=>p.locator('#chatRows [data-contact="wa-'+id+'@s.whatsapp.net"]');
+ for(const [dir,name] of [['rtl','משפחת'],['ltr','Fixture']]){
+  await p.evaluate(async({dir,name})=>{
+   document.querySelector('#stage').dir=dir;
+   fixtureChats.forEach((c,i)=>{c.name=name+' '+i;c.text='Preview '+i});
+   rev++;await tick()
+  },{dir,name});
+  await frames();
+  const edits=await p.evaluate(async name=>{
+   const rows=()=>[...document.querySelectorAll('#chatRows .contact[data-contact]')];
+   const original=rows(),before=stats.reads;
+   let removed=0;
+   for(let i=1;i<=name.length;i++){
+    const prior=rows();
+    typeSearch(name.slice(0,i));
+    removed+=prior.filter(el=>!el.isConnected).length;
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+   }
+   return {removed,kept:original.filter(el=>el.isConnected).length,reads:stats.reads-before}
+  },name);
+  console.log('Search prefix',dir,edits);
+  assert.equal(edits.kept,200);assert.equal(edits.removed,0);
+  const title=name+' 19',preview='Preview 18';
+  await row(19).evaluate(el=>{window.kept=el});
+  await type(title);assert.equal(await p.locator('#chatRows .contact[data-contact]').count(),11);
+  assert(await row(19).evaluate(el=>el===kept));
+  await open(title);
+  assert.equal(await p.locator('#searchBox').inputValue(),title);
+  // Widen, then match a different contact by message body rather than title.
+  await type(name+' 1');
+  assert.equal(await p.locator('#chatRows .contact[data-contact]').count(),111);
+  await row(18).evaluate(el=>{window.kept=el});
+  await type(preview);
+  assert(await row(18).evaluate(el=>el!==kept&&!kept.isConnected));
+  await open(name+' 18');
+  assert.equal(await p.locator('#searchBox').inputValue(),preview);
+  await type('');assert.equal(await p.locator('#chatRows .contact[data-contact]').count(),200)
+ }
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
