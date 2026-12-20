@@ -5,7 +5,53 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/polymorfa/hypermeow/store/sqlstore"
+	"github.com/polymorfa/hypermeow/types"
 )
+
+func TestInboxLIDIdentityUsesOnlyLocalMapping(t *testing.T) {
+	_, s := local(t)
+	// A historical chat, a similarly named group, and a numeric-looking
+	// unmapped LID. Keep a full first page with one look-ahead row.
+	if _, err := s.db.Exec(`
+ INSERT INTO conversations(jid,name,ts) VALUES
+ ('9001@lid','Example',4),('15550100001@lid','Example',3),
+ ('9001@g.us','Example',2),('9002@lid','Example',1);
+ WITH RECURSIVE series(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM series WHERE i<197)
+ INSERT INTO conversations(jid,name,ts)
+ SELECT printf('%04d@s.whatsapp.net',i),'Example',0 FROM series;`); err != nil {
+		t.Fatal(err)
+	}
+	page := func() []object {
+		t.Helper()
+		v, err := s.list(request{})
+		if err != nil || v["more"] != true || len(v["chats"].([]object)) != 200 {
+			t.Fatalf("missing full page: %v", err)
+		}
+		return v["chats"].([]object)
+	}
+	s.client.Store.LIDs = sqlstore.NewWithDB(s.db, "sqlite3", nil).LIDMap
+	if page()[0]["identityPhone"] != nil {
+		t.Fatal("unexpected identity before mapping")
+	}
+	for lid, phone := range map[string]string{"9001": "15550100001", "9002": "123"} {
+		if err := s.client.Store.LIDs.PutLIDMapping(s.ctx, types.NewJID(lid, types.HiddenUserServer), types.NewJID(phone, types.DefaultUserServer)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Force a cold local lookup against the same one-connection database.
+	s.client.Store.LIDs = sqlstore.NewWithDB(s.db, "sqlite3", nil).LIDMap
+	rows := page()
+	if rows[0]["jid"] != "9001@lid" || rows[0]["identityPhone"] != "+15550100001" {
+		t.Fatal("missing match or changed delivery address")
+	}
+	for _, r := range rows[1:] {
+		if _, ok := r["identityPhone"]; ok {
+			t.Fatal("unrelated, incomplete or group identity projected")
+		}
+	}
+}
 
 // Keep ranking and privacy ahead of pagination, including timestamp ties.
 // A hidden last item can neither supply a preview nor cause a search hit.

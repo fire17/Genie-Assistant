@@ -152,7 +152,7 @@ async function checkLongOrder(page,dir){
  assert.deepEqual(await stored(),unchanged,'navigation and cancelled edits never persist an anchor or an order');
  assert.deepEqual(await page.evaluate(()=>operations.filter(k=>['pin','archive','thread','seen','send'].includes(k))),[]);
 }
-async function checkPicker(page,native,dir){
+async function checkPicker(page,native,dir,touch){
  const picker=page.locator('#chatKinds'),menu=page.locator('#menu');
  const option=k=>menu.locator('[data-kind='+k+']');
  async function open(){
@@ -209,6 +209,17 @@ async function checkPicker(page,native,dir){
  await page.locator('#chatRows .contact .count').first().waitFor();
  const list=page.locator('.customFilter');
  assert.equal(await list.textContent(),'Family');
+ // Long lists still pan independently in both directions, including when
+ // Android normally owns the vertical list.
+ const rail=page.locator('#inbox .filters');
+ if(native)await page.waitForFunction(()=>!layer('contacts'));
+ const bounds=await rail.boundingBox(),y=bounds.y+bounds.height/2;
+ await rail.evaluate(el=>el.scrollLeft=0);
+ await touch('touchStart',{x:180,y});
+ for(const x of [35,75,135])await touch('touchMove',{x:180+(dir==='rtl'?x:-x),y});
+ await touch('touchEnd');
+ await page.waitForFunction(()=>Math.abs(document.querySelector('#inbox .filters').scrollLeft)>0);
+ assert.equal(await page.locator('#contacts').evaluate(el=>el.scrollTop),0);
  await list.tap();assert.equal(await page.locator('#chatRows .contact').count(),1);
  const inboxSearch=page.locator('#searchBox'),memberSearch=page.locator('.listBody input[type=search]');
  await inboxSearch.fill('Example 0');
@@ -253,6 +264,44 @@ async function checkPicker(page,native,dir){
  await page.locator('#exitChat').tap();
  assert.equal(await title.textContent(),label('ג׳יני','Genie'))
 }
+async function checkInboxScroll(page,native){
+ // Scroll through the former 50px collapse threshold and back. Neither
+ // header should jump, resize or drift under the stationary search box.
+ const at=async y=>page.evaluate(([y,native])=>{
+  const box=document.querySelector('#contacts');
+  if(native)panelClient.action(layer('contacts').id,'scroll',y);else box.scrollTop=y;
+  return new Promise(done=>requestAnimationFrame(()=>{
+   const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+   const rail=rect('#inbox .filters'),list=box.getBoundingClientRect();
+   done({top:list.top,height:list.height,y:box.scrollTop,rail:rail.top,railBottom:rail.bottom,
+     row:rect('#chatRows .contact').top,search:rect('.lookup').bottom})
+  }))
+ },[y,native]);
+ for(const archived of [false,true]){
+  for(const banner of [true,false]){
+   await page.evaluate(banner=>genieReleases.update({installed:125,current:127,available:banner?129:0,phase:'available'}),banner);
+   assert.equal(await page.locator('#releaseBanner').isVisible(),banner);
+   assert.equal(await page.locator('#archiveEntry').isVisible(),archived);
+   if(native)await page.waitForFunction(()=>!!hit('contacts','[data-filter=all]')&&!!hit('contacts','#chatRows .contact'));
+   const start=await at(0);
+   assert(start.top>=start.search);
+   for(const y of [13,42,48,51,59,150,53,48,28,0]){
+    const frame=await at(y);
+    assert.equal(frame.y,y);
+    assert.equal(frame.top,start.top);assert.equal(frame.height,start.height);
+    assert.equal(frame.rail+y,start.top);assert.equal(frame.row+y,start.row);
+    if(y===150)assert(frame.railBottom<=frame.top)
+   }
+  }
+  // An archive change arriving from another client must not move the chat
+  // being read, even if the first shortcut appears or the last disappears.
+  const before=await at(160);
+  await page.evaluate(flag=>syncArchive(flag),!archived);
+  await page.locator('#archiveEntry').waitFor({state:archived?'hidden':'visible'});
+  assert.equal((await page.locator('#chatRows .contact').first().boundingBox()).y,before.row);
+  await at(0)
+ }
+}
 async function check(browser,html,native,dir){
  const page=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
  const errors=[];
@@ -283,11 +332,16 @@ async function check(browser,html,native,dir){
   const people=Array.from({length:bulk?58:14},(_,i)=>({jid:'test'+i+'@s.whatsapp.net',name:'Example '+i,text:'Fixture',at:now-i*1000,unread:i?0:6}));
   if(bulk){people[2].pinned=true;people[2].pinRank=4;people[56].name='שיחה לדוגמה'}
   people.at(-1).at=new Date(now).setHours(-12,0,0,0);
+  let revision=1;
+  window.syncArchive=flag=>{
+   people.at(-1).archived=flag;revision++;
+   document.dispatchEvent(new Event('visibilitychange'))
+  };
   window.GenieWhatsApp={request(id,raw){
    const req=JSON.parse(raw);operations.push(req.op);
    let result={};
    switch(req.op){
-    case 'state':result={phase:'online',linked:true,rev:1};break;
+    case 'state':result={phase:'online',linked:true,rev:revision};break;
     case 'list':result.chats=people.filter(p=>p.name.includes(req.text||''));break;
     case 'addressBook':result={self:'self@s.whatsapp.net',contacts:[]};break;
     case 'archive':case 'seen':{
@@ -312,7 +366,9 @@ async function check(browser,html,native,dir){
    const layer=window.layer(name),el=document.querySelector(selector);
    if(!layer||!el)return null;
    const {left,top,width,height}=el.getBoundingClientRect();
-   return layer.taps.find(({b})=>Math.abs(b[0]+layer.b[0]-left)<1&&Math.abs(b[1]+layer.b[1]-layer.top-top)<1&&
+   // A native scroll updates the surface offset without republishing its paint.
+   const offset=document.getElementById(name)?.scrollTop??layer.top;
+   return layer.taps.find(({b})=>Math.abs(b[0]+layer.b[0]-left)<1&&Math.abs(b[1]+layer.b[1]-offset-top)<1&&
     Math.abs(b[2]-width)<1&&Math.abs(b[3]-height)<1)
   }
  },native);
@@ -352,12 +408,8 @@ async function check(browser,html,native,dir){
   await page.goto('https://appassets.androidplatform.net/index.html');
   await page.evaluate(dir=>{deviceInsets(390,900,32,24,0);document.querySelector('#stage').dir=dir},dir);
   await first.waitFor();await first.locator('.count').waitFor();
-  await checkPicker(page,native,dir);
-  await page.locator('#contacts').evaluate(el=>el.scrollTop=150);
-  await page.locator('#inbox .filters').waitFor({state:'hidden'});
-  await page.locator('#contacts').evaluate(el=>el.scrollTop=0);
-  await page.locator('#inbox .filters').waitFor();
-  await page.waitForTimeout(200);
+  await checkPicker(page,native,dir,touch);
+  await checkInboxScroll(page,native);
   if(!native){
    await move(32);
    await move(95,0,true);

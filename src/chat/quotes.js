@@ -101,6 +101,7 @@ const quotes=(()=>{
   }
   if(calendar)closeChatInfo();
   dates.hide();
+  window.chatFeeds.revealWhatsApp();
   let row=find(target),switched=false;
   if(!row||row.chatPost?.kind!==anchor.kind||row.chatPost?.text!==anchor.text){
    switched=true;++opening;window.waPlayback.stop();

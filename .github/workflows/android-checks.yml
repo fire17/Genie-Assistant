@@ -133,6 +133,8 @@ jobs:
           node android/test-phone-providers.cjs
           node android/test-chat-link.cjs
           node android/test-feeds.cjs
+          node android/test-unified.cjs
+          node android/test-room-filters.cjs
           node android/test-inbox-reuse.cjs
           node android/test-gmail.cjs
           node android/test-telegram.cjs

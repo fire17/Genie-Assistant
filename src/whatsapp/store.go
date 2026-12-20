@@ -13,6 +13,7 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
 	"github.com/polymorfa/hypermeow/proto/waWeb"
+	"github.com/polymorfa/hypermeow/store"
 	"github.com/polymorfa/hypermeow/types"
 	"github.com/polymorfa/hypermeow/types/events"
 	"google.golang.org/protobuf/proto"
@@ -467,6 +468,9 @@ func (s *session) list(r request) (object, error) {
 	}
 	defer rows.Close()
 	out := []object{}
+	var more bool
+	var lids []types.JID
+	byLID := make(map[types.JID]object)
 	for rows.Next() {
 		var jid, name, body, kind, draft string
 		var receipt, audio []byte
@@ -477,7 +481,8 @@ func (s *session) list(r request) (object, error) {
 			return nil, e
 		}
 		if len(out) == 200 {
-			return object{"chats": out, "more": true}, nil
+			more = true
+			break
 		}
 		j, _ := types.ParseJID(jid)
 		fallback := j.User
@@ -485,6 +490,10 @@ func (s *session) list(r request) (object, error) {
 			fallback = "+" + fallback
 		}
 		row := object{"draftPreview": draft, "receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "pinRank": pinRank, "muted": muted, "text": body, "kind": kind, "mine": mine}
+		if j.Server == types.HiddenUserServer && j.ToNonAD() == j && j.String() == jid && groupIdentity.MatchString(j.User) {
+			lids = append(lids, j)
+			byLID[j] = row
+		}
 		if len(audio) > 0 {
 			m, private := decodeMedia(audio)
 			if private != "" {
@@ -498,7 +507,40 @@ func (s *session) list(r request) (object, error) {
 		}
 		out = append(out, row)
 	}
-	return object{"chats": out}, rows.Err()
+	// The linked device's LID map shares this single SQLite connection.
+	// Release even the look-ahead row before doing one local batch lookup.
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// A mapping may arrive after an old thread was stored under its LID.
+	// Keep the original JID for every action. Never infer a phone from the
+	// digits of an opaque identifier or query the network for a match.
+	if len(lids) != 0 && s.client.Store.LIDs != nil {
+		batch, ok := s.client.Store.LIDs.(store.LIDBatchReverseStore)
+		var phones map[types.JID]types.JID
+		if ok {
+			if mapped, err := batch.GetManyPNsForLIDs(s.ctx, lids); err == nil {
+				phones = mapped
+			}
+		}
+		for _, lid := range lids {
+			pn := phones[lid]
+			if !ok {
+				pn = s.address(lid)
+			}
+			if phoneJID(pn) && number.MatchString(pn.User) {
+				byLID[lid]["identityPhone"] = "+" + pn.User
+			}
+		}
+	}
+	result := object{"chats": out}
+	if more {
+		result["more"] = true
+	}
+	return result, nil
 }
 func (s *session) thread(r request) (object, error) {
 	if r.Phase == "buttons" {

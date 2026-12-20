@@ -125,6 +125,7 @@
   return {batch,anchor,r}
  }
  function showFind(t,{batch,anchor,r},previous=null){
+  if(active===t)window.chatFeeds.revealWhatsApp();
   // Nearby matches often share a window. Reuse the validated row without
   // reconstructing every bubble, restarting thumbnails or rebinding the room.
   if(previous){

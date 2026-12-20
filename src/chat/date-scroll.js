@@ -31,7 +31,7 @@ const dates=(()=>{
   return first
  }
  function eligible(){
-  return live&&active?.wa&&tab==='chat'&&!voiceNote&&!glass.dataset.picking&&chatInfo.hidden&&menu.hidden&&
+  return live&&active?.wa&&window.chatFeeds.shows('whatsapp')&&tab==='chat'&&!voiceNote&&!glass.dataset.picking&&chatInfo.hidden&&menu.hidden&&
    by('picture').hidden&&by('emojis').hidden&&!document.hidden
  }
  function show(){

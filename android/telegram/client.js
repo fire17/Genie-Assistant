@@ -58,6 +58,16 @@ function writable(p,q={},react=false){
  return !!capability&&can('canSendMedia')&&can(capability)
 }
 const address=p=>(p.username?'@'+p.username+' ':'')+'#'+p.id;
+// Use only the international number Telegram already revealed on the full
+// user profile. A username, display name, contact card or ID is not proof
+// of a phone number. Keep this out of the delivery address and session.
+function identityPhone(p){
+ if(p.type!=='user')return;
+ try{
+  const number=p.raw?.phone;
+  if(typeof number==='string'&&/^\+?[1-9]\d{6,14}$/.test(number))return '+'+number.replace(/^\+/,'')
+ }catch{} // A missing optional profile field leaves the chat separate.
+}
 const page=40;
 const isId=id=>(typeof id==='string'||typeof id==='number')&&/^[1-9]\d{0,9}$/.test(String(id))&&Number(id)<2**31;
 const styles=new Set(['bold','italic','underline','strike','spoiler','code','pre']);
@@ -96,7 +106,9 @@ export function feed(client,account,current,attachment){
  // those objects out of the shared feed, drafts, storage and URLs.
  let peers=new Map(),previous=null;
  const lookup=jid=>peers.get(jid)||previous?.get(jid);
- const samePeer=(a,b)=>a.id===b.id&&a.type===b.type&&address(a)===address(b);
+ // Snapshot the projected identity. SDK caches may refresh a peer in place.
+ const samePeer=(entry,p)=>entry.peer.id===p.id&&entry.peer.type===p.type&&
+  entry.address===address(p)&&entry.identityPhone===identityPhone(p);
  // A malformed wrapper can throw even for ordinary getters. Keep the
  // message boundary separate from optional media, formatting and cards.
  function safeMessage(m,d,preview=false){
@@ -154,9 +166,9 @@ export function feed(client,account,current,attachment){
   function add(d,jid){
    const p=d.peer,m=safeMessage(d.lastMessage,d,true);
    if(!m)return;
-   const existing=lookup(jid);
-   batch.set(jid,{peer:p,reads:existing&&samePeer(existing.peer,p)?existing.reads:{shown:0,read:0}});
-   chats.push({jid,portrait:describePortrait(p),address:address(p),name:p.displayName||address(p),text:m.text.slice(0,250),mine:m.mine,
+   const existing=lookup(jid),identity={address:address(p),identityPhone:identityPhone(p)};
+   batch.set(jid,{peer:p,...identity,reads:existing&&samePeer(existing,p)?existing.reads:{shown:0,read:0}});
+   chats.push({jid,portrait:describePortrait(p),...identity,name:p.displayName||identity.address,text:m.text.slice(0,250),mine:m.mine,
     at:m.at,unread:d.unreadCount,lastInbound:m.mine?0:m.at,canSend:writable(p),
     group:p.type==='chat',broadcast:p.chatType==='channel',kind:m.kind,receipt:m.receipt,sender:m.sender,
     entities:m.entities,seconds:m.seconds,fileAudio:m.fileAudio});
@@ -175,7 +187,7 @@ export function feed(client,account,current,attachment){
   const keep=!before&&more&&!batch.has(keepJid)&&lookup(keepJid);
   if(keep&&ticket===revision&&current()){
    const [d]=await client.getPeerDialogs(keep.peer.inputPeer);
-   if(allowed(d)&&samePeer(keep.peer,d.peer))add(d,keepJid)
+   if(allowed(d)&&samePeer(keep,d.peer))add(d,keepJid)
   }
   if(ticket!==revision||!current())return {error:'cancelled'};
   // The UI retains its previous snapshot until all replacement pages
@@ -220,11 +232,12 @@ export function feed(client,account,current,attachment){
   }
   return run(op,{...q},target)
  }
- async function run(op,q,{peer,reads}){
+ async function run(op,q,target){
+  const {peer,reads}=target;
   const valid=()=>current()&&lookup(q.jid)?.reads===reads;
   // Recheck identity, membership and permissions against Telegram before use.
   const [d]=await client.getPeerDialogs(peer.inputPeer);
-  if(!valid()||!allowed(d)||!samePeer(d.peer,peer))return {error:'destination_changed'};
+  if(!valid()||!allowed(d)||!samePeer(target,d.peer))return {error:'destination_changed'};
   const input=d.peer.inputPeer;
   if(op==='download')return d.peer.hasContentProtection?{error:'scope'}:downloadMedia(client,input,d.peer.id,q,valid);
   if(op==='read'){

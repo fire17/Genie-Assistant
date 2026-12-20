@@ -411,6 +411,9 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 #glass .mine .bubble .wishLink[data-action=save]{font-size:13px;padding:5px 8px;gap:4px;width:auto}
 #glass .mine .bubble .wishLink[data-action=save] svg{width:15px;height:15px}
 #glass .bubble .wishLink:hover{background-color:#ffffff1f}
+/* One vertical surface keeps the filters, archive and rows in lockstep.
+   Only the filter strip has its own horizontal scroll. */
+#glass #contacts{scroll-padding-block-start:0}
 #glass #inbox .filters{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
 #glass #inbox .filters button{flex:1 0 auto}
 #glass #inbox .filters .customFilter{max-width:210px;overflow:hidden;text-overflow:ellipsis}
@@ -450,11 +453,6 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 .listMember[aria-pressed=true]>span{background:#acfff1;color:#112a3e}
 #glass .listSave{background:#acfff1;color:#102c38;border-radius:26px;font-size:16px;font-weight:650;padding:10px}
 .listSave:disabled{opacity:.42}
-#glass #contacts{scroll-padding-block-start:0}
-#glass #inbox .filters.pastFilters:not(:focus-within){visibility:hidden;margin-top:-44px}
-@media(prefers-reduced-motion:no-preference){
- #glass #inbox .filters{transition:margin-top .17s ease-out,visibility .17s}
-}
 
 #reportBar,#reportAck,#reportPanel summary,.reportActions,#reportPanel button[role=switch]{display:flex;align-items:center;gap:9px}
 #reportBar{margin-top:8px}
@@ -3897,6 +3895,54 @@ audio.waMedia[hidden]{display:none!important}
 /* The demonstration dock includes sample people and call history. */
 #glass[data-standalone] #appDock{display:none}
 #stage[data-wa-screen=welcome] .waPage:has(.waText+.waText) .waFoot{margin-top:12px}
+
+#glass #menu button.unifiedSwitch{gap:9px}
+#menu .unifiedSwitch .switchTrack{
+ flex:none;display:flex;align-items:center;box-sizing:border-box;margin-inline-start:auto;
+ background:#62708a;border-radius:12px;width:36px;height:21px;padding:3px
+}
+#menu .unifiedSwitch .switchTrack::before{content:"";width:15px;height:15px;background:white;border-radius:50%}
+#menu .unifiedSwitch[aria-checked=true] .switchTrack{background:#a4fff0}
+#menu .unifiedSwitch[aria-checked=true] .switchTrack::before{transform:translateX(15px);background:#103948}
+#menu .unifiedSwitch[aria-checked=true]:dir(rtl) .switchTrack::before{transform:translateX(-15px)}
+#menu .unifiedSwitch:focus-visible{outline:2px solid #a4fff0}
+@media(prefers-reduced-motion:no-preference){
+ #menu .unifiedSwitch .switchTrack,#menu .unifiedSwitch .switchTrack::before{transition:transform .15s,background-color .15s}
+}
+/* The WhatsApp history engine keeps its own DOM index for paging and
+   receipts. Keep its nodes mounted when filtering the mixed timeline. */
+#glass[data-room-channel]:not([data-room-channel=whatsapp]) #history > :is(.post[data-wa-id],.mediaAlbum:not([data-telegram-album]),.waLoad,.waNextPage,.waUnread,.callEvent),
+#glass[data-room-channel]:not([data-room-channel=whatsapp]) :is(#waPinned,#waScrollDate),
+#glass[data-room-channel] #history .tgLoading{display:none!important}
+/* Keep the filter row outside both scroll surfaces. The native history
+   panel takes its bounds from the remaining space, even during IME changes. */
+#roomFilters{
+ --row-height:44px;flex:none;max-height:44px;overflow:clip
+}
+#roomFilters .filters{
+ position:relative;height:var(--row-height);padding:0 15px;
+ overflow:auto hidden;overscroll-behavior-x:contain;scrollbar-width:none;
+ touch-action:pan-x;scroll-padding-inline:15px;
+ mask-image:linear-gradient(90deg,transparent,#000 13px,#000 calc(100% - 13px),transparent)
+}
+#roomFilters .filters::-webkit-scrollbar{display:none}
+#glass #roomFilters button{
+ display:flex;justify-content:center;align-items:center;gap:5px;
+ flex:1 0 auto;min-width:44px;min-height:31px;font-size:13.5px;padding-inline:11px
+}
+#roomFilters button[aria-pressed=true] .feedMark{color:#164d51}
+#roomFilters button[aria-pressed=true] [data-source=whatsapp]{color:#16654b}
+#roomFilters button[aria-pressed=true] [data-source=genie]{color:#5b368f}
+#roomFilters button[aria-pressed=true] [data-source=gmail]{color:#8c3535}
+#stage.landscape #roomFilters{--row-height:38px}
+#stage.landscape #glass #roomFilters button{flex:none;padding-inline:20px}
+#glass[data-picking] #roomFilters,#room[data-recording] #roomFilters{pointer-events:none}
+#stage:is([data-ime],[data-thread-ime]) #roomFilters{
+ max-height:0;opacity:0;visibility:hidden;pointer-events:none
+}
+@media(prefers-reduced-motion:no-preference){
+ #roomFilters{transition:max-height .16s cubic-bezier(.22,.75,.24,1),opacity .12s ease-out,visibility .16s}
+}
 #history .bubble .tgSpoiler{display:inline;padding:0 2px;border:0;border-radius:4px;font:inherit;line-height:inherit;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:baseline;background:#a1aabb;color:transparent;text-shadow:none;user-select:none;-webkit-user-select:none}
 #history .mine .bubble .tgSpoiler{background:#536986}
 #glass #history .tgRound{border-radius:50%}
@@ -5186,14 +5232,14 @@ html[data-assistant] #stage.landscape #deviceUI:is([data-page=settings],[data-pa
      </div>
      <button data-i="write" class="icon pearl" id="compose" aria-label="שיחה חדשה"></button>
      <label class="lookup"><span data-i="search"></span><input id="searchBox" dir="auto" type="search" placeholder="חיפוש בשיחות" aria-label="חיפוש בשיחות" autocomplete="off"></label>
-     <div class="filters" aria-label="סינון שיחות" role="group">
-      <button data-filter="all" aria-pressed="true">הכול</button>
-      <button data-filter="unread">לא נקראו</button>
-      <button data-filter="fav">מועדפים</button>
-      <button data-filter="groups">קבוצות</button>
-     </div>
      <div id="contacts" class="scroll">
-     <div id="chatRows"></div>
+      <div class="filters" aria-label="סינון שיחות" role="group">
+       <button data-filter="all" aria-pressed="true">הכול</button>
+       <button data-filter="unread">לא נקראו</button>
+       <button data-filter="fav">מועדפים</button>
+       <button data-filter="groups">קבוצות</button>
+      </div>
+      <div id="chatRows"></div>
      </div>
     </section>
     <section id="room" class="sheet" aria-label="שיחה" inert>
@@ -7185,7 +7231,7 @@ function makeList(){
  }
  const normalized=t=>(t??'').trim().toLocaleLowerCase().replace(/[׳’']/g,'');
  const query=normalized(search.value);
- inboxArchive.shortcut(mode==='inbox'&&filter==='all'&&!query&&[...archived].some(inAudience));
+ const showArchive=mode==='inbox'&&filter==='all'&&!query&&[...archived].some(inAudience);
  const visible=source.filter(t=>inAudience(t)&&(mode==='new'||((mode==='archive')===archived.has(t))))
  .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group)||members?.has(t.id))
  .filter(t=>!query||(t.wa&&wa.query===search.value.trim())||normalized(t.name).includes(query)||t.feedTerms?.some(term=>normalized(term).includes(query))||agentProfiles[t.id]?.role.includes(query)||(mode!=='new'&&t.posts.some(p=>normalized(p.text).includes(query))));
@@ -7194,7 +7240,10 @@ function makeList(){
  else visible.sort(inboxOrder);
  // Keep decoded portraits and scroll anchors alive across sync and back.
  const prior=[...chatRows.children],current=new Map(prior.map(row=>[row.dataset.contact,row]));
- const restore=sameInboxOrder(visible,prior)?null:inboxAnchor(prior);
+ // Capture positions before a sync can insert or remove the archive row.
+ const archiveChanged=by('archiveEntry').hidden===showArchive;
+ const restore=archiveChanged||!sameInboxOrder(visible,prior)?inboxAnchor(prior):null;
+ inboxArchive.shortcut(showArchive);
  // Invalidate row labels on a new local day or after a possible time
  // zone change. No global cache of contacts or their timestamps.
  const today=new Date().setHours(0,0,0,0);
@@ -7212,7 +7261,7 @@ function makeList(){
   const archive=states.get(t);
   const key=(t.wa||t.feed||t.peer)&&[stage.dir,mode,archive.scope,archive.target,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,
    t.unread,t.fav,t.pinned,t.muted,t.online,t.avatar,t.portrait?.rev,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,
-   last?.receipt?.status,last?.feed,t.feedLabels,timeLabel,last?.seconds,last?.fileAudio,last?.once,last?.incomingPlayed,
+   last?.receipt?.status,last?.feed,t.feedLabels,feeds?.unified,timeLabel,last?.seconds,last?.fileAudio,last?.once,last?.incomingPlayed,
    !!last?.voice,last?.audio instanceof Blob,last?.entities?JSON.stringify(last.entities):'',!!last?.note,!!(last?.photo||last?.upload||last?.placeholder)];
   if(same&&unchangedPreview(key,old.signature)){
    old.chatPerson=t.root||t;old.chatMatch=match;old.chatArchive=archive;
@@ -7231,7 +7280,7 @@ function makeList(){
    if(last)meta.append(node('time','',timeLabel));
    if(t.draft||t.draftPreview)summary.append(node('small','',(stage.dir==='ltr'?'Draft':'טיוטה')+' · '+(t.draft||t.draftPreview)));
    else if(last){
-    if(last.feed||last.wa&&t.feedLabels)summary.append(feeds.icon(last.feed||'whatsapp'));
+    if(last.feed||last.wa&&(t.feedLabels||!feeds.unified))summary.append(feeds.icon(last.feed||'whatsapp'));
     if(last.mine&&last.feed==='telegram'&&last.receipt)summary.append(window.waReceipts.mark(last));
     else if(last.mine&&!last.feed&&!t.peer&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
     const friend=last.wa&&window.genieFriends?.eligible(t)&&window.genieFriends.preview(last.text);
@@ -7366,16 +7415,6 @@ search.onkeydown=e=>{
  if(search.value.trim())box.querySelector('.contact')?.click()
 };
 const inboxRail=by('inbox').querySelector('.filters'),listKey='genie.inbox.lists';
-// Keep horizontal gestures outside the native vertical list, while still
-// giving its space back once the user scrolls past the filter strip.
-box.addEventListener('scroll',()=>{
- const collapsed=inboxRail.classList.contains('pastFilters');
- const past=box.scrollTop>50&&(collapsed||box.scrollHeight-box.clientHeight>120);
- if(collapsed!==past){
-  if(past&&inboxRail.contains(document.activeElement))document.activeElement.blur();
-  inboxRail.classList.toggle('pastFilters',past)
- }
-},{passive:true});
 const inboxLists=new Map();
 function inboxList(name,members,ordered){
  // Build the index only when opening storage or saving the editor. A list
@@ -7693,7 +7732,9 @@ function hideMenu(){
 function popMenu(trigger,actions){
  if(!menu.hidden)return hideMenu();
  menu.replaceChildren();trigger.setAttribute('aria-expanded',true);
- for(const [symbol,text,action,reason] of actions){
+ for(const entry of actions){
+  if(entry instanceof HTMLElement){menu.append(entry);continue}
+  const [symbol,text,action,reason]=entry;
   const n=btn(text,'',()=>{hideMenu();reason?notice(reason):action()});
   if(reason)chatControls.explain(n,reason);
   n.prepend(iconEl(symbol));menu.append(n)
@@ -7735,8 +7776,20 @@ function markReadItem(){
   else notice(inboxLabel('השיחות סומנו כנקראו','Chats marked as read'))
  }]]
 }
+function unifiedSwitch(){
+ const feeds=window.chatFeeds;
+ const toggle=btn(inboxLabel('שיחות מאוחדות','Unified chats'),'unifiedSwitch',()=>{
+  feeds.setUnified(!feeds.unified);
+  toggle.setAttribute('aria-checked',String(feeds.unified))
+ });
+ toggle.setAttribute('role','switch');
+ toggle.setAttribute('aria-checked',String(feeds.unified));
+ toggle.prepend(iconEl('people'));toggle.append(node('span','switchTrack'));
+ return toggle
+}
 function inboxSettings(){runQuick({kind:'settings'})}
 by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
+ unifiedSwitch(),
  ...window.waChat.menuItems(),
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
  ...markReadItem(),
@@ -13460,7 +13513,7 @@ if(request.has('messages'))requestAnimationFrame(()=>requestAnimationFrame(()=>{
  openMessages();const id=request.get('messages');if(id)jumpChat(id)
 }));
 
-const releaseNotes=[{"version":196,"title":{"he":"הודעות קוליות וטקסט מעוצב","en":"Voice messages and formatted text"},"changes":{"he":["הקלטות ברשימת השיחות מקבלות מיקרופון, תווית ומשך כשיש נתוני זמן. ב־Genie Direct אפשר להשמיע אותן בנגן המוכר מהצ׳אט.","הדגשות, רשימות, ציטוטים וקטעי קוד מוצגים גם בכיתובי מדיה ובתצוגה המקדימה. בטלגרם נשמר העיצוב המקורי."],"en":["Voice messages show a microphone and their duration when available. Genie Direct uses the familiar chat player.","Emphasis, lists, quotes and code appear in media captions and inbox previews. Telegram keeps its own formatting."]}},{"version":195,"title":{"he":"הסמל של טלגרם","en":"Telegram’s icon"},"changes":{"he":["המטוס הלבן בעיגול הכחול מופיע עכשיו ברשימת מקורות ההודעות, בבחירת ערוץ ובצד השעה בהודעות טלגרם."],"en":["Look for the white paper plane in a blue circle in Message sources, in the channel picker and beside the time on Telegram messages."]}},{"version":194,"title":{"he":"עדכונים בזמן שנוח לך","en":"Update when you’re ready"},"changes":{"he":["כשיש גרסה חדשה, מופיע פס קטן למעלה. לחיצה עליו מתחילה את ההתקנה.","אחרי ההתקנה אפשר לראות מה חדש ולעיין גם בשינויים בגרסאות קודמות."],"en":["A small banner at the top lets you start installing an update when you’re ready.","After installation, see what’s new and browse changes from earlier versions."]}},{"version":193,"title":{"he":"ארכיון לכל השיחות","en":"An archive for every chat"},"changes":{"he":["לחיצה ארוכה על כל שיחה מאפשרת להעביר אותה לארכיון בג׳יני, כולל שיחות עם סוכנים.","בשיחות WhatsApp אפשר לבחור אם להעביר את השיחה לארכיון גם שם."],"en":["Long-press any conversation, including an agent chat, to archive it in Genie.","For WhatsApp chats, choose whether to archive them in WhatsApp too."]}},{"version":192,"title":{"he":"שיחות לרוחב המסך","en":"Chats in landscape"},"changes":{"he":["בסיבוב הטלפון התצוגה מתאימה את עצמה לרוחב המסך ושומרת על מקום הקריאה ועל הטיוטה."],"en":["Turn your phone sideways and the layout adapts while keeping your place in the chat and your draft intact."]}},{"version":191,"title":{"he":"אותה שורת הודעה בכל שיחה","en":"One message bar across chats"},"changes":{"he":["כפתורי ההקלטה והצירוף נמצאים באותו מקום בשיחות עם אנשים ועם סוכנים, גם במסכים צרים.","הודעות קוליות בשיחה עם סוכן Codex מקושר חוזרות להופיע אחרי חידוש החיבור."],"en":["The same recording and attachment controls work across chats with people and agents, even on narrow screens.","Voice notes reappear when a paired Codex agent reconnects."]}},{"version":189,"title":{"he":"חיפוש ומדבקות בטלגרם","en":"Telegram search and stickers"},"changes":{"he":["אפשר לחפש בהיסטוריית השיחה וליצור מדבקה מתמונה גם בטלגרם.","סימון הודעות כנקראו מתקדם לפי ההודעות שמופיעות על המסך."],"en":["Search your Telegram chat history and turn a photo into a sticker.","Read receipts follow the messages you’ve reached on screen."]}},{"version":188,"title":{"he":"מדיה ותגובות בטלגרם","en":"Telegram media and reactions"},"changes":{"he":["אפשר לפתוח תמונות, להאזין להודעות קוליות ולהגיב באימוג׳י ישירות בשיחות טלגרם."],"en":["Open photos, play voice notes and react with emoji directly in Telegram chats."]}},{"version":187,"title":{"he":"הודעות טלגרם חזרו לשיחה","en":"Telegram history restored"},"changes":{"he":["תוקנה תקלה שבה התקבלה התראה מטלגרם אבל השיחה נפתחה ריקה."],"en":["Fixed a problem where a Telegram notification could lead to an empty conversation."]}},{"version":186,"title":{"he":"פתיחת שיחה חדשה","en":"Starting a new chat"},"changes":{"he":["רענון הרשימה בזמן פתיחת שיחה שומר על איש הקשר שבחרת ומונע פתיחה כפולה.","תמונה מוגדלת נשארת בגבולות המסך גם בסיבוב הטלפון."],"en":["Refreshing the list while a chat opens keeps your contact selected and prevents the chat from opening twice.","Zoomed photos stay in view when you rotate your phone."]}},{"version":184,"title":{"he":"חיפוש מעל המקלדת","en":"Search above the keyboard"},"changes":{"he":["תוצאות החיפוש וקטגוריות האימוג׳י נשארות נגישות כשהמקלדת פתוחה.","במעבר מהיר בין תוצאות חיפוש בשיחה נפתחת התוצאה האחרונה שבחרת."],"en":["Emoji search results and categories stay within reach while the keyboard is open.","When you switch quickly between chat search results, Genie opens your last selection."]}},{"version":183,"title":{"he":"חזרה להודעה המקורית","en":"Back to the original message"},"changes":{"he":["הקפיצה מהציטוט להודעה המקורית עובדת גם כשתצוגה מקדימה של צילום מסך פתוחה.","בזמן שינוי גודל החלון, קו הקסם נשאר צמוד לפקדי השיחה."],"en":["Jump from a quote to the original message even with a screenshot preview open.","The Magic Line stays aligned with chat controls as the window resizes."]}},{"version":181,"title":{"he":"דילוג בין תאריכים","en":"Jump between dates"},"changes":{"he":["אחרי מעבר בין תאריכים בשיחה, כפתור החזרה מחזיר אותך לשורה שבה עצרת."],"en":["After jumping between dates in a chat, Back returns you to the line you were reading."]}},{"version":179,"title":{"he":"חיפוש שמות בעברית","en":"Finding Hebrew names"},"changes":{"he":["הצעות השמות מזהות גם סימני פיסוק בעברית ושמות משפחה מורכבים.","מונה ההודעות שלא נקראו נשמר בזמן רענון רשימת השיחות."],"en":["Name suggestions now recognize Hebrew punctuation and compound surnames.","Unread counts stay visible while the chat list refreshes."]}},{"version":178,"title":{"he":"טיוטות במקום הנכון","en":"Drafts stay with their chat"},"changes":{"he":["טיוטה שממתינה לבחירת ערוץ נשמרת רק בחשבון ובשיחה שבהם נכתבה."],"en":["A draft waiting for a sending channel stays with the account and chat where you wrote it."]}},{"version":173,"title":{"he":"סידור רשימות שיחות","en":"Organize chat lists"},"changes":{"he":["בזמן עריכת רשימה אישית אפשר לחפש שיחה ולשנות את המיקום שלה ברשימה.","הגלילה בשיחות טקסט ארוכות צורכת פחות משאבים."],"en":["Find a chat and move it within a custom list as you edit.","Scrolling through long text conversations uses fewer resources."]}},{"version":172,"title":{"he":"היסטוריית שיחות עם סוכנים","en":"Agent chat history"},"changes":{"he":["אפשר לטעון הודעות ישנות בשיחה עם סוכן מקומי בלי לסמן תשובות שטרם נראו כנקראו."],"en":["Load earlier messages in a local agent chat while unseen replies stay unread."]}},{"version":171,"title":{"he":"האזנה רציפה","en":"Uninterrupted playback"},"changes":{"he":["הודעות קוליות ממשיכות להתנגן גם כשהתגובות והציטוטים בשיחה מתעדכנים."],"en":["Voice notes keep playing as reactions and quoted replies update in the chat."]}},{"version":170,"title":{"he":"ישר לתשובה של הסוכן","en":"Straight to the agent’s reply"},"changes":{"he":["לחיצה על התראה מסוכן מקושר פותחת את התשובה המתאימה. הודעות חדשות בהמשך השיחה נשארות מסומנות כלא נקראו."],"en":["Tap a paired agent’s notification to open the matching reply. Newer messages further down stay unread."]}},{"version":168,"title":{"he":"סדר אישי לכל רשימה","en":"A custom order for each list"},"changes":{"he":["לכל רשימת שיחות בג׳יני אפשר לקבוע סדר משלה. השיחות הנעוצות באפליקציית המקור נשארות במקומן."],"en":["Set a different order for each chat list in Genie. Pinned chats stay in place in the original app."]}},{"version":165,"title":{"he":"חזרה לאלבום","en":"Back to your album"},"changes":{"he":["בסגירת תמונה חוזרים לפריט המדויק באלבום.","הוספת תגובה בזמן העברת קובץ משאירה את ההעברה פעילה."],"en":["Closing a photo returns you to the exact item in its album.","File transfers continue when someone adds a reaction."]}},{"version":164,"title":{"he":"חזרה בזמן הקלטה","en":"Back while recording"},"changes":{"he":["בהגדרות אפשר לבחור מה יקרה בלחיצה על חזרה בזמן הקלטה. אפשר לשמור טיוטה אוטומטית או לקבל הצעה להמשיך להקליט."],"en":["Choose what Back does during a recording. Save a draft automatically or get a prompt to continue recording."]}}];
+const releaseNotes=[{"version":197,"title":{"he":"איש קשר אחד, שיחה אחת","en":"One contact, one conversation"},"changes":{"he":["שיחות עם מספר בינלאומי תואם ב־WhatsApp, בטלגרם וב־SMS מופיעות יחד. בתפריט הראשי אפשר לכבות את ״שיחות מאוחדות״.","בראש השיחה אפשר לראות את כל ההודעות או לסנן לפי מקור. ערוץ השליחה נבחר בנפרד. המסננים מתכווצים כשהמקלדת נפתחת.","מסנני רשימת השיחות גוללים ברצף גם כשמופיעים ארכיון ועדכון זמין."],"en":["WhatsApp, Telegram and SMS conversations with a matching international number appear together. Turn off Unified chats in the main menu to see separate conversations.","See all messages or filter by source. Choose where to send in the header. Filters tuck away when you type.","Inbox filters scroll smoothly with the archive shortcut and update banner."]}},{"version":196,"title":{"he":"הודעות קוליות וטקסט מעוצב","en":"Voice messages and formatted text"},"changes":{"he":["הקלטות ברשימת השיחות מקבלות מיקרופון, תווית ומשך כשיש נתוני זמן. ב־Genie Direct אפשר להשמיע אותן בנגן המוכר מהצ׳אט.","הדגשות, רשימות, ציטוטים וקטעי קוד מוצגים גם בכיתובי מדיה ובתצוגה המקדימה. בטלגרם נשמר העיצוב המקורי."],"en":["Voice messages show a microphone and their duration when available. Genie Direct uses the familiar chat player.","Emphasis, lists, quotes and code appear in media captions and inbox previews. Telegram keeps its own formatting."]}},{"version":195,"title":{"he":"הסמל של טלגרם","en":"Telegram’s icon"},"changes":{"he":["המטוס הלבן בעיגול הכחול מופיע עכשיו ברשימת מקורות ההודעות, בבחירת ערוץ ובצד השעה בהודעות טלגרם."],"en":["Look for the white paper plane in a blue circle in Message sources, in the channel picker and beside the time on Telegram messages."]}},{"version":194,"title":{"he":"עדכונים בזמן שנוח לך","en":"Update when you’re ready"},"changes":{"he":["כשיש גרסה חדשה, מופיע פס קטן למעלה. לחיצה עליו מתחילה את ההתקנה.","אחרי ההתקנה אפשר לראות מה חדש ולעיין גם בשינויים בגרסאות קודמות."],"en":["A small banner at the top lets you start installing an update when you’re ready.","After installation, see what’s new and browse changes from earlier versions."]}},{"version":193,"title":{"he":"ארכיון לכל השיחות","en":"An archive for every chat"},"changes":{"he":["לחיצה ארוכה על כל שיחה מאפשרת להעביר אותה לארכיון בג׳יני, כולל שיחות עם סוכנים.","בשיחות WhatsApp אפשר לבחור אם להעביר את השיחה לארכיון גם שם."],"en":["Long-press any conversation, including an agent chat, to archive it in Genie.","For WhatsApp chats, choose whether to archive them in WhatsApp too."]}},{"version":192,"title":{"he":"שיחות לרוחב המסך","en":"Chats in landscape"},"changes":{"he":["בסיבוב הטלפון התצוגה מתאימה את עצמה לרוחב המסך ושומרת על מקום הקריאה ועל הטיוטה."],"en":["Turn your phone sideways and the layout adapts while keeping your place in the chat and your draft intact."]}},{"version":191,"title":{"he":"אותה שורת הודעה בכל שיחה","en":"One message bar across chats"},"changes":{"he":["כפתורי ההקלטה והצירוף נמצאים באותו מקום בשיחות עם אנשים ועם סוכנים, גם במסכים צרים.","הודעות קוליות בשיחה עם סוכן Codex מקושר חוזרות להופיע אחרי חידוש החיבור."],"en":["The same recording and attachment controls work across chats with people and agents, even on narrow screens.","Voice notes reappear when a paired Codex agent reconnects."]}},{"version":189,"title":{"he":"חיפוש ומדבקות בטלגרם","en":"Telegram search and stickers"},"changes":{"he":["אפשר לחפש בהיסטוריית השיחה וליצור מדבקה מתמונה גם בטלגרם.","סימון הודעות כנקראו מתקדם לפי ההודעות שמופיעות על המסך."],"en":["Search your Telegram chat history and turn a photo into a sticker.","Read receipts follow the messages you’ve reached on screen."]}},{"version":188,"title":{"he":"מדיה ותגובות בטלגרם","en":"Telegram media and reactions"},"changes":{"he":["אפשר לפתוח תמונות, להאזין להודעות קוליות ולהגיב באימוג׳י ישירות בשיחות טלגרם."],"en":["Open photos, play voice notes and react with emoji directly in Telegram chats."]}},{"version":187,"title":{"he":"הודעות טלגרם חזרו לשיחה","en":"Telegram history restored"},"changes":{"he":["תוקנה תקלה שבה התקבלה התראה מטלגרם אבל השיחה נפתחה ריקה."],"en":["Fixed a problem where a Telegram notification could lead to an empty conversation."]}},{"version":186,"title":{"he":"פתיחת שיחה חדשה","en":"Starting a new chat"},"changes":{"he":["רענון הרשימה בזמן פתיחת שיחה שומר על איש הקשר שבחרת ומונע פתיחה כפולה.","תמונה מוגדלת נשארת בגבולות המסך גם בסיבוב הטלפון."],"en":["Refreshing the list while a chat opens keeps your contact selected and prevents the chat from opening twice.","Zoomed photos stay in view when you rotate your phone."]}},{"version":184,"title":{"he":"חיפוש מעל המקלדת","en":"Search above the keyboard"},"changes":{"he":["תוצאות החיפוש וקטגוריות האימוג׳י נשארות נגישות כשהמקלדת פתוחה.","במעבר מהיר בין תוצאות חיפוש בשיחה נפתחת התוצאה האחרונה שבחרת."],"en":["Emoji search results and categories stay within reach while the keyboard is open.","When you switch quickly between chat search results, Genie opens your last selection."]}},{"version":183,"title":{"he":"חזרה להודעה המקורית","en":"Back to the original message"},"changes":{"he":["הקפיצה מהציטוט להודעה המקורית עובדת גם כשתצוגה מקדימה של צילום מסך פתוחה.","בזמן שינוי גודל החלון, קו הקסם נשאר צמוד לפקדי השיחה."],"en":["Jump from a quote to the original message even with a screenshot preview open.","The Magic Line stays aligned with chat controls as the window resizes."]}},{"version":181,"title":{"he":"דילוג בין תאריכים","en":"Jump between dates"},"changes":{"he":["אחרי מעבר בין תאריכים בשיחה, כפתור החזרה מחזיר אותך לשורה שבה עצרת."],"en":["After jumping between dates in a chat, Back returns you to the line you were reading."]}},{"version":179,"title":{"he":"חיפוש שמות בעברית","en":"Finding Hebrew names"},"changes":{"he":["הצעות השמות מזהות גם סימני פיסוק בעברית ושמות משפחה מורכבים.","מונה ההודעות שלא נקראו נשמר בזמן רענון רשימת השיחות."],"en":["Name suggestions now recognize Hebrew punctuation and compound surnames.","Unread counts stay visible while the chat list refreshes."]}},{"version":178,"title":{"he":"טיוטות במקום הנכון","en":"Drafts stay with their chat"},"changes":{"he":["טיוטה שממתינה לבחירת ערוץ נשמרת רק בחשבון ובשיחה שבהם נכתבה."],"en":["A draft waiting for a sending channel stays with the account and chat where you wrote it."]}},{"version":173,"title":{"he":"סידור רשימות שיחות","en":"Organize chat lists"},"changes":{"he":["בזמן עריכת רשימה אישית אפשר לחפש שיחה ולשנות את המיקום שלה ברשימה.","הגלילה בשיחות טקסט ארוכות צורכת פחות משאבים."],"en":["Find a chat and move it within a custom list as you edit.","Scrolling through long text conversations uses fewer resources."]}},{"version":172,"title":{"he":"היסטוריית שיחות עם סוכנים","en":"Agent chat history"},"changes":{"he":["אפשר לטעון הודעות ישנות בשיחה עם סוכן מקומי בלי לסמן תשובות שטרם נראו כנקראו."],"en":["Load earlier messages in a local agent chat while unseen replies stay unread."]}},{"version":171,"title":{"he":"האזנה רציפה","en":"Uninterrupted playback"},"changes":{"he":["הודעות קוליות ממשיכות להתנגן גם כשהתגובות והציטוטים בשיחה מתעדכנים."],"en":["Voice notes keep playing as reactions and quoted replies update in the chat."]}},{"version":170,"title":{"he":"ישר לתשובה של הסוכן","en":"Straight to the agent’s reply"},"changes":{"he":["לחיצה על התראה מסוכן מקושר פותחת את התשובה המתאימה. הודעות חדשות בהמשך השיחה נשארות מסומנות כלא נקראו."],"en":["Tap a paired agent’s notification to open the matching reply. Newer messages further down stay unread."]}},{"version":168,"title":{"he":"סדר אישי לכל רשימה","en":"A custom order for each list"},"changes":{"he":["לכל רשימת שיחות בג׳יני אפשר לקבוע סדר משלה. השיחות הנעוצות באפליקציית המקור נשארות במקומן."],"en":["Set a different order for each chat list in Genie. Pinned chats stay in place in the original app."]}},{"version":165,"title":{"he":"חזרה לאלבום","en":"Back to your album"},"changes":{"he":["בסגירת תמונה חוזרים לפריט המדויק באלבום.","הוספת תגובה בזמן העברת קובץ משאירה את ההעברה פעילה."],"en":["Closing a photo returns you to the exact item in its album.","File transfers continue when someone adds a reaction."]}},{"version":164,"title":{"he":"חזרה בזמן הקלטה","en":"Back while recording"},"changes":{"he":["בהגדרות אפשר לבחור מה יקרה בלחיצה על חזרה בזמן הקלטה. אפשר לשמור טיוטה אוטומטית או לקבל הצעה להמשיך להקליט."],"en":["Choose what Back does during a recording. Save a draft automatically or get a prompt to continue recording."]}}];
 // The host owns verification and installation. This view only requests the
 // revision shown on a control, synchronously with a person's tap.
 window.genieReleases=(()=>{
@@ -19241,9 +19294,70 @@ const chatControls=(()=>{
  return {paint,syncRoom,buttons,intercept,explain,unavailable,feedback,agentCalls}
 })();
 
+// This control selects which messages are visible. The independent picker in
+// the header still owns the delivery channel, drafts and account actions.
+window.roomFilters=(()=>{
+ const bar=node('div'),rail=node('div','filters');
+ bar.id='roomFilters';bar.hidden=true;bar.append(rail);
+ rail.setAttribute('role','group');
+ let change,selected,signature;
+ function reveal(){
+  if(bar.hidden||rail.scrollWidth<=rail.clientWidth)return;
+  const key=rail.querySelector('[aria-pressed=true]');
+  if(!key)return;
+  // Keep the conversation and its scroll anchor still. scrollIntoView would
+  // also move ancestors of the strip in a resized WebView.
+  const left=key.offsetLeft-rail.scrollLeft;
+  if(left<8||left+key.offsetWidth>rail.clientWidth-8)
+   rail.scrollLeft=key.offsetLeft+(key.offsetWidth-rail.clientWidth)/2
+ }
+ function localize(){
+  if(bar.hidden)return;
+  rail.setAttribute('aria-label',inboxLabel('סינון הודעות לפי מקור','Filter messages by source'));
+  rail.firstElementChild.textContent=inboxLabel('הכול','All');
+  reveal()
+ }
+ function chip(id){
+  const key=btn('','',()=>{
+   if(bar.hidden||!key.isConnected||id===selected||glass.dataset.picking||voiceNote)return;
+   change(id)
+  });
+  key.dataset.channel=id;key.setAttribute('aria-controls','history');
+  if(id!=='all'){
+   const mark=window.chatFeeds.icon(id);
+   mark.setAttribute('aria-hidden','true');
+   key.append(mark,node('bdi','',mark.title))
+  }
+  return key
+ }
+ function hide(){
+  if(bar.hidden)return;
+  bar.hidden=true;rail.replaceChildren();
+  change=signature=selected=null
+ }
+ function show(ids,current,onChange){
+  const channels=[...new Set(ids)].filter(id=>id&&id!=='all');
+  if(channels.length<2)return hide();
+  const next=channels.includes(current)?current:'all',names=channels.join(',');
+  change=onChange;
+  if(signature===names&&next===selected)return;
+  if(!bar.isConnected)by('room').querySelector('.roomHead').after(bar);
+  const rebuild=names!==signature;
+  if(rebuild)rail.replaceChildren(chip('all'),...channels.map(chip));
+  signature=names;selected=next;
+  for(const key of rail.children)key.setAttribute('aria-pressed',String(key.dataset.channel===selected));
+  if(bar.hidden)bar.hidden=false;
+  if(rebuild)localize();else reveal()
+ }
+ new MutationObserver(localize).observe(stage,{attributes:true,attributeFilter:['dir']});
+ // Rotation changes the available width without changing the channels.
+ new ResizeObserver(reveal).observe(rail);
+ return {show,hide}
+})();
+
 // Additional sources never enter the WhatsApp or demo stores. A presentation
-// row refers to its original room. Only a user choice can link an email or
-// Telegram address to a phone, and those links last for this session only.
+// row refers to its original room. Only an exact international number or
+// an explicit session link can associate accounts. Never route by name.
 window.chatFeeds=(()=>{
  const l=(he,en)=>stage.dir==='ltr'?en:he;
  const labels={whatsapp:'WhatsApp',genie:'Genie',sms:'SMS',telegram:'Telegram',gmail:'Gmail'};
@@ -19285,8 +19399,27 @@ window.chatFeeds=(()=>{
   }catch{return {error:'connection'}}
  }
  const unavailable=()=>notice(l('המקור אינו זמין. יש לבדוק את החיבור.','Source unavailable. Check the connection.'));
- const phone=value=>/^\+[1-9]\d{6,14}$/.test(value)?value:'';
- const number=t=>t.group?undefined:t.wa&&/^[1-9]\d{6,14}@s\.whatsapp\.net$/.test(t.jid)?'+'+t.jid.split('@')[0]:t.feed==='sms'?phone(t.address):links.get(t.id);
+ const unifiedKey='genie.inbox.unified.v1';
+ let unified=localRead(unifiedKey,true)!==false;
+ function setUnified(value){
+  if(active||unified===value)return;
+  unified=value;
+  try{localStorage.setItem(unifiedKey,JSON.stringify(value))}catch{
+   notice(l('הבחירה נשמרה להפעלה זו בלבד','Choice saved for this session only'))
+  }
+  makeList()
+ }
+ const phone=value=>typeof value==='string'&&/^\+[1-9]\d{6,14}$/.test(value)?value:'';
+ function number(t){
+  if(t.group||t.broadcast)return '';
+  if(t.wa)return /^[1-9]\d{6,14}@s\.whatsapp\.net$/.test(t.jid)?'+'+t.jid.split('@')[0]:
+   /^\d+@lid$/.test(t.jid)?phone(t.identityPhone):'';
+  if(t.feed==='sms')return phone(t.address);
+  const link=links.get(t.id);
+  if(link&&link.account===t.account)return link.phone;
+  return t.feed==='telegram'?phone(t.identityPhone):''
+ }
+ const routeKey=t=>unified&&number(t)||t.id;
  const destination=t=>t.wa?number(t)||t.name:t.feed==='genie'?t.name||'Genie':t.address||t.name;
  const channel=t=>t.wa?'whatsapp':t.feed;
  const inbound=t=>t.lastInbound||0;
@@ -19325,7 +19458,7 @@ window.chatFeeds=(()=>{
   try{localStorage.setItem(pinKey(peer),id)}catch{
    notice(l('הבחירה נשמרה להפעלה זו בלבד','Choice saved for this session only'))
   }
-  const key=number(t)||t.id,opened=room?.t.wa&&room.t.jid===t.jid;
+  const key=routeKey(t),opened=room?.t.wa&&room.t.jid===t.jid;
   if(id!=='auto'){
    const at=Math.max(Date.now(),...(opened?room.members:[t,peer]).map(inbound));
    choices.set(key,{id:id==='genie'?peer.id:t.id,feed:id,at})
@@ -19342,30 +19475,46 @@ window.chatFeeds=(()=>{
   if(id==='genie'&&(!/^[a-f0-9]{64}$/.test(address)||typeof c.jid!=='string'||!/@(?:lid|s\.whatsapp\.net)$/.test(c.jid)))return;
   const key=JSON.stringify(id==='genie'?[id,account,c.jid,address]:[id,c.jid,address]);
   return {id:key,feed:id,sourceID:c.jid,name:id==='genie'?'':c.name||address,address,account,pending:false,unread:c.unread||0,canSend:c.canSend===true,
-   ...(id==='telegram'?{group:!!c.group,broadcast:!!c.broadcast,portrait:c.portrait}:{}),
+   ...(id==='telegram'?{group:!!c.group,broadcast:!!c.broadcast,portrait:c.portrait,identityPhone:phone(c.identityPhone)}:{}),
    lastInbound:c.lastInbound??(!c.mine?c.at:0),posts:[],feedLabels:labels[id],
    preview:{...(id==='telegram'?{entities:c.entities,receipt:c.receipt,sender:c.sender}:{}),
     ...(id==='telegram'||id==='genie'?{kind:c.kind,seconds:c.seconds,fileAudio:c.fileAudio,once:c.once}:{}),
     text:id==='genie'&&!c.kind?window.waChat.directPolls.preview(c.text):c.text,at:c.at,mine:c.mine,feed:id}}
  }
  function visibleSources(){return ids.flatMap(id=>providers.get(id)?.rows||[])}
- function groups(base){
-  const groups=[],index=new Map();
-  for(const t of [...base,...visibleSources()]){
-   const key=number(t),group=key&&index.get(key);
-   // Do not collapse separate threads on a single platform.
-   if(group&&!group.some(row=>channel(row)===channel(t)))group.push(t);
+ function groups(base,only){
+  const groups=[],index=new Map(),all=[...base,...visibleSources()];
+  // Two dialogs on the same service can share a number, e.g. an old
+  // opaque WhatsApp ID and a phone ID. Never pick one by list order.
+  const channels=new Set(),ambiguous=new Set();
+  if(unified)for(const t of all){
+   const n=number(t);
+   if(!n)continue;
+   const key=channel(t)+n;
+   if(channels.has(key))ambiguous.add(key);
+   channels.add(key)
+  }
+  for(const t of all){
+   const n=unified&&number(t),key=n&&!ambiguous.has(channel(t)+n)&&n;
+   const group=key&&index.get(key);
+   if(group)group.push(t);
    else{
     const one=[t];groups.push(one);
-    if(key&&!group)index.set(key,one)
+    if(key)index.set(key,one)
    }
   }
   // Never index Genie by phone or allow it to form a standalone inbox row.
   for(const group of groups){
+   if(only&&!group.some(r=>r.id===only.id))continue;
    const peer=pair(group[0]);
    if(peer){peer.name=group[0].name;group.push(peer)}
   }
   return groups
+ }
+ function membersFor(t){
+  const base=t.wa?window.waChat.rows:[];
+  const rows=t.wa&&!base.some(row=>row.id===t.id)?[t,...base]:base;
+  return groups(rows,t).find(g=>g.some(r=>r.id===t.id))
  }
  function rows(wa){
   const base=wa?.live?wa.rows:[];
@@ -19515,18 +19664,34 @@ window.chatFeeds=(()=>{
   else if(id==='genie')return;
   else if(room?.members.some(t=>t.feed===id)){
    const item=room.members.find(t=>t.feed===id),next=state.rows.find(t=>t.id===item.id);
-   if(!next||next.account!==item.account){leaveRoom();forgetReviews(id,item.id);unavailable();return}
+   const invalidLink=unified&&room.members.length>1&&
+    (number(item)!==number(next||item)||state.rows.some(r=>r.id!==item.id&&number(r)===room.key));
+   if(!next||next.account!==item.account||invalidLink){
+    if(!chatInfo.hidden)closeChatInfo();
+    leaveRoom();forgetReviews(id,item.id);unavailable();return
+   }
    next.lastInbound=Math.max(inbound(item),inbound(next));
    const newPortrait=id==='telegram'&&item.portrait?.rev!==next.portrait?.rev;
    Object.assign(item,next);
+   if(room.t===item)room.key=routeKey(item);
    if(newPortrait&&active===item)who.querySelector('.face')?.replaceWith(avatar(item));
    if(active===item)who.querySelector('strong').textContent=item.name;
    route();load(item)
-  }else if(active.wa&&number(active)){
-   const item=state.rows.find(t=>number(t)===number(active));
+  }else if(unified&&(active.wa||active.feed)&&number(active)){
+   const group=membersFor(active);
+   const item=group?.find(t=>t.feed===id);
    if(!item)return;
    if(!room)bind(active,true);
    else{room.members.push(item);route();load(item)}
+  }
+ }
+ function checkIdentity(){
+  if(!unified||!room?.t.wa)return;
+  const root=room.t,key=routeKey(root);
+  if(!room.members.some(t=>t.feed&&t.feed!=='genie')){room.key=key;return}
+  if(room.key!==key||window.waChat.rows.some(t=>t.id!==root.id&&number(t)===key)){
+   if(!chatInfo.hidden)closeChatInfo();
+   leaveRoom();unavailable()
   }
  }
  function unmix(){
@@ -19560,7 +19725,7 @@ window.chatFeeds=(()=>{
    if(room.picker?.isConnected)closeChatInfo()
   }
   if(next)room.members.push(next);
-  if(old)merge();
+  if(old){updateStrip();merge()}
   if(room.members.length===1&&!room.needsChoice)return unmix();
   route();
   if(room.picker?.isConnected)choose();
@@ -19652,6 +19817,7 @@ window.chatFeeds=(()=>{
   return r
  }
  function attachmentRoute(t){
+  if(room?.route&&!shows(channel(room.route)))return null;
   if(active===t&&telegramRoom(room?.route)&&room.route.canSend&&!room.route.pending&&!room.needsChoice&&!room.review&&acceptsReply(replyTarget,room.route))
    return 'telegram:'+room.route.id;
   if(replyTarget?.feed==='telegram')return null;
@@ -19670,15 +19836,41 @@ window.chatFeeds=(()=>{
   const readOnly=target?.feed&&!target.canSend&&!target.pending;
   const text=readOnly?l('השיחה לקריאה בלבד','This chat is read-only.'):'';
   if(!text&&attachmentRoute(t))return;
-  const reason=text||(!target||r?.review||r?.needsChoice?
+  const reason=text||(!target||r?.review||r?.needsChoice||!shows(channel(target))?
    l('יש לבחור ערוץ שליחה בראש השיחה','Choose a sending platform at the top of this chat.'):
    target.pending||!target.feed||target.telegramMedia||target.feed==='genie'?
    l('צירוף קבצים והקלטה אינם זמינים כרגע','Attachments and recording are currently unavailable.'):
    l('בשיחה זו אפשר לשלוח טקסט בלבד','Only text messages are supported in this chat.'));
   return {text,files:reason,camera:reason,voice:reason}
  }
+ function shows(id){return !room||room.filter==='all'||room.filter===id}
+ function updateStrip(){
+  const names=room.members.map(channel);
+  if(names.length<2||!names.includes(room.filter))room.filter='all';
+  if(room.filter==='all')glass.removeAttribute('data-room-channel');
+  else if(glass.dataset.roomChannel!==room.filter)glass.dataset.roomChannel=room.filter;
+  if(unified)window.roomFilters.show(names,room.filter,changeFilter);
+  else window.roomFilters.hide()
+ }
+ async function changeFilter(id){
+  const owner=room;
+  if(!owner||!unified||id===owner.filter||id!=='all'&&!owner.members.some(t=>channel(t)===id))return;
+  if(owner.t.historical){
+   await window.waChat.open(owner.t);
+   if(owner!==room||owner.t.historical)return
+  }
+  window.chatSelection?.close();window.waPlayback.stop();
+  window.waChat.dates.hide();
+  const gap=stream.scrollHeight-stream.clientHeight-stream.scrollTop;
+  owner.positions.set(owner.filter,gap<36?0:gap);
+  owner.filter=id;updateStrip();merge();chatControls.syncRoom();
+  stream.scrollTop=stream.scrollHeight-stream.clientHeight-(owner.positions.get(id)||0);
+  scheduleRead();
+  const peer=owner.members.find(t=>t.feed==='genie');
+  if(peer?.unread&&shows('genie'))load(peer)
+ }
  function firstVisible(){
-  const rows=stream.querySelectorAll(':scope > .post,:scope > .mediaAlbum'),top=stream.getBoundingClientRect().top;
+  const rows=stream.querySelectorAll(shows('whatsapp')?':scope > .post,:scope > .mediaAlbum':':scope > .post[data-feed],:scope > .mediaAlbum[data-telegram-album]'),top=stream.getBoundingClientRect().top;
   let low=0,high=rows.length;
   while(low<high){
    const mid=(low+high)>>>1;
@@ -19692,9 +19884,10 @@ window.chatFeeds=(()=>{
   const anchor=pinned?null:firstVisible();
   const offset=()=>anchor.getBoundingClientRect().top-stream.getBoundingClientRect().top;
   const top=anchor&&offset();
-  const wa=[...stream.querySelectorAll('.post[data-wa-id]')];
+  const showWA=shows('whatsapp'),wa=showWA?[...stream.querySelectorAll('.post[data-wa-id]')]:[];
   const arrivals=[];
   const extra=[...room.pages].flatMap(([t,page])=>{
+   if(!shows(t.feed))return [];
    const posts=t.feed==='genie'?window.waChat.directPolls.fold(page.items,t.address):page.items;
    // Compare only this source's live tail. History paging, edits and ballots
    // folded into an existing poll must not become new arrival notifications.
@@ -19731,6 +19924,7 @@ window.chatFeeds=(()=>{
   if(room.members.some(t=>t.telegramMedia))window.groupTelegramAlbums?.(stream);
   let date;
   for(const row of stream.querySelectorAll('.post')){
+   if(!showWA&&!row.dataset.feed)continue;
    if(row.dataset.date!==date){
     date=row.dataset.date;
     const unit=row.closest('.mediaAlbum')||row;
@@ -19743,9 +19937,10 @@ window.chatFeeds=(()=>{
    }
   }
   stream.querySelector('.tgEmpty')?.remove();
-  if(room.t.telegramMedia&&room.pages.get(room.t)?.loaded&&!items.length&&!room.pages.get(room.t)?.error)
+  const visiblePages=[...room.pages].filter(([t])=>shows(t.feed));
+  if(!wa.length&&!items.length&&visiblePages.length&&visiblePages.every(([,page])=>page.loaded&&!page.error))
    stream.append(node('div','tgEmpty',l('אין הודעות עדיין','No messages yet')));
-  for(const [t,page] of room.pages)if(page.before||page.error){
+  for(const [t,page] of visiblePages)if(page.before||page.error){
    const title=(page.error?l('ניסיון נוסף','Retry'):l('הודעות קודמות','Earlier messages'))+' · '+labels[t.feed];
    const more=btn(title,'feedEarlier',()=>{more.disabled=true;load(t,page.error?page.retryOlder:true)});
    const control=stream.querySelector('.waLoad');if(control)control.after(more);else stream.prepend(more)
@@ -19782,7 +19977,7 @@ window.chatFeeds=(()=>{
  }
  async function readTelegram(){
   const owner=room;
-  if(!owner||owner.t.historical||document.hidden||glass.inert||by('room').inert||!chatInfo.hidden||!stream.clientHeight)return;
+  if(!owner||!shows('telegram')||owner.t.historical||document.hidden||glass.inert||by('room').inert||!chatInfo.hidden||!stream.clientHeight)return;
   const t=owner.members.find(t=>t.feed==='telegram');
   if(!t?.unread||!telegramRoom(t))return;
   const page=owner.pages.get(t);
@@ -19916,12 +20111,12 @@ window.chatFeeds=(()=>{
    }
    unique=telegramQuotes(t,unique,cached)
   }
-  const repaint=page.error||page.before!==before||unique.length!==page.items.length||unique.some((p,i)=>p!==page.items[i]);
+  const repaint=!page.loaded||page.error||page.before!==before||unique.length!==page.items.length||unique.some((p,i)=>p!==page.items[i]);
   const update=repaint&&page.loaded&&!older?{page,cached,after:page.items.reduce((at,p)=>Math.max(at,p.at),0)}:null;
   page.loaded=true;page.error=false;page.before=before;page.items=unique;
   for(const p of page.items)if(!p.mine)t.lastInbound=Math.max(inbound(t),p.at);
   route();if(repaint)merge(update);
-  if(t.feed==='genie'&&t.unread>0&&!document.hidden&&!glass.inert&&!owner.t.historical&&chatInfo.hidden&&page.items.length){
+  if(t.feed==='genie'&&shows('genie')&&t.unread>0&&!document.hidden&&!glass.inert&&!owner.t.historical&&chatInfo.hidden&&page.items.length){
    const result=await ask('genie','read',request);
    const peer=pair(owner.t);
    if(!result.error&&page.ticket===ticket&&peer?.id===t.id)peer.unread=t.unread=0
@@ -19938,28 +20133,36 @@ window.chatFeeds=(()=>{
   if(t===room?.t){sync(t,t.posts,true);return}
   if(!t&&room?.review){parkReview(room);draft.value=''}
   glass.removeAttribute('data-telegram-media');glass.removeAttribute('data-telegram-readonly');
+  window.roomFilters.hide();glass.removeAttribute('data-room-channel');
   room=null;badge.hidden=true;badge.replaceChildren();badge.removeAttribute('aria-busy');badge.removeAttribute('aria-label');badge.removeAttribute('title');glass.removeAttribute('data-feed-route');
   send.removeAttribute('aria-busy');
   by('star').hidden=!!t?.feed;
   if(!t||!t.feed&&!t.wa||!providers.size&&!pair(t))return;
-  const members=groups(t.wa?[t]:[]).find(g=>g.some(r=>r.id===t.id));
+  const members=membersFor(t);
   if(!members||members.length===1&&t.wa)return;
-  if(t.feed)members[members.findIndex(r=>r.id===t.id)]=t;
-  const key=number(t)||t.id;
-  room={t,key,members,scope:scope(),pages:new Map(),rendered:new WeakMap(),route:rebind?t:null};
+  members[members.findIndex(r=>r.id===t.id)]=t;
+  const key=routeKey(t);
+  room={t,key,members,filter:'all',positions:new Map(),scope:scope(),pages:new Map(),rendered:new WeakMap(),route:rebind?t:null};
   sync(t,t.posts);
   for(const item of members)if(item.feed)load(item)
  }
  function sync(t,batch,reorder=false){
   if(!room||room.t!==t)return;
+  if(t.historical&&unified){
+   room.beforeHistory??=room.filter;
+   room.filter='whatsapp'
+  }else if(room.beforeHistory){
+   room.filter=room.beforeHistory;delete room.beforeHistory
+  }
   for(const p of batch)if(p.wa&&!p.mine&&!['deleted','notice','unavailable'].includes(p.kind))t.lastInbound=Math.max(inbound(t),p.at);
   route();
   if(reorder&&room.pages.size)merge()
  }
  function route(){
+  updateStrip();
   const {members,key}=room,choice=choices.get(key);
   const latest=members.reduce((a,b)=>inbound(a)>=inbound(b)?a:b);
-  let target=choice&&choice.at>=inbound(latest)?members.find(t=>t.id===choice.id):latest;
+  let target=choice&&choice.at>=inbound(latest)?members.find(t=>t.id===choice.id)||latest:latest;
   const peer=pair(room.t);
   glass.toggleAttribute('data-friend',!!peer);
   if(peer&&peer.pin!=='auto'&&(target?.wa||target?.feed==='genie')){
@@ -20102,7 +20305,7 @@ window.chatFeeds=(()=>{
      closeChatInfo();openRoom(t)
     })
    });
-  body.append(node('p','',l('שיחות עם אותו מספר בינלאומי מופיעות יחד. לצורך בחירה ידנית של היעד, יש ללחוץ לחיצה ארוכה על שליחה.','Chats with the same international number appear together. Hold Send to choose a destination.')))
+  body.append(node('p','',l('במצב מאוחד שיחות עם אותו מספר בינלאומי מופיעות יחד. לצורך בחירה ידנית של היעד, יש ללחוץ לחיצה ארוכה על שליחה.','Unified chats group matching international numbers. Hold Send to choose a destination.')))
  }
  function changeLink(item,numberToLink){
   const owner=room;
@@ -20112,7 +20315,7 @@ window.chatFeeds=(()=>{
   option(body,null,numberToLink?l('זה אותו אדם · קישור','Same person · Link'):l('הפרדה','Separate'),'',()=>{
    if(room!==owner)return;
    choices.delete(owner.key);choices.delete(numberToLink);
-   if(numberToLink)links.set(item.id,numberToLink);else links.delete(item.id);
+   links.set(item.id,{account:item.account,phone:numberToLink||''});
    closeChatInfo();leaveRoom();forgetReviews(item.feed,item.id)
   })
  }
@@ -20140,6 +20343,7 @@ window.chatFeeds=(()=>{
    l('התשובה תישלח דרך המקור שנבחר או המקור שממנו התקבלה הודעה, לפי המאוחר מביניהם.','Replies use your latest choice or the last incoming message, whichever is newer.')));
   function apply(){
    closeChatInfo();room.needsChoice=false;route();room.review=false;
+   if(room.route&&!shows(channel(room.route)))changeFilter('all');
    if(!draft.value)draft.value=initialDraft(room.t);
    if(room.t.wa&&room.members.length===1)unmix();
    updateDraft();draft.focus({preventScroll:true})
@@ -20162,8 +20366,8 @@ window.chatFeeds=(()=>{
    auto.dataset.route='auto'
   }
   markChoice();
-  for(const t of room.members)if(t.feed&&t.feed!=='sms'&&t.feed!=='genie'&&!t.group&&t.address){
-   const linked=links.has(t.id);
+  if(unified)for(const t of room.members)if(t.feed&&t.feed!=='sms'&&t.feed!=='genie'&&!t.group&&!t.broadcast&&t.address){
+   const linked=!!number(t)&&room.members.length>1;
    option(body,null,linked?l('הפרדת השיחה','Separate chat'):l('קישור לאיש קשר','Link to contact'),labels[t.feed]+' · '+t.address,()=>linked?changeLink(t,null):chooseLink(t))
   }
  }
@@ -20188,7 +20392,7 @@ window.chatFeeds=(()=>{
   if(room.scope!==scope()){unavailable();return true}
   if(!chatInfo.hidden||room.submission)return true;
   const target=room.route;
-  if(!target||room.review||!acceptsReply(reply,target)){choose();return true}
+  if(!target||room.review||!shows(channel(target))||!acceptsReply(reply,target)){choose();return true}
   if(target.wa)return false;
   if(target.pending){unavailable();return true}
   if(!target.canSend){notice(l('יעד לקריאה בלבד','Read-only destination'));return true}
@@ -20249,7 +20453,7 @@ window.chatFeeds=(()=>{
   }
   changed(t.feed)
  }
- return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,choose,bind,sync,mixed,external,controls,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
+ return {get unified(){return unified},setUnified,checkIdentity,shows,revealWhatsApp(){if(!shows('whatsapp'))changeFilter('whatsapp')},get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,choose,bind,sync,mixed,external,controls,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();
 
 // Telegram owns file identity and access. Only the existing player and the
@@ -26309,7 +26513,7 @@ window.genieFriends=(()=>{
       }
      }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
-     Object.assign(t,{archiveOwner:workStatus.account,draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
+     Object.assign(t,{archiveOwner:workStatus.account,identityPhone:c.identityPhone,draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
      t.inboxPreview=c.at?linkedInboxPreview(c):null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
@@ -26324,6 +26528,7 @@ window.genieFriends=(()=>{
     offset+=data.chats.length;more=!!data.more
    }while(more&&offset<target);
    rows=[...next.values()];query=q;
+   window.chatFeeds?.checkIdentity();
    window.genieFriends?.check(rows);
    // While reading a thread its inbox is inert. Leave rebuilds it once,
    // with current sort order and unread counts, before exposing it.
@@ -26823,7 +27028,7 @@ const workStatus=(()=>{
   if(stage.imeSliding)return;
   const top=stream.scrollTop,up=top<historyTop;
   historyTop=top;
-  if(!up||!active?.wa||!active.more||document.hidden||!chatInfo.hidden||glass.dataset.picking)return;
+  if(!up||!active?.wa||!window.chatFeeds.shows('whatsapp')||!active.more||document.hidden||!chatInfo.hidden||glass.dataset.picking)return;
   const key=stream.firstElementChild;
   if(key?.classList.contains('waLocalPage')&&top<stream.clientHeight*.55)localPage(active,key)
  },{passive:true});
@@ -28205,7 +28410,7 @@ async function callsPanel(){
   function visible(){
    // On Android a native editor can own focus instead of the WebView.
    // The host rejects requests while its Chat activity is in the background.
-   return owner&&active===owner&&owner.wa&&!owner.historical&&live&&reading.account===attempt&&
+   return owner&&active===owner&&owner.wa&&window.chatFeeds.shows('whatsapp')&&!owner.historical&&live&&reading.account===attempt&&
     !document.hidden&&(window.GenieHost?.panels||document.hasFocus())&&!glass.inert&&glass.dataset.page==='chat'&&
     glass.classList.contains('thread')&&stage.classList.contains('in-chat')&&!glass.dataset.picking&&
     !by('room').inert&&!by('room').hidden&&reading.covers.every(el=>el.hidden)
@@ -28286,12 +28491,13 @@ async function callsPanel(){
    if(!owner||active!==owner||active.historical){jump.hidden=true;return}
    settle();
    const gap=stream.scrollHeight-stream.clientHeight-stream.scrollTop;
-   if(gap<36){unread.clear();feedRows.clear()}
+   const showWA=window.chatFeeds.shows('whatsapp');
+   if(gap<36){if(showWA)unread.clear();feedRows.clear()}
    else if(feedRows.size){
     const rect=stream.getBoundingClientRect(),edge=rect.bottom-10*rect.height/stream.clientHeight;
     for(const row of feedRows)if(!row.isConnected||row.getBoundingClientRect().bottom<=edge)feedRows.delete(row)
    }
-   control.update(gap,unread.size+feedRows.size)
+   control.update(gap,(showWA?unread.size:0)+feedRows.size)
   }
   // Scroll frames can run between a thread update and its inbox reply.
   // Only a fresh count can retire pending IDs, including linked-device reads.
@@ -29695,6 +29901,7 @@ const stickers=(()=>{
   return {batch,anchor,r}
  }
  function showFind(t,{batch,anchor,r},previous=null){
+  if(active===t)window.chatFeeds.revealWhatsApp();
   // Nearby matches often share a window. Reuse the validated row without
   // reconstructing every bubble, restarting thumbnails or rebinding the room.
   if(previous){
@@ -30111,6 +30318,7 @@ const quotes=(()=>{
   }
   if(calendar)closeChatInfo();
   dates.hide();
+  window.chatFeeds.revealWhatsApp();
   let row=find(target),switched=false;
   if(!row||row.chatPost?.kind!==anchor.kind||row.chatPost?.text!==anchor.text){
    switched=true;++opening;window.waPlayback.stop();
@@ -30163,7 +30371,7 @@ const dates=(()=>{
   return first
  }
  function eligible(){
-  return live&&active?.wa&&tab==='chat'&&!voiceNote&&!glass.dataset.picking&&chatInfo.hidden&&menu.hidden&&
+  return live&&active?.wa&&window.chatFeeds.shows('whatsapp')&&tab==='chat'&&!voiceNote&&!glass.dataset.picking&&chatInfo.hidden&&menu.hidden&&
    by('picture').hidden&&by('emojis').hidden&&!document.hidden
  }
  function show(){

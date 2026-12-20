@@ -429,8 +429,11 @@ function geniePanels(host){
     }else{
      layer(q('#inbox .titlebar'),'header');
      layer(by('searchBox'),'search');
-     // Canvas cannot share a single ellipsis across styled runs.
-     if(hidden('quickChatAction')&&hidden('quickChatUndo')&&!by('contacts').querySelector('.waFormatted'))layer(by('contacts'),'contacts',true,true);
+     // The native list scrolls vertically. Keep the whole surface in the
+     // browser for a horizontal rail, editable lists or rich-text ellipsis.
+     const rail=q('#inbox .filters');
+     const interactiveRail=rail.clientWidth&&(rail.scrollWidth>rail.clientWidth||rail.querySelector('.customFilter'));
+     if(!interactiveRail&&hidden('quickChatAction')&&hidden('quickChatUndo')&&!by('contacts').querySelector('.waFormatted'))layer(by('contacts'),'contacts',true,true);
      if(hidden('quickChatAction'))layer(by('compose'),'compose');
      layer(q('#appDock .dockTabs'),'dock')
     }

@@ -1,5 +1,13 @@
 [
   {
+    "version": 197,
+    "title": {"he": "איש קשר אחד, שיחה אחת", "en": "One contact, one conversation"},
+    "changes": {
+      "he": ["שיחות עם מספר בינלאומי תואם ב־WhatsApp, בטלגרם וב־SMS מופיעות יחד. בתפריט הראשי אפשר לכבות את ״שיחות מאוחדות״.", "בראש השיחה אפשר לראות את כל ההודעות או לסנן לפי מקור. ערוץ השליחה נבחר בנפרד. המסננים מתכווצים כשהמקלדת נפתחת.", "מסנני רשימת השיחות גוללים ברצף גם כשמופיעים ארכיון ועדכון זמין."],
+      "en": ["WhatsApp, Telegram and SMS conversations with a matching international number appear together. Turn off Unified chats in the main menu to see separate conversations.", "See all messages or filter by source. Choose where to send in the header. Filters tuck away when you type.", "Inbox filters scroll smoothly with the archive shortcut and update banner."]
+    }
+  },
+  {
     "version": 196,
     "title": {"he": "הודעות קוליות וטקסט מעוצב", "en": "Voice messages and formatted text"},
     "changes": {

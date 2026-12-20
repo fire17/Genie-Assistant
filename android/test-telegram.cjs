@@ -105,7 +105,7 @@ async function run(){
    const lib=await import('/real.js'),client=await lib.create({apiId:1,apiHash:'0'.repeat(32)});
    // Exercise the actual bundled SDK's history parameters and TL wrappers.
    // Stub the transport before any network request.
-   const peer={_:'peerUser',userId:52},user={_:'user',id:52,firstName:'Fixture',accessHash:{low:2,high:0}};
+   const peer={_:'peerUser',userId:52},user={_:'user',id:52,firstName:'Fixture',phone:'15550100052',accessHash:{low:2,high:0}};
    const latest={_:'message',peerId:peer,id:71,date:1710100000,message:'Fixture text',
     entities:[{_:'messageEntitySpoiler',offset:0,length:7}]};
    const result={users:[user],chats:[],messages:[latest],dialogs:[{_:'dialog',peer,topMessage:71,readOutboxMaxId:64}]};
@@ -118,10 +118,40 @@ async function run(){
    const request=lib.feed(client,41,()=>true,'Attachment');
    const {chats}=await request('list'),{messages}=await request('thread',{jid:chats[0].jid});
    await client.destroy();
-   return chats[0].text==='••••'&&!chats[0].entities&&messages[0].text==='Fixture text'&&messages[0].entities[0].type==='spoiler'&&
+   return chats[0].identityPhone==='+15550100052'&&chats[0].address==='#52'&&
+    chats[0].text==='••••'&&!chats[0].entities&&messages[0].text==='Fixture text'&&messages[0].entities[0].type==='spoiler'&&
     !lib.app&&['getHistory','signIn','sendCode','signInQr','checkPassword','destroy','logOut',
     'readHistory','sendReaction','getMessages'].every(k=>typeof client[k]==='function')
   }));
+  // Never infer a number from a user's display name, handle, ID or a
+  // group's profile. A changed phone must invalidate a stale destination.
+  assert.deepEqual(await p.evaluate(async()=>{
+   const {feed}=await import('/real.js'),date=new Date();
+   const person=(id,phone)=>({type:'user',id,inputPeer:{userId:id},raw:{phone},
+    displayName:'+15550100052',username:'15550100052'});
+   const dialog=peer=>({peer,lastMessage:{id:1,date,text:'Example'}});
+   const first=person(1,'+15550100052');
+   const client={
+    async *iterDialogs(){
+     yield dialog(first);
+     yield dialog(person(2));
+     yield dialog(person(3,'0123456789'));
+     yield dialog(person(4,'1555 0100052'));
+     yield dialog(person(5,'123'));
+     yield dialog({...person(6),raw:{get phone(){throw Error('unavailable')}}});
+     yield dialog({type:'chat',id:-7,isMember:true,chatType:'group',inputPeer:{chatId:7},raw:{phone:'15550100052'}})
+    },
+    async getPeerDialogs(){return [dialog(first)]},
+    async sendText(){throw Error('must not send to a changed destination')}
+   };
+   const request=feed(client,41,()=>true,'Attachment');
+   const {chats}=await request('list');
+   delete first.raw.phone;
+   const {jid,address}=chats[0];
+   const {error}=await request('send',{jid,address,text:'Example',confirmed:true});
+   const refreshed=await request('list');
+   return [chats.length,chats.map(c=>c.identityPhone).filter(Boolean),error,!!refreshed.chats[0].identityPhone]
+  }),[7,['+15550100052'],'destination_changed',false]);
   // The dialog list is enough to label a voice note before opening a room.
   // No attachment handles, media bytes or URLs belong in its preview.
   assert.deepEqual(await p.evaluate(async()=>{

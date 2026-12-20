@@ -1,0 +1,29 @@
+/* Keep the filter row outside both scroll surfaces. The native history
+   panel takes its bounds from the remaining space, even during IME changes. */
+#roomFilters{
+ --row-height:44px;flex:none;max-height:44px;overflow:clip
+}
+#roomFilters .filters{
+ position:relative;height:var(--row-height);padding:0 15px;
+ overflow:auto hidden;overscroll-behavior-x:contain;scrollbar-width:none;
+ touch-action:pan-x;scroll-padding-inline:15px;
+ mask-image:linear-gradient(90deg,transparent,#000 13px,#000 calc(100% - 13px),transparent)
+}
+#roomFilters .filters::-webkit-scrollbar{display:none}
+#glass #roomFilters button{
+ display:flex;justify-content:center;align-items:center;gap:5px;
+ flex:1 0 auto;min-width:44px;min-height:31px;font-size:13.5px;padding-inline:11px
+}
+#roomFilters button[aria-pressed=true] .feedMark{color:#164d51}
+#roomFilters button[aria-pressed=true] [data-source=whatsapp]{color:#16654b}
+#roomFilters button[aria-pressed=true] [data-source=genie]{color:#5b368f}
+#roomFilters button[aria-pressed=true] [data-source=gmail]{color:#8c3535}
+#stage.landscape #roomFilters{--row-height:38px}
+#stage.landscape #glass #roomFilters button{flex:none;padding-inline:20px}
+#glass[data-picking] #roomFilters,#room[data-recording] #roomFilters{pointer-events:none}
+#stage:is([data-ime],[data-thread-ime]) #roomFilters{
+ max-height:0;opacity:0;visibility:hidden;pointer-events:none
+}
+@media(prefers-reduced-motion:no-preference){
+ #roomFilters{transition:max-height .16s cubic-bezier(.22,.75,.24,1),opacity .12s ease-out,visibility .16s}
+}

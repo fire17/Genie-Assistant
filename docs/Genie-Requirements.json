@@ -295,10 +295,10 @@
             {
               "id": "R025",
               "request": "Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.",
-              "progress": 100,
-              "quality": "good",
-              "priority": 2,
-              "note": "The floating composer and scroll behavior are implemented. Recheck at large text sizes. In landscape, New chat shares the header with Search so it does not cover unread counts."
+              "progress": 98,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The filter strip now scrolls with the inbox. Packaged tests cover four update banner and archive combinations, rapid reversals, a shortcut appearing mid-scroll, horizontal gestures and both directions. New chat stays above the dock or in the landscape header. Recheck on physical phones with large text."
             },
             {
               "id": "R026",
@@ -1102,6 +1102,30 @@
               "quality": "verified",
               "priority": 1,
               "note": "Synthetic tests cover direct recording, playback and returning to the inbox, both layout directions, delayed duration, local notes, Telegram, WhatsApp replies, played indicators and music versus plain text. An unavailable duration is omitted. Provider rows keep pending and privacy labels where the last event is not a recording. Confirm both devices after the native update. Existing Direct history uses stored descriptors. Old provider audio without a recording flag keeps its file label to avoid misidentifying music."
+            },
+            {
+              "id": "R394",
+              "request": "Show an inline Unified chats switch in the main inbox menu. Default to on, remember the device choice and restore separate provider rows when off.",
+              "progress": 98,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Synthetic touch tests switch views without closing the menu, reload in the other layout direction and open separate WhatsApp history. Paired Genie Direct remains attached to its original WhatsApp conversation. Confirm after a native upgrade."
+            },
+            {
+              "id": "R395",
+              "request": "Show a contact once with a chronological timeline and a source icon on each message across linked services. Keep unrelated people and groups separate.",
+              "progress": 96,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Offline fixtures cover WhatsApp linked identifiers, SMS and Telegram using a matching international number, timestamps, badges, hidden numbers, duplicate identities, changed numbers and group exclusion. For a hidden Telegram number or Gmail thread, a session link to a phone contact requires explicit confirmation. No name matching. Confirm with live linked accounts."
+            },
+            {
+              "id": "R396",
+              "request": "Keep All and available source filters at the top of a combined conversation. Keep them separate from delivery selection and collapse them gently while the keyboard is open.",
+              "progress": 97,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Packaged tests cover rotation, both directions, keyboard insets, reduced motion, overflow, pinned messages and unread boundaries. Synthetic updates exercise hidden receipts, draft retention and destination review. Check keyboard transitions on physical phones."
             },
             {
               "id": "R314",

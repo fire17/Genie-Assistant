@@ -697,7 +697,7 @@ window.waChat=(()=>{
       }
      }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
-     Object.assign(t,{archiveOwner:workStatus.account,draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
+     Object.assign(t,{archiveOwner:workStatus.account,identityPhone:c.identityPhone,draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
      t.inboxPreview=c.at?linkedInboxPreview(c):null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
@@ -712,6 +712,7 @@ window.waChat=(()=>{
     offset+=data.chats.length;more=!!data.more
    }while(more&&offset<target);
    rows=[...next.values()];query=q;
+   window.chatFeeds?.checkIdentity();
    window.genieFriends?.check(rows);
    // While reading a thread its inbox is inert. Leave rebuilds it once,
    // with current sort order and unread counts, before exposing it.
@@ -1114,7 +1115,7 @@ window.waChat=(()=>{
   if(stage.imeSliding)return;
   const top=stream.scrollTop,up=top<historyTop;
   historyTop=top;
-  if(!up||!active?.wa||!active.more||document.hidden||!chatInfo.hidden||glass.dataset.picking)return;
+  if(!up||!active?.wa||!window.chatFeeds.shows('whatsapp')||!active.more||document.hidden||!chatInfo.hidden||glass.dataset.picking)return;
   const key=stream.firstElementChild;
   if(key?.classList.contains('waLocalPage')&&top<stream.clientHeight*.55)localPage(active,key)
  },{passive:true});

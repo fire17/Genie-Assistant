@@ -12,7 +12,7 @@
   function visible(){
    // On Android a native editor can own focus instead of the WebView.
    // The host rejects requests while its Chat activity is in the background.
-   return owner&&active===owner&&owner.wa&&!owner.historical&&live&&reading.account===attempt&&
+   return owner&&active===owner&&owner.wa&&window.chatFeeds.shows('whatsapp')&&!owner.historical&&live&&reading.account===attempt&&
     !document.hidden&&(window.GenieHost?.panels||document.hasFocus())&&!glass.inert&&glass.dataset.page==='chat'&&
     glass.classList.contains('thread')&&stage.classList.contains('in-chat')&&!glass.dataset.picking&&
     !by('room').inert&&!by('room').hidden&&reading.covers.every(el=>el.hidden)
@@ -93,12 +93,13 @@
    if(!owner||active!==owner||active.historical){jump.hidden=true;return}
    settle();
    const gap=stream.scrollHeight-stream.clientHeight-stream.scrollTop;
-   if(gap<36){unread.clear();feedRows.clear()}
+   const showWA=window.chatFeeds.shows('whatsapp');
+   if(gap<36){if(showWA)unread.clear();feedRows.clear()}
    else if(feedRows.size){
     const rect=stream.getBoundingClientRect(),edge=rect.bottom-10*rect.height/stream.clientHeight;
     for(const row of feedRows)if(!row.isConnected||row.getBoundingClientRect().bottom<=edge)feedRows.delete(row)
    }
-   control.update(gap,unread.size+feedRows.size)
+   control.update(gap,(showWA?unread.size:0)+feedRows.size)
   }
   // Scroll frames can run between a thread update and its inbox reply.
   // Only a fresh count can retire pending IDs, including linked-device reads.

@@ -138,6 +138,9 @@
 #glass .mine .bubble .wishLink[data-action=save]{font-size:13px;padding:5px 8px;gap:4px;width:auto}
 #glass .mine .bubble .wishLink[data-action=save] svg{width:15px;height:15px}
 #glass .bubble .wishLink:hover{background-color:#ffffff1f}
+/* One vertical surface keeps the filters, archive and rows in lockstep.
+   Only the filter strip has its own horizontal scroll. */
+#glass #contacts{scroll-padding-block-start:0}
 #glass #inbox .filters{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
 #glass #inbox .filters button{flex:1 0 auto}
 #glass #inbox .filters .customFilter{max-width:210px;overflow:hidden;text-overflow:ellipsis}
@@ -177,8 +180,3 @@
 .listMember[aria-pressed=true]>span{background:#acfff1;color:#112a3e}
 #glass .listSave{background:#acfff1;color:#102c38;border-radius:26px;font-size:16px;font-weight:650;padding:10px}
 .listSave:disabled{opacity:.42}
-#glass #contacts{scroll-padding-block-start:0}
-#glass #inbox .filters.pastFilters:not(:focus-within){visibility:hidden;margin-top:-44px}
-@media(prefers-reduced-motion:no-preference){
- #glass #inbox .filters{transition:margin-top .17s ease-out,visibility .17s}
-}
