@@ -914,10 +914,12 @@ window.waChat=(()=>{
  }
  async function messages(t,kind,loaded=null){
   const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
+  const returning=kind==='open'&&t===active&&t.historical;
   const phase=kind==='open'?'recent':kind==='older'?'page':'sync';
   const floor=kind==='sync'&&t.more?t.posts[0]:null;
   const result=loaded||await readWindow('thread',{jid:t.jid,before,phase,flag:false,...(floor?{id:floor.id}:{})});
   if(!live||ticket!==opening||kind!=='open'&&t!==active)return;
+  if(returning&&(active!==t||!t.historical||glass.dataset.picking||!chatInfo.hidden||document.hidden))return;
   if(kind==='sync'&&(revision!==mutation||t.historical))return;
   if(kind==='older'&&before!==t.posts[0]?.id)return;
   if(result.error||!Array.isArray(result.messages)){notice('לא ניתן לטעון את השיחה');return}
@@ -930,8 +932,18 @@ window.waChat=(()=>{
    window.genieFriends.check([t]);
   if(kind==='open'){
    t.lastInbound=result.lastInbound||0;
-   const unread=t.unread;restoreDraft(t,result);t.historical=false;t.posts=batch;t.more=result.more;
-   openRoom(t,null,true);messagePins.show(t,result.pins);catchUp.open(t,unread);historyTop=stream.scrollTop
+   const unread=t.unread;
+   if(!returning)restoreDraft(t,result);
+   t.historical=false;t.posts=batch;t.more=result.more;
+   if(returning){
+    // Selection, the pending reply and any edits made during this read
+    // belong to the live composer. Do not initialize the room a second time.
+    const focus=document.activeElement===latest;
+    replaceRoomTimeline(t);
+    stream.scrollTop=stream.scrollHeight;
+    if(focus)who.focus({preventScroll:true})
+   }else openRoom(t,null,true);
+   messagePins.show(t,result.pins);catchUp.open(t,returning?0:unread);historyTop=stream.scrollTop
   }
   else{
    let {byId:existing,gaps}=indexHistory(t.posts);

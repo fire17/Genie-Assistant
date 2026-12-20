@@ -1011,6 +1011,16 @@ function addPost(post,target=stream,replacing=false){
  row.append(bubble);target.append(row);return row
 }
 let retireHistory,inboxFindReturn;
+// A jump to the latest messages replaces the timeline, never its editor.
+function replaceRoomTimeline(t,match=null){
+ const fragment=document.createDocumentFragment();let scrollTo;
+ for(const msg of roomTimeline(t)){const item=msg.callEvent?addCallEvent(msg,msg===match,fragment):addPost(msg,fragment);if(msg===match)scrollTo=item}
+ window.groupAlbums(fragment);
+ stream.replaceChildren(fragment);
+ window.waChat?.bind(t);
+ if(!t.feed&&!t.posts.length)stream.append(node('div','day',inboxLabel('תחילת שיחה','Start of conversation')));
+ return scrollTo
+}
 function openRoom(t,match=null,loaded=false){
  window.chatSelection?.resetSwipe();
  if(t.peer)return window.agentPeer.open(t,!t.providerRoom&&mode!=='new'&&match?.id?{id:match.id,term:search.value.trim()}:null);
@@ -1021,13 +1031,7 @@ function openRoom(t,match=null,loaded=false){
  who.replaceChildren(avatar(t));const name=node('div');
  const subtitle=t.feed?t.feedLabels:t.wa?t.group||'WhatsApp':t.agent?agentProfiles[t.id].role+' · הדגמה':t.group||(t.online?t.id==='daniel'?'מחובר כעת':'מחוברת כעת':'הודעה פרטית');
  name.append(node('strong','',t.name),node('small','',subtitle));who.append(name);updateFav();
- // Commit a complete room in one operation. No partially painted history.
- const fragment=document.createDocumentFragment();let scrollTo;
- for(const msg of roomTimeline(t)){const item=msg.callEvent?addCallEvent(msg,msg===match,fragment):addPost(msg,fragment);if(msg===match)scrollTo=item}
- window.groupAlbums(fragment);
- stream.replaceChildren(fragment);
- window.waChat?.bind(t);
- if(!t.feed&&!t.posts.length)stream.append(node('div','day',inboxLabel('תחילת שיחה','Start of conversation')));
+ const scrollTo=replaceRoomTimeline(t,match);
  if(mode==='new')setMode('inbox');
  by('inbox').inert=true;by('room').inert=false;glass.classList.add('thread');
  syncThread();

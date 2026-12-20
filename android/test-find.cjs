@@ -41,7 +41,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'revise':rows[1].text=r.text;rows[1].edited=true;break;
      case 'star':rows[0].star=r.flag;break;
     }
-    if(r.op==='findPosts'&&r.text==='stale'||r.op==='around'&&window.hold===r.id){
+    if(r.op==='findPosts'&&r.text==='stale'||r.op==='around'&&window.hold===r.id||r.op==='thread'&&window.holdTail&&r.phase==='recent'){
      window.release=()=>{waReply(id,JSON.stringify(v));delete window.release};return
     }
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
@@ -87,8 +87,31 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal((await calls('findPosts')).at(-1).author,'@me');
   assert.deepEqual(await calls('readThrough'),[]);
   await found.click();await p.locator('#history [data-jump]').waitFor();
-  await p.locator('.waLatest').click();await p.locator('.waLatest').waitFor({state:'hidden'});
+  // Rejoining the tail is a history change, not a new editing session.
   assert.equal(await p.locator('#draft').inputValue(),original);
+  await p.waitForFunction(()=>!document.getElementById('room').inert);
+  const beforeTail=(await calls('thread')).length;
+  await p.evaluate(()=>{
+   window.holdTail=true;
+   chatSelection.swipe(document.querySelector('[data-wa-id="a"] .bubble'))
+  });
+  await p.locator('#quoteBox').waitFor();
+  const quote=await p.locator('#quoteBox').textContent();
+  await p.locator('.waLatest').click();
+  await p.waitForFunction(()=>!!window.release);
+  await p.locator('.waLatest').evaluate(b=>b.click());
+  await p.locator('#draft').fill('still typing');
+  await p.evaluate(()=>{
+   const field=document.getElementById('draft');field.focus();field.setSelectionRange(3,7);
+   window.holdTail=false;window.release()
+  });
+  await p.locator('.waLatest').waitFor({state:'hidden'});
+  assert.equal(await p.locator('#draft').inputValue(),'still typing');
+  assert(await p.locator('#quoteBox').isVisible(),'Latest lost the pending reply');
+  assert.equal(await p.locator('#quoteBox').textContent(),quote);
+  assert.deepEqual(await p.locator('#draft').evaluate(el=>[el===document.activeElement,el.selectionStart,el.selectionEnd]),[true,3,7]);
+  assert.equal((await calls('thread')).length,beforeTail+1,'duplicate reads on a double tap');
+  await p.locator('#cancelReply').click();
   await p.locator('#draft').fill('להמשיך כאן');
   await p.locator('#who').click();
   await p.locator('#chatInfo').getByText('מדיה, קבצים וקישורים',{exact:true}).click();

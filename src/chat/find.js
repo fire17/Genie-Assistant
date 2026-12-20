@@ -4,9 +4,12 @@
  lineArt.findDown='M5 9l7 7 7-7';
  const findLabel=(he,en)=>stage.dir==='ltr'?en:he;
  const latest=button(findLabel('להודעות האחרונות','Latest messages'),()=>{
-  if(active?.historical)messages(active,'open')
+  if(active?.historical)openLinked(active)
  },'waLatest');
  latest.hidden=true;stream.before(latest);
+ latest.addEventListener('pointerdown',e=>{
+  if(document.activeElement===draft)e.preventDefault()
+ });
  // Literal, bounded highlighting. Keep links, formatting and the raw message intact.
  function markFind(root,q,limit){
   if(!q||!root)return;
