@@ -1573,7 +1573,7 @@
               "progress": 96,
               "quality": "verified",
               "priority": 0,
-              "note": "Phone-based Telegram sign-in, 2FA and saved sessions. Public builds still require Telegram app credentials entered on the device. Existing desktop support is optional. History now sends the required date on first and older pages. Offline checks exercised the locked client with synthetic transport, restored sessions, a legacy Android client, 40 initial rows, paging, live edits and an incoming row. One malformed message no longer interrupts a page. Confirm history on a live paired account. Android 187 fixed the missing offset. Disposable Android devices on APK 186 staged UI 187 over Wi-Fi and cellular and activated it offline. These checks do not establish live Telegram access."
+              "note": "Phone-based Telegram sign-in, 2FA and saved sessions. Public builds require Telegram app credentials entered on the device. The optional desktop connection remains available. History requests include the date on first and earlier pages. Offline tests covered the locked client with synthetic transport, restored sessions, a legacy Android client, 40 initial rows, paging, malformed input, edits and an incoming row. Signed UI 187 fixed the missing offset on APK 186 and passed Wi-Fi and cellular activation checks. Android 188 and 189 include the client fix and passed device lab before QA publication. Verify the thread on a live account."
             },
             {
               "id": "R388",
@@ -1581,7 +1581,7 @@
               "progress": 88,
               "quality": "good",
               "priority": 1,
-              "note": "Shared chat, album, media and composer checks passed in Chromium. Tested groups, private chats, channels, voice recording and playback, image, file, caption, quote and reaction targeting, profile previews, read-only cards and live receipt updates. Additional UI checks covered search within loaded messages, earlier pages, spoiler protection, jumps from the gallery and static sticker creation. Off-screen messages stay unread until visible. Older edits and deletions refresh their history. Live arrivals retain 80 rows plus explicitly requested depth. Verify on a paired phone. Polls, channels and forums are read-only. TGS uses still previews. More work remains on complete topic, message management, sharing and provider-specific actions."
+              "note": "Shared chat, album, media and composer checks passed in Chromium. Fixtures covered groups, private chats, channels, voice recording and playback, images, files, captions, quotes, reactions, profile previews and read receipts. Search, earlier pages, hidden spoilers, gallery jumps and static sticker creation passed UI checks. Read acknowledgements use the latest visible incoming row. Older edits and deletions refresh history. At the bottom, live updates retain 80 rows plus requested depth. Android 189 passed all six check jobs and device lab. APK 188 activated UI 189 offline after separate Wi-Fi and cellular downloads. Live account verification remains open. Polls, channels and forums are read-only. TGS uses still previews. Topic handling, message management, sharing and provider-specific actions remain partial."
             },
             {
               "id": "R278",
