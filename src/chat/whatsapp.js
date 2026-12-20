@@ -1545,13 +1545,17 @@ window.waChat=(()=>{
   visibleImages.unobserve(el);withdraw(el);
   const key=JSON.stringify([params,version]);
   jobs.set(el,{op,key,params,version,targets:new Set()});
-  // An authorized local photo need not wait for intersection or transport.
-  // Stale photos remain in place while visible rows revalidate.
+  // Restore actions immediately. Measured history rows can reuse this cache
+  // from the visibility queue. Keep early decode for unknown dimensions
+  // (to settle layout) and independent library tiles.
   if(op==='preview'&&!stage.imeSliding){
    const cached=lanes.preview.cache.get(key);
    if(cached?.src&&cached.expires>Date.now()){
-    const job=jobs.get(el);job.targets.add(el);
-    fulfill(lanes.preview,key,job,cached.src);return
+    if(cached.original||cached.opened)showOriginal(el,cached.opened);
+    if(el.hasAttribute('data-unmeasured')||el.classList.contains('waTile')){
+     const job=jobs.get(el);job.targets.add(el);
+     fulfill(lanes.preview,key,job,cached.src);return
+    }
    }
   }
   const seed=op==='avatar'&&lanes.avatar.cache.get(key);

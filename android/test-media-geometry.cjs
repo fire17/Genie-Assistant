@@ -82,7 +82,7 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
      if(r.id.startsWith('budget-')){
       // A desktop preview can offer a full MP4 as a fallback. Hold the
       // response until this video has scrolled out of the visible window.
-      const poster={mime:'image/jpeg',bytes:tiny.landscape,source:'embedded'};
+      const poster={mime:'image/jpeg',bytes:tiny.landscape,source:r.id==='budget-83'?'photo':'embedded'};
       if(r.id==='budget-39'&&window.holdReload){
        window.holdReload=false;
        window.reloadPoster=()=>waReply(id,JSON.stringify(poster));
@@ -417,6 +417,36 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
   await open('d@example');await budgetPoster(50).waitFor();await visit(59);
   await p.waitForTimeout(1050);
   assert.equal(await budgetPoster(50).count(),1,'a small room should keep its first poster');
+  // A warm room should reopen as cheaply as a cold one. Prime every
+  // measured photo once, then count actual decoder calls on return.
+  await p.evaluate(()=>window.albums=Array.from({length:24},(_,i)=>({
+   id:'budget-'+(60+i),kind:'photo',width:320,height:180,thumbRev:'r1',size:5120,text:'',at:Date.now()-i*1000
+  })));
+  await open('a@example');await budgetPoster(60).waitFor();
+  for(let i=63;i<=83;i+=4)await visit(i);
+  await p.waitForFunction(()=>albums.every(m=>ops.some(r=>r.op==='preview'&&r.id===m.id)));
+  const fetched=await p.evaluate(()=>{
+   document.getElementById('leaveRoom').click();
+   const decode=HTMLImageElement.prototype.decode;
+   window.thumbCalls=0;
+   HTMLImageElement.prototype.decode=function(){
+    if(this.classList.contains('waThumb'))thumbCalls++;
+    return decode.call(this)
+   };
+   return ops.filter(r=>r.op==='preview').length
+  });
+  await open('a@example');await budgetPoster(60).waitFor();
+  const hot=await mounted();
+  const calls=await p.evaluate(()=>thumbCalls);
+  assert(calls>0&&calls<12,'warm reopen should only decode nearby posters: '+calls);
+  assert.equal(await budgetPoster(83).count(),0);
+  assert.equal(await p.locator('[data-wa-id="budget-60"] .waPreview').getAttribute('data-media-state'),'preview');
+  assert.equal(await p.locator('[data-wa-id="budget-83"] .waPreview').getAttribute('data-media-state'),'opened');
+  assert.equal(await p.locator('[data-wa-id="budget-83"] .waFetch').count(),0);
+  await visit(83);
+  assert.equal((await mounted()).height,hot.height);
+  assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='preview').length),fetched,'cached posters must remain reusable');
+  console.log('Warm reopen of 24 photos',JSON.stringify({decodes:calls,visibleAndNearby:hot.count}));
   assert.deepEqual(errors,[]);
   console.log('Chat media geometry, native drawing, progressive detail and late revocation passed')
  }finally{if(browser)await browser.close();fs.rmSync(tmp,{recursive:true,force:true})}
