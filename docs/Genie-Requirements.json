@@ -250,7 +250,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "After an intermittent Back failure on the tall Android layout, revealing the Back button reproduced a 64 px shift on Android and 42 px on mobile web. The shared chat frame clips the extra canvas. The regression check compares the line center before and after the reveal, Back and every tab change."
+              "note": "After an intermittent Back failure on the tall Android layout, revealing the Back button reproduced a 64 px shift on Android and 42 px on mobile web. The shared chat frame clips the extra canvas. The regression check compares the line center before and after the reveal, Back and every tab change. Lab 50575198282 measured 0.69 px movement from inbox to conversation on build 183."
             },
             {
               "id": "R023",
@@ -378,7 +378,7 @@
               "progress": 95,
               "quality": "good",
               "priority": 0,
-              "note": "Touch tests cover consecutive messages, slow replies, failed sends, agent conversations and mixed routes. The Android lab now types a second draft without refocusing. Verify on physical keyboards and phones with live chats. A loaded search result can now return to Latest during typing without rebuilding the composer or restoring an older draft. Tested focus, reply and selection during a delayed response."
+              "note": "Touch tests cover consecutive messages, slow replies, failed sends, agent conversations and mixed routes. The Android lab now types a second draft without refocusing. Verify on physical keyboards and phones with live chats. A loaded search result can now return to Latest during typing without rebuilding the composer or restoring an older draft. Tested focus, reply and selection during a delayed response. In Android 14 lab 50575198282 the second draft appeared with the system keyboard still open on build 183."
             },
             {
               "id": "R312",
@@ -458,7 +458,7 @@
               "progress": 100,
               "quality": "test",
               "priority": 1,
-              "note": "Three packaged panel layouts, remote reads and offscreen arrivals exercised. On Android 14 with build 147, the lab located both painted chevrons, tapped them with the keyboard open and measured 0.00 mean difference from the initial message area on return. Typing continued after Send. The detector rejects covered and single arrows. Agent rooms now exercise the same jump control, counts and keyboard resizing in both directions in Chrome. The Android 14 guest saw the jump control, restored history and kept typing on build 171 after a missing control in an earlier attempt. The new test uses one deliberate gutter drag, keeps the pixel thresholds and records geometry and pixels on failure. Recheck on physical devices. The button now hides behind modal chat surfaces including the calendar. Tests cover returning to the original scroll position with both keyboard layouts."
+              "note": "Three packaged panel layouts, remote reads and offscreen arrivals exercised. On Android 14 with build 147, the lab located both painted chevrons, tapped them with the keyboard open and measured 0.00 mean difference from the initial message area on return. Typing continued after Send. The detector rejects covered and single arrows. Agent rooms now exercise the same jump control, counts and keyboard resizing in both directions in Chrome. The Android 14 guest saw the jump control, restored history and kept typing on build 171 after a missing control in an earlier attempt. The new test uses one deliberate gutter drag, keeps the pixel thresholds and records geometry and pixels on failure. Recheck on physical devices. The button now hides behind modal chat surfaces including the calendar. Tests cover returning to the original scroll position with both keyboard layouts. The build 183 lab verified both chevrons, a tap to latest and continued editing with the Android keyboard."
             },
             {
               "id": "R350",
@@ -1469,7 +1469,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared. The post index is reused for an unchanged list and rebuilt when its length changes. On ten alternating cold Chromium pages per layout, local APK assets reduced median first contentful paint from 320 to 172 ms. Median DOMContentLoaded after the response went from 224.45 to 125.4 ms. These synthetic measurements include the host simulation. Five 32-page cycles kept 1,048 posts in order and drift within 0.5 px. Median initial 24-message open was 10.4 ms on this Chromium fixture. Deep history still needs a physical-device frame profile. On this fixture the median 32-page load fell from 1,209 to 1,050 ms after skipping distant measured text. Exact scroll height, focus, jump outlines and full-width selection highlights have regression checks. On the same 24-page Chromium fixture, median first-page time for 24 messages was 17.0/17.1 ms in RTL/LTR on 181 and 16.9/16.9 ms on candidate 182. The change is within measurement noise. This excludes native transport and display."
+              "note": "Chrome tests cover 200 chats, 12,400 posts and 30 opens. A top edit detached 1 row instead of 200. All 12 receipts painted before the stalled list. Scrolled inbox drift fell from 73 px to 0. Appending mail detached zero prior feed rows. On 5,000 synthetic chats, local SQLite median first-page time fell from 5.86 to 2.08 ms. Test hardware frames and power. Four cycles of ten earlier pages kept the scroll anchor within 0.5 px. A very deep open thread still accumulates mounted posts. In a 377-message room, three unchanged syncs fell from 1785 older reads to three. Three receipt batches needed zero full DOM walks and zero range measurements, down from 3 and 1404. All 40 read checks appeared. The post index is reused for an unchanged list and rebuilt when its length changes. On ten alternating cold Chromium pages per layout, local APK assets reduced median first contentful paint from 320 to 172 ms. Median DOMContentLoaded after the response went from 224.45 to 125.4 ms. These synthetic measurements include the host simulation. Five 32-page cycles kept 1,048 posts in order and drift within 0.5 px. Median initial 24-message open was 10.4 ms on this Chromium fixture. Deep history still needs a physical-device frame profile. On this fixture the median 32-page load fell from 1,209 to 1,050 ms after skipping distant measured text. Exact scroll height, focus, jump outlines and full-width selection highlights have regression checks. On the same 24-page Chromium fixture, median first-page time for 24 messages was 17.0/17.1 ms in RTL/LTR on 181 and 16.9/16.9 ms on candidate 182. The change is within measurement noise. This excludes native transport and display. The second comparison alternated 181 and 183 in both launch orders for 96 measured opens across RTL and LTR. Median first-window times were 16.0–17.1 ms. One RTL settling difference of 15 ms did not repeat in reversed order."
             },
             {
               "id": "R266",
@@ -1533,7 +1533,7 @@
               "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action. On a compatible Android host, local provider history can page in both directions beyond the previous 80-turn tail. A 200-turn test in both languages kept at most 96 historical posts mounted and drift below 1.5 px. The local store test includes oversized replies and rejects a cursor from another chat. An explicit newer page after a historical jump reuses up to 15 local items beyond the boundary. It keeps the existing timeline and rejects stale room, account and selection results. Earlier paging remains independent. Indexing ten older pages of a 377-message thread took 320 position writes instead of 2,010. Delayed receipts, gap removal on both sides of the initial page, and a later text edit passed. Across eight cycles per direction with 792 mixed-script rows, peak anchor movement stayed below one CSS pixel on 181 and 182. After collection neither run retained sampled retired rows or increased DOM and event listener counts."
+              "note": "24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action. On a compatible Android host, local provider history can page in both directions beyond the previous 80-turn tail. A 200-turn test in both languages kept at most 96 historical posts mounted and drift below 1.5 px. The local store test includes oversized replies and rejects a cursor from another chat. An explicit newer page after a historical jump reuses up to 15 local items beyond the boundary. It keeps the existing timeline and rejects stale room, account and selection results. Earlier paging remains independent. Indexing ten older pages of a 377-message thread took 320 position writes instead of 2,010. Delayed receipts, gap removal on both sides of the initial page, and a later text edit passed. Across eight cycles per direction with 792 mixed-script rows, peak anchor movement stayed below one CSS pixel on 181 and 182. After collection neither run retained sampled retired rows or increased DOM and event listener counts. Repeating the 24-page test on 183 produced the same 792 ordered rows with maximum movement of 0.94 px RTL and 0.82 px LTR. No growing listener or node count in eight cycles per direction."
             },
             {
               "id": "R273",
@@ -2992,7 +2992,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The two test devices last reported builds 162 and 156. Build 181 is available through the signed QA channel. These older hosts require an APK before they can use the new UI. Delivery does not establish installation or the active UI revision. Verify each separately."
+              "note": "The two test devices last reported builds 162 and 156. Build 183 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately. These older hosts need a one-time APK update to accept this interface."
             },
             {
               "id": "R297",
@@ -3000,7 +3000,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Build 181 from run 50571379678 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50571574691 verified the package and published a signed UI update. Check installation separately."
+              "note": "Build 183 from run 50575031273 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50575198282 verified the package and published a signed UI update. Check installation separately."
             },
             {
               "id": "R189",
@@ -3024,7 +3024,7 @@
               "progress": 98,
               "quality": "test",
               "priority": 0,
-              "note": "Signed UI is preferred on both networks. APK checks also permit mobile data, replace the old Wi-Fi-only job, and respect opt-out and Android's installation requirements. Mandatory system review is left in Settings. Clients through 133 may need one manual installation. A cached APK is verified when eligible, without rereading it while editing. An incompatible synthetic stream stopped after 336 of 840,614 bytes at the header. Automatic downloads allow cellular data and Wi-Fi. Hosted Android 14 runs 50569417829 and 50569420310 confirmed a single active cellular or Wi-Fi connection respectively while staging UI 178. Both then disabled networking and confirmed offline activation on unchanged APK 177. On Android 14, 50572320120 (cellular only) and 50572322441 (Wi-Fi only) both staged UI 181 on APK 179 and confirmed healthy offline restarts. Test power and data saver on physical phones."
+              "note": "Signed UI is preferred on both networks. APK checks also permit mobile data, replace the old Wi-Fi-only job, and respect opt-out and Android's installation requirements. Mandatory system review is left in Settings. Clients through 133 may need one manual installation. A cached APK is verified when eligible, without rereading it while editing. An incompatible synthetic stream stopped after 336 of 840,614 bytes at the header. Automatic downloads allow cellular data and Wi-Fi. Hosted Android 14 runs 50569417829 and 50569420310 confirmed a single active cellular or Wi-Fi connection respectively while staging UI 178. Both then disabled networking and confirmed offline activation on unchanged APK 177. On Android 14, 50572320120 (cellular only) and 50572322441 (Wi-Fi only) both staged UI 181 on APK 179 and confirmed healthy offline restarts. Test power and data saver on physical phones. Runs 50576006090 (cellular) and 50576008596 (Wi-Fi) verified default staging of UI 183 and healthy offline activation while retaining APK 181."
             },
             {
               "id": "R309",
@@ -3032,7 +3032,7 @@
               "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "Signed UI payloads for matching hosts stage privately, then activate on a new surface or an idle inbox. A bundled font, wallpaper and samples cut the compressed page from 4,721,923 to 840,525 bytes. Offline tests cover signatures, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. A failed UI transfer defers the update. APK 125, 127 and 172 accepted compatible revisions. Candidates 174–177 remained off channel. Lab 50568587102 published 178. Separate cellular and Wi-Fi Android runs 50569417829 and 50569420310 verified the streaming update on a disposable APK 177 and a healthy offline relaunch with no APK change. The promotion gate withheld 180 after a regression. Lab 50571574691 released 181. Runs 50572320120 and 50572322441 activated the 860,059-byte UI on unchanged APK 179 offline after cellular and Wi-Fi updates respectively. Older 156, 162, 164, 173 and 178 hosts need an APK due to native changes. Verify rollout on phones, recovery around interrupted drafts and native desktop distribution."
+              "note": "Signed UI payloads for matching hosts stage privately, then activate on a new surface or an idle inbox. A bundled font, wallpaper and samples cut the compressed page from 4,721,923 to 840,525 bytes. Offline tests cover signatures, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. A failed UI transfer defers the update. APK 125, 127 and 172 accepted compatible revisions. Candidates 174–177 remained off channel. Lab 50568587102 published 178. Separate cellular and Wi-Fi Android runs 50569417829 and 50569420310 verified the streaming update on a disposable APK 177 and a healthy offline relaunch with no APK change. The promotion gate withheld 180 after a regression. Lab 50571574691 released 181. Runs 50572320120 and 50572322441 activated the 860,059-byte UI on unchanged APK 179 offline after cellular and Wi-Fi updates respectively. Older 156, 162, 164, 173 and 178 hosts need an APK due to native changes. Verify rollout on phones, recovery around interrupted drafts and native desktop distribution. The gate blocked 182 on a premature scroll sample. The check now waits for scrollend without changing the expected offset. Lab 50575198282 promoted 183. The signed 861,033-byte payload activated over 181 on both tested transports."
             }
           ]
         },
@@ -3242,7 +3242,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Wave clearance supersedes exact edge placement. Android 14 lab 50410204776 caught 430 ms of stale dock targets. Build 144 lab 50411528206 saw no mismatched samples on open or Back, with 32 units of wave clearance and 21 to the list. Three viewport tests passed. Check animation smoothness on physical devices."
+              "note": "Wave clearance supersedes exact edge placement. Android 14 lab 50410204776 caught 430 ms of stale dock targets. Build 144 lab 50411528206 saw no mismatched samples on open or Back, with 32 units of wave clearance and 21 to the list. Three viewport tests passed. Check animation smoothness on physical devices. Lab 50575198282 also passed search open and dock restoration on Back."
             },
             {
               "id": "R145",
@@ -3442,7 +3442,7 @@
               "progress": 98,
               "quality": "good",
               "priority": 0,
-              "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch."
+              "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch. Build 183 showed no white band in 12 cold launch samples in lab 50575198282."
             }
           ]
         }
