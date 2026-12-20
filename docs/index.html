@@ -5812,6 +5812,15 @@ function meterLevel(key,indicator,value){
  stage.dataset[key]=level;
  by(indicator).style.setProperty('--volume',value.toFixed(2))
 }
+function idleStripHidden(){
+ // Mirror only full covers of #voiceStrip, without forcing layout on every
+ // frame. Composer copies this canvas and native handoff still needs meters.
+ if(stage.hasAttribute('data-gc')||stage.hasAttribute('data-native-strip'))return false;
+ if(stage.hasAttribute('data-peer')||stage.hasAttribute('data-wa-screen')||
+    stage.hasAttribute('data-setup')||document.documentElement.hasAttribute('data-chat-cover'))return true;
+ return stage.classList.contains('in-chat')&&(by('chatInfo')?.hidden===false||by('picture')?.hidden===false||
+  by('waUpload')?.hidden===false||by('chatActions')?.hidden===false||by('emojis')?.hasAttribute('data-edit-defaults'))
+}
 function draw(){
  requestAnimationFrame(draw);
  const t=clock(),dt=last<0?.05:t-last;
@@ -5840,6 +5849,7 @@ function draw(){
  const gleams=glitter.toFixed(3);
  if(stage.dataset.glitter!==gleams)stage.dataset.glitter=gleams;
  if(stage.style.getPropertyValue('--wallpaper')!==String(style.wallpaper/100))stage.style.setProperty('--wallpaper',style.wallpaper/100);
+ if(!active&&!amount&&!burst&&idleStripHidden())return;
  c.clearRect(-1,H-311,W+2,312);
  hairline(c,reduced.matches?0:t+(inputs.timeOffset||0),fade,t-opened,touched,inputs,{glitter,moving:!reduced.matches,style,elapsedMotion});
  if(stage.hasAttribute("data-gc"))composePanel.waveFrame();
@@ -6261,6 +6271,21 @@ function sameInboxOrder(visible,prior){
  for(let i=0;i<visible.length;i++)if(visible[i].id!==prior[i].dataset.contact)return false;
  return true
 }
+function sameInboxPerson(row,t){
+ const person=row?.chatPerson;
+ if(!person||person.id!==t.id)return false;
+ // WhatsApp objects belong to one linked account. Feed adapters and
+ // paired agents instead emit new immutable snapshots for the same ID.
+ if(t.wa)return person===(t.root||t);
+ if(t.peer)return person.peer&&person.key===t.key&&person.providerRoom===t.providerRoom;
+ return !!t.feed&&person.feed===t.feed&&person.sourceID===t.sourceID&&
+  person.address===t.address&&person.account===t.account
+}
+function unchangedPreview(a,b){
+ if(!a||!b||a.length!==b.length)return false;
+ for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+ return true
+}
 function makeList(){
  nameHints.cancel();
  const wa=window.waChat,feeds=window.chatFeeds;
@@ -6290,17 +6315,22 @@ function makeList(){
  for(const t of visible){
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
   const last=match||t.posts.at(-1),old=current.get(t.id);
-  const reuseTime=t.wa&&old?.person===(t.root||t)&&old.timeAt===last?.at&&old.timeDay===today&&old.timeDir===stage.dir&&old.timeZoneRev===zoneRevision;
+  const same=sameInboxPerson(old,t);
+  const reuseTime=same&&old.timeAt===last?.at&&old.timeDay===today&&old.timeDir===stage.dir&&old.timeZoneRev===zoneRevision;
   const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,null));
   // Typing another letter of a contact's name doesn't change its row.
   // Keep the query for body matches, where the captured target can change.
-  const key=t.wa&&JSON.stringify([stage.dir,mode,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,t.unread,t.fav,t.pinned,t.muted,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,last?.receipt?.status,last?.feed,t.feedLabels,timeLabel]);
-  const reuseRow=t.wa&&old?.person===(t.root||t)&&key===old.signature;
-  if(reuseRow){
+  // Retain only the visible row's comparison fields. Avoid serializing
+  // drafts, long previews or profile images into a second string.
+  const key=(t.wa||t.feed||t.peer)&&[stage.dir,mode,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,
+   t.unread,t.fav,t.pinned,t.muted,t.online,t.avatar,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,
+   last?.receipt?.status,last?.feed,t.feedLabels,timeLabel,!!last?.note,!!(last?.photo||last?.upload||last?.placeholder)];
+  if(same&&unchangedPreview(key,old.signature)){
+   old.chatPerson=t.root||t;old.chatMatch=match;
    old.timeDay=today;old.timeZoneRev=zoneRevision;desired.push(old);continue
   }
-  const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(t.root||t,match));
-  row.chatPerson=t.root||t;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
+  const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(row.chatPerson,row.chatMatch));
+  row.chatPerson=t.root||t;row.chatMatch=match;row.dataset.contact=t.id;if(t.agent)row.classList.add('agentRow');
   const label=node('div','about'),meta=node('div','meta'),summary=node('div','summary');
   meta.append(node('strong','',t.name));
   if(t.friend)meta.append(feeds.icon('genie'));
@@ -6322,8 +6352,8 @@ function makeList(){
   label.append(meta);
   if(t.peer&&mode!=='new'&&t.feedLabels)label.append(node('small','gcIdentity',t.feedLabels));
   label.append(summary);
-  if(t.wa)Object.assign(row,{person:t.root||t,signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeDir:stage.dir,timeZoneRev:zoneRevision});
-  row.append(t.wa&&old?.person===(t.root||t)&&old.querySelector('.face')||avatar(t,desired.length>=14),label);desired.push(row)
+  if(key)Object.assign(row,{signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeDir:stage.dir,timeZoneRev:zoneRevision});
+  row.append(t.wa&&same&&old.querySelector('.face')||avatar(t,desired.length>=14),label);desired.push(row)
  }
  // Retire replaced previews before ordering. A stale first child would
  // otherwise move every following contact, including the focused one.
@@ -10074,22 +10104,36 @@ async function reactionDetails(bubble){
 const quickReactions=(()=>{
  lineArt.resetQuick='M4 11a8 8 0 1 1 2 7M4 4v7h7';
  const l=(he,en)=>stage.dir==='ltr'?en:he;
- let editor=null,held=null,owner=null;
+ let editor=null,held=null,owner=null,target=null;
  const pop=node('div','reactionFloat');
  pop.hidden=true;by('room').append(pop);
+ // Clipping the rail during a scroll is temporary. Opening the drawer
+ // or leaving selection detaches the anchor until the next hold.
+ const size=new ResizeObserver(place);
+ function follow(element){
+  size.disconnect();target=element;
+  if(!target){pop.hidden=true;return}
+  size.observe(stream);size.observe(target);place()
+ }
+ function rebind(){
+  if(target&&target!==owner.element)follow(owner.element)
+ }
  function place(){
-  if(!owner||pop.hidden)return;
+  if(!target)return;
   const room=pop.parentElement,r=room.getBoundingClientRect(),scale=r.width/room.offsetWidth;
-  const clip=stream.getBoundingClientRect(),anchor=owner.element.getBoundingClientRect();
-  if(anchor.bottom<clip.top||anchor.top>clip.bottom){pop.hidden=true;return}
+  const clip=stream.getBoundingClientRect(),anchor=target.getBoundingClientRect();
+  if(!scale||!anchor.height||!clip.height||anchor.bottom<=clip.top||anchor.top>=clip.bottom){
+   if(!pop.hidden)pop.hidden=true;
+   return
+  }
   const top=anchor.top-59*scale;
   // Use empty space below the last message before covering its neighbour.
-  const spaceBelow=!owner.element.closest('.post')?.nextElementSibling&&anchor.bottom+62*scale<=clip.bottom;
+  const spaceBelow=!target.closest('.post')?.nextElementSibling&&anchor.bottom+62*scale<=clip.bottom;
   const y=!spaceBelow&&top>=clip.top?top:Math.min(clip.bottom-58*scale,anchor.bottom+5*scale);
-  pop.style.top=(Math.max(clip.top,y)-r.top)/scale+'px'
+  pop.style.top=(Math.max(clip.top,y)-r.top)/scale+'px';
+  if(pop.hidden)pop.hidden=false
  }
  stream.addEventListener('scroll',place,{passive:true});
- new ResizeObserver(place).observe(stream);
  function float(s){
   owner=s;
   const picker=window.genieEmoji,rail=node('div','reactionRail');
@@ -10103,20 +10147,20 @@ const quickReactions=(()=>{
   }
   const plus=btn('','reactionPlus',()=>{
    if(owner!==s||!valid(s))return;
-   pop.hidden=true;
+   follow(null);
    picker.open(char=>{
     if(owner!==s)return;
     if(char)reaction(s,char);else resetBatch()
    },false,true)
   });
   plus.setAttribute('aria-label',l('כל האימוג׳ים','All emoji'));plus.append(iconEl('plus'));
-  pop.replaceChildren(rail,plus);pop.hidden=false;place()
+  pop.replaceChildren(rail,plus);follow(s.element)
  }
  function release(){clearTimeout(held?.timer);held=null}
  function stop(){
   release();
   if(owner){
-   owner=null;pop.hidden=true;pop.replaceChildren();
+   follow(null);owner=null;pop.replaceChildren();
    if(by('emojis').hasAttribute('data-reaction-drawer'))window.genieEmoji.hide()
   }
   if(!editor)return;
@@ -10202,7 +10246,7 @@ const quickReactions=(()=>{
   }
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
- return {draw,stop,float,contains:el=>pop.contains(el),containsSelection:s=>owner===s,
+ return {draw,stop,float,rebind,contains:el=>pop.contains(el),containsSelection:s=>owner===s,
   get editing(){return !!editor||!!owner&&by('emojis').hasAttribute('data-reaction-drawer')}}
 })();
 
@@ -10249,6 +10293,7 @@ const quickReactions=(()=>{
   function enter(fn){resetBatch();selected=s;dialogItems=items;fn()}
   if(canReact&&section==='react'){quickReactions.draw(s,count);return}
   if(!canReact||section||!quickReactions.containsSelection(s))quickReactions.stop();
+  else quickReactions.rebind();
   if((!single||section==='more')&&window.GenieProviders?.request&&window.agentPeer?.openWork&&values.every(workAllowed)){
    const title=inboxLabel('עבודה עם סוכן','Work on this');
    tool('work',title,'agents',()=>startWork(items));
@@ -18241,8 +18286,14 @@ window.chatFeeds=(()=>{
  }
  function initialDraft(t){
   if(!room||room.t!==t)return;
-  return room.route?.wa?t.draft||'':drafts.get(room.route?.id)||''
+  room.draft=drafts.get(room.route?.id);
+  return room.route?.wa?t.draft||'':room.draft?.value||''
  }
+ // Reopening a room can restore a still-pending submission. A fresh edit
+ // owns a new revision even when the user types the same text again.
+ draft.addEventListener('input',()=>{
+  if(room?.draft&&sending.has(room.route?.id))room.draft.edited=true
+ });
  function keepDraft(t){
   if(!room||room.t!==t)return !!t.feed;
   if(room.submission&&draft.value!==room.submission.value)room.submission.edited=true;
@@ -18251,7 +18302,13 @@ window.chatFeeds=(()=>{
    room.review=false
   }
   if(room.route?.wa)return false;
-  if(room.route)drafts.set(room.route.id,draft.value);
+  if(room.route){
+   const id=room.route.id;
+   if(!draft.value){drafts.delete(id);room.draft=null}
+   else if(room.draft?.value!==draft.value||room.draft!==drafts.get(id)){
+    room.draft={value:draft.value};drafts.set(id,room.draft)
+   }
+  }
   return true
  }
  function panel(title,back=closeChatInfo){
@@ -18421,7 +18478,8 @@ window.chatFeeds=(()=>{
  }
  async function dispatch(owner,t,text){
   if(sending.has(t.id)||!providers.get(t.feed)?.rows.some(row=>row.id===t.id&&row.canSend))return unavailable();
-  const attempt=owner.submission={value:draft.value};
+  const attempt=owner.submission=owner.draft={value:draft.value};
+  drafts.set(t.id,attempt);
   sending.add(t.id);
   if(t.feed==='genie')route();
   const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,address:t.address,text,confirmed:true});
@@ -18440,9 +18498,14 @@ window.chatFeeds=(()=>{
     l('ההודעה לא נשלחה. הטיוטה נשמרה.','Message not sent. Draft kept.'));
    return
   }
-  if(room===owner&&room.route===t&&!attempt.edited&&draft.value===attempt.value){
-   if(t.feed==='genie'&&owner.unconfirmed===by('notice').textContent)by('notice').hidden=true;
-   draft.value='';updateDraft();hideEmojis()
+  // A receipt belongs to the exact source, destination and revision. Never
+  // clear another editor or a draft awaiting a routing decision.
+  if(!attempt.edited&&drafts.get(t.id)===attempt){
+   drafts.delete(t.id);
+   if(room?.draft===attempt&&room.route?.id===t.id&&!room.review&&draft.value===attempt.value){
+    if(room===owner&&t.feed==='genie'&&owner.unconfirmed===by('notice').textContent)by('notice').hidden=true;
+    draft.value='';updateDraft();hideEmojis()
+   }
   }
   changed(t.feed)
  }
@@ -23632,6 +23695,7 @@ window.genieFriends=(()=>{
     linked=live=true;visualOnce=state.visualOnce===true;
     const previousAccount=workStatus.account;
     workStatus.bind(state.account);
+    recoverDrafts(activity.at);
     if(previousAccount!==workStatus.account)clearLinkedNotes();
     window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously
@@ -24446,14 +24510,7 @@ const workStatus=(()=>{
     else{
      // Android's static bitmap painter would freeze animated WebP stickers.
      if(el.hasAttribute('data-animated')&&src.startsWith('data:image/webp;'))img.classList.add('waMedia');
-     const resize=el.hasAttribute('data-unmeasured');
-     if(resize){
-      const bottom=stream.scrollHeight-stream.scrollTop-stream.clientHeight;
-      const above=el.getBoundingClientRect().bottom<=stream.getBoundingClientRect().top;
-      const old=stream.scrollHeight;
-      fitMedia(el,image.naturalWidth,image.naturalHeight);delete el.dataset.unmeasured;
-      if(bottom<10||above)stream.scrollTop+=stream.scrollHeight-old
-     }
+     resolveMediaSize(el,image);
      const cached=lane.cache.get(key);
      if(cached.original||cached.opened)showOriginal(el,cached.opened);
      el.querySelector('.waFallback')?.remove();el.querySelector('.waThumb')?.remove();el.prepend(img);
@@ -24548,6 +24605,29 @@ const workStatus=(()=>{
    })
   }finally{player.removeAttribute('src');player.load()}
  }
+ // A late poster or recovery action must not move the text the reader
+ // jumped to. Ordinary, already sized thumbnails never enter this path.
+ function preserveMediaPosition(el,change){
+  if(!stream.contains(el))return change();
+  const old=stream.scrollHeight,top=stream.scrollTop;
+  let follow=old-top-stream.clientHeight<10;
+  if(!follow){
+   const bounds=stream.getBoundingClientRect(),end=el.getBoundingClientRect().bottom;
+   follow=end<=bounds.top;
+   if(!follow&&end<bounds.bottom){
+    const hit=stream.querySelector('[data-quote-focus],[data-jump]')?.getBoundingClientRect();
+    follow=hit&&hit.top>=end&&hit.top<bounds.bottom
+   }
+  }
+  change();
+  if(follow)stream.scrollTop=top+stream.scrollHeight-old
+ }
+ function resolveMediaSize(el,img){
+  if(!el.hasAttribute('data-unmeasured'))return;
+  preserveMediaPosition(el,()=>{
+   fitMedia(el,img.naturalWidth,img.naturalHeight);delete el.dataset.unmeasured
+  })
+ }
  function previewFallback(entry,status){
   for(const el of entry.targets){
    if(!el.isConnected||jobs.get(el)!==entry||el.classList.contains('waReady'))continue;
@@ -24555,7 +24635,9 @@ const workStatus=(()=>{
    if(status==='expired'&&el.parentElement&&!el.classList.contains('waTile'))offerRecovery(el.parentElement,entry.params);
    el.classList.add('waNoPreview');
    el.querySelector('.waFallback')?.remove();
-   el.append(node('span','waFallback',({offline:'ממתינים לחיבור',expired:'הקובץ פג',too_large:'קובץ גדול',missing:'אין תצוגה מקדימה'})[status]||'פתיחה'))
+   const labels=stage.dir==='ltr'?{offline:'Waiting for connection',expired:'File expired',too_large:'Large file',missing:'No preview'}:
+    {offline:'ממתינים לחיבור',expired:'הקובץ פג',too_large:'קובץ גדול',missing:'אין תצוגה מקדימה'};
+   el.append(node('span','waFallback',labels[status]||inboxLabel('פתיחה','Open')))
   }
  }
  // An inbox row, header or profile can show the same mini. Keep weak
@@ -25132,15 +25214,15 @@ const workStatus=(()=>{
  }
  function offerRecovery(bubble,params){
   if(bubble.querySelector('.waRecover'))return;
-  const retry=button('בקשת מדיה מחדש מהטלפון',async e=>{
+  const retry=button(inboxLabel('בקשת מדיה מחדש מהטלפון','Request media from phone'),async e=>{
    e.stopPropagation();retry.disabled=true;
    const result=await ask('recover',params);
    if(!retry.isConnected||active?.jid!==params.jid)return;
    retry.disabled=!!result.requested;
-   if(result.requested){retry.textContent='בקשת המדיה נשלחה';schedule(250)}
-   else notice(result.status==='offline'?'יש להתחבר ל־WhatsApp':'לא ניתן לחדש את המדיה כרגע')
+   if(result.requested){retry.textContent=inboxLabel('בקשת המדיה נשלחה','Media requested');schedule(250)}
+   else notice(result.status==='offline'?inboxLabel('יש להתחבר ל־WhatsApp','Connect to WhatsApp'):inboxLabel('לא ניתן לחדש את המדיה כרגע','Media recovery unavailable'))
   },'waRecover');
-  bubble.append(retry)
+  preserveMediaPosition(bubble,()=>bubble.append(retry))
  }
  const previewMoves=new WeakMap();
  function media(p,bubble){
@@ -25293,13 +25375,7 @@ const workStatus=(()=>{
    showOriginal(key,{hd:Math.min(p.width,p.height)>=720});
    const img=new Image();img.alt='';img.className='waThumb';img.loading='lazy';img.decoding='async';
    img.onload=()=>{
-    if(key.hasAttribute('data-unmeasured')){
-     const bottom=stream.scrollHeight-stream.scrollTop-stream.clientHeight;
-     const above=key.getBoundingClientRect().bottom<=stream.getBoundingClientRect().top;
-     const old=stream.scrollHeight;
-     fitMedia(key,img.naturalWidth,img.naturalHeight);delete key.dataset.unmeasured;
-     if(bottom<10||above)stream.scrollTop+=stream.scrollHeight-old
-    }
+    resolveMediaSize(key,img);
     key.classList.add('waReady')
    };
    img.onerror=()=>img.remove();
@@ -26210,23 +26286,30 @@ function renderQuickReplies(post,bubble){
  let book=null;
  const drafts=new Map();
  const draftWrites=new Map();
+ const interruptedDrafts=new Set();
+ let lastDraftPause=-1;
  function forgetContacts(){
   book=null;sending=null;drafts.clear();tagging.forget();
   for(const state of draftWrites.values())clearTimeout(state.timer);
-  draftWrites.clear()
+  draftWrites.clear();interruptedDrafts.clear()
  }
  // At most one local write per thread in flight. Clearing a sent draft
  // cannot be overtaken by a slow write of the last keystroke.
- async function flushDraft(jid,state){
+ async function flushDraft(jid,state,pausing=document.hidden){
   clearTimeout(state.timer);
-  if(!live||draftWrites.get(jid)!==state||state.writing)return;
+  if(!live||draftWrites.get(jid)!==state||interruptedDrafts.has(jid))return;
+  if(state.account&&state.account!==workStatus.account)return;
+  if(state.writing){if(pausing)state.paused=true;return}
   const text=drafts.get(jid),tags=tagging.get(jid,text);
-  state.writing=true;
+  state.writing=true;state.paused=pausing;
   const result=await ask('saveDraft',{jid,text,...(tags.length?{tags}:{})});
   if(!live||draftWrites.get(jid)!==state)return;
   state.writing=false;
   if(text!==drafts.get(jid)||JSON.stringify(tags)!==JSON.stringify(tagging.get(jid,text)))return flushDraft(jid,state);
   if(result.error){
+   if(result.error==='cancelled'&&state.paused&&state.account&&!state.retried){
+    interruptedDrafts.add(jid);return
+   }
    if(!state.warned)notice(stage.dir==='ltr'?'Draft kept in memory only':'הטיוטה נשמרה בזיכרון בלבד');
    state.warned=true;return
   }
@@ -26264,12 +26347,27 @@ function renderQuickReplies(post,bubble){
   t.draftPreview=text;
   if(!changed&&!draftWrites.has(jid))return;
   drafts.set(jid,text);
-  const state=draftWrites.get(jid)||{};
+  const state=draftWrites.get(jid)||{account:workStatus.account};
+  if(changed){interruptedDrafts.delete(jid);state.retried=false}
   draftWrites.set(jid,state);clearTimeout(state.timer);
   if(now||!text)flushDraft(jid,state);
   else state.timer=setTimeout(()=>flushDraft(jid,state),240)
  }
- function flushDrafts(){for(const [jid,state] of draftWrites)flushDraft(jid,state)}
+ function flushDrafts(){
+  lastDraftPause=performance.now();
+  for(const [jid,state] of draftWrites)flushDraft(jid,state,true)
+ }
+ // Android can suspend the bridge before the final local save reaches it.
+ // Retry once, only after a fresh normal poll confirms the same linked account.
+ function recoverDrafts(watchedAt){
+  if(!interruptedDrafts.size||document.hidden||watchedAt<=lastDraftPause)return;
+  for(const jid of interruptedDrafts){
+   interruptedDrafts.delete(jid);
+   const state=draftWrites.get(jid);
+   if(!state?.account||state.account!==workStatus.account)continue;
+   state.retried=true;flushDraft(jid,state)
+  }
+ }
  window.addEventListener('pagehide',flushDrafts);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDrafts()});
  async function selectContact(row,params,fromThread=null){
