@@ -1,4 +1,4 @@
-"""Prove an actual signed UI upgrade in a fresh, disposable hosted Android guest."""
+"""Prove a signed UI upgrade in a disposable guest. GENIE_OTA_TRANSPORT is wifi or cellular."""
 from pathlib import Path
 import os
 import re
@@ -55,15 +55,55 @@ def state():
     return {e.attrib['name']: int(e.attrib['value']) for e in ET.fromstring(data) if e.tag == 'int'}
 
 
-def wait_for(flag, revision, seconds):
+def transport(dump):
+    # Android 14 also lists historical events and network requests. Only
+    # correlate the system default with a live NetworkAgentInfo entry.
+    defaults = re.findall(r'(?m)^[ \t]*Active default network: *(none|\d+)[ \t]*$', dump)
+    sections = re.findall(r'(?ms)^[ \t]*Current Networks:[ \t]*\n(.*?)^[ \t]*(?:Status for known UIDs|Network Requests):', dump)
+    if len(defaults) != 1 or len(sections) != 1:
+        return 'unknown'
+    current = sections[0].strip()
+    if defaults[0] == 'none':
+        return 'offline' if not current else 'transition'
+    agents = re.findall(r'(?m)^[ \t]*NetworkAgentInfo\{.*$', current)
+    if len(agents) != 1 or re.findall(r'\bnetwork\{(\d+)\}', agents[0]) != defaults:
+        return 'ambiguous'
+    caps = re.search(r'\bnc\{\[\s*Transports: (WIFI|CELLULAR) Capabilities: ([A-Z0-9_&]+)', agents[0])
+    if not caps or 'INTERNET' not in caps[2].split('&'):
+        return 'unknown'
+    return caps[1].lower()
+
+
+def network():
+    # Never log a connectivity dump. Only emit the coarse transport verdict.
+    return transport(shell('dumpsys', 'connectivity'))
+
+
+def wait_network(expected):
+    deadline = time.monotonic()+45
+    last = 'unknown'
+    while time.monotonic() < deadline:
+        current = network()
+        if last == current == expected:
+            print('Confirmed Android network', expected)
+            return
+        last = current
+        time.sleep(1)
+    raise TimeoutError(f'Expected Android network {expected}, last observed {last}')
+
+
+def wait_for(flag, revision, seconds, expected):
     deadline = time.monotonic()+seconds
     while time.monotonic() < deadline:
         prefs = state()
-        if prefs.get(flag) == revision:
-            print('Observed', flag, revision)
-            return
         if prefs.get('failed') == revision:
             raise RuntimeError('UI trial rolled back')
+        current = network()
+        if current != expected:
+            raise RuntimeError(f'Expected {expected} while awaiting {flag}, observed {current}')
+        if prefs.get(flag) == revision and prefs.get('version') == revision:
+            print('Observed', flag, revision, 'on', expected)
+            return
         time.sleep(2)
     print('Updater flags', state())
     print(shell('dumpsys', 'window', '|', 'grep', 'mCurrentFocus', '||', 'true'))
@@ -74,20 +114,31 @@ def observe():
     if (os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('GENIE_OTA_PROOF') != '1'
             or not command('adb','get-serialno').startswith('emulator-') or shell('getprop','ro.kernel.qemu') != '1'):
         raise RuntimeError('Disposable Actions emulator required')
+    mode = os.environ.get('GENIE_OTA_TRANSPORT', 'wifi')
+    if mode not in ('wifi', 'cellular'):
+        raise ValueError('Expected wifi or cellular')
     installed, target = map(int, Path('build/revisions').read_text().split())
     command('adb','root')
     command('adb','wait-for-device')
-    shell('svc','wifi','enable')
+    if state():
+        raise RuntimeError('Expected a fresh guest without OTA state')
+    selected, other = ('wifi', 'data') if mode == 'wifi' else ('data', 'wifi')
+    shell('svc', other, 'disable')
+    shell('svc', selected, 'enable')
+    wait_network(mode)
     launch()
-    wait_for('version', target, 140)
+    wait_for('version', target, 140, mode)
     shell('am','force-stop',PKG)
+    if state().get('healthy') == target:
+        raise RuntimeError('UI already marked healthy before offline restart')
     shell('svc','data','disable')
     shell('svc','wifi','disable')
+    wait_network('offline')
     launch()
-    wait_for('healthy', target, 40)
+    wait_for('healthy', target, 40, 'offline')
     if not re.search(rf'\bversionCode={installed}\b', shell('dumpsys','package',PKG)):
         raise RuntimeError('APK changed during UI update')
-    print(f'PASS Android kept APK {installed} and activated UI {target} after offline restart')
+    print(f'PASS Android kept APK {installed}, staged UI {target} on {mode} and activated it offline')
 
 
 if __name__ == '__main__':

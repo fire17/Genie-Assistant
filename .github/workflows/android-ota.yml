@@ -6,6 +6,14 @@ on:
         description: Earlier successful main APK workflow run ID with a compatible native host
         type: string
         required: true
+      transport:
+        description: Network to verify while the UI stages on the disposable Android guest
+        type: choice
+        required: true
+        default: wifi
+        options:
+          - wifi
+          - cellular
 permissions:
   contents: read
   actions: read
@@ -43,6 +51,7 @@ jobs:
       - name: Observe default download, activation and offline restart
         env:
           GENIE_OTA_PROOF: '1'
+          GENIE_OTA_TRANSPORT: ${{ inputs.transport }}
         run: bash android/lab/boot.sh
       - if: always()
         run: '"$ANDROID_HOME/platform-tools/adb" emu kill || true'
