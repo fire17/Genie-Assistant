@@ -871,17 +871,20 @@ window.waChat=(()=>{
   promise.then(release,release);
   return promise
  }
- // Cache only unchanged positions. Undo can insert a row before newer
- // messages, and paging or removing a row replaces the array.
- // Keep the pre-sync IDs intact until unread and mixed-feed work is done.
+ // Positions are relative to the original first post. Older pages
+ // occupy negative slots so prepending never renumbers the visible tail.
+ // Only transfer the index for a known prefix insertion. Reorders, undo
+ // and removals still rebuild it, as does a length change after sync.
  const historyIndexes=new WeakMap();
- function indexHistory(posts){
+ function indexHistory(posts,previous,added=posts){
   const cached=historyIndexes.get(posts);
   if(cached?.size===posts.length)return cached;
-  const index={size:posts.length,byId:new Map(),gaps:new Set()};
-  for(let i=0;i<posts.length;i++){
-   const post=posts[i];index.byId.set(post.id,i);
-   if(post.kind==='unavailable')index.gaps.add(i)
+  const index=previous||{offset:0,byId:new Map(),gaps:new Set()};
+  if(previous)index.offset+=added.length;
+  index.size=posts.length;
+  for(let i=0;i<added.length;i++){
+   const post=added[i];index.byId.set(post.id,i-index.offset);
+   if(post.kind==='unavailable')index.gaps.add(post.id)
   }
   historyIndexes.set(posts,index);
   return index
@@ -948,14 +951,17 @@ window.waChat=(()=>{
    messagePins.show(t,result.pins);catchUp.open(t,returning?0:unread);historyTop=stream.scrollTop
   }
   else{
-   let {byId:existing,gaps}=indexHistory(t.posts);
+   const positions=indexHistory(t.posts);
+   let {byId:existing,gaps,offset}=positions;
    const lastAt=t.posts.at(-1)?.at||0;
    const old=stream.scrollHeight,pos=stream.scrollTop,pinned=old-pos-stream.clientHeight<36;
    // Skip album walks on heartbeats, text updates and ordinary receipts.
    let regroup=false;
    if(kind==='older'){
     const added=batch.filter(p=>!existing.has(p.id));
+    historyIndexes.delete(t.posts);
     t.posts=[...added,...t.posts];t.more=result.more;
+    indexHistory(t.posts,positions,added);
     stream.querySelector('.waLoad')?.remove();
     const history=document.createDocumentFragment();
     for(const p of added){addPost(p,history);if(p.album)regroup=true}
@@ -968,8 +974,8 @@ window.waChat=(()=>{
     const retired=new Set();
     if(gaps.size){
      const present=new Set(batch.map(p=>p.id));
-     for(const i of gaps){
-      const p=t.posts[i];
+     for(const id of gaps){
+      const p=t.posts[existing.get(id)+offset];
       if(!present.has(p.id)&&(!floor&&!result.more||p.at>batch[0]?.at))retired.add(p.id)
      }
     }
@@ -991,11 +997,11 @@ window.waChat=(()=>{
      nodes??=new Map([...stream.querySelectorAll('.post[data-wa-id]')].map(e=>[e.dataset.waId,e]));
      return nodes.get(post.id)
     };
-    if(retired.size)({byId:existing,gaps}=indexHistory(t.posts));
+    if(retired.size)({byId:existing,gaps,offset}=indexHistory(t.posts));
     for(const p of batch){
      if(!existing.has(p.id)){t.posts.push(p);addPost(p);if(p.album)regroup=true}
      else{
-      const index=existing.get(p.id),previous=t.posts[index];
+      const index=existing.get(p.id)+offset,previous=t.posts[index];
       previous.readEdge=p.readEdge;
       const sameOptions=previous.quickReplyRevision===p.quickReplyRevision;
       if(previous.mine===p.mine&&previous.at===p.at&&previous.sender===p.sender&&previous.fileAudio===p.fileAudio&&
@@ -1020,7 +1026,7 @@ window.waChat=(()=>{
       const el=rowFor(previous);
       if(previous.album||p.album)regroup=true;
       t.posts[index]=p;
-      if(p.kind==='unavailable')gaps.add(index);else gaps.delete(index);
+      if(p.kind==='unavailable')gaps.add(p.id);else gaps.delete(p.id);
       if(['deleted','once','ephemeral','masked','unavailable','notice'].includes(p.kind))quotes.invalidate(t,p.id);
       if(viewerKey===p.id&&(p.kind!==previous.kind||p.thumbRev!==previous.thumbRev))viewer.hidden=true;
       if(el){

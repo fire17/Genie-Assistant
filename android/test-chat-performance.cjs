@@ -254,7 +254,15 @@ async function run(){
   const deep=await p.evaluate(async()=>{
    const h=document.getElementById('history'),t=waChat.rows[10];
    const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-   for(let i=0;i<10;i++){
+   // Count integer ID index writes. Loading an older page should not
+   // re-index every message already mounted, even with gap placeholders.
+   let pageWrites=0;
+   const set=Map.prototype.set;
+   Map.prototype.set=function(k,v){
+    if(typeof k==='string'&&/^m\d+$/.test(k)&&Number.isInteger(v))pageWrites++;
+    return set.call(this,k,v)
+   };
+   try{for(let i=0;i<10;i++){
     h.scrollTop=42;
     const then=performance.now();
     while(!window.finishPage){
@@ -262,7 +270,7 @@ async function run(){
      await frames()
     }
     finishPage();await frames()
-   }
+   }}finally{Map.prototype.set=set}
    let reads=0,walks=0,ranges=0;
    const q=h.querySelectorAll,r=Range.prototype.getClientRects;
    t.posts=new Proxy(t.posts,{get(o,key){
@@ -280,13 +288,13 @@ async function run(){
     for(let i=0;i<3;i++){rev++;await tick();await frames()}
     const idleReads=reads;
     for(const level of [2,3,4]){receiptStage=level;rev++;await tick();await frames()}
-    return {length:t.posts.length,idleReads,reads,walks,ranges,
+    return {length:t.posts.length,pageWrites,idleReads,reads,walks,ranges,
      same:h.querySelectorAll('[data-wa-id]').length===t.posts.length,
      following:t.posts.at(-1).receipt?.status,blue:h.querySelectorAll('.waReceipt[data-status="4"]').length}
    }finally{h.querySelectorAll=q;Range.prototype.getClientRects=r}
   });
   console.log('Deep scroll, 3 unchanged syncs and 3 receipt batches',deep);
-  assert.equal(deep.length,377);
+  assert.equal(deep.length,377);assert(deep.pageWrites<=deep.length,'Existing messages re-indexed on older pages');
   assert(deep.same);assert.equal(deep.following,4);
   assert.equal(deep.ranges,0,'No text measurement for an already oversized conversation');
   assert.equal(deep.blue,40);assert.equal(deep.walks,0);assert(deep.idleReads<=6);
