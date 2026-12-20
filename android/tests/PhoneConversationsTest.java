@@ -106,6 +106,18 @@ public final class PhoneConversationsTest {
         try(PhoneConversations s=new PhoneConversations(dir)){
             assert s.badges(owners).length()==0;
             assert !s.thread(ROOM,owners).getJSONArray("messages").getJSONObject(1).getBoolean("unread");
+            JSONObject note=new JSONObject().put("recordingSeconds",10).put("name","Voice.webm");
+            String extras=new JSONObject().put("media",new JSONArray().put(note)).toString();
+            s.begin(SECOND,id(601),"codex",PHONE,"",extras);
+            assert !s.rooms(owners).getJSONObject(0).has("recordingSeconds");
+            s.finish(id(601),null,null,"cancelled");
+            JSONObject preview=s.rooms(owners).getJSONObject(0);
+            assert preview.getLong("recordingSeconds")==10&&!preview.toString().contains("webm");
+            assert !s.rooms().getJSONObject(0).has("recordingSeconds");
+            s.begin(SECOND,id(602),"codex",PHONE,"",extras);
+            s.finish(id(602),"Reply",null,"");
+            assert !s.rooms(owners).getJSONObject(0).has("recordingSeconds");
+            s.delete(SECOND);
             int serial=1000;
             for(String error:new String[]{"cancelled","uncertain","reply-cutoff","offline",""}){
                 String turn=id(serial++);

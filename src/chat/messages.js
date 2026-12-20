@@ -142,8 +142,31 @@ function iconEl(name,cls=''){
 }
 // Inbox rows need only the type and label, never the underlying attachment.
 const previewIcons=new Map([['file','previewFile'],['photo','previewPhoto'],['video','previewVideo'],
- ['audio','previewVoice'],['sticker','previewSticker'],['location','previewLocation'],['contact','previewContact']]);
+ ['audio','previewMusic'],['sticker','previewSticker'],['location','previewLocation'],['contact','previewContact']]);
+// The player and the inbox share the same definition of a voice note.
+// A typed filename (or a music attachment) is not a recording.
+function isVoiceMessage(p){
+ const m=p.media||p;
+ return !!(p.note||p.voice||p.audio instanceof Blob||
+  m.kind==='audio'&&!m.fileAudio&&!(p.wa&&p.text==='🎵 Audio'))
+}
+function voiceMessageLabel(seconds,once=false){
+ const label=once?inboxLabel('הודעה קולית להאזנה אחת','One-time voice message'):inboxLabel('הודעה קולית','Voice message');
+ return Number.isFinite(seconds)&&seconds>0&&Number.isSafeInteger(Math.ceil(seconds))?label+' ('+noteClock(Math.ceil(seconds))+')':label
+}
+function voicePreview(parent,p){
+ const mic=iconEl('previewVoice','previewKind voicePreview');
+ mic.setAttribute('aria-hidden','true');
+ if(p.mine?p.receipt?.status===5:p.incomingPlayed===true)mic.dataset.played='true';
+ parent.append(mic);
+ const m=p.media||p;
+ return voiceMessageLabel(m.seconds,m.once)
+}
+function linkedInboxPreview({text,kind,at,mine,receipt,seconds,fileAudio,incomingPlayed}){
+ return {text:text==='Message unavailable'?'הודעה חסרה בהיסטוריה':text,kind,at,mine,receipt,seconds,fileAudio,incomingPlayed,wa:true}
+}
 function previewLabel(summary,last){
+ if(isVoiceMessage(last))return voicePreview(summary,last);
  if(last.feed==='telegram'&&last.kind&&!last.text){
   const kind={photo:['תמונה','Photo'],sticker:['מדבקה','Sticker'],video:['סרטון','Video'],file:['מסמך','Document'],
    audio:['שמע','Audio'],poll:['סקר','Poll'],location:['מיקום','Location'],contact:['איש קשר','Contact']}[last.kind];
@@ -151,13 +174,12 @@ function previewLabel(summary,last){
  }
  const icon=(last.wa||last.feed==='genie'||last.feed==='telegram')&&previewIcons.get(last.kind);
  if(icon){
-  summary.append(iconEl(last.kind==='audio'&&last.text==='🎵 Audio'?'previewMusic':icon,'previewKind'));
+  summary.append(iconEl(icon,'previewKind'));
   const text=last.text||'';
+  if(last.kind==='audio'&&(!text||last.wa&&text==='🎵 Audio'))return inboxLabel('שמע','Audio');
   if(last.wa&&((last.kind==='photo'&&text==='📷 Photo')||(last.kind==='video'&&text==='🎥 Video')||
-   (last.kind==='audio'&&(text==='🎙 Voice message'||text==='🎵 Audio'))||
    (last.kind==='location'&&(text==='📍 Location'||text==='📍 Live location'))))return text.slice(text.indexOf(' ')+1)
- }else if(last.note)summary.append(iconEl('mic'));
- else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
+ }else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
  return last.text
 }
 // Each miniature illustration carries its own gradients, even when reused in the call log.
@@ -386,7 +408,8 @@ function makeList(){
   const archive=states.get(t);
   const key=(t.wa||t.feed||t.peer)&&[stage.dir,mode,archive.scope,archive.target,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,
    t.unread,t.fav,t.pinned,t.muted,t.online,t.avatar,t.portrait?.rev,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,
-   last?.receipt?.status,last?.feed,t.feedLabels,timeLabel,!!last?.note,!!(last?.photo||last?.upload||last?.placeholder)];
+   last?.receipt?.status,last?.feed,t.feedLabels,timeLabel,last?.seconds,last?.fileAudio,last?.once,last?.incomingPlayed,
+   !!last?.voice,last?.audio instanceof Blob,last?.entities?JSON.stringify(last.entities):'',!!last?.note,!!(last?.photo||last?.upload||last?.placeholder)];
   if(same&&unchangedPreview(key,old.signature)){
    old.chatPerson=t.root||t;old.chatMatch=match;old.chatArchive=archive;
    old.timeDay=today;old.timeZoneRev=zoneRevision;desired.push(old);continue
@@ -408,7 +431,15 @@ function makeList(){
     if(last.mine&&last.feed==='telegram'&&last.receipt)summary.append(window.waReceipts.mark(last));
     else if(last.mine&&!last.feed&&!t.peer&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
     const friend=last.wa&&window.genieFriends?.eligible(t)&&window.genieFriends.preview(last.text);
-    const item=node('small','',friend||previewLabel(summary,last)||(last.wa?'WhatsApp':last.note?inboxLabel('הודעה קולית','Voice message'):inboxLabel('תמונה','Photo')));item.dir='auto';summary.append(item)
+    const item=node('small','',friend||previewLabel(summary,last)||(last.wa?'WhatsApp':inboxLabel('תמונה','Photo')));item.dir='auto';
+    if(!friend&&!isVoiceMessage(last)){
+     if(last.feed==='telegram'){
+      if(last.entities?.length)window.telegramMedia.text(last,item,item.textContent,null)
+     }else if(!last.kind||['text','photo','video','file'].includes(last.kind)){
+      formatLinkedPreview(item,item.textContent,last.mentions)
+     }
+    }
+    summary.append(item)
    }else summary.append(node('small','',inboxLabel('שיחה חדשה','New chat')));
    if(t.unread)summary.append(node('span','count',t.unread));
    else if(t.fav)summary.append(iconEl('star','marker'))
@@ -958,7 +989,10 @@ by('star').onclick=toggleFavorite;
 let replyTarget=null;
 function setReply(text='',target=null){
  replyTarget=target;quote=text;by('quoteBox').hidden=!text&&!previewURL;
- by('quoteBox').querySelector('span').textContent=[previewURL?'צורפה תמונה':'',quote].filter(Boolean).join(' · ');
+ const label=by('quoteBox').querySelector('span');
+ label.classList.remove('waFormatted','waFormatPreview');
+ label.textContent=[previewURL?'צורפה תמונה':'',quote].filter(Boolean).join(' · ');
+ if(target?.wa)formatLinkedPreview(label,label.textContent,target.mentions);
  updateDraft()
 }
 function clearAttachment(){
@@ -1024,7 +1058,7 @@ function addPost(post,target=stream,replacing=false){
  if(post.wa){row.dataset.waId=post.id;window.waChat.media(post,bubble)}
  else if(directCard)window.waChat.media({shared:directCard,jid:active.jid,direct:true},bubble);
  else if(post.feed==='genie'&&post.media){
-  window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine},bubble)
+  window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine,contactJid:active?.jid},bubble)
  }
  else if(telegram)window.telegramMedia.render(post,bubble);
  if(post.wa&&(post.reply||post.replyBlocked)){
@@ -1033,7 +1067,10 @@ function addPost(post,target=stream,replacing=false){
   // The quote introduces the reply, including when its body is audio.
   if(player?.classList.contains('waPlayer'))bubble.insertBefore(bubble.lastElementChild,player)
  }
- else if(post.reply&&!telegram)bubble.append(node('div','snippet',post.reply));
+ else if(post.reply&&!telegram){
+  const snippet=node('div','snippet',post.reply);snippet.dir='auto';
+  formatLinkedPreview(snippet,post.reply);bubble.append(snippet)
+ }
  const url=photos[post.photo]||localPhotos.get(post.upload);
  if(url){
   const imgBtn=btn(null,'picture',e=>{
@@ -1050,12 +1087,12 @@ function addPost(post,target=stream,replacing=false){
   imgBtn.append(img);bubble.append(imgBtn)
  }else if(post.placeholder)bubble.append(node('div','caption','התמונה לא נשמרה לאחר הרענון'));
  if(post.note)renderNote(post,bubble);
- const body=directCard?'':post.wa?post.caption??post.text:post.media?post.media.caption:post.text;
+ const body=directCard?'':post.wa?post.caption??(post.kind==='audio'?'':post.text):post.media?post.media.caption:post.text;
  if(body&&!(post.wa&&window.genieFriends?.render(post,bubble))){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
   if(count&&!(telegram&&post.entities?.length))caption.classList.add('onlyEmoji'+count);
   else if(telegram)window.telegramMedia.text(post,caption,body,bubble);
-  else if(post.wa&&(!post.kind||post.kind==='text'||post.caption)){
+  else if(!post.kind||post.kind==='text'||post.caption||post.media?.caption){
    const preview=formatLinkedText(caption,body,post.mentions,post.linkPreview);
    if(preview)bubble.append(preview)
   }
@@ -1100,7 +1137,7 @@ function addPost(post,target=stream,replacing=false){
   if(post.wa||telegram){row.append(bubble);target.append(row);if(post.wa)window.waChat.workBadge(row);return row}
  }
  bubble.title='לחיצה לתגובה';bubble.tabIndex=0;
- bubble.onclick=()=>{setReply(post.text||(post.note?'הודעה קולית':'תמונה'));draft.focus({preventScroll:true})};
+ bubble.onclick=()=>{setReply(post.note?voiceMessageLabel(post.seconds,post.once):post.text||inboxLabel('תמונה','Photo'));draft.focus({preventScroll:true})};
  bubble.onkeydown=e=>{if(e.target===bubble&&(e.key==='Enter'||e.key===' ')){e.preventDefault();bubble.click()}};
  row.append(bubble);target.append(row);return row
 }
@@ -1150,7 +1187,7 @@ function leaveRoom(){
   // Retain a lightweight inbox preview, never a gallery, reply tree or
   // search window. The next open reads the authorized local database.
   const last=active.historical?active.inboxPreview:active.posts.at(-1);
-  active.inboxPreview=last&&{text:last.text,kind:last.kind,at:last.at,mine:last.mine,receipt:last.receipt,wa:true};
+  active.inboxPreview=last&&linkedInboxPreview(last);
   active.posts=active.inboxPreview?[active.inboxPreview]:[];
   active.historical=false;
   retireHistory=setTimeout(()=>{if(!active){stream.replaceChildren();who.replaceChildren()}},360)

@@ -429,7 +429,8 @@ function geniePanels(host){
     }else{
      layer(q('#inbox .titlebar'),'header');
      layer(by('searchBox'),'search');
-     if(hidden('quickChatAction')&&hidden('quickChatUndo'))layer(by('contacts'),'contacts',true,true);
+     // Canvas cannot share a single ellipsis across styled runs.
+     if(hidden('quickChatAction')&&hidden('quickChatUndo')&&!by('contacts').querySelector('.waFormatted'))layer(by('contacts'),'contacts',true,true);
      if(hidden('quickChatAction'))layer(by('compose'),'compose');
      layer(q('#appDock .dockTabs'),'dock')
     }

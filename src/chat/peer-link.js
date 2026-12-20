@@ -293,6 +293,28 @@ function createChatLink(events){
    throw e
   }
  }
+ // Paired senders provide an Ogg Opus stream without a duration. Inspect
+ // its header and at most one maximum-size terminal page on receipt. No
+ // decoding or subsequent reads of audio are needed to draw the inbox.
+ async function opusSeconds(audio){
+  try{
+   const head=new DataView(await audio.slice(0,40).arrayBuffer());
+   if(head.byteLength<40||head.getUint8(26)!==1)return;
+   const serial=head.getUint32(14,true),skip=head.getUint16(38,true);
+   const tail=new DataView(await audio.slice(-65307).arrayBuffer());
+   for(let i=tail.byteLength-28;i>=0;i--){
+    if(tail.getUint32(i)!==0x4f676753||tail.getUint8(i+4)!==0||
+       !(tail.getUint8(i+5)&4)||tail.getUint32(i+14,true)!==serial)continue;
+    const segments=tail.getUint8(i+26);
+    let end=i+27+segments;
+    if(!segments||end>tail.byteLength)continue;
+    for(let j=0;j<segments;j++)end+=tail.getUint8(i+27+j);
+    if(end!==tail.byteLength)continue;
+    const samples=tail.getUint32(i+6,true)+tail.getUint32(i+10,true)*4294967296-skip;
+    if(Number.isSafeInteger(samples)&&samples>0)return Math.ceil(samples/48000)
+   }
+  }catch{} // The player can still recover duration when the user opens it.
+ }
  // Voice travels only on the paired stream. Never put bytes into a push
  // notification or ask a remote URL to serve an attachment.
  async function voiceFrame(peer,conn,m){
@@ -326,9 +348,10 @@ function createChatLink(events){
   conn.note=null;
   if(!current.duplicate){
    const audio=new Blob(current.parts,{type:'audio/ogg'});
+   const seconds=await opusSeconds(audio);
    await edit(peer,async()=>{
     if(sessions.get(peer.key)!==conn)throw Error('offline');
-    if(!peer.posts.some(row=>row.id===m.id))await publish(peer,{id:m.id,at:Date.now(),text:current.text,audio})
+    if(!peer.posts.some(row=>row.id===m.id))await publish(peer,{id:m.id,at:Date.now(),text:current.text,audio,voice:true,seconds})
    });
    events.changed(peer,'voice')
   }
@@ -564,7 +587,7 @@ function createChatLink(events){
   if(!data.replyTo)return {};
   const note=peer.posts.find(m=>m.id===data.replyTo);
   if(!note)throw Error('quote');
-  return {replyTo:note.id,replyTitle:field(note.text,160),replyVoice:!!note.voice||note.audio instanceof Blob}
+  return {replyTo:note.id,replyTitle:field(note.text,160),replyVoice:!!note.voice||note.audio instanceof Blob,replySeconds:note.seconds}
  }
  // Budget only outstanding recordings. Keep a single note of any size
  // sendable, and never evict a waiting message to make room for another.

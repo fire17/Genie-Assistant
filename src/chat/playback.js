@@ -117,7 +117,7 @@ window.waPlayback=(()=>{
    b.setAttribute('aria-label',tr('Playback speed ','מהירות השמעה ')+rate+'×')
   }
   showRate(speed);
-  const note=!!(p.wa||p.telegram)&&!p.direct&&p.kind==='audio'&&!p.fileAudio;
+  const note=!!(p.wa||p.telegram||p.direct||p.localNote)&&!once&&p.kind==='audio'&&!p.fileAudio;
   const ui={id,label,key,track,time,seek,local,once,note,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
   if(p.telegram)ui.telegram=p.telegram;
   if(note){
@@ -126,8 +126,9 @@ window.waPlayback=(()=>{
    const jid=p.mine?'self':group?'voice:'+p.jid+':'+p.id:p.jid;
    const face=node('div','face');
    face.setAttribute('aria-hidden','true');
-   if(p.telegram){
-    const name=p.sender||p.telegram.sender;
+   if(p.telegram||p.direct||p.localNote){
+    const name=p.sender||p.telegram?.sender;
+    if(p.direct)window.waChat.portrait({jid:p.mine?'self':p.contactJid},face);
     if(name&&!p.mine)face.textContent=Array.from(name)[0];
     const mic=iconEl('voiceMic','waPlayedMic');
     mic.setAttribute('aria-hidden','true');row.append(mic)

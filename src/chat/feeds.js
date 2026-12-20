@@ -101,7 +101,9 @@ window.chatFeeds=(()=>{
   return {id:key,feed:id,sourceID:c.jid,name:id==='genie'?'':c.name||address,address,account,pending:false,unread:c.unread||0,canSend:c.canSend===true,
    ...(id==='telegram'?{group:!!c.group,broadcast:!!c.broadcast,portrait:c.portrait}:{}),
    lastInbound:c.lastInbound??(!c.mine?c.at:0),posts:[],feedLabels:labels[id],
-   preview:{...(id==='telegram'?{kind:c.kind,receipt:c.receipt,sender:c.sender}:{}),text:id==='genie'?window.waChat.directPolls.preview(c.text):c.text,at:c.at,mine:c.mine,feed:id}}
+   preview:{...(id==='telegram'?{entities:c.entities,receipt:c.receipt,sender:c.sender}:{}),
+    ...(id==='telegram'||id==='genie'?{kind:c.kind,seconds:c.seconds,fileAudio:c.fileAudio,once:c.once}:{}),
+    text:id==='genie'&&!c.kind?window.waChat.directPolls.preview(c.text):c.text,at:c.at,mine:c.mine,feed:id}}
  }
  function visibleSources(){return ids.flatMap(id=>providers.get(id)?.rows||[])}
  function groups(base){
@@ -588,7 +590,8 @@ window.chatFeeds=(()=>{
    if(p.replyTo){
     const original=lookup.get(p.replyTo);
     const reply=original?.entities?.some(r=>r.type==='spoiler')?l('טקסט מוסתר','Hidden text'):
-     original?.text?.slice(0,180)||(original?.media||original?.card?l('קובץ מצורף','Attachment'):l('ההודעה המקורית','Original message'));
+     original?.text?.slice(0,180)||(original?.media?.kind==='audio'&&!original.media.fileAudio?voiceMessageLabel(original.media.seconds):
+      original?.media||original?.card?l('קובץ מצורף','Attachment'):l('ההודעה המקורית','Original message'));
     const replySender=original?.mine?l('אני','You'):original?.sender||(!t.group&&t.name)||'';
     if(p.reply!==reply||p.replySender!==replySender)p={...p,reply,replySender}
    }

@@ -61,10 +61,13 @@ window.telegramMedia=(()=>{
  // text literal, including punctuation that WhatsApp uses as markup.
  function text(post,caption,body,bubble){
   if(!post.entities?.length&&!/(?:https?:\/\/|www\.)/i.test(body))return;
+  // Inbox rows are buttons themselves. Preserve lettering and offsets,
+  // never turn links or spoiler text into nested interactive controls.
+  if(!bubble&&post.entities?.some(r=>r.type==='spoiler')){caption.textContent='••••';return}
   let card;
   const append=(parent,str,plain=false)=>{
    if(!str)return;
-   if(plain||!/(?:https?:\/\/|www\.)/i.test(str))return parent.append(str);
+   if(!bubble||plain||!/(?:https?:\/\/|www\.)/i.test(str))return parent.append(str);
    const part=node('span','',str);
    const link=formatLinkedText(part,str,null,post.linkPreview,true);
    if(link&&!card)card=link;
@@ -74,6 +77,7 @@ window.telegramMedia=(()=>{
    r.offset>=0&&r.length>0&&r.offset+r.length<=body.length).sort((a,b)=>a.offset-b.offset||b.length-a.length);
   if(!ranges.length&&!/(?:https?:\/\/|www\.)/i.test(body))return;
   caption.replaceChildren();caption.classList.add('waFormatted');
+  if(!bubble)caption.classList.add('waFormatPreview');
   const stack=[{el:caption,end:body.length}];
   let pos=0;
   function until(index){

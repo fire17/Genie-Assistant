@@ -97,7 +97,10 @@ function direct(s,q){
  assert.equal(q.account,identity(s.self));
  const d=s.other;
  if(q.op==='start'){s.grants=new Set(q.peers.filter(k=>s.grants.has(k)));return {key:s.key}}
- if(q.op==='list')return {peers:[...s.grants].map(peer=>({peer,unread:0,at:0,...s.text.at(-1)}))};
+ if(q.op==='list'){
+  const {text,mine,at=0,media}=s.text.at(-1)||{};
+  return {peers:[...s.grants].map(peer=>({peer,unread:0,at,text,mine,kind:media?.kind,seconds:media?.seconds,fileAudio:media?.fileAudio,once:media?.once}))}
+ }
  if(q.op==='stop')return {ok:true};
  assert.equal(q.peer,d.key);
  if(q.op==='allow')s.grants.add(q.peer);
@@ -428,8 +431,17 @@ async function mediaScenario(){
  await record(A);
  const voice=await submit(a,'audio');
  assert(voice.seconds>0&&!voice.fileAudio);
- await B.locator(direct+'.waPlayer .waDownload').tap();
+ const player=B.locator(direct+'.waVoiceNote .waPlayer');
+ await player.locator('.waPlayedMic').waitFor();
+ assert.equal(await player.locator('.waListenTime').textContent(),'0:'+String(voice.seconds).padStart(2,'0'));
+ assert.equal(await player.locator('.stamp').count(),1);
+ await player.locator('.waDownload').tap();
  await B.waitForFunction(token=>played.includes(location.origin+'/genie-direct/'+token),voice.token);
+ await B.locator('#leaveRoom').tap();
+ const preview=B.locator('#chatRows .contact').filter({hasText:a.name}).locator('.summary');
+ await preview.locator('.voicePreview').waitFor();
+ assert.equal(await preview.locator('small').innerText(),'Voice message (0:'+String(voice.seconds).padStart(2,'0')+')');
+ await room(b);await player.locator('.waPlayedMic').waitFor();
  // A one-second silent PCM file should remain a music attachment, even
  // after recording and playing a voice note in the same conversation.
  const wav=Buffer.alloc(32044);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);

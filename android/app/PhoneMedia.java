@@ -32,7 +32,7 @@ final class PhoneMedia implements AutoCloseable {
         final String room,provider,name,mime,mode;
         final File file;
         final long size;
-        long offset, touched=System.nanoTime();
+        long offset, touched=System.nanoTime(), recordingSeconds;
         Part(String room,String provider,String name,String mime,String mode,File file,long size){
             this.room=room;this.provider=provider;this.name=name;this.mime=mime;
             this.mode=mode;this.file=file;this.size=size;
@@ -196,6 +196,7 @@ final class PhoneMedia implements AutoCloseable {
             File file=new File(dir,id()+"."+ext);
             require(file.createNewFile(),"storage");
             Part item=new Part(room,provider,name,mime,mode,file,size);
+            if(mime.startsWith("audio/"))item.recordingSeconds=p.optLong("recordingSeconds",0);
             pending.put(token,item);schedule();
             return item.metadata().put("token",token).put("offset",0);
         }
@@ -250,7 +251,13 @@ final class PhoneMedia implements AutoCloseable {
     }
     synchronized JSONArray metadata(String room,String provider,JSONArray tokens) throws Exception {
         JSONArray meta=new JSONArray();
-        for(Part p:select(room,provider,tokens))meta.put(p.metadata());
+        // Only the local transcript gets recording metadata. Workspace and
+        // provider descriptors are unchanged, including for ordinary audio.
+        for(Part p:select(room,provider,tokens)){
+            JSONObject entry=p.metadata();
+            if(p.recordingSeconds>0)entry.put("recordingSeconds",p.recordingSeconds);
+            meta.put(entry);
+        }
         return meta;
     }
     private static JSONObject descriptor(String provider,String type,String mime,String name,File file) throws Exception {

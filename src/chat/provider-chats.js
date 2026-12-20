@@ -329,7 +329,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   return rooms.map(r=>({peer:true,archiveOwner,key:prefix+r.id,id:prefix+r.id,providerRoom:(phone?'phone:':'')+r.id,agent:true,name:r.title,avatar:portrait(r.provider),
    online:ready(r.provider),unread:badges[r.id]?.count||0,readThrough:badges[r.id]?.through,
    feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
-   posts:[{at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
+   posts:[phone&&!r.pending&&r.recordingSeconds>0?{at:r.at,mine:true,voice:true,seconds:r.recordingSeconds,text:''}:
+    {at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
  }
  function leave(){
   if(room){
@@ -542,6 +543,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  // reference, a provider handoff, tool results, paths or attachment contents.
  function replyText(m){
   const text=(m.mine?split(m.text).text:m.text).trim();
+  if(!text&&m.extras?.media?.length===1&&m.extras.media[0].recordingSeconds)
+   return voiceMessageLabel(m.extras.media[0].recordingSeconds);
   return text||(m.extras?.media?.length?t('קובץ מצורף','Attachment'):'')
  }
  function replyTo(r,m){
@@ -560,6 +563,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(quote.item!==reply){
    quote.item=reply;
    const preview=node('div',''),body=node('span','snippet',reply.text);body.dir='auto';
+   formatLinkedPreview(body,reply.text);
    preview.append(node('bdi','',author(reply)),body);
    const cancel=icon('x',t('ביטול תשובה','Cancel reply'),()=>{
     if(room!==r||cancel.disabled)return;
@@ -738,9 +742,13 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  function revealReply(r,quote,reply){
   // Message identifiers stay out of the provider prompt. Navigate only to
   // an unambiguous earlier match, otherwise expand the quoted excerpt.
+  const current=quote.closest('.post');
   let original=null;
-  for(let el=quote.closest('.post').previousElementSibling;el;el=el.previousElementSibling){
-   if(el.dataset.from!==reply.from||el.querySelector('.caption')?.textContent.trim()!==reply.text)continue;
+  // Formatting hides markup delimiters. Match the original local body,
+  // never the rendered text or a temporary search highlight.
+  for(const {row:el,message} of r.posts.values()){
+   if(el===current)break;
+   if(el.dataset.from!==reply.from||replyText(message)!==reply.text)continue;
    if(original){original=null;break}
    original=el
   }
@@ -763,6 +771,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(reply){
    const quote=btn(null,'waQuote',()=>revealReply(r,quote,reply));
    const body=node('span','snippet',reply.text);body.dir='auto';
+   formatLinkedPreview(body,reply.text);
    quote.append(node('bdi','',author(reply)),body);bubble.append(quote)
   }
   if(brief){
@@ -785,11 +794,13 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const audio=item.mode==='voice'||item.mode==='workspaceVoice'||item.mime?.startsWith('audio/');
    const info=audio?details+t(' · ההקלטה אינה זמינה להשמעה',' · Playback unavailable'):details;
    const row=node('div','prAttachment');
-   row.append(iconEl(audio?'mic':'clip'),node('bdi','',item.name),node('small','',info));bubble.append(row)
+   const title=audio&&item.recordingSeconds?voiceMessageLabel(item.recordingSeconds):item.name;
+   row.append(iconEl(audio?'mic':'clip'),node('bdi','',title),node('small','',info));bubble.append(row)
   }
   if(text){
    const content=node('div','caption prContent',text);content.dir='auto';
    const count=window.genieEmoji?.emojiCount(text);
+   if(!count&&formatLinkedPreview(content,text))content.classList.remove('waFormatPreview');
    if(count)content.classList.add('onlyEmoji'+count);
    else if(!bubble.firstElementChild||bubble.childElementCount===1&&bubble.firstChild.classList.contains('waSender'))bubble.classList.add('inlineStamp');
    bubble.append(content)
@@ -1104,7 +1115,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   })])
  }
  function sameRoom(r,old){
-  return r&&old&&r.id===old.id&&r.title===old.title&&r.provider===old.provider&&r.at===old.at&&r.pending===old.pending
+  return r&&old&&r.id===old.id&&r.title===old.title&&r.provider===old.provider&&r.at===old.at&&r.pending===old.pending&&r.recordingSeconds===old.recordingSeconds
  }
  function sameRooms(prior){
   return rooms.length===prior.length&&rooms.every((r,i)=>sameRoom(r,prior[i]))

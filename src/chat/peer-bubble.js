@@ -23,6 +23,12 @@ window.peerBubble=(()=>{
   for(const entry of entries)visible.get(entry.target)?.(entry.isIntersecting)
  }):null;
  function pause(){active?.pause();active=null}
+ // Keep a sender's custom title, but never announce the recorder's file
+ // name as the content of a voice message.
+ function voiceCaption(text){
+  return /^(?:Voice note|Voice message|(?:voice-note|Voice)\.(?:webm|ogg|m4a))$/i.test(text)?'':text
+ }
+ const voiceTitle=(text,seconds)=>voiceCaption(text)||voiceMessageLabel(seconds);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
  window.addEventListener('pagehide',pause);
  function voice(b,m,{avatar:portrait,onPlay}={}){
@@ -31,10 +37,10 @@ window.peerBubble=(()=>{
   const row=node('div','waPlayer'),wrap=node('div','voiceBubble waVoiceNote gcVoicePlayer');
   const track=node('label','waTrack'),seek=node('input'),time=node('time','waListenTime');
   const mic=iconEl('voiceMic','waPlayedMic'),face=portrait?avatar({avatar:portrait,peer:true}):node('div','face');
-  const label=m.text||tr('Voice note','הודעה קולית');
   let disposed=false,drag=false,inView=false,requested=false,seconds=Number.isFinite(m.seconds)&&m.seconds>0?m.seconds:0;
   const cached=envelopes.get(m.audio),envelope=m.waveform||cached?.data;
   if(!seconds&&cached)seconds=cached.seconds;
+  const label=voiceTitle(m.text,seconds);
   audio.hidden=true;audio.disableRemotePlayback=true;audio.preload='none';
   audio.setAttribute('aria-label',label);
   mic.setAttribute('aria-hidden','true');face.setAttribute('aria-hidden','true');
@@ -165,5 +171,5 @@ window.peerBubble=(()=>{
    audio.pause();release()
   }}
  }
- return {voice,pause}
+ return {voice,pause,voiceTitle,voiceCaption}
 })();

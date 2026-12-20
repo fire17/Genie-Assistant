@@ -698,7 +698,7 @@ window.waChat=(()=>{
      }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
      Object.assign(t,{archiveOwner:workStatus.account,draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
-     t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,kind:c.kind,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
+     t.inboxPreview=c.at?linkedInboxPreview(c):null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
     }
@@ -1050,6 +1050,7 @@ window.waChat=(()=>{
       const sameOptions=previous.quickReplyRevision===p.quickReplyRevision;
       if(previous.mine===p.mine&&previous.at===p.at&&previous.sender===p.sender&&previous.fileAudio===p.fileAudio&&
          previous.albumSender===p.albumSender&&previous.albumIndex===p.albumIndex&&previous.album===p.album&&previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
+         previous.seconds===p.seconds&&previous.replyKind===p.replyKind&&previous.replySeconds===p.replySeconds&&previous.replyFileAudio===p.replyFileAudio&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
          sameOptions&&JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions)){
        // Keep the original post reference for selection, media playback
@@ -1195,7 +1196,8 @@ window.waChat=(()=>{
    clearSentDraft(t,submission,reply);
    if(active===t){
     if(!t.posts.some(p=>p.id===r.id)){
-     const p={wa:true,jid:t.jid,id:r.id,text:r.text||text,mentions:r.mentions,at:r.at,mine:true,kind:'text',reply:reply?.text,replyId:reply?.id,replyMine:reply?.mine,replyAuthor:reply?.sender};t.posts.push(p);addPost(p)
+     const p={wa:true,jid:t.jid,id:r.id,text:r.text||text,mentions:r.mentions,at:r.at,mine:true,kind:'text',reply:reply?.text,replyId:reply?.id,replyMine:reply?.mine,replyAuthor:reply?.sender,
+      replyKind:reply?.kind,replySeconds:reply?.seconds,replyFileAudio:reply?.fileAudio};t.posts.push(p);addPost(p)
     }
     stream.scrollTop=stream.scrollHeight
    }

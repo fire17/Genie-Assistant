@@ -17,7 +17,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    const current=batch(130,28),old=batch(31,30);
    Object.assign(current[3],{reply:'הודעה 15',replyMine:false,replyId:'15',replyAuthor:'מיכל'});
    Object.assign(current[1],{reply:'הודעה 112',replyMine:true,replyId:'112'});
-   Object.assign(current[2],{reply:'מסר קודם'});
+   Object.assign(current[2],{reply:'*מסר* קודם'});
+   Object.assign(current[4],{reply:'🎙 Voice message',replyId:'12',replyKind:'audio',replySeconds:10});
    window.ops=[];
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);ops.push(r);
@@ -38,6 +39,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await q('#draft').fill('draft');
   await p.waitForTimeout(320);
   assert.equal(await row('128').locator('button.waQuote').count(),0);
+  assert.equal(await row('128').locator('.snippet strong').textContent(),'מסר');
+  assert.equal(await row('126').locator('.waQuote .voicePreview').count(),1);
+  assert.match(await row('126').locator('.snippet').textContent(),/\(0:10\)$/);
   const top=async()=>row('127').evaluate(e=>e.getBoundingClientRect().top);
   const was=await top();
   await row('127').locator('.waQuote').tap();

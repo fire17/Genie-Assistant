@@ -45,6 +45,93 @@ func (p *previewFixture) DownloadMediaWithPath(ctx context.Context, path string,
 	return p.thumbnail, p.thumbErr
 }
 
+func TestAudioAndCaptionPreviews(t *testing.T) {
+	_, s := local(t)
+	j := types.NewJID("42", types.GroupServer)
+	latest := func() object {
+		t.Helper()
+		out, err := s.list(request{})
+		if err != nil || len(out["chats"].([]object)) != 1 {
+			t.Fatal("missing preview", err)
+		}
+		return out["chats"].([]object)[0]
+	}
+	voice := sampleAudio()
+	voice.AudioMessage.Seconds = proto.Uint32(10)
+	voice.AudioMessage.Waveform = []byte{1, 2, 3}
+	s.handle(sample(j, "voice", 1, voice))
+	if row := latest(); row["kind"] != "audio" || row["seconds"] != uint32(10) || row["fileAudio"] != false ||
+		row["incomingPlayed"] != nil || row["waveform"] != nil || row["media"] != nil {
+		t.Fatal("unexpected note preview", row)
+	}
+	s.handle(&events.Receipt{MessageSource: types.MessageSource{Chat: j, IsFromMe: true},
+		Type: types.ReceiptTypePlayedSelf, MessageIDs: []string{"voice"}, Timestamp: time.Unix(2, 0)})
+	if latest()["incomingPlayed"] != true {
+		t.Fatal("missing played marker")
+	}
+	track := sampleAudio()
+	track.AudioMessage.PTT = proto.Bool(false)
+	s.handle(sample(j, "track", 3, track))
+	if row := latest(); row["kind"] != "audio" || row["fileAudio"] != true || row["incomingPlayed"] != nil {
+		t.Fatal("music preview confused with voice", row)
+	}
+	s.handle(sample(j, "a", 4, quoteSample("voice", "", voice)))
+	s.handle(sample(j, "b", 5, quoteSample("track", "", track)))
+	rows := messagesByID(t, s, j)
+	if r := rows["a"]; r["replyKind"] != "audio" || r["replySeconds"] != uint32(10) || r["replyFileAudio"] != false ||
+		r["seconds"] != nil || r["waveform"] != nil || rows["b"]["replyFileAudio"] != true {
+		t.Fatal("incorrect quote metadata", r, rows["b"])
+	}
+	if _, err := s.db.Exec("INSERT INTO post_flags(jid,id,hidden) VALUES(?,'voice',1)", j.String()); err != nil {
+		t.Fatal(err)
+	}
+	if r := messagesByID(t, s, j)["a"]; r["replyBlocked"] != true || r["replyKind"] != nil || r["replySeconds"] != nil || r["replyFileAudio"] != nil {
+		t.Fatal("hidden quote exposed metadata", r)
+	}
+	const caption = "*formatted* _photo_"
+	s.handle(sample(j, "photo", 6, &e2e.Message{ImageMessage: &e2e.ImageMessage{Caption: proto.String(caption)}}))
+	if row := latest(); row["kind"] != "photo" || row["text"] != caption || row["seconds"] != nil || row["fileAudio"] != nil {
+		t.Fatal("wrong caption preview", row)
+	}
+}
+
+func TestPrivateAndOversizedAudioPreviews(t *testing.T) {
+	_, s := local(t)
+	j := types.NewJID("42", types.GroupServer)
+	note := sampleAudio()
+	note.AudioMessage.Waveform = make([]byte, maxPreviewAudioEnvelope)
+	s.handle(sample(j, "note", 1, note))
+	check := func(kind string) {
+		t.Helper()
+		out, err := s.list(request{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r := out["chats"].([]object)[0]; r["kind"] != kind || r["seconds"] != nil || r["fileAudio"] != nil || r["incomingPlayed"] != nil {
+			t.Fatal("disclosed metadata", r)
+		}
+	}
+	check("audio")
+	// An older installation may have persisted a restricted audio envelope
+	// as ordinary audio. A reply to it must be blocked just like the note.
+	note.AudioMessage.Waveform = nil
+	reference := quoteSample("note", "", note)
+	private := sampleAudio()
+	private.AudioMessage.ViewOnce = proto.Bool(true)
+	raw, err := proto.Marshal(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.Exec("UPDATE messages SET media=? WHERE jid=? AND id='note'", raw, j.String()); err != nil {
+		t.Fatal(err)
+	}
+	check("once")
+	s.handle(sample(j, "reply", 2, reference))
+	if r := messagesByID(t, s, j)["reply"]; r["replyBlocked"] != true || r["reply"] != nil || r["replyKind"] != nil || r["replySeconds"] != nil || r["replyFileAudio"] != nil {
+		t.Fatal("private quote disclosed", r)
+	}
+}
+
 func TestPreviewFallbacks(t *testing.T) {
 	thumb := syntheticAvatar(t, 96)
 	ctx := t.Context()

@@ -44,7 +44,10 @@
 .summary .seen{width:18px;color:#9eeaf8}
 .summary svg,.stamp svg{display:block;flex:none;width:16px;height:16px}
 .summary .previewKind{display:flex;flex:none;color:inherit;opacity:.88}
-.summary .previewKind svg{fill:currentColor;stroke:none;width:17px;height:17px}
+.previewKind.voicePreview{display:inline-flex;vertical-align:middle;color:#46db94;opacity:1}
+.previewKind.voicePreview[data-played=true]{color:#6fcaff}
+.snippet .voicePreview{margin-inline-end:5px}
+.snippet .voicePreview svg,.summary .previewKind svg{fill:currentColor;stroke:none;width:17px;height:17px}
 .summary .count{flex:none;width:max-content;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:12px;line-height:21px;min-width:21px;padding:0 6px;text-align:center;background:var(--ice);font-weight:670;color:#102f3d;border-radius:20px;margin-inline-start:auto}
 .summary .marker{margin-inline-start:auto;opacity:.69}
 .marker svg{width:14px;height:14px}

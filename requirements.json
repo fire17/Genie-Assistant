@@ -335,10 +335,10 @@
             {
               "id": "R342",
               "request": "After an update tap, prefer a signed over-the-air UI update without an APK prompt on a compatible host.",
-              "progress": 95,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Automatic staging is superseded by the banner. Signed UI verification, cancellation, rollback and restart tests pass. Prior Android guests verified signed UI on cellular and Wi-Fi. The updated emulator proof now checks a second unattended poll, a real tap, active notes and offline restart. Run it with a previous banner-capable build and a newer compatible UI."
+              "note": "Automatic staging is superseded by the banner. Signed Wi-Fi and cellular emulator runs confirmed Android 194 waited through a second poll, activated UI 195 only after a tap, showed release notes and reopened offline. Signature verification, cancellation, rollback and restart tests pass. Changes to native code require an Android package."
             },
             {
               "id": "R343",
@@ -1091,9 +1091,17 @@
               "id": "R324",
               "request": "Show Android-style file and media icons beside inbox previews and align the delivery checks. Keep the existing WhatsApp route icon.",
               "progress": 100,
-              "quality": "good",
+              "quality": "verified",
               "priority": 2,
-              "note": "The linked inbox carries only the attachment type with the preview. Tested filename versus plain text, caption preservation, read checks and hidden messages. Exact visual parity still needs a side-by-side phone review."
+              "note": "Tests cover file icons, captions, read indicators, music versus voice, hidden messages and the Telegram mark. The inbox uses typed descriptors without downloading recordings. Voice labeling and duration are tracked in R393."
+            },
+            {
+              "id": "R393",
+              "request": "Recognize voice messages across conversations, including Genie Direct and agents. Show a microphone, localized label and available duration in previews. Keep a playable recording distinct from a music file or typed filename.",
+              "progress": 96,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Synthetic tests cover direct recording, playback and returning to the inbox, both layout directions, delayed duration, local notes, Telegram, WhatsApp replies, played indicators and music versus plain text. An unavailable duration is omitted. Provider rows keep pending and privacy labels where the last event is not a recording. Confirm both devices after the native update. Existing Direct history uses stored descriptors. Old provider audio without a recording flag keeps its file label to avoid misidentifying music."
             },
             {
               "id": "R314",
@@ -1289,11 +1297,11 @@
             },
             {
               "id": "R240",
-              "request": "Read formatted WhatsApp messages and open web links explicitly from chat.",
-              "progress": 82,
-              "quality": "test",
+              "request": "Read formatted WhatsApp messages, media captions, inbox and reply previews. Show emphasis, italics, underline, strikethrough, inline and fenced code, quotes, bullets and numbered lists. Open web links explicitly from chat.",
+              "progress": 98,
+              "quality": "verified",
               "priority": 1,
-              "note": "Bold, italics, strikethrough, bullets, quotes and code render as text nodes. Links require a tap and confirmation, with no preview fetch. More mixed-format cases and installed browser routing need testing."
+              "note": "Packaged Chrome tests cover bidirectional inbox text, nested styles, captions, code, lists, reply snippets, inert markup and validated link activation. Telegram previews use supplied ranges and keep spoilers hidden. Original text is retained for copying and actions. Check external browser handoff on a physical phone."
             },
             {
               "id": "R241",
@@ -1597,7 +1605,7 @@
               "progress": 88,
               "quality": "good",
               "priority": 1,
-              "note": "Shared chat, album, media and composer checks passed in Chromium. Fixtures covered groups, private chats, channels, voice recording and playback, images, files, captions, quotes, reactions, profile previews and read receipts. Search, earlier pages, hidden spoilers, gallery jumps and static sticker creation passed UI checks. Read acknowledgements use the latest visible incoming row. Older edits and deletions refresh history. At the bottom, live updates retain 80 rows plus requested depth. Android 189 passed all six check jobs and device lab. APK 188 activated UI 189 offline after separate Wi-Fi and cellular downloads. Live account verification remains open. Polls, channels and forums are read-only. TGS uses still previews. Topic handling, message management, sharing and provider-specific actions remain partial."
+              "note": "Shared chat, album, media and composer checks passed in Chromium. Fixtures covered groups, private chats, channels, voice recording and playback, images, files, captions, quotes, reactions, profile previews and read receipts. Search, earlier pages, hidden spoilers, gallery jumps and static sticker creation passed UI checks. Read acknowledgements use the latest visible incoming row. Older edits and deletions refresh history. At the bottom, live updates retain 80 rows plus requested depth. Android 189 passed all six check jobs and device lab. APK 188 activated UI 189 offline after separate Wi-Fi and cellular downloads. Live account verification remains open. Polls, channels and forums are read-only. TGS uses still previews. Topic handling, message management, sharing and provider-specific actions remain partial. Telegram list previews now retain voice duration and text styles without fetching media."
             },
             {
               "id": "R392",
@@ -1605,7 +1613,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "The bundled blue circle and white plane replace the generic send glyph. Offline tests check the exact SVG, accessible label and sizes in Hebrew and English. Reviewed the packaged source list, channel chooser, conversation header and timestamp. Shared route, media and sticker tests passed."
+              "note": "The bundled blue circle and white plane replace the generic send glyph. Offline tests check the exact SVG, accessible label and sizes in Hebrew and English. Reviewed the packaged source list, channel chooser, conversation header and timestamp. Shared route, media and sticker tests passed. A packaged inbox assertion verifies the same mark at 15 px in both directions."
             },
             {
               "id": "R278",
@@ -2059,7 +2067,7 @@
               "progress": 97,
               "quality": "verified",
               "priority": 1,
-              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read. Newer phone hosts expose older and newer page controls, retry and a return button. Replaying and replying use the visible page while pending sends stay in the live window. Isolated SQLite round trips between the build 164 and current store retained turn order, metadata, continuation handles and unread state. This tests database compatibility only. Find is available on all three agent surfaces, using loaded message bodies only. The search toolbar fits a three-digit counter on a 320-pixel screen. A stalled opening read followed by four identical provider updates now shows all 158 rows after one response and queues one reconciliation. Changed metadata and foreground resume supersede stale responses in both directions. Rollback removes a pending paired message from the room and inbox and preserves all 250 prior rows in order in the synthetic history test. Paired and phone agents now share the recording meter, hold, slide to cancel and lock gestures with ordinary chats. A mic tap cannot double as Finish. Disabled call controls explain unavailable actions. Provider-specific model and account controls remain."
+              "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read. Newer phone hosts expose older and newer page controls, retry and a return button. Replaying and replying use the visible page while pending sends stay in the live window. Isolated SQLite round trips between the build 164 and current store retained turn order, metadata, continuation handles and unread state. This tests database compatibility only. Find is available on all three agent surfaces, using loaded message bodies only. The search toolbar fits a three-digit counter on a 320-pixel screen. A stalled opening read followed by four identical provider updates now shows all 158 rows after one response and queues one reconciliation. Changed metadata and foreground resume supersede stale responses in both directions. Rollback removes a pending paired message from the room and inbox and preserves all 250 prior rows in order in the synthetic history test. Paired and phone agents now share the recording meter, hold, slide to cancel and lock gestures with ordinary chats. A mic tap cannot double as Finish. Disabled call controls explain unavailable actions. Provider-specific model and account controls remain. Voice message labels and the local duration are tracked in R393."
             }
           ]
         },
@@ -3053,18 +3061,18 @@
             {
               "id": "R308",
               "request": "Check for Android updates by default on mobile data and Wi-Fi every minute while active and periodically in the background. Offer the exact release in a small top banner and wait for a tap before transferring or installing.",
-              "progress": 96,
+              "progress": 98,
               "quality": "verified",
               "priority": 0,
-              "note": "Replaces the original request for automatic installs without a banner. Foreground and scheduled work now discover metadata only. A trusted tap must match the current offer, network manifest, app package and active page. Android may require permission and confirmation. Offline tests cover changes of version, hash, opt-out, signature checks, cancellation and foreground guards. Check permission handoff and return on physical devices. Existing clients keep their previous policy until this native upgrade."
+              "note": "Replaces the original request for automatic installs without a banner. Foreground and scheduled checks discover metadata only. Signed Wi-Fi and cellular emulator runs verified the tap gate from Android 194 to UI 195. Offline tests cover offer matching, opt-out, signatures, cancellation and foreground guards. Check Android permission handoff and return on physical devices. Older clients keep their previous policy until the native upgrade."
             },
             {
               "id": "R391",
               "request": "Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active.",
-              "progress": 97,
+              "progress": 99,
               "quality": "verified",
               "priority": 1,
-              "note": "Releases opens from Settings and the inbox menu. The signed page contains bilingual notes and separates the Android base from the active UI. Packaged page tests exercise the real tap and reject a scripted click, preserve expanded versions, show progress and retry, and gate the summary on readiness. Check the first post-upgrade launch on a physical device."
+              "note": "Releases opens from Settings and the inbox menu. Bilingual notes separate the Android base from the active UI. Packaged tests cover real versus scripted taps, expanded versions, progress, retry and summary readiness. Signed emulator runs on both transports verified the banner and notes after activation. Check the first post-upgrade launch on a physical device."
             },
             {
               "id": "R309",

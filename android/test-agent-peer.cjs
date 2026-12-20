@@ -86,6 +86,7 @@ async function voiceRoundTrip(p){
  await p.evaluate(()=>window.greet());
  await q('.gcMine.gcVoice .gcReceipt[data-status=delivered]').waitFor();
  assert.equal(await q('.gcMine.gcVoice').count(),1);
+ assert.match(await q('.gcMine.gcVoice audio').getAttribute('aria-label'),/(?:Voice message|הודעה קולית) \(0:\d\d\)/);
  const result=await p.evaluate(async()=>{
   await syntheticContext.close();
   const bytes=audioChunks.join('');
@@ -217,9 +218,10 @@ async function run(browser,dir,recording=false){
   await q(sel+'[data-status="'+status+'"]').waitFor();
   assert.equal(await text(sel+' summary'),(kind==='text'?'':label('תגובה · ','Reaction · '))+expected)
  };
- await sendText('Sample text');
+ await sendText('**Sample text**');
  assert(await q('.gcEdit textarea').evaluate(el=>el===document.activeElement),'agent Send dropped keyboard focus');
  await confirm('text','stored',label('נשמר במחשב','Saved on computer'));
+ assert.equal(await text('.gcMine .gcText strong'),'Sample text');
  await tap(message+' summary');
  assert.match(await text(message+'[open] p'),/אין אישור מסירה|Delivery to the agent is unconfirmed/);
  await confirm('text','queued',label('בתור של Codex','Queued in Codex'));
@@ -272,6 +274,7 @@ async function run(browser,dir,recording=false){
  await fire('touchEnd',0);await session.detach();
  await q('.gcQuotedNote').waitFor();
  assert.equal(await text('.gcQuotedNote bdi'),'↪ Sample text');
+ assert.equal(await text('.gcQuotedNote bdi strong'),'Sample text');
  await tap('.gcUnquote');
  await q('.gcEdit textarea').fill('A draft');
  await swipe(voice);await q('.gcQuotedNote').waitFor();

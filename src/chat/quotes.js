@@ -29,7 +29,7 @@ const quotes=(()=>{
  function unavailableRow(p,bubble){
   const el=bubble?.querySelector('.waQuote');
   if(el)el.replaceWith(node('div','snippet',unavailable()));
-  p.reply='';p.replyBlocked=true;delete p.replyId;delete p.replyAuthor;delete p.replyMine
+  p.reply='';p.replyBlocked=true;delete p.replyId;delete p.replyAuthor;delete p.replyMine;delete p.replyKind;delete p.replySeconds;delete p.replyFileAudio
  }
  function invalidate(t,id){
   if(t!==active)return;
@@ -37,10 +37,15 @@ const quotes=(()=>{
  }
  function render(p,bubble){
   if(p.replyBlocked){bubble.append(node('div','snippet',unavailable()));return}
-  if(!p.replyId){bubble.append(node('div','snippet',p.reply));return}
+  const text=node('span','snippet',p.reply);text.dir='auto';
+  if(p.replyKind==='audio'&&!p.replyFileAudio&&p.reply!=='🎵 Audio'){
+   text.replaceChildren();
+   text.append(voicePreview(text,{seconds:p.replySeconds}))
+  }else formatLinkedPreview(text,p.reply);
+  if(!p.replyId){bubble.append(text);return}
   const name=p.replyMine?l('אני','You'):p.replyAuthor||(!active.group&&active.name)||l('הודעה קודמת','Previous message');
   const el=button('',e=>{e.stopPropagation();navigate(p,false,el)},'waQuote');
-  const who=node('bdi','',name),text=node('span','snippet',p.reply);
+  const who=node('bdi','',name);
   el.setAttribute('aria-label',l('מעבר להודעה המקורית של ','Go to the original message from ')+name);
   el.append(who,text);bubble.append(el)
  }

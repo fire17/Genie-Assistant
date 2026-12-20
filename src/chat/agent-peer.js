@@ -327,8 +327,11 @@ window.agentPeer=(()=>{
   }
  }
  const players=new Map(),replyNotes=new WeakMap(),pendingReplies=new WeakMap();
+ function quoteTitle(voice,text,seconds){
+  return voice?'↪ 🎙 '+window.peerBubble.voiceTitle(text,seconds):'↪ '+text
+ }
  function quotation(m,stream){
-  const quote=btn((m.replyVoice===false?'↪ ':'↪ 🎙 ')+m.replyTitle,'gcNoteTitle waQuote',()=>{
+  const quote=btn(quoteTitle(m.replyVoice!==false,m.replyTitle,m.replySeconds),'gcNoteTitle waQuote',()=>{
    const original=[...stream.children].find(row=>row.dataset.id===m.replyTo);
    if(!original)return;
    original.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
@@ -336,6 +339,7 @@ window.agentPeer=(()=>{
    b.focus({preventScroll:true});
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)b.animate([{filter:'brightness(1.4)'},{filter:'none'}],{duration:700})
   });
+  formatLinkedPreview(quote,quote.textContent);
   quote.dir='auto';return quote
  }
  function replyNote(p,note){
@@ -348,7 +352,8 @@ window.agentPeer=(()=>{
   pane.querySelector('.gcQuotedNote')?.remove();
   const note=replyNotes.get(p);
   if(!note)return;
-  const banner=node('div','gcQuotedNote'),title=node('bdi','',(note.voice?'↪ 🎙 ':'↪ ')+note.text);
+  const banner=node('div','gcQuotedNote'),title=node('bdi','',quoteTitle(note.voice,note.text,note.seconds));
+  formatLinkedPreview(title,title.textContent);
   banner.append(title,btn('×','gcUnquote',()=>replyNote(p,null)));
   banner.lastChild.setAttribute('aria-label',t('ביטול תגובה','Cancel reply'));
   pane.querySelector('.gcRule').after(banner)
@@ -389,7 +394,7 @@ window.agentPeer=(()=>{
   const reply=()=>{
    const editor=pane.querySelector('textarea');
    if(find||track||recording||!editor||!b.isConnected||person!==to||view!=='chat')return;
-   replyNote(to,{id:m.id,text:m.text.slice(0,160),voice});
+   replyNote(to,{id:m.id,text:m.text.slice(0,160),voice,seconds:m.seconds});
    editor.focus({preventScroll:true})
   };
   window.chatSelection.bindReplySwipe(row,reply,b);
@@ -619,7 +624,10 @@ window.agentPeer=(()=>{
     const quote=m.replyTitle&&quotation(m,stream);
     if(quote)b.append(quote);
     if(m.audio instanceof Blob){
-     if(!m.mine&&m.text&&m.text!=='Voice note')b.append(text);
+     if(!m.mine&&window.peerBubble.voiceCaption(m.text)){
+      if(formatLinkedPreview(text,m.text))text.classList.remove('waFormatPreview');
+      b.append(text)
+     }
      players.set(b,window.peerBubble.voice(b,m,{avatar:m.mine?glyph:agentPortrait(to)||glyph}))
     }else if(m.voice||m.mine&&/^Voice\.(webm|ogg|m4a)$/.test(m.text)){
      const unavailable=node('span','gcVoiceUnavailable',t('ההקלטה לא נשמרה במכשיר','Recording unavailable on this device'));
@@ -628,7 +636,10 @@ window.agentPeer=(()=>{
      text.classList.add('caption');stamp.classList.add('stamp');
      const count=window.genieEmoji?.emojiCount(m.text);
      if(count)text.classList.add('onlyEmoji'+count);
-     else b.classList.add('inlineStamp');
+     else{
+      if(formatLinkedPreview(text,m.text))text.classList.remove('waFormatPreview');
+      b.classList.add('inlineStamp')
+     }
      b.append(text)
     }
     b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);fragment.append(row);

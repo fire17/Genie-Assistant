@@ -245,7 +245,7 @@ final class PhoneProviders {
                 options.put(new JSONObject().put("id",type).put("status",phase).put("reason","ready".equals(phase)?"":phase)
                     .put("update",CODEX.equals(type)&&update()));
             }
-            return out.put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms())
+            return out.put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms(accounts))
                 .put("badges",store.badges(accounts))
                 .put("workLinks",store.workLinks(accounts.getOrDefault(GPT,""),accounts.getOrDefault(CODEX,""),p.optJSONArray("workKnown")));
         }

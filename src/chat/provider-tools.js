@@ -35,7 +35,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   })
  }
  function playNote(wrapper,file,seconds){
-  return window.peerBubble.voice(wrapper,{audio:file,seconds,mine:true,text:t('הודעה קולית','Voice message')},{avatar:voiceAvatar})
+  return window.peerBubble.voice(wrapper,{audio:file,seconds,mine:true,text:seconds?voiceMessageLabel(seconds):file.name},{avatar:voiceAvatar})
  }
  // An original can age out while its message is still in the transcript.
  // Invalidate just that row, without a second cache of the File handles.
@@ -338,7 +338,10 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  async function stage(item,file){
   if(item.removed)return;
   try{
-   const result=await link.providers('mediaStart',{...item.target,name:file.name,mime:file.type,size:file.size,mode:item.mode});
+   // Seconds come from the recorder only. A picked song can use the
+   // same transport and filename, but its label must stay the filename.
+   const result=await link.providers('mediaStart',{...item.target,name:file.name,mime:file.type,size:file.size,mode:item.mode,
+    ...(item.seconds>0?{recordingSeconds:Math.ceil(item.seconds)}:{})});
    if(result.error||!result.token)throw result.error||'unavailable';
    item.token=result.token;
    if(item.removed){drop(item);return}
@@ -436,7 +439,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    preview.src=item.url=URL.createObjectURL(file);preview.preload='metadata';preview.muted=kind==='frames';
    row.append(preview)
   }
-  details.append(node('strong','',name),node('small','',file?description(type,mime):explain('media-expired')));
+  details.append(node('strong','',item.seconds?voiceMessageLabel(item.seconds):name),node('small','',file?description(type,mime):explain('media-expired')));
   row.append(details);
   if(file&&item.review){
    // An interrupted note is just a local draft. Restoring the room or

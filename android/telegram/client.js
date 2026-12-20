@@ -61,15 +61,23 @@ const address=p=>(p.username?'@'+p.username+' ':'')+'#'+p.id;
 const page=40;
 const isId=id=>(typeof id==='string'||typeof id==='number')&&/^[1-9]\d{0,9}$/.test(String(id))&&Number(id)<2**31;
 const styles=new Set(['bold','italic','underline','strike','spoiler','code','pre']);
+function formatting(m,text,preview=false){
+ const entities=[];
+ for(const {kind,offset,length} of m.entities||[]){
+  const type=kind==='strikethrough'?'strike':kind;
+  // A hidden caption stays hidden even if its spoiler is beyond the cutoff.
+  if(preview&&type==='spoiler')return null;
+  if(!styles.has(type)||!Number.isInteger(offset)||!Number.isInteger(length)||
+     offset<0||length<=0||offset>=text.length||offset+length>text.length&&!preview)continue;
+  if(!preview||entities.length<64)entities.push({type,offset,length:Math.min(length,text.length-offset)})
+ }
+ return entities
+}
 function details(post,m){
  const quote=m.replyToMessage;
  if(quote?.origin==='same_chat'&&!quote.raw?.replyToPeerId&&isId(quote.id))post.replyTo=String(quote.id);
  if(m.editDate&&!m.raw?.editHide)post.edited=true;
- const entities=[];
- for(const {kind,offset,length} of m.entities||[]){
-  const type=kind==='strikethrough'?'strike':kind;
-  if(styles.has(type)&&offset>=0&&length>0&&offset+length<=post.text.length)entities.push({type,offset,length})
- }
+ const entities=formatting(m,post.text);
  if(entities.length)post.entities=entities;
  const web=m.raw?.media?.webpage;
  if(web?._==='webPage'&&/^https?:\/\//i.test(web.url)&&post.text.includes(web.url)&&!entities.some(e=>e.type==='spoiler')){
@@ -107,9 +115,21 @@ export function feed(client,account,current,attachment){
   const p=d.peer,media=!p.hasContentProtection&&describeMedia(m,preview);
   const text=m.text;
   const post={id:String(m.id),at:m.date.getTime(),mine:!!m.isOutgoing,text:typeof text==='string'&&text?text:media?'':attachment};
-  if(preview&&m.raw?.entities?.some(e=>e._==='messageEntitySpoiler'))post.text='••••';
+  if(preview){
+   post.text=post.text.slice(0,250);
+   if(m.raw?.entities?.some(e=>e._==='messageEntitySpoiler'))post.text='••••';
+   else try{
+    const entities=formatting(m,post.text,true);
+    if(!entities)post.text='••••';
+    else if(entities.length)post.entities=entities
+   }catch{} // Unsupported optional formatting cannot erase the preview.
+  }
   if(post.mine)post.receipt={status:p.type==='user'&&d.lastReadOutgoing>=m.id?4:2};
-  if(media){post.kind=media.kind;if(!preview)post.media=media}
+  if(media){
+   post.kind=media.kind;
+   if(!preview)post.media=media;
+   else if(media.kind==='audio'){post.fileAudio=media.fileAudio;post.seconds=media.seconds}
+  }
   else if(!p.hasContentProtection)try{
    const card=describeCard(m);
    if(card){
@@ -138,7 +158,8 @@ export function feed(client,account,current,attachment){
    batch.set(jid,{peer:p,reads:existing&&samePeer(existing.peer,p)?existing.reads:{shown:0,read:0}});
    chats.push({jid,portrait:describePortrait(p),address:address(p),name:p.displayName||address(p),text:m.text.slice(0,250),mine:m.mine,
     at:m.at,unread:d.unreadCount,lastInbound:m.mine?0:m.at,canSend:writable(p),
-    group:p.type==='chat',broadcast:p.chatType==='channel',kind:m.kind,receipt:m.receipt,sender:m.sender});
+    group:p.type==='chat',broadcast:p.chatType==='channel',kind:m.kind,receipt:m.receipt,sender:m.sender,
+    entities:m.entities,seconds:m.seconds,fileAudio:m.fileAudio});
    return {offsetDate:new Date(m.at),offsetId:Number(m.id),offsetPeer:p.inputPeer}
   }
   for await(const d of client.iterDialogs({...offset,archived:'exclude',pinned:before?'exclude':'include',chunkSize:50})){

@@ -70,7 +70,7 @@ window.chatSelection=(()=>{
   return el
  }
  const content=p=>p.caption??p.text??'';
- const summary=p=>content(p)||p.text||(p.note?l('הודעה קולית','voice message'):l('תמונה','photo'));
+ const summary=p=>isVoiceMessage(p)?voiceMessageLabel((p.media||p).seconds,(p.media||p).once):content(p)||p.text||l('תמונה','photo');
  function frame(s,title,info,sub=false){
   page=+sub;returnStep=null;
   const pane=node('div','selPane'),list=node('div','selList'),header=node('div','selHead');
@@ -665,7 +665,7 @@ window.chatSelection=(()=>{
  function replyTo(s){
   if(!eligible(s)||!valid(s))return;
   if(s.post.feed==='telegram'&&!window.chatFeeds.telegramReply(s.post))return;
-  const title=s.post.feed==='telegram'&&(s.post.media||s.post.card)&&!s.post.text?l('קובץ מצורף','Attachment'):summary(s.post);
+  const title=s.post.feed==='telegram'&&!isVoiceMessage(s.post)&&(s.post.media||s.post.card)&&!s.post.text?l('קובץ מצורף','Attachment'):summary(s.post);
   setReply(title,s.post);draft.focus({preventScroll:true})
  }
  function swipe(el){

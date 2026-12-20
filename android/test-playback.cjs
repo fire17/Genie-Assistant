@@ -39,7 +39,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);ops.push(r);
     const v=r.op==='state'?{phase:'online',linked:true,rev:window.rev||(window.refresh?3:2)}:
-     r.op==='list'?{chats:[{...out,jid:'test@example',name:'אור'}]}:
+     r.op==='list'?{chats:[{...out,jid:'test@example',name:'אור'},
+      {...out,at:at-1,jid:'played@example',name:'Played',incomingPlayed:true,seconds:10},
+      {...out,at:at-2,jid:'file@example',name:'Music',text:'🎵 Audio',fileAudio:true},
+      {...out,at:at-3,jid:'plain@example',name:'Plain',kind:'text',text:'voice-note.webm'},
+      {...out,at:at-4,jid:'legacy@example',name:'Legacy',seconds:0}]}:
      r.op==='thread'?{messages:window.batch||[{...out,star:!!window.refresh,incomingPlayed:!!window.refresh},{id:'2',kind:'once',text:'(1)',at:at-1500}]}:
      r.op==='played'?{ok:true}:
      r.op==='openAudio'?{token:window.batch?r.id.repeat(26):token}:
@@ -49,6 +53,15 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   });
   await p.goto('https://appassets.androidplatform.net/index.html');
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+  const summary=name=>p.locator('#chatRows .contact').filter({hasText:name}).locator('.summary');
+  await summary('אור').locator('.voicePreview').waitFor();
+  assert.match(await summary('אור').locator('small').textContent(),/\(4:55\)$/);
+  assert.equal(await summary('Played').locator('.voicePreview[data-played=true]').count(),1);
+  assert.equal(await summary('Music').locator('.previewMusic').count(),1);
+  assert.equal(await summary('Plain').locator('small').textContent(),'voice-note.webm');
+  assert.equal(await summary('Plain').locator('.voicePreview').count(),0);
+  assert.match(await summary('Legacy').locator('small').textContent(),/^(הודעה קולית|Voice message)$/);
+  assert.equal(await p.evaluate(()=>ops.some(o=>['openAudio','played'].includes(o.op))),false);
   await p.locator('#chatRows').getByText('אור').first().click();
   const key=p.locator('#history .waDownload');
   const played=()=>p.evaluate(()=>ops.filter(r=>r.op==='played'));

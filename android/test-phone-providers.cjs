@@ -126,15 +126,15 @@ function phoneFixture(chatTools){
   tone.connect(out);tone.start();await ctx.resume();phone.track=out.stream.getAudioTracks()[0];return out.stream
  }});
  window.GenieProviders.stage=(ticket,raw)=>{
-  const {op,room,provider,token,name,mode,mime,size,offset,data,ticket:grant}=JSON.parse(raw);
+  const {op,room,provider,token,name,mode,mime,size,offset,data,ticket:grant,recordingSeconds}=JSON.parse(raw);
   const reply=value=>queueMicrotask(()=>genieProviderReply(ticket,JSON.stringify(value)));
-  phone.staging.push({op,provider,token,name,mode,offset});
+  phone.staging.push({op,provider,token,name,mode,offset,recordingSeconds});
   if(op==='mediaReturnChunk'&&grant==='b'.repeat(32)){
    const count=Math.min(125000-offset,98304);
    return reply({offset:offset+count,data:btoa((offset?'B':'A').repeat(count))})
   }
   if(op==='mediaStart'){
-   const token=phone.staging.length.toString(16).padStart(32,'0'),meta={name,mode,mime,size};
+   const token=phone.staging.length.toString(16).padStart(32,'0'),meta={name,mode,mime,size,recordingSeconds};
    staged.set(token,{room,provider,meta,offset:0});
    return reply({...meta,token,offset:0})
   }
@@ -273,6 +273,9 @@ async function exercise(browser,file,dir,chatTools){
   await tap(bar+'.chatMic');await wait('#agentPanel .gcFinish');
   await page.waitForFunction(()=>phoneMock.audio?.currentTime>.25);
   await tap('#agentPanel .gcFinish');await wait('.prTray .waPlayer .waDownload');await wait('#providerSend:enabled');
+  const recordingTitle=await q('.prTray .prVoiceDraft strong').textContent();
+  assert.match(recordingTitle,rtl?/הודעה קולית/:/Voice message/);
+  assert.doesNotMatch(recordingTitle,/\.webm/i);
   assert.equal(await q('.prTray audio[controls]').count(),0);
   await wait('.prTray .waTrack input:not(:disabled)');
   const playLocal=async selector=>{
@@ -286,7 +289,8 @@ async function exercise(browser,file,dir,chatTools){
   await page.evaluate(()=>phoneMock.audio.close());
   assert.equal((await sends()).length,3);
   const recording=await page.evaluate(()=>phoneMock.staging.find(m=>m.op==='mediaStart'&&m.provider==='codex'));
-  assert.equal(recording.mode,'voice');await tap('#providerSend');await wait('#providerStop:enabled');
+  assert.equal(recording.mode,'voice');assert(recording.recordingSeconds>0);
+  await tap('#providerSend');await wait('#providerStop:enabled');
   const voice=(await sends())[3];assert.equal(voice.provider,'codex');assert.equal(voice.model,'voice');
   assert.equal(voice.media.length,1);assert.equal(voice.room,first.room);assert.equal(voice.text,'');
   assert(await page.evaluate(()=>lastPlayer.paused&&!lastPlayer.hasAttribute('src')&&!lastPlayer.isConnected));
@@ -302,6 +306,7 @@ async function exercise(browser,file,dir,chatTools){
   assert(await page.evaluate(()=>lastPlayer.paused&&!lastPlayer.hasAttribute('src')&&!lastPlayer.isConnected));
   assert.equal(await q('#providerHistory .waPlayer').count(),0);
   await q('#providerHistory .prAttachment').filter({hasText:rtl?'אינה זמינה להשמעה':'Playback unavailable'}).waitFor();
+  assert.equal(await q('#providerHistory .prAttachment').filter({hasText:recordingTitle}).count(),1);
   await tap('#providerModel');await wait('[data-effort="high"][aria-pressed=true]');
   await tap('[data-effort=""]');await tap('#providerApply');await tap('#providerModel');
   await wait('[data-effort=""][aria-pressed=true]');

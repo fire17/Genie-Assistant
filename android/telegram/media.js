@@ -36,7 +36,9 @@ export function describeMedia(message,summary=false){
   const kind=legacyGif?'photo':m&&types[m.type],token=String(m?.raw?.id);
   if(!kind||!/^[-]?\d{1,20}$/.test(token)||message.isContentProtected||m.ttlSeconds||
      message.raw?.media?.ttlSeconds||message.ttlPeriod&&message.date.getTime()+message.ttlPeriod*1000<=Date.now())return;
-  if(summary)return {kind};
+  // Distinguish a recording from an audio file without resolving the file
+  // reference, thumbnail or waveform while projecting the inbox.
+  if(summary)return kind==='audio'?{kind,fileAudio:m.type==='audio',seconds:natural(m.duration)}:{kind};
   const mime=legacyGif?'image/gif':kind==='photo'?'image/jpeg':mimeType(m.mimeType);
   const result={kind,token,mime,size:natural(m.fileSize),filename:clean(m.fileName),
    caption:typeof message.text==='string'?message.text:'',width:natural(m.width),height:natural(m.height),seconds:natural(m.duration)};

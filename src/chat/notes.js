@@ -453,22 +453,32 @@ by('pauseNote').onclick=()=>{
 function stopNotePlayback(){notePlayback?.pause();notePlayback=null;window.waPlayback?.pause()}
 function renderNote(post,bubble){
  const url=recordings.get(post.note);
- if(!url){bubble.append(node('span','noteOnce',post.played?'ההודעה הושמעה':'ההקלטה זמינה רק עד לרענון'));return}
+ if(!url){
+  const status=node('span','noteOnce',post.played?noteText('Played','ההודעה הושמעה'):noteText('Recording unavailable after refresh','ההקלטה זמינה רק עד לרענון'));
+  status.prepend(iconEl('mic'));bubble.append(status);return
+ }
+ if(!post.once){
+  return window.waPlayback.render({kind:'audio',localNote:true,id:post.note,mine:post.mine,seconds:post.seconds},bubble,null,null,url)
+ }
+ // A listen-once clip has no replay, speed or seek controls.
  const audio=new Audio(url),row=node('div','noteAudio'),time=node('time','',noteClock(post.seconds));
- const play=dockBtn('notePlay','השמעה',()=>{if(!audio.paused)return audio.pause();stopNotePlayback();notePlayback=audio;audio.play().catch(()=>notice('לא ניתן להשמיע את ההקלטה'))});
- const scrub=node('input');scrub.type='range';scrub.min=0;scrub.max=post.seconds;scrub.step=.01;scrub.value=0;scrub.setAttribute('aria-label','מיקום בהקלטה');
- scrub.oninput=()=>{audio.currentTime=+scrub.value};
- audio.ontimeupdate=()=>{if(Number.isFinite(audio.duration))scrub.max=audio.duration;scrub.value=audio.currentTime;time.textContent=noteClock(audio.currentTime)};
- audio.onplay=()=>{play.innerHTML=graphic('notePause');play.setAttribute('aria-label','השהיה')};
- audio.onpause=()=>{play.innerHTML=graphic('notePlay');play.setAttribute('aria-label','השמעה')};
+ const label=noteText('Play voice message','השמעה');
+ const play=dockBtn('notePlay',label,()=>{
+  if(!audio.paused)return audio.pause();
+  stopNotePlayback();notePlayback=audio;
+  audio.play().catch(()=>notice(noteText('Audio unavailable','לא ניתן להשמיע את ההקלטה')))
+ });
+ audio.ontimeupdate=()=>{time.textContent=noteClock(audio.currentTime)};
+ audio.onplay=()=>{play.innerHTML=graphic('notePause');play.setAttribute('aria-label',noteText('Pause','השהיה'))};
+ audio.onpause=()=>{play.innerHTML=graphic('notePlay');play.setAttribute('aria-label',label)};
  audio.onended=()=>{
-  if(!post.once){scrub.value=0;time.textContent=noteClock(post.seconds);return}
-  post.played=true;recordings.delete(post.note);URL.revokeObjectURL(url);audio.removeAttribute('src');row.replaceWith(node('span','noteOnce','ההודעה הושמעה'));saveChat()
+  post.played=true;recordings.delete(post.note);URL.revokeObjectURL(url);audio.removeAttribute('src');
+  row.replaceWith(node('span','noteOnce',noteText('Played','ההודעה הושמעה')));saveChat()
  };
  row.onclick=e=>e.stopPropagation();
- const once=node('span','noteOnce','האזנה אחת');
- if(post.once)once.prepend(by('hearOnce').querySelector('svg').cloneNode(true));
- row.append(play,post.once?once:scrub,time);bubble.append(row)
+ const once=node('span','noteOnce',noteText('Listen once','האזנה אחת'));
+ once.prepend(by('hearOnce').querySelector('svg').cloneNode(true));
+ row.append(play,once,time);bubble.append(row)
 }
 window.addEventListener('genieRecordingInterrupted',interruptNote);
 window.addEventListener('pagehide',interruptNote);

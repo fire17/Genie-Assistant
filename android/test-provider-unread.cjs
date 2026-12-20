@@ -53,7 +53,7 @@ function fixture(){
   const q=JSON.parse(raw);test.calls.push(q);
   let out;
   if(q.op==='state')out={providers:[{id:'codex',status:'ready'}],badges:badges(),rooms:[
-   {id:room,provider:'codex',title:'Primary',at},{id:other,provider:'codex',title:'Secondary',at}]};
+   {id:room,provider:'codex',title:'Primary',at},{id:other,provider:'codex',title:'Secondary',at,recordingSeconds:10}]};
   else if(q.op==='thread'){
    const row=(n,mine)=>({id:(mine?'':'a-')+id(n),mine,provider:'codex',text:'Sample '+n,
     status:'done',at:at+n*600,unread:!mine&&missing.has(n)});
@@ -182,6 +182,9 @@ async function run(browser,dir,html){
  }
  await q('[data-contact^="wa-Alpha"]').waitFor();
  await primary.waitFor();assert.equal(await primary.locator('.count').textContent(),'3');
+ const note=q('[data-contact^="pr-phone-c"] .summary');
+ assert.equal(await note.locator('.voicePreview').count(),1);
+ assert.match(await note.textContent(),/(?:Voice message|הודעה קולית) \(0:10\)/);
  await kind('people');await q('#searchBox').fill('Alpha');await mark();
  await page.waitForFunction(()=>test.wa.length);
  assert.deepEqual(await page.evaluate(()=>test.wa),[['Alpha@s.whatsapp.net',false]]);

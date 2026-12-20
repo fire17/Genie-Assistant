@@ -66,6 +66,19 @@ const html=require('../src/chat/build.cjs')();
    assert.equal(change.kept,94);assert.equal(change.peers,31);
    assert.equal(await rows.filter({hasText:'New '+dir}).count(),1);
    assert.equal(await rows.filter({hasText:'Hello 1'}).first().locator('.face.online').count(),dir==='ltr'?1:0);
+   // A recording can arrive before its duration. The one changed row
+   // must refresh even when its ID, text and timestamp stay the same.
+   const voice=rows.filter({has:page.locator('.voicePreview')});
+   for(const seconds of [null,0.25,10,3661]){
+    const changed=await page.evaluate(async seconds=>{
+     Object.assign(peersFixture[3].posts[0],{text:'Voice.webm',voice:true,seconds});
+     return refreshFixture()
+    },seconds);
+    assert.equal(changed.kept,95);
+    const expected=dir==='ltr'?'Voice message':'הודעה קולית';
+    const duration=({0.25:' (0:01)',10:' (0:10)',3661:' (1:01:01)'})[seconds]||'';
+    assert.equal(await voice.locator('.summary small').textContent(),expected+duration)
+   }
    const switched=await page.evaluate(async()=>{account+='b';return refreshFixture()});
    assert.equal(switched.kept,32);assert.equal(switched.peers,32)
   }

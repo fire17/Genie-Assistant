@@ -536,13 +536,31 @@ object FriendLink {
 
     private fun list(account: String): JSONObject {
         val peers = JSONArray()
-        db.rawQuery("""SELECT g.peer,g.unread,g.lastInbound,substr(m.text,1,256),m.mine,m.at
+        db.rawQuery("""SELECT g.peer,g.unread,g.lastInbound,substr(m.text,1,256),m.mine,m.at,a.info
             FROM grants g LEFT JOIN messages m ON m.seq=(
                 SELECT seq FROM messages WHERE lease=g.lease ORDER BY seq DESC LIMIT 1)
+            LEFT JOIN attachments a ON a.lease=m.lease AND a.id=m.id
             WHERE g.account=? AND g.allowed=1 ORDER BY m.seq DESC""", arrayOf(account)).use { c ->
-            while (c.moveToNext()) peers.put(JSONObject().put("peer", c.getString(0))
-                .put("unread", c.getLong(1)).put("lastInbound", c.getLong(2))
-                .put("text", c.getString(3) ?: "").put("mine", c.getInt(4) != 0).put("at", c.getLong(5)))
+            while (c.moveToNext()) {
+                val row = JSONObject().put("peer", c.getString(0))
+                    .put("unread", c.getLong(1)).put("lastInbound", c.getLong(2))
+                    .put("text", c.getString(3) ?: "").put("mine", c.getInt(4) != 0).put("at", c.getLong(5))
+                // Use the stored descriptor for old and new messages alike. A list
+                // request must never issue a playback token or unseal a recording.
+                val info = c.getString(6)
+                if (!info.isNullOrEmpty()) {
+                    val media = JSONObject(info)
+                    val kind = media.getString("kind")
+                    row.put("kind", kind)
+                    if (kind == "audio") {
+                        val fileAudio = media.optBoolean("fileAudio")
+                        row.put("fileAudio", fileAudio).put("seconds", media.optLong("seconds"))
+                        if (!fileAudio && media.optString("caption", "").isEmpty()) row.put("text", "")
+                        if (media.optBoolean("once")) row.put("once", true)
+                    }
+                }
+                peers.put(row)
+            }
         }
         return JSONObject().put("peers", peers)
     }

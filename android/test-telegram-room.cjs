@@ -38,8 +38,8 @@ async function checkLogo(parent,size){
      const {jid,id,maxId,text,emoji,replyTo,confirmed,kind,filename,before,blob}=q;
      if(op==='state')return {enabled:true,telegramMedia:true,account:'fixture'};
      if(op==='list')return {chats:[
-      {jid:'tg.fixture.1',address:'private',name:'Orchard',at,text:'preview',canSend:true,unread:1},
-      {jid:'tg.fixture.2',address:'channel',name:'Newsroom',at,text:'news',canSend:false,group:true,broadcast:true}
+      {jid:'tg.fixture.1',address:'private',name:'Orchard',at,text:'preview',entities:[{type:'bold',offset:0,length:3}],canSend:true,unread:1},
+      {jid:'tg.fixture.2',address:'channel',name:'Newsroom',at,text:'',kind:'audio',seconds:10,canSend:false,group:true,broadcast:true}
      ]};
      ops.push({op,jid,id,maxId,text,emoji,replyTo,confirmed,kind,filename,before,size:blob?.size});
      if(op==='thread'){
@@ -65,6 +65,10 @@ async function checkLogo(parent,size){
     await posts.last().locator('.bubble').dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
     await action('reply').waitFor()
    };
+   await checkLogo(chat('Orchard').locator('.summary'),15);
+   assert.equal(await chat('Orchard').locator('.summary strong').textContent(),'pre');
+   await chat('Newsroom').locator('.voicePreview').waitFor();
+   assert.equal(await chat('Newsroom').locator('.summary small').textContent(),(linked?'Voice message':'הודעה קולית')+' (0:10)');
    await chat('Orchard').tap();
    await p.waitForFunction(()=>typeof window.ready==='function');
    assert.equal((await calls('read')).length,0);

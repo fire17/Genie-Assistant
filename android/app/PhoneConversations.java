@@ -69,11 +69,26 @@ final class PhoneConversations implements AutoCloseable {
     String setting(String key){return one("SELECT value FROM policy WHERE name=?",key);}
     void setting(String key,String value){db.execSQL("INSERT OR REPLACE INTO policy VALUES (?,?)",new Object[]{key,value});}
     boolean pending(String room){return !one("SELECT id FROM turns WHERE room=? AND status='pending'",room).isEmpty();}
-    JSONArray rooms() throws Exception {
+    JSONArray rooms() throws Exception {return rooms(java.util.Collections.emptyMap());}
+    JSONArray rooms(Map<String,String> accounts) throws Exception {
         JSONArray result=new JSONArray();
-        try(Cursor c=db.rawQuery("SELECT t.room,coalesce(nullif(substr(first.body,1,65),''),'📎'),t.provider,coalesce(t.received,t.sent),t.status FROM (SELECT min(seq) AS lo,max(seq) AS hi FROM turns GROUP BY room) r JOIN turns first ON first.seq=r.lo JOIN turns t ON t.seq=r.hi ORDER BY 4 DESC,t.seq DESC LIMIT 256",null)){
-            while(c.moveToNext())result.put(new JSONObject().put("id",c.getString(0)).put("title",c.getString(1).replaceAll("\\s+"," "))
-                .put("provider",c.getString(2)).put("at",c.getLong(3)).put("pending",c.getString(4).equals("pending")));
+        String sql="SELECT t.room,coalesce(nullif(substr(first.body,1,65),''),'📎'),t.provider,coalesce(t.received,t.sent),t.status,t.owner,"+
+            "CASE WHEN t.reply IS NULL AND t.status!='pending' AND t.body='' THEN t.extras END "+
+            "FROM (SELECT min(seq) AS lo,max(seq) AS hi FROM turns GROUP BY room) r "+
+            "JOIN turns first ON first.seq=r.lo JOIN turns t ON t.seq=r.hi ORDER BY 4 DESC,t.seq DESC LIMIT 256";
+        try(Cursor c=db.rawQuery(sql,null)){
+            while(c.moveToNext()){
+                JSONObject row=new JSONObject().put("id",c.getString(0)).put("title",c.getString(1).replaceAll("\\s+"," "))
+                    .put("provider",c.getString(2)).put("at",c.getLong(3)).put("pending",c.getString(4).equals("pending"));
+                // Only an unanswered, voice-only turn can be the current note.
+                // Do not export names, paths, or other local transcript extras.
+                if(!c.isNull(6)&&c.getString(5).equals(accounts.get(c.getString(2)))){
+                    JSONArray media=new JSONObject(c.getString(6)).optJSONArray("media");
+                    JSONObject note=media!=null&&media.length()==1?media.optJSONObject(0):null;
+                    if(note!=null&&note.optLong("recordingSeconds")>0)row.put("recordingSeconds",note.optLong("recordingSeconds"));
+                }
+                result.put(row);
+            }
         }
         return result;
     }

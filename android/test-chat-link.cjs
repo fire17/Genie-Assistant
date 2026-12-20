@@ -668,6 +668,12 @@ test('paired voice notes persist once, after complete bytes, before acknowledgem
  const io=app.connect(agent);io.hello('agent',claim,{voice:true});await turn();
  assert.equal(io.frames[0].voice,true);
  const bytes=Buffer.alloc(50000);bytes.write('OggS');bytes.write('OpusHead',28);
+ // Synthetic header and terminal page. Include pre-skip so naive division
+ // of the last granule would count an extra second.
+ bytes[26]=1;bytes[27]=19;bytes.writeUInt16LE(312,38);
+ const end=bytes.length-29;
+ bytes.write('OggS',end);bytes[end+5]=4;bytes.writeUInt32LE(312+48000*10,end+6);
+ bytes[end+26]=1;bytes[end+27]=1;
  const id='5'.repeat(32),note=(n=id)=>{
   io.receive({kind:'voiceStart',id:n,text:'Recording',size:bytes.length});
   for(let i=0;i<bytes.length;i+=49152)io.receive({kind:'voicePart',id:n,data:bytes.subarray(i,i+49152).toString('base64')})
@@ -678,12 +684,14 @@ test('paired voice notes persist once, after complete bytes, before acknowledgem
  note();io.receive({kind:'voiceEnd',id});await turn();
  const posts=app.records.get('p:'+agent).posts.filter(r=>r.id===id);
  assert.equal(posts.length,1);assert.equal(posts[0].text,'Recording');
+ assert.equal(posts[0].voice,true);assert.equal(posts[0].seconds,10);
  assert.deepEqual(Buffer.from(await posts[0].audio.arrayBuffer()),bytes);
  const peer=app.link.peers.get(agent);
  await assert.rejects(app.link.send(peer,{kind:'text',text:'x',replyTo:'9'.repeat(32)}),/quote/);
  await app.link.send(peer,{kind:'text',text:'A reply',replyTo:id});await turn();
  assert.equal(io.frames.at(-1).replyTo,id);
  assert.equal(peer.posts.at(-1).replyTitle,'Recording');
+ assert.equal(peer.posts.at(-1).replySeconds,10);
  const textId=peer.posts.at(-1).id;
  io.receive({kind:'receipt',id:textId,status:'stored'});await turn();
  await app.link.send(peer,{kind:'text',text:'Another',replyTo:textId});await turn();

@@ -1,5 +1,13 @@
 [
   {
+    "version": 196,
+    "title": {"he": "הודעות קוליות וטקסט מעוצב", "en": "Voice messages and formatted text"},
+    "changes": {
+      "he": ["הקלטות ברשימת השיחות מקבלות מיקרופון, תווית ומשך כשיש נתוני זמן. ב־Genie Direct אפשר להשמיע אותן בנגן המוכר מהצ׳אט.", "הדגשות, רשימות, ציטוטים וקטעי קוד מוצגים גם בכיתובי מדיה ובתצוגה המקדימה. בטלגרם נשמר העיצוב המקורי."],
+      "en": ["Voice messages show a microphone and their duration when available. Genie Direct uses the familiar chat player.", "Emphasis, lists, quotes and code appear in media captions and inbox previews. Telegram keeps its own formatting."]
+    }
+  },
+  {
     "version": 195,
     "title": {"he": "הסמל של טלגרם", "en": "Telegram’s icon"},
     "changes": {

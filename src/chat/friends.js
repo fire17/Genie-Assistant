@@ -271,7 +271,8 @@ window.genieFriends=(()=>{
    const r=await native(s,'list');
    if(!Array.isArray(r.peers))return {error:r.error||'connection'};
    return {chats:r.peers.filter(p=>index.has(p.peer)&&s.records.get(index.get(p.peer))?.peer===p.peer)
-    .map(p=>({jid:index.get(p.peer),address:p.peer,canSend:true,at:p.at,text:p.text,mine:p.mine,lastInbound:p.lastInbound,unread:p.unread}))}
+    .map(p=>({jid:index.get(p.peer),address:p.peer,canSend:true,at:p.at,text:p.text,mine:p.mine,lastInbound:p.lastInbound,unread:p.unread,
+     kind:p.kind,seconds:p.seconds,fileAudio:p.fileAudio,once:p.once}))}
   }
   const {jid,address:peer}=data;
   if(!keyOK(peer)||s.records.get(jid)?.peer!==peer)return {error:'cancelled'};

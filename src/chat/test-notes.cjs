@@ -28,6 +28,18 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
   await p.locator('#voiceNote.cancelling').waitFor();await p.mouse.up();
   await p.locator('#voiceNote').waitFor({state:'hidden'});
   await mic.tap();await pause.waitFor();await p.locator('#trashNote').click();
-  assert.deepEqual(errors,[]);console.log('Hold, lock, pause, review, resume twice and tap-to-record passed');
+  await mic.tap();await pause.waitFor();await p.waitForTimeout(1250);
+  await p.locator('#sendNote').tap();
+  const player=p.locator('#history .waVoiceNote .waPlayer').last();
+  await player.locator('.waPlayedMic').waitFor();
+  const duration=await player.locator('.waListenTime').innerText();
+  assert.match(duration,/^0:0[1-9]$/);
+  await player.locator('.waDownload').tap();
+  await p.waitForFunction(()=>document.querySelector('audio.waMedia')?.currentTime>0);
+  await p.locator('#leaveRoom').tap();
+  const summary=p.locator('#chatRows .contact[data-contact="maya"] .summary');
+  await summary.locator('.voicePreview').waitFor();
+  assert((await summary.locator('small').textContent()).endsWith('('+duration+')'));
+  assert.deepEqual(errors,[]);console.log('Hold, lock, pause, review, resume twice, send, playback and inbox duration passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

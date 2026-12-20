@@ -118,10 +118,23 @@ async function run(){
    const request=lib.feed(client,41,()=>true,'Attachment');
    const {chats}=await request('list'),{messages}=await request('thread',{jid:chats[0].jid});
    await client.destroy();
-   return chats[0].text==='••••'&&messages[0].text==='Fixture text'&&messages[0].entities[0].type==='spoiler'&&
+   return chats[0].text==='••••'&&!chats[0].entities&&messages[0].text==='Fixture text'&&messages[0].entities[0].type==='spoiler'&&
     !lib.app&&['getHistory','signIn','sendCode','signInQr','checkPassword','destroy','logOut',
     'readHistory','sendReaction','getMessages'].every(k=>typeof client[k]==='function')
   }));
+  // The dialog list is enough to label a voice note before opening a room.
+  // No attachment handles, media bytes or URLs belong in its preview.
+  assert.deepEqual(await p.evaluate(async()=>{
+   const {feed}=await import('/real.js'),date=new Date(),client={async *iterDialogs(){
+    for(const [i,type] of ['voice','audio'].entries()){
+     yield {peer:{type:'user',id:i+1,inputPeer:{userId:i+1}},lastMessage:{id:1,date,
+      text:'a'.repeat(270),entities:[{kind:'italic',offset:243,length:22}],
+      media:{type,duration:10,raw:{id:107},fileName:'hidden.ogg',waveform:[1,2]}}}
+    }
+   }};
+   const {chats}=await feed(client,41,()=>true,'Attachment')('list');
+   return chats.map(c=>[c.kind,c.seconds,c.fileAudio,c.entities[0],c.text.length,!!(c.media||c.token||c.waveform||c.filename)])
+  }),[false,true].map(file=>['audio',10,file,{type:'italic',offset:243,length:7},250,false]));
   // An inbox refresh can reorder the open dialog while its history loads.
   // Preserve valid messages around unsupported wrappers and expire stale work.
   assert.deepEqual(await p.evaluate(async()=>{

@@ -18,6 +18,11 @@ async function test(){
  const type=(type,extra={})=>describeMedia({...msg,media:{...photo,type,...extra}});
  assert.equal(type('voice',{duration:7,waveform:[0,1,3,31]}).fileAudio,false);
  assert.equal(type('audio').fileAudio,true);
+ for(const kind of ['voice','audio']){
+  const recording={...msg,media:{...photo,type:kind,duration:10.2,get waveform(){throw Error('must not resolve')}}};
+  assert.deepEqual(describeMedia(recording,true),{kind:'audio',fileAudio:kind==='audio',seconds:11});
+  assert.equal(describeMedia({...recording,isContentProtected:true},true),undefined);
+ }
  assert.equal(type('video',{isAnimation:true}).gif,true);
  assert.equal(type('video',{isLegacyGif:true}).kind,'photo');
  assert.equal(type('video',{isLegacyGif:true}).mime,'image/gif');

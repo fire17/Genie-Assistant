@@ -126,7 +126,8 @@ public final class PhoneMediaTest {
         check(keep.createNewFile()&&stale.createNewFile());
         PhoneMedia media=new PhoneMedia(cache);
         check(media.prepare(ROOM,GPT,null).length()==0);
-        JSONObject audio=media.handle(start(CODEX,"voice","../../a.webm","Audio/WebM;codecs=opus",49155));
+        JSONObject audio=media.handle(start(CODEX,"voice","../../a.webm","Audio/WebM;codecs=opus",49155)
+            .put("recordingSeconds",10));
         check(!stale.exists()&&keep.exists());
         String token=audio.getString("token");
         check(token.matches("[0-9a-f]{32}")&&audio.getString("name").equals("a.webm")
@@ -144,8 +145,10 @@ public final class PhoneMediaTest {
         rejects("media-expired",()->media.prepare(OTHER,CODEX,ticket(token)));
         rejects("media-expired",()->media.prepare(ROOM,GPT,ticket(token)));
         check(!media.metadata(ROOM,CODEX,ticket(token)).toString().contains(token));
+        check(media.metadata(ROOM,CODEX,ticket(token)).getJSONObject(0).getLong("recordingSeconds")==10);
         JSONArray selected=media.prepare(ROOM,CODEX,ticket(token));
         check(selected.getJSONObject(0).getString("type").equals("audio"));
+        check(!selected.getJSONObject(0).has("recordingSeconds"));
         File f=new File(selected.getJSONObject(0).getString("path"));
         check(f.getParentFile().equals(dir)&&f.getName().matches("[0-9a-f]{32}\\.webm"));
         byte[] all=Files.readAllBytes(f.toPath());

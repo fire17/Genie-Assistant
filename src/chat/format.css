@@ -3,6 +3,12 @@
 .waFormatted code{font: .91em/1.4 ui-monospace,monospace;padding:1px 4px;background:#06122f22;border-radius:5px;white-space:pre-wrap}
 .waFormatted .waCode{box-decoration-break:clone}
 .waFormatted .waCite{border-inline-start:3px solid currentColor;padding-inline-start:9px;opacity:.8}
+.waFormatted .waListMark{font-variant-numeric:tabular-nums;font-weight:600}
+.waFormatPreview,.waFormatPreview code{white-space:nowrap}
+/* Contact titles are block-level strong elements. Inline emphasis in the
+   summary must not take on the title's size or push the rest to a new row. */
+.about .waFormatPreview strong{display:inline;font-size:inherit;letter-spacing:inherit;overflow:visible}
+.waFormatPreview .waCite{border-inline-start-width:2px;padding-inline-start:5px}
 #history .bubble .waTextLink{display:inline;appearance:none;border:0;background:none;box-shadow:none;padding:0;font:inherit;line-height:inherit;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px;color:#a6faf1;cursor:pointer;unicode-bidi:isolate;vertical-align:baseline}
 #history .mine .bubble .waTextLink{color:#065a76}
 

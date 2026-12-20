@@ -20,7 +20,10 @@ const messagePins=(()=>{
   const title=l('הודעה מוצמדת','Pinned message');
   const number=pins.length>1?(at+1)+'/'+pins.length:'';
   if(label.textContent!==title)label.textContent=title;
-  if(snippet.textContent!==text)snippet.textContent=text;
+  if(snippet.textContent!==text||snippet.classList.contains('waFormatted')){
+   snippet.classList.remove('waFormatted','waFormatPreview');snippet.textContent=text;
+   if(pin.kind==='text')formatLinkedPreview(snippet,text)
+  }
   if(index.textContent!==number)index.textContent=number;
   if(bar.hidden)bar.hidden=false
  }

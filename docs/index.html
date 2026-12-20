@@ -317,7 +317,10 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 .summary .seen{width:18px;color:#9eeaf8}
 .summary svg,.stamp svg{display:block;flex:none;width:16px;height:16px}
 .summary .previewKind{display:flex;flex:none;color:inherit;opacity:.88}
-.summary .previewKind svg{fill:currentColor;stroke:none;width:17px;height:17px}
+.previewKind.voicePreview{display:inline-flex;vertical-align:middle;color:#46db94;opacity:1}
+.previewKind.voicePreview[data-played=true]{color:#6fcaff}
+.snippet .voicePreview{margin-inline-end:5px}
+.snippet .voicePreview svg,.summary .previewKind svg{fill:currentColor;stroke:none;width:17px;height:17px}
 .summary .count{flex:none;width:max-content;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:12px;line-height:21px;min-width:21px;padding:0 6px;text-align:center;background:var(--ice);font-weight:670;color:#102f3d;border-radius:20px;margin-inline-start:auto}
 .summary .marker{margin-inline-start:auto;opacity:.69}
 .marker svg{width:14px;height:14px}
@@ -3820,6 +3823,12 @@ audio.waMedia[hidden]{display:none!important}
 .waFormatted code{font: .91em/1.4 ui-monospace,monospace;padding:1px 4px;background:#06122f22;border-radius:5px;white-space:pre-wrap}
 .waFormatted .waCode{box-decoration-break:clone}
 .waFormatted .waCite{border-inline-start:3px solid currentColor;padding-inline-start:9px;opacity:.8}
+.waFormatted .waListMark{font-variant-numeric:tabular-nums;font-weight:600}
+.waFormatPreview,.waFormatPreview code{white-space:nowrap}
+/* Contact titles are block-level strong elements. Inline emphasis in the
+   summary must not take on the title's size or push the rest to a new row. */
+.about .waFormatPreview strong{display:inline;font-size:inherit;letter-spacing:inherit;overflow:visible}
+.waFormatPreview .waCite{border-inline-start-width:2px;padding-inline-start:5px}
 #history .bubble .waTextLink{display:inline;appearance:none;border:0;background:none;box-shadow:none;padding:0;font:inherit;line-height:inherit;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px;color:#a6faf1;cursor:pointer;unicode-bidi:isolate;vertical-align:baseline}
 #history .mine .bubble .waTextLink{color:#065a76}
 
@@ -6720,8 +6729,31 @@ function iconEl(name,cls=''){
 }
 // Inbox rows need only the type and label, never the underlying attachment.
 const previewIcons=new Map([['file','previewFile'],['photo','previewPhoto'],['video','previewVideo'],
- ['audio','previewVoice'],['sticker','previewSticker'],['location','previewLocation'],['contact','previewContact']]);
+ ['audio','previewMusic'],['sticker','previewSticker'],['location','previewLocation'],['contact','previewContact']]);
+// The player and the inbox share the same definition of a voice note.
+// A typed filename (or a music attachment) is not a recording.
+function isVoiceMessage(p){
+ const m=p.media||p;
+ return !!(p.note||p.voice||p.audio instanceof Blob||
+  m.kind==='audio'&&!m.fileAudio&&!(p.wa&&p.text==='🎵 Audio'))
+}
+function voiceMessageLabel(seconds,once=false){
+ const label=once?inboxLabel('הודעה קולית להאזנה אחת','One-time voice message'):inboxLabel('הודעה קולית','Voice message');
+ return Number.isFinite(seconds)&&seconds>0&&Number.isSafeInteger(Math.ceil(seconds))?label+' ('+noteClock(Math.ceil(seconds))+')':label
+}
+function voicePreview(parent,p){
+ const mic=iconEl('previewVoice','previewKind voicePreview');
+ mic.setAttribute('aria-hidden','true');
+ if(p.mine?p.receipt?.status===5:p.incomingPlayed===true)mic.dataset.played='true';
+ parent.append(mic);
+ const m=p.media||p;
+ return voiceMessageLabel(m.seconds,m.once)
+}
+function linkedInboxPreview({text,kind,at,mine,receipt,seconds,fileAudio,incomingPlayed}){
+ return {text:text==='Message unavailable'?'הודעה חסרה בהיסטוריה':text,kind,at,mine,receipt,seconds,fileAudio,incomingPlayed,wa:true}
+}
 function previewLabel(summary,last){
+ if(isVoiceMessage(last))return voicePreview(summary,last);
  if(last.feed==='telegram'&&last.kind&&!last.text){
   const kind={photo:['תמונה','Photo'],sticker:['מדבקה','Sticker'],video:['סרטון','Video'],file:['מסמך','Document'],
    audio:['שמע','Audio'],poll:['סקר','Poll'],location:['מיקום','Location'],contact:['איש קשר','Contact']}[last.kind];
@@ -6729,13 +6761,12 @@ function previewLabel(summary,last){
  }
  const icon=(last.wa||last.feed==='genie'||last.feed==='telegram')&&previewIcons.get(last.kind);
  if(icon){
-  summary.append(iconEl(last.kind==='audio'&&last.text==='🎵 Audio'?'previewMusic':icon,'previewKind'));
+  summary.append(iconEl(icon,'previewKind'));
   const text=last.text||'';
+  if(last.kind==='audio'&&(!text||last.wa&&text==='🎵 Audio'))return inboxLabel('שמע','Audio');
   if(last.wa&&((last.kind==='photo'&&text==='📷 Photo')||(last.kind==='video'&&text==='🎥 Video')||
-   (last.kind==='audio'&&(text==='🎙 Voice message'||text==='🎵 Audio'))||
    (last.kind==='location'&&(text==='📍 Location'||text==='📍 Live location'))))return text.slice(text.indexOf(' ')+1)
- }else if(last.note)summary.append(iconEl('mic'));
- else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
+ }else if(last.photo||last.upload||last.placeholder)summary.append(iconEl('photo'));
  return last.text
 }
 // Each miniature illustration carries its own gradients, even when reused in the call log.
@@ -7181,7 +7212,8 @@ function makeList(){
   const archive=states.get(t);
   const key=(t.wa||t.feed||t.peer)&&[stage.dir,mode,archive.scope,archive.target,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,
    t.unread,t.fav,t.pinned,t.muted,t.online,t.avatar,t.portrait?.rev,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,
-   last?.receipt?.status,last?.feed,t.feedLabels,timeLabel,!!last?.note,!!(last?.photo||last?.upload||last?.placeholder)];
+   last?.receipt?.status,last?.feed,t.feedLabels,timeLabel,last?.seconds,last?.fileAudio,last?.once,last?.incomingPlayed,
+   !!last?.voice,last?.audio instanceof Blob,last?.entities?JSON.stringify(last.entities):'',!!last?.note,!!(last?.photo||last?.upload||last?.placeholder)];
   if(same&&unchangedPreview(key,old.signature)){
    old.chatPerson=t.root||t;old.chatMatch=match;old.chatArchive=archive;
    old.timeDay=today;old.timeZoneRev=zoneRevision;desired.push(old);continue
@@ -7203,7 +7235,15 @@ function makeList(){
     if(last.mine&&last.feed==='telegram'&&last.receipt)summary.append(window.waReceipts.mark(last));
     else if(last.mine&&!last.feed&&!t.peer&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
     const friend=last.wa&&window.genieFriends?.eligible(t)&&window.genieFriends.preview(last.text);
-    const item=node('small','',friend||previewLabel(summary,last)||(last.wa?'WhatsApp':last.note?inboxLabel('הודעה קולית','Voice message'):inboxLabel('תמונה','Photo')));item.dir='auto';summary.append(item)
+    const item=node('small','',friend||previewLabel(summary,last)||(last.wa?'WhatsApp':inboxLabel('תמונה','Photo')));item.dir='auto';
+    if(!friend&&!isVoiceMessage(last)){
+     if(last.feed==='telegram'){
+      if(last.entities?.length)window.telegramMedia.text(last,item,item.textContent,null)
+     }else if(!last.kind||['text','photo','video','file'].includes(last.kind)){
+      formatLinkedPreview(item,item.textContent,last.mentions)
+     }
+    }
+    summary.append(item)
    }else summary.append(node('small','',inboxLabel('שיחה חדשה','New chat')));
    if(t.unread)summary.append(node('span','count',t.unread));
    else if(t.fav)summary.append(iconEl('star','marker'))
@@ -7753,7 +7793,10 @@ by('star').onclick=toggleFavorite;
 let replyTarget=null;
 function setReply(text='',target=null){
  replyTarget=target;quote=text;by('quoteBox').hidden=!text&&!previewURL;
- by('quoteBox').querySelector('span').textContent=[previewURL?'צורפה תמונה':'',quote].filter(Boolean).join(' · ');
+ const label=by('quoteBox').querySelector('span');
+ label.classList.remove('waFormatted','waFormatPreview');
+ label.textContent=[previewURL?'צורפה תמונה':'',quote].filter(Boolean).join(' · ');
+ if(target?.wa)formatLinkedPreview(label,label.textContent,target.mentions);
  updateDraft()
 }
 function clearAttachment(){
@@ -7774,19 +7817,27 @@ function refreshWishLink(post){
 }
 // Recognize presentation syntax in the display layer only. No HTML interpretation,
 // URL prefetch, preview request or mutation of the raw selection/copy payload.
-function formatLinkedText(caption,text,mentions,preview,linksOnly=false){
- if(!mentions&&!/[~*_`>]|^[-+] |^\d+\. |https?:\/\/|www\./im.test(text))return;
+// Feed the complete source to the same parser before ellipsizing the row. A
+// preview is itself a tap target so it must never contain a link or a card.
+function formatLinkedPreview(element,text,mentions){
+ return formatLinkedText(element,text,mentions,null,false,true)===true
+}
+function formatLinkedText(caption,text,mentions,preview,linksOnly=false,compact=false){
+ if(!text||typeof text!=='string')return;
+ if(!mentions&&!/[~*_`>]|^[ \t\u200e\u200f]*(?:-|[0-9]{1,9}\.)[ \t]/m.test(text)&&
+    (compact||!/(?:https?:\/\/|www\.)/i.test(text)))return;
  const output=document.createDocumentFragment();
  let formatted=false,card;
- const styles={'*':'strong','_':'em','~':'s','`':'code'};
+ const styles={'*':'strong','_':'em','~':'s','**':'strong','__':'u','~~':'s'};
  // Tokenize once, then pair delimiters at word boundaries. Keep unmatched marks.
  function lineInto(parent,line){
   const tokens=linksOnly?/https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+/gi:
-   /https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+|`[^`\n]+`|@\d+|[*_~]/gi;
+   /https?:\/\/[^\s<>"\u0000-\u001f]+|\bwww\.[^\s<>"\u0000-\u001f]+|`[^`\n]+`|@\d+|\*+|_+|~+/gi;
   let pos=0;const frames=[{el:parent}];
   const current=()=>frames[frames.length-1].el;
   function append(str){if(str)current().append(str)}
-  for(const match of line.matchAll(tokens)){
+  let match;
+  while((match=tokens.exec(line))){
    const start=match.index,word=match[0],end=start+word.length;
    append(line.slice(pos,start));pos=end;
    if(word.startsWith('`')){
@@ -7798,9 +7849,21 @@ function formatLinkedText(caption,text,mentions,preview,linksOnly=false){
     const chip=node('bdi','waMention',name);
     chip.dir='auto';current().append(chip);formatted=true;continue
    }
-   if(word.length>1){
-    let original=word.replace(/[.,!?:;…،。׳״]+$/u,'');
+   if(/^[hw]/i.test(word)){
+    let length=word.length;
+    while(length&&/[.,!?:;…،。׳״]/u.test(word[length-1]))length--;
+    let original=word.slice(0,length);
     if(original.endsWith(')')&&!original.includes('('))original=original.slice(0,-1);
+    // Only peel off marks which close an already open surrounding style.
+    // Underscores and tildes inside the path belong to the URL.
+    let suffix='',matched=0;
+    for(let i=frames.length-1;i>0;i--){
+     suffix+=frames[i].mark;
+     if(original.endsWith(suffix))matched=suffix.length
+    }
+    if(matched)original=original.slice(0,-matched);
+    tokens.lastIndex=pos=start+original.length;
+    if(compact){append(original);continue}
     try{
      if(/[\u202a-\u202e\u2066-\u2069\\]/.test(original))throw Error();
      const url=new URL(/^www\./i.test(original)?'https://'+original:original);
@@ -7830,37 +7893,49 @@ function formatLinkedText(caption,text,mentions,preview,linksOnly=false){
       }
       card.append(info)
      }
-     current().append(link);formatted=true;append(word.slice(original.length))
-    }catch{append(word)}
+     current().append(link);formatted=true
+    }catch{append(original)}
     continue
    }
    const before=line[start-1]||' ',after=line[end]||' ';
+   if(!styles[word]){append(word);continue}
    if(frames[frames.length-1].mark===word&&!/\s/.test(before)&&!/[\p{L}\p{N}]/u.test(after)){
-    const frame=frames.pop();current().append(frame.el);formatted=true
+    const frame=frames.pop(),styled=node(styles[word]);
+    styled.append(frame.el);current().append(styled);formatted=true
    }else if(!/[\p{L}\p{N}]/u.test(before)&&!/\s/.test(after)&&!frames.some(f=>f.mark===word)){
-    frames.push({el:node(styles[word]),mark:word})
+    frames.push({el:document.createDocumentFragment(),mark:word})
    }else append(word)
   }
   append(line.slice(pos));
-  while(frames.length>1){const frame=frames.pop();current().append(frame.mark,...frame.el.childNodes)}
+  while(frames.length>1){const frame=frames.pop();current().append(frame.mark,frame.el)}
  }
- let fence=false;
- const parts=linksOnly?[text]:text.split('```');
+ // Split only paired fenced code. Quoted text, mentions and URLs inside a
+ // fence are literal. A suffix on the same line cannot start a new list.
+ const parts=linksOnly?[text]:text.replace(/\r\n?/g,'\n').split(/(```[\s\S]+?```)/);
  for(let i=0;i<parts.length;i++){
-  if(fence){output.append(node('code','waCode',parts[i]));fence=false;formatted=true;continue}
-  if(i===parts.length-2){parts[i]+='```'+parts[i+1];parts.pop()}
+  if(i%2){output.append(node('code','waCode',parts[i].slice(3,-3)));formatted=true;continue}
   const lines=parts[i].split('\n');
   for(let j=0;j<lines.length;j++){
    if(j)output.append('\n');
    let line=lines[j],parent=output;
-   if(!linksOnly&&line.startsWith('> ')){
-    parent=node('span','waCite');line=line.slice(2);output.append(parent);formatted=true
-   }else if(!linksOnly&&/^[-*] /.test(line)){line='• '+line.slice(2);formatted=true}
+   if(!linksOnly&&(i===0||j>0)){
+    const quote=line.match(/^([ \t\u200e\u200f]*)>[ \t]+(?=\S)/);
+    if(quote){
+     parent=node('span','waCite');parent.dir='auto';
+     output.append(quote[1],parent);line=line.slice(quote[0].length);formatted=true
+    }
+    const list=line.match(/^([ \t\u200e\u200f]*)([-*]|[0-9]{1,9}\.)[ \t]+(?=\S)/);
+    if(list){
+     // Isolate the period with the digits so RTL runs do not reorder "12.".
+     const numbered=list[2].endsWith('.'),marker=node('bdi','waListMark',numbered?list[2]:'•');
+     marker.dir='ltr';parent.append(list[1],marker,' ');line=line.slice(list[0].length);formatted=true
+    }
+   }
    lineInto(parent,line)
   }
-  fence=true
  }
  if(formatted){caption.replaceChildren(output);caption.classList.add('waFormatted')}
+ if(compact){if(formatted)caption.classList.add('waFormatPreview');return formatted}
  return card
 }
 
@@ -7910,7 +7985,7 @@ function addPost(post,target=stream,replacing=false){
  if(post.wa){row.dataset.waId=post.id;window.waChat.media(post,bubble)}
  else if(directCard)window.waChat.media({shared:directCard,jid:active.jid,direct:true},bubble);
  else if(post.feed==='genie'&&post.media){
-  window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine},bubble)
+  window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine,contactJid:active?.jid},bubble)
  }
  else if(telegram)window.telegramMedia.render(post,bubble);
  if(post.wa&&(post.reply||post.replyBlocked)){
@@ -7919,7 +7994,10 @@ function addPost(post,target=stream,replacing=false){
   // The quote introduces the reply, including when its body is audio.
   if(player?.classList.contains('waPlayer'))bubble.insertBefore(bubble.lastElementChild,player)
  }
- else if(post.reply&&!telegram)bubble.append(node('div','snippet',post.reply));
+ else if(post.reply&&!telegram){
+  const snippet=node('div','snippet',post.reply);snippet.dir='auto';
+  formatLinkedPreview(snippet,post.reply);bubble.append(snippet)
+ }
  const url=photos[post.photo]||localPhotos.get(post.upload);
  if(url){
   const imgBtn=btn(null,'picture',e=>{
@@ -7936,12 +8014,12 @@ function addPost(post,target=stream,replacing=false){
   imgBtn.append(img);bubble.append(imgBtn)
  }else if(post.placeholder)bubble.append(node('div','caption','התמונה לא נשמרה לאחר הרענון'));
  if(post.note)renderNote(post,bubble);
- const body=directCard?'':post.wa?post.caption??post.text:post.media?post.media.caption:post.text;
+ const body=directCard?'':post.wa?post.caption??(post.kind==='audio'?'':post.text):post.media?post.media.caption:post.text;
  if(body&&!(post.wa&&window.genieFriends?.render(post,bubble))){const caption=node('div','caption',body);caption.dir='auto';
   const count=!post.photo&&!post.upload&&(!post.kind||post.kind==='text')&&window.genieEmoji?.emojiCount(body);
   if(count&&!(telegram&&post.entities?.length))caption.classList.add('onlyEmoji'+count);
   else if(telegram)window.telegramMedia.text(post,caption,body,bubble);
-  else if(post.wa&&(!post.kind||post.kind==='text'||post.caption)){
+  else if(!post.kind||post.kind==='text'||post.caption||post.media?.caption){
    const preview=formatLinkedText(caption,body,post.mentions,post.linkPreview);
    if(preview)bubble.append(preview)
   }
@@ -7986,7 +8064,7 @@ function addPost(post,target=stream,replacing=false){
   if(post.wa||telegram){row.append(bubble);target.append(row);if(post.wa)window.waChat.workBadge(row);return row}
  }
  bubble.title='לחיצה לתגובה';bubble.tabIndex=0;
- bubble.onclick=()=>{setReply(post.text||(post.note?'הודעה קולית':'תמונה'));draft.focus({preventScroll:true})};
+ bubble.onclick=()=>{setReply(post.note?voiceMessageLabel(post.seconds,post.once):post.text||inboxLabel('תמונה','Photo'));draft.focus({preventScroll:true})};
  bubble.onkeydown=e=>{if(e.target===bubble&&(e.key==='Enter'||e.key===' ')){e.preventDefault();bubble.click()}};
  row.append(bubble);target.append(row);return row
 }
@@ -8036,7 +8114,7 @@ function leaveRoom(){
   // Retain a lightweight inbox preview, never a gallery, reply tree or
   // search window. The next open reads the authorized local database.
   const last=active.historical?active.inboxPreview:active.posts.at(-1);
-  active.inboxPreview=last&&{text:last.text,kind:last.kind,at:last.at,mine:last.mine,receipt:last.receipt,wa:true};
+  active.inboxPreview=last&&linkedInboxPreview(last);
   active.posts=active.inboxPreview?[active.inboxPreview]:[];
   active.historical=false;
   retireHistory=setTimeout(()=>{if(!active){stream.replaceChildren();who.replaceChildren()}},360)
@@ -10609,7 +10687,7 @@ window.chatSelection=(()=>{
   return el
  }
  const content=p=>p.caption??p.text??'';
- const summary=p=>content(p)||p.text||(p.note?l('הודעה קולית','voice message'):l('תמונה','photo'));
+ const summary=p=>isVoiceMessage(p)?voiceMessageLabel((p.media||p).seconds,(p.media||p).once):content(p)||p.text||l('תמונה','photo');
  function frame(s,title,info,sub=false){
   page=+sub;returnStep=null;
   const pane=node('div','selPane'),list=node('div','selList'),header=node('div','selHead');
@@ -11469,7 +11547,7 @@ const quickReactions=(()=>{
  function replyTo(s){
   if(!eligible(s)||!valid(s))return;
   if(s.post.feed==='telegram'&&!window.chatFeeds.telegramReply(s.post))return;
-  const title=s.post.feed==='telegram'&&(s.post.media||s.post.card)&&!s.post.text?l('קובץ מצורף','Attachment'):summary(s.post);
+  const title=s.post.feed==='telegram'&&!isVoiceMessage(s.post)&&(s.post.media||s.post.card)&&!s.post.text?l('קובץ מצורף','Attachment'):summary(s.post);
   setReply(title,s.post);draft.focus({preventScroll:true})
  }
  function swipe(el){
@@ -13186,22 +13264,32 @@ by('pauseNote').onclick=()=>{
 function stopNotePlayback(){notePlayback?.pause();notePlayback=null;window.waPlayback?.pause()}
 function renderNote(post,bubble){
  const url=recordings.get(post.note);
- if(!url){bubble.append(node('span','noteOnce',post.played?'ההודעה הושמעה':'ההקלטה זמינה רק עד לרענון'));return}
+ if(!url){
+  const status=node('span','noteOnce',post.played?noteText('Played','ההודעה הושמעה'):noteText('Recording unavailable after refresh','ההקלטה זמינה רק עד לרענון'));
+  status.prepend(iconEl('mic'));bubble.append(status);return
+ }
+ if(!post.once){
+  return window.waPlayback.render({kind:'audio',localNote:true,id:post.note,mine:post.mine,seconds:post.seconds},bubble,null,null,url)
+ }
+ // A listen-once clip has no replay, speed or seek controls.
  const audio=new Audio(url),row=node('div','noteAudio'),time=node('time','',noteClock(post.seconds));
- const play=dockBtn('notePlay','השמעה',()=>{if(!audio.paused)return audio.pause();stopNotePlayback();notePlayback=audio;audio.play().catch(()=>notice('לא ניתן להשמיע את ההקלטה'))});
- const scrub=node('input');scrub.type='range';scrub.min=0;scrub.max=post.seconds;scrub.step=.01;scrub.value=0;scrub.setAttribute('aria-label','מיקום בהקלטה');
- scrub.oninput=()=>{audio.currentTime=+scrub.value};
- audio.ontimeupdate=()=>{if(Number.isFinite(audio.duration))scrub.max=audio.duration;scrub.value=audio.currentTime;time.textContent=noteClock(audio.currentTime)};
- audio.onplay=()=>{play.innerHTML=graphic('notePause');play.setAttribute('aria-label','השהיה')};
- audio.onpause=()=>{play.innerHTML=graphic('notePlay');play.setAttribute('aria-label','השמעה')};
+ const label=noteText('Play voice message','השמעה');
+ const play=dockBtn('notePlay',label,()=>{
+  if(!audio.paused)return audio.pause();
+  stopNotePlayback();notePlayback=audio;
+  audio.play().catch(()=>notice(noteText('Audio unavailable','לא ניתן להשמיע את ההקלטה')))
+ });
+ audio.ontimeupdate=()=>{time.textContent=noteClock(audio.currentTime)};
+ audio.onplay=()=>{play.innerHTML=graphic('notePause');play.setAttribute('aria-label',noteText('Pause','השהיה'))};
+ audio.onpause=()=>{play.innerHTML=graphic('notePlay');play.setAttribute('aria-label',label)};
  audio.onended=()=>{
-  if(!post.once){scrub.value=0;time.textContent=noteClock(post.seconds);return}
-  post.played=true;recordings.delete(post.note);URL.revokeObjectURL(url);audio.removeAttribute('src');row.replaceWith(node('span','noteOnce','ההודעה הושמעה'));saveChat()
+  post.played=true;recordings.delete(post.note);URL.revokeObjectURL(url);audio.removeAttribute('src');
+  row.replaceWith(node('span','noteOnce',noteText('Played','ההודעה הושמעה')));saveChat()
  };
  row.onclick=e=>e.stopPropagation();
- const once=node('span','noteOnce','האזנה אחת');
- if(post.once)once.prepend(by('hearOnce').querySelector('svg').cloneNode(true));
- row.append(play,post.once?once:scrub,time);bubble.append(row)
+ const once=node('span','noteOnce',noteText('Listen once','האזנה אחת'));
+ once.prepend(by('hearOnce').querySelector('svg').cloneNode(true));
+ row.append(play,once,time);bubble.append(row)
 }
 window.addEventListener('genieRecordingInterrupted',interruptNote);
 window.addEventListener('pagehide',interruptNote);
@@ -13372,7 +13460,7 @@ if(request.has('messages'))requestAnimationFrame(()=>requestAnimationFrame(()=>{
  openMessages();const id=request.get('messages');if(id)jumpChat(id)
 }));
 
-const releaseNotes=[{"version":195,"title":{"he":"הסמל של טלגרם","en":"Telegram’s icon"},"changes":{"he":["המטוס הלבן בעיגול הכחול מופיע עכשיו ברשימת מקורות ההודעות, בבחירת ערוץ ובצד השעה בהודעות טלגרם."],"en":["Look for the white paper plane in a blue circle in Message sources, in the channel picker and beside the time on Telegram messages."]}},{"version":194,"title":{"he":"עדכונים בזמן שנוח לך","en":"Update when you’re ready"},"changes":{"he":["כשיש גרסה חדשה, מופיע פס קטן למעלה. לחיצה עליו מתחילה את ההתקנה.","אחרי ההתקנה אפשר לראות מה חדש ולעיין גם בשינויים בגרסאות קודמות."],"en":["A small banner at the top lets you start installing an update when you’re ready.","After installation, see what’s new and browse changes from earlier versions."]}},{"version":193,"title":{"he":"ארכיון לכל השיחות","en":"An archive for every chat"},"changes":{"he":["לחיצה ארוכה על כל שיחה מאפשרת להעביר אותה לארכיון בג׳יני, כולל שיחות עם סוכנים.","בשיחות WhatsApp אפשר לבחור אם להעביר את השיחה לארכיון גם שם."],"en":["Long-press any conversation, including an agent chat, to archive it in Genie.","For WhatsApp chats, choose whether to archive them in WhatsApp too."]}},{"version":192,"title":{"he":"שיחות לרוחב המסך","en":"Chats in landscape"},"changes":{"he":["בסיבוב הטלפון התצוגה מתאימה את עצמה לרוחב המסך ושומרת על מקום הקריאה ועל הטיוטה."],"en":["Turn your phone sideways and the layout adapts while keeping your place in the chat and your draft intact."]}},{"version":191,"title":{"he":"אותה שורת הודעה בכל שיחה","en":"One message bar across chats"},"changes":{"he":["כפתורי ההקלטה והצירוף נמצאים באותו מקום בשיחות עם אנשים ועם סוכנים, גם במסכים צרים.","הודעות קוליות בשיחה עם סוכן Codex מקושר חוזרות להופיע אחרי חידוש החיבור."],"en":["The same recording and attachment controls work across chats with people and agents, even on narrow screens.","Voice notes reappear when a paired Codex agent reconnects."]}},{"version":189,"title":{"he":"חיפוש ומדבקות בטלגרם","en":"Telegram search and stickers"},"changes":{"he":["אפשר לחפש בהיסטוריית השיחה וליצור מדבקה מתמונה גם בטלגרם.","סימון הודעות כנקראו מתקדם לפי ההודעות שמופיעות על המסך."],"en":["Search your Telegram chat history and turn a photo into a sticker.","Read receipts follow the messages you’ve reached on screen."]}},{"version":188,"title":{"he":"מדיה ותגובות בטלגרם","en":"Telegram media and reactions"},"changes":{"he":["אפשר לפתוח תמונות, להאזין להודעות קוליות ולהגיב באימוג׳י ישירות בשיחות טלגרם."],"en":["Open photos, play voice notes and react with emoji directly in Telegram chats."]}},{"version":187,"title":{"he":"הודעות טלגרם חזרו לשיחה","en":"Telegram history restored"},"changes":{"he":["תוקנה תקלה שבה התקבלה התראה מטלגרם אבל השיחה נפתחה ריקה."],"en":["Fixed a problem where a Telegram notification could lead to an empty conversation."]}},{"version":186,"title":{"he":"פתיחת שיחה חדשה","en":"Starting a new chat"},"changes":{"he":["רענון הרשימה בזמן פתיחת שיחה שומר על איש הקשר שבחרת ומונע פתיחה כפולה.","תמונה מוגדלת נשארת בגבולות המסך גם בסיבוב הטלפון."],"en":["Refreshing the list while a chat opens keeps your contact selected and prevents the chat from opening twice.","Zoomed photos stay in view when you rotate your phone."]}},{"version":184,"title":{"he":"חיפוש מעל המקלדת","en":"Search above the keyboard"},"changes":{"he":["תוצאות החיפוש וקטגוריות האימוג׳י נשארות נגישות כשהמקלדת פתוחה.","במעבר מהיר בין תוצאות חיפוש בשיחה נפתחת התוצאה האחרונה שבחרת."],"en":["Emoji search results and categories stay within reach while the keyboard is open.","When you switch quickly between chat search results, Genie opens your last selection."]}},{"version":183,"title":{"he":"חזרה להודעה המקורית","en":"Back to the original message"},"changes":{"he":["הקפיצה מהציטוט להודעה המקורית עובדת גם כשתצוגה מקדימה של צילום מסך פתוחה.","בזמן שינוי גודל החלון, קו הקסם נשאר צמוד לפקדי השיחה."],"en":["Jump from a quote to the original message even with a screenshot preview open.","The Magic Line stays aligned with chat controls as the window resizes."]}},{"version":181,"title":{"he":"דילוג בין תאריכים","en":"Jump between dates"},"changes":{"he":["אחרי מעבר בין תאריכים בשיחה, כפתור החזרה מחזיר אותך לשורה שבה עצרת."],"en":["After jumping between dates in a chat, Back returns you to the line you were reading."]}},{"version":179,"title":{"he":"חיפוש שמות בעברית","en":"Finding Hebrew names"},"changes":{"he":["הצעות השמות מזהות גם סימני פיסוק בעברית ושמות משפחה מורכבים.","מונה ההודעות שלא נקראו נשמר בזמן רענון רשימת השיחות."],"en":["Name suggestions now recognize Hebrew punctuation and compound surnames.","Unread counts stay visible while the chat list refreshes."]}},{"version":178,"title":{"he":"טיוטות במקום הנכון","en":"Drafts stay with their chat"},"changes":{"he":["טיוטה שממתינה לבחירת ערוץ נשמרת רק בחשבון ובשיחה שבהם נכתבה."],"en":["A draft waiting for a sending channel stays with the account and chat where you wrote it."]}},{"version":173,"title":{"he":"סידור רשימות שיחות","en":"Organize chat lists"},"changes":{"he":["בזמן עריכת רשימה אישית אפשר לחפש שיחה ולשנות את המיקום שלה ברשימה.","הגלילה בשיחות טקסט ארוכות צורכת פחות משאבים."],"en":["Find a chat and move it within a custom list as you edit.","Scrolling through long text conversations uses fewer resources."]}},{"version":172,"title":{"he":"היסטוריית שיחות עם סוכנים","en":"Agent chat history"},"changes":{"he":["אפשר לטעון הודעות ישנות בשיחה עם סוכן מקומי בלי לסמן תשובות שטרם נראו כנקראו."],"en":["Load earlier messages in a local agent chat while unseen replies stay unread."]}},{"version":171,"title":{"he":"האזנה רציפה","en":"Uninterrupted playback"},"changes":{"he":["הודעות קוליות ממשיכות להתנגן גם כשהתגובות והציטוטים בשיחה מתעדכנים."],"en":["Voice notes keep playing as reactions and quoted replies update in the chat."]}},{"version":170,"title":{"he":"ישר לתשובה של הסוכן","en":"Straight to the agent’s reply"},"changes":{"he":["לחיצה על התראה מסוכן מקושר פותחת את התשובה המתאימה. הודעות חדשות בהמשך השיחה נשארות מסומנות כלא נקראו."],"en":["Tap a paired agent’s notification to open the matching reply. Newer messages further down stay unread."]}},{"version":168,"title":{"he":"סדר אישי לכל רשימה","en":"A custom order for each list"},"changes":{"he":["לכל רשימת שיחות בג׳יני אפשר לקבוע סדר משלה. השיחות הנעוצות באפליקציית המקור נשארות במקומן."],"en":["Set a different order for each chat list in Genie. Pinned chats stay in place in the original app."]}},{"version":165,"title":{"he":"חזרה לאלבום","en":"Back to your album"},"changes":{"he":["בסגירת תמונה חוזרים לפריט המדויק באלבום.","הוספת תגובה בזמן העברת קובץ משאירה את ההעברה פעילה."],"en":["Closing a photo returns you to the exact item in its album.","File transfers continue when someone adds a reaction."]}},{"version":164,"title":{"he":"חזרה בזמן הקלטה","en":"Back while recording"},"changes":{"he":["בהגדרות אפשר לבחור מה יקרה בלחיצה על חזרה בזמן הקלטה. אפשר לשמור טיוטה אוטומטית או לקבל הצעה להמשיך להקליט."],"en":["Choose what Back does during a recording. Save a draft automatically or get a prompt to continue recording."]}}];
+const releaseNotes=[{"version":196,"title":{"he":"הודעות קוליות וטקסט מעוצב","en":"Voice messages and formatted text"},"changes":{"he":["הקלטות ברשימת השיחות מקבלות מיקרופון, תווית ומשך כשיש נתוני זמן. ב־Genie Direct אפשר להשמיע אותן בנגן המוכר מהצ׳אט.","הדגשות, רשימות, ציטוטים וקטעי קוד מוצגים גם בכיתובי מדיה ובתצוגה המקדימה. בטלגרם נשמר העיצוב המקורי."],"en":["Voice messages show a microphone and their duration when available. Genie Direct uses the familiar chat player.","Emphasis, lists, quotes and code appear in media captions and inbox previews. Telegram keeps its own formatting."]}},{"version":195,"title":{"he":"הסמל של טלגרם","en":"Telegram’s icon"},"changes":{"he":["המטוס הלבן בעיגול הכחול מופיע עכשיו ברשימת מקורות ההודעות, בבחירת ערוץ ובצד השעה בהודעות טלגרם."],"en":["Look for the white paper plane in a blue circle in Message sources, in the channel picker and beside the time on Telegram messages."]}},{"version":194,"title":{"he":"עדכונים בזמן שנוח לך","en":"Update when you’re ready"},"changes":{"he":["כשיש גרסה חדשה, מופיע פס קטן למעלה. לחיצה עליו מתחילה את ההתקנה.","אחרי ההתקנה אפשר לראות מה חדש ולעיין גם בשינויים בגרסאות קודמות."],"en":["A small banner at the top lets you start installing an update when you’re ready.","After installation, see what’s new and browse changes from earlier versions."]}},{"version":193,"title":{"he":"ארכיון לכל השיחות","en":"An archive for every chat"},"changes":{"he":["לחיצה ארוכה על כל שיחה מאפשרת להעביר אותה לארכיון בג׳יני, כולל שיחות עם סוכנים.","בשיחות WhatsApp אפשר לבחור אם להעביר את השיחה לארכיון גם שם."],"en":["Long-press any conversation, including an agent chat, to archive it in Genie.","For WhatsApp chats, choose whether to archive them in WhatsApp too."]}},{"version":192,"title":{"he":"שיחות לרוחב המסך","en":"Chats in landscape"},"changes":{"he":["בסיבוב הטלפון התצוגה מתאימה את עצמה לרוחב המסך ושומרת על מקום הקריאה ועל הטיוטה."],"en":["Turn your phone sideways and the layout adapts while keeping your place in the chat and your draft intact."]}},{"version":191,"title":{"he":"אותה שורת הודעה בכל שיחה","en":"One message bar across chats"},"changes":{"he":["כפתורי ההקלטה והצירוף נמצאים באותו מקום בשיחות עם אנשים ועם סוכנים, גם במסכים צרים.","הודעות קוליות בשיחה עם סוכן Codex מקושר חוזרות להופיע אחרי חידוש החיבור."],"en":["The same recording and attachment controls work across chats with people and agents, even on narrow screens.","Voice notes reappear when a paired Codex agent reconnects."]}},{"version":189,"title":{"he":"חיפוש ומדבקות בטלגרם","en":"Telegram search and stickers"},"changes":{"he":["אפשר לחפש בהיסטוריית השיחה וליצור מדבקה מתמונה גם בטלגרם.","סימון הודעות כנקראו מתקדם לפי ההודעות שמופיעות על המסך."],"en":["Search your Telegram chat history and turn a photo into a sticker.","Read receipts follow the messages you’ve reached on screen."]}},{"version":188,"title":{"he":"מדיה ותגובות בטלגרם","en":"Telegram media and reactions"},"changes":{"he":["אפשר לפתוח תמונות, להאזין להודעות קוליות ולהגיב באימוג׳י ישירות בשיחות טלגרם."],"en":["Open photos, play voice notes and react with emoji directly in Telegram chats."]}},{"version":187,"title":{"he":"הודעות טלגרם חזרו לשיחה","en":"Telegram history restored"},"changes":{"he":["תוקנה תקלה שבה התקבלה התראה מטלגרם אבל השיחה נפתחה ריקה."],"en":["Fixed a problem where a Telegram notification could lead to an empty conversation."]}},{"version":186,"title":{"he":"פתיחת שיחה חדשה","en":"Starting a new chat"},"changes":{"he":["רענון הרשימה בזמן פתיחת שיחה שומר על איש הקשר שבחרת ומונע פתיחה כפולה.","תמונה מוגדלת נשארת בגבולות המסך גם בסיבוב הטלפון."],"en":["Refreshing the list while a chat opens keeps your contact selected and prevents the chat from opening twice.","Zoomed photos stay in view when you rotate your phone."]}},{"version":184,"title":{"he":"חיפוש מעל המקלדת","en":"Search above the keyboard"},"changes":{"he":["תוצאות החיפוש וקטגוריות האימוג׳י נשארות נגישות כשהמקלדת פתוחה.","במעבר מהיר בין תוצאות חיפוש בשיחה נפתחת התוצאה האחרונה שבחרת."],"en":["Emoji search results and categories stay within reach while the keyboard is open.","When you switch quickly between chat search results, Genie opens your last selection."]}},{"version":183,"title":{"he":"חזרה להודעה המקורית","en":"Back to the original message"},"changes":{"he":["הקפיצה מהציטוט להודעה המקורית עובדת גם כשתצוגה מקדימה של צילום מסך פתוחה.","בזמן שינוי גודל החלון, קו הקסם נשאר צמוד לפקדי השיחה."],"en":["Jump from a quote to the original message even with a screenshot preview open.","The Magic Line stays aligned with chat controls as the window resizes."]}},{"version":181,"title":{"he":"דילוג בין תאריכים","en":"Jump between dates"},"changes":{"he":["אחרי מעבר בין תאריכים בשיחה, כפתור החזרה מחזיר אותך לשורה שבה עצרת."],"en":["After jumping between dates in a chat, Back returns you to the line you were reading."]}},{"version":179,"title":{"he":"חיפוש שמות בעברית","en":"Finding Hebrew names"},"changes":{"he":["הצעות השמות מזהות גם סימני פיסוק בעברית ושמות משפחה מורכבים.","מונה ההודעות שלא נקראו נשמר בזמן רענון רשימת השיחות."],"en":["Name suggestions now recognize Hebrew punctuation and compound surnames.","Unread counts stay visible while the chat list refreshes."]}},{"version":178,"title":{"he":"טיוטות במקום הנכון","en":"Drafts stay with their chat"},"changes":{"he":["טיוטה שממתינה לבחירת ערוץ נשמרת רק בחשבון ובשיחה שבהם נכתבה."],"en":["A draft waiting for a sending channel stays with the account and chat where you wrote it."]}},{"version":173,"title":{"he":"סידור רשימות שיחות","en":"Organize chat lists"},"changes":{"he":["בזמן עריכת רשימה אישית אפשר לחפש שיחה ולשנות את המיקום שלה ברשימה.","הגלילה בשיחות טקסט ארוכות צורכת פחות משאבים."],"en":["Find a chat and move it within a custom list as you edit.","Scrolling through long text conversations uses fewer resources."]}},{"version":172,"title":{"he":"היסטוריית שיחות עם סוכנים","en":"Agent chat history"},"changes":{"he":["אפשר לטעון הודעות ישנות בשיחה עם סוכן מקומי בלי לסמן תשובות שטרם נראו כנקראו."],"en":["Load earlier messages in a local agent chat while unseen replies stay unread."]}},{"version":171,"title":{"he":"האזנה רציפה","en":"Uninterrupted playback"},"changes":{"he":["הודעות קוליות ממשיכות להתנגן גם כשהתגובות והציטוטים בשיחה מתעדכנים."],"en":["Voice notes keep playing as reactions and quoted replies update in the chat."]}},{"version":170,"title":{"he":"ישר לתשובה של הסוכן","en":"Straight to the agent’s reply"},"changes":{"he":["לחיצה על התראה מסוכן מקושר פותחת את התשובה המתאימה. הודעות חדשות בהמשך השיחה נשארות מסומנות כלא נקראו."],"en":["Tap a paired agent’s notification to open the matching reply. Newer messages further down stay unread."]}},{"version":168,"title":{"he":"סדר אישי לכל רשימה","en":"A custom order for each list"},"changes":{"he":["לכל רשימת שיחות בג׳יני אפשר לקבוע סדר משלה. השיחות הנעוצות באפליקציית המקור נשארות במקומן."],"en":["Set a different order for each chat list in Genie. Pinned chats stay in place in the original app."]}},{"version":165,"title":{"he":"חזרה לאלבום","en":"Back to your album"},"changes":{"he":["בסגירת תמונה חוזרים לפריט המדויק באלבום.","הוספת תגובה בזמן העברת קובץ משאירה את ההעברה פעילה."],"en":["Closing a photo returns you to the exact item in its album.","File transfers continue when someone adds a reaction."]}},{"version":164,"title":{"he":"חזרה בזמן הקלטה","en":"Back while recording"},"changes":{"he":["בהגדרות אפשר לבחור מה יקרה בלחיצה על חזרה בזמן הקלטה. אפשר לשמור טיוטה אוטומטית או לקבל הצעה להמשיך להקליט."],"en":["Choose what Back does during a recording. Save a draft automatically or get a prompt to continue recording."]}}];
 // The host owns verification and installation. This view only requests the
 // revision shown on a control, synchronously with a person's tap.
 window.genieReleases=(()=>{
@@ -18802,7 +18890,7 @@ window.waPlayback=(()=>{
    b.setAttribute('aria-label',tr('Playback speed ','מהירות השמעה ')+rate+'×')
   }
   showRate(speed);
-  const note=!!(p.wa||p.telegram)&&!p.direct&&p.kind==='audio'&&!p.fileAudio;
+  const note=!!(p.wa||p.telegram||p.direct||p.localNote)&&!once&&p.kind==='audio'&&!p.fileAudio;
   const ui={id,label,key,track,time,seek,local,once,note,pos:existing?.ui.pos??positions.get(id)??0,duration:existing?.ui.duration||Number(p.seconds)||0};
   if(p.telegram)ui.telegram=p.telegram;
   if(note){
@@ -18811,8 +18899,9 @@ window.waPlayback=(()=>{
    const jid=p.mine?'self':group?'voice:'+p.jid+':'+p.id:p.jid;
    const face=node('div','face');
    face.setAttribute('aria-hidden','true');
-   if(p.telegram){
-    const name=p.sender||p.telegram.sender;
+   if(p.telegram||p.direct||p.localNote){
+    const name=p.sender||p.telegram?.sender;
+    if(p.direct)window.waChat.portrait({jid:p.mine?'self':p.contactJid},face);
     if(name&&!p.mine)face.textContent=Array.from(name)[0];
     const mic=iconEl('voiceMic','waPlayedMic');
     mic.setAttribute('aria-hidden','true');row.append(mic)
@@ -19255,7 +19344,9 @@ window.chatFeeds=(()=>{
   return {id:key,feed:id,sourceID:c.jid,name:id==='genie'?'':c.name||address,address,account,pending:false,unread:c.unread||0,canSend:c.canSend===true,
    ...(id==='telegram'?{group:!!c.group,broadcast:!!c.broadcast,portrait:c.portrait}:{}),
    lastInbound:c.lastInbound??(!c.mine?c.at:0),posts:[],feedLabels:labels[id],
-   preview:{...(id==='telegram'?{kind:c.kind,receipt:c.receipt,sender:c.sender}:{}),text:id==='genie'?window.waChat.directPolls.preview(c.text):c.text,at:c.at,mine:c.mine,feed:id}}
+   preview:{...(id==='telegram'?{entities:c.entities,receipt:c.receipt,sender:c.sender}:{}),
+    ...(id==='telegram'||id==='genie'?{kind:c.kind,seconds:c.seconds,fileAudio:c.fileAudio,once:c.once}:{}),
+    text:id==='genie'&&!c.kind?window.waChat.directPolls.preview(c.text):c.text,at:c.at,mine:c.mine,feed:id}}
  }
  function visibleSources(){return ids.flatMap(id=>providers.get(id)?.rows||[])}
  function groups(base){
@@ -19742,7 +19833,8 @@ window.chatFeeds=(()=>{
    if(p.replyTo){
     const original=lookup.get(p.replyTo);
     const reply=original?.entities?.some(r=>r.type==='spoiler')?l('טקסט מוסתר','Hidden text'):
-     original?.text?.slice(0,180)||(original?.media||original?.card?l('קובץ מצורף','Attachment'):l('ההודעה המקורית','Original message'));
+     original?.text?.slice(0,180)||(original?.media?.kind==='audio'&&!original.media.fileAudio?voiceMessageLabel(original.media.seconds):
+      original?.media||original?.card?l('קובץ מצורף','Attachment'):l('ההודעה המקורית','Original message'));
     const replySender=original?.mine?l('אני','You'):original?.sender||(!t.group&&t.name)||'';
     if(p.reply!==reply||p.replySender!==replySender)p={...p,reply,replySender}
    }
@@ -20223,10 +20315,13 @@ window.telegramMedia=(()=>{
  // text literal, including punctuation that WhatsApp uses as markup.
  function text(post,caption,body,bubble){
   if(!post.entities?.length&&!/(?:https?:\/\/|www\.)/i.test(body))return;
+  // Inbox rows are buttons themselves. Preserve lettering and offsets,
+  // never turn links or spoiler text into nested interactive controls.
+  if(!bubble&&post.entities?.some(r=>r.type==='spoiler')){caption.textContent='••••';return}
   let card;
   const append=(parent,str,plain=false)=>{
    if(!str)return;
-   if(plain||!/(?:https?:\/\/|www\.)/i.test(str))return parent.append(str);
+   if(!bubble||plain||!/(?:https?:\/\/|www\.)/i.test(str))return parent.append(str);
    const part=node('span','',str);
    const link=formatLinkedText(part,str,null,post.linkPreview,true);
    if(link&&!card)card=link;
@@ -20236,6 +20331,7 @@ window.telegramMedia=(()=>{
    r.offset>=0&&r.length>0&&r.offset+r.length<=body.length).sort((a,b)=>a.offset-b.offset||b.length-a.length);
   if(!ranges.length&&!/(?:https?:\/\/|www\.)/i.test(body))return;
   caption.replaceChildren();caption.classList.add('waFormatted');
+  if(!bubble)caption.classList.add('waFormatPreview');
   const stack=[{el:caption,end:body.length}];
   let pos=0;
   function until(index){
@@ -20850,6 +20946,28 @@ function createChatLink(events){
    throw e
   }
  }
+ // Paired senders provide an Ogg Opus stream without a duration. Inspect
+ // its header and at most one maximum-size terminal page on receipt. No
+ // decoding or subsequent reads of audio are needed to draw the inbox.
+ async function opusSeconds(audio){
+  try{
+   const head=new DataView(await audio.slice(0,40).arrayBuffer());
+   if(head.byteLength<40||head.getUint8(26)!==1)return;
+   const serial=head.getUint32(14,true),skip=head.getUint16(38,true);
+   const tail=new DataView(await audio.slice(-65307).arrayBuffer());
+   for(let i=tail.byteLength-28;i>=0;i--){
+    if(tail.getUint32(i)!==0x4f676753||tail.getUint8(i+4)!==0||
+       !(tail.getUint8(i+5)&4)||tail.getUint32(i+14,true)!==serial)continue;
+    const segments=tail.getUint8(i+26);
+    let end=i+27+segments;
+    if(!segments||end>tail.byteLength)continue;
+    for(let j=0;j<segments;j++)end+=tail.getUint8(i+27+j);
+    if(end!==tail.byteLength)continue;
+    const samples=tail.getUint32(i+6,true)+tail.getUint32(i+10,true)*4294967296-skip;
+    if(Number.isSafeInteger(samples)&&samples>0)return Math.ceil(samples/48000)
+   }
+  }catch{} // The player can still recover duration when the user opens it.
+ }
  // Voice travels only on the paired stream. Never put bytes into a push
  // notification or ask a remote URL to serve an attachment.
  async function voiceFrame(peer,conn,m){
@@ -20883,9 +21001,10 @@ function createChatLink(events){
   conn.note=null;
   if(!current.duplicate){
    const audio=new Blob(current.parts,{type:'audio/ogg'});
+   const seconds=await opusSeconds(audio);
    await edit(peer,async()=>{
     if(sessions.get(peer.key)!==conn)throw Error('offline');
-    if(!peer.posts.some(row=>row.id===m.id))await publish(peer,{id:m.id,at:Date.now(),text:current.text,audio})
+    if(!peer.posts.some(row=>row.id===m.id))await publish(peer,{id:m.id,at:Date.now(),text:current.text,audio,voice:true,seconds})
    });
    events.changed(peer,'voice')
   }
@@ -21121,7 +21240,7 @@ function createChatLink(events){
   if(!data.replyTo)return {};
   const note=peer.posts.find(m=>m.id===data.replyTo);
   if(!note)throw Error('quote');
-  return {replyTo:note.id,replyTitle:field(note.text,160),replyVoice:!!note.voice||note.audio instanceof Blob}
+  return {replyTo:note.id,replyTitle:field(note.text,160),replyVoice:!!note.voice||note.audio instanceof Blob,replySeconds:note.seconds}
  }
  // Budget only outstanding recordings. Keep a single note of any size
  // sendable, and never evict a waiting message to make room for another.
@@ -21900,7 +22019,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   })
  }
  function playNote(wrapper,file,seconds){
-  return window.peerBubble.voice(wrapper,{audio:file,seconds,mine:true,text:t('הודעה קולית','Voice message')},{avatar:voiceAvatar})
+  return window.peerBubble.voice(wrapper,{audio:file,seconds,mine:true,text:seconds?voiceMessageLabel(seconds):file.name},{avatar:voiceAvatar})
  }
  // An original can age out while its message is still in the transcript.
  // Invalidate just that row, without a second cache of the File handles.
@@ -22203,7 +22322,10 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  async function stage(item,file){
   if(item.removed)return;
   try{
-   const result=await link.providers('mediaStart',{...item.target,name:file.name,mime:file.type,size:file.size,mode:item.mode});
+   // Seconds come from the recorder only. A picked song can use the
+   // same transport and filename, but its label must stay the filename.
+   const result=await link.providers('mediaStart',{...item.target,name:file.name,mime:file.type,size:file.size,mode:item.mode,
+    ...(item.seconds>0?{recordingSeconds:Math.ceil(item.seconds)}:{})});
    if(result.error||!result.token)throw result.error||'unavailable';
    item.token=result.token;
    if(item.removed){drop(item);return}
@@ -22301,7 +22423,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    preview.src=item.url=URL.createObjectURL(file);preview.preload='metadata';preview.muted=kind==='frames';
    row.append(preview)
   }
-  details.append(node('strong','',name),node('small','',file?description(type,mime):explain('media-expired')));
+  details.append(node('strong','',item.seconds?voiceMessageLabel(item.seconds):name),node('small','',file?description(type,mime):explain('media-expired')));
   row.append(details);
   if(file&&item.review){
    // An interrupted note is just a local draft. Restoring the room or
@@ -22808,7 +22930,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   return rooms.map(r=>({peer:true,archiveOwner,key:prefix+r.id,id:prefix+r.id,providerRoom:(phone?'phone:':'')+r.id,agent:true,name:r.title,avatar:portrait(r.provider),
    online:ready(r.provider),unread:badges[r.id]?.count||0,readThrough:badges[r.id]?.through,
    feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
-   posts:[{at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
+   posts:[phone&&!r.pending&&r.recordingSeconds>0?{at:r.at,mine:true,voice:true,seconds:r.recordingSeconds,text:''}:
+    {at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
  }
  function leave(){
   if(room){
@@ -23021,6 +23144,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  // reference, a provider handoff, tool results, paths or attachment contents.
  function replyText(m){
   const text=(m.mine?split(m.text).text:m.text).trim();
+  if(!text&&m.extras?.media?.length===1&&m.extras.media[0].recordingSeconds)
+   return voiceMessageLabel(m.extras.media[0].recordingSeconds);
   return text||(m.extras?.media?.length?t('קובץ מצורף','Attachment'):'')
  }
  function replyTo(r,m){
@@ -23039,6 +23164,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(quote.item!==reply){
    quote.item=reply;
    const preview=node('div',''),body=node('span','snippet',reply.text);body.dir='auto';
+   formatLinkedPreview(body,reply.text);
    preview.append(node('bdi','',author(reply)),body);
    const cancel=icon('x',t('ביטול תשובה','Cancel reply'),()=>{
     if(room!==r||cancel.disabled)return;
@@ -23217,9 +23343,13 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  function revealReply(r,quote,reply){
   // Message identifiers stay out of the provider prompt. Navigate only to
   // an unambiguous earlier match, otherwise expand the quoted excerpt.
+  const current=quote.closest('.post');
   let original=null;
-  for(let el=quote.closest('.post').previousElementSibling;el;el=el.previousElementSibling){
-   if(el.dataset.from!==reply.from||el.querySelector('.caption')?.textContent.trim()!==reply.text)continue;
+  // Formatting hides markup delimiters. Match the original local body,
+  // never the rendered text or a temporary search highlight.
+  for(const {row:el,message} of r.posts.values()){
+   if(el===current)break;
+   if(el.dataset.from!==reply.from||replyText(message)!==reply.text)continue;
    if(original){original=null;break}
    original=el
   }
@@ -23242,6 +23372,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(reply){
    const quote=btn(null,'waQuote',()=>revealReply(r,quote,reply));
    const body=node('span','snippet',reply.text);body.dir='auto';
+   formatLinkedPreview(body,reply.text);
    quote.append(node('bdi','',author(reply)),body);bubble.append(quote)
   }
   if(brief){
@@ -23264,11 +23395,13 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const audio=item.mode==='voice'||item.mode==='workspaceVoice'||item.mime?.startsWith('audio/');
    const info=audio?details+t(' · ההקלטה אינה זמינה להשמעה',' · Playback unavailable'):details;
    const row=node('div','prAttachment');
-   row.append(iconEl(audio?'mic':'clip'),node('bdi','',item.name),node('small','',info));bubble.append(row)
+   const title=audio&&item.recordingSeconds?voiceMessageLabel(item.recordingSeconds):item.name;
+   row.append(iconEl(audio?'mic':'clip'),node('bdi','',title),node('small','',info));bubble.append(row)
   }
   if(text){
    const content=node('div','caption prContent',text);content.dir='auto';
    const count=window.genieEmoji?.emojiCount(text);
+   if(!count&&formatLinkedPreview(content,text))content.classList.remove('waFormatPreview');
    if(count)content.classList.add('onlyEmoji'+count);
    else if(!bubble.firstElementChild||bubble.childElementCount===1&&bubble.firstChild.classList.contains('waSender'))bubble.classList.add('inlineStamp');
    bubble.append(content)
@@ -23583,7 +23716,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   })])
  }
  function sameRoom(r,old){
-  return r&&old&&r.id===old.id&&r.title===old.title&&r.provider===old.provider&&r.at===old.at&&r.pending===old.pending
+  return r&&old&&r.id===old.id&&r.title===old.title&&r.provider===old.provider&&r.at===old.at&&r.pending===old.pending&&r.recordingSeconds===old.recordingSeconds
  }
  function sameRooms(prior){
   return rooms.length===prior.length&&rooms.every((r,i)=>sameRoom(r,prior[i]))
@@ -23726,6 +23859,12 @@ window.peerBubble=(()=>{
   for(const entry of entries)visible.get(entry.target)?.(entry.isIntersecting)
  }):null;
  function pause(){active?.pause();active=null}
+ // Keep a sender's custom title, but never announce the recorder's file
+ // name as the content of a voice message.
+ function voiceCaption(text){
+  return /^(?:Voice note|Voice message|(?:voice-note|Voice)\.(?:webm|ogg|m4a))$/i.test(text)?'':text
+ }
+ const voiceTitle=(text,seconds)=>voiceCaption(text)||voiceMessageLabel(seconds);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
  window.addEventListener('pagehide',pause);
  function voice(b,m,{avatar:portrait,onPlay}={}){
@@ -23734,10 +23873,10 @@ window.peerBubble=(()=>{
   const row=node('div','waPlayer'),wrap=node('div','voiceBubble waVoiceNote gcVoicePlayer');
   const track=node('label','waTrack'),seek=node('input'),time=node('time','waListenTime');
   const mic=iconEl('voiceMic','waPlayedMic'),face=portrait?avatar({avatar:portrait,peer:true}):node('div','face');
-  const label=m.text||tr('Voice note','הודעה קולית');
   let disposed=false,drag=false,inView=false,requested=false,seconds=Number.isFinite(m.seconds)&&m.seconds>0?m.seconds:0;
   const cached=envelopes.get(m.audio),envelope=m.waveform||cached?.data;
   if(!seconds&&cached)seconds=cached.seconds;
+  const label=voiceTitle(m.text,seconds);
   audio.hidden=true;audio.disableRemotePlayback=true;audio.preload='none';
   audio.setAttribute('aria-label',label);
   mic.setAttribute('aria-hidden','true');face.setAttribute('aria-hidden','true');
@@ -23868,7 +24007,7 @@ window.peerBubble=(()=>{
    audio.pause();release()
   }}
  }
- return {voice,pause}
+ return {voice,pause,voiceTitle,voiceCaption}
 })();
 
 // A private room never borrows the active WhatsApp destination or draft.
@@ -24200,8 +24339,11 @@ window.agentPeer=(()=>{
   }
  }
  const players=new Map(),replyNotes=new WeakMap(),pendingReplies=new WeakMap();
+ function quoteTitle(voice,text,seconds){
+  return voice?'↪ 🎙 '+window.peerBubble.voiceTitle(text,seconds):'↪ '+text
+ }
  function quotation(m,stream){
-  const quote=btn((m.replyVoice===false?'↪ ':'↪ 🎙 ')+m.replyTitle,'gcNoteTitle waQuote',()=>{
+  const quote=btn(quoteTitle(m.replyVoice!==false,m.replyTitle,m.replySeconds),'gcNoteTitle waQuote',()=>{
    const original=[...stream.children].find(row=>row.dataset.id===m.replyTo);
    if(!original)return;
    original.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
@@ -24209,6 +24351,7 @@ window.agentPeer=(()=>{
    b.focus({preventScroll:true});
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)b.animate([{filter:'brightness(1.4)'},{filter:'none'}],{duration:700})
   });
+  formatLinkedPreview(quote,quote.textContent);
   quote.dir='auto';return quote
  }
  function replyNote(p,note){
@@ -24221,7 +24364,8 @@ window.agentPeer=(()=>{
   pane.querySelector('.gcQuotedNote')?.remove();
   const note=replyNotes.get(p);
   if(!note)return;
-  const banner=node('div','gcQuotedNote'),title=node('bdi','',(note.voice?'↪ 🎙 ':'↪ ')+note.text);
+  const banner=node('div','gcQuotedNote'),title=node('bdi','',quoteTitle(note.voice,note.text,note.seconds));
+  formatLinkedPreview(title,title.textContent);
   banner.append(title,btn('×','gcUnquote',()=>replyNote(p,null)));
   banner.lastChild.setAttribute('aria-label',t('ביטול תגובה','Cancel reply'));
   pane.querySelector('.gcRule').after(banner)
@@ -24262,7 +24406,7 @@ window.agentPeer=(()=>{
   const reply=()=>{
    const editor=pane.querySelector('textarea');
    if(find||track||recording||!editor||!b.isConnected||person!==to||view!=='chat')return;
-   replyNote(to,{id:m.id,text:m.text.slice(0,160),voice});
+   replyNote(to,{id:m.id,text:m.text.slice(0,160),voice,seconds:m.seconds});
    editor.focus({preventScroll:true})
   };
   window.chatSelection.bindReplySwipe(row,reply,b);
@@ -24492,7 +24636,10 @@ window.agentPeer=(()=>{
     const quote=m.replyTitle&&quotation(m,stream);
     if(quote)b.append(quote);
     if(m.audio instanceof Blob){
-     if(!m.mine&&m.text&&m.text!=='Voice note')b.append(text);
+     if(!m.mine&&window.peerBubble.voiceCaption(m.text)){
+      if(formatLinkedPreview(text,m.text))text.classList.remove('waFormatPreview');
+      b.append(text)
+     }
      players.set(b,window.peerBubble.voice(b,m,{avatar:m.mine?glyph:agentPortrait(to)||glyph}))
     }else if(m.voice||m.mine&&/^Voice\.(webm|ogg|m4a)$/.test(m.text)){
      const unavailable=node('span','gcVoiceUnavailable',t('ההקלטה לא נשמרה במכשיר','Recording unavailable on this device'));
@@ -24501,7 +24648,10 @@ window.agentPeer=(()=>{
      text.classList.add('caption');stamp.classList.add('stamp');
      const count=window.genieEmoji?.emojiCount(m.text);
      if(count)text.classList.add('onlyEmoji'+count);
-     else b.classList.add('inlineStamp');
+     else{
+      if(formatLinkedPreview(text,m.text))text.classList.remove('waFormatPreview');
+      b.classList.add('inlineStamp')
+     }
      b.append(text)
     }
     b.append(stamp,emoji);row.append(b);addReply(row,b,m,to);fragment.append(row);
@@ -25711,7 +25861,8 @@ window.genieFriends=(()=>{
    const r=await native(s,'list');
    if(!Array.isArray(r.peers))return {error:r.error||'connection'};
    return {chats:r.peers.filter(p=>index.has(p.peer)&&s.records.get(index.get(p.peer))?.peer===p.peer)
-    .map(p=>({jid:index.get(p.peer),address:p.peer,canSend:true,at:p.at,text:p.text,mine:p.mine,lastInbound:p.lastInbound,unread:p.unread}))}
+    .map(p=>({jid:index.get(p.peer),address:p.peer,canSend:true,at:p.at,text:p.text,mine:p.mine,lastInbound:p.lastInbound,unread:p.unread,
+     kind:p.kind,seconds:p.seconds,fileAudio:p.fileAudio,once:p.once}))}
   }
   const {jid,address:peer}=data;
   if(!keyOK(peer)||s.records.get(jid)?.peer!==peer)return {error:'cancelled'};
@@ -26159,7 +26310,7 @@ window.genieFriends=(()=>{
      }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
      Object.assign(t,{archiveOwner:workStatus.account,draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
-     t.inboxPreview=c.at?{text:c.text==='Message unavailable'?'הודעה חסרה בהיסטוריה':c.text,kind:c.kind,at:c.at,mine:c.mine,receipt:c.receipt,wa:true}:null;
+     t.inboxPreview=c.at?linkedInboxPreview(c):null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
     }
@@ -26608,6 +26759,7 @@ const workStatus=(()=>{
       const sameOptions=previous.quickReplyRevision===p.quickReplyRevision;
       if(previous.mine===p.mine&&previous.at===p.at&&previous.sender===p.sender&&previous.fileAudio===p.fileAudio&&
          previous.albumSender===p.albumSender&&previous.albumIndex===p.albumIndex&&previous.album===p.album&&previous.kind===p.kind&&previous.text===p.text&&previous.textRev===p.textRev&&previous.edited===p.edited&&previous.caption===p.caption&&
+         previous.seconds===p.seconds&&previous.replyKind===p.replyKind&&previous.replySeconds===p.replySeconds&&previous.replyFileAudio===p.replyFileAudio&&
          previous.reply===p.reply&&previous.replyId===p.replyId&&previous.replyBlocked===p.replyBlocked&&previous.replyAuthor===p.replyAuthor&&previous.replyMine===p.replyMine&&previous.star===p.star&&previous.ownReaction===p.ownReaction&&previous.thumbRev===p.thumbRev&&previous.hasPeer===p.hasPeer&&
          sameOptions&&JSON.stringify(previous.linkPreview)===JSON.stringify(p.linkPreview)&&JSON.stringify(previous.mentions)===JSON.stringify(p.mentions)&&JSON.stringify(previous.shared)===JSON.stringify(p.shared)&&JSON.stringify(previous.poll)===JSON.stringify(p.poll)&&JSON.stringify(previous.reactions)===JSON.stringify(p.reactions)){
        // Keep the original post reference for selection, media playback
@@ -26753,7 +26905,8 @@ const workStatus=(()=>{
    clearSentDraft(t,submission,reply);
    if(active===t){
     if(!t.posts.some(p=>p.id===r.id)){
-     const p={wa:true,jid:t.jid,id:r.id,text:r.text||text,mentions:r.mentions,at:r.at,mine:true,kind:'text',reply:reply?.text,replyId:reply?.id,replyMine:reply?.mine,replyAuthor:reply?.sender};t.posts.push(p);addPost(p)
+     const p={wa:true,jid:t.jid,id:r.id,text:r.text||text,mentions:r.mentions,at:r.at,mine:true,kind:'text',reply:reply?.text,replyId:reply?.id,replyMine:reply?.mine,replyAuthor:reply?.sender,
+      replyKind:reply?.kind,replySeconds:reply?.seconds,replyFileAudio:reply?.fileAudio};t.posts.push(p);addPost(p)
     }
     stream.scrollTop=stream.scrollHeight
    }
@@ -29886,7 +30039,7 @@ const quotes=(()=>{
  function unavailableRow(p,bubble){
   const el=bubble?.querySelector('.waQuote');
   if(el)el.replaceWith(node('div','snippet',unavailable()));
-  p.reply='';p.replyBlocked=true;delete p.replyId;delete p.replyAuthor;delete p.replyMine
+  p.reply='';p.replyBlocked=true;delete p.replyId;delete p.replyAuthor;delete p.replyMine;delete p.replyKind;delete p.replySeconds;delete p.replyFileAudio
  }
  function invalidate(t,id){
   if(t!==active)return;
@@ -29894,10 +30047,15 @@ const quotes=(()=>{
  }
  function render(p,bubble){
   if(p.replyBlocked){bubble.append(node('div','snippet',unavailable()));return}
-  if(!p.replyId){bubble.append(node('div','snippet',p.reply));return}
+  const text=node('span','snippet',p.reply);text.dir='auto';
+  if(p.replyKind==='audio'&&!p.replyFileAudio&&p.reply!=='🎵 Audio'){
+   text.replaceChildren();
+   text.append(voicePreview(text,{seconds:p.replySeconds}))
+  }else formatLinkedPreview(text,p.reply);
+  if(!p.replyId){bubble.append(text);return}
   const name=p.replyMine?l('אני','You'):p.replyAuthor||(!active.group&&active.name)||l('הודעה קודמת','Previous message');
   const el=button('',e=>{e.stopPropagation();navigate(p,false,el)},'waQuote');
-  const who=node('bdi','',name),text=node('span','snippet',p.reply);
+  const who=node('bdi','',name);
   el.setAttribute('aria-label',l('מעבר להודעה המקורית של ','Go to the original message from ')+name);
   el.append(who,text);bubble.append(el)
  }
@@ -30227,7 +30385,10 @@ const messagePins=(()=>{
   const title=l('הודעה מוצמדת','Pinned message');
   const number=pins.length>1?(at+1)+'/'+pins.length:'';
   if(label.textContent!==title)label.textContent=title;
-  if(snippet.textContent!==text)snippet.textContent=text;
+  if(snippet.textContent!==text||snippet.classList.contains('waFormatted')){
+   snippet.classList.remove('waFormatted','waFormatPreview');snippet.textContent=text;
+   if(pin.kind==='text')formatLinkedPreview(snippet,text)
+  }
   if(index.textContent!==number)index.textContent=number;
   if(bar.hidden)bar.hidden=false
  }

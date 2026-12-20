@@ -431,6 +431,14 @@ func (s *session) save(jid, id string, ts int64, mine bool, sender, text, kind s
 	}
 	return e
 }
+
+// Only inspect small, local audio descriptors for inbox and quote previews.
+// Oversized records keep their text fallback. Never load the recording itself.
+const maxPreviewAudioEnvelope = 64 << 10
+
+const incomingPlayedColumn = `CASE WHEN m.mine=0 AND m.kind='audio' THEN EXISTS(
+ SELECT 1 FROM incoming_played WHERE jid=m.jid AND id=m.id) ELSE 0 END`
+
 func (s *session) list(r request) (object, error) {
 	// Rank and search first. Resolve the last visible message, draft and
 	// receipts only for this page (including one look-ahead row). Keep the
@@ -447,12 +455,13 @@ func (s *session) list(r request) (object, error) {
     ORDER BY pinned DESC,pin_rank DESC,c.ts DESC,c.jid LIMIT 201 OFFSET ?
   )
   SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.kind,''),coalesce(m.mine,0),
-    c.pinned,c.pin_rank,c.muted,coalesce(substr(d.body,1,96),''),`+receiptColumn+`
+    c.pinned,c.pin_rank,c.muted,coalesce(substr(d.body,1,96),''),`+receiptColumn+`,
+    CASE WHEN m.kind='audio' AND length(m.media) BETWEEN 1 AND ? THEN m.media END,`+incomingPlayedColumn+`
   FROM page c LEFT JOIN chat_drafts d ON d.jid=c.jid
   LEFT JOIN messages m ON m.rowid=(
     SELECT v.rowid FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
     WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 ORDER BY v.ts DESC,v.id DESC LIMIT 1)
-  ORDER BY c.pinned DESC,c.pin_rank DESC,c.ts DESC,c.jid`, r.Text, r.Text, r.Text, max(r.Offset, 0))
+  ORDER BY c.pinned DESC,c.pin_rank DESC,c.ts DESC,c.jid`, r.Text, r.Text, r.Text, max(r.Offset, 0), maxPreviewAudioEnvelope)
 	if e != nil {
 		return nil, e
 	}
@@ -460,11 +469,11 @@ func (s *session) list(r request) (object, error) {
 	out := []object{}
 	for rows.Next() {
 		var jid, name, body, kind, draft string
-		var receipt []byte
+		var receipt, audio []byte
 		var ts, unread int64
 		var pinRank int64
-		var archived, fav, mine, pinned, muted bool
-		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &kind, &mine, &pinned, &pinRank, &muted, &draft, &receipt); e != nil {
+		var archived, fav, mine, pinned, muted, played bool
+		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &kind, &mine, &pinned, &pinRank, &muted, &draft, &receipt, &audio, &played); e != nil {
 			return nil, e
 		}
 		if len(out) == 200 {
@@ -475,7 +484,19 @@ func (s *session) list(r request) (object, error) {
 		if j.Server == types.DefaultUserServer {
 			fallback = "+" + fallback
 		}
-		out = append(out, object{"draftPreview": draft, "receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "pinRank": pinRank, "muted": muted, "text": body, "kind": kind, "mine": mine})
+		row := object{"draftPreview": draft, "receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "pinRank": pinRank, "muted": muted, "text": body, "kind": kind, "mine": mine}
+		if len(audio) > 0 {
+			m, private := decodeMedia(audio)
+			if private != "" {
+				row["text"], row["kind"] = privateLabel(private), private
+			} else if a := m.GetAudioMessage(); a != nil {
+				row["seconds"], row["fileAudio"] = a.GetSeconds(), !a.GetPTT()
+				if played && a.GetPTT() {
+					row["incomingPlayed"] = true
+				}
+			}
+		}
+		out = append(out, row)
 	}
 	return object{"chats": out}, rows.Err()
 }
@@ -536,15 +557,16 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		,coalesce(p.star,0),CASE WHEN p.reply<>'' AND EXISTS(SELECT 1 FROM changes c WHERE c.jid=orig.jid AND c.id=orig.id)
   THEN substr(orig.body,1,240) ELSE coalesce(p.reply,'') END,
   coalesce(q.target,''),coalesce(orig.mine,0),coalesce(orig.sender,''),coalesce(orig.kind,''),coalesce(qf.hidden,0),
+  CASE WHEN orig.kind='audio' AND coalesce(qf.hidden,0)=0 AND p.reply<>'' AND length(orig.media) BETWEEN 1 AND ? THEN orig.media END,
   coalesce((SELECT peer FROM message_peers WHERE jid=m.jid AND id=m.id),''),
-  CASE WHEN m.mine=0 AND m.kind='audio' THEN EXISTS(SELECT 1 FROM incoming_played WHERE jid=m.jid AND id=m.id) ELSE 0 END,
+  ` + incomingPlayedColumn + `,
   coalesce((SELECT emoji FROM reactions WHERE jid=m.jid AND id=m.id AND actor='self'),''),` + receiptColumn + `
   FROM messages m LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id
   LEFT JOIN quote_targets q ON q.jid=m.jid AND q.id=m.id
   LEFT JOIN messages orig ON orig.jid=q.jid AND orig.id=q.target
   LEFT JOIN post_flags qf ON qf.jid=q.jid AND qf.id=q.target
   WHERE m.jid=? AND coalesce(p.hidden,0)=0`
-	args := []any{maxEnvelope, r.JID}
+	args := []any{maxEnvelope, maxPreviewAudioEnvelope, r.JID}
 	if onlyID != "" {
 		query += " AND m.id=?"
 		args = append(args, onlyID)
@@ -587,8 +609,8 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		var mine, edited, star, played bool
 		var reply, ownReaction, originID, originAuthor, originKind string
 		var originMine, originHidden bool
-		var media, reactions, receipt []byte
-		if e = rows.Scan(&rowID, &id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &originID, &originMine, &originAuthor, &originKind, &originHidden, &peer, &played, &ownReaction, &receipt); e != nil {
+		var media, reactions, receipt, originAudio []byte
+		if e = rows.Scan(&rowID, &id, &ts, &mine, &sender, &text, &kind, &media, &edited, &reactions, &star, &reply, &originID, &originMine, &originAuthor, &originKind, &originHidden, &originAudio, &peer, &played, &ownReaction, &receipt); e != nil {
 			return nil, e
 		}
 		if len(out) == limit {
@@ -680,6 +702,17 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 				case originHidden || originKind == "" || originKind == "deleted" || originKind == "once" || originKind == "masked" || originKind == "ephemeral" || originKind == "unavailable" || originKind == "notice":
 					row["replyBlocked"] = true
 				default:
+					if len(originAudio) > 0 {
+						origin, private := decodeMedia(originAudio)
+						if private != "" {
+							row["replyBlocked"] = true
+							break
+						}
+						if a := origin.GetAudioMessage(); a != nil {
+							row["replySeconds"], row["replyFileAudio"] = a.GetSeconds(), !a.GetPTT()
+						}
+					}
+					row["replyKind"] = originKind
 					row["reply"], row["replyId"] = reply, originID
 					row["replyMine"], row["replyAuthor"] = originMine, originAuthor
 				}
