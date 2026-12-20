@@ -32,6 +32,17 @@ const quickReactions=(()=>{
   if(pop.hidden)pop.hidden=false
  }
  stream.addEventListener('scroll',place,{passive:true});
+ function choose(s,drawer=false){
+  if(drawer)follow(null);else close();
+  window.genieEmoji.open((char,returnFocus)=>{
+   if(drawer&&owner!==s)return;
+   if(char)return reaction(s,char);
+   if(drawer)resetBatch();
+   // Only explicit cancellation should move focus. Opening a different
+   // picker or focusing a draft also dismisses this one.
+   if(returnFocus&&valid(s))s.element.focus({preventScroll:true})
+  },false,drawer)
+ }
  function float(s){
   owner=s;
   const picker=window.genieEmoji,rail=node('div','reactionRail');
@@ -45,11 +56,7 @@ const quickReactions=(()=>{
   }
   const plus=btn('','reactionPlus',()=>{
    if(owner!==s||!valid(s))return;
-   follow(null);
-   picker.open(char=>{
-    if(owner!==s)return;
-    if(char)reaction(s,char);else resetBatch()
-   },false,true)
+   choose(s,true)
   });
   plus.setAttribute('aria-label',l('כל האימוג׳ים','All emoji'));plus.append(iconEl('plus'));
   pop.replaceChildren(rail,plus);follow(s.element)
@@ -137,9 +144,7 @@ const quickReactions=(()=>{
    }));
    bar.append(strip,tool('stopQuick',l('סיום עריכה','Finish editing'),'selSave',()=>picker.hide()))
   }else{
-   strip.append(tool('moreEmoji',l('כל האימוג׳ים','All emoji'),'plus',()=>{
-    close();picker.open(e=>reaction(s,e))
-   }));
+   strip.append(tool('moreEmoji',l('כל האימוג׳ים','All emoji'),'plus',()=>choose(s)));
    bar.append(strip,tool('editQuick',l('עריכת תגובות מהירות','Edit quick reactions'),'write',()=>edit(s,0)))
   }
  }

@@ -82,6 +82,24 @@ async function check(browser,dir,width,height){
   await act('cancel').tap();
   await q('#draft').fill('Keep this draft');
   const last=q('#history .post .bubble').last();
+  // Both All emoji buttons disappear with the selection. Escape must let
+  // the keyboard open actions again on the same message without a pointer.
+  await q('#draft').evaluate(el=>el.setSelectionRange(5,9));
+  await last.focus();
+  for(const drawer of [true,false]){
+   await page.keyboard.press('Shift+F10');
+   if(!drawer){await act('quick').focus();await page.keyboard.press('Enter')}
+   await (drawer?q('.reactionPlus'):act('moreEmoji')).focus();
+   await page.keyboard.press('Enter');await q('#emojis').waitFor();
+   await page.keyboard.press('Escape');
+   assert(await q('#emojis').isHidden());assert.equal(await picked.count(),0);
+   assert(await last.evaluate(el=>el===document.activeElement),'Escape should return to the selected message');
+   assert.deepEqual(await q('#draft').evaluate(el=>[el.value,el.selectionStart,el.selectionEnd]),['Keep this draft',5,9])
+  }
+  await page.keyboard.press('Shift+F10');await q('.reactionPlus').click();
+  await q('#draft').focus();
+  assert(await q('#emojis').isHidden());assert.equal(await picked.count(),0);
+  assert(await q('#draft').evaluate(el=>el===document.activeElement),'An explicit return to the draft keeps focus there');
   await last.dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
   const rail=q('.reactionRail'),plus=q('.reactionPlus');
   assert.equal(await rail.locator('button').count(),14);

@@ -141,7 +141,7 @@ window.genieEmoji=(()=>{
  }
  function eraseLast(){
   const draft=external?.field||by('draft');
-  if(recipient){hide();return}
+  if(recipient){hide(null,true);return}
   const {selectionStart:start,selectionEnd:end,value}=draft;
   if(!end)return;
   let from=start;
@@ -362,7 +362,7 @@ window.genieEmoji=(()=>{
   if(first)focusGlyph(e.key==='ArrowUp'?grid.lastElementChild:first)
  };
  erase.onclick=eraseLast;star.onclick=()=>select(9);
- function hide(char=null){
+ function hide(char=null,returnFocus=false){
   if(panel.hidden)return;
   drawer=false;editingSlot=-1;defaults.hidden=handle.hidden=true;
   panel.removeAttribute('data-reaction-drawer');panel.removeAttribute('data-edit-defaults');panel.removeAttribute('data-tall');
@@ -373,7 +373,7 @@ window.genieEmoji=(()=>{
   button.setAttribute('aria-expanded','false');button.innerHTML=graphic('smile');
   label(button,l('Emoji','אימוג׳י'));
   if(external){external.marker.replaceWith(panel);external=null}else syncThread();
-  if(fn)fn(typeof char==='string'?char:null)
+  if(fn)fn(typeof char==='string'?char:null,returnFocus)
  }
  function back(){
   if(panel.hidden)return false;
@@ -386,7 +386,7 @@ window.genieEmoji=(()=>{
   else if(drawer&&editingSlot>=0)editDefaults(-1);
   else{
    const trigger=!recipient&&(external?.button||toggle);
-   hide();
+   hide(null,true);
    if(trigger?.isConnected)trigger.focus({preventScroll:true})
   }
   return true
