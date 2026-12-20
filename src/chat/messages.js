@@ -604,7 +604,15 @@ function editInboxList(trigger,id){
   const orderTitle=l('סידור שיחות','Arrange chats');
   const heading=head.querySelector('h2');
   heading.textContent=orderTitle;chatInfo.setAttribute('aria-label',orderTitle);
-  const help=node('small','',l('לחיצה על הסיכה מעבירה לראש הרשימה הזו בלבד. הנעיצות בוואטסאפ לא ישתנו.','Tap the pin to move a chat to the top of this list. WhatsApp pins stay as they are.'));
+  const help=node('small','',l('לחצו על מספר כדי לבחור מיקום ברשימה או על הסיכה כדי להעביר לראש. הנעיצות בוואטסאפ לא ישתנו.','Tap a number to choose a position in the list or the pin to move to the top. WhatsApp pins stay as they are.'));
+  const lookup=node('input');
+  lookup.type='search';lookup.autocomplete='off';lookup.dir=stage.dir;
+  lookup.placeholder=l('חיפוש ברשימה','Search this list');lookup.setAttribute('aria-label',lookup.placeholder);
+  lookup.oninput=()=>{lookup.dir=lookup.value?'auto':stage.dir;draw()};
+  lookup.onkeydown=e=>{
+   if(e.key!=='Enter'||e.isComposing)return;
+   e.preventDefault();order.querySelector('.listPickRank')?.focus()
+  };
   const announce=node('span','listAnnouncement');announce.setAttribute('role','status');
   const done=btn(l('חזרה לבחירה','Back to chats'),'listArrange',finish);
   const reset=btn(l('סדר התיבה','Use inbox order'),'listArrange',()=>{
@@ -622,51 +630,121 @@ function editInboxList(trigger,id){
    body.replaceChildren(label,hint,arrange,find,rows,error,save);
    rows.scrollTop=previous;submitState();arrange.focus({preventScroll:true})
   }
+  function back(){
+   if(!lookup.value)return finish();
+   // Clearing a filter after a move should reveal the chat among its new
+   // neighbors, without summoning the keyboard again on device Back.
+   const row=document.activeElement?.closest('.listPosition');
+   lookup.value='';lookup.dir=stage.dir;
+   const target=draw(row?Number(row.dataset.rank):null);
+   (target?.firstChild||done).focus({preventScroll:true});
+   target?.scrollIntoView({block:'nearest'})
+  }
+  function chooseRank(row){
+   const i=Number(row.dataset.rank),scroll=order.scrollTop;
+   const title=l('העברה למיקום','Move to position'),bar=node('div','infoBar listHeader');
+   const form=node('form','listBody listMove'),label=node('label'),field=node('input');
+   const invalid=node('small','listError'),submit=node('button','listSave',l('העברה','Move'));
+   function restore(){
+    chatInfo.back=back;chatInfo.setAttribute('aria-label',orderTitle);
+    chatInfo.replaceChildren(head,body);order.scrollTop=scroll;
+    row.querySelector('.listPickRank').focus({preventScroll:true})
+   }
+   bar.append(dockBtn('x',l('ביטול','Cancel'),restore),node('h2','',title));
+   field.autocomplete='off';field.inputMode='numeric';field.enterKeyHint='done';field.dir='ltr';field.value=i+1;
+   label.append(node('bdi','',items[i].name),l('מיקום מתוך ','Position out of ')+items.length,field);
+   invalid.setAttribute('role','alert');
+   form.append(label,invalid,submit);
+   form.onsubmit=e=>{
+    e.preventDefault();
+    const value=field.value.trim(),to=Number(value)-1;
+    if(!/^[0-9]+$/.test(value)||to<0||to>=items.length){
+     invalid.textContent=l('יש להזין מספר שלם בין 1 ל־','Enter a whole number between 1 and ')+items.length;
+     field.setAttribute('aria-invalid','true');field.focus();field.select();return
+    }
+    restore();move(i,to,0)
+   };
+   field.oninput=()=>{field.removeAttribute('aria-invalid');invalid.textContent=''};
+   chatInfo.back=restore;chatInfo.setAttribute('aria-label',title);
+   chatInfo.replaceChildren(bar,form);field.focus();field.select()
+  }
+  // Search narrows only the rendered rows. Positions always index the
+  // full available list, even when the user sees a single match.
+  let first=0,next=0,matches=null;
+  function position(row,i){
+   row.dataset.rank=i;
+   const [pick,top,up,down]=row.children;
+   top.disabled=up.disabled=i===0;
+   down.disabled=i===items.length-1;
+   pick.firstChild.textContent=i+1;
+   pick.setAttribute('aria-label',l('שינוי מיקום','Change position')+' · '+items[i].name+' · '+(i+1)+' / '+items.length)
+  }
   function move(i,to,which){
    if(to===i||to<0||to>=items.length)return;
-   const row=order.children[i];
    items.splice(to,0,...items.splice(i,1));
-   order.insertBefore(row,order.children[to+(to>i?1:0)]||null);
    ordered=true;reset.disabled=false;
-   for(let j=Math.min(i,to);j<=Math.max(i,to);j++)position(j);
-   const controls=row.querySelectorAll('button');
-   (controls[which].disabled?row.querySelector('button:enabled'):controls[which])?.focus({preventScroll:true});
+   let row;
+   if(matches||to<first||to>=next){
+    const prior=matches&&order.children[matches.indexOf(i)-first];
+    const y=prior&&prior.offsetTop-order.scrollTop;
+    row=draw(to);
+    if(prior)order.scrollTop=row.offsetTop-y
+   }
+   else{
+    row=order.children[i-first];
+    order.insertBefore(row,order.children[to-first+(to>i?1:0)]||null);
+    for(let j=Math.min(i,to);j<=Math.max(i,to);j++)position(order.children[j-first],j)
+   }
+   const buttons=row.children;
+   (buttons[which].disabled?buttons[which===3?2:3]:buttons[which]).focus({preventScroll:true});
    row.scrollIntoView({block:'nearest'});
    announce.textContent=items[to].name+' · '+(to+1)+' / '+items.length
   }
-  function position(i){
-   const row=order.children[i];row.dataset.rank=i;
-   const controls=row.querySelectorAll('button');
-   controls[0].disabled=controls[1].disabled=i===0;
-   controls[2].disabled=i===items.length-1;
-   row.querySelector('small').textContent=i+1
-  }
-  function draw(){
+  function draw(target){
+   const q=lookup.value.trim().toLocaleLowerCase();
+   matches=q?[]:null;
+   if(q)items.forEach((t,i)=>{if(t.name.toLocaleLowerCase().includes(q))matches.push(i)});
+   const count=matches?matches.length:items.length,at=matches?matches.indexOf(target):target;
+   // Open one page around a long jump instead of building every skipped row.
+   first=next=target==null?0:Math.max(0,Math.min(at-20,count-40));
    order.replaceChildren();reset.disabled=!ordered;
-   let next=0;
-   function more(){
-    const stop=Math.min(next+40,items.length);
-    for(;next<stop;next++){
-     const t=items[next],row=node('div','listPosition');
-     row.append(node('small'),node('bdi','',t.name));
+   function more(before=false){
+    const start=before?Math.max(0,first-40):next,stop=before?first:Math.min(next+40,count);
+    const batch=document.createDocumentFragment();
+    for(let j=start;j<stop;j++){
+     const rank=matches?matches[j]:j,t=items[rank],row=node('div','listPosition');
+     const pick=btn('','listPickRank',()=>chooseRank(row));
+     pick.append(node('small'),node('bdi','',t.name));row.append(pick);
      const labels=[l('לראש הרשימה','Move to top'),l('הזזה למעלה','Move up'),l('הזזה למטה','Move down')];
      labels.forEach((label,n)=>{
       const button=btn('','',()=>{
        const i=Number(row.dataset.rank);
-       if(n===2&&i+1===next&&next<items.length)more();
-       move(i,n===0?0:n===1?i-1:i+1,n)
+       if(!matches&&n===2&&i+1===next&&next<count)more();
+       if(!matches&&n===1&&i===first&&first>0)more(true);
+       move(i,n===0?0:n===1?i-1:i+1,n+1)
       });
       button.setAttribute('aria-label',label+' · '+t.name);
       button.append(iconEl(n===0?'pin':'next'));row.append(button)
      });
-     order.append(row);position(next)
+     batch.append(row);position(row,rank)
     }
+    if(before){
+     const height=order.scrollHeight;
+     first=start;order.prepend(batch);order.scrollTop+=order.scrollHeight-height
+    }else{next=stop;order.append(batch)}
    }
    more();order.scrollTop=0;
    if(!items.length)order.append(node('p','',l('אין כרגע שיחות זמינות לסידור','No chats available to arrange right now.')));
-   order.onscroll=()=>{if(next<items.length&&order.scrollTop+order.clientHeight>order.scrollHeight-180)more()}
+   else if(!count)order.append(node('p','',l('לא נמצאו שיחות','No chats found')));
+   announce.textContent=q?l('תוצאות בחיפוש · ','Search results · ')+count:'';
+   order.onscroll=()=>{
+    if(first>0&&order.scrollTop<180)more(true);
+    if(next<count&&order.scrollTop+order.clientHeight>order.scrollHeight-180)more()
+   };
+   if(target!=null)return order.children[at-first]
   }
-  finishOrder=chatInfo.back=finish;body.replaceChildren(edit,help,order,announce,error,save);draw();done.focus({preventScroll:true})
+  finishOrder=finish;chatInfo.back=back;
+  body.replaceChildren(edit,help,lookup,order,announce,error,save);draw();done.focus({preventScroll:true})
  }
  function commit(remove){
   if(!remove)finishOrder?.();

@@ -151,11 +151,17 @@
 #stage[dir=rtl] .listBody bdi{text-align:right}
 #glass .listArrange{display:flex;gap:7px;align-items:center;align-self:flex-start;color:#acfff1;font-size:14px;font-weight:600;background:#14203466;border-radius:20px;padding:8px 13px;min-height:40px}
 #glass .listArrange:disabled{opacity:.5}
-.listOrderEdit{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.listOrderEdit{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.listOrder{overflow-anchor:none}
+.listMove label bdi{display:block;font-size:18px;font-weight:600;overflow-wrap:anywhere;margin-bottom:14px;color:white}
+.listMove input{margin-top:6px;font-variant-numeric:tabular-nums}
+.listMove input[aria-invalid]{outline-color:#ffacbc}
+.listMove .listError{color:#ffccda}
 .listPosition{display:flex;align-items:center;min-height:52px;border-bottom:1px solid #ffffff12;gap:2px}
-.listPosition small{min-width:24px;text-align:center;font-variant-numeric:tabular-nums}
+.listPosition small{min-width:31px;padding:4px;color:var(--ice);background:#acfff117;border-radius:12px;text-align:center;font-variant-numeric:tabular-nums}
 .listPosition bdi{font-weight:550;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #glass .listPosition button{width:44px;height:44px;flex:none;border-radius:50%;color:#acfff1;display:grid;place-items:center}
+#glass .listPosition .listPickRank{flex:1;min-width:0;border-radius:14px;display:flex;gap:8px;text-align:start;color:inherit}
 #glass .listPosition button:disabled{opacity:.25}
 #glass .listPosition button:enabled:is(:active,:focus-visible){background:#acfff12b;outline-offset:-2px}
 #chatInfo .listPosition button:nth-last-child(2) svg{transform:rotate(-90deg)}

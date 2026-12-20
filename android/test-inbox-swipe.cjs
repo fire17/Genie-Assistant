@@ -18,12 +18,13 @@ async function checkOrder(page,list,dir){
  await arrange.tap();
  const orderNames=()=>ordered.locator('bdi').allTextContents();
  assert.deepEqual(await orderNames(),['Example 1','Example 2','Example 3','Example 4']);
- assert(await ordered.first().getByRole('button').first().isDisabled());
+ const pin=dir==='rtl'?'לראש הרשימה':'Move to top';
+ assert(await ordered.first().getByRole('button',{name:pin}).isDisabled());
  const third=ordered.nth(2);
- await third.getByRole('button').first().tap();
+ await third.getByRole('button',{name:pin}).tap();
  await page.keyboard.press('Enter'); // At the top, the next enabled control moves the same chat down.
  assert.deepEqual(await orderNames(),['Example 1','Example 3','Example 2','Example 4']);
- await ordered.last().getByRole('button').nth(1).tap();
+ await ordered.last().getByRole('button',{name:dir==='rtl'?'הזזה למעלה':'Move up'}).tap();
  const wanted=['Example 1','Example 3','Example 4','Example 2'];
  assert.deepEqual(await orderNames(),wanted);
  assert.deepEqual(await stored(),initial,'Editor changed device storage before Save');
@@ -47,6 +48,80 @@ async function checkOrder(page,list,dir){
  assert.deepEqual(await names(),['Example 1','Example 2','Example 3','Example 4']);
  assert.equal((await stored()).ordered,false);
  assert.deepEqual(await page.evaluate(()=>operations.filter(k=>['pin','archive','seen','send'].includes(k))),[]);
+}
+async function checkLongOrder(page,dir){
+ const l=(he,en)=>dir==='rtl'?he:en;
+ const list=page.locator('.customFilter'),rows=page.locator('.listPosition');
+ const names=()=>page.locator('#chatRows .meta strong').allTextContents();
+ const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('genie.inbox.lists'))[0]);
+ const reload=async()=>{
+  await page.reload();
+  await page.evaluate(dir=>{deviceInsets(390,900,32,24,0);document.querySelector('#stage').dir=dir},dir);
+  await page.waitForFunction(()=>window.waChat?.rows.length===58)
+ };
+ // Exercise an old saved list, an unavailable member and the 40-row boundary.
+ await page.evaluate(()=>{
+  const members=Array.from({length:58},(_,i)=>'wa-test'+i+'@s.whatsapp.net');
+  members.splice(8,0,'offline');
+  localStorage.setItem('genie.inbox.lists',JSON.stringify([{id:'custom-long',name:'Long',members}]));
+  sessionStorage.setItem('many','true')
+ });
+ await reload();
+ const normal=await names(),arrange=page.locator('.listBody>.listArrange');
+ await list.tap();assert.deepEqual(await names(),normal);
+ await list.tap();await arrange.tap();
+ assert.equal(await rows.count(),40);
+ await rows.nth(39).getByRole('button').last().evaluate(b=>b.click());
+ assert.equal(await rows.count(),58);
+ const name=await rows.last().locator('bdi').innerText();
+ await rows.last().getByRole('button',{name:l('לראש הרשימה','Move to top')}).tap();
+ assert.equal(await rows.first().locator('bdi').innerText(),name);
+ await page.locator('.listSave').tap();
+ const wanted=[...normal];[wanted[39],wanted[40]]=[wanted[40],wanted[39]];
+ wanted.unshift(wanted.pop());assert.deepEqual(await names(),wanted);
+ const saved=await stored();assert.equal(saved.members[8],'offline');
+ await list.tap();await arrange.tap();
+ const search=page.getByRole('searchbox',{name:l('חיפוש ברשימה','Search this list')});
+ const field=page.locator('.listMove input'),rank=page.locator('.listPickRank:focus');
+ await search.fill('Missing');assert.equal(await rows.count(),0);
+ await search.fill(wanted.at(-1));assert.equal(await rows.count(),1);
+ assert.equal(await rows.first().locator('small').innerText(),'58');
+ await search.press('Enter');assert((await rank.getAttribute('aria-label')).includes('58 / 58'));
+ await page.keyboard.press('Enter');assert.equal(await field.inputValue(),'58');
+ for(const bad of ['0','59','1.5','1e1','']){
+  await field.fill(bad);await field.press('Enter');
+  assert.equal(await field.getAttribute('aria-invalid'),'true');
+  assert((await page.locator('.listMove [role=alert]').innerText()).includes('58'))
+ }
+ await field.fill('3');await field.press('Escape');
+ assert.equal(await rank.locator('small').innerText(),'58');
+ await rank.tap();await field.fill('3');await page.evaluate(()=>deviceBack());
+ assert.equal(await rank.locator('small').innerText(),'58');
+ await rank.tap();await field.fill('3');await field.press('Enter');
+ assert.equal(await search.inputValue(),wanted.at(-1));
+ assert.equal(await rank.locator('small').innerText(),'3');
+ assert((await page.locator('.listAnnouncement').textContent()).includes('3 / 58'));
+ wanted.splice(2,0,wanted.pop());
+ await page.evaluate(()=>deviceBack());assert.equal(await search.inputValue(),'');
+ assert.equal(await rank.locator('bdi').innerText(),wanted[2]);
+ assert.equal(await rows.nth(2).locator('bdi').innerText(),wanted[2]);
+ await rows.nth(1).locator('.listPickRank').tap();await field.fill('55');
+ await page.getByRole('button',{name:l('העברה','Move'),exact:true}).tap();
+ wanted.splice(54,0,...wanted.splice(1,1));
+ assert.equal(await rank.locator('bdi').innerText(),wanted[54]);
+ assert.equal(await rank.locator('small').innerText(),'55');
+ assert.equal(await rows.count(),40,'A long jump mounted rows outside the target page');
+ assert(await rank.evaluate(b=>{const r=b.getBoundingClientRect(),o=b.closest('.listOrder').getBoundingClientRect();return r.top>=o.top&&r.bottom<=o.bottom}));
+ await page.locator('.listOrder').evaluate(el=>el.scrollTop=0);
+ await rows.nth(57).waitFor({state:'attached'});
+ assert.deepEqual(await rows.locator('bdi').allTextContents(),wanted);
+ assert.deepEqual(await stored(),saved);
+ await search.fill('example');await page.locator('.listSave').tap();
+ assert.deepEqual(await names(),wanted);
+ assert.equal((await stored()).members[8],'offline');
+ await page.locator('[data-filter=all]').tap();assert.deepEqual(await names(),normal);
+ assert.deepEqual(await page.evaluate(()=>operations.filter(k=>['pin','archive','seen','send'].includes(k))),[]);
+ await reload();await list.tap();assert.deepEqual(await names(),wanted)
 }
 async function checkPicker(page,native,dir){
  const picker=page.locator('#chatKinds'),menu=page.locator('#menu');
@@ -177,7 +252,7 @@ async function check(browser,html,native,dir){
   const now=Date.now();window.changes=[];window.fail=false;
   const bulk=sessionStorage.getItem('many')==='true';
   const people=Array.from({length:bulk?58:14},(_,i)=>({jid:'test'+i+'@s.whatsapp.net',name:'Example '+i,text:'Fixture',at:now-i*1000,unread:i?0:6}));
-  if(bulk){people[2].pinned=true;people[2].pinRank=4}
+  if(bulk){people[2].pinned=true;people[2].pinRank=4;people[56].name='שיחה לדוגמה'}
   people.at(-1).at=new Date(now).setHours(-12,0,0,0);
   window.GenieWhatsApp={request(id,raw){
    const req=JSON.parse(raw);operations.push(req.op);
@@ -304,35 +379,7 @@ async function check(browser,html,native,dir){
   await page.locator('#notice').waitFor();assert.equal(await first.locator('strong').textContent(),'Example 0');
   assert(await undo.isHidden());
   assert.deepEqual(await page.evaluate(()=>operations.filter(op=>!['avatar','state','list','archive','seen','addressBook'].includes(op))),[]);
-  if(native&&dir==='rtl'){
-   // Exercise an old saved list, an unavailable member and the 40-row boundary.
-   await page.evaluate(()=>{
-    const members=Array.from({length:58},(_,i)=>'wa-test'+i+'@s.whatsapp.net');
-    members.splice(8,0,'offline');
-    localStorage.setItem('genie.inbox.lists',JSON.stringify([{id:'custom-long',name:'Long',members}]));
-    sessionStorage.setItem('many','true')
-   });
-   await page.reload();await page.evaluate(()=>deviceInsets(390,900,32,24,0));
-   await page.waitForFunction(()=>window.waChat?.rows.length===58);
-   const allNames=()=>page.locator('#chatRows .meta strong').allTextContents();
-   const normal=await allNames();
-   const list=page.locator('.customFilter');
-   await list.tap();assert.deepEqual(await allNames(),normal);
-   await list.tap();await page.locator('.listBody>.listArrange').tap();
-   const rows=page.locator('.listPosition');
-   assert.equal(await rows.count(),40);
-   await rows.nth(39).getByRole('button').last().evaluate(b=>b.click());
-   assert.equal(await rows.count(),58);
-   const name=await rows.last().locator('bdi').innerText();
-   await rows.last().getByRole('button').first().tap();
-   assert.equal(await rows.first().locator('bdi').innerText(),name);
-   await page.locator('.listSave').tap();
-   const wanted=[...normal];[wanted[39],wanted[40]]=[wanted[40],wanted[39]];
-   wanted.unshift(wanted.pop());assert.deepEqual(await allNames(),wanted);
-   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('genie.inbox.lists'))[0].members[8]),'offline');
-   await page.locator('[data-filter=all]').tap();assert.deepEqual(await allNames(),normal);
-   assert.deepEqual(await page.evaluate(()=>operations.filter(k=>['pin','archive','seen','send'].includes(k))),[])
-  }
+  if(native)await checkLongOrder(page,dir);
   assert.deepEqual(errors,[]);
   console.log('Inbox picker persistence, swipe reveal, guarded read, archive, undo, cancellation and offline errors passed',native?'native':'touch',dir)
  }finally{await page.close()}
