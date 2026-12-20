@@ -1,7 +1,9 @@
 // Suggest a new search, never a recipient. No message bodies, external
 // services or persistent search index. Only scan a settled empty result.
 const nameHints=(()=>{
- const fold=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[׳’']/g,'').replace(/[^a-zא-ת]+/g,' ').trim();
+ const clean=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+ const fold=s=>s.replace(/[׳’']/g,'').replace(/[^a-zא-ת]+/g,' ').trim();
+ const enough=s=>s.replace(/ /g,'').length>=3?s:'';
  const en='ertyuiopasdfghjkl;zxcvbnm,.',he='קראטוןםפשדגכעיחלךףזסבהנמצתץ';
  function swap(q){
   const [keys,out]=/[א-ת]/.test(q)?[he,en]:[en,he];
@@ -28,16 +30,23 @@ const nameHints=(()=>{
  let frame=0;
  function cancel(){cancelAnimationFrame(frame);frame=0}
  function suggest(candidates){
-  const empty=chatRows.querySelector('.empty'),raw=search.value.trim(),q=fold(raw);
-  if(!empty||q.length<3||!/^[a-zA-Zא-ת\p{M}׳’';,.\s-]+$/u.test(raw))return;
-  const alternate=swap(raw.toLowerCase()),results=[],words=q.includes(' ');
+  const empty=chatRows.querySelector('.empty'),raw=search.value.trim(),keys=clean(raw);
+  if(!empty||!/^[a-zא-ת׳’';,.\s-]+$/u.test(keys)||!/[a-zא-ת]/.test(keys))return;
+  // A comma types ת on the Hebrew keyboard. Count letters in each
+  // layout separately, after normalizing accent and vowel marks.
+  const q=enough(fold(keys)),alternate=enough(swap(keys)),results=[];
+  if(!q&&!alternate)return;
   function check(name){
    if(!name||(search.maxLength>0&&name.length>search.maxLength)||results.some(r=>r.name===name))return;
-   const normal=fold(name);
+   const normal=fold(clean(name));
    if(!normal)return;
-   const tokens=words?[normal]:normal.split(' ');
-   const score=normal===q||tokens.includes(q)?0:alternate&&tokens.includes(alternate)?1:tokens.some(s=>close(q,s))?2:3;
-   if(score>=3||name.trim()===raw)return;
+   const tokens=normal.split(' ');
+   const score=q&&(normal===q||tokens.includes(q))?0:
+    alternate&&(normal===alternate||tokens.includes(alternate))?1:
+    q&&(normal.startsWith(q)||tokens.some(s=>s.startsWith(q)))?2:
+    alternate&&(normal.startsWith(alternate)||tokens.some(s=>s.startsWith(alternate)))?3:
+    q&&(q.includes(' ')?close(q,normal):tokens.some(s=>close(q,s)))?4:5;
+   if(score===5||name.trim()===raw||results.length===3&&score>=results[2].score)return;
    results.push({name,score});results.sort((a,b)=>a.score-b.score);
    if(results.length>3)results.pop()
   }
@@ -55,13 +64,16 @@ const nameHints=(()=>{
    const hints=node('div','nameHints'),label=inboxLabel('אולי התכוונת ל…','Did you mean…');
    hints.setAttribute('role','group');hints.setAttribute('aria-live','polite');hints.setAttribute('aria-label',label);
    hints.append(node('span','',label));
-   for(const {name} of results){
+   const keyboard=inboxLabel('שפת מקלדת אחרת','Other keyboard');
+   const reasons=[inboxLabel('אותן אותיות','Matching letters'),keyboard,
+    inboxLabel('תחילת שם','Name prefix'),keyboard,inboxLabel('כתיב דומה','Similar spelling')];
+   for(const {name,score} of results){
     const option=btn(null,'',()=>{
      if(!option.isConnected||search.value.trim()!==raw)return;
      search.value=name;search.focus({preventScroll:true});
      search.dispatchEvent(new Event('input',{bubbles:true}))
     });
-    option.append(node('bdi','',name));hints.append(option)
+    option.append(node('bdi','',name),node('small','',reasons[score]));hints.append(option)
    }
    empty.lastElementChild.before(hints)
   }

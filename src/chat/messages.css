@@ -52,7 +52,8 @@
 .empty span{font-size:14px;color:var(--quiet);max-width:260px}
 .empty .nameHints{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;max-width:min(86vw,340px);padding:3px 0}
 .empty .nameHints span{flex:0 0 100%;margin-bottom:2px}
-#glass .empty .nameHints button{min-height:48px;max-width:100%;border:1px solid #a4fff94a;background:#9ef9f21c;overflow-wrap:anywhere}
+#glass .empty .nameHints button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;max-width:100%;padding:7px 13px;gap:2px;line-height:1.2;border:1px solid #a4fff94a;background:#9ef9f21c;overflow-wrap:anywhere}
+#glass .empty .nameHints button small{font-size:13px;color:var(--quiet);font-weight:450}
 @media(max-width:359px){#glass .empty .nameHints button{min-height:54px}}
 #glass .empty .nameHints button:active{background:#acfff13d}
 .empty svg{width:30px;height:30px;color:var(--ice);margin-bottom:3px}
