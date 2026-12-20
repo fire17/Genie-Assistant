@@ -219,8 +219,30 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.evaluate(()=>document.activeElement.id),'draft');
   // Inspect what the fake native bridge actually receives after abandoning
   // and reselecting an item. A pressed icon by itself is not proof.
-  await tap('#photo');await tap('[data-attach=gallery]');
-  await tile(1).tap();await caption.fill('Private delivery');await privateKey.tap();
+  // Distinguish a missed tap during entrance from a missing page or
+  // a clipped first tile. Only observe this attempt, without retrying it.
+  await p.evaluate(()=>{
+   const start=pages.length,events=new AbortController();
+   let tapped=false,received=0;
+   const options={capture:true,signal:events.signal};
+   document.addEventListener('click',e=>{if(e.target.closest('[data-attach=gallery]'))tapped=true},options);
+   window.addEventListener('genieGalleryPage',e=>{received+=e.detail.items.length},options);
+   window.galleryAttempt=()=>{
+    events.abort();
+    const sheet=document.querySelector('.gaSheet');
+    return {tapped,level:sheet?.dataset.level,requests:pages.length-start,received,
+     height:sheet?.querySelector('.gaScroll')?.clientHeight,tiles:sheet?.querySelectorAll('.gaTile').length}
+   }
+  });
+  try{
+   await tap('#photo');await tap('[data-attach=gallery]');
+   await one('.gaSheet[data-level="1"]').waitFor();
+   await tile(1).tap()
+  }catch(error){
+   console.error('Gallery reopen',await p.evaluate(()=>galleryAttempt()));throw error
+  }
+  await p.evaluate(()=>{galleryAttempt();delete window.galleryAttempt});
+  await caption.fill('Private delivery');await privateKey.tap();
   await tile(2).tap();await p.evaluate(()=>deviceBack());await tile(1).tap();
   await review('.gaReview',[photo]);await reviewCaption.fill('Updated\ncaption');await close.tap();
   await review('.gaReview',[photo]);await send.tap();await tray.waitFor({state:'hidden'});
