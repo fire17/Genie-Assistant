@@ -2990,9 +2990,9 @@ audio.waMedia[hidden]{display:none!important}
 @keyframes gaEnter{from{transform:translateY(65%)}}
 #glass .gaSheet .gaHandle{display:grid;place-items:center;flex:none;width:100%;height:24px;touch-action:none}
 #glass .gaHandle:after{content:'';width:36px;height:4px;background:#868f93;border-radius:6px}
-#glass .waAttachGrid{display:grid;grid-template-rows:76px 76px;grid-auto-flow:column dense;grid-auto-columns:20%;grid-template-columns:repeat(5,20%);overflow:auto;scrollbar-width:none;flex:none;padding-inline:6px;touch-action:pan-x}
+#glass .waAttachGrid{display:grid;grid-template-rows:76px 76px;grid-template-columns:repeat(5,minmax(0,1fr));flex:none;padding-inline:6px}
 #glass :is(#waUpload,.chatAttachmentSheet) .waAttachGrid button{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-size:13px;color:#eff5f6}
-#glass :is(#waUpload,.chatAttachmentSheet) .waAttachGrid button>span:first-child{color:var(--ink);display:grid;place-items:center;width:51px;height:39px;border:1px solid #394046;border-radius:15px}
+#glass :is(#waUpload,.chatAttachmentSheet) .waAttachGrid button>span:first-child{color:var(--ink);display:grid;place-items:center;width:min(51px,calc(100% - 4px));height:39px;border:1px solid #ffffff2b;border-radius:15px;background:#11203e66}
 #glass :is(#waUpload,.chatAttachmentSheet) .waAttachGrid button svg{width:23px;height:23px;color:inherit}
 #glass .gaSheet button:active{background-color:#ffffff14}
 :is(#waUpload,.chatAttachmentSheet) [data-attach=gallery]{--ink:#75b7ff}
@@ -3037,8 +3037,6 @@ audio.waMedia[hidden]{display:none!important}
 #glass .gaFoot .gaSingle[aria-pressed=true]{border-radius:50%;background:#2f7959}
 #glass :is(.gaHeader,.gaFoot,.gaBrowseFiles) svg{width:23px;height:23px}
 @media(prefers-reduced-motion:reduce){#glass .gaSheet{animation:none;transition:none}}
-#glass .waAttachGrid button:nth-child(-n+5){grid-row:1}
-#glass .waAttachGrid button:nth-child(n+6){grid-row:2}
 #glass .gaSheet.gaPlain{height:auto}
 #glass .gaSheet.gaPlain .waAttachGrid{max-height:180px}
 @media(max-height:470px){#glass .gaSheet{height:min(100%,calc(144px + var(--ga-side,96px) + var(--safe-end,0px)))}#glass :is(.gaSheet,.chatAttachmentSheet) .waAttachGrid{grid-template-rows:60px 60px}}
@@ -3054,7 +3052,6 @@ audio.waMedia[hidden]{display:none!important}
 #glass .chatAttachmentSheet .waAttachGrid{width:100%;min-width:0}
 #agentPanel .chatAttachmentSheet{grid-template-columns:minmax(0,1fr);max-height:100%;overflow:auto}
 #glass .waAttachGrid button>span:last-child{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#glass #agentPanel .chatAttachmentSheet .waAttachGrid button>span:first-child{border-color:#ffffff2b;background:#11203e66}
 #chatInfo .infoBar:has(.eventAdd) h2{font-size:17px;min-width:0}
 #glass .eventAdd{margin-inline-start:auto;flex:none;font-size:14px;font-weight:640;border-radius:24px;min-height:42px;padding-inline:14px;color:var(--ink);background:var(--silica)}
 #glass .eventAdd:disabled{opacity:.48}

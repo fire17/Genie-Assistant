@@ -68,8 +68,23 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await tap('.gaEmpty .gaBrowse');await one('.gaTile').waitFor();
   await shot('compact');
   assert.equal(await p.evaluate(()=>pages.length),2);
-  const position=await p.locator('[data-attach]').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().x));
-  assert.deepEqual(position.slice(0,4),position.slice(4,8));
+  {
+    const grid=tray.locator('.waAttachGrid');
+    const cells=await grid.locator('[data-attach]').evaluateAll(els=>els.map(e=>{
+     const {x,y,width,height}=e.getBoundingClientRect();
+     return {x,y,width,height}
+    }));
+    const bounds=await grid.boundingBox();
+    assert.equal(cells.length,9);
+    assert(cells.every(({x,y,width,height})=>width>=44&&height>=44&&
+     x>=bounds.x-1&&x+width<=bounds.x+bounds.width+1&&
+     y>=bounds.y-1&&y+height<=bounds.y+bounds.height+1),'All nine controls fit without scrolling');
+    const first=cells.slice(0,5),second=cells.slice(5);
+    assert.equal(new Set(first.map(b=>b.x)).size,5);
+    for(const row of [first,second])assert.equal(new Set(row.map(b=>b.y)).size,1);
+    assert(second[0].y>=first[0].y+first[0].height);
+    assert.deepEqual(first.slice(0,4).map(b=>b.x),second.map(b=>b.x));
+  }
   await p.waitForTimeout(245);
   const history=one('#history'),gap=()=>p.evaluate(()=>{
    const h=document.querySelector('#history');return h.scrollHeight-h.scrollTop-h.clientHeight

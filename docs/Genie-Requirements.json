@@ -1269,7 +1269,7 @@
               "progress": 92,
               "quality": "verified",
               "priority": 1,
-              "note": "Gallery, camera, documents, MP3, WAV, M4A, AAC and linked stickers stay in reach. Preview and explicit host confirmation precede sending. Physical sharing and codec testing remain. One attachment menu defines order, glyphs and labels on all media routes. Telegram and agents expose only their available actions, with explanations for disabled items."
+              "note": "Gallery, camera, documents, MP3, WAV, M4A, AAC and linked stickers stay in reach. Preview and explicit host confirmation precede sending. Physical sharing and codec testing remain. One attachment menu defines order, glyphs and labels on all media routes. Telegram and agents expose only their available actions, with explanations for disabled items. The packaged gallery checks nine touch targets across two aligned rows without horizontal scrolling."
             },
             {
               "id": "R240",
