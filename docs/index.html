@@ -9361,7 +9361,7 @@ window.genieEmoji=(()=>{
  }
  function eraseLast(){
   const draft=external?.field||by('draft');
-  if(recipient){hide();return}
+  if(recipient){hide(null,true);return}
   const {selectionStart:start,selectionEnd:end,value}=draft;
   if(!end)return;
   let from=start;
@@ -9582,7 +9582,7 @@ window.genieEmoji=(()=>{
   if(first)focusGlyph(e.key==='ArrowUp'?grid.lastElementChild:first)
  };
  erase.onclick=eraseLast;star.onclick=()=>select(9);
- function hide(char=null){
+ function hide(char=null,returnFocus=false){
   if(panel.hidden)return;
   drawer=false;editingSlot=-1;defaults.hidden=handle.hidden=true;
   panel.removeAttribute('data-reaction-drawer');panel.removeAttribute('data-edit-defaults');panel.removeAttribute('data-tall');
@@ -9593,7 +9593,7 @@ window.genieEmoji=(()=>{
   button.setAttribute('aria-expanded','false');button.innerHTML=graphic('smile');
   label(button,l('Emoji','אימוג׳י'));
   if(external){external.marker.replaceWith(panel);external=null}else syncThread();
-  if(fn)fn(typeof char==='string'?char:null)
+  if(fn)fn(typeof char==='string'?char:null,returnFocus)
  }
  function back(){
   if(panel.hidden)return false;
@@ -9606,7 +9606,7 @@ window.genieEmoji=(()=>{
   else if(drawer&&editingSlot>=0)editDefaults(-1);
   else{
    const trigger=!recipient&&(external?.button||toggle);
-   hide();
+   hide(null,true);
    if(trigger?.isConnected)trigger.focus({preventScroll:true})
   }
   return true
@@ -10200,6 +10200,17 @@ const quickReactions=(()=>{
   if(pop.hidden)pop.hidden=false
  }
  stream.addEventListener('scroll',place,{passive:true});
+ function choose(s,drawer=false){
+  if(drawer)follow(null);else close();
+  window.genieEmoji.open((char,returnFocus)=>{
+   if(drawer&&owner!==s)return;
+   if(char)return reaction(s,char);
+   if(drawer)resetBatch();
+   // Only explicit cancellation should move focus. Opening a different
+   // picker or focusing a draft also dismisses this one.
+   if(returnFocus&&valid(s))s.element.focus({preventScroll:true})
+  },false,drawer)
+ }
  function float(s){
   owner=s;
   const picker=window.genieEmoji,rail=node('div','reactionRail');
@@ -10213,11 +10224,7 @@ const quickReactions=(()=>{
   }
   const plus=btn('','reactionPlus',()=>{
    if(owner!==s||!valid(s))return;
-   follow(null);
-   picker.open(char=>{
-    if(owner!==s)return;
-    if(char)reaction(s,char);else resetBatch()
-   },false,true)
+   choose(s,true)
   });
   plus.setAttribute('aria-label',l('כל האימוג׳ים','All emoji'));plus.append(iconEl('plus'));
   pop.replaceChildren(rail,plus);follow(s.element)
@@ -10305,9 +10312,7 @@ const quickReactions=(()=>{
    }));
    bar.append(strip,tool('stopQuick',l('סיום עריכה','Finish editing'),'selSave',()=>picker.hide()))
   }else{
-   strip.append(tool('moreEmoji',l('כל האימוג׳ים','All emoji'),'plus',()=>{
-    close();picker.open(e=>reaction(s,e))
-   }));
+   strip.append(tool('moreEmoji',l('כל האימוג׳ים','All emoji'),'plus',()=>choose(s)));
    bar.append(strip,tool('editQuick',l('עריכת תגובות מהירות','Edit quick reactions'),'write',()=>edit(s,0)))
   }
  }
@@ -10731,6 +10736,7 @@ const quickReactions=(()=>{
   function show(element,direction,amount=102,locked=false){
    if(!element?.isConnected||!element.chatPerson||!canSwipe())return clear();
    if(!open||open.element!==element||open.direction!==direction){
+    window.waChat?.cancelInboxOpen?.();
     if(open&&open.element!==element)clear();
     open=snapshot(element,direction);
     const {t,archive,to}=open;
@@ -10803,6 +10809,7 @@ const quickReactions=(()=>{
  function show(s){
   inboxSwipe.clear();
   if(!valid(s)||!shade.hidden)return;
+  if(!s.post)window.waChat?.cancelInboxOpen?.();
   finishDrag(false);
   stopPress();hideMenu();hideEmojis();document.activeElement?.blur();
   pick(s);
@@ -24235,6 +24242,9 @@ const workStatus=(()=>{
  }
  function openLinked(t){
   if(openingRoom?.t===t&&openingRoom.generation===opening&&openingRoom.revision===mutation&&openingRoom.account===attempt)return openingRoom.promise;
+  return trackOpen(t,messages(t,'open'))
+ }
+ function trackOpen(t,promise,row=null){
   openingRoom?.inbox?.abort();
   // Only an inbox tap has this lifetime. A historical return keeps its
   // live editor, and notification opens have their own navigation rules.
@@ -24242,12 +24252,19 @@ const workStatus=(()=>{
   if(inbox){
    const options={capture:true,signal:inbox.signal};
    stage.addEventListener('click',e=>{
-    if(e.target.closest('.contact')?.chatPerson!==t||e.target.closest('.face'))cancelInboxOpen()
+    if(!t||e.target.closest('.contact')?.chatPerson!==t||e.target.closest('.face'))cancelInboxOpen()
    },options);
    search.addEventListener('input',cancelInboxOpen,options);
    document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelInboxOpen()},options)
   }
-  const promise=messages(t,'open');
+  // New Chat needs a lookup before the history read. Re-enable its
+  // button immediately on cancellation, even if the bridge is still busy.
+  if(row){
+   row.disabled=true;row.setAttribute('aria-busy','true');
+   const enable=()=>{row.disabled=false;row.removeAttribute('aria-busy')};
+   if(inbox)inbox.signal.addEventListener('abort',enable,{once:true});
+   else promise.then(enable,enable)
+  }
   const entry=openingRoom={t,generation:opening,revision:mutation,account:attempt,promise,inbox};
   const release=()=>{inbox?.abort();if(entry===openingRoom)openingRoom=null};
   promise.then(release,release);
@@ -25282,8 +25299,21 @@ const workStatus=(()=>{
     photoWidth:still.offsetWidth,photoHeight:still.offsetHeight}
   }
   function invalidate(){gestureBox=null}
+  function cancelGesture(){
+   start=pinch=lastTap=null;points.clear();invalidate()
+  }
   still.addEventListener('load',invalidate);
-  window.addEventListener('resize',invalidate);
+  window.addEventListener('resize',()=>{
+   // A release relative to the new center must not navigate or dismiss.
+   const pulling=start?.pull;
+   cancelGesture();
+   if(pulling&&!viewer.hidden)paint()
+  });
+  // Reapply pan limits after the phone lays out the rotated stage.
+  new ResizeObserver(()=>{
+   invalidate();
+   if(scale>1&&!viewer.hidden&&!still.hidden)paint()
+  }).observe(viewer);
   function paint(){
    const box=gestureBox||measure();
    const dx=Math.max(0,(box.photoWidth*scale/box.sx-box.width)/2);
@@ -25390,7 +25420,7 @@ const workStatus=(()=>{
    },
    reset(){
     if(viewer.hidden&&viewer.contains(document.activeElement))current?.focus({preventScroll:true});
-    source=current=start=pinch=lastTap=null;scale=1;x=y=0;points.clear();invalidate();
+    source=current=null;scale=1;x=y=0;cancelGesture();
     still.classList.remove('waReturning');still.style.transform='';nav.hidden=true;viewer.classList.remove('waViewing')
    }
   }
@@ -26573,9 +26603,7 @@ function renderQuickReplies(post,bubble){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDrafts()});
  async function selectContact(row,params,fromThread=null){
   const generation=book,q=search.value,ticket=++opening;
-  row.disabled=true;row.setAttribute('aria-busy','true');
-  const r=await ask('startContact',params);
-  row.disabled=false;row.removeAttribute('aria-busy');
+  const r=await trackOpen(null,ask('startContact',params),row);
   if(!live||generation!==book||(fromThread?active!==fromThread||!row.isConnected:mode!=='new')||ticket!==opening||q!==search.value)return;
   if(r.error||!r.jid){
    notice(({missing:inboxLabel('המספר לא נמצא ב־WhatsApp','Number not found on WhatsApp'),changed:inboxLabel('איש הקשר השתנה. יש לבחור אותו שוב','Contact changed. Please choose it again.'),mismatch:inboxLabel('המספר לא תואם. יש לבדוק את קידומת המדינה','Number mismatch. Check the country code.')})[r.error]||inboxLabel('לא ניתן לפתוח שיחה כרגע. נסו שוב','Unable to open chat. Try again.'));
@@ -26583,7 +26611,7 @@ function renderQuickReplies(post,bubble){
   }
   const t=rows.find(t=>t.jid===r.jid)||{wa:true,id:'wa-'+r.jid,jid:r.jid,name:r.name,posts:[],draft:drafts.get(r.jid)};
   if(fromThread){if(active.jid===t.jid)return;rememberDraft(fromThread)}
-  messages(t,'open')
+  trackOpen(t,messages(t,'open'),fromThread?null:row)
  }
  function* contactNames(){
   if(mode==='new'&&live&&chatKind!=='agents'&&book&&!book.error)
@@ -27204,6 +27232,11 @@ const stickers=(()=>{
  async function findTarget(t,id,valid){
   const ticket=opening,r=await readWindow('around',{jid:t.jid,id});
   if(!valid()||ticket!==opening)return;
+  // A transient lookup failure says nothing about whether a hit still
+  // exists. Keep it selectable, including in the in-room match navigator.
+  if(['timeout','connection','offline','busy','unavailable'].includes(r.error)){
+   notice(findLabel('לא ניתן לפתוח כרגע. נסו שוב.','Could not open this match. Try again.'));return
+  }
   const batch=(r.messages||[]).filter(m=>!t.hiddenHere?.has(m.id)).reverse().map(m=>({...m,wa:true,jid:t.jid}));
   const anchor=batch.find(m=>m.id===id);
   if(!anchor||['deleted','ephemeral','masked','once','unavailable','notice'].includes(anchor.kind)){
@@ -27238,9 +27271,9 @@ const stickers=(()=>{
  }
  // Only IDs and current filters survive the result sheet. Discard them when
  // the anchor is replaced, the user leaves or a new sheet takes over.
- function findSteps(t,row,args,ids,hasMore){
+ function findSteps(t,row,args,ids,hasMore,offset){
   const l=findLabel,rail=node('div','waFindSteps'),count=node('bdi'),term=node('bdi','waTerm',args.text);
-  let index=ids.indexOf(row.chatPost.id),offset=ids.length,busy=false;
+  let index=ids.indexOf(row.chatPost.id),busy=false;
   const current=()=>live&&active===t&&rail.isConnected&&row.isConnected&&chatInfo.hidden&&!glass.dataset.picking&&!voiceNote;
   const observer=new MutationObserver(()=>{if(!current())close()});
   function close(){
@@ -27262,7 +27295,7 @@ const stickers=(()=>{
      if(!r.matches)return notice(l('לא ניתן לטעון תוצאות','Could not load matches'));
      offset+=r.matches.length;hasMore=!!r.more&&!!r.matches.length;
      const seen=new Set(ids);
-     for(const p of r.matches)if(p.jid===t.jid&&!seen.has(p.id))ids.push(p.id)
+     for(const p of r.matches)if(p.jid===t.jid&&!seen.has(p.id)){ids.push(p.id);seen.add(p.id)}
     }
     const id=ids[index+dir];if(!id)return;
     const next=await findTarget(t,id,valid);
@@ -27290,7 +27323,8 @@ const stickers=(()=>{
   if(!live||voiceNote||resume&&resume.account!==attempt)return;
   hideMenu();hideEmojis();stopNotePlayback();
   const l=findLabel,scope=person?.name||l('כל השיחות','All chats'),title=()=> (category==='media'?l('מדיה','Media'):l('חיפוש','Search'))+' · '+scope;
-  let seq=0,wait,jumping,ids=[],hasMore=false;
+  let seq=0,wait,jumping,ids=[],hasMore=false,nextOffset=0;
+  const displayed=new Set();
   const head=node('div','infoBar'),controls=node('div','waFind'),body=node('div','infoBody scroll waResults');
   const valid=()=>live&&body.isConnected&&chatInfo.contains(body)&&(!person||active===person);
   function close(){
@@ -27356,7 +27390,7 @@ const stickers=(()=>{
    const row=showFind(t,target);
    if(returnTo)inboxFindReturn=returnTo;
    focusFind(row,args.text);
-   if(person&&args.text)findSteps(t,row,args,ids,hasMore);
+   if(person&&args.text)findSteps(t,row,args,ids,hasMore,nextOffset);
    else setTimeout(()=>clearFind(row),2300)
   }
   function result(p,args){
@@ -27374,8 +27408,13 @@ const stickers=(()=>{
    row.append(label,node('time','',stamp),caption);
    if(p.star)label.prepend('★ ');return row
   }
-  async function load(id,offset=0,restore=null){
+  async function load(id,offset=0,restore=null,trigger=null){
    if(id!==seq||!valid())return;
+   if(trigger){
+    if(trigger.parentNode!==body||trigger.hasAttribute('aria-busy'))return;
+    trigger.setAttribute('aria-busy','true');
+    trigger.textContent=l('טוען תוצאות…','Loading matches…')
+   }
    const args={category,offset,text:text.value.trim(),author:author.disabled?'@me':author.value.trim()};
    if(person)args.jid=person.jid;
    if(date.value){
@@ -27385,7 +27424,15 @@ const stickers=(()=>{
    const r=await ask('findPosts',args);
    if(!valid()||id!==seq)return;
    body.querySelector('.waFindState')?.remove();body.removeAttribute('aria-busy');
-   if(r.error||!r.matches)return body.append(button(l('טעינה מחדש','Retry'),()=>refresh(),'waLoad'));
+   // Reuse the same control and offset so a retry never throws away
+   // earlier pages, keyboard focus or a pending Back restoration.
+   if(r.error||!Array.isArray(r.matches)){
+    const retry=trigger||button('',()=>load(id,offset,restore,retry),'waLoad');
+    retry.textContent=l('טעינה מחדש','Retry');retry.removeAttribute('aria-busy');
+    if(!trigger)body.append(retry);
+    return
+   }
+   trigger?.remove();
    if(restore&&offset&&!r.matches.length)return refresh();
    if(!offset&&!r.matches.length)return body.append(node('p','waFindState',l('לא נמצאו הודעות בהיסטוריה המסונכרנת','No matches in synced messages')));
    const page=document.createDocumentFragment();
@@ -27393,13 +27440,19 @@ const stickers=(()=>{
    if(restore&&offset)page.append(button(l('לתחילת התוצאות','First results'),()=>refresh(),'waLoad'));
    for(const p of r.matches){
     if(person&&p.jid!==person.jid)continue;
+    // An arrival can shift offset-based pages while the list is open.
+    // The backend cursor still advances by the full raw page size.
+    const key=p.jid+'\0'+p.id;
+    if(displayed.has(key))continue;
+    displayed.add(key);
     if(person&&args.text)ids.push(p.id);
     const item=result(p,args);page.append(item);
     if(restore&&restore.id===p.id&&restore.jid===p.jid)selected=item
    }
    hasMore=!!r.more&&!!r.matches.length;
+   nextOffset=offset+r.matches.length;
    if(hasMore){
-    const more=button(l('תוצאות נוספות','More results'),()=>{more.remove();load(id,offset+r.matches.length)},'waLoad');page.append(more)
+    const more=button(l('תוצאות נוספות','More results'),()=>load(id,nextOffset,null,more),'waLoad');page.append(more)
    }
    body.append(page);
    if(restore){
@@ -27409,7 +27462,7 @@ const stickers=(()=>{
   }
   function refresh(delay=0,restore=null){
    clearTimeout(wait);const id=++seq;
-   jumping=null;ids=[];hasMore=false;
+   jumping=null;ids=[];hasMore=false;nextOffset=0;displayed.clear();
    body.classList.toggle('waGrid',category==='media');body.setAttribute('aria-busy','true');
    body.replaceChildren(node('p','waFindState',l('מחפש…','Searching…')));body.scrollTop=0;
    wait=setTimeout(()=>load(id,restore?.offset||0,restore),delay)
