@@ -86,9 +86,13 @@ def run(folder):
                ROOT / "app/PhoneConversations.java", ROOT / "tests/PhoneConversationsTest.java"]
     subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8", "-cp", jar, "-d", folder, *sources],
                    check=True, timeout=30)
-    subprocess.run(["java", "-ea", "-Dpython=" + sys.executable, "-Dfixture=" + str(Path(__file__).resolve()),
-                    "-cp", os.pathsep.join((jar, str(folder))), "io.akeyo.genie.qa.PhoneConversationsTest"],
-                   cwd=folder, check=True, timeout=35)
+    command = ["java", "-ea", "-Dpython=" + sys.executable, "-Dfixture=" + str(Path(__file__).resolve()),
+               "-cp", os.pathsep.join((jar, str(folder))), "io.akeyo.genie.qa.PhoneConversationsTest"]
+    subprocess.run(command, cwd=folder, check=True, timeout=35)
+    # Exercise downgrade and re-upgrade on a separate empty database.
+    isolated = folder / "round-trip"
+    isolated.mkdir()
+    subprocess.run([*command, "round-trip"], cwd=isolated, check=True, timeout=35)
 
 
 if sys.argv[1:] == ["--sql", "provider-rooms.db"]:

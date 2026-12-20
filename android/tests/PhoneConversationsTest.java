@@ -1,5 +1,6 @@
 package io.akeyo.genie.qa;
 
+import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import java.io.File;
 import java.io.IOException;
@@ -20,14 +21,88 @@ public final class PhoneConversationsTest {
         s.begin(ROOM,id(n),"codex",PHONE,"Question");
         s.finish(id(n),"Answer","private-handle","");
     }
+    // Build 164 (a312a4a) used schema 2. Keep its explicit column lists
+    // independent of the current store, including when it sees schema 3.
+    private static SQLiteDatabase schema164(){
+        SQLiteDatabase db=SQLiteDatabase.openOrCreateDatabase(new File("provider-rooms.db"),null);
+        db.execSQL("CREATE TABLE turns(seq INTEGER PRIMARY KEY,id TEXT UNIQUE NOT NULL,room TEXT NOT NULL,provider TEXT NOT NULL,owner TEXT NOT NULL,body TEXT NOT NULL,sent INTEGER NOT NULL,reply TEXT,received INTEGER,status TEXT NOT NULL,error TEXT,handle TEXT,extras TEXT,work_sources TEXT)");
+        db.execSQL("CREATE INDEX by_room ON turns(room,seq)");
+        db.execSQL("CREATE UNIQUE INDEX work_room ON turns(room) WHERE work_sources IS NOT NULL");
+        db.execSQL("CREATE TABLE policy(name TEXT PRIMARY KEY,value TEXT NOT NULL)");
+        db.setVersion(2);
+        return db;
+    }
+    private static void write164(SQLiteDatabase db,int n){
+        db.execSQL("INSERT INTO turns(id,room,provider,owner,body,sent,status,extras,work_sources) VALUES(?,?,?,?,?,?,'pending',?,?)",
+            id(n),ROOM,"codex",PHONE,"Question "+n,n*10,new JSONObject().put("number",n).toString(),
+            n==1?new JSONArray().put(id(1)+id(2)).toString():null);
+        db.execSQL("UPDATE turns SET reply=?,handle=?,received=?,status=?,error=? WHERE id=? AND status='pending'",
+            "Answer "+n,"resume-"+n,n*10+1,"done","",id(n));
+    }
+    private static void roundTrip(File dir,Map<String,String> owners)throws Exception{
+        SQLiteDatabase old=schema164();
+        try{
+            old.execSQL("INSERT INTO policy VALUES (?,?)","example","preserved");
+            write164(old,1);
+        }finally{old.close();}
+        try(PhoneConversations current=new PhoneConversations(dir)){
+            assert current.badges(owners).length()==0;
+            for(int n=2;n<=3;n++){
+                String handle=current.begin(ROOM,id(n),"codex",PHONE,"Question "+n);
+                assert handle.equals("resume-"+(n-1));
+                current.finish(id(n),"Answer "+n,"resume-"+n,"");
+            }
+            current.thread(ROOM,owners);
+            assert current.readReplies(read(ROOM,2),owners,false);
+            assert current.badges(owners).getJSONObject(ROOM).getInt("count")==1;
+        }
+        // The old client only migrates versions 0 and 1. Its ordinary
+        // reads and writes must work without resetting user_version.
+        old=SQLiteDatabase.openOrCreateDatabase(new File(dir,"provider-rooms.db"),null);
+        try{
+            assert old.getVersion()==3;
+            write164(old,4);
+            try(Cursor rows=old.rawQuery("SELECT id,provider,body,sent,status,error,reply,received,extras FROM turns WHERE room=? ORDER BY seq DESC LIMIT 80",new String[]{ROOM})){
+                for(int n=4;n>=1;n--){
+                    assert rows.moveToNext()&&rows.getString(0).equals(id(n));
+                    assert rows.getString(2).equals("Question "+n)&&rows.getString(6).equals("Answer "+n);
+                    assert rows.getString(4).equals("done");
+                }
+                assert !rows.moveToNext();
+            }
+        }finally{old.close();}
+        try(PhoneConversations current=new PhoneConversations(dir)){
+            JSONArray messages=current.thread(ROOM,owners).getJSONArray("messages");
+            assert messages.length()==8;
+            for(int n=1;n<=4;n++){
+                JSONObject q=messages.getJSONObject(2*n-2),a=messages.getJSONObject(2*n-1);
+                assert q.getString("id").equals(id(n))&&q.getString("text").equals("Question "+n);
+                assert a.getString("id").equals("a-"+id(n))&&a.getString("text").equals("Answer "+n);
+                assert a.getBoolean("unread")==(n==3);
+                if(n==1||n==4){
+                    assert q.getJSONObject("extras").getInt("number")==n;
+                    assert q.getLong("at")==n*10&&a.getLong("at")==n*10+1;
+                }
+            }
+            JSONObject badge=current.badges(owners).getJSONObject(ROOM);
+            assert badge.getInt("count")==1&&badge.getJSONArray("through").getString(0).equals(id(3));
+            assert current.setting("example").equals("preserved");
+            assert current.workLinks(OTHER,PHONE,null).getJSONObject(0).getJSONArray("sources").getString(0).equals(id(1)+id(2));
+            String handle=current.begin(ROOM,id(5),"codex",PHONE,"Question 5");
+            assert handle.equals("resume-4");
+            current.finish(id(5),"Answer 5","resume-5","");
+            assert current.badges(owners).getJSONObject(ROOM).getInt("count")==2;
+        }
+        System.out.println("Build 164 SQL → current store → 164 SQL → current store preserved transcript and unread state.");
+    }
     public static void main(String[] args)throws Exception{
         File dir=new File(".");
         Map<String,String> owners=new HashMap<>();
         owners.put("codex",PHONE);owners.put("chatgpt",OTHER);
-        SQLiteDatabase legacy=SQLiteDatabase.openOrCreateDatabase(new File("provider-rooms.db"),null);
-        legacy.execSQL("CREATE TABLE turns(seq INTEGER PRIMARY KEY,id TEXT UNIQUE NOT NULL,room TEXT NOT NULL,provider TEXT NOT NULL,owner TEXT NOT NULL,body TEXT NOT NULL,sent INTEGER NOT NULL,reply TEXT,received INTEGER,status TEXT NOT NULL,error TEXT,handle TEXT,extras TEXT,work_sources TEXT)");
+        if(args.length==1&&args[0].equals("round-trip")){roundTrip(dir,owners);return;}
+        SQLiteDatabase legacy=schema164();
         legacy.execSQL("INSERT INTO turns(id,room,provider,owner,body,sent,reply,status) VALUES(?,?,?,?,'Question',1,'Old reply','done')",id(0),ROOM,"codex",PHONE);
-        legacy.setVersion(2);legacy.close();
+        legacy.close();
         try(PhoneConversations s=new PhoneConversations(dir)){
             assert s.badges(owners).length()==0;
             assert !s.thread(ROOM,owners).getJSONArray("messages").getJSONObject(1).getBoolean("unread");
