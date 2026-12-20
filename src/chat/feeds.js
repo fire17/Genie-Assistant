@@ -332,6 +332,30 @@ window.chatFeeds=(()=>{
   return !!t?.telegramMedia&&t.feed==='telegram'&&room?.t===active&&room?.scope===scope()&&
    providers.get('telegram')?.rows.some(r=>r.id===t.id&&r.account===t.account&&r.telegramMedia)
  }
+ // Search only the selected Telegram chat. The library is tied to this
+ // room incarnation, including when Telegram shares a contact with SMS.
+ function telegramLibrary(person){
+  const owner=room,t=owner?.route;
+  if(!person||person!==owner?.t||!telegramRoom(t))return;
+  const current=()=>owner===room&&telegramRoom(t);
+  const page=()=>current()&&owner.pages.get(t);
+  return {
+   current,
+   target(key){
+    const p=page()?.items?.find(item=>item.key===key);
+    const row=p&&owner.rendered.get(p);
+    return row?.isConnected?row:null
+   },
+   get items(){return page()?.items||[]},
+   get more(){return !!(page()?.before||page()?.error)},
+   get busy(){return !!page()?.busy},
+   async earlier(){
+    const snapshot=page();
+    if(!snapshot||snapshot.busy)return;
+    await load(t,snapshot.error?snapshot.retryOlder:true)
+   }
+  }
+ }
  function telegramSource(p){
   if(!room||p?.feed!=='telegram')return;
   const t=room.members.find(r=>r.feed==='telegram'&&r.sourceID===p.sourceID);
@@ -466,22 +490,42 @@ window.chatFeeds=(()=>{
   }
   stream.dispatchEvent(new CustomEvent('feedmerge',{detail:arrivals.map(p=>room.rendered.get(p))}))
  }
- // A thread snapshot is separate from the inbox preview. Never use a
- // preview, a stale reply target or an off-screen room as a read receipt.
+ // A Telegram row can be above the viewport even at the end of the
+ // scroller, e.g. after outgoing messages or another linked source.
+ function visibleTelegram(owner,t,read){
+  const bounds=stream.getBoundingClientRect();
+  const top=Math.max(0,bounds.top),bottom=Math.min(innerHeight,bounds.bottom);
+  let latest;
+  function consider(row){
+   const p=row.chatPost;
+   if(!p||p.mine||p.feed!=='telegram'||p.sourceID!==t.sourceID||owner.rendered.get(p)!==row||Number(p.key)<=read)return;
+   const rect=row.getBoundingClientRect();
+   const start=Math.max(top,rect.top),end=Math.min(bottom,rect.bottom);
+   if(!rect.height||end-start<Math.min(24,rect.height/2))return;
+   const x=(Math.max(0,rect.left)+Math.min(innerWidth,rect.right))/2;
+   if(row.contains(document.elementFromPoint(x,(start+end)/2)))latest=p
+  }
+  for(let unit=firstVisible();unit&&unit.getBoundingClientRect().top<bottom;unit=unit.nextElementSibling){
+   if(unit.classList.contains('mediaAlbum'))unit.querySelectorAll('.post').forEach(consider);
+   else consider(unit)
+  }
+  return latest
+ }
  async function readTelegram(){
   const owner=room;
-  if(!owner||owner.t.historical||document.hidden||glass.inert||by('room').inert||!chatInfo.hidden||
-     !stream.clientHeight||stream.scrollHeight-stream.scrollTop-stream.clientHeight>=36)return;
+  if(!owner||owner.t.historical||document.hidden||glass.inert||by('room').inert||!chatInfo.hidden||!stream.clientHeight)return;
   const t=owner.members.find(t=>t.feed==='telegram');
   if(!t?.unread||!telegramRoom(t))return;
-  const page=owner.pages.get(t),latest=page?.items.findLast(p=>!p.mine);
-  if(!latest||page.error||page.reading||page.read===latest.key||!owner.rendered.get(latest)?.isConnected)return;
+  const page=owner.pages.get(t);
+  if(!page?.loaded||page.error||page.dirty||page.busy||page.reading)return;
+  const latest=visibleTelegram(owner,t,page.read||0);
+  if(!latest)return;
   page.reading=true;
   const result=await ask('telegram','read',{jid:t.sourceID,maxId:latest.key});
   page.reading=false;
   if(!result.read||owner!==room||!telegramRoom(t))return;
-  page.read=latest.key;
-  if(page.items.findLast(p=>!p.mine)!==latest){readTelegram();return}
+  page.read=Number(latest.key);
+  if(page.items.findLast(p=>!p.mine)?.key!==latest.key){scheduleRead();return}
   if(t.lastInbound>latest.at)return;
   const peer=providers.get('telegram').rows.find(r=>r.id===t.id&&r.account===t.account);
   peer.unread=t.unread=0
@@ -492,7 +536,22 @@ window.chatFeeds=(()=>{
    readFrame=requestAnimationFrame(()=>{readFrame=0;readTelegram()})
  }
  stream.addEventListener('scroll',scheduleRead,{passive:true});
+ by('room').addEventListener('transitionend',e=>{if(e.target===by('room'))scheduleRead()});
+ const readVisibility=new MutationObserver(scheduleRead);
+ readVisibility.observe(by('room'),{attributes:true,attributeFilter:['inert']});
+ readVisibility.observe(by('chatInfo'),{attributes:true,attributeFilter:['hidden']});
  document.addEventListener('visibilitychange',scheduleRead);
+ // Retain only affected IDs from the mounted dialog. A resumed app may
+ // have missed updates entirely, so recheck its loaded window once.
+ function invalidateTelegram(account,peer,ids,readThrough){
+  const t=room?.members.find(t=>t.telegramMedia&&t.account===account);
+  if(!t||peer!=null&&t.sourceID!=='tg.'+account+'.'+peer)return;
+  const page=room.pages.get(t);
+  if(!page?.items.length)return;
+  const changed=ids&&new Set(ids.map(String));
+  const affected=page.items.filter(p=>!changed||changed.has(p.key)||p.mine&&p.receipt?.status!==4&&Number(p.key)<=readThrough);
+  if(affected.length)page.dirty=new Set([...(page.dirty||[]),...affected.map(p=>p.key)])
+ }
  function telegramPost(t,p){
   const {at,mine,text,media,card,sender,receipt,entities,linkPreview,edited,replyTo,reactions,ownReaction}=p;
   return {at,mine,text,media,card,sender,receipt,entities,linkPreview,edited,replyTo,reactions,ownReaction,
@@ -541,6 +600,7 @@ window.chatFeeds=(()=>{
  }
  async function fetchPage(t,older){
   const owner=room,page=owner.pages.get(t)||{items:[]},ticket=++serial;
+  const dirty=page.dirty;
   page.ticket=ticket;owner.pages.set(t,page);
   if(t.pending)return;
   let before=older?page.before:null;
@@ -568,13 +628,24 @@ window.chatFeeds=(()=>{
     // The fresh edge overlaps our mounted history. Reuse the older
     // prefix and its cursor without downloading every deep page again.
     const index=page.items.indexOf(cached.get(block[0].key));
-    if(index>0){items=page.items.slice(0,index).concat(items);before=page.before;break}
+    const prefix=page.items.slice(0,index);
+    if(index>0&&!prefix.some(p=>dirty?.has(p.key))){items=prefix.concat(items);before=page.before;break}
    }
    if(before===r.before||!block.length){before=null;break}
    before=r.before
   }while(before&&items.length<page.items.length);
   let unique=[...new Map(items.map(p=>[p.key,p])).values()];
-  if(t.telegramMedia)unique=telegramQuotes(t,unique,cached);
+  if(t.telegramMedia){
+   if(!older&&page.dirty===dirty)page.dirty=null;
+   // Live traffic must not grow a pinned room indefinitely. Retain two
+   // pages plus the depth explicitly requested with Earlier messages.
+   if(older)page.keep=Math.max(page.keep||80,unique.length);
+   const limit=page.keep||80;
+   if(!older&&unique.length>limit&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<36){
+    unique=unique.slice(-limit);before=unique[0].key
+   }
+   unique=telegramQuotes(t,unique,cached)
+  }
   const repaint=page.error||page.before!==before||unique.length!==page.items.length||unique.some((p,i)=>p!==page.items[i]);
   const update=repaint&&page.loaded&&!older?{page,cached,after:page.items.reduce((at,p)=>Math.max(at,p.at),0)}:null;
   page.loaded=true;page.error=false;page.before=before;page.items=unique;
@@ -654,7 +725,10 @@ window.chatFeeds=(()=>{
   if(readOnly)readOnlyLabel.textContent=l('קריאה בלבד','Read only');
   const sendLabel=l('שליחה','Send')+' · '+label;
   if(send.getAttribute('aria-label')!==sendLabel)send.setAttribute('aria-label',sendLabel);
-  if(glass.dataset.feedRoute!==id)glass.dataset.feedRoute=id;
+  if(glass.dataset.feedRoute!==id){
+   if(by('emojis').hasAttribute('data-stickers'))hideEmojis();
+   glass.dataset.feedRoute=id
+  }
   if(room.picker?.isConnected)markChoice();
   if(target&&!acceptsReply(replyTarget,target))room.review=true
  }
@@ -903,5 +977,5 @@ window.chatFeeds=(()=>{
   }
   changed(t.feed)
  }
- return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,drop,icon,sources,choose,bind,sync,mixed,external,attachmentRoute,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
+ return {get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,choose,bind,sync,mixed,external,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();

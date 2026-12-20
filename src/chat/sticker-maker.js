@@ -2,6 +2,21 @@
  // never cross the host bridge. Only the finished canvas can be submitted.
  let stickerPicker=null;
  const stickerRoute=t=>window.chatFeeds.attachmentRoute(t);
+ const telegramSticker=route=>route?.startsWith('telegram:');
+ const stickerAvailable=(t,route)=>!!t&&!!route&&(telegramSticker(route)||t.wa&&live);
+ // Only the rendered 512px WebP enters this path. Keep a bounded list of
+ // stickers created here for as long as this Telegram destination stays open.
+ let ownStickers=null;
+ new MutationObserver(()=>{
+  if(ownStickers&&(active!==ownStickers.contact||!glass.classList.contains('thread')||
+    stickerRoute(active)!==ownStickers.route))ownStickers=null
+ }).observe(glass,{attributes:true,attributeFilter:['class','data-feed-route','data-telegram-media']});
+ function sendTelegramSticker(event,contact,route,blob,reply){
+  if(!event.isTrusted||document.hidden||!telegramSticker(route)||active!==contact||
+     route!==stickerRoute(contact)||reply!==replyTarget||blob?.type!=='image/webp')return {error:'cancelled'};
+  return window.chatFeeds.telegramSendAttachment(contact,route,blob,
+   {kind:'sticker',mime:'image/webp',filename:'sticker.webp',width:512,height:512,text:''},{reply})
+ }
  function directSticker(contact,route,src){
   const match=/^data:(image\/(webp|png|jpeg|gif));base64,([A-Za-z0-9+/=]+)$/.exec(src);
   if(!match)return {error:'format'};
@@ -10,16 +25,16 @@
    {kind:'sticker',filename:'sticker.'+match[2]})
  }
  function pickStickerPhoto(contact){
-  if(!contact?.wa||!live||voiceNote||!chatInfo.hidden)return;
+  if(!contact||voiceNote||!chatInfo.hidden)return;
   const route=stickerRoute(contact);
-  if(!route)return;
+  if(!stickerAvailable(contact,route))return;
   const input=node('input');
   stickerPicker?.remove();stickerPicker=input;
   input.type='file';input.accept='image/jpeg,image/png,image/webp';input.hidden=true;
   input.oncancel=()=>{input.remove();if(stickerPicker===input)stickerPicker=null};
   input.onchange=()=>{
    const file=input.files?.[0],ok=stickerPicker===input;input.oncancel();
-   if(ok&&file&&live&&contact===active&&!voiceNote&&chatInfo.hidden&&stickerRoute(contact)===route)makeSticker(contact,file,route)
+   if(ok&&file&&stickerAvailable(contact,route)&&contact===active&&!voiceNote&&chatInfo.hidden&&stickerRoute(contact)===route)makeSticker(contact,file,route)
   };
   glass.append(input);input.click()
  }
@@ -69,7 +84,9 @@
   const canvas=node('canvas'),source=node('canvas'),shape=node('div','makeShape');
   const status=node('div','makeState',l('מכינים את התמונה…','Preparing photo…'));
   status.setAttribute('role','status');
-  const valid=()=>live&&active===contact&&chatInfo.contains(editor)&&!chatInfo.hidden;
+  const telegram=telegramSticker(route);
+  const valid=()=>stickerAvailable(contact,route)&&active===contact&&chatInfo.contains(editor)&&!chatInfo.hidden;
+  let ready=null,revision=0,timer;
   const submit=button(l('שליחת מדבקה','Send sticker'),send,'makeSend');
   const back=dockBtn('next',l('ביטול','Cancel'),closeChatInfo,'infoBack');
   const reset=button(l('איפוס','Reset'),defaults,'makeReset');
@@ -122,7 +139,20 @@
    cut.textContent=sample!==null?l('החזרת הרקע','Restore background'):sampling?l('ביטול בחירה','Cancel selection'):l('הסרת צבע רקע','Remove a background color');
    view.classList.toggle('sampling',sampling);
    status.textContent=sampling?l('נגיעה בצבע הרקע בתמונה תסיר אותו','Tap a background color in the preview to erase it.'):sample!==null?l('אפשר לדייק את הבחירה בעזרת טווח הצבע','Adjust tolerance to refine the cutout.'):'';
-   submit.disabled=sampling
+   submit.disabled=sampling||telegram;
+   if(telegram){
+    const token=++revision;ready=null;clearTimeout(timer);
+    if(!sampling)timer=setTimeout(()=>{
+     if(token!==revision||!valid())return;
+     canvas.toBlob(blob=>{
+      if(token!==revision||!valid())return;
+      if(!blob?.size||blob.size>512*1024||blob.type!=='image/webp'){
+       status.textContent=l('לא ניתן ליצור מדבקה','Could not create sticker');return
+      }
+      ready=blob;submit.disabled=false
+     },'image/webp',.92)
+    },80)
+   }
   }
   canvas.onclick=e=>{
    if(!sampling||busy)return;
@@ -132,12 +162,27 @@
    sample=x+y*source.width;sampling=false;mask()
   };
   function lock(on){controls.disabled=reset.disabled=submit.disabled=on}
-  async function send(){
+  async function send(event){
    if(busy||sending||!valid()||submit.disabled)return;
+   if(telegram&&(!event.isTrusted||!ready))return;
    busy=true;lock(true);
    try{
     const rgba=ctx.getImageData(0,0,512,512).data;
     if(!rgba.some((v,i)=>i%4===3&&v)){status.textContent=l('המדבקה ריקה. אפשר להחזיר את הרקע','Empty sticker. Restore the background.');return}
+    if(telegram){
+     status.textContent=l('שליחה בטלגרם…','Sending via Telegram…');
+     const result=await sendTelegramSticker(event,contact,route,ready,reply);
+     if(!valid())return;
+     if(!result?.sent||!result.id){
+      status.textContent=result?.error==='cancelled'?l('השליחה בוטלה','Send cancelled'):
+       l('אין אישור שליחה. כדאי לבדוק בשיחה לפני ניסיון נוסף','Send unconfirmed. Check the chat before retrying.');return
+     }
+     if(stickerRoute(contact)===route){
+      if(ownStickers?.contact!==contact||ownStickers.route!==route)ownStickers={contact,route,items:[]};
+      ownStickers.items.unshift(ready);ownStickers.items.splice(12)
+     }
+     closeChatInfo();return
+    }
     status.textContent=l('מכינים את המדבקה…','Preparing sticker…');
     const sticker=await stickerWebP(canvas,valid);
     if(!valid()||document.hidden)return;
@@ -162,7 +207,8 @@
     if(valid())status.textContent=l('לא ניתן להמיר את התמונה למדבקה. אפשר לנסות תמונה אחרת','Could not convert this photo to WebP. Try a different image.')
    }finally{busy=false;if(valid())lock(false)}
   }
-  const dest=node('div','makeDest');dest.append(avatar(contact),node('strong','',contact.name));
+  const dest=node('div','makeDest');
+  dest.append(telegram?window.chatFeeds.icon('telegram'):avatar(contact),node('strong','',telegram?'Telegram · '+contact.name:contact.name));
   submit.prepend(iconEl('dispatch'));
   controls.append(shape,pad.row,cut,tolerance.row);editor.append(dest,view,controls,status,submit);
   chatInfo.restoreTo=by('happy');chatInfo.back=closeChatInfo;chatInfo.replaceChildren(head,editor);chatInfo.hidden=false;chatInfo.setAttribute('aria-label',title);
@@ -175,7 +221,7 @@
    const scale=Math.min(1,1024/Math.max(bitmap.width,bitmap.height));
    source.width=Math.max(1,Math.round(bitmap.width*scale));source.height=Math.max(1,Math.round(bitmap.height*scale));
    src.imageSmoothingQuality='high';src.drawImage(bitmap,0,0,source.width,source.height);
-   defaults();lock(false)
+   lock(false);defaults()
   }catch{
    if(!valid())return;
    view.hidden=controls.hidden=submit.hidden=reset.hidden=true;

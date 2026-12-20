@@ -889,7 +889,15 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
  ['phone',inboxLabel('חזרה למסך הבית','Back to home screen'),closeMessages]]);
-by('roomMore').onclick=()=>active?.feed?window.chatFeeds.choose():popMenu(by('roomMore'),[
+function telegramOptions(){
+ const l=inboxLabel;
+ popMenu(by('roomMore'),[
+  ['search',l('חיפוש בשיחה','Search in chat'),()=>window.waChat.findLibrary(active,'all',false,null,true)],
+  ['photo',l('מדיה וקבצים','Media and files'),()=>window.waChat.findLibrary(active,'media',false,null,true)],
+  ['bubble',l('בחירת ערוץ','Choose platform'),()=>window.chatFeeds.choose()]
+ ])
+}
+by('roomMore').onclick=()=>window.chatFeeds?.telegramLibrary(active)?telegramOptions():active?.feed?window.chatFeeds.choose():popMenu(by('roomMore'),[
  ...(window.genieFriends?.eligible(active)?[['agents',window.genieFriends.title(),()=>window.genieFriends.open(active)]]:[]),
  ...(active?.wa&&!window.chatFeeds?.external()?[
   ['poll',inboxLabel('סקר חדש','New poll'),()=>window.waChat.createPoll(active)],

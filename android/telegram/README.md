@@ -24,11 +24,13 @@ Opening a chat requests 40 recent messages. **Earlier messages** fetches the nex
 
 Message formatting, reply snippets, emoji reactions, shared albums, documents, voice playback and the attachment tray use the shared Genie conversation. Polls display available results without voting. Shared contacts and static locations are displayed without importing contacts or requesting a map. Tap a document to choose where to save it. Broadcast channels and forum topics do not expose the send bar.
 
+In a Telegram conversation, open the menu for **Search in chat** or **Media and files**. These use the loaded Telegram history, with a separate action for earlier pages. Filters include author, date, links, documents and audio. Results keep spoilers hidden. Select a result to jump to its original message. The sticker editor also supports sending a new static sticker from a chosen photo. Up to twelve stickers created in that conversation remain available until you leave it.
+
 Run the offline checks from the repository root with Chrome and playwright-core available.
 
 ```sh
 node android/test-telegram.cjs
-for suite in room media ui cards portraits; do
+for suite in room media ui cards portraits stickers; do
   node "android/test-telegram-$suite.cjs" || exit 1
 done
 ```

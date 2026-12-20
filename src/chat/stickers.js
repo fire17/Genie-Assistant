@@ -9,10 +9,16 @@ const stickers=(()=>{
  let generation=0,busy=false,selected=null;
  shelf.hidden=switcher.hidden=true;switcher.id='stickerSwitch';
  switcher.setAttribute('aria-controls','stickerShelf');shelf.id='stickerShelf';
- const make=button('',()=>pickStickerPhoto(active),'makeSticker');
+ let destination;
+ const make=button('',e=>{
+  if(!destination||stickerRoute(active)!==destination||telegramSticker(destination)&&!e.isTrusted)return;
+  pickStickerPhoto(active)
+ },'makeSticker');
  head.append(make,recent,favorites);shelf.append(head,tiles);panel.insertBefore(shelf,footer);footer.insertBefore(switcher,by('emojiErase'));
  function prepare(enabled){
-  close();switcher.hidden=!enabled||!active?.wa||!live;
+  close();destination=enabled&&active?stickerRoute(active):null;
+  switcher.hidden=!enabled||!stickerAvailable(active,destination);
+  recent.hidden=favorites.hidden=!!telegramSticker(destination);
   make.textContent=l('＋ יצירה','＋ Create');
   recent.textContent=l('אחרונות','Recent');favorites.textContent=l('מועדפות','Favorites')
  }
@@ -21,6 +27,8 @@ const stickers=(()=>{
   if(open)panel.setAttribute('aria-label',l('אימוג׳י','Emoji'));
   if(shelf.contains(document.activeElement))switcher.focus({preventScroll:true});
   selected=null;
+  for(const url of previews)URL.revokeObjectURL(url);
+  previews.clear();
   ++generation;shelf.hidden=true;tiles.replaceChildren();panel.removeAttribute('data-stickers');
   switcher.replaceChildren(iconEl('waStickerTab'));switcher.setAttribute('aria-label',l('מדבקות','Stickers'));
   switcher.setAttribute('aria-expanded','false');
@@ -28,12 +36,12 @@ const stickers=(()=>{
  }
  function switchMode(e){
   if(!shelf.hidden){close();return}
-  if(!active?.wa||!live||switcher.hidden)return;
+  if(switcher.hidden||!stickerAvailable(active,destination)||destination!==stickerRoute(active))return;
   by('emojiSearch').blur();panel.dataset.stickers='';shelf.hidden=false;
   panel.setAttribute('aria-label',l('מדבקות','Stickers'));
   switcher.replaceChildren(iconEl('smile'));switcher.setAttribute('aria-label',l('אימוג׳י','Emoji'));switcher.setAttribute('aria-expanded','true');
   load(false);
-  if(!e.detail)recent.focus({preventScroll:true})
+  if(!e.detail)(telegramSticker(destination)?make:recent).focus({preventScroll:true})
  }
  function info(msg){
   const status=node('div','emojiEmpty',msg);
@@ -59,10 +67,37 @@ const stickers=(()=>{
    tile.setAttribute('aria-label',l('מדבקה '+(i+1)+' מתוך '+total,'Sticker '+(i+1)+' of '+total))
   }
  }
+ const previews=new Set();
+ function localTiles(t,route,gen){
+  if(ownStickers?.contact!==t||ownStickers.route!==route||!ownStickers.items.length)
+   return info(l('כאן יופיעו מדבקות שיצרת בשיחה הזו','Stickers you create here will appear in this chat.'));
+  tiles.replaceChildren();
+  for(const blob of ownStickers.items){
+   const tile=node('div','waStickerTile'),key=button('',send,'waSticker waTile');
+   const image=new Image();image.alt='';image.className='waThumb';
+   image.src=URL.createObjectURL(blob);previews.add(image.src);
+   image.onload=()=>key.classList.add('waReady');
+   key.setAttribute('aria-label',l('שליחת מדבקה בטלגרם','Send sticker via Telegram'));
+   tile.setAttribute('role','group');key.append(image);tile.append(key);tiles.append(tile);
+   async function send(e){
+    if(!e.isTrusted||busy||sending||gen!==generation||!key.classList.contains('waReady'))return;
+    busy=true;key.setAttribute('aria-busy','true');
+    try{
+     const result=await sendTelegramSticker(e,t,route,blob,replyTarget);
+     if(gen!==generation||active!==t)return;
+     if(result?.sent&&result.id)hideEmojis();
+     else notice(l('אין אישור שליחה. כדאי לבדוק בשיחה לפני ניסיון נוסף','Send unconfirmed. Check the chat before retrying.'))
+    }finally{busy=false;key.removeAttribute('aria-busy')}
+   }
+  }
+  numberTiles()
+ }
  async function load(onlyStars){
   if(selected===onlyStars)return;
   selected=onlyStars;
   const gen=++generation,t=active,route=stickerRoute(t);
+  if(!route||route!==destination)return close();
+  if(telegramSticker(route))return localTiles(t,route,gen);
   recent.setAttribute('aria-pressed',!onlyStars);favorites.setAttribute('aria-pressed',onlyStars);
   info(l('טוען מדבקות…','Loading stickers…'));
   const result=await ask('stickers',{flag:onlyStars});

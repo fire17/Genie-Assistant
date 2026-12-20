@@ -36,7 +36,7 @@ async function run(){
     protect(x){window.protectedPage=x},paired(){return !!window.saved},approveSend(){return window.approved},
     save(record){window.saved=record;return true},load(){return window.saved},clear(){delete window.saved;return true}
    };
-   window.reads=[];window.replies=[];window.reactions=[];
+   window.reads=[];window.replies=[];window.reactions=[];window.pages=[];
    const me={id:41,raw:{}},lastMessage={date:new Date(),isOutgoing:false,text:'Synthetic message',id:41};
    const dialog={peer:{type:'user',id:42,username:'demo',displayName:'Example',inputPeer:{userId:42}},lastMessage};
    const group={peer:{type:'chat',id:-102,chatType:'supergroup',displayName:'Team',isMember:true,inputPeer:{chatId:102}},lastMessage};
@@ -61,7 +61,7 @@ async function run(){
      for(const fields of [{id:777000},{id:42777},{isBot:true},{isSelf:true},{isDeleted:true},{type:'group'},{isMin:true}])
       yield {...dialog,peer:{...dialog.peer,...fields}};
      yield {...dialog,peer:{...dialog.peer,id:109,get inputPeer(){throw Error('Incomplete peer')}}};
-     yield {...dialog,isArchived:true};yield dialog;
+     yield {...dialog,isArchived:true};yield {...dialog,unreadCount:window.tall?1:0};
      if(window.includeGroups){
       for(const fields of [{isMember:false},{raw:{deactivated:true}},{isRestricted:true}])
        yield {...group,peer:{...group.peer,id:-105,...fields}};
@@ -80,10 +80,15 @@ async function run(){
       entities:[{kind:'bold',offset:0,length:3}],replyToMessage:{origin:'same_chat',id:9},
       reactions:{reactions:[{emoji:'👍',count:2,order:0}]},editDate:new Date()}];
      if(peer.userId!==42||limit!==41||offset.date!==0)throw Error('Invalid history offset');
-     if(offset.id===0)return Array.from({length:limit},(_,i)=>({...lastMessage,id:limit-i+(window.fresh?1:0),isOutgoing:i===1,
-      text:i===0&&(window.fresh?'Arrived in Telegram':window.editText)||lastMessage.text}));
-     if(offset.id===(window.fresh?3:2))return Array.from({length:offset.id-1},(_,i)=>({...lastMessage,id:offset.id-1-i}));
-     throw Error('Invalid history page')
+     window.pages.push(offset.id);
+     const newest=window.newest||(window.fresh?42:41),rows=[];
+     for(let id=(offset.id||newest+1)-1;id>0&&rows.length<limit;id--){
+      if(id===window.deletedId)continue;
+      const text=window.tall&&id===88?'Tall note\n'+'one line\n'.repeat(72):
+       id===1&&window.olderEdit||id===newest&&(window.newest?'Latest '+id:window.fresh?'Arrived in Telegram':window.editText);
+      rows.push({...lastMessage,id,isOutgoing:window.tall?id>88:id===newest-1,text:text||lastMessage.text})
+     }
+     return rows
     },
     async readHistory(peer,{maxId}){window.reads.push([peer.userId,maxId])},
     async getMessages(peer,id){return [{id,chat:{id:window.cross?999:peer.userId||-peer.chatId}}]},
@@ -225,6 +230,38 @@ async function run(){
   await posts.filter({hasText:'Arrived in Telegram'}).first().waitFor();
   assert.equal(await posts.filter({hasText:'Arrived in Telegram'}).count(),1);
   assert.equal(await posts.count(),42);
+  // Mutations outside this room do not bypass the overlap optimization.
+  await p.evaluate(()=>{window.pages=[];window.olderEdit='Older edit';window.edit({chat:{id:43},id:1})});
+  await p.waitForFunction(()=>pages.length>0);
+  assert.deepEqual(await p.evaluate(()=>pages),[0]);
+  await p.evaluate(()=>window.edit({chat:{id:42},id:1}));
+  await posts.filter({hasText:'Older edit'}).first().waitFor({state:'attached'});
+  await p.evaluate(()=>{window.deletedId=2;window.removePost({channelId:null,messageIds:[2]})});
+  await p.waitForFunction(()=>document.querySelectorAll('#history [data-feed=telegram]').length===41);
+  assert.equal(await posts.evaluateAll(rows=>rows.some(r=>r.chatPost.key==='2')),false);
+  await p.evaluate(()=>{window.olderEdit='Edited while away';document.dispatchEvent(new Event('visibilitychange'))});
+  await posts.filter({hasText:'Edited while away'}).first().waitFor({state:'attached'});
+  for(const id of [64,87]){
+   await p.locator('#history').evaluate(el=>{el.scrollTop=el.scrollHeight});
+   await p.evaluate(id=>{window.newest=id;window.newPost()},id);
+   await posts.filter({hasText:'Latest '+id}).first().waitFor({state:'attached'})
+  }
+  assert.equal(await posts.count(),80);
+  // The only unread row is taller than the screen and off-screen above
+  // outgoing messages. An open overlay must also block its read receipt.
+  await p.evaluate(()=>{window.tall=true;window.newest=127;window.newPost()});
+  const tall=posts.filter({hasText:'Tall note'}).first();
+  await tall.waitFor({state:'attached'});
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+  assert.equal(await tall.evaluate(el=>el.getBoundingClientRect().bottom<document.querySelector('#history').getBoundingClientRect().top),true);
+  assert.deepEqual(await p.evaluate(()=>reads),[[42,41]]);
+  await p.evaluate(()=>chatFeeds.choose());
+  await tall.evaluate(el=>el.scrollIntoView({block:'center'}));
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+  assert.deepEqual(await p.evaluate(()=>reads),[[42,41]]);
+  await p.evaluate(()=>document.querySelector('#chatInfo').back());
+  await p.waitForFunction(()=>reads.length===2);
+  assert.deepEqual(await p.evaluate(()=>reads),[[42,41],[42,88]]);
   await p.locator('#leaveRoom').tap();
   assert.deepEqual(await p.evaluate(async()=>{
    const {request}=genieProviders.telegram;

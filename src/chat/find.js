@@ -151,10 +151,10 @@
  }
  // Only IDs and current filters survive the result sheet. Discard them when
  // the anchor is replaced, the user leaves or a new sheet takes over.
- function findSteps(t,row,args,ids,hasMore,offset){
+ function findSteps(t,row,args,ids,hasMore,offset,telegram=null){
   const l=findLabel,rail=node('div','waFindSteps'),count=node('bdi'),term=node('bdi','waTerm',args.text);
-  let index=ids.indexOf(row.chatPost.id),busy=false;
-  const current=()=>live&&active===t&&rail.isConnected&&row.isConnected&&chatInfo.hidden&&!glass.dataset.picking&&!voiceNote;
+  let index=ids.indexOf(telegram?row.chatPost.key:row.chatPost.id),busy=false;
+  const current=()=>(telegram?telegram.current():live)&&active===t&&rail.isConnected&&row.isConnected&&chatInfo.hidden&&!glass.dataset.picking&&!voiceNote;
   const observer=new MutationObserver(()=>{if(!current())close()});
   function close(){
    observer.disconnect();rail.remove();clearFind(row)
@@ -170,20 +170,23 @@
    busy=true;paint();
    try{
     if(index+dir===ids.length&&hasMore){
-     const r=await readWindow('findPosts',{...args,offset});
+     const r=telegram?telegramResults(telegram,t,{...args,offset}):await readWindow('findPosts',{...args,offset});
      if(!valid())return;
      if(!r.matches)return notice(l('לא ניתן לטעון תוצאות','Could not load matches'));
      offset+=r.matches.length;hasMore=!!r.more&&!!r.matches.length;
      const seen=new Set(ids);
-     for(const p of r.matches)if(p.jid===t.jid&&!seen.has(p.id)){ids.push(p.id);seen.add(p.id)}
+     for(const p of r.matches)if((telegram||p.jid===t.jid)&&!seen.has(p.id)){ids.push(p.id);seen.add(p.id)}
     }
     const id=ids[index+dir];if(!id)return;
-    const next=await findTarget(t,id,valid);
+    const next=telegram?telegram.target(id):await findTarget(t,id,valid);
     if(!valid())return;
     if(next===null){
      ids.splice(index+dir,1);if(dir<0)index--
     }else if(next){
-     index+=dir;row=showFind(t,next,row);focusFind(row,args.text)
+     index+=dir;
+     if(telegram){clearFind(row);row=next}
+     else row=showFind(t,next,row);
+     focusFind(row,args.text)
     }
    }finally{busy=false;paint()}
   }
@@ -199,14 +202,45 @@
   rail.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();exit.click()}};
   exit.focus({preventScroll:true})
  }
- function findLibrary(person=null,category='all',fromProfile=false,resume=null){
-  if(!live||voiceNote||resume&&resume.account!==attempt)return;
+ // Search the local Telegram window without passing its messages to the
+ // WhatsApp bridge. Expanding the window always requires a user gesture.
+ function telegramResults(source,person,args){
+  const normalized=s=>(s||'').trim().toLocaleLowerCase().replace(/[׳’']/g,'');
+  const l=findLabel,query=normalized(args.text),author=normalized(args.author);
+  const matches=[],items=source.items;
+  let skipped=0;
+  for(let i=items.length-1;i>=0;i--){
+   const p=items[i],{media,card}=p;
+   if(args.fromMS!=null&&(p.at<args.fromMS||p.at>=args.untilMS))continue;
+   const sender=p.mine?l('אני','Me'):p.sender||person.name;
+   if(args.author==='@me'?!p.mine:author&&!normalized(sender).includes(author))continue;
+   const kind=p.kind;
+   if(args.category==='media'&&!['photo','video','sticker'].includes(kind))continue;
+   if(['file','audio'].includes(args.category)&&args.category!==kind)continue;
+   const hidden=!!media?.spoiler||p.entities?.some(e=>e.type==='spoiler');
+   const raw=hidden?'':p.text||card?.question||card?.name||card?.title||'';
+   if(args.category==='links'&&!/(?:https?:\/\/|www\.)/i.test(raw))continue;
+   const name=!hidden&&media?.filename||'';
+   if(query&&!normalized(raw+' '+name).includes(query))continue;
+   if(skipped++<args.offset)continue;
+   if(matches.length===40)return {matches,more:true};
+   const labels={audio:l('שמע','Audio'),photo:l('תמונה','Photo'),video:l('סרטון','Video'),
+    sticker:l('מדבקה','Sticker'),file:l('מסמך','Document'),location:l('מיקום','Location'),contact:l('איש קשר','Contact')};
+   const text=hidden?l('תוכן מוסתר','Hidden content'):[raw,name].filter(Boolean).join(' · ')||labels[kind]||'';
+   matches.push({sender,name:person.name,at:p.at,mine:p.mine,id:p.key,kind,text,
+    preview:!hidden&&media?.preview,spoiler:hidden})
+  }
+  return {matches}
+ }
+ function findLibrary(person=null,category='all',fromProfile=false,resume=null,telegramMode=false){
+  const telegram=telegramMode&&window.chatFeeds?.telegramLibrary(person);
+  if((telegramMode?!telegram:!live)||voiceNote||resume&&resume.account!==attempt)return;
   hideMenu();hideEmojis();stopNotePlayback();
   const l=findLabel,scope=person?.name||l('כל השיחות','All chats'),title=()=> (category==='media'?l('מדיה','Media'):l('חיפוש','Search'))+' · '+scope;
   let seq=0,wait,jumping,ids=[],hasMore=false,nextOffset=0;
   const displayed=new Set();
   const head=node('div','infoBar'),controls=node('div','waFind'),body=node('div','infoBody scroll waResults');
-  const valid=()=>live&&body.isConnected&&chatInfo.contains(body)&&(!person||active===person);
+  const valid=()=>(telegram?telegram.current():live)&&body.isConnected&&chatInfo.contains(body)&&(!person||active===person);
   function close(){
    clearTimeout(wait);seq++;
    closeChatInfo();
@@ -227,6 +261,7 @@
   advanced.setAttribute('aria-expanded','false');
   const top=node('div','waFindTop');top.append(lookup,advanced);
   for(const [key,label] of Object.entries({all:l('הכול','All'),media:l('מדיה','Media'),links:l('קישורים','Links'),file:l('מסמכים','Documents'),audio:l('שמע','Audio'),star:l('כוכבים','Starred')})){
+   if(telegram&&key==='star')continue;
    const chip=button(label,()=>{
     category=key;for(const c of chips.children)c.setAttribute('aria-pressed',String(c===chip));
     head.lastChild.textContent=title();chatInfo.setAttribute('aria-label',title());refresh()
@@ -257,6 +292,14 @@
    const request=jumping={item},current=()=>jumping===request&&valid();
    item.setAttribute('aria-busy','true');
    const t=person||rows.find(t=>t.jid===p.jid)||{id:'wa-'+p.jid,jid:p.jid,wa:true,name:p.name,group:p.group?l('WhatsApp · קבוצה','WhatsApp · Group'):''};
+   if(telegram){
+    const row=telegram.target(p.id);
+    if(!row)return refresh();
+    close();focusFind(row,args.text);
+    if(args.text)findSteps(t,row,args,ids,hasMore,nextOffset,telegram);
+    else setTimeout(()=>clearFind(row),2300);
+    return
+   }
    const target=await findTarget(t,p.id,current);
    if(!current())return;
    jumping=null;item.removeAttribute('aria-busy');
@@ -281,7 +324,16 @@
     tile.classList.toggle('waMovie',p.kind==='video');
     tile.setAttribute('aria-label',[who,p.text,stamp].join(' · '));
     tile.append(iconEl(p.kind==='video'?'notePlay':'photo'),node('small','',displayTime(p.at)));
-    lazyImage(tile,'preview',{jid:p.jid,id:p.id});return tile
+    if(telegram){
+     const cached=!p.spoiler&&!p.preview&&telegram.target(p.id)?.querySelector('.waPreview img.waThumb')?.src;
+     const preview=cached?.startsWith?.('blob:')?cached:
+      typeof p.preview==='string'&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(p.preview)&&p.preview;
+     if(preview){
+      const img=new Image();img.alt='';img.className='waThumb';img.loading='lazy';img.decoding='async';
+      img.onload=()=>tile.classList.add('waReady');img.src=preview;tile.prepend(img)
+     }
+    }else lazyImage(tile,'preview',{jid:p.jid,id:p.id});
+    return tile
    }
    const row=button('',()=>jump(p,args,row),'waFound'),label=node('strong','',who),caption=node('span','',p.text);
    label.dir=caption.dir='auto';markFind(caption,args.text,16);
@@ -301,7 +353,7 @@
     const day=new Date(date.value+'T00:00:00');args.fromMS=day.getTime();args.untilMS=day.setDate(day.getDate()+1)
    }
    advanced.classList.toggle('on',!!args.author||!!args.fromMS);
-   const r=await ask('findPosts',args);
+   const r=telegram?telegramResults(telegram,person,args):await ask('findPosts',args);
    if(!valid()||id!==seq)return;
    body.querySelector('.waFindState')?.remove();body.removeAttribute('aria-busy');
    // Reuse the same control and offset so a retry never throws away
@@ -314,12 +366,12 @@
    }
    trigger?.remove();
    if(restore&&offset&&!r.matches.length)return refresh();
-   if(!offset&&!r.matches.length)return body.append(node('p','waFindState',l('לא נמצאו הודעות בהיסטוריה המסונכרנת','No matches in synced messages')));
+   if(!offset&&!r.matches.length&&!telegram)return body.append(node('p','waFindState',l('לא נמצאו הודעות בהיסטוריה המסונכרנת','No matches in synced messages')));
    const page=document.createDocumentFragment();
    let selected;
    if(restore&&offset)page.append(button(l('לתחילת התוצאות','First results'),()=>refresh(),'waLoad'));
    for(const p of r.matches){
-    if(person&&p.jid!==person.jid)continue;
+    if(!telegram&&person&&p.jid!==person.jid)continue;
     // An arrival can shift offset-based pages while the list is open.
     // The backend cursor still advances by the full raw page size.
     const key=p.jid+'\0'+p.id;
@@ -333,6 +385,22 @@
    nextOffset=offset+r.matches.length;
    if(hasMore){
     const more=button(l('תוצאות נוספות','More results'),()=>load(id,nextOffset,null,more),'waLoad');page.append(more)
+   }
+   if(telegram){
+    if(!r.matches.length)page.append(node('p','waFindState',l('אין תוצאות בהודעות שנטענו','No matches in loaded messages')));
+    if(!hasMore&&telegram.more){
+     const more=button(l('חיפוש בהודעות קודמות','Search earlier messages'),async()=>{
+      if(!valid()||more.disabled)return;
+      more.disabled=true;more.setAttribute('aria-busy','true');
+      const top=body.scrollTop;
+      await telegram.earlier();
+      if(valid()&&seq===id){
+       refresh();
+       requestAnimationFrame(()=>{if(valid()&&seq===id+1)body.scrollTop=top})
+      }
+     },'waLoad');
+     page.append(more)
+    }
    }
    body.append(page);
    if(restore){
@@ -348,6 +416,24 @@
    wait=setTimeout(()=>load(id,restore?.offset||0,restore),delay)
   }
   body.addEventListener('restrictions',()=>refresh());
+  // Revising a message or its spoiler flag must update open search results.
+  if(telegram){
+   let queued=false;
+   const track=new MutationObserver(()=>{
+    if(!valid()){track.disconnect();return}
+    if(queued)return;
+    queued=true;
+    requestAnimationFrame(()=>{
+     queued=false;
+     if(valid()&&body.getAttribute('aria-busy')!=='true'){
+      const top=body.scrollTop;
+      refresh();
+      requestAnimationFrame(()=>{if(valid())body.scrollTop=top})
+     }
+    })
+   });
+   track.observe(stream,{childList:true});track.observe(chatInfo,{childList:true,attributes:true,attributeFilter:['hidden']})
+  }
   refresh(0,resume);
   if(category==='all'&&!resume)text.focus({preventScroll:true});
  }

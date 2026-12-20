@@ -140,6 +140,7 @@ jobs:
           node android/test-telegram-portraits.cjs
           node android/test-telegram-ui.cjs
           node android/test-telegram-room.cjs
+          node android/test-telegram-stickers.cjs
           node android/test-friends.cjs
           node android/test-avatar-restore.cjs
           node android/test-profile.cjs

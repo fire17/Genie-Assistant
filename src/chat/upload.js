@@ -269,7 +269,7 @@ window.waUpload=(()=>{
   }
   const system=()=>go(()=>choose('gallery'));
   function item(id,title,symbol,fn){
-   if(telegram(destination)&&!['gallery','camera','doc','audio'].includes(id))return;
+   if(telegram(destination)&&!['gallery','camera','doc','audio','stickers'].includes(id))return;
    const b=btn('','',()=>id==='gallery'&&window.genieGallery.supported?tray.open():go(fn));
    b.dataset.attach=id;b.append(iconEl(symbol),node('span','',title));grid.append(b)
   }

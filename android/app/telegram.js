@@ -40,9 +40,29 @@
     try{await changed()}finally{busy=false;if(dirty){dirty=false;refresh()}}
    },300)
   };
-  client.onNewMessage.add(refresh);client.onEditMessage.add(refresh);client.onDeleteMessage.add(refresh);
-  client.onHistoryRead?.add(refresh);
-  client.onRawUpdate?.add(({update})=>{if(update?._==='updateMessageReactions')refresh()});
+  // Remember mutations before coalescing events. An ordinary new message
+  // should only refresh the latest page, even in a deeply scrolled room.
+  const invalidate=(peer,ids,readThrough)=>{
+   if(valid())window.chatFeeds.invalidateTelegram?.(String(account),peer,ids,readThrough);
+   refresh()
+  };
+  client.onNewMessage.add(refresh);
+  client.onEditMessage.add(m=>{
+   let peer;try{peer=m?.chat?.id}catch{}
+   invalidate(peer,[m?.id])
+  });
+  client.onDeleteMessage.add(e=>invalidate(e?.channelId,e?.messageIds||[]));
+  client.onHistoryRead?.add(e=>{
+   if(e?.isOutbox&&!e.isDiscussion&&!e.isMonoForum)invalidate(e.chatId,[],e.maxReadId);
+   else refresh()
+  });
+  client.onRawUpdate?.add(({update})=>{
+   if(update?._!=='updateMessageReactions')return;
+   const p=update.peer;
+   // Match mtcute's marked IDs for users, basic groups and channels.
+   const peer=p?.userId??(p?.chatId?-p.chatId:p?.channelId?-1e12-p.channelId:null);
+   invalidate(peer,[update.msgId])
+  });
   client.onError.add(e=>{if(valid()&&revoked(e))forget()});
   return s
  }
@@ -85,7 +105,11 @@
    return {error:'connection'}
   }
  }
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(live||vault.paired()))changed()});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!live&&!vault.paired())return;
+  if(live)window.chatFeeds.invalidateTelegram?.(String(live.account));
+  changed()
+ });
 
  const style=node('style','',`
  #glass #chatInfo:has(.tgPanel){bottom:var(--keyboard,0px)}
