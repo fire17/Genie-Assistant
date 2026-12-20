@@ -869,20 +869,19 @@ window.waChat=(()=>{
   promise.then(release,release);
   return promise
  }
- // Each open, page, jump or removal replaces the posts array. A live
- // array only grows at its tail. Its index needs no history of closed rooms.
+ // Cache only unchanged positions. Undo can insert a row before newer
+ // messages, and paging or removing a row replaces the array.
  // Keep the pre-sync IDs intact until unread and mixed-feed work is done.
  const historyIndexes=new WeakMap();
  function indexHistory(posts){
-  let index=historyIndexes.get(posts);
-  if(!index||index.size>posts.length){
-   index={size:0,byId:new Map(),gaps:new Set()};historyIndexes.set(posts,index)
-  }
-  for(let i=index.size;i<posts.length;i++){
+  const cached=historyIndexes.get(posts);
+  if(cached?.size===posts.length)return cached;
+  const index={size:posts.length,byId:new Map(),gaps:new Set()};
+  for(let i=0;i<posts.length;i++){
    const post=posts[i];index.byId.set(post.id,i);
    if(post.kind==='unavailable')index.gaps.add(i)
   }
-  index.size=posts.length;
+  historyIndexes.set(posts,index);
   return index
  }
  async function messages(t,kind,loaded=null){

@@ -184,6 +184,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await post('a').locator('.caption').innerText(),'עדכון בזמן ההסרה');
   assert.equal(await p.locator('#draft').inputValue(),'לשמור טיוטה');
   assert.deepEqual(await p.locator('#history .post').evaluateAll(rows=>rows.map(el=>el.dataset.waId)),['d','c','b','a','new']);
+  const afterRestore=(await calls('thread')).length;
+  await p.evaluate(()=>{window.fakeRevision++;document.dispatchEvent(new Event('visibilitychange'))});
+  await p.waitForFunction(n=>requests.filter(r=>r.op==='thread').length>n,afterRestore);
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  assert.deepEqual(await p.locator('#history .post').evaluateAll(rows=>rows.map(el=>el.dataset.waId)),['d','c','b','a','new'],'sync after middle-row undo keeps each message once');
   await hold(post('b'));await post('a').tap();await action('delete').click();await action('confirmHide').click();
   await undo.waitFor();assert.equal(await post('b').count(),0);assert.equal(await post('a').count(),0);
   await p.evaluate(()=>window.failUndo=true);await undo.click();

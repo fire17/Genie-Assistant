@@ -497,9 +497,10 @@ window.chatSelection=(()=>{
   undoButton.disabled=undoBar.lastElementChild.disabled=false;undoBar.hidden=false;expireUndo()
  }
  function restoreRow(chat,post,index){
-  const list=chat.posts;
+  let list=chat.posts;
   if(list.some(p=>token(p)===token(post)))return;
   if(chat.wa){
+   list=chat.posts=list.slice();
    // SQL orders by (timestamp, id), including multiple rows in one second.
    index=list.findIndex(p=>p.at>post.at||p.at===post.at&&p.id>post.id);
    if(index<0)index=list.length
