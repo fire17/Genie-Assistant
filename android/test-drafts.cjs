@@ -14,8 +14,23 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    const alice={jid:'111@s.whatsapp.net',name:'אלה'},ben={jid:'222@lid',name:'בן'},
     team={jid:'100@g.us',group:true,name:'הטיול שלנו',at:Date.now()};
    window.requests=[];window.approve=false;
+   const recovery=location.search==='?recovery';
+   if(recovery){window.account='a'.repeat(64);window.polls=0;window.writes=[]}
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
+    if(recovery&&r.op==='state'){
+     const state={phase:'online',linked:true,rev:1,account};
+     const reply=()=>{waReply(id,JSON.stringify(state));window.polls++};
+     if(window.holdPoll){delete window.holdPoll;window.releasePoll=reply}
+     else queueMicrotask(reply);
+     return
+    }
+    if(recovery&&r.op==='saveDraft'){
+     writes.push([r.jid,r.text,document.hidden]);
+     const cancelled=document.hidden||window.failRetry;
+     queueMicrotask(()=>waReply(id,JSON.stringify(cancelled?{error:'cancelled'}:{ok:true})));
+     return
+    }
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1};break;
      case 'list':v.chats=r.text?[]:[{...alice,at:Date.now()},{...ben,at:Date.now()-1000}];break;
@@ -116,7 +131,62 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    return {writes,single,max,two,shrunk,gap,reading,held,settled:field.clientHeight}
   });
   assert.deepEqual(sizing,{writes:0,single:23,max:115,two:46,shrunk:23,gap:0,reading:125,held:23,settled:69});
+  await recoverOnResume(p);
   assert.deepEqual(errors,[]);
   console.log('Draft recovery, ordered persistence, cancellation, edits and delayed confirmation across chats passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})
+
+async function recoverOnResume(p){
+ await p.goto('https://appassets.androidplatform.net/index.html?recovery');
+ await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+ await p.locator('#chatRows .contact').filter({hasText:'אלה'}).tap();
+ await p.locator('#draft').waitFor();
+ const jid='111@s.whatsapp.net';
+ await p.evaluate(()=>{
+  window.input=text=>{
+   const field=document.querySelector('#draft');
+   field.value=text;field.dispatchEvent(new InputEvent('input',{bubbles:true}))
+  };
+  window.visibility=hidden=>{
+   Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
+   document.dispatchEvent(new Event('visibilitychange'))
+  }
+ });
+ // Hide in the same task as typing so the debounce has not fired.
+ const park=text=>p.evaluate(text=>{input(text);visibility(true)},text);
+ const resume=async edit=>{
+  const before=await p.evaluate(edit=>{
+   visibility(false);if(edit!==undefined)input(edit);return polls
+  },edit);
+  await p.waitForFunction(n=>polls>n,before)
+ };
+ const take=()=>p.evaluate(()=>writes.splice(0));
+ await park('  שלום 🐝  ');await resume();
+ assert.deepEqual(await take(),[[jid,'  שלום 🐝  ',true],[jid,'  שלום 🐝  ',false]]);
+ await park('old');await resume('new');
+ await p.waitForFunction(()=>writes.at(-1)?.[1]==='new');
+ assert.deepEqual(await take(),[[jid,'old',true],[jid,'new',false]]);
+ await park('cleared');await resume('');
+ assert.deepEqual(await take(),[[jid,'cleared',true],[jid,'',false]]);
+ // The user submits once. If Android accepts the message while hidden,
+ // resume must recover the local deletion and never restore or resend it.
+ assert.equal(await p.evaluate(()=>requests.some(r=>r.op==='send')),false);
+ await p.evaluate(()=>{input('late receipt');document.querySelector('#sendForm').requestSubmit();visibility(true)});
+ await p.evaluate(()=>completeSend(true));
+ await resume();
+ assert.deepEqual(await take(),[[jid,'late receipt',true],[jid,'',true],[jid,'',false]]);
+ assert.equal(await p.locator('#draft').inputValue(),'');
+ await p.evaluate(()=>window.failRetry=true);
+ await park('cancel twice');await resume();await resume();
+ assert.deepEqual(await take(),[[jid,'cancel twice',true],[jid,'cancel twice',false]]);
+ // A pre-pause poll arriving after resume is stale. A subsequent poll
+ // belonging to a different account must not replay the previous text.
+ await p.evaluate(()=>{window.failRetry=false;window.holdPoll=true;visibility(false)});
+ await p.waitForFunction(()=>!!window.releasePoll);
+ await park('private');
+ await p.evaluate(()=>{window.account='b'.repeat(64);visibility(false);releasePoll()});
+ await resume();
+ assert.deepEqual(await take(),[[jid,'private',true]]);
+ assert.deepEqual(await p.evaluate(()=>requests.filter(r=>r.op==='send').map(r=>r.text)),['late receipt'])
+}

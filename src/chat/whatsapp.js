@@ -583,6 +583,7 @@ window.waChat=(()=>{
     linked=live=true;visualOnce=state.visualOnce===true;
     const previousAccount=workStatus.account;
     workStatus.bind(state.account);
+    recoverDrafts(activity.at);
     if(previousAccount!==workStatus.account)clearLinkedNotes();
     window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously

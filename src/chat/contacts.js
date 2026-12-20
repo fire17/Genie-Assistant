@@ -2,23 +2,30 @@
  let book=null;
  const drafts=new Map();
  const draftWrites=new Map();
+ const interruptedDrafts=new Set();
+ let lastDraftPause=-1;
  function forgetContacts(){
   book=null;sending=null;drafts.clear();tagging.forget();
   for(const state of draftWrites.values())clearTimeout(state.timer);
-  draftWrites.clear()
+  draftWrites.clear();interruptedDrafts.clear()
  }
  // At most one local write per thread in flight. Clearing a sent draft
  // cannot be overtaken by a slow write of the last keystroke.
- async function flushDraft(jid,state){
+ async function flushDraft(jid,state,pausing=document.hidden){
   clearTimeout(state.timer);
-  if(!live||draftWrites.get(jid)!==state||state.writing)return;
+  if(!live||draftWrites.get(jid)!==state||interruptedDrafts.has(jid))return;
+  if(state.account&&state.account!==workStatus.account)return;
+  if(state.writing){if(pausing)state.paused=true;return}
   const text=drafts.get(jid),tags=tagging.get(jid,text);
-  state.writing=true;
+  state.writing=true;state.paused=pausing;
   const result=await ask('saveDraft',{jid,text,...(tags.length?{tags}:{})});
   if(!live||draftWrites.get(jid)!==state)return;
   state.writing=false;
   if(text!==drafts.get(jid)||JSON.stringify(tags)!==JSON.stringify(tagging.get(jid,text)))return flushDraft(jid,state);
   if(result.error){
+   if(result.error==='cancelled'&&state.paused&&state.account&&!state.retried){
+    interruptedDrafts.add(jid);return
+   }
    if(!state.warned)notice(stage.dir==='ltr'?'Draft kept in memory only':'הטיוטה נשמרה בזיכרון בלבד');
    state.warned=true;return
   }
@@ -56,12 +63,27 @@
   t.draftPreview=text;
   if(!changed&&!draftWrites.has(jid))return;
   drafts.set(jid,text);
-  const state=draftWrites.get(jid)||{};
+  const state=draftWrites.get(jid)||{account:workStatus.account};
+  if(changed){interruptedDrafts.delete(jid);state.retried=false}
   draftWrites.set(jid,state);clearTimeout(state.timer);
   if(now||!text)flushDraft(jid,state);
   else state.timer=setTimeout(()=>flushDraft(jid,state),240)
  }
- function flushDrafts(){for(const [jid,state] of draftWrites)flushDraft(jid,state)}
+ function flushDrafts(){
+  lastDraftPause=performance.now();
+  for(const [jid,state] of draftWrites)flushDraft(jid,state,true)
+ }
+ // Android can suspend the bridge before the final local save reaches it.
+ // Retry once, only after a fresh normal poll confirms the same linked account.
+ function recoverDrafts(watchedAt){
+  if(!interruptedDrafts.size||document.hidden||watchedAt<=lastDraftPause)return;
+  for(const jid of interruptedDrafts){
+   interruptedDrafts.delete(jid);
+   const state=draftWrites.get(jid);
+   if(!state?.account||state.account!==workStatus.account)continue;
+   state.retried=true;flushDraft(jid,state)
+  }
+ }
  window.addEventListener('pagehide',flushDrafts);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDrafts()});
  async function selectContact(row,params,fromThread=null){
