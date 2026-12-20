@@ -343,10 +343,10 @@
             {
               "id": "V003",
               "request": "Fuzzy and semantic search, with “Didn’t find it? Ask AI…”",
-              "progress": 45,
+              "progress": 50,
               "quality": "test",
               "priority": 2,
-              "note": "An empty search can suggest up to three visible names with reasons for accents, prefixes, typing errors or a switched Hebrew and English keyboard. Choosing a suggestion only refills the search. No read, send or chat-open action in either direction. Processing 12,015 synthetic names took 6–10 ms in short chunks. Numeric queries, archives and separate filters are covered. Semantic search and optional AI remain deferred until the user chooses a scope.",
+              "note": "An empty search can suggest up to three visible names with reasons for accents, prefixes, typing errors or a switched Hebrew and English keyboard. Choosing a suggestion only refills the search. No read, send or chat-open action in either direction. Processing 12,015 synthetic names took 6–10 ms in short chunks. Nine punctuation variants, including Hebrew initials, joined surnames and geresh variants, matched on both layouts. Numeric queries, archives and separate filters are covered. Semantic search and optional AI remain deferred until the user chooses a scope.",
               "vision": 3
             },
             {
@@ -1410,10 +1410,10 @@
             {
               "id": "R257",
               "request": "Show the unread boundary and jump to new arrivals without losing the current reading position.",
-              "progress": 98,
-              "quality": "verified",
+              "progress": 97,
+              "quality": "test",
               "priority": 2,
-              "note": "Synthetic provider drift while receiving replies is below 1 px in both directions. Tests cover partial reads, remote reads, drafts and catch-up jumps. Mixed feeds count only new inbound items per source, including ties. Paging, repeats and local sends are excluded. These badges do not change service receipts. Confirm on phones. A search in a 250-item peer chat kept 12 unread. A new arrival raised the count to 13. Partial scrolling left eight, then an explicit jump cleared it. Covered replies stayed unread. Phone provider badges now survive restart. A window counts only visible focused answers. Hidden views and other accounts keep their badges. Older replies beyond the current window require an explicit scoped action. A historical provider window retains its visible unread replies during refresh. The return control reaches the current conversation and reflects new replies. Tests cover suspension and resume. Local Find in agent chats preserves the original viewport within 1.5 CSS pixels in paired and phone tests. It does not mark search hits as read."
+              "note": "Tests cover partial and remote reads, drafts, catch-up and mixed-source ties. In a 250-item agent chat search kept 12 unread, another arrival raised it to 13 and a partial scroll left eight. Search returns within 1.5 CSS pixels. Provider badges survive restart. Unfocused and covered messages stay unread. For WhatsApp a five-photo album now retains its pending badge when a stale read receipt arrives before a delayed inbox update. A fresh remote read clears it without scrolling. Confirm on phones."
             },
             {
               "id": "R258",
@@ -1530,10 +1530,10 @@
             {
               "id": "R272",
               "request": "Open long chats instantly, load only needed local history, and reveal older messages seamlessly on upward scroll.",
-              "progress": 93,
+              "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action. On a compatible Android host, local provider history can page in both directions beyond the previous 80-turn tail. A 200-turn test in both languages kept at most 96 historical posts mounted and drift below 1.5 px. The local store test includes oversized replies and rejects a cursor from another chat. An explicit newer page after a historical jump reuses up to 15 local items beyond the boundary. It keeps the existing timeline and rejects stale room, account and selection results. Earlier paging remains independent."
+              "note": "24 initial posts and 32 per earlier page. In-flight deduplication, bounded sync, timestamp ties and switching rooms covered. The reading anchor moved less than two pixels in the 12,400-message test with a concurrent arrival. Primary phone history still requires a user action. On a compatible Android host, local provider history can page in both directions beyond the previous 80-turn tail. A 200-turn test in both languages kept at most 96 historical posts mounted and drift below 1.5 px. The local store test includes oversized replies and rejects a cursor from another chat. An explicit newer page after a historical jump reuses up to 15 local items beyond the boundary. It keeps the existing timeline and rejects stale room, account and selection results. Earlier paging remains independent. Indexing ten older pages of a 377-message thread took 320 position writes instead of 2,010. Delayed receipts, gap removal on both sides of the initial page, and a later text edit passed."
             },
             {
               "id": "R273",
@@ -2992,7 +2992,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The two test devices last reported builds 162 and 156. Build 173 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
+              "note": "The two test devices last reported builds 162 and 156. Build 178 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately."
             },
             {
               "id": "R297",
@@ -3000,7 +3000,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Build 173 from run 50562235021 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50562449347 verified the package and published a signed UI update. Check installation separately."
+              "note": "Build 178 from run 50568360526 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50568587102 verified the package and published a signed UI update. Check installation separately."
             },
             {
               "id": "R189",
@@ -3021,18 +3021,18 @@
             {
               "id": "R308",
               "request": "Keep automatic Android updates on by default over mobile data and Wi-Fi. Check every minute while active and periodically in the background. Never interrupt users with an update banner, permission page or install prompt.",
-              "progress": 97,
+              "progress": 98,
               "quality": "test",
               "priority": 0,
-              "note": "The signed updater checks for compatible UI first. Both APK and UI downloads allow cellular data. Upgrading replaces the old Wi-Fi-only job. An eligible idle Android 12+ device can self-update. If Android requires interaction, Genie stops and leaves optional review in Settings. Tests cover network selection, verification, cancellation, deferred retries and opt-out. Clients through 133 may need one install over Wi-Fi or by hand. Verify cellular delivery and native installer eligibility on physical devices. A synthetic hour kept all 60 update checks while skipping repeat verification reads of a cached APK during editing. The first eligible attempt verifies again. Cellular policy is unchanged. An incompatible signed UI fixture stopped at the header after 336 of 840,614 bytes in the stream. Network buffering can differ. Compatible updates no longer need a temporary compressed copy. The hosted proof can require a cellular-only or Wi-Fi-only guest, then sample the absence of both transports before relaunch. Thirteen offline cases verify the lab logic. A real cellular trial is pending."
+              "note": "Signed UI is preferred on both networks. APK checks also permit mobile data, replace the old Wi-Fi-only job, and respect opt-out and Android's installation requirements. Mandatory system review is left in Settings. Clients through 133 may need one manual installation. A cached APK is verified when eligible, without rereading it while editing. An incompatible synthetic stream stopped after 336 of 840,614 bytes at the header. Automatic downloads allow cellular data and Wi-Fi. Hosted Android 14 runs 50569417829 and 50569420310 confirmed a single active cellular or Wi-Fi connection respectively while staging UI 178. Both then disabled networking and confirmed offline activation on unchanged APK 177. Check physical devices under power and data saver."
             },
             {
               "id": "R309",
               "request": "Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.",
-              "progress": 95,
+              "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "The public Android pipeline signs the exact packaged chat UI with the QA key. Compatible updates stage privately for the next surface or returning idle inbox. Wrong signatures, corruption, crash recovery, replacement during a read and native version changes passed offline tests. Composer PWA upgrades preserve open drafts. Hosted Android runs 50359275501 and 50364955236 installed UI 126 on APK 125 and UI 128 on APK 127 automatically, including offline activation after restart. A failed UI transfer or signature check defers the update instead of triggering an APK download. Confirm the rollout on physical devices and add native desktop distribution. A one-time host upgrade puts the emoji font, wallpaper and demo files inside the APK. Repacking the same candidate reduced the compressed page from 4,721,923 to 840,525 bytes. The host fingerprint includes the assets. The browser preview stays self-contained. Compatible payloads stream from the authenticated header to private staging. Offline tests cover truncation, overflow, cancellation, cleanup and host mismatch. With an agent draft active, the Android page previously identified itself as the inbox when the keyboard closed. A packaged test now verifies dedicated busy state for the room, profile, pairing and provider panels, including notification arrival and safe return to the inbox. Verify a real update with an interrupted draft. Hosted run 50563645236 verified that APK 172 staged UI 173 automatically and started with that healthy revision after restart. Data and Wi-Fi were disabled before restart. Verify actual transport state separately. Checks rejected candidate 174 before publication. A retained sharp search result had been counted as a new decode. Separate regression cases now cover retention and a fully rebuilt list. Verify the next compatible update on the new streaming host. Candidate 175 stayed off the channel after failures during search and initial setup. The Android page also defers replacement during inbox actions, group creation and the account chooser, even after keyboard dismissal. Cancellation, overlap and missing callbacks passed offline tests. Build 176 was withheld after the expired-preview regression and setup exit. Both local fixes and guest verification are tracked separately. Candidate 177 passed all six check suites but remained off channel after Android setup failures."
+              "note": "Signed UI payloads for matching hosts stage privately, then activate on a new surface or an idle inbox. A bundled font, wallpaper and samples cut the compressed page from 4,721,923 to 840,525 bytes. Offline tests cover signatures, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. A failed UI transfer defers the update. APK 125, 127 and 172 accepted compatible revisions. Candidates 174–177 remained off channel. Lab 50568587102 published 178. Separate cellular and Wi-Fi Android runs 50569417829 and 50569420310 verified the streaming update on a disposable APK 177 and a healthy offline relaunch with no APK change. Native bridge updates need a new APK. Verify rollout on phones, recovery around interrupted drafts and native desktop distribution."
             }
           ]
         },
@@ -3392,8 +3392,8 @@
               "id": "R170",
               "request": "Open a single Genie Chat app and reuse its Recents task for Chat and assistant setup.",
               "progress": 100,
-              "quality": "issue",
-              "note": "Android 14 lab 50341109627 verified the single launcher and task reuse. In lab 50567582231 one cold launch lost a platform provider and another returned to onboarding instead of assistant settings. A new prelaunch settling window leaves cold launch, role and process checks intact. Open pending guest verification.",
+              "quality": "test",
+              "note": "The first-run transition failed twice in lab 50567582231. One guest lost a provider and another loaded onboarding twice. Lab 50568587102 passed after first boot was separated from cold launch. Twelve launch samples showed no white band. New recovery stores only the unpaired settings screen number across activity recreation. Synthetic tests check old hosts, direct intents, restored focus and no automatic role prompts. Verify real density changes.",
               "priority": 1
             },
             {
