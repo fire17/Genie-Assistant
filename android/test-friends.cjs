@@ -305,7 +305,12 @@ async function shareExtras(){
  const tray=A.locator('#waUpload');
  const select=async kind=>{
   await A.locator('#photo').tap();
-  await tray.locator('[data-attach='+kind+']').tap()
+  // The attachment sheet enters from below the viewport. Confirm the
+  // selected tile at its final bounds before sending a real touch there.
+  const tile=tray.locator('[data-attach='+kind+']');
+  await tile.waitFor();
+  await tray.locator('.gaSheet').evaluate(pane=>Promise.all(pane.getAnimations().map(a=>a.finished)).then(()=>{}));
+  await tile.tap()
  };
  a.sticker=await A.evaluate(()=>{
   const c=document.createElement('canvas');
