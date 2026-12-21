@@ -8,7 +8,7 @@ The root page is a static preview of the Hebrew-first phone interface. Its chat 
 
 ## Web and iPhone beta
 
-Open [Genie Chat](https://assistant.akeyo.io/iphone/) on your computer or phone. Wide windows keep the inbox next to notes and agent conversations. Use **Ctrl+K** or **⌘K** to search the inbox. In direct Genie chats with a desktop keyboard, **Enter** sends and **Shift+Enter** inserts a line break. Narrow windows switch to one view at a time.
+Open [Genie Chat](https://assistant.akeyo.io/iphone/) on your computer or phone. Wide windows keep the list beside the open conversation for direct chats, notes and linked agents. The control beside Search expands sources and filters. Navigation sits below the inbox. Use **Ctrl+K** or **⌘K** to search the inbox. In direct Genie chats with a desktop keyboard, **Enter** sends and **Shift+Enter** inserts a line break. Narrow windows switch to one view at a time.
 
 On iPhone, open the link in Safari. Tap **Share**, scroll to **Add to Home Screen**, keep **Open as Web App** on if shown, then tap **Add**. Launch Genie from its new icon. Keep it online for the first launch. The app caches its public files and can reopen offline. Your notes, wishes, projects and conversation history are stored locally. Clearing site data or deleting the app can remove them.
 

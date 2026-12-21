@@ -93,6 +93,48 @@ const server=http.createServer((req,res)=>{
     const input=d.querySelector('textarea').getBoundingClientRect(),button=d.querySelector('.gdCompose button').getBoundingClientRect(),box=d.getBoundingClientRect();
     return input.width>140&&input.top>=box.top&&input.bottom<=box.bottom&&button.top>=box.top&&button.bottom<=box.bottom&&button.width>=44&&button.height>=44&&d.querySelector('.gdStream').scrollWidth<=d.querySelector('.gdStream').clientWidth+1
    }),'Composer and messages fit');
+   async function desktopShell(p){
+    await p.evaluate(()=>{
+     const stage=document.createElement('section'),glass=document.createElement('div');
+     stage.id='stage';stage.className='in-chat';glass.id='glass';
+     glass.style.cssText='position:absolute;inset:0;--safe-head:0px;--device-right:0px;--web-start:360px;--web-height:100vh;--web-pad:18px;--web-head:64px;--web-foot:76px';
+     stage.append(glass);document.body.append(stage);
+     window.genieWide={enabled:()=>innerWidth>=900};
+     window.addEventListener('resize',()=>window.genieDirect.syncLayout())
+    });
+    assert(await panel(p).evaluate(d=>d.matches(':modal')),'Contact list stays modal on desktop')
+   }
+   async function desktopRoom(p,input){
+    const embedded=async id=>{
+     await p.locator('#stage[data-direct-chat="'+id+'"] #glass #genieDirect[data-pane]').waitFor();
+     assert(await panel(p).evaluate(d=>{
+      const b=d.getBoundingClientRect();
+      return !d.matches(':modal')&&Math.abs(b.left-360)<1&&Math.abs(b.right-innerWidth)<1&&
+       Math.abs(b.bottom-innerHeight)<1&&d.querySelector('.gdHead .gdStatus')&&
+       d.querySelector('.gdCompose').getBoundingClientRect().bottom===b.bottom
+     }),'Direct thread fills second pane, with the inbox still interactive');
+     await composerFits(p)
+    };
+    await embedded('direct-0');
+    await panel(p).locator('.gdMore').click();
+    await panel(p).locator('.gdOptions[open] .gdSecondary').waitFor();
+    await p.keyboard.press('Escape');await panel(p).locator('.gdOptions[open]').waitFor({state:'detached'});
+    const text=await input.inputValue();
+    await input.focus();await input.evaluate(el=>el.setSelectionRange(1,4));
+    await p.setViewportSize({width:390,height:844});
+    await p.locator('body>#genieDirect:modal').waitFor();
+    await view(p,'room');await composerFits(p);
+    await p.setViewportSize({width:1120,height:660});await embedded('direct-0');
+    assert.deepEqual(await input.evaluate(el=>[el.value,el.selectionStart,el.selectionEnd,document.activeElement===el]),[text,1,4,true]);
+    await p.evaluate(()=>window.genieDirect.open('direct-1'));
+    await embedded('direct-1');assert.equal(await input.inputValue(),'');
+    await input.fill('Other conversation');
+    await p.evaluate(()=>{window.genieDirect.closePane();return window.genieDirect.open('direct-0')});
+    await embedded('direct-0');assert.equal(await input.inputValue(),text);
+    await p.waitForFunction(()=>window.genieDirect.rows().filter(c=>!c.unread).length===2);
+    assert((await rows(p)).filter(c=>c.unread).every(c=>c.unread===12))
+   }
+   await desktopShell(pc);
    for(const p of [a,b,pc]){
     const contact=panel(p).locator('.gdPerson').first();
     if(p===pc){await contact.hover();await contact.focus();await p.keyboard.press('Enter')}
@@ -104,11 +146,13 @@ const server=http.createServer((req,res)=>{
     await input.press('Shift+Enter');
     await composerFits(p);
     if(p===pc){
+     await desktopRoom(p,input);
      await input.press('Enter');
      await panel(p).locator('.gdMine small').filter({hasText:'Queued'}).waitFor();
      assert.equal(await input.inputValue(),'');
      assert(await input.evaluate(el=>document.activeElement===el));
      await p.keyboard.press('Escape');await panel(p).waitFor({state:'detached'})
+     assert.equal(await p.locator('[data-direct-chat]').count(),0)
     }else{
      await input.press('Enter');assert((await input.inputValue()).includes('Hello'));
      await p.setViewportSize({width:812,height:375});

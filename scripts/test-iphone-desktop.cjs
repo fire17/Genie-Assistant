@@ -28,9 +28,20 @@ async function run(browser,locale){
  }
  async function split(right){
   const [rail,sidebar,pane]=await Promise.all(['#appDock','#inbox',right].map(rect));
-  const [a,b,c]=rtl?[pane,sidebar,rail]:[rail,sidebar,pane];
-  assert(Math.abs(a.x+a.width-b.x)<2&&Math.abs(b.x+b.width-c.x)<2,'Adjacent panes '+JSON.stringify([a,b,c]));
-  assert(sidebar.width>=340&&sidebar.width<=460&&pane.width>=440&&rail.width<100);
+  const [a,b]=rtl?[pane,sidebar]:[sidebar,pane];
+  assert(Math.abs(a.x+a.width-b.x)<2&&Math.abs(a.x)<1&&Math.abs(b.x+b.width-p.viewportSize().width)<2,'Two adjoining panes');
+  assert(sidebar.width>=340&&sidebar.width<=540&&pane.width>=500);
+  assert(Math.abs(rail.x-sidebar.x)<1&&Math.abs(rail.width-sidebar.width)<1&&Math.abs(sidebar.y+sidebar.height-rail.y)<1,'Dock below list');
+  assert(Math.abs(rail.y+rail.height-pane.y-pane.height)<1,'Thread occupies full window height');
+  const [start,end]=await Promise.all(['[data-dock=chat]','.webBell'].map(rect));
+  assert(Math.abs(start.y-end.y)<1&&start.y>=rail.y&&Math.abs(start.x-end.x)>230,'Horizontal navigation');
+  const [search,tools]=await Promise.all(['#searchBox','.webFilterKey'].map(rect));
+  assert(search.width>140&&(search.x+search.width<=tools.x||tools.x+tools.width<=search.x),'Unobstructed search');
+  if(right!=='.webIntro'){
+   const [header,footer]=await Promise.all(['.roomHead,.gcHead,.gdHead','#composeArea,.gcEdit,.gdCompose'].map(s=>rect(right+' :is('+s+')')));
+   assert(header.y<2&&Math.abs(footer.y+footer.height-pane.height)<2,'Pinned header and composer');
+   assert(Math.abs(header.width-pane.width)<2&&Math.abs(footer.width-pane.width)<2,'Full width conversation bars')
+  }
   assert(!await p.locator('#inbox').evaluate(n=>!!n.closest('[inert]')),'Interactive inbox');
   assert(!await p.locator('.glass-content').evaluate(n=>n.scrollWidth>n.clientWidth+1),'Page overflow')
  }
@@ -40,7 +51,7 @@ async function run(browser,locale){
   for(const [w,h] of [[900,580],[1024,900],[1440,850],[1920,1080]]){
    await resize(w,h);
    await split('.webIntro');
-   for(const selector of ['.webBell','.webBrand','#compose','#sourceStrip','#chatKinds','.webStart','.webArt'])await rect(selector);
+   for(const selector of ['.webBell','.webHeading','#compose','#sourceStrip','#chatKinds','.webStart','.webArt'])await rect(selector);
    const art=await rect('.webArt'),cta=await rect('.webStart');
    assert(Math.abs(art.x+art.width/2-cta.x-cta.width/2)<2,'Centered welcome');
    assert(await p.locator('#inbox .titlebar').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Title overflow')
@@ -54,6 +65,7 @@ async function run(browser,locale){
   await click('#exitChat');
   await click('.iphoneWelcome [data-action=write]');
   await split('#room');
+  await click('#inboxMore');await rect('#menu');await split('#room');await click('#veil');
   await p.fill('#draft','Desk note');await click('#send');
   await p.locator('#chatRows .contact').filter({hasText:'Desk note'}).waitFor();
   await p.fill('#draft','Keep this draft');
@@ -75,7 +87,15 @@ async function run(browser,locale){
   assert.equal(await p.locator('#chatRows .contact:has-text("QA person") .count').innerText(),'1');
   await resize(900,640);await split('#agentPanel');
   await click('#chatRows :text("QA person")');await rect('#genieDirect .gdCompose');
-  await p.locator('#genieDirect').evaluate(n=>n.close());
+  await split('#genieDirect');
+  assert.equal(await p.locator('#chatRows [aria-current=true]').count(),1);
+  assert(!await p.locator('#sourceStrip').isVisible());
+  await click('.webFilterKey');await rect('#sourceStrip');await rect('#chatKinds');await split('#genieDirect');
+  await click('.webFilterKey');
+  const message=p.locator('#genieDirect textarea');
+  await message.fill('Test across resize');
+  await resize(390,844,false);await rect('#genieDirect:modal');
+  await resize(1240,820);await split('#genieDirect');assert.equal(await message.inputValue(),'Test across resize');
   await click('#chatRows .contact:has-text("Keep this draft")');await split('#room');
   await click('#chatRows :text("QA agent")');await split('#agentPanel');
   await resize(768,1024,false);await rect('#agentPanel .gcEdit textarea');

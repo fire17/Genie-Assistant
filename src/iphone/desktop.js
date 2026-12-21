@@ -7,7 +7,21 @@ window.genieWide=(()=>{
  const intro=node('section','webIntro'),title=node('h1'),hint=node('p');
  const newChat=btn(null,'webStart',()=>by('compose').click());
  const bell=btn(null,'webBell',()=>window.geniePermissions.open());
- const brand=node('img','webBrand');
+ const heading=node('div','webHeading'),controls=node('div','webControls');
+ const toolsLabel=node('strong'),settingsLabel=node('span');
+ const toggle=btn(null,'webFilterKey',()=>{
+  expanded=toggle.getAttribute('aria-expanded')!=='true';
+  showControls()
+ });
+ let expanded;
+ function showControls(){
+  const opened=expanded??(!active&&!stage.dataset.peer&&!stage.dataset.directChat&&
+   !chatRows.querySelector('.contact')&&!search.value.trim()&&filter==='all'&&inboxMain.active==='main');
+  list.classList.toggle('webCompact',!opened);
+  toggle.hidden=mode!=='inbox';
+  toggle.setAttribute('aria-expanded',String(opened));
+  toggle.classList.toggle('filtered',filter!=='all'||chatKind!=='both'||inboxMain.active!=='main')
+ }
  let mounted=false,queued=false,selectedAgent=null;
  function selectAgent(key){
   selectedAgent=key?'agent-'+key:null;
@@ -18,6 +32,10 @@ window.genieWide=(()=>{
   newChat.replaceChildren(iconEl('write'),l('שיחה חדשה','New chat'));
   bell.title=l('התראות והרשאות','Notifications and permissions');
   bell.setAttribute('aria-label',bell.title);
+  settingsLabel.textContent=l('הגדרות','Settings');
+  toolsLabel.textContent=l('מקורות','Sources');
+  toggle.title=l('מקורות וסינון','Sources and filters');
+  toggle.setAttribute('aria-label',toggle.title);
   dock.setAttribute('aria-label',l('ניווט ראשי','Main navigation'));
   list.setAttribute('aria-label',l('תיבת ההודעות','Inbox'))
  }
@@ -33,12 +51,17 @@ window.genieWide=(()=>{
  function sync(){
   if(!enabled())return;
   const choosing=mode==='new';
+  if(mounted){
+   if(mode==='inbox')by('boxTitle').textContent=l('צ׳אטים','Chats');
+   showControls()
+  }
   title.textContent=choosing?l('עם מי לדבר?','Who would you like to chat with?'):l('ברוכים הבאים לג׳יני','Welcome to Genie');
   hint.textContent=choosing?l('בחרו איש קשר, התחברו לסוכן או פתחו פתק אישי.','Choose a contact, connect an agent, or open your personal notes.'):l('בחרו שיחה מהרשימה או התחילו שיחה חדשה.','Select a chat from the list or start a new conversation.');
   newChat.hidden=choosing;
   if(choosing)newChat.tabIndex=-1;else newChat.removeAttribute('tabindex');
+  const selected=stage.dataset.directChat||selectedAgent;
   for(const row of chatRows.children){
-   if(selectedAgent?row.dataset.contact===selectedAgent:active&&row.chatPerson===active)row.setAttribute('aria-current','true');
+   if(selected?row.dataset.contact===selected:active&&row.chatPerson===active)row.setAttribute('aria-current','true');
    else row.removeAttribute('aria-current')
   }
  }
@@ -64,15 +87,31 @@ window.genieWide=(()=>{
   mounted=wide;stage.classList.toggle('webWide',wide);
   if(by('chatInfo').hidden)list.inert=tab!=='chat'||!!active&&!wide;
   if(stage.dataset.peer==='chat')area.inert=!wide;
-  const compose=by('compose');
-  if(wide)by('inboxMore').before(compose);
-  else list.querySelector('.titlebar').after(compose);
+  const compose=by('compose'),more=by('inboxMore'),bar=list.querySelector('.titlebar');
+  const shelf=list.querySelector('.sourceShelf'),lookup=list.querySelector('.lookup');
+  if(wide){
+   heading.append(by('boxTitle'),by('magicButton'));
+   bar.append(more,heading,compose);
+   compose.replaceChildren(iconEl('plus'));
+   controls.append(toolsLabel,by('chatKinds'),by('sourceSettings'));
+   lookup.append(toggle);shelf.prepend(lookup,controls);
+   sync()
+  }else{
+   more.before(by('boxTitle'),by('magicButton'),by('chatKinds'),by('sourceSettings'));
+   controls.remove();heading.remove();toggle.remove();
+   list.classList.remove('webCompact');shelf.append(lookup);
+   compose.replaceChildren(iconEl('write'));bar.after(compose);
+   syncInboxTitle()
+  }
+  window.genieDirect?.syncLayout?.();
   if(!wide)for(const row of chatRows.querySelectorAll('[aria-current]'))row.removeAttribute('aria-current');
   if(stage.classList.contains('in-chat'))makeList()
  }
  function init(){
-  brand.src='./icon-180.png';brand.alt='';brand.draggable=false;
-  bell.append(iconEl('settings'));dock.prepend(brand);dock.append(bell);
+  bell.append(iconEl('sourceGear'),settingsLabel);dock.append(bell);
+  controls.id='webControls';
+  toggle.setAttribute('aria-controls','webControls sourceStrip contacts');
+  toggle.append(iconEl('settings'));
   const art=node('div','webArt');
   art.setAttribute('aria-hidden','true');
   art.innerHTML=`<svg viewBox="0 0 380 224" fill="none">
@@ -102,13 +141,21 @@ window.genieWide=(()=>{
   // An agent has its own composer. Let it finish recording or close its
   // attachment tray before navigating away, just like the phone Back key.
   function navigate(e){
-   if(!enabled()||stage.dataset.peer!=='chat'||!e.target.closest('button'))return;
+   if(!enabled()||!e.target.closest('button')||e.target.closest('.webFilterKey,.filters,#inboxMore,#sourceStrip .sourceChoice,#chatKinds,.webBell'))return;
+   const row=e.target.closest('.contact');
+   if(stage.dataset.directChat&&!row?.chatPerson?.direct)window.genieDirect.closePane();
+   if(stage.dataset.peer!=='chat')return;
    window.agentPeer.back();
    if(stage.dataset.peer){e.stopImmediatePropagation();e.preventDefault()}
   }
   list.addEventListener('click',navigate,true);dock.addEventListener('click',navigate,true);
+  menu.addEventListener('click',e=>{
+   if(by('inboxMore').getAttribute('aria-expanded')!=='true')return;
+   navigate(e);
+   if(active&&e.target.closest('button'))leaveRoom()
+  },true);
   list.addEventListener('click',e=>{
-   if(enabled()&&active&&e.target.closest('.contact,#compose,#inboxMore,#sourceSettings,#chatKinds,#magicButton,#sourceStrip button,.iphoneWelcome button')){
+   if(enabled()&&active&&e.target.closest('.contact,#compose,#sourceSettings,#magicButton,#sourceGridKey,.iphoneWelcome button')){
     if(e.target.closest('.contact')?.chatPerson===active&&mode==='inbox'&&!search.value.trim()){
      e.stopImmediatePropagation();draft.focus({preventScroll:true});return
     }
@@ -117,7 +164,7 @@ window.genieWide=(()=>{
   },true);
   document.addEventListener('keydown',e=>{
    if(!enabled()||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='k'||e.altKey||e.shiftKey||e.isComposing||
-      document.querySelector('dialog[open]')||stage.dataset.peer||tab!=='chat'||!by('chatInfo').hidden||!menu.hidden||!by('picture').hidden)return;
+      document.querySelector('dialog[open]:not([data-pane])')||(stage.dataset.peer&&stage.dataset.peer!=='chat')||tab!=='chat'||!by('chatInfo').hidden||!menu.hidden||!by('picture').hidden)return;
    e.preventDefault();search.focus({preventScroll:true});search.select()
   });
   new MutationObserver(()=>{

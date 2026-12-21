@@ -17,6 +17,8 @@
   finally{clearTimeout(timer)}
  }
  const contacts=new Map(),sessions=new Map(),attempts=new Set(),queues=new Map();
+ // Drafts belong only to this tab and this contact, never to the transport.
+ const drafts=new WeakMap();
  let db,loaded,endpoint,binding,epoch=0,opening=0,invitation,joining,dialog,view,active,renderChat,reconnect;
  function transaction(run,mode='readwrite'){
   return new Promise((resolve,reject)=>{
@@ -276,17 +278,76 @@
   return b
  }
  const desktop=()=>matchMedia('(hover:hover) and (pointer:fine)').matches;
+ const segmenter=typeof Intl.Segmenter==='function'&&new Intl.Segmenter();
+ const initial=name=>segmenter?segmenter.segment(name)[Symbol.iterator]().next().value?.segment:Array.from(name)[0];
+ const timeFormat=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'});
+ function stamp(line,post){
+  const meta=add(line,'small',timeFormat.format(post.at));
+  if(!post.mine)return;
+  const text=post.delivered?l('Delivered','נמסר'):post.queued?l('Queued','ממתין לשליחה'):l('Unconfirmed','ללא אישור מסירה');
+  meta.title=text;
+  add(meta,'bdi',' · '+text);
+  const mark=add(meta,'i',null,'gdMark');
+  icon(mark,post.delivered?'M1 13l5 5L17 6M9 15l3 3L23 6':post.queued?'M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0':'M4 13l5 5L20 6')
+ }
+ function keepDraft(){
+  if(!active)return;
+  const text=dialog.querySelector('textarea')?.value;
+  if(text)drafts.set(active,text);else drafts.delete(active)
+ }
+ function selectPane(stage,id){
+  if(!stage)return;
+  if(id)stage.dataset.directChat=id;
+  else delete stage.dataset.directChat;
+  window.genieWide?.sync?.()
+ }
+ // Move the same conversation between a nonmodal pane and a phone dialog.
+ // Keep the text field and stream nodes, including selection and scroll.
+ function syncLayout(){
+  if(!dialog||!dialog.open)return;
+  const stage=document.getElementById('stage');
+  const host=active&&window.genieWide?.enabled()&&stage?.classList.contains('in-chat')&&stage.querySelector('#glass');
+  const pane=!!host;
+  if(pane!==dialog.hasAttribute('data-pane')){
+   const focused=dialog.contains(document.activeElement)?document.activeElement:null;
+   const stream=dialog.querySelector('.gdStream'),top=stream?.scrollTop;
+   const pinned=stream&&stream.scrollHeight-stream.clientHeight-top<45;
+   const status=dialog.querySelector('.gdStatus');
+   dialog.close();
+   dialog.toggleAttribute('data-pane',pane);
+   (host||document.body).append(dialog);
+   if(status){
+    if(pane)dialog.querySelector('.gdIdentity').append(status);
+    else dialog.querySelector('.gdContent').prepend(status)
+   }
+   if(pane)dialog.show();else dialog.showModal();
+   if(focused&&focused.getClientRects().length)focused.focus({preventScroll:true});
+   if(stream)stream.scrollTop=pinned?stream.scrollHeight:top;
+   selectPane(stage,pane?active.id:null)
+  }else if(pane&&stage.dataset.directChat!==active.id){
+   dialog.querySelector('.gdIdentity').append(dialog.querySelector('.gdStatus'));
+   selectPane(stage,active.id)
+  }
+ }
+ function closePane(){
+  if(!dialog?.hasAttribute('data-pane'))return;
+  dialog.close();dispose()
+ }
  function screen(name,title){
+  keepDraft();
   view=name;active=null;renderChat=null;
   dialog.replaceChildren();
   const top=add(dialog,'div',null,'gdHead');
   if(name!=='list'){
    iconButton(top,l('Back','חזרה'),'M15 4l-8 8 8 8',()=>{cancel();showList()},'gdRound',true)
   }else icon(add(top,'span',null,'gdBadge'),'M3 20l1.5-5a9 8 0 1 1 4 3.2z M8 11h.1M12 11h.1M16 11h.1');
-  const heading=add(top,'h2',title);heading.id='gdHeading';heading.dir='auto';heading.title=title;
-  const done=iconButton(top,l('Close','סגירה'),'M6 6l12 12M6 18 18 6',()=>dialog.close());
+  if(name==='room')add(top,'span',initial(title),'gdAvatar').setAttribute('aria-hidden','true');
+  const identity=add(top,'div',null,'gdIdentity');
+  const heading=add(identity,'h2',title);heading.id='gdHeading';heading.dir='auto';heading.title=title;
+  const done=iconButton(top,l('Close','סגירה'),'M6 6l12 12M6 18 18 6',()=>dialog.hasAttribute('data-pane')?closePane():dialog.close());
   dialog.dataset.view=name;
   const content=add(dialog,'div',null,'gdContent');
+  if(name!=='room'&&dialog.hasAttribute('data-pane'))syncLayout();
   if(dialog.open)done.focus({preventScroll:true});
   return content
  }
@@ -314,12 +375,10 @@
   }
   if(contacts.size){
    const list=add(body,'div',null,'gdPeople');
-   const segmenter=typeof Intl.Segmenter==='function'&&new Intl.Segmenter();
    for(const c of contacts.values()){
     const line=button(list,'',()=>room(c),'gdPerson'),last=c.posts.at(-1);
     line.dataset.focus=c.id;
-    const first=segmenter?segmenter.segment(c.name)[Symbol.iterator]().next().value?.segment:Array.from(c.name)[0];
-    add(line,'span',first,'gdAvatar').setAttribute('aria-hidden','true');
+    add(line,'span',initial(c.name),'gdAvatar').setAttribute('aria-hidden','true');
     const label=add(line,'span',null,'gdLabel');
     add(label,'bdi',c.name);add(label,'small',last?.text||l('Start a conversation','התחלת שיחה')).dir='auto';
     if(c.unread)add(line,'span',String(c.unread),'gdPill').setAttribute('aria-label',l(c.unread+' unread',c.unread+' לא נקראו'));
@@ -406,24 +465,29 @@
  function room(c){
   const body=screen('room',c.name);
   active=c;
-  const status=note(body,'');
+  const status=note(body,'');status.className='gdStatus';
   const stream=add(body,'div',null,'gdStream');stream.setAttribute('role','log');
   stream.tabIndex=0;stream.setAttribute('aria-label',l('Conversation','שיחה'));
   const compose=add(body,'div',null,'gdCompose');
   const input=add(compose,'textarea');
   input.dir='auto';input.rows=1;input.maxLength=MAX_TEXT;
+  input.value=drafts.get(c)||'';
   input.placeholder=l('Message','הודעה');input.setAttribute('aria-label',input.placeholder);
   const send=iconButton(compose,l('Send','שליחה'),'M3 3l19 9-19 9 3-9zM6 12h15',async()=>{
    const text=input.value.trim();
    if(!text||send.disabled)return;
    const message={id:random(),mine:true,at:Date.now(),text,queued:true};
-   input.value='';send.disabled=true;resize();
+   input.value='';drafts.delete(c);send.disabled=true;resize();
    try{
     await edit(c,next=>{
      if(full(next))throw Error('full');
      next.posts.push(message);return true
     })
    }catch{
+    if(!input.isConnected){
+     if(contacts.get(c.key)===c&&!drafts.has(c))drafts.set(c,text);
+     return
+    }
     if(!input.value){input.value=text;resize()}
     status.textContent=l('Couldn’t save the message.','שמירת ההודעה נכשלה.');updateSend();return
    }
@@ -446,6 +510,15 @@
   });
   const options=add(body,'details',null,'gdOptions');
   add(options,'summary',l('Chat details','פרטי השיחה'));
+  const head=dialog.querySelector('.gdHead');
+  const more=iconButton(head,l('Chat details','פרטי השיחה'),'M5 12h.1 M12 12h.1 M19 12h.1',()=>{
+   options.open=!options.open
+  },'gdRound gdMore');
+  head.insertBefore(more,more.previousElementSibling);
+  options.id='gdChatDetails';
+  more.setAttribute('aria-controls',options.id);
+  more.setAttribute('aria-expanded','false');
+  options.ontoggle=()=>more.setAttribute('aria-expanded',String(options.open));
   add(options,'code',fingerprint(c.key),'gdCode').dir='ltr';
   note(options,l('Disconnecting clears this conversation on this device.','ניתוק ימחק את השיחה במכשיר הזה.'));
   button(options,l('Disconnect and clear','ניתוק ומחיקה'),async e=>{
@@ -457,6 +530,7 @@
     queues.delete(c);
     if(!contacts.size)stop();
     if(active===c)showList();
+    drafts.delete(c);
     changed()
    }catch{
     contacts.set(c.key,c);button.disabled=false;
@@ -466,9 +540,10 @@
   let previous=[];
   renderChat=()=>{
    const online=sessions.has(c);
-   status.className=online?'gdOnline':'gdAway';
+   status.className='gdStatus '+(online?'gdOnline':'gdAway');
    status.textContent=full(c)?l('20 messages waiting. Open both apps to deliver them.','20 הודעות ממתינות. יש לפתוח את שתי האפליקציות למסירה.'):
     online?l('Connected · Text only','מחובר · טקסט בלבד'):l('Messages will send when both apps are open.','ההודעות יישלחו כששתי האפליקציות יהיו פתוחות.');
+   status.title=status.textContent;
    updateSend();
    if(c.posts===previous)return;
    const last=c.posts.at(-1),follow=stream.scrollHeight-stream.scrollTop-stream.clientHeight<45||last?.mine&&last.id!==previous.at(-1)?.id;
@@ -478,28 +553,49 @@
    for(const post of c.posts){
     const line=add(stream,'div',null,post.mine?'gdMine':'gdTheirs');
     add(line,'span',post.text).dir='auto';
-    const time=new Date(post.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-    add(line,'small',time+(post.mine?' · '+(post.delivered?l('Delivered','נמסר'):post.queued?l('Queued','ממתין לשליחה'):l('Unconfirmed','ללא אישור מסירה')):''))
+    stamp(line,post)
    }
    stream.scrollTop=follow?stream.scrollHeight:oldTop
   };
-  renderChat();clearUnread(c);resume();
+  syncLayout();renderChat();resize();clearUnread(c);resume();
   if(desktop())input.focus({preventScroll:true})
  }
+ let dispose;
  async function open(id){
-  if(dialog?.open)return dialog;
+  const contact=()=>Array.from(contacts.values()).find(c=>c.id===id);
+  if(dialog?.open){
+   if(dialog.hasAttribute('data-pane')){
+    const c=contact();
+    if(!c)showList();
+    else if(c===active)dialog.querySelector('textarea').focus({preventScroll:true});
+    else room(c)
+   }
+   return dialog
+  }
+  dispose?.();
   dialog=add(document.body,'dialog');
   dialog.id='genieDirect';dialog.dir=l('ltr','rtl');dialog.setAttribute('aria-labelledby','gdHeading');
-  dialog.addEventListener('keydown',e=>e.stopPropagation());
-  dialog.addEventListener('close',e=>{
-   e.target.remove();
-   if(e.target===dialog){cancel();view=active=renderChat=dialog=null}
-  },{once:true});
+  dialog.addEventListener('keydown',e=>{
+   if(dialog.hasAttribute('data-pane')){
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')return;
+    if(e.key==='Escape'&&!e.isComposing){
+     const options=dialog.querySelector('.gdOptions');
+     if(options?.open){options.open=false;dialog.querySelector('.gdMore').focus()}
+     else closePane()
+    }
+   }
+   e.stopPropagation()
+  });
+  dialog.addEventListener('pointerdown',e=>{
+   if(dialog.hasAttribute('data-pane')&&!e.target.closest('.gdOptions,.gdMore')){
+    const options=dialog.querySelector('.gdOptions[open]');
+    if(options)options.open=false
+   }
+  });
   // Keep the composer above Safari’s visual keyboard, including when
   // focusing an input pans the visual viewport instead of resizing layout.
   const current=dialog,viewport=window.visualViewport;
-  if(viewport){
-   const fit=()=>{
+  const fit=()=>{
     const typing=viewport.scale===1&&innerHeight-viewport.height>65;
     const stream=current.querySelector('.gdStream');
     const anchored=stream&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<45;
@@ -508,23 +604,37 @@
     current.style.setProperty('--gdY',viewport.offsetTop+'px');
     current.style.setProperty('--gdH',viewport.height+'px');
     if(anchored)stream.scrollTop=stream.scrollHeight
-   };
+  };
+  if(viewport){
    viewport.addEventListener('resize',fit);
    viewport.addEventListener('scroll',fit);
-   current.addEventListener('close',()=>{
-    viewport.removeEventListener('resize',fit);viewport.removeEventListener('scroll',fit)
-   },{once:true});
    fit()
+  }
+  dispose=()=>{
+   viewport?.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit);
+   keepDraft();
+   current.remove();
+   if(current.hasAttribute('data-pane'))selectPane(document.getElementById('stage'),null);
+   cancel();view=active=renderChat=dialog=dispose=null
+  };
+  // Changing presentation queues a close event, but the same dialog is
+  // already open again by the time it fires. Only tear down a real close.
+  current.addEventListener('close',()=>{if(dialog===current&&!current.open)dispose()});
+  const existing=contact();
+  if(existing){
+   if(window.genieWide?.enabled()&&document.querySelector('#stage.in-chat #glass'))dialog.show();
+   else dialog.showModal();
+   room(existing);return current
   }
   screen('loading',l('Genie to Genie','מג׳יני לג׳יני'));dialog.showModal();
   const ready=await loaded;
   if(dialog!==current||!dialog.open)return;
   if(ready===false)note(dialog.querySelector('.gdContent'),l('Allow device storage and try again.','יש לאפשר אחסון במכשיר ולנסות שוב.'));
   else{
-   const c=Array.from(contacts.values()).find(c=>c.id===id);
+   const c=contact();
    if(c)room(c);else showList()
   }
   return current
  }
- window.genieDirect={open,rows}
+ window.genieDirect={open,rows,syncLayout,closePane}
 })();
