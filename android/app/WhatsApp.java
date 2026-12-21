@@ -57,6 +57,7 @@ final class WhatsApp {
     private long soundGeneration;
     private final ChatVideo video;
     private String connected="";
+    private long callEpoch;
     private boolean resumeCall;
     private final ChatSendTap sendTap=new ChatSendTap();
     private String conferenceTicket="";
@@ -890,7 +891,10 @@ final class WhatsApp {
     private void run(int id,JSONObject r){
         long epoch=actionEpoch;
         String op=r.optString("op");
-        if("dial".equals(op)||"dialGroup".equals(op)||"answer".equals(op))dialing=true;
+        boolean starting="dial".equals(op)||"dialGroup".equals(op)||"answer".equals(op);
+        if(starting)dialing=true;
+        if(starting||"hangup".equals(op)||"reject".equals(op)||"logout".equals(op))callEpoch++;
+        long callRequest=callEpoch;
         String watchedClip=clipOwner;
         // Cache-only reads never fetch, even if all three download workers
         // are occupied. The renderer submits at most one such read at once.
@@ -912,7 +916,18 @@ final class WhatsApp {
                 return;
             }
             host.runOnUiThread(()->{
-                if(destroyed){if(op.equals("dial")||op.equals("dialGroup")||op.equals("answer"))hangup();return;}
+                if(destroyed){
+                    // A dial can complete after the Activity has gone away.
+                    // A stale result may only end its own newly started call.
+                    if(starting)try{
+                        JSONObject response=new JSONObject(result),info=response.optJSONObject("call");
+                        if(!response.has("error")&&info!=null)endSession(info.optString("id"));
+                    }catch(org.json.JSONException ignored){}
+                    return;
+                }
+                if(callRequest!=callEpoch&&("state".equals(op)||starting||"hangup".equals(op)||"reject".equals(op))){
+                    reply(id,"{\"error\":\"changed\"}");return;
+                }
                 if(op.equals("reviewConference")){
                     if(!visible||epoch!=actionEpoch){error(id);return;}
                     try{conferenceTicket=new JSONObject(result).optString("id");}
@@ -966,7 +981,10 @@ final class WhatsApp {
                                 });
                                 sound.start();
                             }
-                        }else if(info!=null&&!visible)hangup();
+                        }else if(info!=null){
+                            connected=info.optString("id");
+                            if(!visible)hangup();
+                        }
                     }catch(Exception ignored){}
                 }
                 Sound owner=Sound.current;
@@ -983,7 +1001,15 @@ final class WhatsApp {
         });
     }
     private void stopSound(){if(sound!=null){sound.running=false;sound=null;}}
-    private void hangup(){dialing=false;stopSound();if(ChatCallService.owns(connected))return;tasks.execute(()->invoke("{\"op\":\"hangup\"}"));}
+    private void endSession(String token){
+        if(token.isEmpty()||ChatCallService.owns(token))return;
+        tasks.execute(()->invoke("{\"op\":\"hangup\",\"id\":"+JSONObject.quote(token)+"}"));
+    }
+    private void hangup(){
+        dialing=false;
+        String token=sound==null?connected:sound.token;
+        stopSound();endSession(token);
+    }
     void resume(){
         PairingService.resumed(host);
         permissionHold=null;visible=true;video.resume();ChatNotifications.visible(true);
@@ -1086,6 +1112,8 @@ final class WhatsApp {
             }catch(RuntimeException unavailable){}
         }
         volatile boolean running=true;
+        private volatile boolean interruptedAudio;
+        private boolean paused(){return interruptedAudio||GeniePhone.controlsAudio();}
         public void run(){
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
             AudioManager manager=host.getSystemService(AudioManager.class);
@@ -1094,7 +1122,10 @@ final class WhatsApp {
             AudioAttributes attrs=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
             AudioFocusRequest focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                .setAudioAttributes(attrs).setOnAudioFocusChangeListener(change->{if(change<0)running=false;}).build();
+                .setAudioAttributes(attrs).setOnAudioFocusChangeListener(change->{
+                    if(change==AudioManager.AUDIOFOCUS_LOSS)running=false;
+                    interruptedAudio=change<0;
+                }).build();
             try{
                 if(manager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)throw new IllegalStateException();
                 manager.setMode(AudioManager.MODE_IN_COMMUNICATION);
@@ -1110,8 +1141,15 @@ final class WhatsApp {
                     .setBufferSizeInBytes(Math.max(7680,AudioTrack.getMinBufferSize(16000,output,pcm))).build();
                 byte[] key=token.getBytes(StandardCharsets.UTF_8);
                 byte[] frame=Arrays.copyOf(key,key.length+1+1920);
-                mic.startRecording();speaker.play();
+                boolean streaming=false;
                 while(running){
+                    // Transient focus loss (including a waiting phone call) is
+                    // not a hangup. Release capture and discard queued audio.
+                    if(paused()){
+                        if(streaming){mic.stop();speaker.pause();speaker.flush();streaming=false;}
+                        SystemClock.sleep(90);continue;
+                    }
+                    if(!streaming){mic.startRecording();speaker.play();streaming=true;}
                     int n=key.length+1;
                     while(n<frame.length&&running){
                         int count=mic.read(frame,n,frame.length-n);
@@ -1119,8 +1157,9 @@ final class WhatsApp {
                         n+=count;
                     }
                     if(!running)break;
+                    if(paused())continue;
                     byte[] out=exchange(path,10,frame);
-                    if(out.length>0)speaker.write(out,0,out.length);
+                    if(out.length>0&&!paused())speaker.write(out,0,out.length);
                 }
             }catch(RuntimeException failure){}
             finally{

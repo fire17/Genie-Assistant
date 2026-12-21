@@ -6,6 +6,7 @@ async function callsPanel(){
  const l=(he,en)=>rtl?he:en;
  const heading=pageTitle(peer?l('פרטי שיחה','Call details'):l('שיחות WhatsApp','WhatsApp calls'));
  heading.querySelector('.next').setAttribute('aria-label',peer?l('חזרה לרשימה','Back to calls'):l('חזרה לצ׳אט','Back to chats'));
+ if(!peer)phoneControl(heading);
  const list=pageList();list.classList.add('waLog');
  const valid=()=>live&&attempt===account&&tab==='calls'&&list.isConnected;
  const labels={

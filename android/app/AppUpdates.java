@@ -85,7 +85,7 @@ final class AppUpdates {
     }
     private static boolean audioIdle(Context context){
         AudioManager audio=context.getSystemService(AudioManager.class);
-        return !Assistant.overlayActive()&&!ChatCallService.inCall()&&audio!=null&&audio.getMode()==AudioManager.MODE_NORMAL;
+        return !Assistant.overlayActive()&&!ChatCallService.inCall()&&!GeniePhone.inCall()&&audio!=null&&audio.getMode()==AudioManager.MODE_NORMAL;
     }
     private static boolean available(){
         return screen!=null&&!screen.isFinishing()&&!screen.isDestroyed()&&screen.hasWindowFocus()&&

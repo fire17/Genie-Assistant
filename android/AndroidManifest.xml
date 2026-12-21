@@ -2,6 +2,9 @@
  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <uses-permission android:name="android.permission.CALL_PHONE"/>
+ <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
+ <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <!-- Paired-computer network link. Android requires network permission for connectedDevice. -->
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
@@ -83,6 +86,28 @@
   <service android:name=".PhoneAgentComputeService" android:exported="false" android:isolatedProcess="true"
       android:process=":compute" android:stopWithTask="true" />
   <service android:name=".PairingService" android:exported="false" android:foregroundServiceType="shortService" android:stopWithTask="true"/>
+  <!-- The public entry point can only open the keypad. Call controls stay private. -->
+  <activity android:name=".GenieDial" android:label="Genie Phone" android:exported="false"
+      android:launchMode="singleTask" android:taskAffinity="io.akeyo.genie.qa.phone"
+      android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.Material.NoActionBar"/>
+  <activity-alias android:name=".Dialer" android:targetActivity=".GenieDial" android:exported="true" android:label="Genie Phone">
+   <intent-filter>
+    <action android:name="android.intent.action.DIAL"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+   </intent-filter>
+   <intent-filter>
+    <action android:name="android.intent.action.DIAL"/>
+    <action android:name="android.intent.action.VIEW"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <category android:name="android.intent.category.BROWSABLE"/>
+    <data android:scheme="tel"/>
+   </intent-filter>
+  </activity-alias>
+  <service android:name=".GeniePhone" android:permission="android.permission.BIND_INCALL_SERVICE" android:exported="true">
+   <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true"/>
+   <intent-filter><action android:name="android.telecom.InCallService"/></intent-filter>
+  </service>
+  <receiver android:name=".GeniePhone$Control" android:exported="false"/>
   <service android:name=".ChatCallService" android:exported="false" android:foregroundServiceType="microphone"/>
   <service android:name=".ChatNotificationService" android:exported="false" android:foregroundServiceType="remoteMessaging"/>
   <service android:name=".Assistant" android:label="Genie" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">

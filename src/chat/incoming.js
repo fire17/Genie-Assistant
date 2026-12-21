@@ -53,9 +53,9 @@ const callSurface=(()=>{
     strip.append(genie)
    }
   }
-  if(cellular?.count&&typeof window.GeniePhone?.openCalls==='function'){
+  if(cellular?.count&&typeof window.GenieHost?.openCalls==='function'){
    if(!other){
-    other=button('',()=>GeniePhone.openCalls(),'phoneCallOpen');
+    other=button('',()=>GenieHost.openCalls(),'phoneCallOpen');
     other.append(iconEl('waPhone'),node('bdi'));
     strip.append(other)
    }

@@ -16,7 +16,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    window.requests=[];window.listening=[];
    GenieHost.listen=on=>listening.push(on);
-   window.GeniePhone={openCalls:()=>window.opened=true};
+   GenieHost.openCalls=()=>window.opened=true;
    window.current={jid:'peer@example',name:'אורי',id:'offer-a',phase:'incoming'};
    window.reviews=[];window.videoActions=[];
    window.GenieWhatsApp={canUpgradeVideo:()=>true,videoUpgrade:id=>reviews.push(id),request(id,raw){

@@ -79,6 +79,11 @@ final class GenieSurface extends ContextWrapper {
             chat.web.evaluateJavascript("window.agentPeer?.resume?.()",null);
         }
     }
+    static void phoneChanged(){
+        GenieSurface chat=chatVisible;
+        if(chat!=null&&chat.foreground&&!chat.destroyed&&chat.chatOrigin())
+            chat.web.evaluateJavascript("window.geniePhoneChanged?.("+GeniePhone.summary()+")",null);
+    }
     private static void friendsChanged(){
         GenieSurface chat=chatVisible;
         if(chat!=null&&chat.foreground&&chat.chatOrigin()){
@@ -356,6 +361,7 @@ final class GenieSurface extends ContextWrapper {
                     if(destroyed||revision!=pageVersion)return;
                     boolean healthy="true".equals(r);
                     healthyPage=healthy?revision:-1;
+                    if(healthy&&chatVisible==GenieSurface.this)phoneChanged();
                     if(foreground&&chatVisible==GenieSurface.this)DebugStory.chatPage(storyHost,healthyPage);
                     if(healthy&&getBaseContext() instanceof GenieChat)AppUpdates.publish();
                     if(revision==0)return;
@@ -549,6 +555,7 @@ final class GenieSurface extends ContextWrapper {
             DebugStory.chatPage(storyHost,healthyPage);
         }
         foreground=true;if(whatsapp!=null)whatsapp.resume();web.onResume();
+        if(chatVisible==this)phoneChanged();
         if(overlay==null)GenieLinkService.sync(this);
         if(feedback!=null)feedback.resume();
         if(sms!=null)sms.resume();
@@ -708,6 +715,13 @@ final class GenieSurface extends ContextWrapper {
     // Only the bundled Chat document has this interface, including during initial
     // script evaluation before onPageFinished. Never send a late reply to another URL.
     public final class ChatHost extends Host {
+        // No phone URI, recipient, role change or in-call action is accepted here.
+        @JavascriptInterface public void openCalls(){
+            runOnUiThread(()->{
+                if(foreground&&chatOrigin()&&!destroyed&&((GenieChat)getBaseContext()).consumeSmsGesture())
+                    launch(GeniePhone.screen(GenieSurface.this));
+            });
+        }
         @JavascriptInterface public void galleryPage(int ticket,String filter,String cursor){
             runOnUiThread(()->gallery.page(ticket,filter,cursor));
         }

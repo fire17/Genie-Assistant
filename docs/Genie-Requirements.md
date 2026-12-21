@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 163/430 done · 91% complete · 233/424 good or verified
+**Current work** · 163/430 done · 91% complete · 233/425 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 62/257 done · 90% complete · 119/254 good or verified
+Rank 10 · P0 · 62/257 done · 90% complete · 119/255 good or verified
 
 ### Navigation and lists
 
@@ -265,7 +265,7 @@ Rank 6 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 19/153 done · 89% complete · 56/151 good or verified
+Rank 1 · P0 · 19/153 done · 90% complete · 56/152 good or verified
 
 - [ ] **V001 · P0 · #2 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -569,10 +569,10 @@ Rank 1 · P0 · 19/153 done · 89% complete · 56/151 good or verified
   - Packaged tests cover portrait, compact landscape, Hebrew and English, avatar fallback, keyboard dismissal, minimize, return and call controls. Stale taps cannot control a replacement call. Add participant and screen sharing remain disabled. Verify real audio routes and live video. Minimized calls have their own End control outside chat.
 - [x] **R414 · P1 · #143 · 100% · Verified** — Introduce privacy and receipt controls during onboarding. Explain private group browsing and playback, incoming checks and limits of other linked clients.
   - Onboarding explains Incognito and Read on reply, provider limits and the effect of other clients. A packed compact-screen test checks the demo button is a real tap target alongside the disclosure.
-- [ ] **R425 · P0 · #24 · 76% · Needs testing** — Keep each call reachable and separately controllable when Genie, WhatsApp and device calls overlap. Recover from stale or missing acknowledgements.
-  - Offline Android page tests cover Genie plus WhatsApp, an additional simulated device indicator, direct minimized End, timeouts and stale taps. Verify native audio focus and background transitions.
-- [ ] **R426 · P1 · #112 · 0% · Unrated** — Offer Genie as the default Android phone with device call controls, an enabled setup option and a way to opt out.
-  - Android requires an approved default dialer role and a native app update.
+- [ ] **R425 · P0 · #24 · 89% · Needs testing** — Keep each call reachable and separately controllable when Genie, WhatsApp and device calls overlap. Recover from stale or missing acknowledgements.
+  - Packaged tests cover direct minimized End, overlapping Genie and WhatsApp with a device indicator, late taps and timeout recovery. The Android host scopes background cleanup by call ID. Verify audio focus with live providers on hardware.
+- [ ] **R426 · P1 · #112 · 84% · Needs testing** — Offer Genie as the default Android phone with device call controls, an enabled setup option and a way to opt out.
+  - Android 15 emulator tests exercised default phone approval, cellular Answer, Hold, Resume, End, two simultaneous Telecom calls and notification cleanup. Verify real SIMs, headsets and lock-screen delivery on hardware. The native component requires one app installation.
 
 ### AI provider chats
 

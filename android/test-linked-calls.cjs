@@ -9,7 +9,7 @@ async function test(browser,html,dir,width,height){
  await p.route('**/*',route=>route.request().resourceType()==='document'?route.fulfill({contentType:'text/html',body:html}):route.abort());
  await p.addInitScript(()=>{
   window.GenieHost={
-   storyEnabled:()=>false,story(){},pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,
+   openCalls(){window.phoneOpened=true},storyEnabled:()=>false,story(){},pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,
    selected:()=>false,paired:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,
    sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){}
   };
@@ -52,6 +52,9 @@ async function test(browser,html,dir,width,height){
   await p.goto('https://appassets.androidplatform.net/index.html');
   await p.evaluate(([d,w,h])=>{deviceInsets(w,h,26,23,0);document.querySelector('#stage').dir=d},[dir,width,height]);
   await q('#chatRows .contact').first().waitFor();await dock.tap();await recent.first().waitFor();
+  await q('#dockPage .phoneDialer').tap();
+  assert.equal(await p.evaluate(()=>window.phoneOpened),true);
+  assert.equal((await dials()).length,0);
   assert.equal(await recent.count(),4);assert.equal(await recent.first().locator('.logCount').textContent(),'×4');
   assert.equal(await recent.first().locator('strong').innerText(),'A <b>One</b>');
   assert.equal(await q('.waLog b').count(),0);assert(await fits());

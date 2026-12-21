@@ -2090,18 +2090,18 @@
             {
               "id": "R425",
               "request": "Keep each call reachable and separately controllable when Genie, WhatsApp and device calls overlap. Recover from stale or missing acknowledgements.",
-              "progress": 76,
+              "progress": 89,
               "quality": "test",
               "priority": 0,
-              "note": "Offline Android page tests cover Genie plus WhatsApp, an additional simulated device indicator, direct minimized End, timeouts and stale taps. Verify native audio focus and background transitions."
+              "note": "Packaged tests cover direct minimized End, overlapping Genie and WhatsApp with a device indicator, late taps and timeout recovery. The Android host scopes background cleanup by call ID. Verify audio focus with live providers on hardware."
             },
             {
               "id": "R426",
               "request": "Offer Genie as the default Android phone with device call controls, an enabled setup option and a way to opt out.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 84,
+              "quality": "test",
               "priority": 1,
-              "note": "Android requires an approved default dialer role and a native app update."
+              "note": "Android 15 emulator tests exercised default phone approval, cellular Answer, Hold, Resume, End, two simultaneous Telecom calls and notification cleanup. Verify real SIMs, headsets and lock-screen delivery on hardware. The native component requires one app installation."
             }
           ]
         },

@@ -1,5 +1,13 @@
 [
   {
+    "version": 216,
+    "title": {"he": "טלפון בג׳יני", "en": "Phone calls in Genie"},
+    "changes": {
+      "he": ["בשיחות ← טלפון אפשר לבחור בג׳יני כטלפון ברירת המחדל דרך אנדרואיד, לוותר או לשנות בחזרה.", "כשיש כמה שיחות, כל שיחה מקבלת כרטיס נפרד. כשעוברים לצ׳אט נשאר קיצור לשיחות הפעילות."],
+      "en": ["In Calls → Phone, choose Genie as your default through Android, opt out or change back.", "Each device call has its own controls. The call count in chat takes you back to them."]
+    }
+  },
+  {
     "version": 215,
     "title": {"he": "גישה מהירה לפרטיות ולמעבדת ג׳יני", "en": "Privacy and Genie Lab shortcuts"},
     "changes": {

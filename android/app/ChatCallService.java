@@ -49,13 +49,13 @@ public final class ChatCallService extends Service {
             calls.setSound(null,null);calls.setShowBadge(false);
             context.getSystemService(NotificationManager.class).createNotificationChannel(calls);
             if(!permitted(context))return false;
-            owner=id;
+            owner=id;GenieDial.changed();
             Intent start=new Intent(context,ChatCallService.class).setAction("active")
                 .putExtra("ticket",id).putExtra("muted",info.optBoolean("muted")).putExtra("since",info.optLong("since"));
             if(context.startForegroundService(start)==null)throw new IllegalStateException();
             return true;
         }catch(RuntimeException denied){
-            owner="";failed=id;return false;
+            owner="";GenieDial.changed();failed=id;return false;
         }
     }
     private PendingIntent control(String ticket){
@@ -141,7 +141,7 @@ public final class ChatCallService extends Service {
     }
     @Override public void onDestroy(){
         if(!stopped)finish(true);
-        if(owns(token))owner="";
+        if(owns(token)){owner="";GenieDial.changed();}
         super.onDestroy();
     }
 }

@@ -53,6 +53,13 @@ function callRow(entry,person){
  const open=dockBtn('bubble','פתיחת השיחה עם '+person.name+' בצ׳אט · '+day+' '+time,()=>jumpChat(person.id,entry),'callToChat');
  open.title='פתיחה בצ׳אט';row.append(details,open);return row
 }
+function phoneControl(heading){
+ if(typeof window.GenieHost?.openCalls!=='function')return;
+ const b=btn(null,'phoneDialer',()=>GenieHost.openCalls());
+ b.append(iconEl('waPhone'),node('span','',inboxLabel('טלפון','Phone')));
+ b.setAttribute('aria-label',inboxLabel('טלפון · חיוג וניהול ברירת מחדל','Phone · Dial and manage default'));
+ heading.append(b)
+}
 function renderCalls(){
  if(window.waChat?.live){
   window.waChat.callsPanel();return
@@ -75,7 +82,7 @@ function renderCalls(){
   }
   return
  }
- pageTitle('שיחות');
+ phoneControl(pageTitle(inboxLabel('שיחות','Calls')));
  const filters=node('div','filters callFilters');
  filters.setAttribute('role','group');filters.setAttribute('aria-label','סינון יומן השיחות');
  for(const [value,label] of [['all','הכול'],['people','אנשים'],['agents','סוכנים'],['missed','לא נענו']]){
