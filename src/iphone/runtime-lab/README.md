@@ -1,6 +1,17 @@
 # Browser Linux compatibility probe
 
-The optional [probe](../../../scripts/test-iphone-runtime.cjs) starts an ARM64 Alpine guest in a dedicated browser worker. It checks that loopback is the only interface and can run one unmodified provider executable to its initial protocol response. The probe never authenticates, opens a model session, reads chats, mounts user files or connects a proxy. It serves verified static assets over a temporary loopback listener and stops the worker on completion. The installed PWA does not download these assets.
+The optional [probe](../../../scripts/test-iphone-runtime.cjs) starts an ARM64 Alpine guest in a dedicated browser worker. It checks that loopback is the only interface. An optional read-only mount presents the unmodified executable to the guest. The [Codex app server](https://developers.openai.com/codex/app-server/) check verifies signed-out state, lists offline model and effort choices, and reads a synthetic binary attachment from a selected guest path. The probe never authenticates, opens a model session, reads chats, mounts user files or connects a proxy. It serves verified static assets over a temporary loopback listener and stops the worker on completion. The installed PWA does not download these assets.
+
+## Browser support
+
+[Safari 27 added JavaScript Promise Integration](https://webkit.org/blog/18325/webkit-features-for-safari-27-0/). Check the actual engine and a dedicated worker before fetching the kernel. The following commands require only Node, Playwright Core and the target browser.
+
+```sh
+node scripts/test-iphone-runtime.cjs --check
+GENIE_TEST_WEBKIT=1 node scripts/test-iphone-runtime.cjs --check
+```
+
+The manual [WebKit workflow](../../../.github/workflows/ios-runtime-lab.yml) checks worker suspension in desktop WebKit, boots Linux if supported and then tests Codex. The job has read-only access and keeps no artifacts. A JSPI skip is explicitly marked in the summary.
 
 ## Reproduce locally
 
@@ -26,8 +37,10 @@ Set `GENIE_TEST_WEBKIT=1` for an installed Playwright WebKit build. Exit 77 indi
 | Engine | Guest memory | Result |
 | --- | ---: | --- |
 | Chromium 159 | 160 MiB | Alpine shell active with only loopback |
-| Chromium 159 | 512 MiB | Codex replied to `initialize` over stdio |
+| Chromium 159 | 160 MiB | Codex 0.179.0 initialized, confirmed signed-out state, listed 12 offline entries with effort choices and read the fixture |
 | Chromium 159 | 640 MiB | Antigravity ACP exited with signal 4 before replying |
 | Playwright WebKit 26.0 | None | JSPI unavailable, skipped before fetching the kernel |
 
-These are desktop engine checks. A real iPhone still needs verification of browser features and memory pressure. Provider sign-in, subscription verification, transport, replies and suspension remain separate checks. A successful local handshake does not establish network access or justify enabling the provider in the app.
+The previous copy into guest temporary storage used 512 MiB of guest RAM for Codex. The new mount reads slices of a browser Blob as requested. Guest allocations exclude the browser, its storage and the 225 MiB executable. Offline model entries establish the protocol shape only. Account availability still needs a signed-in test.
+
+These are desktop engine checks. A real iPhone still needs verification of memory pressure, foreground execution and resumption. [Browser networking for unkernel](https://github.com/pithings/unkernel#add-a-network) requires an explicit transport for guest TCP connections. This lab has none. A future online trial needs an approved restricted gateway, credential isolation and the official provider-managed sign-in flow before any subscription or reply test.

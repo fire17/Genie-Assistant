@@ -1,0 +1,66 @@
+name: iPhone runtime lab · WebKit
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: ios-runtime-lab
+jobs:
+  webkit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GENIE_TEST_WEBKIT: '1'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/test-iphone-runtime.cjs
+            /src/iphone/runtime-lab/
+      - name: Install the pinned Playwright and WebKit build
+        run: |
+          lab=$(mktemp -d "$RUNNER_TEMP/runtime.XXXXXX")
+          {
+            echo "LAB=$lab"
+            echo "NODE_PATH=$lab/node_modules"
+            echo "PLAYWRIGHT_BROWSERS_PATH=$lab/browsers"
+          } >> "$GITHUB_ENV"
+          cd "$lab"
+          curl -fsSL --retry 3 -o playwright.tgz https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.1.tgz
+          echo '278b23535e0c0047aba3e773dc6733320afcc029d045664ee56b6e0d272ec743  playwright.tgz' | sha256sum -c
+          mkdir -p node_modules/playwright-core
+          tar xzf playwright.tgz -C node_modules/playwright-core --strip-components=1
+          PLAYWRIGHT_BROWSERS_PATH="$lab/browsers" node node_modules/playwright-core/cli.js install --with-deps webkit
+      - name: Check JSPI in a real WebKit worker before downloading Linux
+        id: jspi
+        run: |
+          status=0
+          node scripts/test-iphone-runtime.cjs --check || status=$?
+          if [[ "$status" == 77 ]]; then
+            echo '::warning::This WebKit build lacks JSPI. Guest and Codex checks skipped.'
+            echo 'JSPI unavailable in desktop WebKit. Guest and Codex checks skipped.' >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$status" == 0 ]]; then
+            echo 'supported=true' >> "$GITHUB_OUTPUT"
+          else
+            exit "$status"
+          fi
+      - name: Boot a loopback-only Alpine guest
+        if: steps.jspi.outputs.supported == 'true'
+        run: |
+          curl -fsSL --retry 3 -o "$LAB/sdk.tgz" https://registry.npmjs.org/unkernel/-/unkernel-0.3.0-261202-b033dc7.tgz
+          echo "8d080d9446794c444e5a86704781d23e7ce33638c795d2293338a728977a91c3  $LAB/sdk.tgz" | sha256sum -c
+          tar xzf "$LAB/sdk.tgz" -C "$LAB"
+          curl -fsSL --retry 3 -o "$LAB/alpine.erofs" https://github.com/pithings/unkernel/releases/download/v0.3.0-261202-b033dc7/alpine.erofs
+          node scripts/test-iphone-runtime.cjs "$LAB/package/dist" "$LAB/alpine.erofs"
+      - name: Check unmodified Codex offline and signed out
+        if: steps.jspi.outputs.supported == 'true'
+        run: |
+          curl -fsSL --retry 3 -o "$LAB/codex.zst" https://github.com/openai/codex/releases/download/rust-v0.179.0/codex-app-server-aarch64-unknown-linux-musl.zst
+          echo "ad49ad609b5f58befd540febe695b8248689d9505a9702c661919a42dd532af0  $LAB/codex.zst" | sha256sum -c
+          zstd -dq "$LAB/codex.zst" -o "$LAB/codex-app-server"
+          node scripts/test-iphone-runtime.cjs "$LAB/package/dist" "$LAB/alpine.erofs" codex "$LAB/codex-app-server"
+          echo 'Desktop WebKit passed the offline Linux and signed-out Codex checks. iPhone, sign-in, account availability and inference remain untested.' >> "$GITHUB_STEP_SUMMARY"

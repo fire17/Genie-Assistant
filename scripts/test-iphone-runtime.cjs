@@ -5,7 +5,10 @@ const {createReadStream, statSync} = require('node:fs')
 const {join} = require('node:path')
 const {chromium, webkit} = require('playwright-core')
 const [dist, distro, provider, serverPath] = process.argv.slice(2)
-const routes = new Map([['/probe.mjs', join(__dirname, '../src/iphone/runtime-lab/probe.mjs')]])
+const checkOnly = dist === '--check' && process.argv.length === 3
+const routes = new Map(['probe.mjs', 'worker-check.mjs'].map(name => [
+  '/' + name, join(__dirname, '../src/iphone/runtime-lab', name)
+]))
 
 // Serve only known assets, including the SDK's worker imports. No filesystem root.
 async function pin(name, file, digest) {
@@ -15,7 +18,7 @@ async function pin(name, file, digest) {
   routes.set('/' + name, file)
 }
 
-async function test() {
+async function pinInputs() {
   const providers = {
     codex: '36ad23715f073b10e8f94a232cf2f87209ed561e8900e9107b2887026961ff12',
     antigravity: 'a5bafbcdf5752594200a98f71f9c68eadcd9a9b7b925ab57d620898f95a8765f'
@@ -30,7 +33,10 @@ async function test() {
   })) await pin(name, join(dist, name), digest)
   await pin('alpine.erofs', distro, '2826402c876e22d1ac0fa07d9324eb66273234aaaf8e81b8b8521db517e3c395')
   if (provider) await pin('harness', serverPath, providers[provider])
+}
 
+async function test() {
+  if (!checkOnly) await pinInputs()
   const server = createServer((req, res) => {
     res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'")
     res.setHeader('Cache-Control', 'no-store')
@@ -62,8 +68,11 @@ async function test() {
     await page.routeWebSocket('**/*', ws => ws.close())
     await page.goto(origin)
     const result = await Promise.race([
-      page.evaluate(async runtime => (await import('/probe.mjs')).probe(runtime), provider),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Linux timeout')), 120000) })
+      page.evaluate(async ({runtime, checkOnly}) => {
+        const lab = await import('/probe.mjs')
+        return checkOnly ? lab.preflight() : lab.probe(runtime)
+      }, {runtime: provider, checkOnly}),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Probe timeout')), checkOnly ? 10000 : 120000) })
     ])
     console.log(browser.browserType().name(), browser.version(), result)
     if (!result.supported) process.exitCode = 77
