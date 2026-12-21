@@ -52,7 +52,7 @@ func TestDesktopPeerAssets(t *testing.T) {
 }
 
 func TestDesktopPeerPolicy(t *testing.T) {
-	page, err := os.ReadFile("../../../../docs/index.html")
+	page, err := os.ReadFile("../../../../docs/demo/index.html")
 	if err != nil {
 		t.Fatal(err)
 	}

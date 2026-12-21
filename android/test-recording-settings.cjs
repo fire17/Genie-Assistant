@@ -50,7 +50,7 @@ async function check(browser,file,dir){
 }
 async function checkWidget(browser,dir){
  const page=await browser.newPage({viewport:{width:960,height:980},hasTouch:true});
- const url='https://preview.invalid/?view=settings',file=path.resolve(__dirname,'../docs/index.html');
+ const url='https://preview.invalid/?view=settings',file=path.resolve(__dirname,'../docs/demo/index.html');
  page.setDefaultTimeout(5000);
  await page.route('**/*',r=>r.request().url()===url?r.fulfill({path:file,contentType:'text/html'}):r.abort());
  await page.addInitScript(d=>localStorage.setItem('genie.ui.direction',JSON.stringify(d)),dir);

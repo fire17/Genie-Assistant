@@ -1,18 +1,21 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
-const shell=/*FILES*/{};
+const shell=/*FILES*/{},optional=/*WA*/{};
 const prefix='genie-iphone-',cacheName=prefix+'/*VERSION*/';
 const here=path=>new URL(path,self.registration.scope).href;
-const allow=new Map(Object.keys(shell).map(path=>[here(path),path]));
+const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
+async function verified(url,expected){
+ const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error'});
+ if(!response.ok)throw Error('Missing public app file');
+ const bytes=await response.clone().arrayBuffer();
+ const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+ if(sha!==expected)throw Error('Incomplete site deployment');
+ return response
+}
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(cacheName);
  try{
   for(const [url,path] of allow){
-   const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error'});
-   if(!response.ok)throw Error('Missing public app file');
-   const bytes=await response.clone().arrayBuffer();
-   const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-   if(sha!==shell[path])throw Error('Incomplete site deployment');
-   await cache.put(url,response)
+   if(shell[path])await cache.put(url,await verified(url,shell[path]))
   }
  }catch(error){await caches.delete(cacheName);throw error}
  // Let the previous app finish. Never reload an active conversation or recording.
@@ -29,8 +32,16 @@ self.addEventListener('fetch',event=>{
  const key=url.href===here('./')?here('./index.html'):url.href;
  if(!allow.has(key))return;
  event.respondWith((async()=>{
-  const saved=await (await caches.open(cacheName)).match(key);
-  return saved||fetch(r)
+  const cache=await caches.open(cacheName);
+  const saved=await cache.match(key);
+  if(saved)return saved;
+  const path=allow.get(key);
+  // The companion is an optional download. Cached bytes are public code.
+  // In particular no message history or media URLs reach this cache.
+  if(!optional[path])return fetch(r);
+  const response=await verified(key,optional[path]);
+  try{await cache.put(key,response.clone())}catch{}
+  return response
  })())
 });
 self.addEventListener('push',event=>{

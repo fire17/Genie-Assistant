@@ -2,6 +2,19 @@
 html,body,body main{display:block!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden;background:#15233a;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 #studio,#editor,#home>.appTarget,#home>#upper,#home>#lower,#stage .system,#gesture,#stage:after{display:none!important}
 body main #stage{display:block!important;border-radius:0!important;box-shadow:none!important;max-width:none!important;max-height:none!important;width:100%!important;height:100%!important;aspect-ratio:auto;position:fixed;left:0;top:var(--iphone-y,0px);transform:none;background:#535b74}
+/* Fill the installed viewport, including the iOS home-indicator area.
+   Apply safe insets to interactive controls once, never to the canvas. */
+@supports(height:100dvh){
+ html,body,body main,body main #stage{height:100dvh!important}
+}
+html:not([data-genie-install]) body main #stage{
+ height:var(--iphone-screen,100%)!important;bottom:auto
+}
+#stage.in-chat #glass{position:absolute;inset:0;width:100%;height:100%}
+#stage.in-chat #appDock{background:linear-gradient(120deg,#5ce3e513,#ad95fc16)}
+.webHandoffHint{color:#d3ddf1;font-size:14px;text-wrap:balance;line-height:1.45;margin-bottom:16px}
+#waGate .webOpenWA~.waAction{background:none;color:var(--ice);box-shadow:none;min-height:42px;margin:0}
+#waGate .waPage:has(.webOpenWA) .waCopy{margin-bottom:20px}
 .iphoneInsets{position:fixed;visibility:hidden;pointer-events:none;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #stage.in-chat #glass{clip-path:none;transition:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 #stage.in-chat .glass-content{opacity:1;transition:none}

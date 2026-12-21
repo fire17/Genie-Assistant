@@ -57,7 +57,7 @@ async function stationaryDock(p){
 // A mobile browser pans and shortens only its visual viewport. Exercise
 // the published simulation without Android's host or any network access.
 async function webDock(browser){
- const html=fs.readFileSync(path.join(root,'docs/index.html'),'utf8');
+ const html=fs.readFileSync(path.join(root,'docs/demo/index.html'),'utf8');
  const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(4500);

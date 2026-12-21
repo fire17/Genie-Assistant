@@ -1,0 +1,85 @@
+/* The linked-device shell uses Android's 390-unit coordinate system. Position
+   it between the actual safe edges on tablets, desktop and resized windows. */
+#stage:not(.landscape) #waGate .waShell{
+ left:calc(var(--device-left) + (var(--device-width) - 390px * var(--ratio)) / 2)
+}
+#stage[data-wa-screen=welcome] #waGate .waShell{
+ left:var(--device-left);width:var(--view-width);
+ padding-top:calc(var(--safe-head) + clamp(10px,3vh,32px))
+}
+#stage[data-wa-screen=welcome] #waGate .waShell .waPage:has(.webWelcome){
+ display:flex;width:100%;max-width:none;padding:14px 24px 20px;overscroll-behavior:contain
+}
+#waGate .webWelcome,#waGate .webWelcomeActions{
+ display:flex;flex-direction:column;align-items:center;width:100%;max-width:334px
+}
+#waGate .webWelcome h1:focus{outline:none}
+#waGate .webWelcome[dir=rtl] h1{letter-spacing:-.8px}
+#waGate .webWelcome :is(.waCopy,.waFoot){text-wrap:balance}
+#waGate .webWelcome .waCopy{margin-bottom:24px}
+#waGate .webWelcome .waFoot{max-width:100%}
+#waGate .webWelcomeLinks{display:flex;align-items:center;justify-content:center;gap:10px}
+#waGate .webWelcome a,#waGate .webWelcomeLinks button.waText{
+ margin:0;color:#cadcf6;display:flex;align-items:center;font:600 15px/1.35 Heebo,sans-serif;
+ text-decoration:none;padding:6px 12px;min-height:max(44px,calc(44px / var(--ratio)))
+}
+#waGate .webWelcome a{color:var(--ice)}
+#waGate .webWelcomeLinks button.waText::after{
+ content:'';height:14px;width:1px;background:#d3ddf14d;
+ margin-inline:12px -18px
+}
+#waGate .webWelcome .labPrivacy{width:100%}
+#waGate :is(a,button):focus-visible{outline:2px solid #a6fff2;outline-offset:3px}
+#waGate .webWelcome .waWarning{max-width:300px;line-height:1.45}
+#stage[data-ime]:not(.landscape) #waGate .waShell{
+ padding-top:var(--content-top)
+}
+#stage[data-ime] #waGate .waPage{padding-block:8px 16px;scroll-padding-block:12px}
+#stage[data-wa-screen=code] #waGate .waCode{-webkit-user-select:text;user-select:text}
+@media (hover:hover){
+ #waGate .webWelcome :is(a,.waText):hover{color:white;text-decoration:underline;text-underline-offset:4px}
+ #waGate .waAction:hover{filter:brightness(1.08)}
+}
+@media (min-width:720px) and (min-height:500px){
+ #stage.webWide[data-wa-screen=welcome] #waGate .webWelcome{
+  max-width:890px;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
+  column-gap:clamp(44px,7vw,118px);justify-items:center
+ }
+ #stage.webWide[data-wa-screen=welcome] #waGate .waPage .webWelcome .waHero{
+  grid-area:1/1;width:min(96%,340px);margin-bottom:24px
+ }
+ #stage.webWide[data-wa-screen=welcome] #waGate .webWelcome h1{grid-area:2/1;font-size:38px}
+ #stage.webWide[data-wa-screen=welcome] #waGate .webWelcome .waCopy{grid-area:3/1;align-self:start;margin-bottom:0}
+ #stage.webWide[data-wa-screen=welcome] #waGate .webWelcomeActions{grid-area:1/2/4;max-width:370px}
+ #stage.webWide[data-wa-screen=welcome] #waGate .waFoot{margin-top:18px}
+}
+#stage.landscape[data-wa-screen=welcome] #waGate .waShell{padding-top:var(--content-top)}
+@container linking (min-width:560px){
+ #stage.landscape[data-wa-screen=welcome] #waGate .waShell .waPage:has(.webWelcome){padding:4px 16px 12px}
+ #stage.landscape[data-wa-screen=welcome] #waGate .webWelcome{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);max-width:800px;
+  justify-items:center;column-gap:clamp(14px,4cqw,52px);margin-block:auto
+ }
+ #stage.landscape[data-wa-screen=welcome] #waGate .webWelcome .waHero{
+  grid-area:1/1;margin:0;width:min(84%,calc(var(--usable)*.52))
+ }
+ #stage.landscape[data-wa-screen=welcome] #waGate .webWelcome h1{grid-area:2/1}
+ #stage.landscape[data-wa-screen=welcome] #waGate .webWelcome .waCopy{grid-area:3/1}
+ #stage.landscape[data-wa-screen=welcome] #waGate .webWelcomeActions{grid-area:1/2/4}
+ #stage.landscape[data-wa-screen=welcome] #waGate .webWelcome .labPrivacy{margin-top:6px;padding:9px 13px}
+ #stage.landscape[data-wa-screen=welcome] #waGate .webWelcome .waFoot{max-width:100%;align-self:center}
+}
+#waGate .waPage[lang=he] h1{letter-spacing:-.55px}
+#waGate .webLoading{margin:0 auto 18px;font-size:16px;color:#d3ddf1}
+#stage[data-wa-screen=webRecovery] #waGate h1:focus{outline:none}
+#stage[data-wa-screen=webRecovery] #waGate .waCopy{text-wrap:pretty}
+@media (prefers-reduced-motion:no-preference){
+ #waGate .webLoading{animation-delay:.38s}
+}
+#stage.landscape[data-wa-screen=number] #waGate .waPage:has(.webHandoffHint)>.waText:last-of-type{grid-row:auto}
+#stage.landscape[data-wa-screen=number] #waGate .waPage .webHandoffHint{margin-bottom:7px}
+#stage[data-wa-screen=code] #waGate .waPage .waRetryActions{margin-top:6px}
+@media (max-height:660px){
+ #stage:not(.landscape)[data-wa-screen=number] #waGate .waPage{padding-block:12px}
+ #stage:not(.landscape)[data-wa-screen=number] #waGate h1{font-size:28px;text-wrap:balance}
+}

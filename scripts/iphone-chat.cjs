@@ -36,7 +36,16 @@ module.exports=function iphoneChat(html){
  patch('if(tab===\'calls\')renderCalls()', "if(tab==='calls')window.genieIphone?.calls()");
  patch("const request=new URLSearchParams(location.search);","const request=new URLSearchParams();");
  patch("preview=new URLSearchParams(location.search).get('view')==='whatsapp'","preview=false");
- patch("if(!live)return [['waPhone','Continue with WhatsApp',()=>{enabled=true;intro()}]];","if(!live)return [];");
+ // Reuse the handset state machine for phone codes, QR and session recovery.
+ patch(/^ function intro\(\)\{[\s\S]*?^ \}\n function phoneChoice\(/m,
+  " function intro(){attemptPhone='';phoneMode=false;show('welcome');window.genieWelcome.render({page,art,host,beginPhone,beginQR,dismiss})}\n function phoneChoice(");
+ patch('return {start,back,refreshCallStrip','return {welcome(){enabled=true;intro()},start,back,refreshCallStrip');
+ patch("page.append(status,progress('Waiting for approval'));",
+  "page.append(status,progress('Waiting for approval'));window.genieWelcome.copyCode(page,field,status);");
+ patch('if(preview&&!host||host?.desktop)queueMicrotask(start);','');
+ patch("if(!live)return [['waPhone','Continue with WhatsApp',()=>{enabled=true;intro()}]];",
+  "if(!live)return [['waPhone',inboxLabel('חיבור ל־WhatsApp','Connect WhatsApp'),()=>window.genieWelcome.open()]];");
+ patch('chatControls.explain(voice,!wa&&inboxLabel','chatControls.explain(voice,inboxLabel');
  patch("const source=t=>t.wa?'whatsapp':t.agent?'agents':t.feed||'whatsapp';",
   "const source=t=>t.personal||t.direct?'genie':t.wa?'whatsapp':t.agent?'agents':t.feed||'whatsapp';");
  patch('const local=chats.filter(t=>(t.agent||!wa?.live&&!feeds?.standalone)&&scope.includes(t));',
@@ -80,7 +89,7 @@ function measureThread(){
  // Expose only browser-backed sources in the rail. Leave native-only
  // providers visible with their availability text in Connections.
  patch("const ids=['whatsapp','sms','telegram','instagram','messenger','gmail','genie','agents'];",
-  "const ids=['genie','agents','telegram','gmail'];");
+  "const ids=['whatsapp','genie','agents','telegram','gmail'];");
  patch("const id=button.dataset.provider,name=button.querySelector('bdi').textContent;",
   "const id=button.dataset.provider,name=button.querySelector('bdi').textContent;if(!inboxMain.ids.includes(id))continue;");
  patch(/option\(body,'genie',l\('ג׳יני ישיר','Genie Direct'\),driver\('genie'\)\?[\s\S]*?:missing\);/,

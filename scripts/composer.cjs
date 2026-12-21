@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),os=require('node:os'),{execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.resolve(root,p),'utf8');
 const base='src/composer/engine/',core=read(base+'writer.js')+'\n'+read(base+'language.js');
-const web=read('docs/composer/index.html'),phone=read('docs/index.html');
+const web=read('docs/composer/index.html'),phone=read('docs/demo/index.html');
 assert(web.includes(core)&&phone.includes(core));assert(!/new WebSocket|\/compose\/event|messageHandlers\.composer/.test(web));
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'genie-build-'));
 try{

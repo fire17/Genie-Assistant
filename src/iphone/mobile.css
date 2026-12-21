@@ -17,9 +17,11 @@
  #stage #glass #dockPage .pageList>.empty:only-child{min-height:100%;gap:8px}
  #stage #glass #dockPage .pageList>.empty button{min-height:44px}
 
- /* The source bar has four channels in this edition. Fit their names
+ /* The source bar includes linked providers. Fit their names
     beside the glyphs when the safe width permits it. */
  #stage #sourceStrip{container:mobile-sources / inline-size}
+ /* Keep all five browser sources between Main and the grid toggle. */
+ #stage #glass #sourceStrip .sourceRail button[aria-pressed=false]{flex:1 1 42px;min-width:39px}
  @container mobile-sources (min-width:530px){
   #stage #glass #sourceStrip .sourceName{display:block;min-width:0;font-size:14px}
   #stage #glass #sourceStrip .sourceRail .sourceChoice{flex:1 1 auto;padding-inline:6px;gap:5px}

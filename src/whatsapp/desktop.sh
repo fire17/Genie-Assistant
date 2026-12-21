@@ -43,7 +43,7 @@ esac
 mkdir -p "$target"
 (cd src/whatsapp && CGO_ENABLED=1 go build -mod=readonly -tags sqlite_omit_load_extension -trimpath -ldflags '-s -w' -o "$target/$binary" ./cmd/desktop)
 mkdir -p "$assets/device"
-cp docs/index.html "$assets/index.html"
+cp docs/demo/index.html "$assets/index.html"
 cp docs/device/{irohman_web.js,irohman_web_bg.wasm,LICENSE.txt} "$assets/device/"
 if [[ "$(go env GOOS)" == darwin ]];then
  codesign --force --sign - "$dest"

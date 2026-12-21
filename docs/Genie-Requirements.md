@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 170/455 done · 90% complete · 255/450 good or verified
+**Current work** · 171/458 done · 90% complete · 255/453 good or verified
 
 **Future scope** · 20 requests
 
@@ -929,7 +929,7 @@ Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 
 ## Standalone Composer and shared editing
 
-Rank 5 · P0 · 6/19 done · 87% complete · 14/18 good or verified
+Rank 5 · P0 · 7/22 done · 87% complete · 14/21 good or verified
 
 ### One editor, multiple hosts
 
@@ -968,26 +968,32 @@ Rank 4 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ### Web app and iPhone Home Screen beta
 
-Rank 2 · P0 · 0/9 done · 88% complete · 7/9 good or verified
+Rank 2 · P0 · 1/12 done · 88% complete · 7/12 good or verified
 
-- [ ] **R443 · P0 · #3 · 97% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
-  - Published /iphone/ on the public site and compared all installed assets with the build. WebKit and Chromium verified bilingual installation guidance, embedded browser handoff, rotation and a cold offline launch after an online first run. Confirm Home Screen installation on a physical iPhone.
-- [ ] **R444 · P0 · #1 · 55% · Needs testing** — Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.
-  - The public WebKit build paired with an isolated agent and exchanged text and acknowledgements. Both browsers reloaded local notes, edits, photos, voice storage, drafts, wishes and projects. Telegram and Gmail need separate connectors. Native WhatsApp and Meta account linking, calls, SMS and complete Android parity remain open.
-- [ ] **R445 · P1 · #4 · 88% · Verified** — Let iPhone testers grant only the permissions they need from the installed app, with useful guidance for unavailable or blocked access.
+- [ ] **R443 · P0 · #6 · 97% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
+  - Installation guidance runs at the root address with a separate Home Screen launch. The earlier /iphone/ installation remains usable. Both app entry points passed offline restart in WebKit and Chromium. Confirm on a physical iPhone.
+- [ ] **R444 · P0 · #1 · 71% · Needs testing** — Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.
+  - Real agent conversations, local notes, voice storage, projects and drafts were checked in browsers. The local WhatsApp worker reached a live linking screen. Verify account sync on a phone. Telegram and Gmail need connectors. Meta linking, native calls and SMS remain open.
+- [ ] **R445 · P1 · #8 · 88% · Verified** — Let iPhone testers grant only the permissions they need from the installed app, with useful guidance for unavailable or blocked access.
   - Individual user actions for microphone, camera, location and notifications. Synthetic permission tests cover denial, missing APIs, offline unsubscribe and closing during a media prompt. Verify the system prompts and captures on an iPhone.
 - [ ] **R446 · P0 · #2 · 76% · Needs testing** — Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.
   - On the published site a real isolated peer completed registration, a test dispatch and revocation in WebKit with a simulated push service. Offline tests cover safe notification contents and click routing. Verify Apple delivery on physical iOS. Browser chats and other sources still need a background sender.
-- [ ] **R447 · P1 · #5 · 90% · Verified** — Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.
+- [ ] **R447 · P1 · #9 · 90% · Verified** — Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.
   - Two WebKit sessions and two Chromium sessions tested invitation approval, two-way text over the relay, reload, offline queue, reconnect, delivery acknowledgement and unlink. Up to 20 sends wait locally until both apps are open. Test two physical phones. Web chat uses a separate identity from native Android Direct.
-- [ ] **R448 · P1 · #6 · 98% · Verified** — Make Genie Chat on the web comfortable on PCs with a live conversation list beside the open chat, proportionate reading and writing areas, and desktop keyboard and pointer controls in both directions.
+- [ ] **R448 · P1 · #10 · 98% · Verified** — Make Genie Chat on the web comfortable on PCs with a live conversation list beside the open chat, proportionate reading and writing areas, and desktop keyboard and pointer controls in both directions.
   - WebKit and Chrome checked live conversation selection, unread badges, drafts, direct chat focus, keyboard search and layout switches at 900–1920 pixels in both directions. Check more PC zoom settings.
-- [ ] **R449 · P1 · #7 · 95% · Verified** — Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens.
-  - WebKit and Chromium checked touch layouts, simulated safe areas and keyboard changes in both languages, including compact landscape views, Wishes, Projects, direct messages and permissions. Confirm keyboard and cutout behavior on physical phones.
-- [ ] **R450 · P2 · #9 · 95% · Verified** — Show a branded link preview with a clear image, title and short description when sharing the Genie web app on WhatsApp.
-  - Both the installation link and the open app provide the same static Open Graph card. Verified the 1200 × 630 JPEG, wide and square crops, page metadata size and cache-independent delivery. Confirm the final preview in WhatsApp on a phone.
-- [ ] **R451 · P1 · #8 · 98% · Verified** — Use a desktop layout with a search field and conversation list above a horizontal navigation bar, and a full-height conversation with a fixed header and composer beside it.
+- [ ] **R449 · P0 · #3 · 93% · Needs testing** — Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens.
+  - The viewport and dock extend behind the home indicator, with touch controls above the safe area. Checked bottom edges, five sources, rotation and keyboard simulations in WebKit and Chrome. Verify the reported gap on a physical iPhone.
+- [ ] **R450 · P2 · #12 · 95% · Verified** — Show a branded link preview with a clear image, title and short description when sharing the Genie web app on WhatsApp.
+  - The root and both older entry pages share the static Open Graph card. Checked the 1200 × 630 JPEG and page metadata size. Confirm final rendering in WhatsApp on a phone.
+- [ ] **R451 · P1 · #11 · 98% · Verified** — Use a desktop layout with a search field and conversation list above a horizontal navigation bar, and a full-height conversation with a fixed header and composer beside it.
   - Tested direct chats, personal notes and linked agents in mirrored panes on Chrome and WebKit. Sources and filters expand from search. Direct conversations retain in-memory drafts across resizes. Invitations and account setup still use dialogs. Check with more physical displays.
+- [x] **R452 · P0 · #7 · 100% · Verified** — Open Genie Chat at the site root and keep the interactive phone demo at /demo/ with its own data, library and navigation.
+  - The root manifest starts at /. Tests checked both offline entry points and verified the previous library link opens the demo requirements view. Native packages still consume the shared phone renderer.
+- [ ] **R453 · P0 · #4 · 87% · Needs testing** — Match Android WhatsApp onboarding on iPhone, from the welcome and phone number through code handoff, cancel, retry, approval and return to the inbox.
+  - The shared Android flow and bilingual web controls passed simulated clipboard, handoff, cancel, approval and restart tests. iOS may require a tap to copy or open the app. Verify switching apps and pasting on a physical iPhone.
+- [ ] **R454 · P0 · #5 · 68% · Needs testing** — Link WhatsApp directly in the installed browser app and keep the session and synced history locally without a computer or hosted companion.
+  - The shared Go engine runs in a WebAssembly worker with origin-private SQLite. WebKit and Chromium produced a live QR. Tested local restart, rollback, exclusive access, media staging, logout and synthetic chat delivery. Real account approval, history, media and message delivery need a linked-device check. Browser voice calls and background delivery remain open.
 
 ## Android and remote device testing
 

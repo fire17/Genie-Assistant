@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const {chromium}=require('playwright-core');
 const read=file=>fs.readFileSync(__dirname+'/../'+file,'utf8');
 const embedded=require('../src/core/embed.cjs');
-for(const file of ['docs/index.html','docs/composer/index.html'])assert.ok(read(file).includes(embedded),file);
+for(const file of ['docs/demo/index.html','docs/composer/index.html'])assert.ok(read(file).includes(embedded),file);
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});
  try{

@@ -13,6 +13,7 @@ for(const icon of manifest.icons){
 const server=require('node:http').createServer((req,res)=>{
  const url=new URL(req.url,'http://example.org');
  let f=path.resolve(docs,'.'+url.pathname);
+ if(f===docs||f===path.join(docs,'demo'))f+='/index.html';
  if(!f.startsWith(docs+path.sep)){res.writeHead(403);return res.end()}
  if(f.endsWith('/iphone'))f+='/index.html';
  if(!fs.statSync(f,{throwIfNoEntry:false})?.isFile()){res.writeHead(404);return res.end()}
@@ -65,9 +66,10 @@ async function push(){
  push.disconnect(peer,conn);assert.equal(await push.status(),'offline');
  await push.disable();assert.equal(sub,null);assert.equal(await push.status(),'pair')
 }
-async function browserTest(){
+async function browserTest(root=false){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const url='http://127.0.0.1:'+server.address().port+'/iphone/';
+ const url='http://127.0.0.1:'+server.address().port+(root?'/':'/iphone/');
+ const start=root?'./':manifest.start_url;
  const engine=process.env.WEBKIT?webkit:chromium;
  const b=await engine.launch(engine===webkit?{}:{channel:'chrome'});
  try{
@@ -76,27 +78,38 @@ async function browserTest(){
   const errors=[];c.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
   const p=await c.newPage();p.setDefaultTimeout(12000);
   await p.goto(url);await p.locator('#genie-install').waitFor();
-  assert.equal(await p.locator('#stage').count(),0);
+  assert.equal(await p.locator('#stage:visible').count(),0);
   await p.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
-  await p.goto(url+manifest.start_url);
+  await p.goto(url+start);
+  if(root)assert.equal(p.url(),url);
+  await p.locator('.webWelcomeSkip').click();
   await p.locator('.iphoneWelcome').waitFor();
   await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
   const cached=await p.evaluate(async()=>{
    const keys=await caches.keys();
-   return (await (await caches.open(keys.find(k=>k.startsWith('genie-iphone-')))).keys()).map(r=>new URL(r.url).pathname)
+   return (await (await caches.open(keys.find(k=>k.startsWith(location.pathname==='/'?'genie-root-':'genie-iphone-')))).keys()).map(r=>new URL(r.url).pathname)
   });
-  for(const f of ['index.html','app.html','app.css','app.webmanifest','irohman_web.js'])assert(cached.includes('/iphone/'+f),f);
+  for(const f of ['app.css','irohman_web.js'])assert(cached.includes('/iphone/'+f),f);
+  assert(!cached.some(url=>url.includes('/wa/')),'Companion should be lazy');
+  for(const f of root?['/index.html','/app.webmanifest']:['/iphone/index.html','/iphone/app.html','/iphone/app.webmanifest'])assert(cached.includes(f),f);
+  if(root){
+   const data=await p.evaluate(async()=>await (await fetch('./app.webmanifest')).json());
+   assert.equal(data.start_url,'./');assert.equal(data.scope,'./');
+   const runtime=await p.evaluate(async()=>await (await fetch('/iphone/wa/worker.js')).text());
+   assert.equal(runtime,get('wa/worker.js'))
+  }
   assert(cached.includes('/device/irohman_web_bg.wasm'));
   // Take the entire server down, then launch a new standalone window.
   server.close();server.closeAllConnections();
   await p.close();
   const again=await c.newPage();
   await again.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
-  await again.goto(url+manifest.start_url,{timeout:12000});
+  await again.goto(url+start,{timeout:12000});
   await again.locator('.iphoneWelcome').waitFor({timeout:9000});
-  assert(await again.evaluate(async()=>{const mod=await import('./irohman_web.js');await mod.default();return !!mod.IrohLink}));
+  if(root)assert(await again.evaluate(async()=>(await fetch('/iphone/wa/worker.js')).ok));
+  assert(await again.evaluate(async()=>{const mod=await import('/iphone/irohman_web.js');await mod.default();return !!mod.IrohLink}));
   assert.deepEqual(errors,[]);
   console.log('Install gate, scoped shell, offline restart and offline transport module passed',engine.name())
  }finally{await b.close()}
 }
-(async()=>{await lifecycle();await push();await browserTest()})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{if(server.listening)server.close()});
+(async()=>{await lifecycle();await push();await browserTest();await browserTest(true)})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{if(server.listening)server.close()});

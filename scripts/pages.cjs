@@ -46,7 +46,17 @@ module.exports=function pages(html) {
  patch('היסטוריית כתיבה · Compose Replay','הדגמת כתיבה · Compose Replay');
  if(/new WebSocket|127\.0\.0\.1|localhost|fetch\(['"]\//.test(html))throw Error('Unexpected service endpoint in public preview');
  new Function(html.split('<script>')[1].split('</script>')[0]);
- fs.writeFileSync(path.join(__dirname,'../docs/index.html'),html)
+ // This exact output is also the native packagers' input. Keep their
+ // relative paths when opened from an embedded host or a file URL.
+ patch("privatePages.length?'./web/':'./';","privatePages.length?'./web/':location.pathname.startsWith('/demo/')?'../':'./';");
+ for(const asset of ['device.html','compose.html','capabilities.html'])
+  patch("'./"+asset+"'","(location.pathname.startsWith('/demo/')?'../':'./')+'"+asset+"'");
+ patch('href="./Heebo-LICENSE.txt"','href="../Heebo-LICENSE.txt"');
+ patch("platform?'./irohman_web.js':'./device/irohman_web.js'",
+  "platform?'./irohman_web.js':location.pathname.startsWith('/demo/')?'../device/irohman_web.js':'./device/irohman_web.js'");
+ html=html.replace(/^[ \t]+$/gm,'');
+ fs.mkdirSync(path.join(__dirname,'../docs/demo'),{recursive:true});
+ fs.writeFileSync(path.join(__dirname,'../docs/demo/index.html'),html);
  require('./iphone.cjs')(html);
  // Keep the field guide usable offline and in sync with the phone.
  const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');

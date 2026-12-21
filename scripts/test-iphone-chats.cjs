@@ -71,6 +71,7 @@ async function test(b){
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
  p.setDefaultTimeout(5000);
  await p.addInitScript(()=>{
+  localStorage.setItem('genie.iphone.welcome.v1','1');
   Object.defineProperty(navigator,'standalone',{value:true});
   // Deliberately incompatible preview preferences must not leak into the app.
   localStorage.setItem('genie.inbox','"agents"');
@@ -85,7 +86,7 @@ async function test(b){
  await p.goto('https://test.invalid/iphone/app.html?messages=maya&view=whatsapp');
  await p.locator('.iphoneWelcome').waitFor();
  assert.equal(await p.locator('#chatRows .contact').count(),0);
- assert.equal(await p.locator('[data-inbox-source=whatsapp]').count(),0);
+ assert.equal(await p.locator('[data-inbox-source=whatsapp]').count(),1);
  await fit('.iphonePrimary');await fit('#appDock [data-dock=chat]');
  await click('.iphonePrimary');await p.locator('#genieDirect[open]').waitFor();
  await p.locator('#genieDirect').evaluate(d=>d.close());

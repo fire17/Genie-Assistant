@@ -7,10 +7,10 @@ const put=(name,data)=>fs.writeFileSync(path.join(dir,name),data);
 const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
 // Both the installation link and the address copied after launch share the
 // same public card. Keep it static and separate from personal chat state.
-const canonical='https://assistant.akeyo.io/iphone/';
+const canonical='https://assistant.akeyo.io/';
 const title='Genie Chat — One inbox for people and AI';
 const description='Message friends, connect your AI agents and keep notes on your phone or PC.';
-const image=canonical+'genie-chat-v1.jpg';
+const image=canonical+'iphone/genie-chat-v1.jpg';
 const alt='Genie Chat’s mint and lilac speech bubble encircled by light';
 const meta=`<title>${title}</title>
 <link rel="canonical" href="${canonical}">
@@ -55,17 +55,27 @@ ${meta}
   .replace(/(<img id="(?:upper|lower)" alt="") src="data:image\/webp;base64,[^"]+"/g,'$1')
   .replace(/^const clips=\[.*\];$/m,'const clips=[];')
   .replace(/^[ \t]+$/gm,'');
- let app=require('./iphone-chat.cjs')(slim);
+ const client=require('./wa-client.cjs');
+ let app=require('./web-pairing.cjs')(client.media(require('./iphone-chat.cjs')(slim)));
  function patch(from,to){
   if(app.split(from).length!==2)throw Error('Expected one iPhone hook: '+from.slice(0,80));
   app=app.replace(from,()=>to)
  }
+ patch("function cancelPreference(){\n  if(host.desktop)return;","function cancelPreference(){\n  if(!phoneLink.mobile())return;");
+ patch("stopPair(!host.desktop&&cancelToNumber)","stopPair(phoneMode&&phoneLink.mobile()&&cancelToNumber)");
+ patch('if(!recover)cancelPreference();','phoneLink.hint(page,next);if(!recover)cancelPreference();');
+ patch("waiting();requestPhone(++attempt,phone)","phoneLink.prepare();waiting();requestPhone(++attempt,phone)");
+ patch("window.genieWelcome.copyCode(page,field,status);",
+  "phoneLink.attach(page,field,status,recoverCode);window.genieWelcome.copyCode(page,field,status);");
+ patch("function show(next,announce=true){","function show(next,announce=true){if(next!=='pairing'&&next!=='code')phoneLink.cancel();");
+ patch("const result=await ask('number');","const result={};");
+ patch("window.waChat=(()=>{",src('phone-link.js')+"\nwindow.waChat=(()=>{");
  patch('<html lang="he" dir="rtl">','<html lang="he" dir="rtl" data-iphone="app">');
  patch('default-src \'none\';',"default-src 'none'; worker-src 'self'; manifest-src 'self';");
- patch("connect-src https://api.open-meteo.com","connect-src blob: https://api.open-meteo.com");
+ patch("connect-src https://api.open-meteo.com","connect-src blob: wss://web.whatsapp.com https://api.open-meteo.com");
  patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
  app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
- patch('</style>',[src('chats.css'),src('permissions.css'),src('direct.css'),src('mobile.css'),src('desktop.css'),'</style>'].join('\n'));
+ patch('</style>',[src('chats.css'),src('permissions.css'),src('direct.css'),src('mobile.css'),src('desktop.css'),src('welcome.css'),src('install.css'),'</style>'].join('\n'));
  // Keep the complete head well inside WhatsApp's first 300 KB, even
  // after the shared interface and embedded fonts grow.
  const sheet=app.match(/<style>([\s\S]*?)<\/style>/);
@@ -73,16 +83,28 @@ ${meta}
  put('app.css',sheet[1].trim()+'\n');
  patch(sheet[0],'<link rel="stylesheet" href="./app.css">');
  patch("style-src 'unsafe-inline';","style-src 'self' 'unsafe-inline';");
- patch('</head>',`<script>${['install.js','boot.js','push.js','permissions.js','direct.js'].map(src).join('\n;\n')}</script></head>`);
+ patch('</head>',`<script>${['install.js','boot.js','push.js','permissions.js','direct.js'].map(src).concat(client()).join('\n;\n')}</script></head>`);
  patch('<script>\n(()=>{\nconst genieCore=',"<script>\n(()=>{\nif(window.genieInstall.shouldShow())return;\nconst genieCore=");
- patch("platform?'./irohman_web.js':'./device/irohman_web.js'","'./irohman_web.js'");
+ patch("platform?'./irohman_web.js':location.pathname.startsWith('/demo/')?'../device/irohman_web.js':'./device/irohman_web.js'","'./irohman_web.js'");
  patch("await conn.write({kind:'welcome',v:1,", "await conn.write({kind:'welcome',v:1,...(peer.scope==='agent'&&greeting.webPush===true&&window.geniePush.supported()?{webPush:true}:{}),");
  patch("if(m.kind==='pong')continue;","if(window.geniePush.frame(peer,conn,m))continue;\n    if(m.kind==='pong')continue;");
  patch("function release(peer,conn){","function release(peer,conn){\n  window.geniePush.disconnect(peer,conn);");
  patch('peers.delete(p.key);','window.geniePush.unlink(p);peers.delete(p.key);');
- patch('})();\n</script>\n</body>',`\n;${src('chats.js')}\n;${src('desktop.js')}\n;window.genieIphone.start();\n})();\n</script>\n</body>`);
+ patch('})();\n</script>\n</body>',`\n;${src('chats.js')}\n;${src('desktop.js')}\n;${src('welcome.js')}\n;window.genieIphone.start();\nif(window.GenieWhatsApp?.hasSession())window.waChat.start();else window.genieWelcome.start();\n})();\n</script>\n</body>`);
+ app=app.replace(/^[ \t]+$/gm,'');
  for(const match of app.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
  put('app.html',app);
+ // Serve the real inbox in place. Keep the previous installed package
+ // and its service worker scope valid while sharing account storage.
+ const root=app.replace('data-iphone="app"','data-iphone="root"')
+  .replaceAll('./irohman_web.js','./iphone/irohman_web.js')
+  .replaceAll('./icon-','./iphone/icon-')
+  .replace('href="./app.css"','href="./iphone/app.css"');
+ put('../index.html',root);
+ const manifest=JSON.parse(src('app.webmanifest'));
+ manifest.start_url='./';
+ for(const icon of manifest.icons)icon.src=icon.src.replace('./','./iphone/');
+ put('../app.webmanifest',JSON.stringify(manifest,null,2)+'\n');
  const glue=fs.readFileSync(path.join(dir,'../device/irohman_web.js'),'utf8')
   .replace("new URL('irohman_web_bg.wasm'", "new URL('../device/irohman_web_bg.wasm'")
   .replace(/new (Request|WebSocket)\(getStringFromWasm0\(arg0, arg1\)/g,
@@ -90,9 +112,19 @@ ${meta}
  if(glue.split('relayUrl(').length!==4||!glue.includes('../device/irohman_web_bg.wasm'))throw Error('Check WebKit transport hooks');
  put('irohman_web.js','/*\n'+fs.readFileSync(path.join(dir,'../device/LICENSE.txt'),'utf8')+'\n*/\n'+src('relay.js')+'\n'+glue);
  const assets=['index.html','app.html','app.css','app.webmanifest','icon-180.png','icon-192.png','icon-512.png','irohman_web.js','../device/irohman_web_bg.wasm'];
- const files=Object.fromEntries(assets.map(name=>[name,hash(fs.readFileSync(path.join(dir,name)))]));
- const worker=src('sw.js').replace('/*FILES*/{}',JSON.stringify(files,null,2));
- put('sw.js',worker.replace('/*VERSION*/',hash(worker).slice(0,20)));
+ function serviceWorker(base,paths,source){
+  const files=Object.fromEntries(paths.map(name=>[name,hash(fs.readFileSync(path.join(dir,base,name)))]));
+  const companion=['worker.js','wasm_exec.js','engine.wasm.gz','sqlite3.mjs','sqlite3.wasm'];
+  const optional=Object.fromEntries(companion.map(file=>[(base?'iphone/':'')+'wa/'+file,
+   hash(fs.readFileSync(path.join(dir,'wa',file)))]));
+  const worker=source.replace('/*FILES*/{}',JSON.stringify(files,null,2)).replace('/*WA*/{}',JSON.stringify(optional,null,2));
+  put(base+'sw.js',worker.replace('/*VERSION*/',hash(worker).slice(0,20)))
+ }
+ serviceWorker('',assets,src('sw.js'));
+ const rootAssets=assets.filter(name=>name!=='app.html').map(name=>
+  ['index.html','app.webmanifest'].includes(name)?name:path.posix.normalize('iphone/'+name));
+ serviceWorker('../',rootAssets,src('sw.js').replace('genie-iphone-','genie-root-')
+  .replace("here('icon-192.png')","here('iphone/icon-192.png')").replace("here('app.html')","here('./')"));
 }
 module.exports=build;
-if(require.main===module)build(fs.readFileSync(path.join(dir,'../index.html'),'utf8'));
+if(require.main===module)build(fs.readFileSync(path.join(dir,'../demo/index.html'),'utf8'));

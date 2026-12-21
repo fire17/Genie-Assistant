@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/whatsapp/**', 'docs/index.html', '.github/workflows/chat-desktop.yml']
+    paths: ['src/whatsapp/**', 'docs/demo/index.html', '.github/workflows/chat-desktop.yml']
 permissions:
   contents: read
 jobs:

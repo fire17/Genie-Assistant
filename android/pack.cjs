@@ -1,7 +1,7 @@
 // Package the shared phone renderer and controls with a digital assistant and optional phone pairing.
 const fs=require('node:fs');
 const read=f=>fs.readFileSync(f,'utf8');
-let html=read('docs/index.html');
+let html=read('docs/demo/index.html');
 if(!html.includes(require('../src/core/embed.cjs')))throw Error('Rebuild the shared phone page before packaging Android');
 function patch(a,b){
  if(!(typeof a==='string'?html.includes(a):a.test(html)))throw Error('Android integration hook missing '+a);

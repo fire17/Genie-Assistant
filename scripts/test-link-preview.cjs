@@ -1,6 +1,6 @@
 // Check the published HTML as a link crawler would see it, without running JS.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const docs=path.resolve(__dirname,'../docs'),url='https://assistant.akeyo.io/iphone/';
+const docs=path.resolve(__dirname,'../docs'),url='https://assistant.akeyo.io/';
 
 function preview(file){
  const html=fs.readFileSync(path.join(docs,'iphone',file),'utf8');
@@ -47,6 +47,7 @@ function dimensions(bytes){
 }
 
 const card=preview('index.html');
+assert.deepEqual(preview('../index.html'),card,'Root share preview');
 assert.deepEqual(preview('app.html'),card,'Both share links should produce the same preview');
 const image=new URL(card['og:image']);
 assert.equal(image.origin,new URL(url).origin);

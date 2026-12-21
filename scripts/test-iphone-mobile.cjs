@@ -18,6 +18,7 @@ async function exercise(browser,locale){
  p.setDefaultTimeout(5000);
  await p.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
  await routeApp(p);
+ await p.addInitScript(()=>localStorage.setItem('genie.iphone.welcome.v1','1'));
  await p.goto('https://test.invalid/iphone/app.html');
  await p.locator('.iphoneWelcome').waitFor();
  const rtl=locale==='he-IL';
@@ -72,7 +73,9 @@ async function exercise(browser,locale){
  for(const phone of phones){
   await resize(phone);
   await fit('#inbox .lookup,#compose,#chatKinds,#sourceSettings,#inboxMore,.iphoneWelcome button,#appDock button');
-  await fit('#sourceStrip .sourceChoice,#sourceGridKey')
+  await fit('#sourceStrip .sourceChoice,#sourceGridKey');
+  assert(await p.evaluate(()=>['#stage','#glass','#appDock'].every(sel=>
+   Math.abs(document.querySelector(sel).getBoundingClientRect().bottom-innerHeight)<1)),device+' full height')
  }
  await resize([568,320]);
  await tap('#compose');

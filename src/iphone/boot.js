@@ -5,14 +5,22 @@
  try{locale=localStorage.getItem('genie.iphone.locale')}catch{}
  const he=locale?locale==='he':/^(he|iw)\b/i.test(navigator.language);
  html.lang=he?'he':'en';html.dir=he?'rtl':'ltr';
+ const root=html.dataset.iphone==='root';
+ // Preserve shared links to a particular library entry or demo screen.
+ if(root&&(/^#more(?:\/|$)/.test(location.hash)||/^\?view=[a-z]+$/.test(location.search))){
+  location.replace('./demo/'+location.search+location.hash);return
+ }
  const gate=window.genieInstall.shouldShow();
  if(gate){
   if(html.dataset.iphone==='app')location.replace('./');
-  else window.genieInstall.show();
+  else if(root){
+   html.setAttribute('data-genie-install','');
+   document.addEventListener('DOMContentLoaded',window.genieInstall.show,{once:true})
+  }else window.genieInstall.show();
   return
  }
- if(html.dataset.iphone!=='app'){location.replace('./app.html');return}
- if(location.search||location.hash)history.replaceState(null,'','./app.html');
+ if(!root&&html.dataset.iphone!=='app'){location.replace('./app.html');return}
+ if(location.search||location.hash)history.replaceState(null,'',root?'./':'./app.html');
  if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
    let last=Date.now();

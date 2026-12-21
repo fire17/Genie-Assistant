@@ -32,6 +32,7 @@ const server=http.createServer((req,res)=>{
    p.on('pageerror',err=>errors.push(err.name));
    if(!live)await p.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort());
    if(live)await p.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+   await p.addInitScript(()=>localStorage.setItem('genie.iphone.welcome.v1','1'));
    await p.goto(url);
    if(live)await p.locator('.iphoneWelcome').waitFor();
    await p.evaluate(async lang=>{

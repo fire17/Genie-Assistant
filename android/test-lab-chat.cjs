@@ -9,7 +9,7 @@ try{
  require('node:child_process').execFileSync(process.execPath,['android/pack.cjs',file]);
  html=fs.readFileSync(file,'utf8');
  assert(html.includes('window.genieLab='));
- assert(!fs.readFileSync('docs/index.html','utf8').includes('window.genieLab='))
+ assert(!fs.readFileSync('docs/demo/index.html','utf8').includes('window.genieLab='))
 }finally{fs.rmSync(folder,{recursive:true,force:true})}
 function fixture(){
  window.armed=false;window.transfers=[];window.events=[];window.waiting=[];

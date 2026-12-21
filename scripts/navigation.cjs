@@ -1,6 +1,6 @@
 // Optional full-browser smoke test. Run with playwright-core and Chromium.
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
-const base=process.argv[2]||'http://127.0.0.1:8080/',local=process.argv.includes('--local');
+const base=process.argv[2]||'http://127.0.0.1:8080/demo/',local=process.argv.includes('--local');
 const origin=new URL(base).origin;
 (async()=>{
  const b=await chromium.launch({args:['--mute-audio']});

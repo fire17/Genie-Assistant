@@ -1,19 +1,21 @@
 # Genie Assistant
 
-[Web and iPhone beta](https://assistant.akeyo.io/iphone/) · [Open the phone preview](https://assistant.akeyo.io/) · [More](https://assistant.akeyo.io/#more) · [Compose Replay](https://assistant.akeyo.io/compose.html) · [Requirements](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
+[Web and iPhone beta](https://assistant.akeyo.io/) · [Open the phone preview](https://assistant.akeyo.io/demo/) · [More](https://assistant.akeyo.io/demo/#more) · [Compose Replay](https://assistant.akeyo.io/compose.html) · [Requirements](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-Tap the glowing line to play or stop a sample conversation. Explore messages, projects, wishes and calls. Try an [alarm](https://assistant.akeyo.io/?view=alarm), [calendar](https://assistant.akeyo.io/?view=agenda), [timer](https://assistant.akeyo.io/?view=timer) or [settings](https://assistant.akeyo.io/?view=settings). Pull up from a compact card for more controls.
+Tap the glowing line to play or stop a sample conversation. Explore messages, projects, wishes and calls. Try an [alarm](https://assistant.akeyo.io/demo/?view=alarm), [calendar](https://assistant.akeyo.io/demo/?view=agenda), [timer](https://assistant.akeyo.io/demo/?view=timer) or [settings](https://assistant.akeyo.io/demo/?view=settings). Pull up from a compact card for more controls.
 
-The root page is a static preview of the Hebrew-first phone interface. Its chat data and Compose Replay example are for demonstration. Demo messages stay in the browser. Voice notes use the browser microphone only on request. Weather searches contact Open-Meteo. The local Realtime service, hotword listener, personal recordings, private traces, credentials and owner inbox are outside this release. No remote computer connection is enabled.
+The separate /demo/ page is a static preview of the Hebrew-first phone interface. Its chat data and Compose Replay example are for demonstration. Demo messages stay in the browser. Voice notes use the browser microphone only on request. Weather searches contact Open-Meteo. The local Realtime service, hotword listener, personal recordings, private traces, credentials and owner inbox are outside this release. No remote computer connection is enabled.
 
 ## Web and iPhone beta
 
-Open [Genie Chat](https://assistant.akeyo.io/iphone/) on your computer or phone. Wide windows keep the list beside the open conversation for direct chats, notes and linked agents. The control beside Search expands sources and filters. Navigation sits below the inbox. Use **Ctrl+K** or **⌘K** to search the inbox. In direct Genie chats with a desktop keyboard, **Enter** sends and **Shift+Enter** inserts a line break. Narrow windows switch to one view at a time.
+Open [Genie Chat](https://assistant.akeyo.io/) on your computer or phone. Wide windows keep the list beside the open conversation for direct chats, notes and linked agents. The control beside Search expands sources and filters. Navigation sits below the inbox. Use **Ctrl+K** or **⌘K** to search the inbox. In direct Genie chats with a desktop keyboard, **Enter** sends and **Shift+Enter** inserts a line break. Narrow windows switch to one view at a time.
 
 On iPhone, open the link in Safari. Tap **Share**, scroll to **Add to Home Screen**, keep **Open as Web App** on if shown, then tap **Add**. Launch Genie from its new icon. Keep it online for the first launch. The app caches its public files and can reopen offline. Your notes, wishes, projects and conversation history are stored locally. Clearing site data or deleting the app can remove them.
 
+- **Continue with WhatsApp** starts an unofficial linked-device session on this browser. On iPhone enter the number registered with WhatsApp, including the country code. Genie tries to copy the code and open WhatsApp. Use **Copy code** and **Open WhatsApp** if needed. In WhatsApp go to **Settings → Linked Devices → Link a Device → Link with phone number instead**, then paste the code and return to Genie. A wide window offers a QR first. Never share a code or approve a link you did not start.
+- Opening a new WhatsApp link downloads the companion on demand. It uses a dedicated WebAssembly worker and origin-private SQLite, with one active tab per browser profile. Use a regular browsing session and keep enough free storage. The browser can discard site data. Removing site data erases the local copy. Unlink using WhatsApp’s **Linked devices** as well. Use the web app in the foreground for sync. Browser calls, background WhatsApp alerts and physical iPhone account testing are still pending.
 - **Genie to Genie** pairs two active web apps for text chat. Share the five-minute code privately, compare the displayed IDs and approve only a match. Up to 20 pending messages per conversation are saved locally until both apps are open. The beta retains up to 16 contacts and the latest 100 messages per contact.
-- **Connect an agent** pairs a supported Genie connector. Keep each invitation private. A paired host must be online to answer. Native WhatsApp linking, cellular calls and SMS are unavailable in this edition.
+- **Connect an agent** pairs a supported Genie connector. Keep each invitation private. A paired host must be online to answer. Cellular calls and SMS are unavailable in this edition.
 - **More → Permissions and notifications** lets you check microphone, camera and location individually. On iOS 16.4 or later, connect a Web Push capable agent, enable alerts for the named sender and send a test. This shares a browser push subscription and app visibility with that agent. Alerts contain no conversation text. Direct browser chats have no background sender yet.
 
 The sender needs the current [peer helper](docs/genie-peer.py) with `pywebpush==2.1.2` in its Python environment. The helper’s inline script dependencies include it for uv. For an existing installation, update the helper and its environment before reconnecting. To check delivery on a physical phone, put Genie in the background, send a new message from the approved agent, tap the alert, then disable notifications and confirm that subsequent messages stay silent.
@@ -76,9 +78,9 @@ Open [Genie Composer](https://assistant.akeyo.io/composer/) in its own window or
 
 ## Browse the library
 
-Open **More** next to **מראה** to browse the [requirements tree](https://assistant.akeyo.io/#more/requirements), [vision](https://assistant.akeyo.io/#more/vision), [capabilities](https://assistant.akeyo.io/#more/capabilities), [Compose Replay](https://assistant.akeyo.io/#more/replay) and [review inbox example](https://assistant.akeyo.io/#more/review). Search across interactive designs, benchmark reports and media. **More** in the viewer returns to the list. **×** takes you back to the phone with your current draft.
+Open **More** next to **מראה** to browse the [requirements tree](https://assistant.akeyo.io/demo/#more/requirements), [vision](https://assistant.akeyo.io/demo/#more/vision), [capabilities](https://assistant.akeyo.io/demo/#more/capabilities), [Compose Replay](https://assistant.akeyo.io/demo/#more/replay) and [review inbox example](https://assistant.akeyo.io/demo/#more/review). Search across interactive designs, benchmark reports and media. **More** in the viewer returns to the list. **×** takes you back to the phone with your current draft.
 
-The [benchmark archive](https://assistant.akeyo.io/#more/tests) contains dated runs on synthetic inputs. Each report describes its own build and scenario set. Browser playback uses MP3 copies of the synthetic prompts and model responses. The original evaluation used WAV files. The gallery shows the design history, including earlier versions of the interface.
+The [benchmark archive](https://assistant.akeyo.io/demo/#more/tests) contains dated runs on synthetic inputs. Each report describes its own build and scenario set. Browser playback uses MP3 copies of the synthetic prompts and model responses. The original evaluation used WAV files. The gallery shows the design history, including earlier versions of the interface.
 
 ## Run the preview
 
@@ -91,7 +93,9 @@ node scripts/composer.cjs
 python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```
 
-Open [localhost](http://127.0.0.1:8080). GitHub Pages serves the same `docs/` directory from `main`. The [Heebo font license](src/heebo/LICENSE) covers the embedded font files.
+Open [the app](http://127.0.0.1:8080/) or [the interactive demo](http://127.0.0.1:8080/demo/). GitHub Pages serves the same `docs/` directory from `main`. The [Heebo font license](src/heebo/LICENSE) covers the embedded font files.
+
+The checked-in browser companion can be rebuilt with `bash src/iphone/whatsapp/build.sh` followed by `node src/chat/build.cjs`. For a coordinated release, the optional `--refresh-version` flag refreshes WhatsApp’s public client revision. Recheck linking when that revision changes. Run `CHROME_CHANNEL=chrome node src/iphone/whatsapp/test.cjs chromium` with Playwright installed to verify local database restart and isolation in a disposable profile.
 
 ## Maintain the tracker
 
@@ -110,7 +114,7 @@ List each public destination in [the catalog](src/chat/library.json). Keep stati
 
 ```sh
 node scripts/library.cjs
-node scripts/navigation.cjs http://127.0.0.1:8080/
+node scripts/navigation.cjs http://127.0.0.1:8080/demo/
 ```
 
 The browser check uses Playwright Core with Chromium and a running preview. It opens a fresh profile without requesting microphone access.

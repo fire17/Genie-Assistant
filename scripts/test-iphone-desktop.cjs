@@ -46,6 +46,7 @@ async function run(browser,locale){
   assert(!await p.locator('.glass-content').evaluate(n=>n.scrollWidth>n.clientWidth+1),'Page overflow')
  }
  try{
+  await p.addInitScript(()=>localStorage.setItem('genie.iphone.welcome.v1','1'));
   await p.goto(url);
   await p.locator('.iphoneWelcome').waitFor();
   for(const [w,h] of [[900,580],[1024,900],[1440,850],[1920,1080]]){

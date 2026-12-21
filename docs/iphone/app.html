@@ -2,15 +2,15 @@
 <html lang="he" dir="rtl" data-iphone="app">
 <head>
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; worker-src 'self'; manifest-src 'self'; script-src 'unsafe-inline' 'wasm-unsafe-eval' 'self'; style-src 'self' 'unsafe-inline'; font-src data:; frame-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src blob: https://api.open-meteo.com https://geocoding-api.open-meteo.com 'self' https://dns.iroh.link/pkarr/ https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link. https://*.relay.n0.iroh.link wss://*.relay.n0.iroh.link; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; worker-src 'self'; manifest-src 'self'; script-src 'unsafe-inline' 'wasm-unsafe-eval' 'self'; style-src 'self' 'unsafe-inline'; font-src data:; frame-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src blob: wss://web.whatsapp.com https://api.open-meteo.com https://geocoding-api.open-meteo.com 'self' https://dns.iroh.link/pkarr/ https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link. https://*.relay.n0.iroh.link wss://*.relay.n0.iroh.link; base-uri 'none'; form-action 'none'">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#15233a">
 <title>Genie Chat — One inbox for people and AI</title>
-<link rel="canonical" href="https://assistant.akeyo.io/iphone/">
+<link rel="canonical" href="https://assistant.akeyo.io/">
 <meta name="description" content="Message friends, connect your AI agents and keep notes on your phone or PC.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Genie Chat">
-<meta property="og:url" content="https://assistant.akeyo.io/iphone/">
+<meta property="og:url" content="https://assistant.akeyo.io/">
 <meta property="og:title" content="Genie Chat — One inbox for people and AI">
 <meta property="og:description" content="Message friends, connect your AI agents and keep notes on your phone or PC.">
 <meta property="og:image" content="https://assistant.akeyo.io/iphone/genie-chat-v1.jpg">
@@ -168,14 +168,22 @@ window.genieInstall = (() => {
  try{locale=localStorage.getItem('genie.iphone.locale')}catch{}
  const he=locale?locale==='he':/^(he|iw)\b/i.test(navigator.language);
  html.lang=he?'he':'en';html.dir=he?'rtl':'ltr';
+ const root=html.dataset.iphone==='root';
+ // Preserve shared links to a particular library entry or demo screen.
+ if(root&&(/^#more(?:\/|$)/.test(location.hash)||/^\?view=[a-z]+$/.test(location.search))){
+  location.replace('./demo/'+location.search+location.hash);return
+ }
  const gate=window.genieInstall.shouldShow();
  if(gate){
   if(html.dataset.iphone==='app')location.replace('./');
-  else window.genieInstall.show();
+  else if(root){
+   html.setAttribute('data-genie-install','');
+   document.addEventListener('DOMContentLoaded',window.genieInstall.show,{once:true})
+  }else window.genieInstall.show();
   return
  }
- if(html.dataset.iphone!=='app'){location.replace('./app.html');return}
- if(location.search||location.hash)history.replaceState(null,'','./app.html');
+ if(!root&&html.dataset.iphone!=='app'){location.replace('./app.html');return}
+ if(location.search||location.hash)history.replaceState(null,'',root?'./':'./app.html');
  if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
    let last=Date.now();
@@ -1141,6 +1149,338 @@ window.geniePush=(()=>{
  }
  window.genieDirect={open,rows,syncLayout,closePane}
 })();
+
+;
+// Installed app only. The worker is the sole owner of the local session.
+// The only UI storage hint is one bit. Pairing codes, addresses and media
+// must never be persisted here or passed through a URL.
+;(()=>{
+ if(window.genieInstall?.shouldShow())return;
+ const key='genie.iphone.wa.session.v1';
+ let linked=false,worker=null,serial=0,leaving=false,retryAt=0;
+ try{linked=localStorage.getItem(key)==='1'}catch{}
+ function remember(value){
+  if(linked===value)return;
+  linked=value;
+  try{if(value)localStorage.setItem(key,'1');else localStorage.removeItem(key)}catch{}
+ }
+ const pending=new Map();
+ const unsupported=new Set(['dial','dialGroup','reviewConference','describeConference','cancelConference',
+  'answer','reject','mute','speaker','hangup','noteBytes']);
+ function finish(id,result){
+  const job=pending.get(id);
+  if(!job)return;
+  clearTimeout(job.timer);pending.delete(id);
+  job.resolve(result)
+ }
+ function stop(error='cancelled'){
+  const current=worker;worker=null;
+  current?.terminate();
+  clearGrants();
+  for(const id of pending.keys())finish(id,{error})
+ }
+ function launch(){
+  const owner=worker=new Worker('/iphone/wa/worker.js',{type:'module'});
+  let ready=false,requestedPersistence=false;
+  function fail(error){
+   if(owner!==worker)return;
+   retryAt=Date.now()+5000;
+   stop(error)
+  }
+  owner.onerror=owner.onmessageerror=()=>fail('connection');
+  owner.onmessage=({data})=>{
+   if(owner!==worker)return;
+   if(data?.error&&!data.id){
+    return fail(['busy','unsupported','storage','unavailable'].includes(data.error)?data.error:'connection')
+   }
+   const job=pending.get(data?.id);
+   if(!job)return;
+   let result;
+   try{
+    result=JSON.parse(data.response);
+    if(!result||Array.isArray(result)||typeof result!=='object')throw Error()
+   }catch{return fail('connection')}
+   if(!ready&&['busy','unsupported','storage','unavailable'].includes(result.error))return fail(result.error);
+   ready=true;
+   const ended=!result.error&&(job.op==='logout'||job.op==='cancel'&&!result.linked);
+   if(!result.error){
+    if(result.linked&&!requestedPersistence){
+     requestedPersistence=true;
+     // Best effort only. The browser controls eviction and user settings.
+     try{globalThis.navigator?.storage?.persist?.().catch(()=>{})}catch{}
+    }
+    if(ended)remember(false);
+    else if(['state','watchPair','pair','pairQR','cancel'].includes(job.op)){
+     if(result.linked||['pairing','code','qr'].includes(result.phase))remember(true);
+     else if(['idle','expired','error'].includes(result.phase))remember(false)
+    }
+   }
+   finish(data.id,result);
+   if(ended)stop()
+  }
+ }
+ // Requests use independent IDs. A pending watchPair must never prevent
+ // cancellation, and failed writes are never replayed on a reconnect.
+ function post(request){
+  const op=request.op,pair=op==='pair'||op==='pairQR';
+  if(leaving)return Promise.resolve({error:'cancelled'});
+  if(!worker){
+   if(!linked&&(op==='state'||op==='cancel'))return Promise.resolve({phase:'idle',linked:false});
+   if(!pair&&(!linked||op!=='state'&&op!=='watchPair'&&op!=='cancel'))return Promise.resolve({error:'unavailable'});
+   if(!pair&&Date.now()<retryAt)return Promise.resolve({error:'connection'});
+   if(typeof Worker!=='function')return Promise.resolve({error:'unsupported'});
+   try{launch()}catch{return Promise.resolve({error:'unavailable'})}
+  }
+  return new Promise(resolve=>{
+   const id=++serial;
+   const limit=op==='watchPair'?18000:op==='typing'?3500:
+    ['upload','uploadVisualOnce','forwardMedia'].includes(op)?900000:85000;
+   const timer=setTimeout(()=>{
+    if(!pending.has(id))return;
+    finish(id,{error:'timeout'});
+    if(op==='state'||pair)stop('connection')
+   },limit);
+   pending.set(id,{resolve,timer,op});
+   try{worker.postMessage({id,request:JSON.stringify(request)})}catch{stop('connection')}
+  })
+ }
+
+  // Only the bundled chat obtains this binder, once, at startup. Each
+ // control snapshots its own destination and action during a real gesture.
+ let gesture,upload,conference,invitation,epoch=0;
+ const l=(en,he)=>document.getElementById?.('stage')?.dir==='rtl'?he:en;
+ function bindIntent(control,read,type='click'){
+  control.addEventListener(type,event=>{
+   gesture=null;
+   if(!event.isTrusted||!control.isConnected||control.disabled||control.closest('[hidden],[inert]')||
+      document.hidden||!document.hasFocus())return;
+   const action=read(event);
+   if(!action?.jid)return;
+   if(action.op==='invite'){
+    invitation={control:new WeakRef(control),action,expires:Date.now()+30_000};return
+   }
+   const tap=gesture={event,control,action};
+   setTimeout(()=>{if(gesture===tap)gesture=null},0)
+  },true);
+  // Clicking submit activates the form after the click dispatch. Accept
+  // only the matching submit, never a standalone requestSubmit().
+  if(control.type==='submit')control.form?.addEventListener('submit',event=>{
+   if(gesture?.control===control&&event.isTrusted&&event.submitter===control)gesture.event=event
+  },true)
+ }
+ function take(r){
+  const tap=gesture;gesture=null;
+  if(!tap?.event.eventPhase||document.hidden||!document.hasFocus()||!tap.control.isConnected&&r.op!=='react')return;
+  const expected=tap.action;
+  if(!Object.entries(expected).every(([k,v])=>JSON.stringify(r[k])===JSON.stringify(v)))return;
+  if(Object.keys(r).some(k=>!Object.hasOwn(expected,k)&&k!=='name'&&!(r.op==='beginUpload'&&k==='transfer')))return;
+  return tap.control
+ }
+ function clearGrants(){epoch++;gesture=upload=conference=invitation=null}
+ function approve(title,detail,action){
+  return window.genieConsent?.({title,detail,action,dir:'auto'})??false
+ }
+ function confirmNewGroup(snapshot){
+  const count=snapshot.members.length;
+  const detail=[snapshot.text,l('Add '+count+' people? They may see each other’s details.','להוסיף '+count+' אנשים? ייתכן שהפרטים שלהם יהיו גלויים זה לזה.')];
+  for(const p of snapshot.members)detail.push(p.name+'\n'+(p.jid.endsWith('@lid')?'WhatsApp ID · ':'+')+p.jid.split('@')[0]);
+  return approve(l('Create WhatsApp group?','ליצור קבוצת WhatsApp?'),detail.join('\n\n'),l('Create','יצירה'))
+ }
+ // A trusted tap authorizes an exact review request, never an arbitrary
+ // ticket. Only Go issues the single-use ticket for the final submission.
+ const reviews={sendMention:'reviewMention',sendPlace:'reviewPlace',sendContact:'reviewContact',forwardMedia:'reviewForward'};
+ async function submitReview(r){
+  const control=take(r),start=epoch;
+  if(!control)return {error:'cancelled'};
+  const {name,...query}=r;
+  const review=await post({...query,op:reviews[r.op]});
+  if(!review.id||review.jid!==r.jid||r.forwardItems&&review.items?.length!==r.forwardItems.length||
+    r.op==='sendMention'&&(!review.text||!review.members?.length)||r.op==='sendPlace'&&!review.coordinates||
+    r.op==='sendContact'&&(review.name!==r.text||review.phone!=='+'+r.id.split('@')[0]))
+   return {error:review.error||'changed',failed:review.failed,sent:review.sent};
+  if(document.hidden||epoch!==start||!control.isConnected){
+   const cancel={sendMention:'cancelMention',sendPlace:'cancelPlace'}[r.op];
+   if(cancel)await post({op:cancel,id:review.id}).catch(()=>{});
+   return {error:'cancelled'}
+  }
+  return post({op:r.op,id:review.id,phase:'confirmed'})
+ }
+ // Bind a reply or refresh to the exact clicked action, including
+ // keyboard activation, for this event dispatch only.
+ let buttonTap;
+ window.addEventListener('click',event=>{
+  buttonTap=null;
+  if(!event.isTrusted)return;
+  const button=event.target.closest?.('#history .post[data-wa-id] .waQuickReplies > button[data-wa-answer]:enabled,button[data-wa-refresh][data-wa-chat]:enabled');
+  if(!button)return;
+  const {waRefresh,waChat,waAnswer}=button.dataset;
+  const row=button.closest('.post');
+  const action=waRefresh!==undefined?{op:'refreshButtons',jid:waChat,id:waRefresh}:
+   {op:'quickReply',jid:row.chatPost?.jid,id:row.dataset.waId,offset:Number(waAnswer),revision:button.parentElement.dataset.revision};
+  const tap=buttonTap={event,action};
+  setTimeout(()=>{if(buttonTap===tap)buttonTap=null},0)
+ },true);
+ window.GenieWhatsApp={desktop:true,singleTapUploads:()=>true,
+  takeTapBinder(){delete this.takeTapBinder;return bindIntent},
+  async request(id,raw){
+
+  const reply=data=>window.waReply(id,JSON.stringify(data));
+  try{
+   let r=JSON.parse(raw);
+   if(unsupported.has(r?.op))return reply({error:'unsupported'});
+   // Go matches JSON field names case-insensitively. Reject ambiguous
+   // input before checking any consent or forwarding the request.
+   const keys=Object.keys(r);
+   if(typeof r.op!=='string'||new Set(keys.map(k=>k.toLowerCase())).size!==keys.length)return reply({error:'invalid'});
+   if(r.op==='typing'){
+    if(window.geniePrivacy?.incognito()!==false||keys.length!==4||!r.jid||!r.account||
+       !['composing','recording','paused'].includes(r.phase)||
+       r.phase!=='paused'&&(document.hidden||!document.hasFocus()))return reply({error:'cancelled'});
+    return reply(await post(r))
+   }
+   if(r.op==='quickReply'||r.op==='refreshButtons'){
+    const tap=buttonTap;buttonTap=null;
+    if(!tap?.event.eventPhase||document.hidden||!document.hasFocus()||
+       !r.jid||!r.id||Object.keys(r).length!==Object.keys(tap.action).length||
+       !Object.entries(tap.action).every(([key,value])=>r[key]===value)||
+       r.op==='quickReply'&&(!Number.isSafeInteger(r.offset)||r.offset<0||!/^[0-9a-f]{64}$/.test(r.revision)))
+     return reply({error:'cancelled'});
+    return reply(await post(tap.action))
+   }
+   if(r.op==='number')return reply({phone:''});
+   const target=String(r.jid||'').split('@')[0].replace(/[^0-9-]/g,'');
+   const denied=()=>reply({error:'cancelled'});
+   if(Object.hasOwn(reviews,r.op))return reply(await submitReview(r));
+   if(r.op==='beginUpload'){
+    if(!take(r)||!['upload','uploadVisualOnce','sticker'].includes(r.kind)||!/^[a-f0-9-]{36}$/i.test(r.transfer))return denied();
+    upload={jid:r.jid,kind:r.kind,transfer:r.transfer,expires:Date.now()+15*60_000};
+    return reply({})
+   }
+   if(r.op==='uploadCancel'&&upload?.transfer===r.transfer)upload=null;
+   if(['uploadPart','uploadVisualPart','upload','uploadVisualOnce','sendMadeSticker'].includes(r.op)){
+    const kind=r.op==='sendMadeSticker'?'sticker':r.op.startsWith('uploadVisual')?'uploadVisualOnce':'upload';
+    if(!upload||upload.jid!==r.jid||upload.transfer!==r.transfer||upload.kind!==kind||Date.now()>=upload.expires)return denied();
+    if(!r.op.endsWith('Part')){
+     upload=null;
+     if(document.hidden||kind==='sticker'&&!r.sticker)return denied();
+     if(kind==='sticker')delete r.transfer;
+     if(kind!=='upload')r.phase='confirmed'
+    }
+   }
+   if(['dial','answer','reject','sendSticker','sendReadReceipt','react','revise','createPoll','votePoll'].includes(r.op)){
+    if(!take(r)||!['dial','createPoll'].includes(r.op)&&!r.id||r.op==='sendSticker'&&!r.before)return denied();
+    if(!['dial','react','revise'].includes(r.op))r.phase='confirmed'
+   }
+   if(r.op==='send'&&!take(r)){
+    // Invitations are encoded asynchronously after Invite or Accept.
+    const grant=invitation,control=grant?.control.deref();invitation=null;
+    if(!control?.isConnected||!control.disabled||grant.action.jid!==r.jid||document.hidden||
+       Date.now()>=grant.expires||!r.text?.startsWith(grant.action.header)||
+       !/^[a-zA-Z0-9_-]{112}$/.test(r.text.slice(grant.action.header.length)))return denied();
+    r={op:'send',jid:r.jid,name:r.name,text:r.text}
+   }
+   if(r.op==='reviewConference'){
+    const control=take(r);
+    if(!control||!r.before||!Array.isArray(r.members)||r.members.length<2||r.members.length>31)return denied();
+    const ticket=conference={control:new WeakRef(control),expires:Date.now()+30_000};
+    const result=await post(r);
+    if(result.id)ticket.id=result.id;
+    return reply(result)
+   }
+   if(r.op==='cancelConference'&&conference?.id===r.id)conference=null;
+   if(r.op==='createGroup'){
+    const snapshot=await post({op:'describeGroup',id:r.id});
+    if(!r.id||snapshot.id!==r.id||!snapshot.members?.length)return reply({error:'changed'});
+    if(!await confirmNewGroup(snapshot))return reply({error:'cancelled'});
+    return reply(await post({op:'createGroup',id:r.id,phase:'confirmed'}))
+   }
+   if(r.op==='dialGroup'){
+    // The host ticket pins the reviewed roster and its version. The engine
+    // verifies it again on dial, including after a microphone permission UI.
+    const ticket=conference;conference=null;
+    if(!r.id||ticket?.id!==r.id||!ticket.control.deref()?.isConnected||Date.now()>=ticket.expires||document.hidden)return denied();
+    r={op:'dialGroup',id:r.id,phase:'confirmed'}
+   }
+   if(r.op==='logout'){
+    if(!await approve(l('Unlink WhatsApp?','לנתק את WhatsApp?'),l('Remove synced chats from this device.','השיחות שסונכרנו יוסרו מהמכשיר הזה.'),l('Unlink','ניתוק')))return denied();
+    clearGrants()
+   }
+   if(r.op==='revoke'&&!await approve(l('Delete for everyone on WhatsApp?','למחוק לכולם ב־WhatsApp?'),r.name,l('Delete','מחיקה')))return denied();
+   if(r.op==='earlier'){
+    if(!r.id||!await approve(l('Load older WhatsApp messages?','לטעון הודעות WhatsApp קודמות?'),
+      l('Request earlier messages from your phone and save them on this device.','הודעות קודמות ייטענו מהטלפון ויישמרו במכשיר הזה.')+'\n'+target+'\n'+r.name,
+      l('Load','טעינה')))return denied();
+    r.phase='confirmed'
+   }
+   if(r.op.startsWith('group')){
+    const groups={groupInvite:l('Show the existing group invite link','הצגת הקישור להזמנה לקבוצה'),groupAdd:l('Add member','הוספת חבר לקבוצה'),
+     groupRemove:l('Remove member','הסרה מהקבוצה'),groupPromote:l('Make group admin','מינוי למנהל קבוצה'),groupDemote:l('Remove admin privileges','הסרת הרשאות ניהול'),
+     groupSubject:l('Change group name','שינוי שם הקבוצה'),groupTopic:r.text?l('Change description','שינוי התיאור'):l('Clear description','מחיקת התיאור'),
+     groupLock:r.flag?l('Only admins can edit group info','רק מנהלים יכולים לערוך את פרטי הקבוצה'):l('Everyone can edit group info','כולם יכולים לערוך את פרטי הקבוצה'),
+     groupAnnounce:r.flag?l('Only admins can send messages','רק מנהלים יכולים לשלוח הודעות'):l('Everyone can send messages','כולם יכולים לשלוח הודעות')};
+    if(Object.hasOwn(groups,r.op)){
+     const member=String(r.id||'').split('@')[0].replace(/[^0-9-]/g,'');
+     if(!await approve(groups[r.op]+l(' on WhatsApp?',' ב־WhatsApp?'),target+'\n'+r.name+'\n\n'+(member?l('Member ','משתתף ')+member+'\n':'')+(r.text||''),l('Confirm','אישור')))return denied();
+     r.phase='confirmed'
+    }
+   }
+
+   reply(await post(r))
+  }catch{reply({error:'connection'})}
+ }};
+
+ // Streams cross the worker boundary one verified block at a time. Check
+ // ownership again after every await, including the final write.
+ async function readLease(token,size,valid,file){
+  const owner=worker,check=()=>{
+   if(!owner||worker!==owner||document.hidden||!valid())throw Error('Expired media')
+  };
+  check();
+  if(!/^[A-Z2-7]{26,64}$/.test(token)||!Number.isSafeInteger(size)||size<=0)throw Error('Invalid media');
+  const read=(offset,count)=>post({op:'noteBytes',token,document:file,offset,count});
+  const meta=await read(0,0);
+  check();
+  if(meta.status!=='ready'||meta.size!==size)throw Error('Unavailable media');
+  const type=file?'application/octet-stream':meta.mime;
+  if(!file&&!/^(audio\/[a-z0-9.+-]+|image\/(?:jpeg|png|webp|gif)|video\/(?:mp4|webm))$/i.test(type))throw Error('Invalid media type');
+  let offset=0;
+  const stream=new ReadableStream({
+   async pull(controller){
+    check();
+    const count=Math.min(131072,size-offset);
+    const block=await read(offset,count);
+    check();
+    if(typeof block.data!=='string'||block.data.length!==4*Math.ceil(count/3))throw Error('Incomplete media');
+    const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(block.data):
+     Uint8Array.from(atob(block.data),c=>c.charCodeAt(0));
+    if(bytes.length!==count)throw Error('Incomplete media');
+    controller.enqueue(bytes);offset+=count;
+    if(offset===size)controller.close()
+   }
+  });
+  const blob=await new Response(stream,{headers:{'Content-Type':type}}).blob();
+  check();
+  if(blob.size!==size)throw Error('Incomplete media');
+  return blob
+ }
+ const host=window.GenieWhatsApp;
+ host.hasSession=()=>linked;
+ host.mediaBlob=(token,size,current)=>readLease(token,size,current,false);
+ host.saveVisual=async(filename,token,size,current)=>{
+  const blob=await readLease(token,size,current,true);
+  if(!current()||document.hidden)return false;
+  const a=document.createElement('a'),url=URL.createObjectURL(blob);
+  try{
+   a.hidden=true;a.rel='noopener';a.href=url;a.download=filename;
+   document.body.append(a);a.click()
+  }finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+  return true
+ };
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGrants()});
+ window.addEventListener('pagehide',()=>{leaving=true;stop()});
+ window.addEventListener('pageshow',()=>{leaving=false;retryAt=0});
+ window.addEventListener('online',()=>{retryAt=0})
+})();
 </script></head>
 <body>
 <main>
@@ -1447,7 +1787,7 @@ window.geniePush=(()=>{
  <div id="scaleSwitch" role="group" aria-label="תצוגת מסך הבית">
   <button id="full" aria-pressed="true"><span data-i="phone"></span>מסך מלא</button>
   <button id="near" aria-pressed="false"><span data-i="zoom"></span>תקריב</button>
-  <button id="deviceSwitch" type="button" aria-label="Genie Link · Android" dir="ltr" onclick="window.open('./device.html','_blank','noopener,noreferrer')"><span data-i="phone"></span>Android</button>
+  <button id="deviceSwitch" type="button" aria-label="Genie Link · Android" dir="ltr" onclick="window.open((location.pathname.startsWith('/demo/')?'../':'./')+'device.html','_blank','noopener,noreferrer')"><span data-i="phone"></span>Android</button>
  </div>
  <button id="openApp" aria-controls="glass" aria-expanded="false"><span data-i="bubble"></span><b>פתיחת הודעות</b><span data-i="arrow"></span></button>
  <button id="dailyStudio" aria-label="פעולות מהירות"><span data-i="agents"></span>פעולות מהירות<span data-i="arrow"></span></button>
@@ -1554,7 +1894,7 @@ window.geniePush=(()=>{
    <button data-page="main">ראשי</button><button data-page="design">עיצובים</button><button data-page="tests">בדיקות</button><button data-page="media">מדיה</button>
   </div>
   <div id="libList"></div>
-  <div id="libFoot"><a dir="ltr" href="https://github.com/fire17/Genie-Assistant" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="./Heebo-LICENSE.txt" download>רישיון הגופן</a></div>
+  <div id="libFoot"><a dir="ltr" href="https://github.com/fire17/Genie-Assistant" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="../Heebo-LICENSE.txt" download>רישיון הגופן</a></div>
  </div>
  <div id="libViewer" hidden></div>
 </dialog>
@@ -3474,7 +3814,7 @@ const mediaStorage=(()=>{
 // These preferences never change pairing, notification or delivery settings.
 const inboxMain=window.inboxSources=(()=>{
  const store='genie.inbox.sources.v1',l=inboxLabel;
- const ids=['genie','agents','telegram','gmail'];
+ const ids=['whatsapp','genie','agents','telegram','gmail'];
  const source=t=>t.personal||t.direct?'genie':t.wa?'whatsapp':t.agent?'agents':t.feed||'whatsapp';
  const key=t=>t.feed==='genie'?t.id:inboxArchive.key(t);
  const defaultOn=p=>p!=='sms'&&p!=='telegram';
@@ -11848,7 +12188,7 @@ function quickHome(host){
   b.append(iconEl(icon),node('span','',text),iconEl('next'));row.append(b)
  }
  const catalog=node('a','qCatalog','כל היכולות והרעיונות');
- catalog.href='./capabilities.html';catalog.target='_blank';catalog.rel='noopener';
+ catalog.href=(location.pathname.startsWith('/demo/')?'../':'./')+'capabilities.html';catalog.target='_blank';catalog.rel='noopener';
  catalog.append(iconEl('northeast'));row.append(catalog);
  return {status:'shown',summary:'מסך הפעולות פתוח'}
 }
@@ -13720,7 +14060,7 @@ const geniePrefs=(()=>{
    secure.disabled=!policy||policy.version<0;
    secure.append(iconEl('gpLock'),node('b','','פעולות בקול'),node('span','',secure.disabled?'לא זמין':format('tools',read('tools'))),iconEl('next'));
    root.append(secure,node('small','','שינוי הרשאה דורש Touch ID. כל הצעה של ג׳יני מחכה לאישור שלך.'));
-   const replay=btn('הדגמת כתיבה · Compose Replay','gpBack',()=>window.open('./compose.html','_blank','noopener'));
+   const replay=btn('הדגמת כתיבה · Compose Replay','gpBack',()=>window.open((location.pathname.startsWith('/demo/')?'../':'./')+'compose.html','_blank','noopener'));
    replay.prepend(iconEl('gpLog'));root.append(replay);
    const log=btn('שינויים אחרונים','gpBack',history);log.prepend(iconEl('gpLog'));root.append(log)
   }
@@ -16073,7 +16413,7 @@ const composePanel=(()=>{
   next:'m14 6-6 6 6 6',external:'M6 18 18 6M8 6h10v10'
  };
  function svg(name){return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+shapes[name]+'"/></svg>'}
- const base=location.protocol==='file:'&&privatePages.length?'./web/':'./';
+ const base=location.protocol==='file:'&&privatePages.length?'./web/':location.pathname.startsWith('/demo/')?'../':'./';
  const pages=[...catalog,...privatePages];
  let section='main',current,scroll=0,returnTo;
  const button=key=>[...tabs.children].find(b=>b.dataset.page===key);
@@ -16808,7 +17148,7 @@ window.waPlayback=(()=>{
    stop();
    if(next&&next.id===clip.queue.pop())next.open(clip.queue)
   };
-  document.body.append(el);el.src=clip.objectURL||clip.ui.local||'/genie-audio/'+clip.token;
+  document.body.append(el);el.src=clip.objectURL||clip.ui.local;
   display(clip.ui,clip);play(clip)
  }
  function pause(){
@@ -16945,7 +17285,14 @@ window.waPlayback=(()=>{
     return
    }
    if(meta.status!=='ready')return fail(meta.status);
-   if(visual&&!clip.opened)show('/genie-audio/'+token,token);
+   if(!clip.objectURL){
+    try{
+     const blob=await window.GenieWhatsApp.mediaBlob(token,meta.size,()=>current(clip));
+     if(!current(clip))return;
+     clip.objectURL=URL.createObjectURL(blob)
+    }catch{return fail()}
+   }
+   if(visual&&!clip.opened)show(clip.objectURL,token);
    else if(!visual&&!clip.el)attach(clip,fail);
    if(current(clip))clip.timer=setTimeout(poll,30000)
   }
@@ -24400,6 +24747,77 @@ window.agentPeer=(()=>{
 
 // The linked inbox is a separate source. Demo snapshots, agents, lab tools
 // and model actions never receive this source as their contacts database.
+// On iOS, start a clipboard write in the Continue gesture. Deliver only
+// the code belonging to that attempt. No clipboard reads or pairing URLs.
+const phoneLink=(()=>{
+ const mobile=()=>/iPhone|iPod/i.test(navigator.userAgent)||!window.genieWide.enabled();
+ const l=inboxLabel;
+ let job;
+ function cancel(){
+  if(!job)return;
+  clearTimeout(job.timer);
+  job.abort();job=null
+ }
+ function prepare(){
+  cancel();
+  if(!mobile()||document.hidden||!window.ClipboardItem||!navigator.clipboard?.write)return;
+  try{
+   let finish,abort;
+   const data=new Promise((resolve,reject)=>{finish=resolve;abort=()=>reject(new Error('Stopped'))});
+   data.catch(()=>{});
+   const write=navigator.clipboard.write([new ClipboardItem({'text/plain':data})]);
+   const result=write.then(()=>true,()=>false);
+   job={finish,abort,result,timer:setTimeout(cancel,75000)}
+  }catch{}
+ }
+ function hint(page,next){
+  if(!mobile())return;
+  const lead=node('small','webHandoffHint',l(
+   'בלחיצה על המשך ג׳יני ינסה להעתיק את הקוד ולפתוח את WhatsApp לאישור.',
+   'On Continue, Genie will try to copy your code and open WhatsApp for approval.'));
+  next.before(lead);
+  const field=page.querySelector('.waNumber');
+  field.inputMode='tel';
+  if(navigator.userActivation?.isActive)field.focus({preventScroll:true})
+ }
+ function attach(page,field,status,recover){
+  if(!mobile())return;
+  const valid=()=>field.isConnected&&!document.hidden&&stage.dataset.waScreen==='code';
+  const launch=()=>{
+   if(!valid())return;
+   // The same Linked Devices destination as Android's phone-code flow.
+   // Leave Genie open if the phone handles this as a regular web page.
+   const a=document.createElement('a');
+   a.href='https://wa.me/settings/linked_devices';
+   a.target='_blank';a.rel='noopener noreferrer';
+   page.append(a);a.click();a.remove();
+   open.textContent=l('פתיחת WhatsApp מחדש','Reopen WhatsApp')
+  };
+  const open=btn(l('פתיחת WhatsApp','Open WhatsApp'),'waAction webOpenWA',launch);
+  page.append(open);
+  const retry=btn(l('הקישור לא הצליח?','Couldn’t link?'),'waText',recover);
+  open.after(retry);
+  const current=job;
+  if(!current||!valid())return cancel();
+  clearTimeout(current.timer);
+  current.finish(new Blob([field.textContent],{type:'text/plain'}));
+  current.result.then(copied=>{
+   if(job!==current||!valid())return;
+   job=null;
+   if(!copied){
+    status.textContent=l('העתיקו את הקוד לפני המעבר לוואטסאפ.','Copy the code before opening WhatsApp.');
+    return
+   }
+   status.textContent=l('הקוד הועתק. הדביקו אותו בוואטסאפ.','Code copied. Paste it in WhatsApp.');
+   status.classList.add('waCopied');
+   if(navigator.userActivation?.isActive)launch()
+  })
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});
+ window.addEventListener('pagehide',cancel);
+ return {mobile,prepare,attach,cancel,hint}
+})();
+
 window.waChat=(()=>{
  const host=window.GenieWhatsApp,preview=false;
  const pending=new Map();
@@ -24484,13 +24902,15 @@ window.waChat=(()=>{
   }
   if(opening)event(result.error?'wa_open_fail':'wa_open')
  }
- function show(next,announce=true){
+ function show(next,announce=true){if(next!=='pairing'&&next!=='code')phoneLink.cancel();
   creator?.close();conference?.retire();
   const label={welcome:'wa_welcome',loading:'wa_loading',options:'wa_options',number:'wa_number',
    pairing:'wa_request',code:'wa_code',qrRetry:'wa_error',calling:'wa_call'}[next];
   if(announce&&label)story('screen',label);
   moreLink.hidden=next!=='welcome'||!host||!!host.desktop;
-  page.removeAttribute('aria-label');screen=next;gate.hidden=false;glass.inert=true;stage.setAttribute('data-wa-screen',next);
+  page.removeAttribute('aria-label');
+  const rtl=stage.dir==='rtl'&&['welcome','options','loading','number','pairing','code','qrRetry','webRecovery'].includes(next);
+  page.lang=rtl?'he':'en';page.dir=rtl?'rtl':'ltr';screen=next;gate.hidden=false;glass.inert=true;stage.setAttribute('data-wa-screen',next);
   page.replaceChildren();page.scrollTop=0;
  }
  function dismiss(){
@@ -24502,54 +24922,18 @@ window.waChat=(()=>{
   page.querySelector('.waWarning')?.remove();
   const w=node('p','waWarning',message);w.setAttribute('role','alert');page.append(w)
  }
- function intro(){
-  attemptPhone='';phoneMode=false;show('welcome');
-  const hero=node('div','waHero');hero.innerHTML=art;page.append(hero);
-  const meta=window.chatFeeds?.meta;
-  title('Your chats, in Genie.',meta?'Choose a service to get started. For WhatsApp, you’ll approve a linking code on your phone.':host&&!host.desktop?
-   'Genie uses your WhatsApp number to prepare a code. Once it’s copied, WhatsApp will open for approval.':'Link WhatsApp to bring your conversations, groups and voice calls into Genie Chat.');
-  const start=button('Continue with WhatsApp',async()=>{
-   if(!host){show('preview');title('Link on your device','Use Genie Chat on Android or run the local Genie Chat desktop host. This public preview never receives your number or chats.');
-    page.append(button('Explore demo',demo),button('Back',intro,'waText'));return}
-   if(host.desktop)beginQR();else beginPhone(true)
-  });
-  start.prepend(iconEl('waPhone'));
-  page.append(start);
-  meta?.welcome(page,()=>{
-   if(linked)return false;
-   ++attempt;sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();
-   window.chatFeeds.start();defaultChatKind('people');setMode('inbox');return true
-  });
-  if(window.GenieProviders?.request&&window.agentPeer?.providers)page.append(button('AI providers',()=>{
-   if(linked)return;
-   ++attempt;sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();
-   defaultChatKind('both');setMode('inbox');window.agentPeer.providers()
-  },'waText'));
-  if(window.chatFeeds?.available)page.append(button('Other message sources',()=>{
-   if(linked)return;
-   ++attempt;sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();
-   window.chatFeeds.sources()
-  },'waText'));
-  page.append(button('Explore demo',demo,'waText'));
-  if(window.geniePrivacy){
-   const card=node('aside','labPrivacy');
-   card.append(node('strong','','Privacy & Capability — No Compromises'),
-    node('small','','See the checks others share. Use Incognito for a chat or the entire inbox to withhold Genie’s read and playback receipts, including WhatsApp groups. Read on reply waits for your message. Other apps and provider settings still apply.'));
-   page.append(card)
-  }
-  page.append(node('small','waFoot',meta?'Unofficial connections · Sign in on this phone.':'Unofficial linked device · Approve in WhatsApp. Synced history stays on this device.'))
- }
+ function intro(){attemptPhone='';phoneMode=false;show('welcome');window.genieWelcome.render({page,art,host,beginPhone,beginQR,dismiss})}
  function phoneChoice(primary=false){
   const group=node('div','waAlternative');
-  group.append(button('Link with phone number',()=>beginPhone(),primary?'waAction':'waText'));
+  group.append(button(inboxLabel("קישור עם מספר טלפון","Link with phone number"),()=>beginPhone(),primary?'waAction':'waText'));
   if(!host.desktop)group.append(node('small','','Genie will copy the code and open WhatsApp.'));
   return group
  }
  function cancelPreference(){
-  if(host.desktop)return;
+  if(!phoneLink.mobile())return;
   const group=node('fieldset','waCancelMode'),switcher=node('div');
-  group.append(node('legend','','After cancelling a link'),switcher);
-  for(const [key,label] of [['number','Phone number'],['welcome','Welcome']]){
+  group.append(node('legend','',inboxLabel("לאן לחזור אחרי ביטול הקישור","After cancelling a link")),switcher);
+  for(const [key,label] of [['number',inboxLabel("מספר הטלפון","Phone number")],['welcome',inboxLabel("מסך הפתיחה","Welcome")]]){
    const option=node('label'),radio=node('input');
    radio.type='radio';radio.name='waCancelDestination';radio.value=key;
    radio.checked=cancelToNumber===(key==='number');
@@ -24564,11 +24948,11 @@ window.waChat=(()=>{
  function linkOptions(){
   show('options');
   page.append(iconEl('waPhone','waPhoneIcon'));
-  title('Link by phone','Use your WhatsApp number to request a code. You’ll approve the link in WhatsApp.');
-  page.append(phoneChoice(true),button('Use QR instead',()=>beginQR(),'waText'));
+  title(inboxLabel("קישור באמצעות מספר טלפון","Link by phone"),inboxLabel("הזינו את המספר שלכם כדי לקבל קוד ולאשר את החיבור בוואטסאפ.","Use your WhatsApp number to request a code. You’ll approve the link in WhatsApp."));
+  page.append(phoneChoice(true),button(inboxLabel("שימוש בקוד QR","Use QR instead"),()=>beginQR(),'waText'));
   cancelPreference();
   window.deviceStoryOptions?.(page);
-  page.append(button('Back',back,'waText'))
+  page.append(button(inboxLabel("חזרה","Back"),back,'waText'))
  }
  function normalize(raw=''){
   const digits=String(raw).replace(/[\s().-]/g,'');
@@ -24576,11 +24960,11 @@ window.waChat=(()=>{
  }
  function numberScreen(cancelled=false,combined=false,recover=false){
   pairWatch='';phoneMode=true;qrWithCode=combined;show('number');
-  title(cancelled?'Check your number':'WhatsApp number',recover?
-   'Use the number in your WhatsApp profile, including the country code. It may differ from your SIM. You’ll get a fresh code without the QR step.':
-   'Enter the number registered in WhatsApp, including the country code.');
-  const field=node('input','waNumber');field.type='tel';field.autocomplete='tel';field.placeholder='+1 555 010 0123';field.maxLength=26;
-  field.setAttribute('aria-label','WhatsApp number');
+  title(cancelled?inboxLabel("בדיקת מספר הטלפון","Check your number"):inboxLabel("מספר הטלפון בוואטסאפ","WhatsApp number"),recover?
+   inboxLabel("הזינו את המספר שמופיע בפרופיל הוואטסאפ שלכם עם קידומת המדינה. המספר עשוי להיות שונה מזה של כרטיס ה־SIM. תקבלו קוד חדש בלי לסרוק קוד QR.","Use the number in your WhatsApp profile, including the country code. It may differ from your SIM. You’ll get a fresh code without the QR step."):
+   inboxLabel("הזינו את המספר הרשום בוואטסאפ, כולל קידומת המדינה.","Enter the number registered in WhatsApp, including the country code."));
+  const field=node('input','waNumber');field.type='tel';field.dir='ltr';field.autocomplete='tel';field.placeholder='+1 555 010 0123';field.maxLength=26;
+  field.setAttribute('aria-label',inboxLabel("מספר הטלפון בוואטסאפ","WhatsApp number"));
   field.value=attemptPhone;
   let edited=false;
   field.oninput=()=>{edited=true;page.querySelector('.waWarning')?.remove()};
@@ -24589,18 +24973,18 @@ window.waChat=(()=>{
   if(cancelled&&!field.value)ask('number',{silent:true}).then(result=>{
    if(field.isConnected&&!edited&&!field.value&&document.activeElement!==field)field.value=normalize(result.phone)
   });
-  const next=button(recover?'Get a fresh code':'Continue',()=>{
+  const next=button(recover?inboxLabel("קבלת קוד חדש","Get a fresh code"):inboxLabel("המשך","Continue"),()=>{
    if(next.disabled||!field.isConnected)return;
    const phone=normalize(field.value);
-   if(!phone){warn('Include your country code, starting with +.');field.focus();return}
+   if(!phone){warn(inboxLabel("הוסיפו בתחילת המספר את הסימן + ואת קידומת המדינה.","Include your country code, starting with +."));field.focus();return}
    event('wa_manual');
    if(combined){beginQR(true,phone);return}
-   waiting();requestPhone(++attempt,phone)
+   phoneLink.prepare();waiting();requestPhone(++attempt,phone)
   });
   field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();next.click()}};
-  page.append(field,next,button('Use QR instead',()=>beginQR(),'waText'));
-  if(!recover)cancelPreference();
-  page.append(button('Back',back,'waText'));
+  page.append(field,next,button(inboxLabel("שימוש בקוד QR","Use QR instead"),()=>beginQR(),'waText'));
+  phoneLink.hint(page,next);if(!recover)cancelPreference();
+  page.append(button(inboxLabel("חזרה","Back"),back,'waText'));
   return next
  }
  function recoverCode(){
@@ -24609,21 +24993,21 @@ window.waChat=(()=>{
  }
  function codeOptions(copy){
   const options=node('div','waRetryActions');
-  options.append(button('Copy code',copy,'waText'),button('Couldn’t link?',recoverCode,'waText'));
+  options.append(button(inboxLabel("העתקת הקוד","Copy code"),copy,'waText'),button(inboxLabel("הקישור לא הצליח?","Couldn’t link?"),recoverCode,'waText'));
   return options
  }
  async function beginPhone(combined=false){
   event(combined?'wa_start':'wa_phone');
   const id=++attempt,started=!!pairWatch||screen==='qrRetry';
   clearTimeout(pollTimer);pairWatch='';phoneMode=!combined;qrWithCode=combined;phoneCode='';autoOpen=false;waiting();
-  page.querySelector('.waCopy').textContent='Looking for your number…';
+  page.querySelector('.waCopy').textContent=inboxLabel("מכינים את הקישור…","Looking for your number…");
   if(started){
    const result=await pairingOp('cancel');
    if(id!==attempt)return;
    if(result.linked){pairWatch='pairing';schedule(0);return}
    if(result.error){linkFailure();return}
   }
-  const result=await ask('number');
+  const result={};
   if(id!==attempt)return;
   const phone=normalize(result.phone);
   if(!phone){numberScreen(false,combined);return}
@@ -24631,10 +25015,10 @@ window.waChat=(()=>{
  }
  async function requestPhone(id,phone){
   attemptPhone=phone;qrWithCode=false;phoneMode=true;autoOpen=!host.desktop;pairWatch='starting';
-  page.querySelector('.waCopy').textContent='Requesting a code for ••• '+phone.slice(-4)+'…';
+  page.querySelector('.waCopy').textContent=inboxLabel("מבקשים קוד עבור ••• ","Requesting a code for ••• ")+phone.slice(-4)+'…';
   await startTransport(id)
  }
- const phoneGuide='Go to Linked devices → Link a device → Link with phone number instead → '+(host?.desktop?'Enter code.':'Paste.');
+ const phoneGuide=()=>inboxLabel('בוואטסאפ פתחו את ההגדרות, בחרו ״מכשירים מקושרים״, ״קישור מכשיר״ ואז ״קישור באמצעות מספר טלפון״ והזינו את הקוד.','In WhatsApp, go to Settings → Linked Devices → Link a Device → Link with phone number and enter the code.');
  const scannerGuide='Tap Continue on the Android prompt. At the scanner, choose Link with phone number instead.';
  async function codeAction(op){
   const id=attempt,actions=page.querySelectorAll('.waCodeActions button');
@@ -24660,17 +25044,17 @@ window.waChat=(()=>{
   phoneMode=true;pairWatch='code';
   if(screen==='code')return;
   event('wa_ready');show('code');
-  title('Approve in WhatsApp',phoneGuide);
+  title(inboxLabel("אישור בוואטסאפ","Approve in WhatsApp"),phoneGuide());
   const field=node('div','waCode',code.replace(/-/g,''));
-  field.setAttribute('aria-label','Linking code');page.append(field);
-  const status=node('div','waCodeState','Waiting for approval…');status.setAttribute('role','status');
-  page.append(status,progress('Waiting for approval'));
+  field.dir='ltr';field.setAttribute('aria-label',inboxLabel("קוד קישור","Linking code"));page.append(field);
+  const status=node('div','waCodeState',inboxLabel("ממתינים לאישור…","Waiting for approval…"));status.setAttribute('role','status');
+  page.append(status,progress(inboxLabel("ממתינים לאישור","Waiting for approval")));phoneLink.attach(page,field,status,recoverCode);window.genieWelcome.copyCode(page,field,status);
   if(!host.desktop){
    const actions=node('div','waCodeActions');
    const open=button('Reopen WhatsApp',()=>codeAction('openCode'));open.hidden=autoOpen;
    actions.append(open,codeOptions(()=>codeAction('copyCode')));page.append(actions)
   }
-  page.append(button('Cancel',cancelPair,'waText'));
+  page.append(button(inboxLabel("ביטול","Cancel"),cancelPair,'waText'));
   if(autoOpen){autoOpen=false;await codeAction('openCode')}
  }
  function progress(label){
@@ -24681,23 +25065,33 @@ window.waChat=(()=>{
   show('pairing',announce);
   const spinner=node('div','waSpinner');spinner.append(iconEl('bubble'));spinner.setAttribute('aria-hidden','true');page.append(spinner);
   if(!host.desktop&&!phoneMode)spinner.classList.add('waPreparing');
-  title('Link WhatsApp',phoneMode?'Looking for your number…':'Preparing a secure link…');
-  page.append(progress('Connecting to WhatsApp'));
+  title(inboxLabel("חיבור לוואטסאפ","Link WhatsApp"),phoneMode?inboxLabel("מכינים את הקישור…","Looking for your number…"):inboxLabel("מכינים את החיבור…","Preparing a secure link…"));
+  page.append(progress(inboxLabel("מתחברים לוואטסאפ","Connecting to WhatsApp")));
   if(!phoneMode){
    if(qrWithCode){
     const group=node('div','waAlternative waQRStatus');
     group.setAttribute('role','status');page.append(group)
    }else page.append(phoneChoice())
   }
-  page.append(button('Cancel',cancelPair,'waText'))
+  page.append(button(inboxLabel("ביטול","Cancel"),cancelPair,'waText'))
  }
  async function beginQR(combined=false,phone=''){
   const id=++attempt;
   qrWithCode=combined;phoneCode='';
   attemptPhone=phone;phoneMode=false;autoOpen=!host.desktop;pairWatch='starting';
   if(!combined||!page.querySelector('.waQRStatus'))waiting();
-  if(combined)page.querySelector('.waCopy').textContent='Requesting a code for ••• '+phone.slice(-4)+'…';
+  if(combined)page.querySelector('.waCopy').textContent=inboxLabel("מבקשים קוד עבור ••• ","Requesting a code for ••• ")+phone.slice(-4)+'…';
   await startTransport(id)
+ }
+ function webRecovery(error,resume=false){
+  const retry=()=>{
+   if(resume){++attempt;start()}
+   else if(phoneMode)numberScreen();
+   else beginQR()
+  };
+  pairWatch='';autoOpen=false;
+  show('webRecovery');
+  window.genieWelcome.recover(page,error,{resume,phoneMode,retry,back:resume?dismiss:intro})
  }
  async function startTransport(id){
   const phone=attemptPhone;
@@ -24705,34 +25099,34 @@ window.waChat=(()=>{
   event(phoneMode||qrWithCode?'wa_requested':'wa_qr_only');
   const result=await pairingOp(phoneMode?'pair':'pairQR',params);
   if(id!==attempt)return;
-  if(result.error){linkFailure();return}
+  if(result.error){webRecovery(result.error);return}
   pairWatch='pairing';schedule(0)
  }
  function codeIssue(issue){
   return ({
-   limited:'WhatsApp has limited code requests. Wait before trying again.',
-   rejected:'WhatsApp declined the code request. Check your number.',
-   timeout:'The phone code request timed out. You can still use QR.',
-   unavailable:'A phone code is unavailable. You can still use QR.'
-  })[issue]||'WhatsApp didn’t issue a code. Check your number or use QR.'
+   limited:inboxLabel("וואטסאפ הגבילה את מספר הבקשות לקוד. המתינו לפני ניסיון נוסף.","WhatsApp has limited code requests. Wait before trying again."),
+   rejected:inboxLabel("וואטסאפ דחתה את בקשת הקוד. בדקו את המספר שהזנתם.","WhatsApp declined the code request. Check your number."),
+   timeout:inboxLabel("לא התקבל קוד בזמן. אפשר עדיין לסרוק קוד QR.","The phone code request timed out. You can still use QR."),
+   unavailable:inboxLabel("קוד לטלפון אינו זמין כרגע. אפשר עדיין לסרוק קוד QR.","A phone code is unavailable. You can still use QR.")
+  })[issue]||inboxLabel("לא התקבל קוד מוואטסאפ. בדקו את המספר או סרקו קוד QR.","WhatsApp didn’t issue a code. Check your number or use QR.")
  }
  function linkFailure(expired=false,issue){
   const hadCode=pairWatch==='code';
   failure(expired?'expired':issue);
   pairWatch='';autoOpen=false;show('qrRetry');
   if(!host.desktop&&(issue==='finish'||(qrWithCode&&phoneCode==='ready')||hadCode)){
-   title(expired?'Link expired':'Couldn’t finish linking','Check that the number matches your WhatsApp account. Use a new code for your next attempt.');
-   page.append(button('Check your number',recoverCode),button('Cancel',cancelPair,'waText'));
+   title(expired?inboxLabel("תוקף הקישור פג","Link expired"):inboxLabel("לא ניתן להשלים את הקישור","Couldn’t finish linking"),inboxLabel("ודאו שהמספר תואם לחשבון הוואטסאפ שלכם. בניסיון הבא השתמשו בקוד חדש.","Check that the number matches your WhatsApp account. Use a new code for your next attempt."));
+   page.append(button(inboxLabel("בדיקת מספר הטלפון","Check your number"),recoverCode),button(inboxLabel("ביטול","Cancel"),cancelPair,'waText'));
    return
   }
-  if(expired)title('Link expired','Create a fresh link to continue.');
+  if(expired)title(inboxLabel("תוקף הקישור פג","Link expired"),inboxLabel("צרו קישור חדש כדי להמשיך.","Create a fresh link to continue."));
   else if(issue==='interrupted'||issue==='awaiting_code')
-   title('Connection interrupted',issue==='interrupted'?'Couldn’t reach WhatsApp. Try again when your connection is stable.':'The connection dropped while waiting for a code. Try again to request a fresh one.');
-  else if(phoneMode)title('Code unavailable',codeIssue(issue));
-  else title('QR link unavailable','Try a new QR link or use a phone code.');
+   title(inboxLabel("החיבור נקטע","Connection interrupted"),issue==='interrupted'?inboxLabel("לא הצלחנו להתחבר לוואטסאפ. נסו שוב כשהחיבור לאינטרנט יהיה יציב.","Couldn’t reach WhatsApp. Try again when your connection is stable."):inboxLabel("החיבור נקטע בזמן ההמתנה לקוד. נסו שוב כדי לקבל קוד חדש.","The connection dropped while waiting for a code. Try again to request a fresh one."));
+  else if(phoneMode)title(inboxLabel("הקוד אינו זמין","Code unavailable"),codeIssue(issue));
+  else title(inboxLabel("קוד ה־QR אינו זמין","QR link unavailable"),inboxLabel("נסו לסרוק קוד QR חדש או להתחבר עם מספר טלפון.","Try a new QR link or use a phone code."));
   if(phoneMode){
-   page.append(button('Check your number',()=>numberScreen()),button('Use QR instead',()=>beginQR(),'waText'),button('Cancel',cancelPair,'waText'))
-  }else page.append(button('Try again',()=>{event('wa_retry');beginQR(qrWithCode,attemptPhone)}),phoneChoice(),button('Back',back,'waText'))
+   page.append(button(inboxLabel("בדיקת מספר הטלפון","Check your number"),()=>numberScreen()),button(inboxLabel("שימוש בקוד QR","Use QR instead"),()=>beginQR(),'waText'),button(inboxLabel("ביטול","Cancel"),cancelPair,'waText'))
+  }else page.append(button(inboxLabel("ניסיון נוסף","Try again"),()=>{event('wa_retry');beginQR(qrWithCode,attemptPhone)}),phoneChoice(),button(inboxLabel("חזרה","Back"),back,'waText'))
  }
  const pasteGuide='Code copied. Long-press the code field in WhatsApp and choose Paste.';
  async function copyQRCode(){
@@ -24797,9 +25191,9 @@ window.waChat=(()=>{
    }
    let image=page.querySelector('.waQR');
    if(!image){
-    show('pairing');image=node('img','waQR');image.alt='WhatsApp device pairing QR';image.draggable=false;page.append(image);
-    title('Scan in WhatsApp','On your phone, open Linked devices → Link a device and scan this QR.');
-    page.append(phoneChoice(),button('Cancel',cancelPair,'waText'))
+    show('pairing');image=node('img','waQR');image.alt=inboxLabel("קוד QR לקישור מכשיר בוואטסאפ","WhatsApp device pairing QR");image.draggable=false;page.append(image);
+    title(inboxLabel("סריקה בוואטסאפ","Scan in WhatsApp"),inboxLabel("בוואטסאפ בטלפון פתחו את ההגדרות, בחרו ״מכשירים מקושרים״ ואז ״קישור מכשיר״ וסרקו את קוד ה־QR.","On your phone, open Linked devices → Link a device and scan this QR."));
+    page.append(phoneChoice(),button(inboxLabel("ביטול","Cancel"),cancelPair,'waText'))
    }
    image.src='data:image/png;base64,'+result.png;return
   }
@@ -24818,10 +25212,10 @@ window.waChat=(()=>{
    if(phoneCode!=='ready'){
     autoOpen=false;failure(state.phoneIssue);story('screen','wa_error');
     page.querySelector('.waSpinner').classList.remove('waPreparing');
-    heading.textContent='Code unavailable';
+    heading.textContent=inboxLabel("הקוד אינו זמין","Code unavailable");
     guide.textContent=codeIssue(state.phoneIssue);
-    group.before(button('Check your number',()=>stopPair(true)));
-    group.append(button('Use QR instead',()=>openQR(true),'waText'),node('small','','Use the current QR link without a phone code.'));
+    group.before(button(inboxLabel("בדיקת מספר הטלפון","Check your number"),()=>stopPair(true)));
+    group.append(button(inboxLabel("שימוש בקוד QR","Use QR instead"),()=>openQR(true),'waText'),node('small','','Use the current QR link without a phone code.'));
     return
    }
    event('wa_ready');guide.textContent=scannerGuide;
@@ -24829,7 +25223,7 @@ window.waChat=(()=>{
   }else guide.textContent='WhatsApp shows Android. If it asks to scan again on this phone, use the phone number option below.';
   page.querySelector('.waSpinner').classList.remove('waPreparing');
   story('screen','wa_qr');
-  heading.textContent='Approve in WhatsApp';
+  heading.textContent=inboxLabel("אישור בוואטסאפ","Approve in WhatsApp");
   group.before(button('Reopen WhatsApp',()=>openQR(!qrWithCode)));
   if(autoOpen){autoOpen=false;await openQR(!qrWithCode)}
  }
@@ -24845,14 +25239,14 @@ window.waChat=(()=>{
   check.innerHTML='<svg viewBox="0 0 52 52" fill="none" aria-hidden="true"><path d="M10 27l11 11 22-24" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>';
   spinner.append(check);
   for(const element of page.children)if(element!==spinner){element.inert=true;element.setAttribute('aria-hidden','true')}
-  const done=node('div','waLinked','Connected');done.setAttribute('role','status');spinner.after(done);
+  const done=node('div','waLinked',inboxLabel("החיבור הצליח","Connected"));done.setAttribute('role','status');spinner.after(done);
   done.style.top=(spinner.offsetTop+spinner.offsetHeight+30)+'px';
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   page.classList.add('waDone');
   await new Promise(resolve=>setTimeout(resolve,780));
   page.classList.remove('waDone');autoOpen=false
  }
- function cancelPair(){event('wa_cancel');stopPair(!host.desktop&&cancelToNumber)}
+ function cancelPair(){event('wa_cancel');stopPair(phoneMode&&phoneLink.mobile()&&cancelToNumber)}
  function stopPair(toNumber,recover=false){
   // Invalidate pending callbacks before navigating. Only an explicit new
   // action may start a new attempt. Back always exits to welcome.
@@ -24864,7 +25258,7 @@ window.waChat=(()=>{
   pairingOp('cancel').then(result=>{
    if(id!==attempt)return;
    if(result.linked){waiting();pairWatch='pairing';schedule(0)}
-   else if(result.error)warn('Couldn’t confirm cancellation. Check Linked devices in WhatsApp.')
+   else if(result.error)warn(inboxLabel("לא התקבל אישור לביטול. בדקו את רשימת המכשירים המקושרים בוואטסאפ.","Couldn’t confirm cancellation. Check Linked devices in WhatsApp."))
    else if(recover)next.disabled=false
   })
  }
@@ -24877,7 +25271,8 @@ window.waChat=(()=>{
   enabled=true;
   if(!host){intro();return}
   show('loading');
-  page.setAttribute('aria-label','Opening Genie Chat');
+  const loading=node('p','webLoading',inboxLabel('פותחים את ג׳יני…','Opening Genie Chat…'));
+  loading.setAttribute('role','status');page.append(loading);
   poll()
  }
   // A live subtitle replaces only the preview. Keep the actual nodes (including
@@ -26100,9 +26495,9 @@ window.genieFriends=(()=>{
     if(lastCall)retry=850;
     if(pairWatch){
      if(state.error==='cancelled'){retry=500;return}
-     linkFailure();return
+     webRecovery(state.error);return
     }
-    if(screen==='loading'&&state.error!=='cancelled'){intro();warn('Can’t open the local chat service. Reopen Genie Chat to retry.')}
+    if(screen==='loading'&&state.error!=='cancelled')webRecovery(state.error,true);
     return
    }
    if(state.linked){
@@ -27990,7 +28385,7 @@ const workStatus=(()=>{
   chatControls.explain(videoKey,!video&&inboxLabel('שיחות וידאו אינן זמינות כאן','Video calls are unavailable here'));
   const voice=group?groupDialKey:dialKey;
   voice.setAttribute('aria-label',!wa?inboxLabel('שיחה קולית','Voice call'):group?inboxLabel('שיחה קולית קבוצתית ב־WhatsApp','WhatsApp group voice call'):inboxLabel('שיחה קולית ב־WhatsApp','WhatsApp voice call'));
-  chatControls.explain(voice,!wa&&inboxLabel('שיחות קוליות אינן זמינות בערוץ הזה','Voice calls are unavailable on this platform'))
+  chatControls.explain(voice,inboxLabel('שיחות קוליות אינן זמינות בערוץ הזה','Voice calls are unavailable on this platform'))
  }
  // Page linked history without mixing in demo calls.
 let callFilter='all';
@@ -28834,7 +29229,7 @@ function renderQuickReplies(post,bubble){
     const stale=()=>aborted||!valid()||selected?.item!==p||Date.now()>=p.expires;
     function stop(){
      clearTimeout(recheck);
-     if(el){el.onerror=null;el.pause?.();el.removeAttribute('src');el.load?.();el.remove();el=null}
+     if(el){el.onerror=null;el.pause?.();if(el.src)URL.revokeObjectURL(el.src);el.removeAttribute('src');el.load?.();el.remove();el=null}
      if(token)ask('closeAudio',{id:token});token=''
     }
     function failed(){
@@ -28851,7 +29246,11 @@ function renderQuickReplies(post,bubble){
       el=node(({audio:'audio',video:'video',photo:'img'})[p.kind]);
       el.setAttribute('aria-label',kind(p));el.onerror=failed;
       if(p.kind!=='photo'){el.controls=true;el.playsInline=true;el.setAttribute('controlslist','nodownload noremoteplayback')}
-      target.append(el);el.src='/genie-audio/'+token;feedback.hidden=true
+      try{
+       const blob=await window.GenieWhatsApp.mediaBlob(token,meta.size,()=>!stale());
+       if(stale())return;
+       target.append(el);el.src=URL.createObjectURL(blob);feedback.hidden=true
+      }catch{failed();return}
      }
      recheck=setTimeout(check,20000)
     }
@@ -30976,7 +31375,7 @@ function openGroupCreator(){
 
  function menuItems(){
   if(!host&&!preview&&window.GenieHost)return [];
-  if(!live)return [];
+  if(!live)return [['waPhone',inboxLabel('חיבור ל־WhatsApp','Connect WhatsApp'),()=>window.genieWelcome.open()]];
   const alerts=host?.alertsEnabled?[['waAlert',host.alertsEnabled()?inboxLabel('כיבוי התראות ברקע','Turn off background notifications'):inboxLabel('הפעלת התראות ברקע','Turn on background notifications'),async()=>{
    const result=await ask('alertSettings');
    if(result.error==='cancelled')return;
@@ -30998,7 +31397,7 @@ function openGroupCreator(){
   else if(host)window.GenieHost?.leaveChatTask?.();else dismiss();
   return true
  }
- if(preview&&!host||host?.desktop)queueMicrotask(start);
+
  // A foreground Save as gesture reuses the validated playback file and
  // normal document picker. Never fetch a batch or displace active playback.
  let copying=false;
@@ -31028,7 +31427,7 @@ function openGroupCreator(){
   }catch{if(current())notice(inboxLabel('לא ניתן לשמור עותק','Couldn’t save a copy'))}
   finally{if(token)ask('closeAudio',{id:token});copying=false}
  }
- return {start,back,refreshCallStrip:callSurface.refresh,trimImages,previewBytes,clearPreviewCache,refreshMediaRules,saveSelectedMedia,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+ return {welcome(){enabled=true;intro()},start,back,refreshCallStrip:callSurface.refresh,trimImages,previewBytes,clearPreviewCache,refreshMediaRules,saveSelectedMedia,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   beginUpload,cancelInboxOpen,callHeader,activity:chatActivity,
   get draftScope(){return live&&workStatus.account?draftScope:null},
   get archiveOwner(){return live?workStatus.account:null},
@@ -33512,11 +33911,7 @@ window.waDocument=(()=>{
   const job=pending;
   return !!(job&&job.token===token&&job.button.isConnected&&(!job.isOpen||job.isOpen())&&active?.jid===job.jid&&window.waChat.live&&!document.hidden)
  }
- function saveDesktop(filename,handle){
-  const a=node('a');a.href='/genie-document/'+handle;a.download=filename;a.rel='noopener';
-  a.hidden=true;glass.append(a);
-  try{a.click()}finally{a.remove()}
- }
+
  // Save only the verified original currently open in this chat. The
  // temporary document lease can survive the Android system picker.
  async function saveVisual(button,params,ask,isOpen,trigger){
@@ -33536,7 +33931,7 @@ window.waDocument=(()=>{
     if(!window.showSaveFilePicker){
      if(!await window.genieConsent({title:tr('Download this file?','להוריד את הקובץ?'),
       detail:filename,action:tr('Download','הורדה'),trigger,valid:()=>current(token)})||!current(token))return;
-     saveDesktop(filename,handle);job.handle=null;
+     if(!await window.GenieWhatsApp.saveVisual(filename,handle,size,()=>current(token)))return;
      return notice(tr('Handed off to browser downloads','ההורדה הועברה לדפדפן'))
     }
     if(!await window.GenieWhatsApp.saveVisual(filename,handle,size,()=>current(token)))return
@@ -33660,7 +34055,7 @@ window.waDocument=(()=>{
      if(r.status==='ready'){
       if(!r.filename||!Number.isSafeInteger(r.size)||r.size<=0||p.size&&p.size!==r.size)throw Error();
       if(window.GenieWhatsApp?.desktop){
-       saveDesktop(r.filename,handle);job.handle=null;
+       if(!await window.GenieWhatsApp.saveVisual(r.filename,handle,r.size,busy))return;
        status.textContent=tr('Sent to browser downloads','ההורדה הועברה לדפדפן');return
       }
       info.textContent=open?tr('Opening…','פתיחה…'):tr('Choose a location…','בחירת מקום לשמירה…');
@@ -33854,6 +34249,7 @@ window.genieIphone=(()=>{
   popMenu(by('inboxMore'),[
    ['settings',l('הרשאות והתראות','Permissions and notifications'),()=>window.geniePermissions.open()],
    ['bubble',l('ערוצים וחיבורים','Channels and connections'),channels],
+   ...window.waChat.menuItems(),
    ...(direct()?[['bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open()]]:[]),
    ['agents',l('חיבור לסוכן שלי','Connect an agent'),connect],
    ['write',notes.name,openNotes],
@@ -33873,19 +34269,22 @@ window.genieIphone=(()=>{
    const s=getComputedStyle(probe),inset=side=>parseFloat(s['padding'+side])||0;
    const left=inset('Left'),right=inset('Right'),top=inset('Top'),bottom=inset('Bottom');
    const wide=window.genieWide.enabled();
-   const width=innerWidth-left-right,landscape=!wide&&innerWidth>innerHeight;
+   // In standalone WebKit the visible page can grow after launch or
+   // rotation, before the layout viewport catches up.
+   const screenHeight=Math.max(innerHeight,v?.scale===1?v.height:0);
+   const width=innerWidth-left-right,landscape=!wide&&innerWidth>screenHeight;
    const ratio=wide?1:landscape?Math.min(1,width/W):Math.min(1.18,width/W);
    if(ratio<=0)return;
    const typing=!!v&&v.scale===1&&innerHeight-v.height>Math.max(55,bottom);
-   const y=typing?Math.max(0,v.offsetTop):0,edge=typing?v.height:innerHeight-bottom;
-   const signature=[innerWidth,innerHeight,top,bottom,left,right,y,edge,typing].join('/');
+   const y=typing?Math.max(0,v.offsetTop):0,edge=typing?v.height:screenHeight-bottom;
+   const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,typing].join('/');
    if(signature===last)return;
    last=signature;
    const pinHistory=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
-   const height=innerHeight/ratio,head=top/ratio,foot=(innerHeight-edge)/ratio;
-   const dock=wide?edge:typing?edge/ratio:edge/ratio-(landscape?60:80);
+   const height=screenHeight/ratio,head=top/ratio,foot=(screenHeight-edge)/ratio;
+   const dock=wide?edge:typing?edge/ratio:edge/ratio-(landscape?60:bottom?72:80);
    const values={
-    '--view-width':width/ratio,'--device-left':left,'--device-right':right,'--device-width':width,
+    '--iphone-screen':screenHeight,'--view-width':width/ratio,'--device-left':left,'--device-right':right,'--device-width':width,
     '--view-height':height,'--content-top':head+(landscape?3:7),'--safe-head':head,
     '--safe-end':foot,'--usable':height-foot-head,'--dock-space':height-dock,'--dock-y':dock*ratio,
     '--inbox-height':wide?edge:Math.max(0,dock-(landscape?9:threadGap)),'--iphone-y':y,'--center-y':(head+height-foot)/2
@@ -33901,6 +34300,9 @@ window.genieIphone=(()=>{
   for(const target of [window,v])target?.addEventListener('resize',schedule);
   v?.addEventListener('scroll',schedule);
   window.addEventListener('pageshow',schedule);
+  document.addEventListener('visibilitychange',schedule);
+  const insets=new ResizeObserver(schedule);
+  insets.observe(probe);
   fit()
  }
  function start(){
@@ -34099,7 +34501,154 @@ window.genieWide=(()=>{
  return {init,enabled,apply,refresh,labels,enhance,sync,selectAgent}
 })();
 
+;// Use the Android linker's gate, artwork and navigation stack. No second
+// session is created when the user returns from number entry or a QR scan.
+window.genieWelcome=(()=>{
+ const key='genie.iphone.welcome.v1',l=inboxLabel;
+ function open(){
+  if(window.genieInstall?.shouldShow()||window.waChat.live||!by('waGate').hidden)return false;
+  if(window.GenieWhatsApp?.hasSession())window.waChat.start();
+  else window.waChat.welcome();
+  return true
+ }
+ function start(){
+  try{if(localStorage.getItem(key)==='1')return false}catch{}
+  return open()
+ }
+ function choices(){
+  const intro=by('waGate').querySelector('.webWelcome');
+  if(!intro)return;
+  const wide=window.genieWide.enabled();
+  intro.querySelector('.waCopy').textContent=wide?
+   l('כדי לחבר את WhatsApp, סרקו את קוד ה־QR בטלפון דרך ״מכשירים מקושרים״.',
+     'Open Linked devices in WhatsApp on your phone to scan a QR code.'):
+   l('כדי לחבר את WhatsApp, הזינו את מספר הטלפון שלכם ואשרו את קוד הקישור בוואטסאפ.',
+     'Enter your WhatsApp number, then approve a linking code in WhatsApp on your phone.');
+  intro.querySelector('.waText').textContent=wide?l('קישור עם מספר טלפון','Link with phone number'):l('שימוש בקוד QR','Use QR instead')
+ }
+ stage.addEventListener('deviceviewport',choices);
+ function render({page,art,host,beginPhone,beginQR,dismiss}){
+  const he=stage.dir==='rtl';
+  const intro=node('section','webWelcome'),hero=node('div','waHero');
+  intro.dir=stage.dir;intro.lang=he?'he':'en';
+  hero.innerHTML=art;
+  const title=node('h1','',l('השיחות שלך בג׳יני','Your chats, in Genie.'));
+  title.tabIndex=-1;
+  const copy=node('p','waCopy');
+  const controls=node('div','webWelcomeActions');
+  function skip(){
+   try{localStorage.setItem(key,'1')}catch{}
+   dismiss();by('inboxMore').focus({preventScroll:true})
+  }
+  async function link(method){
+   if(linkButton.disabled)return;
+   linkButton.disabled=alternative.disabled=true;
+   controls.querySelector('.waWarning')?.remove();
+   try{
+    if(host?.request){
+     await (method==='qr'?beginQR():beginPhone());
+     return
+    }
+   }catch{}
+   if(!intro.isConnected)return;
+   linkButton.disabled=alternative.disabled=false;
+   const message=node('p','waWarning',l(
+    'לא ניתן לפתוח את החיבור ל־WhatsApp כרגע. אפשר לנסות שוב או להמשיך בלי חיבור.',
+    'WhatsApp linking is unavailable right now. Try again or continue without linking.'));
+   message.setAttribute('role','alert');
+   controls.insertBefore(message,alternative)
+  }
+  const linkButton=btn(l('המשך עם WhatsApp','Continue with WhatsApp'),'waAction',()=>link(window.genieWide.enabled()?'qr':'phone'));
+  linkButton.prepend(iconEl('waPhone'));
+  const alternative=btn(null,'waText',()=>link(window.genieWide.enabled()?'phone':'qr'));
+  const links=node('div','webWelcomeLinks');
+  const demo=node('a','',l('סיור בהדגמה','Explore demo'));
+  demo.href='/demo/';
+  links.append(btn(l('דילוג לעת עתה','Skip for now'),'waText webWelcomeSkip',skip),demo);
+  const privacy=node('aside','labPrivacy');
+  privacy.append(node('strong','',l('פרטיות בלי פשרות','Privacy & Capability — No Compromises')),
+   node('small','',l('השיחות שסונכרנו ופרטי החיבור נשמרים בדפדפן הזה. כדי להתנתק, הסירו את ג׳יני מרשימת המכשירים המקושרים בוואטסאפ.',
+   'This browser stores synced chats and linking data. To disconnect, remove Genie from Linked devices in WhatsApp.')));
+  const foot=node('small','waFoot',l('חיבור לא רשמי · נדרש אישור בוואטסאפ','Unofficial linked device · Approve in WhatsApp'));
+  controls.append(linkButton,alternative,links,privacy,foot);
+  intro.append(hero,title,copy,controls);
+  page.append(intro);choices();
+  title.focus({preventScroll:true})
+ }
+ function recover(page,error,{resume,phoneMode,retry,back}){
+  let title,copy;
+  switch(error){
+   case 'busy':
+    title=l('וואטסאפ פתוחה בחלון אחר','WhatsApp is open in another window');
+    copy=l('סגרו את החלון או את הלשונית האחרת של ג׳יני במכשיר הזה ונסו שוב.',
+     'Close the other Genie window or tab on this device, then try again.');
+    break;
+   case 'unsupported':
+    title=l('נדרש דפדפן מעודכן','A newer browser is needed');
+    copy=l('עדכנו את מערכת ההפעלה או הדפדפן ופתחו את ג׳יני בחיבור HTTPS. באייפון פתחו את ג׳יני ממסך הבית.',
+     'Update your browser or operating system and open Genie over HTTPS. On iPhone, launch Genie from the Home Screen.');
+    break;
+   case 'storage':
+    title=l('האחסון בדפדפן אינו זמין','Browser storage unavailable');
+    copy=l('פתחו את ג׳יני מחוץ לגלישה פרטית, אפשרו לאתר לשמור נתונים ובדקו שיש מקום פנוי במכשיר. שמרו על נתוני האתר הקיימים.',
+     'Open Genie outside private browsing, allow site storage and check free space on this device. Keep the existing site data.');
+    break;
+   case 'timeout': case 'connection': case 'network':
+    title=l('החיבור נקטע','Connection interrupted');
+    copy=l('בדקו את החיבור לאינטרנט ונסו שוב. אם התקלה נמשכת, סגרו את ג׳יני ופתחו מחדש.',
+     'Check your internet connection and try again. If the problem continues, close and reopen Genie.');
+    break;
+   default:
+    title=resume?l('לא ניתן לחדש את החיבור','Couldn’t restore WhatsApp'):
+     phoneMode?l('הקוד אינו זמין','Code unavailable'):l('קוד ה־QR אינו זמין','QR link unavailable');
+    copy=resume?l('לא ניתן לפתוח את השירות המקומי. פתחו שוב את ג׳יני כדי לנסות מחדש.',
+     'Can’t open the local chat service. Reopen Genie Chat to retry.'):
+     l('בדקו את החיבור לאינטרנט ונסו שוב. אפשר לחזור ולבחור בדרך קישור אחרת.',
+     'Check your internet connection and try again. Go back to choose another linking method.')
+  }
+  const heading=node('h1','',title);
+  heading.tabIndex=-1;
+  const again=btn(l('ניסיון נוסף','Try again'),'waAction',retry);
+  const exit=btn(resume?l('דילוג לעת עתה','Skip for now'):l('חזרה','Back'),'waText webRecoveryBack',back);
+  page.append(heading,node('p','waCopy',copy),again,exit);
+  heading.focus({preventScroll:true})
+ }
+ // A clipboard write on iOS must stay in the tap gesture. Read only the
+ // current linker's visible field, never the clipboard or a saved code.
+ function copyCode(page,field,status){
+  const copy=btn(l('העתקת הקוד','Copy code'),'waAction',async()=>{
+   if(copy.disabled||!field.isConnected)return;
+   copy.disabled=true;
+   let copied=false;
+   try{
+    await navigator.clipboard.writeText(field.textContent);
+    copied=true
+   }catch{}
+   if(!field.isConnected)return;
+   copy.disabled=false;
+   status.classList.toggle('waCopied',copied);
+   status.textContent=copied?l('הקוד הועתק. הדביקו אותו בוואטסאפ.','Code copied. Paste it in WhatsApp.'):
+    l('לא ניתן להעתיק. הקלידו את הקוד בוואטסאפ.','Couldn’t copy. Enter the code in WhatsApp.')
+  });
+  const retry=page.querySelector('.webOpenWA + .waText');
+  if(!retry){page.append(copy);return}
+  const actions=node('div','waRetryActions');
+  copy.className='waText';
+  retry.before(actions);actions.append(copy,retry)
+ }
+ document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||event.defaultPrevented||
+     !['welcome','options','number','pairing','code','qrRetry','webRecovery'].includes(stage.dataset.waScreen))return;
+  const skip=by('waGate').querySelector('.webWelcomeSkip,.webRecoveryBack');
+  if(skip)skip.click();
+  else if(!window.waChat.back())return;
+  event.preventDefault();event.stopImmediatePropagation()
+ },true);
+ return {open,start,render,copyCode,recover}
+})();
+
 ;window.genieIphone.start();
+if(window.GenieWhatsApp?.hasSession())window.waChat.start();else window.genieWelcome.start();
 })();
 </script>
 </body></html>

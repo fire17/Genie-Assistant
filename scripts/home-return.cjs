@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {chromium}=require('playwright-core');
 const url=process.argv[2]||'https://genie.test/';
-const html=fs.readFileSync('docs/index.html','utf8');
+const html=fs.readFileSync('docs/demo/index.html','utf8');
 async function check(browser,reducedMotion){
  const p=await browser.newPage({viewport:{width:412,height:915},reducedMotion,isMobile:true,hasTouch:true});
  const errors=[];

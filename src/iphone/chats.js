@@ -159,6 +159,7 @@ window.genieIphone=(()=>{
   popMenu(by('inboxMore'),[
    ['settings',l('הרשאות והתראות','Permissions and notifications'),()=>window.geniePermissions.open()],
    ['bubble',l('ערוצים וחיבורים','Channels and connections'),channels],
+   ...window.waChat.menuItems(),
    ...(direct()?[['bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open()]]:[]),
    ['agents',l('חיבור לסוכן שלי','Connect an agent'),connect],
    ['write',notes.name,openNotes],
@@ -178,19 +179,22 @@ window.genieIphone=(()=>{
    const s=getComputedStyle(probe),inset=side=>parseFloat(s['padding'+side])||0;
    const left=inset('Left'),right=inset('Right'),top=inset('Top'),bottom=inset('Bottom');
    const wide=window.genieWide.enabled();
-   const width=innerWidth-left-right,landscape=!wide&&innerWidth>innerHeight;
+   // In standalone WebKit the visible page can grow after launch or
+   // rotation, before the layout viewport catches up.
+   const screenHeight=Math.max(innerHeight,v?.scale===1?v.height:0);
+   const width=innerWidth-left-right,landscape=!wide&&innerWidth>screenHeight;
    const ratio=wide?1:landscape?Math.min(1,width/W):Math.min(1.18,width/W);
    if(ratio<=0)return;
    const typing=!!v&&v.scale===1&&innerHeight-v.height>Math.max(55,bottom);
-   const y=typing?Math.max(0,v.offsetTop):0,edge=typing?v.height:innerHeight-bottom;
-   const signature=[innerWidth,innerHeight,top,bottom,left,right,y,edge,typing].join('/');
+   const y=typing?Math.max(0,v.offsetTop):0,edge=typing?v.height:screenHeight-bottom;
+   const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,typing].join('/');
    if(signature===last)return;
    last=signature;
    const pinHistory=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
-   const height=innerHeight/ratio,head=top/ratio,foot=(innerHeight-edge)/ratio;
-   const dock=wide?edge:typing?edge/ratio:edge/ratio-(landscape?60:80);
+   const height=screenHeight/ratio,head=top/ratio,foot=(screenHeight-edge)/ratio;
+   const dock=wide?edge:typing?edge/ratio:edge/ratio-(landscape?60:bottom?72:80);
    const values={
-    '--view-width':width/ratio,'--device-left':left,'--device-right':right,'--device-width':width,
+    '--iphone-screen':screenHeight,'--view-width':width/ratio,'--device-left':left,'--device-right':right,'--device-width':width,
     '--view-height':height,'--content-top':head+(landscape?3:7),'--safe-head':head,
     '--safe-end':foot,'--usable':height-foot-head,'--dock-space':height-dock,'--dock-y':dock*ratio,
     '--inbox-height':wide?edge:Math.max(0,dock-(landscape?9:threadGap)),'--iphone-y':y,'--center-y':(head+height-foot)/2
@@ -206,6 +210,9 @@ window.genieIphone=(()=>{
   for(const target of [window,v])target?.addEventListener('resize',schedule);
   v?.addEventListener('scroll',schedule);
   window.addEventListener('pageshow',schedule);
+  document.addEventListener('visibilitychange',schedule);
+  const insets=new ResizeObserver(schedule);
+  insets.observe(probe);
   fit()
  }
  function start(){

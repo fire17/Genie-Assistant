@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
-	"os"
-	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
@@ -48,10 +46,6 @@ func identifyCompanion(props *waCompanionReg.DeviceProps, agent *waWa6.ClientPay
 		agent.DeviceType = waWa6.ClientPayload_UserAgent_DESKTOP.Enum()
 	}
 }
-
-// PairPhone validates the browser identity separately from the Android QR type.
-const phoneClientType = wa.PairClientChrome
-const phoneClientDisplay = "Chrome (Linux)"
 
 // Discard every account-specific cursor and pending receipt with its messages.
 const clearChatData = `
@@ -127,15 +121,11 @@ type Engine struct {
 
 func Open(dir string) *Engine { return &Engine{dir: dir} }
 func (e *Engine) start() (*session, error) {
-	if err := os.MkdirAll(e.dir, 0700); err != nil {
-		return nil, err
-	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &session{ctx: ctx, cancel: cancel, phase: "idle", pairChanged: make(chan struct{}), alerts: alertState{changed: make(chan struct{}, 1)}}
 	s.activityChanged = make(chan struct{}, 1)
 	s.uploads.dir = e.dir
-	dsn := "?_foreign_keys=on&_busy_timeout=5000&_journal_mode=WAL&_synchronous=NORMAL"
-	db, err := sql.Open("sqlite3", filepath.Join(e.dir, "chat.db")+dsn)
+	db, err := openChatDatabase(e.dir)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -204,6 +194,11 @@ func (e *Engine) start() (*session, error) {
 var versionOnce sync.Once
 
 func (s *session) version() {
+	// Browser builds supply the public client revision at build time.
+	// WhatsApp Web does not expose its HTML version page through CORS.
+	if runtime.GOOS == "js" {
+		return
+	}
 	versionOnce.Do(func() {
 		ctx, cancel := context.WithTimeout(s.ctx, 4*time.Second)
 		defer cancel()
@@ -641,11 +636,7 @@ func (e *Engine) close(s *session, wipe bool) error {
 		return err
 	}
 	if wipe {
-		for _, ext := range []string{"", "-shm", "-wal", "-journal"} {
-			if err := os.Remove(filepath.Join(e.dir, "chat.db") + ext); err != nil && !os.IsNotExist(err) {
-				return err
-			}
-		}
+		return wipeChatDatabase(e.dir)
 	}
 	return nil
 }
