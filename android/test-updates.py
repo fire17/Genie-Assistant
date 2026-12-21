@@ -189,6 +189,40 @@ class Channel(unittest.TestCase):
         self.assertIn('Genie-8.ui', self.assets)
         self.assertNotIn('Genie-9.apk', self.assets)
 
+    def test_temporary_cleanup_failure_rechecks_and_retries(self):
+        before = self.release()
+        with patch.object(updates, 'gh', side_effect=[subprocess.CalledProcessError(1, 'delete'), '', '']) as gh, \
+                patch.object(updates, 'release', self.release), patch.object(updates.time, 'sleep'):
+            updates.prune(before, {9}, digest(b'prior'))
+        self.assertEqual([call.args[3] for call in gh.call_args_list], ['Genie-8.apk', 'Genie-8.apk', 'Genie-8.ui'])
+
+    def test_delete_can_succeed_despite_timeout(self):
+        before = self.release()
+        self.assets.pop('Genie-8.apk')
+        with patch.object(updates, 'gh', side_effect=[subprocess.TimeoutExpired('delete', 1), '']) as gh, \
+                patch.object(updates, 'release', self.release), patch.object(updates.time, 'sleep'):
+            updates.prune(before, {9}, digest(b'prior'))
+        self.assertEqual([call.args[3] for call in gh.call_args_list], ['Genie-8.apk', 'Genie-8.ui'])
+
+    def test_cleanup_failure_does_not_delete_after_a_channel_change(self):
+        before = self.release()
+        self.assets['update.txt'] = b'new channel'
+        with patch.object(updates, 'gh', side_effect=subprocess.TimeoutExpired('delete', 1)) as gh, \
+                patch.object(updates, 'release', self.release), patch.object(updates.time, 'sleep'), \
+                patch('builtins.print') as warning:
+            updates.prune(before, {9}, digest(b'prior'))
+        gh.assert_called_once()
+        warning.assert_called_once()
+
+    def test_persistent_cleanup_failure_preserves_live_channel(self):
+        with patch.object(updates, 'gh', side_effect=subprocess.CalledProcessError(1, 'delete')) as gh, \
+                patch.object(updates, 'release', self.release), patch.object(updates.time, 'sleep'), \
+                patch('builtins.print') as warning:
+            updates.prune(self.release(), {9}, digest(b'prior'))
+        self.assertEqual(gh.call_count, 3)
+        warning.assert_called_once()
+        self.assertEqual(self.assets['update.txt'], b'prior')
+
     def test_stale(self):
         self.assets['Genie-11-arm64.apk'] = b'11'
         self.publish()

@@ -9,6 +9,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 import zlib
 
@@ -81,6 +82,35 @@ def release():
     if not row['prerelease'] or row['draft']:
         raise ValueError('Expected the public QA prerelease')
     return {item['name']: item for item in row['assets']}
+
+
+def prune(assets, keep, feed_digest):
+    # Publication already succeeded. A transient GitHub error while deleting
+    # obsolete files must not make an advertised update look like a failure.
+    for name, original in assets.items():
+        match = ASSET.fullmatch(name)
+        if not match or int(match[1]) in keep:
+            continue
+        for delay in (0, 2, 6):
+            try:
+                if delay:
+                    time.sleep(delay)
+                    current = release()
+                    if current.get(FEED, {}).get('digest') != feed_digest:
+                        print('::warning::Channel changed during cleanup. Retaining older downloads.')
+                        return
+                    if name not in current:
+                        break  # GitHub applied the deletion before the error.
+                    if current[name].get('digest') != original.get('digest'):
+                        print('::warning::Asset changed during cleanup. Retaining older downloads.')
+                        return
+                gh('release', 'delete-asset', TAG, name, '--yes')
+                break
+            except (subprocess.SubprocessError, OSError):
+                continue
+        else:
+            print(f'::warning::Cleanup of {name} deferred to the next release.')
+            return
 
 
 def publish(root, version, tested_apk, *, checks=None):
@@ -162,10 +192,7 @@ def publish(root, version, tested_apk, *, checks=None):
     # A staged candidate may never have been advertised. Keep the previous
     # public version available to clients finishing a download during rollout.
     keep = {version, previous} if previous else sorted(versions | {version})[-2:]
-    for name in assets:
-        match = ASSET.fullmatch(name)
-        if match and int(match[1]) not in keep:
-            gh('release', 'delete-asset', TAG, name, '--yes')
+    prune(assets, keep, feed_digest)
 
 
 if __name__ == '__main__':

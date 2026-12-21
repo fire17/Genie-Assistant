@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 169/446 done · 90% complete · 248/441 good or verified
+**Current work** · 170/446 done · 90% complete · 248/441 good or verified
 
 **Future scope** · 20 requests
 
@@ -128,7 +128,7 @@ Rank 5 · P1 · 23/31 done · 97% complete · 27/31 good or verified
 - [ ] **R339 · P1 · #1 · 97% · Needs testing** — Load small contact portraits first, then progressively cache sharper images and crossfade without changing the crop.
   - Packaged test covers the 780 ms fade and offline detail restore. Go tests cover unchanged thumbnail refresh, denial cooldown, eviction and persistence under a 4 MiB detail limit. Check real-device upgrades. A 98-row browser fixture reduced mounted detailed images from 98 to 28 after scrolling settled. A 70-row native fixture retains detail for native movement. Tested a quick reversal without extra requests or missing faces. Measure GPU residency separately. A 98-contact test reduced whole-inbox scans from 99 to one during progressive upgrades. Simultaneous header and profile views, detached targets, busy views and revocation still pass. The larger fallback scan stays available for ambiguous or unsupported cases.
 - [x] **R342 · P1 · #13 · 100% · Verified** — After an update tap, prefer a signed over-the-air UI update without an APK prompt on a compatible host.
-  - Signed Wi-Fi and cellular emulator runs verified tap-only activation. In run 50820549331 an unpaired Android 219 waited through a second poll, activated UI 220 after a tap, showed notes and reopened offline without replacing the APK. Tests cover cancellation, rollback and signature checks. Native changes require an Android package.
+  - Signed Wi-Fi and cellular emulator runs verified tap-only activation. Run 50826801061 confirmed an unpaired Android 222 waited through a second poll, activated UI 223 over cellular after a tap, showed notes and reopened offline without replacing the APK. Tests cover cancellation, rollback and signature checks. Native changes require an Android package.
 - [ ] **R343 · P1 · #2 · 92% · Needs testing** — Restore Genie Chat after a native upgrade only if it was in the foreground.
   - Track changes of window focus while an automatic install is in flight, including refocus after pause. JVM tests cover old, cancelled, locked and background sessions. A full-screen system review can leave only a return notification if permitted. Verify an actual replacement on a phone.
 - [ ] **V003 · P2 · #16 · 50% · Needs testing** — Fuzzy and semantic search, with “Didn’t find it? Ask AI…”
@@ -968,11 +968,11 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 29/59 done · 93% complete · 37/58 good or verified
+Rank 4 · P0 · 30/59 done · 93% complete · 37/58 good or verified
 
 ### Independent build and delivery
 
-Rank 2 · P0 · 3/10 done · 98% complete · 7/10 good or verified
+Rank 2 · P0 · 4/10 done · 98% complete · 7/10 good or verified
 
 - [ ] **R122 · P1 · #6 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
@@ -987,13 +987,13 @@ Rank 2 · P0 · 3/10 done · 98% complete · 7/10 good or verified
 - [x] **R260 · P1 · #10 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
 - [ ] **R308 · P0 · #3 · 98% · Verified** — Check for Android updates by default on mobile data and Wi-Fi every minute while active and periodically in the background. Offer the exact release in a small top banner and wait for a tap before transferring or installing.
-  - Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Native tests cover persisted offers, offline restart, stale releases, cancellation, permission handoff and guarded installation. Check permission handoff and return on physical phones. Older clients keep their previous policy until a native upgrade.
+  - Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Tests cover persisted offers, offline restart, stale releases, cancellation and permission return. Lab 50826526465 verified APK 220 waited for a tap on cellular, checked 223 against the public digest and reached Android approval without installing. Verify approval and return on physical phones.
 - [ ] **R391 · P1 · #7 · 99% · Verified** — Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active.
   - Releases opens from Settings and the inbox menu. Bilingual notes separate the Android base from the active UI. Packaged tests cover real versus scripted taps, expanded versions, progress, retry and summary readiness. Signed emulator runs on both transports verified the banner and notes after activation. Check the first post-upgrade launch on a physical device.
 - [ ] **R309 · P0 · #2 · 97% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
-  - Signed UI payloads for matching hosts stage privately, then activate on a new surface or an idle inbox. Anonymous discovery works on cellular and Wi-Fi. Public lab run 50820549331 verified cellular activation from APK 219 to UI 220 and an offline restart. Tests cover signature, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. Verify interrupted updates on physical phones and distribution to native desktop clients.
-- [ ] **R441 · P0 · #4 · 98% · Verified** — Publish signed OTA and full APK updates once for all Android QA clients. Allow discovery and download without an account, a Genie Link pairing or an online owner system.
-  - The Android transport anonymously discovered release 220 and fetched both APKs and the UI from the public feed. Signatures, package, ABI, sizes and shared UI matched. Local publisher tests cover failed downloads, stale feeds, retries and retention of the last advertised release. Confirm the new public download checks on the next hosted promotion.
+  - Lab 50823753848 published the signed 1,017,848-byte UI for Android 223 and both APKs. Unpaired guests upgraded from 219 to UI 220 and from 222 to UI 223 over cellular. Offline tests cover signature, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. Verify interrupted updates on physical phones and distribution to native desktop clients.
+- [x] **R441 · P0 · #4 · 100% · Verified** — Publish signed OTA and full APK updates once for all Android QA clients. Allow discovery and download without an account, a Genie Link pairing or an online owner system.
+  - Lab 50823753848 published release 223. Android’s public transport fetched and verified the signed UI, ARM64 and universal APKs without credentials. Unpaired cellular guests verified both update paths in runs 50826526465 and 50826801061. The owner command reports the actual channel version. Offline tests cover partial publication, retries, stale manifests and cleanup failures.
 
 ### Android digital assistant
 

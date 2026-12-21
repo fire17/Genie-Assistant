@@ -378,7 +378,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Signed Wi-Fi and cellular emulator runs verified tap-only activation. In run 50820549331 an unpaired Android 219 waited through a second poll, activated UI 220 after a tap, showed notes and reopened offline without replacing the APK. Tests cover cancellation, rollback and signature checks. Native changes require an Android package."
+              "note": "Signed Wi-Fi and cellular emulator runs verified tap-only activation. Run 50826801061 confirmed an unpaired Android 222 waited through a second poll, activated UI 223 over cellular after a tap, showed notes and reopened offline without replacing the APK. Tests cover cancellation, rollback and signature checks. Native changes require an Android package."
             },
             {
               "id": "R343",
@@ -3384,7 +3384,7 @@
               "progress": 98,
               "quality": "verified",
               "priority": 0,
-              "note": "Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Native tests cover persisted offers, offline restart, stale releases, cancellation, permission handoff and guarded installation. Check permission handoff and return on physical phones. Older clients keep their previous policy until a native upgrade."
+              "note": "Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Tests cover persisted offers, offline restart, stale releases, cancellation and permission return. Lab 50826526465 verified APK 220 waited for a tap on cellular, checked 223 against the public digest and reached Android approval without installing. Verify approval and return on physical phones."
             },
             {
               "id": "R391",
@@ -3400,15 +3400,15 @@
               "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "Signed UI payloads for matching hosts stage privately, then activate on a new surface or an idle inbox. Anonymous discovery works on cellular and Wi-Fi. Public lab run 50820549331 verified cellular activation from APK 219 to UI 220 and an offline restart. Tests cover signature, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. Verify interrupted updates on physical phones and distribution to native desktop clients."
+              "note": "Lab 50823753848 published the signed 1,017,848-byte UI for Android 223 and both APKs. Unpaired guests upgraded from 219 to UI 220 and from 222 to UI 223 over cellular. Offline tests cover signature, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. Verify interrupted updates on physical phones and distribution to native desktop clients."
             },
             {
               "id": "R441",
               "request": "Publish signed OTA and full APK updates once for all Android QA clients. Allow discovery and download without an account, a Genie Link pairing or an online owner system.",
-              "progress": 98,
+              "progress": 100,
               "quality": "verified",
               "priority": 0,
-              "note": "The Android transport anonymously discovered release 220 and fetched both APKs and the UI from the public feed. Signatures, package, ABI, sizes and shared UI matched. Local publisher tests cover failed downloads, stale feeds, retries and retention of the last advertised release. Confirm the new public download checks on the next hosted promotion."
+              "note": "Lab 50823753848 published release 223. Android’s public transport fetched and verified the signed UI, ARM64 and universal APKs without credentials. Unpaired cellular guests verified both update paths in runs 50826526465 and 50826801061. The owner command reports the actual channel version. Offline tests cover partial publication, retries, stale manifests and cleanup failures."
             }
           ]
         },
