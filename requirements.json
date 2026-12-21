@@ -428,7 +428,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "Packed browser tests cover pinch, cancellation, touch and menu entry, opening a manual SuperList, rotation and returning to the collapsed group. Browsing alone generated no thread, read or send request."
+              "note": "QA 220 published after Android checks and device lab passed. The signed UI matches the APK and the 219 host. The packed app covers pinch, cancellation, drag groups, menu and tap entry. The released HTML passed English and Hebrew drill-down, rotation and no thread or read requests during browsing."
             },
             {
               "id": "R438",
@@ -436,7 +436,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "Choose family membership explicitly on this device. The packed app checks assignment, filtering, cancellation and persistence. Service, account and paired identity isolation pass offline. No family relationships are inferred."
+              "note": "QA 220 retains an explicit local choice for each family chat without inferring relationships. Tests cover assigning, filtering and persisting both labels. At 320 px with a keyboard, a removed route could not receive a pending label. Account and paired identity isolation passed offline."
             },
             {
               "id": "R439",
@@ -444,7 +444,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "An exact Genie Direct link and matching Lab account supply automatic membership. Offline tests cover revocation, account changes and manual additions. Local labels grant no Lab permissions. Confirm with a live paired tester."
+              "note": "QA 220 derives linked testers from the matching Lab account and exact Direct peer. A simulated tester appeared, stayed read-only and disappeared on revocation in English and Hebrew. Local additions never grant Lab permissions. Confirm with live paired testers."
             },
             {
               "id": "R440",
@@ -452,7 +452,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "Packed synthetic WhatsApp and Telegram groups, channels, unread counts and Main exclusions passed in both directions. Offline tests also cover Instagram, agents, favorites and local archive overrides."
+              "note": "QA 220 verified with synthetic WhatsApp and Telegram groups in the signed app. Changing visible sources while inside a group subset removed the hidden chats. Tests cover channels, Instagram groups, agents, favorites, unread and archive exclusions."
             },
             {
               "id": "R410",
