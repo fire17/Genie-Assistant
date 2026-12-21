@@ -1,5 +1,13 @@
 [
   {
+    "version": 201,
+    "title": {"he": "הראשי שלך, לפי מקור", "en": "Choose what appears on Main"},
+    "changes": {
+      "he": ["פס המקורות מעל החיפוש מאפשר לעבור בין הראשי, WhatsApp, SMS וטלגרם. לחצן הריבועים פותח את כל המקורות.", "בגלגל השיניים אפשר לנהל חיבורים ולבחור מה מוצג בראשי כברירת מחדל. SMS וטלגרם מתחילים בלשוניות משלהם.", "לחיצה ארוכה על שיחה מאפשרת להציג אותה בראשי או להסתיר אותה בנפרד מהארכיון."],
+      "en": ["Use the strip above Search to switch between Main, WhatsApp, SMS and Telegram. Tap the grid for all sources.", "Use the gear to manage connections and decide which sources appear on Main by default. SMS and Telegram start in their own tabs.", "Long-press a chat to show or hide it on Main independently of the archive."]
+    }
+  },
+  {
     "version": 200,
     "title": {"he": "מסנג׳ר ואינסטגרם בג׳יני", "en": "Messenger and Instagram in Genie"},
     "changes": {

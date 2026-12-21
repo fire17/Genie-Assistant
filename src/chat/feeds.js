@@ -3,7 +3,7 @@
 // an explicit session link can associate accounts. Never route by name.
 window.chatFeeds=(()=>{
  const l=(he,en)=>stage.dir==='ltr'?en:he;
- const labels={whatsapp:'WhatsApp',genie:'Genie',sms:'SMS',telegram:'Telegram',gmail:'Gmail',messenger:'Messenger',instagram:'Instagram'};
+ const labels={agents:'Agents',whatsapp:'WhatsApp',genie:'Genie',sms:'SMS',telegram:'Telegram',gmail:'Gmail',messenger:'Messenger',instagram:'Instagram'};
  const metaIDs=['messenger','instagram'],isMeta=id=>metaIDs.includes(id);
  const ids=['sms','telegram','gmail',...metaIDs],providers=new Map(),pending=new Map();
  const choices=new Map(),links=new Map(),drafts=new Map();
@@ -178,22 +178,35 @@ window.chatFeeds=(()=>{
   const rows=t.wa&&!base.some(row=>row.id===t.id)?[t,...base]:base;
   return groups(rows,t).find(g=>g.some(r=>r.id===t.id))
  }
- function rows(wa){
+ function rows(wa,scope){
   const base=wa?.live?wa.rows:[];
-  if(!providers.size)return base;
-  return groups(base).map(group=>{
-   const t=group[0];
-   if(group.length===1&&t.wa)return t;
+  if(!providers.size)return scope?base.filter(scope.includes):base;
+  const result=[];
+  // Resolve verified identities on the whole roster so hiding one ambiguous
+  // number cannot accidentally turn it into a verified match. Then derive
+  // the preview, search terms and counters from the visible routes only.
+  for(const all of groups(base)){
+   const group=scope?all.filter(t=>scope.includes(t,t.feed==='genie'?all[0]:t)):all;
+   if(!group.length)continue;
+   const first=group[0],direct=first.feed==='genie';
+   const t=direct?all[0]:first;
+   if(group.length===1&&first.wa){result.push(t);continue}
    const latest=group.reduce((p,r)=>post(r)?.at>(p?.at||0)?post(r):p,null);
-   return {...t,root:t,archiveMembers:group.filter(r=>r.feed!=='genie'),friend:group.some(r=>r.feed==='genie'),posts:latest?[latest]:[],unread:group.reduce((n,r)=>n+(r.unread||0),0),
+   const archiveMembers=group.filter(r=>r.feed!=='genie');
+   // Direct always opens through its exact linked contact. Do not borrow
+   // that contact's WhatsApp draft or last message for the Direct view.
+   result.push({...t,root:t,archiveMembers:archiveMembers.length?archiveMembers:[t],mainMembers:group,
+    ...(direct?{draft:'',draftPreview:'',pinned:false}:{}),
+    friend:group.some(r=>r.feed==='genie'),posts:latest?[latest]:[],unread:group.reduce((n,r)=>n+(r.unread||0),0),
     feedLabels:group.map(r=>labels[channel(r)]).join(' · '),
-    feedTerms:group.flatMap(r=>[r.name,destination(r),post(r)?.text])}
-  })
+    feedTerms:group.flatMap(r=>[r.name,destination(r),post(r)?.text])})
+  }
+  return result
  }
  function decorate(){
   if(chatKind==='agents')return;
   for(const [id,state] of providers){
-   if(state.before)chatRows.append(btn(l('שיחות נוספות','More chats')+' · '+labels[id],'waLoad',()=>changed(id,true)))
+   if(state.before&&inboxMain.allows(id))chatRows.append(btn(l('שיחות נוספות','More chats')+' · '+labels[id],'waLoad',()=>changed(id,true)))
   }
  }
  // Telegram's small-size mark, from https://telegram.org/img/website_icon.svg?4
@@ -201,15 +214,16 @@ window.chatFeeds=(()=>{
  const telegramLogo='data:image/svg+xml;base64,TELEGRAM_LOGO';
  META_PHONE
  function icon(id){
-  const src=id==='telegram'?telegramLogo:meta?.logos[id];
+  const src=id==='telegram'?telegramLogo:metaLogos[id];
   const mark=src?node('span','feedMark'):
-   iconEl(({sms:'bubble',whatsapp:'feedWhatsApp',genie:'agents',gmail:'feedMail'})[id],'feedMark');
+   iconEl(({sms:'bubble',whatsapp:'feedWhatsApp',genie:'agents',agents:'agentSource',gmail:'feedMail'})[id],'feedMark');
   if(src){
    const logo=node('img');logo.alt='';logo.draggable=false;logo.src=src;
    mark.append(logo)
   }
   mark.dataset.source=id;mark.title=labels[id];mark.setAttribute('role','img');mark.setAttribute('aria-label',labels[id]);return mark
  }
+ lineArt.agentSource='M12 3v3M10.5 2.5h3M6 6h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3ZM8 11v2m8-2v2m-6 3h4M1 11v4m22-4v4';
  lineArt.feedMail='M3 5h18v14H3ZM3 5l9 8 9-8';
  // One filled silhouette keeps the handset legible even in a 13px stamp.
  lineArt.feedWhatsApp='M12 1.2a10.7 10.7 0 1 1-5.1 20.1L1 22.9l1.55-5.7A10.7 10.7 0 0 1 12 1.2Zm0 1.9a8.8 8.8 0 0 0-7.52 13.4l.22.36-.95 3.36 3.47-.91.33.2A8.8 8.8 0 1 0 12 3.1ZM8.1 6.8c-.66.04-1.65 1.1-1.82 2.17-.2 1.32.36 2.43 1.36 3.79 1.77 2.43 4 4 6.57 4.54 1.51.32 2.92-.49 3.22-1.4l.16-.94q.04-.35-.33-.54l-2.41-1.15q-.43-.19-.7.2l-.97 1.17q-.24.29-.62.12a8.1 8.1 0 0 1-3.51-3.08q-.2-.32.05-.6l.74-.94q.22-.3.09-.62L8.96 7.2Q8.8 6.8 8.5 6.8Z';
@@ -324,6 +338,7 @@ window.chatFeeds=(()=>{
   if(seen)state.pages=append?(state.pages||1)+pages:pages;
   Object.assign(state,{before,contacts:status.contacts,rows:[...new Map(list.map(t=>[t.id,t])).values()]});
   if(isMeta(id))meta.listed(id,null,state.rows.length);
+  if(state.rows.length)inboxMain.standalone(id);
   if(id==='genie'){
    state.pairs=new Map();
    for(const row of state.rows){
@@ -995,30 +1010,45 @@ window.chatFeeds=(()=>{
   if(id){key.dataset.provider=id;key.append(icon(id))}
   label.append(node('bdi','',title),node('bdi','',detail));key.append(label);body.append(key);return key
  }
- async function sources(){
+ CHANNEL_CENTER
+ function sources(focus){
   if(!started&&ids.some(driver)){
    window.chatFeeds.start();defaultChatKind('people');setMode('inbox')
   }
-  const body=panel(l('מקורות הודעות','Message sources'));
+  const body=panel(l('ערוצים וחיבורים','Channels and connections'));
   body.dataset.sourceList='';
   const wa=window.waChat;
-  option(body,'whatsapp','WhatsApp',wa.live?l('מחובר','Connected'):l('המשך עם WhatsApp','Continue with WhatsApp'),wa.live?null:()=>{
-   closeChatInfo();wa.menuItems()[0]?.[2]()
-  });
-  if(driver('genie'))option(body,'genie',l('ג׳יני ישיר','Genie Direct'),
-   l('בשיחה פרטית ב־WhatsApp, בחרו ⋮ ואז ג׳יני ישיר.','Open a private WhatsApp chat → ⋮ → Genie Direct.'));
   const missing=l('לא זמין במכשיר זה','Unavailable on this device');
-  const status=sms?await ask('sms','state'):{};
-  if(!body.isConnected)return;
+  const offline=glass.dataset.wa==='offline',startWA=wa.live?null:wa.menuItems()[0]?.[2];
+  option(body,'whatsapp','WhatsApp',wa.live?(offline?l('לא מקוון','Offline'):l('מחובר','Connected')):
+   startWA?l('המשך עם WhatsApp','Continue with WhatsApp'):missing,wa.live?()=>{
+    if(!wa.live)return sources();
+    const page=panel('WhatsApp',()=>sources('whatsapp'));
+    for(const [glyph,name,action] of wa.menuItems()){
+     if(glyph!=='waPhone'&&glyph!=='waAlert')continue;
+     option(page,null,name,'',()=>{closeChatInfo();action()})
+    }
+   }:startWA&&(()=>{closeChatInfo();startWA()}));
+  option(body,'genie',l('ג׳יני ישיר','Genie Direct'),driver('genie')?
+   l('חיבור דרך התפריט בשיחת WhatsApp פרטית','Connect from a private WhatsApp chat menu'):missing);
+
   const button=option(body,'sms','SMS',missing,sms&&(()=>{
    if(smsProblem&&sourcePanel.status.enabled)changed('sms');
    else ask('sms','settings')
   }));
-  if(sms){sourcePanel={button,body,status};renderSms()}
+  if(sms){
+   const initial={};
+   sourcePanel={button,body,status:initial};button.disabled=true;
+   button.querySelector('bdi:last-child').textContent=l('בדיקת הרשאות…','Checking permissions…');
+   ask('sms','state').then(status=>{
+    if(!body.isConnected||sourcePanel?.status!==initial)return;
+    sourcePanel.status=status;renderSms()
+   })
+  }
   for(const id of ids.slice(1)){
    const adapter=driver(id);
    if(isMeta(id)){
-    if(adapter)option(body,id,labels[id],meta.detail(id),adapter.open);
+    option(body,id,labels[id],adapter?meta.detail(id):missing,adapter?.open);
     continue
    }
    const setup=id==='gmail'&&window.geniePhoneGmail?l('בחירת חשבון Google · קריאה בלבד','Choose Google account · Read only'):l('חיבור חשבון','Connect account');
@@ -1038,7 +1068,11 @@ window.chatFeeds=(()=>{
      closeChatInfo();openRoom(t)
     })
    });
-  body.append(node('p','',l('במצב מאוחד שיחות עם אותו מספר בינלאומי מופיעות יחד. לצורך בחירה ידנית של היעד, יש ללחוץ לחיצה ארוכה על שליחה.','Unified chats group matching international numbers. Hold Send to choose a destination.')))
+  option(body,'agents',l('סוכנים וספקי AI','Agents and AI providers'),
+   l('ניהול ספקים','Manage providers'),window.agentPeer?.providers&&(()=>{
+    closeChatInfo();window.agentPeer.providers()
+   }));
+  channelCenter(body,focus)
  }
  function changeLink(item,numberToLink){
   const owner=room;
@@ -1228,5 +1262,5 @@ window.chatFeeds=(()=>{
   }
   changed(t.feed)
  }
- return {meta:meta?.entry,get unified(){return unified},setUnified,checkIdentity,shows,revealWhatsApp(){if(!shows('whatsapp'))changeFilter('whatsapp')},get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,choose,bind,sync,mixed,external,controls,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
+ return {meta:meta?.entry,get unified(){return unified},setUnified,checkIdentity,shows,revealWhatsApp(){if(!shows('whatsapp'))changeFilter('whatsapp')},get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,refreshSources,choose,bind,sync,mixed,external,controls,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();

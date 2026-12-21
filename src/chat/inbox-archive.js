@@ -26,9 +26,13 @@ const inboxArchive=(()=>{
   const local=overrides.some(v=>v!==undefined);
   const scope=source?(here&&local?'both':'whatsapp'):here?'genie':'';
   return {id:ids[0],target:ids.length>1?JSON.stringify(ids):ids[0],source,here,local,scope,ids,overrides,
-   legacy:!t.wa&&!!t.archived,temporary:transient(group[0]),merged:ids.length>1}
+   legacy:!t.wa&&!!t.archived,temporary:transient(group[0]),merged:ids.length>1,
+   mainMembers:t.mainMembers||t.archiveMembers}
  }
- const archived=t=>snapshot(t).here;
+ // The source filters visit every route, including hidden ones. Avoid
+ // allocating action snapshots just to read one archive flag.
+ const memberArchived=t=>(transient(t)?temporary:choices).get(key(t))??!!t.archived;
+ const archived=t=>t.archiveMembers?t.archiveMembers.every(memberArchived):memberArchived(t.root||t);
  function write(states,flag,undo=false){
   const next=read(),temp=new Map(temporary);
   for(const s of states)for(const [i,id] of s.ids.entries()){
@@ -64,8 +68,17 @@ const inboxArchive=(()=>{
    entry.replaceChildren(iconEl('archive'),node('span','',l('ארכיון','Archive')),iconEl('next'))
   }
  }
- function current(s){
-  const t=inboxSource().find(t=>key(t)===s.id);
+ function current(s,undo=false){
+  let t;
+  if(undo){
+   // A successful move removes the row from the active view. Rebuild
+   // just the original routes, even if other sources are now visible.
+   const row=inboxSource(true).find(r=>(r.archiveMembers||[r]).some(m=>key(m)===s.id));
+   if(!row)return;
+   const members=(row.archiveMembers||[row]).filter(m=>s.ids.includes(key(m)));
+   if(members.length!==s.ids.length||members.some(m=>archived(m)!==s.here))return;
+   t={...members[0],root:members[0],archiveMembers:members}
+  }else t=inboxSource().find(t=>key(t)===s.id);
   if(!t||t.wa&&t.archiveOwner!==window.waChat.archiveOwner)return;
   const state=snapshot(t);
   if(s.target!==state.target||s.here!==state.here||s.source!==state.source)return;
@@ -126,6 +139,6 @@ const inboxArchive=(()=>{
   if(e.key!==store&&e.key!==null)return;
   choices=read();if(!active)makeList()
  });
- return {archived,snapshot,write,localLabel,report,badge,shortcut,current,both,roomOptions,changed,
+ return {key,transient,archived,snapshot,write,localLabel,report,badge,shortcut,current,both,roomOptions,changed,
   resetSession:()=>temporary.clear()}
 })();

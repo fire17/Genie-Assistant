@@ -27,6 +27,7 @@ async function run(){
    return r.abort()
   });
   await p.addInitScript(()=>{
+   localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{telegram:true}}));
    window.GenieWhatsApp={request(id,json){
     const op=JSON.parse(json).op;
     queueMicrotask(()=>window.waReply(id,JSON.stringify(op==='state'?{linked:true,phase:'online',rev:1}:{chats:[]})))

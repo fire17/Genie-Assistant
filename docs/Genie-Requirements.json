@@ -311,34 +311,34 @@
             {
               "id": "R400",
               "request": "Switch between Main and individual messaging sources in the inbox, including WhatsApp, SMS and Telegram. Retain All, Unread, Favorites and Groups within a source.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Design exploration only. Compare a source strip, header picker and side rail before changing the app. Preserve the People and Agents selector and existing lists."
+              "note": "The source strip and grid use the same loaded chats. The packaged inbox was checked in portrait and landscape. Android test-main-inbox exercises both directions, source counts, isolated search and standalone entry with synthetic accounts."
             },
             {
               "id": "R401",
-              "request": "Edit Main from a settings control that zooms out to a page preview. Include WhatsApp by default. Keep SMS and Telegram in their own views unless explicitly included.",
-              "progress": 0,
-              "quality": "unrated",
+              "request": "Edit Main from one Channels and connections screen with a zoom-out preview. Manage each connection and its Show on Main by default switch independently. Include WhatsApp by default. Keep SMS and Telegram in their own views unless explicitly included.",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Preview only. Show the effect of source choices before saving and allow cancellation. Other source defaults remain open."
+              "note": "The gear and source long press open the same screen. Changes save immediately on this device and can be reversed with the same switch. The preview follows the switches. Android test-main-inbox checks all eight defaults, connection navigation, persistence and isolation from provider operations. Live account changes remain untested."
             },
             {
               "id": "R402",
               "request": "Long-press any conversation to show it on Main or hide it from Main independently of the Genie archive. Keep hidden conversations available in their source.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Preview only. Keep individual choices separate from source defaults. Retain the choice through archive and restore. Apply visibility to each source before combining previews, order and unread counts."
+              "note": "Android test-main-inbox checks per-route Main choices before combining previews and unread counts, reset to inherited defaults, account changes and archive restoration. Android test-inbox-archive covers undo and multi-selection."
             },
             {
               "id": "R403",
               "request": "Filter Telegram channels and conversations with agents by the relevant platform or provider. Support adding individual channels and provider chats to Main.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "Design exploration only. Test channel, group, direct chat and agent provider filters alongside existing inbox filters before implementation."
+              "note": "Android test-main-inbox exercises Telegram channels, private chats and groups, individual exceptions and filters for paired and on-device agents in both layout directions. The provider choices reflect loaded conversations."
             },
             {
               "id": "R027",

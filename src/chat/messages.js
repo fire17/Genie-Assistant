@@ -256,6 +256,9 @@ function selectChatKind(kind,remember=false){
   preferredKind=kind;
   try{localStorage.setItem('genie.inbox',JSON.stringify(kind))}catch{}
  }
+ if(remember&&mode==='inbox'&&((inboxMain.active==='agents'&&kind!=='agents')||(kind==='agents'&&inboxMain.active!=='agents'&&inboxMain.active!=='main'))){
+  inboxMain.select('main');return
+ }
  if(chatKind===kind)return;
  kindViews[chatKind]={filter,query:search.value,top:box.scrollTop};
  chatKind=kind;
@@ -307,14 +310,19 @@ menu.addEventListener('keydown',e=>{
 function notice(text){
  const el=by('notice');clearTimeout(noticeTimer);el.textContent=text;el.hidden=false;noticeTimer=setTimeout(()=>el.hidden=true,1850)
 }
-function inboxSource(){
+function inboxSource(all=false){
  const wa=window.waChat,feeds=window.chatFeeds,peers=window.agentPeer?.contacts()||[];
- return [...(feeds?.rows(wa)|| (wa?.live?wa.rows:[])),...chats.filter(t=>t.agent||!wa?.live&&!feeds?.standalone),...peers];
+ const scope=inboxMain.lens(all);
+ const rows=feeds?.rows(wa,scope)||(wa?.live?wa.rows.filter(scope.includes):[]);
+ const local=chats.filter(t=>(t.agent||!wa?.live&&!feeds?.standalone)&&scope.includes(t));
+ const result=[...rows,...local,...peers.filter(scope.includes)];
+ scope.finish();return result
 }
 // A linked inbox search replaces the host's loaded page. Keep just the
 // identities for the independent list picker until the unfiltered page returns.
 let listRoster=null;
 INBOX_ARCHIVE
+INBOX_SOURCES
 NAME_HINTS
 // Track contacts, not a fixed pixel offset. A sync may promote one of the
 // anchors itself, so follow the median movement of up to three nearby rows.
@@ -366,7 +374,9 @@ function unchangedPreview(a,b){
 function makeList(){
  nameHints.cancel();
  const wa=window.waChat,feeds=window.chatFeeds;
- const source=inboxSource(),list=inboxLists.get(filter),members=list?.members;
+ const source=inboxSource();
+ inboxMain.syncFilters(source);window.sourceStrip?.render?.();
+ const list=inboxLists.get(filter),members=list?.members;
  const states=new Map(),archived=new Set();
  for(const t of source){
   const state=inboxArchive.snapshot(t);states.set(t,state);
@@ -381,9 +391,9 @@ function makeList(){
  }
  const normalized=t=>(t??'').trim().toLocaleLowerCase().replace(/[׳’']/g,'');
  const query=normalized(search.value);
- const showArchive=mode==='inbox'&&filter==='all'&&!query&&[...archived].some(inAudience);
+ const showArchive=mode==='inbox'&&filter==='all'&&!query&&inboxMain.anyArchived;
  const visible=source.filter(t=>inAudience(t)&&(mode==='new'||((mode==='archive')===archived.has(t))))
- .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group)||members?.has(t.id))
+ .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group&&!t.broadcast)||inboxMain.matches(t,filter)||members?.has(t.id))
  .filter(t=>!query||(t.wa&&wa.query===search.value.trim())||normalized(t.name).includes(query)||t.feedTerms?.some(term=>normalized(term).includes(query))||agentProfiles[t.id]?.role.includes(query)||(mode!=='new'&&t.posts.some(p=>normalized(p.text).includes(query))));
  if(mode==='new')visible.sort((a,b)=>a.name.localeCompare(b.name,inboxLabel('he','en')));
  else if(mode==='inbox'&&list?.rank)visible.sort((a,b)=>list.rank.get(a.id)-list.rank.get(b.id));
@@ -474,7 +484,12 @@ function makeList(){
   const none=node('div','empty',null);
   none.append(iconEl(query?'search':'bubble'),node('div','',query?inboxLabel('לא נמצאו שיחות','No chats found'):mode==='archive'?inboxLabel('הארכיון ריק','Archive is empty'):filter==='unread'?inboxLabel('כל ההודעות נקראו','All messages read'):inboxLabel('אין כאן שיחות עדיין','No chats yet')));
   if(filter==='fav'&&!query)none.append(node('span','',inboxLabel('אפשר להוסיף שיחה למועדפים דרך פרטי השיחה.','Open chat info to add a conversation to favorites.')));
-  none.append(btn(inboxLabel('לכל השיחות','All chats'),'',()=>setMode('inbox')));chatRows.append(none)
+  if(mode==='inbox'&&!query&&filter==='all'){
+   const id=inboxMain.active;
+   none.append(btn(id==='main'?inboxLabel('עריכת הראשי','Edit Main'):inboxLabel('ערוצים וחיבורים','Channels and connections'),'',()=>feeds?.sources(id)));
+   if(id!=='main')none.append(btn(inboxLabel('חזרה לראשי','Back to Main'),'',()=>inboxMain.select('main')))
+  }else none.append(btn(inboxLabel('לכל השיחות','All chats'),'',()=>setMode('inbox')));
+  chatRows.append(none)
  }
  wa?.decorate();feeds?.decorate();
  // The linked source may still have older pages. Do not report an empty
@@ -483,11 +498,11 @@ function makeList(){
   const empty=chatRows.querySelector('.empty');
   if(empty)empty.replaceChildren(iconEl('archive'),node('div','',inboxLabel('אין שיחות בארכיון בעמודים שנטענו. אפשר לטעון שיחות ישנות יותר.','No archived chats loaded yet. Load older chats to check further.')))
  }
- if(query&&chatRows.querySelector('.empty')&&filter==='all'&&(!wa?.live||wa.query===search.value.trim())){
+ if(query&&chatRows.querySelector('.empty')&&filter==='all'&&(!wa?.live||!inboxMain.searchesWhatsApp()||wa.query===search.value.trim())){
   nameHints.suggest((function*(){
    for(const t of source)if(inAudience(t)&&(mode==='new'||archived.has(t)===(mode==='archive')))yield t.name;
    if(chatKind==='agents'||mode==='archive')return;
-   for(const t of listRoster||[])yield t.name;
+   if(inboxMain.searchesWhatsApp())for(const t of listRoster||[])yield t.name;
    if(mode==='new'&&wa?.live)yield* wa.contactNames()
   })())
  }
@@ -592,7 +607,7 @@ function renderInboxLists(){
  const en=stage.dir==='ltr';
  inboxRail.setAttribute('aria-label',en?'Filter chats':'סינון שיחות');
  const labels=en?['All','Unread','Favorites','Groups']:['הכול','לא נקראו','מועדפים','קבוצות'];
- inboxRail.querySelectorAll('.customFilter,.listAdd').forEach(b=>b.remove());
+ inboxRail.querySelectorAll('.customFilter,.listAdd,.sourceFilter').forEach(b=>b.remove());
  inboxRail.querySelectorAll('[data-filter]').forEach((b,i)=>{
   b.textContent=labels[i];b.onclick=()=>pickInboxFilter(b);b.setAttribute('aria-pressed',b.dataset.filter===filter)
  });
@@ -626,7 +641,7 @@ function editInboxList(trigger,id){
  if(list)head.append(dockBtn('trash',l('מחיקת רשימה','Delete list'),()=>commit(true)));
  const available=new Map();
  for(const t of listRoster||[])available.set(t.id,t);
- for(const t of inboxSource())available.set(t.id,t);
+ for(const t of inboxSource(true))available.set(t.id,t);
  const choices=[...available.values()].filter(t=>!inboxArchive.archived(t)).sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id)));
  function targetKind(){
   if(chatKind==='both')return chatKind;

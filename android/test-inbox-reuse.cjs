@@ -9,6 +9,7 @@ const html=require('../src/chat/build.cjs')();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(4600);
   await page.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
   await page.addInitScript(()=>{
+   localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{sms:true}}));
    localStorage.setItem('genie.inbox',JSON.stringify('both'));
    const at=Date.now()-86400000*6;
    const sms=window.contactsFixture=Array.from({length:64},(_,i)=>({

@@ -16,6 +16,7 @@ voice.writeUInt16LE(16,34);voice.write('data',36);voice.writeUInt32LE(voice.leng
   p.on('pageerror',e=>errors.push(e.stack));p.setDefaultTimeout(5200);
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({body:markup,contentType:'text/html'}):r.abort());
   await p.addInitScript(({audio,photo,video})=>{
+   localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{telegram:true}}));
    const at=Date.now()-60000;
    window.ops=[];window.fetches=[];window.saves=[];window.cancelled=[];
    const create=URL.createObjectURL,revoke=URL.revokeObjectURL;

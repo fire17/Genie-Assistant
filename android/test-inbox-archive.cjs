@@ -4,6 +4,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright-core')
 const {execFileSync}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 
 function fixture(native){
+ localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{sms:true,telegram:true}}));
  localStorage.setItem('genie.inbox',JSON.stringify('both'));
  const at=Date.now(),key='a'.repeat(64),room='b'.repeat(32);
  window.ops=[];window.account='demo';window.preview='Telegram preview';

@@ -8,6 +8,7 @@ const markup=require('../src/chat/build.cjs')();
   const errors=[];p.on('pageerror',e=>errors.push(e.stack));p.setDefaultTimeout(5000);
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:markup}):r.abort());
   await p.addInitScript(()=>{
+   localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{sms:true,telegram:true}}));
    const at=Date.now()-60000,name='Example',identityPhone='+15550100001',account='a'.repeat(64);
    window.incoming=false;window.tgReads=[];window.outbox=[];window.reveal=true;
    window.GenieWhatsApp={request(id,json){

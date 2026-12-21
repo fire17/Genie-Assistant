@@ -12,6 +12,7 @@ async function check(browser,html,native,dir){
  page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(5500);
  await page.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
  await page.addInitScript(({native,mixed})=>{
+  if(mixed)localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{sms:true}}));
   window.scene={layers:[]};window.operations=[];window.probes=[];
   window.GenieHost={
    pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,selected:()=>false,paired:()=>false,

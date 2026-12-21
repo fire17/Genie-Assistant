@@ -1,12 +1,13 @@
 // Embedded in chatFeeds. Only the native Meta sign-in activity handles
 // account access. This renderer receives session state and conversation data.
-const meta=(()=>{
- const bridge=window.GenieMeta;
- if(typeof bridge?.request!=='function')return null;
- const logos={
+const metaLogos={
   messenger:'data:image/svg+xml;base64,MESSENGER_LOGO',
   instagram:'data:image/svg+xml;base64,INSTAGRAM_LOGO'
  };
+const meta=(()=>{
+ const bridge=window.GenieMeta;
+ if(typeof bridge?.request!=='function')return null;
+ const logos=metaLogos;
  let serial=0;
  const calls=new Map(),lanes=new Map(),drivers={};
  window.metaReply=(ticket,json)=>{

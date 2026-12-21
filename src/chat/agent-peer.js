@@ -26,7 +26,7 @@ window.agentPeer=(()=>{
  const identity=p=>[p.harness,p.device,p.session,p.user].filter(Boolean);
  const subtitle=p=>[...new Set(identity(p))].join(' · ');
  const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:agentPortrait(p)||glyph,posts:p.posts,unread:p.unread,
-  online:link.online(p),agent:true,feedLabels:subtitle(p),feedTerms:identity(p)});
+  online:link.online(p),agent:true,harness:p.harness,feedLabels:subtitle(p),feedTerms:identity(p)});
  const providers=createProviderChats({t,pane,link,icon,voiceAvatar:glyph,connect,show,close,findButton,visible:()=>view==='providers',list:refreshInbox});
  const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row).concat(providers.contacts());
  function markRead(refs){

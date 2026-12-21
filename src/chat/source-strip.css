@@ -1,0 +1,89 @@
+/* Source navigation is independent of the scrolling filter row. */
+#glass #sourceSettings{width:39px}
+#sourceSettings span,#sourceGridKey span,#sourceGrid button>span:first-child{display:grid;place-items:center}
+#glass #sourceSettings svg{width:22px;height:22px}
+#stage #glass:has(#sourceSettings:not([hidden])) #menu.kindOptions{inset-inline-end:92px}
+.sourceShelf{display:contents}
+#sourceStrip:not([hidden]){display:flex;align-items:center;gap:1px;margin:-3px 9px 1px;flex:none;height:49px}
+#glass #sourceStrip button{height:40px;min-width:0;flex:1;gap:6px;border-radius:23px;color:#e2e8ff}
+#glass #sourceStrip button[aria-pressed=true]{
+ flex:0 0 auto;padding-inline:13px;background:#a1faee20;box-shadow:inset 0 0 0 1px #afffeb70;
+ color:var(--ice);font-size:14px;font-weight:650
+}
+#sourceStrip button[aria-pressed=false] .sourceName,#sourceStrip button[aria-pressed=true] .sourceCount{display:none}
+#glass .sourceGlyph{position:relative;display:grid;flex:none;place-items:center;width:23px;height:23px}
+#glass .sourceGlyph :is(svg,img){width:100%;height:100%;display:block;color:inherit}
+#glass .sourceGlyph .feedWhatsApp{fill:currentColor;stroke:none}
+[data-inbox-source=whatsapp] .sourceGlyph{color:#89efc6}
+[data-inbox-source=sms] .sourceGlyph{color:#a2d5ff}
+[data-inbox-source=genie] .sourceGlyph{color:#d6baff}
+[data-inbox-source=agents] .sourceGlyph{color:var(--ice)}
+[data-inbox-source=gmail] .sourceGlyph{color:#ffbaa9}
+#sourceGridKey svg{width:22px;height:22px}
+#sourceStrip .sourceCount{
+ position:absolute;top:-3px;left:-4px;font-size:0;color:transparent;
+ width:9px;height:9px;border-radius:50%;background:#79ebcd;border:1.5px solid #2e3753
+}
+/* Keep row positions steady when entering multi-select. */
+#glass[data-picking=chats] #sourceStrip{opacity:.4;pointer-events:none;interactivity:inert}
+#stage:is([data-ime],[data-dock-ime]) #sourceStrip{display:none}
+@media(hover:hover){
+ #glass #sourceStrip button:hover{background:#e2faff15}
+}
+#glass #sourceStrip button:active,#glass #sourceGridKey[aria-expanded=true]{background:#d8faff22}
+#stage #glass #menu:has(#sourceGrid){
+ inset-inline:14px;margin-inline:auto;width:min(362px,100% - 28px);
+ top:calc(var(--content-top,44px) + 49px);max-height:calc(100% - var(--content-top,44px) - 61px);
+ padding:8px 14px 12px;background:linear-gradient(150deg,#263b54,#20253e 80%);border-radius:25px
+}
+#sourceGrid .sourceGridHead{display:flex;align-items:center;justify-content:space-between;padding-inline-start:5px;margin-bottom:6px}
+#sourceGrid strong{font-size:18px}
+#glass #menu #sourceGrid button{position:relative;min-width:0;justify-content:center;gap:7px;padding:0}
+#glass #menu #sourceGrid .sourceGridHead button{width:39px;height:39px;border-radius:50%}
+#sourceGrid .sourceTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#glass #menu #sourceGrid .sourceChoice{
+ flex-direction:column;background-color:#ebfaff10;box-shadow:inset 0 0 0 1px #ced9ff20;
+ border-radius:18px;font-size:13px;font-weight:540;height:85px
+}
+#glass #menu #sourceGrid .sourceChoice[aria-pressed=true]{
+ background-color:#75fff212;box-shadow:inset 0 0 0 1px #9effea;color:var(--ice)
+}
+#glass #menu #sourceGrid button:is(:hover,:active){background-color:#eefaff1f}
+#glass #sourceGrid .sourceGlyph{width:29px;height:29px}
+#sourceGrid .sourceCount{
+ position:absolute;top:5px;inset-inline-end:5px;min-width:18px;padding:2px 4px;border-radius:13px;
+ color:#15273c;font-size:11px;line-height:14px;font-weight:700;background:var(--ice);font-variant-numeric:tabular-nums
+}
+#glass #menu #sourceGridManage{height:43px;margin-top:9px;color:var(--ice);background-color:#bffffa12;border-radius:18px}
+#sourceGridManage svg{color:inherit}
+#stage.landscape #sourceStrip{height:41px;margin:0 12px 3px}
+#stage.landscape #glass #sourceStrip button{height:38px}
+#stage.landscape #glass #inbox:has(#sourceSettings:not([hidden])) #compose{inset-inline-end:228px}
+@media(min-width:561px){
+ #stage.landscape #inbox:has(#sourceSettings:not([hidden])) .lookup{inset-inline-end:288px}
+ /* Let the update action share this row while search sits in the title. */
+ #stage.landscape #inbox .sourceShelf{display:flex;align-items:center;flex:none}
+ #stage.landscape #inbox #sourceStrip{flex:1;min-width:0}
+ #stage.landscape #glass #inbox #releaseBanner{margin:0;margin-inline-end:13px;gap:6px;min-height:40px}
+}
+@media(min-width:561px) and (max-width:740px){
+ #stage.landscape #releaseBanner strong{display:none}
+ #stage.landscape #releaseBanner[data-phase=installing] strong{display:block;font-size:13px}
+ #stage.landscape #releaseBanner[data-phase=installing] bdi{display:none}
+}
+#stage.landscape #glass #menu:has(#sourceGrid){
+ width:min(600px,100% - 28px);padding-block:4px 8px;
+ top:calc(var(--content-top) + 3px);max-height:calc(100% - var(--content-top) - 8px)
+}
+#stage.landscape #glass #menu #sourceGrid .sourceChoice{height:42px;flex-direction:row}
+#stage.landscape #glass #sourceGrid .sourceGlyph{width:23px;height:23px}
+#stage.landscape #sourceGrid .sourceCount{position:static}
+#stage.landscape #sourceGrid .sourceTiles{gap:5px}
+#stage.landscape #sourceGrid .sourceGridHead{margin-bottom:3px}
+#stage.landscape #glass #menu #sourceGridManage{position:absolute;top:4px;inset-inline-end:62px;height:37px;width:auto;padding-inline:12px;margin:0}
+@media(max-width:490px){
+ #stage.landscape #glass #menu #sourceGrid .sourceChoice{height:69px;flex-direction:column}
+ #stage.landscape #sourceGrid .sourceCount{position:absolute}
+ #stage.landscape #glass #menu #sourceGridManage{width:37px;padding:0}
+ #stage.landscape #sourceGridManage span:last-child{position:absolute;clip-path:inset(50%);overflow:hidden;height:1px;width:1px}
+}

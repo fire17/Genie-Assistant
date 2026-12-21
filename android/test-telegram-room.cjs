@@ -22,6 +22,7 @@ async function checkLogo(parent,size){
    p.on('pageerror',e=>errors.push(e.stack));
    await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
    await p.addInitScript(linked=>{
+    if(linked)localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{telegram:true}}));
     Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
      const ctx=new AudioContext(),tone=ctx.createOscillator(),out=ctx.createMediaStreamDestination();
      tone.connect(out);tone.start();await ctx.resume();return out.stream
@@ -190,7 +191,7 @@ async function checkLogo(parent,size){
    await p.tap('#leaveRoom');
    await p.evaluate(()=>chatFeeds.sources());
    await checkLogo(p.locator('.feedItem[data-provider=telegram]'),22);
-   assert.equal(await p.locator('.feedMark[data-source=whatsapp] svg.feedWhatsApp').count(),1);
+   assert.equal(await p.locator('.feedItem[data-provider=whatsapp] .feedMark[data-source=whatsapp] svg.feedWhatsApp').count(),1);
    assert.deepEqual(errors,[]);
    await p.close()
   }

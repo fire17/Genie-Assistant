@@ -8,6 +8,7 @@ const body=require('../src/chat/build.cjs')();
   const errors=[];p.on('pageerror',err=>errors.push(err.message));p.setDefaultTimeout(4700);
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body}):r.abort());
   await p.addInitScript(()=>{
+   localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{telegram:true}}));
    const at=Date.now();
    window.whatsapp=[];window.sent=[];
    document.addEventListener('click',e=>{

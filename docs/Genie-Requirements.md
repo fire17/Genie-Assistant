@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 152/407 done · 90% complete · 216/398 good or verified
+**Current work** · 156/407 done · 91% complete · 220/402 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,40 +85,40 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 51/237 done · 89% complete · 104/231 good or verified
+Rank 10 · P0 · 55/237 done · 91% complete · 108/235 good or verified
 
 ### Navigation and lists
 
-Rank 5 · P1 · 10/21 done · 77% complete · 13/17 good or verified
+Rank 5 · P1 · 14/21 done · 96% complete · 17/21 good or verified
 
 - [x] **R022 · P2 · #16 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
-- [ ] **R389 · P1 · #7 · 98% · Verified** — Support landscape throughout the phone app. Keep natural proportions and use the space available to each screen, including with the keyboard open. Retain the open conversation, draft and typing focus across rotation.
+- [ ] **R389 · P1 · #3 · 98% · Verified** — Support landscape throughout the phone app. Keep natural proportions and use the space available to each screen, including with the keyboard open. Retain the open conversation, draft and typing focus across rotation.
   - Android keeps the current chat open through rotation. The safe width grows independently of text and touch sizes. Packaged tests cover both reading directions, side cutouts, four widths, search, dock and selection. A synthetic 45-message thread keeps the visible message and relative position as text reflows, or follows the bottom when already there. Reviewed conversation and agent controls, media, onboarding, settings, tab pages, assistant cards and voice writing at short heights. The Android 14 emulator on signed build 192 continued typing across portrait, landscape and back without a tap, then retained the draft in reverse landscape with the keyboard closed. Verify manufacturer-specific keyboards and window transitions on physical phones.
 - [x] **R325 · P2 · #17 · 100% · Looks good** — Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.
   - Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone. Landscape places the label alongside the highlighted icon to preserve list height.
-- [x] **R321 · P1 · #9 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
+- [x] **R321 · P1 · #5 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
   - After an intermittent Back failure on the tall Android layout, revealing the Back button reproduced a 64 px shift on Android and 42 px on mobile web. The shared chat frame clips the extra canvas. The regression check compares the line center before and after the reveal, Back and every tab change. Lab 50575198282 measured 0.69 px movement from inbox to conversation on build 183.
-- [x] **R023 · P1 · #10 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
+- [x] **R023 · P1 · #6 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
   - Replaced the always-visible selector. Hebrew and English tests cover native and touch input, keyboard controls, per-view filters and restoring a saved view after the linked inbox reloads.
-- [x] **R316 · P1 · #11 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
+- [x] **R316 · P1 · #7 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
   - Touch and native-panel inbox checks in both directions cover title, back navigation, search, filters, archive, empty state and new chat. Root has no Back button.
 - [x] **R317 · P2 · #18 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
   - Navigation tests compare path, 27px icon box and mirrored direction with the New Chat chevron, then return to Chat from both tabs.
 - [x] **R024 · P3 · #21 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
   - The inbox uses a vertical menu and hides the former header shortcut in the default layout.
-- [ ] **R025 · P1 · #8 · 98% · Verified** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
+- [ ] **R025 · P1 · #4 · 98% · Verified** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
   - The filter strip now scrolls with the inbox. Packaged tests cover four update banner and archive combinations, rapid reversals, a shortcut appearing mid-scroll, horizontal gestures and both directions. New chat stays above the dock or in the landscape header. Recheck on physical phones with large text.
 - [x] **R026 · P2 · #20 · 100% · Verified** — Preserve all, unread, favorites and groups filters. Keep search discoverable.
   - The inbox includes the four filters and a search field. A paired-agent inbox hit now opens on its original message, including Hebrew punctuation and literal search characters. Back restores the search. A stale hit cannot open or mark a different reply. The unread filter includes paired agents and local provider replies. Bulk read captures the displayed list and excludes later arrivals. English and Hebrew fixtures cover filtered, covered and background cases. On a shared name prefix, five search edits preserve all 200 rows in English and Hebrew. Body hits still open the current matching message.
-- [ ] **R400 · P1 · #3 · 0% · Unrated** — Switch between Main and individual messaging sources in the inbox, including WhatsApp, SMS and Telegram. Retain All, Unread, Favorites and Groups within a source.
-  - Design exploration only. Compare a source strip, header picker and side rail before changing the app. Preserve the People and Agents selector and existing lists.
-- [ ] **R401 · P1 · #4 · 0% · Unrated** — Edit Main from a settings control that zooms out to a page preview. Include WhatsApp by default. Keep SMS and Telegram in their own views unless explicitly included.
-  - Preview only. Show the effect of source choices before saving and allow cancellation. Other source defaults remain open.
-- [ ] **R402 · P1 · #5 · 0% · Unrated** — Long-press any conversation to show it on Main or hide it from Main independently of the Genie archive. Keep hidden conversations available in their source.
-  - Preview only. Keep individual choices separate from source defaults. Retain the choice through archive and restore. Apply visibility to each source before combining previews, order and unread counts.
-- [ ] **R403 · P1 · #6 · 0% · Unrated** — Filter Telegram channels and conversations with agents by the relevant platform or provider. Support adding individual channels and provider chats to Main.
-  - Design exploration only. Test channel, group, direct chat and agent provider filters alongside existing inbox filters before implementation.
+- [x] **R400 · P1 · #8 · 100% · Verified** — Switch between Main and individual messaging sources in the inbox, including WhatsApp, SMS and Telegram. Retain All, Unread, Favorites and Groups within a source.
+  - The source strip and grid use the same loaded chats. The packaged inbox was checked in portrait and landscape. Android test-main-inbox exercises both directions, source counts, isolated search and standalone entry with synthetic accounts.
+- [x] **R401 · P1 · #9 · 100% · Verified** — Edit Main from one Channels and connections screen with a zoom-out preview. Manage each connection and its Show on Main by default switch independently. Include WhatsApp by default. Keep SMS and Telegram in their own views unless explicitly included.
+  - The gear and source long press open the same screen. Changes save immediately on this device and can be reversed with the same switch. The preview follows the switches. Android test-main-inbox checks all eight defaults, connection navigation, persistence and isolation from provider operations. Live account changes remain untested.
+- [x] **R402 · P1 · #10 · 100% · Verified** — Long-press any conversation to show it on Main or hide it from Main independently of the Genie archive. Keep hidden conversations available in their source.
+  - Android test-main-inbox checks per-route Main choices before combining previews and unread counts, reset to inherited defaults, account changes and archive restoration. Android test-inbox-archive covers undo and multi-selection.
+- [x] **R403 · P1 · #11 · 100% · Verified** — Filter Telegram channels and conversations with agents by the relevant platform or provider. Support adding individual channels and provider chats to Main.
+  - Android test-main-inbox exercises Telegram channels, private chats and groups, individual exceptions and filters for paired and on-device agents in both layout directions. The provider choices reflect loaded conversations.
 - [x] **R027 · P2 · #19 · 100% · Looks good** — Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.
   - Destinations are linked in the prototype using sample conversations and calls. They are not synced accounts.
 - [ ] **R326 · P2 · #15 · 96% · Verified** — Scroll the filter rail horizontally, create and name chat lists, select people or groups and edit membership later.

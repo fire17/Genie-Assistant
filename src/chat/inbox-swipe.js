@@ -28,9 +28,9 @@
    return {element,t,direction,archive,state,local,from:archive?state.here:t.unread||0,
     to:archive?!state.here:t.unread?0:1,pinned:!!t.pinned,at:stamp(t)}
   }
-  function fresh(s){
-   if(s.local)return !!inboxArchive.current(s.state);
-   if(s.archive&&inboxArchive.current(s.state)!==s.t)return false;
+  function fresh(s,undo=false){
+   if(s.local)return !!inboxArchive.current(s.state,undo);
+   if(s.archive&&inboxArchive.current(s.state,undo)!==s.t)return false;
    return current(s.t)&&stamp(s.t)===s.at&&(s.archive?!!s.t.archived===s.from&&s.pinned===!!s.t.pinned:(s.t.unread||0)===s.from)
   }
   function clear(){
@@ -62,7 +62,7 @@
    if(!s||!canSwipe()||!reverting&&(!s.element.isConnected||button.disabled))return;
    const {t,archive,from,to,at}=s,ticket=epoch;
    clear();forget();
-   if(!fresh(s))return notice(l('השיחה השתנתה. אפשר לנסות שוב','Chat changed. Try again.'));
+   if(!fresh(s,reverting))return notice(l('השיחה השתנתה. אפשר לנסות שוב','Chat changed. Try again.'));
    busy=true;
    try{
     if(s.local){

@@ -333,7 +333,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  function contacts(){
   const prefix=phone?'pr-phone-':'pr-';
   const archiveOwner=phone?'device':peer()?.key;
-  return rooms.map(r=>({peer:true,archiveOwner,key:prefix+r.id,id:prefix+r.id,providerRoom:(phone?'phone:':'')+r.id,agent:true,name:r.title,avatar:portrait(r.provider),
+  return rooms.map(r=>({peer:true,archiveOwner,key:prefix+r.id,id:prefix+r.id,providerRoom:(phone?'phone:':'')+r.id,agent:true,providerKey:r.provider,providerName:label(r.provider),name:r.title,avatar:portrait(r.provider),
    online:ready(r.provider),unread:badges[r.id]?.count||0,readThrough:badges[r.id]?.through,
    feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
    posts:[phone&&!r.pending&&r.recordingSeconds>0?{at:r.at,mine:true,voice:true,seconds:r.recordingSeconds,text:''}:

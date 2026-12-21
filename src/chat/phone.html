@@ -16,10 +16,14 @@
       <h2 id="boxTitle" tabindex="-1">ג׳יני</h2>
       <button id="dailyKey" hidden data-i="agents" class="icon mini" aria-label="פעולות מהירות עם ג׳יני"></button>
       <button id="chatKinds" aria-haspopup="menu" aria-controls="menu" aria-expanded="false" aria-label="שיחות עם אנשים וסוכנים"></button>
+      <button id="sourceSettings" class="icon" aria-label="עריכת הראשי והחיבורים" aria-controls="chatInfo" hidden></button>
       <button data-i="more" class="icon" id="inboxMore" aria-label="אפשרויות" aria-expanded="false"></button>
      </div>
      <button data-i="write" class="icon pearl" id="compose" aria-label="שיחה חדשה"></button>
-     <label class="lookup"><span data-i="search"></span><input id="searchBox" dir="auto" type="search" placeholder="חיפוש בשיחות" aria-label="חיפוש בשיחות" autocomplete="off"></label>
+     <div class="sourceShelf">
+      <div id="sourceStrip" role="group" aria-label="מקורות" hidden></div>
+      <label class="lookup"><span data-i="search"></span><input id="searchBox" dir="auto" type="search" placeholder="חיפוש בשיחות" aria-label="חיפוש בשיחות" autocomplete="off"></label>
+     </div>
      <div id="contacts" class="scroll">
       <div class="filters" aria-label="סינון שיחות" role="group">
        <button data-filter="all" aria-pressed="true">הכול</button>

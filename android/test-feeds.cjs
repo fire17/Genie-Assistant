@@ -9,6 +9,7 @@ const markup=require('../src/chat/build.cjs')();
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(4400);
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:markup}):r.abort());
   await p.addInitScript(()=>{
+   localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{sms:true,telegram:true}}));
    const at=Date.now()-3600000;
    window.smsQueries=[];window.smsFails=1;window.sent=[];window.reads=[];window.smsAt=at+4000;window.account='1'.repeat(64);
    const person={jid:'15550100001@s.whatsapp.net',name:'Alex',text:'WhatsApp',at:at+3000,mine:true};

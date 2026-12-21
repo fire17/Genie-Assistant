@@ -515,7 +515,7 @@ window.waChat=(()=>{
  }
  FRIEND_CHAT
  function disconnect(){
-  inboxArchive.resetSession();clearInboxLists();
+  inboxArchive.resetSession();inboxMain.reset();clearInboxLists();
   window.genieFriends?.stop();
   callFilter='all';scrollPlaces.calls=0;
   chatActivity.bind(null);
@@ -590,7 +590,7 @@ window.waChat=(()=>{
     const previousAccount=workStatus.account;
     workStatus.bind(state.account);
     recoverDrafts(activity.at);
-    if(previousAccount!==workStatus.account){resetSubmissions();inboxArchive.resetSession();draftScope=workStatus.account?{}:null;clearLinkedNotes()}
+    if(previousAccount!==workStatus.account){resetSubmissions();inboxArchive.resetSession();inboxMain.clearTemporary();draftScope=workStatus.account?{}:null;clearLinkedNotes()}
     window.genieFriends?.bind(state);
     // Identical attributes still fire MutationObserver and previously
     // invalidated the entire native history on every idle heartbeat.
@@ -672,17 +672,18 @@ window.waChat=(()=>{
   }
  }
  document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
+ const inboxQuery=()=>inboxMain.searchesWhatsApp()?search.value.trim():'';
  async function refresh(append=false,restore=false){
   if(!live||fetching)return false;
   const id=attempt,revision=mutation;
   fetching=true;
   try{
-   const q=search.value.trim();let offset=append?rows.length:0;
+   const q=inboxQuery();let offset=append?rows.length:0;
    const prev=new Map(rows.map(t=>[t.jid,t])),next=append?new Map(prev):new Map();
    const target=append?offset+1:q!==query?1:rows.length;
    do{
     const data=await ask('list',{offset,text:q,...(restore&&offset===0&&!q?{phase:'cached'}:{})});
-    if(!live||id!==attempt||revision!==mutation||q!==search.value.trim()||data.error||!Array.isArray(data.chats))return false;
+    if(!live||id!==attempt||revision!==mutation||q!==inboxQuery()||data.error||!Array.isArray(data.chats))return false;
     if(restore&&!offset)hasAvatars=data.hasAvatars===true;
     const decoding=[];
     for(const c of data.chats){
@@ -713,7 +714,7 @@ window.waChat=(()=>{
      let timer;
      await Promise.race([Promise.all(decoding),new Promise(done=>timer=setTimeout(done,45))]);
      clearTimeout(timer);
-     if(!live||id!==attempt||revision!==mutation||q!==search.value.trim())return false
+     if(!live||id!==attempt||revision!==mutation||q!==inboxQuery())return false
     }
     offset+=data.chats.length;more=!!data.more
    }while(more&&offset<target);
@@ -726,16 +727,17 @@ window.waChat=(()=>{
     makeList()
    }
    return true
-  }finally{fetching=false;if(live&&search.value.trim()!==query)filterChanged()}
+  }finally{fetching=false;if(live&&inboxQuery()!==query)filterChanged()}
  }
  function filterChanged(){
-  if(live&&search.value.trim()!==query){
+  if(live&&inboxQuery()!==query){
    clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>refresh(),220)
   }
  }
  function decorate(){
   if(!live)return;
   filterChanged();populateContacts();
+  if(!inboxMain.allows('whatsapp'))return;
   if(!rows.length&&!query&&!search.value&&mode==='inbox'&&chatKind!=='agents'){
    const status=node('div','waSync',glass.dataset.wa==='online'?inboxLabel('WhatsApp · ממתינים לסנכרון השיחות','WhatsApp · Waiting for chats to sync'):inboxLabel('WhatsApp · מתחברים מחדש…','WhatsApp · Reconnecting…'));chatRows.prepend(status)
   }

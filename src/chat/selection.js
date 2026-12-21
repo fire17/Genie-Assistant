@@ -3,6 +3,10 @@ window.chatSelection=(()=>{
  Object.assign(lineArt,{
   selPin:'M15 3l6 6-2 1-4 4-1 5-9-9 5-1 4-4zM9 15l-6 6',
   selMute:'M3 3l18 18M5 5c-1 2-1 4-1 6l-2 5h14M9 20q3 3 6 0M9 4q10-3 10 7l2 4',
+  selMain:'M3 10l9-7 9 7v9q0 2-2 2h-4v-7H9v7H5q-2 0-2-2Z',
+  selAddMain:'M12 21H5q-2 0-2-2v-9l9-7 9 7v2M18 14v8m-4-4h8',
+  selHideMain:'M12 21H5q-2 0-2-2v-9l9-7 9 7v3M14 18h8',
+  selInherit:'M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7',
   selReply:'M10 5l-7 7 7 7v-5q7-1 11 5-1-11-11-10z',
   selForward:'M14 5l7 7-7 7v-5q-7-1-11 5 1-11 11-10z',
   selCopy:'M9 8h10q2 0 2 2v10q0 2-2 2H9q-2 0-2-2V10q0-2 2-2ZM4 16q-2 0-2-2V4q0-2 2-2h10q2 0 2 2v1',
@@ -425,11 +429,18 @@ window.chatSelection=(()=>{
    batch('mute',l('השתקה','Mute'),l('ביטול השתקה','Unmute'),'selMute','chatmute','muted');
    const flag=!s.archive.here,wa=items.every(item=>item.chat.wa);
    const options=()=>archiveOptions(items,flag,wa);
+   if(flag){
+    const routes=mainRoutes(items),merged=single&&routes.length>1;
+    const show=routes.some(t=>!t.visible);
+    tool('main',merged?l('הצגה בראשי לפי מקור','Main visibility by source'):mainLabel(show),
+     merged?'selMain':show?'selAddMain':'selHideMain',
+     merged?()=>archiveOptions(items,flag,wa,true):()=>setMain(items,routes,show))
+   }
    tool('archive',wa?flag?l('אפשרויות העברה לארכיון','Archive options'):l('אפשרויות הוצאה מהארכיון','Unarchive options'):
     inboxArchive.localLabel(flag),flag?'archive':'restore',wa?options:()=>localArchive(items,flag),!flag);
    batch('seen',l('סימון כלא נקרא','Mark as unread'),l('סימון כנקרא','Mark as read'),'seen','seen','unread');
    batch('fav',l('הוספה למועדפים','Add to favorites'),l('הסרה מהמועדפים','Remove from favorites'),'star','fav','fav');
-   tool('more',l('פעולות נוספות','More actions'),'more',options)
+   tool('more',l('פעולות נוספות','More actions'),'more',()=>archiveOptions(items,flag,wa,true))
    return
   }
   const canReact=single&&!p.readOnly&&!protectedPost(p)&&p.hasPeer!==false;
@@ -481,7 +492,64 @@ window.chatSelection=(()=>{
   if(!inboxArchive.write(items.map(item=>item.archive),flag))return;
   close();makeList();focusInbox();inboxArchive.report(flag)
  }
- function archiveOptions(items,flag,wa){
+ const mainLabel=show=>show?l('הצגה בראשי','Show on Main'):l('הסתרה מהראשי','Hide from Main');
+ // Use the exact visible routes selected in the inbox, never a contact name
+ // or a fresh lookup that might silently add a newly linked conversation.
+ function mainRoutes(items){
+  return items.flatMap(({element})=>{
+   const routes=element.chatArchive.mainMembers||[element.chatPerson];
+   return routes.map(t=>({t,id:inboxMain.key(t),visible:inboxMain.visible(t),rule:inboxMain.override(t)}))
+  })
+ }
+ function setMain(items,routes,flag){
+  if(!items.every(valid)){close();return inboxArchive.changed()}
+  const current=new Map(mainRoutes(items).map(r=>[r.id,r]));
+  const targets=[];
+  for(const route of routes){
+   const now=current.get(route.id);
+   if(!now||now.rule!==route.rule||now.visible!==route.visible){close();return inboxArchive.changed()}
+   // A mixed selection should not pin already-visible inherited members.
+   if(flag===undefined?now.rule!==undefined:now.visible!==flag)targets.push(now.t)
+  }
+  if(!targets.length||!inboxMain.setRows(targets,flag))return;
+  close();makeList();focusInbox();
+  notice(flag===undefined?l('הגדרת המקור הוחזרה','Source default restored'):
+    flag?l('נוסף לראשי','Added to Main'):l('הוסתר מהראשי','Hidden from Main'))
+ }
+ function mainOptions(list,items){
+  const routes=mainRoutes(items),single=items.length===1;
+  function draw(targets){
+   const show=targets.some(r=>!r.visible),id=show?'mainShow':'mainHide';
+   const line=node('div','selMainRow'),first=targets[0],source=inboxMain.source(first.t);
+   const toggle=action(id,mainLabel(show),show?'selAddMain':'selHideMain',()=>setMain(items,targets,show));
+   let suffix='';
+   if(single){
+    toggle.dataset.source=source;
+    if(routes.length>1){
+     const mark=window.chatFeeds.icon(source);
+     const title=mark.getAttribute('aria-label');
+     const scope=node('div','selMainSource');scope.append(mark,node('bdi','',title));
+     line.append(scope);
+     suffix=' · '+title;
+     toggle.setAttribute('aria-label',mainLabel(show)+suffix)
+    }
+   }
+   line.append(toggle);
+   if(targets.some(r=>r.rule!==undefined)){
+    const reset=action('mainReset',l('חזרה להגדרת המקור','Use source default')+suffix,'selInherit',
+     ()=>setMain(items,targets,undefined),'selClose');
+    if(single)reset.dataset.source=source;
+    reset.title=reset.getAttribute('aria-label');
+    line.append(reset)
+   }
+   list.append(line)
+  }
+  if(single)for(const route of routes)draw([route]);
+  else draw(routes);
+  list.append(node('div','archiveNote mainNote',l('שיחות שמוסתרות מהראשי עדיין מופיעות בלשונית המקור. שיחות בארכיון מוסתרות משתי התצוגות בג׳יני.',
+   'Chats hidden from Main stay in their source tab. Archived chats are hidden from both views in Genie.')))
+ }
+ function archiveOptions(items,flag,wa,more=false){
   const s=items[0],single=items.length===1,states=items.map(x=>x.archive);
   resetBatch();selected=s;dialogItems=items;
   const title=single?s.chat.name:l(items.length+' שיחות',items.length+' chats');
@@ -489,9 +557,10 @@ window.chatSelection=(()=>{
    genie:l('בארכיון ג׳יני בלבד','Archived in Genie only'),
    both:l('בארכיון ג׳יני ו־WhatsApp','Archived in Genie and WhatsApp'),
    whatsapp:l('בארכיון WhatsApp','Archived in WhatsApp')
-  }[s.archive.scope]:l('אפשרויות ארכיון','Archive options');
+  }[s.archive.scope]:more?l('פעולות על שיחות','Chat actions'):l('אפשרויות ארכיון','Archive options');
   const {list,pane}=frame(s,title,status,true);
   pane.classList.add('archivePane');
+  if(more&&flag)mainOptions(list,items);
   list.append(action('archiveLocal',inboxArchive.localLabel(flag),flag?'archive':'restore',()=>localArchive(items,flag),'selPrimary'));
   const note=wa?l('הבחירה בג׳יני בלבד לא תשנה את WhatsApp.','Genie only leaves WhatsApp unchanged.'):
    l('השינוי נשמר במכשיר הזה בלבד. אין שינוי במקור.','Saved on this device. Original conversations stay unchanged.');
