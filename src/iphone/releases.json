@@ -1,5 +1,13 @@
 [
   {
+    "version": 6,
+    "title": {"he": "הקלדה נוחה יותר באייפון", "en": "Typing on iPhone"},
+    "changes": {
+      "he": ["תיקנו קפיצה של השיחה בזמן פתיחת המקלדת. שדה ההודעה, הכיתוב לתמונה וכפתור השליחה נשארים מעל המקלדת."],
+      "en": ["Fixed a jump when the keyboard opens. The message field, photo caption and Send button stay above the keyboard."]
+    }
+  },
+  {
     "version": 5,
     "title": {"he": "עדכונים בלי להתחבר מחדש", "en": "Update without signing in again"},
     "changes": {

@@ -176,21 +176,29 @@ window.genieIphone=(()=>{
  }
  function viewport(){
   const probe=node('div','iphoneInsets');document.body.append(probe);
-  const v=window.visualViewport;
-  let raf=0,last='';
+  const v=window.visualViewport,ios='standalone' in navigator||/iPhone|iPad|iPod/.test(navigator.userAgent);
+  let raf=0,last='',settle;
   function fit(){
    raf=0;
+   // The app shell never scrolls. WebKit can still pan the document to
+   // reveal a focused field after we've already lifted it above the IME.
+   // Leave pinch zoom and the nested history, editor and list scrolls alone.
+   const unzoomed=v&&Math.abs(v.scale-1)<.001;
+   if(ios&&unzoomed&&window.scrollY)window.scrollTo(0,0);
    const s=getComputedStyle(probe),inset=side=>parseFloat(s['padding'+side])||0;
    const left=inset('Left'),right=inset('Right'),top=inset('Top'),bottom=inset('Bottom');
    const wide=window.genieWide.enabled();
    // In standalone WebKit the visible page can grow after launch or
    // rotation, before the layout viewport catches up.
-   const screenHeight=Math.max(innerHeight,v?.scale===1?v.height:0);
+   const fixed=ios&&unzoomed?probe.getBoundingClientRect():null;
+   const screenHeight=Math.max(innerHeight,unzoomed?v.height:0,fixed?.height||0);
    const width=innerWidth-left-right,landscape=!wide&&innerWidth>screenHeight;
    const ratio=wide?1:landscape?Math.min(1,width/W):Math.min(1.18,width/W);
    if(ratio<=0)return;
-   const typing=!!v&&v.scale===1&&innerHeight-v.height>Math.max(55,bottom);
-   const y=typing?Math.max(0,v.offsetTop):0,edge=typing?v.height:screenHeight-bottom;
+   const typing=!!unzoomed&&screenHeight-v.height>Math.max(55,bottom);
+   // Measure the fixed origin independently of the stage's previous offset.
+   const pan=typing?Math.max(0,Math.min(v.offsetTop,screenHeight-v.height)):0;
+   const y=pan-(fixed?.top||0),edge=typing?v.height:screenHeight-bottom;
    const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,typing].join('/');
    if(signature===last)return;
    last=signature;
@@ -211,10 +219,21 @@ window.genieIphone=(()=>{
    stage.dispatchEvent(new CustomEvent('deviceviewport',{detail:{pinHistory}}))
   }
   const schedule=()=>{if(!raf)raf=requestAnimationFrame(fit)};
-  for(const target of [window,v])target?.addEventListener('resize',schedule);
-  v?.addEventListener('scroll',schedule);
-  window.addEventListener('pageshow',schedule);
-  document.addEventListener('visibilitychange',schedule);
+  // iOS can finish moving the visual viewport without a final resize.
+  // Coalesce the animation into one trailing measurement.
+  function refit(){
+   schedule();
+   if(ios){clearTimeout(settle);settle=setTimeout(schedule,400)}
+  }
+  for(const target of [window,v])target?.addEventListener('resize',refit);
+  v?.addEventListener('scroll',refit);
+  if(ios){
+   window.addEventListener('scroll',refit,{passive:true});
+   document.addEventListener('focusin',refit);
+   document.addEventListener('focusout',refit)
+  }
+  window.addEventListener('pageshow',refit);
+  document.addEventListener('visibilitychange',refit);
   const insets=new ResizeObserver(schedule);
   insets.observe(probe);
   fit()

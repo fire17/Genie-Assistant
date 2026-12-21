@@ -154,7 +154,62 @@ async function exercise(browser,locale){
  await keyboard(142);await fit('#draft,#send');
  await keyboard();await resize([390,844,47,34]);await keyboard(454,32);
  await fit('#draft,#send');
- await keyboard();await seed(p);
+ await keyboard();await resize([402,874,59,34]);
+ // A Home Screen keyboard can pan the fixed shell as well as shrink the
+ // visible area. Its last viewport change can arrive without a resize.
+ async function panWithKeyboard(field,button){
+  await p.locator(field).focus();
+  await keyboard(488);
+  // The document can scroll even with overflow hidden on iOS. Allow the
+  // same movement in the fixture and verify that only the root is reset.
+  assert.equal(await p.evaluate(()=>{
+   document.body.style.setProperty('height','1400px','important');
+   window.scrollTo(0,344);
+   return window.scrollY
+  }),344);
+  await p.waitForFunction(()=>window.scrollY===0);
+  await p.evaluate(()=>{
+   document.body.style.removeProperty('height');
+   document.body.style.transform='translateY(-344px)';
+   window.dispatchEvent(new Event('scroll'))
+  });
+  await settle();
+  await fit(field+','+button);
+  const gap=()=>p.locator(button).evaluate(el=>{
+   const v=visualViewport;
+   return v.height+v.offsetTop-el.getBoundingClientRect().bottom
+  });
+  assert(Math.abs(await gap())<20,device+' keyboard gap '+button);
+  await p.evaluate(()=>{
+   document.body.style.removeProperty('transform');
+   Object.defineProperty(visualViewport,'offsetTop',{configurable:true,value:64})
+  });
+  await p.waitForFunction(()=>Math.abs(document.querySelector('#stage').getBoundingClientRect().top-visualViewport.offsetTop)<1);
+  assert(Math.abs(await gap())<20,device+' late keyboard pan '+button);
+  assert(await p.locator(field).evaluate(el=>document.activeElement===el),device+' focus lost');
+  await p.locator(field).blur();await keyboard();
+  await fit(field+','+button);
+  assert.equal(await p.locator('#stage').evaluate(el=>el.getBoundingClientRect().top),0)
+ }
+ await panWithKeyboard('#draft','#send');
+ assert.equal(await p.locator('#draft').inputValue(),'Short test message');
+ // Exercise the real photo review UI with a synthetic local contact and
+ // generated blank image. Never submit the attachment.
+ await tap('#leaveRoom');await tap('#chatRows .contact');
+ await p.evaluate(async()=>{
+  const contact=document.querySelector('#chatRows .contact').chatPerson;
+  contact.wa=true;
+  Object.defineProperty(window.waChat,'live',{configurable:true,value:true});
+  const canvas=document.createElement('canvas');canvas.width=300;canvas.height=510;
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve));
+  const file=new File([blob],'test.png',{type:'image/png'});
+  await window.waUpload.cameraFile(contact,file,'whatsapp','photo',{})
+ });
+ await p.fill('#waUpload textarea','Caption');
+ await panWithKeyboard('#waUpload textarea','#waUpload .selPrimary');
+ assert.equal(await p.locator('#waUpload textarea').inputValue(),'Caption');
+ await p.evaluate(()=>window.waUpload.cancel());
+ await seed(p);
  await p.reload();await p.locator('#chatRows .contact').first().waitFor();
  // The opt-in prompt sits above conversations and should return when search ends.
  await p.evaluate(()=>{

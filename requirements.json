@@ -3363,7 +3363,7 @@
             },
             {
               "id": "R444",
-              "request": "Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.",
+              "request": "Match Android on iPhone across features, appearance, interactions and reliability, including the shared inbox, conversation controls, real chats, notes and provider connections.",
               "progress": 83,
               "quality": "test",
               "priority": 0,
@@ -3404,10 +3404,10 @@
             {
               "id": "R449",
               "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens.",
-              "progress": 95,
+              "progress": 96,
               "quality": "test",
               "priority": 0,
-              "note": "Safe-area insets, keyboard simulations, source labels, search, archive and the update banner were checked in both languages in Chrome and WebKit, including 320 × 480 and 568 × 320. Verify the lower edge and rotation in a Home Screen install on hardware."
+              "note": "Chrome and WebKit checked safe areas, rotation, sources, search, archive and the update banner in English and Hebrew. A 402 × 874 simulation reproduced the keyboard gap. With the fix, chat and photo captions kept focus and Send stayed above the keyboard during page movement. Dismissing the keyboard restored the layout and preserved text. Verify in an installed Home Screen app on a physical iPhone."
             },
             {
               "id": "R450",
