@@ -6702,7 +6702,7 @@ window.geniePush=(()=>{
 // command or inbox capability is registered on this endpoint.
 ;(()=>{
  if(window.genieInstall?.shouldShow())return;
- const ALPN='genie/private-text/1',MAX_PEERS=16,MAX_MESSAGES=100,MAX_TEXT=2000;
+ const ALPN='genie/private-text/1',MAX_PEERS=16,MAX_MESSAGES=100,MAX_PENDING=20,MAX_TEXT=2000;
  const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
  const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
  const random=(n=16)=>hex(crypto.getRandomValues(new Uint8Array(n)));
@@ -6755,7 +6755,11 @@ window.geniePush=(()=>{
    if(contacts.get(c.key)!==c)throw Error('removed');
    const next={...c,posts:c.posts.slice()};
    if(!mutate(next))return;
-   if(next.posts.length>MAX_MESSAGES)next.posts=next.posts.slice(-MAX_MESSAGES);
+   if(next.posts.length>MAX_MESSAGES){
+    const i=next.posts.findIndex(p=>!p.queued);
+    if(i<0)throw Error('full');
+    next.posts.splice(i,1)
+   }
    await transaction(store=>store.put(next,c.key));
    Object.assign(c,next);
    if(active===c)renderChat();
@@ -6786,8 +6790,21 @@ window.geniePush=(()=>{
  function close(c){
   const s=sessions.get(c);
   if(!s)return;
-  sessions.delete(c);clearInterval(s.timer);s.io.close();
+  sessions.delete(c);clearInterval(s.timer);clearTimeout(s.wait);s.io.close();
   if(active===c)renderChat()
+ }
+ // Persist a user-initiated send before transport. Resume one message at
+ // a time with the original ID so a lost ACK does not create a second row.
+ const full=c=>c.posts.filter(p=>p.queued).length>=MAX_PENDING;
+ function flush(c){
+  const s=sessions.get(c);
+  if(!s||s.inflight||contacts.get(c.key)!==c)return;
+  const post=c.posts.find(p=>p.queued&&p.mine);
+  if(!post)return;
+  s.inflight=post.id;
+  const reset=()=>{if(sessions.get(c)===s&&s.inflight===post.id)close(c)};
+  s.wait=setTimeout(reset,30000);
+  s.send({type:'text',text:post.text,id:post.id}).catch(reset)
  }
  async function pump(c,io){
   if(contacts.get(c.key)!==c||io.remoteId()!==c.key||sessions.has(c))throw Error('untrusted');
@@ -6797,7 +6814,7 @@ window.geniePush=(()=>{
     return write(io,m)
    })
   }};
-  sessions.set(c,s);
+  sessions.set(c,s);flush(c);
   s.timer=setInterval(()=>s.send({type:'ping'}).catch(()=>io.close()),20000);
   if(active===c)renderChat();
   try{
@@ -6807,11 +6824,13 @@ window.geniePush=(()=>{
     if(m?.type==='ping')continue;
     if(typeof m?.id!=='string'||!/^[a-f0-9]{32}$/.test(m.id))throw Error('id');
     if(m.type==='ack'){
+     if(m.id!==s.inflight)continue;
      await edit(c,next=>{
       const i=next.posts.findIndex(p=>p.mine&&p.id===m.id&&!p.delivered);
       if(i<0)return false;
-      next.posts[i]={...next.posts[i],delivered:true};return true
-     })
+      next.posts[i]={...next.posts[i],queued:false,delivered:true};return true
+     });
+     clearTimeout(s.wait);s.inflight=null;flush(c)
     }else if(m.type==='text'&&typeof m.text==='string'&&m.text.trim()&&m.text.length<=MAX_TEXT){
      await edit(c,next=>{
       if(next.posts.some(p=>p.id===m.id))return false;
@@ -7057,21 +7076,24 @@ window.geniePush=(()=>{
   input.dir='auto';input.rows=1;input.maxLength=MAX_TEXT;
   input.placeholder=l('Message','הודעה');input.setAttribute('aria-label',input.placeholder);
   const send=button(compose,l('Send','שליחה'),async()=>{
-   const text=input.value.trim(),s=sessions.get(c);
-   if(!s||!text||send.disabled)return;
-   const message={id:random(),mine:true,at:Date.now(),text};
+   const text=input.value.trim();
+   if(!text||send.disabled)return;
+   const message={id:random(),mine:true,at:Date.now(),text,queued:true};
    input.value='';send.disabled=true;
    try{
-    await edit(c,next=>{next.posts.push(message);return true})
+    await edit(c,next=>{
+     if(full(next))throw Error('full');
+     next.posts.push(message);return true
+    })
    }catch{
     if(!input.value)input.value=text;
     status.textContent=l('Couldn’t save the message.','שמירת ההודעה נכשלה.');updateSend();return
    }
-   s.send({type:'text',text,id:message.id}).catch(()=>s.io.close())
+   flush(c)
   },'gdPrimary');
   // Tapping Send on iOS should not dismiss an already-open keyboard.
   send.addEventListener('pointerdown',event=>{if(document.activeElement===input)event.preventDefault()});
-  const updateSend=()=>{send.disabled=!sessions.has(c)||!input.value.trim()};
+  const updateSend=()=>{send.disabled=full(c)||!input.value.trim()};
   input.addEventListener('input',updateSend);
   const options=add(body,'details',null,'gdOptions');
   add(options,'summary',l('Chat details','פרטי השיחה'));
@@ -7096,7 +7118,8 @@ window.geniePush=(()=>{
   renderChat=()=>{
    const online=sessions.has(c);
    status.className=online?'gdOnline':'gdAway';
-   status.textContent=online?l('Connected · Text only','מחובר · טקסט בלבד'):l('Waiting for both apps to be open…','ממתינים לפתיחת האפליקציה בשני המכשירים…');
+   status.textContent=full(c)?l('20 messages waiting. Open both apps to deliver them.','20 הודעות ממתינות. יש לפתוח את שתי האפליקציות למסירה.'):
+    online?l('Connected · Text only','מחובר · טקסט בלבד'):l('Messages will send when both apps are open.','ההודעות יישלחו כששתי האפליקציות יהיו פתוחות.');
    updateSend();
    if(c.posts===previous)return;
    const last=c.posts.at(-1),follow=stream.scrollHeight-stream.scrollTop-stream.clientHeight<45||last?.mine&&last.id!==previous.at(-1)?.id;
@@ -7105,7 +7128,7 @@ window.geniePush=(()=>{
     const line=add(stream,'div',null,post.mine?'gdMine':'gdTheirs');
     add(line,'span',post.text).dir='auto';
     const time=new Date(post.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-    add(line,'small',time+(post.mine?' · '+(post.delivered?l('Delivered','נמסר'):l('Unconfirmed','ללא אישור מסירה')):''))
+    add(line,'small',time+(post.mine?' · '+(post.delivered?l('Delivered','נמסר'):post.queued?l('Queued','ממתין לשליחה'):l('Unconfirmed','ללא אישור מסירה')):''))
    }
    if(follow)stream.scrollTop=stream.scrollHeight
   };

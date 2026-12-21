@@ -10,7 +10,7 @@ The root page is a static preview of the Hebrew-first phone interface. Its chat 
 
 Open [Genie Chat](https://assistant.akeyo.io/iphone/) in Safari. Tap **Share**, scroll to **Add to Home Screen**, keep **Open as Web App** on if shown, then tap **Add**. Launch Genie from its new icon. Keep it online for the first launch. The app caches its public files and can reopen offline. Your notes, wishes, projects and conversation history are stored locally. Clearing site data or deleting the app can remove them.
 
-- **Genie to Genie** pairs two active web apps for text chat. Share the five-minute code privately, compare the displayed IDs and approve only a match. Both people must keep Genie open for live messaging. The beta retains up to 16 contacts and the latest 100 messages per contact.
+- **Genie to Genie** pairs two active web apps for text chat. Share the five-minute code privately, compare the displayed IDs and approve only a match. Up to 20 pending messages per conversation are saved locally until both apps are open. The beta retains up to 16 contacts and the latest 100 messages per contact.
 - **Connect an agent** pairs a supported Genie connector. Keep each invitation private. A paired host must be online to answer. Native WhatsApp linking, cellular calls and SMS are unavailable in this edition.
 - **More → Permissions and notifications** lets you check microphone, camera and location individually. On iOS 16.4 or later, connect a Web Push capable agent, enable alerts for the named sender and send a test. This shares a browser push subscription and app visibility with that agent. Alerts contain no conversation text. Direct browser chats have no background sender yet.
 

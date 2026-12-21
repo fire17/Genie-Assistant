@@ -133,6 +133,12 @@ async function test(b){
  await click('#agentPanel .gcBack');
  await click('#chatRows :text("QA person")');
  await p.locator('#genieDirect .gdStream :text("Offline test message")').first().waitFor();
+ await p.locator('#genieDirect textarea').fill('For the next connection');
+ await click('#genieDirect .gdCompose button');
+ await p.locator('#genieDirect .gdMine small').filter({hasText:'Queued'}).waitFor();
+ await p.reload();await click('#chatRows :text("QA person")');
+ await p.locator('#genieDirect .gdMine span').filter({hasText:'For the next connection'}).waitFor();
+ assert.equal(await p.locator('#genieDirect .gdMine small').filter({hasText:'Delivered'}).count(),0);
  assert.deepEqual(errors,[]);
  await p.close()
 }

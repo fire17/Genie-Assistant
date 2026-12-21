@@ -929,7 +929,7 @@ Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 
 ## Standalone Composer and shared editing
 
-Rank 5 · P0 · 6/15 done · 83% complete · 10/14 good or verified
+Rank 5 · P0 · 6/15 done · 85% complete · 10/14 good or verified
 
 ### One editor, multiple hosts
 
@@ -968,18 +968,18 @@ Rank 4 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ### iPhone Home Screen beta
 
-Rank 2 · P0 · 0/5 done · 77% complete · 3/5 good or verified
+Rank 2 · P0 · 0/5 done · 81% complete · 3/5 good or verified
 
-- [ ] **R443 · P0 · #3 · 95% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
-  - The dedicated iPhone URL separates the install guide and standalone app. English, Hebrew, embedded browsers and landscape tested. With the server stopped, WebKit and Chromium relaunched the installed shell and loaded its transport module offline. Check Home Screen installation on an iPhone.
-- [ ] **R444 · P0 · #1 · 48% · Needs testing** — Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.
-  - No preview accounts. A disposable WebKit session paired over the relay with an isolated Genie agent, exchanged text and received a delivery acknowledgement. Notes use device storage. Telegram and Gmail require separate connectors. Direct WhatsApp and Meta account linking, native call and SMS functions and full Android parity remain open.
+- [ ] **R443 · P0 · #3 · 97% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
+  - Published /iphone/ on the public site and compared all installed assets with the build. WebKit and Chromium verified bilingual installation guidance, embedded browser handoff, rotation and a cold offline launch after an online first run. Confirm Home Screen installation on a physical iPhone.
+- [ ] **R444 · P0 · #1 · 55% · Needs testing** — Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.
+  - The public WebKit build paired with an isolated agent and exchanged text and acknowledgements. Both browsers reloaded local notes, edits, photos, voice storage, drafts, wishes and projects. Telegram and Gmail need separate connectors. Native WhatsApp and Meta account linking, calls, SMS and complete Android parity remain open.
 - [ ] **R445 · P1 · #4 · 88% · Verified** — Let iPhone testers grant only the permissions they need from the installed app, with useful guidance for unavailable or blocked access.
   - Individual user actions for microphone, camera, location and notifications. Synthetic permission tests cover denial, missing APIs, offline unsubscribe and closing during a media prompt. Verify the system prompts and captures on an iPhone.
-- [ ] **R446 · P0 · #2 · 68% · Needs testing** — Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.
-  - The approved agent can register a subscription and send a generic alert. Offline tests exercise the Web Push library, endpoint checks, stale subscriptions, foreground suppression, revocation and notification routing. Verify actual Apple delivery on iPhone. Direct browser chats and other sources still need a background sender.
-- [ ] **R447 · P1 · #5 · 85% · Verified** — Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.
-  - Disposable browser identities tested mutual approval, text, acknowledgements, reload and revocation. Uses a separate identity with no agent or device privileges. Both apps need to be active for live exchange. Check two physical phones.
+- [ ] **R446 · P0 · #2 · 76% · Needs testing** — Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.
+  - On the published site a real isolated peer completed registration, a test dispatch and revocation in WebKit with a simulated push service. Offline tests cover safe notification contents and click routing. Verify Apple delivery on physical iOS. Browser chats and other sources still need a background sender.
+- [ ] **R447 · P1 · #5 · 90% · Verified** — Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.
+  - Two WebKit sessions and two Chromium sessions tested invitation approval, two-way text over the relay, reload, offline queue, reconnect, delivery acknowledgement and unlink. Up to 20 sends wait locally until both apps are open. Test two physical phones. Web chat uses a separate identity from native Android Direct.
 
 ## Android and remote device testing
 

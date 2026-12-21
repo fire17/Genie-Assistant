@@ -20,7 +20,7 @@ const server=http.createServer((req,res)=>{
  try{
   const errors=[];
   async function page(he){
-   const p=await browser.newPage({viewport:he?{width:390,height:844}:{width:320,height:568},hasTouch:true,isMobile:true});
+   const p=await browser.newPage({locale:he?'he-IL':'en-US',viewport:he?{width:390,height:844}:{width:320,height:568},hasTouch:true,isMobile:true});
    p.setDefaultTimeout(live?48000:6500);
    p.on('pageerror',err=>errors.push(err.name));
    if(!live)await p.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort());
@@ -28,6 +28,7 @@ const server=http.createServer((req,res)=>{
    await p.goto(url);
    if(live)await p.locator('.iphoneWelcome').waitFor();
    await p.evaluate(async lang=>{
+    if(document.documentElement.dataset.iphone==='app'&&document.documentElement.lang!==lang)throw Error('Locale');
     document.documentElement.lang=lang;
     document.addEventListener('click',()=>{});
     await window.genieDirect.open()
@@ -80,8 +81,15 @@ const server=http.createServer((req,res)=>{
   await a.locator('#chatRows .contact').filter({hasText:'Example B'}).tap();await view(a,'room');
   await panel(a).locator('.gdTheirs').waitFor();
   await a.waitForFunction(()=>window.genieDirect.rows()[0]?.unread===0);
+  await a.context().setOffline(true);
+  await panel(a).locator('.gdAway').waitFor();
   await send(a,'After reload');
+  await panel(a).locator('.gdMine small').filter({hasText:'ממתין לשליחה'}).waitFor();
+  assert.equal(await panel(b).locator('.gdTheirs').filter({hasText:'After reload'}).count(),0);
+  await a.context().setOffline(false);
   await panel(b).locator('.gdTheirs').filter({hasText:'After reload'}).waitFor();
+  await panel(a).locator('.gdMine').filter({hasText:'After reload'}).locator('small').filter({hasText:'נמסר'}).waitFor();
+  assert.equal(await panel(b).locator('.gdTheirs').filter({hasText:'After reload'}).count(),1);
   await panel(a).locator('summary').tap();await secondary(a).tap();await view(a,'list');
   assert.deepEqual(await rows(a),[]);assert.equal((await rows(b)).length,1);
   assert.deepEqual(errors,[]);

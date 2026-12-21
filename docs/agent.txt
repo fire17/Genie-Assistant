@@ -29,7 +29,8 @@ Stop on any failure. Keep this directory for reconnects.
   genie() { uv run --script ./genie-peer.py "$@"; }
 
 Alternatively use python3 ./genie-peer.py in place of genie with Python 3.11+,
-iroh==1.1.0 and websockets==13.1 installed. Keep the phone's invitation open.
+iroh==1.1.0 and websockets==13.1 installed. For optional iPhone alerts the
+same environment needs pywebpush==2.1.2. Keep the phone's invitation open.
 First run genie doctor with the same routing flags as pair. It uses no code.
 For Codex require ready=true and a Codex route to this exact thread. A manual
 monitor result alone cannot deliver idle messages. If the local endpoint,

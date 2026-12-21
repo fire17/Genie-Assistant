@@ -3324,18 +3324,18 @@
             {
               "id": "R443",
               "request": "Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.",
-              "progress": 95,
+              "progress": 97,
               "quality": "verified",
               "priority": 0,
-              "note": "The dedicated iPhone URL separates the install guide and standalone app. English, Hebrew, embedded browsers and landscape tested. With the server stopped, WebKit and Chromium relaunched the installed shell and loaded its transport module offline. Check Home Screen installation on an iPhone."
+              "note": "Published /iphone/ on the public site and compared all installed assets with the build. WebKit and Chromium verified bilingual installation guidance, embedded browser handoff, rotation and a cold offline launch after an online first run. Confirm Home Screen installation on a physical iPhone."
             },
             {
               "id": "R444",
               "request": "Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.",
-              "progress": 48,
+              "progress": 55,
               "quality": "test",
               "priority": 0,
-              "note": "No preview accounts. A disposable WebKit session paired over the relay with an isolated Genie agent, exchanged text and received a delivery acknowledgement. Notes use device storage. Telegram and Gmail require separate connectors. Direct WhatsApp and Meta account linking, native call and SMS functions and full Android parity remain open."
+              "note": "The public WebKit build paired with an isolated agent and exchanged text and acknowledgements. Both browsers reloaded local notes, edits, photos, voice storage, drafts, wishes and projects. Telegram and Gmail need separate connectors. Native WhatsApp and Meta account linking, calls, SMS and complete Android parity remain open."
             },
             {
               "id": "R445",
@@ -3348,18 +3348,18 @@
             {
               "id": "R446",
               "request": "Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.",
-              "progress": 68,
+              "progress": 76,
               "quality": "test",
               "priority": 0,
-              "note": "The approved agent can register a subscription and send a generic alert. Offline tests exercise the Web Push library, endpoint checks, stale subscriptions, foreground suppression, revocation and notification routing. Verify actual Apple delivery on iPhone. Direct browser chats and other sources still need a background sender."
+              "note": "On the published site a real isolated peer completed registration, a test dispatch and revocation in WebKit with a simulated push service. Offline tests cover safe notification contents and click routing. Verify Apple delivery on physical iOS. Browser chats and other sources still need a background sender."
             },
             {
               "id": "R447",
               "request": "Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.",
-              "progress": 85,
+              "progress": 90,
               "quality": "verified",
               "priority": 1,
-              "note": "Disposable browser identities tested mutual approval, text, acknowledgements, reload and revocation. Uses a separate identity with no agent or device privileges. Both apps need to be active for live exchange. Check two physical phones."
+              "note": "Two WebKit sessions and two Chromium sessions tested invitation approval, two-way text over the relay, reload, offline queue, reconnect, delivery acknowledgement and unlink. Up to 20 sends wait locally until both apps are open. Test two physical phones. Web chat uses a separate identity from native Android Direct."
             }
           ]
         }
