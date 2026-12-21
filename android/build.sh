@@ -12,6 +12,8 @@ mkdir "$tmp/assets" "$tmp/classes"
 bash android/deps.sh
 bash android/telegram/build.sh "$tmp/assets/telegram.js"
 cp docs/device/irohman_web{.js,_bg.wasm} docs/device/LICENSE.txt "$tmp/assets/"
+cp src/meta/LICENSE "$tmp/assets/GenieMeta-AGPL.txt"
+cp src/meta/NOTICE "$tmp/assets/GenieMeta-NOTICE.txt"
 cp android/app/PhoneAgentCompute-LICENSE.txt "$tmp/assets/LuaJ-LICENSE.txt"
 cp -R android/app/fonts "$tmp/assets/fonts"
 cp src/chat/emoji.woff2 "$tmp/assets/fonts/emoji.woff2"
@@ -33,10 +35,11 @@ done
 bash android/core.sh "$tmp/jni"
 if [[ -n "${GENIE_WA_LIBS:-}" ]]; then
   for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-    cp "$GENIE_WA_LIBS/$abi/libgeniewa.so" "$tmp/jni/$abi/"
+    cp "$GENIE_WA_LIBS/$abi/libgeniewa.so" "$GENIE_WA_LIBS/$abi/libgeniemeta.so" "$tmp/jni/$abi/"
   done
 else
   bash android/whatsapp.sh "$tmp/jni"
+  bash android/meta.sh "$tmp/jni"
 fi
 # Compress the bytecode and all native modules once. Both packages use
 # identical assets, version, signing identity and ARM64 payloads.

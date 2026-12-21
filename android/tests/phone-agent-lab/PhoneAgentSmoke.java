@@ -24,6 +24,8 @@ public final class PhoneAgentSmoke extends Instrumentation {
     @Override public void onStart(){
         Bundle report=new Bundle();
         try{
+            metaOffline(getTargetContext(),"messenger");
+            metaOffline(getTargetContext(),"instagram");
             exercise(getTargetContext());
             report.putString("agent_lab","passed");
             finish(Activity.RESULT_OK,report);
@@ -31,6 +33,22 @@ public final class PhoneAgentSmoke extends Instrumentation {
             report.putString("agent_lab",Log.getStackTraceString(failure));
             finish(Activity.RESULT_CANCELED,report);
         }
+    }
+    // This disposable APK has no network permission. Exercise both native
+    // startup paths and the Keystore handoff with a deliberately empty session.
+    private static void metaOffline(Context host,String provider)throws Exception{
+        String scope=java.util.UUID.randomUUID().toString().replace("-","");
+        java.util.concurrent.BlockingQueue<String> results=new java.util.concurrent.LinkedBlockingQueue<>();
+        MetaProcess process=new MetaProcess(host,provider,scope,(sender,packet)->
+            results.add(packet==null?"closed":packet.optString("error","unexpected")));
+        try{
+            MetaVault.save(host,provider,scope,java.util.Collections.emptyMap());
+            process.start();
+            check("auth".equals(results.poll(15,java.util.concurrent.TimeUnit.SECONDS)),provider+" failed closed-session check");
+        }finally{
+            process.close();MetaVault.remove(host,provider,scope);
+        }
+        check(!MetaVault.directory(host,provider,scope).exists(),"Meta session retained");
     }
     private static JSONObject args(Object... kv)throws Exception{
         JSONObject o=new JSONObject();

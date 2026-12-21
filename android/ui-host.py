@@ -8,7 +8,7 @@ for name in (
     'android/app', 'android/telegram', 'android/res', 'android/core',
     'android/AndroidManifest.xml', 'android/PhotoAsset.java', 'android/SignUI.java',
     'android/build.sh', 'android/native.sh', 'android/native.lock', 'android/deps.sh',
-    'android/whatsapp.sh', 'android/core.sh', 'android/ui-host.py',
+    'android/whatsapp.sh', 'android/meta.sh', 'src/meta', 'android/core.sh', 'android/ui-host.py',
     'src/core', 'src/whatsapp', 'src/chat/photos', 'src/chat/emoji.woff2', 'src/heebo/LICENSE',
     'src/home.webp', 'src/duplex/backdrop.webp', 'src/chat/media',
     'docs/device/irohman_web.js', 'docs/device/irohman_web_bg.wasm', 'docs/device/LICENSE.txt',

@@ -1,5 +1,13 @@
 [
   {
+    "version": 200,
+    "title": {"he": "מסנג׳ר ואינסטגרם בג׳יני", "en": "Messenger and Instagram in Genie"},
+    "changes": {
+      "he": ["בוחרים Messenger או Instagram במסך הפתיחה או במקורות הודעות, ונכנסים בדף של הספק בטלפון.", "אפשר לקרוא שיחות זמינות ולשלוח הודעות טקסט. החיבורים לא רשמיים. במסנג׳ר ייתכן שהיסטוריה מוצפנת ישנה לא תהיה זמינה."],
+      "en": ["Choose Messenger or Instagram on the welcome screen or in Message sources. Sign in on the provider’s page on this phone.", "Read available conversations and send text. Both connections are unofficial. Older encrypted Messenger history may be unavailable."]
+    }
+  },
+  {
     "version": 199,
     "title": {"he": "ההודעה מופיעה מיד", "en": "Messages appear instantly"},
     "changes": {

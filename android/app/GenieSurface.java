@@ -42,6 +42,7 @@ final class GenieSurface extends ContextWrapper {
     private final ChatGallery gallery;
     private final ChatSaveCopy copies;
     private final ChatGmail gmail;
+    private final ChatMeta meta;
     final DeviceViewport viewport;
     private final Overlay overlay;
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -211,6 +212,7 @@ final class GenieSurface extends ContextWrapper {
         }
         if(code==PhoneAgentExport.REQUEST&&providers!=null){providers.chosen(result,data);return;}
         if(code==ChatSaveCopy.REQUEST&&copies!=null){copies.chosen(result,data);return;}
+        if(meta!=null&&meta.chosen(code,result))return;
         if(gmail!=null&&gmail.chosen(code,result,data))return;
         if(code>643&&whatsapp!=null){whatsapp.files.chosen(code,result,data);return;}
         if(code!=CHOOSE_MEDIA||chooser==null)return;
@@ -288,6 +290,8 @@ final class GenieSurface extends ContextWrapper {
             ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
         gmail=context instanceof GenieChat?new ChatGmail((GenieChat)context,web,
             ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
+        meta=context instanceof GenieChat?new ChatMeta((GenieChat)context,web,
+            ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
         if(whatsapp!=null)new TelegramVault((GenieChat)context,web);
         if(Build.HARDWARE.contains("ranchu"))web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         viewport=new DeviceViewport(web,panels);
@@ -358,6 +362,7 @@ final class GenieSurface extends ContextWrapper {
                 });
                 if(overlay==null&&whatsapp==null)view.setBackgroundColor(0xff0b1122);
                 loaded = true;
+                if(meta!=null)meta.resume();
                 if(providers!=null)providers.resume();
                 if(screenshots!=null)screenshots.update();
                 if(sms!=null){sms.focused();if(foreground)sms.refresh();}
@@ -545,6 +550,7 @@ final class GenieSurface extends ContextWrapper {
         if(gallery!=null)gallery.resume();
         if(copies!=null)copies.resume();
         if(gmail!=null)gmail.resume();
+        if(meta!=null)meta.resume();
         if(providers!=null)providers.resume();
         if(pendingPhoto)launchPhoto();
         if(loaded)ready();
@@ -558,6 +564,7 @@ final class GenieSurface extends ContextWrapper {
         if(gallery!=null)gallery.pause();
         if(copies!=null)copies.pause();
         if(gmail!=null)gmail.pause();
+        if(meta!=null)meta.pause();
         if(whatsapp!=null){FriendLink.endPlayback();whatsapp.pause();}
         viewport.stop();
         DebugStory.leave(storyHost);
@@ -588,6 +595,7 @@ final class GenieSurface extends ContextWrapper {
         if(gallery!=null)gallery.destroy();
         if(copies!=null)copies.destroy();
         if(gmail!=null)gmail.destroy();
+        if(meta!=null)meta.destroy();
         if(whatsapp!=null)whatsapp.destroy();
         panels.destroy();web.destroy();
     }

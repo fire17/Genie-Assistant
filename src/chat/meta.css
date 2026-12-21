@@ -1,0 +1,59 @@
+/* Direct entry on phones with the native login activity. */
+#waGate .metaWelcome{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:12px}
+#waGate .metaWelcome button{color:white;background:#d8e8ff14;box-shadow:inset 0 0 0 1px #daeaff30;font-size:15px;gap:8px}
+.metaWelcome .feedMark img{width:22px;height:22px}
+#waGate .waPage:has(.metaWelcome) .waHero{width:min(240px,66%)}
+#waGate .waPage:has(.metaWelcome) .waCopy{margin-bottom:23px}
+#stage.landscape #waGate .waPage:has(.metaWelcome) .waCopy{margin-bottom:0}
+#stage.landscape #waGate .metaWelcome{margin-top:7px}
+#stage.landscape #waGate .metaWelcome button{min-height:45px}
+@container linking (min-width:560px){
+ #stage.landscape[data-wa-screen=welcome] #waGate .waPage:has(.metaWelcome) .waFoot{grid-row:6}
+}
+/* A sign-in sheet lives in the same stack as Message sources. The provider
+   page is a separate native screen, never an iframe in this document. */
+#chatInfo [data-meta-sheet]{
+ width:100%;max-width:420px;margin:auto;display:flex;flex-direction:column;align-items:center;
+ text-align:center;line-height:1.44;flex:1;min-height:0
+}
+[data-meta-sheet]>*{flex:none;min-width:0}
+.metaHero{margin-top:auto}
+#glass .metaHero .feedMark{
+ width:102px;height:102px;border-radius:32px;margin:15px auto 20px;
+ box-shadow:inset 0 0 0 1px #e4f5ff45,0 12px 34px #071c3845;
+ background:linear-gradient(135deg,#d9fdff2b,#eadbff0c);
+ position:relative
+}
+#glass .metaHero .feedMark img{height:60px;width:60px}
+#glass .metaHero h3{margin:0;font-size:27px;line-height:1.16;text-wrap:balance}
+#glass .metaHero p{max-width:305px;font-size:16px;line-height:1.5;text-wrap:pretty;color:#e1e8fb;margin:12px auto 26px}
+.metaActions{width:100%;display:grid;gap:9px}
+#glass .metaActions button{width:100%;min-height:52px;font-weight:610;font-size:17px;border-radius:18px;padding:8px}
+#glass .metaActions button:focus-visible{outline:2px solid white;outline-offset:2px}
+#glass .metaPrimary{color:#131d38;background:var(--silica);box-shadow:inset 0 1px 1px #fff9,0 8px 24px #080c1d44}
+#glass .metaSecondary{color:#b7e6ff;background:#c5efff10}
+#glass .metaDanger{background:#ffcdcd;color:#5d1421}
+#glass p.metaPrivacy{font-size:13px;line-height:1.5;text-wrap:pretty;margin:20px auto 0;max-width:318px;color:#c1cde3}
+#chatInfo [data-meta-sheet]::after{content:"";margin-bottom:auto}
+#glass [data-meta-sheet][data-waiting] .metaHero .feedMark{border-radius:50%}
+[data-meta-sheet][data-waiting] .metaHero .feedMark::after{
+ content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid transparent;
+ border-inline-start-color:#98f9e9;border-block-end-color:#9ce2ff
+}
+@media(prefers-reduced-motion:no-preference){
+ [data-meta-sheet][data-waiting] .metaHero .feedMark::after{animation:genieReceipt 2s linear infinite}
+}
+@container details (min-width:540px){
+ #stage.landscape #chatInfo [data-meta-sheet]{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:safe center;
+  column-gap:24px;max-width:812px;padding-top:8px
+ }
+ #stage.landscape .metaHero{grid-row:1/3;align-self:center;margin:auto}
+ #stage.landscape .metaHero .feedMark{width:68px;height:68px;border-radius:22px;margin:6px auto 12px}
+ #stage.landscape .metaHero .feedMark img{width:42px;height:42px}
+ #stage.landscape .metaHero h3{font-size:22px}
+ #stage.landscape .metaHero p{margin-block:8px 0;font-size:15px}
+ #stage.landscape p.metaPrivacy{margin-top:12px}
+ #stage.landscape [data-waiting] .metaHero{grid-column:1/-1}
+ #stage.landscape [data-waiting] .metaHero .feedMark::after{border-radius:25px}
+}

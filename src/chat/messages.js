@@ -1068,6 +1068,9 @@ function addPost(post,target=stream,replacing=false){
   window.waChat.media({...post.media,id:'direct:'+post.media.token,direct:true,mine:post.mine,contactJid:active?.jid},bubble)
  }
  else if(telegram)window.telegramMedia.render(post,bubble);
+ else if(post.feed&&post.sender&&!post.mine){
+  const name=node('bdi','waSender',post.sender);name.dir='auto';bubble.append(name)
+ }
  if(post.wa&&(post.reply||post.replyBlocked)){
   const player=bubble.lastElementChild;
   window.waChat.quotes.render(post,bubble);

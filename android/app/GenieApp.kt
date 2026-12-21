@@ -33,6 +33,8 @@ class GenieApp : Application() {
     override fun onCreate() {
         super.onCreate()
         if (android.os.Process.isIsolated()) return
+        // The remote login page never shares the assistant, chats or link service.
+        if (Application.getProcessName().endsWith(":meta_login")) return
         DebugStory.init(this)
         AgentInbox.start(this)
         CompanionLink.start(this)

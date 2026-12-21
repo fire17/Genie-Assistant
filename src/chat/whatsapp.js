@@ -89,7 +89,8 @@ window.waChat=(()=>{
  function intro(){
   attemptPhone='';phoneMode=false;show('welcome');
   const hero=node('div','waHero');hero.innerHTML=art;page.append(hero);
-  title('Your chats, in Genie.',host&&!host.desktop?
+  const meta=window.chatFeeds?.meta;
+  title('Your chats, in Genie.',meta?'Choose a service to get started. For WhatsApp, you’ll approve a linking code on your phone.':host&&!host.desktop?
    'Genie uses your WhatsApp number to prepare a code. Once it’s copied, WhatsApp will open for approval.':'Link WhatsApp to bring your conversations, groups and voice calls into Genie Chat.');
   const start=button('Continue with WhatsApp',async()=>{
    if(!host){show('preview');title('Link on your device','Use Genie Chat on Android or run the local Genie Chat desktop host. This public preview never receives your number or chats.');
@@ -98,6 +99,11 @@ window.waChat=(()=>{
   });
   start.prepend(iconEl('waPhone'));
   page.append(start);
+  meta?.welcome(page,()=>{
+   if(linked)return false;
+   ++attempt;sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();
+   window.chatFeeds.start();defaultChatKind('people');setMode('inbox');return true
+  });
   if(window.GenieProviders?.request&&window.agentPeer?.providers)page.append(button('AI providers',()=>{
    if(linked)return;
    ++attempt;sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();
@@ -108,7 +114,7 @@ window.waChat=(()=>{
    ++attempt;sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();
    window.chatFeeds.sources()
   },'waText'));
-  page.append(button('Explore demo',demo,'waText'),node('small','waFoot','Unofficial linked device · Approve in WhatsApp. Synced history stays on this device.'))
+  page.append(button('Explore demo',demo,'waText'),node('small','waFoot',meta?'Unofficial connections · Sign in on this phone.':'Unofficial linked device · Approve in WhatsApp. Synced history stays on this device.'))
  }
  function phoneChoice(primary=false){
   const group=node('div','waAlternative');
@@ -657,7 +663,7 @@ window.waChat=(()=>{
     linkFailure(state.phase==='expired',state.phoneIssue)
    }else if(screen==='loading'){
     if(sessionStorage.getItem('genie.wa.preview'))demo();
-    else if(localRead('genie.chat.hasPeers','')||window.genieProviders?.telegram?.paired?.()||await window.agentPeer?.hasSaved()||await window.geniePhoneGmail?.hasSaved()){
+    else if(localRead('genie.chat.hasPeers','')||window.genieProviders?.telegram?.paired?.()||await window.agentPeer?.hasSaved()||await window.geniePhoneGmail?.hasSaved()||await window.chatFeeds?.meta?.hasSaved()){
      dismiss();openMessages();window.chatFeeds.start();defaultChatKind('both');setMode('inbox')
     }else intro()
    }

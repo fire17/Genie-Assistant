@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+ <defs><linearGradient id="pulse" x1="0" y1="1" x2=".86" y2="0">
+  <stop stop-color="#08b6ff"/><stop offset=".31" stop-color="#1378ff"/><stop offset=".56" stop-color="#8f42fd"/><stop offset=".8" stop-color="#fb4aa7"/><stop offset="1" stop-color="#ff9269"/>
+ </linearGradient></defs>
+ <path fill="url(#pulse)" d="M16 1C7.3 1 .7 7.2.7 15.5c0 4.5 1.9 8.4 5.2 11 .3.2.4.5.4.8l.2 3a1.3 1.3 0 0 0 1.8 1.1l3.5-1.6c.2-.1.5-.2.8-.1 1 .2 2.2.3 3.4.3 8.7 0 15.3-6.2 15.3-14.5S24.7 1 16 1Z"/>
+ <path fill="#fff" d="m7 19.4 4.7-7.5c.8-1.2 2.2-1.5 3.4-.7l3.4 2.5c.4.2.8.2 1.2-.1l4.6-3.5c.6-.4 1.3.2.9.9l-4.6 7.4c-.8 1.3-2.2 1.6-3.5.7l-3.4-2.5a1 1 0 0 0-1.2.1l-4.6 3.5c-.6.5-1.3-.1-.9-.8Z"/>
+</svg>

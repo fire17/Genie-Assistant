@@ -1,0 +1,8 @@
+Genie Meta companion
+This separate executable uses Messagix and Instameow from mautrix/meta
+(https://github.com/mautrix/meta), licensed under GNU AGPL version 3.
+The license is included as GenieMeta-AGPL.txt in this package.
+Companion source, pinned dependencies and build scripts for this release
+are available at https://github.com/fire17/Genie-Assistant (src/meta and
+android/meta.sh). Match the build number in Actions to its source revision.
+This client is unofficial and independent of Meta.

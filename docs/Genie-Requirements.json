@@ -1632,6 +1632,22 @@
               "note": "Phone-based Telegram sign-in, 2FA and saved sessions. Public builds require Telegram app credentials entered on the device. The optional desktop connection remains available. History requests include the date on first and earlier pages. Offline tests covered the locked client with synthetic transport, restored sessions, a legacy Android client, 40 initial rows, paging, malformed input, edits and an incoming row. Signed UI 187 fixed the missing offset on APK 186 and passed Wi-Fi and cellular activation checks. Android 188 and 189 include the client fix and passed device lab before QA publication. Verify the thread on a live account."
             },
             {
+              "id": "R398",
+              "request": "Connect Facebook Messenger on the phone with Messagix from the welcome screen or Message sources. Return to Genie with the available conversations and send text without a computer.",
+              "progress": 84,
+              "quality": "test",
+              "priority": 1,
+              "note": "Isolated Facebook sign-in and a separate encrypted session. Synthetic tests cover Messenger history, encrypted device gating, sends, reconnect, account separation and disconnect. Check live challenges, sync and delivery on a phone. Older PIN history and full media support remain open."
+            },
+            {
+              "id": "R399",
+              "request": "Connect Instagram DMs on the phone with Instameow using the same simple onboarding as other chat sources. Read and send messages from Genie without a computer.",
+              "progress": 84,
+              "quality": "test",
+              "priority": 1,
+              "note": "Isolated Instagram sign-in and inbox validation. Synthetic tests cover startup, paging, text sends, account boundaries, re-entry and disconnect. Check live sign-in, incoming events and sending on a phone. Attachments currently use descriptions."
+            },
+            {
               "id": "R388",
               "request": "Use the same chat surface and controls for Telegram as for WhatsApp in Genie. Show the conversation behind a live preview, including history, media, replies, reactions and current delivery state. Keep Telegram actions on the intended chat.",
               "progress": 88,

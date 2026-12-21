@@ -4,7 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 
-open class Application : Context() { open fun onCreate() {} }
+open class Application : Context() {
+    companion object { fun getProcessName() = "io.akeyo.genie.qa" }
+    open fun onCreate() {}
+}
 
 abstract class Service : Context() {
     companion object {
