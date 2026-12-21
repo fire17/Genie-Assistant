@@ -41,7 +41,7 @@ async function check(browser,dir){
   await size(...frame);
   for(const kind of ['agents','people','both']){
    await q('#chatKinds').tap();await q('#menu [data-kind='+kind+']').tap();
-   disjoint(await Promise.all(['#boxTitle','#magicButton','#searchBox','#superListKey','#chatKinds','#sourceSettings','#compose','#inboxMore'].map(s=>inside(s))));
+   disjoint(await Promise.all(['#boxTitle','#magicButton','#searchBox','#chatKinds','#sourceSettings','#compose','#inboxMore'].map(s=>inside(s))));
   }
   await inside('#sourceStrip');
   const list=await inside('#contacts');

@@ -45,11 +45,20 @@ async function run(browser,html,dir){
    await el('#chatRows .contact').filter({hasText:'Design'}).waitFor();
    await el('#chatRows .contact').filter({hasText:'Robin'}).waitFor()
   }
+  async function openLists(){
+   assert.equal(await el('#inbox .lookup #superListKey').count(),0);
+   await tap('#inboxMore');
+   const action=el('#menu button').filter({hasText:'SuperLists'});
+   assert.equal(await action.count(),1);
+   await action.tap();
+   await el('.superOverview').waitFor();
+   assert(await el('#menu').isHidden())
+  }
   async function fits(){
    assert(await p.evaluate(()=>Array.from(document.querySelectorAll('.superBody,.superTools,.superCard,.superMember')).every(t=>t.scrollWidth<=t.clientWidth+1)),'Horizontal overflow')
   }
   await start();
-  await tap('#superListKey');await el('.superOverview').waitFor();await fits();
+  await openLists();await fits();
   await card('groups');assert.deepEqual(await names(),['Design','Trail club']);
   assert.equal(await row('Design').locator('bdi').evaluate(t=>getComputedStyle(t).textAlign),dir==='rtl'?'right':'left');
   await el('.superTabs button').nth(1).tap();assert.deepEqual(await names(),['Trail club']);
@@ -66,7 +75,11 @@ async function run(browser,html,dir){
   await back();await card('beta');await tap('.superManage');await row('Mika').locator('button').tap();
   await tap('.superSave');assert.deepEqual(await names(),['Mika']);await back();await back();
   assert.deepEqual(await p.evaluate(()=>ops),[]);
-  await start();await tap('#inboxMore');await el('#menu button').filter({hasText:'SuperLists'}).tap();
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'inboxMore');
+  await openLists();await tap('.superHead button:last-child');
+  await el('.listBody').waitFor();await tap('.listHeader button:first-child');
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'inboxMore');
+  await start();await openLists();
   await card('beta');assert.deepEqual(await names(),['Mika']);await back();
   await card('family');assert.deepEqual(await names(),['Robin','Alex']);
   await tap('.superManage');await row('Alex').locator('[data-role=kids]').tap();
@@ -74,7 +87,7 @@ async function run(browser,html,dir){
   await back();await p.setViewportSize({width:780,height:360});
   await p.evaluate(()=>deviceInsets(780,360,20,16,0));await fits();
   await back();await p.evaluate(()=>{inboxSources.setDefault('telegram',false);inboxSources.select('main')});
-  await tap('#superListKey');await card('groups');assert.deepEqual(await names(),['Trail club']);
+  await openLists();await card('groups');assert.deepEqual(await names(),['Trail club']);
   assert.deepEqual(await p.evaluate(()=>ops),[],'Only an explicit conversation tap may open a thread');
   await row('Trail club').tap();await p.waitForFunction(()=>ops.includes('thread'));
   assert.equal(await el('.superBody').count(),0)

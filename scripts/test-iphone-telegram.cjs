@@ -130,7 +130,8 @@ async function test(browser){
  // The alternate composer must retain an exact trusted action, without
  // entering the thread or triggering a read or a draft.
  await p.evaluate(()=>{inboxSources.setDefault('telegram',true);inboxSources.select('main')});
- await p.locator('#superListKey').tap();await p.locator('.superCard[data-list=unread]').tap();
+ await p.locator('#inboxMore').tap();await p.locator('#menu button').filter({hasText:'SuperLists'}).tap();
+ await p.locator('.superCard[data-list=unread]').tap();
  await p.locator('.castStart').tap();
  await p.locator('.castPanel>label textarea').fill('Broadcast');
  await p.locator('.castAction').tap();

@@ -3720,12 +3720,6 @@ audio.waMedia[hidden]{display:none!important}
  #glass .contact.dropWaiting .face:last-child,#glass .contact.dropWaiting>.face{animation:stackHover .58s ease-out forwards}
  @keyframes stackHover{to{scale:1.07;box-shadow:0 0 0 3px var(--ice)}}
 }
-#glass #superListKey{position:absolute;inset-inline-end:0;top:0;height:100%;width:46px;border-radius:17px;color:#a1f7ea}
-#glass #superListKey svg{height:22px;width:22px}
-#glass #superListKey:active{background:#91ffec22}
-#inbox .lookup:has(#superListKey:not([hidden])) #searchBox{width:calc(100% - 46px)}
-#stage[dir=rtl] #inbox .lookup:has(#superListKey:not([hidden])) #searchBox{left:auto;right:0}
-#stage[dir=ltr] #inbox .lookup:has(#superListKey:not([hidden])) #searchBox{left:0;right:auto}
 #chatInfo:has(.superBody){bottom:var(--keyboard,0px)}
 .superHead{flex:none}
 .superHead h2{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -5724,7 +5718,7 @@ html[data-assistant] #stage.landscape #deviceUI:is([data-page=settings],[data-pa
  #glass #sourceStrip .sourceRail.sorting button:not(.lifted){transition:transform .14s ease-out}
  .sourceRail .lifted .sourceGlyph{transform:scale(1.1);transition:transform .14s ease-out}
 }
-#sourceStrip button[aria-pressed=false] .sourceName,#sourceStrip button[aria-pressed=true] .sourceCount{display:none}
+#sourceStrip button[aria-pressed=false] .sourceName,.sourceCount[hidden]{display:none}
 #glass .sourceGlyph{position:relative;display:grid;flex:none;place-items:center;width:23px;height:23px}
 #glass .sourceGlyph :is(svg,img){width:100%;height:100%;display:block;color:inherit}
 #glass .sourceGlyph .feedWhatsApp{fill:currentColor;stroke:none}
@@ -5916,6 +5910,22 @@ html[data-assistant] #stage.landscape #deviceUI:is([data-page=settings],[data-pa
 #stage.landscape .mainPreview{display:none}
 #stage.landscape #chatInfo .mainSection{display:inline-block;margin-inline-start:14px}
 #stage.landscape #chatInfo [data-source-list]{padding-bottom:24px}
+.sourceIndicators{margin:0 0 14px;border:1px solid #d9e6ff24;background:#101c343d;border-radius:19px;overflow:hidden}
+#glass .sourceIndicators button{width:100%;min-width:0;min-height:48px;height:auto;justify-content:flex-start;text-align:start;background:none;border:none;border-radius:0;font-size:15px;font-weight:550;gap:10px;padding:10px 14px;color:inherit}
+#glass .sourceIndicators button:active{background:#a3fff915}
+#glass .sourceIndicators button:focus-visible{outline:2px solid #acffee;outline-offset:-3px}
+.indicatorHead:before{content:'';width:9px;height:9px;background:#98a9be;border-radius:50%;flex:none}
+.indicatorHead.hasIndicators:before{background:#79ebcd}
+.indicatorSummary,.indicatorSwitch>span{margin-inline-start:auto;flex:none}
+.indicatorSummary{color:var(--ice);font-size:14px;white-space:nowrap}
+#glass .indicatorHead svg{flex:none;width:18px;height:18px}
+#stage #glass .indicatorHead[aria-expanded=true] svg{scale:none;rotate:90deg}
+#chatInfo .indicatorChoices .mainHint{margin:0;padding:2px 14px 6px}
+.indicatorActions{display:flex}
+#glass .indicatorActions button{color:var(--ice);justify-content:center;flex:1;font-size:14px;min-height:44px}
+#glass .sourceIndicators .indicatorSwitch{border-top:1px solid #d9e6ff1c}
+.indicatorMark{display:grid;place-items:center;width:24px;flex:none;color:var(--ice)}
+#glass .indicatorMark :is(svg,img){width:21px;height:21px}
 #glass .meshEntry{padding:14px 15px;border:1px solid #9ce5e733;background:linear-gradient(112deg,#7cebd812,#b5b4f719)}
 #glass .meshEntry .meshRadio{width:25px;height:25px;color:#a0f4e7}
 #glass .meshEntry span:first-child{display:grid;place-items:center}
@@ -6881,8 +6891,6 @@ html:has(#genieDirect[open]){overflow:hidden}
 }
 #stage.webWide #glass #inbox .lookup:focus-within{box-shadow:inset 0 0 0 1px #8ffeedb3}
 #stage.webWide[dir] #glass #inbox .lookup #searchBox{position:static;flex:1;width:0;min-width:0;padding:0;font-size:15px}
-#stage.webWide #glass #inbox .lookup #superListKey{position:static;width:30px;height:32px;flex:none}
-#stage.webWide #glass #inbox .lookup #superListKey svg{width:19px;height:19px}
 #stage.webWide #glass #inbox .webFilterKey{height:32px;width:34px;flex:none;color:var(--quiet);border-radius:10px}
 #stage.webWide #glass .webFilterKey span{display:flex}
 #stage.webWide #glass #inbox .webFilterKey:is([aria-expanded=true],.filtered,:hover){color:var(--ice);background:#90fff313}

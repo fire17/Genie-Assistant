@@ -314,7 +314,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "The source strip and grid use the same loaded chats. Android test-main-inbox covers counts, isolated search, both directions and standalone entry. A portrait keyboard originally moved Search and its results. The fixed strip stayed in place at three keyboard sizes in test-viewport. Landscape search collapses it for extra room."
+              "note": "The strip and grid use the same loaded chats, with optional source indicators controlled separately in R468. Android test-main-inbox exercises counts, isolated search and navigation in both directions. Landscape search collapses the strip for extra room."
             },
             {
               "id": "R401",
@@ -323,6 +323,14 @@
               "quality": "verified",
               "priority": 1,
               "note": "Use the gear or hold a source inside the grid to open the settings screen. A hold on the compact bar now reorders channels. Changes save immediately on this device and can be reversed with the same switch. The preview follows the switches. Android test-main-inbox checks all eight defaults, connection navigation, persistence and isolation from provider operations. Live account changes remain untested."
+            },
+            {
+              "id": "R468",
+              "request": "Keep unread indicators off by default for Main and every source. In Channels and connections, offer separate choices for Main and each channel, including turning all indicators off.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Android test-main-inbox in Hebrew and English checks strip dots, grid counts, selective opt-in, all on and off, persistence and source order. The display choice leaves chat counts, notifications and provider state unchanged. Physical device review is pending."
             },
             {
               "id": "R418",
@@ -424,11 +432,11 @@
             },
             {
               "id": "R437",
-              "request": "Zoom out from Main to SuperLists with a pinch or tap. Browse drag groups and saved subsets, then drill down to a chat.",
+              "request": "Open SuperLists from Main with a pinch or a tap in the three-dot menu. Keep Search clear of SuperLists buttons. Browse drag groups and saved subsets, then drill down to a chat.",
               "progress": 100,
               "quality": "verified",
-              "priority": 2,
-              "note": "QA 220 published after Android checks and device lab passed. The signed UI matches the APK and the 219 host. The packed app covers pinch, cancellation, drag groups, menu and tap entry. The released HTML passed English and Hebrew drill-down, rotation and no thread or read requests during browsing."
+              "priority": 1,
+              "note": "The original tap shortcut moved out of Search. English and Hebrew Android browser checks cover overflow entry, pinch, editor return, rotation, drill-down and no read requests while browsing. Broadcast and Telegram navigation passed. Verify on a phone."
             },
             {
               "id": "R438",

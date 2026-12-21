@@ -1,5 +1,13 @@
 [
   {
+    "version": 13,
+    "title": {"he":"בחירת חיווי לכל מקור","en":"Choose unread indicators by source"},
+    "changes": {
+      "he": ["SuperLists עברו לתפריט שלוש הנקודות במסך הראשי. אפשר גם לצבוט את רשימת השיחות.","חיווי הודעות שלא נקראו בפס המקורות כבוי כברירת מחדל. בהגדרות ערוצים וחיבורים אפשר להפעיל אותו לראשי ולכל מקור בנפרד. המונים ליד השיחות וההתראות נשארים כפי שהיו."],
+      "en": ["Open SuperLists from the three-dot menu on Main, or pinch the chat list.","Unread badges in the source bar and grid are off by default. Choose Main or individual sources in Channels and connections. Chat counts and notifications stay the same."]
+    }
+  },
+  {
     "version": 12,
     "title": {"he": "הקלטות וקבצים בשיחות ישירות", "en": "Voice and files in Direct"},
     "changes": {

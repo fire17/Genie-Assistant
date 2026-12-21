@@ -64,7 +64,8 @@ async function run(browser,html,dir,width=360){
   await p.goto(web?'https://test.invalid/iphone/app.html':'https://appassets.androidplatform.net/index.html');
   if(!web)await p.evaluate(({dir,width})=>{deviceInsets(width,780,28,22,0);document.querySelector('#stage').dir=dir},{dir,width});
   await el('#chatRows .contact').filter({hasText:'Noa Test'}).waitFor();
-  await tap('#superListKey');await tap('.superCard[data-list=unread]');
+  await tap('#inboxMore');await el('#menu button').filter({hasText:'SuperLists'}).tap();
+  await tap('.superCard[data-list=unread]');
   await tap('.castStart');
   const shot=async n=>{
    if(process.env.CAST_SHOTS)await p.screenshot({path:process.env.CAST_SHOTS+'/'+n+'-'+width+'-'+dir+'.png'});

@@ -60,8 +60,7 @@ async function exercise(browser,dir,smsOnly=false){
    await p.goto('https://example.invalid/');
    await p.evaluate(dir=>{document.querySelector('#stage').dir=dir;waChat.start()},dir);
    await row('Visible WA').waitFor();
-   await key('telegram').locator('.sourceCount:not([hidden])').waitFor();
-   await key('sms').locator('.sourceCount:not([hidden])').waitFor();
+   await p.waitForFunction(()=>inboxSources.counts().telegram===3&&inboxSources.counts().sms===8);
    assert.equal(await key('main').getAttribute('aria-pressed'),'true')
   }
   async function select(id,grid=false){
@@ -279,6 +278,42 @@ async function exercise(browser,dir,smsOnly=false){
    assert.deepEqual(await ids('#sourceStrip'),['main',...original])
   }
   await enter();
+  const dot=id=>key(id).locator('.sourceCount');
+  const indicator=id=>el('[data-unread-indicator='+id+']');
+  const openDots=async()=>{
+   await el('#sourceSettings').tap();
+   await el('.indicatorHead').tap();
+   await indicator('main').waitFor()
+  };
+  const back=()=>el('#chatInfo .infoBar button').tap();
+  assert.equal(await el('#sourceStrip .sourceCount:not([hidden])').count(),0);
+  assert.equal(await key('telegram').getAttribute('aria-label'),await key('telegram').locator('.sourceName').textContent());
+  await el('#sourceGridKey').tap();
+  assert.equal(await el('#sourceGrid .sourceCount:not([hidden])').count(),0);
+  await el('#sourceGridManage').tap();
+  await el('.indicatorHead').tap();
+  assert.equal(await el('[data-unread-indicator][aria-checked=false]').count(),10);
+  await indicator('telegram').tap();
+  assert.equal(await toggle('telegram').getAttribute('aria-checked'),'false');
+  assert.equal(await indicator('telegram').getAttribute('aria-checked'),'true');
+  await back();
+  assert(await dot('telegram').isVisible());
+  assert(await dot('main').isHidden()&&await dot('sms').isHidden());
+  assert.equal(await row('Visible WA').locator('.count').innerText(),'1');
+  await enter();
+  assert(await dot('telegram').isVisible()&&await dot('sms').isHidden());
+  await el('#sourceGridKey').tap();
+  assert.deepEqual(await el('#sourceGrid .sourceCount:not([hidden])').allTextContents(),['3']);
+  await el('#sourceGridManage').tap();
+  await el('.indicatorHead').tap();
+  await el('.indicatorActions button').last().tap();
+  await back();
+  assert(await dot('telegram').isHidden());
+  await openDots();
+  await el('.indicatorActions button').first().tap();
+  assert.equal(await el('[data-unread-indicator][aria-checked=true]').count(),10);
+  await back();
+  assert(await dot('main').isVisible());
   await swipeChannels();
   await sortChannels();
   await checkMain();

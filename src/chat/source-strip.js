@@ -64,11 +64,11 @@ window.sourceStrip=(()=>{
   };
   let signature;
   return {id,button,update(selected,counts){
-   const count=counts[id]||0,name=label(id),next=name+'/'+selected+'/'+count;
+   const count=inboxMain.indicator(id)?counts[id]||0:0,name=label(id),next=name+'/'+selected+'/'+count;
    if(signature===next)return;
    signature=next;
    title.textContent=name;
-   badge.hidden=!count;badge.textContent=count>99?'99+':String(count);
+   badge.hidden=!count;badge.textContent=count>99?'99+':count?String(count):'';
    button.setAttribute('aria-pressed',selected);
    button.title=name+(count?' · '+count+l(' לא נקראו',' unread'):'');
    button.setAttribute('aria-label',button.title)

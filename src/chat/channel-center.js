@@ -149,10 +149,60 @@ function channelCenter(body,focus){
  const hint=node('p','mainHint',l('לחיצה ארוכה על שיחה מאפשרת לבחור בנפרד. השינוי לא משפיע על החיבור או על הארכיון.',
   'Long-press a chat to choose individually. Connections and archives stay as they are.'));
  chatInfo.querySelector('.infoBar h2').append(node('span','mainSection',title));
- body.prepend(preview,info,list,hint,status);
+ // Source indicators are separate from chat counts, notifications and
+ // membership of Main. Keep the individual switches in one compact section.
+ const alerts=node('div','sourceIndicators');
+ const label=l('חיווי הודעות שלא נקראו','Unread indicators');
+ const head=btn(null,'indicatorHead',()=>{
+  choices.hidden=!choices.hidden;
+  head.setAttribute('aria-expanded',String(!choices.hidden))
+ });
+ const summary=node('bdi','indicatorSummary');
+ head.append(node('bdi','',label),summary,iconEl('next'));
+ head.setAttribute('aria-expanded','false');
+ head.setAttribute('aria-controls','sourceIndicatorChoices');
+ const choices=node('div','indicatorChoices');
+ choices.id='sourceIndicatorChoices';choices.hidden=true;
+ const options=new Map();
+ function change(id,on){
+  if(body.isConnected&&inboxMain.setIndicator(id,on))body.updateMain()
+ }
+ const actions=node('div','indicatorActions');
+ for(const on of [true,false]){
+  actions.append(btn(on?l('הפעלת הכול','Turn all on'):l('כיבוי הכול','Turn all off'),'',()=>change('all',on)))
+ }
+ choices.append(node('p','mainHint',l('בחרו איפה להציג חיווי בפס המקורות ובתפריט המקורות. ההתראות והמספרים ליד השיחות לא ישתנו.',
+  'Choose where to show unread badges in the bar and source grid. Chat counts and notifications stay the same.')),actions);
+ alerts.append(head,choices);
+ function updateIndicators(order){
+  const ids=['main',...order];
+  let count=0;
+  for(const [i,id] of ids.entries()){
+   let key=options.get(id);
+   if(!key){
+    const name=window.sourceStrip.label(id);
+    key=btn(null,'indicatorSwitch mainSwitch',()=>change(id,!inboxMain.indicator(id)));
+    key.dataset.unreadIndicator=id;
+    key.setAttribute('role','switch');key.setAttribute('aria-label',label+' · '+name);
+    const mark=node('i','indicatorMark');
+    mark.append(id==='main'?iconEl('sourceHome'):icon(id));
+    key.append(mark,node('bdi','',name),node('span'));
+    options.set(id,key)
+   }
+   const before=choices.children[i+2];
+   if(before!==key)choices.insertBefore(key,before||null);
+   const on=inboxMain.indicator(id);
+   key.setAttribute('aria-checked',String(on));
+   if(on)count++
+  }
+  head.classList.toggle('hasIndicators',count>0);
+  summary.textContent=!count?l('כבוי','Off'):count===ids.length?l('הכול','All'):count+' / '+ids.length
+ }
+ body.prepend(preview,alerts,info,list,hint,status);
  let displayed='';
  body.updateMain=()=>{
   const enabled=[],order=inboxMain.ids;
+  updateIndicators(order);
   if(displayed!==order.join()){
    finish(false);displayed=order.join();
    sides.forEach((page,i)=>{

@@ -2,7 +2,7 @@
 // provider thread. Keep this view local to the mounted info sheet so closing
 // it releases the roster, any unsaved selections and all navigation state.
 const superLists=(()=>{
- const key=by('superListKey'),l=inboxLabel;
+ const l=inboxLabel;
  lineArt.superChannel='M3 10l13-6v16L3 14zm3 6v3a2 2 0 0 0 4 0v-2m9-9q4 4 0 8';
  lineArt.family='M12 20 3.6 11.7C-1 6 6.3 0 12 6.6 17.7 0 25 6 20.4 11.7Z';
  lineArt.beaker='M9 3h6M10 3v6l-6 9a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-9V3M7.3 13h9.4';
@@ -37,7 +37,7 @@ const superLists=(()=>{
   const mark=node('span','superCount',n>999?'999+':n);
   mark.setAttribute('aria-label',l(n+' הודעות שלא נקראו',n+' unread messages'));return mark
  }
- function open(trigger=key){
+ function open(trigger=by('inboxMore')){
   if(!canOpen())return;
   window.waChat?.cancelInboxOpen?.();search.blur();
   const head=node('div','infoBar superHead'),body=node('div','superBody scroll');
@@ -84,7 +84,7 @@ const superLists=(()=>{
    if(editing){
     const done=btn(l('שמירה','Save'),'superSave',commit);head.append(done)
    }else if(!focus){
-    head.append(dockBtn('plus',l('רשימה חדשה','New list'),()=>{closeChatInfo();editInboxList(key)}))
+    head.append(dockBtn('plus',l('רשימה חדשה','New list'),()=>{closeChatInfo();editInboxList(trigger)}))
    }else if(focus==='family'||focus==='beta'){
     head.append(btn(l('ניהול','Manage'),'superManage',()=>navigate(focus,subset,true)))
    }
@@ -237,14 +237,11 @@ const superLists=(()=>{
   update(inboxSource());navigate('')
  }
  function sync(source){
-  const hidden=mode!=='inbox'||inboxMain.active!=='main'||!!search.value.trim()||!!window.waChat?.query;
-  if(key.hidden!==hidden)key.hidden=hidden;
   if(!by('chatInfo').hidden)by('chatInfo').querySelector('.superBody')?.update(source)
  }
  function refresh(){
   const body=by('chatInfo').querySelector('.superBody');
   if(body)body.update(inboxSource())
  }
- key.append(iconEl('layer'));key.onclick=()=>open();
  return {canOpen,open,sync,refresh}
 })();

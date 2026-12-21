@@ -14,7 +14,9 @@ const inboxMain=window.inboxSources=(()=>{
   // Earlier versions have no order. Ignore obsolete IDs and append new channels.
   const known=Array.isArray(v?.order)?v.order.filter(id=>ids.includes(id)):[];
   const order=Object.freeze([...new Set([...known,...ids])]);
-  return {defaults,rows:new Map(entries),order}
+  // Opt in by source. A newly connected channel never inherits a dot.
+  const indicators=Array.isArray(v?.indicators)?['main',...ids].filter(id=>v.indicators.includes(id)):[];
+  return {defaults,rows:new Map(entries),order,indicators}
  };
  let settings=read(),session=new Map(),current='main',totals={},hasArchive=false;
  let deliberate=false,firstStandalone=false;
@@ -31,6 +33,19 @@ const inboxMain=window.inboxSources=(()=>{
   if(from<0||!Number.isInteger(to)||to<0||to>=order.length||from===to)return false;
   order.splice(from,1);order.splice(to,0,id);
   next.order=Object.freeze(order);
+  if(!save(next))return false;
+  window.sourceStrip?.render();
+  return true
+ }
+ const indicator=id=>settings.indicators.includes(id);
+ function setIndicator(id,on){
+  if(typeof on!=='boolean'||(id!=='main'&&!ids.includes(id)&&id!=='all'))return false;
+  const next=read();
+  const selected=new Set(next.indicators);
+  for(const key of id==='all'?['main',...ids]:[id]){
+   if(on)selected.add(key);else selected.delete(key)
+  }
+  next.indicators=[...selected];
   if(!save(next))return false;
   window.sourceStrip?.render();
   return true
@@ -139,7 +154,7 @@ const inboxMain=window.inboxSources=(()=>{
   if(!active)makeList();
   window.chatFeeds?.refreshSources?.()
  });
- return {get ids(){return settings.order},moveSource,key,source,enabled,override,visible,setRows,setDefault,select,standalone,lens,syncFilters,matches,reset,
+ return {get ids(){return settings.order},moveSource,key,source,enabled,indicator,setIndicator,override,visible,setRows,setDefault,select,standalone,lens,syncFilters,matches,reset,
   get active(){return current},get anyArchived(){return hasArchive},counts:()=>totals,
   searchesWhatsApp:()=>mode!=='inbox'||current==='whatsapp'||current==='main'&&enabled('whatsapp'),
   allows:id=>mode!=='inbox'||current==='main'&&enabled(id)||current===id,
